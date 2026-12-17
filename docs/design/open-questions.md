@@ -698,9 +698,9 @@ Decisions taken in the build, to confirm:
   `otherwise=integral(f, x)`.
 - *Real parameters:* a quadratic residue polynomial over real parameters splits on the sign
   of its discriminant (`w² > 0` gives logarithms, otherwise arctangents).
-- *Lean:* there is no theorem for `integral(f, x)′ = f` (`derivativeIntegral`), so that
-  derivative cites nothing. Antiderivative certificates are `CedarProved` only through the
-  exact rational comparison, with no Lean citation.
-- *Not built:* Rioboo for residue polynomials of degree ≥ 3 (real `x` keeps complex
-  logarithms), residue polynomials of degree ≥ 3 over parameters (unevaluated), and the
+- *Built since:* `derivativeIntegral` for an unevaluated integral, and
+  `antiderivativeCertificate` and `antiderivativeLogAbs` on the guarded real or complex
+  component. Rioboo now covers higher-degree residues over ℚ on the real path by exact
+  algebraic projections. No new public method or option.
+- *Not built:* residue polynomials of degree ≥ 3 over parameters (unevaluated), and the
   derivative of `integral(f, x)` in another variable.

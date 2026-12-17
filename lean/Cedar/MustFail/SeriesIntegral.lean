@@ -5,7 +5,7 @@ public import Cedar.Rules.SeriesRemainders
 
 public section
 namespace Cedar.MustFail
-open Cedar.Rules Complex Filter Topology
+open Cedar.Rules Complex Filter Topology Asymptotics
 
 /-- Dropping positivity in a leading factor changes the principal branch. -/
 theorem seriesNegativeFactors : log ((-1:ℂ) * -1) ≠ log (-1) + log (-1) := by
@@ -45,3 +45,22 @@ example : ∀ᶠ z in 𝓝[≠] (0:ℂ), log (z*(1+z)) = log z + log (1+z) := by
 example (p : ℂ) (n : ℕ) : SeriesBound (fun z => (1+z)^p) 0
     (seriesCoeff (fun z => (1+z)^p) 0) n :=
   (seriesPowerRecurrence (f := fun z => 1+z) (analyticAt_const.add analyticAt_id) (by simp) p n).1
+
+/-- W(z) = 1 - iz is entire with W(0) positive, but does not preserve
+reality. The proposed split fails at *every* negative real approach. -/
+theorem seriesNonrealUnit {t : ℝ} (ht : t < 0) :
+    log ((t:ℂ)*(1-I*t)) ≠ log t + log (1-I*t) := by
+  intro h
+  have a : arg (t:ℂ) = Real.pi := arg_ofReal_of_neg ht
+  have b : 0 < arg (1-I*(t:ℂ)) := by
+    have m : 0 < (1-I*(t:ℂ)).im := by simpa using ht
+    exact lt_of_le_of_ne (arg_nonneg_iff.mpr m.le) fun e => m.ne' (arg_eq_zero_iff.mp e.symm).2
+  have e := congrArg im h
+  rw [log_im,add_im,log_im,log_im,a] at e
+  linarith [arg_le_pi ((t:ℂ)*(1-I*t))]
+
+example (n : ℕ) : (fun t : ℝ => exp (t:ℂ) - ∑ k ∈ Finset.range n,
+    (t:ℂ)^k * seriesCoeff exp 0 k) =O[𝓝[>] 0] fun t => ‖(t:ℂ)‖^n := by
+  have path : Tendsto ofReal (𝓝[>] 0) (𝓝 0) := by
+    simpa using (continuous_ofReal.tendsto 0).mono_left (nhdsWithin_le_nhds (s := Set.Ioi 0))
+  simpa [Function.comp_def] using seriesAlong (seriesExp (a := 0) analyticAt_id n).1 path
