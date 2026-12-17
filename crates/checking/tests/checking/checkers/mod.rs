@@ -7,6 +7,7 @@ use crate::support::*;
 
 mod enclosures;
 mod lifted;
+mod piecewise;
 mod polynomial;
 mod radicals;
 mod rules;

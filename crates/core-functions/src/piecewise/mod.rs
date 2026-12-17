@@ -203,11 +203,13 @@ fn add_decided(
             Ok(true)
         }
         Truth::True => {
-            construction.cite(match guards {
-                Some(_) => "Cedar.Rules.piecewiseEndGuardedTrue",
-                None => "Cedar.Rules.piecewiseEndTrue",
-            });
             let truth = ctx.construct_builtin(BuiltinFunction::True, &[])?;
+            if truth != condition {
+                construction.cite(match guards {
+                    Some(_) => "Cedar.Rules.piecewiseEndGuardedTrue",
+                    None => "Cedar.Rules.piecewiseEndTrue",
+                });
+            }
             // Reached, the condition must be defined: its guards go to the
             // value, which is now the otherwise branch.
             let value = match guards {

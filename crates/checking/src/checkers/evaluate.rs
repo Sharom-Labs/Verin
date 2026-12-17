@@ -107,6 +107,9 @@ impl<'c, 'w> Evaluator<'c, 'w> {
         function: FunctionId,
         arguments: &[Expr],
     ) -> Result<Evaluation, Error> {
+        if function == BuiltinFunction::Piecewise.id() {
+            return self.piecewise(arguments);
+        }
         let mut values = Vec::with_capacity(arguments.len());
         let mut blocked = None;
         for &argument in arguments {
