@@ -88,6 +88,14 @@ from cedar._storage import (  # noqa: E402
 
 Workspace.save = _storage._workspace_save  # type: ignore[attr-defined]
 
+
+def derivative_of(function: Function, position: int) -> Function:
+    """The partial derivative of ``function`` along its argument at
+    ``position``, counted from 1: ``derivative_of(q, 1)(t)`` is ``q′(t)``,
+    ``derivative_of(f, 2)(x, y)`` is ``∂₂f(x, y)``. Derivatives of calls
+    build these heads; this spelling is the code form that reads them back."""
+    return _cedar.construct("derivative_of", function, position)
+
 from cedar import _matrices  # noqa: E402, F401
 from cedar._piecewise import Piecewise  # noqa: E402
 from cedar import _sets  # noqa: E402
@@ -122,6 +130,7 @@ __all__ = [
     "Settings",
     "Symbol",
     "Workspace",
+    "derivative_of",
     "settings",
     *_FREE_FUNCTIONS,
     *_storage.__all__,

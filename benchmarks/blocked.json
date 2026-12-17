@@ -5,7 +5,7 @@
   "algebra": "expand, factor, cancel, together, apart, collect, gcd of expressions (cedar-algebra; landed 2026-12-17: items left here use parts not tried or missing)",
   "algebra-options": "expand hints and variants not declared yet (log=, multinomial=, modulus=, frac=, expand_power_base, force=)",
   "polynomials": "Poly and polynomial rings, resultants, Groebner bases, minimal polynomials, root isolation",
-  "calculus": "limits, series, sums and products, and derivatives of unapplied functions such as q1(t) (cedar-calculus; derivative and jacobian landed 2026-12-17)",
+  "calculus": "limits, series, sums and products (cedar-calculus; derivative and jacobian landed 2026-12-17; derivatives of undefined functions such as q1(t) 2026-12-17)",
   "integration": "indefinite and definite integrals, integral transforms (cedar-integration; Rubi)",
   "differential-equations": "ODE and PDE solving, checkodesol",
   "solving": "solve, solveset, linsolve, nonlinsolve, diophantine, polynomial roots (cedar-solving)",
@@ -6414,48 +6414,6 @@
    }
   },
   {
-   "id": "sympy-bench:benchmarks.large_exprs:TimeLargeExpressionOperations.time_jacobian_wrt_functions[0]",
-   "source": "sympy-benchmarks",
-   "pointer": "sympy_benchmarks benchmarks.large_exprs:TimeLargeExpressionOperations.time_jacobian_wrt_functions[0]",
-   "redistributable": false,
-   "blocked_on": [
-    "calculus"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-review-2026-12-13",
-     "instructions": 3076345279,
-     "seconds": 0.584514708
-    },
-    "symrs": {
-     "run": "symrs-cee6b93-slow-review-2026-12-13",
-     "instructions": 87594296,
-     "seconds": 0.008188167
-    }
-   }
-  },
-  {
-   "id": "sympy-bench:benchmarks.large_exprs:TimeLargeExpressionOperations.time_manual_jacobian_wrt_functions[0]",
-   "source": "sympy-benchmarks",
-   "pointer": "sympy_benchmarks benchmarks.large_exprs:TimeLargeExpressionOperations.time_manual_jacobian_wrt_functions[0]",
-   "redistributable": false,
-   "blocked_on": [
-    "calculus"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-review-2026-12-13",
-     "instructions": 3066486889,
-     "seconds": 0.414756916
-    },
-    "symrs": {
-     "run": "symrs-cee6b93-slow-review-2026-12-13",
-     "instructions": 129740899,
-     "seconds": 0.017033709
-    }
-   }
-  },
-  {
    "id": "sympy-bench:benchmarks.logic:LogicSuite.time_dpll2[0]",
    "source": "sympy-benchmarks",
    "pointer": "sympy_benchmarks benchmarks.logic:LogicSuite.time_dpll2[0]",
@@ -7901,153 +7859,6 @@
      "run": "symrs-cee6b93-slow-review-2026-12-13",
      "instructions": 8091180,
      "seconds": 0.001123834
-    }
-   }
-  },
-  {
-   "id": "sympy-bench:benchmarks.solve:TimeMatrixSolvePyDyFast.time_LUsolve[0]",
-   "source": "sympy-benchmarks",
-   "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixSolvePyDyFast.time_LUsolve[0]",
-   "redistributable": false,
-   "blocked_on": [
-    "linear-algebra"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-review-2026-12-13",
-     "instructions": 16568310,
-     "seconds": 0.002026125
-    },
-    "symrs": {
-     "run": "symrs-cee6b93-slow-review-2026-12-13",
-     "instructions": 816399,
-     "seconds": 0.000121334
-    }
-   }
-  },
-  {
-   "id": "sympy-bench:benchmarks.solve:TimeMatrixSolvePyDyFast.time_LUsolve[1]",
-   "source": "sympy-benchmarks",
-   "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixSolvePyDyFast.time_LUsolve[1]",
-   "redistributable": false,
-   "blocked_on": [
-    "linear-algebra"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-review-2026-12-13",
-     "instructions": 56652599,
-     "seconds": 0.01691725
-    },
-    "symrs": {
-     "run": "symrs-cee6b93-slow-review-2026-12-13",
-     "instructions": 2210665,
-     "seconds": 0.0002455
-    }
-   }
-  },
-  {
-   "id": "sympy-bench:benchmarks.solve:TimeMatrixSolvePyDyFast.time_LUsolve[2]",
-   "source": "sympy-benchmarks",
-   "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixSolvePyDyFast.time_LUsolve[2]",
-   "redistributable": false,
-   "blocked_on": [
-    "linear-algebra"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-review-2026-12-13",
-     "instructions": 152801522,
-     "seconds": 0.014473625
-    },
-    "symrs": {
-     "run": "symrs-cee6b93-slow-review-2026-12-13",
-     "instructions": 5316519,
-     "seconds": 0.000585542
-    }
-   }
-  },
-  {
-   "id": "sympy-bench:benchmarks.solve:TimeMatrixSolvePyDySlow.time_LDLsolve[0]",
-   "source": "sympy-benchmarks",
-   "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixSolvePyDySlow.time_LDLsolve[0]",
-   "redistributable": false,
-   "blocked_on": [
-    "linear-algebra"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-review-2026-12-13",
-     "instructions": 13840531,
-     "seconds": 0.001679834
-    },
-    "symrs": {
-     "run": "symrs-cee6b93-slow-review-2026-12-13",
-     "instructions": 933513,
-     "seconds": 0.000385958
-    }
-   }
-  },
-  {
-   "id": "sympy-bench:benchmarks.solve:TimeMatrixSolvePyDySlow.time_cholesky_solve[0]",
-   "source": "sympy-benchmarks",
-   "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixSolvePyDySlow.time_cholesky_solve[0]",
-   "redistributable": false,
-   "blocked_on": [
-    "linear-algebra"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-review-2026-12-13",
-     "instructions": 13896471,
-     "seconds": 0.00433325
-    },
-    "symrs": {
-     "run": "symrs-cee6b93-slow-review-2026-12-13",
-     "instructions": 967646,
-     "seconds": 0.000613292
-    }
-   }
-  },
-  {
-   "id": "sympy-bench:benchmarks.solve:TimeMatrixSolvePyDySlow.time_linsolve[0]",
-   "source": "sympy-benchmarks",
-   "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixSolvePyDySlow.time_linsolve[0]",
-   "redistributable": false,
-   "blocked_on": [
-    "linear-algebra"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-review-2026-12-13",
-     "instructions": 504026165,
-     "seconds": 0.065096083
-    },
-    "symrs": {
-     "run": "symrs-cee6b93-slow-review-2026-12-13",
-     "instructions": 39766269,
-     "seconds": 0.007078083
-    }
-   }
-  },
-  {
-   "id": "sympy-bench:benchmarks.solve:TimeMatrixSolvePyDySlow.time_solve[0]",
-   "source": "sympy-benchmarks",
-   "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixSolvePyDySlow.time_solve[0]",
-   "redistributable": false,
-   "blocked_on": [
-    "linear-algebra"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-review-2026-12-13",
-     "instructions": 524992473,
-     "seconds": 0.078595208
-    },
-    "symrs": {
-     "run": "symrs-cee6b93-slow-review-2026-12-13",
-     "instructions": 41190231,
-     "seconds": 0.006318875
     }
    }
   },

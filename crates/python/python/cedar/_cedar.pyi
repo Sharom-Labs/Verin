@@ -52,8 +52,21 @@ class Symbol(Expression):
         domain: SetExpression | None = None,
     ) -> Symbol: ...
 
-class Function(Expression): ...
-class FunctionCall(Expression): ...
+class Function(Expression):
+    def __new__(
+        cls,
+        name: str,
+        decorations: Decorations | None = None,
+        arity: int | None = None,
+        codomain: SetExpression | None = None,
+    ) -> Function: ...
+    def __call__(self, *arguments: Expression | int) -> Expression: ...
+
+class FunctionCall(Expression):
+    @property
+    def function(self) -> Function: ...
+    @property
+    def arguments(self) -> tuple[Expression, ...]: ...
 
 class Condition(Expression):
     true: ClassVar[Condition]

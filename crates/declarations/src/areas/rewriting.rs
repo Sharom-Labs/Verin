@@ -250,7 +250,7 @@ pub const OPERATIONS: &[Operation] = &[
             Parameter::required(
                 "replacements",
                 Type::Mapping(&Type::Expression, &Type::Expression),
-                "Symbols, or calls of undefined functions such as `f(t)`, and the values that replace them, all at once.",
+                "Symbols, or calls of undefined functions or their derivatives such as `f(t)` and `f′(t)` (each replaced whole), and the values that replace them, all at once.",
             ),
         ],
         result: Type::Expression,

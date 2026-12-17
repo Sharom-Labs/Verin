@@ -189,3 +189,82 @@ fn mixed_partials_commute() {
         assert_same(ctx, left, right, "mixed partials")
     });
 }
+
+/// `q` replaced by a concrete function (`body` in the slot `#1`) and `q′` by
+/// its derivative, in `e`.
+fn concrete(ctx: &Ctx<'_>, e: Expr, body: &str, derivative: &str) -> Expr {
+    let slot = ctx.slot(0).unwrap();
+    let u = parse(ctx, "u");
+    let as_lambda = |text: &str| {
+        let formula = ctx
+            .substitute_exact(
+                parse(ctx, text),
+                &[(u, slot)],
+                SubstituteExactOptions::default(),
+            )
+            .unwrap();
+        ctx.lambda(1, formula).unwrap()
+    };
+    let q = parse(ctx, "q");
+    let q_prime = ctx
+        .construct(
+            ctx.registry().function("derivative_of").unwrap(),
+            &[q, parse(ctx, "1")],
+        )
+        .unwrap();
+    ctx.substitute_exact(
+        e,
+        &[(q_prime, as_lambda(derivative)), (q, as_lambda(body))],
+        SubstituteExactOptions::default(),
+    )
+    .unwrap()
+}
+
+/// Concrete functions with their derivatives, in `u`.
+const CONCRETE: [(&str, &str); 3] = [
+    ("sin(u)", "cos(u)"),
+    ("exp(u)", "exp(u)"),
+    ("u**3 + 2*u", "3*u**2 + 2"),
+];
+
+#[test]
+#[ignore = "slow: property test over random expressions"]
+fn the_chain_rule_through_undefined_functions_matches_concrete_functions() {
+    holds_for(0x5eed_0006, 30, |ctx, random| {
+        function(ctx, "q", Some(1), "ℂ");
+        let inner = random.defined(ctx, &["x"], 2);
+        let text = random
+            .defined(ctx, &["x", "u"], 3)
+            .replace('u', &format!("q({inner})"));
+        let Ok(e) = ctx.parse(&text, ParseOptions::default()) else {
+            return true;
+        };
+        let (body, derivative) = CONCRETE[random.below(3) as usize];
+        let symbolic = concrete(ctx, d(ctx, e, "x"), body, derivative);
+        let direct = d(ctx, concrete(ctx, e, body, derivative), "x");
+        assert_same(ctx, symbolic, direct, "chain rule through q")
+    });
+}
+
+#[test]
+#[ignore = "slow: property test over random expressions"]
+fn derivatives_with_respect_to_calls_match_fresh_symbols() {
+    holds_for(0x5eed_0007, 30, |ctx, random| {
+        function(ctx, "q", Some(1), "ℂ");
+        let text = random
+            .defined(ctx, &["x", "u", "v"], 3)
+            .replace('u', "q(x)")
+            .replace('v', "q′(x)");
+        let Ok(e) = ctx.parse(&text, ParseOptions::default()) else {
+            return true;
+        };
+        let (call, s) = (parse(ctx, "q(x)"), parse(ctx, "s"));
+        let by_call = d(ctx, e, "q(x)");
+        let options = SubstituteOptions::default;
+        let replaced = ctx.substitute(e, &[(call, s)], options()).unwrap();
+        let by_symbol = ctx
+            .substitute(d(ctx, replaced, "s"), &[(s, call)], options())
+            .unwrap();
+        assert_same(ctx, by_call, by_symbol, "derivative by a call")
+    });
+}

@@ -12,7 +12,8 @@ As built 2026-12-17 in `cedar-calculus`; every name here is **proposed**
 | `v.jacobian([x, y])` | `ctx.jacobian(v, &[x, y], JacobianOptions::default())` | for a column or row vector `v` of `m` entries, the `m × n` matrix of `∂v_i/∂x_j` |
 
 `derivative` of an explicit matrix differentiates every entry. The variable
-must be a symbol (`InvalidArgument` otherwise); a part with no rule (a set, a
+must be a symbol or a call of an undefined function (see below;
+`InvalidArgument` otherwise); a part with no rule (a set, a
 condition, a function without a derivative rule) raises `InvalidArgument`
 naming it. Both operations are eager with a lazy form and cacheable.
 
@@ -63,9 +64,25 @@ symmetric derivative).
 
 ## Conditions
 
-The claim: wherever the input is differentiable `order` times in the
-variable (complex-differentiable; along the reals for a real variable), the
-result equals that derivative. Where the derivative does not exist (on the
+The chain rules apply where the differentiated subexpressions have the
+required derivatives (complex derivatives, or along the reals for a real
+variable). At each order the selected branches must be continuous along
+the actual path. In particular `b^w` with varying exponent uses the
+principal `log b` even though that logarithm is not an input node. A
+nonzero base alone does not ensure this continuity. The symbolic guards
+track definedness, not these local analytic conditions.
+
+For example, take real `t` and `b(t) = exp(i(t² − π))`. Then `b(0) = −1`
+and `b′(0) = 0`. For small nonzero `t`, `log b(t) = i(t² − π)`, so
+`b(t)^t` has derivative `−iπ` at zero. The symbolic formula uses
+`log(−1) = +iπ` instead. Even differentiability of the final expression
+does not justify that substitution. See
+[`derivativePowerAcrossCut`](../../lean/Cedar/MustFail/Derivatives.lean)
+and the [local hypotheses](../../lean/Cedar/Rules/Derivatives.lean).
+Certificate citations describe the rules used, not a proof that the
+hypotheses hold for a particular expression.
+
+Where the derivative does not exist (on the
 branch cut of `log` or a non-integer power, at a zero of a root's argument)
 nothing is claimed; the formula's value there is the one-sided derivative
 every CAS gives (`log(x)′ = 1/x` on the negative reals). The same holds on
@@ -152,26 +169,65 @@ This is the checker antiderivatives will use: an antiderivative `F` of `f`
 is checked by the jet of `F` against `f`, never by the symbolic
 `derivative` it would be testing.
 
-## Unapplied functions (proposed design, not built)
+## Undefined functions (as built 2026-12-17; names proposed)
 
-Cedar has no user-declared functions at run time: the registry is frozen at
-startup, so `q1(t)` (PyDy's generalized coordinates, SymPy's
-`Function('q1')(t)`) cannot be written. Proposal:
+`Function("q1")` declares a named undefined function in the workspace;
+`q1(t)` is a call kept as is. Details and the reasons for them:
 
-- `Function("q1")` declares a named undefined function in the workspace
-  (identity by name and decorations, as symbols; `NameConflict` on a
-  clash), with an optional `arity`; calling it gives a `FunctionCall` kept
-  as is, with facts from an optional `codomain=` (default `Complexes`).
-- The derivative of `f(u₁, ..., uₖ)` is `Σ ∂ᵢf(u) · uᵢ′`, where `∂ᵢf` is the
-  `Apply` head `derivative_of(f, i)` (the kernel's non-named heads already
-  exist: `NodeView::Apply`, printed `f′` for one argument, `∂₁f` otherwise),
-  so `q1(t).derivative(t)` is `q1′(t)` and higher orders stack (`q1″(t)`).
-- Differentiating with respect to a call (`e.derivative(q1(t))`, SymPy's
-  `diff(expr, q1(t))`, which the `_wrt_functions` workloads need) treats
-  the call as an independent variable: the same pass with the call's
-  handle as the "symbol".
-- The checker samples undefined functions as random polynomials in their
-  arguments (fixed per claim), so jets exist for them too.
+- **A declared function is a symbol in a function space.**
+  `Function("q1", arity=1, codomain=Reals)` is the symbol `q1` with domain
+  `Functions(Reals, 1)` (`Functions(codomain, arity)`, a set in
+  `cedar-sets`; any arity is `tuple()`). So it shares the symbol table and
+  everything built on it: identity by name and decorations, `NameConflict`
+  against a symbol or a differently declared function of that name, the
+  content hash (and so cache keys) covering the declaration, and saving
+  with its domain. The registry's built-in tables stay frozen and its
+  fingerprint does not change when a function is declared. Rejected: a new
+  kernel node kind with its own table (a second symbol table, every crate's
+  node matches touched) and registering functions at run time (the
+  registry is shared by every workspace and frozen).
+- **Calls get the codomain's facts** through the kernel's
+  application-facts hook, registered by `cedar-sets` (the one kernel
+  change: see [architecture](architecture.md)): `q1(t)` is a finite
+  complex scalar by default, real for `codomain=Reals`, so `q1(t) - q1(t)`
+  is `0` and products of calls commute. A declared arity is enforced
+  (`InvalidArgument`). A declared function is total (as `f : ℂ → ℂ` in
+  Lean), so construction may cancel its calls without a guard (theorem
+  `Cedar.Rules.applicationDomain`). A plain symbol applied as a head
+  (`f(t)` read for an unknown `f` before this change) keeps no facts.
+- **Derivatives.** `f(u₁, ..., uₖ)′ = Σ ∂ᵢf(u)·uᵢ′`, where `∂ᵢf` is the
+  head `derivative_of(f, i)` (a function registered by `cedar-calculus`,
+  `i` counted from 1 as written in `∂₁f`). `q1(t).derivative(t)` is
+  `q1′(t)`, higher orders nest (`q1″(t)`), and nested partials are kept in
+  one order (inner positions never exceed outer ones), since mixed
+  partials of an undefined function commute where the claim speaks
+  (jointly holomorphic by Hartogs' theorem; along the reals, twice
+  continuously differentiable). `∂ᵢf` lies in `f`'s function space with
+  codomain `Reals` if `f`'s values are real and `Complexes` otherwise.
+- **Differentiating with respect to a call** (`e.derivative(q1(t))`,
+  `jacobian(v, [q1(t), ...])`): the call is an independent variable, as if
+  replaced by a fresh symbol, differentiated, and put back. Other calls of
+  `q1`, and derivatives such as `q1′(t)`, do not depend on it. The variable
+  may be any call of a declared function or of a derivative of one
+  (`e.derivative(q1′(t))`, for Lagrangians); a function itself (`q1`) is
+  not a variable (`InvalidArgument`).
+- **Checker.** `taylor_at_points` and every checker that evaluates at
+  points sample each declared function as a random polynomial in its
+  arguments, fixed for one check (seeded by the check's content, the
+  function, and the argument count; degree 3 for up to two arguments,
+  less beyond). Real codomains get real coefficients (and a point where
+  such a call has non-real arguments says nothing), integer codomains a
+  constant, and a value outside the codomain's sign facts makes the point
+  say nothing. A derivative head is the polynomial's partial, computed on
+  coefficients; jets compose the polynomial with the arguments' jets, and
+  a call variable's jet is seeded at its own value. So a missing inner
+  factor, a partial taken at the wrong point or along the wrong argument,
+  or a call variable that is not independent raises `ClaimRefuted`.
+
+| Workload | Cedar instructions | symrs | Cedar vs symrs |
+|---|---|---|---|
+| `TimeLargeExpressionOperations.time_jacobian_wrt_functions` | 2,822,164 | 87,594,296 | 31x fewer |
+| `TimeLargeExpressionOperations.time_manual_jacobian_wrt_functions` | 7,446,844 | 129,740,899 | 17x fewer |
 
 ## Relation to SymPy
 
@@ -179,4 +235,6 @@ startup, so `q1(t)` (PyDy's generalized coordinates, SymPy's
 `derivative` with `order` and chaining; `Matrix.jacobian(X)` maps to
 `jacobian(v, [variables])`; `y.diff(Matrix([x1, x2]))` (a gradient column)
 is a column built from `derivative` calls. SymPy keeps `Derivative(f(x), x)`
-unevaluated for undefined functions (see above) and returns no guards.
+unevaluated for undefined functions and returns no guards; Cedar's
+`q1′(t)` is SymPy's `Derivative(q1(t), t)`, and `∂₁f(x, y)` is
+`Derivative(f(x, y), x)`. SymPy's `Function('q1')` is `Function("q1")`.

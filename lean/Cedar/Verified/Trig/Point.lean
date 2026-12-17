@@ -41,7 +41,7 @@ theorem point_spec {cache plan pick run} (env : Environment cache plan pick run)
   have hs : s.val ≤ 65 := by scalar_tac
   step as ⟨f,hf⟩; step as ⟨j,hj⟩
   take_ok (cached env j (by omega)) with l hl
-  apply spec_bind (from_dyadic m hm f (by omega) he); intro x hx
+  apply spec_bind (from_dyadic m hm f (by omega) (by omega)); intro x hx
   take_ok (env.proposal m i x l) with k _hk
   simp only [Integer.from_i64,Integer.small,bind_ok]
   let a : Integer := ⟨.Small k⟩

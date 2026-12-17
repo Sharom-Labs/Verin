@@ -2,6 +2,7 @@
 
 use cedar_kernel::{Ctx, Error, Expr, Integer, Value};
 
+use crate::certificates::Selection;
 use crate::function::root_function;
 use crate::order::ordered_roots;
 use crate::reading::{expression, lambda_of, polynomial_argument};
@@ -18,24 +19,39 @@ pub(crate) fn root_of_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Va
     };
     let read = polynomial_argument(ctx, polynomial, variable)?;
     let lambda = lambda_of(ctx, &read)?;
-    let root = ctx.construct(root_function(ctx)?, &[lambda, ctx.integer(index)?])?;
+    let root = ctx.construct(root_function(ctx)?, &[lambda, ctx.integer(index.clone())?])?;
     let output = Value::Expr(root);
-    certificates::record(ctx, "root_of", arguments, &output, lambda)?;
+    if let Some(index) = index.to_i64().and_then(|value| usize::try_from(value).ok()) {
+        certificates::record(
+            ctx,
+            "root_of",
+            arguments,
+            &output,
+            &read,
+            Selection::Index(index),
+        )?;
+    }
     Ok(output)
 }
 
 /// `all_roots(polynomial, variable)`: every root, with multiplicity.
 pub(crate) fn all_roots_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    roots(ctx, arguments, "all_roots", false)
+    roots(ctx, arguments, "all_roots", Selection::All)
 }
 
 /// `real_roots(polynomial, variable)`: the real roots, with multiplicity,
 /// ascending.
 pub(crate) fn real_roots_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    roots(ctx, arguments, "real_roots", true)
+    roots(ctx, arguments, "real_roots", Selection::Real)
 }
 
-fn roots(ctx: &Ctx<'_>, arguments: &[Value], name: &str, real_only: bool) -> Result<Value, Error> {
+fn roots(
+    ctx: &Ctx<'_>,
+    arguments: &[Value],
+    name: &str,
+    selection: Selection,
+) -> Result<Value, Error> {
+    let real_only = matches!(selection, Selection::Real);
     let polynomial = expression(arguments, 0, "polynomial")?;
     let variable = expression(arguments, 1, "variable")?;
     let read = polynomial_argument(ctx, polynomial, variable)?;
@@ -43,8 +59,8 @@ fn roots(ctx: &Ctx<'_>, arguments: &[Value], name: &str, real_only: bool) -> Res
     let ordered = ordered_roots(ctx, &factorization.factors)?;
     let function = root_function(ctx)?;
     let mut lambdas: Vec<Option<Expr>> = vec![None; factorization.factors.len()];
-    let mut values = Vec::with_capacity(ordered.len());
-    for entry in &ordered {
+    let mut values = Vec::with_capacity(ordered.roots.len());
+    for entry in &ordered.roots {
         let factor = &factorization.factors[entry.factor].0;
         if real_only && entry.index >= cache::isolation(ctx, factor)?.real.len() {
             continue;
@@ -61,7 +77,6 @@ fn roots(ctx: &Ctx<'_>, arguments: &[Value], name: &str, real_only: bool) -> Res
         values.push(Value::Expr(ctx.construct(function, &[lambda, index])?));
     }
     let output = Value::List(values);
-    let whole = lambda_of(ctx, &read)?;
-    certificates::record(ctx, name, arguments, &output, whole)?;
+    certificates::record(ctx, name, arguments, &output, &read, selection)?;
     Ok(output)
 }

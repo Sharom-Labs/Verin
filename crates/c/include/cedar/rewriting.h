@@ -136,7 +136,7 @@ cedar_status cedar_operation_count(cedar_context* ctx, cedar_expression expressi
 /*
  * substitute: Returns this expression with symbols (or calls of undefined functions) replaced by values, all at once, so `{x: y, y: x}` swaps.
  *   expression (expression): The expression to substitute into.
- *   replacements (mapping[expression, expression]): Symbols, or calls of undefined functions such as `f(t)`, and the values that replace them, all at once.
+ *   replacements (mapping[expression, expression]): Symbols, or calls of undefined functions or their derivatives such as `f(t)` and `f′(t)` (each replaced whole), and the values that replace them, all at once.
  * Result (expression): an expression.
  * Claim (substitution): The result is `expression` with every key of `replacements` replaced by its value at the same time, rebuilt through construction.
  * No certificate: Substitution is a structural rebuild whose only mathematics is construction, which records and certifies its own rules.

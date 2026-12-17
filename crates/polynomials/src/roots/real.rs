@@ -78,12 +78,26 @@ impl IntegerPolynomial {
         let lower_sign = self.sign_at(&lower, run)?;
         let width_limit = Rational::new(Integer::ONE, Integer::ONE.shift_left(bits), run)?;
         let half = Rational::new(Integer::ONE, Integer::from_i64(2), run)?;
+        // Newton first (quadratic), checked by a sign change; after each
+        // failure a few bisection steps bring the start closer.
+        let mut until_newton = 0;
         loop {
             run.check()?;
             let width = upper.subtract(&lower, run)?;
             if width <= width_limit {
                 return Ok(RealInterval { lower, upper });
             }
+            if until_newton == 0 {
+                let current = RealInterval {
+                    lower: lower.clone(),
+                    upper: upper.clone(),
+                };
+                if let Some(found) = super::newton::refine_real(self, &current, bits, run)? {
+                    return Ok(found);
+                }
+                until_newton = 4;
+            }
+            until_newton -= 1;
             let middle = lower.add(&upper, run)?.multiply(&half, run)?;
             let sign = self.sign_at(&middle, run)?;
             if sign == 0 {

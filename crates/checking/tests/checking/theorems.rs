@@ -23,6 +23,7 @@ fn theorems_in(text: &str) -> impl Iterator<Item = String> + '_ {
 }
 
 #[test]
+#[ignore = "slow: reads every Lean rule file (grows with the library); the gate also runs `just lean-theorems --check`"]
 fn the_known_theorems_are_exactly_the_lean_rule_library() {
     let mut library = BTreeSet::new();
     let directory = repository().join("lean/Cedar/Rules");

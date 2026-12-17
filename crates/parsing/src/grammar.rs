@@ -12,8 +12,10 @@
 //! unary    = ("-" | "+") unary | power
 //! power    = postfix [ ("^" | "**") unary ]                        right associative
 //! postfix  = primary { superscript }
-//! primary  = integer | name [ "(" arguments ")" ] | "(" implies ")"
+//! primary  = integer | slot | name [ "(" arguments ")" ] | "(" implies ")"
 //!          | "(" [ implies { "," implies } [","] ] ")"             tuple
+//!          | "(" slots "↦" implies ")"                              lambda
+//! slots    = slot { "," slot } | "(" slot { "," slot } ")"         #1 to #n, in order
 //!          | ("√" | "∛" | "∜") primary
 //!          | "|" sum "|"                                           magnitude, abs(sum)
 //! ```
@@ -162,6 +164,44 @@ impl<'w> Parser<'_, 'w, '_> {
     }
 
     /// Items separated by commas up to `close`, which is consumed.
+    /// After `(`: a lambda `(#1, ..., #n ↦ body)` or, as printed,
+    /// `((#1, ..., #n) ↦ body)`, when the slots `#1` to `#n` and `↦` come
+    /// next; otherwise nothing is consumed.
+    fn lambda(&mut self, open: &Token) -> Result<Option<Expr>, Error> {
+        let kind = |at: usize| self.tokens.get(at).map(|token| &token.kind);
+        let grouped = kind(self.position) == Some(&Kind::Open);
+        let mut ahead = self.position + usize::from(grouped);
+        let mut arity = 0;
+        loop {
+            match kind(ahead) {
+                Some(Kind::Slot(number)) if *number == arity + 1 => arity += 1,
+                _ => return Ok(None),
+            }
+            ahead += 1;
+            match (kind(ahead), grouped) {
+                (Some(Kind::Comma), _) => ahead += 1,
+                (Some(Kind::MapsTo), false) => break,
+                (Some(Kind::Close), true) if kind(ahead + 1) == Some(&Kind::MapsTo) => {
+                    ahead += 1;
+                    break;
+                }
+                _ => return Ok(None),
+            }
+        }
+        self.position = ahead + 1;
+        let body = self.implies()?;
+        if self.peek().kind != Kind::Close {
+            let next = self.peek().clone();
+            return Err(self.source.error(
+                open.start,
+                next.end,
+                "a lambda (#1 ↦ body) needs its closing ')'",
+            ));
+        }
+        self.advance();
+        Ok(Some(self.ctx.lambda(arity, body)?))
+    }
+
     fn list(&mut self, close: Kind) -> Result<Vec<Expr>, Error> {
         let mut items = Vec::new();
         if self.peek().kind == close {
@@ -512,6 +552,36 @@ impl<'w> Parser<'_, 'w, '_> {
         Ok(value)
     }
 
+    /// `∂ᵢ` then a function: another `∂ⱼ`, or the name of an existing
+    /// function (`∂₁∂₂f`).
+    fn partial(&mut self, position: u64, partial: &Token) -> Result<Expr, Error> {
+        let token = self.take();
+        let inner = match token.kind {
+            Kind::Partial(inner) => self.partial(inner, &token)?,
+            Kind::Name {
+                ref name,
+                ref decorations,
+            } => match self.ctx.existing_symbol(name, decorations) {
+                Some(function) => function,
+                None => {
+                    return Err(self.source.error(
+                        token.start,
+                        token.end,
+                        &format!("'{name}' is not defined in this workspace: declare it with Function(\"{name}\") first"),
+                    ));
+                }
+            },
+            _ => {
+                return Err(self.source.error(
+                    partial.start,
+                    token.end,
+                    "'∂ᵢ' must come right before the name of a function, as in ∂₁f(x, y)",
+                ));
+            }
+        };
+        resolve::derivative(self.ctx, inner, position)
+    }
+
     fn primary(&mut self) -> Result<Expr, Error> {
         let token = self.take();
         match token.kind {
@@ -569,7 +639,11 @@ impl<'w> Parser<'_, 'w, '_> {
                 )?;
                 self.leaf(value)
             }
+            Kind::Slot(number) => self.ctx.slot(number - 1),
             Kind::Open => {
+                if let Some(lambda) = self.lambda(&token)? {
+                    return Ok(lambda);
+                }
                 let items = self.list(Kind::Close)?;
                 let trailing_comma = self.tokens[self.position - 2].kind == Kind::Comma;
                 match items.as_slice() {
@@ -611,6 +685,16 @@ impl<'w> Parser<'_, 'w, '_> {
                 let minus_one = self.ctx.integer(Integer::from_i64(-1))?;
                 let exponent = self.construct(BuiltinFunction::Power, &[index, minus_one])?;
                 self.construct(BuiltinFunction::Power, &[operand, exponent])
+            }
+            Kind::Partial(position) => {
+                let head = self.partial(position, &token)?;
+                let next = self.peek();
+                if next.kind == Kind::Open && next.spaces == 0 {
+                    self.advance();
+                    let arguments = self.list(Kind::Close)?;
+                    return self.ctx.apply(head, &arguments);
+                }
+                Ok(head)
             }
             Kind::Superscript(_) => Err(self.source.error(
                 token.start,

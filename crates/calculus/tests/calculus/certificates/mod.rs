@@ -5,6 +5,7 @@ use cedar::*;
 
 use crate::support::*;
 
+mod applied;
 mod named;
 
 pub(crate) fn check_derivative(
@@ -177,6 +178,45 @@ fn a_wrong_jacobian_entry_is_refuted() {
         );
         let wrong = matrix(ctx, &[&["y", "y"], &["1", "1"]]);
         assert!(refuted(checkers[0](ctx, &inputs, &Value::Expr(wrong))));
+        Ok(())
+    });
+}
+
+#[test]
+fn certificates_cite_the_rules_used_across_terms_and_columns() {
+    with_ctx(|ctx| {
+        let f = parse(ctx, "sin(x)*x**x + arcsin(x)");
+        let (value, derivative) = cedar_checking::record(ctx, |ctx| derivative_of(ctx, f, "x", 1));
+        value?;
+        let vector = matrix(ctx, &[&["exp(x)", "tanh(y)"]]);
+        let (value, jac) = cedar_checking::record(ctx, |ctx| jacobian(ctx, vector, &["x", "y"]));
+        value?;
+        for (steps, rules) in [
+            (
+                derivative.steps(),
+                &["Sum", "Product", "Sin", "Power", "Arcsin"][..],
+            ),
+            (jac.steps(), &["Exp", "Tanh"][..]),
+        ] {
+            let certificate = steps
+                .iter()
+                .find_map(|step| match step {
+                    cedar_checking::RecordedStep::Operation(op) => op.certificate.as_ref(),
+                    _ => None,
+                })
+                .unwrap();
+            for cite in &certificate.cites {
+                assert!(cedar_checking::theorems::is_known_theorem(&cite.0));
+            }
+            for rule in rules {
+                let name = format!("Cedar.Rules.derivative{rule}");
+                assert_eq!(
+                    certificate.cites.iter().filter(|t| t.0 == name).count(),
+                    1,
+                    "{name}"
+                );
+            }
+        }
         Ok(())
     });
 }

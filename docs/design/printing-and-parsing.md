@@ -111,7 +111,18 @@ from. The lexer reads every non-ASCII character only through that table.
   after a root (`√x²`), and two values in a row raise with what to write.
   `hold=True` holds every number and name; generic canonical forms (sorting,
   flattening) still apply, so `y + x` held prints `x + y`.
+- **Derivatives of undefined functions (2026-12-17, proposed):** a call of
+  the head `derivative_of(f, i)` prints `f′(t)` (`″`, `‴`, `⁗`, then
+  repeated `′`) when the call has one argument and every derivative is
+  along it, and `∂₁f(x, y)` otherwise (outermost derivative first:
+  `∂₂∂₁f(x, y)`); LaTeX `f'(t)`, `f^{(4)}(t)`, `\partial_{1} f(x, y)`; the
+  code form `derivative_of(f, 1)(t)`; the head alone keeps its call form
+  `derivative_of(f, 1)`. Parsing reads `f′(t)` as the derivative of an
+  existing `f` when no symbol is named `f′` (a declared name wins, and with
+  several primes the longest existing name), and `∂ᵢ` before an existing
+  function's name; `∂` without a subscript raises.
 - **Not round-tripping (known):** holds (transparent in the one-line form),
   fresh symbols (`_1`), names that are not identifiers or that equal a
-  registered function's name, application of a non-symbol head, lambdas,
+  registered function's name, application of a non-symbol head other than
+  a derivative of a function, lambdas,
   and left scripts with characters that have no super- or subscript form.

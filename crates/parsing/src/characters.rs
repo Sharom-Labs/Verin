@@ -48,9 +48,14 @@ pub enum Operator {
     Or,
     Not,
     Implies,
+    /// `↦`, between a lambda's slots and its body.
+    MapsTo,
     SquareRoot,
     CubeRoot,
     FourthRoot,
+    /// `∂₁f`: the derivative of a function along an argument (by position,
+    /// counted from 1, in the subscript).
+    Partial,
 }
 
 /// Sorted by character (a test checks this), for binary search.
@@ -980,10 +985,22 @@ pub const CHARACTERS: &[Character] = &[
         meaning: Meaning::Name("I"),
     },
     Character {
+        character: '↦',
+        name: "rightwards arrow from bar",
+        latex: "\\mapsto",
+        meaning: Meaning::Operator(Operator::MapsTo),
+    },
+    Character {
         character: '⇒',
         name: "rightwards double arrow",
         latex: "\\Rightarrow",
         meaning: Meaning::Operator(Operator::Implies),
+    },
+    Character {
+        character: '∂',
+        name: "partial differential",
+        latex: "\\partial",
+        meaning: Meaning::Operator(Operator::Partial),
     },
     Character {
         character: '∈',

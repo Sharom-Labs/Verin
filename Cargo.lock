@@ -108,6 +108,7 @@ dependencies = [
  "cedar",
  "cedar-checking",
  "cedar-kernel",
+ "cedar-sets",
  "cedar-test-support",
 ]
 

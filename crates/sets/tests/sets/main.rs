@@ -3,5 +3,6 @@
 mod support;
 
 mod domain;
+mod functions;
 mod interval;
 mod standard;

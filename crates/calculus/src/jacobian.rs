@@ -9,14 +9,14 @@
 use cedar_kernel::{Ctx, Error, ErrorKind, Expr, Value};
 
 use crate::derivative::dependence::VARIABLES_PER_MASK;
-use crate::derivative::{Definedness, Differentiator, guard, strip, symbol_argument};
+use crate::derivative::{Definedness, Differentiator, guard, strip, variable_argument};
 use crate::matrices::{self, Dense};
 
 pub(crate) fn jacobian_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     let [Value::Expr(matrix), Value::List(variables)] = arguments else {
         return Err(crate::invalid(
             "matrix",
-            "jacobian takes a column or row vector and a list of symbols",
+            "jacobian takes a column or row vector and a list of variables",
         ));
     };
     let mut symbols = Vec::with_capacity(variables.len());
@@ -24,21 +24,26 @@ pub(crate) fn jacobian_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<V
         let Value::Expr(variable) = variable else {
             return Err(crate::invalid(
                 "variables",
-                "jacobian takes a list of symbols",
+                "jacobian takes a list of variables: symbols or calls such as q(t)",
             ));
         };
-        symbols.push(symbol_argument(ctx, "jacobian", *variable, "variables")?);
+        symbols.push(variable_argument(ctx, "jacobian", *variable, "variables")?);
     }
-    let result = jacobian(ctx, *matrix, &symbols)?;
+    let (result, cites) = jacobian(ctx, *matrix, &symbols)?;
     if ctx.recording() {
-        crate::certificates::record_jacobian(ctx, arguments, *matrix, &symbols, result)?;
+        crate::certificates::record_jacobian(ctx, arguments, *matrix, &symbols, result, cites)?;
     }
     Ok(Value::Expr(result))
 }
 
 /// The `m × n` matrix of `∂f_i/∂x_j` for a vector `f` of `m` entries (a
 /// column or a row) and `n` variables.
-pub(crate) fn jacobian(ctx: &Ctx<'_>, matrix: Expr, variables: &[Expr]) -> Result<Expr, Error> {
+pub(crate) fn jacobian(
+    ctx: &Ctx<'_>,
+    matrix: Expr,
+    variables: &[Expr],
+) -> Result<(Expr, Vec<cedar_kernel::RuleTheorem>), Error> {
+    let mut cites = ctx.recording().then(Vec::new);
     let mut definedness = Definedness::default();
     let value = ctx.force(strip(ctx, &mut definedness, matrix)?)?;
     let Some(vector) = matrices::read(ctx, value)? else {
@@ -60,6 +65,7 @@ pub(crate) fn jacobian(ctx: &Ctx<'_>, matrix: Expr, variables: &[Expr]) -> Resul
     let mut entries = vec![Option::<Expr>::None; functions.len() * variables.len()];
     for (chunk, group) in variables.chunks(VARIABLES_PER_MASK).enumerate() {
         let mut differentiator = Differentiator::new(ctx, group.to_vec())?;
+        differentiator.cites = cites;
         differentiator.definedness = std::mem::take(&mut definedness);
         for index in 0..group.len() {
             let column = chunk * VARIABLES_PER_MASK + index;
@@ -69,6 +75,7 @@ pub(crate) fn jacobian(ctx: &Ctx<'_>, matrix: Expr, variables: &[Expr]) -> Resul
             }
         }
         definedness = differentiator.definedness;
+        cites = differentiator.cites;
     }
     let dense = Dense {
         rows: functions.len(),
@@ -76,5 +83,8 @@ pub(crate) fn jacobian(ctx: &Ctx<'_>, matrix: Expr, variables: &[Expr]) -> Resul
         entries: entries.into_iter().flatten().collect(),
     };
     let guards = definedness.guards_for(ctx, &dense.entries)?;
-    guard(ctx, matrices::build(ctx, &dense)?, &guards)
+    Ok((
+        guard(ctx, matrices::build(ctx, &dense)?, &guards)?,
+        cites.unwrap_or_default(),
+    ))
 }

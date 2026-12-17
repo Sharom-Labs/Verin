@@ -70,3 +70,23 @@ pub fn jacobian(ctx: &Ctx<'_>, m: Expr, variables: &[&str]) -> Result<Expr, Erro
     let variables: Vec<Expr> = variables.iter().map(|v| parse(ctx, v)).collect();
     ctx.force(ctx.jacobian(m, &variables, JacobianOptions::default())?)
 }
+
+/// Declares the undefined function `name` (`Function(name)` in Python): a
+/// symbol in `Functions(codomain, arity)`, with `tuple()` for any arity.
+pub fn function(ctx: &Ctx<'_>, name: &str, arity: Option<i64>, codomain: &str) -> Expr {
+    let codomain = parse(ctx, codomain);
+    let arity = match arity {
+        Some(n) => ctx.integer(Integer::from_i64(n)).unwrap(),
+        None => ctx.construct_builtin(BuiltinFunction::Tuple, &[]).unwrap(),
+    };
+    let space = ctx.registry().function("Functions").unwrap();
+    let domain = ctx.construct(space, &[codomain, arity]).unwrap();
+    ctx.symbol(
+        name,
+        SymbolOptions {
+            domain: Some(domain),
+            ..SymbolOptions::default()
+        },
+    )
+    .unwrap()
+}

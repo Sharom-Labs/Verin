@@ -240,7 +240,10 @@ fn check_claims(
     statement: impl FnOnce() -> Result<Expr, Error>,
 ) -> Result<EvidenceLevel, Error> {
     for claim in claims {
-        if !matches!(ctx.view(claim.variable)?, NodeView::Symbol(_)) {
+        if !matches!(
+            ctx.view(claim.variable)?,
+            NodeView::Symbol(_) | NodeView::Apply { .. }
+        ) {
             return Ok(EvidenceLevel::Unsupported);
         }
     }
@@ -258,10 +261,10 @@ fn check_claims(
     finish(ctx, outcome, roots, statement, "a derivative")
 }
 
+/// A symbol, or a call taken as an independent variable: its jet is seeded
+/// at its own value, and every other part depends on it only through it.
 fn at_point(evaluator: &mut Evaluator<'_, '_>, claim: &Claim) -> Result<Verdict, Error> {
-    let NodeView::Symbol(variable) = evaluator.ctx.view(claim.variable)? else {
-        return Ok(Verdict::Skip);
-    };
+    let variable = claim.variable;
     let real = evaluator
         .ctx
         .facts(claim.variable)?

@@ -1,0 +1,313 @@
+//! The coefficient rings the Gröbner basis code runs over: the rationals
+//! (a field), integers modulo a prime (a field), and the integers used
+//! fraction-free for bases over the rationals.
+
+use cedar_arithmetic::{Integer, Rational};
+use cedar_execution::Run;
+use cedar_number_theory::Modulus;
+
+use crate::PolynomialError;
+
+/// What the algorithms need from coefficients.
+///
+/// A reduction step replaces `p` by `s p - t m g` with `s lc(p) = t lc(g)`
+/// ([`elimination`](Coefficients::elimination)); over a field `s` is one,
+/// fraction-free over the integers it is `lc(g) / gcd`.
+pub(crate) trait Coefficients {
+    type Value: Clone + PartialEq + std::fmt::Debug;
+
+    /// Whether the ring is a field, so cofactors can be tracked exactly.
+    const FIELD: bool;
+
+    fn run(&self) -> &Run;
+
+    fn is_zero(&self, value: &Self::Value) -> bool;
+
+    fn one(&self) -> Self::Value;
+
+    /// `(s, t)` with `s * a = t * b` (`s = None` for one), `b` nonzero.
+    fn elimination(
+        &self,
+        a: &Self::Value,
+        b: &Self::Value,
+    ) -> Result<(Option<Self::Value>, Self::Value), PolynomialError>;
+
+    /// `s * x` (`s = None` for one).
+    fn scale(
+        &self,
+        s: Option<&Self::Value>,
+        x: &Self::Value,
+    ) -> Result<Self::Value, PolynomialError>;
+
+    /// `-t * y`.
+    fn negated_product(
+        &self,
+        t: &Self::Value,
+        y: &Self::Value,
+    ) -> Result<Self::Value, PolynomialError>;
+
+    /// `s * x - t * y`.
+    fn scaled_difference(
+        &self,
+        s: Option<&Self::Value>,
+        x: &Self::Value,
+        t: &Self::Value,
+        y: &Self::Value,
+    ) -> Result<Self::Value, PolynomialError>;
+
+    /// The factor that normalizes a polynomial with these coefficients
+    /// (leading first): the inverse of the leading coefficient over a
+    /// field; over the integers `None`, see [`divisor`](Self::divisor).
+    fn normalizer(
+        &self,
+        coefficients: &[Self::Value],
+    ) -> Result<Option<Self::Value>, PolynomialError>;
+
+    /// Over the integers, the signed content to divide by (leading
+    /// coefficient made positive); `None` when it is one.
+    fn divisor(&self, coefficients: &[Self::Value])
+    -> Result<Option<Self::Value>, PolynomialError>;
+
+    /// `x / d` for a `d` dividing `x` exactly.
+    fn divide_exact(
+        &self,
+        x: &Self::Value,
+        d: &Self::Value,
+    ) -> Result<Self::Value, PolynomialError>;
+}
+
+/// The rationals.
+pub(crate) struct Rationals<'r> {
+    pub run: &'r Run,
+}
+
+impl Coefficients for Rationals<'_> {
+    type Value = Rational;
+    const FIELD: bool = true;
+
+    fn run(&self) -> &Run {
+        self.run
+    }
+
+    fn is_zero(&self, value: &Rational) -> bool {
+        value.is_zero()
+    }
+
+    fn one(&self) -> Rational {
+        Rational::ONE
+    }
+
+    fn elimination(
+        &self,
+        a: &Rational,
+        b: &Rational,
+    ) -> Result<(Option<Rational>, Rational), PolynomialError> {
+        Ok((None, a.divide(b, self.run)?))
+    }
+
+    fn scale(&self, s: Option<&Rational>, x: &Rational) -> Result<Rational, PolynomialError> {
+        Ok(match s {
+            None => x.clone(),
+            Some(s) => s.multiply(x, self.run)?,
+        })
+    }
+
+    fn negated_product(&self, t: &Rational, y: &Rational) -> Result<Rational, PolynomialError> {
+        Ok(t.multiply(y, self.run)?.negate())
+    }
+
+    fn scaled_difference(
+        &self,
+        s: Option<&Rational>,
+        x: &Rational,
+        t: &Rational,
+        y: &Rational,
+    ) -> Result<Rational, PolynomialError> {
+        let left = self.scale(s, x)?;
+        Ok(left.subtract(&t.multiply(y, self.run)?, self.run)?)
+    }
+
+    fn normalizer(&self, coefficients: &[Rational]) -> Result<Option<Rational>, PolynomialError> {
+        match coefficients.first() {
+            Some(leading) if *leading != Rational::ONE => Ok(Some(leading.reciprocal()?)),
+            _ => Ok(None),
+        }
+    }
+
+    fn divisor(&self, _: &[Rational]) -> Result<Option<Rational>, PolynomialError> {
+        Ok(None)
+    }
+
+    fn divide_exact(&self, x: &Rational, d: &Rational) -> Result<Rational, PolynomialError> {
+        Ok(x.divide(d, self.run)?)
+    }
+}
+
+/// The integers modulo a prime, residues in `0..p`.
+pub(crate) struct Residues<'r> {
+    pub modulus: Modulus,
+    pub run: &'r Run,
+}
+
+impl Coefficients for Residues<'_> {
+    type Value = u64;
+    const FIELD: bool = true;
+
+    fn run(&self) -> &Run {
+        self.run
+    }
+
+    fn is_zero(&self, value: &u64) -> bool {
+        *value == 0
+    }
+
+    fn one(&self) -> u64 {
+        1
+    }
+
+    fn elimination(&self, a: &u64, b: &u64) -> Result<(Option<u64>, u64), PolynomialError> {
+        let inverse = self
+            .modulus
+            .inverse(*b)
+            .ok_or(PolynomialError::NotInvertible)?;
+        Ok((None, self.modulus.multiply(*a, inverse)))
+    }
+
+    fn scale(&self, s: Option<&u64>, x: &u64) -> Result<u64, PolynomialError> {
+        Ok(match s {
+            None => *x,
+            Some(s) => self.modulus.multiply(*s, *x),
+        })
+    }
+
+    fn negated_product(&self, t: &u64, y: &u64) -> Result<u64, PolynomialError> {
+        Ok(self.modulus.negate(self.modulus.multiply(*t, *y)))
+    }
+
+    fn scaled_difference(
+        &self,
+        s: Option<&u64>,
+        x: &u64,
+        t: &u64,
+        y: &u64,
+    ) -> Result<u64, PolynomialError> {
+        let left = self.scale(s, x)?;
+        Ok(self.modulus.subtract(left, self.modulus.multiply(*t, *y)))
+    }
+
+    fn normalizer(&self, coefficients: &[u64]) -> Result<Option<u64>, PolynomialError> {
+        match coefficients.first() {
+            Some(&leading) if leading != 1 => Ok(Some(
+                self.modulus
+                    .inverse(leading)
+                    .ok_or(PolynomialError::NotInvertible)?,
+            )),
+            _ => Ok(None),
+        }
+    }
+
+    fn divisor(&self, _: &[u64]) -> Result<Option<u64>, PolynomialError> {
+        Ok(None)
+    }
+
+    fn divide_exact(&self, x: &u64, d: &u64) -> Result<u64, PolynomialError> {
+        let inverse = self
+            .modulus
+            .inverse(*d)
+            .ok_or(PolynomialError::NotInvertible)?;
+        Ok(self.modulus.multiply(*x, inverse))
+    }
+}
+
+/// The integers, used fraction-free: a basis over the rationals with each
+/// element scaled to a primitive integer polynomial with a positive
+/// leading coefficient.
+pub(crate) struct Integers<'r> {
+    pub run: &'r Run,
+}
+
+impl Coefficients for Integers<'_> {
+    type Value = Integer;
+    const FIELD: bool = false;
+
+    fn run(&self) -> &Run {
+        self.run
+    }
+
+    fn is_zero(&self, value: &Integer) -> bool {
+        value.is_zero()
+    }
+
+    fn one(&self) -> Integer {
+        Integer::ONE
+    }
+
+    fn elimination(
+        &self,
+        a: &Integer,
+        b: &Integer,
+    ) -> Result<(Option<Integer>, Integer), PolynomialError> {
+        let common = a.gcd(b, self.run)?;
+        let s = self.divide_exact(b, &common)?;
+        let t = self.divide_exact(a, &common)?;
+        if s == Integer::ONE {
+            return Ok((None, t));
+        }
+        if s == Integer::from_i64(-1) {
+            // Keep `s` positive: `-p + t m g` is `p - (-t) m g` negated, and
+            // a reduction is free to negate.
+            return Ok((None, t.negate()));
+        }
+        Ok((Some(s), t))
+    }
+
+    fn scale(&self, s: Option<&Integer>, x: &Integer) -> Result<Integer, PolynomialError> {
+        Ok(match s {
+            None => x.clone(),
+            Some(s) => s.multiply(x, self.run)?,
+        })
+    }
+
+    fn negated_product(&self, t: &Integer, y: &Integer) -> Result<Integer, PolynomialError> {
+        Ok(t.multiply(y, self.run)?.negate())
+    }
+
+    fn scaled_difference(
+        &self,
+        s: Option<&Integer>,
+        x: &Integer,
+        t: &Integer,
+        y: &Integer,
+    ) -> Result<Integer, PolynomialError> {
+        let left = self.scale(s, x)?;
+        Ok(left.subtract(&t.multiply(y, self.run)?))
+    }
+
+    fn normalizer(&self, _: &[Integer]) -> Result<Option<Integer>, PolynomialError> {
+        Ok(None)
+    }
+
+    fn divisor(&self, coefficients: &[Integer]) -> Result<Option<Integer>, PolynomialError> {
+        let Some(leading) = coefficients.first() else {
+            return Ok(None);
+        };
+        let mut content = leading.abs();
+        let mut index = 1;
+        while index < coefficients.len() && content != Integer::ONE {
+            content = content.gcd(&coefficients[index], self.run)?;
+            index += 1;
+        }
+        if leading.is_negative() {
+            content = content.negate();
+        }
+        if content == Integer::ONE {
+            return Ok(None);
+        }
+        Ok(Some(content))
+    }
+
+    fn divide_exact(&self, x: &Integer, d: &Integer) -> Result<Integer, PolynomialError> {
+        let (quotient, _) = x.divide_floor(d, self.run)?;
+        Ok(quotient)
+    }
+}

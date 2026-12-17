@@ -128,11 +128,13 @@ cost follows the number of distinct nodes, never the size written out.
 
 - **`free_symbols()`**: the symbols an expression depends on, once each, in
   canonical order. It includes the head of an undefined function's call (`q`
-  in `q(t)`), guard conditions, lambda bodies, and rule contents. `for_all`
+  in `q(t)`, and in `q′(t)`), guard conditions, lambda bodies, and rule
+  contents. `for_all`
   and `exists` bind their symbols, and pending values are forced.
 - **`operation_count(unique=False)`**: a sum of `n` terms or a product of
   `n` factors counts `n - 1`, and every other call (powers included) and
-  every application of an undefined function counts 1. Containers (`tuple`,
+  every application of an undefined function counts 1 (a derivative head
+  `derivative_of(q, i)` is a call too, so `q′(t)` counts 2 and `q″(t)` 3). Containers (`tuple`,
   `matrix`), `hold`, placeholders, and leaves count 0. A guarded value counts
   only its value, and a lambda counts its body. So `x - y` is 2 (`x + (-1)·y`)
   and `x/y` is 2 (`x·y⁻¹`): Cedar counts its own canonical form, not printed
@@ -140,7 +142,10 @@ cost follows the number of distinct nodes, never the size written out.
   a part used twice counts twice, exactly, as an `Integer` beyond 64 bits.
   `unique=True` counts each distinct node once.
 - **`substitute(replacements)`**: replaces symbols, or calls of undefined
-  functions (`q(t)`), by values, all at once (`{x: y, y: x}` swaps). The
+  functions (`q(t)`) and of their derivatives (`q′(t)`), by values, all at
+  once (`{x: y, y: x}` swaps). A call is replaced whole: `q(t)` is not part
+  of `q′(t)`, so `{q(t): x}` leaves `q′(t)` as it is (substitute
+  `{q′(t): u(t), q(t): x}` together to replace both). The
   result is rebuilt through construction, so it simplifies, and it can raise
   `Undefined` (`1/x` at `x = 0`). Any other key raises `InvalidArgument`
   pointing to `substitute_exact`. Symbols bound by `for_all`/`exists` are not

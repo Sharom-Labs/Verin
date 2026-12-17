@@ -12,6 +12,7 @@
 //! dropping terms that do not mention the variable is added (see
 //! [`definedness`]).
 
+mod applied;
 mod complex_parts;
 mod definedness;
 pub(crate) mod dependence;
@@ -39,6 +40,8 @@ pub(crate) struct Differentiator<'c, 'w> {
     memo: HandleMap<Expr, Expr>,
     /// The named elementary functions met so far.
     named_functions: NamedFunctions,
+    /// Only operation recording collects a deduplicated list of rule references.
+    pub(crate) cites: Option<Vec<cedar_kernel::RuleTheorem>>,
     zero: Expr,
     one: Expr,
 }
@@ -47,14 +50,22 @@ impl<'c, 'w> Differentiator<'c, 'w> {
     pub(crate) fn new(ctx: &'c Ctx<'w>, variables: Vec<Expr>) -> Result<Self, Error> {
         Ok(Differentiator {
             ctx,
-            dependence: Dependence::new(variables),
+            dependence: Dependence::new(ctx, variables)?,
             definedness: Definedness::default(),
             variable: 0,
             memo: HandleMap::default(),
             named_functions: NamedFunctions::default(),
+            cites: ctx.recording().then(Vec::new),
             zero: ctx.integer(Integer::ZERO)?,
             one: ctx.integer(Integer::ONE)?,
         })
+    }
+
+    #[inline]
+    fn cite(&mut self, name: &'static str) {
+        if let Some(cites) = &mut self.cites {
+            crate::certificates::cite(cites, name);
+        }
     }
 
     /// The derivative of `e` (no guards on top) with respect to variable
@@ -65,6 +76,7 @@ impl<'c, 'w> Differentiator<'c, 'w> {
             self.variable = index;
         }
         if !self.mentions(e)? {
+            self.cite("Cedar.Rules.derivativeConstant");
             self.definedness.add_term(self.ctx, e)?;
             return Ok(self.zero);
         }
@@ -83,7 +95,16 @@ impl<'c, 'w> Differentiator<'c, 'w> {
         self.ctx.check()?;
         let result = match self.ctx.view(e)? {
             // The only symbol that mentions the variable is the variable.
-            NodeView::Symbol(_) => self.one,
+            NodeView::Symbol(_) => {
+                self.cite("Cedar.Rules.derivativeVariable");
+                self.one
+            }
+            // A call variable such as `q(t)`, an independent variable.
+            NodeView::Apply { .. } if e == self.dependence.variable(self.variable) => {
+                self.cite("Cedar.Rules.derivativeVariable");
+                self.one
+            }
+            NodeView::Apply { head, arguments } => self.application(e, head, arguments)?,
             NodeView::Call {
                 function,
                 arguments,
@@ -120,9 +141,11 @@ impl<'c, 'w> Differentiator<'c, 'w> {
     ) -> Result<Expr, Error> {
         let is = |builtin: BuiltinFunction| function == builtin.id();
         if is(BuiltinFunction::Add) {
+            self.cite("Cedar.Rules.derivativeSum");
             return self.sum(arguments);
         }
         if is(BuiltinFunction::Multiply) {
+            self.cite("Cedar.Rules.derivativeProduct");
             return self.product(arguments);
         }
         if is(BuiltinFunction::Power) {
@@ -225,21 +248,38 @@ fn no_rule(ctx: &Ctx<'_>, e: Expr) -> Error {
     )
 }
 
-/// The symbol argument at `index`, or an error naming `parameter`.
-pub(crate) fn symbol_argument(
+/// A variable to differentiate with respect to: a symbol, or a call of an
+/// undefined function (`q(t)`, `q′(t)`), taken as an independent variable.
+/// A declared function itself (`q`) is not one.
+pub(crate) fn variable_argument(
     ctx: &Ctx<'_>,
     operation: &str,
     e: Expr,
     parameter: &str,
 ) -> Result<Expr, Error> {
-    match ctx.view(e)? {
-        NodeView::Symbol(_) => Ok(e),
-        _ => Err(Error::new(
+    let invalid = |message: String| {
+        Error::new(
             ErrorKind::InvalidArgument {
                 parameter: parameter.into(),
             },
-            format!("{operation} differentiates with respect to symbols, such as Symbol(\"x\")"),
-        )),
+            message,
+        )
+    };
+    match ctx.view(e)? {
+        NodeView::Symbol(_) if cedar_sets::derivative_of::is_declared_function(ctx, e)? => {
+            Err(invalid(format!(
+                "{operation} differentiates with respect to values, and this is a function; differentiate with respect to a call of it, such as q(t)"
+            )))
+        }
+        NodeView::Symbol(_) => Ok(e),
+        NodeView::Apply { head, .. }
+            if cedar_sets::derivative_of::is_differentiable_head(ctx, head)? =>
+        {
+            Ok(e)
+        }
+        _ => Err(invalid(format!(
+            "{operation} differentiates with respect to symbols, such as Symbol(\"x\"), or calls of undefined functions, such as q(t)"
+        ))),
     }
 }
 
@@ -253,15 +293,15 @@ pub(crate) fn derivative_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result
     else {
         return Err(crate::invalid(
             "expression",
-            "derivative takes an expression, a symbol, and an order",
+            "derivative takes an expression, a variable, and an order",
         ));
     };
-    let variable = symbol_argument(ctx, "derivative", *variable, "variable")?;
+    let variable = variable_argument(ctx, "derivative", *variable, "variable")?;
     let order = order
         .to_i64()
         .filter(|order| (0..=u32::MAX as i64).contains(order))
         .ok_or_else(|| crate::invalid("order", "the order must be a nonnegative integer"))?;
-    let result = derivative(ctx, *expression, variable, order as u32)?;
+    let (result, cites) = derivative(ctx, *expression, variable, order as u32)?;
     if ctx.recording() {
         crate::certificates::record_derivative(
             ctx,
@@ -270,6 +310,7 @@ pub(crate) fn derivative_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result
             variable,
             order,
             result,
+            cites,
         )?;
     }
     Ok(Value::Expr(result))
@@ -283,9 +324,9 @@ pub(crate) fn derivative(
     expression: Expr,
     variable: Expr,
     order: u32,
-) -> Result<Expr, Error> {
+) -> Result<(Expr, Vec<cedar_kernel::RuleTheorem>), Error> {
     if order == 0 {
-        return Ok(expression);
+        return Ok((expression, Vec::new()));
     }
     let mut differentiator = Differentiator::new(ctx, vec![variable])?;
     let value = strip(ctx, &mut differentiator.definedness, expression)?;
@@ -295,11 +336,17 @@ pub(crate) fn derivative(
             *entry = differentiator.repeated(*entry, 0, order)?;
         }
         let guards = differentiator.definedness.guards_for(ctx, &dense.entries)?;
-        return guard(ctx, crate::matrices::build(ctx, &dense)?, &guards);
+        return Ok((
+            guard(ctx, crate::matrices::build(ctx, &dense)?, &guards)?,
+            differentiator.cites.unwrap_or_default(),
+        ));
     }
     let result = differentiator.repeated(value, 0, order)?;
     let guards = differentiator.definedness.guards_for(ctx, &[result])?;
-    guard(ctx, result, &guards)
+    Ok((
+        guard(ctx, result, &guards)?,
+        differentiator.cites.unwrap_or_default(),
+    ))
 }
 
 impl Differentiator<'_, '_> {

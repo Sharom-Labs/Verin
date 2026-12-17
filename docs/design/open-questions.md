@@ -369,9 +369,7 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   sign adds no guard (the exact condition `b ≠ 0 ∨ Re(w) > 0 ∨ w = 0` is unwieldy) — accept,
   or guard `b ≠ 0` (too strict)? (3) `derivative` of a matrix differentiates entries — keep?
   (4) Derivatives with respect to symbols with `Integers` domains are formal (allowed) —
-  or raise? (5) The design for unapplied functions (`Function("q1")(t)`, `q1′(t)` as an
-  `Apply` head, differentiating with respect to calls) needs approval before the
-  `_wrt_functions` workloads and PyDy items can be translated.
+  or raise? (5) Undefined functions: built 2026-12-17; their proposals are listed below.
 - **Benchmark data by pointer (2026-12-17):** workloads may name a data file of a
   non-redistributable source (`program.data`, a path inside a sympy_benchmarks checkout
   named by `CEDAR_SYMPY_BENCHMARKS`); without the checkout they are skipped with a note.
@@ -400,8 +398,8 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
     exact round trip unless `-(a - b)` distributes in construction.
   - Should `operation_count` follow Cedar's form (today: `x - y` is 2) or the printed operators
     like SymPy?
-  - Python has no way yet to build a call of an undefined function (`q(t)`): `Function("q")(t)`
-    per the printing design?
+  - ~~Python has no way yet to build a call of an undefined function~~: `Function("q")(t)`
+    built 2026-12-17 (below).
 - **Benchmarks still blocked (2026-12-17):** `KalmanFilterMatrixEquationCSE` needs matrix
   symbols and unevaluated matrix expressions (`MatAdd`, `MatMul`, `Inverse`). `lambdify`
   creation and evaluation need numeric code generation: a compiled or interpreted evaluator
@@ -413,6 +411,52 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   box (like SymPy's `CRootOf` and Mathematica's `Root`). The user will review the specifics
   (radical preference by degree, root order and indexing, the name, arithmetic representation)
   before they are final; see `docs/design/algebraic-numbers.md` once written.
+
+- **Undefined functions (built 2026-12-17; proposals for review).** `Function("q1")(t)` per
+  the approved syntax; details proposed, with reasons:
+  - **Representation:** a declared function is the symbol `q1` with domain
+    `Functions(codomain, arity)` (a new set in `cedar-sets`; any arity is `tuple()`). Reason: it
+    reuses the symbol table (identity by name and decorations, `NameConflict`, cache keys,
+    saving) with one kernel hook and no new node kind. Consequence: `Symbol("q1")` and
+    `Function("q1")` clash. Names to approve: the set `Functions(codomain, arity)`, the Python
+    helper `Functions(codomain=Complexes, arity=None)`.
+  - **Keywords** `arity=` (any number of arguments by default) and `codomain=` (default
+    `Complexes`), as `Symbol`'s `domain=`; `decorations=` as on `Symbol`.
+  - **Wrong arity raises** `InvalidArgument` (`'q1' takes 1 argument but was given 2`) when an
+    arity is declared. Alternative: allow it (SymPy allows `f(x)` and `f(x, y)` for one
+    `Function('f')`, which is what `arity=None` gives).
+  - **Totality:** a declared function is total on its arguments (Lean's `f : ℂ → ℂ`), so
+    `q1(t) - q1(t)` is `0` with no guard (new theorem `Cedar.Rules.applicationDomain`). A
+    plain symbol applied as a head (what the parser built for `f(t)` with an unknown `f`
+    before) keeps no facts and does not cancel; should the parser instead raise for an
+    unknown call, as the approved parsing design says ("an unknown call raises")? Today an
+    existing plain symbol called is still applied.
+  - **Derivative head** `derivative_of(f, i)`, `i` counted from 1 (as in `∂₁f`; Mathematica
+    uses `Derivative[1, 0][f]`, a multi-index, which we could adopt instead). Nested partials
+    are kept with inner positions not exceeding outer ones (mixed partials commute: smooth
+    undefined functions). `derivative_of` is a Python free function (the code form
+    `derivative_of(q1, 1)(t)`), justified as mathematical notation for a `Function` value;
+    alternative: a method `q1.derivative_of(1)` or `q1.partial(1)`.
+  - **Facts of derivatives:** `∂ᵢf` has codomain `Reals` if `f`'s values are real, else
+    `Complexes`; sign facts are not inherited.
+  - **Printing:** `q1′(t)`, `q1″(t)`, `q1‴(t)`, `q1⁗(t)`, then repeated `′`; `∂₁f(x, y)` for
+    several arguments, outermost derivative first (`∂₂∂₁f`); LaTeX `q_1'(t)`-style primes up to
+    three then `^{(n)}`, and `\partial_{1} f`. The head alone prints `derivative_of(f, 1)`
+    (not `f′`). Parsing reads `f′(t)` as a derivative only when no symbol `f′` exists (primes
+    are also a name decoration, approved as "a name, not a derivative"): a declared `f′` wins,
+    an ambiguity to confirm. `∂` joins the character table.
+  - **Derivative with respect to a call:** any call of a declared function or of its
+    derivatives may be a variable (SymPy allows `diff(L, q1(t).diff(t))`), meaning "replace
+    by a fresh symbol, differentiate, put back"; other calls of the same function and its
+    derivatives are independent of it.
+  - **Substitution:** `substitute` accepts calls of derivatives as keys and replaces calls
+    whole, so `{q(t): x}` leaves `q′(t)` (SymPy gives `Subs(...)` objects there).
+  - **`free_symbols`** keeps including the head (`q` for `q(t)` and `q′(t)`), as recorded in
+    rewriting; **`operation_count`** counts a derivative head as one call (`q′(t)` is 2).
+  - **Python:** `FunctionCall.function` and `.arguments` are properties (approved names) on
+    `FunctionCall` only; `Function.__call__` builds calls for any function value (`sin` too).
+  - **Checker:** undefined functions sampled as random polynomials (degree 3 for up to two
+    arguments, 2 for three or four, 1 beyond), fixed per check.
 - **Undefined functions (approved 2026-12-17, subject to review of the new parts):** the user
   approved `Function("q1")` / `q1(t)` building a `FunctionCall` (as in expressions-and-types).
   Still to review: per-workspace declaration, `arity=`, `codomain=`, `derivative_of(f, i)` and
@@ -447,11 +491,17 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
      `IntegerPolynomial::{isolate_real_roots, isolate_roots, refine_real_root,
      refine_complex_root, real_root_count, complex_root_count, sign_at}`, `compare_roots`,
      `RealInterval`, `ComplexBox`, `RootIsolation`, `RootLocation`, `PolynomialError::Undecided`.
-  6. *Not done:* Newton refinement (bisection makes 64-bit complex enclosures slow), the exact
-     tie test for irrational equal real parts (raises `PrecisionNotReached` today),
-     `cedar_proved` certificates, Lean lemmas (Mathlib has `RuleOfSigns` and `Sturm.Sequence`),
-     comparisons through `ctx.decide`, parsing roots, eigenvalues (out of this stage).
-
+  6. *Built since (2026-12-17, second round):* Newton refinement checked by one count; the
+     exact tie test for irrational equal real parts (pair-sum resultants
+     `Res_x(p(x), p(y − x))`); `cedar_proved` `root_isolation` certificates (payload
+     `[p, selection, values, order, factor...]`, selection `-1` all / `-2` real / `n` index);
+     Lean lemmas `signChangeRoot`, `descartesAtMostOne`, `isolatedRoot`, `sturmCommonRoot`,
+     `sturmChainStart` (module `Cedar.Rules.RootIsolation`) and must-fail
+     `signChangeNotIsolating`; parsing of slots `#n` and lambdas `(#1 ↦ body)` (new
+     character `↦`, token names `Slot`, `MapsTo`).
+  7. *Not done:* certificates for ties between different conjugate pairs (inconclusive today);
+     `minimal_polynomial`/`to_root`; comparisons through `ctx.decide`; a short display form;
+     eigenvalues (out of this stage).
 ## C API (2026-12-17)
 
 Built in `crates/c`, described in [the C API](c-api.md). Everything below needs
@@ -524,3 +574,36 @@ approval.
 - **Not built:** workspace restart, stepping lazy computations, settings beyond
   limits, `.resume` after a limit, reading expression structure, decorations,
   `.assume`, steps and certificates, saving and loading, cache status.
+- **C context (approved 2026-12-17):** an explicit `cedar_context` closed with
+  `cedar_context_free` (settings, cancellation, last error). The other C conventions in
+  `c-api.md` still need review.
+- **Branch cuts (decided 2026-12-17):** guards on formulas valid only off a cut, for
+  `derivative` and `integrate` (see integration.md). Supersedes derivative open question 2.
+- **Gröbner bases (proposed, 2026-12-17; see [Gröbner bases](groebner-bases.md)):** names to
+  approve: `groebner_basis(polynomials, variables, order=, modulus=)` (SymPy's `groebner`;
+  Mathematica's `GroebnerBasis`; the full name says what it returns), the method
+  `e.reduce(polynomials, variables, order=, modulus=)` returning only the remainder (SymPy's
+  `reduced` and `GroebnerBasis.reduce` return `(quotients, remainder)`, Mathematica's
+  `PolynomialReduce` both: should Cedar return both, or add `quotients=` later?), the method
+  `e.is_in_ideal(polynomials, variables, modulus=)` (SymPy: `GroebnerBasis.contains`), the
+  function `is_zero_dimensional(polynomials, variables, modulus=)` (SymPy's name); order names
+  `"lexicographic"`, `"graded_lexicographic"`, `"graded_reverse_lexicographic"` (full words, the
+  same `order=` parameter on every operation that has one), default lexicographic; `modulus=`
+  (as SymPy's `modulus=`; `None` for the rationals). Certificate kinds `groebner_basis`,
+  `polynomial_reduction`, `ideal_membership`; checker `buchberger_criterion`; claim kind
+  `zero_dimensional`; Rust `MonomialOrder::GradedLexicographic`, `GroebnerCofactors`,
+  `groebner_basis_with_cofactors`, `groebner_basis_modulo`, `reduce_modulo`. Questions:
+  (1) output normalization over the rationals: primitive integer elements with a positive
+  leading coefficient (Mathematica; SymPy over `ZZ`), or monic (the textbook reduced basis;
+  SymPy over `QQ`)? Built: primitive. (2) Modulo `p`: balanced residues (SymPy) or `0..p`
+  (Mathematica)? Built: balanced. (3) `variables` required, with every symbol listed: allow
+  omitting it (all symbols in canonical order) and symbolic coefficients (`QQ(a)[x]`)? (4) Is
+  the whole ring zero-dimensional? Built: no (dimension -1, as SymPy and Singular). (5)
+  Multi-modular acceleration: a reconstructed basis can be checked to be a Gröbner basis
+  containing the inputs, but `⟨G⟩ ⊆ ⟨F⟩` needs cofactors (costly) or a probabilistic
+  argument (Arnold; Idrees–Pfister–Steidel are rigorous only for homogeneous ideals). Accept a
+  probabilistic level for the fast path, or always verify with cofactors? (6) The operation
+  checker for `groebner_basis` (no cofactors) can only reach `Inconclusive`; should the
+  operation record cofactors whenever fast checks are on? (7) F4 next, or FGLM for
+  lexicographic bases of zero-dimensional ideals (grevlex first, then convert)?
+

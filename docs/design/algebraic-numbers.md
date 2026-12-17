@@ -87,7 +87,8 @@ the bounded `N` of a root of unity in a field of degree `deg p`) and fold to
   Akritas) on the polynomial scaled into `(0, 1)` (Cauchy bound), exact
   integer transforms only. Output: exact rational roots or open intervals
   with dyadic endpoints where the polynomial has opposite signs (endpoints
-  that were roots are split away). Refinement: bisection on exact signs.
+  that were roots are split away). Refinement: Newton's method, checked
+  by a sign change (below).
 - **Non-real roots:** the argument principle on rectangles. Along an edge
   `p = R + iI`; the Cauchy index of `R/I` is `V(0) − V(1)` for the Sturm
   sequence of `(I, R)` when `I ≠ 0` at the corners and `gcd(R, I)` has no
@@ -95,21 +96,36 @@ the bounded `N` of a root of unity in a field of degree `deg p`) and fold to
   Degenerate rectangles (a root or a zero of `I` on the boundary) are moved
   by small dyadic offsets. A quadtree search in the upper half-plane (bottom
   edge lowered until all `(n − r)/2` upper roots are inside) gives isolating
-  boxes; conjugates give the lower ones. Refinement bisects the longer side
-  with one count per step.
+  boxes; conjugates give the lower ones. Each split is a bisection with one
+  count (the other half holds the rest). Edge polynomials are computed in
+  Gaussian integers (common denominator cleared), not rationals.
 - **Ties in real part:** refinement separates distinct real parts; equal
   ones never separate, so each round tests the simplest rational `c` in the
   overlap and checks that both roots lie on `Re z = c` (a common zero of
-  `R(s), I(s)` of `p(c + is)` inside each box). Irrational equal real parts
-  are not detected yet: after 128 rounds the search raises
-  `PrecisionNotReached` rather than guess. Exact fallback (to do): the real
-  parts are roots of `Res_x(p(x), p(2y − x))`; equal real parts are the same
-  isolated root of its square-free part.
-- **Speed (to do):** refinement is bisection (one bit per exact count);
-  Newton steps verified by one count (quadratic convergence) are the next
-  step. Today a 64-bit enclosure of a complex root of a cubic costs tens of
-  milliseconds in debug builds; the regular-tier tests that need it are in
-  the slow tier.
+  `R(s), I(s)` of `p(c + is)` inside each box). After eight rounds the exact
+  test decides irrational ties (`roots/ties.rs`): `2 Re α` is a real root
+  of the pair-sum polynomial `S(y) = Res_x(p(x), p(y − x))` (whose roots are
+  all `α_i + α_j`). With `H₁`, `H₂` the square-free pair-sum polynomials of
+  the two roots' polynomials and `G = gcd(H₁, H₂)`, the real parts are equal
+  exactly when both doubled real parts are the same root of `G`: each is
+  located among its `H`'s isolated real roots by refining the root's box
+  until the doubled real range meets one isolating interval, then Sturm
+  counts of `G` decide. Unequal real parts then always separate, so
+  comparisons no longer give up. Cost: the resultant has degree `n²`
+  (`x⁸ + …` with ties at `±√2` takes ~140 ms in debug builds), paid only
+  when a tie survives eight rounds. Alternative: Mathematica-style exact
+  arithmetic on real parts (rejected: needs the algebraic-number arithmetic
+  this is a part of).
+- **Refinement by Newton's method (built):** from the box's center, Newton
+  steps run in scaled Gaussian integers (`Z = 2^k z`, `V = 2^(nk) p(z)`,
+  `S = 2^((n−1)k) p'(z)`, rounded quotient), precision doubling from 24 bits
+  to the target. The result is accepted only after one exact check: a
+  candidate box of the target width around the iterate, inside the
+  isolating box, with winding count 1 (real roots: a sign change). On
+  failure (iterates leave the box, slope zero, no settling), four bisection
+  steps and retry. A 66-bit refinement of a complex root of a cubic takes
+  ~0.16 ms in debug builds (bisection took tens of milliseconds); the
+  slow-tier root tests are back in the regular tier.
 
 ## Enclosures and numeric evaluation (built)
 
@@ -154,25 +170,47 @@ both SymPy and Mathematica expect `Root[...] + Sqrt[2]` to stay as written
 fold eagerly within a degree budget (rejected for now: forms then depend
 on the budget). Not built.
 
-## Certification (built in part)
+## Certification (built)
 
-- Operations record the certificate kind `root_isolation` (payload
-  `[p, roots...]`); the checker `root_counts` (in `cedar-checking`) reads the
-  polynomial again from the input, evaluates every result to a guaranteed
-  box, and requires Sturm's count (real) or the winding count (complex) of
-  the square-free part to find a root in each box, in root order. A box
-  without a root raises `ClaimRefuted`. Level: `numerically_checked`.
-- To reach `cedar_proved`: certify the identity "root k" exactly: all
-  isolating intervals, counts summing to the degree, and the order proofs
-  (disjoint real ranges, or the line test for ties) as payload, each count
-  recomputed by the checker; plus a check that exact results (rationals,
-  radicals) satisfy `p = 0` exactly (radicals need an exact algebraic
-  evaluator).
-- **Lean (to do):** Mathlib now has `Polynomial.RuleOfSigns`
-  (Descartes' bound) and `Polynomial.Sturm.Sequence`; the lemmas to state
-  are (1) an interval where `p` changes sign and Descartes' count (or
-  Sturm's) is 1 holds exactly one root, (2) the Cauchy-index form of the
-  argument principle for rectangles. Not written in this round.
+- **Operation checker `root_counts`** (in `cedar-checking`, independent of
+  any certificate): reads the polynomial again from the input, evaluates
+  every result to a guaranteed box, and requires Sturm's count (real) or
+  the winding count (complex) of the square-free part to find a root in
+  each box, in root order. A box without a root raises `ClaimRefuted`.
+  Level: `numerically_checked`.
+- **Certificate `root_isolation`** (format version 1), payload
+  `[p, selection, tuple(values...), order, factor...]`: the polynomial as
+  `#1 ↦ p(#1)`; which roots (`-1` all, `-2` real, `n ≥ 0` the root at
+  index `n`); the values; the distinct roots in root order as
+  `(factor, index)` pairs; and per factor `tuple(#1 ↦ q(#1), m, box...)`
+  with an isolating box per root of `q` (real: `(lower, upper)`, complex:
+  four rationals). `check_certificate` confirms exactly: `Π qᵐ = p`, each
+  `q` square-free and the `q` pairwise coprime; one root per box (Sturm,
+  an exact rational root, or a winding count of 1 off the real axis);
+  consecutive roots in strict root order from the boxes alone (separated
+  real ranges, or mirror-image conjugate boxes), so all `Σ deg q` roots are
+  present and distinct; each value is its root (a root node of that factor
+  and index, or a value whose guaranteed box lies in the root's box and
+  that `q` sends to exactly zero after `expand`). Level: `cedar_proved`.
+  The producer refines consecutive boxes until their real ranges separate
+  and gives conjugates mirror-image boxes (their intersection).
+- **Not yet proved:** ties of equal real parts between different conjugate
+  pairs (`±ⅈ`, `±2ⅈ`): boxes cannot order them, so the certificate is
+  `inconclusive`. Next: carry the line test (rational ties) and the
+  pair-sum resultant (irrational ties) in the payload.
+- **Lean (built, `lean/Cedar/Rules/RootIsolation.lean`):**
+  `signChangeRoot` (a sign change gives a root inside, by the intermediate
+  value theorem), `descartesAtMostOne` (Mathlib's
+  `roots_countP_pos_le_signVariations` from `RuleOfSigns`: at most one
+  sign variation, at most one positive root), `isolatedRoot` (sign change
+  plus a count bound of one: exactly one root), `sturmCommonRoot` (from
+  `Sturm.Sequence`'s `dvd_of_mem_sturmSeq`: a common root of `p` and `q`
+  zeroes the whole chain, the degenerate case the search refuses), and
+  `sturmChainStart`. Must-fail: `signChangeNotIsolating` (`x³ − x` on
+  `(−2, 2)`: a sign change alone does not isolate). Sturm's counting
+  theorem and the argument principle are not in Mathlib, so counts stay
+  checked by the Rust checker; the certificate does not cite these
+  theorems yet (its counts are not Lean-certified).
 
 ## Operations (proposed names, built)
 
@@ -185,12 +223,17 @@ on the budget). Not built.
 They return rationals, canonical radicals, or root values. SymPy's names
 are `rootof`/`CRootOf`, `Poly.all_roots`, `Poly.real_roots`.
 
-## Printing and parsing
+## Printing and parsing (built)
 
-One-line form `root((#1 ↦ -#1 + #1³ - 1), 0)`; lambdas do not parse yet, so
-roots do not round-trip (proposal: parse `root(x ↦ x^3 - x - 1, 0)` once
-lambdas parse). LaTeX and a short display such as `root₀(x³ − x − 1)` are
-open.
+One-line form `root((#1 ↦ -#1 + #1³ - 1), 0)`, which now parses back: the
+parser reads slots `#1`, `#2`, … and lambdas `(#1 ↦ body)`, `(#1, #2 ↦
+body)`, and the printed multi-slot form `((#1, #2) ↦ body)`; slots must
+be `#1` to `#n` in order (`(#2 ↦ #2)` is not a lambda). Any polynomial
+lambda is accepted and made canonical (`root((#1 ↦ 2·#1³ − 2·#1 − 2), 0)`
+is the plastic number). LaTeX: `\operatorname{root}\left(\left(\#1
+\mapsto -\#1 + \#1^{3} - 1\right), 0\right)` (the generic call and lambda
+forms). Open: a named-variable form (`root(x ↦ x³ − x − 1, 0)`) and a short
+display such as `root₀(x³ − x − 1)`.
 
 ## Eigenvalues (not in this stage)
 

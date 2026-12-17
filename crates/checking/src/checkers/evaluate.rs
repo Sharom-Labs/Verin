@@ -11,6 +11,7 @@ use super::boxes::ComplexBox;
 use super::compare::boxed;
 use super::enclosures::{Enclosures, classify};
 use super::gaussian::{Gaussian, PowerResult};
+use super::undefined::{Term, sample};
 
 /// The value of an expression at a point.
 #[derive(Clone, Debug, PartialEq)]
@@ -46,6 +47,8 @@ pub(crate) struct Evaluator<'c, 'w> {
     needed_boxes: bool,
     enclosures: Enclosures<'c, 'w>,
     memory: HashMap<Expr, Evaluation>,
+    /// The check's seed, from which undefined functions are sampled.
+    pub(crate) seed: u128,
 }
 
 /// The precision comparisons of exact values pass along (unused by them).
@@ -53,11 +56,12 @@ const EXACT_ONLY: u64 = 64;
 
 impl<'c, 'w> Evaluator<'c, 'w> {
     /// An evaluator at `point`, with boxes at `precision` bits, or exact
-    /// only for `None`.
+    /// only for `None`; undefined functions are sampled from `seed`.
     pub(crate) fn new(
         ctx: &'c Ctx<'w>,
         point: &'c HashMap<SymbolId, Gaussian>,
         precision: Option<u64>,
+        seed: u128,
     ) -> Self {
         Evaluator {
             ctx,
@@ -66,6 +70,7 @@ impl<'c, 'w> Evaluator<'c, 'w> {
             needed_boxes: false,
             enclosures: Enclosures::new(ctx),
             memory: HashMap::new(),
+            seed,
         }
     }
 
@@ -270,7 +275,66 @@ impl<'c, 'w> Evaluator<'c, 'w> {
                 Truth::False => Evaluation::Undefined,
                 Truth::Unknown => Evaluation::Unknown,
             },
+            NodeView::Apply { head, arguments } => self.application(head, arguments)?,
             _ => Evaluation::Unknown,
         })
+    }
+
+    /// A call of an undefined function: its sampled polynomial at the
+    /// arguments' values.
+    fn application(&mut self, head: Expr, arguments: &[Expr]) -> Result<Evaluation, Error> {
+        let Some(sampled) = sample(self.ctx, self.seed, head, arguments.len())? else {
+            return Ok(Evaluation::Unknown);
+        };
+        let mut values = Vec::with_capacity(arguments.len());
+        let mut blocked = None;
+        for &argument in arguments {
+            match self.value(argument)? {
+                Evaluation::Undefined => return Ok(Evaluation::Undefined),
+                Evaluation::Unknown => blocked = Some(Evaluation::Unknown),
+                Evaluation::Undecided => {
+                    blocked.get_or_insert(Evaluation::Undecided);
+                }
+                value => values.push(value),
+            }
+        }
+        if let Some(blocked) = blocked {
+            return Ok(blocked);
+        }
+        if sampled.real
+            && !values
+                .iter()
+                .all(|value| matches!(value, Evaluation::Value(exact) if exact.is_real()))
+        {
+            return Ok(Evaluation::Unknown);
+        }
+        let value = self.polynomial(&sampled.terms, &values)?;
+        Ok(match &value {
+            Evaluation::Value(exact) if sampled.admits(exact) == Some(false) => Evaluation::Unknown,
+            Evaluation::Approximate(_) if sampled.signed() => Evaluation::Unknown,
+            _ => value,
+        })
+    }
+
+    /// `Σ c · Π vⱼ^eⱼ` at the values `values`.
+    pub(crate) fn polynomial(
+        &mut self,
+        terms: &[Term],
+        values: &[Evaluation],
+    ) -> Result<Evaluation, Error> {
+        let mut sum = Vec::with_capacity(terms.len());
+        for (exponents, coefficient) in terms {
+            let mut factors = vec![Evaluation::Value(coefficient.clone())];
+            for (value, &power) in values.iter().zip(exponents) {
+                for _ in 0..power {
+                    factors.push(value.clone());
+                }
+            }
+            sum.push(self.apply(BuiltinFunction::Multiply.id(), factors)?);
+        }
+        if sum.is_empty() {
+            return Ok(Evaluation::Value(Gaussian::ZERO));
+        }
+        self.apply(BuiltinFunction::Add.id(), sum)
     }
 }

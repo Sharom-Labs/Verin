@@ -89,7 +89,7 @@ fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Err
         && factorization.factors[0].0 == polynomial;
     if !irreducible {
         let ordered = order::ordered_roots(ctx, &factorization.factors)?;
-        let chosen = &ordered[index];
+        let chosen = &ordered.roots[index];
         let factor = &factorization.factors[chosen.factor].0;
         return Ok(RuleOutcome::Rebuild(vec![
             lambda_of(ctx, factor)?,

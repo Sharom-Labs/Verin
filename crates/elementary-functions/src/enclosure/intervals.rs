@@ -13,6 +13,39 @@ pub(crate) type Result<T> = std::result::Result<T, ArithmeticError>;
 /// Significant bits of the bounds that widen results.
 const BOUND_BITS: u64 = 30;
 
+/// Refuse an out-of-workspace exact alignment before allocating its limbs.
+/// Intermediate boxes (unlike the inputs) need not have passed the hook checks.
+fn within(d: &Dyadic, size: i64) -> Result<()> {
+    let e = d.exponent();
+    if e < -size || e > size || e + d.mantissa().bit_length() as i64 > size {
+        return Err(ArithmeticError::NotDetermined);
+    }
+    Ok(())
+}
+
+pub(super) fn check(x: &Ball) -> Result<()> {
+    within(x.midpoint(), 4194304)?;
+    within(x.radius(), 4194304)
+}
+
+/// Near the origin the complex square root aligns *squares* of endpoints.
+pub(super) fn root_input(x: &Ball) -> Result<()> {
+    within(x.midpoint(), 3145728)?;
+    within(x.radius(), 3145728)
+}
+
+pub(super) fn hull(low: &Ball, high: &Ball) -> Result<Ball> {
+    check(low)?;
+    check(high)?;
+    super::balls::hull(low, high)
+}
+
+pub(super) fn log_positive(x: &Ball, precision: u64, run: &Run) -> Result<Ball> {
+    within(x.midpoint(), 1048576)?;
+    within(x.radius(), 1048576)?;
+    super::logarithm::logarithm(x, precision, run)
+}
+
 /// The lower end of the ball, exactly.
 pub(crate) fn lower(x: &Ball) -> Result<Dyadic> {
     x.midpoint().subtract(x.radius())
@@ -62,6 +95,7 @@ pub(crate) fn is_exactly(x: &Ball, value: i64) -> bool {
 /// The points of `x` at or above zero, for a quantity known to be
 /// nonnegative (the rest of the ball is overestimation).
 pub(crate) fn clamp_nonnegative(x: Ball) -> Result<Ball> {
+    check(&x)?;
     if nonnegative(&x)? {
         return Ok(x);
     }
@@ -81,6 +115,7 @@ pub(crate) fn square(x: &Ball, precision: u64, run: &Run) -> Result<Ball> {
 /// `√x` for a quantity known to be nonnegative: a ball reaching below zero
 /// cannot be decided (never an undefined square root).
 pub(crate) fn root(x: &Ball, precision: u64, run: &Run) -> Result<Ball> {
+    check(x)?;
     match x.square_root(precision, run) {
         Err(ArithmeticError::SquareRootOfNegative) => Err(ArithmeticError::NotDetermined),
         other => other,
@@ -154,8 +189,7 @@ pub(crate) fn spread(center: Ball, radius: &Dyadic, slope: &Dyadic, run: &Run) -
         return Ok(center);
     }
     let width = product_up(radius, slope, run)?;
-    let grown = center.radius().add(&width)?;
-    Ball::new(center.midpoint().clone(), &grown)
+    grow(center, &width)
 }
 
 /// `center` widened by `radius / denominator` (rounded up), for a positive
@@ -170,7 +204,13 @@ pub(crate) fn spread_over(
         return Ok(center);
     }
     let width = quotient_up(radius, denominator, run)?;
-    let grown = center.radius().add(&width)?;
+    grow(center, &width)
+}
+
+fn grow(center: Ball, width: &Dyadic) -> Result<Ball> {
+    within(center.radius(), 4194304)?;
+    within(width, 4194304)?;
+    let grown = center.radius().add(width)?;
     Ball::new(center.midpoint().clone(), &grown)
 }
 

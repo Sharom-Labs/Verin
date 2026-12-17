@@ -45,6 +45,14 @@ result costs one node read (about 100 instructions on `x + y`).
 - **Named** functions and operators have identity by name, which is required
   for unknown functions. **Anonymous** ones have identity by formula. Display
   may derive names (`f′`, `H²`) without registering them.
+- **As built (2026-12-17; names proposed):** `Function("q1", decorations=,
+  arity=, codomain=)` declares an undefined function in the workspace; it is
+  the symbol `q1` with domain `Functions(codomain, arity)`, so it shares the
+  symbol table with symbols (`NameConflict` on a clash). Python wraps it as
+  `Function`; calling any `Function` (`q1(t)`, `sin(x)`) builds a call, a
+  `FunctionCall`, whose `.function` and `.arguments` give its parts.
+  Derivatives are calls of the head `derivative_of(q1, 1)` (also a
+  `Function`), printed `q1′(t)`. See [derivatives](derivatives.md).
 - `Operator` (approved 2026-12-12, placed under `Function` 2026-12-16):
   `Operator.from_formula([name,] f)`, applied by calling, `A * B` composes,
   `is_linear` computed from the formula, spectral methods only for operators

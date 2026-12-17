@@ -18,15 +18,15 @@ use cedar_arithmetic::{ArithmeticError, Ball, Dyadic};
 use cedar_execution::Run;
 use cedar_kernel::Error;
 
-use super::balls::{GUARD, exact, hull, one, relative_bits, scale};
+use super::balls::{GUARD, exact, one, relative_bits, scale};
 use super::complex::Complex;
 use super::constants::pi_ball;
+use super::intervals::log_positive as logarithm;
 use super::intervals::{
-    Result, is_exactly, is_real, is_zero, lower, magnitude, product_down, settle, spread_over,
-    square, sum_down, times_i, times_minus_i, undefined, upper,
+    Result, hull, is_exactly, is_real, is_zero, lower, magnitude, product_down, settle,
+    spread_over, square, sum_down, times_i, times_minus_i, undefined, upper,
 };
 use super::inverse_tangent::inverse_tangent;
-use super::logarithm::logarithm;
 use super::near_zero::odd_near_zero;
 use super::point_angle::point_angle;
 
@@ -78,6 +78,7 @@ pub(crate) fn arctan_real(x: &Ball, precision: u64, run: &Run) -> Result<Ball> {
 
 /// `log(1 + t)` for `t > -1`, relatively accurate for small `t`.
 fn logarithm_of_one_plus(t: &Ball, precision: u64, run: &Run) -> Result<Ball> {
+    super::intervals::check(t)?;
     let bits = precision + relative_bits(t.midpoint(), precision);
     logarithm(&one().add(t, bits)?, precision, run)
 }

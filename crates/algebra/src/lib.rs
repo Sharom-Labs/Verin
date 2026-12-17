@@ -29,6 +29,10 @@ pub const OPERATIONS: &[&str] = &[
     "resultant",
     "discriminant",
     "degree",
+    "groebner_basis",
+    "reduce",
+    "is_in_ideal",
+    "is_zero_dimensional",
 ];
 
 /// Registers this area's operations.
@@ -43,5 +47,10 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
     builder.operation("subresultants", r::subresultants_operation)?;
     builder.operation("resultant", r::resultant_operation)?;
     builder.operation("discriminant", r::discriminant_operation)?;
-    builder.operation("degree", operations::degree::degree_operation)
+    builder.operation("degree", operations::degree::degree_operation)?;
+    use operations::groebner as g;
+    builder.operation("groebner_basis", g::groebner_basis_operation)?;
+    builder.operation("reduce", g::reduce_operation)?;
+    builder.operation("is_in_ideal", g::is_in_ideal_operation)?;
+    builder.operation("is_zero_dimensional", g::is_zero_dimensional_operation)
 }

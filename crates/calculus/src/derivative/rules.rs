@@ -54,6 +54,14 @@ impl Differentiator<'_, '_> {
         let base_varies = self.mentions(base)?;
         let exponent_varies = self.mentions(exponent)?;
         if !exponent_varies {
+            if self.cites.is_some() {
+                self.cite(match ctx.view(exponent)? {
+                    cedar_kernel::NodeView::Integer(n) if !n.is_negative() => {
+                        "Cedar.Rules.derivativeNaturalPower"
+                    }
+                    _ => "Cedar.Rules.derivativeConstantExponent",
+                });
+            }
             let base_derivative = self.node(base)?;
             if base_derivative == self.zero {
                 self.definedness.add_term(ctx, e)?;
@@ -66,6 +74,7 @@ impl Differentiator<'_, '_> {
         let exponent_derivative = self.node(exponent)?;
         let logarithm = ctx.construct_builtin(BuiltinFunction::Log, &[base])?;
         if !base_varies {
+            self.cite("Cedar.Rules.derivativeConstantBase");
             if exponent_derivative == self.zero {
                 self.definedness.add_term(ctx, e)?;
                 return Ok(self.zero);
@@ -73,6 +82,7 @@ impl Differentiator<'_, '_> {
             return self.multiply(&[e, logarithm, exponent_derivative]);
         }
         let base_derivative = self.node(base)?;
+        self.cite("Cedar.Rules.derivativePower");
         let reciprocal = ctx.power(base, self.integer(-1)?)?;
         let from_exponent = self.multiply(&[exponent_derivative, logarithm])?;
         let from_base = self.multiply(&[exponent, base_derivative, reciprocal])?;
@@ -93,6 +103,13 @@ impl Differentiator<'_, '_> {
             return Ok(self.zero);
         }
         let ctx = self.ctx;
+        self.cite(match function {
+            Elementary::Exp => "Cedar.Rules.derivativeExp",
+            Elementary::Log => "Cedar.Rules.derivativeLog",
+            Elementary::Sin => "Cedar.Rules.derivativeSin",
+            Elementary::Cos => "Cedar.Rules.derivativeCos",
+            Elementary::Tan => "Cedar.Rules.derivativeTan",
+        });
         let outer = match function {
             Elementary::Exp => e,
             Elementary::Log => ctx.power(argument, self.integer(-1)?)?,

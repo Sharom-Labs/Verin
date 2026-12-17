@@ -135,6 +135,72 @@
      "seconds": 0.082256792
     }
    }
+  },
+  {
+   "id": "sympy-bench:benchmarks.large_exprs:TimeLargeExpressionOperations.time_jacobian_wrt_functions[0]",
+   "title": "Jacobian of the 6 × 1 equations of motion of benchmarks/eom.txt with respect to the 12 calls q0(t) .. u5(t)",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.large_exprs:TimeLargeExpressionOperations.time_jacobian_wrt_functions[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "large_expressions::jacobian_with_respect_to_functions"
+   },
+   "translation": "func_matrix.jacobian(funcs) maps to jacobian(matrix, [q0(t), ..., u5(t)]), each call an independent variable (q0 .. u5 declared with Function). The matrix is built in setup from its description, term for term eom.txt (see large_expressions.rs). Expected result verified on 2026-12-17: substituting x0 .. x11 for the calls gives exactly the time_jacobian_wrt_symbols result (itself verified equal to SymPy 1.14.0's), and each entry equals the manual derivative.",
+   "expected": {
+    "fnv1a64": "8136ee27b06c8fe7",
+    "length": 10174,
+    "start": "matrix((0, -l0·m1·u1(t)²·sin(q1(t)) - l0·m2·u1(t)²·s"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 3076345279,
+     "seconds": 0.584514708
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 87594296,
+     "seconds": 0.008188167
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.large_exprs:TimeLargeExpressionOperations.time_manual_jacobian_wrt_functions[0]",
+   "title": "72 separate derivatives of the entries of benchmarks/eom.txt with respect to the calls q0(t) .. u5(t)",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.large_exprs:TimeLargeExpressionOperations.time_manual_jacobian_wrt_functions[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "large_expressions::manual_jacobian_with_respect_to_functions"
+   },
+   "translation": "expr.diff(func) for each entry and each call maps to one derivative(entry, call) per pair (72 separate calls, no shared work), the results joined with '; '. Expected result verified on 2026-12-17: each derivative equals the corresponding entry of the verified time_jacobian_wrt_functions result.",
+   "expected": {
+    "fnv1a64": "81df5dd6afb48efa",
+    "length": 10154,
+    "start": "0; -l0·m1·u1(t)²·sin(q1(t)) - l0·m2·u1(t)²·sin(q1(t)"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 3066486889,
+     "seconds": 0.414756916
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 129740899,
+     "seconds": 0.017033709
+    }
+   }
   }
  ]
 }

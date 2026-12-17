@@ -156,7 +156,9 @@ booleans, and `None` beside them) and return a `SaveReport` (proposed) with
 another workspace"), and the cache entries carried and left out. Explicit
 labels raise instead of skipping. Pending values are computed first. The file
 is written to a temporary name and renamed. The symbol registry saved is the
-symbols the values use (with name, decorations, and domain). Cache entries
+symbols the values use (with name, decorations, and domain); declared
+functions (`Function("q1")`) are symbols whose domain is a function space, so
+they are saved and loaded the same way. Cache entries
 the workspace wrote or answered from go along up to 100 MB (proposed);
 loading stores those written by the same build in the local cache and ignores
 the rest. `load(path, *, merge=False)` returns `SavedWork` (proposed), a

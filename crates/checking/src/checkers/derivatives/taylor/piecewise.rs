@@ -8,7 +8,7 @@
 
 use std::collections::HashSet;
 
-use cedar_kernel::{BuiltinFunction, Error, Expr, NodeView, SymbolId, Truth};
+use cedar_kernel::{BuiltinFunction, Error, Expr, NodeView, Truth};
 
 use super::{Jet, Taylor};
 use crate::checkers::compare::{Agreement, agreement};
@@ -89,16 +89,19 @@ impl Taylor {
     }
 }
 
-/// Whether the variable occurs in `e`.
-fn mentions(evaluator: &Evaluator<'_, '_>, e: Expr, variable: SymbolId) -> Result<bool, Error> {
+/// Whether the variable (a symbol, or a call taken as a variable) occurs
+/// in `e`.
+fn mentions(evaluator: &Evaluator<'_, '_>, e: Expr, variable: Expr) -> Result<bool, Error> {
     let mut pending = vec![e];
     let mut seen = HashSet::new();
     while let Some(node) = pending.pop() {
+        if node == variable {
+            return Ok(true);
+        }
         if !seen.insert(node) {
             continue;
         }
         match evaluator.ctx.view(node)? {
-            NodeView::Symbol(id) if id == variable => return Ok(true),
             NodeView::Call { arguments, .. } => pending.extend_from_slice(arguments),
             NodeView::Apply { head, arguments } => {
                 pending.push(head);

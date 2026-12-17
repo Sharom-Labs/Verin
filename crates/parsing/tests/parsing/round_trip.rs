@@ -152,6 +152,9 @@ fn printed_examples_round_trip() {
             "Piecewise((x, x > 1), ((1/x  (x ≠ 0)), y = 2))",
             "Piecewise((x, x > 1), otherwise=(1/y  (y ≠ 0)))",
             "Piecewise((1, x > 0), otherwise=2) + 1",
+            "(#1 ↦ #1² + 1)",
+            "((#1, #2) ↦ #1 + 2·#2)",
+            "f((#1 ↦ -y + #1), #1)",
         ] {
             let e = parse(ctx, text);
             assert_eq!(line(ctx, e), text);

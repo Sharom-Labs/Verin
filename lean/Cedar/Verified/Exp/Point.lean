@@ -57,7 +57,7 @@ theorem point_spec {cache plan suggest run} (env : Environment cache plan sugges
   split
   · simp
   have hs : s.val ≤ w.val := by scalar_tac
-  apply spec_bind (from_dyadic m hm w (by omega) he); intro x hx
+  apply spec_bind (from_dyadic m hm w (by omega) (by omega)); intro x hx
   take_ok (env.lookup w hw) with l hl
   take_ok (env.proposal m i x l) with k hk
   simp only [Integer.from_i64,Integer.small,bind_ok]

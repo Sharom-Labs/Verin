@@ -50,12 +50,12 @@ theorem squared {z a run} (h : box z a) (hr : ready (some run)) (p : U64) (hp : 
   exact ⟨⟨sound d ed,m,r⟩,l⟩
 
 /-- Principal logarithm. On the negative real axis the imaginary part is +π. -/
-theorem logarithm {c t k u v run f} (env : Log.Environment c t run) (tr : Trig.Environment k u v run)
+theorem logarithm {c t k u v run f scale} (env : Log.Environment c t run) (tr : Trig.Environment k u v run)
     (hr : ready (some run)) {z : ℂ} {a : complex.Complex} (re : Window (-1048576) 1048576 z.re a.real)
     (im : Holds z.im a.imaginary) (ra : Regular a.real) (rb : Regular a.imaginary)
-    (p : U64) (hp : p.val + 24 ≤ 1048576) (atn : Atan f p run)
+    (p : U64) (hp : p.val + 24 ≤ 1048576) (atn : Atan.Environment k f scale run)
     (fit : ∀ d, norm_square a p run = ok (.Ok d) → InRange d) :
-    log_box c t k f a p run ⦃ success (box z.log) ⦄ := by
+    log_box c t k f scale a p run ⦃ success (box z.log) ⦄ := by
   have both : box z a := ⟨re.toHolds,im⟩
   unfold log_box; apply spec_bind (isReal both); intro b hb; split
   · rename_i e; have i := hb e

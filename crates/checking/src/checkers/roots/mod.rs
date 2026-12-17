@@ -11,18 +11,24 @@
 
 use std::collections::HashMap;
 
-use cedar_arithmetic::{Ball, Integer, Rational};
-use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, EvidenceLevel, Expr, NodeView, Value};
+use cedar_arithmetic::{Integer, Rational};
+use cedar_kernel::{Ctx, Error, ErrorKind, EvidenceLevel, Expr, Value};
 use cedar_polynomials::{ComplexBox as RationalBox, IntegerPolynomial};
 
 use super::evaluate::{Evaluation, Evaluator};
+
+mod certificate;
+mod reading;
+
+pub(crate) use certificate::check_isolation_payload;
+use reading::{lower, read_polynomial, upper};
 
 /// The checker's name, as the declarations spell it.
 pub const ROOT_COUNTS: &str = "root_counts";
 /// The certificate kind recorded by the operations (payload `[p, roots...]`).
 pub const ROOT_ISOLATION: &str = "root_isolation";
 
-const PRECISIONS: [u64; 3] = [64, 128, 256];
+const PRECISIONS: [u64; 4] = [32, 64, 128, 256];
 
 pub(crate) fn check_roots(
     ctx: &Ctx<'_>,
@@ -84,7 +90,7 @@ fn refuted(claim: Expr, what: &str) -> Error {
 /// The value's box and whether it is real, once a root is found in it;
 /// `None` when undecided at every precision. Raises `ClaimRefuted` when a
 /// box holds no root.
-fn located(
+pub(super) fn located(
     ctx: &Ctx<'_>,
     polynomial: &IntegerPolynomial,
     value: Expr,
@@ -92,7 +98,7 @@ fn located(
     let run = ctx.run();
     let point = HashMap::new();
     for precision in PRECISIONS {
-        let mut evaluator = Evaluator::new(ctx, &point, Some(precision));
+        let mut evaluator = Evaluator::new(ctx, &point, Some(precision), 0);
         let area = match evaluator.value(value)? {
             Evaluation::Value(exact) => {
                 let area = RationalBox {
@@ -138,7 +144,7 @@ fn located(
     Ok(None)
 }
 
-fn internal(error: cedar_polynomials::PolynomialError) -> Error {
+pub(super) fn internal(error: cedar_polynomials::PolynomialError) -> Error {
     Error::new(ErrorKind::Internal, error.to_string())
 }
 
@@ -153,130 +159,5 @@ fn widen(
         real_upper: area.real_upper.add(&epsilon, run)?,
         imaginary_lower: area.imaginary_lower.subtract(&epsilon, run)?,
         imaginary_upper: area.imaginary_upper.add(&epsilon, run)?,
-    })
-}
-
-fn dyadic(mantissa: &Integer, exponent: i64) -> Result<Rational, Error> {
-    let run = cedar_execution::Run::unlimited();
-    Ok(if exponent >= 0 {
-        Rational::from_integer(mantissa.shift_left(exponent as u64))
-    } else {
-        Rational::new(
-            mantissa.clone(),
-            Integer::ONE.shift_left((-exponent) as u64),
-            &run,
-        )?
-    })
-}
-
-fn lower(ball: &Ball) -> Result<Rational, Error> {
-    let run = cedar_execution::Run::unlimited();
-    let middle = dyadic(ball.midpoint().mantissa(), ball.midpoint().exponent())?;
-    let radius = dyadic(ball.radius().mantissa(), ball.radius().exponent())?;
-    Ok(middle.subtract(&radius, &run)?)
-}
-
-fn upper(ball: &Ball) -> Result<Rational, Error> {
-    let run = cedar_execution::Run::unlimited();
-    let middle = dyadic(ball.midpoint().mantissa(), ball.midpoint().exponent())?;
-    let radius = dyadic(ball.radius().mantissa(), ball.radius().exponent())?;
-    Ok(middle.add(&radius, &run)?)
-}
-
-/// The input polynomial, read independently of the operation: expanded,
-/// then a sum of rational multiples of powers of the variable.
-fn read_polynomial(
-    ctx: &Ctx<'_>,
-    polynomial: Expr,
-    variable: Expr,
-) -> Result<Option<IntegerPolynomial>, Error> {
-    let expanded = match ctx.call_named("expand", &[Value::Expr(polynomial)])? {
-        Value::Expr(expanded) => expanded,
-        _ => return Ok(None),
-    };
-    let terms: Vec<Expr> = match ctx.view(expanded)? {
-        NodeView::Call {
-            function,
-            arguments,
-        } if function == BuiltinFunction::Add.id() => arguments.to_vec(),
-        _ => vec![expanded],
-    };
-    let run = ctx.run();
-    let mut coefficients: Vec<Rational> = Vec::new();
-    for term in terms {
-        let (coefficient, rest) = match ctx.view(term)? {
-            NodeView::Call {
-                function,
-                arguments,
-            } if function == BuiltinFunction::Multiply.id() && arguments.len() == 2 => {
-                (number(ctx, arguments[0])?, arguments[1])
-            }
-            _ => match number(ctx, term)? {
-                Some(value) => {
-                    add_at(&mut coefficients, 0, &value, run)?;
-                    continue;
-                }
-                None => (Some(Rational::ONE), term),
-            },
-        };
-        let Some(coefficient) = coefficient else {
-            return Ok(None);
-        };
-        let power = if rest == variable {
-            1
-        } else {
-            match ctx.view(rest)? {
-                NodeView::Call {
-                    function,
-                    arguments,
-                } if function == BuiltinFunction::Power.id() && arguments[0] == variable => {
-                    match ctx.view(arguments[1])? {
-                        NodeView::Integer(value) => match value.to_i64() {
-                            Some(value) if (1..=100_000).contains(&value) => value as usize,
-                            _ => return Ok(None),
-                        },
-                        _ => return Ok(None),
-                    }
-                }
-                _ => return Ok(None),
-            }
-        };
-        add_at(&mut coefficients, power, &coefficient, run)?;
-    }
-    let mut denominator = Integer::ONE;
-    for value in &coefficients {
-        let divisor = denominator.gcd(value.denominator(), run)?;
-        denominator = denominator
-            .divide_floor(&divisor, run)?
-            .0
-            .multiply(value.denominator(), run)?;
-    }
-    let mut integers = Vec::with_capacity(coefficients.len());
-    for value in &coefficients {
-        let factor = denominator.divide_floor(value.denominator(), run)?.0;
-        integers.push(value.numerator().multiply(&factor, run)?);
-    }
-    let result = IntegerPolynomial::new(integers);
-    Ok((result.degree().unwrap_or(0) > 0).then_some(result))
-}
-
-fn add_at(
-    coefficients: &mut Vec<Rational>,
-    power: usize,
-    value: &Rational,
-    run: &cedar_execution::Run,
-) -> Result<(), Error> {
-    if coefficients.len() <= power {
-        coefficients.resize(power + 1, Rational::ZERO);
-    }
-    coefficients[power] = coefficients[power].add(value, run)?;
-    Ok(())
-}
-
-fn number(ctx: &Ctx<'_>, e: Expr) -> Result<Option<Rational>, Error> {
-    Ok(match ctx.view(e)? {
-        NodeView::Integer(value) => Some(Rational::from_integer(value.clone())),
-        NodeView::Rational(value) => Some(value.clone()),
-        _ => None,
     })
 }

@@ -13,17 +13,25 @@ pub(crate) const VARIABLES_PER_MASK: usize = 64;
 /// when the node mentions `variables[i]`.
 pub(crate) struct Dependence {
     variables: Vec<Expr>,
+    /// Whether some variable is a call (`q(t)`), not a symbol: then inner
+    /// nodes are compared with the variables too.
+    calls: bool,
     masks: HandleMap<Expr, u64>,
 }
 
 impl Dependence {
-    /// Masks for `variables` (symbols, at most 64).
-    pub(crate) fn new(variables: Vec<Expr>) -> Dependence {
+    /// Masks for `variables` (symbols or calls, at most 64).
+    pub(crate) fn new(ctx: &Ctx<'_>, variables: Vec<Expr>) -> Result<Dependence, Error> {
         debug_assert!(variables.len() <= VARIABLES_PER_MASK);
-        Dependence {
-            variables,
-            masks: HandleMap::default(),
+        let mut calls = false;
+        for &variable in &variables {
+            calls |= !matches!(ctx.view(variable)?, NodeView::Symbol(_));
         }
+        Ok(Dependence {
+            variables,
+            calls,
+            masks: HandleMap::default(),
+        })
     }
 
     /// The variable at `index`.
@@ -68,6 +76,9 @@ impl Dependence {
             for child in children.0.iter().chain(children.1) {
                 mask |= self.masks[child];
             }
+            if self.calls {
+                mask |= self.positions(node);
+            }
             self.masks.insert(node, mask);
         }
         Ok(self.masks[&e])
@@ -78,6 +89,11 @@ impl Dependence {
         if !matches!(view, NodeView::Symbol(_)) {
             return 0;
         }
+        self.positions(node)
+    }
+
+    /// The positions `node` holds among the variables.
+    fn positions(&self, node: Expr) -> u64 {
         let mut mask = 0;
         for (index, &variable) in self.variables.iter().enumerate() {
             if variable == node {

@@ -70,7 +70,7 @@ pub(crate) fn check_at_points(
         let Some(point) = sampler.point(ctx, &symbols)? else {
             continue;
         };
-        let mut evaluator = Evaluator::new(ctx, &point, None);
+        let mut evaluator = Evaluator::new(ctx, &point, None, seed);
         match property(&mut evaluator)? {
             Verdict::Holds => {
                 agreed += 1;
@@ -89,7 +89,7 @@ pub(crate) fn check_at_points(
             break;
         }
         for precision in PRECISIONS {
-            let mut evaluator = Evaluator::new(ctx, &point, Some(precision));
+            let mut evaluator = Evaluator::new(ctx, &point, Some(precision), seed);
             match property(&mut evaluator)? {
                 Verdict::Holds => {
                     agreed += 1;

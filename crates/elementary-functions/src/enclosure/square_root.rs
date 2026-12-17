@@ -22,6 +22,8 @@ use super::intervals::{
 /// The principal square root over the box `w`.
 pub(crate) fn square_root(w: &Complex, precision: u64, run: &Run) -> Result<Complex> {
     let (a, b) = (&w.real, &w.imaginary);
+    super::intervals::root_input(a)?;
+    super::intervals::root_input(b)?;
     if is_real(w) {
         return real_square_root(a, precision, run);
     }

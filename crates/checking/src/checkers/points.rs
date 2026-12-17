@@ -105,8 +105,11 @@ pub(crate) fn symbols(ctx: &Ctx<'_>, roots: &[Expr]) -> Result<Vec<(SymbolId, Ex
             continue;
         }
         match ctx.view(e)? {
+            // Declared functions are sampled as polynomials, not values.
             NodeView::Symbol(id) => {
-                found.push((id, e));
+                if !super::undefined::is_function(ctx, e)? {
+                    found.push((id, e));
+                }
             }
             NodeView::Call { arguments, .. } => pending.extend_from_slice(arguments),
             NodeView::Apply { head, arguments } => {

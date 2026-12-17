@@ -20,7 +20,7 @@
 use cedar::*;
 
 use super::repeated::lifted_text;
-use super::{integer, symbol, text};
+use super::{function, integer, symbol, text};
 use crate::data::read_sympy_benchmarks_file;
 use crate::session::{Program, Session};
 use crate::srepr::{self, expression};
@@ -28,8 +28,16 @@ use crate::srepr::{self, expression};
 const LARGE: &str = "sympy-bench:benchmarks.large_exprs:TimeLargeExpressionOperations.";
 
 pub(crate) fn programs() -> Vec<(String, Program)> {
-    let list: [(&str, Program); 4] = [
+    let list: [(&str, Program); 6] = [
         ("time_subs[0]", substitution),
+        (
+            "time_jacobian_wrt_functions[0]",
+            jacobian_with_respect_to_functions,
+        ),
+        (
+            "time_manual_jacobian_wrt_functions[0]",
+            manual_jacobian_with_respect_to_functions,
+        ),
         ("time_cse[0]", lift_long_sum),
         ("time_free_symbols[0]", free_symbols_of_cube),
         ("time_count_ops[0]", operation_count_of_cube),
@@ -54,7 +62,7 @@ fn setup(ctx: &Ctx<'_>) -> Result<Setup, Error> {
     let mut functions = Vec::with_capacity(2 * (LINKS + 1));
     for letter in ["q", "u"] {
         for index in 0..=LINKS {
-            let head = symbol(ctx, &format!("{letter}{index}"))?;
+            let head = function(ctx, &format!("{letter}{index}"))?;
             functions.push(ctx.apply(head, &[t])?);
         }
     }
@@ -184,6 +192,52 @@ fn lift_long_sum(session: &Session<'_, '_>) -> Result<String, Error> {
     }
     let result = session.measure(|| ctx.lift_repeated(long, LiftRepeatedOptions::default()))?;
     lifted_text(ctx, &result)
+}
+
+/// `func_matrix.jacobian(funcs)`: with respect to the 12 calls
+/// `q0(t)` to `u5(t)`, each an independent variable.
+fn jacobian_with_respect_to_functions(session: &Session<'_, '_>) -> Result<String, Error> {
+    let ctx = session.ctx();
+    let setup = setup(ctx)?;
+    let result = session.measure(|| {
+        ctx.jacobian(
+            setup.function_matrix,
+            &setup.functions,
+            JacobianOptions::default(),
+        )
+    })?;
+    text(ctx, result)
+}
+
+/// `expr.diff(func)` for each of the 6 entries and each of the 12 calls:
+/// 72 separate derivatives, as the original takes them.
+fn manual_jacobian_with_respect_to_functions(session: &Session<'_, '_>) -> Result<String, Error> {
+    let ctx = session.ctx();
+    let setup = setup(ctx)?;
+    let mut entries = Vec::with_capacity(LINKS + 1);
+    for row in 0..=LINKS {
+        let index = Integer::from_i64(row as i64);
+        entries.push(ctx.entry(
+            setup.function_matrix,
+            &index,
+            &Integer::ZERO,
+            EntryOptions::default(),
+        )?);
+    }
+    let derivatives = session.measure(|| -> Result<Vec<Expr>, Error> {
+        let mut out = Vec::with_capacity(entries.len() * setup.functions.len());
+        for &entry in &entries {
+            for &call in &setup.functions {
+                out.push(ctx.derivative(entry, call, DerivativeOptions::default())?);
+            }
+        }
+        Ok(out)
+    })?;
+    let texts = derivatives
+        .iter()
+        .map(|&derivative| text(ctx, derivative))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(texts.join("; "))
 }
 
 /// `super_long_expr.free_symbols`.

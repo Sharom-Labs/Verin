@@ -28,8 +28,8 @@ theorem entire_origin (c t s k u v) (p : U64) (run : Exec) :
   simp [a,b,core.result.Result.Insts.CoreOpsTry.branch,complex.Complex.impl.real,balls.zero,balls.exact,ball.Ball.from_dyadic]
   exact ⟨rfl,rfl,rfl⟩
 
-theorem log_unit (c t k f) (p : U64) (run : Exec) :
-    log_box c t k f unitBox p run = ok (.Ok originBox) ∧ box (Complex.log 1) originBox := by
+theorem log_unit (c t k f scale) (p : U64) (run : Exec) :
+    log_box c t k f scale unitBox p run = ok (.Ok originBox) ∧ box (Complex.log 1) originBox := by
   refine ⟨?_,by rw [Complex.log_one]; exact ⟨origin_input.toHolds,origin_input.toHolds⟩⟩
   have ha := positive_input.toHolds; have hb := origin_input.toHolds
   have fa : Regular ⟨one,zero⟩ := by simp [Regular,exponentFit,limit_eq]

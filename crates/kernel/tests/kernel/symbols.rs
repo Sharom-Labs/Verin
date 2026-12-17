@@ -152,3 +152,54 @@ fn a_registered_hook_turns_a_declared_domain_into_facts() {
         Ok(())
     });
 }
+
+/// Applications of a symbol named `f` are positive scalars; `f` takes one
+/// argument.
+fn application_hook(ctx: &Ctx<'_>, head: Expr, arguments: &[Expr]) -> Result<Facts, Error> {
+    let NodeView::Symbol(id) = ctx.view(head)? else {
+        return Ok(Facts::default());
+    };
+    if ctx.symbol_definition(id)?.name != "f" {
+        return Ok(Facts::default());
+    }
+    if arguments.len() != 1 {
+        return Err(Error::new(
+            ErrorKind::InvalidArgument {
+                parameter: "arguments".into(),
+            },
+            "f takes one argument",
+        ));
+    }
+    Ok(Facts {
+        bits: FactBits(FactBits::POSITIVE | FactBits::SCALAR),
+        ..Facts::default()
+    })
+}
+
+#[test]
+fn a_registered_hook_gives_applications_their_facts() {
+    let mut b = builder();
+    b.application_facts(application_hook).unwrap();
+    assert_eq!(
+        b.application_facts(application_hook),
+        Err(RegistrationError::DuplicateApplicationFacts)
+    );
+    let registry = Arc::new(b.finish(DECLARED).unwrap());
+    let plain = Arc::new(builder().finish(DECLARED).unwrap());
+    assert_ne!(registry.fingerprint(), plain.fingerprint());
+    with_registry(registry, |ctx| {
+        let f = ctx.symbol("f", SymbolOptions::default())?;
+        let g = ctx.symbol("g", SymbolOptions::default())?;
+        let t = ctx.symbol("t", SymbolOptions::default())?;
+        let call = ctx.apply(f, &[t])?;
+        assert!(ctx.facts(call)?.bits.contains(FactBits::POSITIVE));
+        assert!(
+            !ctx.facts(ctx.apply(g, &[t])?)?
+                .bits
+                .contains(FactBits::SCALAR)
+        );
+        let error = ctx.apply(f, &[t, t]).unwrap_err();
+        assert!(matches!(error.kind, ErrorKind::InvalidArgument { .. }));
+        Ok(())
+    });
+}

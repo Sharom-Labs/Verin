@@ -5,9 +5,9 @@
 //! the real ranges separate. Equal real parts never separate, so each round
 //! also tests the simplest rational `c` in the overlap: if both roots lie on
 //! the line `Re z = c` (a common zero of the real and imaginary parts of
-//! `p(c + i s)` inside each box), the real parts are equal. Irrational equal
-//! real parts are not detected yet: after the refinement limit the search
-//! reports `Undecided` rather than guess.
+//! `p(c + i s)` inside each box), the real parts are equal. After a few
+//! rounds the exact test of `ties` decides any remaining tie (irrational
+//! equal real parts); unequal real parts then separate by refinement.
 
 use std::cmp::Ordering;
 
@@ -19,8 +19,8 @@ use super::gaussian::Gaussian;
 use super::{ComplexBox, RealInterval};
 use crate::{IntegerPolynomial, PolynomialError};
 
-/// Refinement rounds (two bits each) before giving up on a comparison.
-const COMPARISON_ROUNDS: u64 = 128;
+/// Refinement rounds (two bits each) before the exact tie test.
+const TIE_TEST_ROUND: u64 = 8;
 
 /// Where one root lies.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -74,7 +74,9 @@ fn compare_boxes(
     run: &Run,
 ) -> Result<Ordering, PolynomialError> {
     let mut bits = 4;
-    for _ in 0..COMPARISON_ROUNDS {
+    let mut rounds = 0;
+    let mut known_unequal = false;
+    loop {
         run.check()?;
         if first.real_upper <= second.real_lower {
             return Ok(Ordering::Less);
@@ -82,19 +84,67 @@ fn compare_boxes(
         if second.real_upper <= first.real_lower {
             return Ok(Ordering::Greater);
         }
-        let low = first.real_lower.clone().max(second.real_lower.clone());
-        let high = first.real_upper.clone().min(second.real_upper.clone());
-        let candidate = simplest_between(&low, &high, run)?;
-        if on_line(first_polynomial, first, &candidate, run)?
-            && on_line(second_polynomial, second, &candidate, run)?
-        {
-            return compare_imaginary(first_polynomial, first, second_polynomial, second, run);
+        if !known_unequal {
+            let low = first.real_lower.clone().max(second.real_lower.clone());
+            let high = first.real_upper.clone().min(second.real_upper.clone());
+            let candidate = simplest_between(&low, &high, run)?;
+            let rational_tie = on_line(first_polynomial, first, &candidate, run)?
+                && on_line(second_polynomial, second, &candidate, run)?;
+            // After a few rounds, the exact test (pair-sum resultants):
+            // unequal real parts then always separate under refinement.
+            let tie = rational_tie
+                || (rounds == TIE_TEST_ROUND
+                    && super::ties::equal_real_parts(
+                        first_polynomial,
+                        first,
+                        second_polynomial,
+                        second,
+                        run,
+                    )?);
+            if tie {
+                return compare_imaginary(first_polynomial, first, second_polynomial, second, run);
+            }
+            known_unequal = rounds == TIE_TEST_ROUND;
         }
+        rounds += 1;
         bits += 2;
         *first = first_polynomial.refine_complex_root(first, bits, run)?;
         *second = second_polynomial.refine_complex_root(second, bits, run)?;
     }
-    Err(PolynomialError::Undecided)
+}
+
+/// Whether two isolating boxes of the same polynomial hold the same root:
+/// their intersection holds a root exactly then (a root in both is in the
+/// intersection; distinct roots are each outside the other's box). The
+/// intersection's edges lie on the boxes' root-free edges.
+fn same_root(
+    polynomial: &IntegerPolynomial,
+    first: &ComplexBox,
+    second: &ComplexBox,
+    run: &Run,
+) -> Result<bool, PolynomialError> {
+    if first == second {
+        return Ok(true);
+    }
+    let common = ComplexBox {
+        real_lower: first.real_lower.clone().max(second.real_lower.clone()),
+        real_upper: first.real_upper.clone().min(second.real_upper.clone()),
+        imaginary_lower: first
+            .imaginary_lower
+            .clone()
+            .max(second.imaginary_lower.clone()),
+        imaginary_upper: first
+            .imaginary_upper
+            .clone()
+            .min(second.imaginary_upper.clone()),
+    };
+    if common.real_lower >= common.real_upper || common.imaginary_lower >= common.imaginary_upper {
+        return Ok(false);
+    }
+    match polynomial.complex_root_count(&common, run)? {
+        Some(count) => Ok(count > 0),
+        None => Err(PolynomialError::Undecided),
+    }
 }
 
 /// Distinct roots with equal real parts: their imaginary parts differ.
@@ -215,17 +265,30 @@ pub fn compare_roots(
             // negative imaginary part first.
             let mut a_mirror = if a_upper { a.clone() } else { a.conjugate() };
             let mut b_mirror = if b_upper { b.clone() } else { b.conjugate() };
-            let same_pair = first_polynomial == second_polynomial && a_mirror == b_mirror;
+            let same_pair = first_polynomial == second_polynomial
+                && same_root(first_polynomial, &a_mirror, &b_mirror, run)?;
             let ordering = if same_pair {
                 Ordering::Equal
             } else {
-                compare_boxes(
+                let ordering = compare_boxes(
                     first_polynomial,
                     &mut a_mirror,
                     second_polynomial,
                     &mut b_mirror,
                     run,
-                )?
+                )?;
+                // Keep the refinement: the callers' boxes shrink too.
+                *a = if a_upper {
+                    a_mirror
+                } else {
+                    a_mirror.conjugate()
+                };
+                *b = if b_upper {
+                    b_mirror
+                } else {
+                    b_mirror.conjugate()
+                };
+                ordering
             };
             Ok(match ordering {
                 Ordering::Equal => match (a_upper, b_upper) {

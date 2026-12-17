@@ -153,12 +153,34 @@ fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
         NodeKind::Call(function) => call_kind(function),
         NodeKind::Integer => Kind::Integer,
         NodeKind::Rational => Kind::Rational,
-        NodeKind::Symbol => Kind::Symbol,
+        NodeKind::Symbol => symbol_kind(ctx, e)?,
         NodeKind::Function | NodeKind::Lambda => Kind::Function,
         NodeKind::Apply => Kind::FunctionCall,
         NodeKind::Guarded => return guarded_kind(ctx, e),
         NodeKind::Slot | NodeKind::Pending => Kind::Expression,
     })
+}
+
+/// A declared function (a symbol in a `Functions` set) is a `Function`.
+#[inline]
+fn symbol_kind(ctx: &Ctx<'_>, e: Expr) -> Result<Kind, Error> {
+    let Some(set) = ctx.facts(e)?.domain.custom else {
+        return Ok(Kind::Symbol);
+    };
+    Ok(match ctx.node_kind(set)? {
+        NodeKind::Call(function) if Some(function) == function_space() => Kind::Function,
+        _ => Kind::Symbol,
+    })
+}
+
+fn function_space() -> Option<FunctionId> {
+    static ID: OnceLock<Option<FunctionId>> = OnceLock::new();
+    *ID.get_or_init(|| cedar::registry().function("Functions"))
+}
+
+fn derivative_head() -> Option<FunctionId> {
+    static ID: OnceLock<Option<FunctionId>> = OnceLock::new();
+    *ID.get_or_init(|| cedar::registry().function("derivative_of"))
 }
 
 /// A guarded value takes the class of the value it guards.
@@ -191,6 +213,7 @@ const CONDITIONS: [BuiltinFunction; 15] = [
 
 /// The functions whose calls are sets, by registered name.
 const SETS: &[&str] = &[
+    "Functions",
     "Naturals",
     "Integers",
     "Rationals",
@@ -233,6 +256,9 @@ fn call_kind(function: FunctionId) -> Kind {
         Kind::SetExpression
     } else if Some(function) == matrix_function() {
         Kind::Matrix
+    } else if Some(function) == derivative_head() {
+        // `derivative_of(f, 1)` is a function value: `f′`.
+        Kind::Function
     } else {
         Kind::FunctionCall
     }

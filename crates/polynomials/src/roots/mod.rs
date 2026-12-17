@@ -25,9 +25,11 @@ mod complex;
 mod descartes;
 mod edges;
 mod gaussian;
+mod newton;
 mod order;
 mod real;
 mod sturm;
+mod ties;
 
 use cedar_arithmetic::Rational;
 

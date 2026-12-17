@@ -16,14 +16,16 @@ use super::handles::{HandleMap, HandleSet};
 
 /// `e` with every key of `replacements` replaced by its value, all at once
 /// (`{x: y, y: x}` swaps). Keys are symbols or calls of undefined
-/// functions such as `f(t)`, for which literal and algebraic matching
-/// agree; other keys raise, pointing to [`substitute_exact`]. Symbols a
-/// `for_all` or `exists` binds are not replaced inside it.
+/// functions such as `f(t)` or of their derivatives (`f′(t)`), for which
+/// literal and algebraic matching agree; other keys raise, pointing to
+/// [`substitute_exact`]. A call is replaced as a whole: `f(t)` is not part
+/// of `f′(t)`. Symbols a `for_all` or `exists` binds are not replaced
+/// inside it.
 pub fn substitute(ctx: &Ctx<'_>, e: Expr, replacements: &[(Expr, Expr)]) -> Result<Expr, Error> {
     for &(key, _) in replacements {
         let allowed = match ctx.view(key)? {
             NodeView::Symbol(_) => true,
-            NodeView::Apply { head, .. } => matches!(ctx.view(head)?, NodeView::Symbol(_)),
+            NodeView::Apply { head, .. } => is_function_head(ctx, head)?,
             _ => false,
         };
         if !allowed {
@@ -33,6 +35,23 @@ pub fn substitute(ctx: &Ctx<'_>, e: Expr, replacements: &[(Expr, Expr)]) -> Resu
         }
     }
     substitute_exact(ctx, e, replacements)
+}
+
+/// A symbol applied as a function, or a derivative of one
+/// (`derivative_of(f, i)`, registered by calculus).
+fn is_function_head(ctx: &Ctx<'_>, head: Expr) -> Result<bool, Error> {
+    let derivative_of = ctx.registry().function("derivative_of");
+    let mut current = head;
+    loop {
+        match ctx.view(current)? {
+            NodeView::Symbol(_) => return Ok(true),
+            NodeView::Call {
+                function,
+                arguments: &[inner, _],
+            } if Some(function) == derivative_of => current = inner,
+            _ => return Ok(false),
+        }
+    }
 }
 
 /// `e` with every occurrence of each key of `replacements` (an exact
