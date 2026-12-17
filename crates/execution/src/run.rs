@@ -110,12 +110,12 @@ impl Run {
         if let Some(limit) = self.limits.memory_limit {
             // Sampled at most every few milliseconds; `None` where the
             // platform cannot report it (see `process_resident_memory`).
-            if let Some(measured) = self.memory_sampler.resident_memory() {
-                if measured > limit {
-                    return Err(Interrupt {
-                        kind: InterruptKind::MemoryLimit { limit, measured },
-                    });
-                }
+            if let Some(measured) = self.memory_sampler.resident_memory()
+                && measured > limit
+            {
+                return Err(Interrupt {
+                    kind: InterruptKind::MemoryLimit { limit, measured },
+                });
             }
         }
         Ok(())

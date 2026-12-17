@@ -106,11 +106,8 @@ impl Integer {
                 }
             }
         }
-        match String::from_utf8(digits) {
-            Ok(text) => text,
-            // Only ASCII digits and `-` were pushed.
-            Err(_) => String::new(),
-        }
+        // Only ASCII digits and `-` were pushed, so this never falls back.
+        String::from_utf8(digits).unwrap_or_default()
     }
 }
 

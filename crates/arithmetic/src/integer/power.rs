@@ -18,7 +18,7 @@ impl Integer {
         match self {
             Integer::Small(0) | Integer::Small(1) => return Ok(self.clone()),
             Integer::Small(-1) => {
-                return Ok(if exponent % 2 == 0 {
+                return Ok(if exponent.is_multiple_of(2) {
                     Integer::ONE
                 } else {
                     self.clone()

@@ -45,12 +45,12 @@ fn gcd_magnitudes(left: Vec<u64>, right: Vec<u64>, run: &Run) -> Result<Vec<u64>
         }
         run.check()?;
         let mut stepped = false;
-        if smaller.len() == larger.len() {
-            if let Some((next_larger, next_smaller)) = lehmer_step(&larger, &smaller) {
-                larger = next_larger;
-                smaller = next_smaller;
-                stepped = true;
-            }
+        if smaller.len() == larger.len()
+            && let Some((next_larger, next_smaller)) = lehmer_step(&larger, &smaller)
+        {
+            larger = next_larger;
+            smaller = next_smaller;
+            stepped = true;
         }
         if !stepped {
             let (_, remainder) = magnitude::divide(&larger, &smaller, Some(run))?;
@@ -141,11 +141,12 @@ fn binary_gcd(left: u128, right: u128) -> u128 {
     loop {
         other >>= trailing_zero_bits(other);
         if odd > other {
-            let swap = odd;
+            let difference = odd - other;
             odd = other;
-            other = swap;
+            other = difference;
+        } else {
+            other -= odd;
         }
-        other -= odd;
         if other == 0 {
             return odd << common_twos;
         }

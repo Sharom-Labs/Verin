@@ -60,7 +60,7 @@ fn schoolbook(long: &[u64], short: &[u64], run: Option<&Run>) -> Result<Vec<u64>
     let mut result = zeroed(long.len() + short.len());
     let mut row = 0;
     while row < short.len() {
-        if row % rows_per_check == 0 {
+        if row.is_multiple_of(rows_per_check) {
             checkpoint(run)?;
         }
         let factor = short[row] as u128;

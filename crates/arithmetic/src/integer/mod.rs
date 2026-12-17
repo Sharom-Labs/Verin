@@ -71,10 +71,10 @@ impl Integer {
         match self {
             Integer::Small(value) => Some(*value as i128),
             Integer::Big { negative, limbs } => {
-                let value = match magnitude::to_u128(limbs) {
-                    Some(value) => value,
-                    None => return None,
-                };
+                if limbs.len() > 2 {
+                    return None;
+                }
+                let value = magnitude::to_u128(limbs).unwrap_or(0);
                 if !*negative && value <= i128::MAX as u128 {
                     Some(value as i128)
                 } else if *negative && value <= i128::MAX as u128 {

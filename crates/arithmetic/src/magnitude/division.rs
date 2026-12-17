@@ -63,7 +63,7 @@ pub(crate) fn divide(
     let mut step = quotient_length;
     while step > 0 {
         step -= 1;
-        if step % steps_per_check == 0 {
+        if step.is_multiple_of(steps_per_check) {
             checkpoint(run)?;
         }
         // D3: estimate the quotient limb from the top two remainder limbs.
