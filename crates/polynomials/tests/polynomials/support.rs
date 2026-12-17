@@ -209,3 +209,91 @@ impl Generator {
         MultivariateRationalPolynomial::new(3, order, terms, &run()).unwrap()
     }
 }
+
+/// An expanded polynomial in `x, y, z, w` (as many as `count`) from text
+/// like `"3*x^2*y - z + 7"`: terms joined by `+` and `-`, each a product
+/// of an optional integer and powers of variables.
+pub fn sparse(count: usize, text: &str) -> MultivariateIntegerPolynomial {
+    let names = ['x', 'y', 'z', 'w'];
+    let compact: String = text.chars().filter(|c| !c.is_whitespace()).collect();
+    let mut terms = Vec::new();
+    let mut current = String::new();
+    let mut pieces = Vec::new();
+    for character in compact.chars() {
+        if (character == '+' || character == '-') && !current.is_empty() {
+            pieces.push(std::mem::take(&mut current));
+        }
+        current.push(character);
+    }
+    pieces.push(current);
+    for piece in pieces {
+        let (negative, body) = match piece.strip_prefix('-') {
+            Some(rest) => (true, rest),
+            None => (false, piece.strip_prefix('+').unwrap_or(&piece)),
+        };
+        let mut coefficient = Integer::ONE;
+        let mut exponents = vec![0u32; count];
+        for factor in body.split('*') {
+            let (base, power) = match factor.split_once('^') {
+                Some((base, power)) => (base, power.parse::<u32>().unwrap()),
+                None => (factor, 1),
+            };
+            match names.iter().position(|name| base == name.to_string()) {
+                Some(index) => exponents[index] += power,
+                None => {
+                    let value = Integer::parse_decimal(base, &run()).unwrap();
+                    coefficient = coefficient
+                        .multiply(&value.power(power, &run()).unwrap(), &run())
+                        .unwrap();
+                }
+            }
+        }
+        if negative {
+            coefficient = coefficient.negate();
+        }
+        terms.push((Monomial::new(exponents), coefficient));
+    }
+    MultivariateIntegerPolynomial::new(count, MonomialOrder::Lexicographic, terms).unwrap()
+}
+
+/// The product of polynomials.
+pub fn product(factors: &[&MultivariateIntegerPolynomial]) -> MultivariateIntegerPolynomial {
+    let mut result = MultivariateIntegerPolynomial::constant(
+        factors[0].variable_count(),
+        factors[0].order(),
+        Integer::ONE,
+    );
+    for factor in factors {
+        result = result.multiply(factor, &run()).unwrap();
+    }
+    result
+}
+
+impl Generator {
+    /// A nonzero polynomial in `count` variables with up to `max_terms`
+    /// terms, exponents up to `max_exponent`, coefficients in `-9..=9`.
+    pub fn sparse_polynomial(
+        &mut self,
+        count: usize,
+        max_terms: usize,
+        max_exponent: u32,
+    ) -> MultivariateIntegerPolynomial {
+        loop {
+            let length = 1 + self.below(max_terms as u64) as usize;
+            let terms = (0..length)
+                .map(|_| {
+                    (
+                        self.monomial(count, max_exponent),
+                        integer(self.below(19) as i64 - 9),
+                    )
+                })
+                .collect();
+            let polynomial =
+                MultivariateIntegerPolynomial::new(count, MonomialOrder::Lexicographic, terms)
+                    .unwrap();
+            if !polynomial.is_zero() {
+                return polynomial;
+            }
+        }
+    }
+}

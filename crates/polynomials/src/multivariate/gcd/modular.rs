@@ -1,0 +1,437 @@
+//! Brown's dense modular gcd over Z/p (Brown 1971; Geddes, Czapor, and
+//! Labahn, Algorithms for Computer Algebra, algorithm 7.2), interpolating
+//! the gcd and both cofactors together.
+//!
+//! In variables `x_0..x_v` the polynomials are read in `Z/p[x_v][x_0..]`:
+//! contents in `x_v` are removed, `gamma` is the gcd of the leading
+//! coefficients, and images at `x_v = alpha` (computed recursively) are
+//! scaled to leading coefficient `gamma(alpha)`. Images whose leading
+//! monomial is larger than the smallest seen are unlucky and dropped.
+//! Interpolation stops by Brown's degree test: once
+//! `n > deg H + deg A` (and likewise for `B`, `gamma a`, and `gamma b`),
+//! `H * A = gamma * a` holds identically because it holds at `n` points,
+//! so `H` is a common divisor; its leading monomial then makes it the gcd.
+//! No trial division is needed.
+
+use std::cmp::Ordering;
+
+use cedar_execution::Run;
+use cedar_number_theory::Modulus;
+
+use crate::multivariate::modular::{ModularMultivariate, compare_lexicographic};
+use crate::{ModularPolynomial, PolynomialError};
+
+/// Evaluation points tried per level before giving the prime up.
+const MAXIMUM_POINTS: u64 = 1 << 16;
+
+/// A polynomial in `x_0..x_v` as coefficients in `Z/p[x_v]`, keyed by the
+/// exponent vector with `x_v` zeroed, in decreasing order.
+type Recursive = Vec<(Vec<u32>, ModularPolynomial)>;
+
+/// The gcd and cofactors from the evaluations so far.
+struct Interpolation {
+    lead: Vec<u32>,
+    points: usize,
+    /// `prod (x_v - alpha)` over the points used.
+    vanishing: ModularPolynomial,
+    gcd: Recursive,
+    left: Recursive,
+    right: Recursive,
+}
+
+/// The `index`-th evaluation point: distinct for `index < p`.
+pub(crate) fn evaluation_point(modulus: Modulus, index: u64) -> u64 {
+    let step = modulus.reduce(0x9E37_79B9_7F4A_7C15);
+    let step = if step == 0 { 1 } else { step };
+    modulus.add(
+        1 % modulus.value(),
+        modulus.multiply(index % modulus.value(), step),
+    )
+}
+
+/// `(g, a / g, b / g)` for nonzero `a`, `b` in the first `level`
+/// variables (the rest absent), `g` with leading coefficient 1. `None`
+/// when no usable evaluation point was found.
+pub(crate) fn modular_gcd(
+    a: &ModularMultivariate,
+    b: &ModularMultivariate,
+    level: usize,
+    run: &Run,
+) -> Result<
+    Option<(
+        ModularMultivariate,
+        ModularMultivariate,
+        ModularMultivariate,
+    )>,
+    PolynomialError,
+> {
+    run.check()?;
+    let count = a.variable_count;
+    if level <= 1 {
+        let (gcd, left, right) = a.to_univariate(0).gcd(&b.to_univariate(0), run)?;
+        return Ok(Some((
+            ModularMultivariate::from_univariate(&gcd, count, 0),
+            ModularMultivariate::from_univariate(&left, count, 0),
+            ModularMultivariate::from_univariate(&right, count, 0),
+        )));
+    }
+    let variable = level - 1;
+    let modulus = a.modulus;
+    let left = to_recursive(a, variable);
+    let right = to_recursive(b, variable);
+    let left_content = content(&left, run)?;
+    let right_content = content(&right, run)?;
+    let common_content = left_content.gcd_only(&right_content, run)?;
+    let left = divide_coefficients(&left, &left_content, run)?;
+    let right = divide_coefficients(&right, &right_content, run)?;
+    let left_lead = left[0].1.clone();
+    let right_lead = right[0].1.clone();
+    let gamma = left_lead.gcd_only(&right_lead, run)?;
+    let gamma_degree = gamma.degree().unwrap_or(0);
+    let left_bound = gamma_degree + degree(&left);
+    let right_bound = gamma_degree + degree(&right);
+    let mut state: Option<Interpolation> = None;
+    let mut index = 0;
+    loop {
+        run.check()?;
+        if index >= MAXIMUM_POINTS {
+            return Ok(None);
+        }
+        let alpha = evaluation_point(modulus, index);
+        index += 1;
+        if left_lead.evaluate(alpha) == 0 || right_lead.evaluate(alpha) == 0 {
+            continue;
+        }
+        let left_image = evaluate(&left, alpha, modulus, count);
+        let right_image = evaluate(&right, alpha, modulus, count);
+        let Some((gcd, left_cofactor, right_cofactor)) =
+            modular_gcd(&left_image, &right_image, level - 1, run)?
+        else {
+            return Ok(None);
+        };
+        let lead = gcd.terms[0].0.clone();
+        let gcd = gcd.scale(gamma.evaluate(alpha));
+        state = Some(match state {
+            Some(current) => match compare_lexicographic(&lead, &current.lead) {
+                Ordering::Greater => current,
+                Ordering::Less => start(lead, alpha, &gcd, &left_cofactor, &right_cofactor),
+                Ordering::Equal => {
+                    extend(current, alpha, &gcd, &left_cofactor, &right_cofactor, run)?
+                }
+            },
+            None => start(lead, alpha, &gcd, &left_cofactor, &right_cofactor),
+        });
+        let current = state.as_ref().expect("just set");
+        let gcd_degree = degree(&current.gcd);
+        if current.points > gcd_degree + degree(&current.left)
+            && current.points > gcd_degree + degree(&current.right)
+            && current.points > left_bound
+            && current.points > right_bound
+        {
+            break;
+        }
+    }
+    let current = state.expect("set before leaving the loop");
+    finish(
+        current,
+        &[left_content, right_content, common_content, gamma],
+        variable,
+        count,
+        run,
+    )
+}
+
+/// From the interpolated `H`, `A`, `B` with `H * A = gamma * a'`: the gcd
+/// `c * pp(H)` and cofactors, normalized to leading coefficient 1.
+fn finish(
+    current: Interpolation,
+    contents: &[ModularPolynomial; 4],
+    variable: usize,
+    count: usize,
+    run: &Run,
+) -> Result<
+    Option<(
+        ModularMultivariate,
+        ModularMultivariate,
+        ModularMultivariate,
+    )>,
+    PolynomialError,
+> {
+    let [left_content, right_content, common_content, gamma] = contents;
+    let gcd_content = content(&current.gcd, run)?;
+    let primitive = divide_coefficients(&current.gcd, &gcd_content, run)?;
+    // a' / pp(H) = cont(H) * A / gamma.
+    let left_part = match scale_and_divide(&current.left, &gcd_content, gamma, run) {
+        Ok(value) => value,
+        Err(PolynomialError::NotDivisible) => return Ok(None),
+        Err(other) => return Err(other),
+    };
+    let right_part = match scale_and_divide(&current.right, &gcd_content, gamma, run) {
+        Ok(value) => value,
+        Err(PolynomialError::NotDivisible) => return Ok(None),
+        Err(other) => return Err(other),
+    };
+    let left_scale = left_content.divide_exact(common_content, run)?;
+    let right_scale = right_content.divide_exact(common_content, run)?;
+    let gcd = multiply_coefficients(&primitive, common_content, run)?;
+    let left = multiply_coefficients(&left_part, &left_scale, run)?;
+    let right = multiply_coefficients(&right_part, &right_scale, run)?;
+    let gcd = from_recursive(&gcd, variable, count, common_content.modulus());
+    let left = from_recursive(&left, variable, count, common_content.modulus());
+    let right = from_recursive(&right, variable, count, common_content.modulus());
+    let lead = gcd.leading_coefficient();
+    let Some(inverse) = gcd.modulus.inverse(lead) else {
+        return Err(PolynomialError::NotInvertible);
+    };
+    Ok(Some((
+        gcd.scale(inverse),
+        left.scale(lead),
+        right.scale(lead),
+    )))
+}
+
+fn start(
+    lead: Vec<u32>,
+    alpha: u64,
+    gcd: &ModularMultivariate,
+    left: &ModularMultivariate,
+    right: &ModularMultivariate,
+) -> Interpolation {
+    let modulus = gcd.modulus;
+    Interpolation {
+        lead,
+        points: 1,
+        vanishing: ModularPolynomial::new(modulus, vec![modulus.negate(alpha), 1]),
+        gcd: constants(gcd),
+        left: constants(left),
+        right: constants(right),
+    }
+}
+
+fn extend(
+    current: Interpolation,
+    alpha: u64,
+    gcd: &ModularMultivariate,
+    left: &ModularMultivariate,
+    right: &ModularMultivariate,
+    run: &Run,
+) -> Result<Interpolation, PolynomialError> {
+    let modulus = gcd.modulus;
+    let Some(inverse) = modulus.inverse(current.vanishing.evaluate(alpha)) else {
+        return Err(PolynomialError::NotInvertible);
+    };
+    let factor = ModularPolynomial::new(modulus, vec![modulus.negate(alpha), 1]);
+    Ok(Interpolation {
+        gcd: newton(&current.gcd, gcd, alpha, &current.vanishing, inverse, run)?,
+        left: newton(&current.left, left, alpha, &current.vanishing, inverse, run)?,
+        right: newton(
+            &current.right,
+            right,
+            alpha,
+            &current.vanishing,
+            inverse,
+            run,
+        )?,
+        vanishing: current.vanishing.multiply(&factor, run)?,
+        points: current.points + 1,
+        lead: current.lead,
+    })
+}
+
+/// One Newton step: the interpolant through the old points and
+/// `image` at `alpha`.
+fn newton(
+    old: &Recursive,
+    image: &ModularMultivariate,
+    alpha: u64,
+    vanishing: &ModularPolynomial,
+    inverse: u64,
+    run: &Run,
+) -> Result<Recursive, PolynomialError> {
+    let modulus = vanishing.modulus();
+    let zero = ModularPolynomial::zero(modulus);
+    let mut result = Vec::with_capacity(old.len().max(image.terms.len()));
+    let mut i = 0;
+    let mut j = 0;
+    while i < old.len() || j < image.terms.len() {
+        run.check()?;
+        let comparison = if i == old.len() {
+            Ordering::Less
+        } else if j == image.terms.len() {
+            Ordering::Greater
+        } else {
+            compare_lexicographic(&old[i].0, &image.terms[j].0)
+        };
+        let (key, previous, value) = match comparison {
+            Ordering::Greater => {
+                i += 1;
+                (&old[i - 1].0, &old[i - 1].1, 0)
+            }
+            Ordering::Less => {
+                j += 1;
+                (&image.terms[j - 1].0, &zero, image.terms[j - 1].1)
+            }
+            Ordering::Equal => {
+                i += 1;
+                j += 1;
+                (&old[i - 1].0, &old[i - 1].1, image.terms[j - 1].1)
+            }
+        };
+        let delta = modulus.multiply(modulus.subtract(value, previous.evaluate(alpha)), inverse);
+        let next = previous.add(&vanishing.scale(delta))?;
+        if !next.is_zero() {
+            result.push((key.clone(), next));
+        }
+    }
+    Ok(result)
+}
+
+fn constants(polynomial: &ModularMultivariate) -> Recursive {
+    let mut result = Vec::with_capacity(polynomial.terms.len());
+    for (exponents, value) in &polynomial.terms {
+        result.push((
+            exponents.clone(),
+            ModularPolynomial::constant(polynomial.modulus, *value),
+        ));
+    }
+    result
+}
+
+/// Groups the terms by their exponents other than `x_variable` (the
+/// variables after it are absent, so groups are contiguous).
+fn to_recursive(polynomial: &ModularMultivariate, variable: usize) -> Recursive {
+    let modulus = polynomial.modulus;
+    let mut result: Recursive = Vec::new();
+    let mut index = 0;
+    while index < polynomial.terms.len() {
+        let mut key = polynomial.terms[index].0.clone();
+        let top = key[variable] as usize;
+        key[variable] = 0;
+        let mut coefficients = vec![0u64; top + 1];
+        while index < polynomial.terms.len()
+            && same_prefix(&polynomial.terms[index].0, &key, variable)
+        {
+            let power = polynomial.terms[index].0[variable] as usize;
+            coefficients[power] = polynomial.terms[index].1;
+            index += 1;
+        }
+        result.push((key, ModularPolynomial::new(modulus, coefficients)));
+    }
+    result
+}
+
+fn same_prefix(exponents: &[u32], key: &[u32], variable: usize) -> bool {
+    let mut index = 0;
+    while index < variable {
+        if exponents[index] != key[index] {
+            return false;
+        }
+        index += 1;
+    }
+    true
+}
+
+fn from_recursive(
+    polynomial: &Recursive,
+    variable: usize,
+    count: usize,
+    modulus: Modulus,
+) -> ModularMultivariate {
+    let mut terms = Vec::new();
+    for (key, coefficient) in polynomial {
+        let mut power = coefficient.coefficients().len();
+        while power > 0 {
+            power -= 1;
+            let value = coefficient.coefficients()[power];
+            if value != 0 {
+                let mut exponents = key.clone();
+                exponents[variable] = power as u32;
+                terms.push((exponents, value));
+            }
+        }
+    }
+    ModularMultivariate {
+        modulus,
+        variable_count: count,
+        terms,
+    }
+}
+
+fn evaluate(
+    polynomial: &Recursive,
+    alpha: u64,
+    modulus: Modulus,
+    count: usize,
+) -> ModularMultivariate {
+    let mut terms = Vec::with_capacity(polynomial.len());
+    for (key, coefficient) in polynomial {
+        let value = coefficient.evaluate(alpha);
+        if value != 0 {
+            terms.push((key.clone(), value));
+        }
+    }
+    ModularMultivariate {
+        modulus,
+        variable_count: count,
+        terms,
+    }
+}
+
+/// The monic gcd of the coefficients.
+fn content(polynomial: &Recursive, run: &Run) -> Result<ModularPolynomial, PolynomialError> {
+    let mut result = polynomial[0].1.make_monic()?;
+    let mut index = 1;
+    while index < polynomial.len() && result.degree() != Some(0) {
+        result = result.gcd_only(&polynomial[index].1, run)?;
+        index += 1;
+    }
+    Ok(result)
+}
+
+fn degree(polynomial: &[(Vec<u32>, ModularPolynomial)]) -> usize {
+    let mut result = 0;
+    for (_, coefficient) in polynomial {
+        result = result.max(coefficient.degree().unwrap_or(0));
+    }
+    result
+}
+
+fn divide_coefficients(
+    polynomial: &Recursive,
+    divisor: &ModularPolynomial,
+    run: &Run,
+) -> Result<Recursive, PolynomialError> {
+    if divisor.degree() == Some(0) && divisor.leading_coefficient() == 1 {
+        return Ok(polynomial.clone());
+    }
+    let mut result = Vec::with_capacity(polynomial.len());
+    for (key, coefficient) in polynomial {
+        result.push((key.clone(), coefficient.divide_exact(divisor, run)?));
+    }
+    Ok(result)
+}
+
+fn multiply_coefficients(
+    polynomial: &Recursive,
+    factor: &ModularPolynomial,
+    run: &Run,
+) -> Result<Recursive, PolynomialError> {
+    if factor.degree() == Some(0) && factor.leading_coefficient() == 1 {
+        return Ok(polynomial.clone());
+    }
+    let mut result = Vec::with_capacity(polynomial.len());
+    for (key, coefficient) in polynomial {
+        result.push((key.clone(), coefficient.multiply(factor, run)?));
+    }
+    Ok(result)
+}
+
+fn scale_and_divide(
+    polynomial: &Recursive,
+    factor: &ModularPolynomial,
+    divisor: &ModularPolynomial,
+    run: &Run,
+) -> Result<Recursive, PolynomialError> {
+    let scaled = multiply_coefficients(polynomial, factor, run)?;
+    divide_coefficients(&scaled, divisor, run)
+}
