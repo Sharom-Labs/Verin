@@ -193,6 +193,7 @@ dependencies = [
  "cedar-arithmetic",
  "cedar-execution",
  "cedar-number-theory",
+ "cedar-test-support",
 ]
 
 [[package]]

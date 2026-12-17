@@ -80,6 +80,11 @@ fn products_and_squares_are_rejected() {
         primality(&q.multiply(&q, &run).unwrap(), &run).unwrap(),
         Primality::NotPrime
     );
+}
+
+#[test]
+fn carmichael_numbers_are_rejected() {
+    let run = run();
     // A Carmichael number above 2^64: (6k+1)(12k+1)(18k+1) for k = 250180,
     // = 1501081 * 3002161 * 4503241, all three prime (stored reference).
     let carmichael = parse("20293796286020108881");

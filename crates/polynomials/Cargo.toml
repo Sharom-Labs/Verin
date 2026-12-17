@@ -10,5 +10,8 @@ cedar-arithmetic.workspace = true
 cedar-number-theory.workspace = true
 cedar-execution.workspace = true
 
+[dev-dependencies]
+cedar-test-support.workspace = true
+
 [lints]
 workspace = true
