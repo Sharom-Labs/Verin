@@ -23,8 +23,8 @@ use super::balls::{GUARD, exact, hull, one, relative_bits, scale, zero};
 use super::complex::Complex;
 use super::constants::pi_ball;
 use super::intervals::{
-    Result, clamp_nonnegative, is_real, lower, product_down, root, root_down, settle,
-    spread_over, sum_down, times_i, times_minus_i, upper,
+    Result, clamp_nonnegative, is_real, lower, product_down, root, root_down, settle, spread_over,
+    sum_down, times_i, times_minus_i, upper,
 };
 use super::inverse_trigonometric::{arccos_real, arcsin};
 use super::logarithm::logarithm;
@@ -32,7 +32,11 @@ use super::near_zero::odd_near_zero;
 use super::point_angle::point_angle;
 use super::square_root::square_root;
 
-pub(crate) fn arsinh(z: &Complex, precision: u64, run: &Run) -> std::result::Result<Complex, Error> {
+pub(crate) fn arsinh(
+    z: &Complex,
+    precision: u64,
+    run: &Run,
+) -> std::result::Result<Complex, Error> {
     if is_real(z) {
         return Ok(Complex::real(arsinh_real(&z.real, precision, run)?));
     }
@@ -74,7 +78,11 @@ fn arsinh_point(m: &Dyadic, precision: u64, run: &Run) -> Result<Ball> {
     })
 }
 
-pub(crate) fn arcosh(z: &Complex, precision: u64, run: &Run) -> std::result::Result<Complex, Error> {
+pub(crate) fn arcosh(
+    z: &Complex,
+    precision: u64,
+    run: &Run,
+) -> std::result::Result<Complex, Error> {
     if is_real(z) {
         let x = &z.real;
         let low = lower(x)?;

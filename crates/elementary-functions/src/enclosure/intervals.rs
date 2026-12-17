@@ -55,7 +55,8 @@ pub(crate) fn is_real(z: &Complex) -> bool {
 
 /// The ball is the single point `value`.
 pub(crate) fn is_exactly(x: &Ball, value: i64) -> bool {
-    x.is_exact() && *x.midpoint() == Dyadic::from_integer(&cedar_arithmetic::Integer::from_i64(value))
+    x.is_exact()
+        && *x.midpoint() == Dyadic::from_integer(&cedar_arithmetic::Integer::from_i64(value))
 }
 
 /// The points of `x` at or above zero, for a quantity known to be
@@ -104,14 +105,18 @@ pub(crate) fn times_minus_i(z: &Complex) -> Complex {
 
 /// `a b`, rounded up (for nonnegative `a`, `b`).
 pub(crate) fn product_up(a: &Dyadic, b: &Dyadic, run: &Run) -> Result<Dyadic> {
-    Ok(a.multiply_rounded(b, BOUND_BITS, Rounding::TowardPositiveInfinity, run)?
-        .0)
+    Ok(
+        a.multiply_rounded(b, BOUND_BITS, Rounding::TowardPositiveInfinity, run)?
+            .0,
+    )
 }
 
 /// `a b`, rounded down (for nonnegative `a`, `b`).
 pub(crate) fn product_down(a: &Dyadic, b: &Dyadic, run: &Run) -> Result<Dyadic> {
-    Ok(a.multiply_rounded(b, BOUND_BITS, Rounding::TowardNegativeInfinity, run)?
-        .0)
+    Ok(
+        a.multiply_rounded(b, BOUND_BITS, Rounding::TowardNegativeInfinity, run)?
+            .0,
+    )
 }
 
 /// `a / b`, rounded up (for nonnegative `a` and positive `b`).
@@ -119,19 +124,26 @@ pub(crate) fn quotient_up(a: &Dyadic, b: &Dyadic, run: &Run) -> Result<Dyadic> {
     if b.signum() <= 0 {
         return Err(ArithmeticError::NotDetermined);
     }
-    Ok(a.divide_rounded(b, BOUND_BITS, Rounding::TowardPositiveInfinity, run)?
-        .0)
+    Ok(
+        a.divide_rounded(b, BOUND_BITS, Rounding::TowardPositiveInfinity, run)?
+            .0,
+    )
 }
 
 /// `√a`, rounded down (for nonnegative `a`).
 pub(crate) fn root_down(a: &Dyadic, run: &Run) -> Result<Dyadic> {
-    Ok(a.square_root_rounded(BOUND_BITS, Rounding::TowardNegativeInfinity, run)?
-        .0)
+    Ok(
+        a.square_root_rounded(BOUND_BITS, Rounding::TowardNegativeInfinity, run)?
+            .0,
+    )
 }
 
 /// `a + b`, rounded down.
 pub(crate) fn sum_down(a: &Dyadic, b: &Dyadic) -> Result<Dyadic> {
-    Ok(a.add_rounded(b, BOUND_BITS, Rounding::TowardNegativeInfinity)?.0)
+    Ok(
+        a.add_rounded(b, BOUND_BITS, Rounding::TowardNegativeInfinity)?
+            .0,
+    )
 }
 
 /// `center` widened by `radius · slope` (rounded up): the function at

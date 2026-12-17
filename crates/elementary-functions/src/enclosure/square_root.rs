@@ -50,7 +50,11 @@ pub(crate) fn square_root(w: &Complex, precision: u64, run: &Run) -> Result<Comp
     }
     // |w| - a >= 2|a| > 0 when a < 0, and >= |b| > 0 when b is away from 0.
     let modulus = modulus(a, b, precision, run)?;
-    let t = root(&scale(&modulus.subtract(a, precision)?, -1)?, precision, run)?;
+    let t = root(
+        &scale(&modulus.subtract(a, precision)?, -1)?,
+        precision,
+        run,
+    )?;
     let twice = scale(&t, 1)?;
     if upper_half {
         Ok(Complex {
@@ -98,9 +102,7 @@ fn real_square_root(a: &Ball, precision: u64, run: &Run) -> Result<Complex> {
 fn near_origin(w: &Complex, upper: bool, run: &Run) -> Result<Complex> {
     let a = magnitude(&w.real)?;
     let b = magnitude(&w.imaginary)?;
-    let norm = a
-        .multiply(&a, run)?
-        .add(&b.multiply(&b, run)?)?;
+    let norm = a.multiply(&a, run)?.add(&b.multiply(&b, run)?)?;
     let bound = root_up(&root_up(&norm, run)?, run)?;
     let full = Ball::new(Dyadic::ZERO, &bound)?;
     let real = clamp_nonnegative(full.clone())?;
@@ -110,6 +112,8 @@ fn near_origin(w: &Complex, upper: bool, run: &Run) -> Result<Complex> {
 
 /// `√x`, rounded up.
 fn root_up(x: &Dyadic, run: &Run) -> Result<Dyadic> {
-    Ok(x.square_root_rounded(30, Rounding::TowardPositiveInfinity, run)?
-        .0)
+    Ok(
+        x.square_root_rounded(30, Rounding::TowardPositiveInfinity, run)?
+            .0,
+    )
 }

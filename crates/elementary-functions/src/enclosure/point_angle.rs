@@ -41,7 +41,11 @@ pub(crate) fn point_angle(y: &Ball, x: &Ball, precision: u64, run: &Run) -> Resu
     if y_signed {
         let half_pi = scale(&pi_ball(precision, run)?, -1)?;
         let angle = inverse_tangent(&x.divide(y, precision, run)?, precision, run)?;
-        let quarter = if y_positive { half_pi } else { half_pi.negate() };
+        let quarter = if y_positive {
+            half_pi
+        } else {
+            half_pi.negate()
+        };
         return quarter.subtract(&angle, precision);
     }
     Err(cedar_arithmetic::ArithmeticError::NotDetermined)
@@ -62,7 +66,9 @@ pub(crate) fn arctan2(
         return Err(undefined("arctan2 is undefined at the origin"));
     }
     if !is_real(y) || !is_real(x) {
-        return Err(Error::from(cedar_arithmetic::ArithmeticError::NotDetermined));
+        return Err(Error::from(
+            cedar_arithmetic::ArithmeticError::NotDetermined,
+        ));
     }
     let angle = point_angle(&y.real, &x.real, precision + GUARD, run)?;
     Ok(Complex::real(angle))

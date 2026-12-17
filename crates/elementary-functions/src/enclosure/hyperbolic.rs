@@ -82,9 +82,10 @@ pub(crate) fn tanh_real(x: &Ball, precision: u64, run: &Run) -> Result<Ball> {
     let working = precision + GUARD + relative_bits(m, precision);
     let twice = Ball::from_dyadic(m.abs().multiply_by_power_of_two(1)?);
     let growth = exponential(&twice, working, run)?;
-    let value = growth
-        .subtract(&one(), working)?
-        .divide(&growth.add(&one(), working)?, working, run)?;
+    let value =
+        growth
+            .subtract(&one(), working)?
+            .divide(&growth.add(&one(), working)?, working, run)?;
     let value = if m.is_negative() {
         value.negate()
     } else {
@@ -94,8 +95,16 @@ pub(crate) fn tanh_real(x: &Ball, precision: u64, run: &Run) -> Result<Ball> {
     let slope = if *r > Dyadic::power_of_two(-1) {
         Dyadic::ONE
     } else {
-        let bound = quotient_up(&Dyadic::from_integer(&Integer::from_i64(12)), &lower(&growth)?, run)?;
-        if bound < Dyadic::ONE { bound } else { Dyadic::ONE }
+        let bound = quotient_up(
+            &Dyadic::from_integer(&Integer::from_i64(12)),
+            &lower(&growth)?,
+            run,
+        )?;
+        if bound < Dyadic::ONE {
+            bound
+        } else {
+            Dyadic::ONE
+        }
     };
     spread(value, r, &slope, run)
 }

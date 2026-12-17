@@ -3,8 +3,8 @@
 use cedar_kernel::{Ctx, Error, Value};
 
 use super::{
-    decode, encode, hyperbolic, inverse_hyperbolic, inverse_hyperbolic_tangent,
-    inverse_trigonometric, invalid, point_angle, precision, unary,
+    decode, encode, hyperbolic, invalid, inverse_hyperbolic, inverse_hyperbolic_tangent,
+    inverse_trigonometric, point_angle, precision, unary,
 };
 
 pub(crate) fn arcsin(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {

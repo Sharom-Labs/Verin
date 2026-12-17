@@ -30,7 +30,11 @@ use super::logarithm::logarithm;
 use super::near_zero::odd_near_zero;
 use super::point_angle::point_angle;
 
-pub(crate) fn artanh(z: &Complex, precision: u64, run: &Run) -> std::result::Result<Complex, Error> {
+pub(crate) fn artanh(
+    z: &Complex,
+    precision: u64,
+    run: &Run,
+) -> std::result::Result<Complex, Error> {
     if is_real(z) && (is_exactly(&z.real, 1) || is_exactly(&z.real, -1)) {
         return Err(undefined("artanh is undefined at 1 and -1"));
     }
@@ -40,7 +44,11 @@ pub(crate) fn artanh(z: &Complex, precision: u64, run: &Run) -> std::result::Res
     settle(complex_artanh(z, precision, run).map_err(Error::from))
 }
 
-pub(crate) fn arctan(z: &Complex, precision: u64, run: &Run) -> std::result::Result<Complex, Error> {
+pub(crate) fn arctan(
+    z: &Complex,
+    precision: u64,
+    run: &Run,
+) -> std::result::Result<Complex, Error> {
     if is_real(z) {
         return Ok(Complex::real(arctan_real(&z.real, precision, run)?));
     }

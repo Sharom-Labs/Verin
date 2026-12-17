@@ -35,7 +35,11 @@ use super::near_zero::odd_near_zero;
 use super::point_angle::point_angle;
 use super::square_root::square_root;
 
-pub(crate) fn arcsin(z: &Complex, precision: u64, run: &Run) -> std::result::Result<Complex, Error> {
+pub(crate) fn arcsin(
+    z: &Complex,
+    precision: u64,
+    run: &Run,
+) -> std::result::Result<Complex, Error> {
     if is_real(z) {
         if let Some(value) = real_argument(&z.real, true, precision, run)? {
             return Ok(value);
@@ -44,7 +48,11 @@ pub(crate) fn arcsin(z: &Complex, precision: u64, run: &Run) -> std::result::Res
     settle(complex_arcsin(z, precision, run).map_err(Error::from))
 }
 
-pub(crate) fn arccos(z: &Complex, precision: u64, run: &Run) -> std::result::Result<Complex, Error> {
+pub(crate) fn arccos(
+    z: &Complex,
+    precision: u64,
+    run: &Run,
+) -> std::result::Result<Complex, Error> {
     if is_real(z) {
         if let Some(value) = real_argument(&z.real, false, precision, run)? {
             return Ok(value);
