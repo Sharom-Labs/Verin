@@ -499,3 +499,5 @@ approval.
 - **C context (approved 2026-12-17):** an explicit `cedar_context` closed with
   `cedar_context_free` (settings, cancellation, last error). The other C conventions in
   `c-api.md` still need review.
+- **Branch cuts (decided 2026-12-17):** guards on formulas valid only off a cut, for
+  `derivative` and `integrate` (see integration.md). Supersedes derivative open question 2.
