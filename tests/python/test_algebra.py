@@ -18,6 +18,14 @@ def test_factor_gives_irreducible_factors():
     assert str((x**2 - 1).factor()) == "(x - 1)·(x + 1)"
 
 
+def test_factor_splits_polynomials_in_several_variables():
+    assert str((x**2 - y**2).factor()) == "(x + y)·(x - y)"
+
+
+def test_gcd_of_polynomials_in_several_variables():
+    assert str(gcd(x**2 - y**2, x**2 + 2 * x * y + y**2)) == "x + y"
+
+
 def test_cancel_keeps_a_guard_for_the_cancelled_factor():
     assert str(((x**2 - 1) / (x - 1)).cancel()) == "x + 1  (x ≠ 1)"
 
@@ -41,6 +49,7 @@ def test_gcd_of_a_rational_function_raises_not_polynomial():
     [
         ((x + y + 1) ** 2).expand(),
         (2 * x**2 - 2).factor(),
+        (x**2 - y**2).factor(),
         ((x**2 - 1) / (x - 1)).cancel(),
         (x / 2 + Rational(1, 3)).together(),
         gcd(x**2 * y + x * y, x * y**2 + y**2),

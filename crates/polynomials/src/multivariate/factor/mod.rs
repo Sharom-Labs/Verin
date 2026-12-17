@@ -97,6 +97,13 @@ impl MultivariateIntegerPolynomial {
     pub fn factor(&self, run: &Run) -> Result<MultivariateIntegerFactorization, PolynomialError> {
         run.check()?;
         let order = self.order();
+        let degree_list = degrees(self);
+        let used: Vec<usize> = (0..degree_list.len())
+            .filter(|&v| degree_list[v] > 0)
+            .collect();
+        if used.len() == 1 {
+            return univariate_factorization(self, used[0], run);
+        }
         let lexicographic = self.with_order(MonomialOrder::Lexicographic);
         let (content, layers) = lexicographic.square_free_decomposition(run)?;
         let mut entries: Vec<(
@@ -272,41 +279,74 @@ fn lead_is_constant(
     count == 1
 }
 
-fn univariate(
+/// The whole factorization of a polynomial in one variable.
+fn univariate_factorization(
     polynomial: &MultivariateIntegerPolynomial,
     variable: usize,
     run: &Run,
-) -> Result<Vec<Piece>, PolynomialError> {
-    let count = polynomial.variable_count();
+) -> Result<MultivariateIntegerFactorization, PolynomialError> {
+    let factorization = dense(polynomial, variable).factor(run)?;
+    let mut factors = Vec::with_capacity(factorization.factors.len());
+    let mut evidence = Vec::with_capacity(factorization.factors.len());
+    let mut index = 0;
+    while index < factorization.factors.len() {
+        let (factor, multiplicity) = &factorization.factors[index];
+        let sparse = sparse(factor, polynomial.variable_count(), variable)?;
+        factors.push((sparse.with_order(polynomial.order()), *multiplicity));
+        evidence.push(MultivariateIrreducibilityEvidence::Univariate {
+            variable,
+            evidence: factorization.evidence[index].clone(),
+        });
+        index += 1;
+    }
+    Ok(MultivariateIntegerFactorization {
+        content: factorization.content,
+        factors,
+        evidence,
+    })
+}
+
+fn dense(polynomial: &MultivariateIntegerPolynomial, variable: usize) -> IntegerPolynomial {
     let degree = degrees(polynomial)[variable] as usize;
     let mut coefficients = vec![Integer::ZERO; degree + 1];
     for (monomial, coefficient) in polynomial.terms() {
         coefficients[monomial.exponents()[variable] as usize] = coefficient.clone();
     }
-    let factorization = IntegerPolynomial::new(coefficients).factor(run)?;
-    let mut pieces = Vec::with_capacity(factorization.factors.len());
-    let mut index = 0;
-    while index < factorization.factors.len() {
-        let dense = &factorization.factors[index].0;
-        let mut terms = Vec::with_capacity(dense.coefficients().len());
-        let mut power = 0;
-        while power < dense.coefficients().len() {
-            let coefficient = &dense.coefficients()[power];
-            if !coefficient.is_zero() {
-                let mut exponents = vec![0; count];
-                exponents[variable] = power as u32;
-                terms.push((Monomial::new(exponents), coefficient.clone()));
-            }
-            power += 1;
+    IntegerPolynomial::new(coefficients)
+}
+
+fn sparse(
+    dense: &IntegerPolynomial,
+    count: usize,
+    variable: usize,
+) -> Result<MultivariateIntegerPolynomial, PolynomialError> {
+    let mut terms = Vec::with_capacity(dense.coefficients().len());
+    let mut power = 0;
+    while power < dense.coefficients().len() {
+        let coefficient = &dense.coefficients()[power];
+        if !coefficient.is_zero() {
+            let mut exponents = vec![0; count];
+            exponents[variable] = power as u32;
+            terms.push((Monomial::new(exponents), coefficient.clone()));
         }
-        pieces.push((
-            MultivariateIntegerPolynomial::new(count, MonomialOrder::Lexicographic, terms)?,
-            MultivariateIrreducibilityEvidence::Univariate {
-                variable,
-                evidence: factorization.evidence[index].clone(),
-            },
-        ));
-        index += 1;
+        power += 1;
+    }
+    MultivariateIntegerPolynomial::new(count, MonomialOrder::Lexicographic, terms)
+}
+
+fn univariate(
+    polynomial: &MultivariateIntegerPolynomial,
+    variable: usize,
+    run: &Run,
+) -> Result<Vec<Piece>, PolynomialError> {
+    let factorization = univariate_factorization(polynomial, variable, run)?;
+    let mut pieces = Vec::with_capacity(factorization.factors.len());
+    for ((factor, _), evidence) in factorization
+        .factors
+        .into_iter()
+        .zip(factorization.evidence)
+    {
+        pieces.push((factor, evidence));
     }
     Ok(pieces)
 }

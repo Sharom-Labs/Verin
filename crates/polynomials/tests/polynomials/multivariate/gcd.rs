@@ -91,7 +91,7 @@ fn cancellation_is_reported() {
 #[test]
 #[ignore = "slow: about a hundred primes"]
 fn huge_coefficients() {
-    let big = format!("{}", "9".repeat(40));
+    let big = "9".repeat(40);
     let common = sparse(3, &format!("{big}^50*x*y + z^2 - {big}"));
     let a = product(&[&common, &sparse(3, "x - y*z + 3")]);
     let b = product(&[&common, &sparse(3, "x*z + y^2")]);
