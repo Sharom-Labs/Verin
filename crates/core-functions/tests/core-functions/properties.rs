@@ -1,8 +1,8 @@
 use super::*;
 
-struct Generator(u64);
+pub(super) struct Generator(pub(super) u64);
 impl Generator {
-    fn next(&mut self, bound: i64) -> i64 {
+    pub(super) fn next(&mut self, bound: i64) -> i64 {
         self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1);
         (self.0 >> 32) as i64 % bound
     }

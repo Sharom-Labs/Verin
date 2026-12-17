@@ -1,6 +1,6 @@
 use crate::{exact, facts, guards};
-use cedar_arithmetic::Integer;
-use cedar_kernel::{BuiltinFunction, Construction, Error, FactBits, NodeView, RuleOutcome};
+use cedar_arithmetic::{Integer, Rational};
+use cedar_kernel::{BuiltinFunction, Construction, Error, Expr, FactBits, NodeView, RuleOutcome};
 
 pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
     let ctx = construction.ctx();
@@ -51,6 +51,9 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
         });
     }
     if let (Some(value), Some(number)) = (value, number) {
+        if value == exact::integer(-1) && !number.is_integer() {
+            return minus_one_power(construction, base, &number);
+        }
         let theorem = construction
             .recording()
             .then(|| exact_power_theorem(&value, &number));
@@ -126,11 +129,36 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
     Ok(RuleOutcome::Keep)
 }
 
+/// `(-1)^r` for a nonintegral rational `r = n + f`, `n = floor(r)`, `0 < f < 1`:
+/// the principal value is `exp(iπr)`, so `(-1)^r = (-1)^n (-1)^f`. The
+/// canonical form is `(-1)^f` for even `n` and `-(-1)^f` for odd `n`; `f`
+/// lies in `(0, 1)`, so `I = (-1)^(1/2)` and `-I = -(-1)^(1/2)`. Distinct
+/// canonical forms have distinct values (`Cedar.Rules.minusOneCanonical`).
+fn minus_one_power(
+    construction: &mut Construction<'_, '_>,
+    base: Expr,
+    number: &Rational,
+) -> Result<RuleOutcome, Error> {
+    let ctx = construction.ctx();
+    let (whole, remainder) = number
+        .numerator()
+        .divide_floor(number.denominator(), ctx.run())?;
+    if whole.is_zero() {
+        return Ok(RuleOutcome::Keep);
+    }
+    let fraction = Rational::new(remainder, number.denominator().clone(), ctx.run())?;
+    let power = ctx.power(base, ctx.rational(fraction)?)?;
+    Ok(RuleOutcome::Replace(if exact::even(ctx, &whole)? {
+        construction.cite("Cedar.Rules.evenShiftMinusOne");
+        power
+    } else {
+        construction.cite("Cedar.Rules.oddShiftMinusOne");
+        ctx.multiply(base, power)?
+    }))
+}
+
 /// The theorem behind folding `value^number` for exact numbers.
-fn exact_power_theorem(
-    value: &cedar_arithmetic::Rational,
-    number: &cedar_arithmetic::Rational,
-) -> &'static str {
+fn exact_power_theorem(value: &Rational, number: &Rational) -> &'static str {
     if !number.is_integer() {
         return "Cedar.Rules.rationalRoot";
     }
