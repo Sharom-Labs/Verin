@@ -102,6 +102,7 @@ dependencies = [
  "cedar-algebra",
  "cedar-api",
  "cedar-arithmetic",
+ "cedar-calculus",
  "cedar-conditions",
  "cedar-core-functions",
  "cedar-declarations",

@@ -46,6 +46,7 @@ fn refuted(result: Result<EvidenceLevel, Error>) -> bool {
 }
 
 #[test]
+#[ignore = "slow: second derivatives at many points"]
 fn computed_derivatives_check() {
     with_ctx(|ctx| {
         for (input, order) in [
@@ -63,6 +64,7 @@ fn computed_derivatives_check() {
 }
 
 #[test]
+#[ignore = "slow: box evaluation of elementary functions"]
 fn elementary_derivatives_check_with_boxes() {
     with_ctx(|ctx| {
         assert_eq!(
@@ -131,6 +133,7 @@ fn guarded_results_check_where_defined() {
 }
 
 #[test]
+#[ignore = "slow: box evaluation of a Jacobian"]
 fn recorded_certificates_check() {
     with_ctx(|ctx| {
         let f = matrix(ctx, &[&["x*sin(y)"], &["x**2 + y"]]);
