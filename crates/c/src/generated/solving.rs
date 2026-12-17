@@ -34,6 +34,69 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         ],
         result: c"expression",
     },
+    OperationInfo {
+        name: c"solution_cases",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+        ],
+        result: c"list[list[expression]]",
+    },
+    OperationInfo {
+        name: c"solution_values",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+        ],
+        result: c"list[list[expression]]",
+    },
+    OperationInfo {
+        name: c"solution_unknowns",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+        ],
+        result: c"list[expression]",
+    },
+    OperationInfo {
+        name: c"solution_set",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"solution_is_finite",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+        ],
+        result: c"truth",
+    },
+    OperationInfo {
+        name: c"solution_free_unknowns",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+        ],
+        result: c"list[expression]",
+    },
+    OperationInfo {
+        name: c"solution_introduced_symbols",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+        ],
+        result: c"list[expression]",
+    },
+    OperationInfo {
+        name: c"solution_general",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+        ],
+        result: c"list[list[expression]]",
+    },
+    OperationInfo {
+        name: c"solution_definedness",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+        ],
+        result: c"condition",
+    },
 ];
 
 /// Options for `solve`. Start from `cedar_solve_options_init`.
@@ -190,6 +253,483 @@ pub unsafe extern "C" fn cedar_when(
             let condition = Expr::from_bits(condition);
             let options = when_options(ctx, options)?;
             ctx.when(expression, condition, options)
+        })
+    }
+}
+
+/// Options for `solution_cases`. Start from `cedar_solution_cases_options_init`.
+#[repr(C)]
+pub struct cedar_solution_cases_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `cedar_solution_cases_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_solution_cases_options_init(options: *mut cedar_solution_cases_options) {
+    let defaults = cedar_solution_cases_options {
+        size: size_of::<cedar_solution_cases_options>(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `cedar_solution_cases_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `cedar_solution_cases_options` of at least its `size` bytes.
+unsafe fn solution_cases_options(ctx: &Ctx<'_>, options: *const cedar_solution_cases_options) -> Result<SolutionCasesOptions, Error> {
+    let _ = (ctx, options);
+    Ok(SolutionCasesOptions::default())
+}
+
+/// Returns the cases: for each, its condition and the solution under it alone, `[[condition, solution], ...]`, covering every parameter value without overlap.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_solution_cases(
+    ctx: *const Context,
+    expression: u64,
+    options: *const cedar_solution_cases_options,
+    result: *mut *mut Value,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::value(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let options = solution_cases_options(ctx, options)?;
+            Ok(ctx.solution_cases(expression, options)?.into_value())
+        })
+    }
+}
+
+/// Options for `solution_values`. Start from `cedar_solution_values_options_init`.
+#[repr(C)]
+pub struct cedar_solution_values_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `cedar_solution_values_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_solution_values_options_init(options: *mut cedar_solution_values_options) {
+    let defaults = cedar_solution_values_options {
+        size: size_of::<cedar_solution_values_options>(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `cedar_solution_values_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `cedar_solution_values_options` of at least its `size` bytes.
+unsafe fn solution_values_options(ctx: &Ctx<'_>, options: *const cedar_solution_values_options) -> Result<SolutionValuesOptions, Error> {
+    let _ = (ctx, options);
+    Ok(SolutionValuesOptions::default())
+}
+
+/// Returns the finite solutions in a fixed order, each the values of the unknowns in their order. Raises for an answer that is infinite, split into cases, or not found in full.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_solution_values(
+    ctx: *const Context,
+    expression: u64,
+    options: *const cedar_solution_values_options,
+    result: *mut *mut Value,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::value(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let options = solution_values_options(ctx, options)?;
+            Ok(ctx.solution_values(expression, options)?.into_value())
+        })
+    }
+}
+
+/// Options for `solution_unknowns`. Start from `cedar_solution_unknowns_options_init`.
+#[repr(C)]
+pub struct cedar_solution_unknowns_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `cedar_solution_unknowns_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_solution_unknowns_options_init(options: *mut cedar_solution_unknowns_options) {
+    let defaults = cedar_solution_unknowns_options {
+        size: size_of::<cedar_solution_unknowns_options>(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `cedar_solution_unknowns_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `cedar_solution_unknowns_options` of at least its `size` bytes.
+unsafe fn solution_unknowns_options(ctx: &Ctx<'_>, options: *const cedar_solution_unknowns_options) -> Result<SolutionUnknownsOptions, Error> {
+    let _ = (ctx, options);
+    Ok(SolutionUnknownsOptions::default())
+}
+
+/// Returns the unknowns solved for, in order.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_solution_unknowns(
+    ctx: *const Context,
+    expression: u64,
+    options: *const cedar_solution_unknowns_options,
+    result: *mut *mut Value,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::value(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let options = solution_unknowns_options(ctx, options)?;
+            Ok(ctx.solution_unknowns(expression, options)?.into_value())
+        })
+    }
+}
+
+/// Options for `solution_set`. Start from `cedar_solution_set_options_init`.
+#[repr(C)]
+pub struct cedar_solution_set_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `cedar_solution_set_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_solution_set_options_init(options: *mut cedar_solution_set_options) {
+    let defaults = cedar_solution_set_options {
+        size: size_of::<cedar_solution_set_options>(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `cedar_solution_set_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `cedar_solution_set_options` of at least its `size` bytes.
+unsafe fn solution_set_options(ctx: &Ctx<'_>, options: *const cedar_solution_set_options) -> Result<SolutionSetOptions, Error> {
+    let _ = (ctx, options);
+    Ok(SolutionSetOptions::default())
+}
+
+/// Returns the answer set: a set (`FiniteSet`, `ImageSet`, their `Union`, with the unevaluated `solve(...)` for what was not found), or a piecewise value of sets for cases.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_solution_set(
+    ctx: *const Context,
+    expression: u64,
+    options: *const cedar_solution_set_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let options = solution_set_options(ctx, options)?;
+            ctx.solution_set(expression, options)
+        })
+    }
+}
+
+/// Options for `solution_is_finite`. Start from `cedar_solution_is_finite_options_init`.
+#[repr(C)]
+pub struct cedar_solution_is_finite_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `cedar_solution_is_finite_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_solution_is_finite_options_init(options: *mut cedar_solution_is_finite_options) {
+    let defaults = cedar_solution_is_finite_options {
+        size: size_of::<cedar_solution_is_finite_options>(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `cedar_solution_is_finite_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `cedar_solution_is_finite_options` of at least its `size` bytes.
+unsafe fn solution_is_finite_options(ctx: &Ctx<'_>, options: *const cedar_solution_is_finite_options) -> Result<SolutionIsFiniteOptions, Error> {
+    let _ = (ctx, options);
+    Ok(SolutionIsFiniteOptions::default())
+}
+
+/// Returns whether there are finitely many solutions in every case: unknown when part of the answer is not found.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_solution_is_finite(
+    ctx: *const Context,
+    expression: u64,
+    options: *const cedar_solution_is_finite_options,
+    result: *mut i32,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::truth(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let options = solution_is_finite_options(ctx, options)?;
+            ctx.solution_is_finite(expression, options)
+        })
+    }
+}
+
+/// Options for `solution_free_unknowns`. Start from `cedar_solution_free_unknowns_options_init`.
+#[repr(C)]
+pub struct cedar_solution_free_unknowns_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `cedar_solution_free_unknowns_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_solution_free_unknowns_options_init(options: *mut cedar_solution_free_unknowns_options) {
+    let defaults = cedar_solution_free_unknowns_options {
+        size: size_of::<cedar_solution_free_unknowns_options>(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `cedar_solution_free_unknowns_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `cedar_solution_free_unknowns_options` of at least its `size` bytes.
+unsafe fn solution_free_unknowns_options(ctx: &Ctx<'_>, options: *const cedar_solution_free_unknowns_options) -> Result<SolutionFreeUnknownsOptions, Error> {
+    let _ = (ctx, options);
+    Ok(SolutionFreeUnknownsOptions::default())
+}
+
+/// Returns the unknowns left free in a family, such as `y` for `x + y = 1` solved for `x, y`.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_solution_free_unknowns(
+    ctx: *const Context,
+    expression: u64,
+    options: *const cedar_solution_free_unknowns_options,
+    result: *mut *mut Value,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::value(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let options = solution_free_unknowns_options(ctx, options)?;
+            Ok(ctx.solution_free_unknowns(expression, options)?.into_value())
+        })
+    }
+}
+
+/// Options for `solution_introduced_symbols`. Start from `cedar_solution_introduced_symbols_options_init`.
+#[repr(C)]
+pub struct cedar_solution_introduced_symbols_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `cedar_solution_introduced_symbols_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_solution_introduced_symbols_options_init(options: *mut cedar_solution_introduced_symbols_options) {
+    let defaults = cedar_solution_introduced_symbols_options {
+        size: size_of::<cedar_solution_introduced_symbols_options>(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `cedar_solution_introduced_symbols_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `cedar_solution_introduced_symbols_options` of at least its `size` bytes.
+unsafe fn solution_introduced_symbols_options(ctx: &Ctx<'_>, options: *const cedar_solution_introduced_symbols_options) -> Result<SolutionIntroducedSymbolsOptions, Error> {
+    let _ = (ctx, options);
+    Ok(SolutionIntroducedSymbolsOptions::default())
+}
+
+/// Returns the symbols the solver introduced to range over a family, such as the integer `n` of `n·π` for `sin(x) = 0`.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_solution_introduced_symbols(
+    ctx: *const Context,
+    expression: u64,
+    options: *const cedar_solution_introduced_symbols_options,
+    result: *mut *mut Value,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::value(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let options = solution_introduced_symbols_options(ctx, options)?;
+            Ok(ctx.solution_introduced_symbols(expression, options)?.into_value())
+        })
+    }
+}
+
+/// Options for `solution_general`. Start from `cedar_solution_general_options_init`.
+#[repr(C)]
+pub struct cedar_solution_general_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `cedar_solution_general_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_solution_general_options_init(options: *mut cedar_solution_general_options) {
+    let defaults = cedar_solution_general_options {
+        size: size_of::<cedar_solution_general_options>(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `cedar_solution_general_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `cedar_solution_general_options` of at least its `size` bytes.
+unsafe fn solution_general_options(ctx: &Ctx<'_>, options: *const cedar_solution_general_options) -> Result<SolutionGeneralOptions, Error> {
+    let _ = (ctx, options);
+    Ok(SolutionGeneralOptions::default())
+}
+
+/// Returns the one family of the answer as `[[unknown, value], ...]` for the solved unknowns (free unknowns have no value). Raises when several families are needed, the answer is split into cases, or it is not found in full.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_solution_general(
+    ctx: *const Context,
+    expression: u64,
+    options: *const cedar_solution_general_options,
+    result: *mut *mut Value,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::value(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let options = solution_general_options(ctx, options)?;
+            Ok(ctx.solution_general(expression, options)?.into_value())
+        })
+    }
+}
+
+/// Options for `solution_definedness`. Start from `cedar_solution_definedness_options_init`.
+#[repr(C)]
+pub struct cedar_solution_definedness_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `cedar_solution_definedness_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_solution_definedness_options_init(options: *mut cedar_solution_definedness_options) {
+    let defaults = cedar_solution_definedness_options {
+        size: size_of::<cedar_solution_definedness_options>(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `cedar_solution_definedness_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `cedar_solution_definedness_options` of at least its `size` bytes.
+unsafe fn solution_definedness_options(ctx: &Ctx<'_>, options: *const cedar_solution_definedness_options) -> Result<SolutionDefinednessOptions, Error> {
+    let _ = (ctx, options);
+    Ok(SolutionDefinednessOptions::default())
+}
+
+/// Returns where the equations are defined, as a condition on the parameters (`y ≠ 0` for `(x + 1)/y = 0`); `true` when they are defined everywhere.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_solution_definedness(
+    ctx: *const Context,
+    expression: u64,
+    options: *const cedar_solution_definedness_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let options = solution_definedness_options(ctx, options)?;
+            ctx.solution_definedness(expression, options)
         })
     }
 }

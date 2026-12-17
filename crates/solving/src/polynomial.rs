@@ -21,10 +21,6 @@ impl Polynomial {
             .unwrap_or(0)
     }
 
-    pub(crate) fn is_zero(&self) -> bool {
-        self.terms.is_empty()
-    }
-
     /// The unknowns (by index) the polynomial mentions.
     pub(crate) fn used(&self, count: usize) -> Vec<usize> {
         (0..count)

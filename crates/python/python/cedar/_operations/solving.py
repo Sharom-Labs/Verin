@@ -8,7 +8,7 @@ from typing import Literal, TYPE_CHECKING
 from cedar import _cedar
 
 if TYPE_CHECKING:
-    from cedar import Condition, Expression
+    from cedar import Condition, Expression, Truth
 
 
 class SolvingMethods:
@@ -32,6 +32,42 @@ class SolvingMethods:
             condition: A condition on the parameters, such as `a.not_equal_to(0)`.
         """
         return _cedar.call("when", self, condition)
+
+    def solution_cases(self) -> list[list[Expression]]:
+        """Returns the cases: for each, its condition and the solution under it alone, `[[condition, solution], ...]`, covering every parameter value without overlap."""
+        return _cedar.call("solution_cases", self)
+
+    def solution_values(self) -> list[list[Expression]]:
+        """Returns the finite solutions in a fixed order, each the values of the unknowns in their order. Raises for an answer that is infinite, split into cases, or not found in full."""
+        return _cedar.call("solution_values", self)
+
+    def solution_unknowns(self) -> list[Expression]:
+        """Returns the unknowns solved for, in order."""
+        return _cedar.call("solution_unknowns", self)
+
+    def solution_set(self) -> Expression:
+        """Returns the answer set: a set (`FiniteSet`, `ImageSet`, their `Union`, with the unevaluated `solve(...)` for what was not found), or a piecewise value of sets for cases."""
+        return _cedar.call("solution_set", self)
+
+    def solution_is_finite(self) -> Truth:
+        """Returns whether there are finitely many solutions in every case: unknown when part of the answer is not found."""
+        return _cedar.call("solution_is_finite", self)
+
+    def solution_free_unknowns(self) -> list[Expression]:
+        """Returns the unknowns left free in a family, such as `y` for `x + y = 1` solved for `x, y`."""
+        return _cedar.call("solution_free_unknowns", self)
+
+    def solution_introduced_symbols(self) -> list[Expression]:
+        """Returns the symbols the solver introduced to range over a family, such as the integer `n` of `n·π` for `sin(x) = 0`."""
+        return _cedar.call("solution_introduced_symbols", self)
+
+    def solution_general(self) -> list[list[Expression]]:
+        """Returns the one family of the answer as `[[unknown, value], ...]` for the solved unknowns (free unknowns have no value). Raises when several families are needed, the answer is split into cases, or it is not found in full."""
+        return _cedar.call("solution_general", self)
+
+    def solution_definedness(self) -> Condition:
+        """Returns where the equations are defined, as a condition on the parameters (`y ≠ 0` for `(x + 1)/y = 0`); `true` when they are defined everywhere."""
+        return _cedar.call("solution_definedness", self)
 
 
 EXPRESSION_METHODS = (SolvingMethods,)

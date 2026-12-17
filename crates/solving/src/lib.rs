@@ -29,6 +29,7 @@ mod operation;
 mod polynomial;
 mod products;
 mod rational;
+mod reading;
 mod univariate;
 mod value;
 mod when;
@@ -39,14 +40,39 @@ pub use function::{SOLUTION, UNSOLVED};
 
 /// The operations [`register`] adds, for registries built from a subset of
 /// crates (tests): pass them to `RegistryBuilder::finish`.
-pub const OPERATIONS: &[&str] = &["solve", "when"];
+pub const OPERATIONS: &[&str] = &[
+    "solve",
+    "when",
+    "solution_cases",
+    "solution_values",
+    "solution_unknowns",
+    "solution_set",
+    "solution_is_finite",
+    "solution_free_unknowns",
+    "solution_introduced_symbols",
+    "solution_general",
+    "solution_definedness",
+];
 
 /// Registers `solve`, `when`, and the functions `solution` and `solve` (the
 /// unevaluated solution set).
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     function::register(builder)?;
     builder.operation("solve", operation::solve_operation)?;
-    builder.operation("when", when::when_operation)
+    builder.operation("when", when::when_operation)?;
+    builder.operation("solution_cases", reading::cases_operation)?;
+    builder.operation("solution_values", reading::values_operation)?;
+    builder.operation("solution_unknowns", reading::unknowns_operation)?;
+    builder.operation("solution_set", reading::set_operation)?;
+    builder.operation("solution_is_finite", reading::is_finite_operation)?;
+    builder.operation("solution_free_unknowns", reading::free_unknowns_operation)?;
+    builder.operation(
+        "solution_introduced_symbols",
+        reading::introduced_symbols_operation,
+    )?;
+    builder.operation("solution_general", reading::general_operation)?;
+    builder.operation("solution_definedness", reading::definedness_operation)?;
+    Ok(())
 }
 
 pub(crate) fn invalid(parameter: &str, message: impl Into<String>) -> Error {

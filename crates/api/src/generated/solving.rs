@@ -2,12 +2,12 @@
 
 //! Operations owned by `cedar-solving`.
 
-use cedar_kernel::{Ctx, Error, Expr, Value};
+use cedar_kernel::{Ctx, Error, Expr, Truth, Value};
 
-use crate::{Lazy, OperationCache, into_expression, lazy_call};
+use crate::{Lazy, OperationCache, into_expression, into_list, into_truth, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["solve", "when"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["solve", "when", "solution_cases", "solution_values", "solution_unknowns", "solution_set", "solution_is_finite", "solution_free_unknowns", "solution_introduced_symbols", "solution_general", "solution_definedness"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["solve"];
@@ -16,11 +16,38 @@ pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["solve"];
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "solve", parameters: &[crate::ParameterType::Expression, crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::Choice(&["auto", "gauss", "groebner", "polynomial", "inverse"])] },
     crate::OperationSignature { name: "when", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Condition] },
+    crate::OperationSignature { name: "solution_cases", parameters: &[crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "solution_values", parameters: &[crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "solution_unknowns", parameters: &[crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "solution_set", parameters: &[crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "solution_is_finite", parameters: &[crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "solution_free_unknowns", parameters: &[crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "solution_introduced_symbols", parameters: &[crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "solution_general", parameters: &[crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "solution_definedness", parameters: &[crate::ParameterType::Expression] },
 ];
 
 static SOLVE: OperationCache = OperationCache::new("solve");
 
 static WHEN: OperationCache = OperationCache::new("when");
+
+static SOLUTION_CASES: OperationCache = OperationCache::new("solution_cases");
+
+static SOLUTION_VALUES: OperationCache = OperationCache::new("solution_values");
+
+static SOLUTION_UNKNOWNS: OperationCache = OperationCache::new("solution_unknowns");
+
+static SOLUTION_SET: OperationCache = OperationCache::new("solution_set");
+
+static SOLUTION_IS_FINITE: OperationCache = OperationCache::new("solution_is_finite");
+
+static SOLUTION_FREE_UNKNOWNS: OperationCache = OperationCache::new("solution_free_unknowns");
+
+static SOLUTION_INTRODUCED_SYMBOLS: OperationCache = OperationCache::new("solution_introduced_symbols");
+
+static SOLUTION_GENERAL: OperationCache = OperationCache::new("solution_general");
+
+static SOLUTION_DEFINEDNESS: OperationCache = OperationCache::new("solution_definedness");
 
 /// The choices for `solve`'s `method`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -82,6 +109,96 @@ impl Default for WhenOptions {
     }
 }
 
+/// Options for `solution_cases`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SolutionCasesOptions {}
+
+impl Default for SolutionCasesOptions {
+    fn default() -> SolutionCasesOptions {
+        SolutionCasesOptions {}
+    }
+}
+
+/// Options for `solution_values`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SolutionValuesOptions {}
+
+impl Default for SolutionValuesOptions {
+    fn default() -> SolutionValuesOptions {
+        SolutionValuesOptions {}
+    }
+}
+
+/// Options for `solution_unknowns`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SolutionUnknownsOptions {}
+
+impl Default for SolutionUnknownsOptions {
+    fn default() -> SolutionUnknownsOptions {
+        SolutionUnknownsOptions {}
+    }
+}
+
+/// Options for `solution_set`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SolutionSetOptions {}
+
+impl Default for SolutionSetOptions {
+    fn default() -> SolutionSetOptions {
+        SolutionSetOptions {}
+    }
+}
+
+/// Options for `solution_is_finite`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SolutionIsFiniteOptions {}
+
+impl Default for SolutionIsFiniteOptions {
+    fn default() -> SolutionIsFiniteOptions {
+        SolutionIsFiniteOptions {}
+    }
+}
+
+/// Options for `solution_free_unknowns`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SolutionFreeUnknownsOptions {}
+
+impl Default for SolutionFreeUnknownsOptions {
+    fn default() -> SolutionFreeUnknownsOptions {
+        SolutionFreeUnknownsOptions {}
+    }
+}
+
+/// Options for `solution_introduced_symbols`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SolutionIntroducedSymbolsOptions {}
+
+impl Default for SolutionIntroducedSymbolsOptions {
+    fn default() -> SolutionIntroducedSymbolsOptions {
+        SolutionIntroducedSymbolsOptions {}
+    }
+}
+
+/// Options for `solution_general`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SolutionGeneralOptions {}
+
+impl Default for SolutionGeneralOptions {
+    fn default() -> SolutionGeneralOptions {
+        SolutionGeneralOptions {}
+    }
+}
+
+/// Options for `solution_definedness`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SolutionDefinednessOptions {}
+
+impl Default for SolutionDefinednessOptions {
+    fn default() -> SolutionDefinednessOptions {
+        SolutionDefinednessOptions {}
+    }
+}
+
 /// Operations owned by `cedar-solving`, as methods on [`Ctx`].
 pub trait SolvingOperations {
     /// Returns every solution of the equations for the unknowns: a Solution whose cases cover every parameter value, the part no method solves left as the unevaluated solve(...).
@@ -101,6 +218,78 @@ pub trait SolvingOperations {
     /// No claim: Selection only: the kept cases are the solution's own, their conditions joined with `condition`.
     /// No certificate: Selection only: nothing new is computed.
     fn when(&self, expression: Expr, condition: Expr, options: WhenOptions) -> Result<Expr, Error>;
+
+    /// Returns the cases: for each, its condition and the solution under it alone, `[[condition, solution], ...]`, covering every parameter value without overlap.
+    ///
+    /// - `expression`: A Solution.
+    ///
+    /// No claim: A structural reading of a solution.
+    /// No certificate: Nothing is computed: the solution's own parts are returned.
+    fn solution_cases(&self, expression: Expr, options: SolutionCasesOptions) -> Result<Vec<Vec<Expr>>, Error>;
+
+    /// Returns the finite solutions in a fixed order, each the values of the unknowns in their order. Raises for an answer that is infinite, split into cases, or not found in full.
+    ///
+    /// - `expression`: A Solution.
+    ///
+    /// No claim: A structural reading of a solution.
+    /// No certificate: Nothing is computed: the solution's own parts are returned.
+    fn solution_values(&self, expression: Expr, options: SolutionValuesOptions) -> Result<Vec<Vec<Expr>>, Error>;
+
+    /// Returns the unknowns solved for, in order.
+    ///
+    /// - `expression`: A Solution.
+    ///
+    /// No claim: A structural reading of a solution.
+    /// No certificate: Nothing is computed: the solution's own parts are returned.
+    fn solution_unknowns(&self, expression: Expr, options: SolutionUnknownsOptions) -> Result<Vec<Expr>, Error>;
+
+    /// Returns the answer set: a set (`FiniteSet`, `ImageSet`, their `Union`, with the unevaluated `solve(...)` for what was not found), or a piecewise value of sets for cases.
+    ///
+    /// - `expression`: A Solution.
+    ///
+    /// No claim: A structural reading of a solution.
+    /// No certificate: Nothing is computed: the solution's own parts are returned.
+    fn solution_set(&self, expression: Expr, options: SolutionSetOptions) -> Result<Expr, Error>;
+
+    /// Returns whether there are finitely many solutions in every case: unknown when part of the answer is not found.
+    ///
+    /// - `expression`: A Solution.
+    ///
+    /// No claim: A structural reading of a solution.
+    /// No certificate: Nothing is computed: the solution's own parts are returned.
+    fn solution_is_finite(&self, expression: Expr, options: SolutionIsFiniteOptions) -> Result<Truth, Error>;
+
+    /// Returns the unknowns left free in a family, such as `y` for `x + y = 1` solved for `x, y`.
+    ///
+    /// - `expression`: A Solution.
+    ///
+    /// No claim: A structural reading of a solution.
+    /// No certificate: Nothing is computed: the solution's own parts are returned.
+    fn solution_free_unknowns(&self, expression: Expr, options: SolutionFreeUnknownsOptions) -> Result<Vec<Expr>, Error>;
+
+    /// Returns the symbols the solver introduced to range over a family, such as the integer `n` of `n·π` for `sin(x) = 0`.
+    ///
+    /// - `expression`: A Solution.
+    ///
+    /// No claim: A structural reading of a solution.
+    /// No certificate: Nothing is computed: the solution's own parts are returned.
+    fn solution_introduced_symbols(&self, expression: Expr, options: SolutionIntroducedSymbolsOptions) -> Result<Vec<Expr>, Error>;
+
+    /// Returns the one family of the answer as `[[unknown, value], ...]` for the solved unknowns (free unknowns have no value). Raises when several families are needed, the answer is split into cases, or it is not found in full.
+    ///
+    /// - `expression`: A Solution.
+    ///
+    /// No claim: A structural reading of a solution.
+    /// No certificate: Nothing is computed: the solution's own parts are returned.
+    fn solution_general(&self, expression: Expr, options: SolutionGeneralOptions) -> Result<Vec<Vec<Expr>>, Error>;
+
+    /// Returns where the equations are defined, as a condition on the parameters (`y ≠ 0` for `(x + 1)/y = 0`); `true` when they are defined everywhere.
+    ///
+    /// - `expression`: A Solution.
+    ///
+    /// No claim: A structural reading of a solution.
+    /// No certificate: Nothing is computed: the solution's own parts are returned.
+    fn solution_definedness(&self, expression: Expr, options: SolutionDefinednessOptions) -> Result<Expr, Error>;
 }
 
 impl SolvingOperations for Ctx<'_> {
@@ -121,6 +310,60 @@ impl SolvingOperations for Ctx<'_> {
             Value::Expr(condition),
         ])?;
         into_expression("when", result)
+    }
+
+    fn solution_cases(&self, expression: Expr, options: SolutionCasesOptions) -> Result<Vec<Vec<Expr>>, Error> {
+        let SolutionCasesOptions {} = options;
+        let result = self.call(SOLUTION_CASES.resolve(self)?, &[Value::Expr(expression)])?;
+        into_list("solution_cases", result)?.into_iter().map(|item| into_list("solution_cases", item)?.into_iter().map(|item| into_expression("solution_cases", item)).collect()).collect()
+    }
+
+    fn solution_values(&self, expression: Expr, options: SolutionValuesOptions) -> Result<Vec<Vec<Expr>>, Error> {
+        let SolutionValuesOptions {} = options;
+        let result = self.call(SOLUTION_VALUES.resolve(self)?, &[Value::Expr(expression)])?;
+        into_list("solution_values", result)?.into_iter().map(|item| into_list("solution_values", item)?.into_iter().map(|item| into_expression("solution_values", item)).collect()).collect()
+    }
+
+    fn solution_unknowns(&self, expression: Expr, options: SolutionUnknownsOptions) -> Result<Vec<Expr>, Error> {
+        let SolutionUnknownsOptions {} = options;
+        let result = self.call(SOLUTION_UNKNOWNS.resolve(self)?, &[Value::Expr(expression)])?;
+        into_list("solution_unknowns", result)?.into_iter().map(|item| into_expression("solution_unknowns", item)).collect()
+    }
+
+    fn solution_set(&self, expression: Expr, options: SolutionSetOptions) -> Result<Expr, Error> {
+        let SolutionSetOptions {} = options;
+        let result = self.call(SOLUTION_SET.resolve(self)?, &[Value::Expr(expression)])?;
+        into_expression("solution_set", result)
+    }
+
+    fn solution_is_finite(&self, expression: Expr, options: SolutionIsFiniteOptions) -> Result<Truth, Error> {
+        let SolutionIsFiniteOptions {} = options;
+        let result = self.call(SOLUTION_IS_FINITE.resolve(self)?, &[Value::Expr(expression)])?;
+        into_truth("solution_is_finite", result)
+    }
+
+    fn solution_free_unknowns(&self, expression: Expr, options: SolutionFreeUnknownsOptions) -> Result<Vec<Expr>, Error> {
+        let SolutionFreeUnknownsOptions {} = options;
+        let result = self.call(SOLUTION_FREE_UNKNOWNS.resolve(self)?, &[Value::Expr(expression)])?;
+        into_list("solution_free_unknowns", result)?.into_iter().map(|item| into_expression("solution_free_unknowns", item)).collect()
+    }
+
+    fn solution_introduced_symbols(&self, expression: Expr, options: SolutionIntroducedSymbolsOptions) -> Result<Vec<Expr>, Error> {
+        let SolutionIntroducedSymbolsOptions {} = options;
+        let result = self.call(SOLUTION_INTRODUCED_SYMBOLS.resolve(self)?, &[Value::Expr(expression)])?;
+        into_list("solution_introduced_symbols", result)?.into_iter().map(|item| into_expression("solution_introduced_symbols", item)).collect()
+    }
+
+    fn solution_general(&self, expression: Expr, options: SolutionGeneralOptions) -> Result<Vec<Vec<Expr>>, Error> {
+        let SolutionGeneralOptions {} = options;
+        let result = self.call(SOLUTION_GENERAL.resolve(self)?, &[Value::Expr(expression)])?;
+        into_list("solution_general", result)?.into_iter().map(|item| into_list("solution_general", item)?.into_iter().map(|item| into_expression("solution_general", item)).collect()).collect()
+    }
+
+    fn solution_definedness(&self, expression: Expr, options: SolutionDefinednessOptions) -> Result<Expr, Error> {
+        let SolutionDefinednessOptions {} = options;
+        let result = self.call(SOLUTION_DEFINEDNESS.resolve(self)?, &[Value::Expr(expression)])?;
+        into_expression("solution_definedness", result)
     }
 }
 

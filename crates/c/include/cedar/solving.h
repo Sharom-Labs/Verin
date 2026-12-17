@@ -46,6 +46,123 @@ typedef struct cedar_when_options {
 void cedar_when_options_init(cedar_when_options* options);
 cedar_status cedar_when(cedar_context* ctx, cedar_expression expression, cedar_expression condition, const cedar_when_options* options, cedar_expression* result);
 
+/*
+ * solution_cases: Returns the cases: for each, its condition and the solution under it alone, `[[condition, solution], ...]`, covering every parameter value without overlap.
+ *   expression (expression): A Solution.
+ * Result (list[list[expression]]): a cedar_value, freed with cedar_value_free.
+ * No claim: A structural reading of a solution.
+ * No certificate: Nothing is computed: the solution's own parts are returned.
+ */
+typedef struct cedar_solution_cases_options {
+    size_t size; /* sizeof(cedar_solution_cases_options), set by cedar_solution_cases_options_init */
+} cedar_solution_cases_options;
+void cedar_solution_cases_options_init(cedar_solution_cases_options* options);
+cedar_status cedar_solution_cases(cedar_context* ctx, cedar_expression expression, const cedar_solution_cases_options* options, cedar_value** result);
+
+/*
+ * solution_values: Returns the finite solutions in a fixed order, each the values of the unknowns in their order. Raises for an answer that is infinite, split into cases, or not found in full.
+ *   expression (expression): A Solution.
+ * Result (list[list[expression]]): a cedar_value, freed with cedar_value_free.
+ * No claim: A structural reading of a solution.
+ * No certificate: Nothing is computed: the solution's own parts are returned.
+ */
+typedef struct cedar_solution_values_options {
+    size_t size; /* sizeof(cedar_solution_values_options), set by cedar_solution_values_options_init */
+} cedar_solution_values_options;
+void cedar_solution_values_options_init(cedar_solution_values_options* options);
+cedar_status cedar_solution_values(cedar_context* ctx, cedar_expression expression, const cedar_solution_values_options* options, cedar_value** result);
+
+/*
+ * solution_unknowns: Returns the unknowns solved for, in order.
+ *   expression (expression): A Solution.
+ * Result (list[expression]): a cedar_value, freed with cedar_value_free.
+ * No claim: A structural reading of a solution.
+ * No certificate: Nothing is computed: the solution's own parts are returned.
+ */
+typedef struct cedar_solution_unknowns_options {
+    size_t size; /* sizeof(cedar_solution_unknowns_options), set by cedar_solution_unknowns_options_init */
+} cedar_solution_unknowns_options;
+void cedar_solution_unknowns_options_init(cedar_solution_unknowns_options* options);
+cedar_status cedar_solution_unknowns(cedar_context* ctx, cedar_expression expression, const cedar_solution_unknowns_options* options, cedar_value** result);
+
+/*
+ * solution_set: Returns the answer set: a set (`FiniteSet`, `ImageSet`, their `Union`, with the unevaluated `solve(...)` for what was not found), or a piecewise value of sets for cases.
+ *   expression (expression): A Solution.
+ * Result (expression): an expression.
+ * No claim: A structural reading of a solution.
+ * No certificate: Nothing is computed: the solution's own parts are returned.
+ */
+typedef struct cedar_solution_set_options {
+    size_t size; /* sizeof(cedar_solution_set_options), set by cedar_solution_set_options_init */
+} cedar_solution_set_options;
+void cedar_solution_set_options_init(cedar_solution_set_options* options);
+cedar_status cedar_solution_set(cedar_context* ctx, cedar_expression expression, const cedar_solution_set_options* options, cedar_expression* result);
+
+/*
+ * solution_is_finite: Returns whether there are finitely many solutions in every case: unknown when part of the answer is not found.
+ *   expression (expression): A Solution.
+ * Result (truth): a cedar_truth.
+ * No claim: A structural reading of a solution.
+ * No certificate: Nothing is computed: the solution's own parts are returned.
+ */
+typedef struct cedar_solution_is_finite_options {
+    size_t size; /* sizeof(cedar_solution_is_finite_options), set by cedar_solution_is_finite_options_init */
+} cedar_solution_is_finite_options;
+void cedar_solution_is_finite_options_init(cedar_solution_is_finite_options* options);
+cedar_status cedar_solution_is_finite(cedar_context* ctx, cedar_expression expression, const cedar_solution_is_finite_options* options, cedar_truth* result);
+
+/*
+ * solution_free_unknowns: Returns the unknowns left free in a family, such as `y` for `x + y = 1` solved for `x, y`.
+ *   expression (expression): A Solution.
+ * Result (list[expression]): a cedar_value, freed with cedar_value_free.
+ * No claim: A structural reading of a solution.
+ * No certificate: Nothing is computed: the solution's own parts are returned.
+ */
+typedef struct cedar_solution_free_unknowns_options {
+    size_t size; /* sizeof(cedar_solution_free_unknowns_options), set by cedar_solution_free_unknowns_options_init */
+} cedar_solution_free_unknowns_options;
+void cedar_solution_free_unknowns_options_init(cedar_solution_free_unknowns_options* options);
+cedar_status cedar_solution_free_unknowns(cedar_context* ctx, cedar_expression expression, const cedar_solution_free_unknowns_options* options, cedar_value** result);
+
+/*
+ * solution_introduced_symbols: Returns the symbols the solver introduced to range over a family, such as the integer `n` of `n·π` for `sin(x) = 0`.
+ *   expression (expression): A Solution.
+ * Result (list[expression]): a cedar_value, freed with cedar_value_free.
+ * No claim: A structural reading of a solution.
+ * No certificate: Nothing is computed: the solution's own parts are returned.
+ */
+typedef struct cedar_solution_introduced_symbols_options {
+    size_t size; /* sizeof(cedar_solution_introduced_symbols_options), set by cedar_solution_introduced_symbols_options_init */
+} cedar_solution_introduced_symbols_options;
+void cedar_solution_introduced_symbols_options_init(cedar_solution_introduced_symbols_options* options);
+cedar_status cedar_solution_introduced_symbols(cedar_context* ctx, cedar_expression expression, const cedar_solution_introduced_symbols_options* options, cedar_value** result);
+
+/*
+ * solution_general: Returns the one family of the answer as `[[unknown, value], ...]` for the solved unknowns (free unknowns have no value). Raises when several families are needed, the answer is split into cases, or it is not found in full.
+ *   expression (expression): A Solution.
+ * Result (list[list[expression]]): a cedar_value, freed with cedar_value_free.
+ * No claim: A structural reading of a solution.
+ * No certificate: Nothing is computed: the solution's own parts are returned.
+ */
+typedef struct cedar_solution_general_options {
+    size_t size; /* sizeof(cedar_solution_general_options), set by cedar_solution_general_options_init */
+} cedar_solution_general_options;
+void cedar_solution_general_options_init(cedar_solution_general_options* options);
+cedar_status cedar_solution_general(cedar_context* ctx, cedar_expression expression, const cedar_solution_general_options* options, cedar_value** result);
+
+/*
+ * solution_definedness: Returns where the equations are defined, as a condition on the parameters (`y ≠ 0` for `(x + 1)/y = 0`); `true` when they are defined everywhere.
+ *   expression (expression): A Solution.
+ * Result (condition): an expression.
+ * No claim: A structural reading of a solution.
+ * No certificate: Nothing is computed: the solution's own parts are returned.
+ */
+typedef struct cedar_solution_definedness_options {
+    size_t size; /* sizeof(cedar_solution_definedness_options), set by cedar_solution_definedness_options_init */
+} cedar_solution_definedness_options;
+void cedar_solution_definedness_options_init(cedar_solution_definedness_options* options);
+cedar_status cedar_solution_definedness(cedar_context* ctx, cedar_expression expression, const cedar_solution_definedness_options* options, cedar_expression* result);
+
 #ifdef __cplusplus
 }
 #endif

@@ -21,6 +21,7 @@ from cedar._cedar import (
     Rational,
     SetExpression,
     Settings,
+    Solution,
     Symbol,
     Workspace,
     settings,
@@ -98,6 +99,7 @@ def derivative_of(function: Function, position: int) -> Function:
 
 from cedar import _matrices  # noqa: E402, F401
 from cedar._piecewise import Piecewise  # noqa: E402
+from cedar._solutions import Case  # noqa: E402
 from cedar import _sets  # noqa: E402
 from cedar._sets import *  # noqa: E402, F403
 from cedar import units  # noqa: E402
@@ -117,6 +119,7 @@ class Decorations:
 
 
 __all__ = [
+    "Case",
     "Condition",
     "Decorations",
     "Expression",
@@ -129,6 +132,7 @@ __all__ = [
     "Rational",
     "SetExpression",
     "Settings",
+    "Solution",
     "Symbol",
     "Workspace",
     "derivative_of",

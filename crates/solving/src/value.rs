@@ -91,6 +91,14 @@ pub(crate) fn finite_members(ctx: &Ctx<'_>, set: Expr) -> Result<Option<Vec<Expr
     })
 }
 
+/// An image set's arguments: the element, then the symbols.
+pub(crate) fn image_arguments<'w>(ctx: &Ctx<'w>, set: Expr) -> Result<Option<&'w [Expr]>, Error> {
+    Ok(match ctx.view(set)? {
+        NodeView::Call { arguments, .. } if is_call(ctx, set, IMAGE_SET)? => Some(arguments),
+        _ => None,
+    })
+}
+
 pub(crate) fn is_unsolved(ctx: &Ctx<'_>, set: Expr) -> Result<bool, Error> {
     is_call(ctx, set, UNSOLVED)
 }

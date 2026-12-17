@@ -59,4 +59,184 @@ pub const OPERATIONS: &[Operation] = &[
         },
         documentation: "Returns the cases of this solution compatible with `condition`.",
     },
+    Operation {
+        name: "solution_cases",
+        area: Area::Solving,
+        style: CallStyle::Method,
+        parameters: &[Parameter::required(
+            "expression",
+            Type::Expression,
+            "A Solution.",
+        )],
+        result: Type::List(&Type::List(&Type::Expression)),
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::None {
+            reason: "A structural reading of a solution.",
+        },
+        certificate: Certification::None {
+            reason: "Nothing is computed: the solution's own parts are returned.",
+        },
+        documentation: "Returns the cases: for each, its condition and the solution under it alone, `[[condition, solution], ...]`, covering every parameter value without overlap.",
+    },
+    Operation {
+        name: "solution_values",
+        area: Area::Solving,
+        style: CallStyle::Method,
+        parameters: &[Parameter::required(
+            "expression",
+            Type::Expression,
+            "A Solution.",
+        )],
+        result: Type::List(&Type::List(&Type::Expression)),
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::None {
+            reason: "A structural reading of a solution.",
+        },
+        certificate: Certification::None {
+            reason: "Nothing is computed: the solution's own parts are returned.",
+        },
+        documentation: "Returns the finite solutions in a fixed order, each the values of the unknowns in their order. Raises for an answer that is infinite, split into cases, or not found in full.",
+    },
+    Operation {
+        name: "solution_unknowns",
+        area: Area::Solving,
+        style: CallStyle::Method,
+        parameters: &[Parameter::required(
+            "expression",
+            Type::Expression,
+            "A Solution.",
+        )],
+        result: Type::List(&Type::Expression),
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::None {
+            reason: "A structural reading of a solution.",
+        },
+        certificate: Certification::None {
+            reason: "Nothing is computed: the solution's own parts are returned.",
+        },
+        documentation: "Returns the unknowns solved for, in order.",
+    },
+    Operation {
+        name: "solution_set",
+        area: Area::Solving,
+        style: CallStyle::Method,
+        parameters: &[Parameter::required(
+            "expression",
+            Type::Expression,
+            "A Solution.",
+        )],
+        result: Type::Expression,
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::None {
+            reason: "A structural reading of a solution.",
+        },
+        certificate: Certification::None {
+            reason: "Nothing is computed: the solution's own parts are returned.",
+        },
+        documentation: "Returns the answer set: a set (`FiniteSet`, `ImageSet`, their `Union`, with the unevaluated `solve(...)` for what was not found), or a piecewise value of sets for cases.",
+    },
+    Operation {
+        name: "solution_is_finite",
+        area: Area::Solving,
+        style: CallStyle::Method,
+        parameters: &[Parameter::required(
+            "expression",
+            Type::Expression,
+            "A Solution.",
+        )],
+        result: Type::Truth,
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::None {
+            reason: "A structural reading of a solution.",
+        },
+        certificate: Certification::None {
+            reason: "Nothing is computed: the solution's own parts are returned.",
+        },
+        documentation: "Returns whether there are finitely many solutions in every case: unknown when part of the answer is not found.",
+    },
+    Operation {
+        name: "solution_free_unknowns",
+        area: Area::Solving,
+        style: CallStyle::Method,
+        parameters: &[Parameter::required(
+            "expression",
+            Type::Expression,
+            "A Solution.",
+        )],
+        result: Type::List(&Type::Expression),
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::None {
+            reason: "A structural reading of a solution.",
+        },
+        certificate: Certification::None {
+            reason: "Nothing is computed: the solution's own parts are returned.",
+        },
+        documentation: "Returns the unknowns left free in a family, such as `y` for `x + y = 1` solved for `x, y`.",
+    },
+    Operation {
+        name: "solution_introduced_symbols",
+        area: Area::Solving,
+        style: CallStyle::Method,
+        parameters: &[Parameter::required(
+            "expression",
+            Type::Expression,
+            "A Solution.",
+        )],
+        result: Type::List(&Type::Expression),
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::None {
+            reason: "A structural reading of a solution.",
+        },
+        certificate: Certification::None {
+            reason: "Nothing is computed: the solution's own parts are returned.",
+        },
+        documentation: "Returns the symbols the solver introduced to range over a family, such as the integer `n` of `n·π` for `sin(x) = 0`.",
+    },
+    Operation {
+        name: "solution_general",
+        area: Area::Solving,
+        style: CallStyle::Method,
+        parameters: &[Parameter::required(
+            "expression",
+            Type::Expression,
+            "A Solution.",
+        )],
+        result: Type::List(&Type::List(&Type::Expression)),
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::None {
+            reason: "A structural reading of a solution.",
+        },
+        certificate: Certification::None {
+            reason: "Nothing is computed: the solution's own parts are returned.",
+        },
+        documentation: "Returns the one family of the answer as `[[unknown, value], ...]` for the solved unknowns (free unknowns have no value). Raises when several families are needed, the answer is split into cases, or it is not found in full.",
+    },
+    Operation {
+        name: "solution_definedness",
+        area: Area::Solving,
+        style: CallStyle::Method,
+        parameters: &[Parameter::required(
+            "expression",
+            Type::Expression,
+            "A Solution.",
+        )],
+        result: Type::Condition,
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::None {
+            reason: "A structural reading of a solution.",
+        },
+        certificate: Certification::None {
+            reason: "Nothing is computed: the solution's own parts are returned.",
+        },
+        documentation: "Returns where the equations are defined, as a condition on the parameters (`y ≠ 0` for `(x + 1)/y = 0`); `true` when they are defined everywhere.",
+    },
 ];
