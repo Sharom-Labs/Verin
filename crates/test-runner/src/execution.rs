@@ -68,11 +68,15 @@ pub struct RunContext {
 pub fn list_tests(binary: &TestBinary) -> Result<(Vec<String>, Vec<String>), String> {
     let list = |ignored: bool| -> Result<Vec<String>, String> {
         let mut command = Command::new(&binary.executable);
-        command.args(["--list", "--format", "terse"]).current_dir(&binary.directory);
+        command
+            .args(["--list", "--format", "terse"])
+            .current_dir(&binary.directory);
         if ignored {
             command.arg("--ignored");
         }
-        let output = command.output().map_err(|error| format!("cannot list {}: {error}", binary.executable.display()))?;
+        let output = command
+            .output()
+            .map_err(|error| format!("cannot list {}: {error}", binary.executable.display()))?;
         Ok(parse_list(&String::from_utf8_lossy(&output.stdout)))
     };
     Ok((list(false)?, list(true)?))
@@ -81,7 +85,8 @@ pub fn list_tests(binary: &TestBinary) -> Result<(Vec<String>, Vec<String>), Str
 /// The ignore reasons of `names`, asked from the harness without running
 /// anything (it prints `ignored, reason` for each).
 pub fn ignore_reasons(binary: &TestBinary, names: &[String]) -> BTreeMap<String, Option<String>> {
-    let mut reasons: BTreeMap<String, Option<String>> = names.iter().map(|n| (n.clone(), None)).collect();
+    let mut reasons: BTreeMap<String, Option<String>> =
+        names.iter().map(|n| (n.clone(), None)).collect();
     for chunk in chunks(names) {
         let Ok(output) = Command::new(&binary.executable)
             .args(["--exact", "--test-threads=1"])
@@ -93,7 +98,12 @@ pub fn ignore_reasons(binary: &TestBinary, names: &[String]) -> BTreeMap<String,
         };
         let mut parser = ProgressParser::new();
         for event in parser.feed(&output.stdout, Instant::now()) {
-            if let Progress::Finished { name, outcome: Outcome::Ignored { reason }, .. } = event {
+            if let Progress::Finished {
+                name,
+                outcome: Outcome::Ignored { reason },
+                ..
+            } = event
+            {
                 reasons.insert(name, reason);
             }
         }
@@ -135,7 +145,9 @@ pub fn run_jobs(binaries: &[TestBinary], jobs: Vec<Job>, context: &RunContext) -
             for _ in 0..context.workers.max(1) {
                 scope.spawn(|| {
                     loop {
-                        let Some(job) = queue.lock().expect("queue").pop_front() else { break };
+                        let Some(job) = queue.lock().expect("queue").pop_front() else {
+                            break;
+                        };
                         let group = groups.fetch_add(1, Ordering::Relaxed);
                         let result = run_job(&binaries[job.binary], &job, group, context);
                         finished.lock().expect("results").push((job, result));
@@ -145,7 +157,11 @@ pub fn run_jobs(binaries: &[TestBinary], jobs: Vec<Job>, context: &RunContext) -
         });
         for (job, result) in finished.into_inner().expect("results") {
             if !result.unfinished.is_empty() {
-                pending.push(Job { binary: job.binary, names: result.unfinished.clone(), ignored: job.ignored });
+                pending.push(Job {
+                    binary: job.binary,
+                    names: result.unfinished.clone(),
+                    ignored: job.ignored,
+                });
             }
             results.push(result);
         }
@@ -156,7 +172,9 @@ pub fn run_jobs(binaries: &[TestBinary], jobs: Vec<Job>, context: &RunContext) -
 
 fn run_job(binary: &TestBinary, job: &Job, group: usize, context: &RunContext) -> JobResult {
     let before = calibration::measure(context.calibration_runs);
-    let measurements = context.measurements_directory.join(format!("{}-{group}.jsonl", std::process::id()));
+    let measurements = context
+        .measurements_directory
+        .join(format!("{}-{group}.jsonl", std::process::id()));
     let _ = std::fs::remove_file(&measurements);
     let mut command = Command::new(&binary.executable);
     command.args(["--exact", "--test-threads=1"]);
@@ -203,7 +221,10 @@ fn run_job(binary: &TestBinary, job: &Job, group: usize, context: &RunContext) -
                         Progress::Finished { name, outcome, at } => {
                             // A start that arrived together with its result
                             // began no later than the previous event.
-                            let began = starts.remove(&name).filter(|&began| began != at).unwrap_or(last_event);
+                            let began = starts
+                                .remove(&name)
+                                .filter(|&began| began != at)
+                                .unwrap_or(last_event);
                             walls.insert(name.clone(), nanoseconds(at - began));
                             outcomes.push((name, outcome));
                             last_event = at;
@@ -211,8 +232,15 @@ fn run_job(binary: &TestBinary, job: &Job, group: usize, context: &RunContext) -
                     }
                 }
             }
-            let _ = child.wait();
-            stderr_reader.join().unwrap_or_default()
+            let status = child
+                .wait()
+                .map(|status| status.to_string())
+                .unwrap_or_default();
+            let stderr = stderr_reader.join().unwrap_or_default();
+            format!(
+                "{}\nthe test process ended ({status}) before finishing this test",
+                stderr.trim()
+            )
         }
         Err(error) => format!("cannot start {}: {error}", binary.executable.display()),
     };
@@ -223,7 +251,9 @@ fn run_job(binary: &TestBinary, job: &Job, group: usize, context: &RunContext) -
     let mut runs: Vec<TestRun> = outcomes
         .into_iter()
         .map(|(name, outcome)| TestRun {
-            failure_output: (outcome == Outcome::Failed).then(|| failure_output(&output, &name)).flatten(),
+            failure_output: (outcome == Outcome::Failed)
+                .then(|| failure_output(&output, &name))
+                .flatten(),
             progress_wall_nanoseconds: walls.get(&name).copied(),
             record: records.get(&name).cloned(),
             name,
@@ -235,18 +265,28 @@ fn run_job(binary: &TestBinary, job: &Job, group: usize, context: &RunContext) -
     let mut unfinished: Vec<String> = job
         .names
         .iter()
-        .filter(|name| !finished.contains(&name.as_str()) && Some(name.as_str()) != crashed.as_deref())
+        .filter(|name| {
+            !finished.contains(&name.as_str()) && Some(name.as_str()) != crashed.as_deref()
+        })
         .cloned()
         .collect();
-    let crash_output = format!("{}\n{}", output.trim(), stderr_text.trim()).trim().to_string();
+    let crash_output = stderr_text.trim().to_string();
     if let Some(name) = crashed {
         runs.push(crashed_run(name, &crash_output));
     } else if !unfinished.is_empty() && runs.is_empty() {
         // Nothing ran at all: report rather than retry forever.
-        runs.extend(unfinished.drain(..).map(|name| crashed_run(name, &crash_output)));
+        runs.extend(
+            unfinished
+                .drain(..)
+                .map(|name| crashed_run(name, &crash_output)),
+        );
     }
     let process_growth_bytes = {
-        let mut live: Vec<i64> = runs.iter().filter_map(|r| r.record.as_ref()).map(|r| r.process_live_bytes).collect();
+        let mut live: Vec<i64> = runs
+            .iter()
+            .filter_map(|r| r.record.as_ref())
+            .map(|r| r.process_live_bytes)
+            .collect();
         live.dedup();
         (live.len() >= 2).then(|| live[live.len() - 1] - live[0])
     };
@@ -284,15 +324,20 @@ pub fn read_records(path: &Path) -> BTreeMap<String, GuardRecord> {
             }
             Some(total) => {
                 total.wall_nanoseconds += record.wall_nanoseconds;
-                total.instructions = total.instructions.zip(record.instructions).map(|(a, b)| a + b);
+                total.instructions = total
+                    .instructions
+                    .zip(record.instructions)
+                    .map(|(a, b)| a + b);
                 total.allocations += record.allocations;
                 total.allocated_bytes += record.allocated_bytes;
                 total.peak_heap_bytes = total.peak_heap_bytes.max(record.peak_heap_bytes);
-                total.engine_peak_bytes = max_option(total.engine_peak_bytes, record.engine_peak_bytes);
-                total.engine_leaked_bytes = match (total.engine_leaked_bytes, record.engine_leaked_bytes) {
-                    (Some(a), Some(b)) => Some(a + b),
-                    (a, b) => a.or(b),
-                };
+                total.engine_peak_bytes =
+                    max_option(total.engine_peak_bytes, record.engine_peak_bytes);
+                total.engine_leaked_bytes =
+                    match (total.engine_leaked_bytes, record.engine_leaked_bytes) {
+                        (Some(a), Some(b)) => Some(a + b),
+                        (a, b) => a.or(b),
+                    };
                 total.process_live_bytes = record.process_live_bytes;
             }
         }

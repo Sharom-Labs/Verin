@@ -29,14 +29,22 @@ pub fn metadata() -> Result<Value, String> {
     if !output.status.success() {
         return Err("cargo metadata failed".to_string());
     }
-    serde_json::from_slice(&output.stdout).map_err(|error| format!("cannot read cargo metadata: {error}"))
+    serde_json::from_slice(&output.stdout)
+        .map_err(|error| format!("cannot read cargo metadata: {error}"))
 }
 
 /// Builds the test binaries of `packages` (all workspace members when
 /// `None`). Compiler messages stream to stderr.
-pub fn build(graph: &PackageGraph, packages: Option<&BTreeSet<String>>) -> Result<Vec<TestBinary>, String> {
+pub fn build(
+    graph: &PackageGraph,
+    packages: Option<&BTreeSet<String>>,
+) -> Result<Vec<TestBinary>, String> {
     let mut command = Command::new("cargo");
-    command.args(["test", "--no-run", "--message-format=json-render-diagnostics"]);
+    command.args([
+        "test",
+        "--no-run",
+        "--message-format=json-render-diagnostics",
+    ]);
     match packages {
         None => {
             command.arg("--workspace");
@@ -54,30 +62,51 @@ pub fn build(graph: &PackageGraph, packages: Option<&BTreeSet<String>>) -> Resul
     if !output.status.success() {
         return Err("building the tests failed".to_string());
     }
-    Ok(parse_artifacts(&String::from_utf8_lossy(&output.stdout), graph))
+    Ok(parse_artifacts(
+        &String::from_utf8_lossy(&output.stdout),
+        graph,
+    ))
 }
 
 /// The test executables in cargo's JSON messages.
 pub fn parse_artifacts(messages: &str, graph: &PackageGraph) -> Vec<TestBinary> {
     let mut binaries = Vec::new();
     for line in messages.lines() {
-        let Ok(message) = serde_json::from_str::<Value>(line) else { continue };
+        let Ok(message) = serde_json::from_str::<Value>(line) else {
+            continue;
+        };
         if message.get("reason").and_then(Value::as_str) != Some("compiler-artifact")
             || message.pointer("/profile/test").and_then(Value::as_bool) != Some(true)
         {
             continue;
         }
-        let Some(executable) = message.get("executable").and_then(Value::as_str) else { continue };
-        let Some(manifest) = message.get("manifest_path").and_then(Value::as_str) else { continue };
-        let directory = Path::new(manifest).parent().unwrap_or(Path::new(".")).to_path_buf();
-        let Some(package) = graph.package_of(&directory.join("Cargo.toml")) else { continue };
+        let Some(executable) = message.get("executable").and_then(Value::as_str) else {
+            continue;
+        };
+        let Some(manifest) = message.get("manifest_path").and_then(Value::as_str) else {
+            continue;
+        };
+        let directory = Path::new(manifest)
+            .parent()
+            .unwrap_or(Path::new("."))
+            .to_path_buf();
+        let Some(package) = graph.package_of(&directory.join("Cargo.toml")) else {
+            continue;
+        };
         let kinds: Vec<&str> = message
             .pointer("/target/kind")
             .and_then(Value::as_array)
             .map(|kinds| kinds.iter().filter_map(Value::as_str).collect())
             .unwrap_or_default();
-        let name = message.pointer("/target/name").and_then(Value::as_str).unwrap_or("?");
-        let target = if kinds.iter().any(|kind| kind.contains("lib")) { "lib" } else { name };
+        let name = message
+            .pointer("/target/name")
+            .and_then(Value::as_str)
+            .unwrap_or("?");
+        let target = if kinds.iter().any(|kind| kind.contains("lib")) {
+            "lib"
+        } else {
+            name
+        };
         binaries.push(TestBinary {
             package: package.to_string(),
             target: target.to_string(),

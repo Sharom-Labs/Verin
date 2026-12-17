@@ -23,7 +23,8 @@ pub struct TestReport {
 
 impl TestReport {
     pub fn fails(&self, policy: &Policy) -> bool {
-        matches!(self.outcome, Outcome::Failed | Outcome::Crashed) || self.findings.iter().any(|f| f.fails(policy))
+        matches!(self.outcome, Outcome::Failed | Outcome::Crashed)
+            || self.findings.iter().any(|f| f.fails(policy))
     }
 }
 
@@ -52,7 +53,10 @@ impl RunReport {
     }
 
     fn count(&self, outcome: &str) -> usize {
-        self.tests.iter().filter(|test| test.outcome.name() == outcome).count()
+        self.tests
+            .iter()
+            .filter(|test| test.outcome.name() == outcome)
+            .count()
     }
 
     pub fn to_json(&self, policy: &Policy) -> Value {
@@ -117,7 +121,13 @@ impl RunReport {
     /// The concise human summary.
     pub fn summary(&self, policy: &Policy) -> String {
         let mut out = String::new();
-        let _ = writeln!(out, "\n{} tier, {} ({} crates)", self.tier.name(), self.scope, self.packages.len());
+        let _ = writeln!(
+            out,
+            "\n{} tier, {} ({} crates)",
+            self.tier.name(),
+            self.scope,
+            self.packages.len()
+        );
         let _ = writeln!(
             out,
             "  {} passed, {} failed, {} crashed, {} skipped (other tier or disabled)",
@@ -139,37 +149,68 @@ impl RunReport {
         let _ = writeln!(
             out,
             "  machine: {} (calibration {:.2}x, tests {:.2}x){}",
-            if contention.contended { "CONTENDED, speed findings are not failures" } else { "quiet" },
+            if contention.contended {
+                "CONTENDED, speed findings are not failures"
+            } else {
+                "quiet"
+            },
             contention.calibration_factor,
             contention.mass_ratio.unwrap_or(1.0),
-            if self.instruction_counts { "" } else { "; no instruction counts on this platform (wall time only)" }
+            if self.instruction_counts {
+                ""
+            } else {
+                "; no instruction counts on this platform (wall time only)"
+            }
         );
 
-        let mut timed: Vec<&TestReport> = self.tests.iter().filter(|t| t.outcome == Outcome::Passed).collect();
-        timed.sort_by_key(|t| std::cmp::Reverse(t.observation.metrics.wall_nanoseconds.unwrap_or(0)));
+        let mut timed: Vec<&TestReport> = self
+            .tests
+            .iter()
+            .filter(|t| t.outcome == Outcome::Passed)
+            .collect();
+        timed.sort_by_key(|t| {
+            std::cmp::Reverse(t.observation.metrics.wall_nanoseconds.unwrap_or(0))
+        });
         if !timed.is_empty() {
             let _ = writeln!(out, "slowest (calibrated median):");
             for test in timed.iter().take(10) {
                 let wall = test.observation.metrics.wall_nanoseconds.unwrap_or(0);
-                let runs = if test.runs > 1 { format!("  (median of {})", test.runs) } else { String::new() };
+                let runs = if test.runs > 1 {
+                    format!("  (median of {})", test.runs)
+                } else {
+                    String::new()
+                };
                 let _ = writeln!(out, "  {:>10}  {}{runs}", duration(wall), test.key.id());
             }
         }
-        let mut memory: Vec<&TestReport> =
-            self.tests.iter().filter(|t| t.observation.metrics.peak_heap_bytes.is_some()).collect();
+        let mut memory: Vec<&TestReport> = self
+            .tests
+            .iter()
+            .filter(|t| t.observation.metrics.peak_heap_bytes.is_some())
+            .collect();
         memory.sort_by_key(|t| {
             let metrics = &t.observation.metrics;
-            std::cmp::Reverse(metrics.peak_heap_bytes.unwrap_or(0).max(metrics.engine_peak_bytes.unwrap_or(0)))
+            std::cmp::Reverse(
+                metrics
+                    .peak_heap_bytes
+                    .unwrap_or(0)
+                    .max(metrics.engine_peak_bytes.unwrap_or(0)),
+            )
         });
         if !memory.is_empty() {
-            let _ = writeln!(out, "largest memory (peak heap / peak engine / allocations):");
+            let _ = writeln!(
+                out,
+                "largest memory (peak heap / peak engine / allocations):"
+            );
             for test in memory.iter().take(5) {
                 let metrics = &test.observation.metrics;
                 let _ = writeln!(
                     out,
                     "  {:>10} / {:>10} / {:>7}  {}",
                     bytes(metrics.peak_heap_bytes.unwrap_or(0)),
-                    metrics.engine_peak_bytes.map_or_else(|| "-".to_string(), bytes),
+                    metrics
+                        .engine_peak_bytes
+                        .map_or_else(|| "-".to_string(), bytes),
                     metrics.allocations.unwrap_or(0),
                     test.key.id()
                 );
@@ -184,7 +225,12 @@ impl RunReport {
                 if matches!(test.outcome, Outcome::Failed | Outcome::Crashed) {
                     reasons.push(test.outcome.name().to_string());
                 }
-                reasons.extend(test.findings.iter().filter(|f| f.fails(policy)).map(describe));
+                reasons.extend(
+                    test.findings
+                        .iter()
+                        .filter(|f| f.fails(policy))
+                        .map(describe),
+                );
                 let _ = writeln!(out, "  {}: {}", test.key.id(), reasons.join("; "));
                 if let Some(output) = &test.failure_output {
                     for line in output.lines().take(15) {
@@ -201,14 +247,22 @@ impl RunReport {
         if !contended.is_empty() {
             let _ = writeln!(out, "slower but explained by contention:\n{contended}");
         }
-        let unmeasured = self.tests.iter().filter(|t| !t.observation.measured).count();
+        let unmeasured = self
+            .tests
+            .iter()
+            .filter(|t| !t.observation.measured)
+            .count();
         if unmeasured > 0 {
             let _ = writeln!(
                 out,
                 "  note: {unmeasured} tests have no measurement guard (cedar_test_support::start): wall time only"
             );
         }
-        let new = self.tests.iter().filter(|t| t.findings.contains(&Finding::NewTest)).count();
+        let new = self
+            .tests
+            .iter()
+            .filter(|t| t.findings.contains(&Finding::NewTest))
+            .count();
         if new > 0 {
             let _ = writeln!(out, "  note: {new} tests had no baseline yet");
         }
@@ -233,26 +287,49 @@ impl RunReport {
 /// One finding in words.
 pub fn describe(finding: &Finding) -> String {
     match finding {
-        Finding::OverBudget { calibrated_nanoseconds, budget_nanoseconds } => format!(
+        Finding::OverBudget {
+            calibrated_nanoseconds,
+            budget_nanoseconds,
+        } => format!(
             "median {} over the {} budget (move it to a slower tier or make it faster)",
             duration(*calibrated_nanoseconds),
             duration(*budget_nanoseconds)
         ),
-        Finding::OverCeiling { metric, value, ceiling } => {
-            format!("{} {} over the {} ceiling", metric.name(), bytes(*value), bytes(*ceiling))
+        Finding::OverCeiling {
+            metric,
+            value,
+            ceiling,
+        } => {
+            format!(
+                "{} {} over the {} ceiling",
+                metric.name(),
+                bytes(*value),
+                bytes(*ceiling)
+            )
         }
-        Finding::EngineLeak { bytes: leaked } => format!("leaked {} engine-accounted", bytes(*leaked)),
+        Finding::EngineLeak { bytes: leaked } => {
+            format!("leaked {} engine-accounted", bytes(*leaked))
+        }
         Finding::InstructionRegression { baseline, current } => format!(
             "instructions {} -> {} (+{:.1}%)",
             thousands(*baseline),
             thousands(*current),
             percent(*current, *baseline)
         ),
-        Finding::LoneSlowdown { ratio, neighbor_ratio } => {
+        Finding::LoneSlowdown {
+            ratio,
+            neighbor_ratio,
+        } => {
             format!("{ratio:.2}x slower while its neighbors were {neighbor_ratio:.2}x")
         }
-        Finding::Contended { ratio } => format!("{ratio:.2}x slower, instructions or neighbors say contention"),
-        Finding::MemoryRegression { metric, baseline, current } => format!(
+        Finding::Contended { ratio } => {
+            format!("{ratio:.2}x slower, instructions or neighbors say contention")
+        }
+        Finding::MemoryRegression {
+            metric,
+            baseline,
+            current,
+        } => format!(
             "{} {} -> {} (+{:.1}%)",
             metric.name(),
             thousands(*baseline),
@@ -269,7 +346,11 @@ fn finding_json(finding: &Finding) -> Value {
 }
 
 fn percent(current: u64, baseline: u64) -> f64 {
-    if baseline == 0 { 100.0 } else { (current as f64 / baseline as f64 - 1.0) * 100.0 }
+    if baseline == 0 {
+        100.0
+    } else {
+        (current as f64 / baseline as f64 - 1.0) * 100.0
+    }
 }
 
 /// `1,234,567`.

@@ -9,7 +9,9 @@ pub enum Outcome {
     Passed,
     Failed,
     /// Ignored by `#[ignore]`, with its reason if one was given.
-    Ignored { reason: Option<String> },
+    Ignored {
+        reason: Option<String>,
+    },
     /// The process died while this test was running.
     Crashed,
 }
@@ -28,14 +30,25 @@ impl Outcome {
 /// Parses `--list --format terse` output into test names (benchmarks
 /// excluded).
 pub fn parse_list(output: &str) -> Vec<String> {
-    output.lines().filter_map(|line| line.strip_suffix(": test")).map(str::to_string).collect()
+    output
+        .lines()
+        .filter_map(|line| line.strip_suffix(": test"))
+        .map(str::to_string)
+        .collect()
 }
 
 /// A progress event, timestamped when its bytes arrived.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Progress {
-    Started { name: String, at: Instant },
-    Finished { name: String, outcome: Outcome, at: Instant },
+    Started {
+        name: String,
+        at: Instant,
+    },
+    Finished {
+        name: String,
+        outcome: Outcome,
+        at: Instant,
+    },
 }
 
 /// Turns a stream of harness output (pretty format, one test thread) into
@@ -65,7 +78,10 @@ impl ProgressParser {
             self.complete_line(line.trim_end_matches(['\n', '\r']), now, &mut events);
         }
         if self.started.is_none()
-            && let Some(name) = self.partial.strip_prefix("test ").and_then(|rest| rest.strip_suffix(" ... "))
+            && let Some(name) = self
+                .partial
+                .strip_prefix("test ")
+                .and_then(|rest| rest.strip_suffix(" ... "))
         {
             let name = test_name(name);
             self.started = Some(name.clone());
@@ -86,7 +102,10 @@ impl ProgressParser {
     }
 
     fn complete_line(&mut self, line: &str, now: Instant, events: &mut Vec<Progress>) {
-        let Some((name, result)) = line.strip_prefix("test ").and_then(|rest| rest.split_once(" ... ")) else {
+        let Some((name, result)) = line
+            .strip_prefix("test ")
+            .and_then(|rest| rest.split_once(" ... "))
+        else {
             return;
         };
         let name = test_name(name);
@@ -95,19 +114,31 @@ impl ProgressParser {
             "FAILED" => Outcome::Failed,
             "ignored" => Outcome::Ignored { reason: None },
             other => match other.strip_prefix("ignored, ") {
-                Some(reason) => Outcome::Ignored { reason: Some(reason.to_string()) },
+                Some(reason) => Outcome::Ignored {
+                    reason: Some(reason.to_string()),
+                },
                 None => return,
             },
         };
         if self.started.take().as_deref() != Some(name.as_str()) {
-            events.push(Progress::Started { name: name.clone(), at: now });
+            events.push(Progress::Started {
+                name: name.clone(),
+                at: now,
+            });
         }
-        events.push(Progress::Finished { name, outcome, at: now });
+        events.push(Progress::Finished {
+            name,
+            outcome,
+            at: now,
+        });
     }
 }
 
 fn test_name(shown: &str) -> String {
-    shown.strip_suffix(" - should panic").unwrap_or(shown).to_string()
+    shown
+        .strip_suffix(" - should panic")
+        .unwrap_or(shown)
+        .to_string()
 }
 
 /// The captured output the harness printed for a failed test, if any.
@@ -115,6 +146,10 @@ pub fn failure_output(output: &str, name: &str) -> Option<String> {
     let header = format!("---- {name} stdout ----");
     let start = output.find(&header)? + header.len();
     let rest = &output[start..];
-    let end = [rest.find("\n---- "), rest.find("\nfailures:")].into_iter().flatten().min().unwrap_or(rest.len());
+    let end = [rest.find("\n---- "), rest.find("\nfailures:")]
+        .into_iter()
+        .flatten()
+        .min()
+        .unwrap_or(rest.len());
     Some(rest[..end].trim().to_string())
 }

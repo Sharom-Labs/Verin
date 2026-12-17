@@ -28,7 +28,13 @@ fn allocation_counts_are_deterministic() {
 #[test]
 fn the_test_name_is_the_libtest_name() {
     let measurement = start().finish();
-    assert!(measurement.test.ends_with("running::the_test_name_is_the_libtest_name"), "{}", measurement.test);
+    assert!(
+        measurement
+            .test
+            .ends_with("running::the_test_name_is_the_libtest_name"),
+        "{}",
+        measurement.test
+    );
 }
 
 #[test]

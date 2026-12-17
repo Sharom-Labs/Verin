@@ -1,0 +1,14 @@
+//! Contract tests for `cedar-test-runner`'s public pieces; modules mirror
+//! `src/`. Classification and baselines are pure functions over recorded
+//! measurements, so fixtures here are plain numbers.
+
+mod baselines;
+mod cargo;
+mod classification;
+mod cli;
+mod execution;
+mod libtest;
+mod measurement;
+mod report;
+mod selection;
+mod statistics;

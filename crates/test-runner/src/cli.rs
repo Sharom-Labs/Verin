@@ -8,8 +8,8 @@ use std::time::Instant;
 use crate::baselines::UpdateMode;
 use crate::cargo::{self, TestBinary};
 use crate::classification::{
-    Policy, calibrate, classify_test, contention_factor, edit_to_test_slide, estimate_contention, neighbor_ratios,
-    wall_ratio,
+    Policy, calibrate, classify_test, contention_factor, edit_to_test_slide, estimate_contention,
+    neighbor_ratios, wall_ratio,
 };
 use crate::environment;
 use crate::execution::{self, Job, JobResult, RunContext, TestRun};
@@ -59,20 +59,30 @@ impl Options {
         };
         let mut arguments = arguments.into_iter();
         while let Some(argument) = arguments.next() {
-            let mut value = || arguments.next().ok_or_else(|| format!("{argument} needs a value"));
+            let mut value = || {
+                arguments
+                    .next()
+                    .ok_or_else(|| format!("{argument} needs a value"))
+            };
             match argument.as_str() {
                 "--tier" => {
                     options.tier = match value()?.as_str() {
                         "regular" => Tier::Regular,
                         "slow" => Tier::Slow,
-                        other => return Err(format!("unknown tier {other:?} (expected regular or slow)")),
+                        other => {
+                            return Err(format!(
+                                "unknown tier {other:?} (expected regular or slow)"
+                            ));
+                        }
                     }
                 }
                 "--changed" => options.changed_since = Some(value()?),
                 "--package" | "-p" => options.packages.push(value()?),
                 "--workers" => {
                     let text = value()?;
-                    let workers = text.parse().map_err(|_| format!("--workers expects a number, not {text:?}"))?;
+                    let workers = text
+                        .parse()
+                        .map_err(|_| format!("--workers expects a number, not {text:?}"))?;
                     options.workers = Some(workers);
                 }
                 "--baselines" => {
@@ -126,10 +136,19 @@ struct Listed {
 fn run(options: &Options) -> Result<bool, String> {
     let started = Instant::now();
     let metadata = cargo::metadata()?;
-    let workspace_root = PathBuf::from(metadata["workspace_root"].as_str().ok_or("no workspace root")?);
-    let target_directory = PathBuf::from(metadata["target_directory"].as_str().ok_or("no target directory")?);
+    let workspace_root = PathBuf::from(
+        metadata["workspace_root"]
+            .as_str()
+            .ok_or("no workspace root")?,
+    );
+    let target_directory = PathBuf::from(
+        metadata["target_directory"]
+            .as_str()
+            .ok_or("no target directory")?,
+    );
     std::env::set_current_dir(&workspace_root).map_err(|error| error.to_string())?;
-    let graph = PackageGraph::from_metadata(&metadata).ok_or("cannot read the workspace's packages")?;
+    let graph =
+        PackageGraph::from_metadata(&metadata).ok_or("cannot read the workspace's packages")?;
 
     let (selected, scope): (Option<BTreeSet<String>>, String) = if !options.packages.is_empty() {
         for package in &options.packages {
@@ -137,7 +156,10 @@ fn run(options: &Options) -> Result<bool, String> {
                 return Err(format!("no workspace crate named {package:?}"));
             }
         }
-        (Some(options.packages.iter().cloned().collect()), "chosen crates".to_string())
+        (
+            Some(options.packages.iter().cloned().collect()),
+            "chosen crates".to_string(),
+        )
     } else if let Some(base) = &options.changed_since {
         let files = environment::changed_files(&workspace_root, base)?;
         let selection = select(&graph, &workspace_root, &files, &NoBehavioralDependents);
@@ -148,14 +170,25 @@ fn run(options: &Options) -> Result<bool, String> {
         let scope = if selection.everything {
             format!("changed since {base}: a workspace-wide file, so all crates")
         } else {
-            format!("changed since {base}: {}", selection.changed.iter().cloned().collect::<Vec<_>>().join(", "))
+            format!(
+                "changed since {base}: {}",
+                selection
+                    .changed
+                    .iter()
+                    .cloned()
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )
         };
         (Some(selection.selected), scope)
     } else {
         (None, "all crates".to_string())
     };
-    let packages: Vec<String> =
-        selected.clone().unwrap_or_else(|| graph.directories.keys().cloned().collect()).into_iter().collect();
+    let packages: Vec<String> = selected
+        .clone()
+        .unwrap_or_else(|| graph.directories.keys().cloned().collect())
+        .into_iter()
+        .collect();
 
     let binaries = cargo::build(&graph, selected.as_ref())?;
     let build_milliseconds = milliseconds(started);
@@ -170,27 +203,52 @@ fn run(options: &Options) -> Result<bool, String> {
             .map(|test| test.key.name.clone())
             .collect();
         for chunk in execution::chunks(&names) {
-            jobs.push(Job { binary, names: chunk, ignored: options.tier != Tier::Regular });
+            jobs.push(Job {
+                binary,
+                names: chunk,
+                ignored: options.tier != Tier::Regular,
+            });
         }
     }
-    for test in listed.iter().filter(|test| test.tier != Some(options.tier) && test.tier != Some(Tier::Regular)) {
+    for test in listed
+        .iter()
+        .filter(|test| test.tier != Some(options.tier) && test.tier != Some(Tier::Regular))
+    {
         skipped.push((test.key.id(), test.reason.clone()));
     }
-    let tiers: BTreeMap<TestKey, Tier> =
-        listed.iter().filter_map(|test| Some((test.key.clone(), test.tier?))).collect();
+    let tiers: BTreeMap<TestKey, Tier> = listed
+        .iter()
+        .filter_map(|test| Some((test.key.clone(), test.tier?)))
+        .collect();
 
-    let workers = options.workers.unwrap_or_else(|| std::thread::available_parallelism().map_or(4, usize::from));
+    let workers = options
+        .workers
+        .unwrap_or_else(|| std::thread::available_parallelism().map_or(4, usize::from));
     let measurements_directory = target_directory.join("test-runner").join("measurements");
     std::fs::create_dir_all(&measurements_directory).map_err(|error| error.to_string())?;
     let mut library_directories: Vec<PathBuf> = binaries
         .first()
         .and_then(|binary| binary.executable.parent())
-        .map(|deps| [deps.to_path_buf(), deps.parent().unwrap_or(deps).to_path_buf()].into())
+        .map(|deps| {
+            [
+                deps.to_path_buf(),
+                deps.parent().unwrap_or(deps).to_path_buf(),
+            ]
+            .into()
+        })
         .unwrap_or_default();
     library_directories.extend(environment::sysroot_library());
-    let context = RunContext { measurements_directory, library_directories, workers, calibration_runs: 3 };
+    let context = RunContext {
+        measurements_directory,
+        library_directories,
+        workers,
+        calibration_runs: 3,
+    };
 
-    let mut policy = Policy { fail_on_regression: options.fail_on_regression, ..Policy::default() };
+    let mut policy = Policy {
+        fail_on_regression: options.fail_on_regression,
+        ..Policy::default()
+    };
     let mut results = execution::run_jobs(&binaries, jobs, &context);
 
     // Repeat only tests over budget on their first run.
@@ -207,9 +265,43 @@ fn run(options: &Options) -> Result<bool, String> {
     let repeats: Vec<Job> = over_budget
         .iter()
         .flat_map(|(binary, name)| {
-            (0..policy.repeats_over_budget).map(|_| Job { binary: *binary, names: vec![name.clone()], ignored: false })
+            (0..policy.repeats_over_budget).map(|_| Job {
+                binary: *binary,
+                names: vec![name.clone()],
+                ignored: false,
+            })
         })
         .collect();
+    // A crash later in the same process swallows the failure details of
+    // earlier failed tests: run those alone once to capture them.
+    let silent_failures: Vec<Job> = results
+        .iter()
+        .flat_map(|result| result.runs.iter().map(move |run| (result.binary, run)))
+        .filter(|(_, run)| run.outcome == Outcome::Failed && run.failure_output.is_none())
+        .map(|(binary, run)| Job {
+            binary,
+            names: vec![run.name.clone()],
+            ignored: options.tier != Tier::Regular,
+        })
+        .collect();
+    let details: BTreeMap<(usize, String), String> =
+        execution::run_jobs(&binaries, silent_failures, &context)
+            .into_iter()
+            .flat_map(|result| {
+                let binary = result.binary;
+                result
+                    .runs
+                    .into_iter()
+                    .filter_map(move |run| Some(((binary, run.name), run.failure_output?)))
+            })
+            .collect();
+    for result in &mut results {
+        for run in &mut result.runs {
+            if run.failure_output.is_none() {
+                run.failure_output = details.get(&(result.binary, run.name.clone())).cloned();
+            }
+        }
+    }
     let first_pass_groups = results.len();
     let mut repeated = execution::run_jobs(&binaries, repeats, &context);
     for result in &mut repeated {
@@ -221,24 +313,43 @@ fn run(options: &Options) -> Result<bool, String> {
     let baselines_path = environment::baselines_path(&target_directory, &machine);
     let mut store = environment::load_baselines(&baselines_path, &machine);
     let run_calibration = results.iter().flat_map(|r| r.calibration_nanoseconds).min();
-    let reference = [store.calibration_reference(), run_calibration].into_iter().flatten().min().unwrap_or(0);
-    let factors: BTreeMap<usize, f64> =
-        results.iter().map(|r| (r.group, contention_factor(&r.calibration_nanoseconds, reference))).collect();
+    let reference = [store.calibration_reference(), run_calibration]
+        .into_iter()
+        .flatten()
+        .min()
+        .unwrap_or(0);
+    let factors: BTreeMap<usize, f64> = results
+        .iter()
+        .map(|r| {
+            (
+                r.group,
+                contention_factor(&r.calibration_nanoseconds, reference),
+            )
+        })
+        .collect();
 
     let mut tests = observe(&binaries, &results, &tiers, &factors, first_pass_groups);
-    let summaries: Vec<Option<Metrics>> = tests.iter().map(|(test, _)| store.summary(&test.key.id())).collect();
+    let summaries: Vec<Option<Metrics>> = tests
+        .iter()
+        .map(|(test, _)| store.summary(&test.key.id()))
+        .collect();
     let ratios: Vec<(usize, Option<f64>)> = tests
         .iter()
         .zip(&summaries)
         .map(|((test, group), baseline)| {
-            let ratio = baseline.as_ref().and_then(|b| wall_ratio(&test.observation.metrics, b));
+            let ratio = baseline
+                .as_ref()
+                .and_then(|b| wall_ratio(&test.observation.metrics, b));
             (*group, ratio.filter(|_| test.outcome == Outcome::Passed))
         })
         .collect();
     let all_factors: Vec<f64> = factors.values().copied().collect();
     let contention = estimate_contention(
         &all_factors,
-        &ratios.iter().filter_map(|(_, ratio)| *ratio).collect::<Vec<_>>(),
+        &ratios
+            .iter()
+            .filter_map(|(_, ratio)| *ratio)
+            .collect::<Vec<_>>(),
         &policy,
     );
     policy.speed_fails = !contention.contended;
@@ -249,10 +360,13 @@ fn run(options: &Options) -> Result<bool, String> {
         }
     }
 
-    let mode = options.baselines.unwrap_or_else(|| match environment::current_branch().as_deref() {
-        Some("main") => UpdateMode::Rolling,
-        _ => UpdateMode::NewTestsOnly,
-    });
+    let mode =
+        options
+            .baselines
+            .unwrap_or_else(|| match environment::current_branch().as_deref() {
+                Some("main") => UpdateMode::Rolling,
+                _ => UpdateMode::NewTestsOnly,
+            });
     let ids: Vec<String> = tests.iter().map(|(test, _)| test.key.id()).collect();
     store.update(
         tests
@@ -262,13 +376,25 @@ fn run(options: &Options) -> Result<bool, String> {
             .map(|((test, _), id)| (id.as_str(), &test.observation.metrics)),
         mode,
     );
+    if mode == UpdateMode::Rolling {
+        let built: BTreeSet<&str> = binaries
+            .iter()
+            .map(|binary| binary.package.as_str())
+            .collect();
+        let built: Vec<String> = built.into_iter().map(str::to_string).collect();
+        let listed_ids: BTreeSet<String> = listed.iter().map(|test| test.key.id()).collect();
+        store.forget_unlisted(&built, &listed_ids);
+    }
     if let Some(best) = run_calibration {
         store.record_calibration(best);
     }
 
     let mut notes = Vec::new();
     for result in &results {
-        if let Some(growth) = result.process_growth_bytes.filter(|&growth| growth > 1 << 20) {
+        if let Some(growth) = result
+            .process_growth_bytes
+            .filter(|&growth| growth > 1 << 20)
+        {
             let binary = &binaries[result.binary];
             notes.push(format!(
                 "process heap grew {} across one worker of {}/{}",
@@ -278,13 +404,26 @@ fn run(options: &Options) -> Result<bool, String> {
             ));
         }
     }
-    notes.push(format!("baselines ({}): {}", mode_name(mode), baselines_path.display()));
+    notes.push(format!(
+        "baselines ({}): {}",
+        mode_name(mode),
+        baselines_path.display()
+    ));
 
-    let scope_key = format!("{}:{}", options.tier.name(), if selected.is_none() { "all" } else { "subset" });
+    // Edit-to-test history is kept for whole-workspace runs only: subsets
+    // differ from run to run, so their times do not compare.
     let edit_to_test_milliseconds = milliseconds(started);
-    let history = store.edit_to_test_milliseconds.get(&scope_key).cloned().unwrap_or_default();
-    let edit_to_test_slide_from = edit_to_test_slide(edit_to_test_milliseconds, &history, &policy);
-    store.record_edit_to_test(&scope_key, edit_to_test_milliseconds);
+    let mut edit_to_test_slide_from = None;
+    if selected.is_none() {
+        let scope_key = format!("{}:all", options.tier.name());
+        let history = store
+            .edit_to_test_milliseconds
+            .get(&scope_key)
+            .cloned()
+            .unwrap_or_default();
+        edit_to_test_slide_from = edit_to_test_slide(edit_to_test_milliseconds, &history, &policy);
+        store.record_edit_to_test(&scope_key, edit_to_test_milliseconds);
+    }
     if let Err(error) = environment::save_baselines(&baselines_path, &store) {
         notes.push(format!("cannot save baselines: {error}"));
     }
@@ -295,20 +434,26 @@ fn run(options: &Options) -> Result<bool, String> {
         packages,
         tests: tests.into_iter().map(|(test, _)| test).collect(),
         skipped,
-        instruction_counts: cedar_test_counters::process_counters().instructions.is_some(),
+        instruction_counts: cedar_test_counters::process_counters()
+            .instructions
+            .is_some(),
         contention,
         build_milliseconds,
         edit_to_test_milliseconds,
         edit_to_test_slide_from,
         notes,
     };
-    let report_path =
-        options.report.clone().unwrap_or_else(|| target_directory.join("test-runner").join("report.json"));
-    let json = serde_json::to_string_pretty(&report.to_json(&policy)).map_err(|error| error.to_string())?;
+    let report_path = options
+        .report
+        .clone()
+        .unwrap_or_else(|| target_directory.join("test-runner").join("report.json"));
+    let json = serde_json::to_string_pretty(&report.to_json(&policy))
+        .map_err(|error| error.to_string())?;
     if let Some(directory) = report_path.parent() {
         let _ = std::fs::create_dir_all(directory);
     }
-    std::fs::write(&report_path, json).map_err(|error| format!("cannot write {}: {error}", report_path.display()))?;
+    std::fs::write(&report_path, json)
+        .map_err(|error| format!("cannot write {}: {error}", report_path.display()))?;
     print!("{}", report.summary(&policy));
     println!("report: {}", report_path.display());
     Ok(report.failed(&policy))
@@ -332,7 +477,12 @@ fn list_all(binaries: &[TestBinary]) -> Result<Vec<Listed>, String> {
                         .map(|name| {
                             let key = TestKey::new(&binary.package, &binary.target, &name);
                             match reasons.get(&name) {
-                                None => Listed { key, binary: index, tier: Some(Tier::Regular), reason: None },
+                                None => Listed {
+                                    key,
+                                    binary: index,
+                                    tier: Some(Tier::Regular),
+                                    reason: None,
+                                },
                                 Some(reason) => Listed {
                                     key,
                                     binary: index,
@@ -345,7 +495,14 @@ fn list_all(binaries: &[TestBinary]) -> Result<Vec<Listed>, String> {
                 })
             })
             .collect();
-        handles.into_iter().map(|handle| handle.join().unwrap_or_else(|_| Err("listing panicked".into()))).collect()
+        handles
+            .into_iter()
+            .map(|handle| {
+                handle
+                    .join()
+                    .unwrap_or_else(|_| Err("listing panicked".into()))
+            })
+            .collect()
     });
     let mut listed = Vec::new();
     for listing in listings {
@@ -355,7 +512,10 @@ fn list_all(binaries: &[TestBinary]) -> Result<Vec<Listed>, String> {
 }
 
 fn raw_wall(run: &TestRun) -> Option<u64> {
-    run.record.as_ref().map(|record| record.wall_nanoseconds).or(run.progress_wall_nanoseconds)
+    run.record
+        .as_ref()
+        .map(|record| record.wall_nanoseconds)
+        .or(run.progress_wall_nanoseconds)
 }
 
 /// Combines each test's runs into one report (findings filled in later),
@@ -378,17 +538,28 @@ fn observe(
     runs.into_iter()
         .map(|(key, runs)| {
             let (first, first_group) = runs[0];
-            let repeats: Vec<(&TestRun, usize)> =
-                runs.iter().copied().filter(|(_, group)| *group >= first_pass_groups).collect();
-            let used = if repeats.is_empty() { vec![(first, first_group)] } else { repeats };
+            let repeats: Vec<(&TestRun, usize)> = runs
+                .iter()
+                .copied()
+                .filter(|(_, group)| *group >= first_pass_groups)
+                .collect();
+            let used = if repeats.is_empty() {
+                vec![(first, first_group)]
+            } else {
+                repeats
+            };
             let factor = |group: usize| factors.get(&group).copied().unwrap_or(1.0);
             let raw: Vec<u64> = used.iter().filter_map(|(run, _)| raw_wall(run)).collect();
             let calibrated: Vec<u64> = used
                 .iter()
-                .filter_map(|(run, group)| raw_wall(run).map(|wall| calibrate(wall, factor(*group))))
+                .filter_map(|(run, group)| {
+                    raw_wall(run).map(|wall| calibrate(wall, factor(*group)))
+                })
                 .collect();
-            let instructions: Vec<u64> =
-                used.iter().filter_map(|(run, _)| run.record.as_ref()?.instructions).collect();
+            let instructions: Vec<u64> = used
+                .iter()
+                .filter_map(|(run, _)| run.record.as_ref()?.instructions)
+                .collect();
             let record = first.record.as_ref();
             let outcome = runs
                 .iter()
@@ -407,14 +578,25 @@ fn observe(
                 tier: tiers.get(&key).copied().unwrap_or(Tier::Regular),
                 metrics,
                 raw_wall_nanoseconds: median(&raw).unwrap_or(0),
-                contention: median_f64(&used.iter().map(|(_, group)| factor(*group)).collect::<Vec<_>>())
-                    .unwrap_or(1.0),
+                contention: median_f64(
+                    &used
+                        .iter()
+                        .map(|(_, group)| factor(*group))
+                        .collect::<Vec<_>>(),
+                )
+                .unwrap_or(1.0),
                 engine_leaked_bytes: record.and_then(|r| r.engine_leaked_bytes),
                 measured: record.is_some(),
             };
             let failure_output = runs.iter().find_map(|(run, _)| run.failure_output.clone());
-            let report =
-                TestReport { key, outcome, observation, runs: used.len(), findings: Vec::new(), failure_output };
+            let report = TestReport {
+                key,
+                outcome,
+                observation,
+                runs: used.len(),
+                findings: Vec::new(),
+                failure_output,
+            };
             (report, first_group)
         })
         .collect()
@@ -431,4 +613,3 @@ fn mode_name(mode: UpdateMode) -> &'static str {
         UpdateMode::Never => "not updated",
     }
 }
-

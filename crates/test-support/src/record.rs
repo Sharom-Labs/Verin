@@ -54,7 +54,9 @@ impl Measurement {
 
     /// Appends this measurement to the runner's file, if the runner set one.
     pub(crate) fn append_to_runner_file(&self) {
-        let Some(path) = std::env::var_os(MEASUREMENTS_VARIABLE) else { return };
+        let Some(path) = std::env::var_os(MEASUREMENTS_VARIABLE) else {
+            return;
+        };
         let line = format!("{}\n", self.to_json_line());
         // One `write` per line on an append-mode file keeps lines whole even
         // if several tests in one process finish at once.
@@ -64,7 +66,10 @@ impl Measurement {
             .open(&path)
             .and_then(|mut file| file.write_all(line.as_bytes()));
         if let Err(error) = written {
-            eprintln!("cedar-test-support: cannot append to {}: {error}", path.to_string_lossy());
+            eprintln!(
+                "cedar-test-support: cannot append to {}: {error}",
+                path.to_string_lossy()
+            );
         }
     }
 }

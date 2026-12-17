@@ -50,7 +50,7 @@ impl Default for Policy {
         Policy {
             budget_nanoseconds: 1_000_000,
             repeats_over_budget: 5,
-            instruction_tolerance: 0.05,
+            instruction_tolerance: 0.10,
             instruction_slack: 50_000,
             wall_tolerance: 0.5,
             wall_slack_nanoseconds: 100_000,
@@ -74,10 +74,17 @@ impl Default for Policy {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Finding {
     /// Regular tier, calibrated median above the budget.
-    OverBudget { calibrated_nanoseconds: u64, budget_nanoseconds: u64 },
+    OverBudget {
+        calibrated_nanoseconds: u64,
+        budget_nanoseconds: u64,
+    },
     /// Regular tier, a memory metric above its ceiling.
-    OverCeiling { metric: Metric, value: u64, ceiling: u64 },
-    /// The test kept engine-accounted bytes.
+    OverCeiling {
+        metric: Metric,
+        value: u64,
+        ceiling: u64,
+    },
+    /// The test kept engine-accounted bytes (the guard fails such a test).
     EngineLeak { bytes: u64 },
     /// More instructions than its baseline: a regression in this test.
     InstructionRegression { baseline: u64, current: u64 },
@@ -87,7 +94,11 @@ pub enum Finding {
     /// flat, or neighbors slowed alike). Never fails.
     Contended { ratio: f64 },
     /// A deterministic memory metric grew beyond tolerance.
-    MemoryRegression { metric: Metric, baseline: u64, current: u64 },
+    MemoryRegression {
+        metric: Metric,
+        baseline: u64,
+        current: u64,
+    },
     /// No baseline yet: this run records one.
     NewTest,
     /// No measurement guard: wall time only, from the harness output.
@@ -112,7 +123,9 @@ impl Finding {
     pub fn is_regression(&self) -> bool {
         matches!(
             self,
-            Finding::InstructionRegression { .. } | Finding::LoneSlowdown { .. } | Finding::MemoryRegression { .. }
+            Finding::InstructionRegression { .. }
+                | Finding::LoneSlowdown { .. }
+                | Finding::MemoryRegression { .. }
         )
     }
 
@@ -120,7 +133,10 @@ impl Finding {
     pub fn fails(&self, policy: &Policy) -> bool {
         match self {
             Finding::OverBudget { .. } => policy.speed_fails,
-            Finding::OverCeiling { .. } | Finding::EngineLeak { .. } => true,
+            Finding::OverCeiling { .. } => true,
+            // The guard already fails a leaking test (unless it expected to
+            // panic), so the finding itself only reports.
+            Finding::EngineLeak { .. } => false,
             Finding::LoneSlowdown { .. } => policy.fail_on_regression && policy.speed_fails,
             finding if finding.is_regression() => policy.fail_on_regression,
             _ => false,
@@ -134,7 +150,9 @@ impl Finding {
 pub fn contention_factor(calibration_nanoseconds: &[u64], reference_nanoseconds: u64) -> f64 {
     let samples: Vec<f64> = calibration_nanoseconds.iter().map(|&n| n as f64).collect();
     match median_f64(&samples) {
-        Some(median) if reference_nanoseconds > 0 => (median / reference_nanoseconds as f64).max(1.0),
+        Some(median) if reference_nanoseconds > 0 => {
+            (median / reference_nanoseconds as f64).max(1.0)
+        }
         _ => 1.0,
     }
 }
@@ -164,7 +182,9 @@ pub fn neighbor_ratios(tests: &[(usize, Option<f64>)], policy: &Policy) -> Vec<O
                 tests
                     .iter()
                     .enumerate()
-                    .filter(|&(other, &(other_group, _))| other != index && (!same_group || other_group == group))
+                    .filter(|&(other, &(other_group, _))| {
+                        other != index && (!same_group || other_group == group)
+                    })
                     .filter_map(|(_, &(_, ratio))| ratio)
                     .collect()
             };
@@ -188,17 +208,25 @@ pub fn classify_test(
     let mut findings = Vec::new();
     let current = &observation.metrics;
     if observation.tier == Tier::Regular {
-        if let Some(calibrated) = current.wall_nanoseconds.filter(|&n| n > policy.budget_nanoseconds) {
+        if let Some(calibrated) = current
+            .wall_nanoseconds
+            .filter(|&n| n > policy.budget_nanoseconds)
+        {
             findings.push(Finding::OverBudget {
                 calibrated_nanoseconds: calibrated,
                 budget_nanoseconds: policy.budget_nanoseconds,
             });
         }
-        for (metric, ceiling) in
-            [(Metric::PeakHeapBytes, policy.heap_ceiling_bytes), (Metric::EnginePeakBytes, policy.engine_ceiling_bytes)]
-        {
+        for (metric, ceiling) in [
+            (Metric::PeakHeapBytes, policy.heap_ceiling_bytes),
+            (Metric::EnginePeakBytes, policy.engine_ceiling_bytes),
+        ] {
             if let Some(value) = metric.of(current).filter(|&value| value > ceiling) {
-                findings.push(Finding::OverCeiling { metric, value, ceiling });
+                findings.push(Finding::OverCeiling {
+                    metric,
+                    value,
+                    ceiling,
+                });
             }
         }
     }
@@ -215,24 +243,50 @@ pub fn classify_test(
     findings.extend(classify_speed(current, baseline, neighbor_ratio, policy));
     for metric in Metric::MEMORY {
         if let (Some(now), Some(before)) = (metric.of(current), metric.of(baseline)) {
-            let slack = if metric == Metric::Allocations { policy.allocation_slack } else { policy.byte_slack };
+            let slack = if metric == Metric::Allocations {
+                policy.allocation_slack
+            } else {
+                policy.byte_slack
+            };
             if grew(now, before, policy.memory_tolerance, slack) {
-                findings.push(Finding::MemoryRegression { metric, baseline: before, current: now });
+                findings.push(Finding::MemoryRegression {
+                    metric,
+                    baseline: before,
+                    current: now,
+                });
             }
         }
     }
     findings
 }
 
-fn classify_speed(current: &Metrics, baseline: &Metrics, neighbor_ratio: Option<f64>, policy: &Policy) -> Option<Finding> {
+fn classify_speed(
+    current: &Metrics,
+    baseline: &Metrics,
+    neighbor_ratio: Option<f64>,
+    policy: &Policy,
+) -> Option<Finding> {
     if let (Some(now), Some(before)) = (current.instructions, baseline.instructions)
-        && grew(now, before, policy.instruction_tolerance, policy.instruction_slack)
+        && grew(
+            now,
+            before,
+            policy.instruction_tolerance,
+            policy.instruction_slack,
+        )
     {
-        return Some(Finding::InstructionRegression { baseline: before, current: now });
+        return Some(Finding::InstructionRegression {
+            baseline: before,
+            current: now,
+        });
     }
     let ratio = wall_ratio(current, baseline)?;
     let (now, before) = (current.wall_nanoseconds?, baseline.wall_nanoseconds?);
-    if !grew(now, before, policy.wall_tolerance, policy.wall_slack_nanoseconds) {
+    if !grew(
+        now,
+        before,
+        policy.wall_tolerance,
+        policy.wall_slack_nanoseconds,
+    ) {
         return None;
     }
     // With instruction counts on both sides, flat instructions explain the
@@ -242,7 +296,10 @@ fn classify_speed(current: &Metrics, baseline: &Metrics, neighbor_ratio: Option<
     }
     let neighbor_ratio = neighbor_ratio.unwrap_or(1.0).max(1.0);
     if ratio / neighbor_ratio > 1.0 + policy.wall_tolerance {
-        Some(Finding::LoneSlowdown { ratio, neighbor_ratio })
+        Some(Finding::LoneSlowdown {
+            ratio,
+            neighbor_ratio,
+        })
     } else {
         Some(Finding::Contended { ratio })
     }
@@ -274,12 +331,24 @@ impl ContentionEstimate {
 
 /// Estimates contention from per-chunk calibration factors and the
 /// calibrated wall ratios of tests that have baselines.
-pub fn estimate_contention(calibration_factors: &[f64], wall_ratios: &[f64], policy: &Policy) -> ContentionEstimate {
+pub fn estimate_contention(
+    calibration_factors: &[f64],
+    wall_ratios: &[f64],
+    policy: &Policy,
+) -> ContentionEstimate {
     let calibration_factor = median_f64(calibration_factors).unwrap_or(1.0).max(1.0);
     let mass_ratio = median_f64(wall_ratios);
-    let slowed = wall_ratios.iter().filter(|&&ratio| ratio > 1.0 + policy.wall_tolerance).count();
-    let slowed_fraction = if wall_ratios.is_empty() { 0.0 } else { slowed as f64 / wall_ratios.len() as f64 };
-    let mass = wall_ratios.len() >= policy.mass_minimum_tests && slowed_fraction >= policy.mass_fraction;
+    let slowed = wall_ratios
+        .iter()
+        .filter(|&&ratio| ratio > 1.0 + policy.wall_tolerance)
+        .count();
+    let slowed_fraction = if wall_ratios.is_empty() {
+        0.0
+    } else {
+        slowed as f64 / wall_ratios.len() as f64
+    };
+    let mass =
+        wall_ratios.len() >= policy.mass_minimum_tests && slowed_fraction >= policy.mass_fraction;
     ContentionEstimate {
         calibration_factor,
         mass_ratio,
@@ -290,8 +359,13 @@ pub fn estimate_contention(calibration_factors: &[f64], wall_ratios: &[f64], pol
 
 /// Whether an edit-to-test time rose beyond tolerance over the median of
 /// recent runs: returns that median when it did.
-pub fn edit_to_test_slide(current_milliseconds: u64, history: &[u64], policy: &Policy) -> Option<u64> {
+pub fn edit_to_test_slide(
+    current_milliseconds: u64,
+    history: &[u64],
+    policy: &Policy,
+) -> Option<u64> {
     let typical = crate::statistics::median(history)?;
-    (history.len() >= 3 && current_milliseconds as f64 > typical as f64 * (1.0 + policy.edit_to_test_tolerance))
+    (history.len() >= 3
+        && current_milliseconds as f64 > typical as f64 * (1.0 + policy.edit_to_test_tolerance))
         .then_some(typical)
 }

@@ -24,8 +24,12 @@ impl PackageGraph {
     /// Builds the graph from `cargo metadata --format-version 1` output,
     /// keeping workspace members only.
     pub fn from_metadata(metadata: &Value) -> Option<PackageGraph> {
-        let members: BTreeSet<&str> =
-            metadata.get("workspace_members")?.as_array()?.iter().filter_map(Value::as_str).collect();
+        let members: BTreeSet<&str> = metadata
+            .get("workspace_members")?
+            .as_array()?
+            .iter()
+            .filter_map(Value::as_str)
+            .collect();
         let mut names = BTreeMap::new();
         let mut graph = PackageGraph::default();
         for package in metadata.get("packages")?.as_array()? {
@@ -35,12 +39,20 @@ impl PackageGraph {
             }
             let name = package.get("name")?.as_str()?.to_string();
             let manifest = PathBuf::from(package.get("manifest_path")?.as_str()?);
-            graph.directories.insert(name.clone(), manifest.parent()?.to_path_buf());
+            graph
+                .directories
+                .insert(name.clone(), manifest.parent()?.to_path_buf());
             graph.dependencies.insert(name.clone(), BTreeSet::new());
             names.insert(id.to_string(), name);
         }
         for node in metadata.get("resolve")?.get("nodes")?.as_array()? {
-            let Some(name) = node.get("id").and_then(Value::as_str).and_then(|id| names.get(id)) else { continue };
+            let Some(name) = node
+                .get("id")
+                .and_then(Value::as_str)
+                .and_then(|id| names.get(id))
+            else {
+                continue;
+            };
             let dependencies: BTreeSet<String> = node
                 .get("deps")
                 .and_then(Value::as_array)
@@ -114,7 +126,10 @@ pub struct Selection {
 /// Files outside any package that affect every build.
 pub fn affects_everything(path: &Path, workspace_root: &Path) -> bool {
     let relative = path.strip_prefix(workspace_root).unwrap_or(path);
-    let first = relative.components().next().map(|c| c.as_os_str().to_string_lossy().into_owned());
+    let first = relative
+        .components()
+        .next()
+        .map(|c| c.as_os_str().to_string_lossy().into_owned());
     matches!(
         first.as_deref(),
         Some("Cargo.toml" | "Cargo.lock" | "rust-toolchain" | "rust-toolchain.toml" | ".cargo")

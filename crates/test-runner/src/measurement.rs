@@ -13,7 +13,11 @@ pub struct TestKey {
 
 impl TestKey {
     pub fn new(package: &str, target: &str, name: &str) -> TestKey {
-        TestKey { package: package.to_string(), target: target.to_string(), name: name.to_string() }
+        TestKey {
+            package: package.to_string(),
+            target: target.to_string(),
+            name: name.to_string(),
+        }
     }
 
     /// `package/target::name`, the key in baselines and reports.
@@ -83,8 +87,12 @@ impl Metric {
     ];
 
     /// Deterministic metrics: allocation and engine accounting.
-    pub const MEMORY: [Metric; 4] =
-        [Metric::Allocations, Metric::AllocatedBytes, Metric::PeakHeapBytes, Metric::EnginePeakBytes];
+    pub const MEMORY: [Metric; 4] = [
+        Metric::Allocations,
+        Metric::AllocatedBytes,
+        Metric::PeakHeapBytes,
+        Metric::EnginePeakBytes,
+    ];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -149,7 +157,10 @@ impl GuardRecord {
             peak_heap_bytes: number("peak_heap_bytes")?,
             engine_peak_bytes: number("engine_peak_bytes"),
             engine_leaked_bytes: number("engine_leaked_bytes"),
-            process_live_bytes: value.get("process_live_bytes").and_then(Value::as_i64).unwrap_or(0),
+            process_live_bytes: value
+                .get("process_live_bytes")
+                .and_then(Value::as_i64)
+                .unwrap_or(0),
         })
     }
 }
