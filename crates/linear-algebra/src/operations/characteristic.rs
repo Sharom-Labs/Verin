@@ -19,6 +19,13 @@ pub(crate) fn characteristic_polynomial_operation(
         return Err(not_square("characteristic_polynomial", &dense));
     }
     let n = dense.rows;
+    let domain = match rational_matrix(ctx, &dense)? {
+        Some(_) => None,
+        None => crate::domain::compute::characteristic_polynomial(ctx, &dense, variable)?,
+    };
+    if let Some(polynomial) = domain {
+        return finish(ctx, arguments, variable, polynomial, guards);
+    }
     let (coefficients, numeric) = match rational_matrix(ctx, &dense)? {
         Some(matrix) => {
             let values = exact::berkowitz::characteristic_polynomial(&matrix, ctx.run())?;
@@ -39,6 +46,16 @@ pub(crate) fn characteristic_polynomial_operation(
     if !numeric {
         polynomial = expand(ctx, polynomial)?;
     }
+    finish(ctx, arguments, variable, polynomial, guards)
+}
+
+fn finish(
+    ctx: &Ctx<'_>,
+    arguments: &[Value],
+    variable: Expr,
+    polynomial: Expr,
+    guards: Vec<Expr>,
+) -> Result<Value, Error> {
     let output = Value::Expr(with_guards(ctx, polynomial, &guards)?);
     let matrix = expression("characteristic_polynomial", arguments, 0)?;
     crate::certificates::record(

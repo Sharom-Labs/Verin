@@ -42,7 +42,6 @@ dependencies = [
  "cedar-elementary-functions",
  "cedar-execution",
  "cedar-kernel",
- "cedar-linear-algebra",
  "cedar-number-theory",
  "cedar-parsing",
  "cedar-polynomials",
@@ -204,6 +203,7 @@ dependencies = [
  "cedar-execution",
  "cedar-kernel",
  "cedar-number-theory",
+ "cedar-polynomials",
  "cedar-test-support",
 ]
 

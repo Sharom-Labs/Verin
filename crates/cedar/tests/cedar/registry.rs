@@ -77,3 +77,18 @@ fn exactly_the_declared_cacheable_operations_are_cacheable() {
         );
     }
 }
+
+/// Checking attaches checkers only to operations a registry implements, so a
+/// misspelled name would silently drop its checker; the full registry must
+/// keep every one.
+#[test]
+fn every_checked_operation_keeps_its_checker_in_the_full_registry() {
+    let _test = cedar_test_support::start();
+    let registry = cedar::registry();
+    for name in cedar_checking::checked_operations() {
+        let id = registry
+            .operation(name)
+            .unwrap_or_else(|| panic!("checking names `{name}`, which no area implements"));
+        assert!(!registry.checkers(id).is_empty(), "`{name}` lost its checker");
+    }
+}

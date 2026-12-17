@@ -1,0 +1,210 @@
+//! Reading matrix entries into the entry domain: polynomials in the
+//! entries' symbols with Gaussian rational coefficients. Only numbers,
+//! symbols, `ⅈ`, sums, products, and natural powers are read; anything else
+//! (other functions, roots, negative powers) leaves the matrix to the
+//! expression path, so zero tests in the domain are exact.
+
+use std::collections::BTreeMap;
+
+use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, NodeView, Rational};
+
+/// Exponents (indexed by variable, trailing zeros trimmed) to a Gaussian
+/// rational coefficient `(re, im)`, nonzero.
+pub(crate) type Terms = BTreeMap<Vec<u32>, (Rational, Rational)>;
+
+/// The variables found so far and the `ⅈ` expression, if seen.
+pub(crate) struct Reader<'c, 'w> {
+    pub(crate) ctx: &'c Ctx<'w>,
+    pub(crate) variables: Vec<Expr>,
+    pub(crate) imaginary: Option<Expr>,
+}
+
+/// Exponents above this make the matrix use the expression path.
+const DEGREE_LIMIT: u64 = 64;
+
+fn trimmed(mut exponents: Vec<u32>) -> Vec<u32> {
+    while exponents.last() == Some(&0) {
+        exponents.pop();
+    }
+    exponents
+}
+
+fn constant(re: Rational, im: Rational) -> Terms {
+    let mut terms = Terms::new();
+    if !re.is_zero() || !im.is_zero() {
+        terms.insert(Vec::new(), (re, im));
+    }
+    terms
+}
+
+impl Reader<'_, '_> {
+    /// `e` as terms, or `None` if it is not a polynomial the domain reads.
+    pub(crate) fn read(&mut self, e: Expr) -> Result<Option<Terms>, Error> {
+        let ctx = self.ctx;
+        Ok(match ctx.view(e)? {
+            NodeView::Integer(value) => Some(constant(
+                Rational::from_integer(value.clone()),
+                Rational::ZERO,
+            )),
+            NodeView::Rational(value) => Some(constant(value.clone(), Rational::ZERO)),
+            NodeView::Symbol(_) => {
+                let index = match self.variables.iter().position(|&known| known == e) {
+                    Some(index) => index,
+                    None => {
+                        self.variables.push(e);
+                        self.variables.len() - 1
+                    }
+                };
+                let mut exponents = vec![0; index + 1];
+                exponents[index] = 1;
+                let mut terms = Terms::new();
+                terms.insert(exponents, (Rational::ONE, Rational::ZERO));
+                Some(terms)
+            }
+            NodeView::Call {
+                function,
+                arguments,
+            } => {
+                if function == BuiltinFunction::Add.id() {
+                    self.read_sum(arguments)?
+                } else if function == BuiltinFunction::Multiply.id() {
+                    self.read_product(arguments)?
+                } else if function == BuiltinFunction::Power.id() && arguments.len() == 2 {
+                    self.read_power(e, arguments[0], arguments[1])?
+                } else {
+                    None
+                }
+            }
+            _ => None,
+        })
+    }
+
+    fn read_sum(&mut self, arguments: &[Expr]) -> Result<Option<Terms>, Error> {
+        let mut total = Terms::new();
+        for &argument in arguments {
+            let Some(terms) = self.read(argument)? else {
+                return Ok(None);
+            };
+            total = add(&total, &terms, self.ctx)?;
+        }
+        Ok(Some(total))
+    }
+
+    fn read_product(&mut self, arguments: &[Expr]) -> Result<Option<Terms>, Error> {
+        let mut total = constant(Rational::ONE, Rational::ZERO);
+        for &argument in arguments {
+            let Some(terms) = self.read(argument)? else {
+                return Ok(None);
+            };
+            total = multiply(&total, &terms, self.ctx)?;
+        }
+        Ok(Some(total))
+    }
+
+    fn read_power(&mut self, e: Expr, base: Expr, exponent: Expr) -> Result<Option<Terms>, Error> {
+        let ctx = self.ctx;
+        if is_imaginary_unit(ctx, base, exponent)? {
+            if self.imaginary.is_none() {
+                self.imaginary = Some(e);
+            }
+            return Ok(Some(constant(Rational::ZERO, Rational::ONE)));
+        }
+        let NodeView::Integer(power) = ctx.view(exponent)? else {
+            return Ok(None);
+        };
+        let Some(power) = power
+            .to_i64()
+            .filter(|&p| p >= 0 && (p as u64) <= DEGREE_LIMIT)
+        else {
+            return Ok(None);
+        };
+        let Some(terms) = self.read(base)? else {
+            return Ok(None);
+        };
+        let mut total = constant(Rational::ONE, Rational::ZERO);
+        for _ in 0..power {
+            total = multiply(&total, &terms, ctx)?;
+        }
+        Ok(Some(total))
+    }
+}
+
+/// `(-1)^(1/2)`.
+fn is_imaginary_unit(ctx: &Ctx<'_>, base: Expr, exponent: Expr) -> Result<bool, Error> {
+    let half = matches!(ctx.view(exponent)?, NodeView::Rational(q)
+        if q.numerator().to_i64() == Some(1) && q.denominator().to_i64() == Some(2));
+    Ok(half && matches!(ctx.view(base)?, NodeView::Integer(n) if n.to_i64() == Some(-1)))
+}
+
+/// Adds `re + im·ⅈ` times the monomial to `total`.
+fn insert(
+    total: &mut Terms,
+    exponents: Vec<u32>,
+    re: Rational,
+    im: Rational,
+    ctx: &Ctx<'_>,
+) -> Result<(), Error> {
+    let run = ctx.run();
+    let value = match total.get(&exponents) {
+        Some((a, b)) => (a.add(&re, run)?, b.add(&im, run)?),
+        None => (re, im),
+    };
+    if value.0.is_zero() && value.1.is_zero() {
+        total.remove(&exponents);
+    } else {
+        total.insert(exponents, value);
+    }
+    Ok(())
+}
+
+fn add(left: &Terms, right: &Terms, ctx: &Ctx<'_>) -> Result<Terms, Error> {
+    let mut total = left.clone();
+    for (exponents, (re, im)) in right {
+        insert(&mut total, exponents.clone(), re.clone(), im.clone(), ctx)?;
+    }
+    Ok(total)
+}
+
+fn multiply(left: &Terms, right: &Terms, ctx: &Ctx<'_>) -> Result<Terms, Error> {
+    let run = ctx.run();
+    let mut total = Terms::new();
+    for (left_exponents, (a, b)) in left {
+        for (right_exponents, (c, d)) in right {
+            let length = left_exponents.len().max(right_exponents.len());
+            let mut exponents = vec![0u32; length];
+            for (index, slot) in exponents.iter_mut().enumerate() {
+                let sum = u64::from(left_exponents.get(index).copied().unwrap_or(0))
+                    + u64::from(right_exponents.get(index).copied().unwrap_or(0));
+                *slot = u32::try_from(sum).unwrap_or(u32::MAX);
+            }
+            let re = a.multiply(c, run)?.subtract(&b.multiply(d, run)?, run)?;
+            let im = a.multiply(d, run)?.add(&b.multiply(c, run)?, run)?;
+            insert(&mut total, trimmed(exponents), re, im, ctx)?;
+        }
+    }
+    Ok(total)
+}
+
+/// The least common multiple of the coefficients' denominators.
+pub(crate) fn denominator(terms: &Terms, ctx: &Ctx<'_>) -> Result<Integer, Error> {
+    let mut lcm = Integer::ONE;
+    for (re, im) in terms.values() {
+        for part in [re, im] {
+            lcm = lcm_of(&lcm, part.denominator(), ctx)?;
+        }
+    }
+    Ok(lcm)
+}
+
+pub(crate) fn lcm_of(a: &Integer, b: &Integer, ctx: &Ctx<'_>) -> Result<Integer, Error> {
+    let run = ctx.run();
+    if b == &Integer::ONE {
+        return Ok(a.clone());
+    }
+    if a == &Integer::ONE {
+        return Ok(b.clone());
+    }
+    let common = a.gcd(b, run)?;
+    let (part, _) = b.divide_floor(&common, run)?;
+    Ok(a.multiply(&part, run)?)
+}

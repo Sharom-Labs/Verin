@@ -34,6 +34,9 @@ pub(crate) fn determinant_of(ctx: &Ctx<'_>, dense: &Dense) -> Result<Expr, Error
         let value = exact::rational::determinant(&matrix, ctx.run())?;
         return rational_expression(ctx, &value);
     }
+    if let Some(value) = crate::domain::compute::determinant(ctx, dense)? {
+        return Ok(value);
+    }
     let coefficients = characteristic_coefficients(ctx, dense.rows, &dense.entries)?;
     determinant_from(ctx, dense.rows, &coefficients)
 }

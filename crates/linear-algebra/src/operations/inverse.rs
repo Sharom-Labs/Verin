@@ -46,6 +46,9 @@ pub(crate) fn inverse_of(ctx: &Ctx<'_>, dense: &Dense) -> Result<(Expr, Vec<Expr
         return Ok((from_rational(ctx, &inverse)?, Vec::new()));
     }
     let n = dense.rows;
+    if let Some((entries, guards)) = crate::domain::compute::inverse(ctx, dense)? {
+        return Ok((build(ctx, n, n, &entries)?, guards));
+    }
     let coefficients = characteristic_coefficients(ctx, n, &dense.entries)?;
     let determinant = determinant_from(ctx, n, &coefficients)?;
     if is_zero(ctx, determinant)? {

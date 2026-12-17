@@ -1,0 +1,162 @@
+//! Quotients in lowest terms, written exactly as `cancel` writes them
+//! (algebra's `cancel` is the reference; tests compare the two), without
+//! reading the quotient back from expressions.
+//!
+//! As in `cancel`, `ⅈ` is a generator and the generators are ordered by
+//! the canonical expression order, variable 0 first in the lexicographic
+//! order. A quotient `N / D` becomes `c · p / q`: `p` and `q` the primitive
+//! parts with their gcd divided out, `q`'s leading coefficient positive,
+//! and `c = content(N) / content(D)`. `cancel`'s definedness guards are
+//! not computed: callers guard the whole result by its determinant or
+//! pivots, which every denominator divides.
+
+use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, Rational};
+use cedar_polynomials::{Monomial, MonomialOrder, MultivariateIntegerPolynomial, PolynomialError};
+
+use super::polynomial::Polynomial;
+use super::{Domain, Wide, rational_expression};
+
+/// The generators in canonical order: each a domain variable or `ⅈ`.
+pub(crate) struct Ring {
+    generators: Vec<(Expr, Option<usize>)>,
+}
+
+fn from_polynomial(error: PolynomialError) -> Error {
+    match error {
+        PolynomialError::Interrupted(interrupt) => Error::from(interrupt),
+        other => Error::new(
+            ErrorKind::Internal,
+            format!("the polynomial core reported an unexpected error: {other}"),
+        ),
+    }
+}
+
+impl Domain<'_> {
+    fn ring(&self, ctx: &Ctx<'_>) -> Result<Ring, Error> {
+        let mut generators: Vec<(Expr, Option<usize>)> = self
+            .variables
+            .iter()
+            .enumerate()
+            .map(|(index, &symbol)| (symbol, Some(index)))
+            .collect();
+        if let Some(unit) = self.imaginary {
+            generators.push((unit, None));
+        }
+        generators.sort_by(|a, b| ctx.compare(a.0, b.0));
+        Ok(Ring { generators })
+    }
+
+    /// `polynomial / content` over the ring.
+    fn to_ring(
+        &self,
+        ring: &Ring,
+        polynomial: &Polynomial,
+        content: &Wide,
+    ) -> Result<MultivariateIntegerPolynomial, Error> {
+        let run = self.arithmetic.run;
+        let layout = &self.arithmetic.layout;
+        let count = ring.generators.len();
+        let mut terms = Vec::with_capacity(polynomial.terms.len() * 2);
+        for (key, value) in &polynomial.terms {
+            for (part, imaginary) in [(&value.re, false), (&value.im, true)] {
+                if part.is_zero() {
+                    continue;
+                }
+                let mut exponents = vec![0u32; count];
+                for (slot, (_, variable)) in ring.generators.iter().enumerate() {
+                    exponents[slot] = match variable {
+                        Some(index) => layout.exponent(*key, *index) as u32,
+                        None => u32::from(imaginary),
+                    };
+                }
+                let coefficient = part
+                    .divide_exact(content, run)?
+                    .ok_or_else(|| Error::new(ErrorKind::Internal, "content did not divide"))?;
+                terms.push((Monomial::new(exponents), coefficient.to_integer()));
+            }
+        }
+        MultivariateIntegerPolynomial::new(count, MonomialOrder::Lexicographic, terms)
+            .map_err(from_polynomial)
+    }
+
+    /// `numerator / denominator` (both nonzero) as `cancel` writes it.
+    pub(crate) fn lowest_terms(
+        &mut self,
+        ctx: &Ctx<'_>,
+        ring: &mut Option<Ring>,
+        numerator: &Polynomial,
+        denominator: &Polynomial,
+    ) -> Result<Expr, Error> {
+        if ring.is_none() {
+            *ring = Some(self.ring(ctx)?);
+        }
+        let ring = ring.as_ref().expect("set above");
+        let run = ctx.run();
+        let top_content = self.arithmetic.content(numerator)?;
+        let bottom_content = self.arithmetic.content(denominator)?;
+        let top = self.to_ring(ring, numerator, &top_content)?;
+        let bottom = self.to_ring(ring, denominator, &bottom_content)?;
+        let (_, mut top, mut bottom) = top.gcd(&bottom, run).map_err(from_polynomial)?;
+        if bottom
+            .leading_term()
+            .is_some_and(|(_, value)| value.is_negative())
+        {
+            top = top.negate();
+            bottom = bottom.negate();
+        }
+        let scale = Rational::new(top_content.to_integer(), bottom_content.to_integer(), run)?;
+        let mut factors = Vec::with_capacity(3);
+        if scale != Rational::ONE {
+            factors.push(ctx.rational(scale)?);
+        }
+        factors.push(ring_expression(ctx, ring, &top)?);
+        let constant = bottom.total_degree().unwrap_or(0) == 0;
+        if !constant || bottom.terms().first().is_some_and(|t| t.1 != Integer::ONE) {
+            let expression = ring_expression(ctx, ring, &bottom)?;
+            factors.push(ctx.power(expression, ctx.integer(Integer::from_i64(-1))?)?);
+        }
+        product(ctx, &factors)
+    }
+}
+
+fn ring_expression(
+    ctx: &Ctx<'_>,
+    ring: &Ring,
+    polynomial: &MultivariateIntegerPolynomial,
+) -> Result<Expr, Error> {
+    let mut parts = Vec::with_capacity(polynomial.terms().len());
+    for (monomial, coefficient) in polynomial.terms() {
+        ctx.check()?;
+        let mut factors = Vec::with_capacity(ring.generators.len() + 1);
+        if *coefficient != Integer::ONE {
+            factors.push(rational_expression(
+                ctx,
+                Rational::from_integer(coefficient.clone()),
+            )?);
+        }
+        for (&exponent, &(generator, _)) in monomial.exponents().iter().zip(&ring.generators) {
+            match exponent {
+                0 => {}
+                1 => factors.push(generator),
+                _ => factors.push(ctx.power(
+                    generator,
+                    ctx.integer(Integer::from_i64(i64::from(exponent)))?,
+                )?),
+            }
+        }
+        parts.push(product(ctx, &factors)?);
+    }
+    match parts.as_slice() {
+        [] => ctx.integer(Integer::ZERO),
+        [only] => Ok(*only),
+        _ => ctx.construct_builtin(BuiltinFunction::Add, &parts),
+    }
+}
+
+fn product(ctx: &Ctx<'_>, factors: &[Expr]) -> Result<Expr, Error> {
+    match factors {
+        [] => ctx.integer(Integer::ONE),
+        [only] => Ok(*only),
+        _ => ctx.construct_builtin(BuiltinFunction::Multiply, factors),
+    }
+}

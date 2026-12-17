@@ -199,8 +199,9 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   separate `matrix_multiply`? Per-pivot guards can be stricter than needed.
 - **Registry coupling (found 2026-12-17):** `cedar_checking::register` attaches claims to
   operations by name, so any test registry with checking must also register every area checking
-  knows (algebra's tests broke when linear algebra landed). Fix: attach claims only for operations
-  the registry declares.
+  knows (algebra's tests broke when linear algebra landed). Fixed the same day:
+  `RegistryBuilder::checker_if_registered` (name to approve) keeps a checker only if its operation
+  is implemented; a `cedar` test makes sure the full registry keeps every checker.
 - **Allocation in the verified arithmetic (2026-12-17):** 30–40% of heuristic-gcd time and most
   of the checker's ball time is `malloc`, because every `Integer`/`Ball` operation allocates.
   In-place operations in cedar-arithmetic are the next big win, but the crate is now fully

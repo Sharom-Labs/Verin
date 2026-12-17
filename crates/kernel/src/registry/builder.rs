@@ -27,6 +27,7 @@ pub struct RegistryBuilder {
     function_index: HashMap<(String, Decorations), FunctionId>,
     operations: BTreeMap<String, Implementation>,
     checkers: BTreeMap<String, Vec<Checker>>,
+    optional_checkers: BTreeMap<String, Vec<Checker>>,
     cacheable: BTreeSet<String>,
     fact_slots: Vec<FactSlotDescriptor>,
     domain_facts: Option<DomainFactsHook>,
@@ -108,6 +109,17 @@ impl RegistryBuilder {
             .or_default()
             .push(checker);
         Ok(())
+    }
+
+    /// Adds a checker for an operation that another area may or may not
+    /// register: it is kept if the operation is implemented by the time
+    /// [`finish`](Self::finish) runs and dropped otherwise. A checker area
+    /// uses this so that registries without that area still build.
+    pub fn checker_if_registered(&mut self, operation: &str, checker: Checker) {
+        self.optional_checkers
+            .entry(operation.to_string())
+            .or_default()
+            .push(checker);
     }
 
     /// Marks a declared operation as cacheable: its calls may be answered
@@ -232,6 +244,11 @@ impl RegistryBuilder {
         }
         let cacheable = self.cacheable;
         let mut checkers = self.checkers;
+        for (name, optional) in self.optional_checkers {
+            if self.operations.contains_key(&name) {
+                checkers.entry(name).or_default().extend(optional);
+            }
+        }
         let operations: Vec<OperationEntry> = self
             .operations
             .into_iter()
