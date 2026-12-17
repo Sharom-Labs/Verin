@@ -1,4 +1,4 @@
-use crate::construction::{Citations, Cited};
+use crate::construction::{Added, Citations, Cited, MAX_ADDED};
 use crate::handles::Handles;
 use crate::node::Node;
 use crate::store::{QUIET, SETTLED, UNSETTLED};
@@ -130,8 +130,9 @@ impl<'w> Ctx<'w> {
         let mut rebuilds = 0;
         let (result, kind) = loop {
             check_arity(descriptor, arguments.len())?;
+            let mut added = None;
             if !properties.holds_arguments {
-                self.order_arguments(&properties, &mut arguments, run)?;
+                added = self.order_arguments(&properties, &mut arguments, run)?;
                 if let Some(identity) = identity {
                     match arguments.as_slice() {
                         [] => break (self.identity_value(identity)?, None),
@@ -151,6 +152,7 @@ impl<'w> Ctx<'w> {
                 arguments,
                 guards: Handles::with_capacity(0),
                 cited,
+                added,
             };
             let before = cited.map_or(0, |cited| cited.borrow().theorems.as_slice().len());
             let outcome = rule(&mut construction)?;
@@ -178,6 +180,26 @@ impl<'w> Ctx<'w> {
                     break (e, Some(NodeKind::Call(function)));
                 }
                 RuleOutcome::Replace(e) => break (e, None),
+                RuleOutcome::Canonical(new) => {
+                    // As `Rebuild` would end: the rule runs again on these
+                    // arguments, keeps them, and requires and cites nothing.
+                    let new = self.canonical_arguments(&new);
+                    check_arity(descriptor, new.len())?;
+                    if let Some(identity) = identity {
+                        match new.as_slice() {
+                            [] => break (self.identity_value(identity)?, None),
+                            [only] => break (*only, None),
+                            _ => {}
+                        }
+                    }
+                    let settle = match (reuse, cited) {
+                        (false, _) => UNSETTLED,
+                        (true, None) => SETTLED,
+                        (true, Some(_)) => QUIET,
+                    };
+                    let e = self.intern_call(function, descriptor, new, &input, settle)?;
+                    break (e, Some(NodeKind::Call(function)));
+                }
                 RuleOutcome::Rebuild(new) => {
                     rebuilds += 1;
                     if rebuilds > REBUILD_LIMIT {
@@ -286,6 +308,7 @@ impl<'w> Ctx<'w> {
                     // was built, so it holds no identity element.
                     nested_calls += 1;
                     *run = Some(Run {
+                        call: value,
                         start: flat.len(),
                         len: nested.len(),
                     });
@@ -305,15 +328,19 @@ impl<'w> Ctx<'w> {
     }
 
     /// Sorts commuting arguments by [`compare`](Self::compare), in place.
+    /// When `run` is a settled call's arguments and the others were merged
+    /// into it, returns their positions (see
+    /// [`Construction::added_to_settled`](crate::Construction::added_to_settled)).
     fn order_arguments(
         &self,
         properties: &FunctionProperties,
         arguments: &mut Handles,
         run: Option<Run>,
-    ) -> Result<(), Error> {
+    ) -> Result<Option<Added>, Error> {
+        let mut added = None;
         match properties.commutativity {
             Commutativity::Never => {}
-            Commutativity::Always => self.sort_with_run(arguments.as_mut_slice(), run),
+            Commutativity::Always => added = self.sort_with_run(arguments.as_mut_slice(), run),
             Commutativity::AmongScalars => {
                 // Scalars commute with everything, so they move to the front
                 // in canonical order; the others keep their relative order.
@@ -322,7 +349,7 @@ impl<'w> Ctx<'w> {
                     all_scalar &= self.is_scalar(argument)?;
                 }
                 if all_scalar {
-                    self.sort_with_run(arguments.as_mut_slice(), run);
+                    added = self.sort_with_run(arguments.as_mut_slice(), run);
                 } else {
                     let mut ordered = Handles::with_capacity(arguments.len());
                     for &argument in arguments.as_slice() {
@@ -341,7 +368,7 @@ impl<'w> Ctx<'w> {
                 }
             }
         }
-        Ok(())
+        Ok(added)
     }
 
     fn is_scalar(&self, e: Expr) -> Result<bool, Error> {
@@ -358,13 +385,17 @@ impl<'w> Ctx<'w> {
     /// call, which are sorted already (as in `s + t` for a long sum `s`):
     /// the few others are inserted by binary search instead of sorting all.
     /// Equal arguments are the same handle, so the result is the sort's.
-    fn sort_with_run(&self, arguments: &mut [Expr], run: Option<Run>) {
-        let Some(Run { start, len }) = run else {
-            return self.sort(arguments);
+    /// When the flattened call is settled (and no assumed facts are in
+    /// scope), returns where the others went.
+    fn sort_with_run(&self, arguments: &mut [Expr], run: Option<Run>) -> Option<Added> {
+        let Some(Run { call, start, len }) = run else {
+            self.sort(arguments);
+            return None;
         };
         let extra = arguments.len() - len;
         if len < MIN_RUN || extra > MAX_EXTRA {
-            return self.sort(arguments);
+            self.sort(arguments);
+            return None;
         }
         let mut others = [Expr(0); MAX_EXTRA];
         others[..start].copy_from_slice(&arguments[..start]);
@@ -372,13 +403,45 @@ impl<'w> Ctx<'w> {
         let others = &mut others[..extra];
         self.sort(others);
         arguments.copy_within(start..start + len, 0);
+        // The others are sorted, so each goes after the one before: earlier
+        // positions never shift.
+        let mut added = Added {
+            positions: [0; MAX_ADDED],
+            len: extra,
+        };
         for (index, &other) in others.iter().enumerate() {
             let filled = len + index;
             let at = arguments[..filled]
                 .partition_point(|&e| self.compare(e, other) != std::cmp::Ordering::Greater);
             arguments.copy_within(at..filled, at + 1);
             arguments[at] = other;
+            added.positions[index] = at;
         }
+        let settled = self.assumed.is_none() && self.store().is_settled(call.index(), SETTLED);
+        settled.then_some(added)
+    }
+
+    /// The arguments of a rule's [`RuleOutcome::Canonical`], checked in
+    /// debug builds to be in the kernel's canonical form.
+    fn canonical_arguments(&self, new: &[Expr]) -> Handles {
+        #[cfg(debug_assertions)]
+        for pair in new.windows(2) {
+            assert_ne!(
+                self.compare(pair[0], pair[1]),
+                std::cmp::Ordering::Greater,
+                "a rule's canonical arguments are not in canonical order"
+            );
+        }
+        #[cfg(debug_assertions)]
+        for &argument in new {
+            assert!(
+                !matches!(self.record_or_panic(argument).node, Node::Guarded { .. }),
+                "a rule's canonical arguments hold a guarded value"
+            );
+        }
+        let mut handles = Handles::with_capacity(new.len());
+        handles.extend_from_slice(new);
+        handles
     }
 
     fn identity_value(&self, identity: IdentityValue) -> Result<Expr, Error> {
@@ -535,13 +598,15 @@ impl<'w> Ctx<'w> {
 /// Where the arguments of a flattened call sit among the gathered ones.
 #[derive(Clone, Copy)]
 struct Run {
+    /// The flattened call.
+    call: Expr,
     start: usize,
     len: usize,
 }
 
 /// `sort_with_run` inserts at most this many arguments into a run of at
 /// least `MIN_RUN`; otherwise sorting is as cheap.
-const MAX_EXTRA: usize = 4;
+const MAX_EXTRA: usize = MAX_ADDED;
 const MIN_RUN: usize = 8;
 
 /// A settled call, or the input of a construction to run in full.
