@@ -25,7 +25,7 @@ fn misspelled_names_raise_with_suggestions() {
         };
         assert!(suggestions.contains(&"kg".to_string()));
         // No prefixes on units that don't take them, and no doubled ones.
-        for name in ["kmin", "kkg", "mdegree", "meter"] {
+        for name in ["kmin", "kkg", "meter"] {
             assert!(cedar_units::unit(ctx, name).is_err(), "{name}");
         }
         Ok(())

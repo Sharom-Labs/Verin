@@ -713,8 +713,10 @@ Conflicts with the symrs design:
 
 1. *Where the units bit lives.* symrs: unit atoms are kernel atoms with a flag bit in the
    kernel's child-flag pass. Cedar: units never in the kernel; plug-ins register fact slots.
-   Built: a `dimension` fact slot registered by `cedar-units`, no kernel change. Cost: one
-   empty-list check per argument of each new node (measured in the hand-in).
+   Built: a `dimension` fact slot registered by `cedar-units`. The slot alone cost unit-free
+   work up to 16% (84 of 380 rows slower), so the kernel gained one generic contains bit,
+   `HAS_SLOT_VALUE`: hooks run only on symbols and above slot values. The kernel still knows
+   nothing about units. Question: is that kernel change acceptable?
 2. *How a symbol carries its kind.* symrs: `quantity=` is a separate symbol property.
    Cedar: a symbol is a value in its domain, and the symbol table keys identity on the
    domain. Built: the kind is the domain, `Quantities(kind, values)`; `domain=` with
@@ -722,8 +724,8 @@ Conflicts with the symrs design:
    `units.mass.difference` is `Quantities(mass, Reals)`.
 3. *Printing.* symrs: units print upright with a thin space, `3 kg·m/s²`. Cedar: the one-line
    form must parse back (`Expression.parse(str(e)) == e`), and the approved text syntax for
-   units is brackets, `3 [kg m/s^2]`. Built (if on the branch): the one-line form prints
-   `3 [kg·m/s²]`; LaTeX keeps upright units.
+   units is brackets, `3 [kg m/s^2]`. Built: the one-line form prints `3 [m·kg/s²]` (canonical
+   factor order) and parses back; LaTeX keeps upright units.
 4. *The error.* symrs: a "dimension error". Cedar's error tree has no such leaf. Built:
    `InvalidArgument` with `parameter="dimension"` (a `UsageError`). Proposed: a
    `DimensionMismatch` leaf under `UsageError` (a kernel `ErrorKind` change, so not built).
@@ -741,8 +743,10 @@ Decisions taken in the build, to confirm:
 - *Exponent range:* dimension exponents are exact twelfths within ±21, else an error.
 - *Quantity symbols in conversions:* a mass `m` converted to grams is `1000·m/kg·g` (exact,
   but it shows the coherent unit). Alternative: leave symbols alone and convert only units.
-- *Temperature differences:* `celsius.difference(5)` is `5·K` for now; the difference kind
-  (`units.temperature.difference`) waits for stage 2.
+- *Temperature differences:* `temperature_difference(celsius, 5)` is `5·K`; a symbol of kind
+  `units.temperature.difference` is signed, but the values themselves carry no difference mark.
+- *Unit factor order:* units print in canonical order (`m·kg/s²`, not the conventional
+  `kg·m/s²`). Alternative: a printing-only conventional order (SI base order, then derived).
 
 Names to approve (everything not approved in the symrs design):
 
@@ -761,5 +765,9 @@ Names to approve (everything not approved in the symrs design):
   `acceleration` (ISO 80000 names).
 - Unit names that are not plain SI symbols: `ohm` (for Ω), `degree`, `arcminute`,
   `arcsecond`, `celsius`, `percent`, `cycle`; `L` for the litre (not `l`).
-- Printing: `[kg·m/s²]` in the one-line form, `units.si.kg` in the code form, `\mathrm{kg}`
+- Printing: `[m·kg/s²]` in the one-line form, `units.si.kg` in the code form, `\mathrm{kg}`
   in LaTeX.
+- Python: `cedar.units`, `cedar.units.si`, the class `QuantityKind` with `.name`, `.set`, and
+  `.difference`; `Symbol(..., quantity=)` takes a kind or its set; the kind text form
+  `"mass.difference"` for `quantity_kind`.
+- Kernel: the fact bit `HAS_SLOT_VALUE`.

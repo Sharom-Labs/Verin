@@ -27,6 +27,7 @@ cedar-sets.workspace = true
 cedar-simplification.workspace = true
 cedar-test-counters.workspace = true
 cedar-test-support.workspace = true
+cedar-units.workspace = true
 
 [lints]
 workspace = true

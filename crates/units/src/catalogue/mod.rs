@@ -152,18 +152,6 @@ pub(crate) fn lookup(name: &str) -> Result<Unit, Error> {
     Err(unknown_unit(name))
 }
 
-/// Whether `name` is a unit (prefixes allowed only where they apply).
-fn lookup_exact(name: &str) -> bool {
-    ENTRIES.iter().any(|entry| entry.name == name)
-        || PREFIXES.iter().enumerate().any(|(slot, (prefix, _))| {
-            name.strip_prefix(prefix).is_some_and(|rest| {
-                ENTRIES
-                    .iter()
-                    .any(|entry| entry.name == rest && allows_prefix(entry, slot + 1))
-            })
-        })
-}
-
 fn unknown_unit(name: &str) -> Error {
     if matches!(name, "Np" | "B" | "dB") {
         return Error::new(
@@ -175,18 +163,18 @@ fn unknown_unit(name: &str) -> Error {
             ),
         );
     }
-    // Only names of about the right length are spelled out and compared.
-    let length = name.chars().count();
-    let candidates = ENTRIES.iter().flat_map(move |entry| {
-        std::iter::once("")
-            .chain(PREFIXES.iter().map(|(prefix, _)| *prefix))
-            .filter(move |prefix| {
-                (prefix.chars().count() + entry.name.chars().count()).abs_diff(length) <= 2
-            })
-            .map(move |prefix| format!("{prefix}{}", entry.name))
+    // Each stem with the prefixes it takes, so every candidate is a unit.
+    let stems = ENTRIES.iter().map(|entry| {
+        let prefixes = std::iter::once("").chain(
+            PREFIXES
+                .iter()
+                .enumerate()
+                .filter(move |&(slot, _)| allows_prefix(entry, slot + 1))
+                .map(|(_, (prefix, _))| *prefix),
+        );
+        (entry.name, prefixes)
     });
-    let suggestions =
-        crate::suggest::closest(name, candidates.filter(|candidate| lookup_exact(candidate)));
+    let suggestions = crate::suggest::closest(name, stems);
     let hint = match suggestions.as_slice() {
         [] => String::new(),
         names => format!("; did you mean {}?", names.join(", ")),

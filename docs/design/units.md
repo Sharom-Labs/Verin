@@ -16,7 +16,9 @@ units, `quantity=` on `Symbol`, and `.convert_units` within SI.
 ## How it plugs in
 
 `cedar-units` registers through `RegistryBuilder` like any area. The kernel
-did not change.
+knows nothing about units; it changed in one generic way (its own commit):
+a contains bit, `HAS_SLOT_VALUE`, so registered slot hooks run only on
+symbols and on nodes below which some slot value exists (see "Speed").
 
 - **A fact slot, `dimension`.** Every node that contains a unit or a
   `quantity=` symbol gets its dimension when it is built; every other node has
@@ -25,9 +27,8 @@ did not change.
   *Why a slot and not a kernel bit:* the symrs design put a units bit into
   the kernel's child-flag pass. Cedar's architecture keeps units out of the
   kernel and gives plug-ins registered fact slots for exactly this, so the
-  slot is the Cedar-consistent option (recorded as a conflict). Its cost for
-  unit-free work is one empty-list check per argument of each new node (see
-  "Speed").
+  slot is the Cedar-consistent option (recorded as a conflict). Unit-free
+  work pays one bit test per new node (see "Speed").
 - **Unit atoms are calls `Unit(code)`** of a function the crate registers: a
   positive real constant (so `sqrt(m²) = m` and `0·kg = 0` by the ordinary
   rules), marked total, whose facts rule writes its dimension into the slot.
@@ -110,6 +111,28 @@ building any expression, and compares them exactly: `CedarProved`, or
 is registered by `checking`; the checker lives in `cedar-units`, which owns
 the scales (recorded as a question).
 
+## Text, code, and LaTeX
+
+The one-line form puts units in brackets, the approved text syntax, so it
+parses back: `3 [m·kg/s²]`, `x - 1/2 [μm]`, `[1/s]`. Inside brackets the
+parser reads names as units only (through the `unit` operation), so a symbol
+called `m` never hides the metre: `m [m]` is the symbol times the metre.
+Products in brackets are written with `·`, `*`, `/`, or a space, with `^` or
+superscript powers. The code form names units by their Python home,
+`units.si.kg`; LaTeX sets them upright, `\mathrm{kg}`. The printers look for
+units only when the printed expression's root carries `HAS_SLOT_VALUE`, so
+unit-free printing costs one facts read per print.
+
+## Python
+
+`from cedar import units`: `units.si` holds every unit by symbol
+(`from cedar.units.si import kg, m, s`, micro as `μ`); `units.mass`,
+`units.length`, ... are kinds, each holding its units as attributes
+(`units.length.km`), its set (`.set`), and its signed partner
+(`.difference`). `Symbol("m", quantity=units.mass)` makes a mass
+(non-negative, real); `domain=` narrows the values. Both modules are built at
+import from `unit_catalogue()`, so the catalogue lives in Rust only.
+
 ## Offset scales
 
 `temperature_at(celsius, 20)` is `5863/20·K`, `temperature_difference(celsius,
@@ -122,8 +145,8 @@ both. Temperatures are stored in kelvin, as approved.
 
 - `.convert_units(units.si)` and other module targets; the kind-preserving
   coherent choices for `units.si`.
-- Converting to `celsius` for display; the difference kind for temperatures
-  (a difference is a plain kelvin value for now).
+- Converting to `celsius` for display; `units.temperature.celsius.at(...)`
+  and `.difference(...)` in Python (the Rust functions exist).
 - Kinds that share a dimension beyond the conversion groups (torque and
   energy, `.as_kind`), logarithmic units, and everything in stages 3 to 6 of
   the approved design (imperial, US customary, astronomical, constants, CGS,
@@ -133,7 +156,25 @@ both. Temperatures are stored in kelvin, as approved.
 
 ## Speed
 
-Unit-free construction pays the slot hook on each new node: a function call
-and one check per argument that its slot list is empty. Paired A/B against
-main on the real workloads: see the hand-in measurements below (filled in
-when measured).
+Paired A/B against main (5511f0c), `just bench --compare`, all 380 rows,
+instructions:
+
+- *First build* (slot hook on every new node): B/A geometric mean 1.0134; 84
+  rows slower, up to 1.157× (`Add_thousands`), dense matrix add 1.06×. Not
+  acceptable, hence the kernel's `HAS_SLOT_VALUE` bit.
+- *With the bit*: geometric mean 0.9987, median |ln(B/A)| 0.0048 (the A/A
+  floor of this machine is about 0.005); 14 rows flagged slower, all
+  printing (the unit lookup per node, then gated once per print) plus
+  `TimeMatrixGetItem`.
+- *With the printing gate* (flagged rows rerun): every printing row the same
+  except one 3% row at 3% spread; `Add_thousands` 1.0000; dense add the
+  same or faster.
+- `TimeMatrixGetItem` stays 1.037× (+4,800 instructions on 130,000, in
+  every run). It measures 25 cold `entry` calls. A probe of the same call
+  counts 5,219 instructions per call at 25,000 calls with the units slot and
+  5,219 without it: steady-state cost is unchanged, and the difference is a
+  one-time first-call cost of a registry with one more slot.
+
+No SymPy units workload is in `benchmarks/blocked.json` (its physics items
+are mechanics and second quantization), so none was unblocked and there is
+no speed against symrs to report yet.

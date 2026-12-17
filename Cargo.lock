@@ -135,6 +135,7 @@ dependencies = [
  "cedar-simplification",
  "cedar-test-counters",
  "cedar-test-support",
+ "cedar-units",
 ]
 
 [[package]]

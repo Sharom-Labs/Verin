@@ -111,8 +111,10 @@ pub(crate) fn code(kind: &Kind) -> i64 {
 
 pub(crate) fn lookup(name: &str) -> Result<&'static Kind, Error> {
     KINDS.iter().find(|kind| kind.name == name).ok_or_else(|| {
-        let suggestions =
-            crate::suggest::closest(name, KINDS.iter().map(|kind| kind.name.to_string()));
+        let suggestions = crate::suggest::closest(
+            name,
+            KINDS.iter().map(|kind| (kind.name, std::iter::once(""))),
+        );
         let hint = match suggestions.as_slice() {
             [] => String::new(),
             names => format!("; did you mean {}?", names.join(", ")),
