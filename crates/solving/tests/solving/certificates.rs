@@ -1,7 +1,7 @@
 //! The `substitute_solutions` checker: exact residuals are proved, others
 //! checked at points under their case's condition.
 use crate::support::*;
-use cedar::EvidenceLevel;
+use cedar::{ErrorKind, EvidenceLevel};
 
 #[test]
 fn rational_solutions_are_proved() {
@@ -54,5 +54,23 @@ fn families_are_checked() {
             EvidenceLevel::CedarProved | EvidenceLevel::NumericallyChecked
         ),
         "{level:?}"
+    );
+}
+
+#[test]
+fn a_wrong_solution_is_refuted() {
+    let verdict = check_answer("x^2 - 4", "x", "x^2 - 9");
+    assert!(
+        matches!(&verdict, Err(e) if matches!(e.kind, ErrorKind::ClaimRefuted { .. })),
+        "{verdict:?}"
+    );
+}
+
+#[test]
+fn a_missing_root_is_refuted() {
+    let verdict = check_answer("x^2 - 4", "x", "x - 2");
+    assert!(
+        matches!(&verdict, Err(e) if matches!(e.kind, ErrorKind::ClaimRefuted { .. })),
+        "{verdict:?}"
     );
 }

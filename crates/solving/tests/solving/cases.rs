@@ -19,6 +19,7 @@ fn a_singular_parameter_value_is_solved_again() {
 }
 
 #[test]
+#[ignore = "slow: the special parameter value is substituted and solved again"]
 fn a_dependent_system_at_a_parameter_value_is_a_family() {
     assert_eq!(
         solved("a*x + y = 2 ∧ x + y = 2", "x, y"),

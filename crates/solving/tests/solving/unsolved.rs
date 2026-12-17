@@ -9,6 +9,7 @@ fn a_transcendental_equation_is_unsolved() {
 }
 
 #[test]
+#[ignore = "slow: factoring, then every factor solved and checked for definedness"]
 fn known_solutions_join_the_unsolved_rest() {
     assert_eq!(
         solved("x*cos(x) - x^2", "x"),

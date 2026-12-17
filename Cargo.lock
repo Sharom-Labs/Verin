@@ -135,6 +135,7 @@ dependencies = [
  "cedar-rewriting",
  "cedar-sets",
  "cedar-simplification",
+ "cedar-solving",
  "cedar-test-counters",
  "cedar-test-support",
  "cedar-units",

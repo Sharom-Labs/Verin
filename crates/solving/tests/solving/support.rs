@@ -132,6 +132,29 @@ pub fn evidence(symbols: &[(&str, &str)], input: &str, unknowns: &str) -> Eviden
     })
 }
 
+/// The checker's verdict on `answer` (the solution of another input)
+/// claimed as the solution of `input`: `Err` when it is refuted.
+pub fn check_answer(input: &str, unknowns: &str, answer: &str) -> Result<EvidenceLevel, Error> {
+    with_plain_ctx(|ctx| {
+        let e = parse(ctx, input);
+        let list: Vec<Value> = unknowns
+            .split(',')
+            .map(|u| Value::Expr(parse(ctx, u.trim())))
+            .collect();
+        let result = solve_with(ctx, answer, unknowns, "auto")?;
+        let check = ctx.registry().checkers(ctx.operation("solve").unwrap())[0];
+        Ok(check(
+            ctx,
+            &[
+                Value::Expr(e),
+                Value::List(list),
+                Value::Text("auto".into()),
+            ],
+            &Value::Expr(result),
+        ))
+    })
+}
+
 /// Whether `input` solved for `unknowns` is complete.
 pub fn complete(input: &str, unknowns: &str) -> bool {
     with_ctx(|ctx| {

@@ -6,6 +6,10 @@ use crate::support::*;
 #[test]
 fn a_root_of_the_denominator_is_not_a_solution() {
     assert_eq!(solved("(x^2 - 1)/(x - 1)", "x"), "FiniteSet(-1)");
+}
+
+#[test]
+fn a_solution_away_from_the_denominator_is_kept() {
     assert_eq!(solved("x/(x - 1)", "x"), "FiniteSet(0)");
 }
 

@@ -29,7 +29,7 @@ fn single_case(parts: &Parts, wanted: &str) -> Result<Case, Error> {
         [case] => Ok(*case),
         cases => Err(crate::invalid(
             "expression",
-            &format!(
+            format!(
                 "the solution is split into {} cases; use .cases (or .when(...)) for {wanted}",
                 cases.len()
             ),

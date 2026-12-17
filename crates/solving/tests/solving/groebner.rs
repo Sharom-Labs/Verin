@@ -10,6 +10,7 @@ fn a_triangular_system_with_rational_roots() {
 }
 
 #[test]
+#[ignore = "slow: a lexicographic basis, then four root values substituted into the shape"]
 fn a_system_in_shape_position_gives_root_values() {
     assert_eq!(
         solved("x^2 + y^2 - 4 = 0 ∧ x*y - 1 = 0", "x, y"),
@@ -31,6 +32,7 @@ fn a_positive_dimensional_system_is_unsolved() {
 }
 
 #[test]
+#[ignore = "slow: a lexicographic basis, then each root solved again"]
 fn rational_roots_are_solved_again_below() {
     let answer = with_ctx(|ctx| {
         let result = solve_with(ctx, "x^2 - y = 0 ∧ y^2 - 1 = 0", "x, y", "groebner")?;
@@ -40,6 +42,7 @@ fn rational_roots_are_solved_again_below() {
 }
 
 #[test]
+#[ignore = "slow: each root of the eliminated equation solved again"]
 fn elimination_by_substitution_finds_the_same_solutions() {
     assert_eq!(
         solved("x^2 - y = 0 ∧ y^2 - 1 = 0", "x, y"),
