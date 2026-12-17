@@ -1,0 +1,72 @@
+{
+ "format": 1,
+ "description": "SymPy's benchmark suite: benchmarks/core/diff.py (derivatives and Jacobians of the Griewank and Walther examples)",
+ "workloads": [
+  {
+   "id": "sympy-bench:benchmarks.core.diff:GriewankBabyExampleDerivatives.time_jacobian[0]",
+   "title": "gradient of the Griewank–Walther baby example as a 2 × 1 column",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.core.diff:GriewankBabyExampleDerivatives.time_jacobian[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "calculus::griewank_baby"
+   },
+   "translation": "y.diff(Matrix([x1, x2])), which SymPy returns as the 2 × 1 column of the two partial derivatives: two derivative calls and a matrix built from them. y is built in setup, as the original builds it in setup. Expected result verified equal to SymPy 1.14.0's (simplified difference zero) on 2026-12-17.",
+   "expected": {
+    "fnv1a64": "c099fe9664715e22",
+    "length": 213,
+    "start": "matrix(((-exp(x2) + x1/x2)·(cos(x1/x2)/x2 + 1/x2) + (-exp(x"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 78412095,
+     "seconds": 0.008439875
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 9187792,
+     "seconds": 0.005201583
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.core.diff:GriewankLighthouseExampleDerivatives.time_jacobian[0]",
+   "title": "Jacobian of the Griewank–Walther lighthouse example (2 × 4)",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.core.diff:GriewankLighthouseExampleDerivatives.time_jacobian[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "calculus::griewank_lighthouse"
+   },
+   "translation": "y.jacobian(Matrix([nu, gamma, omega, t])) maps to jacobian(y, [nu, gamma, omega, t]); y is built in setup, as the original builds it in setup. Expected result verified equal to SymPy 1.14.0's (simplified difference zero) on 2026-12-17.",
+   "expected": {
+    "fnv1a64": "8d2d12bc4c05fb92",
+    "length": 627,
+    "start": "matrix((tan(ω·t)/(γ - tan(ω·t)), -ν·tan(ω·t)/(γ - "
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 91705973,
+     "seconds": 0.010565041
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 4322623,
+     "seconds": 0.001618166
+    }
+   }
+  }
+ ]
+}

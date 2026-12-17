@@ -3,6 +3,7 @@
 //! every program a definition (checked by the runner and by a test).
 
 mod algebra;
+mod calculus;
 mod core_arithmetic;
 mod examples;
 mod linear_algebra;
@@ -119,7 +120,23 @@ pub fn programs() -> Vec<(String, Program)> {
     all.extend(matrix_power::programs());
     all.extend(matrix_spaces::programs());
     all.extend(matrix_entries::programs());
+    all.extend(calculus_programs());
     all
+}
+
+/// `benchmarks/core/diff.py`.
+fn calculus_programs() -> Vec<(String, Program)> {
+    const DIFF: &str = "sympy-bench:benchmarks.core.diff:";
+    vec![
+        (
+            format!("{DIFF}GriewankBabyExampleDerivatives.time_jacobian[0]"),
+            calculus::griewank_baby as Program,
+        ),
+        (
+            format!("{DIFF}GriewankLighthouseExampleDerivatives.time_jacobian[0]"),
+            calculus::griewank_lighthouse as Program,
+        ),
+    ]
 }
 
 /// The program of workload `id`.

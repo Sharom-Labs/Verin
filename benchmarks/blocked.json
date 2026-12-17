@@ -5656,48 +5656,6 @@
    }
   },
   {
-   "id": "sympy-bench:benchmarks.core.diff:GriewankBabyExampleDerivatives.time_jacobian[0]",
-   "source": "sympy-benchmarks",
-   "pointer": "sympy_benchmarks benchmarks.core.diff:GriewankBabyExampleDerivatives.time_jacobian[0]",
-   "redistributable": false,
-   "blocked_on": [
-    "calculus"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-review-2026-12-13",
-     "instructions": 78412095,
-     "seconds": 0.008439875
-    },
-    "symrs": {
-     "run": "symrs-cee6b93-slow-review-2026-12-13",
-     "instructions": 9187792,
-     "seconds": 0.005201583
-    }
-   }
-  },
-  {
-   "id": "sympy-bench:benchmarks.core.diff:GriewankLighthouseExampleDerivatives.time_jacobian[0]",
-   "source": "sympy-benchmarks",
-   "pointer": "sympy_benchmarks benchmarks.core.diff:GriewankLighthouseExampleDerivatives.time_jacobian[0]",
-   "redistributable": false,
-   "blocked_on": [
-    "calculus"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-review-2026-12-13",
-     "instructions": 91705973,
-     "seconds": 0.010565041
-    },
-    "symrs": {
-     "run": "symrs-cee6b93-slow-review-2026-12-13",
-     "instructions": 4322623,
-     "seconds": 0.001618166
-    }
-   }
-  },
-  {
    "id": "sympy-bench:benchmarks.core.expand:TimeExpand.time_expand_complex_number_1[0]",
    "source": "sympy-benchmarks",
    "pointer": "sympy_benchmarks benchmarks.core.expand:TimeExpand.time_expand_complex_number_1[0]",
