@@ -216,6 +216,26 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   integer powers; `|t - s|` and `sign(t - s)` choose one sign of the sum (`|s - t|`).
   Technical notes: `|x|²` and `x²` for real `x` stay two nodes; only `abs` has a
   built-in function id (the other five are found by name).
+- **`is_positive_definite` (proposed semantics, not built, 2026-12-17):** a condition,
+  not a `bool`/`None`. For a square `M`, `is_positive_definite(M)` is Mathlib's
+  `Matrix.PosDef`: `M` is Hermitian and every leading principal minor is `> 0`
+  (Sylvester's criterion, valid for Hermitian matrices), built as the conjunction
+  `m_ij = conjugate(m_ji)` (for `i < j`, plus `imaginary_part(m_ii) = 0`, both dropped
+  where the facts decide them) `∧ D_1 > 0 ∧ … ∧ D_n > 0`. Under Mathlib's
+  `ComplexOrder`, `D_k > 0` already says `D_k` is real, so the condition needs no
+  extra realness clauses. Examples: the suite's 3 × 3 `A` of complex symbols gives
+  `a01 = conjugate(a10) ∧ a02 = conjugate(a20) ∧ a12 = conjugate(a21) ∧
+  imaginary_part(a00) = 0 ∧ … ∧ a00 > 0 ∧ a00·a11 - a01·a10 > 0 ∧ det(A) > 0`;
+  `A_sym` drops the off-diagonal clauses to `imaginary_part(a01) = 0` and so on; a
+  numeric matrix reduces to `true`/`false`. *Choice to approve:* SymPy and
+  Mathematica call a non-Hermitian `M` positive definite when its Hermitian part
+  `(M + Mᴴ)/2` is (`Re(xᴴMx) > 0`); Mathlib requires Hermitian. Proposed: follow
+  Mathlib (the certified definition; what most texts mean), and offer the other
+  reading as `is_positive_definite(hermitian_part(M))`. Needs the complex parts
+  (this branch) and `determinant` (built). Certificate: the minors and the
+  Hermitian clauses, checked by `matrix_at_points`. The slow `TimeIsPositiveDefinite*`
+  items (`method='CH'`, `'LDL'`, `'eigen'`) failed in both SymPy and symrs and stay
+  blocked; the method choice would be an internal algorithm, not an option.
 - **Registry coupling (found 2026-12-17):** `cedar_checking::register` attaches claims to
   operations by name, so any test registry with checking must also register every area checking
   knows (algebra's tests broke when linear algebra landed). Fixed the same day:
