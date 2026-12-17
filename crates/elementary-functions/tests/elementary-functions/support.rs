@@ -1,3 +1,4 @@
+use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
@@ -168,27 +169,18 @@ impl Region {
         overlap(&self.real, &other.real) && overlap(&self.imaginary, &other.imaginary)
     }
 
-    /// Whether both parts are narrower than `2^-bits`.
+    /// Whether both parts are narrower than `2^-bits`: the width is twice
+    /// the radius.
     pub fn narrower_than(&self, bits: i64) -> bool {
-        let limit = Rational::new(
-            Integer::ONE,
-            Integer::from_i64(2)
-                .power(bits as u32, &Run::unlimited())
-                .unwrap(),
-            &Run::unlimited(),
-        )
-        .unwrap();
-        [&self.real, &self.imaginary].iter().all(|ball| {
-            let (lower, upper) = ball.enclosure();
-            upper.subtract(&lower, &Run::unlimited()).unwrap() < limit
-        })
+        let limit = Dyadic::power_of_two(-bits - 1);
+        *self.real.radius() < limit && *self.imaginary.radius() < limit
     }
 }
 
+/// Whether two balls share a point: they do unless one lies wholly above
+/// the other.
 fn overlap(a: &Ball, b: &Ball) -> bool {
-    let (a_lower, a_upper) = a.enclosure();
-    let (b_lower, b_upper) = b.enclosure();
-    a_lower <= b_upper && b_lower <= a_upper
+    !matches!(a.compare(b), Some(Ordering::Less | Ordering::Greater))
 }
 
 /// The working precision the tests ask for.

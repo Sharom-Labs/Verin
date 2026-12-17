@@ -145,7 +145,7 @@ fn check(
 }
 
 #[test]
-#[ignore = "slow: fifteen complex enclosures at 128 bits in a debug build"]
+#[ignore = "slow: fifteen complex enclosures at 128 bits, about 1 ms in test builds"]
 fn functions_contain_references() {
     with_ctx(|ctx| {
         for (function, real, imaginary, value_real, value_imaginary) in REFERENCES {

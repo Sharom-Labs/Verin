@@ -58,7 +58,6 @@ fn assert_cited(cited: &[String], expected: &[&str]) {
 }
 
 #[test]
-#[ignore = "slow: enclosure hooks cost about 0.5 ms a call in test builds"]
 fn a_table_value_step_is_numerically_checked() {
     with_ctx(|ctx| {
         let cited = checked_steps(ctx, |ctx| {
@@ -172,7 +171,6 @@ fn every_elementary_rule_step_is_numerically_checked() {
 }
 
 #[test]
-#[ignore = "slow: enclosure hooks cost about 0.5 ms a call in test builds"]
 fn wrong_rule_steps_are_refuted() {
     with_ctx(|ctx| {
         let step = |function: BuiltinFunction, argument, output| ConstructionStep {
