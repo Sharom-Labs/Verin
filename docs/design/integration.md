@@ -70,3 +70,93 @@ Formulas that hold only off a branch cut carry that condition as a guard, in `de
 `Complex.hasDerivAt_log` holds only on the slit plane). Facts drop the guard when they prove
 it (`x > 0`; real `x` takes `log(|x|)`). `derivative` carries them as built 2026-12-17 (see
 [derivatives](derivatives.md#branch-cuts-as-built-2026-12-17)).
+
+## As built (2026-12-17)
+
+Crate `crates/integration` (`cedar-integration`), the operation `integrate(e, x, method=)`
+declared in `crates/declarations/src/areas/integration.rs`, with generated Rust, C, and
+Python bindings. Names are proposals (see [open questions](open-questions.md)).
+
+**What it integrates.**
+
+- *Polynomials* in `x` with coefficients free of `x`, including symbolic ones.
+- *Powers* `c·xⁿ`: a numeric `n` gives the power rule (`n = -1` gives a logarithm), and a
+  symbolic `n` gives `Piecewise((x^(n+1)/(n+1), n ≠ -1), otherwise=log(x))`.
+- *Rational functions* over ℚ, and over ℚ(parameters) when the parameters appear
+  polynomially:
+  - Hermite reduction (Bronstein's quadratic version) gives the rational part.
+  - Rothstein–Trager gives the logarithmic part. The resultant in `t` is computed by
+    evaluating at `t = 0..n` and interpolating, then factored over the coefficient field. For
+    each irreducible factor `q(t)`, the gcd in `K[t]/(q)[x]` gives the argument of the
+    logarithm (Trager's form, so no algebraic numbers appear before the result is built).
+  - The result is written by the degree of `q`:
+    - degree 1: `c·log(v(x))`;
+    - degree 2: two logarithms, or for real `x` with a conjugate pair of residues,
+      `u·log(P² + w²B²) + v·Σ 2·arctan(…)` by Rioboo's LogToAtan, which has no spurious
+      discontinuities;
+    - degree ≥ 3 over ℚ: `Σ root(#1 ↦ q(#1), k)·log(v(root, x))`, written per root.
+      Construction folds the roots of degree-≤2 polynomials and binomials into radicals.
+- *Sums* term by term. A term outside these classes stays `integral(term, x)` inside the sum,
+  so the answer is partial and `is_complete()` is false.
+- Anything else is `integral(f, x)` unevaluated. Its derivative in `x` is `f`.
+
+**Domains.** A real `x` gives `log(|u|)`. A complex `x` gives `log(u)` with the guard its
+derivative carries (`¬(u ∈ NonpositiveReals)`). Every value takes the guards of its
+derivative, so an antiderivative holds exactly where its derivative is the integrand. The
+guard computation is skipped for values without logarithms, non-integer powers, or calls.
+Over ℚ with real `x`, the sign of a quadratic residue polynomial's discriminant chooses
+between logarithms and arctangents. With real parameters it becomes a case split on
+`w² > 0`.
+
+**Case splits.** Working over ℚ(parameters), every inverted non-constant numerator is a
+condition. Each irreducible factor `c` of a condition that can be solved linearly for a
+parameter is substituted (`c = 0`) and the integrand integrated again as its own branch,
+to depth 3. The branches are, in order: the specialized ones, the generic answer under
+`c ≠ 0` for the unsolved conditions, and `otherwise=integral(f, x)` when some condition was
+not solvable. Examples:
+
+- `1/(a + b·x²)` gives the branches `b = 0`, `a = 0`, and the generic logarithms.
+- `1/(x² + a)` for real `a` gives the branches `a = 0`, `-1/(4a) > 0` (logarithms), and the
+  arctangent.
+
+A residue polynomial of degree ≥ 3 over parameters is not handled; it gives the unevaluated
+integral. A zero divisor met in `K[t]/(q)` refuses the extension and gives the unevaluated
+integral, never a wrong answer.
+
+**Methods.** `method="auto"` (default), `"power_rule"` (the power rule for each term only),
+and `"hermite"` (the rational algorithm only). Any other string is an error that lists the
+methods.
+
+**Certification.** Recording stores an `antiderivative` certificate `[f, x, F]`. Its checker
+is the operation's `taylor_at_points` checker:
+
+- First it tries an exact proof. It differentiates `F` (through `derivative`), rewrites
+  `log(|u|)` as `log(u)` for real `u` on a real path, and compares with `f` as rational
+  functions (`same_rational_function`). Success gives `CedarProved`. This covers
+  polynomials, rational logarithms, and the radical and `ⅈ` forms that construction folds.
+- Otherwise it checks numerically: the Taylor jets of `F′` and `f` at sample points must
+  agree, skipping points where `f` is undefined. Success gives `NumericallyChecked`. This
+  covers `root(…)` values, symbolic `n`, and parameter branches.
+
+No Lean theorem is cited for `integral(f, x)′ = f` yet (`derivativeIntegral` does not exist).
+
+**Speed** (instructions, Cedar against stored symrs references):
+
+| Workload | Cedar | symrs | |
+|---|---:|---:|---|
+| `TimeIntegrationRisch02.time_doit[0]` (∫ 0) | 6,971 | 76,206 | 11× faster |
+| `TimeIntegrationRisch02.time_doit_risch[0]` | 6,319 | 56,074 | 9× faster |
+| `TimeIntegrationRisch03.time_doit[0]` (∫ 1) | 3,385 | 173,884 | 51× faster |
+| `TimeIntegrationRisch03.time_doit_risch[0]` | 3,385 | 394,737 | 117× faster |
+| `TimeManualIntegratePolynomial[0]` (degree 10) | 1,936,176 | 111,563,139 | 58× faster |
+| `TimeManualIntegratePolynomial[1]` (degree 30) | 5,888,171 | 153,341,478 | 26× faster |
+| `TimeManualIntegratePolynomial[2]` (degree 60) | 15,302,726 | 221,114,630 | 14× faster |
+| `TimeManualIntegrateSymbolicQuadratic.time_rational_quadratic[0]` | 2,456,046 | 3,290,726 | 1.3× faster |
+
+**Known gaps.**
+
+- Complex conjugate residues of degree ≥ 3 on a real `x` stay complex logarithms. For example,
+  `∫ 1/(x⁴ + 1)` for real `x` has `∜(-1)` in it. Rioboo's conversion is built only for
+  degree-2 `q`.
+- `integral(f, x)` differentiated in a variable other than `x` is not simplified.
+- There is no definite integration, no transcendental Risch, and no heuristics.
