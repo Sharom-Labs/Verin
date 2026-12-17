@@ -21,6 +21,7 @@ mod power_rule;
 mod rational;
 mod reading;
 mod risch;
+mod rubi;
 
 use cedar_kernel::{Error, ErrorKind, RegistrationError, RegistryBuilder};
 

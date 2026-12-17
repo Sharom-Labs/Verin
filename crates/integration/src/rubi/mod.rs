@@ -1,0 +1,420 @@
+//! `method="rubi"` (name proposed): Rubi's integration rules as
+//! OpenSymbolicRules publishes them (OSR v1, `cedar-osr`'s pinned data),
+//! restricted to the rules Lean certifies in the variable's domain.
+//!
+//! - **Which rules.** A real variable uses the rules certified over ℝ; a
+//!   complex one those certified over ℂ. Refuted and unproved rules are
+//!   never used (docs/design/osr.md).
+//! - **When a rule applies.** Its pattern matches the integrand modulo
+//!   associativity and commutativity and the match rebuilds to the
+//!   integrand exactly; each rule variable bound to a part is free of the
+//!   variable where the rule says so (V1-R-005b), real-valued over ℝ, and
+//!   an integer wherever it sits in an exponent (OSR reads powers only with
+//!   integer exponents, V1-E-005); every condition is proved (V1-R-005).
+//! - **Order.** Rules in profile order; the first that applies wins.
+//!   Sums are integrated term by term and factors free of the variable
+//!   are pulled out first (Cedar's own linearity, checked like any step).
+//! - **Residual integrals** are integrated by the same method, then
+//!   evaluated at their argument; a rule whose residual integral is not
+//!   found is not used.
+//! - **Budgets:** depth 12 and 2,000 rule applications per call; an
+//!   integrand met again inside its own residual integrals is refused
+//!   (rules that rewrite into each other, as Rubi's `cos` to `sin` shifts).
+//!
+//! Every applied rule's Lean theorem is recorded for the certificate. The
+//! answer itself is certified like every antiderivative, by
+//! differentiation.
+
+mod build;
+mod matching;
+mod pattern;
+
+use std::cell::{Cell, RefCell};
+use std::sync::OnceLock;
+
+use cedar_kernel::{
+    BuiltinFunction, Ctx, Error, Expr, FunctionId, NodeView, StandardDomain, Truth,
+};
+use cedar_osr::{Domain, Rule, Term};
+
+use crate::dependence::Dependence;
+use crate::operation::Integrator;
+use build::TermBuilder;
+use matching::{State, match_pattern};
+use pattern::{FunctionName, Pattern};
+
+const DEEPEST: u32 = 12;
+const MOST_STEPS: u32 = 2_000;
+/// Candidate matches tried per rule and integrand.
+const MATCH_BUDGET: u32 = 4_096;
+
+/// A rule ready to match: process-wide, built once.
+struct CompiledRule {
+    rule: &'static Rule,
+    /// The integrand pattern `F` of `int(λx. F)`.
+    integrand: &'static Term,
+    pattern: Pattern,
+    bound: String,
+    /// The rule's variables other than the bound one.
+    names: Vec<String>,
+    /// Indices into `names` that must be free of the variable.
+    independent: Vec<usize>,
+    /// Exponents of powers in the pattern that are not literal integers.
+    exponents: Vec<&'static Term>,
+    needed: Vec<FunctionName>,
+    theorem: String,
+}
+
+fn compile(rule: &'static Rule, domain: Domain) -> Option<CompiledRule> {
+    let record = rule.record(domain)?;
+    if !record.certified {
+        return None;
+    }
+    let Term::Apply(head, arguments) = &rule.pattern else {
+        return None;
+    };
+    let [Term::Bind(binder, bound, integrand)] = arguments.as_slice() else {
+        return None;
+    };
+    if !head.is("calculus1", "int") || !binder.is("fns1", "lambda") || bound.len() != 1 {
+        return None;
+    }
+    let bound = bound[0].clone();
+    let names: Vec<String> = rule
+        .variables
+        .iter()
+        .filter(|v| **v != bound)
+        .cloned()
+        .collect();
+    let pattern = pattern::compile(integrand, &bound, &names)?;
+    let independent = rule
+        .independent
+        .iter()
+        .filter(|c| c.of == bound)
+        .filter_map(|c| names.iter().position(|n| *n == c.variable))
+        .collect();
+    let mut exponents = Vec::new();
+    collect_exponents(integrand, &mut exponents);
+    let mut needed = Vec::new();
+    pattern::needed_functions(&pattern, &mut needed);
+    Some(CompiledRule {
+        rule,
+        integrand,
+        pattern,
+        bound,
+        names,
+        independent,
+        exponents,
+        needed,
+        theorem: record.theorem.clone()?,
+    })
+}
+
+fn collect_exponents<'t>(term: &'t Term, out: &mut Vec<&'t Term>) {
+    if let Term::Apply(head, arguments) = term {
+        if head.is("arith1", "power")
+            && let [_, exponent] = arguments.as_slice()
+            && !matches!(exponent, Term::Integer(_))
+        {
+            out.push(exponent);
+        }
+        arguments.iter().for_each(|a| collect_exponents(a, out));
+    }
+}
+
+/// The compiled rules for `domain`, in profile order.
+fn rules(domain: Domain) -> &'static [CompiledRule] {
+    static REAL: OnceLock<Vec<CompiledRule>> = OnceLock::new();
+    static COMPLEX: OnceLock<Vec<CompiledRule>> = OnceLock::new();
+    let cell = if domain == Domain::Real {
+        &REAL
+    } else {
+        &COMPLEX
+    };
+    cell.get_or_init(|| {
+        let (rules, _) = cedar_osr::data::integration();
+        let order = rules.profiles.get("default").cloned().unwrap_or_default();
+        order
+            .into_iter()
+            .filter_map(|i| compile(&rules.rules[i], domain))
+            .collect()
+    })
+}
+
+/// A theorem an applied rule cites: the OSR rule id and its Lean theorem.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Citation {
+    pub(crate) rule: String,
+    pub(crate) theorem: String,
+}
+
+pub(crate) struct Rubi<'i, 'c, 'w> {
+    integrator: &'i Integrator<'c, 'w>,
+    domain: Domain,
+    steps: Cell<u32>,
+    /// The integrands being integrated, outermost first.
+    active: RefCell<Vec<Expr>>,
+    pub(crate) citations: RefCell<Vec<Citation>>,
+}
+
+impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
+    /// `None` when the variable's domain has no certified rules (neither
+    /// real nor complex).
+    pub(crate) fn new(integrator: &'i Integrator<'c, 'w>) -> Result<Rubi<'i, 'c, 'w>, Error> {
+        let domain = if integrator.is_real(integrator.variable)? {
+            Domain::Real
+        } else {
+            Domain::Complex
+        };
+        Ok(Rubi {
+            integrator,
+            domain,
+            steps: Cell::new(0),
+            active: RefCell::new(Vec::new()),
+            citations: RefCell::new(Vec::new()),
+        })
+    }
+
+    fn ctx(&self) -> &'c Ctx<'w> {
+        self.integrator.ctx
+    }
+
+    fn variable(&self) -> Expr {
+        self.integrator.variable
+    }
+
+    /// An antiderivative of `f`, or `None`.
+    pub(crate) fn integrate(&self, f: Expr, depth: u32) -> Result<Option<Expr>, Error> {
+        let ctx = self.ctx();
+        ctx.check()?;
+        if depth > DEEPEST || self.steps.get() >= MOST_STEPS {
+            return Ok(None);
+        }
+        let mut dependence = Dependence::new(self.variable());
+        if !dependence.mentions(ctx, f)? {
+            return ctx.multiply(f, self.variable()).map(Some);
+        }
+        if let NodeView::Call {
+            function,
+            arguments,
+        } = ctx.view(f)?
+        {
+            if function == BuiltinFunction::Add.id() {
+                let mut parts = Vec::with_capacity(arguments.len());
+                for &term in arguments {
+                    match self.integrate(term, depth + 1)? {
+                        Some(part) => parts.push(part),
+                        None => return Ok(None),
+                    }
+                }
+                return ctx
+                    .construct_builtin(BuiltinFunction::Add, &parts)
+                    .map(Some);
+            }
+            if function == BuiltinFunction::Multiply.id() {
+                let mut free = Vec::new();
+                let mut rest = Vec::new();
+                for &factor in arguments {
+                    if dependence.mentions(ctx, factor)? {
+                        rest.push(factor);
+                    } else {
+                        free.push(factor);
+                    }
+                }
+                if !free.is_empty() {
+                    let rest = ctx.construct_builtin(BuiltinFunction::Multiply, &rest)?;
+                    return Ok(match self.integrate(rest, depth + 1)? {
+                        Some(part) => {
+                            free.push(part);
+                            Some(ctx.construct_builtin(BuiltinFunction::Multiply, &free)?)
+                        }
+                        None => None,
+                    });
+                }
+            }
+        }
+        if self.active.borrow().contains(&f) {
+            return Ok(None);
+        }
+        self.active.borrow_mut().push(f);
+        let found = self.by_rules(f, depth);
+        self.active.borrow_mut().pop();
+        found
+    }
+
+    fn by_rules(&self, f: Expr, depth: u32) -> Result<Option<Expr>, Error> {
+        let ctx = self.ctx();
+        let present = functions_in(ctx, f)?;
+        for rule in rules(self.domain) {
+            let applies = rule.needed.iter().all(|name| {
+                ctx.registry()
+                    .function(name)
+                    .is_some_and(|id| present.contains(&id))
+            });
+            if !applies {
+                continue;
+            }
+            if let Some(result) = self.apply(rule, f, depth)? {
+                return Ok(Some(result));
+            }
+        }
+        Ok(None)
+    }
+
+    /// A residual integral: by the rules, else by Cedar's algorithms
+    /// (`method="auto"` without Rubi), whose answer must be complete. The
+    /// rule's theorem holds for any antiderivative of the residual
+    /// integrand (V1-R-005c), whoever finds it.
+    fn residual(&self, integrand: Expr, depth: u32) -> Result<Option<Expr>, Error> {
+        if let Some(found) = self.integrate(integrand, depth)? {
+            return Ok(Some(found));
+        }
+        let algorithms = Integrator {
+            ctx: self.ctx(),
+            variable: self.variable(),
+            method: crate::operation::Method::Automatic,
+            citations: Default::default(),
+        };
+        match algorithms.solve(integrand, 0)? {
+            Some(found) if cedar_rewriting::is_complete(self.ctx(), found)? => Ok(Some(found)),
+            _ => Ok(None),
+        }
+    }
+
+    /// `rule` applied to `f`: the first match that passes every check.
+    fn apply(&self, rule: &CompiledRule, f: Expr, depth: u32) -> Result<Option<Expr>, Error> {
+        let ctx = self.ctx();
+        let mut state = State {
+            ctx,
+            variable: self.variable(),
+            bindings: vec![None; rule.names.len()],
+            budget: MATCH_BUDGET,
+        };
+        let mut result = None;
+        match_pattern(&mut state, &rule.pattern, f, &mut |s| {
+            let bindings: Vec<Option<Expr>> = s.bindings.clone();
+            match self.accept(rule, f, &bindings, depth)? {
+                Some(value) => {
+                    result = Some(value);
+                    Ok(true)
+                }
+                None => Ok(false),
+            }
+        })?;
+        Ok(result)
+    }
+
+    fn accept(
+        &self,
+        rule: &CompiledRule,
+        f: Expr,
+        bindings: &[Option<Expr>],
+        depth: u32,
+    ) -> Result<Option<Expr>, Error> {
+        let ctx = self.ctx();
+        let builder = TermBuilder {
+            ctx,
+            variable: self.variable(),
+            bound: &rule.bound,
+            names: &rule.names,
+            bindings,
+        };
+        let mut no_residuals = |_: Expr, _: Expr| Ok(None);
+        // The match must be an instance: rebuilt, it is the integrand.
+        if builder.build(rule.integrand, &mut no_residuals)? != Some(f) {
+            return Ok(None);
+        }
+        let mut dependence = Dependence::new(self.variable());
+        for &i in &rule.independent {
+            if let Some(value) = bindings[i]
+                && dependence.mentions(ctx, value)?
+            {
+                return Ok(None);
+            }
+        }
+        if self.domain == Domain::Real {
+            for value in bindings.iter().flatten() {
+                if !ctx
+                    .facts(*value)?
+                    .domain
+                    .standard
+                    .contains(StandardDomain::REALS)
+                {
+                    return Ok(None);
+                }
+            }
+        }
+        for exponent in &rule.exponents {
+            let Some(value) = builder.build(exponent, &mut no_residuals)? else {
+                return Ok(None);
+            };
+            if !ctx
+                .facts(value)?
+                .domain
+                .standard
+                .contains(StandardDomain::INTEGERS)
+            {
+                return Ok(None);
+            }
+        }
+        for condition in &rule.rule.conditions {
+            let Some(condition) = builder.build(condition, &mut no_residuals)? else {
+                return Ok(None);
+            };
+            if cedar_rewriting::decide_condition(ctx, condition)? != Truth::True {
+                return Ok(None);
+            }
+        }
+        let Term::Bind(_, bound, body) = &rule.rule.replacement else {
+            return Ok(None);
+        };
+        let [bound] = bound.as_slice() else {
+            return Ok(None);
+        };
+        let replacement = TermBuilder { bound, ..builder };
+        self.steps.set(self.steps.get() + 1);
+        let mark = self.citations.borrow().len();
+        self.citations.borrow_mut().push(Citation {
+            rule: rule.rule.id.clone(),
+            theorem: rule.theorem.clone(),
+        });
+        let mut residuals = |integrand: Expr, at: Expr| -> Result<Option<Expr>, Error> {
+            let Some(antiderivative) = self.residual(integrand, depth + 1)? else {
+                return Ok(None);
+            };
+            if at == self.variable() {
+                return Ok(Some(antiderivative));
+            }
+            cedar_rewriting::substitute(ctx, antiderivative, &[(self.variable(), at)]).map(Some)
+        };
+        let built = replacement.build(body, &mut residuals)?;
+        if built.is_none() {
+            self.citations.borrow_mut().truncate(mark);
+        }
+        Ok(built)
+    }
+}
+
+/// The functions called anywhere in `e`.
+fn functions_in(ctx: &Ctx<'_>, e: Expr) -> Result<Vec<FunctionId>, Error> {
+    let mut found = Vec::new();
+    let mut pending = vec![e];
+    let mut seen = Vec::new();
+    while let Some(e) = pending.pop() {
+        if seen.contains(&e) {
+            continue;
+        }
+        seen.push(e);
+        if let NodeView::Call {
+            function,
+            arguments,
+        } = ctx.view(e)?
+        {
+            if !found.contains(&function) {
+                found.push(function);
+            }
+            pending.extend_from_slice(arguments);
+        }
+    }
+    Ok(found)
+}

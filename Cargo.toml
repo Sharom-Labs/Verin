@@ -29,6 +29,7 @@ cedar-lean = { path = "crates/lean" }
 cedar-linear-algebra = { path = "crates/linear-algebra" }
 cedar-number-theory = { path = "crates/number-theory" }
 cedar-numeric = { path = "crates/numeric" }
+cedar-osr = { path = "crates/osr" }
 cedar-parsing = { path = "crates/parsing" }
 cedar-polynomials = { path = "crates/polynomials" }
 cedar-printing = { path = "crates/printing" }

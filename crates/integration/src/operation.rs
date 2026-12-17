@@ -60,9 +60,11 @@ pub(crate) enum Method {
     /// Rational functions: Hermite reduction and Rothstein–Trager.
     Hermite,
     Risch,
+    /// Rubi's rules certified in Lean (OpenSymbolicRules), in order.
+    Rubi,
 }
 
-pub(crate) const METHODS: &[&str] = &["auto", "power_rule", "hermite", "risch"];
+pub(crate) const METHODS: &[&str] = &["auto", "power_rule", "hermite", "risch", "rubi"];
 
 impl Method {
     fn parse(text: &str) -> Result<Method, Error> {
@@ -71,6 +73,7 @@ impl Method {
             "power_rule" => Method::PowerRule,
             "risch" => Method::Risch,
             "hermite" => Method::Hermite,
+            "rubi" => Method::Rubi,
             _ => {
                 return Err(crate::invalid(
                     "method",
@@ -116,6 +119,7 @@ pub(crate) fn integrate_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<
         ctx,
         variable,
         method,
+        citations: Default::default(),
     };
     let mut result = integrator.integrate(value, 0)?;
     if !guards.is_empty() {
@@ -134,7 +138,8 @@ pub(crate) fn integrate_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<
         {
             crate::certificates::negative(ctx, arguments, result, payload)?;
         }
-        crate::certificates::record(ctx, arguments, *expression, variable, result)?;
+        let citations = integrator.citations.borrow();
+        crate::certificates::record(ctx, arguments, *expression, variable, result, &citations)?;
     }
     Ok(Value::Expr(result))
 }
@@ -153,6 +158,8 @@ pub(crate) struct Integrator<'c, 'w> {
     pub(crate) ctx: &'c Ctx<'w>,
     pub(crate) variable: Expr,
     pub(crate) method: Method,
+    /// The OSR rules `method="rubi"` applied, for the certificate.
+    pub(crate) citations: std::cell::RefCell<Vec<crate::rubi::Citation>>,
 }
 
 /// How deep special cases of special cases go before the rest stays
@@ -194,8 +201,17 @@ impl Integrator<'_, '_> {
             .contains(StandardDomain::REALS))
     }
 
-    fn solve(&self, e: Expr, depth: u32) -> Result<Option<Expr>, Error> {
+    pub(crate) fn solve(&self, e: Expr, depth: u32) -> Result<Option<Expr>, Error> {
         let ctx = self.ctx;
+        if self.method == Method::Rubi {
+            let rubi = crate::rubi::Rubi::new(self)?;
+            let found = rubi.integrate(e, 0)?;
+            self.citations.borrow_mut().extend(rubi.citations.take());
+            return match found {
+                Some(value) => self.with_derivative_guards(value).map(Some),
+                None => Ok(None),
+            };
+        }
         let mut dependence = Dependence::new(self.variable);
         let builder = self.builder(Vec::new())?;
         if !dependence.mentions(ctx, e)? {

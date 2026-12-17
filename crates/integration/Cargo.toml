@@ -9,6 +9,7 @@ publish = false
 cedar-kernel.workspace = true
 cedar-polynomials.workspace = true
 cedar-rewriting.workspace = true
+cedar-osr.workspace = true
 
 [dev-dependencies]
 cedar.workspace = true

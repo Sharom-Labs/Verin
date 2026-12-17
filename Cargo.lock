@@ -207,6 +207,7 @@ dependencies = [
  "cedar",
  "cedar-checking",
  "cedar-kernel",
+ "cedar-osr",
  "cedar-polynomials",
  "cedar-rewriting",
  "cedar-test-support",
