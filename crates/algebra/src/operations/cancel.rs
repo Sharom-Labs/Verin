@@ -9,23 +9,27 @@
 
 use cedar_kernel::{Ctx, Error, Expr, Integer, Rational, Value};
 
-use super::guarded_operation;
+use super::{one_expression, split_guards, with_guards};
 use crate::convert::{Fraction, Generators, Mode, product, to_expression, to_fraction};
 use crate::guards::removed_definedness;
-use crate::ring::{IntegerPolynomial, divide_exact, gcd, primitive_form, to_rational};
+use crate::ring::{
+    IntegerPolynomial, bezout, divide_exact, gcd, only_variable, primitive_form, to_rational,
+};
 
 pub(crate) fn cancel_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    guarded_operation(ctx, "cancel", arguments, |value| cancel(ctx, value))
-}
-
-/// The lowest-terms form of `e` (guards stripped) and the guards it needs.
-pub(crate) fn cancel(ctx: &Ctx<'_>, e: Expr) -> Result<(Expr, Vec<Expr>), Error> {
+    let input = one_expression("cancel", arguments)?;
+    let (e, mut guards) = split_guards(ctx, input)?;
     let generators = Generators::of(ctx, &[e], Mode::Fraction)?;
     let fraction = to_fraction(ctx, &generators, e)?;
     let reduced = reduce(ctx, &fraction)?;
-    let mut removed = reduced.nonzero;
-    removed.push(reduced.common);
-    let guards = removed_definedness(ctx, &generators, &removed, &reduced.denominator)?;
+    let mut removed = reduced.nonzero.clone();
+    removed.push(reduced.common.clone());
+    guards.extend(removed_definedness(
+        ctx,
+        &generators,
+        &removed,
+        &reduced.denominator,
+    )?);
     let value = quotient_expression(
         ctx,
         &generators,
@@ -33,7 +37,44 @@ pub(crate) fn cancel(ctx: &Ctx<'_>, e: Expr) -> Result<(Expr, Vec<Expr>), Error>
         &reduced.numerator,
         &reduced.denominator,
     )?;
-    Ok((value, guards))
+    let output = with_guards(ctx, value, &guards)?;
+    if ctx.recording() && !fraction.numerator.is_zero() {
+        let payload = cofactors_payload(ctx, &generators, &fraction)?;
+        crate::certificates::record(ctx, "cancel", &[input], output, "gcd_cofactors", payload)?;
+    }
+    Ok(Value::Expr(output))
+}
+
+/// `[p, q, g, p / g, q / g]` for the primitive numerator `p` and
+/// denominator `q`, with Bézout coefficients `[s, t]` in one variable.
+fn cofactors_payload(
+    ctx: &Ctx<'_>,
+    generators: &Generators,
+    fraction: &Fraction,
+) -> Result<Vec<Expr>, Error> {
+    let (_, numerator) = primitive_form(ctx, &fraction.numerator)?;
+    let (_, denominator) = primitive_form(ctx, &fraction.denominator)?;
+    let common = gcd(ctx, &numerator, &denominator)?;
+    let polynomials = [
+        numerator.clone(),
+        denominator.clone(),
+        common.clone(),
+        divide_exact(ctx, &numerator, &common)?,
+        divide_exact(ctx, &denominator, &common)?,
+    ];
+    let mut payload = Vec::with_capacity(7);
+    let mut rational = Vec::with_capacity(5);
+    for polynomial in &polynomials {
+        let value = to_rational(ctx, polynomial)?;
+        payload.push(to_expression(ctx, generators, &value)?);
+        rational.push(value);
+    }
+    if let Some(index) = only_variable(&[&numerator, &denominator]) {
+        let (s, t) = bezout(ctx, &rational[0], &rational[1], &rational[2], index)?;
+        payload.push(to_expression(ctx, generators, &s)?);
+        payload.push(to_expression(ctx, generators, &t)?);
+    }
+    Ok(payload)
 }
 
 /// A fraction in lowest terms: `scale * numerator / denominator`.

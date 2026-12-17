@@ -36,9 +36,13 @@ pub(crate) fn one_expression(operation: &str, arguments: &[Value]) -> Result<Exp
 
 /// Runs `body` on the value of a one-argument operation's expression and
 /// puts the input's guards back on the result.
+///
+/// While recording, the step carries a certificate of `kind` with payload
+/// `[input, result]` (`expansion` and `factorization`).
 pub(crate) fn guarded_operation(
     ctx: &Ctx<'_>,
     operation: &str,
+    kind: &str,
     arguments: &[Value],
     body: impl FnOnce(Expr) -> Result<(Expr, Vec<Expr>), Error>,
 ) -> Result<Value, Error> {
@@ -46,5 +50,9 @@ pub(crate) fn guarded_operation(
     let (value, mut guards) = split_guards(ctx, e)?;
     let (result, added) = body(value)?;
     guards.extend(added);
-    Ok(Value::Expr(with_guards(ctx, result, &guards)?))
+    let output = with_guards(ctx, result, &guards)?;
+    if ctx.recording() {
+        crate::certificates::record(ctx, operation, &[e], output, kind, vec![e, output])?;
+    }
+    Ok(Value::Expr(output))
 }

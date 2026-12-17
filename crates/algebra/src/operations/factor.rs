@@ -23,7 +23,9 @@ use crate::ring::{
 };
 
 pub(crate) fn factor_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    guarded_operation(ctx, "factor", arguments, |value| factor(ctx, value))
+    guarded_operation(ctx, "factor", "factorization", arguments, |value| {
+        factor(ctx, value)
+    })
 }
 
 pub(crate) fn factor(ctx: &Ctx<'_>, e: Expr) -> Result<(Expr, Vec<Expr>), Error> {

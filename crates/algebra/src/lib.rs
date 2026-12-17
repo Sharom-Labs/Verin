@@ -6,6 +6,7 @@
 //! `gcd`. Each keeps the input's guards and adds one for any definedness
 //! it removes.
 
+mod certificates;
 mod convert;
 mod error;
 mod guards;

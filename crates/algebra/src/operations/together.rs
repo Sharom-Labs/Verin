@@ -14,7 +14,7 @@ use super::guarded_operation;
 use crate::convert::{Exponent, exponent, product, sum};
 
 pub(crate) fn together_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    guarded_operation(ctx, "together", arguments, |value| {
+    guarded_operation(ctx, "together", "expansion", arguments, |value| {
         let form = Together {
             ctx,
             memo: HashMap::new(),

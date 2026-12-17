@@ -8,12 +8,12 @@
 //!
 //! Negative powers (rational functions) raise `NotPolynomial`.
 
-use cedar_kernel::{Ctx, Error, Expr, Integer, Rational, Value};
+use cedar_kernel::{Ctx, Error, Expr, Rational, Value};
 
 use super::{split_guards, with_guards};
 use crate::convert::{Generators, Mode, to_expression, to_polynomial};
 use crate::error::invalid_arguments;
-use crate::ring::{IntegerPolynomial, gcd, primitive_form, to_rational};
+use crate::ring::{IntegerPolynomial, bezout, gcd, only_variable, primitive_form, to_rational};
 
 pub(crate) fn gcd_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     let [Value::Expr(left), Value::Expr(right)] = arguments else {
@@ -22,11 +22,20 @@ pub(crate) fn gcd_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value,
     let (left, mut guards) = split_guards(ctx, *left)?;
     let (right, right_guards) = split_guards(ctx, *right)?;
     guards.extend(right_guards);
-    let result = polynomial_gcd(ctx, left, right)?;
-    Ok(Value::Expr(with_guards(ctx, result, &guards)?))
+    let (result, payload) = polynomial_gcd(ctx, left, right)?;
+    let output = with_guards(ctx, result, &guards)?;
+    if let Some(payload) = payload {
+        crate::certificates::record(ctx, "gcd", &[left, right], output, "gcd_cofactors", payload)?;
+    }
+    Ok(Value::Expr(output))
 }
 
-pub(crate) fn polynomial_gcd(ctx: &Ctx<'_>, left: Expr, right: Expr) -> Result<Expr, Error> {
+/// The gcd, and while recording a `gcd_cofactors` payload.
+fn polynomial_gcd(
+    ctx: &Ctx<'_>,
+    left: Expr,
+    right: Expr,
+) -> Result<(Expr, Option<Vec<Expr>>), Error> {
     let generators = Generators::of(ctx, &[left, right], Mode::Strict)?;
     let a = to_polynomial(ctx, &generators, left)?;
     let b = to_polynomial(ctx, &generators, right)?;
@@ -45,7 +54,24 @@ pub(crate) fn polynomial_gcd(ctx: &Ctx<'_>, left: Expr, right: Expr) -> Result<E
             ctx.run(),
         )
         .map_err(crate::error::from_polynomial)?;
-    to_expression(ctx, &generators, &scaled)
+    let result = to_expression(ctx, &generators, &scaled)?;
+    if !ctx.recording() || scaled.is_zero() {
+        return Ok((result, None));
+    }
+    let run = ctx.run();
+    let mut payload = vec![left, right, result];
+    for side in [&a, &b] {
+        let cofactor = side
+            .divide_exact(&scaled, run)
+            .map_err(crate::error::from_polynomial)?;
+        payload.push(to_expression(ctx, &generators, &cofactor)?);
+    }
+    if let Some(index) = only_variable(&[&a_primitive, &b_primitive]) {
+        let (s, t) = bezout(ctx, &a, &b, &scaled, index)?;
+        payload.push(to_expression(ctx, &generators, &s)?);
+        payload.push(to_expression(ctx, &generators, &t)?);
+    }
+    Ok((result, Some(payload)))
 }
 
 /// `gcd(p/q, r/s) = gcd(p, r) / lcm(q, s)` for nonnegative rationals;
@@ -65,6 +91,5 @@ fn rational_gcd(ctx: &Ctx<'_>, left: &Rational, right: &Rational) -> Result<Rati
         .divide_floor(&denominator_gcd, run)?
         .0
         .multiply(right.denominator(), run)?;
-    let _ = Integer::ONE;
     Ok(Rational::new(numerator, lcm, run)?)
 }

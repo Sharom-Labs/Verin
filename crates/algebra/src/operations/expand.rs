@@ -15,7 +15,7 @@ use super::{guarded_operation, split_guards, with_guards};
 use crate::convert::{Generators, Mode, to_expression, to_polynomial};
 
 pub(crate) fn expand_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    guarded_operation(ctx, "expand", arguments, |value| {
+    guarded_operation(ctx, "expand", "expansion", arguments, |value| {
         Ok((expand(ctx, value, &mut HashMap::new())?, Vec::new()))
     })
 }
