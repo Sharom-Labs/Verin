@@ -28,30 +28,36 @@ theorem drop {w : Nat} (n : U64) {e z} (h : PiApprox (w+n.val) e z) (r : room z)
       abs_div,abs_of_pos (by positivity : (0:ℝ)<2^n.val)]
   exact div_le_div_of_nonneg_right h.close (by positivity)
 
-theorem machin {a b z r s} {w : Nat} (ha : Arc 5 (w+32) a r) (hb : Arc 239 (w+32) b s)
-    (hz : valid z) (ez : value z = value a * 2^4 - value b * 2^2) (rz : room z) (e : U64) :
-    truncate z e 32#u64 ⦃ success (PiApprox w 2) ⦄ := by
-  have c : PiApprox (w+(32#u64:U64).val) (16*r.val+4*s.val) z := by
+theorem machin {a b z r s} {w : Nat} (g : U64) (hg : g.val ≤ 32) (ha : Arc 5 (w+g.val) a r) (hb : Arc 239 (w+g.val) b s)
+    (hz : valid z) (ez : value z = value a * 2^4 - value b * 2^2) (rz : room z) (e : U64) (he : e.val = 16*r.val+4*s.val) :
+    truncate z e g ⦃ success (PiApprox w 2) ⦄ := by
+  have c : PiApprox (w+g.val) (16*r.val+4*s.val) z := by
     refine ⟨hz,?_⟩; rw [ez,abs_le]; push_cast
-    have h := ha.error; have g := hb.error
-    norm_num at h g ⊢
-    have t := congrArg (fun x : ℝ => 2^(w+32)*x) Real.four_mul_arctan_inv_5_sub_arctan_inv_239
-    constructor <;> linarith only [t,(abs_le.mp h).1,(abs_le.mp h).2,(abs_le.mp g).1,(abs_le.mp g).2]
+    have h := ha.error; have h₂ := hb.error
+    norm_num at h h₂ ⊢
+    have t := congrArg (fun x : ℝ => 2^(w+g.val)*x) Real.four_mul_arctan_inv_5_sub_arctan_inv_239
+    constructor <;> linarith only [t,(abs_le.mp h).1,(abs_le.mp h).2,(abs_le.mp h₂).1,(abs_le.mp h₂).2]
+  have fit := Nat.pow_lt_pow_right (by decide : 1 < 2) (show g.val < 64 by omega)
   unfold truncate; step as ⟨i,hi⟩; split
   · simp
   apply spec_bind (Trig.drop _ c rz); intro u hu; simp only [spec_ok,success_ok]
-  have lim := limit_eq; have cr := ha.cap; have cs := hb.cap
-  have le : (16:ℝ)*r.val+4*s.val ≤ 2^32 := by exact_mod_cast (show 16*r.val+4*s.val ≤ 2^32 by omega)
-  exact ⟨hu.good,hu.close.trans (by norm_num; linarith)⟩
+  have eq : i.val = 2^g.val := by rw [hi,Nat.shiftLeft_eq,one_mul,Nat.mod_eq_of_lt]; scalar_tac
+  have le : (16:ℝ)*r.val+4*s.val ≤ 2^g.val := by
+    exact_mod_cast (show 16*r.val+4*s.val ≤ 2^g.val by scalar_tac)
+  exact ⟨hu.good,hu.close.trans (by linarith [div_le_one_of_le₀ le (by positivity)])⟩
 
 set_option maxHeartbeats 1400000 in
 theorem compute (w : U64) (hw : w.val ≤ limit) (run : Exec) (hr : ready (some run)) :
     compute_pi w run ⦃ success (PiApprox w.val 2) ⦄ := by
   have lim := limit_eq; have sp := space
-  unfold compute_pi; step as ⟨i,hi⟩
-  take_ok (Trig.reciprocal 5#u64 2#u64 i run hr (by decide) (by decide) (by decide) (by decide) (by decide) (by omega)) with u hu
+  unfold compute_pi
+  have guard : (if w ≤ 512#u64 then ok 13#u64 else ok 32#u64) ⦃ g => g.val ≤ 32 ⦄ := by
+    split <;> simp
+  apply spec_bind guard; intro g hg
+  step as ⟨i,hi⟩
+  take_ok (Trig.reciprocal 5#u64 9#u64 i run hr (by decide) (by decide) (by decide) (by decide) (by decide) (by omega)) with u hu
   obtain ⟨a,r⟩ := u; simp only at hu; simp
-  take_ok (Trig.reciprocal 239#u64 7#u64 i run hr (by decide) (by decide) (by decide) (by decide) (by decide) (by omega)) with v hv
+  take_ok (Trig.reciprocal 239#u64 31#u64 i run hr (by decide) (by decide) (by decide) (by decide) (by decide) (by omega)) with v hv
   obtain ⟨b,s⟩ := v; simp only at hv; simp [fixed.shift_left]
   have la := bits_le hu.good hu.size; have lb := bits_le hv.good hv.size
   apply spec_bind (left a hu.good 4#u64 (by scalar_tac)); rintro x ⟨hx,ex⟩
@@ -62,9 +68,9 @@ theorem compute (w : U64) (hw : w.val ≤ limit) (run : Exec) (hr : ready (some 
   have rz := (sub_cap (by scalar_tac) (by scalar_tac) hz ez).1
   have cr := hu.cap; have cs := hv.cap
   step as ⟨d,hd⟩; step as ⟨f,hf⟩; step as ⟨e,he⟩
-  have eq : i.val = w.val+32 := by scalar_tac
+  have eq : i.val = w.val+g.val := by scalar_tac
   rw [eq] at hu hv
-  exact machin hu hv hz (by rw [ez,ex,ey]; rfl) (has_room (by omega)) e
+  exact machin g hg hu hv hz (by rw [ez,ex,ey]; rfl) (has_room (by omega)) e (by scalar_tac)
 
 /-- The cache supplies an entry and a shift, not a numerical axiom about π. -/
 def Stored (w : U64) (v : Integer) : Prop :=

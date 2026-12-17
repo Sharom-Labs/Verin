@@ -57,20 +57,26 @@ theorem atan_loop (k n : U64) (p t : M) (s : S) (run : Exec) (hr : ready (some r
   · simp [lt,ls,ep,es,atanSum]
 
 theorem reciprocal (k b w : U64) (run : Exec) (hr : ready (some run))
-    (pk : 2 ≤ k.val) (sk : k.val ≤ 239) (pb : 1 ≤ b.val) (sb : b.val ≤ 7)
-    (base : 2^b.val ≤ k.val) (sw : w.val ≤ limit+32) :
+    (pk : 2 ≤ k.val) (sk : k.val ≤ 239) (pb : 9 ≤ b.val) (sb : b.val ≤ 31)
+    (base : 2^b.val ≤ k.val^4) (sw : w.val ≤ limit+32) :
     inverse_tangent_of_reciprocal k b w run ⦃ success (fun z => Arc k.val w.val z.1 z.2) ⦄ := by
   have := limit_eq
   unfold inverse_tangent_of_reciprocal
-  step as ⟨i,hi⟩; step as ⟨j,hj⟩
-  have cap := Nat.div_le_self w.val i.val
-  step as ⟨n,hn⟩
-  have sn : n.val ≤ 2*limit := by have := Nat.div_le_self w.val i.val; omega
+  step as ⟨a,ha⟩; step as ⟨d,hd⟩; step as ⟨m,hm⟩; step as ⟨i,hi⟩; step as ⟨n,hn⟩
+  have di : i.val = 2*b.val := by scalar_tac
+  have l : 0 < i.val := by omega
+  have sn : n.val ≤ 2*limit := by
+    have t := Nat.div_mul_le_self m.val i.val
+    rw [← hn] at t
+    have := Nat.mul_le_mul_left n.val (show 18 ≤ i.val by omega); omega
   have stop : 2^w.val ≤ k.val^(2*n.val+1) := by
-    apply _root_.le_trans _ (Nat.pow_le_pow_left base _); rw [← pow_mul]
-    apply Nat.pow_le_pow_right (by decide)
-    have h := Nat.lt_mul_div_succ w.val (show 0 < i.val by omega)
-    rw [← hj,← hn,hi] at h; nlinarith
+    have h := Nat.lt_mul_div_succ m.val l
+    rw [← hn,di] at h
+    have le : w.val*4 ≤ b.val*(2*n.val+1) := by nlinarith [show m.val+1 = 4*w.val+b.val by omega]
+    have t := (Nat.pow_le_pow_right (by decide : 0 < 2) le).trans
+      (by rw [pow_mul]; exact Nat.pow_le_pow_left base (2*n.val+1) : 2^(b.val*(2*n.val+1)) ≤ (k.val^4)^(2*n.val+1))
+    rw [pow_mul,← pow_mul k.val,mul_comm 4,pow_mul k.val] at t
+    exact le_of_pow_le_pow_left₀ (by decide : 4 ≠ 0) (Nat.zero_le _) t
   apply spec_bind (Exp.width w (by omega)); intro m hm
   apply spec_bind (Exp.pow_two w (by omega)); rintro u ⟨hu,ru,eu⟩
   take_ok (from_int u hu ru m) with a ha
