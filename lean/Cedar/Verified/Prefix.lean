@@ -1,6 +1,7 @@
 module
 public import Cedar.Verified.LehmerLoop
 public import Cedar.Verified.Gcd
+public import Cedar.Verified.Shifted
 @[expose] public section
 open Aeneas Std Result WP cedar_arithmetic integer
 namespace Cedar.Verified
@@ -47,19 +48,10 @@ theorem bits_bound (a : View) (na : normalized a.val) (large : 2 < a.val.length)
   unfold weight at *; omega
 
 theorem leading_prefix (a : View) (s : U64) (small : mag a.val / 2^s.val < 2^63) :
-    (do let v ← magnitude.shift_right a s
-        let o ← magnitude.to_u128 v.deref
-        let t ← lift (core.option.Option.unwrap_or o 0#u128)
+    (do let t ← magnitude.shifted_word a s
         lift (UScalar.hcast .I128 t)) ⦃ x => x.val = (mag a.val / 2^s.val : Nat) ⦄ := by
-  apply spec_bind (right_shift a s)
-  rintro v ⟨nv,ev⟩
-  have len := length_bound nv (show mag v.val < weight 2 by unfold weight; omega)
-  apply spec_bind (two_words v.deref (by simpa [alloc.vec.Vec.deref] using len))
-  rintro _ ⟨u,rfl,eu⟩
-  simp [alloc.vec.Vec.deref,ev] at eu
-  step as ⟨t,ht⟩
-  simp [core.option.Option.unwrap_or] at ht
-  subst t; rw [← eu]
+  apply spec_bind (shifted_word_spec a s (by omega))
+  intro u eu; rw [← eu]
   exact UScalar.hcast_inBounds_spec .I128 u (by scalar_tac)
 
 end Cedar.Verified

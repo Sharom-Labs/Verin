@@ -8,31 +8,22 @@ def reduction (A B : Nat) (x y : Words) := normalized x.val ∧ normalized y.val
   mag y.val ≤ mag x.val ∧ mag x.val ≤ A ∧ mag y.val < B ∧
   Nat.gcd (mag x.val) (mag y.val) = Nat.gcd A B
 
-theorem pack_copy (a : View) (v : Words) (nv : normalized v.val)
-    (e : low a.val 0 + mag v.val * weight 0 = low a.val a.len.val) :
-    Integer.from_sign_magnitude false v ⦃ x => valid x ∧ value x = mag a.val ∧ limbs x ≤ a.val.length ⦄ := by
-  have eq : mag v.val = mag a.val := by simpa [weight,low,mag] using e
-  apply spec_mono (pack false v nv)
-  rintro x ⟨hx,ex⟩
-  simp [eq] at ex
-  exact ⟨hx,ex,limbs_le hx (by rw [ex]; exact mag_bound _)⟩
-
 theorem lehmer_finish (a b : View) (x y : Integer) (hx : valid x) (hy : valid y)
     (cap : workspace a.val.length) (le : 0 ≤ value y ∧ value y ≤ value x)
     (sx : value x ≤ mag a.val) (sy : value y < mag b.val)
     (g : Int.gcd (value x) (value y) = Nat.gcd (mag a.val) (mag b.val)) :
-    (do let u ← Integer.magnitude x
-        let v ← Integer.magnitude y
+    (do let u ← Integer.into_magnitude x
+        let v ← Integer.into_magnitude y
         let o ← magnitude.compare u.deref v.deref
         let l ← magnitude.is_less o
         if l then ok (some (v,u)) else ok (some (u,v)))
       ⦃ p => ∃ u v, p = some (u,v) ∧ reduction (mag a.val) (mag b.val) u v ⦄ := by
   have size := cap.1
   have bound := mag_bound a.val
-  apply spec_bind (unpack x hx (has_room (Nat.lt_of_le_of_lt (limbs_le hx
+  apply spec_bind (move_words x hx (has_room (Nat.lt_of_le_of_lt (limbs_le hx
     (show (value x).natAbs < weight a.val.length by omega)) (by omega))))
   rintro u ⟨nu,_,eu⟩
-  apply spec_bind (unpack y hy (has_room (Nat.lt_of_le_of_lt (limbs_le hy
+  apply spec_bind (move_words y hy (has_room (Nat.lt_of_le_of_lt (limbs_le hy
     (show (value y).natAbs < weight a.val.length by omega)) (by omega))))
   rintro v ⟨nv,_,ev⟩
   apply spec_bind (magnitude_compare_spec u.deref v.deref
@@ -46,9 +37,7 @@ theorem lehmer_finish (a b : View) (x y : Integer) (hx : valid x) (hy : valid y)
 theorem read_prefix {α : Type} {k : I128 → Result α} {post : Post α}
     (a : View) (s : U64) (small : mag a.val / 2^s.val < 2^63)
     (next : ∀ x : I128, x.val = (mag a.val / 2^s.val : Nat) → k x ⦃ post ⦄) :
-    (do let v ← magnitude.shift_right a s
-        let o ← magnitude.to_u128 v.deref
-        let t ← lift (core.option.Option.unwrap_or o 0#u128)
+    (do let t ← magnitude.shifted_word a s
         let x ← lift (UScalar.hcast .I128 t)
         k x) ⦃ post ⦄ := by
   have h := spec_bind (leading_prefix a s small) next
@@ -88,19 +77,11 @@ theorem lehmer_step (a b : View) (na : normalized a.val) (large : 2 < a.val.leng
   · simp
   · have nz : g.val ≠ 0 := by scalar_tac
     obtain ⟨sf,sg,sh,sk,_⟩ := Lehmer.bounded state
-    apply spec_bind (copy_spec a 0#usize a.len (by scalar_tac) (by scalar_tac))
-    rintro v ⟨nv,_,ev⟩
-    apply spec_bind (pack_copy a v nv ev)
-    rintro m ⟨hm,em,lm⟩
-    apply spec_bind (copy_spec b 0#usize b.len (by scalar_tac) (by scalar_tac))
-    rintro w ⟨nw,_,ew⟩
-    apply spec_bind (pack_copy b w nw ew)
-    rintro t ⟨ht,et,lt⟩
-    apply spec_bind (combine m t hm ht (cap.down lm) (cap.down (by omega)) f g sf sg)
+    have cap' : workspace b.val.length := by rwa [len]
+    apply spec_bind (combine a b cap cap' f g sf sg)
     rintro u ⟨hu,eu⟩
-    apply spec_bind (combine m t hm ht (cap.down lm) (cap.down (by omega)) h k sh sk)
+    apply spec_bind (combine a b cap cap' h k sh sk)
     rintro z ⟨hz,ez⟩
-    rw [em,et] at eu ez
     have desc := state.desc
     apply spec_mono (lehmer_finish a b u z hu hz cap (by omega) (by omega) (by omega)
       (by rw [eu,ez]; exact state.gcd))

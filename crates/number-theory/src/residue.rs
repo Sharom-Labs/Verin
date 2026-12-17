@@ -10,6 +10,20 @@ use cedar_arithmetic::Integer;
 /// When `modulus` is zero.
 pub fn remainder_u64(value: &Integer, modulus: u64) -> u64 {
     assert!(modulus != 0, "remainder by zero");
+    // magnitude_limbs would allocate an owned vector for an inline integer.
+    if let Some(small) = value.to_i64() {
+        let magnitude = if small < 0 {
+            -(small as i128) as u64
+        } else {
+            small as u64
+        };
+        let remainder = magnitude % modulus;
+        return if small < 0 && remainder != 0 {
+            modulus - remainder
+        } else {
+            remainder
+        };
+    }
     let limbs = value.magnitude_limbs();
     let modulus_wide = modulus as u128;
     let mut remainder: u128 = 0;

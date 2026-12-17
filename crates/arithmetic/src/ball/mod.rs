@@ -64,7 +64,7 @@ impl Ball {
         }
         let deviation = Scaled::of(&midpoint)
             .add(&Scaled::of(&exact).negate())
-            .to_dyadic()?;
+            .into_dyadic()?;
         Ok(Ball {
             midpoint,
             radius: bounds::upper(&deviation.abs())?,

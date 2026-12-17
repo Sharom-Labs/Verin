@@ -115,6 +115,35 @@ fn known_quotients_and_roots() {
     );
 }
 
+#[test]
+fn rounding_across_the_signed_word_boundary() {
+    let run = run();
+    for precision in [63, 64] {
+        // A halfway carry into the next binade, and a quotient whose guard
+        // bits look like a tie with even retained part but whose tail is nonzero.
+        for sign in [1, -1] {
+            let tie = dyadic(sign * ((1_i128 << (precision + 1)) - 1), -1);
+            let above = rational(sign * ((17_i128 << (precision - 1)) + 9), 17);
+            for mode in ROUNDINGS {
+                assert_correctly_rounded(
+                    &tie.round(precision, mode).unwrap(),
+                    &tie.to_rational(),
+                    precision,
+                    mode,
+                    &run,
+                );
+                assert_correctly_rounded(
+                    &Dyadic::from_rational(&above, precision, mode, &run).unwrap(),
+                    &above,
+                    precision,
+                    mode,
+                    &run,
+                );
+            }
+        }
+    }
+}
+
 fn check_binary_operations(generator: &mut Generator, exponent_range: i64, run: &Run) {
     let a = generator.dyadic(3, exponent_range);
     let b = generator.dyadic(3, exponent_range);

@@ -16,7 +16,7 @@ mod square_root;
 pub(crate) use addition::{add, add_limb, subtract};
 pub(crate) use bits::{any_bit_below, bit, trailing_zeros};
 pub(crate) use division::{divide, divide_by_limb};
-pub(crate) use multiplication::{multiply, multiply_add_limb};
+pub(crate) use multiplication::{multiply, multiply_add_limb, multiply_limb};
 pub(crate) use square_root::floor_square_root;
 
 use std::cmp::Ordering;
@@ -195,6 +195,22 @@ pub(crate) fn shift_left(limbs: &[u64], bits: u64) -> Vec<u64> {
         result.push(carry);
     }
     result
+}
+
+/// Low word of the magnitude shifted right by `bits`. Lehmer prefixes
+/// and short rounded mantissas fit here without allocating a vector.
+pub(crate) fn shifted_word(limbs: &[u64], bits: u64) -> u64 {
+    let index = bits / 64;
+    if index >= limbs.len() as u64 {
+        return 0;
+    }
+    let index = index as usize;
+    let shift = (bits % 64) as u32;
+    let mut word = limbs[index] >> shift;
+    if shift != 0 && index + 1 < limbs.len() {
+        word |= limbs[index + 1] << (64 - shift);
+    }
+    word
 }
 
 /// The magnitude shifted right by `bits`, rounding toward zero.

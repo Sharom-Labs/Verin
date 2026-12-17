@@ -1,5 +1,6 @@
 module
 public import Cedar.Verified.Addition
+public import Cedar.Verified.Borrow
 @[expose] public section
 open Aeneas Std Result WP cedar_arithmetic integer
 namespace Cedar.Verified
@@ -41,51 +42,43 @@ theorem negative (x : Integer) (hx : valid x) :
     · rw [abs_of_nonneg (by omega)]
   · cases b <;> simp [Integer.is_negative,signed,value]
 
-theorem finish (s t : Bool) (v w : Words) (hv : normalized v.val) (hw : normalized w.val)
-    (rv : v.val.length < Usize.max) (rw : w.val.length < Usize.max) :
-    arithmetic.add_signed s v.deref t w.deref ⦃ z => valid z ∧
-      value z = signed s (mag v.val) + signed t (mag w.val) ⦄ := by
-  simpa [alloc.vec.Vec.deref] using add_signed s t v.deref w.deref
-    (by simpa [alloc.vec.Vec.deref] using hv) (by simpa [alloc.vec.Vec.deref] using hw)
-    (by simpa [alloc.vec.Vec.deref] using rv) (by simpa [alloc.vec.Vec.deref] using rw)
-
 theorem add_general (x y : Integer) (hx : valid x) (hy : valid y) (rx : room x) (ry : room y) :
     (do let s ← Integer.is_negative x
-        let v ← Integer.magnitude x
+        let (v,_) ← Integer.words x scratch
         let t ← Integer.is_negative y
-        let w ← Integer.magnitude y
-        arithmetic.add_signed s v.deref t w.deref)
+        let (w,_) ← Integer.words y scratch
+        arithmetic.add_signed s v t w)
       ⦃ z => valid z ∧ value z = value x + value y ⦄ := by
   apply spec_bind (negative x hx)
   intro s hs
-  apply spec_bind (unpack x hx rx)
-  rintro v ⟨hv,rv,ev⟩
+  apply spec_bind (words_spec x hx rx)
+  rintro ⟨v,_⟩ ⟨hv,rv,ev⟩
   apply spec_bind (negative y hy)
   intro t ht
-  apply spec_bind (unpack y hy ry)
-  rintro w ⟨hw,rw,ew⟩
-  simpa only [ev,ew,hs,ht] using finish s t v w hv hw rv rw
+  apply spec_bind (words_spec y hy ry)
+  rintro ⟨w,_⟩ ⟨hw,rw,ew⟩
+  simpa only [ev,ew,hs,ht] using! add_signed s t v w hv hw rv rw
 
 theorem sub_general (x y : Integer) (hx : valid x) (hy : valid y) (rx : room x) (ry : room y) :
     (do let i ← Integer.signum y
         let s ← Integer.is_negative x
-        let v ← Integer.magnitude x
-        let w ← Integer.magnitude y
-        arithmetic.add_signed s v.deref (i > 0#i32) w.deref)
+        let (v,_) ← Integer.words x scratch
+        let (w,_) ← Integer.words y scratch
+        arithmetic.add_signed s v (i > 0#i32) w)
       ⦃ z => valid z ∧ value z = value x - value y ⦄ := by
   apply spec_bind (signum_spec y hy)
   intro i hi
   apply spec_bind (negative x hx)
   intro s hs
-  apply spec_bind (unpack x hx rx)
-  rintro v ⟨hv,rv,ev⟩
-  apply spec_bind (unpack y hy ry)
-  rintro w ⟨hw,rw,ew⟩
+  apply spec_bind (words_spec x hx rx)
+  rintro ⟨v,_⟩ ⟨hv,rv,ev⟩
+  apply spec_bind (words_spec y hy ry)
+  rintro ⟨w,_⟩ ⟨hw,rw,ew⟩
   have ht : signed (i > 0#i32) (value y).natAbs = -value y := by
     simp [signed,hi]; split
     · rw [abs_of_nonneg (by omega)]
     · rw [abs_of_nonpos (by omega)]
-  simpa only [ev,ew,hs,ht,sub_eq_add_neg] using finish s (i > 0#i32) v w hv hw rv rw
+  simpa only [ev,ew,hs,ht,sub_eq_add_neg] using! add_signed s (i > 0#i32) v w hv hw rv rw
 
 @[step] theorem integer_add_spec (x y : Integer) (hx : valid x) (hy : valid y)
     (rx : room x) (ry : room y) : arithmetic.Integer.add x y

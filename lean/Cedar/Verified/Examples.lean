@@ -1,5 +1,5 @@
 module
-import Cedar.Verified.Unique
+import Cedar.Verified.Truncation
 
 open Aeneas Std Result WP cedar_arithmetic integer magnitude.multiplication
 namespace Cedar.Verified
@@ -82,5 +82,20 @@ example : gcd.lehmer_step_loop 17#i128 7#i128 1#i128 0#i128 0#i128 1#i128 ⦃ p 
   apply spec_mono (Lehmer.matrix_loop 175 73 10 5 3 17#i128 7#i128 (by constructor <;> omega)
     (by scalar_tac) (by scalar_tac) (by scalar_tac) (by scalar_tac))
   rintro p ⟨_,_,h⟩; rw [h.gcd]; decide
+
+-- A negative two-word input, retaining bits from both words.
+private def crossing : Integer := ⟨.Big true (.from [8#u64,1#u64] (by simp; scalar_tac))⟩
+
+example : bits.Integer.shift_right_small crossing 3#u64
+    ⦃ z => valid z ∧ value z = -(2^61+1) ⦄ := by
+  apply spec_mono (short_truncation crossing (by simp [crossing,valid,normalized,mag,low])
+    (by simp [crossing,room]; scalar_tac) 3#u64 (by simp [crossing,value,mag,low]))
+  rintro z ⟨hz,ez⟩
+  exact ⟨hz,by rw [ez]; decide⟩
+
+example : Integer.words ⟨.Small core.num.I64.MIN⟩ scratch
+    ⦃ p => mag p.1.val = 2^63 ⦄ := by
+  apply spec_mono (words_spec ⟨.Small core.num.I64.MIN⟩ trivial trivial)
+  rintro p ⟨_,_,e⟩; rw [e]; rfl
 
 end Cedar.Verified
