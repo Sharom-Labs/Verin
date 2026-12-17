@@ -1,6 +1,11 @@
 //! A polynomial restricted to a segment `z(t) = start + t · direction`,
 //! `t ∈ [0, 1]`: its real and imaginary parts as integer polynomials in `t`
 //! (each scaled by the same positive integer, which changes no sign).
+//!
+//! With `L` the common denominator of the segment's coordinates, `S = L ·
+//! start` and `D = L · direction` are Gaussian integers and
+//! `L^n p(z(t)) = Σ c_j (S + t D)^j L^(n-j)`, computed by Horner's rule in
+//! Gaussian-integer arithmetic (no fractions to reduce).
 
 use cedar_arithmetic::{Integer, Rational};
 use cedar_execution::Run;
@@ -15,36 +20,55 @@ pub(super) fn segment_parts(
     direction: &Gaussian,
     run: &Run,
 ) -> Result<(IntegerPolynomial, IntegerPolynomial), PolynomialError> {
+    let mut denominator = Integer::ONE;
+    for part in [
+        &start.real,
+        &start.imaginary,
+        &direction.real,
+        &direction.imaginary,
+    ] {
+        denominator = least_common_multiple(&denominator, part.denominator(), run)?;
+    }
+    let start_real = scaled(&start.real, &denominator, run)?;
+    let start_imaginary = scaled(&start.imaginary, &denominator, run)?;
+    let direction_real = scaled(&direction.real, &denominator, run)?;
+    let direction_imaginary = scaled(&direction.imaginary, &denominator, run)?;
     let coefficients = polynomial.coefficients();
-    let mut result: Vec<Gaussian> = Vec::with_capacity(coefficients.len());
+    // Real and imaginary coefficient vectors of the running Horner value.
+    let mut real: Vec<Integer> = Vec::with_capacity(coefficients.len());
+    let mut imaginary: Vec<Integer> = Vec::with_capacity(coefficients.len());
+    let mut scale = Integer::ONE;
     let mut index = coefficients.len();
     while index > 0 {
         index -= 1;
         run.check()?;
-        // result = result · (start + direction · t) + c_index
-        let mut next = vec![Gaussian::zero(); result.len() + 1];
-        for (power, value) in result.iter().enumerate() {
-            next[power] = next[power].add(&value.multiply(start, run)?, run)?;
-            next[power + 1] = next[power + 1].add(&value.multiply(direction, run)?, run)?;
+        // value = value · (S + t D) + c_index · L^(n - index)
+        let mut next_real = vec![Integer::ZERO; real.len() + 1];
+        let mut next_imaginary = vec![Integer::ZERO; real.len() + 1];
+        for power in 0..real.len() {
+            let (a, b) = (&real[power], &imaginary[power]);
+            // (a + bi)(S_r + S_i i)
+            next_real[power] = next_real[power].add(
+                &a.multiply(&start_real, run)?
+                    .subtract(&b.multiply(&start_imaginary, run)?),
+            );
+            next_imaginary[power] = next_imaginary[power].add(
+                &a.multiply(&start_imaginary, run)?
+                    .add(&b.multiply(&start_real, run)?),
+            );
+            next_real[power + 1] = next_real[power + 1].add(
+                &a.multiply(&direction_real, run)?
+                    .subtract(&b.multiply(&direction_imaginary, run)?),
+            );
+            next_imaginary[power + 1] = next_imaginary[power + 1].add(
+                &a.multiply(&direction_imaginary, run)?
+                    .add(&b.multiply(&direction_real, run)?),
+            );
         }
-        let constant = Gaussian::new(
-            Rational::from_integer(coefficients[index].clone()),
-            Rational::ZERO,
-        );
-        next[0] = next[0].add(&constant, run)?;
-        result = next;
-    }
-    let mut denominator = Integer::ONE;
-    for value in &result {
-        for part in [&value.real, &value.imaginary] {
-            denominator = least_common_multiple(&denominator, part.denominator(), run)?;
-        }
-    }
-    let mut real = Vec::with_capacity(result.len());
-    let mut imaginary = Vec::with_capacity(result.len());
-    for value in &result {
-        real.push(scaled(&value.real, &denominator, run)?);
-        imaginary.push(scaled(&value.imaginary, &denominator, run)?);
+        next_real[0] = next_real[0].add(&coefficients[index].multiply(&scale, run)?);
+        scale = scale.multiply(&denominator, run)?;
+        real = next_real;
+        imaginary = next_imaginary;
     }
     Ok((
         IntegerPolynomial::new(real),

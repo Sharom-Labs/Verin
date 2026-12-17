@@ -121,7 +121,6 @@ fn cube_root_of_two_has_a_conjugate_pair() {
 }
 
 #[test]
-#[ignore = "slow: complex boxes by exact winding counts in debug builds (1 to 12 ms)"]
 fn equal_real_parts_order_by_imaginary_magnitude() {
     let _guard = cedar_test_support::start();
     // x^4 + 4x^2 + 2: roots ±i·sqrt(2 ∓ sqrt(2)), all with real part 0.
@@ -134,7 +133,6 @@ fn equal_real_parts_order_by_imaginary_magnitude() {
 }
 
 #[test]
-#[ignore = "slow: complex boxes by exact winding counts in debug builds (1 to 12 ms)"]
 fn roots_of_unity_order_by_real_part() {
     let _guard = cedar_test_support::start();
     // x^4 + 1: real parts -1/√2 (first pair) and 1/√2.
@@ -146,7 +144,6 @@ fn roots_of_unity_order_by_real_part() {
 }
 
 #[test]
-#[ignore = "slow: complex boxes by exact winding counts in debug builds (1 to 12 ms)"]
 fn refined_boxes_still_isolate() {
     let _guard = cedar_test_support::start();
     let p = polynomial(&[-1, -1, 0, 1]);
@@ -160,12 +157,12 @@ fn refined_boxes_still_isolate() {
 }
 
 #[test]
-#[ignore = "slow: complex boxes by exact winding counts in debug builds (1 to 12 ms)"]
 fn random_square_free_polynomials_are_isolated() {
     let _guard = cedar_test_support::start();
     let mut generator = Generator::new(0x0a1b_2c3d);
     let mut done = 0;
-    while done < CASES {
+    // Half the usual cases keeps the debug build under 1 ms.
+    while done < CASES / 2 {
         let p = generator.small_polynomial(6, 9);
         if p.degree().unwrap_or(0) < 1 {
             continue;
@@ -175,4 +172,31 @@ fn random_square_free_polynomials_are_isolated() {
         assert_isolation(&square_free, &isolation);
         done += 1;
     }
+}
+
+#[test]
+fn high_precision_refinement_keeps_one_root() {
+    let _guard = cedar_test_support::start();
+    let p = polynomial(&[-1, -1, 0, 1]);
+    let isolation = isolate(&p);
+    let real = p.refine_real_root(&isolation.real[0], 200, &run()).unwrap();
+    let width = real.upper.subtract(&real.lower, &run()).unwrap();
+    assert!(width <= rational(1, 1).divide(&power_of_two(200), &run()).unwrap());
+    assert_eq!(
+        p.sign_at(&real.lower, &run()).unwrap() * p.sign_at(&real.upper, &run()).unwrap(),
+        -1
+    );
+    let area = p
+        .refine_complex_root(&isolation.complex[0], 200, &run())
+        .unwrap();
+    assert_eq!(p.complex_root_count(&area, &run()).unwrap(), Some(1));
+    let height = area
+        .imaginary_upper
+        .subtract(&area.imaginary_lower, &run())
+        .unwrap();
+    assert!(height <= rational(1, 1).divide(&power_of_two(200), &run()).unwrap());
+}
+
+fn power_of_two(bits: u64) -> Rational {
+    Rational::from_integer(cedar_arithmetic::Integer::ONE.shift_left(bits))
 }

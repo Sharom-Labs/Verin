@@ -22,7 +22,7 @@ pub const ROOT_COUNTS: &str = "root_counts";
 /// The certificate kind recorded by the operations (payload `[p, roots...]`).
 pub const ROOT_ISOLATION: &str = "root_isolation";
 
-const PRECISIONS: [u64; 3] = [64, 128, 256];
+const PRECISIONS: [u64; 4] = [32, 64, 128, 256];
 
 pub(crate) fn check_roots(
     ctx: &Ctx<'_>,

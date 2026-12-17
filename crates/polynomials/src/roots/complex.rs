@@ -65,10 +65,11 @@ impl IntegerPolynomial {
         Ok(RootIsolation { real, complex })
     }
 
-    /// The box narrowed by bisection (the longer side first) until both
-    /// sides are at most `2^-bits` wide, still isolating its root. One
-    /// count per step: the split line is free of roots once the first half
-    /// is decided, so the other half holds the root when the first does not.
+    /// The box narrowed until both sides are at most `2^-bits` wide, still
+    /// isolating its root: by Newton's method checked with one count, else
+    /// by bisection (the longer side first; one count per step: the split
+    /// line is free of roots once the first half is decided, so the other
+    /// half holds the root when the first does not).
     pub fn refine_complex_root(
         &self,
         area: &ComplexBox,
@@ -77,6 +78,9 @@ impl IntegerPolynomial {
     ) -> Result<ComplexBox, PolynomialError> {
         let limit = Rational::new(Integer::ONE, Integer::ONE.shift_left(bits), run)?;
         let mut current = area.clone();
+        // Newton first (quadratic), checked by one count; after each
+        // failure a few bisection steps bring the start closer.
+        let mut until_newton = 0;
         loop {
             run.check()?;
             let width = current.real_upper.subtract(&current.real_lower, run)?;
@@ -86,19 +90,41 @@ impl IntegerPolynomial {
             if width <= limit && height <= limit {
                 return Ok(current);
             }
+            if until_newton == 0 {
+                if let Some(found) = super::newton::refine_complex(self, &current, bits, run)? {
+                    return Ok(found);
+                }
+                until_newton = 4;
+            }
+            until_newton -= 1;
             current = halve(self, &current, width >= height, run)?;
         }
     }
 }
 
-/// The half of an isolating box that holds its root, splitting the real
-/// side (`along_real`) or the imaginary side near the middle.
+/// The half of an isolating box that holds its root.
 fn halve(
     polynomial: &IntegerPolynomial,
     area: &ComplexBox,
     along_real: bool,
     run: &Run,
 ) -> Result<ComplexBox, PolynomialError> {
+    let [(first, count), (second, _)] = bisect(polynomial, area, along_real, 1, run)?;
+    Ok(if count == 1 { first } else { second })
+}
+
+/// The two halves of a box holding `inside` roots, split across the real
+/// side (`along_real`) or the imaginary side near the middle (moved
+/// slightly while the split line is degenerate), with their counts. Only
+/// the first half is counted: once it is decided the split line holds no
+/// root, so the second holds the rest.
+fn bisect(
+    polynomial: &IntegerPolynomial,
+    area: &ComplexBox,
+    along_real: bool,
+    inside: usize,
+    run: &Run,
+) -> Result<[(ComplexBox, usize); 2], PolynomialError> {
     let (lower, upper) = if along_real {
         (&area.real_lower, &area.real_upper)
     } else {
@@ -125,8 +151,9 @@ fn halve(
             second.imaginary_lower = split;
         }
         match polynomial.complex_root_count(&first, run)? {
-            Some(1) => return Ok(first),
-            Some(0) => return Ok(second),
+            Some(count) if count <= inside => {
+                return Ok([(first, count), (second, inside - count)]);
+            }
             Some(_) => return Err(PolynomialError::Undecided),
             None => continue,
         }
@@ -166,75 +193,6 @@ fn half(a: &Rational, b: &Rational, run: &Run) -> Result<Rational, PolynomialErr
     Ok(a.add(b, run)?.divide(&two, run)?)
 }
 
-/// The four quadrants of a box (split near its center, moved slightly
-/// when a split line is degenerate) with their root counts.
-fn split(
-    polynomial: &IntegerPolynomial,
-    area: &ComplexBox,
-    run: &Run,
-) -> Result<Vec<(ComplexBox, usize)>, PolynomialError> {
-    let real_middle = half(&area.real_lower, &area.real_upper, run)?;
-    let imaginary_middle = half(&area.imaginary_lower, &area.imaginary_upper, run)?;
-    let width = area.real_upper.subtract(&area.real_lower, run)?;
-    let height = area.imaginary_upper.subtract(&area.imaginary_lower, run)?;
-    for attempt in 0..SPLIT_ATTEMPTS {
-        run.check()?;
-        // Offsets 0, 1, -1, 2, -2, ... times 1/64 of the side (dyadic).
-        let step = if attempt % 2 == 1 {
-            (attempt + 1) / 2
-        } else {
-            -(attempt / 2)
-        };
-        let fraction = Rational::new(Integer::from_i64(step), Integer::from_i64(64), run)?;
-        let real_split = real_middle.add(&width.multiply(&fraction, run)?, run)?;
-        let fraction = Rational::new(Integer::from_i64(step * 3), Integer::from_i64(128), run)?;
-        let imaginary_split = imaginary_middle.add(&height.multiply(&fraction, run)?, run)?;
-        let quadrants = [
-            (
-                &area.real_lower,
-                &real_split,
-                &area.imaginary_lower,
-                &imaginary_split,
-            ),
-            (
-                &real_split,
-                &area.real_upper,
-                &area.imaginary_lower,
-                &imaginary_split,
-            ),
-            (
-                &area.real_lower,
-                &real_split,
-                &imaginary_split,
-                &area.imaginary_upper,
-            ),
-            (
-                &real_split,
-                &area.real_upper,
-                &imaginary_split,
-                &area.imaginary_upper,
-            ),
-        ];
-        let mut children = Vec::with_capacity(4);
-        for (real_lower, real_upper, imaginary_lower, imaginary_upper) in quadrants {
-            let child = ComplexBox {
-                real_lower: real_lower.clone(),
-                real_upper: real_upper.clone(),
-                imaginary_lower: imaginary_lower.clone(),
-                imaginary_upper: imaginary_upper.clone(),
-            };
-            match polynomial.complex_root_count(&child, run)? {
-                Some(count) => children.push((child, count)),
-                None => break,
-            }
-        }
-        if children.len() == 4 {
-            return Ok(children);
-        }
-    }
-    Err(PolynomialError::Undecided)
-}
-
 /// Isolating boxes of the `count` roots in the open upper half-plane, in
 /// no particular order.
 fn upper_half_plane_roots(
@@ -250,8 +208,8 @@ fn upper_half_plane_roots(
     let mut bottom = Rational::new(Integer::ONE, Integer::from_i64(8), run)?;
     let nudge = Rational::new(Integer::from_i64(65), Integer::from_i64(64), run)?;
     let mut right = bound.clone();
-    let three = Rational::from_integer(Integer::from_i64(3));
-    let five = Rational::from_integer(Integer::from_i64(5));
+    let two = Rational::from_integer(Integer::from_i64(2));
+    let four = Rational::from_integer(Integer::from_i64(4));
     let mut attempts = 0;
     let start = loop {
         run.check()?;
@@ -259,10 +217,10 @@ fn upper_half_plane_roots(
         // the diagonals or the imaginary axis) rarely put a corner on a
         // degenerate line.
         let area = ComplexBox {
-            real_lower: right.add(&right.divide(&five, run)?, run)?.negate(),
+            real_lower: right.add(&right.divide(&four, run)?, run)?.negate(),
             real_upper: right.clone(),
             imaginary_lower: bottom.clone(),
-            imaginary_upper: right.add(&right.divide(&three, run)?, run)?,
+            imaginary_upper: right.add(&right.divide(&two, run)?, run)?,
         };
         match polynomial.complex_root_count(&area, run)? {
             Some(found) if found == count => break area,
@@ -288,12 +246,9 @@ fn upper_half_plane_roots(
             found.push(area);
             continue;
         }
-        let children = split(polynomial, &area, run)?;
-        let total: usize = children.iter().map(|(_, count)| count).sum();
-        if total != inside {
-            return Err(PolynomialError::Undecided);
-        }
-        for (child, count) in children {
+        let width = area.real_upper.subtract(&area.real_lower, run)?;
+        let height = area.imaginary_upper.subtract(&area.imaginary_lower, run)?;
+        for (child, count) in bisect(polynomial, &area, width >= height, inside, run)? {
             if count > 0 {
                 pending.push((child, count));
             }
