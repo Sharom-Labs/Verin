@@ -1,10 +1,10 @@
 module
 
-public import Cedar.Rules.Facts
+public import Cedar.Rules.Assumptions
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Complex
 import Mathlib.Tactic.Linarith
 
-/-! Counterexamples to tempting rewrites. The last two compare partial
+/-! Counterexamples to tempting rewrites. The pole cases compare partial
     evaluations, not Mathlib's values outside the Cedar domain. -/
 public section
 namespace Cedar.MustFail
@@ -63,5 +63,52 @@ example := realIsInsufficient
 example := notRealCubeRoot
 example := lostPole
 example := doubleInverse
+
+open scoped ComplexOrder
+
+theorem complexSquare : ¬ ∀ x : ℂ, 0 ≤ x ^ (2 : ℕ) := by
+  intro h
+  have bad := h I
+  norm_num [Complex.I_sq, Complex.le_def] at bad
+
+/-- Antisymmetry gives equality, NOT reality: take `I` on both sides. -/
+theorem mutualComparisonNotReal : ¬ ∀ x y : ℂ, x ≤ y → y ≤ x → x.im = 0 := by
+  intro h
+  simpa using h I I le_rfl le_rfl
+
+theorem equalityNeedsGuard : ¬ ∀ x y : ℂ, (x = y → 0 < x) → 0 < y → 0 < x := by
+  intro h
+  exact (lt_irrefl (0 : ℂ)) (h 0 1 (by simp) (by norm_num [Complex.lt_def]))
+
+theorem circularDischarge : ¬ ∀ p q : Prop, (p → q) → (q → p) → ((p ∧ q) ↔ True) := by
+  intro h
+  exact ((h False False id id).mpr trivial).1
+
+theorem reciprocalNeedsDomain : ¬ ∀ x : ℂ, PowerDefined x (-1) ∧ x ^ (-1 : ℂ) ≠ 0 := by
+  intro h
+  have bad := (h 0).1
+  norm_num [PowerDefined] at bad
+
+theorem closedEndpointNotStrict : ¬ ∀ x : ℂ, x ∈ intervalSet 0 1 false true → 0 < x := by
+  intro h
+  exact lt_irrefl _ (h 0 (by norm_num [intervalSet, Complex.lt_def]))
+
+theorem notEveryNaturalPositive : ¬ ∀ n : ℕ, (0 : ℂ) < n := by
+  intro h
+  simpa using h 0
+
+theorem signedInfinityNotComplex : ¬ extendedReals ⊆ extendedComplexes := by
+  intro h
+  have bad := h (show ScalarValue.positiveInfinity ∈ extendedReals from .inr (.inl rfl))
+  simp [extendedComplexes] at bad
+
+example := complexSquare
+example := mutualComparisonNotReal
+example := equalityNeedsGuard
+example := circularDischarge
+example := reciprocalNeedsDomain
+example := closedEndpointNotStrict
+example := notEveryNaturalPositive
+example := signedInfinityNotComplex
 
 end Cedar.MustFail
