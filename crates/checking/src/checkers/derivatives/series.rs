@@ -178,7 +178,7 @@ fn check_claim(
         return Err(super::super::sampling::refuted(
             ctx,
             statement()?,
-            &HashMap::new(),
+            &Default::default(),
             &[],
             "a series expansion",
         )?);

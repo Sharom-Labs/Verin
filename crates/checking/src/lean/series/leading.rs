@@ -128,10 +128,13 @@ refine ⟨domain,realPath,?_⟩\n",scalar(&r)));
             else {
                 return Err(unsupported("non-numeric limit"));
             };
-            steps.push_str("have signed := lead.2.2 (by norm_num) (by norm_num)\nnorm_num at signed\nexact signed");
+            // Only normalize the sign, never the function in the limit.
+            steps.push_str("rcases lead.2.2 (by norm_num) (by norm_num) with ⟨hp,h⟩ | ⟨hn,h⟩\n");
             if function == B::Infinity.id() {
+                steps.push_str("· exact h\n· norm_num at hn");
                 "Filter.atTop".into()
             } else if function == B::NegativeInfinity.id() {
+                steps.push_str("· norm_num at hp\n· exact h");
                 "Filter.atBot".into()
             } else {
                 return Err(unsupported("unknown limit direction"));
