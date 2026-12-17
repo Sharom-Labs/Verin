@@ -85,6 +85,7 @@ name = "cedar-core-functions"
 version = "0.0.0"
 dependencies = [
  "cedar-arithmetic",
+ "cedar-execution",
  "cedar-kernel",
 ]
 

@@ -11,3 +11,6 @@ cedar-arithmetic.workspace = true
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+cedar-execution.workspace = true
