@@ -321,7 +321,7 @@ def enclosure.fixed.power_of_two
   enclosure.fixed.shift_left i bits
 
 /-- [cedar_elementary_functions::enclosure::limbs::{cedar_elementary_functions::enclosure::limbs::Magnitude}::assign]: loop body 0:
-    Source: 'crates/elementary-functions/src/enclosure/limbs.rs', lines 183:8-186:9 -/
+    Source: 'crates/elementary-functions/src/enclosure/limbs.rs', lines 188:8-191:9 -/
 @[rust_loop_body]
 def enclosure.limbs.Magnitude.assign_loop.body
   (other : enclosure.limbs.Magnitude) (self : enclosure.limbs.Magnitude)
@@ -344,7 +344,7 @@ def enclosure.limbs.Magnitude.assign_loop.body
   else ok (done self.limbs)
 
 /-- [cedar_elementary_functions::enclosure::limbs::{cedar_elementary_functions::enclosure::limbs::Magnitude}::assign]: loop 0:
-    Source: 'crates/elementary-functions/src/enclosure/limbs.rs', lines 183:8-186:9 -/
+    Source: 'crates/elementary-functions/src/enclosure/limbs.rs', lines 188:8-191:9 -/
 @[rust_loop]
 def enclosure.limbs.Magnitude.assign_loop
   (self : enclosure.limbs.Magnitude) (other : enclosure.limbs.Magnitude)
@@ -357,7 +357,7 @@ def enclosure.limbs.Magnitude.assign_loop
     (self, i)
 
 /-- [cedar_elementary_functions::enclosure::limbs::{cedar_elementary_functions::enclosure::limbs::Magnitude}::assign]:
-    Source: 'crates/elementary-functions/src/enclosure/limbs.rs', lines 181:4-187:5 -/
+    Source: 'crates/elementary-functions/src/enclosure/limbs.rs', lines 186:4-192:5 -/
 def enclosure.limbs.Magnitude.assign
   (self : enclosure.limbs.Magnitude) (other : enclosure.limbs.Magnitude) :
   Result enclosure.limbs.Magnitude
@@ -571,13 +571,13 @@ def enclosure.fixed.from_dyadic
     enclosure.fixed.shift_right i3 i5
 
 /-- [cedar_elementary_functions::enclosure::limbs::SignedSum]
-    Source: 'crates/elementary-functions/src/enclosure/limbs.rs', lines 191:0-194:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/limbs.rs', lines 196:0-199:1 -/
 structure enclosure.limbs.SignedSum where
   positive : enclosure.limbs.Magnitude
   negative : enclosure.limbs.Magnitude
 
 /-- [cedar_elementary_functions::enclosure::limbs::{cedar_elementary_functions::enclosure::limbs::SignedSum}::to_integer]:
-    Source: 'crates/elementary-functions/src/enclosure/limbs.rs', lines 212:4-216:5 -/
+    Source: 'crates/elementary-functions/src/enclosure/limbs.rs', lines 217:4-221:5 -/
 def enclosure.limbs.SignedSum.to_integer
   (self : enclosure.limbs.SignedSum) :
   Result cedar_arithmetic.integer.Integer
@@ -587,7 +587,7 @@ def enclosure.limbs.SignedSum.to_integer
   cedar_arithmetic.integer.arithmetic.Integer.subtract i i1
 
 /-- [cedar_elementary_functions::enclosure::limbs::{cedar_elementary_functions::enclosure::limbs::SignedSum}::add]:
-    Source: 'crates/elementary-functions/src/enclosure/limbs.rs', lines 204:4-210:5 -/
+    Source: 'crates/elementary-functions/src/enclosure/limbs.rs', lines 209:4-215:5 -/
 def enclosure.limbs.SignedSum.add
   (self : enclosure.limbs.SignedSum) (term : enclosure.limbs.Magnitude)
   (negative : Bool) :
@@ -603,7 +603,7 @@ def enclosure.limbs.SignedSum.add
     ok (r, { self with positive := m })
 
 /-- [cedar_elementary_functions::enclosure::limbs::{cedar_elementary_functions::enclosure::limbs::SignedSum}::new]:
-    Source: 'crates/elementary-functions/src/enclosure/limbs.rs', lines 197:4-202:5 -/
+    Source: 'crates/elementary-functions/src/enclosure/limbs.rs', lines 202:4-207:5 -/
 def enclosure.limbs.SignedSum.new
   (length : Std.Usize) : Result enclosure.limbs.SignedSum := do
   let m ← enclosure.limbs.Magnitude.zero length
@@ -656,7 +656,7 @@ def enclosure.fixed.taylor_length
   enclosure.fixed.taylor_length_loop size target 1#u64 0#u64 0#u64 2#u64
 
 /-- [cedar_elementary_functions::enclosure::limbs::zero_tail]: loop body 0:
-    Source: 'crates/elementary-functions/src/enclosure/limbs.rs', lines 220:4-222:5 -/
+    Source: 'crates/elementary-functions/src/enclosure/limbs.rs', lines 225:4-227:5 -/
 @[rust_loop_body]
 def enclosure.limbs.zero_tail_loop.body
   (words : Slice Std.U64) (index : Std.Usize) :
@@ -673,7 +673,7 @@ def enclosure.limbs.zero_tail_loop.body
   else ok (done index)
 
 /-- [cedar_elementary_functions::enclosure::limbs::zero_tail]: loop 0:
-    Source: 'crates/elementary-functions/src/enclosure/limbs.rs', lines 220:4-222:5 -/
+    Source: 'crates/elementary-functions/src/enclosure/limbs.rs', lines 225:4-227:5 -/
 @[rust_loop]
 def enclosure.limbs.zero_tail_loop
   (words : Slice Std.U64) (index : Std.Usize) : Result Std.Usize := do
@@ -682,7 +682,7 @@ def enclosure.limbs.zero_tail_loop
     index
 
 /-- [cedar_elementary_functions::enclosure::limbs::zero_tail]:
-    Source: 'crates/elementary-functions/src/enclosure/limbs.rs', lines 219:0-224:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/limbs.rs', lines 224:0-229:1 -/
 def enclosure.limbs.zero_tail
   (words : Slice Std.U64) (index : Std.Usize) : Result Bool := do
   let index1 ← enclosure.limbs.zero_tail_loop words index
@@ -690,7 +690,7 @@ def enclosure.limbs.zero_tail
   ok (index1 >= i)
 
 /-- [cedar_elementary_functions::enclosure::limbs::{cedar_elementary_functions::enclosure::limbs::Magnitude}::shift_product]: loop body 0:
-    Source: 'crates/elementary-functions/src/enclosure/limbs.rs', lines 129:8-147:9 -/
+    Source: 'crates/elementary-functions/src/enclosure/limbs.rs', lines 134:8-152:9 -/
 @[rust_loop_body]
 def enclosure.limbs.Magnitude.shift_product_loop.body
   (product : Slice Std.U64) (length : Std.Usize) (whole : Std.Usize)
@@ -729,7 +729,7 @@ def enclosure.limbs.Magnitude.shift_product_loop.body
   else ok (done v)
 
 /-- [cedar_elementary_functions::enclosure::limbs::{cedar_elementary_functions::enclosure::limbs::Magnitude}::shift_product]: loop 0:
-    Source: 'crates/elementary-functions/src/enclosure/limbs.rs', lines 129:8-147:9 -/
+    Source: 'crates/elementary-functions/src/enclosure/limbs.rs', lines 134:8-152:9 -/
 @[rust_loop]
 def enclosure.limbs.Magnitude.shift_product_loop
   (v : alloc.vec.Vec Std.U64) (product : Slice Std.U64) (length : Std.Usize)
@@ -742,7 +742,7 @@ def enclosure.limbs.Magnitude.shift_product_loop
     (v, index)
 
 /-- [cedar_elementary_functions::enclosure::limbs::{cedar_elementary_functions::enclosure::limbs::Magnitude}::shift_product]:
-    Source: 'crates/elementary-functions/src/enclosure/limbs.rs', lines 122:4-159:5 -/
+    Source: 'crates/elementary-functions/src/enclosure/limbs.rs', lines 127:4-164:5 -/
 def enclosure.limbs.Magnitude.shift_product
   (self : enclosure.limbs.Magnitude) (product : Slice Std.U64)
   (shift : Std.U64) :
@@ -801,7 +801,7 @@ def enclosure.limbs.Magnitude.shift_product
       ok (core.result.Result.Err ae, { limbs := v })
 
 /-- [cedar_elementary_functions::enclosure::limbs::{cedar_elementary_functions::enclosure::limbs::Magnitude}::rows]: loop body 1:
-    Source: 'crates/elementary-functions/src/enclosure/limbs.rs', lines 110:16-115:17 -/
+    Source: 'crates/elementary-functions/src/enclosure/limbs.rs', lines 115:16-120:17 -/
 @[rust_loop_body]
 def enclosure.limbs.Magnitude.rows_loop0_loop0.body
   (other : enclosure.limbs.Magnitude) (length : Std.Usize) (i : Std.Usize)
@@ -835,7 +835,7 @@ def enclosure.limbs.Magnitude.rows_loop0_loop0.body
   else ok (done (other, product, carry))
 
 /-- [cedar_elementary_functions::enclosure::limbs::{cedar_elementary_functions::enclosure::limbs::Magnitude}::rows]: loop 1:
-    Source: 'crates/elementary-functions/src/enclosure/limbs.rs', lines 110:16-115:17 -/
+    Source: 'crates/elementary-functions/src/enclosure/limbs.rs', lines 115:16-120:17 -/
 @[rust_loop]
 def enclosure.limbs.Magnitude.rows_loop0_loop0
   (other : enclosure.limbs.Magnitude) (product : alloc.vec.Vec Std.U64)
@@ -850,7 +850,7 @@ def enclosure.limbs.Magnitude.rows_loop0_loop0
     (product, carry, j)
 
 /-- [cedar_elementary_functions::enclosure::limbs::{cedar_elementary_functions::enclosure::limbs::Magnitude}::rows]: loop body 0:
-    Source: 'crates/elementary-functions/src/enclosure/limbs.rs', lines 105:8-119:9 -/
+    Source: 'crates/elementary-functions/src/enclosure/limbs.rs', lines 110:8-124:9 -/
 @[rust_loop_body]
 def enclosure.limbs.Magnitude.rows_loop0.body
   (v : alloc.vec.Vec Std.U64) (length : Std.Usize)
@@ -882,7 +882,7 @@ def enclosure.limbs.Magnitude.rows_loop0.body
   else ok (done product)
 
 /-- [cedar_elementary_functions::enclosure::limbs::{cedar_elementary_functions::enclosure::limbs::Magnitude}::rows]: loop 0:
-    Source: 'crates/elementary-functions/src/enclosure/limbs.rs', lines 105:8-119:9 -/
+    Source: 'crates/elementary-functions/src/enclosure/limbs.rs', lines 110:8-124:9 -/
 @[rust_loop]
 def enclosure.limbs.Magnitude.rows_loop0
   (v : alloc.vec.Vec Std.U64) (other : enclosure.limbs.Magnitude)
@@ -895,7 +895,7 @@ def enclosure.limbs.Magnitude.rows_loop0
     (other, product, i)
 
 /-- [cedar_elementary_functions::enclosure::limbs::{cedar_elementary_functions::enclosure::limbs::Magnitude}::rows]:
-    Source: 'crates/elementary-functions/src/enclosure/limbs.rs', lines 102:4-120:5 -/
+    Source: 'crates/elementary-functions/src/enclosure/limbs.rs', lines 107:4-125:5 -/
 def enclosure.limbs.Magnitude.rows
   (self : enclosure.limbs.Magnitude) (other : enclosure.limbs.Magnitude)
   (product : alloc.vec.Vec Std.U64) :
@@ -905,7 +905,7 @@ def enclosure.limbs.Magnitude.rows
   enclosure.limbs.Magnitude.rows_loop0 self.limbs other product length 0#usize
 
 /-- [cedar_elementary_functions::enclosure::limbs::{cedar_elementary_functions::enclosure::limbs::Magnitude}::multiply_shift]:
-    Source: 'crates/elementary-functions/src/enclosure/limbs.rs', lines 89:4-100:5 -/
+    Source: 'crates/elementary-functions/src/enclosure/limbs.rs', lines 92:4-103:5 -/
 def enclosure.limbs.Magnitude.multiply_shift
   (self : enclosure.limbs.Magnitude) (other : enclosure.limbs.Magnitude)
   (shift : Std.U64) (product : alloc.vec.Vec Std.U64) :
@@ -932,7 +932,7 @@ def enclosure.exponential.within_unit
        ok (n <= i)
 
 /-- [cedar_elementary_functions::enclosure::exponential::next_error]:
-    Source: 'crates/elementary-functions/src/enclosure/exponential.rs', lines 259:0-268:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/exponential.rs', lines 261:0-270:1 -/
 def enclosure.exponential.next_error
   (relative : Std.U64) (scale : Std.U64) :
   Result (core.result.Result Std.U64 cedar_arithmetic.error.ArithmeticError)
@@ -958,7 +958,7 @@ def enclosure.exponential.next_error
       cedar_arithmetic.error.ArithmeticError.NotDetermined)
 
 /-- [cedar_elementary_functions::enclosure::exponential::check]:
-    Source: 'crates/elementary-functions/src/enclosure/exponential.rs', lines 234:0-237:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/exponential.rs', lines 236:0-239:1 -/
 def enclosure.exponential.check
   (run : cedar_arithmetic.cedar_execution.run.Run) :
   Result (core.result.Result Unit cedar_arithmetic.error.ArithmeticError)
@@ -975,7 +975,7 @@ def enclosure.exponential.check
       residual
 
 /-- [cedar_elementary_functions::enclosure::exponential::square]: loop body 0:
-    Source: 'crates/elementary-functions/src/enclosure/exponential.rs', lines 248:4-256:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/exponential.rs', lines 250:4-258:1 -/
 @[rust_loop_body]
 def enclosure.exponential.square_loop.body
   (scale : Std.U64) (run : cedar_arithmetic.cedar_execution.run.Run)
@@ -1030,7 +1030,7 @@ def enclosure.exponential.square_loop.body
     ok (done (core.result.Result.Ok (i, relative)))
 
 /-- [cedar_elementary_functions::enclosure::exponential::square]: loop 0:
-    Source: 'crates/elementary-functions/src/enclosure/exponential.rs', lines 248:4-256:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/exponential.rs', lines 250:4-258:1 -/
 @[rust_loop]
 def enclosure.exponential.square_loop
   (sum : enclosure.limbs.Magnitude) (copy : enclosure.limbs.Magnitude)
@@ -1046,7 +1046,7 @@ def enclosure.exponential.square_loop
     (sum, copy, product, remaining, relative)
 
 /-- [cedar_elementary_functions::enclosure::exponential::square]:
-    Source: 'crates/elementary-functions/src/enclosure/exponential.rs', lines 239:0-256:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/exponential.rs', lines 241:0-258:1 -/
 @[reducible]
 def enclosure.exponential.square
   (sum : enclosure.limbs.Magnitude) (copy : enclosure.limbs.Magnitude)
@@ -1059,7 +1059,7 @@ def enclosure.exponential.square
     run
 
 /-- [cedar_elementary_functions::enclosure::exponential::taylor]: loop body 0:
-    Source: 'crates/elementary-functions/src/enclosure/exponential.rs', lines 224:4-232:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/exponential.rs', lines 226:4-234:1 -/
 @[rust_loop_body]
 def enclosure.exponential.taylor_loop.body
   (argument : enclosure.limbs.Magnitude) (negative : Bool) (shift : Std.U64)
@@ -1131,7 +1131,7 @@ def enclosure.exponential.taylor_loop.body
   else ok (done (core.result.Result.Ok (series, term, product)))
 
 /-- [cedar_elementary_functions::enclosure::exponential::taylor]: loop 0:
-    Source: 'crates/elementary-functions/src/enclosure/exponential.rs', lines 224:4-232:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/exponential.rs', lines 226:4-234:1 -/
 @[rust_loop]
 def enclosure.exponential.taylor_loop
   (series : enclosure.limbs.SignedSum) (term : enclosure.limbs.Magnitude)
@@ -1149,7 +1149,7 @@ def enclosure.exponential.taylor_loop
     (series, term, product, j)
 
 /-- [cedar_elementary_functions::enclosure::exponential::taylor]:
-    Source: 'crates/elementary-functions/src/enclosure/exponential.rs', lines 213:0-232:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/exponential.rs', lines 215:0-234:1 -/
 @[reducible]
 def enclosure.exponential.taylor
   (series : enclosure.limbs.SignedSum) (term : enclosure.limbs.Magnitude)
