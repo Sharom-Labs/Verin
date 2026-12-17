@@ -127,7 +127,7 @@ fn split_distributed(
         run.check()?;
         // Wider than the plain search: small values seldom have a prime
         // of their own.
-        let point = pseudo_random_point(tries, polynomial.variable_count() - 1, 10 + 2 * tries);
+        let point = pseudo_random_point(tries, polynomial.variable_count() - 1, 6 + 2 * tries);
         tries += 1;
         let Some(candidate) = candidate(polynomial, lead, degree, point, Some(leading), run)?
         else {
