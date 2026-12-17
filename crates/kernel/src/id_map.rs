@@ -1,5 +1,5 @@
 //! Maps and sets keyed by identifiers Cedar assigns (handles, symbol and
-//! function identifiers, indices, packed monomials), with a fixed-seed
+//! function identifiers, indices, exponent vectors), with a fixed-seed
 //! multiplicative hash.
 //!
 //! The standard library's default hasher is SipHash with a random seed per
@@ -33,11 +33,13 @@ impl BuildHasher for IdHasher {
     }
 }
 
-/// Fibonacci-style multiplicative hashing of the written words. The high
-/// half of the result is folded into the low bits, which the table uses
-/// for its buckets: keys differing only in their high bits (a handle's
-/// workspace, a packed monomial's leading digits) would otherwise share
-/// them.
+/// Fibonacci-style multiplicative hashing of the written words. The table
+/// takes its buckets from the low bits, which for a one-word key depend
+/// only on the key's low bits: right for handles and indices, whose low
+/// bits are what varies. Keys that may differ only in their high bits need
+/// their halves folded together first (linear algebra's packed monomials
+/// have their own hasher for that; folding here would cost every handle
+/// lookup two instructions, 2% on whole traversals).
 #[derive(Clone, Copy, Debug)]
 pub struct IdHash(u64);
 
@@ -90,6 +92,6 @@ impl Hasher for IdHash {
 
     #[inline]
     fn finish(&self) -> u64 {
-        self.0 ^ (self.0 >> 32)
+        self.0
     }
 }
