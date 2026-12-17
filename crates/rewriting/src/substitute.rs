@@ -82,7 +82,11 @@ fn walk(
 
 /// Every placeholder node in `e`, in first-occurrence order of a preorder
 /// walk (arguments in their stored order).
-pub(crate) fn placeholders(ctx: &Ctx<'_>, functions: Functions, e: Expr) -> Result<Vec<Expr>, Error> {
+pub(crate) fn placeholders(
+    ctx: &Ctx<'_>,
+    functions: Functions,
+    e: Expr,
+) -> Result<Vec<Expr>, Error> {
     let mut found = Vec::new();
     let mut stack = vec![e];
     while let Some(e) = stack.pop() {

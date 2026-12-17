@@ -111,9 +111,12 @@ impl Pass<'_, '_, '_> {
     }
 
     fn try_at(&mut self, subject: Expr) -> Result<Option<Expr>, Error> {
-        let Some(rewrite) =
-            self.rules
-                .rewrite_with(self.ctx, subject, &mut self.signatures, &mut self.candidates)?
+        let Some(rewrite) = self.rules.rewrite_with(
+            self.ctx,
+            subject,
+            &mut self.signatures,
+            &mut self.candidates,
+        )?
         else {
             return Ok(None);
         };
@@ -150,8 +153,7 @@ impl Pass<'_, '_, '_> {
                 function,
                 arguments,
             } => {
-                if function == self.functions.rule || function == self.functions.pattern_variable
-                {
+                if function == self.functions.rule || function == self.functions.pattern_variable {
                     return Ok(e);
                 }
                 let mut changed = false;

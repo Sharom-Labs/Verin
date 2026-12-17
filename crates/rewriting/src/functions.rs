@@ -49,11 +49,9 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
 /// everything above it as containing a pattern variable.
 fn pattern_variable_facts(ctx: &Ctx<'_>, _function: FunctionId, arguments: &[Expr]) -> Facts {
     let mut facts = match arguments.get(1) {
-        Some(&domain) if !is_absent(ctx, domain) => ctx
-            .domain_facts(domain)
-            .ok()
-            .flatten()
-            .unwrap_or_default(),
+        Some(&domain) if !is_absent(ctx, domain) => {
+            ctx.domain_facts(domain).ok().flatten().unwrap_or_default()
+        }
         _ => Facts::default(),
     };
     facts.domain.custom = None;
@@ -83,7 +81,9 @@ static CACHE: Mutex<Option<(u64, Functions)>> = Mutex::new(None);
 impl Functions {
     pub(crate) fn of(ctx: &Ctx<'_>) -> Result<Functions, Error> {
         let registry = ctx.registry();
-        let mut cache = CACHE.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut cache = CACHE
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         if let Some((id, functions)) = *cache
             && id == registry.id()
         {

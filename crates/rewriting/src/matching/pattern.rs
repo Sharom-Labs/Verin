@@ -53,7 +53,10 @@ pub(crate) enum DomainTest {
     /// A standard set, which the stored facts characterize exactly: the
     /// piece must have one of the `standard` flags and, when `sign` is
     /// nonzero, one of the `sign` bits.
-    Standard { standard: u16, sign: u32 },
+    Standard {
+        standard: u16,
+        sign: u32,
+    },
     /// Any other set: only pieces declared in exactly that set are proved
     /// members.
     Custom(Expr),
@@ -65,8 +68,7 @@ const RATIONAL: u16 = INTEGER | StandardDomain::RATIONALS;
 const REAL: u16 = RATIONAL | StandardDomain::REALS;
 const COMPLEX: u16 = REAL | StandardDomain::COMPLEXES;
 const EXTENDED_REAL: u16 = REAL | StandardDomain::EXTENDED_REALS;
-const EXTENDED_COMPLEX: u16 =
-    COMPLEX | EXTENDED_REAL | StandardDomain::EXTENDED_COMPLEXES;
+const EXTENDED_COMPLEX: u16 = COMPLEX | EXTENDED_REAL | StandardDomain::EXTENDED_COMPLEXES;
 const POSITIVE: u32 = FactBits::POSITIVE;
 const NONNEGATIVE: u32 = FactBits::POSITIVE | FactBits::NONNEGATIVE | FactBits::ZERO;
 const NEGATIVE: u32 = FactBits::NEGATIVE;

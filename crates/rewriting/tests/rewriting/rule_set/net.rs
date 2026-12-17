@@ -16,11 +16,23 @@ fn varied_rules(ctx: &Ctx<'_>) -> Vec<Expr> {
         rule(ctx, call(ctx, "f", &[x]), one),
         rule(ctx, call(ctx, "f", &[call(ctx, "g", &[a])]), a),
         rule(ctx, call(ctx, "f", &[a, a]), a),
-        rule(ctx, call(ctx, "h", &[add(ctx, &[a, call(ctx, "g", &[b])])]), b),
+        rule(
+            ctx,
+            call(ctx, "h", &[add(ctx, &[a, call(ctx, "g", &[b])])]),
+            b,
+        ),
         rule(ctx, call(ctx, "h", &[power(ctx, a, n)]), n),
-        rule(ctx, call(ctx, "k", &[add(ctx, &[c, call(ctx, "g", &[b])])]), c),
+        rule(
+            ctx,
+            call(ctx, "k", &[add(ctx, &[c, call(ctx, "g", &[b])])]),
+            c,
+        ),
         rule(ctx, call(ctx, "f", &[a]), a),
-        rule(ctx, multiply(ctx, &[call(ctx, "g", &[a]), call(ctx, "h", &[b])]), b),
+        rule(
+            ctx,
+            multiply(ctx, &[call(ctx, "g", &[a]), call(ctx, "h", &[b])]),
+            b,
+        ),
         rule(ctx, a, one),
     ]
 }
@@ -44,7 +56,10 @@ fn tree_and_linear_trial_agree_on_varied_subjects() {
             x,
         ];
         for subject in subjects {
-            assert_eq!(rules.rewrite(ctx, subject)?, rules.rewrite_linear(ctx, subject)?);
+            assert_eq!(
+                rules.rewrite(ctx, subject)?,
+                rules.rewrite_linear(ctx, subject)?
+            );
         }
         Ok(())
     });

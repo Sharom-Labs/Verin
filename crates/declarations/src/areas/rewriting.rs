@@ -28,7 +28,11 @@ pub const OPERATIONS: &[Operation] = &[
         area: Area::Rewriting,
         style: CallStyle::Function,
         parameters: &[
-            Parameter::required("name", Type::Text, "The placeholder's name, unique within a rule."),
+            Parameter::required(
+                "name",
+                Type::Text,
+                "The placeholder's name, unique within a rule.",
+            ),
             DOMAIN,
             MATCHES,
             DEFAULT,
@@ -46,7 +50,11 @@ pub const OPERATIONS: &[Operation] = &[
         area: Area::Rewriting,
         style: CallStyle::Function,
         parameters: &[
-            Parameter::required("names", Type::Text, "Names separated by spaces or commas, such as `a b`."),
+            Parameter::required(
+                "names",
+                Type::Text,
+                "Names separated by spaces or commas, such as `a b`.",
+            ),
             DOMAIN,
             MATCHES,
             DEFAULT,
@@ -64,7 +72,11 @@ pub const OPERATIONS: &[Operation] = &[
         area: Area::Rewriting,
         style: CallStyle::Function,
         parameters: &[
-            Parameter::required("pattern", Type::Expression, "What the rule matches; its placeholders are bound by the rule."),
+            Parameter::required(
+                "pattern",
+                Type::Expression,
+                "What the rule matches; its placeholders are bound by the rule.",
+            ),
             Parameter::required("becomes", Type::Expression, "What a match is replaced by."),
             Parameter::keyword(
                 "condition",
@@ -87,7 +99,11 @@ pub const OPERATIONS: &[Operation] = &[
         name: "as_equation",
         area: Area::Rewriting,
         style: CallStyle::Method,
-        parameters: &[Parameter::required("rule", Type::Expression, "The rule to state.")],
+        parameters: &[Parameter::required(
+            "rule",
+            Type::Expression,
+            "The rule to state.",
+        )],
         result: Type::Condition,
         lazy: LazyForm::No,
         claim: Claim::None {

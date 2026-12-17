@@ -175,8 +175,7 @@ impl<'c, 'w> Matcher<'c, 'w> {
             if remaining != 0 {
                 return Ok(false);
             }
-            if (defaulted || frame.order_matters)
-                && self.instantiate(frame.whole)? != frame.subject
+            if (defaulted || frame.order_matters) && self.instantiate(frame.whole)? != frame.subject
             {
                 return Ok(false);
             }

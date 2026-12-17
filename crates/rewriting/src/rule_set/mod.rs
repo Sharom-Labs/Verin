@@ -217,7 +217,14 @@ fn compile(ctx: &Ctx<'_>, functions: Functions, entry: RuleEntry) -> Result<Comp
     let pattern = pattern::compile(ctx, functions, pattern, &mut variables)?;
     let variables: Vec<Variable> = variables
         .into_iter()
-        .map(|v| v.ok_or_else(|| Error::new(ErrorKind::Internal, "a rule binds a placeholder its pattern lacks")))
+        .map(|v| {
+            v.ok_or_else(|| {
+                Error::new(
+                    ErrorKind::Internal,
+                    "a rule binds a placeholder its pattern lacks",
+                )
+            })
+        })
         .collect::<Result<_, _>>()?;
     let signature = signature::of_pattern(ctx, &pattern, &variables);
     let truth = ctx.construct_builtin(cedar_kernel::BuiltinFunction::True, &[])?;

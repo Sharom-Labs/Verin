@@ -39,10 +39,16 @@ fn defaults_match_missing_terms_and_factors() {
         let x = symbol(ctx, "x");
         let pattern = add(ctx, &[a, multiply(ctx, &[b, x])]);
         let found = all_matches(ctx, pattern, x, 10);
-        assert_eq!(sorted(ctx, found[0].clone()), sorted(ctx, vec![int(ctx, 0), int(ctx, 1)]));
+        assert_eq!(
+            sorted(ctx, found[0].clone()),
+            sorted(ctx, vec![int(ctx, 0), int(ctx, 1)])
+        );
         let subject = add(ctx, &[multiply(ctx, &[int(ctx, 3), x]), int(ctx, 2)]);
         let found = all_matches(ctx, pattern, subject, 10);
-        assert_eq!(sorted(ctx, found[0].clone()), sorted(ctx, vec![int(ctx, 2), int(ctx, 3)]));
+        assert_eq!(
+            sorted(ctx, found[0].clone()),
+            sorted(ctx, vec![int(ctx, 2), int(ctx, 3)])
+        );
         Ok(())
     });
 }
@@ -75,7 +81,10 @@ fn a_rubi_shaped_integrand_matches() {
         let subject_linear = add(ctx, &[int(ctx, 1), multiply(ctx, &[int(ctx, 3), t])]);
         let subject_integrand = multiply(
             ctx,
-            &[power(ctx, t, int(ctx, 2)), power(ctx, subject_linear, int(ctx, 5))],
+            &[
+                power(ctx, t, int(ctx, 2)),
+                power(ctx, subject_linear, int(ctx, 5)),
+            ],
         );
         let subject = call(ctx, "integrate", &[subject_integrand, t]);
         let found = all_matches(ctx, pattern, subject, 1);
@@ -84,7 +93,10 @@ fn a_rubi_shaped_integrand_matches() {
         assert_eq!(sorted(ctx, found[0].clone()), sorted(ctx, expected));
         // `t * (1 + 3 t)`: both exponents default to 1.
         let plain = multiply(ctx, &[t, subject_linear]);
-        assert_eq!(all_matches(ctx, pattern, call(ctx, "integrate", &[plain, t]), 1).len(), 1);
+        assert_eq!(
+            all_matches(ctx, pattern, call(ctx, "integrate", &[plain, t]), 1).len(),
+            1
+        );
         Ok(())
     });
 }

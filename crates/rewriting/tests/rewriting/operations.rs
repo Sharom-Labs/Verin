@@ -45,10 +45,14 @@ fn replace_matching_explains_its_mistakes() {
             ]
         };
         let pattern = Value::List(vec![Value::Expr(call(ctx, "f", &[a]))]);
-        let error = ctx.call_named("replace_matching", &base(pattern, "outermost")).unwrap_err();
+        let error = ctx
+            .call_named("replace_matching", &base(pattern, "outermost"))
+            .unwrap_err();
         assert!(error.message.contains("becomes="), "{}", error.message);
         let rules = Value::List(vec![Value::Expr(rule(ctx, a, a))]);
-        let error = ctx.call_named("replace_matching", &base(rules, "outer")).unwrap_err();
+        let error = ctx
+            .call_named("replace_matching", &base(rules, "outer"))
+            .unwrap_err();
         assert!(error.message.contains("outermost"), "{}", error.message);
         Ok(())
     });
@@ -61,9 +65,13 @@ fn rule_pattern_variables_and_as_equation_are_dispatched() {
             "pattern_variables",
             &[Value::Text("a b".into()), absent(), absent(), absent()],
         )?;
-        let Value::List(items) = names else { panic!("a list") };
+        let Value::List(items) = names else {
+            panic!("a list")
+        };
         assert_eq!(items.len(), 2);
-        let Value::Expr(a) = items[0] else { panic!("an expression") };
+        let Value::Expr(a) = items[0] else {
+            panic!("an expression")
+        };
         let single = ctx.call_named(
             "pattern_variable",
             &[Value::Text("a".into()), absent(), absent(), absent()],
@@ -74,7 +82,9 @@ fn rule_pattern_variables_and_as_equation_are_dispatched() {
             &[Value::Expr(call(ctx, "f", &[a])), Value::Expr(a), absent()],
         )?;
         assert_eq!(made, Value::Expr(rule(ctx, call(ctx, "f", &[a]), a)));
-        let Value::Expr(made) = made else { panic!("an expression") };
+        let Value::Expr(made) = made else {
+            panic!("an expression")
+        };
         let equation = ctx.call_named("as_equation", &[Value::Expr(made)])?;
         assert!(matches!(equation, Value::Expr(_)));
         Ok(())

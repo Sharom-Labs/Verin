@@ -21,15 +21,25 @@ fn family(ctx: &Ctx<'_>, count: usize) -> Vec<Expr> {
         .map(|k| {
             let integrand = multiply(
                 ctx,
-                &[power(ctx, x, m), power(ctx, linear, n), call(ctx, &format!("u{k}"), &[x])],
+                &[
+                    power(ctx, x, m),
+                    power(ctx, linear, n),
+                    call(ctx, &format!("u{k}"), &[x]),
+                ],
             );
-            rule(ctx, call(ctx, "integrate", &[integrand, x]), int(ctx, k as i64))
+            rule(
+                ctx,
+                call(ctx, "integrate", &[integrand, x]),
+                int(ctx, k as i64),
+            )
         })
         .collect()
 }
 
 fn instructions() -> u64 {
-    cedar_test_counters::process_counters().instructions.unwrap_or(0)
+    cedar_test_counters::process_counters()
+        .instructions
+        .unwrap_or(0)
 }
 
 #[test]

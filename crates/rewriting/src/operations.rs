@@ -83,7 +83,10 @@ fn pattern_variables_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Val
 
 fn rule_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     let [pattern, becomes, condition] = arguments else {
-        return Err(invalid("pattern", "rule takes a pattern, becomes, and a condition"));
+        return Err(invalid(
+            "pattern",
+            "rule takes a pattern, becomes, and a condition",
+        ));
     };
     let e = rule(
         ctx,
@@ -102,16 +105,7 @@ fn as_equation_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Er
 }
 
 fn replace_matching_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    let [
-        e,
-        rules,
-        becomes,
-        condition,
-        repeat,
-        order,
-        maximum_steps,
-    ] = arguments
-    else {
+    let [e, rules, becomes, condition, repeat, order, maximum_steps] = arguments else {
         return Err(invalid("rules", "replace_matching takes seven arguments"));
     };
     let e = expression(e, "expression")?;
@@ -122,7 +116,10 @@ fn replace_matching_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Valu
             .collect::<Result<Vec<Expr>, Error>>()?,
         other => vec![expression(other, "rules")?],
     };
-    match (optional(becomes, "becomes")?, optional(condition, "condition")?) {
+    match (
+        optional(becomes, "becomes")?,
+        optional(condition, "condition")?,
+    ) {
         (Some(becomes), condition) => {
             let [pattern] = list[..] else {
                 return Err(invalid(
@@ -167,7 +164,10 @@ fn replace_matching_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Valu
     let maximum_steps = match maximum_steps.to_i64() {
         Some(steps) if steps >= 0 => steps as u64,
         _ if maximum_steps.is_negative() => {
-            return Err(invalid("maximum_steps", "the step bound cannot be negative"));
+            return Err(invalid(
+                "maximum_steps",
+                "the step bound cannot be negative",
+            ));
         }
         _ => u64::MAX,
     };

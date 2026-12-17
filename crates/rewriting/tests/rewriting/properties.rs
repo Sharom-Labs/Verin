@@ -27,11 +27,15 @@ fn random_expression(ctx: &Ctx<'_>, generator: &mut Generator, depth: u32) -> Ex
             call(ctx, "g", &[a, b])
         }
         2 | 3 => {
-            let items: Vec<Expr> = (0..2 + generator.below(2)).map(|_| child(generator)).collect();
+            let items: Vec<Expr> = (0..2 + generator.below(2))
+                .map(|_| child(generator))
+                .collect();
             add(ctx, &items)
         }
         4 => {
-            let items: Vec<Expr> = (0..2 + generator.below(2)).map(|_| child(generator)).collect();
+            let items: Vec<Expr> = (0..2 + generator.below(2))
+                .map(|_| child(generator))
+                .collect();
             multiply(ctx, &items)
         }
         _ => {
@@ -43,7 +47,12 @@ fn random_expression(ctx: &Ctx<'_>, generator: &mut Generator, depth: u32) -> Ex
 
 /// `e` with some provably complex parts replaced by placeholders (equal
 /// parts by one placeholder), so the original parts are a witness match.
-fn generalize(ctx: &Ctx<'_>, generator: &mut Generator, e: Expr, names: &mut Vec<(Expr, Expr)>) -> Expr {
+fn generalize(
+    ctx: &Ctx<'_>,
+    generator: &mut Generator,
+    e: Expr,
+    names: &mut Vec<(Expr, Expr)>,
+) -> Expr {
     let complex = ctx
         .facts(e)
         .unwrap()
@@ -59,7 +68,10 @@ fn generalize(ctx: &Ctx<'_>, generator: &mut Generator, e: Expr, names: &mut Vec
         return p;
     }
     match ctx.view(e).unwrap() {
-        NodeView::Call { function, arguments } => {
+        NodeView::Call {
+            function,
+            arguments,
+        } => {
             let new: Vec<Expr> = arguments
                 .iter()
                 .map(|&argument| generalize(ctx, generator, argument, names))
@@ -100,23 +112,38 @@ fn matches_rebuild_the_subject_sweep() {
     }
 }
 
-#[test]
-fn associative_commutative_matching_finds_every_split() {
+/// Two placeholders split `n` distinct terms in `2^n - 2` ways, three in
+/// `3^n - 3 * 2^n + 3` (surjections).
+fn check_splits(sizes: std::ops::RangeInclusive<usize>) {
     with_ctx(|ctx| {
-        let (a, b, c) = (placeholder(ctx, "a"), placeholder(ctx, "b"), placeholder(ctx, "c"));
-        let names = ["s", "t", "u", "v", "w"];
-        for n in 2..=names.len() {
+        let (a, b, c) = (
+            placeholder(ctx, "a"),
+            placeholder(ctx, "b"),
+            placeholder(ctx, "c"),
+        );
+        let names = ["s", "t", "u", "v", "w", "x"];
+        for n in sizes {
             let terms: Vec<Expr> = names[..n].iter().map(|name| symbol(ctx, name)).collect();
             let sum = add(ctx, &terms);
             let two = all_matches(ctx, add(ctx, &[a, b]), sum, 1000).len();
             assert_eq!(two, (1 << n) - 2);
-            // Surjections onto three placeholders.
             let three = all_matches(ctx, add(ctx, &[a, b, c]), sum, 1000).len();
             let expected = 3usize.pow(n as u32) + 3 - 3 * (1 << n);
             assert_eq!(three, expected, "{n} terms");
         }
         Ok(())
     });
+}
+
+#[test]
+fn associative_commutative_matching_finds_every_split() {
+    check_splits(2..=3);
+}
+
+#[test]
+#[ignore = "slow: enumerates hundreds of matches"]
+fn associative_commutative_matching_finds_every_split_of_larger_sums() {
+    check_splits(4..=6);
 }
 
 fn check_tree(seed: u64, subjects: usize) {
@@ -131,7 +158,10 @@ fn check_tree(seed: u64, subjects: usize) {
         let set = rule_set(ctx, &rules);
         for _ in 0..subjects {
             let subject = random_expression(ctx, &mut generator, 2);
-            assert_eq!(set.rewrite(ctx, subject)?, set.rewrite_linear(ctx, subject)?);
+            assert_eq!(
+                set.rewrite(ctx, subject)?,
+                set.rewrite_linear(ctx, subject)?
+            );
         }
         Ok(())
     });

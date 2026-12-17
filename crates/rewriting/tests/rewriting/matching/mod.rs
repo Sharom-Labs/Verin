@@ -27,7 +27,10 @@ fn a_repeated_placeholder_matches_only_identical_pieces() {
         let a = placeholder(ctx, "a");
         let (x, y) = (symbol(ctx, "x"), symbol(ctx, "y"));
         let pattern = call(ctx, "f", &[a, a]);
-        assert_eq!(all_matches(ctx, pattern, call(ctx, "f", &[x, x]), 10).len(), 1);
+        assert_eq!(
+            all_matches(ctx, pattern, call(ctx, "f", &[x, x]), 10).len(),
+            1
+        );
         assert!(all_matches(ctx, pattern, call(ctx, "f", &[x, y]), 10).is_empty());
         Ok(())
     });
@@ -39,8 +42,14 @@ fn a_domain_admits_only_proved_members() {
         let a = placeholder_in(ctx, "a", "PositiveReals");
         let pattern = call(ctx, "f", &[a]);
         let positive = member(ctx, "p", "PositiveReals");
-        assert_eq!(all_matches(ctx, pattern, call(ctx, "f", &[int(ctx, 2)]), 10).len(), 1);
-        assert_eq!(all_matches(ctx, pattern, call(ctx, "f", &[positive]), 10).len(), 1);
+        assert_eq!(
+            all_matches(ctx, pattern, call(ctx, "f", &[int(ctx, 2)]), 10).len(),
+            1
+        );
+        assert_eq!(
+            all_matches(ctx, pattern, call(ctx, "f", &[positive]), 10).len(),
+            1
+        );
         let x = symbol(ctx, "x");
         assert!(all_matches(ctx, pattern, call(ctx, "f", &[x]), 10).is_empty());
         assert!(all_matches(ctx, pattern, call(ctx, "f", &[int(ctx, -2)]), 10).is_empty());
@@ -56,7 +65,10 @@ fn the_default_domain_is_the_complex_numbers() {
         // A condition is not a complex number.
         let condition = relation(ctx, BuiltinFunction::Less, symbol(ctx, "x"), int(ctx, 1));
         assert!(all_matches(ctx, pattern, call(ctx, "f", &[condition]), 10).is_empty());
-        assert_eq!(all_matches(ctx, pattern, call(ctx, "f", &[int(ctx, 1)]), 10).len(), 1);
+        assert_eq!(
+            all_matches(ctx, pattern, call(ctx, "f", &[int(ctx, 1)]), 10).len(),
+            1
+        );
         Ok(())
     });
 }
@@ -72,7 +84,10 @@ fn matches_restricts_by_head() {
         let pattern = call(ctx, "f", &[a]);
         let x = symbol(ctx, "x");
         let g = call(ctx, "g", &[x]);
-        assert_eq!(all_matches(ctx, pattern, call(ctx, "f", &[g]), 10), vec![vec![g]]);
+        assert_eq!(
+            all_matches(ctx, pattern, call(ctx, "f", &[g]), 10),
+            vec![vec![g]]
+        );
         let h = call(ctx, "h", &[x]);
         assert!(all_matches(ctx, pattern, call(ctx, "f", &[h]), 10).is_empty());
         Ok(())

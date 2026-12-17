@@ -50,7 +50,11 @@ fn repeating_reaches_a_fixed_point() {
 fn a_rule_that_never_finishes_hits_the_step_bound() {
     with_ctx(|ctx| {
         let a = placeholder(ctx, "a");
-        let growing = rule(ctx, call(ctx, "f", &[a]), call(ctx, "f", &[call(ctx, "f", &[a])]));
+        let growing = rule(
+            ctx,
+            call(ctx, "f", &[a]),
+            call(ctx, "f", &[call(ctx, "f", &[a])]),
+        );
         let rules = rule_set(ctx, &[growing]);
         let options = ReplaceOptions {
             repeat: true,
@@ -102,7 +106,11 @@ fn each_rewrite_is_recorded_citing_library_theorems() {
         ctx.with_recorder(recorder, |ctx| {
             let x = symbol(ctx, "x");
             let library = library(ctx, f_to_g(ctx), "Cedar.Rules.example");
-            let nested = call(ctx, "h", &[call(ctx, "f", &[x]), call(ctx, "f", &[int(ctx, 1)])]);
+            let nested = call(
+                ctx,
+                "h",
+                &[call(ctx, "f", &[x]), call(ctx, "f", &[int(ctx, 1)])],
+            );
             replace_matching(ctx, nested, &library, ReplaceOptions::default())
         })?;
         Ok(())

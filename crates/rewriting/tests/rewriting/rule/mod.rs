@@ -86,7 +86,11 @@ fn a_bound_rule_part_cannot_be_reused_as_a_pattern() {
         let a = placeholder(ctx, "a");
         let first = rule(ctx, call(ctx, "f", &[a]), a);
         // The rule's own pattern holds bound placeholders.
-        let NodeView::Call { arguments: &[lambda], .. } = ctx.view(first)? else {
+        let NodeView::Call {
+            arguments: &[lambda],
+            ..
+        } = ctx.view(first)?
+        else {
             panic!("a rule is a call of one lambda");
         };
         let NodeView::Lambda { body, .. } = ctx.view(lambda)? else {

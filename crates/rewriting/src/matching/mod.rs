@@ -194,7 +194,11 @@ impl<'c, 'w> Matcher<'c, 'w> {
     ) -> Result<bool, Error> {
         let slot = index as usize;
         if let Some(bound) = self.bindings[slot] {
-            return if bound == value { next(self) } else { Ok(false) };
+            return if bound == value {
+                next(self)
+            } else {
+                Ok(false)
+            };
         }
         if !self.admits(index, value)? {
             return Ok(false);
@@ -217,7 +221,11 @@ impl<'c, 'w> Matcher<'c, 'w> {
             return Ok(false);
         };
         if let Some(bound) = self.bindings[slot] {
-            return if bound == default { next(self) } else { Ok(false) };
+            return if bound == default {
+                next(self)
+            } else {
+                Ok(false)
+            };
         }
         self.bindings[slot] = Some(default);
         let accepted = next(self);

@@ -23,7 +23,11 @@ fn everything_above_a_placeholder_contains_a_pattern_variable() {
         let a = placeholder(ctx, "a");
         let x = symbol(ctx, "x");
         let sum = add(ctx, &[call(ctx, "f", &[a]), x]);
-        assert!(ctx.facts(sum)?.bits.contains(FactBits::HAS_PATTERN_VARIABLE));
+        assert!(
+            ctx.facts(sum)?
+                .bits
+                .contains(FactBits::HAS_PATTERN_VARIABLE)
+        );
         assert!(!ctx.facts(x)?.bits.contains(FactBits::HAS_PATTERN_VARIABLE));
         Ok(())
     });
@@ -46,7 +50,11 @@ fn a_placeholder_carries_its_domain_facts() {
 fn pattern_variables_splits_names_on_spaces_and_commas() {
     with_ctx(|ctx| {
         let list = pattern_variables(ctx, "a b,c", PatternVariableOptions::default())?;
-        let expected = vec![placeholder(ctx, "a"), placeholder(ctx, "b"), placeholder(ctx, "c")];
+        let expected = vec![
+            placeholder(ctx, "a"),
+            placeholder(ctx, "b"),
+            placeholder(ctx, "c"),
+        ];
         assert_eq!(list, expected);
         Ok(())
     });

@@ -16,14 +16,22 @@ fn split_log(ctx: &Ctx<'_>) -> Expr {
             ],
         )
         .unwrap();
-    rule_where(ctx, log(multiply(ctx, &[a, b])), add(ctx, &[log(a), log(b)]), condition)
+    rule_where(
+        ctx,
+        log(multiply(ctx, &[a, b])),
+        add(ctx, &[log(a), log(b)]),
+        condition,
+    )
 }
 
 #[test]
 fn a_proved_condition_fires() {
     with_ctx(|ctx| {
         let rules = rule_set(ctx, &[split_log(ctx)]);
-        let (x, y) = (member(ctx, "x", "PositiveReals"), member(ctx, "y", "PositiveReals"));
+        let (x, y) = (
+            member(ctx, "x", "PositiveReals"),
+            member(ctx, "y", "PositiveReals"),
+        );
         let log = |e: Expr| ctx.construct_builtin(BuiltinFunction::Log, &[e]).unwrap();
         let rewrite = rules.rewrite(ctx, log(multiply(ctx, &[x, y])))?.unwrap();
         assert_eq!(rewrite.output, add(ctx, &[log(x), log(y)]));
@@ -66,14 +74,22 @@ fn equality_and_membership_are_decided_from_facts() {
         let (a, b) = (placeholder(ctx, "a"), placeholder(ctx, "b"));
         let pattern = call(ctx, "f", &[a, b]);
         let equal = ctx.construct_builtin(BuiltinFunction::Equal, &[a, b])?;
-        let element = ctx.construct_builtin(BuiltinFunction::Element, &[a, set(ctx, "Integers")])?;
+        let element =
+            ctx.construct_builtin(BuiltinFunction::Element, &[a, set(ctx, "Integers")])?;
         let same = rule_set(ctx, &[rule_where(ctx, pattern, a, equal)]);
         let integral = rule_set(ctx, &[rule_where(ctx, pattern, b, element)]);
         let (x, y) = (symbol(ctx, "x"), symbol(ctx, "y"));
         assert!(same.rewrite(ctx, call(ctx, "f", &[x, x]))?.is_some());
         assert!(same.rewrite(ctx, call(ctx, "f", &[x, y]))?.is_none());
-        assert!(same.rewrite(ctx, call(ctx, "f", &[int(ctx, 1), int(ctx, 2)]))?.is_none());
-        assert!(integral.rewrite(ctx, call(ctx, "f", &[int(ctx, 3), x]))?.is_some());
+        assert!(
+            same.rewrite(ctx, call(ctx, "f", &[int(ctx, 1), int(ctx, 2)]))?
+                .is_none()
+        );
+        assert!(
+            integral
+                .rewrite(ctx, call(ctx, "f", &[int(ctx, 3), x]))?
+                .is_some()
+        );
         assert!(integral.rewrite(ctx, call(ctx, "f", &[x, x]))?.is_none());
         Ok(())
     });

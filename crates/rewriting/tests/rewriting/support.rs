@@ -16,7 +16,9 @@ pub const TEST_FUNCTIONS: &[&str] = &["f", "g", "h", "k", "integrate"];
 fn complex_valued(_ctx: &Ctx<'_>, _function: FunctionId, _arguments: &[Expr]) -> Facts {
     Facts {
         domain: DomainFact {
-            standard: StandardDomain(StandardDomain::COMPLEXES | StandardDomain::EXTENDED_COMPLEXES),
+            standard: StandardDomain(
+                StandardDomain::COMPLEXES | StandardDomain::EXTENDED_COMPLEXES,
+            ),
             shape: None,
             custom: None,
         },
@@ -111,7 +113,8 @@ pub fn add(ctx: &Ctx<'_>, items: &[Expr]) -> Expr {
 }
 
 pub fn multiply(ctx: &Ctx<'_>, items: &[Expr]) -> Expr {
-    ctx.construct_builtin(BuiltinFunction::Multiply, items).unwrap()
+    ctx.construct_builtin(BuiltinFunction::Multiply, items)
+        .unwrap()
 }
 
 pub fn power(ctx: &Ctx<'_>, base: Expr, exponent: Expr) -> Expr {

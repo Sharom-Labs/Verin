@@ -14,7 +14,9 @@ pub(crate) fn encode(ctx: &Ctx<'_>, name: &str) -> Result<Expr, Error> {
             ErrorKind::InvalidArgument {
                 parameter: "name".into(),
             },
-            format!("'{name}' is not a valid placeholder name: names are nonempty and contain no spaces"),
+            format!(
+                "'{name}' is not a valid placeholder name: names are nonempty and contain no spaces"
+            ),
         ));
     }
     let mut bytes = name.as_bytes().to_vec();

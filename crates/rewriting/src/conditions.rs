@@ -77,9 +77,7 @@ fn from_facts(ctx: &Ctx<'_>, condition: Expr) -> Result<Truth, Error> {
             order(ctx, left, right, Order::GreaterOrEqual)
         }
         (&[left, right], _) if is(F::Less) => order(ctx, right, left, Order::Greater),
-        (&[left, right], _) if is(F::LessOrEqual) => {
-            order(ctx, right, left, Order::GreaterOrEqual)
-        }
+        (&[left, right], _) if is(F::LessOrEqual) => order(ctx, right, left, Order::GreaterOrEqual),
         (&[element, set], _) if is(F::Element) => match domain_test(ctx, set)? {
             DomainTest::Custom(_) | DomainTest::Any => {
                 Ok(if ctx.facts(element)?.domain.custom == Some(set) {

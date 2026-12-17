@@ -142,9 +142,8 @@ impl Net {
                             self.walk(ctx, next, stack, out)?;
                         }
                     }
-                } else if let Some(&next) = here
-                    .edges
-                    .get(&Key::Call(function, arguments.len() as u32))
+                } else if let Some(&next) =
+                    here.edges.get(&Key::Call(function, arguments.len() as u32))
                 {
                     let depth = stack.len();
                     stack.extend(arguments.iter().rev());

@@ -118,7 +118,12 @@ pub(crate) struct Placeholder {
 
 impl Placeholder {
     /// The same constraints under another name.
-    pub(crate) fn renamed(self, ctx: &Ctx<'_>, functions: Functions, name: Expr) -> Result<Expr, Error> {
+    pub(crate) fn renamed(
+        self,
+        ctx: &Ctx<'_>,
+        functions: Functions,
+        name: Expr,
+    ) -> Result<Expr, Error> {
         let absent = ctx.construct_builtin(BuiltinFunction::Tuple, &[])?;
         ctx.construct(
             functions.pattern_variable,

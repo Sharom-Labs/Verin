@@ -50,7 +50,13 @@ pub fn rule(
     let mut best: Option<Expr> = None;
     for order in numbering.candidates(pattern)? {
         ctx.check()?;
-        let candidate = build(ctx, functions, &bound, &order, [pattern, becomes, condition])?;
+        let candidate = build(
+            ctx,
+            functions,
+            &bound,
+            &order,
+            [pattern, becomes, condition],
+        )?;
         if best.is_none_or(|best| ctx.compare(candidate, best).is_lt()) {
             best = Some(candidate);
         }
