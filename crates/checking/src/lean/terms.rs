@@ -21,6 +21,7 @@ pub(crate) struct Terms<'c, 'w> {
     ctx: &'c Ctx<'w>,
     /// Lean name of each symbol met so far, ordered by name for output.
     pub(crate) variables: BTreeMap<String, Expr>,
+    names: std::collections::HashMap<Expr, String>,
 }
 
 impl<'c, 'w> Terms<'c, 'w> {
@@ -28,10 +29,14 @@ impl<'c, 'w> Terms<'c, 'w> {
         Terms {
             ctx,
             variables: BTreeMap::new(),
+            names: std::collections::HashMap::new(),
         }
     }
 
     fn variable(&mut self, symbol: Expr, id: SymbolId) -> Result<String, Error> {
+        if let Some(name) = self.names.get(&symbol) {
+            return Ok(name.clone());
+        }
         let definition = self.ctx.symbol_definition(id)?;
         if definition.fresh.is_some() || definition.name.is_empty() {
             return Err(unsupported("fresh symbols"));
@@ -47,12 +52,13 @@ impl<'c, 'w> Terms<'c, 'w> {
             name.push_str(mark_name(*mark));
         }
         name.push_str(&"'".repeat(usize::from(definition.decorations.primes)));
-        let plain = name.chars().next().is_some_and(|c| c.is_alphabetic())
-            && name
-                .chars()
-                .all(|c| c.is_alphanumeric() || c == '_' || c == '\'');
-        let name = if plain { name } else { format!("«{name}»") };
+        // Only names that are plain Lean identifiers and cannot capture
+        // anything the script refers to; others are numbered.
+        if !is_safe_name(&name) || self.variables.contains_key(&name) {
+            name = format!("cedar_symbol_{}", self.variables.len() + 1);
+        }
         self.variables.insert(name.clone(), symbol);
+        self.names.insert(symbol, name.clone());
         Ok(name)
     }
 
@@ -195,6 +201,78 @@ impl<'c, 'w> Terms<'c, 'w> {
             _ => return Err(unsupported(format!("membership in '{name}'"))),
         })
     }
+}
+
+/// Lean keywords and the names generated scripts refer to.
+const RESERVED: &[&str] = &[
+    "at",
+    "by",
+    "calc",
+    "catch",
+    "class",
+    "def",
+    "do",
+    "else",
+    "end",
+    "exists",
+    "for",
+    "forall",
+    "from",
+    "fun",
+    "have",
+    "if",
+    "import",
+    "in",
+    "instance",
+    "let",
+    "match",
+    "mut",
+    "namespace",
+    "obtain",
+    "open",
+    "Prop",
+    "return",
+    "section",
+    "show",
+    "Sort",
+    "sorry",
+    "structure",
+    "suffices",
+    "then",
+    "theorem",
+    "this",
+    "try",
+    "Type",
+    "universe",
+    "variable",
+    "where",
+    "with",
+    "Cedar",
+    "CedarCertificate",
+    "Complex",
+    "Real",
+    "Nat",
+    "Int",
+    "Rat",
+    "True",
+    "False",
+];
+
+/// Whether `name` can be a Lean binder as written: ASCII letters, digits,
+/// `_`, primes, and Greek letters Lean treats as letters, starting with a
+/// letter; not reserved, and not in the `cedar_` namespace of the
+/// script's own names.
+fn is_safe_name(name: &str) -> bool {
+    let greek = |c: char| {
+        (('α'..='ω').contains(&c) && c != 'λ') || (('Α'..='Ω').contains(&c) && c != 'Π' && c != 'Σ')
+    };
+    let letter = |c: char| c.is_ascii_alphabetic() || greek(c);
+    name.chars().next().is_some_and(letter)
+        && name
+            .chars()
+            .all(|c| letter(c) || c.is_ascii_digit() || c == '_' || c == '\'')
+        && !RESERVED.contains(&name)
+        && !name.starts_with("cedar_")
 }
 
 fn mark_name(mark: Mark) -> &'static str {

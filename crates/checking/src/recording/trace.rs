@@ -61,9 +61,11 @@ impl Recording {
         trace_before(ctx, &steps, steps.len(), result)
     }
 
-    /// A `rewrite_chain` certificate for the last recorded operation call
-    /// that returned `result`: its claim, and the construction steps in the
-    /// call's trace.
+    /// The certificate for the last recorded operation call that returned
+    /// `result`: the call's own certificate when it recorded one (an
+    /// expansion, a factorization, gcd cofactors), otherwise a
+    /// `rewrite_chain` certificate of its claim and the construction steps
+    /// in the call's trace.
     pub fn certificate(&self, ctx: &Ctx<'_>, result: Expr) -> Result<Certificate, Error> {
         let steps = self.steps();
         let output = Value::Expr(result);
@@ -84,6 +86,9 @@ impl Recording {
                 "no recorded operation call returned this value; was recording on?",
             ));
         };
+        if let Some(certificate) = &call.certificate {
+            return Ok(certificate.clone());
+        }
         let operation = ctx.registry().operation_name(call.operation);
         let claim = claim(ctx, operation, &call.inputs, &call.output)?;
         let constructions: Vec<ConstructionStep> = trace_before(ctx, &steps, index, result)?
@@ -98,15 +103,50 @@ impl Recording {
 
     /// The certificate for `result` (see [`certificate`](Self::certificate))
     /// and the evidence level its check reached.
+    ///
+    /// When the settings ask for `minimum_evidence` `lean_certified`, the
+    /// claim is also checked by Lean in the project named by
+    /// `CEDAR_LEAN_PROJECT` (raising `InsufficientEvidence` with
+    /// instructions when it is not set), with verdicts cached where Cedar's
+    /// disk cache lives. Otherwise Lean is never involved.
     pub fn certify(
         &self,
         ctx: &Ctx<'_>,
         result: Expr,
     ) -> Result<(Certificate, EvidenceLevel), Error> {
         let certificate = self.certificate(ctx, result)?;
+        if ctx.settings().minimum_evidence == Some(EvidenceLevel::LeanCertified) {
+            let level = certify_with_lean(ctx, &certificate)?;
+            return Ok((certificate, level));
+        }
         let level = check_certificate(ctx, &certificate)?;
         Ok((certificate, level))
     }
+}
+
+/// The level of `certificate` with Lean replay in the environment's project.
+fn certify_with_lean(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<EvidenceLevel, Error> {
+    let missing = |why: String| {
+        Error::new(
+            ErrorKind::InsufficientEvidence,
+            format!(
+                "lean_certified needs Lean: {why}. Build Cedar's Lean project (`lake build` in its \
+                 `lean/` folder) and set {} to that folder",
+                cedar_lean::PROJECT_VARIABLE
+            ),
+        )
+    };
+    let project = cedar_lean::LeanProject::from_environment()
+        .map_err(|error| missing(error.0))?
+        .ok_or_else(|| missing(format!("{} is not set", cedar_lean::PROJECT_VARIABLE)))?;
+    let cache = cedar_lean::VerdictCache::from_environment();
+    let certification = crate::lean::lean_certify(
+        ctx,
+        std::slice::from_ref(certificate),
+        &project,
+        cache.as_ref(),
+    )?;
+    Ok(certification.levels[0])
 }
 
 /// The trace of `result` among `steps[..end]`.

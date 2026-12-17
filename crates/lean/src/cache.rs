@@ -85,7 +85,8 @@ impl VerdictCache {
     fn path(&self, identity: &str, claim: &LeanClaim) -> PathBuf {
         let mut hasher = Hasher::new();
         hasher.text(&entry_header(identity, claim));
-        self.folder.join(format!("{}.verdict", hex(hasher.finish())))
+        self.folder
+            .join(format!("{}.verdict", hex(hasher.finish())))
     }
 }
 

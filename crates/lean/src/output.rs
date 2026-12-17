@@ -47,7 +47,7 @@ pub(crate) fn standard_axioms_only(output: &str, name: &str) -> bool {
     })
 }
 
-/// The lines of Lean's messages from `first` to `last` (inclusive), for a
+/// Lean's error messages from lines `first` to `last` (inclusive), for a
 /// rejection's reason.
 pub(crate) fn messages_in(output: &str, file: &str, first: usize, last: usize) -> String {
     let prefix = format!("{file}:");
@@ -58,7 +58,7 @@ pub(crate) fn messages_in(output: &str, file: &str, first: usize, last: usize) -
             let number = rest
                 .split_once(':')
                 .and_then(|(number, _)| number.parse::<usize>().ok());
-            keep = number.is_some_and(|n| (first..=last).contains(&n));
+            keep = number.is_some_and(|n| (first..=last).contains(&n)) && rest.contains(": error");
         } else if line.starts_with('\'') {
             keep = false;
         }

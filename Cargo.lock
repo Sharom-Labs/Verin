@@ -129,6 +129,7 @@ dependencies = [
  "cedar-execution",
  "cedar-integration",
  "cedar-kernel",
+ "cedar-lean",
  "cedar-linear-algebra",
  "cedar-number-theory",
  "cedar-polynomials",
