@@ -5,8 +5,9 @@
 //! verification target, written as plain monomorphic Rust with simple
 //! loops, no outside crates, and no `unsafe`; each coefficient ring has its
 //! own copy of the core loops rather than a generic one. Search algorithms
-//! (gcd, square-free decomposition) are covered by certificates instead, so
-//! they return data a checker can multiply back, such as gcd cofactors.
+//! (gcd, square-free decomposition, factorization) instead return data a
+//! checker can multiply back. A factorization product check does not prove
+//! irreducibility; see [`IrreducibilityEvidence`].
 //! Long computations take a [`Run`](cedar_execution::Run).
 //!
 //! Every type keeps a unique normal form, so derived equality and hashing
