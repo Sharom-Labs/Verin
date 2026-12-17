@@ -17,17 +17,11 @@ impl Registry {
     pub fn fingerprint(&self) -> u128 {
         let mut hasher = ContentHasher::new(tag::REGISTRY);
         hasher.length(self.operations.len());
-        for entry in &self.operations {
-            hasher.text(&entry.name);
+        for (name, entry) in self.operation_names.iter().zip(&self.operations) {
+            hasher.text(name);
             hasher.byte(u8::from(entry.cacheable));
         }
-        let mut functions: Vec<u128> = self
-            .builtins
-            .iter()
-            .flatten()
-            .chain(&self.assigned)
-            .map(|entry| entry.hash)
-            .collect();
+        let mut functions: Vec<u128> = self.functions.entries().map(|entry| entry.hash).collect();
         functions.sort_unstable();
         hasher.length(functions.len());
         for function in functions {
@@ -35,6 +29,7 @@ impl Registry {
         }
         let mut kinds: Vec<(&str, u32)> = self
             .certificate_kinds
+            .items()
             .iter()
             .map(|kind| (kind.name.as_str(), kind.format_version))
             .collect();
@@ -44,30 +39,30 @@ impl Registry {
             hasher.text(name);
             hasher.u32(version);
         }
-        let mut slots: Vec<&str> = self.fact_slots.iter().map(|s| s.name.as_str()).collect();
+        let mut slots: Vec<&str> = self
+            .fact_slots
+            .items()
+            .iter()
+            .map(|s| s.name.as_str())
+            .collect();
         slots.sort_unstable();
         hasher.length(slots.len());
         for slot in slots {
             hasher.text(slot);
         }
-        let mut key_names: Vec<(&str, u32)> = self
-            .property_key_index
-            .iter()
-            .map(|(name, key)| (name.as_str(), key.0))
-            .collect();
+        let mut key_names: Vec<&str> = self.property_keys.iter().collect();
         key_names.sort_unstable();
         let mut properties: Vec<(u128, &str)> = self
             .properties
             .keys()
             .filter_map(|(function, key)| {
-                let function = self.function_entry(*function)?.hash;
-                let name = key_names.iter().find(|(_, k)| *k == key.0)?.0;
-                Some((function, name))
+                let function = self.function_entry(function)?.hash;
+                Some((function, self.property_keys.get(key.0)))
             })
             .collect();
         properties.sort_unstable();
         hasher.length(key_names.len());
-        for (name, _) in &key_names {
+        for name in &key_names {
             hasher.text(name);
         }
         hasher.length(properties.len());

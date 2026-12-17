@@ -172,7 +172,7 @@ impl ContentHasher {
 }
 
 /// MurmurHash3's 64-bit finalizer (a bijection).
-fn mix64(mut k: u64) -> u64 {
+pub(crate) fn mix64(mut k: u64) -> u64 {
     k ^= k >> 33;
     k = k.wrapping_mul(0xff51_afd7_ed55_8ccd);
     k ^= k >> 33;

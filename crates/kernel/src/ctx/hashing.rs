@@ -175,11 +175,11 @@ impl<'w> Ctx<'w> {
         operation: OperationId,
         arguments: &[Value],
     ) -> Result<(), Error> {
-        let entry = self
-            .registry()
+        let registry = self.registry();
+        registry
             .operation_entry(operation)
             .ok_or_else(|| internal("unknown operation"))?;
-        hasher.text(&entry.name);
+        hasher.text(registry.operation_name(operation));
         hasher.length(arguments.len());
         for argument in arguments {
             self.hash_value(hasher, argument)?;

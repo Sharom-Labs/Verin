@@ -1,0 +1,131 @@
+//! The registry's lookup tables: an open-addressing index from 64-bit hashes
+//! to dense positions, and the hashes it is keyed by.
+//!
+//! The index stores only a hash and a position per entry; the entries
+//! themselves (names, descriptors) stay in the tables that own them, and a
+//! lookup confirms a hash match by comparing the entry itself, so two keys
+//! with the same hash are both kept and found. Hashes are deterministic (no
+//! per-process seed): the keys are Cedar's own names, never untrusted input.
+
+use crate::hash::mix64;
+
+/// Never a position: marks a free slot.
+const EMPTY: u32 = u32::MAX;
+
+/// The smallest table allocated, in slots.
+const MINIMUM_SLOTS: usize = 16;
+
+/// Eight bytes: the high half of the entry's hash (its tag) and its
+/// position. The tag chooses where probing starts, so growing needs nothing
+/// else, and comparing tags rules out nearly every non-matching entry
+/// without touching it.
+#[derive(Clone, Copy)]
+struct Slot {
+    tag: u32,
+    position: u32,
+}
+
+const FREE: Slot = Slot {
+    tag: 0,
+    position: EMPTY,
+};
+
+fn tag(hash: u64) -> u32 {
+    (hash >> 32) as u32
+}
+
+/// At most half full, so every probe sequence reaches a free slot.
+#[derive(Default)]
+pub(crate) struct HashIndex {
+    slots: Vec<Slot>,
+    len: usize,
+}
+
+impl HashIndex {
+    /// An index that holds `entries` without growing.
+    pub(crate) fn with_capacity(entries: usize) -> HashIndex {
+        HashIndex {
+            slots: vec![FREE; slot_count(entries)],
+            len: 0,
+        }
+    }
+
+    /// The position of the entry with this hash for which `matches` holds.
+    pub(crate) fn find(&self, hash: u64, matches: impl Fn(u32) -> bool) -> Option<u32> {
+        let mask = self.slots.len().wrapping_sub(1);
+        let tag = tag(hash);
+        let mut probe = tag as usize;
+        let mut found = None;
+        let mut searching = !self.slots.is_empty();
+        while searching {
+            let slot = self.slots[probe & mask];
+            if slot.position == EMPTY {
+                searching = false;
+            } else if slot.tag == tag && matches(slot.position) {
+                found = Some(slot.position);
+                searching = false;
+            }
+            probe = probe.wrapping_add(1);
+        }
+        found
+    }
+
+    /// Adds an entry. The caller has checked, with [`find`](Self::find),
+    /// that no entry with the same key is present.
+    pub(crate) fn insert(&mut self, hash: u64, position: u32) {
+        if 2 * (self.len + 1) > self.slots.len() {
+            let mut grown = vec![FREE; slot_count(self.len + 1)];
+            for slot in &self.slots {
+                if slot.position != EMPTY {
+                    place(&mut grown, *slot);
+                }
+            }
+            self.slots = grown;
+        }
+        place(
+            &mut self.slots,
+            Slot {
+                tag: tag(hash),
+                position,
+            },
+        );
+        self.len += 1;
+    }
+}
+
+/// Room for `entries` at most half full: a power of two.
+fn slot_count(entries: usize) -> usize {
+    (2 * entries).next_power_of_two().max(MINIMUM_SLOTS)
+}
+
+/// Puts `slot` in the first free slot of its probe sequence.
+fn place(slots: &mut [Slot], slot: Slot) {
+    let mask = slots.len() - 1;
+    let mut probe = slot.tag as usize;
+    while slots[probe & mask].position != EMPTY {
+        probe = probe.wrapping_add(1);
+    }
+    slots[probe & mask] = slot;
+}
+
+/// The hash of a name: its bytes eight at a time, then mixed.
+pub(crate) fn text_hash(text: &str) -> u64 {
+    const MULTIPLIER: u64 = 0x9e37_79b9_7f4a_7c15;
+    let bytes = text.as_bytes();
+    let mut state = bytes.len() as u64;
+    let (words, rest) = bytes.as_chunks::<8>();
+    for word in words {
+        state = (state ^ u64::from_le_bytes(*word))
+            .wrapping_mul(MULTIPLIER)
+            .rotate_left(23);
+    }
+    let mut last = [0u8; 8];
+    last[..rest.len()].copy_from_slice(rest);
+    state = (state ^ u64::from_le_bytes(last)).wrapping_mul(MULTIPLIER);
+    mix64(state)
+}
+
+/// The hash of a pair of small identifiers.
+pub(crate) fn pair_hash(first: u32, second: u32) -> u64 {
+    mix64((u64::from(first) << 32) | u64::from(second))
+}
