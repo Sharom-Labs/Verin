@@ -1,0 +1,60 @@
+module
+public import Cedar.Rules.Limits
+public import Cedar.Rules.LimitLeading
+public import Cedar.Rules.LimitOscillation
+
+public section
+namespace Cedar.MustFail
+open Cedar.Rules Filter Topology Asymptotics
+
+/-- A discontinuous phase can skip all intermediate values, even on ℝ. -/
+theorem limitSkippingPeriods : ∃ u : ℝ → ℝ, Tendsto u atTop atTop ∧
+    Tendsto (Real.sin ∘ u) atTop (𝓝 0) ∧ Tendsto (Real.cos ∘ u) atTop (𝓝 1) := by
+  let u := fun x : ℝ => ⌊x⌋₊ • (2 * Real.pi)
+  refine ⟨u, ?_, ?_, ?_⟩
+  · simp only [u,nsmul_eq_mul]
+    exact (tendsto_natCast_atTop_atTop.comp tendsto_nat_floor_atTop).atTop_mul_const
+      (by positivity)
+  · refine tendsto_const_nhds.congr (fun x => ?_)
+    simpa [Function.comp_def,u] using (Real.sin_periodic.nsmul ⌊x⌋₊ 0).symm
+  · refine tendsto_const_nhds.congr (fun x => ?_)
+    simp [u]
+
+/-- Agreement along both real rays misses the lower lip of the log cut. -/
+theorem limitLogBelow : ¬ Tendsto Complex.log (𝓝[≠] (-1:ℂ)) (𝓝 (Complex.log (-1))) := by
+  let u := fun t : ℝ => (-1:ℂ) - t * Complex.I
+  have h : Tendsto u (𝓝[>] 0) (𝓝 (-1)) := by
+    have cont : Continuous u := by unfold u; fun_prop
+    simpa [u] using limitContinuousWithin (a := 0) (s := Set.Ioi 0) cont.continuousAt
+  have down : ∀ᶠ t in 𝓝[>] 0, (u t).im < 0 := by
+    filter_upwards [self_mem_nhdsWithin] with t ht
+    simpa [u] using (show 0 < t from ht)
+  have near : Tendsto u (𝓝[>] 0) (𝓝[≠] (-1)) := by
+    refine tendsto_nhdsWithin_iff.mpr ⟨h,?_⟩
+    filter_upwards [down] with t ht
+    exact fun e => by simp [show u t = -1 from e] at ht
+  intro bad
+  have low := ((limitCut h (tendsto_const_nhds (x := (1:ℂ))) (by simp) (by simp)).2.2 down).1
+  have eq := congrArg Complex.im (tendsto_nhds_unique (bad.comp near) low)
+  simp [Complex.log_neg_one] at eq
+  linarith [Real.pi_pos]
+
+/-- Big O of the same order permits the entire reported constant to cancel. -/
+theorem limitBigOInsufficient :
+    (fun _ : ℝ => (0:ℝ) - 1) =O[𝓝[>] 0] (fun _ => (1:ℝ)) ∧
+    ¬ Tendsto (fun _ : ℝ => (0:ℝ)) (𝓝[>] 0) (𝓝 1) := by
+  constructor
+  · simpa using (isBigO_refl (fun _ : ℝ => (1:ℝ)) (𝓝[>] 0)).neg_left
+  · exact fun h => zero_ne_one (tendsto_nhds_unique tendsto_const_nhds h)
+
+/-- Neither a single side nor a meeting of unequal sides is a limit. -/
+theorem limitJump : ¬ ∃ L, Tendsto (fun x : ℝ => if x < 0 then (0:ℝ) else 1) (𝓝[≠] 0) (𝓝 L) := by
+  apply limitDifferentSides _ _ zero_ne_one
+  · refine tendsto_const_nhds.congr' ?_
+    filter_upwards [self_mem_nhdsWithin] with x hx using (ite_eq_left (show x < 0 from hx)).symm
+  · refine tendsto_const_nhds.congr' ?_
+    filter_upwards [self_mem_nhdsWithin] with x hx using (ite_eq_right (not_lt.mpr (le_of_lt hx))).symm
+
+/-- Negating log ω without negating the exponent changes the answer. -/
+theorem gruntzWrongSign : Real.exp 0 ≠ Real.exp (0 - 1 * 1) * Real.exp (-1) ^ (1:ℝ) := by
+  rw [Real.rpow_one, ← Real.exp_add, Real.exp_injective.ne_iff]; norm_num
