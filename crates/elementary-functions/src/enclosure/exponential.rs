@@ -115,8 +115,14 @@ pub(crate) fn point(m: &Dyadic, precision: u64, run: &Run) -> Result<Point> {
             exponent: 0,
         });
     }
+    // Refuse before adding the mantissa length to a near-maximum exponent.
+    if m.exponent() > 62 {
+        return Err(ArithmeticError::NotDetermined);
+    }
     let (size, scale, s) = parameters(m, precision)?;
-    if scale > 1 << 24 || s > scale {
+    // Reserve headroom for exact endpoint alignment, even at the maximum
+    // public precision (100,000 bits plus guards).
+    if scale > 1 << 20 || s > scale {
         return Err(ArithmeticError::NotDetermined);
     }
     let scaled = from_dyadic(m, scale);
@@ -168,10 +174,6 @@ fn finish(sum: Integer, relative: u64, perturbation: u128, k: i64, scale: u64) -
 
 /// Cost and accuracy heuristic. Inclusion does not depend on its choices.
 fn parameters(m: &Dyadic, precision: u64) -> Result<(i64, u64, u64)> {
-    // Refuse before adding the mantissa length to a near-maximum exponent.
-    if m.exponent() > 62 {
-        return Err(ArithmeticError::NotDetermined);
-    }
     let size = top(m);
     if size > 62 {
         return Err(ArithmeticError::NotDetermined);
