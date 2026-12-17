@@ -5,6 +5,34 @@ public import Cedar.Rules.Powers
 public section
 namespace Cedar.Rules
 
+theorem positiveSum (a : ℂ) (rest : List ℂ) (h : ∀ b ∈ a :: rest, 0 < b.re) :
+    0 < (a :: rest).sum.re := by
+  induction rest generalizing a with
+  | nil => simpa using h a (by simp)
+  | cons b bs step =>
+    rw [List.sum_cons, Complex.add_re]
+    exact add_pos (h a (by simp)) (step b (fun d hd => h d (by simp [hd])))
+
+theorem mergeDomain (x : ℂ) (indices : List ℂ) (h : x ≠ 0 ∨ ∀ a ∈ indices, 0 < a.re) :
+    (∀ a ∈ indices, PowerDefined x a) ∧ PowerDefined x indices.sum := by
+  rcases h with hx | hall
+  · exact ⟨fun _ _ => .inl hx, .inl hx⟩
+  refine ⟨fun a ha => positiveDomain _ _ (hall a ha), ?_⟩
+  cases indices with
+  | nil => simp [PowerDefined]
+  | cons a rest => exact positiveDomain _ _ (positiveSum a rest hall)
+
+/-- Unlike the merge of positive indices, this requires a guard unless the
+    output itself enforces it (see `retainedPole`). -/
+theorem negativeMergeDomain (x : ℂ) (indices : List ℂ) (a : ℂ) (ha : a ∈ indices)
+    (hn : a.re < 0) :
+    (∀ b ∈ indices, PowerDefined x b) ↔ x ≠ 0 ∧ PowerDefined x indices.sum := by
+  constructor
+  · intro h
+    have hx := (retainedPole x a hn).mp (h a ha)
+    exact ⟨hx, .inl hx⟩
+  · exact fun h _ _ => .inl h.1
+
 theorem mergeList (x : ℂ) (indices : List ℂ)
     (h : x ≠ 0 ∨ ∀ a ∈ indices, 0 < a.re) :
     (indices.map (fun a => x ^ a)).prod = x ^ indices.sum := by
@@ -20,13 +48,7 @@ theorem mergeList (x : ℂ) (indices : List ℂ)
     cases rest with
     | nil => simp
     | cons b bs =>
-      apply mergePositive _ _ _ ha
-      clear ih hall
-      induction bs generalizing b with
-      | nil => simpa using hr b (by simp)
-      | cons c cs step =>
-        rw [List.sum_cons, Complex.add_re]
-        exact add_pos (hr b (by simp)) (step c (fun d hd => hr d (by simp [hd])))
+      exact mergePositive _ _ _ ha (positiveSum b bs hr)
 
 theorem integerDomain (x : ℂ) (n : ℤ) : PowerDefined x n ↔ x ≠ 0 ∨ 0 ≤ n := by
   simp [PowerDefined, le_iff_eq_or_lt, eq_comm]
@@ -63,6 +85,17 @@ theorem nonnegativeTower (x a b : ℝ) (hx : 0 ≤ x) (_ha : 0 < a)
     ((x : ℂ) ^ (a : ℂ)) ^ (b : ℂ) = (x : ℂ) ^ ((a : ℂ) * b) := by
   rw [Complex.cpow_mul_ofReal_nonneg hx, Complex.ofReal_cpow hx]
 
+/-- The real branch with a negative inner exponent must keep the guard
+    even if the combined exponent becomes positive. -/
+theorem guardedRealTower (x a : ℝ) (b : ℂ) (hx : 0 ≤ x) (_ha : a < 0)
+    (guard : (x : ℂ) ≠ 0) :
+    ((x : ℂ) ^ (a : ℂ)) ^ b = (x : ℂ) ^ ((a : ℂ) * b) :=
+  positiveTower x a b (lt_of_le_of_ne hx (Complex.ofReal_ne_zero.mp guard).symm)
+
+example := guardedRealTower 2 (-1) (-1) (by norm_num) (by norm_num) (by norm_num)
+example := positiveSum 1 [2] (by norm_num)
+example := mergeDomain 0 [1, 2] (Or.inr (by norm_num))
+example := negativeMergeDomain 2 [-1, 1] (-1) (by simp) (by simp)
 example := mergeList 0 [1, 2] (Or.inr (by norm_num))
 example := integerDomain 0 0
 example := distributionDomain [0, 1] 2

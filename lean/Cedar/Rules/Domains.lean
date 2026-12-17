@@ -18,6 +18,17 @@ theorem powerDomain (x a : ℂ) : (powerValue x a).isSome ↔ PowerDefined x a :
   classical
   by_cases h : PowerDefined x a <;> simp [powerValue, h]
 
+theorem powerAt (x a : ℂ) (h : PowerDefined x a) : powerValue x a = some (x ^ a) := by
+  simp [powerValue, h]
+
+theorem zeroExponentValue (x : ℂ) : powerValue x 0 = some 1 := by
+  rw [powerAt _ _ (.inr (.inl rfl)), Complex.cpow_zero]
+
+theorem nonnegativeDomain (x : ℂ) (a : ℝ) (ha : 0 ≤ a) : PowerDefined x a := by
+  rcases ha.eq_or_lt with h | h
+  · simp [PowerDefined, ← h]
+  · exact .inr (.inr h)
+
 theorem positiveDomain (x a : ℂ) (ha : 0 < a.re) : PowerDefined x a := Or.inr (Or.inr ha)
 
 theorem nonpositiveDomain (x a : ℂ) (ha : a.re ≤ 0) (hne : a ≠ 0) :
@@ -41,6 +52,9 @@ theorem eraseTerms (c d : ℚ) (t : Option ℂ) (h : t.isSome) (hc : c + d = 0) 
   cases t <;> simp_all [collectTerms]
 
 example := powerDomain 0 1
+example := powerAt 0 0 (.inr (.inl rfl))
+example := zeroExponentValue 0
+example := nonnegativeDomain 0 0 le_rfl
 example := positiveDomain 0 (1 + Complex.I) (by simp)
 example := nonpositiveDomain 2 (-1) (by simp) (by simp)
 example := rejectZero Complex.I (by simp) Complex.I_ne_zero

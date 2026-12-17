@@ -87,4 +87,22 @@ example := nonnegativePower 0 0 le_rfl (by simp [PowerDefined])
 example := evenPower (-1) (-2) (by decide) (Or.inl (by norm_num))
 example := oddPower (-1) (-3) (by norm_num) (by decide) (Or.inl (by norm_num))
 
+/-- The representation-only row: bits 7, 8, 9 are pattern, pending, hold.
+    Start with zero for the full node or resume a partial fold. -/
+theorem markerUnion (bits : List UInt32) (initial : UInt32) (i : ℕ)
+    (hi : i = 7 ∨ i = 8 ∨ i = 9) :
+    (bits.foldl (fun acc child => acc ||| (child &&& 0x380)) initial).toBitVec.getLsbD i = true ↔
+      initial.toBitVec.getLsbD i = true ∨ ∃ child ∈ bits, child.toBitVec.getLsbD i = true := by
+  have mask : (896#32).getLsbD i = true := by
+    rcases hi with rfl | rfl | rfl <;> decide
+  induction bits generalizing initial with
+  | nil => simp
+  | cons b bs ih =>
+    rw [List.foldl_cons]
+    refine (ih _).trans ?_
+    simp [UInt32.toBitVec_or, UInt32.toBitVec_and, BitVec.getLsbD_or, BitVec.getLsbD_and,
+      mask, or_assoc]
+
+example := markerUnion [0x80, 0x204] 0 9 (by simp)
+
 end Cedar.Rules
