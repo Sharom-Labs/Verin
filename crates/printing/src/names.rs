@@ -214,6 +214,7 @@ pub(crate) fn mark_name(mark: Mark) -> &'static str {
 
 /// `name` split at its first underscore when everything after it has a
 /// subscript form: `x_1` is (`x`, `1`).
+#[inline]
 pub(crate) fn split_subscript(name: &str) -> (&str, Option<&str>) {
     match name.split_once('_') {
         // A Greek name stays spelled out (`x_alpha`), never `xₐₗₚₕₐ`.

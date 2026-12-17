@@ -3,7 +3,7 @@
 
 mod name;
 
-use cedar_kernel::{Ctx, Error, Expr, FunctionId, Integer, NodeView};
+use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, Integer, NodeView};
 
 use crate::numbers::{small, write_integer, write_unsigned};
 use crate::operators::{Operator, Relation, classify, level};
@@ -168,7 +168,7 @@ impl<'w> Printer<'_, 'w> {
                 Ok(())
             }
             (Operator::Tuple, _) => self.arguments(arguments),
-            (Operator::Magnitude, [operand]) => {
+            (Operator::Other, [operand]) if function == BuiltinFunction::Magnitude.id() => {
                 self.out.push_str("\\left|");
                 self.expression(*operand, level::GUARD)?;
                 self.out.push_str("\\right|");
@@ -203,7 +203,13 @@ impl<'w> Printer<'_, 'w> {
                 ("imaginary_part", [_]) => "\\operatorname{Im}",
                 ("sign", [_]) => "\\operatorname{sgn}",
                 ("phase", [_]) => "\\arg",
-                _ => return self.named_call(function, arguments),
+                _ => {
+                    name::write_function(self.ctx, function, self.out)?;
+                    if descriptor.arity == Some(0) && arguments.is_empty() {
+                        return Ok(());
+                    }
+                    return self.arguments(arguments);
+                }
             };
             self.out.push_str(command);
             return self.arguments(arguments);

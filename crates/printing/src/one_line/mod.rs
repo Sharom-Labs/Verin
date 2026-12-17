@@ -2,7 +2,7 @@
 
 mod name;
 
-use cedar_kernel::{Ctx, Error, Expr, FunctionId, NodeView};
+use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, NodeView};
 
 use crate::names::superscript_digit;
 use crate::numbers::{small, write_fraction, write_integer, write_unsigned, write_unsigned_mapped};
@@ -185,12 +185,6 @@ impl<'w> Printer<'_, 'w> {
                 self.out.push_str(" ⇒ ");
                 self.expression(*right, level::IMPLIES)
             }
-            (Operator::Magnitude, [operand]) => {
-                self.out.push('|');
-                self.expression(*operand, level::SUM)?;
-                self.out.push('|');
-                Ok(())
-            }
             (Operator::Tuple, _) => {
                 self.out.push('(');
                 self.list(arguments)?;
@@ -199,6 +193,9 @@ impl<'w> Printer<'_, 'w> {
                 }
                 self.out.push(')');
                 Ok(())
+            }
+            (Operator::Other, [operand]) if function == BuiltinFunction::Magnitude.id() => {
+                self.magnitude(*operand)
             }
             _ => {
                 name::write_function(self.ctx, function, self.out)?;
@@ -213,6 +210,16 @@ impl<'w> Printer<'_, 'w> {
                 Ok(())
             }
         }
+    }
+
+    /// `|x|`. Out of line so `call`, which every node goes through, keeps
+    /// its code as it was.
+    #[inline(never)]
+    fn magnitude(&mut self, operand: Expr) -> Result<(), Error> {
+        self.out.push('|');
+        self.expression(operand, level::SUM)?;
+        self.out.push('|');
+        Ok(())
     }
 
     fn arguments(&mut self, arguments: &[Expr]) -> Result<(), Error> {

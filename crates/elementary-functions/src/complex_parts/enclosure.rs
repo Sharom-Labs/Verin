@@ -9,7 +9,7 @@
 //! negative real axis).
 
 use cedar_arithmetic::{Ball, Dyadic, Integer};
-use cedar_kernel::{Ctx, Error, ErrorKind, Value};
+use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, PropertyValue, Value};
 
 /// A complex box: real and imaginary balls.
 struct Complex {
@@ -152,8 +152,17 @@ pub(crate) fn sign(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     Ok(encode(&real, &imaginary))
 }
 
+/// The imaginary part of `log`'s enclosure, through the hook `log`
+/// registered (the public enclosure contract, not its internals).
 pub(crate) fn phase(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    match crate::enclosure::log(ctx, arguments)? {
+    let hook = ctx
+        .registry()
+        .property_key(crate::ENCLOSURE)
+        .and_then(|key| ctx.property(BuiltinFunction::Log.id(), key));
+    let Some(PropertyValue::Native(log)) = hook else {
+        return Err(invalid("log has no enclosure"));
+    };
+    match log(ctx, arguments)? {
         Value::List(parts) if parts.len() == 8 => Ok(encode(&ball(&parts[4..])?, &zero())),
         _ => Err(invalid("log returned something other than a box")),
     }

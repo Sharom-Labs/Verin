@@ -23,6 +23,7 @@ pub(super) fn write_symbol(ctx: &Ctx<'_>, id: SymbolId, out: &mut String) -> Res
     Ok(())
 }
 
+#[inline(never)]
 pub(super) fn write_function(ctx: &Ctx<'_>, id: FunctionId, out: &mut String) -> Result<(), Error> {
     let descriptor = ctx.registry().function_descriptor(id).ok_or_else(|| {
         Error::new(
@@ -38,10 +39,29 @@ pub(super) fn write_function(ctx: &Ctx<'_>, id: FunctionId, out: &mut String) ->
     }
     if descriptor.decorations.is_empty() {
         write_function_name(&descriptor.name, out);
-        return Ok(());
+    } else {
+        write_name(&descriptor.name, &descriptor.decorations, out);
     }
-    write_name(&descriptor.name, &descriptor.decorations, out);
     Ok(())
+}
+
+/// An undecorated function's name: as a symbol's, except that a name of
+/// words joined by an underscore (`real_part`) prints as written; `f_1`
+/// still prints `f₁`. Out of line, so symbols' path stays as it was.
+#[inline(never)]
+fn write_function_name(name: &str, out: &mut String) {
+    let (base, sub) = split_subscript(name);
+    match sub {
+        Some(sub) if sub.len() > 1 && sub.bytes().all(|byte| byte.is_ascii_alphabetic()) => {
+            out.push_str(name);
+        }
+        _ => {
+            write_base(base, out);
+            if let Some(sub) = sub {
+                write_mapped(sub, subscript, out);
+            }
+        }
+    }
 }
 
 /// `¹⁴₆C`, `x̂₁`, `α′`.
@@ -61,24 +81,6 @@ pub(super) fn write_name(name: &str, decorations: &Decorations, out: &mut String
     write_marks(decorations, out);
     if let Some(sub) = sub {
         write_mapped(sub, subscript, out);
-    }
-}
-
-/// An undecorated function's name: as [`write_plain`], except that a name
-/// of words joined by an underscore (`real_part`) prints as written; `f_1`
-/// still prints `f₁`.
-fn write_function_name(name: &str, out: &mut String) {
-    let (base, sub) = split_subscript(name);
-    match sub {
-        Some(sub) if sub.len() > 1 && sub.bytes().all(|b| b.is_ascii_alphabetic()) => {
-            out.push_str(name);
-        }
-        _ => {
-            write_base(base, out);
-            if let Some(sub) = sub {
-                write_mapped(sub, subscript, out);
-            }
-        }
     }
 }
 
