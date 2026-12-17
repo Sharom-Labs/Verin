@@ -261,8 +261,11 @@ name = "cedar-storage"
 version = "0.0.0"
 dependencies = [
  "cedar-checking",
+ "cedar-core-functions",
  "cedar-execution",
  "cedar-kernel",
+ "cedar-sets",
+ "cedar-test-support",
 ]
 
 [[package]]

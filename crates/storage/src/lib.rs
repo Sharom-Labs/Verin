@@ -38,7 +38,7 @@ pub use entry::{ENTRY_TAG, ENTRY_VERSION};
 pub use identity::{BuildIdentity, ENGINE_VERSION, SOURCE_STAMP};
 pub use process::{attach_process_cache, process_cache};
 pub use save::{
-    DEFAULT_SAVE_CACHE_LIMIT, Saved, SavedItem, SavedWork, SaveOptions, WORK_TAG, WORK_VERSION,
+    DEFAULT_SAVE_CACHE_LIMIT, SaveOptions, Saved, SavedItem, SavedWork, WORK_TAG, WORK_VERSION,
     load, save,
 };
 pub use status::{CacheStatistics, CacheStatus};

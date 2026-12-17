@@ -25,7 +25,7 @@ mod layout;
 mod sweep;
 
 use std::fs;
-use std::io::ErrorKind;
+use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -40,9 +40,11 @@ pub(crate) struct DiskStore {
     clock: WallClock,
     /// Bytes this process wrote since its last sweep.
     written: AtomicU64,
-    /// Makes temporary names unique within the process.
-    counter: AtomicU64,
 }
+
+/// Makes temporary names unique within the process (with the process
+/// identifier, across processes), even for two stores on one folder.
+static TEMPORARY_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 impl DiskStore {
     /// Opens (creating if needed) the store under `folder`, after checking
@@ -56,9 +58,9 @@ impl DiskStore {
             size_limit,
             clock,
             written: AtomicU64::new(0),
-            counter: AtomicU64::new(0),
         };
-        let probe = layout::temporary_path(&store.root, 0, u64::MAX);
+        let counter = TEMPORARY_COUNTER.fetch_add(1, Ordering::Relaxed);
+        let probe = layout::temporary_path(&store.root, 0, counter);
         fs::create_dir_all(layout::shard(&store.root, 0))
             .and_then(|()| fs::write(&probe, b"probe"))
             .and_then(|()| fs::remove_file(&probe))
@@ -89,13 +91,14 @@ impl DiskStore {
             ));
         }
         let shard = layout::shard(&self.root, key);
-        let counter = self.counter.fetch_add(1, Ordering::Relaxed);
+        let counter = TEMPORARY_COUNTER.fetch_add(1, Ordering::Relaxed);
         let temporary = layout::temporary_path(&self.root, key, counter);
-        let result = fs::write(&temporary, bytes)
+        let result = self
+            .write_new(&temporary, bytes)
             .or_else(|error| match error.kind() {
                 // A sweep or a person removed the shard: recreate it once.
                 ErrorKind::NotFound => {
-                    fs::create_dir_all(&shard).and_then(|()| fs::write(&temporary, bytes))
+                    fs::create_dir_all(&shard).and_then(|()| self.write_new(&temporary, bytes))
                 }
                 _ => Err(error),
             })
@@ -110,6 +113,14 @@ impl DiskStore {
             self.sweep(&|| false);
         }
         Ok(())
+    }
+
+    /// Writes a new file whose modification time (its last use, for
+    /// eviction) comes from the cache's clock.
+    fn write_new(&self, path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+        let mut file = fs::File::create(path)?;
+        file.write_all(bytes)?;
+        file.set_modified(self.clock.now())
     }
 
     /// Marks an entry as just used, for eviction order. Best effort.

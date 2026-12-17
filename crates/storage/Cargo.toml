@@ -10,5 +10,10 @@ cedar-checking.workspace = true
 cedar-execution.workspace = true
 cedar-kernel.workspace = true
 
+[dev-dependencies]
+cedar-core-functions.workspace = true
+cedar-sets.workspace = true
+cedar-test-support.workspace = true
+
 [lints]
 workspace = true

@@ -81,9 +81,7 @@ fn decode(
         // A cancellation while reading stops the call, as it would stop
         // the computation.
         Err(error) if matches!(error.kind, ErrorKind::LimitReached { .. }) => Err(error),
-        Err(error) if matches!(error.kind, ErrorKind::InvalidArgument { .. }) => {
-            Ok(Found::Damaged)
-        }
+        Err(error) if matches!(error.kind, ErrorKind::InvalidArgument { .. }) => Ok(Found::Damaged),
         Err(_) => Ok(Found::Unusable),
     }
 }
@@ -144,7 +142,9 @@ impl ResultCache for WorkspaceCache {
         };
         let elapsed = ctx.run().clock().elapsed().saturating_sub(start);
         if elapsed >= opened.minimum_work {
-            self.store(ctx, &opened, key, identity, operation, arguments, &output, steps);
+            self.store(
+                ctx, &opened, key, identity, operation, arguments, &output, steps,
+            );
         }
         Ok(output)
     }

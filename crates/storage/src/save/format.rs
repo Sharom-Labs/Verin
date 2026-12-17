@@ -57,7 +57,11 @@ fn write_item(writer: &mut ValueWriter<'_, '_>, item: &SavedItem) -> Result<(), 
             writer.value(value)?;
         }
         SavedItem::List(items) | SavedItem::Tuple(items) => {
-            writer.byte(if matches!(item, SavedItem::List(_)) { 1 } else { 2 });
+            writer.byte(if matches!(item, SavedItem::List(_)) {
+                1
+            } else {
+                2
+            });
             writer.unsigned(items.len() as u64);
             for item in items {
                 write_item(writer, item)?;
@@ -103,7 +107,11 @@ pub(crate) fn read<'b>(ctx: &Ctx<'_>, bytes: &'b [u8]) -> Result<Contents<'b>, E
 /// stack.
 const DEPTH_LIMIT: usize = 256;
 
-fn read_item(ctx: &Ctx<'_>, reader: &mut ValueReader<'_>, depth: usize) -> Result<SavedItem, Error> {
+fn read_item(
+    ctx: &Ctx<'_>,
+    reader: &mut ValueReader<'_>,
+    depth: usize,
+) -> Result<SavedItem, Error> {
     if depth > DEPTH_LIMIT {
         return Err(invalid("containers in this save file nest too deeply"));
     }
