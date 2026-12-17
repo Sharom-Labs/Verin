@@ -51,7 +51,7 @@ pub(super) fn check(
         Expected::ComplexInfinity
     };
     if let Expected::Value(Evaluation::Value(value)) = &expected {
-        let empty = std::collections::HashMap::new();
+        let empty = cedar_kernel::IdMap::default();
         let mut evaluator = Evaluator::new(ctx, &empty, None, 0);
         return match evaluator.value(result)? {
             Evaluation::Value(claimed) if claimed == *value => Ok(EvidenceLevel::CedarProved),

@@ -6,6 +6,15 @@ license.workspace = true
 publish = false
 description = "OpenSymbolicRules (OSR) v1: reading rule files, the reference rewriter, and the pinned rule data (docs/design/osr.md)."
 
+# Tests live in tests/ (one binary per crate); no unit-test target.
+[lib]
+test = false
+
+[[bin]]
+name = "osr-rules"
+path = "src/bin/osr-rules.rs"
+test = false
+
 # serde_json is already in the workspace (benchmarks, test runner). Only the
 # OSR file reader uses it; the pinned rule data Cedar ships is read from the
 # compact form without JSON.

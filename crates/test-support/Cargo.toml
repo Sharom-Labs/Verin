@@ -6,6 +6,10 @@ license.workspace = true
 publish = false
 description = "Dev-only: per-test measurement and leak checks, linked by test binaries."
 
+# Tests live in tests/ (one binary per crate); no unit-test target.
+[lib]
+test = false
+
 [dependencies]
 cedar-execution.workspace = true
 cedar-test-counters.workspace = true

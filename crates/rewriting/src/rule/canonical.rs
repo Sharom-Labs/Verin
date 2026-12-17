@@ -11,9 +11,7 @@
 //! past it, rules with very many interchangeable placeholders can differ
 //! by renaming (never in meaning).
 
-use std::collections::HashMap;
-
-use cedar_kernel::{Commutativity, Ctx, Error, Expr, FactBits, NodeView};
+use cedar_kernel::{Commutativity, Ctx, Error, Expr, FactBits, IdMap, NodeView};
 
 use crate::functions::Functions;
 use crate::variable;
@@ -23,7 +21,7 @@ pub(crate) const CANDIDATE_LIMIT: usize = 720;
 pub(crate) struct Numbering<'c, 'w> {
     ctx: &'c Ctx<'w>,
     functions: Functions,
-    erased: HashMap<Expr, Expr>,
+    erased: IdMap<Expr, Expr>,
     slot_zero: Expr,
 }
 
@@ -35,7 +33,7 @@ impl<'c, 'w> Numbering<'c, 'w> {
         Ok(Numbering {
             ctx,
             functions,
-            erased: HashMap::new(),
+            erased: IdMap::default(),
             slot_zero: ctx.slot(0)?,
         })
     }

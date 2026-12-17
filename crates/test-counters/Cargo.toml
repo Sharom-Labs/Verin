@@ -6,6 +6,10 @@ license.workspace = true
 publish = false
 description = "Dev-only: the single audited unsafe exception (counting allocator, hardware counters)."
 
+# Tests live in tests/ (one binary per crate); no unit-test target.
+[lib]
+test = false
+
 [dependencies]
 
 # THE ONE AUDITED EXCEPTION to the workspace's `unsafe_code = "forbid"`.

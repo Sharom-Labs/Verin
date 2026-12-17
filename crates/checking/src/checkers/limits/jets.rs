@@ -9,7 +9,7 @@
 //! undefined anywhere up to the order (a branch point, an essential
 //! singularity, a cut the path leaves) says nothing.
 
-use std::collections::HashMap;
+use cedar_kernel::IdMap;
 
 use cedar_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, Integer, NodeView};
 
@@ -139,7 +139,7 @@ pub(super) fn check(
     let NodeView::Symbol(variable) = ctx.view(problem.variable)? else {
         return Ok(EvidenceLevel::Unsupported);
     };
-    let empty = HashMap::new();
+    let empty = IdMap::default();
     let Evaluation::Value(point) = Evaluator::new(ctx, &empty, None, 0).value(problem.to)? else {
         return Ok(EvidenceLevel::Unsupported);
     };
@@ -147,7 +147,7 @@ pub(super) fn check(
         return Ok(EvidenceLevel::Unsupported);
     }
     let (top, bottom) = split(ctx, problem.expression)?;
-    let mut at = HashMap::new();
+    let mut at = IdMap::default();
     at.insert(variable, point);
     for precision in PRECISIONS {
         for order in ORDERS {

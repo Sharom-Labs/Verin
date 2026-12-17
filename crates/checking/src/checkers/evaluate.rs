@@ -2,10 +2,10 @@
 //! possible, and as guaranteed complex boxes where not (calls of functions
 //! with an enclosure, irrational powers). Conditions are in `truth`.
 
-use std::collections::HashMap;
-
 use cedar_arithmetic::{Ball, Dyadic, Rational};
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, NodeView, SymbolId, Truth};
+use cedar_kernel::{
+    BuiltinFunction, Ctx, Error, Expr, FunctionId, IdMap, NodeView, SymbolId, Truth,
+};
 
 use super::boxes::ComplexBox;
 use super::compare::boxed;
@@ -40,13 +40,13 @@ impl Evaluation {
 /// one precision, remembering shared subexpressions.
 pub(crate) struct Evaluator<'c, 'w> {
     pub(super) ctx: &'c Ctx<'w>,
-    point: &'c HashMap<SymbolId, Gaussian>,
+    point: &'c IdMap<SymbolId, Gaussian>,
     /// The box precision in bits; `None` evaluates exactly only.
     precision: Option<u64>,
     /// Whether some value needed boxes that were off.
     needed_boxes: bool,
     enclosures: Enclosures<'c, 'w>,
-    memory: HashMap<Expr, Evaluation>,
+    memory: IdMap<Expr, Evaluation>,
     /// The check's seed, from which undefined functions are sampled.
     pub(crate) seed: u128,
 }
@@ -59,7 +59,7 @@ impl<'c, 'w> Evaluator<'c, 'w> {
     /// only for `None`; undefined functions are sampled from `seed`.
     pub(crate) fn new(
         ctx: &'c Ctx<'w>,
-        point: &'c HashMap<SymbolId, Gaussian>,
+        point: &'c IdMap<SymbolId, Gaussian>,
         precision: Option<u64>,
         seed: u128,
     ) -> Self {
@@ -69,13 +69,13 @@ impl<'c, 'w> Evaluator<'c, 'w> {
             precision,
             needed_boxes: false,
             enclosures: Enclosures::new(ctx),
-            memory: HashMap::new(),
+            memory: IdMap::default(),
             seed,
         }
     }
 
     /// The sample point: a value for each symbol.
-    pub(crate) fn point(&self) -> &HashMap<SymbolId, Gaussian> {
+    pub(crate) fn point(&self) -> &IdMap<SymbolId, Gaussian> {
         self.point
     }
 

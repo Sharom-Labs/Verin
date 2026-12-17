@@ -1,11 +1,10 @@
 //! Assumed facts as conditions: a step made inside an `.assume` rebuild
 //! holds only where the facts the rebuild assumed hold.
 
-use std::collections::HashSet;
-
 use cedar_arithmetic::Integer;
 use cedar_kernel::{
-    BuiltinFunction, ConstructionStep, Ctx, Error, Expr, FactBits, Facts, NodeView, StandardDomain,
+    BuiltinFunction, ConstructionStep, Ctx, Error, Expr, FactBits, Facts, IdSet, NodeView,
+    StandardDomain,
 };
 
 /// The step's own conditions followed by its assumed facts, as conditions.
@@ -25,8 +24,8 @@ pub(crate) fn step_conditions(ctx: &Ctx<'_>, step: &ConstructionStep) -> Result<
     Ok(conditions)
 }
 
-fn subterms(ctx: &Ctx<'_>, roots: &[Expr]) -> Result<HashSet<Expr>, Error> {
-    let mut found = HashSet::new();
+fn subterms(ctx: &Ctx<'_>, roots: &[Expr]) -> Result<IdSet<Expr>, Error> {
+    let mut found = IdSet::default();
     let mut pending = roots.to_vec();
     while let Some(e) = pending.pop() {
         if !found.insert(e) {

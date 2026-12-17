@@ -13,10 +13,9 @@
 //! of unknown exponent, an unknown function, `tan`) vetoes the rule: the
 //! call is kept.
 
-use std::collections::HashSet;
-
 use cedar_kernel::{
-    BuiltinFunction, Construction, Ctx, Error, Expr, FactBits, Integer, NodeView, PropertyValue,
+    BuiltinFunction, Construction, Ctx, Error, Expr, FactBits, IdSet, Integer, NodeView,
+    PropertyValue,
 };
 
 use super::{Component, part_of};
@@ -49,7 +48,7 @@ pub(crate) fn require_defined(
 /// The values that must be nonzero for `t` to be defined, or `false` when
 /// some part's definedness cannot be read.
 fn collect(ctx: &Ctx<'_>, t: Expr, out: &mut Vec<Expr>) -> Result<bool, Error> {
-    let mut seen = HashSet::new();
+    let mut seen = IdSet::default();
     let mut pending = vec![t];
     let total = ctx.registry().property_key(crate::TOTAL);
     while let Some(e) = pending.pop() {

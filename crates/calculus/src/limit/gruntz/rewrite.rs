@@ -8,11 +8,10 @@
 //! `ω`. Elements are rewritten innermost first, so an element inside
 //! `h - c·G` is already replaced when its container is built.
 
-use cedar_kernel::{BuiltinFunction, Expr, Integer, NodeView};
+use cedar_kernel::{BuiltinFunction, Expr, IdSet, Integer, NodeView};
 use cedar_rewriting::substitute_exact;
 
 use super::Gruntz;
-use crate::handles::HandleSet;
 use crate::limit::outcome::{Outcome, Stop};
 
 impl Gruntz<'_, '_> {
@@ -62,7 +61,7 @@ impl Gruntz<'_, '_> {
 
     /// Whether `e` still contains an element of Ω.
     fn mentions_any(&self, e: Expr, ordered: &[(usize, Expr)]) -> Result<bool, Stop> {
-        let mut seen = HandleSet::default();
+        let mut seen = IdSet::default();
         let mut stack = vec![e];
         while let Some(node) = stack.pop() {
             if !seen.insert(node) {
@@ -97,7 +96,7 @@ pub(super) fn push_children(
 
 /// How many other elements `element` contains.
 fn contained(gruntz: &Gruntz<'_, '_>, element: Expr, elements: &[Expr]) -> Result<usize, Stop> {
-    let mut seen = HandleSet::default();
+    let mut seen = IdSet::default();
     let mut stack = Vec::new();
     push_children(gruntz.ctx, element, &mut stack)?;
     let mut count = 0;

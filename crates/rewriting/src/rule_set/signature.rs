@@ -7,10 +7,9 @@
 //! subject it matches must contain: heads of calls that cannot be skipped
 //! by defaults, and parts without placeholders.
 
-use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 
-use cedar_kernel::{Ctx, Error, Expr, FunctionId, NodeView};
+use cedar_kernel::{Ctx, Error, Expr, FunctionId, IdMap, NodeView};
 
 pub(crate) use crate::matching::pattern::{mandatory, skippable};
 use crate::matching::{Pattern, Variable};
@@ -55,7 +54,7 @@ pub(crate) fn of_pattern(ctx: &Ctx<'_>, p: &Pattern, variables: &[Variable]) -> 
 /// Signatures of subjects, memoized: each node is summarized once.
 #[derive(Default)]
 pub(crate) struct Signatures {
-    known: HashMap<Expr, u128>,
+    known: IdMap<Expr, u128>,
 }
 
 impl Signatures {

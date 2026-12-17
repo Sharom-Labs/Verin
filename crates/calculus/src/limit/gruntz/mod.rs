@@ -24,11 +24,10 @@ mod mrv;
 mod rewrite;
 mod sign;
 
-use cedar_kernel::{Ctx, Error, Expr, Integer, NodeView, SymbolOptions};
+use cedar_kernel::{Ctx, Error, Expr, IdMap, Integer, NodeView, SymbolOptions};
 
 use super::outcome::{Outcome, Stop, constant_sign};
 use crate::derivative::dependence::Dependence;
-use crate::handles::HandleMap;
 use crate::series::leading::Leading;
 
 /// Nested limit computations deeper than this are undecided.
@@ -54,7 +53,7 @@ pub(crate) struct Gruntz<'c, 'w> {
     /// the expansion it is made for).
     omega: Expr,
     dependence: Dependence,
-    limits: HandleMap<Expr, Outcome>,
+    limits: IdMap<Expr, Outcome>,
     depth: u32,
     spent: u32,
     /// Rule theorems the steps rely on.
@@ -86,7 +85,7 @@ impl<'c, 'w> Gruntz<'c, 'w> {
             y,
             omega,
             dependence: Dependence::new(ctx, vec![y])?,
-            limits: HandleMap::default(),
+            limits: IdMap::default(),
             depth: 0,
             spent: 0,
             cites: Vec::new(),

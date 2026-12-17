@@ -9,10 +9,8 @@
 //! `numerically_checked` (the boxes are guaranteed, but a value inside an
 //! isolating box is shown equal to the root only up to the box's width).
 
-use std::collections::HashMap;
-
 use cedar_arithmetic::{Integer, Rational};
-use cedar_kernel::{Ctx, Error, ErrorKind, EvidenceLevel, Expr, Value};
+use cedar_kernel::{Ctx, Error, ErrorKind, EvidenceLevel, Expr, IdMap, Value};
 use cedar_polynomials::{ComplexBox as RationalBox, IntegerPolynomial};
 
 use super::Checks;
@@ -113,7 +111,7 @@ pub(super) fn located(
     value: Expr,
 ) -> Result<Option<(RationalBox, bool)>, Error> {
     let run = ctx.run();
-    let point = HashMap::new();
+    let point = IdMap::default();
     for precision in PRECISIONS {
         let mut evaluator = Evaluator::new(ctx, &point, Some(precision), 0);
         let area = match evaluator.value(value)? {

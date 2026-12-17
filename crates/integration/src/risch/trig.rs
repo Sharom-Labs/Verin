@@ -1,6 +1,6 @@
 //! Real basis for the Laurent monomial z=exp(iu) or exp(u).
 use super::*;
-use cedar_kernel::FunctionId;
+use cedar_kernel::{FunctionId, IdSet};
 pub(super) fn head(ctx: &Ctx<'_>, f: FunctionId) -> Option<(bool, bool)> {
     if f == B::Sin.id() {
         Some((true, false))
@@ -250,7 +250,7 @@ pub(super) fn integrate(b: &Builder<'_, '_>, e: Expr) -> Result<Option<Expr>, Er
     let ctx = b.ctx;
     let x = b.variable;
     let mut stack = vec![e];
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = IdSet::default();
     let mut waves = vec![];
     let mut tan = None;
     while let Some(v) = stack.pop() {

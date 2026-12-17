@@ -18,11 +18,10 @@
 //! limit. Anything not listed (undefined functions, piecewise values,
 //! guards that mention the variable, infinities) ends the fast path.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, FactBits, Integer, NodeView};
+use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, FactBits, IdMap, Integer, NodeView};
 use cedar_rewriting::substitute_exact;
 
 use crate::derivative::named::{Named, NamedFunctions, one_plus_square};
-use crate::handles::HandleMap;
 
 /// The value at the point and the conditions under which the expression is
 /// continuous there, or `None` when continuity is not shown.
@@ -39,7 +38,7 @@ pub(crate) fn continuous_value(
         a,
         real_variable,
         named: NamedFunctions::default(),
-        seen: HandleMap::default(),
+        seen: IdMap::default(),
         conditions: Vec::new(),
     };
     if !walk.continuous(e)? {
@@ -59,7 +58,7 @@ struct Walk<'c, 'w> {
     a: Expr,
     real_variable: bool,
     named: NamedFunctions,
-    seen: HandleMap<Expr, bool>,
+    seen: IdMap<Expr, bool>,
     conditions: Vec<Expr>,
 }
 

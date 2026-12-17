@@ -20,7 +20,6 @@
 
 mod complete;
 mod free_symbols;
-mod handles;
 mod operation_count;
 mod repeated;
 mod substitution;
