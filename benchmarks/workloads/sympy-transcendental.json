@@ -1,0 +1,905 @@
+{
+ "format": 1,
+ "description": "Elementary indefinite integration by differential towers.",
+ "workloads": [
+  {
+   "id": "sympy-test:integrals/tests/test_manual.py::test_issue_9858",
+   "title": "Three nested exp/trig products and a sum of seven exponential modes",
+   "source": {
+    "kind": "sympy-library",
+    "revision": "sympy 1.14.0",
+    "license": "BSD-3-Clause",
+    "redistributable": true,
+    "pointer": "sympy/integrals/tests/test_manual.py::test_issue_9858"
+   },
+   "program": {
+    "language": "rust",
+    "function": "transcendental::nested"
+   },
+   "translation": "Build the source integrand(s) in setup. Measure only indefinite integration. Reject any held integral; check every derivative exactly against its input outside timing.",
+   "expected": {
+    "text": "4 complete, exact derivative"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-corpus-2026-12-14",
+     "instructions": 44071748650,
+     "seconds": 9.356382833
+    },
+    "symrs": {
+     "run": "symrs-547ea04-slow-corpus-2026-12-14",
+     "instructions": 3373776637,
+     "seconds": 0.315187792
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.integrate:TimeIntegrationRisch01.time_doit[0]",
+   "title": "x^1 exp(x) (auto)",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.integrate:TimeIntegrationRisch01.time_doit[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "transcendental::risch::<1, 1, false>"
+   },
+   "translation": "Build the source integrand(s) in setup. Measure only indefinite integration. Reject any held integral; check every derivative exactly against its input outside timing.",
+   "expected": {
+    "text": "1 complete, exact derivative"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 301710219,
+     "seconds": 0.045522541
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 7311286,
+     "seconds": 0.002633875
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.integrate:TimeIntegrationRisch01.time_doit[1]",
+   "title": "x^10 exp(x) (auto)",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.integrate:TimeIntegrationRisch01.time_doit[1]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "transcendental::risch::<1, 10, false>"
+   },
+   "translation": "Build the source integrand(s) in setup. Measure only indefinite integration. Reject any held integral; check every derivative exactly against its input outside timing.",
+   "expected": {
+    "text": "1 complete, exact derivative"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 367892057,
+     "seconds": 0.062158958
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 10123749,
+     "seconds": 0.002512042
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.integrate:TimeIntegrationRisch01.time_doit[2]",
+   "title": "x^100 exp(x) (auto)",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.integrate:TimeIntegrationRisch01.time_doit[2]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "transcendental::risch::<1, 100, false>"
+   },
+   "translation": "Build the source integrand(s) in setup. Measure only indefinite integration. Reject any held integral; check every derivative exactly against its input outside timing.",
+   "expected": {
+    "text": "1 complete, exact derivative"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 1412964293,
+     "seconds": 0.159981333
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 123782332,
+     "seconds": 0.021325375
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.integrate:TimeIntegrationRisch01.time_doit_risch[0]",
+   "title": "x^1 exp(x) (method=risch)",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.integrate:TimeIntegrationRisch01.time_doit_risch[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "transcendental::risch::<1, 1, true>"
+   },
+   "translation": "Build the source integrand(s) in setup. Measure only indefinite integration. Reject any held integral; check every derivative exactly against its input outside timing.",
+   "expected": {
+    "text": "1 complete, exact derivative"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 301103454,
+     "seconds": 0.035656
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 6097549,
+     "seconds": 0.000903333
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.integrate:TimeIntegrationRisch01.time_doit_risch[1]",
+   "title": "x^10 exp(x) (method=risch)",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.integrate:TimeIntegrationRisch01.time_doit_risch[1]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "transcendental::risch::<1, 10, true>"
+   },
+   "translation": "Build the source integrand(s) in setup. Measure only indefinite integration. Reject any held integral; check every derivative exactly against its input outside timing.",
+   "expected": {
+    "text": "1 complete, exact derivative"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 365826539,
+     "seconds": 0.063804042
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 10023569,
+     "seconds": 0.002641084
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.integrate:TimeIntegrationRisch01.time_doit_risch[2]",
+   "title": "x^100 exp(x) (method=risch)",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.integrate:TimeIntegrationRisch01.time_doit_risch[2]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "transcendental::risch::<1, 100, true>"
+   },
+   "translation": "Build the source integrand(s) in setup. Measure only indefinite integration. Reject any held integral; check every derivative exactly against its input outside timing.",
+   "expected": {
+    "text": "1 complete, exact derivative"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 1425046237,
+     "seconds": 0.214854041
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 124306192,
+     "seconds": 0.019072917
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.integrate:TimeIntegrationRisch02.time_doit[1]",
+   "title": "D log(sum exp(k x), k=0..9) (auto)",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.integrate:TimeIntegrationRisch02.time_doit[1]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "transcendental::risch::<2, 10, false>"
+   },
+   "translation": "Build the source integrand(s) in setup. Measure only indefinite integration. Reject any held integral; check every derivative exactly against its input outside timing.",
+   "expected": {
+    "text": "1 complete, exact derivative"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 396288344,
+     "seconds": 0.112787958
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 22480834,
+     "seconds": 0.006277459
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.integrate:TimeIntegrationRisch02.time_doit[2]",
+   "title": "D log(sum exp(k x), k=0..99) (auto)",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.integrate:TimeIntegrationRisch02.time_doit[2]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "transcendental::risch::<2, 100, false>"
+   },
+   "translation": "Build the source integrand(s) in setup. Measure only indefinite integration. Reject any held integral; check every derivative exactly against its input outside timing.",
+   "expected": {
+    "text": "1 complete, exact derivative"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 19976306373,
+     "seconds": 2.109874375
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 2329597955,
+     "seconds": 0.219327875
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.integrate:TimeIntegrationRisch02.time_doit_risch[1]",
+   "title": "D log(sum exp(k x), k=0..9) (method=risch)",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.integrate:TimeIntegrationRisch02.time_doit_risch[1]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "transcendental::risch::<2, 10, true>"
+   },
+   "translation": "Build the source integrand(s) in setup. Measure only indefinite integration. Reject any held integral; check every derivative exactly against its input outside timing.",
+   "expected": {
+    "text": "1 complete, exact derivative"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 347622176,
+     "seconds": 0.046279042
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 18481730,
+     "seconds": 0.002113166
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.integrate:TimeIntegrationRisch02.time_doit_risch[2]",
+   "title": "D log(sum exp(k x), k=0..99) (method=risch)",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.integrate:TimeIntegrationRisch02.time_doit_risch[2]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "transcendental::risch::<2, 100, true>"
+   },
+   "translation": "Build the source integrand(s) in setup. Measure only indefinite integration. Reject any held integral; check every derivative exactly against its input outside timing.",
+   "expected": {
+    "text": "1 complete, exact derivative"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 17158989365,
+     "seconds": 1.823893625
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 2308693613,
+     "seconds": 0.281252875
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.integrate:TimeIntegrationRisch03.time_doit[1]",
+   "title": "sum log(x)^k, k=0..9 (auto)",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.integrate:TimeIntegrationRisch03.time_doit[1]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "transcendental::risch::<3, 10, false>"
+   },
+   "translation": "Build the source integrand(s) in setup. Measure only indefinite integration. Reject any held integral; check every derivative exactly against its input outside timing.",
+   "expected": {
+    "text": "1 complete, exact derivative"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 616149140,
+     "seconds": 0.10304025
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 35447000,
+     "seconds": 0.007106042
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.integrate:TimeIntegrationRisch03.time_doit[2]",
+   "title": "sum log(x)^k, k=0..99 (auto)",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.integrate:TimeIntegrationRisch03.time_doit[2]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "transcendental::risch::<3, 100, false>"
+   },
+   "translation": "Build the source integrand(s) in setup. Measure only indefinite integration. Reject any held integral; check every derivative exactly against its input outside timing.",
+   "expected": {
+    "text": "1 complete, exact derivative"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 6083776399,
+     "seconds": 1.148485083
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 458651378,
+     "seconds": 0.053928542
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.integrate:TimeIntegrationRisch03.time_doit_risch[1]",
+   "title": "sum log(x)^k, k=0..9 (method=risch)",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.integrate:TimeIntegrationRisch03.time_doit_risch[1]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "transcendental::risch::<3, 10, true>"
+   },
+   "translation": "Build the source integrand(s) in setup. Measure only indefinite integration. Reject any held integral; check every derivative exactly against its input outside timing.",
+   "expected": {
+    "text": "1 complete, exact derivative"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 612304795,
+     "seconds": 0.07988525
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 33508763,
+     "seconds": 0.006572625
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.integrate:TimeIntegrationRisch03.time_doit_risch[2]",
+   "title": "sum log(x)^k, k=0..99 (method=risch)",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.integrate:TimeIntegrationRisch03.time_doit_risch[2]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "transcendental::risch::<3, 100, true>"
+   },
+   "translation": "Build the source integrand(s) in setup. Measure only indefinite integration. Reject any held integral; check every derivative exactly against its input outside timing.",
+   "expected": {
+    "text": "1 complete, exact derivative"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 6061800180,
+     "seconds": 1.156698167
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 453571791,
+     "seconds": 0.080005916
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateCyclicParts.time_manualintegrate[0]",
+   "title": "CyclicParts, parameter 1",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.manualintegrate:TimeManualIntegrateCyclicParts.time_manualintegrate[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "transcendental::cyclic::<1>"
+   },
+   "translation": "Build the source integrand(s) in setup. Measure only indefinite integration. Reject any held integral; check every derivative exactly against its input outside timing.",
+   "expected": {
+    "text": "1 complete, exact derivative"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 1934565447,
+     "seconds": 0.464525042
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 102245931,
+     "seconds": 0.011692209
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateCyclicParts.time_manualintegrate[1]",
+   "title": "CyclicParts, parameter 2",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.manualintegrate:TimeManualIntegrateCyclicParts.time_manualintegrate[1]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "transcendental::cyclic::<2>"
+   },
+   "translation": "Build the source integrand(s) in setup. Measure only indefinite integration. Reject any held integral; check every derivative exactly against its input outside timing.",
+   "expected": {
+    "text": "1 complete, exact derivative"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 2597277409,
+     "seconds": 0.42597075
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 150620270,
+     "seconds": 0.016472666
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateCyclicParts.time_manualintegrate[2]",
+   "title": "CyclicParts, parameter 3",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.manualintegrate:TimeManualIntegrateCyclicParts.time_manualintegrate[2]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "transcendental::cyclic::<3>"
+   },
+   "translation": "Build the source integrand(s) in setup. Measure only indefinite integration. Reject any held integral; check every derivative exactly against its input outside timing.",
+   "expected": {
+    "text": "1 complete, exact derivative"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 3270733188,
+     "seconds": 0.454430916
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 199275996,
+     "seconds": 0.020852625
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateIBPChain.time_manualintegrate[0]",
+   "title": "IBPChain, parameter 8",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.manualintegrate:TimeManualIntegrateIBPChain.time_manualintegrate[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "transcendental::parts::<8>"
+   },
+   "translation": "Build the source integrand(s) in setup. Measure only indefinite integration. Reject any held integral; check every derivative exactly against its input outside timing.",
+   "expected": {
+    "text": "1 complete, exact derivative"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 3430063732,
+     "seconds": 0.736510416
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 231968424,
+     "seconds": 0.025388541
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateIBPChain.time_manualintegrate[1]",
+   "title": "IBPChain, parameter 16",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.manualintegrate:TimeManualIntegrateIBPChain.time_manualintegrate[1]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "transcendental::parts::<16>"
+   },
+   "translation": "Build the source integrand(s) in setup. Measure only indefinite integration. Reject any held integral; check every derivative exactly against its input outside timing.",
+   "expected": {
+    "text": "1 complete, exact derivative"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 6600674549,
+     "seconds": 1.232817417
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 471757747,
+     "seconds": 0.060993875
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateIBPChain.time_manualintegrate[2]",
+   "title": "IBPChain, parameter 24",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.manualintegrate:TimeManualIntegrateIBPChain.time_manualintegrate[2]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "transcendental::parts::<24>"
+   },
+   "translation": "Build the source integrand(s) in setup. Measure only indefinite integration. Reject any held integral; check every derivative exactly against its input outside timing.",
+   "expected": {
+    "text": "1 complete, exact derivative"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 9766151292,
+     "seconds": 1.863273167
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 710170079,
+     "seconds": 0.081029833
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateSubstitutionSearch.time_manualintegrate[0]",
+   "title": "SubstitutionSearch, parameter 0",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.manualintegrate:TimeManualIntegrateSubstitutionSearch.time_manualintegrate[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "transcendental::substitution::<0>"
+   },
+   "translation": "Build the source integrand(s) in setup. Measure only indefinite integration. Reject any held integral; check every derivative exactly against its input outside timing.",
+   "expected": {
+    "text": "1 complete, exact derivative"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 14565064100,
+     "seconds": 3.204097333
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 1366706739,
+     "seconds": 0.184855375
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateSubstitutionSearch.time_manualintegrate[1]",
+   "title": "SubstitutionSearch, parameter 1",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.manualintegrate:TimeManualIntegrateSubstitutionSearch.time_manualintegrate[1]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "transcendental::substitution::<1>"
+   },
+   "translation": "Build the source integrand(s) in setup. Measure only indefinite integration. Reject any held integral; check every derivative exactly against its input outside timing.",
+   "expected": {
+    "text": "1 complete, exact derivative"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 2507551637,
+     "seconds": 0.442894792
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 174939207,
+     "seconds": 0.031977208
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateSubstitutionSearch.time_manualintegrate[2]",
+   "title": "SubstitutionSearch, parameter 2",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.manualintegrate:TimeManualIntegrateSubstitutionSearch.time_manualintegrate[2]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "transcendental::substitution::<2>"
+   },
+   "translation": "Build the source integrand(s) in setup. Measure only indefinite integration. Reject any held integral; check every derivative exactly against its input outside timing.",
+   "expected": {
+    "text": "1 complete, exact derivative"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 10274309367,
+     "seconds": 1.922734833
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 756264013,
+     "seconds": 0.098820208
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateSubstitutionSearch.time_manualintegrate[3]",
+   "title": "SubstitutionSearch, parameter 3",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.manualintegrate:TimeManualIntegrateSubstitutionSearch.time_manualintegrate[3]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "transcendental::substitution::<3>"
+   },
+   "translation": "Build the source integrand(s) in setup. Measure only indefinite integration. Reject any held integral; check every derivative exactly against its input outside timing.",
+   "expected": {
+    "text": "1 complete, exact derivative"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 7563468515,
+     "seconds": 1.358800708
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 506633317,
+     "seconds": 0.06767725
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateTrigPower.time_manualintegrate[0]",
+   "title": "TrigPower, parameter 0",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.manualintegrate:TimeManualIntegrateTrigPower.time_manualintegrate[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "transcendental::powers::<0>"
+   },
+   "translation": "Build the source integrand(s) in setup. Measure only indefinite integration. Reject any held integral; check every derivative exactly against its input outside timing.",
+   "expected": {
+    "text": "1 complete, exact derivative"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 2186537490,
+     "seconds": 0.356347167
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 199000893,
+     "seconds": 0.026068542
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateTrigPower.time_manualintegrate[1]",
+   "title": "TrigPower, parameter 1",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.manualintegrate:TimeManualIntegrateTrigPower.time_manualintegrate[1]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "transcendental::powers::<1>"
+   },
+   "translation": "Build the source integrand(s) in setup. Measure only indefinite integration. Reject any held integral; check every derivative exactly against its input outside timing.",
+   "expected": {
+    "text": "1 complete, exact derivative"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 2148932707,
+     "seconds": 0.357198708
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 206336744,
+     "seconds": 0.028871958
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateTrigPower.time_manualintegrate[2]",
+   "title": "TrigPower, parameter 2",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.manualintegrate:TimeManualIntegrateTrigPower.time_manualintegrate[2]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "transcendental::powers::<2>"
+   },
+   "translation": "Build the source integrand(s) in setup. Measure only indefinite integration. Reject any held integral; check every derivative exactly against its input outside timing.",
+   "expected": {
+    "text": "1 complete, exact derivative"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 2451088475,
+     "seconds": 0.446563542
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 231933890,
+     "seconds": 0.050659292
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateTrigPower.time_manualintegrate[3]",
+   "title": "TrigPower, parameter 3",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.manualintegrate:TimeManualIntegrateTrigPower.time_manualintegrate[3]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "transcendental::powers::<3>"
+   },
+   "translation": "Build the source integrand(s) in setup. Measure only indefinite integration. Reject any held integral; check every derivative exactly against its input outside timing.",
+   "expected": {
+    "text": "1 complete, exact derivative"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 1817620350,
+     "seconds": 0.283110291
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 161521402,
+     "seconds": 0.015067458
+    }
+   }
+  }
+ ]
+}
