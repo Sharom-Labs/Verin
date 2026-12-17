@@ -149,10 +149,15 @@ fn symbol_free_claims_decided_by_boxes_are_only_numerically_checked() {
 #[ignore = "slow: 1 to 2 ms of box evaluation in test builds"]
 fn irrational_powers_are_principal_boxes() {
     with_ctx(|ctx| {
-        // 2^(1/2) · 3^(1/2) = 6^(1/2) for these positive bases.
+        // Construction already merges 2^(1/2) · 3^(1/2) into 6^(1/2).
         let half = fraction(ctx, 1, 2);
         let root = |n| ctx.power(int(ctx, n), half).unwrap();
         let claim = equal(ctx, ctx.multiply(root(2), root(3))?, root(6));
+        assert_eq!(check_claim(ctx, claim)?, EvidenceLevel::CedarProved);
+        // (1 + 2^(1/2))^2 = 3 + 2·2^(1/2) needs the boxes.
+        let square = ctx.power(ctx.add(int(ctx, 1), root(2))?, int(ctx, 2))?;
+        let expanded = ctx.add(int(ctx, 3), ctx.multiply(int(ctx, 2), root(2))?)?;
+        let claim = equal(ctx, square, expanded);
         assert_eq!(check_claim(ctx, claim)?, EvidenceLevel::NumericallyChecked);
         // exp(log(x)/2) = x^(1/2), the principal branch, wherever x ≠ 0.
         let x = symbol(ctx, "x");
