@@ -1,1 +1,53 @@
-//! One declaration per public operation. Pure data, read only by cedar-generate.
+//! One declaration per public operation: pure data, read only by
+//! `cedar-generate` at build time. No engine crate depends on this crate.
+//!
+//! A declaration states an operation's exact name, the area that owns it,
+//! its parameters (with types, defaults, and documentation), its result
+//! type, whether it has a lazy form, what its result claims, and how that
+//! claim is certified and checked (or why it is not). From these the
+//! generator writes the typed Rust API, the Python layer, and later the C
+//! functions and documentation skeletons.
+//!
+//! ```
+//! use cedar_declarations::*;
+//!
+//! const SIMPLIFY: Operation = Operation {
+//!     name: "simplify",
+//!     area: Area::Simplification,
+//!     style: CallStyle::Method,
+//!     parameters: &[Parameter::required("expression", Type::Expression, "The expression to simplify.")],
+//!     result: Type::Expression,
+//!     lazy: LazyForm::Yes,
+//!     claim: Claim::Kind {
+//!         kind: "equivalence",
+//!         statement: "The result equals `expression` wherever `expression` is defined.",
+//!     },
+//!     certificate: Certification::Kind { kind: "rewrite_chain", checker: "rewrite_chain" },
+//!     documentation: "Returns a simpler expression equal to this one.",
+//! };
+//! assert!(validate(&[&SIMPLIFY]).is_empty());
+//! ```
+
+mod area;
+pub mod areas;
+mod operation;
+mod types;
+mod validate;
+
+pub use area::Area;
+pub use operation::{CallStyle, Certification, Claim, LazyForm, Operation, Parameter};
+pub use types::{DefaultValue, Type};
+pub use validate::{Problem, validate};
+
+/// Every declared operation, area file by area file, in a fixed order.
+pub fn operations() -> Vec<&'static Operation> {
+    [
+        areas::printing::OPERATIONS,
+        areas::parsing::OPERATIONS,
+        areas::conditions::OPERATIONS,
+        areas::simplification::OPERATIONS,
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}

@@ -1,0 +1,89 @@
+/// The crate that implements an operation and registers it at startup.
+///
+/// Only crates that may own public operations appear: the areas, the
+/// libraries and services above the kernel, and the plug-ins. Construction
+/// (`add`, `multiply`, `power`) is not here: the kernel owns it.
+///
+/// Generated files are split by area, so adding an operation rewrites only
+/// its own area's files.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Area {
+    // Libraries and services.
+    Rewriting,
+    Printing,
+    Parsing,
+    Storage,
+    Lean,
+    Checking,
+    // Plug-ins.
+    Units,
+    // Areas.
+    Sets,
+    Numeric,
+    Algebra,
+    ElementaryFunctions,
+    Conditions,
+    LinearAlgebra,
+    Calculus,
+    Simplification,
+    Solving,
+    Integration,
+}
+
+impl Area {
+    /// Every area, in a fixed order (the order generated lists use).
+    pub const ALL: &'static [Area] = &[
+        Area::Rewriting,
+        Area::Printing,
+        Area::Parsing,
+        Area::Storage,
+        Area::Lean,
+        Area::Checking,
+        Area::Units,
+        Area::Sets,
+        Area::Numeric,
+        Area::Algebra,
+        Area::ElementaryFunctions,
+        Area::Conditions,
+        Area::LinearAlgebra,
+        Area::Calculus,
+        Area::Simplification,
+        Area::Solving,
+        Area::Integration,
+    ];
+
+    /// The crate name without the `cedar-` prefix, as in the workspace:
+    /// `elementary-functions`.
+    pub fn crate_suffix(self) -> &'static str {
+        match self {
+            Area::Rewriting => "rewriting",
+            Area::Printing => "printing",
+            Area::Parsing => "parsing",
+            Area::Storage => "storage",
+            Area::Lean => "lean",
+            Area::Checking => "checking",
+            Area::Units => "units",
+            Area::Sets => "sets",
+            Area::Numeric => "numeric",
+            Area::Algebra => "algebra",
+            Area::ElementaryFunctions => "elementary-functions",
+            Area::Conditions => "conditions",
+            Area::LinearAlgebra => "linear-algebra",
+            Area::Calculus => "calculus",
+            Area::Simplification => "simplification",
+            Area::Solving => "solving",
+            Area::Integration => "integration",
+        }
+    }
+
+    /// The full crate name: `cedar-elementary-functions`.
+    pub fn crate_name(self) -> String {
+        format!("cedar-{}", self.crate_suffix())
+    }
+
+    /// The area as a snake-case identifier, used for generated file and
+    /// module names: `elementary_functions`.
+    pub fn module_name(self) -> String {
+        self.crate_suffix().replace('-', "_")
+    }
+}

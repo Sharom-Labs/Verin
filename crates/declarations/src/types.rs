@@ -1,0 +1,71 @@
+/// The type of a parameter or result.
+///
+/// A small closed set: each type maps to one kernel `Value` variant, which is
+/// what crosses the dispatch table. Three types refine a variant for the
+/// typed bindings without changing what crosses:
+///
+/// - [`Type::Condition`] is an expression (`Value::Expr`) that is a
+///   condition, so Python hints can say `Condition`;
+/// - [`Type::Choice`] is text (`Value::Text`) restricted to exact names, so
+///   Rust gets an enum and Python a `Literal`;
+/// - [`Type::Optional`] is the inner type or `Value::Nothing`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Type {
+    /// Any expression: `Value::Expr`.
+    Expression,
+    /// An expression that is a condition: `Value::Expr`.
+    Condition,
+    /// `Value::Bool`.
+    Bool,
+    /// True, false, or unknown: `Value::Truth`.
+    Truth,
+    /// An exact integer: `Value::Integer`.
+    Integer,
+    /// `Value::Text`.
+    Text,
+    /// `Value::List`, every element of the given type.
+    List(&'static Type),
+    /// `Value::Certificate`.
+    Certificate,
+    /// No value: `Value::Nothing`. Only as a result.
+    Nothing,
+    /// One of these exact names, sent as `Value::Text`. Names are full
+    /// words in snake case; a misspelling never works.
+    Choice(&'static [&'static str]),
+    /// The inner type, or absent (`Value::Nothing`).
+    Optional(&'static Type),
+}
+
+/// The default of an option parameter.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DefaultValue {
+    Bool(bool),
+    Integer(i64),
+    Text(&'static str),
+    /// One of the parameter's choices.
+    Choice(&'static str),
+    /// Absent: the default of every [`Type::Optional`] parameter that has no
+    /// other natural default.
+    Nothing,
+}
+
+impl Type {
+    /// Whether `default` is a valid default for this type.
+    pub fn accepts(self, default: DefaultValue) -> bool {
+        match (self, default) {
+            (Type::Bool, DefaultValue::Bool(_)) => true,
+            (Type::Integer, DefaultValue::Integer(_)) => true,
+            (Type::Text, DefaultValue::Text(_)) => true,
+            (Type::Choice(choices), DefaultValue::Choice(choice)) => choices.contains(&choice),
+            (Type::Optional(_), DefaultValue::Nothing) => true,
+            (Type::Optional(inner), other) => inner.accepts(other),
+            _ => false,
+        }
+    }
+
+    /// Whether the type is an expression (plain or a condition), which is
+    /// what a lazy form can stand for.
+    pub fn is_expression(self) -> bool {
+        matches!(self, Type::Expression | Type::Condition)
+    }
+}

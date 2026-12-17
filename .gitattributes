@@ -1,0 +1,3 @@
+# Generated files are compared byte for byte by `just generate --check`.
+crates/api/src/generated/** text eol=lf
+crates/python/python/cedar/_operations/** text eol=lf

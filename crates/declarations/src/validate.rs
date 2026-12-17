@@ -1,0 +1,234 @@
+use std::collections::BTreeSet;
+use std::fmt;
+
+use crate::{CallStyle, Certification, Claim, DefaultValue, LazyForm, Operation, Parameter, Type};
+
+/// A rule a declaration breaks.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Problem {
+    /// The operation's name, as declared.
+    pub operation: String,
+    pub message: String,
+}
+
+impl fmt::Display for Problem {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "`{}`: {}", self.operation, self.message)
+    }
+}
+
+/// Words that cannot be identifiers in Rust or Python, plus the names the
+/// generated code itself uses for parameters.
+const RESERVED: &[&str] = &[
+    // Rust keywords (strict and reserved).
+    "abstract", "as", "async", "await", "become", "box", "break", "const", "continue", "crate",
+    "do", "dyn", "else", "enum", "extern", "false", "final", "fn", "for", "gen", "if", "impl",
+    "in", "let", "loop", "macro", "match", "mod", "move", "mut", "override", "priv", "pub", "ref",
+    "return", "self", "static", "struct", "super", "trait", "true", "try", "type", "typeof",
+    "unsafe", "unsized", "use", "virtual", "where", "while", "yield",
+    // Python keywords and soft keywords not already listed.
+    "and", "assert", "class", "def", "del", "elif", "except", "finally", "from", "global", "import",
+    "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "with",
+    // Used by the generated code.
+    "options",
+];
+
+/// Checks every declaration against the format's rules. An empty result
+/// means the declarations are valid.
+pub fn validate(operations: &[&Operation]) -> Vec<Problem> {
+    let mut problems = Vec::new();
+    let mut names = BTreeSet::new();
+    for operation in operations {
+        let mut report = |message: String| {
+            problems.push(Problem {
+                operation: operation.name.to_owned(),
+                message,
+            });
+        };
+        if !names.insert(operation.name) {
+            report("declared twice".to_owned());
+        }
+        check_operation(operation, &mut report);
+    }
+    problems
+}
+
+fn check_operation(operation: &Operation, report: &mut impl FnMut(String)) {
+    if !operation.name.split('.').all(is_snake_case) {
+        report("the name must be snake-case words, optionally with dotted prefixes".to_owned());
+    }
+    if operation
+        .name
+        .split('.')
+        .any(|segment| RESERVED.contains(&segment))
+    {
+        report("the name is a reserved word in Rust or Python".to_owned());
+    }
+    check_line("documentation", operation.documentation, report);
+
+    let mut parameter_names = BTreeSet::new();
+    let mut seen_option = false;
+    for parameter in operation.parameters {
+        if !parameter_names.insert(parameter.name) {
+            report(format!("parameter `{}` is declared twice", parameter.name));
+        }
+        if parameter.default.is_some() {
+            seen_option = true;
+        } else if seen_option {
+            report(format!(
+                "required parameter `{}` comes after an option",
+                parameter.name
+            ));
+        }
+        check_parameter(parameter, report);
+    }
+
+    match operation.style {
+        CallStyle::Method => {
+            let receiver = operation.parameters.first();
+            if !receiver.is_some_and(|first| first.default.is_none() && first.kind.is_expression())
+            {
+                report("a method's first parameter must be a required expression".to_owned());
+            }
+        }
+        CallStyle::Static { on } => {
+            if !on.is_expression() {
+                report("static methods live on `Expression` or `Condition`".to_owned());
+            }
+        }
+        CallStyle::Function => {}
+    }
+
+    check_type(operation.result, true, &mut |message| {
+        report(format!("result: {message}"))
+    });
+    if operation.lazy != LazyForm::No && !operation.result.is_expression() {
+        report("only operations that return an expression have a lazy form".to_owned());
+    }
+
+    match operation.claim {
+        Claim::Kind { kind, statement } => {
+            check_name("claim kind", kind, report);
+            check_line("claim statement", statement, report);
+        }
+        Claim::None { reason } => {
+            check_line("the reason for no claim", reason, report);
+            if !matches!(operation.certificate, Certification::None { .. }) {
+                report("an operation without a claim has nothing to certify".to_owned());
+            }
+        }
+    }
+    match operation.certificate {
+        Certification::Kind { kind, checker } => {
+            check_name("certificate kind", kind, report);
+            check_name("checker", checker, report);
+        }
+        Certification::None { reason } => {
+            check_line("the reason for no certificate", reason, report)
+        }
+    }
+}
+
+fn check_parameter(parameter: &Parameter, report: &mut impl FnMut(String)) {
+    let name = parameter.name;
+    if !is_snake_case(name) {
+        report(format!("parameter `{name}` must be snake-case words"));
+    }
+    if RESERVED.contains(&name) {
+        report(format!(
+            "parameter `{name}` is a reserved word in Rust or Python"
+        ));
+    }
+    check_line(
+        &format!("parameter `{name}`'s documentation"),
+        parameter.documentation,
+        report,
+    );
+    check_type(parameter.kind, false, &mut |message| {
+        report(format!("parameter `{name}`: {message}"))
+    });
+    match parameter.default {
+        Some(default) => {
+            if !parameter.kind.accepts(default) {
+                report(format!(
+                    "parameter `{name}`: the default {default:?} does not fit {:?}",
+                    parameter.kind
+                ));
+            }
+            if let DefaultValue::Text(text) = default
+                && text.contains(['"', '\\', '\n'])
+            {
+                report(format!(
+                    "parameter `{name}`: a default text cannot contain quotes, backslashes, or newlines"
+                ));
+            }
+        }
+        None if parameter.keyword_only => {
+            report(format!(
+                "parameter `{name}` is required, so it cannot be keyword-only"
+            ));
+        }
+        None => {}
+    }
+}
+
+fn check_type(kind: Type, is_result: bool, report: &mut impl FnMut(String)) {
+    match kind {
+        Type::Nothing if !is_result => report("`Nothing` is only a result type".to_owned()),
+        Type::List(inner) => match inner {
+            Type::Nothing | Type::Optional(_) => {
+                report(format!("a list of {inner:?} is not allowed"))
+            }
+            inner => check_type(*inner, is_result, report),
+        },
+        Type::Optional(inner) => match inner {
+            Type::Nothing | Type::Optional(_) => {
+                report(format!("an optional {inner:?} is not allowed"))
+            }
+            inner => check_type(*inner, is_result, report),
+        },
+        Type::Choice(choices) => {
+            if choices.is_empty() {
+                report("a choice needs at least one name".to_owned());
+            }
+            let mut seen = BTreeSet::new();
+            for choice in choices {
+                if !is_snake_case(choice) {
+                    report(format!("choice `{choice}` must be snake-case words"));
+                }
+                if !seen.insert(choice) {
+                    report(format!("choice `{choice}` is listed twice"));
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+fn check_name(what: &str, name: &str, report: &mut impl FnMut(String)) {
+    if !is_snake_case(name) {
+        report(format!("the {what} `{name}` must be snake-case words"));
+    }
+}
+
+/// Documentation and reasons: one non-empty line ending with a period.
+fn check_line(what: &str, text: &str, report: &mut impl FnMut(String)) {
+    if text.trim().is_empty() {
+        report(format!("{what} is empty"));
+    } else if text.contains('\n') {
+        report(format!("{what} must be one line"));
+    } else if !text.ends_with('.') {
+        report(format!("{what} must end with a period"));
+    }
+}
+
+/// Lowercase ASCII words joined by single underscores: `equal_to`, `x2`.
+fn is_snake_case(name: &str) -> bool {
+    !name.is_empty()
+        && name.split('_').all(|word| {
+            word.starts_with(|c: char| c.is_ascii_lowercase())
+                && word
+                    .chars()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+        })
+}
