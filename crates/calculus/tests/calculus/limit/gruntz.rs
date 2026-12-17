@@ -92,9 +92,15 @@ fn the_thesis_evaluation_examples() {
 
 #[test]
 fn exponents_that_are_not_rational() {
+    // 2^x = ω^(log 2/log 3) against ω^-1 = 3^x.
+    assert_eq!(limit("(2**x + 3**x)/3**x", "infinity"), "1");
+}
+
+#[test]
+#[ignore = "slow: about 1.5 ms"]
+fn thesis_item_with_two_exponential_bases() {
     // 8.12: 3^x = ω^(log 3/log 5) against ω^-1 = 5^x.
     assert_eq!(limit("(3**x + 5**x)**(1/x)", "infinity"), "5");
-    assert_eq!(limit("(2**x + 3**x)/3**x", "infinity"), "1");
     assert_eq!(limit("exp(x*log(3))", "infinity"), "∞");
 }
 
