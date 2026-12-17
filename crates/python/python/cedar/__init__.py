@@ -89,6 +89,7 @@ from cedar._storage import (  # noqa: E402
 Workspace.save = _storage._workspace_save  # type: ignore[attr-defined]
 
 from cedar import _matrices  # noqa: E402, F401
+from cedar._piecewise import Piecewise  # noqa: E402
 from cedar import _sets  # noqa: E402
 from cedar._sets import *  # noqa: E402, F403
 
@@ -115,6 +116,7 @@ __all__ = [
     "Integer",
     "Matrix",
     "Number",
+    "Piecewise",
     "Rational",
     "SetExpression",
     "Settings",
