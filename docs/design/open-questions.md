@@ -111,3 +111,13 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   `primality(-7)` is `NotPrime`. Names proposed for number-theory and polynomials are in
   their hand-in (Modulus, IntegerPolynomial, RationalPolynomial, ModularPolynomial,
   Multivariate*Polynomial, Monomial, MonomialOrder, PrattCertificate, U64Factorization, ...).
+- **Names from rewriting (proposed):** `default=` on placeholders; `replace_matching(repeat=,
+  order="outermost"|"innermost", maximum_steps=10000)`; claim kind `equivalence_given_rules`;
+  the declaration spells `where=` as `condition` (reserved word) — Python maps `where=`;
+  Rust `RuleSet`, `RuleEntry`, `Rewrite`, `Order`, `ReplaceOptions`. Question: should rules
+  keep placeholder names for printing (needs a kernel text node)?
+- **Names from elementary functions (proposed):** glyphs `ℯ` (for `E`) and `ⅈ` (for `I`),
+  since plain `e`/`i` are ordinary symbols; `I` is `(-1)**(1/2)` and `exp(1)` is `E`; the
+  function property `"enclosure"`. Questions: should `E**x` and `exp(x)` be one form?
+  Should core drop calls of total functions (`0·sin(x)` → 0, `π·π⁻¹` → 1) via a "total"
+  function property (changes the proved core table)?
