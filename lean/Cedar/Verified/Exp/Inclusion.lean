@@ -85,4 +85,30 @@ theorem inclusion {cache plan suggest run} (env : Environment cache plan suggest
     apply widen_spec (hcentre.mono (by omega) (by omega)) hs.1 (by omega)
     rw [hs.2,hg.2,hsq.2]; have pos := h.rad.pos
     exact (growth pos h.mem (hb rfl)).trans (mul_le_mul_of_nonneg_right hy.2 (by positivity))
+
+/-- A mutex may return a freshly computed or previously stored entry, including
+    one from another run. It must retain the scale and truncate by the scale
+    difference. This interface mentions no real numbers or error estimates. -/
+def Provenance (w : U64) (v : Integer) : Prop :=
+  ∃ (previous : Exec) (s k : U64) (z : Integer), ready (some previous) ∧
+    s.val ≤ limit ∧ s.val = w.val + k.val ∧
+    constants.compute_logarithm_of_two s previous = ok (.Ok z) ∧
+    fixed.shift_right z k = ok v
+
+/-- Inclusion with only a provenance assumption on the cache, not a bound on
+    the supplied integer. Both the computation and truncation are extracted. -/
+theorem cached_inclusion {run} (hr : ready (some run)) {cache : cachedType} {plan suggest}
+    (lookup : ∀ w : U64, w.val ≤ 1048576 → cache w run ⦃ success (Provenance w) ⦄)
+    (tuning : ∀ m p, plan m p ⦃ success (fun _ => True) ⦄)
+    (proposal : ∀ m i a b, suggest m i a b run ⦃ success (fun _ => True) ⦄)
+    {x a} (h : InputBall x a) (p : U64) :
+    exponential.exponential cache plan suggest a p run ⦃ success (Holds (exp x)) ⦄ := by
+  apply inclusion ⟨?_,tuning,proposal⟩ hr h
+  intro w hw
+  apply spec_mono (lookup w hw); intro r t v e
+  obtain ⟨previous,s,k,z,hp,hs,es,computed,shifted⟩ := t v e
+  have l := compute_log_two s hs previous hp
+  rw [computed,spec_ok,success_ok,es] at l
+  have c := cache_hit k l (by omega)
+  rwa [shifted,spec_ok] at c
 end Cedar.Verified.Exp
