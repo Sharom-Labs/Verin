@@ -91,6 +91,46 @@ fn square_roots_of_squares_are_refuted_off_the_nonnegative_reals() {
 }
 
 #[test]
+fn powers_of_minus_one_are_checked_and_the_wrong_period_refuted() {
+    with_ctx(|ctx| {
+        let minus_one = int(ctx, -1);
+        let (result, recording) = cedar_checking::record(ctx, |ctx| -> Result<(), Error> {
+            for (top, bottom) in [(3, 2), (-1, 2), (7, 2), (5, 3), (-1, 3), (4, 3), (13, 6)] {
+                ctx.power(minus_one, fraction(ctx, top, bottom))?;
+            }
+            Ok(())
+        });
+        result?;
+        let mut cited = Vec::new();
+        for step in recording.steps() {
+            let cedar_checking::RecordedStep::Construction(step) = step else {
+                continue;
+            };
+            let level = check_step(ctx, &step)?;
+            assert!(
+                matches!(
+                    level,
+                    EvidenceLevel::NumericallyChecked | EvidenceLevel::CedarProved
+                ),
+                "{level:?}"
+            );
+            cited.extend(step.theorems.iter().map(|t| t.0.to_string()));
+        }
+        for name in [
+            "Cedar.Rules.evenShiftMinusOne",
+            "Cedar.Rules.oddShiftMinusOne",
+        ] {
+            assert!(cited.iter().any(|c| c == name), "{name} not cited");
+        }
+        // Reducing modulo 1 instead of 2: (-1)^(3/2) is -I, not I.
+        let i = ctx.power(minus_one, fraction(ctx, 1, 2))?;
+        let wrong = power_step(vec![minus_one, fraction(ctx, 3, 2)], i, Vec::new());
+        assert!(is_refuted(check_step(ctx, &wrong)));
+        Ok(())
+    });
+}
+
+#[test]
 fn steps_hold_only_where_their_conditions_do() {
     with_ctx(|ctx| {
         let x = symbol(ctx, "x");

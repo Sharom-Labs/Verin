@@ -44,6 +44,25 @@ theorem rationalPower (r : ℚ) (n : ℤ) (_hr : r ≠ 0) :
 theorem evenMinusOne (n : ℤ) (h : Even n) : (-1 : ℂ) ^ n = 1 := h.neg_one_zpow
 theorem oddMinusOne (n : ℤ) (h : Odd n) : (-1 : ℂ) ^ n = -1 := h.neg_one_zpow
 
+/-- An integer part splits off a power of -1: `(-1)^(n + f) = (-1)^n (-1)^f`,
+    by `cpow_add` at the nonzero base -1 (principal branch throughout). -/
+theorem minusOneShift (n : ℤ) (f : ℂ) :
+    (-1 : ℂ) ^ ((n : ℂ) + f) = (-1 : ℂ) ^ n * (-1 : ℂ) ^ f := by
+  rw [Complex.cpow_add _ _ (by norm_num), Complex.cpow_intCast]
+
+theorem evenShiftMinusOne (n : ℤ) (h : Even n) (f : ℂ) :
+    (-1 : ℂ) ^ ((n : ℂ) + f) = (-1 : ℂ) ^ f := by
+  rw [minusOneShift, h.neg_one_zpow, one_mul]
+
+theorem oddShiftMinusOne (n : ℤ) (h : Odd n) (f : ℂ) :
+    (-1 : ℂ) ^ ((n : ℂ) + f) = -(-1 : ℂ) ^ f := by
+  rw [minusOneShift, h.neg_one_zpow, neg_one_mul]
+
+/-- Powers of -1 have period 2 in the exponent. -/
+theorem minusOnePeriod (a : ℂ) : (-1 : ℂ) ^ (a + 2) = (-1 : ℂ) ^ a := by
+  have h := evenShiftMinusOne 2 (by decide) a
+  rwa [add_comm, show ((2 : ℤ) : ℂ) = 2 by norm_num] at h
+
 /-- Positive base and real inner exponent avoid winding, regardless of b. -/
 theorem positiveTower (x a : ℝ) (b : ℂ) (hx : 0 < x) :
     ((x : ℂ) ^ (a : ℂ)) ^ b = (x : ℂ) ^ ((a : ℂ) * b) := by
@@ -76,6 +95,9 @@ example := retainedPole 2 (-1) (by simp)
 example := rationalPower (2/3) (-2) (by norm_num)
 example := evenMinusOne 4 (by decide)
 example := oddMinusOne (-3) (by decide)
+example := evenShiftMinusOne 2 (by decide) (1/3)
+example := oddShiftMinusOne (-1) (by decide) (1/2)
+example := minusOnePeriod (1/2)
 example := positiveTower 2 (-1) Complex.I (by norm_num)
 example := rationalRoot (8/27) (2/3) (-2) 3 (by decide) (by norm_num) (by norm_num)
 example := squareRootSquare 0 (by simp)

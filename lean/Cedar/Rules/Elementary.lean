@@ -57,6 +57,51 @@ theorem imaginaryUnit : (-1 : ℂ) ^ (1/2 : ℂ) = I := by
     Real.sin_pi_div_two]
   simp
 
+/-- A real power of -1 is a point on the unit circle at angle `π x`. -/
+theorem minusOneAngle (x : ℝ) : (-1 : ℂ) ^ (x : ℂ) = exp ((pi * x : ℝ) * I) := by
+  rw [Complex.cpow_def_of_ne_zero (by norm_num), Complex.log_neg_one]
+  push_cast
+  ring_nf
+
+/-- The canonical forms `(-1)^f` and `-(-1)^f` with `0 ≤ f < 1` are unique:
+    distinct exponents give distinct values, and no `(-1)^f` equals a
+    `-(-1)^g`. With `f = 0` this covers the numbers `1` and `-1`. -/
+theorem minusOneCanonical (f g : ℝ) (hf : 0 ≤ f ∧ f < 1) (hg : 0 ≤ g ∧ g < 1) :
+    ((-1 : ℂ) ^ (f : ℂ) = (-1 : ℂ) ^ (g : ℂ) → f = g) ∧
+      (-1 : ℂ) ^ (f : ℂ) ≠ -(-1 : ℂ) ^ (g : ℂ) := by
+  rw [minusOneAngle, minusOneAngle]
+  constructor
+  · intro h
+    obtain ⟨n, hn⟩ := Complex.exp_eq_exp_iff_exists_int.mp h
+    have angle : ((pi * f : ℝ) : ℂ) = ((pi * (g + 2 * n) : ℝ) : ℂ) := by
+      apply mul_right_cancel₀ Complex.I_ne_zero
+      push_cast at hn ⊢
+      linear_combination hn
+    have e : f = g + 2 * n :=
+      mul_left_cancel₀ Real.pi_ne_zero (Complex.ofReal_injective angle)
+    have hn0 : n = 0 := by
+      have h1 : (2 * n : ℝ) < 1 := by linarith
+      have h2 : (-1 : ℝ) < 2 * n := by linarith
+      have : (n : ℝ) < 1 / 2 := by linarith
+      have : (-1 / 2 : ℝ) < n := by linarith
+      have : n < 1 := by exact_mod_cast (show (n : ℝ) < 1 by linarith)
+      have : -1 < n := by exact_mod_cast (show (-1 : ℝ) < n by linarith)
+      omega
+    simp [hn0] at e
+    exact e
+  · intro h
+    rw [← Complex.exp_add_pi_mul_I] at h
+    obtain ⟨n, hn⟩ := Complex.exp_eq_exp_iff_exists_int.mp h
+    have angle : ((pi * f : ℝ) : ℂ) = ((pi * (g + 1 + 2 * n) : ℝ) : ℂ) := by
+      apply mul_right_cancel₀ Complex.I_ne_zero
+      push_cast at hn ⊢
+      linear_combination hn
+    have e : f = g + 1 + 2 * n :=
+      mul_left_cancel₀ Real.pi_ne_zero (Complex.ofReal_injective angle)
+    have : n < 0 := by exact_mod_cast (show (n : ℝ) < 0 by linarith)
+    have : -1 < n := by exact_mod_cast (show (-1 : ℝ) < n by linarith)
+    omega
+
 theorem piPositive : ∃ r : ℝ, (pi : ℂ) = r ∧ 0 < r := ⟨pi, rfl, Real.pi_pos⟩
 
 theorem eulerPositive : ∃ r : ℝ, ((Real.exp 1 : ℝ) : ℂ) = r ∧ 0 < r :=
@@ -251,6 +296,8 @@ example := rejectLogZero
 example := tanDomain 0
 example := tanAt 0 (by simp)
 example := imaginaryUnit
+example := minusOneAngle (1/3)
+example := minusOneCanonical (1/3) (2/3) ⟨by norm_num, by norm_num⟩ ⟨by norm_num, by norm_num⟩
 example := piPositive
 example := eulerPositive
 example := expZero

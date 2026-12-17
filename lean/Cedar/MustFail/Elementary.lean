@@ -74,7 +74,18 @@ theorem sinNotAlwaysReal : ¬ ∀ z : ℂ, (Complex.sin z).im = 0 := by
 theorem logNegativeNotReal : (log (-1)).im ≠ 0 := by
   rw [Complex.log_neg_one]; simp [Real.pi_ne_zero]
 
+/-- Powers of -1 have period 2, not 1: reducing `(-1)^(3/2)` modulo 1
+    would give `I`, but it is `-I`. -/
+theorem minusOnePeriodNotOne : (-1 : ℂ) ^ ((1/2 : ℂ) + 1) ≠ (-1 : ℂ) ^ (1/2 : ℂ) := by
+  have shift := oddShiftMinusOne 1 (by decide) (1/2)
+  rw [Int.cast_one] at shift
+  rw [add_comm, shift, imaginaryUnit]
+  intro h
+  have := congrArg Complex.im h
+  norm_num at this
+
 example := logProduct
+example := minusOnePeriodNotOne
 example := logExpUnrestricted
 example := logSquare
 example := expLogUnguarded

@@ -34,6 +34,14 @@ theorem squareRootProduct :
 
 theorem realIsInsufficient : ((-1 : ℂ) ^ (2 : ℕ)) ^ (1/2 : ℂ) ≠ -1 := by norm_num
 
+/-- Even at the base -1, exponents of a tower do not multiply:
+    `((-1)^2)^(1/2) = 1` but `(-1)^1 = -1`. -/
+theorem minusOneTower : ¬ ∀ a b : ℂ, ((-1 : ℂ) ^ a) ^ b = (-1 : ℂ) ^ (a * b) := by
+  intro h
+  have bad := h 2 (1/2)
+  rw [show (2 : ℂ) * (1/2) = 1 by norm_num, exponentOne, Complex.cpow_two] at bad
+  exact realIsInsufficient bad
+
 theorem notRealCubeRoot : (-8 : ℂ) ^ (1/3 : ℂ) ≠ -2 := by
   have arg : Complex.arg (-8) = pi := by
     simpa using Complex.arg_ofReal_of_neg (x := -8) (by norm_num)
@@ -110,5 +118,6 @@ example := reciprocalNeedsDomain
 example := closedEndpointNotStrict
 example := notEveryNaturalPositive
 example := signedInfinityNotComplex
+example := minusOneTower
 
 end Cedar.MustFail
