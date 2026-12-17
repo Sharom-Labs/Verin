@@ -84,6 +84,58 @@ theorem minusOnePeriodNotOne : (-1 : ℂ) ^ ((1/2 : ℂ) + 1) ≠ (-1 : ℂ) ^ (
   have := congrArg Complex.im h
   norm_num at this
 
+/-- `I * I = -1`, the value behind the sign counterexamples below. -/
+private theorem halfPowersOfMinusOne : (-1 : ℂ) ^ (1/2 : ℂ) * (-1 : ℂ) ^ (1/2 : ℂ) = -1 := by
+  rw [imaginaryUnit, Complex.I_mul_I]
+
+/-- Splitting off the sign does not negate: `(-1)^(1/2) = I`, not `-1`. -/
+theorem negativeBaseNotNegated :
+    ¬ ∀ (y : ℝ), 0 < y → ∀ a : ℂ, (-(y : ℂ)) ^ a = -((y : ℂ) ^ a) := by
+  intro h
+  have bad := h 1 one_pos (1/2)
+  rw [Complex.ofReal_one, baseOne, imaginaryUnit] at bad
+  have := congrArg Complex.im bad
+  norm_num at this
+
+/-- `negativeBase` needs `y ≥ 0`: at `y = -1` the left side is `1^(1/2) = 1`. -/
+theorem negativeBaseNeedsSign :
+    ¬ ∀ (y : ℝ) (a : ℂ), (-(y : ℂ)) ^ a = (y : ℂ) ^ a * (-1 : ℂ) ^ a := by
+  intro h
+  have bad := h (-1) (1/2)
+  rw [Complex.ofReal_neg, Complex.ofReal_one, neg_neg, baseOne,
+    halfPowersOfMinusOne] at bad
+  norm_num at bad
+
+/-- Powers do not distribute over a product of two negative reals. -/
+theorem negativeProductSplit :
+    ¬ ∀ (x y : ℝ), x < 0 → y < 0 → ∀ a : ℂ, ((x : ℂ) * y) ^ a = (x : ℂ) ^ a * (y : ℂ) ^ a := by
+  intro h
+  have bad := h (-1) (-1) (by norm_num) (by norm_num) (1/2)
+  rw [Complex.ofReal_neg, Complex.ofReal_one, neg_mul_neg, one_mul, baseOne,
+    halfPowersOfMinusOne] at bad
+  norm_num at bad
+
+/-- The reduced tower needs `f > -1`: `((-1)^(-1))^(1/2) = I` but
+    `(-1)^(-1/2) = -I`. -/
+theorem minusOneTowerLowerEndpoint :
+    ((-1 : ℂ) ^ (-1 : ℂ)) ^ (1/2 : ℂ) ≠ (-1 : ℂ) ^ ((-1 : ℂ) * (1/2)) := by
+  have shift := oddShiftMinusOne (-1) (by decide) (1/2)
+  rw [show ((-1 : ℤ) : ℂ) + 1/2 = (-1 : ℂ) * (1/2) by norm_num] at shift
+  rw [shift, Complex.cpow_neg_one, inv_neg, inv_one, imaginaryUnit]
+  intro h
+  have := congrArg Complex.im h
+  norm_num at this
+
+/-- `log ((-1)^f) = fπi` needs `f ≤ 1`: the imaginary part of `log` is at
+    most `π`, so it fails at `f = 3/2`. -/
+theorem logMinusOnePowerOutside :
+    Complex.log ((-1 : ℂ) ^ ((3/2 : ℝ) : ℂ)) ≠ (3/2 : ℝ) * pi * I := by
+  intro h
+  have bound := Complex.log_im_le_pi ((-1 : ℂ) ^ ((3/2 : ℝ) : ℂ))
+  rw [h] at bound
+  simp at bound
+  nlinarith [Real.pi_pos]
+
 example := logProduct
 example := minusOnePeriodNotOne
 example := logExpUnrestricted
@@ -93,5 +145,10 @@ example := tanPoleNotZero
 example := expNotAlwaysPositive
 example := sinNotAlwaysReal
 example := logNegativeNotReal
+example := negativeBaseNotNegated
+example := negativeBaseNeedsSign
+example := negativeProductSplit
+example := minusOneTowerLowerEndpoint
+example := logMinusOnePowerOutside
 
 end Cedar.MustFail
