@@ -33,7 +33,8 @@ pub(crate) fn coefficients(
     Ok(Some(result))
 }
 
-/// `(k, c)` for `c · variable^k`.
+/// `(k, c)` for `c · variable^k`, the coefficient possibly a product of
+/// several numbers (as parsed, `-2·#1` may hold `-1 · 2 · #1`).
 fn monomial(ctx: &Ctx<'_>, term: Expr, variable: Expr) -> Result<Option<(usize, Rational)>, Error> {
     if let Some(value) = number(ctx, term)? {
         return Ok(Some((0, value)));
@@ -41,18 +42,30 @@ fn monomial(ctx: &Ctx<'_>, term: Expr, variable: Expr) -> Result<Option<(usize, 
     if let Some(power) = variable_power(ctx, term, variable)? {
         return Ok(Some((power, Rational::ONE)));
     }
-    if let NodeView::Call {
+    let NodeView::Call {
         function,
         arguments,
     } = ctx.view(term)?
-        && function == BuiltinFunction::Multiply.id()
-        && arguments.len() == 2
-        && let Some(value) = number(ctx, arguments[0])?
-        && let Some(power) = variable_power(ctx, arguments[1], variable)?
-    {
-        return Ok(Some((power, value)));
+    else {
+        return Ok(None);
+    };
+    if function != BuiltinFunction::Multiply.id() {
+        return Ok(None);
     }
-    Ok(None)
+    let mut coefficient = Rational::ONE;
+    let mut found = None;
+    for &factor in arguments {
+        if let Some(value) = number(ctx, factor)? {
+            coefficient = coefficient.multiply(&value, ctx.run())?;
+        } else if found.is_none()
+            && let Some(power) = variable_power(ctx, factor, variable)?
+        {
+            found = Some(power);
+        } else {
+            return Ok(None);
+        }
+    }
+    Ok(Some((found.unwrap_or(0), coefficient)))
 }
 
 fn number(ctx: &Ctx<'_>, e: Expr) -> Result<Option<Rational>, Error> {

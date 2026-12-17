@@ -34,6 +34,10 @@ pub(crate) enum Kind {
     Or,
     Not,
     Implies,
+    /// `↦`.
+    MapsTo,
+    /// `#1`, `#2`, ...: a lambda's argument, numbered from 1.
+    Slot(u32),
     /// `√`, `∛`, `∜`: the root index.
     Root(i64),
     Open,
@@ -61,6 +65,7 @@ impl Kind {
         matches!(
             self,
             Kind::Integer(_)
+                | Kind::Slot(_)
                 | Kind::Name { .. }
                 | Kind::Reserved { .. }
                 | Kind::Open

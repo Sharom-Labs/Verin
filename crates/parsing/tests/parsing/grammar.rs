@@ -189,10 +189,30 @@ fn ambiguous_and_unsupported_notation_raises() {
             ("(x", "expected ')'"),
             ("x)", "expected the end of the text"),
             ("x @ y", "the character '@' is not understood"),
+            ("#0 + 1", "a slot is '#' and its number from 1"),
+            ("# + 1", "a slot is '#' and its number from 1"),
+            ("(#1 ↦ #1", "needs its closing ')'"),
         ] {
             let error = parse_error(ctx, text);
             assert!(error.message.contains(advice), "{text}: {}", error.message);
         }
+        Ok(())
+    });
+}
+
+#[test]
+fn lambdas_number_their_slots_from_one() {
+    with_ctx(|ctx| {
+        let lambda = parse(ctx, "(#1, #2 ↦ #2)");
+        let NodeView::Lambda { arity, body } = ctx.view(lambda)? else {
+            panic!("not a lambda");
+        };
+        assert_eq!(arity, 2);
+        assert_eq!(body, ctx.slot(1)?);
+        assert_eq!(parse(ctx, "((#1, #2) ↦ #2)"), lambda);
+        // Slots out of order are a tuple, not a lambda's parameters.
+        let error = parse_error(ctx, "(#2 ↦ #2)");
+        assert!(!error.message.is_empty());
         Ok(())
     });
 }
