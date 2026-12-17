@@ -14,7 +14,8 @@
 //! - Facts: real and its sign for real roots, nonzero always.
 //! - The registry property [`CONSTANT_ENCLOSURE`] gives guaranteed boxes,
 //!   so the checker evaluates expressions containing roots.
-//! - Operations `root_of`, `all_roots`, and `real_roots` (names proposed).
+//! - Operations `root_of`, `all_roots`, `real_roots`, `minimal_polynomial`
+//!   and `to_root` (names proposed).
 
 mod cache;
 mod certificates;

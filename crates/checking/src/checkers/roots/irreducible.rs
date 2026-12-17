@@ -12,8 +12,8 @@ use cedar_polynomials::{IntegerPolynomial as Poly, ModularPolynomial as Mod, Pol
 /// If f=gh over Z and a=lc(f)>0 then a*g/lc(g) is integral. Each
 /// coefficient is at most 2^deg(g) M(f) ≤ 2^deg(g) ||f||₁ in magnitude
 /// (Mahler measure). Use a modulus strictly larger than twice this.
-pub fn modulus(f: &Poly, p: u64, run: &Run) -> Result<Integer, Error> {
-    let mut m = Integer::from_u64(p);
+pub fn modulus(f: &Poly, field: Modulus, run: &Run) -> Result<Integer, Error> {
+    let mut m = Integer::from_u64(field.value());
     let bound = f
         .coefficients()
         .iter()
@@ -119,7 +119,7 @@ pub(super) fn check(ctx: &Ctx<'_>, f: &Poly, p: u64, parts: &[Poly]) -> Result<b
     {
         return Ok(false);
     }
-    let m = modulus(f, p, run)?;
+    let m = modulus(f, field, run)?;
     let a = Poly::constant(f.leading_coefficient());
     let mut product = a.clone();
     for g in parts {

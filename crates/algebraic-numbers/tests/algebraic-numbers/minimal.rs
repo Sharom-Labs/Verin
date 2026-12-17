@@ -59,3 +59,79 @@ fn algebraic_examples() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: randomized degree, substitution and factor checks"]
+fn independent_square_classes() {
+    with_ctx(|ctx| {
+        let x = parse(ctx, "x");
+        let mut seed = 0x743f_u32;
+        let mut draw = |n| {
+            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+            (seed >> 8) % n
+        };
+        let primes = [2, 3, 5, 7, 11, 13];
+        for _ in 0..32 {
+            let i = draw(6u32) as usize;
+            let j = (i + 1 + draw(5) as usize) % 6;
+            let (p, q) = (primes[i], primes[j]);
+            let (a, b, c) = (1 + draw(8), 1 + draw(8), draw(17) as i32 - 8);
+            let e = parse(ctx, &format!("{a}*sqrt({p})-{b}*sqrt({q})+({c})"));
+            let (mp, _) = certified(ctx, e, false)?;
+            // The two independent sign changes give four distinct conjugates.
+            assert_eq!(
+                ctx.degree(mp, &[x], DegreeOptions::default())?,
+                Integer::from_i64(4)
+            );
+            assert_eq!(ctx.factor(mp, FactorOptions::default())?, mp);
+            let at = ctx.substitute(mp, &[(x, e)], SubstituteOptions::default())?;
+            assert_eq!(ctx.expand(at, ExpandOptions::default())?, parse(ctx, "0"));
+            let (r, _) = certified(ctx, e, true)?;
+            // Two distinct roots of the same quartic, opposite sign changes.
+            let negative = ctx.multiply(parse(ctx, "-1"), r)?;
+            let shifted = ctx.add(negative, parse(ctx, &(2 * c).to_string()))?;
+            assert_eq!(certified(ctx, shifted, false)?.0, mp);
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: adversarial algebraic witnesses"]
+fn rejects_wrong_conjugate_and_fake_irreducibility() {
+    with_ctx(|ctx| {
+        let e = parse(ctx, "sqrt(2)");
+        let (_, mut cert) = certified(ctx, e, true)?;
+        cert.payload[2] = parse(ctx, "-sqrt(2)");
+        assert_eq!(check_certificate(ctx, &cert)?, EvidenceLevel::Failed);
+        let (_, mut cert) = certified(ctx, e, false)?;
+        // A genuine annihilator, with a single reducible modular factor.
+        let fake = parse(ctx, "(#1 ↦ #1^4-5*#1^2+6)");
+        cert.payload[2] = parse(ctx, "x^4-5*x^2+6");
+        cert.payload[3] = fake;
+        cert.payload[4] = fake;
+        cert.payload[5] = parse(ctx, "5");
+        cert.payload.truncate(6);
+        cert.payload.push(fake);
+        assert_eq!(check_certificate(ctx, &cert)?, EvidenceLevel::Failed);
+        Ok(())
+    });
+}
+
+#[test]
+fn rational_minimal_polynomial_is_primitive() {
+    with_ctx(|ctx| {
+        let e = parse(ctx, "-3/5");
+        let (mp, _) = certified(ctx, e, false)?;
+        assert_eq!(mp, parse(ctx, "5*x+3"));
+        assert!(
+            ctx.minimal_polynomial(e, e, MinimalPolynomialOptions::default())
+                .is_err()
+        );
+        assert!(
+            ctx.to_root(parse(ctx, "x+1"), ToRootOptions::default())
+                .is_err()
+        );
+        Ok(())
+    });
+}

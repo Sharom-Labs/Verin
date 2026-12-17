@@ -104,7 +104,7 @@ pub(crate) fn witness(ctx: &Ctx<'_>, f: &Poly) -> Result<(u64, Vec<Poly>), Error
     let field = image.modulus();
     let p = field.value();
     let prime = Integer::from_u64(p);
-    let target = modulus(f, p, run)?;
+    let target = modulus(f, field, run)?;
     let mut inverses = vec![];
     let mut lifted = vec![];
     for g in &parts {

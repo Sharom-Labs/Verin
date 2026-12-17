@@ -149,7 +149,10 @@ pub(super) fn located(
 }
 
 pub(super) fn internal(error: cedar_polynomials::PolynomialError) -> Error {
-    Error::new(ErrorKind::Internal, error.to_string())
+    match error {
+        cedar_polynomials::PolynomialError::Interrupted(i) => i.into(),
+        other => Error::new(ErrorKind::Internal, other.to_string()),
+    }
 }
 
 fn widen(
