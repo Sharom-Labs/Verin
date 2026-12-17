@@ -392,10 +392,9 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   its printed forms `f′`/`∂₁f`, derivatives with respect to a call, wrong-arity behaviour.
 - **Eigenvalues deferred (2026-12-17):** beyond the bones; algebraic numbers stop at the number
   core (root values, isolation, comparison, arithmetic).
-- **Integration fallback notice (2026-12-17):** approved that the user must be told when
-  `integrate` falls back from a complete case split to a guarded generic answer. Mechanism to
-  decide (proposal: the guard prints with the result; `describe()` names the missing cases and
-  why).
+- **Partial answers (decided 2026-12-17):** a piecewise value whose unsolved branches are the
+  unevaluated operation, with an "otherwise" branch when the unsolved set can't be described
+  (see integration.md). Still to name: the completeness query (e.g. `.is_complete()`).
   before they are final; see [algebraic numbers](algebraic-numbers.md). To approve (each
   proposed and built on the `algebraic-numbers` branch, 2026-12-17):
   1. *Node:* `root(#1 ↦ p(#1), k)`, a call of the function `root` with the polynomial as an

@@ -20,19 +20,34 @@ differentiated (`e.integrate.lazy(x).derivative(x)` gives `e`, as in
 [evaluation and laziness](evaluation-and-laziness.md)), evaluated numerically, or retried. It
 does not raise.
 
-## Answers that depend on parameters
+## Answers that depend on parameters, and partial answers (approved 2026-12-17)
 
-`integrate` returns a **complete case split** (a piecewise value) when the exceptional
-parameter values are finitely many and each case can be integrated: `∫ xⁿ dx` is `log(x)` for
-`n = -1` and `x^(n+1)/(n+1)` otherwise.
+`integrate` returns a **complete case split**: a piecewise value whose branches cover every
+input. `∫ xⁿ dx` is `log(x)` for `n = -1` and `x^(n+1)/(n+1)` otherwise.
 
-When that isn't possible, it falls back to the **generic answer with a guard** that states the
-missing cases (`x^(n+1)/(n+1)  (n ≠ -1)`), and **the user is told it fell back, and why**.
-Never Mathematica's generic answer without a condition.
+A case Cedar can't solve is a branch whose value is the **unevaluated integral** itself:
 
-How the user is told is still open (proposal: the guard always prints with the result, and the
-result's description says which cases are missing and why; not a warning, per the project's
-errors-not-warnings rule).
+```
+∫ xⁿ dx = ⎧ x^(n+1)/(n+1)    if n ≠ −1
+          ⎩ ∫ xⁿ dx           if n = −1
+```
+
+- Branches are labeled by conditions, never by listed points, so infinite sets are fine
+  (`n ∈ ℤ and n ≤ −1`, `x = kπ for some k ∈ ℤ`, sets defined by a property).
+- When the unsolved set can't be described, the last branch is **otherwise**: branches are
+  tried in order, so the value is always total. The otherwise branch may also cover points
+  that are solvable (information lost), never wrong.
+- The result stays an `Expression`: it composes, differentiates, evaluates numerically, and
+  can be retried. Nothing in it is ever false.
+- The user always knows the answer is partial: the unevaluated branch prints with the result,
+  and a query (name to approve, e.g. `.is_complete()`) answers it in code.
+- No exceptions and no separate result type (both considered and rejected). `solve` and
+  `simplify` follow the same pattern (for `solve`: known solutions plus an unevaluated
+  remaining part under its condition).
+- Never Mathematica's generic answer without a condition.
+
+Piecewise values are part of the bones (they are mentioned by guards in
+[construction and conditions](construction-and-conditions.md) but not yet built).
 
 ## Following the variable's domain (approved 2026-12-17)
 
