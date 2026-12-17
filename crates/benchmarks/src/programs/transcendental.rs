@@ -122,10 +122,16 @@ pub fn issue_10847(session: &Session<'_, '_>) -> Result<String, Error> {
     )
 }
 
+/// SymPy 1.14.0 test_heurisch_issue_26930, indefinite integration.
+pub fn issue_26930(session: &Session<'_, '_>) -> Result<String, Error> {
+    run(session, &["x^(4/3)*log(x)".into()], IntegrateMethod::Auto)
+}
+
 /// Every program, by workload id.
 pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
     vec![
         ("sympy-test:integrals/tests/test_manual.py::test_issue_9858".into(), nested),
+        ("sympy-test:integrals/tests/test_heurisch.py::test_heurisch_issue_26930".into(), issue_26930),
         ("sympy-test:integrals/tests/test_manual.py::test_issue_10847_slow".into(), issue_10847),
         ("sympy-bench:benchmarks.integrate:TimeIntegrationRisch01.time_doit[0]".into(), risch::<1, 1, false>),
         ("sympy-bench:benchmarks.integrate:TimeIntegrationRisch01.time_doit[1]".into(), risch::<1, 10, false>),

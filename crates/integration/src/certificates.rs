@@ -36,8 +36,8 @@ pub(crate) fn record(
         cites.push(RuleTheorem("Cedar.Rules.antiderivativeLogAbs".into()));
     }
     // `method="rubi"`: the Lean theorems of the OSR rules applied
-    // (OpenSymbolicRules/Lean at the pinned commit; `OSR.` names, never
-    // `Cedar.Rules.`), each once, in order of first use.
+    // (`OSR.` for v1, `Cedar.Rules.Rubi.` for extended powers), each
+    // once, in order of first use.
     for citation in citations {
         let theorem = RuleTheorem(citation.theorem.clone().into());
         if !cites.contains(&theorem) {

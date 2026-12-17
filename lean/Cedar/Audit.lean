@@ -14,6 +14,7 @@ import all Cedar.MustFail.Limits
 import all Cedar.MustFail.Piecewise
 import all Cedar.MustFail.Radicals
 import all Cedar.MustFail.RootIsolation
+import all Cedar.MustFail.Rubi
 import all Cedar.MustFail.SeriesIntegral
 import all Cedar.MustFail.SeriesValuation
 import all Cedar.Replay.Basis
@@ -50,6 +51,9 @@ import all Cedar.Rules.Powers
 import all Cedar.Rules.Products
 import all Cedar.Rules.Radicals
 import all Cedar.Rules.RootIsolation
+import all Cedar.Rules.Rubi.Binomial
+import all Cedar.Rules.Rubi.Powers
+import all Cedar.Rules.Rubi.Reductions
 import all Cedar.Rules.SeriesBranches
 import all Cedar.Rules.SeriesRemainders
 import all Cedar.Rules.SeriesValuation

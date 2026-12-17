@@ -3,14 +3,14 @@
 //! restricted to the rules Lean certifies in the variable's domain.
 //!
 //! - **Which rules.** A real variable uses the rules certified over ℝ; a
-//!   complex one those certified over ℂ. Refuted and unproved rules are
-//!   never used (docs/design/osr.md).
+//!   complex one those certified over ℂ. A Cedar proof can cover a
+//!   specialization not proved by OSR; refuted rules are never used.
 //! - **When a rule applies.** Its pattern matches the integrand modulo
 //!   associativity and commutativity and the match rebuilds to the
 //!   integrand exactly; each rule variable bound to a part is free of the
 //!   variable where the rule says so (V1-R-005b), real-valued over ℝ, and
-//!   an integer wherever it sits in an exponent (OSR reads powers only with
-//!   integer exponents, V1-E-005); every condition is proved (V1-R-005).
+//!   an integer in exponents unless a separate Cedar proof covers this
+//!   domain (`fractional`); every condition is checked (V1-R-005).
 //! - **Order.** Rules in profile order; the first that applies wins.
 //!   Sums are integrated term by term and factors free of the variable
 //!   are pulled out first (Cedar's own linearity, checked like any step).
@@ -29,9 +29,11 @@
 
 mod build;
 mod cases;
+mod fractional;
 mod matching;
 mod pattern;
 mod region;
+pub mod survey;
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -59,10 +61,10 @@ pub(crate) const MOST_STEPS_AFTER_ALGORITHMS: u32 = 300;
 const MATCH_BUDGET: u32 = 4_096;
 
 /// A rule ready to match: process-wide, built once.
-struct CompiledRule {
-    rule: &'static Rule,
+struct CompiledRule<'r> {
+    rule: &'r Rule,
     /// The integrand pattern `F` of `int(λx. F)`.
-    integrand: &'static Term,
+    integrand: &'r Term,
     pattern: Pattern,
     bound: String,
     /// The rule's variables other than the bound one.
@@ -70,15 +72,12 @@ struct CompiledRule {
     /// Indices into `names` that must be free of the variable.
     independent: Vec<usize>,
     /// Exponents of powers in the pattern that are not literal integers.
-    exponents: Vec<&'static Term>,
-    theorem: String,
+    exponents: Vec<&'r Term>,
+    theorem: Option<String>,
+    extension: Option<&'static str>,
 }
 
-fn compile(rule: &'static Rule, domain: Domain) -> Option<CompiledRule> {
-    let record = rule.record(domain)?;
-    if !record.certified {
-        return None;
-    }
+fn compile(rule: &Rule, domain: Domain) -> Option<CompiledRule<'_>> {
     let Term::Apply(head, arguments) = &rule.pattern else {
         return None;
     };
@@ -112,7 +111,11 @@ fn compile(rule: &'static Rule, domain: Domain) -> Option<CompiledRule> {
         names,
         independent,
         exponents,
-        theorem: record.theorem.clone()?,
+        theorem: rule
+            .record(domain)
+            .filter(|r| r.certified)
+            .and_then(|r| r.theorem.clone()),
+        extension: fractional::proof(&rule.id, domain),
     })
 }
 
@@ -136,13 +139,19 @@ struct Slot {
     /// integrand, and when every rule variable is free of `x`, every call
     /// on `x` in the integrand must be one of them).
     calls: u32,
-    compiled: OnceLock<Option<CompiledRule>>,
+    compiled: OnceLock<Option<CompiledRule<'static>>>,
 }
 
 impl Slot {
-    fn compiled(&self, domain: Domain) -> Option<&CompiledRule> {
+    fn compiled(&self, domain: Domain) -> Option<&CompiledRule<'static>> {
         self.compiled
-            .get_or_init(|| compile(self.entry.rule(), domain))
+            .get_or_init(|| {
+                let rule = self.entry.rule();
+                if rule.is_refuted(domain) {
+                    return None;
+                }
+                compile(rule, domain)
+            })
             .as_ref()
     }
 }
@@ -159,7 +168,9 @@ fn rules(domain: Domain) -> &'static [Slot] {
     cell.get_or_init(|| {
         cedar_osr::data::integration_entries()
             .iter()
-            .filter(|entry| entry.is_certified(domain))
+            .filter(|entry| {
+                entry.is_certified(domain) || fractional::proof(entry.id, domain).is_some()
+            })
             .map(|entry| {
                 let calls = entry
                     .pattern_symbols
@@ -479,21 +490,17 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         Ok(result)
     }
 
-    fn accept(
+    // Shared by production and the report-only survey. Neither mode skips
+    // reconstruction, independence, the domain of parameters or predicates.
+    fn admissible(
         &self,
         rule: &CompiledRule,
         f: Expr,
-        bindings: &[Option<Expr>],
-        depth: u32,
-    ) -> Result<Option<Expr>, Error> {
+        builder: &TermBuilder<'_, '_, '_>,
+        allow_fractional: bool,
+    ) -> Result<Option<(bool, Vec<Expr>)>, Error> {
         let ctx = self.ctx();
-        let builder = TermBuilder {
-            ctx,
-            variable: self.variable(),
-            bound: &rule.bound,
-            names: &rule.names,
-            bindings,
-        };
+        let bindings = builder.bindings;
         let mut no_residuals = |_: Expr, _: Expr| Ok(None);
         // The match must be an instance: rebuilt, it is the integrand.
         if builder.build(rule.integrand, &mut no_residuals)? != Some(f) {
@@ -519,6 +526,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
                 }
             }
         }
+        let mut fractional = false;
         for exponent in &rule.exponents {
             let Some(value) = builder.build(exponent, &mut no_residuals)? else {
                 return Ok(None);
@@ -529,7 +537,10 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
                 .standard
                 .contains(StandardDomain::INTEGERS)
             {
-                return Ok(None);
+                if !allow_fractional {
+                    return Ok(None);
+                }
+                fractional = true;
             }
         }
         // An undecided `u ≠ 0` on the parameters splits the integral
@@ -548,6 +559,68 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
                 },
             }
         }
+        Ok(Some((fractional, nonzero)))
+    }
+
+    fn accept(
+        &self,
+        rule: &CompiledRule,
+        f: Expr,
+        bindings: &[Option<Expr>],
+        depth: u32,
+    ) -> Result<Option<Expr>, Error> {
+        let ctx = self.ctx();
+        let builder = TermBuilder {
+            ctx,
+            variable: self.variable(),
+            bound: &rule.bound,
+            names: &rule.names,
+            bindings,
+        };
+        let Some((fractional, nonzero)) =
+            self.admissible(rule, f, &builder, rule.extension.is_some())?
+        else {
+            return Ok(None);
+        };
+        let Some(theorem) = (if fractional {
+            rule.extension
+        } else {
+            rule.theorem.as_deref()
+        }) else {
+            return Ok(None);
+        };
+        // With the default scale c=1, r83 simply repeats the problem.
+        // Do not spend the residual search budget on that identity.
+        if fractional
+            && rule.rule.id == "integration.rubi_1_1_3_2_r83_nondegenerate"
+            && rule
+                .names
+                .iter()
+                .position(|s| s == "c")
+                .and_then(|i| bindings[i])
+                == Some(ctx.integer(cedar_kernel::Integer::ONE)?)
+        {
+            return Ok(None);
+        }
+        // Only the p = 1 specialization is proved for complex log.
+        let log_parts = fractional && rule.rule.id == fractional::LOG_PARTS;
+        if log_parts {
+            let p = rule
+                .names
+                .iter()
+                .position(|s| s == "p")
+                .and_then(|i| bindings[i]);
+            if p != Some(ctx.integer(cedar_kernel::Integer::ONE)?) {
+                return Ok(None);
+            }
+        }
+        // Check before recursing: a residual should not be searched on a
+        // region already known to be empty.
+        let Some(conditions) =
+            region::conditions(&builder, self.domain, rule.integrand, fractional, log_parts)?
+        else {
+            return Ok(None);
+        };
         let Term::Bind(_, bound, body) = &rule.rule.replacement else {
             return Ok(None);
         };
@@ -559,9 +632,23 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         let mark = self.citations.borrow().len();
         self.citations.borrow_mut().push(Citation {
             rule: rule.rule.id.clone(),
-            theorem: rule.theorem.clone(),
+            theorem: theorem.into(),
         });
         let mut residuals = |integrand: Expr, at: Expr| -> Result<Option<Expr>, Error> {
+            // At p=1 the second factor of this residual is a power
+            // of exponent zero. The outer slit-plane guard already covers
+            // its logarithm, so use precisely the residual in the lemma.
+            let integrand = if log_parts {
+                let Term::Apply(_, factors) = rule.integrand else {
+                    return Ok(None);
+                };
+                let Some(power) = builder.build(&factors[0], &mut |_, _| Ok(None))? else {
+                    return Ok(None);
+                };
+                power
+            } else {
+                integrand
+            };
             let Some(antiderivative) = self.residual(integrand, depth + 1)? else {
                 return Ok(None);
             };
@@ -573,14 +660,11 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         let built = match replacement.build(body, &mut residuals)? {
             // The theorem speaks where the pattern is defined: the answer
             // carries that region as guards.
-            Some(value) => match region::conditions(&builder, self.domain, rule.integrand)? {
-                Some(conditions) if nonzero.is_empty() => Some(ctx.guarded(value, &conditions)?),
-                Some(conditions) => {
-                    let answer = ctx.guarded(value, &conditions)?;
-                    Some(self.split_nonzero(f, answer, &nonzero, depth)?)
-                }
-                None => None,
-            },
+            Some(value) if nonzero.is_empty() => Some(ctx.guarded(value, &conditions)?),
+            Some(value) => {
+                let answer = ctx.guarded(value, &conditions)?;
+                Some(self.split_nonzero(f, answer, &nonzero, depth)?)
+            }
             None => None,
         };
         if built.is_none() {

@@ -116,7 +116,9 @@ fn a_nonzero_condition_is_solved_for_a_parameter() {
         "1/sqrt(a+b*x+c*x^2)",
     );
     assert!(
-        answer.starts_with("Piecewise((integral(1/√(b·x + a), x), c = 0), (integral("),
+        answer.starts_with(
+            "Piecewise((x/√a, c = 0 ∧ b = 0), ((2·√(b·x + a)/b  (b·x + a > 0)), c = 0), (integral("
+        ),
         "{answer}"
     );
     assert!(answer.contains("a = b²/(4·c)"), "{answer}");
@@ -280,4 +282,127 @@ fn an_answer_is_guarded_to_the_region_its_theorems_speak_for() {
     let (answer, level, _) = certified(REAL, "1/(x*log(x))");
     assert_eq!(answer, "log(|log(x)|)  (x > 0, x ≠ 0, log(x) ≠ 0)");
     assert_ne!(level, EvidenceLevel::Failed);
+}
+
+/// Uses the same three-column input as coverage_on_rubi_problems. Join
+/// on problem id, not row number (timeouts must not shift the sample).
+#[test]
+#[ignore = "local OSR catalogue and coverage corpus"]
+fn survey_on_rubi_problems() {
+    let (Ok(file), Ok(path)) = (
+        std::env::var("CEDAR_RUBI_CATALOGUE"),
+        std::env::var("CEDAR_RUBI_PROBLEMS"),
+    ) else {
+        return;
+    };
+    let data =
+        cedar_osr::format::ruleset::read_ruleset(&std::fs::read_to_string(file).unwrap()).unwrap();
+    let survey = cedar_integration::rubi_survey::Survey::new(&data);
+    for line in std::fs::read_to_string(path).unwrap().lines() {
+        let mut parts = line.split('\t');
+        let id = parts.next().unwrap();
+        let symbols = parts.next().unwrap();
+        let input = parts.next().unwrap();
+        with_plain_ctx(|ctx| {
+            let mut declared = vec![("x", "Reals")];
+            declared.extend(symbols.split_whitespace().map(|s| (s, "Reals")));
+            declare(ctx, &declared);
+            let e = ctx.parse(input, ParseOptions::default())?;
+            let hits = survey.matches(ctx, e, parse(ctx, "x"))?;
+            println!("problem\t{id}\t{}", hits.len());
+            for (name, fractional) in hits {
+                let r = data.rule(name).unwrap();
+                println!(
+                    "hit\t{id}\t{name}\t{fractional}\t{}",
+                    r.is_refuted(cedar_osr::Domain::Real)
+                );
+            }
+            Ok(())
+        });
+    }
+}
+
+#[test]
+#[ignore = "slow: loads the pinned Rubi rules"]
+fn fractional_primitives_differentiate_on_the_cited_domain() {
+    for (symbols, input, guard, proof) in [
+        (REAL, "sqrt(x)", "x > 0", "power_real"),
+        (
+            REAL,
+            "(2+3*x)^(-2/3)",
+            "3·x + 2 > 0",
+            "linearPowerNondeg_real",
+        ),
+        (REAL, "x^(4/3)*log(x)", "x > 0", "powerLogLinearNondeg_real"),
+        (
+            &[][..],
+            "sqrt(x)",
+            "¬(x ∈ NonpositiveReals)",
+            "power_complex",
+        ),
+        (
+            &[][..],
+            "(2+3*x)^(-2/3)",
+            "¬(3·x + 2 ∈ NonpositiveReals)",
+            "linearPowerNondeg_complex",
+        ),
+        (
+            &[][..],
+            "x^(4/3)*log(x)",
+            "¬(x ∈ NonpositiveReals)",
+            "rubi312r5Nondeg_complex",
+        ),
+    ] {
+        let (answer, level, cites) = certified(symbols, input);
+        assert!(answer.contains(guard), "{input}: {answer} {cites:?}");
+        assert_eq!(level, EvidenceLevel::CedarProved, "{answer} {cites:?}");
+        let name = format!("Cedar.Rules.Rubi.{proof}");
+        assert!(
+            cites.contains(&name) && cedar_checking::theorems::is_known_theorem(&name),
+            "{cites:?}"
+        );
+    }
+}
+
+#[test]
+#[ignore = "slow: loads the pinned Rubi rules"]
+fn mixed_powers_keep_each_base_and_parameter_case() {
+    for (input, proof, guards) in [
+        ("x*sqrt(2+x^2)", "rubi1132r3Nondeg_real", &["x ≠ 0"][..]),
+        (
+            "x^2*(1+x^2)^(-5/2)",
+            "rubi1132r6Nondeg_real",
+            &["x ≠ 0"][..],
+        ),
+        (
+            "(1+x)^(-1/2)*(1+2*x)^(-3/2)",
+            "linLinPow_real",
+            &["x + 1 > 0", "2·x + 1 > 0"][..],
+        ),
+        ("x^a", "power_real", &["a = -1", "log(|x|)", "x > 0"][..]),
+    ] {
+        let (answer, level, cites) = certified(REAL, input);
+        assert!(guards.iter().all(|g| answer.contains(g)), "{answer}");
+        assert!(
+            matches!(
+                level,
+                EvidenceLevel::CedarProved | EvidenceLevel::NumericallyChecked
+            ),
+            "{level:?} {answer}"
+        );
+        assert!(
+            cites.contains(&format!("Cedar.Rules.Rubi.{proof}")),
+            "{answer} {cites:?}"
+        );
+    }
+}
+
+#[test]
+#[ignore = "slow: loads the pinned Rubi rules"]
+fn an_integer_recurrence_does_not_certify_a_fractional_match() {
+    // Only p=1 of the complex log recurrence was proved. The p=2
+    // instance cannot borrow that citation even though p itself is integral.
+    let (answer, _, cites) = certified(&[], "x^(4/3)*log(x)^2");
+    assert!(answer.starts_with("integral("), "{answer} {cites:?}");
+    assert!(!cites.iter().any(|c| c.starts_with("Cedar.Rules.Rubi.")));
 }

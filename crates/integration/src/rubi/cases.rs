@@ -12,8 +12,8 @@
 //!   the unevaluated integral.
 //! - **Other conditions** undecided (signs, integrality, `or`): the rule
 //!   does not fire. In the certified rules, sign conditions bound exponents
-//!   (`p > 0`, `m > 1`), which must already be integers for the rule to
-//!   match; splitting a symbolic exponent's sign would not end.
+//!   (`p > 0`, `m > 1`); splitting a symbolic exponent's sign would not
+//!   end, even for rules with a fractional-power proof.
 //!
 //! Branches are tried in order, so each holds wherever its condition does:
 //! a branch's value is the integral of the integrand under that condition,
