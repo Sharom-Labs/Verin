@@ -340,9 +340,7 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   sign adds no guard (the exact condition `b ≠ 0 ∨ Re(w) > 0 ∨ w = 0` is unwieldy) — accept,
   or guard `b ≠ 0` (too strict)? (3) `derivative` of a matrix differentiates entries — keep?
   (4) Derivatives with respect to symbols with `Integers` domains are formal (allowed) —
-  or raise? (5) The design for unapplied functions (`Function("q1")(t)`, `q1′(t)` as an
-  `Apply` head, differentiating with respect to calls) needs approval before the
-  `_wrt_functions` workloads and PyDy items can be translated.
+  or raise? (5) Undefined functions: built 2026-12-17; their proposals are listed below.
 - **Benchmark data by pointer (2026-12-17):** workloads may name a data file of a
   non-redistributable source (`program.data`, a path inside a sympy_benchmarks checkout
   named by `CEDAR_SYMPY_BENCHMARKS`); without the checkout they are skipped with a note.
@@ -371,8 +369,8 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
     exact round trip unless `-(a - b)` distributes in construction.
   - Should `operation_count` follow Cedar's form (today: `x - y` is 2) or the printed operators
     like SymPy?
-  - Python has no way yet to build a call of an undefined function (`q(t)`): `Function("q")(t)`
-    per the printing design?
+  - ~~Python has no way yet to build a call of an undefined function~~: `Function("q")(t)`
+    built 2026-12-17 (below).
 - **Benchmarks still blocked (2026-12-17):** `KalmanFilterMatrixEquationCSE` needs matrix
   symbols and unevaluated matrix expressions (`MatAdd`, `MatMul`, `Inverse`). `lambdify`
   creation and evaluation need numeric code generation: a compiled or interpreted evaluator
@@ -384,3 +382,50 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   box (like SymPy's `CRootOf` and Mathematica's `Root`). The user will review the specifics
   (radical preference by degree, root order and indexing, the name, arithmetic representation)
   before they are final; see `docs/design/algebraic-numbers.md` once written.
+
+- **Undefined functions (built 2026-12-17; proposals for review).** `Function("q1")(t)` per
+  the approved syntax; details proposed, with reasons:
+  - **Representation:** a declared function is the symbol `q1` with domain
+    `Functions(codomain, arity)` (a new set in `cedar-sets`; any arity is `tuple()`). Reason: it
+    reuses the symbol table (identity by name and decorations, `NameConflict`, cache keys,
+    saving) with one kernel hook and no new node kind. Consequence: `Symbol("q1")` and
+    `Function("q1")` clash. Names to approve: the set `Functions(codomain, arity)`, the Python
+    helper `Functions(codomain=Complexes, arity=None)`.
+  - **Keywords** `arity=` (any number of arguments by default) and `codomain=` (default
+    `Complexes`), as `Symbol`'s `domain=`; `decorations=` as on `Symbol`.
+  - **Wrong arity raises** `InvalidArgument` (`'q1' takes 1 argument but was given 2`) when an
+    arity is declared. Alternative: allow it (SymPy allows `f(x)` and `f(x, y)` for one
+    `Function('f')`, which is what `arity=None` gives).
+  - **Totality:** a declared function is total on its arguments (Lean's `f : ℂ → ℂ`), so
+    `q1(t) - q1(t)` is `0` with no guard (new theorem `Cedar.Rules.applicationDomain`). A
+    plain symbol applied as a head (what the parser built for `f(t)` with an unknown `f`
+    before) keeps no facts and does not cancel; should the parser instead raise for an
+    unknown call, as the approved parsing design says ("an unknown call raises")? Today an
+    existing plain symbol called is still applied.
+  - **Derivative head** `derivative_of(f, i)`, `i` counted from 1 (as in `∂₁f`; Mathematica
+    uses `Derivative[1, 0][f]`, a multi-index, which we could adopt instead). Nested partials
+    are kept with inner positions not exceeding outer ones (mixed partials commute: smooth
+    undefined functions). `derivative_of` is a Python free function (the code form
+    `derivative_of(q1, 1)(t)`), justified as mathematical notation for a `Function` value;
+    alternative: a method `q1.derivative_of(1)` or `q1.partial(1)`.
+  - **Facts of derivatives:** `∂ᵢf` has codomain `Reals` if `f`'s values are real, else
+    `Complexes`; sign facts are not inherited.
+  - **Printing:** `q1′(t)`, `q1″(t)`, `q1‴(t)`, `q1⁗(t)`, then repeated `′`; `∂₁f(x, y)` for
+    several arguments, outermost derivative first (`∂₂∂₁f`); LaTeX `q_1'(t)`-style primes up to
+    three then `^{(n)}`, and `\partial_{1} f`. The head alone prints `derivative_of(f, 1)`
+    (not `f′`). Parsing reads `f′(t)` as a derivative only when no symbol `f′` exists (primes
+    are also a name decoration, approved as "a name, not a derivative"): a declared `f′` wins,
+    an ambiguity to confirm. `∂` joins the character table.
+  - **Derivative with respect to a call:** any call of a declared function or of its
+    derivatives may be a variable (SymPy allows `diff(L, q1(t).diff(t))`), meaning "replace
+    by a fresh symbol, differentiate, put back"; other calls of the same function and its
+    derivatives are independent of it.
+  - **Substitution:** `substitute` accepts calls of derivatives as keys and replaces calls
+    whole, so `{q(t): x}` leaves `q′(t)` (SymPy gives `Subs(...)` objects there).
+  - **`free_symbols`** keeps including the head (`q` for `q(t)` and `q′(t)`), as recorded in
+    rewriting; **`operation_count`** counts a derivative head as one call (`q′(t)` is 2).
+  - **Python:** `FunctionCall.function` and `.arguments` are properties (approved names) on
+    `FunctionCall` only; `Function.__call__` builds calls for any function value (`sin` too).
+  - **Checker:** undefined functions sampled as random polynomials (degree 3 for up to two
+    arguments, 2 for three or four, 1 beyond), fixed per check.
+

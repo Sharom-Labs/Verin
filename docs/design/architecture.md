@@ -76,6 +76,15 @@ direction.
 - Lanes work in separate area crates and share one build cache across
   worktrees.
 
+**Kernel change (2026-12-17, undefined functions):** one hook,
+`RegistryBuilder::application_facts` (`ApplicationFactsHook`), called when an
+application node (`f(t)` for a non-named head) is first built, gives it
+facts or rejects its arguments. `cedar-sets` registers it and reads the
+head's declared domain (`Functions(codomain, arity)`); before, applications
+had no facts at all (not even scalar). The hook's presence is part of the
+registry fingerprint. Nothing else in the kernel changed: declared functions
+are symbols.
+
 **As built (2026-12-17):** `storage` depends on `kernel`, `execution`, and
 `checking` (for the shared format header and value encoding); the kernel
 reaches it only through the `ResultCache` hook a host attaches to a workspace.
