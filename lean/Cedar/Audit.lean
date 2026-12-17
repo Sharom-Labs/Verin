@@ -104,6 +104,31 @@ import all Cedar.Verified.Ball.Direction
 import all Cedar.Verified.Ball.Divide
 import all Cedar.Verified.Ball.Division
 import all Cedar.Verified.Ball.Elementary
+import all Cedar.Verified.Exp.Accumulator
+import all Cedar.Verified.Exp.Add
+import all Cedar.Verified.Exp.Band
+import all Cedar.Verified.Exp.Divide
+import all Cedar.Verified.Exp.Evaluate
+import all Cedar.Verified.Exp.Examples
+import all Cedar.Verified.Exp.Fixed
+import all Cedar.Verified.Exp.Hull
+import all Cedar.Verified.Exp.Inclusion
+import all Cedar.Verified.Exp.Length
+import all Cedar.Verified.Exp.LogSeries
+import all Cedar.Verified.Exp.LogTwo
+import all Cedar.Verified.Exp.Narrow
+import all Cedar.Verified.Exp.Output
+import all Cedar.Verified.Exp.Point
+import all Cedar.Verified.Exp.Product
+import all Cedar.Verified.Exp.Radius
+import all Cedar.Verified.Exp.Reduction
+import all Cedar.Verified.Exp.Rows
+import all Cedar.Verified.Exp.Series
+import all Cedar.Verified.Exp.Shift
+import all Cedar.Verified.Exp.Square
+import all Cedar.Verified.Exp.Squaring
+import all Cedar.Verified.Exp.Taylor
+import all Cedar.Verified.Exp.Words
 import all Cedar.Verified.Ball.Endpoint
 import all Cedar.Verified.Ball.ExactRat
 import all Cedar.Verified.Ball.Far
@@ -186,6 +211,7 @@ run_cmd do
   let mut generated : NameSet := {}
   let mut seen : Array Name := #[]
   let mut polynomials : Nat := 0
+  let mut expCount : Nat := 0
   let mut balls : Nat := 0
   let mut theory : Nat := 0
   let mut verified : Nat := 0
@@ -200,7 +226,7 @@ run_cmd do
         seen := seen.push info.name
       if info.isTheorem then
         names := names.push info.name
-        if (`Cedar.Verified).isPrefixOf mod then arithmetic := arithmetic.insert info.name
+        if (`Cedar.Verified).isPrefixOf mod || mod == `Cedar.Extracted.Elementary.Model then arithmetic := arithmetic.insert info.name
         if mod == `Cedar.Extracted.Arithmetic.Model || mod == `Cedar.Extracted.Polynomials.Model then
           generated := generated.insert info.name
   unless seen.size == externals.size do throwError "Stale extraction external list"
@@ -214,11 +240,12 @@ run_cmd do
           (generated.contains declName && externals.contains dependency) do
         throwError "{declName} depends on forbidden axiom {dependency}"
     unless generated.contains declName do logInfo m!"{declName}: {dependencies}"
+    if declName.getPrefix == `Cedar.Verified.Exp then expCount := expCount + 1
     if declName.getPrefix == `Cedar.Verified.Enclosure then balls := balls + 1
     if declName.getPrefix == `Cedar.Theory then theory := theory + 1
     if declName.getPrefix == `Cedar.Verified.Poly then polynomials := polynomials + 1
     if declName.getPrefix == `Cedar.Verified then verified := verified + 1
     if declName.getPrefix == `Cedar.Rules then rules := rules + 1
     if declName.getPrefix == `Cedar.MustFail then counterexamples := counterexamples + 1
-  if balls == 0 || theory == 0 || polynomials == 0 || verified == 0 || rules == 0 || counterexamples == 0 then throwError "Incomplete Cedar audit imports"
-  logInfo m!"Checked {balls} enclosure theorems, {theory} theory theorems, {verified} arithmetic theorems, {polynomials} polynomial theorems, {rules} rules and {counterexamples} counterexamples"
+  if expCount == 0 || balls == 0 || theory == 0 || polynomials == 0 || verified == 0 || rules == 0 || counterexamples == 0 then throwError "Incomplete Cedar audit imports"
+  logInfo m!"Checked {expCount} exponential theorems, {balls} enclosure theorems, {theory} theory theorems, {verified} arithmetic theorems, {polynomials} polynomial theorems, {rules} rules and {counterexamples} counterexamples"
