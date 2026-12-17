@@ -7,6 +7,7 @@ import all Cedar.Rules.Powers
 import all Cedar.Rules.Products
 import all Cedar.Rules.Membership
 import all Cedar.Rules.Facts
+import all Cedar.Rules.Assumptions
 import Lean.Util.CollectAxioms
 import Lean.Elab.Command
 

@@ -10,3 +10,9 @@ cedar-kernel.workspace = true
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+cedar-api.workspace = true
+cedar-core-functions.workspace = true
+cedar-execution.workspace = true
+cedar-test-support.workspace = true

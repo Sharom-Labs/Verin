@@ -6,8 +6,8 @@ use crate::hash::symbol_hash;
 use crate::node::Node;
 use crate::store::{SymbolKey, SymbolRecord};
 use crate::{
-    Ctx, Error, ErrorKind, Expr, FactBits, Facts, FreshOrigin, FunctionId, SymbolDefinition,
-    SymbolId, SymbolOptions,
+    Ctx, Decorations, Error, ErrorKind, Expr, FactBits, Facts, FreshOrigin, FunctionId,
+    SymbolDefinition, SymbolId, SymbolOptions,
 };
 
 impl<'w> Ctx<'w> {
@@ -47,6 +47,16 @@ impl<'w> Ctx<'w> {
             decorations: options.decorations,
         };
         self.define_symbol(key, options.domain, name)
+    }
+
+    /// The symbol already defined with this name and decorations, whatever
+    /// its domain, or `None`. Never creates one (the parser reuses existing
+    /// symbols this way).
+    pub fn existing_symbol(&self, name: &str, decorations: &Decorations) -> Option<Expr> {
+        self.store().find_symbol(&SymbolKey::Named {
+            name: name.to_string(),
+            decorations: decorations.clone(),
+        })
     }
 
     /// A symbol whose identity derives from the current invocation and

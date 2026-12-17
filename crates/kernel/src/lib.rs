@@ -49,7 +49,7 @@ mod workspace;
 
 /// Re-exported so generated API code can name them without depending on
 /// `cedar-arithmetic` directly.
-pub use cedar_arithmetic::{Integer, Rational};
+pub use cedar_arithmetic::{Integer, ParseIntegerError, Rational};
 pub use construction::{Construction, RuleOutcome};
 pub use ctx::Ctx;
 pub use decorations::{Decorations, Mark};
