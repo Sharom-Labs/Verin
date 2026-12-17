@@ -201,3 +201,10 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   operations by name, so any test registry with checking must also register every area checking
   knows (algebra's tests broke when linear algebra landed). Fix: attach claims only for operations
   the registry declares.
+- **Allocation in the verified arithmetic (2026-12-17):** 30–40% of heuristic-gcd time and most
+  of the checker's ball time is `malloc`, because every `Integer`/`Ball` operation allocates.
+  In-place operations in cedar-arithmetic are the next big win, but the crate is now fully
+  proved in Lean: changing it means re-proving the touched functions (lane D can). Also to
+  review: the new hand-written soundness arguments for the heuristic gcd's smaller evaluation
+  point and cofactor route (`crates/polynomials/src/multivariate/gcd/heuristic/mod.rs`) —
+  candidates for Lean statements.
