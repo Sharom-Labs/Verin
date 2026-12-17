@@ -93,7 +93,11 @@ fn infinite_ends_bound_nothing() {
         // (-∞, ∞) is the reals, with no sign.
         let all = member(ctx, "r", interval(ctx, negative, infinity, true, true)?)?;
         assert!(in_set(ctx, all, StandardDomain::REALS));
-        assert!(!has(ctx, all, FactBits::NONNEGATIVE | FactBits::NONPOSITIVE));
+        assert!(!has(
+            ctx,
+            all,
+            FactBits::NONNEGATIVE | FactBits::NONPOSITIVE
+        ));
         // [0, ∞] holds ∞ itself: an extended real, not a real.
         let closed = member(ctx, "e", interval(ctx, zero, infinity, false, false)?)?;
         assert!(in_set(ctx, closed, StandardDomain::EXTENDED_REALS));
