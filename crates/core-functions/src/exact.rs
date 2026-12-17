@@ -62,6 +62,9 @@ pub fn power(
     mut base: Rational,
     exponent: &Rational,
 ) -> Result<Option<Expr>, Error> {
+    if base == integer(1) {
+        return Ok(Some(ctx.integer(Integer::ONE)?));
+    }
     if !fits(&base) {
         return Ok(None);
     }
