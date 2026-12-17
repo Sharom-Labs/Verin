@@ -12,10 +12,20 @@ use crate::{
 
 impl<'w> Ctx<'w> {
     pub fn integer(&self, value: Integer) -> Result<Expr, Error> {
-        self.intern(Node::Integer(value), true, |_, node| match node {
+        let small = value.to_i64();
+        if let Some(small) = small
+            && let Some(index) = self.store().small_integer(small)
+        {
+            return Ok(self.workspace.handle(index));
+        }
+        let e = self.intern(Node::Integer(value), true, |_, node| match node {
             Node::Integer(value) => Ok(integer_facts(value)),
             _ => unreachable!(),
-        })
+        })?;
+        if let Some(small) = small {
+            self.store().remember_small_integer(small, e.index());
+        }
+        Ok(e)
     }
 
     /// A rational number; one with denominator 1 is the integer itself.

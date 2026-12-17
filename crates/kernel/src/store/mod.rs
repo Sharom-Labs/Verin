@@ -6,7 +6,7 @@ mod arena;
 mod intern;
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
 use cedar_execution::EngineMemory;
@@ -68,7 +68,15 @@ pub(crate) struct Store {
     memory: EngineMemory,
     /// Everything this store added to `memory`, released on drop.
     accounted: AtomicU64,
+    /// Node indices of the small integers `SMALL_MIN..=SMALL_MAX` once
+    /// interned (`UNSET` before), so the common ones skip hashing.
+    small_integers: [AtomicU32; SMALL_COUNT],
 }
+
+const SMALL_MIN: i64 = -32;
+const SMALL_MAX: i64 = 255;
+const SMALL_COUNT: usize = (SMALL_MAX - SMALL_MIN + 1) as usize;
+const UNSET: u32 = u32::MAX;
 
 /// Approximate bytes per intern-table and index entry.
 const TABLE_ENTRY_BYTES: u64 = 24;
@@ -97,6 +105,7 @@ impl Store {
             pending_index: Mutex::new(HashMap::new()),
             memory,
             accounted: AtomicU64::new(0),
+            small_integers: [const { AtomicU32::new(UNSET) }; SMALL_COUNT],
         }
     }
 
@@ -137,6 +146,23 @@ impl Store {
                 _ => false,
             })
         })
+    }
+
+    /// The node index of the integer `value`, if it is small and interned.
+    #[inline]
+    pub(crate) fn small_integer(&self, value: i64) -> Option<u32> {
+        if !(SMALL_MIN..=SMALL_MAX).contains(&value) {
+            return None;
+        }
+        let index = self.small_integers[(value - SMALL_MIN) as usize].load(Ordering::Relaxed);
+        (index != UNSET).then_some(index)
+    }
+
+    /// Records the node index of an interned integer, if it is small.
+    pub(crate) fn remember_small_integer(&self, value: i64, index: u32) {
+        if (SMALL_MIN..=SMALL_MAX).contains(&value) {
+            self.small_integers[(value - SMALL_MIN) as usize].store(index, Ordering::Relaxed);
+        }
     }
 
     /// The index of the stored guarded value, if any.
