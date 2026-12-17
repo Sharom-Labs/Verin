@@ -140,3 +140,136 @@ fn row_reduction_certificates_carry_an_invertible_transform() {
         Ok(())
     });
 }
+
+#[test]
+fn powers_echelon_forms_and_cofactors_are_proved_exactly() {
+    with_ctx(|ctx| {
+        let a = integers(ctx, &[&[1, 2, 3], &[2, 4, 6], &[1, 0, 1]]);
+        let list = |vectors: Vec<Expr>| Value::List(vectors.into_iter().map(expr).collect());
+        let two = Value::Integer(Integer::from_i64(2));
+        let cases = [
+            (
+                "matrix_power",
+                vec![expr(a), two.clone()],
+                expr(power(ctx, a, 2)?),
+            ),
+            ("echelon_form", vec![expr(a)], expr(echelon_form(ctx, a)?)),
+            (
+                "row_space",
+                vec![expr(a)],
+                list(ctx.row_space(a, RowSpaceOptions::default())?),
+            ),
+            (
+                "column_space",
+                vec![expr(a)],
+                list(ctx.column_space(a, ColumnSpaceOptions::default())?),
+            ),
+            (
+                "cofactor",
+                vec![expr(a), Value::Integer(Integer::ZERO), two],
+                expr(cofactor(ctx, a, 0, 2)?),
+            ),
+            ("adjugate", vec![expr(a)], expr(adjugate(ctx, a)?)),
+            (
+                "cofactor_matrix",
+                vec![expr(a)],
+                expr(cofactor_matrix(ctx, a)?),
+            ),
+        ];
+        for (operation, inputs, output) in cases {
+            assert_eq!(
+                check(ctx, operation, &inputs, &output)?,
+                EvidenceLevel::CedarProved,
+                "{operation}"
+            );
+        }
+        let invertible = integers(ctx, &[&[1, 2], &[3, 4]]);
+        let inverse_square = power(ctx, invertible, -2)?;
+        let minus_two = Value::Integer(Integer::from_i64(-2));
+        assert_eq!(
+            check(
+                ctx,
+                "matrix_power",
+                &[expr(invertible), minus_two],
+                &expr(inverse_square)
+            )?,
+            EvidenceLevel::CedarProved
+        );
+        Ok(())
+    });
+}
+
+#[test]
+fn wrong_powers_echelon_forms_and_adjugates_are_refuted() {
+    with_ctx(|ctx| {
+        let a = integers(ctx, &[&[1, 2], &[3, 4]]);
+        let refuted = |operation: &str, inputs: &[Value], output: Expr| {
+            let error = check(ctx, operation, inputs, &expr(output)).unwrap_err();
+            assert!(
+                matches!(error.kind, ErrorKind::ClaimRefuted { .. }),
+                "{operation}"
+            );
+        };
+        let three = Value::Integer(Integer::from_i64(3));
+        refuted("matrix_power", &[expr(a), three], power(ctx, a, 2)?);
+        // Echelon, but not row-equivalent; row-equivalent, but not echelon.
+        let singular = integers(ctx, &[&[1, 2], &[2, 4]]);
+        refuted(
+            "echelon_form",
+            &[expr(singular)],
+            integers(ctx, &[&[1, 2], &[0, 1]]),
+        );
+        refuted(
+            "echelon_form",
+            &[expr(a)],
+            integers(ctx, &[&[3, 4], &[1, 2]]),
+        );
+        refuted("adjugate", &[expr(a)], cofactor_matrix(ctx, a)?);
+        Ok(())
+    });
+}
+
+#[test]
+fn symbolic_echelon_forms_and_adjugates_are_checked_at_points() {
+    with_ctx(|ctx| {
+        let s = matrix(ctx, &[&["a", "b"], &["c", "d"]]);
+        for (operation, output) in [
+            ("echelon_form", echelon_form(ctx, s)?),
+            ("adjugate", adjugate(ctx, s)?),
+            ("matrix_power", power(ctx, s, 2)?),
+        ] {
+            let mut inputs = vec![expr(s)];
+            if operation == "matrix_power" {
+                inputs.push(Value::Integer(Integer::from_i64(2)));
+            }
+            assert_eq!(
+                check(ctx, operation, &inputs, &expr(output))?,
+                EvidenceLevel::NumericallyChecked,
+                "{operation}"
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn nilpotency_conditions_are_checked_and_wrong_ones_refuted() {
+    with_ctx(|ctx| {
+        let hidden = integers(ctx, &[&[2, 4], &[-1, -2]]);
+        let claimed = is_nilpotent(ctx, hidden)?;
+        assert_eq!(
+            check(ctx, "is_nilpotent", &[expr(hidden)], &expr(claimed))?,
+            EvidenceLevel::CedarProved
+        );
+        let s = matrix(ctx, &[&["a", "1"], &["0", "a"]]);
+        let condition = is_nilpotent(ctx, s)?;
+        assert_eq!(
+            check(ctx, "is_nilpotent", &[expr(s)], &expr(condition))?,
+            EvidenceLevel::NumericallyChecked
+        );
+        let always = ctx.construct_builtin(BuiltinFunction::True, &[])?;
+        let error = check(ctx, "is_nilpotent", &[expr(s)], &expr(always)).unwrap_err();
+        assert!(matches!(error.kind, ErrorKind::ClaimRefuted { .. }));
+        Ok(())
+    });
+}

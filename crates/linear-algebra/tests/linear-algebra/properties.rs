@@ -138,3 +138,111 @@ fn symbolic_inverses_check_at_points() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: property test over many random matrices"]
+fn powers_add_their_exponents() {
+    let mut random = Random(0x5eed_0003);
+    with_plain_ctx(|ctx| {
+        for size in 1..5 {
+            let a = random.integers(ctx, size, size);
+            for n in 0..4 {
+                for m in 0..4 {
+                    let apart = product(ctx, power(ctx, a, n)?, power(ctx, a, m)?)?;
+                    assert_eq!(text(ctx, apart), text(ctx, power(ctx, a, n + m)?));
+                }
+            }
+            if let Ok(inverse) = inverse(ctx, a) {
+                assert_eq!(text(ctx, power(ctx, a, -1)?), text(ctx, inverse));
+                let back = product(ctx, power(ctx, a, -2)?, power(ctx, a, 3)?)?;
+                assert_eq!(text(ctx, back), text(ctx, a));
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: property test over many random matrices"]
+fn adjugates_multiply_to_the_determinant() {
+    let mut random = Random(0x5eed_0004);
+    with_plain_ctx(|ctx| {
+        for size in 1..6 {
+            for round in 0..10 {
+                // Every third matrix has rank at most n − 1 (a product through n − 1).
+                let mut a = random.integers(ctx, size, size);
+                if round % 3 == 0 && size > 1 {
+                    let stacked = product(
+                        ctx,
+                        random.integers(ctx, size, size - 1),
+                        random.integers(ctx, size - 1, size),
+                    )?;
+                    a = stacked;
+                }
+                let adjugate = adjugate(ctx, a)?;
+                let left = product(ctx, adjugate, a)?;
+                let right = product(ctx, a, adjugate)?;
+                let determinant = determinant(ctx, a)?;
+                let d = text(ctx, determinant);
+                let expected: Vec<Vec<String>> = (0..size)
+                    .map(|i| {
+                        (0..size)
+                            .map(|j| if i == j { d.clone() } else { "0".into() })
+                            .collect()
+                    })
+                    .collect();
+                let expected = format!(
+                    "matrix({})",
+                    expected
+                        .iter()
+                        .map(|row| if size == 1 {
+                            format!("({},)", row[0])
+                        } else {
+                            format!("({})", row.join(", "))
+                        })
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                );
+                assert_eq!(text(ctx, left), expected);
+                assert_eq!(text(ctx, right), expected);
+                // Cofactor expansion along the first row is the determinant.
+                let mut expansion = ctx.integer(Integer::ZERO)?;
+                for column in 0..size {
+                    let entry = ctx.entry(
+                        a,
+                        &Integer::ZERO,
+                        &Integer::from_i64(column as i64),
+                        EntryOptions::default(),
+                    )?;
+                    let term = ctx.multiply(entry, cofactor(ctx, a, 0, column as i64)?)?;
+                    expansion = ctx.add(expansion, term)?;
+                }
+                assert_eq!(expansion, determinant);
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: property test over many random matrices"]
+fn echelon_forms_are_row_equivalent() {
+    let mut random = Random(0x5eed_0005);
+    with_plain_ctx(|ctx| {
+        for rows in 1..5 {
+            for columns in 1..5 {
+                let a = random.integers(ctx, rows, columns);
+                let form = echelon_form(ctx, a)?;
+                assert_eq!(
+                    text(ctx, row_reduce(ctx, form)?),
+                    text(ctx, row_reduce(ctx, a)?)
+                );
+                let basis = ctx.row_space(a, RowSpaceOptions::default())?;
+                let columns_basis = ctx.column_space(a, ColumnSpaceOptions::default())?;
+                let rank = rank(ctx, a)? as usize;
+                assert_eq!((basis.len(), columns_basis.len()), (rank, rank));
+            }
+        }
+        Ok(())
+    });
+}

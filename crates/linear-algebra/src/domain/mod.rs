@@ -9,18 +9,23 @@
 //! - [`polynomial`]: the polynomials and their dense accumulator;
 //! - [`elimination`]: fraction-free Gauss-Jordan (Bareiss) elimination;
 //! - [`berkowitz`]: the division-free characteristic polynomial;
+//! - [`echelon`]: the fraction-free row echelon form;
+//! - [`adjugate`]: the division-free adjugate;
 //! - [`power`]: matrix powers by repeated squaring.
 //!
 //! Every value is exact and every zero test decides: `ⅈ² = −1` is part of
 //! the coefficient arithmetic, and symbols are independent indeterminates.
 
+pub(crate) mod adjugate;
 pub(crate) mod berkowitz;
 pub(crate) mod compute;
+pub(crate) mod echelon;
 pub(crate) mod elimination;
 mod gaussian;
 mod irreducible;
 pub(crate) mod lowest_terms;
 mod modular_power;
+pub(crate) mod nilpotent;
 pub(crate) mod polynomial;
 pub(crate) mod power;
 mod read;

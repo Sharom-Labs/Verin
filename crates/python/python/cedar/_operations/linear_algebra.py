@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 from cedar import _cedar
 
 if TYPE_CHECKING:
-    from cedar import Expression
+    from cedar import Condition, Expression
 
 
 class LinearAlgebraMethods:
@@ -128,6 +128,39 @@ class LinearAlgebraMethods:
             exponent: The exponent; negative for powers of the inverse.
         """
         return _cedar.call("matrix_power", self, exponent)
+
+    def echelon_form(self) -> Expression:
+        """Returns a row echelon form of a matrix, fraction-free where the entries allow; not the reduced form (see row_reduce)."""
+        return _cedar.call("echelon_form", self)
+
+    def row_space(self) -> list[Expression]:
+        """Returns a basis of the row space as row vectors: the nonzero rows of echelon_form."""
+        return _cedar.call("row_space", self)
+
+    def column_space(self) -> list[Expression]:
+        """Returns a basis of the column space as column vectors: the matrix's columns at its pivot columns."""
+        return _cedar.call("column_space", self)
+
+    def cofactor(self, row: int, column: int) -> Expression:
+        """Returns the cofactor of an entry of a square matrix (rows and columns count from 0).
+
+        Args:
+            row: The row, counted from 0.
+            column: The column, counted from 0.
+        """
+        return _cedar.call("cofactor", self, row, column)
+
+    def cofactor_matrix(self) -> Expression:
+        """Returns the matrix of cofactors of a square matrix (the transpose of its adjugate)."""
+        return _cedar.call("cofactor_matrix", self)
+
+    def adjugate(self) -> Expression:
+        """Returns the adjugate (classical adjoint) of a square matrix."""
+        return _cedar.call("adjugate", self)
+
+    def is_nilpotent(self) -> Condition:
+        """Returns the condition that a square matrix is nilpotent: `True` or `False` for numbers, otherwise the vanishing of its characteristic coefficients."""
+        return _cedar.call("is_nilpotent", self)
 
 
 EXPRESSION_METHODS = (LinearAlgebraMethods,)

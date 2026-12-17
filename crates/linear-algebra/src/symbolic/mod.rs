@@ -117,7 +117,7 @@ pub(crate) fn nonzero_condition(ctx: &Ctx<'_>, value: Expr) -> Result<Option<Exp
 }
 
 /// The factors of a product that are not negative integer powers.
-fn numerator(ctx: &Ctx<'_>, value: Expr) -> Result<Expr, Error> {
+pub(crate) fn numerator(ctx: &Ctx<'_>, value: Expr) -> Result<Expr, Error> {
     let factors: &[Expr] = match ctx.view(value)? {
         NodeView::Call {
             function,

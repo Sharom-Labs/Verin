@@ -1,4 +1,5 @@
-//! LaTeX source: `\frac{x}{2} + \sqrt{2}`, `x^{2}`, `1 \quad \left(x \neq 0\right)`.
+//! LaTeX source: `\frac{x}{2} + \sqrt{2}`, `x^{2}`, `1 \quad \left(x \neq 0\right)`,
+//! matrices as `\begin{pmatrix} a & b \\ c & d \end{pmatrix}`.
 
 mod name;
 
@@ -167,15 +168,56 @@ impl<'w> Printer<'_, 'w> {
                 Ok(())
             }
             (Operator::Tuple, _) => self.arguments(arguments),
-            _ => {
-                name::write_function(self.ctx, function, self.out)?;
-                let nullary = name::descriptor(self.ctx, function)?.arity == Some(0);
-                if !(nullary && arguments.is_empty()) {
-                    self.arguments(arguments)?;
+            _ if self.ctx.registry().function("matrix") == Some(function) => {
+                match self.rows(arguments)? {
+                    Some(rows) => self.matrix(&rows),
+                    None => self.named_call(function, arguments),
                 }
-                Ok(())
+            }
+            _ => self.named_call(function, arguments),
+        }
+    }
+
+    fn named_call(&mut self, function: FunctionId, arguments: &'w [Expr]) -> Result<(), Error> {
+        name::write_function(self.ctx, function, self.out)?;
+        let nullary = name::descriptor(self.ctx, function)?.arity == Some(0);
+        if !(nullary && arguments.is_empty()) {
+            self.arguments(arguments)?;
+        }
+        Ok(())
+    }
+
+    /// A matrix's rows: every argument a tuple, all of one nonzero length.
+    fn rows(&self, arguments: &'w [Expr]) -> Result<Option<Vec<&'w [Expr]>>, Error> {
+        let mut rows = Vec::with_capacity(arguments.len());
+        for &row in arguments {
+            match self.ctx.view(row)? {
+                NodeView::Call {
+                    function,
+                    arguments: entries,
+                } if classify(function) == Operator::Tuple
+                    && !entries.is_empty()
+                    && rows
+                        .first()
+                        .is_none_or(|first: &&[Expr]| first.len() == entries.len()) =>
+                {
+                    rows.push(entries);
+                }
+                _ => return Ok(None),
             }
         }
+        Ok((!rows.is_empty()).then_some(rows))
+    }
+
+    /// `\begin{pmatrix} a & b \\ c & d \end{pmatrix}`.
+    fn matrix(&mut self, rows: &[&[Expr]]) -> Result<(), Error> {
+        self.out.push_str("\\begin{pmatrix}");
+        for (index, row) in rows.iter().enumerate() {
+            self.out.push_str(if index == 0 { " " } else { " \\\\ " });
+            self.joined(row, " & ", level::IMPLIES)?;
+        }
+        self.out.push_str(" \\end{pmatrix}");
+        Ok(())
     }
 
     fn arguments(&mut self, arguments: &[Expr]) -> Result<(), Error> {

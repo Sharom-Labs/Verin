@@ -1,7 +1,11 @@
 mod arithmetic;
 mod characteristic;
+mod cofactor;
 mod construction;
 mod determinant;
+mod echelon;
 mod inverse;
+mod nilpotent;
+mod power;
 mod reduction;
 mod solve;

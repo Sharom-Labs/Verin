@@ -7,8 +7,10 @@ mod core_arithmetic;
 mod examples;
 mod linear_algebra;
 mod many_generators;
+mod matrix_entries;
 mod matrix_power;
 mod matrix_solve;
+mod matrix_spaces;
 mod printing;
 mod remainder_sequences;
 
@@ -57,7 +59,7 @@ pub fn programs() -> Vec<(String, Program)> {
         ("Time_Arit.time_pow100[0]", a::power_hundred),
         ("Time_assumption.time_ncpow[0]", a::power_products_compare),
     ];
-    let printing: [(&str, Program); 12] = [
+    let printing: [(&str, Program); 18] = [
         (
             "TimeNestedLogPrinting.time_str[0]",
             p::nested_logarithm_text_10,
@@ -88,6 +90,12 @@ pub fn programs() -> Vec<(String, Program)> {
         ("TimePolyPrintin.time_latex[0]", p::binomial_latex_10),
         ("TimePolyPrintin.time_latex[1]", p::binomial_latex_50),
         ("TimePolyPrintin.time_latex[2]", p::binomial_latex_500),
+        ("TimeMatrixPrinting.time_str[0]", p::matrix_text_10),
+        ("TimeMatrixPrinting.time_str[1]", p::matrix_text_20),
+        ("TimeMatrixPrinting.time_str[2]", p::matrix_text_30),
+        ("TimeMatrixPrinting.time_latex[0]", p::matrix_latex_10),
+        ("TimeMatrixPrinting.time_latex[1]", p::matrix_latex_20),
+        ("TimeMatrixPrinting.time_latex[2]", p::matrix_latex_30),
     ];
     let prefixed = |prefix: &str, list: &[(&str, Program)]| {
         list.iter()
@@ -109,6 +117,8 @@ pub fn programs() -> Vec<(String, Program)> {
     all.extend(matrices());
     all.extend(matrix_solve::programs());
     all.extend(matrix_power::programs());
+    all.extend(matrix_spaces::programs());
+    all.extend(matrix_entries::programs());
     all
 }
 

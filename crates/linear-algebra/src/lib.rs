@@ -1,6 +1,7 @@
 //! Matrices: the explicit `matrix` function, its operations (shape, entries,
-//! transpose, sums and products, determinant, inverse, linear solves, row
-//! reduction, rank, null space, trace, characteristic polynomial), and the
+//! transpose, sums, products and powers, determinant, cofactors and the
+//! adjugate, inverse, linear solves, row reduction and echelon forms, rank,
+//! null, row, and column spaces, trace, characteristic polynomial), and the
 //! dense exact cores they run on.
 //!
 //! Numbers-only matrices (integer and rational entries) run on the exact
@@ -43,6 +44,13 @@ pub const OPERATIONS: &[&str] = &[
     "null_space",
     "characteristic_polynomial",
     "matrix_power",
+    "echelon_form",
+    "row_space",
+    "column_space",
+    "cofactor",
+    "cofactor_matrix",
+    "adjugate",
+    "is_nilpotent",
 ];
 
 /// Registers the `matrix` function and this area's operations.
@@ -69,5 +77,12 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
         "characteristic_polynomial",
         characteristic::characteristic_polynomial_operation,
     )?;
-    builder.operation("matrix_power", power::matrix_power_operation)
+    builder.operation("matrix_power", power::matrix_power_operation)?;
+    builder.operation("echelon_form", echelon::echelon_form_operation)?;
+    builder.operation("row_space", echelon::row_space_operation)?;
+    builder.operation("column_space", echelon::column_space_operation)?;
+    builder.operation("cofactor", cofactor::cofactor_operation)?;
+    builder.operation("cofactor_matrix", cofactor::cofactor_matrix_operation)?;
+    builder.operation("adjugate", cofactor::adjugate_operation)?;
+    builder.operation("is_nilpotent", nilpotent::is_nilpotent_operation)
 }

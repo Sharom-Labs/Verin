@@ -18,7 +18,9 @@
    },
    "translation": "A**4 is matrix_power(A, 4): repeated squaring over polynomials with Gaussian integer coefficients, entries expanded. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
-    "text": "PENDING"
+    "fnv1a64": "e97f9f6f312c84bf",
+    "length": 648,
+    "start": "matrix((216\u00b7x\u2074 + 216, -216\u00b7x\u2074 + 216, 216\u00b7x\u2074 + 216, "
    },
    "references": {
     "sympy": {
@@ -49,7 +51,9 @@
    },
    "translation": "B**4 is matrix_power(B, 4): repeated squaring over polynomials with Gaussian integer coefficients, entries expanded. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
-    "text": "PENDING"
+    "fnv1a64": "a612ad6df694280b",
+    "length": 2272,
+    "start": "matrix((216\u00b7x\u2074 + 14580\u00b7x\u00b3 + 353970\u00b7x\u00b2 + 3399975\u00b7x + "
    },
    "references": {
     "sympy": {
@@ -80,7 +84,9 @@
    },
    "translation": "C**4 is matrix_power(C, 4): repeated squaring over polynomials with Gaussian integer coefficients, entries expanded. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
-    "text": "PENDING"
+    "fnv1a64": "6a203f6252cbdfcb",
+    "length": 2159,
+    "start": "matrix((-1759024515247\u00b7\u2148/134217728 - 4316022174965/536870"
    },
    "references": {
     "sympy": {
@@ -111,7 +117,9 @@
    },
    "translation": "D**4 is matrix_power(D, 4): repeated squaring over polynomials with Gaussian integer coefficients, entries expanded. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
-    "text": "PENDING"
+    "fnv1a64": "98ba58e56f9cbae7",
+    "length": 57681,
+    "start": "matrix((-1975467\u00b7y\u00b7x\u00b3/65536 - 22023741\u00b7y\u00b7z\u00b7x\u00b2/1048576"
    },
    "references": {
     "sympy": {
@@ -142,7 +150,9 @@
    },
    "translation": "A**16 is matrix_power(A, 16): repeated squaring over polynomials with Gaussian integer coefficients, entries expanded. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
-    "text": "PENDING"
+    "fnv1a64": "872c513db2af58e5",
+    "length": 1368,
+    "start": "matrix((470184984576\u00b7x\u00b9\u2076 + 470184984576, -470184984576\u00b7"
    },
    "references": {
     "sympy": {
@@ -173,7 +183,9 @@
    },
    "translation": "B**16 is matrix_power(B, 16): repeated squaring over polynomials with Gaussian integer coefficients, entries expanded. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
-    "text": "PENDING"
+    "fnv1a64": "396a6163fd553b3a",
+    "length": 21276,
+    "start": "matrix((470184984576\u00b7x\u00b9\u2076 + 158687432294400\u00b7x\u00b9\u2075 + 251"
    },
    "references": {
     "sympy": {
@@ -204,7 +216,9 @@
    },
    "translation": "C**16 is matrix_power(C, 16): repeated squaring over polynomials with Gaussian integer coefficients, entries expanded. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
-    "text": "PENDING"
+    "fnv1a64": "e907f9e394cc22da",
+    "length": 7785,
+    "start": "matrix((1594545533853622180332050403357423133644702620558631"
    },
    "references": {
     "sympy": {
@@ -235,7 +249,9 @@
    },
    "translation": "D**16 is matrix_power(D, 16): repeated squaring over polynomials with Gaussian integer coefficients, entries expanded. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
-    "text": "PENDING"
+    "fnv1a64": "a5c6d83a3e527ff1",
+    "length": 6631555,
+    "start": "matrix((-1650910556022081952238848347311764296383044183\u00b7z\u00b7"
    },
    "references": {
     "sympy": {
@@ -266,7 +282,9 @@
    },
    "translation": "Case**4 is matrix_power(Case, 4): repeated squaring over polynomials with Gaussian integer coefficients, entries expanded. The matrix is built in setup, as the original builds it as a class attribute.",
    "expected": {
-    "text": "PENDING"
+    "fnv1a64": "af968a56656e85eb",
+    "length": 3286,
+    "start": "matrix((512\u00b7n\u2074 + 2048\u00b7n\u00b3 + 3072\u00b7n\u00b2 + 2048\u00b7n + 512, 5"
    },
    "references": {
     "sympy": {
@@ -297,7 +315,9 @@
    },
    "translation": "Case**4 is matrix_power(Case, 4): repeated squaring over polynomials with Gaussian integer coefficients, entries expanded. The matrix is built in setup, as the original builds it as a class attribute.",
    "expected": {
-    "text": "PENDING"
+    "fnv1a64": "7bf494f9ff865961",
+    "length": 4193,
+    "start": "matrix((512\u00b7n\u2074 + 48384\u00b7n\u00b3 + 1638784\u00b7n\u00b2 + 21873600\u00b7n "
    },
    "references": {
     "sympy": {
@@ -328,7 +348,9 @@
    },
    "translation": "Case**4 is matrix_power(Case, 4): repeated squaring over polynomials with Gaussian integer coefficients, entries expanded. The matrix is built in setup, as the original builds it as a class attribute.",
    "expected": {
-    "text": "PENDING"
+    "fnv1a64": "42f1bb17a60c98f2",
+    "length": 3988,
+    "start": "matrix((-5799062192853\u00b7\u2148/268435456 - 1565099928191/671088"
    },
    "references": {
     "sympy": {
@@ -340,6 +362,130 @@
      "run": "symrs-cee6b93-slow-review-2026-12-13",
      "instructions": 143134129,
      "seconds": 0.016792583
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.matrices:TimeMatrixGetItem.time_MutableDenseMatrix_getitem[0]",
+   "title": "read all 25 entries of a 5 \u00d7 5 zero matrix (MutableDenseMatrix)",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.matrices:TimeMatrixGetItem.time_MutableDenseMatrix_getitem[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_entries::entries"
+   },
+   "translation": "m[i, j] for every i, j of the 5 \u00d7 5 MutableDenseMatrix.zeros(5, 5) is entry(m, i, j) for each; Cedar has one immutable matrix, so the four classes run the same program. The matrix is built in setup, as the original's setup builds it.",
+   "expected": {
+    "text": "25 entries, 25 zero"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 297832,
+     "seconds": 3.0667e-05
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 298937,
+     "seconds": 3.6125e-05
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.matrices:TimeMatrixGetItem.time_ImmutableDenseMatrix_getitem[0]",
+   "title": "read all 25 entries of a 5 \u00d7 5 zero matrix (ImmutableDenseMatrix)",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.matrices:TimeMatrixGetItem.time_ImmutableDenseMatrix_getitem[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_entries::entries"
+   },
+   "translation": "m[i, j] for every i, j of the 5 \u00d7 5 ImmutableDenseMatrix.zeros(5, 5) is entry(m, i, j) for each; Cedar has one immutable matrix, so the four classes run the same program. The matrix is built in setup, as the original's setup builds it.",
+   "expected": {
+    "text": "25 entries, 25 zero"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 301909,
+     "seconds": 5.825e-05
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 411223,
+     "seconds": 4.725e-05
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.matrices:TimeMatrixGetItem.time_MutableSparseMatrix_getitem[0]",
+   "title": "read all 25 entries of a 5 \u00d7 5 zero matrix (MutableSparseMatrix)",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.matrices:TimeMatrixGetItem.time_MutableSparseMatrix_getitem[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_entries::entries"
+   },
+   "translation": "m[i, j] for every i, j of the 5 \u00d7 5 MutableSparseMatrix.zeros(5, 5) is entry(m, i, j) for each; Cedar has one immutable matrix, so the four classes run the same program. The matrix is built in setup, as the original's setup builds it.",
+   "expected": {
+    "text": "25 entries, 25 zero"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 295465,
+     "seconds": 2.8625e-05
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 293917,
+     "seconds": 5.8958e-05
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.matrices:TimeMatrixGetItem.time_ImmutableSparseMatrix_getitem[0]",
+   "title": "read all 25 entries of a 5 \u00d7 5 zero matrix (ImmutableSparseMatrix)",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.matrices:TimeMatrixGetItem.time_ImmutableSparseMatrix_getitem[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_entries::entries"
+   },
+   "translation": "m[i, j] for every i, j of the 5 \u00d7 5 ImmutableSparseMatrix.zeros(5, 5) is entry(m, i, j) for each; Cedar has one immutable matrix, so the four classes run the same program. The matrix is built in setup, as the original's setup builds it.",
+   "expected": {
+    "text": "25 entries, 25 zero"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 298245,
+     "seconds": 3.1583e-05
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 431492,
+     "seconds": 9.2084e-05
     }
    }
   }

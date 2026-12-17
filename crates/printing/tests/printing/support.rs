@@ -5,7 +5,7 @@ use cedar_execution::Run;
 use cedar_kernel::*;
 
 /// Kernel, core functions, printing, and a few stand-in functions: `sin`,
-/// the constant `pi`, `f` of any arity, and a decorated `g`.
+/// the constant `pi`, `f` and `matrix` of any arity, and a decorated `g`.
 pub fn registry() -> Arc<Registry> {
     static REGISTRY: OnceLock<Arc<Registry>> = OnceLock::new();
     REGISTRY
@@ -53,6 +53,9 @@ pub fn register_stand_ins(builder: &mut RegistryBuilder) {
         .unwrap();
     builder
         .function(function("f", None, Decorations::default()))
+        .unwrap();
+    builder
+        .function(function("matrix", None, Decorations::default()))
         .unwrap();
     let hat = Decorations {
         over: vec![Mark::Hat],

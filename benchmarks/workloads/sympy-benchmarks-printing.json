@@ -383,6 +383,204 @@
           "seconds": 0.003718833
         }
       }
+    },
+    {
+      "id": "sympy-bench:benchmarks.printing:TimeMatrixPrinting.time_str[0]",
+      "title": "one-line text of the 10 × 10 matrix of x**(i + j)",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.printing:TimeMatrixPrinting.time_str[0]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "printing::matrix_text_10"
+      },
+      "translation": "str(Matrix(10, 10, lambda i, j: x**(i + j))) is to_text in the one-line form (Cedar prints matrix((1, x, ...), ...) where SymPy prints Matrix([[1, x, ...], ...])). The matrix is built in setup.",
+      "expected": {
+        "fnv1a64": "83b81c416dce6072",
+        "length": 679,
+        "start": "matrix((1, x, x², x³, x⁴, x⁵, x⁶, x⁷, x⁸, x⁹),"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 9193549,
+          "seconds": 0.000797917
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 3738344,
+          "seconds": 0.000376666
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.printing:TimeMatrixPrinting.time_latex[0]",
+      "title": "LaTeX of the 10 × 10 matrix of x**(i + j)",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.printing:TimeMatrixPrinting.time_latex[0]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "printing::matrix_latex_10"
+      },
+      "translation": "latex(Matrix(10, 10, lambda i, j: x**(i + j))) is to_text in the LaTeX form; SymPy writes \\left[\\begin{matrix} ... \\end{matrix}\\right] (square brackets), Cedar \\begin{pmatrix} ... \\end{pmatrix} (parentheses, matching its one-line form). The matrix is built in setup.",
+      "expected": {
+        "fnv1a64": "6d28c71ce12413b9",
+        "length": 869,
+        "start": "\\begin{pmatrix} 1 & x & x^{2} & x^{3} & x^{4} & x^{5} & x^{6"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 19505140,
+          "seconds": 0.001988
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 8328550,
+          "seconds": 0.003391292
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.printing:TimeMatrixPrinting.time_str[1]",
+      "title": "one-line text of the 20 × 20 matrix of x**(i + j)",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.printing:TimeMatrixPrinting.time_str[1]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "printing::matrix_text_20"
+      },
+      "translation": "str(Matrix(20, 20, lambda i, j: x**(i + j))) is to_text in the one-line form (Cedar prints matrix((1, x, ...), ...) where SymPy prints Matrix([[1, x, ...], ...])). The matrix is built in setup.",
+      "expected": {
+        "fnv1a64": "e38e1fbdfea2366d",
+        "length": 3009,
+        "start": "matrix((1, x, x², x³, x⁴, x⁵, x⁶, x⁷, x⁸, x⁹, "
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 36239699,
+          "seconds": 0.005984958
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 14539829,
+          "seconds": 0.001256625
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.printing:TimeMatrixPrinting.time_latex[1]",
+      "title": "LaTeX of the 20 × 20 matrix of x**(i + j)",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.printing:TimeMatrixPrinting.time_latex[1]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "printing::matrix_latex_20"
+      },
+      "translation": "latex(Matrix(20, 20, lambda i, j: x**(i + j))) is to_text in the LaTeX form; SymPy writes \\left[\\begin{matrix} ... \\end{matrix}\\right] (square brackets), Cedar \\begin{pmatrix} ... \\end{pmatrix} (parentheses, matching its one-line form). The matrix is built in setup.",
+      "expected": {
+        "fnv1a64": "172e0ef0c8557c54",
+        "length": 3579,
+        "start": "\\begin{pmatrix} 1 & x & x^{2} & x^{3} & x^{4} & x^{5} & x^{6"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 62338995,
+          "seconds": 0.009753167
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 25772703,
+          "seconds": 0.002742291
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.printing:TimeMatrixPrinting.time_str[2]",
+      "title": "one-line text of the 30 × 30 matrix of x**(i + j)",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.printing:TimeMatrixPrinting.time_str[2]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "printing::matrix_text_30"
+      },
+      "translation": "str(Matrix(30, 30, lambda i, j: x**(i + j))) is to_text in the one-line form (Cedar prints matrix((1, x, ...), ...) where SymPy prints Matrix([[1, x, ...], ...])). The matrix is built in setup.",
+      "expected": {
+        "fnv1a64": "9e32abc6cf88ec96",
+        "length": 7069,
+        "start": "matrix((1, x, x², x³, x⁴, x⁵, x⁶, x⁷, x⁸, x⁹, "
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 81612029,
+          "seconds": 0.008755292
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 32626631,
+          "seconds": 0.002720917
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.printing:TimeMatrixPrinting.time_latex[2]",
+      "title": "LaTeX of the 30 × 30 matrix of x**(i + j)",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.printing:TimeMatrixPrinting.time_latex[2]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "printing::matrix_latex_30"
+      },
+      "translation": "latex(Matrix(30, 30, lambda i, j: x**(i + j))) is to_text in the LaTeX form; SymPy writes \\left[\\begin{matrix} ... \\end{matrix}\\right] (square brackets), Cedar \\begin{pmatrix} ... \\end{pmatrix} (parentheses, matching its one-line form). The matrix is built in setup.",
+      "expected": {
+        "fnv1a64": "89da03a5b555c75d",
+        "length": 8089,
+        "start": "\\begin{pmatrix} 1 & x & x^{2} & x^{3} & x^{4} & x^{5} & x^{6"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 127467313,
+          "seconds": 0.011054333
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 57895721,
+          "seconds": 0.007654833
+        }
+      }
     }
   ]
 }

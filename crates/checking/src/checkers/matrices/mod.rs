@@ -13,6 +13,9 @@
 //! | `null_space` | `matrix · v = 0` for each vector, and the vectors are independent |
 //! | `characteristic_polynomial` | equals `det(t·I − matrix)` at the sampled `t` |
 //! | `matrix_power` | equals the input multiplied out (inverted for a negative exponent) |
+//! | `echelon_form`, `row_space`, `column_space` | see `spaces` |
+//! | `cofactor`, `cofactor_matrix`, `adjugate` | each cofactor is its minor's signed determinant |
+//! | `is_nilpotent` | the condition holds exactly where the `n`-th power is zero |
 //!
 //! A numbers-only matrix has no symbols, so one exact point decides the
 //! claim: `CedarProved`. With symbols, agreeing points give
@@ -20,7 +23,10 @@
 //! skip the point for now.
 
 pub(crate) mod arithmetic;
+mod cofactors;
+mod nilpotent;
 mod power;
+mod spaces;
 
 use cedar_kernel::{
     BuiltinFunction, Checker, Ctx, Error, EvidenceLevel, Expr, NodeView, Truth, Value,
@@ -44,6 +50,13 @@ pub(crate) const CHECKERS_BY_OPERATION: &[(&str, Checker)] = &[
     ("null_space", check_null_space),
     ("characteristic_polynomial", check_characteristic_polynomial),
     ("matrix_power", power::check_matrix_power),
+    ("echelon_form", spaces::check_echelon_form),
+    ("row_space", spaces::check_row_space),
+    ("column_space", spaces::check_column_space),
+    ("cofactor", cofactors::check_cofactor),
+    ("cofactor_matrix", cofactors::check_cofactor_matrix),
+    ("adjugate", cofactors::check_adjugate),
+    ("is_nilpotent", nilpotent::check_is_nilpotent),
 ];
 
 /// The rows of an explicit matrix (guards split off first by the caller).
@@ -495,6 +508,13 @@ pub const MATRIX_CERTIFICATE_KINDS: &[&str] = &[
     "kernel_vectors",
     "characteristic_polynomial",
     "matrix_power",
+    "echelon_form",
+    "row_space",
+    "column_space",
+    "cofactor",
+    "cofactor_matrix",
+    "adjugate",
+    "is_nilpotent",
 ];
 
 /// Checks a linear-algebra certificate by its payload, or `None` for a
@@ -532,6 +552,17 @@ pub(crate) fn check_matrix_certificate(
             )
         }
         ("matrix_power", _) => power::check_payload(ctx, payload),
+        ("echelon_form", [matrix, result]) => spaces::check_echelon(ctx, *matrix, *result),
+        ("row_space", [matrix, vectors @ ..]) => spaces::check_basis(ctx, *matrix, vectors, true),
+        ("column_space", [matrix, vectors @ ..]) => {
+            spaces::check_basis(ctx, *matrix, vectors, false)
+        }
+        ("cofactor", _) => cofactors::check_cofactor_payload(ctx, payload),
+        ("cofactor_matrix", [matrix, result]) => {
+            cofactors::check_cofactors(ctx, *matrix, *result, true)
+        }
+        ("adjugate", [matrix, result]) => cofactors::check_cofactors(ctx, *matrix, *result, false),
+        ("is_nilpotent", [matrix, condition]) => nilpotent::check(ctx, *matrix, *condition),
         _ if MATRIX_CERTIFICATE_KINDS.contains(&kind) => Ok(EvidenceLevel::Failed),
         _ => return None,
     })

@@ -72,3 +72,43 @@ fn names_decorations_and_guards() {
         Ok(())
     });
 }
+
+#[test]
+fn matrices_print_as_pmatrix() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let (one, two) = (integer(ctx, 1), integer(ctx, 2));
+        let square = power(ctx, x, two);
+        let first = call(ctx, BuiltinFunction::Tuple, &[one, x]);
+        let second = call(ctx, BuiltinFunction::Tuple, &[x, square]);
+        let m = named(ctx, "matrix", &[first, second]);
+        assert_eq!(
+            latex(ctx, m),
+            "\\begin{pmatrix} 1 & x \\\\ x & x^{2} \\end{pmatrix}"
+        );
+        // A column, and rows of unequal length (not a matrix: a call).
+        let column = named(
+            ctx,
+            "matrix",
+            &[
+                call(ctx, BuiltinFunction::Tuple, &[one]),
+                call(ctx, BuiltinFunction::Tuple, &[x]),
+            ],
+        );
+        assert_eq!(
+            latex(ctx, column),
+            "\\begin{pmatrix} 1 \\\\ x \\end{pmatrix}"
+        );
+        let ragged = named(
+            ctx,
+            "matrix",
+            &[first, call(ctx, BuiltinFunction::Tuple, &[x])],
+        );
+        assert!(
+            latex(ctx, ragged).starts_with("\\operatorname{matrix}"),
+            "{}",
+            latex(ctx, ragged)
+        );
+        Ok(())
+    });
+}

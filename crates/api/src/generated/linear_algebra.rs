@@ -7,10 +7,10 @@ use cedar_kernel::{Ctx, Error, Expr, Integer, Value};
 use crate::{Lazy, OperationCache, into_expression, into_integer, into_list, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["matrix", "identity_matrix", "zero_matrix", "shape", "entry", "transpose", "matrix_add", "matrix_multiply", "trace", "determinant", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["matrix", "identity_matrix", "zero_matrix", "shape", "entry", "transpose", "matrix_add", "matrix_multiply", "trace", "determinant", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power", "echelon_form", "row_space", "column_space", "cofactor", "cofactor_matrix", "adjugate", "is_nilpotent"];
 
 /// The operations whose calls may be answered from a result cache.
-pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["determinant", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power"];
+pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["determinant", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power", "echelon_form", "row_space", "column_space", "cofactor", "cofactor_matrix", "adjugate", "is_nilpotent"];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
@@ -32,6 +32,13 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "null_space", parameters: &[crate::ParameterType::Expression] },
     crate::OperationSignature { name: "characteristic_polynomial", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression] },
     crate::OperationSignature { name: "matrix_power", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Integer] },
+    crate::OperationSignature { name: "echelon_form", parameters: &[crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "row_space", parameters: &[crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "column_space", parameters: &[crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "cofactor", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Integer, crate::ParameterType::Integer] },
+    crate::OperationSignature { name: "cofactor_matrix", parameters: &[crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "adjugate", parameters: &[crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "is_nilpotent", parameters: &[crate::ParameterType::Expression] },
 ];
 
 static MATRIX: OperationCache = OperationCache::new("matrix");
@@ -69,6 +76,20 @@ static NULL_SPACE: OperationCache = OperationCache::new("null_space");
 static CHARACTERISTIC_POLYNOMIAL: OperationCache = OperationCache::new("characteristic_polynomial");
 
 static MATRIX_POWER: OperationCache = OperationCache::new("matrix_power");
+
+static ECHELON_FORM: OperationCache = OperationCache::new("echelon_form");
+
+static ROW_SPACE: OperationCache = OperationCache::new("row_space");
+
+static COLUMN_SPACE: OperationCache = OperationCache::new("column_space");
+
+static COFACTOR: OperationCache = OperationCache::new("cofactor");
+
+static COFACTOR_MATRIX: OperationCache = OperationCache::new("cofactor_matrix");
+
+static ADJUGATE: OperationCache = OperationCache::new("adjugate");
+
+static IS_NILPOTENT: OperationCache = OperationCache::new("is_nilpotent");
 
 /// Options for `matrix`.
 #[derive(Clone, Debug, PartialEq)]
@@ -250,6 +271,76 @@ impl Default for MatrixPowerOptions {
     }
 }
 
+/// Options for `echelon_form`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct EchelonFormOptions {}
+
+impl Default for EchelonFormOptions {
+    fn default() -> EchelonFormOptions {
+        EchelonFormOptions {}
+    }
+}
+
+/// Options for `row_space`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RowSpaceOptions {}
+
+impl Default for RowSpaceOptions {
+    fn default() -> RowSpaceOptions {
+        RowSpaceOptions {}
+    }
+}
+
+/// Options for `column_space`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ColumnSpaceOptions {}
+
+impl Default for ColumnSpaceOptions {
+    fn default() -> ColumnSpaceOptions {
+        ColumnSpaceOptions {}
+    }
+}
+
+/// Options for `cofactor`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CofactorOptions {}
+
+impl Default for CofactorOptions {
+    fn default() -> CofactorOptions {
+        CofactorOptions {}
+    }
+}
+
+/// Options for `cofactor_matrix`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CofactorMatrixOptions {}
+
+impl Default for CofactorMatrixOptions {
+    fn default() -> CofactorMatrixOptions {
+        CofactorMatrixOptions {}
+    }
+}
+
+/// Options for `adjugate`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AdjugateOptions {}
+
+impl Default for AdjugateOptions {
+    fn default() -> AdjugateOptions {
+        AdjugateOptions {}
+    }
+}
+
+/// Options for `is_nilpotent`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct IsNilpotentOptions {}
+
+impl Default for IsNilpotentOptions {
+    fn default() -> IsNilpotentOptions {
+        IsNilpotentOptions {}
+    }
+}
+
 /// Operations owned by `cedar-linear-algebra`, as methods on [`Ctx`].
 pub trait LinearAlgebraOperations {
     /// Returns the explicit matrix with these rows.
@@ -409,6 +500,68 @@ pub trait LinearAlgebraOperations {
     ///
     /// Deferred: returns a pending value, computed when observed.
     fn matrix_power(&self, matrix: Expr, exponent: &Integer, options: MatrixPowerOptions) -> Result<Expr, Error>;
+
+    /// Returns a row echelon form of a matrix, fraction-free where the entries allow; not the reduced form (see row_reduce).
+    ///
+    /// - `matrix`: An explicit matrix.
+    ///
+    /// Claim (`echelon_form`): The result is a row echelon form of `matrix` (each row's first nonzero entry right of the row above's, zero rows last), row-equivalent to it wherever the result is defined.
+    /// Certificate: `echelon_form`, checked by `matrix_at_points`.
+    fn echelon_form(&self, matrix: Expr, options: EchelonFormOptions) -> Result<Expr, Error>;
+
+    /// Returns a basis of the row space as row vectors: the nonzero rows of echelon_form.
+    ///
+    /// - `matrix`: An explicit matrix.
+    ///
+    /// Claim (`row_space`): The result is a basis of the row space of `matrix`, as `1 × n` matrices, wherever its vectors are defined.
+    /// Certificate: `row_space`, checked by `matrix_at_points`.
+    fn row_space(&self, matrix: Expr, options: RowSpaceOptions) -> Result<Vec<Expr>, Error>;
+
+    /// Returns a basis of the column space as column vectors: the matrix's columns at its pivot columns.
+    ///
+    /// - `matrix`: An explicit matrix.
+    ///
+    /// Claim (`column_space`): The result is a basis of the column space of `matrix`, as `m × 1` matrices (its columns at the pivot columns), wherever its vectors are defined.
+    /// Certificate: `column_space`, checked by `matrix_at_points`.
+    fn column_space(&self, matrix: Expr, options: ColumnSpaceOptions) -> Result<Vec<Expr>, Error>;
+
+    /// Returns the cofactor of an entry of a square matrix (rows and columns count from 0).
+    ///
+    /// - `matrix`: An explicit matrix.
+    /// - `row`: The row, counted from 0.
+    /// - `column`: The column, counted from 0.
+    ///
+    /// Claim (`cofactor`): The result is `(−1)^(row + column)` times the determinant of `matrix` without that row and column, expanded.
+    /// Certificate: `cofactor`, checked by `matrix_at_points`.
+    fn cofactor(&self, matrix: Expr, row: &Integer, column: &Integer, options: CofactorOptions) -> Result<Expr, Error>;
+
+    /// Returns the matrix of cofactors of a square matrix (the transpose of its adjugate).
+    ///
+    /// - `matrix`: An explicit matrix.
+    ///
+    /// Claim (`cofactor_matrix`): The result's entry `(i, j)` is the cofactor of entry `(i, j)` of `matrix`, expanded.
+    /// Certificate: `cofactor_matrix`, checked by `matrix_at_points`.
+    ///
+    /// Deferred: returns a pending value, computed when observed.
+    fn cofactor_matrix(&self, matrix: Expr, options: CofactorMatrixOptions) -> Result<Expr, Error>;
+
+    /// Returns the adjugate (classical adjoint) of a square matrix.
+    ///
+    /// - `matrix`: An explicit matrix.
+    ///
+    /// Claim (`adjugate`): The result is the adjugate of `matrix` (the transposed cofactor matrix, so `adjugate(matrix) · matrix = determinant(matrix) · I`), expanded.
+    /// Certificate: `adjugate`, checked by `matrix_at_points`.
+    ///
+    /// Deferred: returns a pending value, computed when observed.
+    fn adjugate(&self, matrix: Expr, options: AdjugateOptions) -> Result<Expr, Error>;
+
+    /// Returns the condition that a square matrix is nilpotent: `True` or `False` for numbers, otherwise the vanishing of its characteristic coefficients.
+    ///
+    /// - `matrix`: An explicit matrix.
+    ///
+    /// Claim (`is_nilpotent`): The result holds exactly where some power of `matrix` is zero (where its characteristic polynomial is `x^n`).
+    /// Certificate: `is_nilpotent`, checked by `matrix_at_points`.
+    fn is_nilpotent(&self, matrix: Expr, options: IsNilpotentOptions) -> Result<Expr, Error>;
 }
 
 impl LinearAlgebraOperations for Ctx<'_> {
@@ -538,6 +691,50 @@ impl LinearAlgebraOperations for Ctx<'_> {
             Value::Integer(exponent.clone()),
         ])
     }
+
+    fn echelon_form(&self, matrix: Expr, options: EchelonFormOptions) -> Result<Expr, Error> {
+        let EchelonFormOptions {} = options;
+        let result = self.call(ECHELON_FORM.resolve(self)?, &[Value::Expr(matrix)])?;
+        into_expression("echelon_form", result)
+    }
+
+    fn row_space(&self, matrix: Expr, options: RowSpaceOptions) -> Result<Vec<Expr>, Error> {
+        let RowSpaceOptions {} = options;
+        let result = self.call(ROW_SPACE.resolve(self)?, &[Value::Expr(matrix)])?;
+        into_list("row_space", result)?.into_iter().map(|item| into_expression("row_space", item)).collect()
+    }
+
+    fn column_space(&self, matrix: Expr, options: ColumnSpaceOptions) -> Result<Vec<Expr>, Error> {
+        let ColumnSpaceOptions {} = options;
+        let result = self.call(COLUMN_SPACE.resolve(self)?, &[Value::Expr(matrix)])?;
+        into_list("column_space", result)?.into_iter().map(|item| into_expression("column_space", item)).collect()
+    }
+
+    fn cofactor(&self, matrix: Expr, row: &Integer, column: &Integer, options: CofactorOptions) -> Result<Expr, Error> {
+        let CofactorOptions {} = options;
+        let result = self.call(COFACTOR.resolve(self)?, &[
+            Value::Expr(matrix),
+            Value::Integer(row.clone()),
+            Value::Integer(column.clone()),
+        ])?;
+        into_expression("cofactor", result)
+    }
+
+    fn cofactor_matrix(&self, matrix: Expr, options: CofactorMatrixOptions) -> Result<Expr, Error> {
+        let CofactorMatrixOptions {} = options;
+        lazy_call(self, &COFACTOR_MATRIX, vec![Value::Expr(matrix)])
+    }
+
+    fn adjugate(&self, matrix: Expr, options: AdjugateOptions) -> Result<Expr, Error> {
+        let AdjugateOptions {} = options;
+        lazy_call(self, &ADJUGATE, vec![Value::Expr(matrix)])
+    }
+
+    fn is_nilpotent(&self, matrix: Expr, options: IsNilpotentOptions) -> Result<Expr, Error> {
+        let IsNilpotentOptions {} = options;
+        let result = self.call(IS_NILPOTENT.resolve(self)?, &[Value::Expr(matrix)])?;
+        into_expression("is_nilpotent", result)
+    }
 }
 
 impl Lazy<'_, '_> {
@@ -596,5 +793,29 @@ impl Lazy<'_, '_> {
             Value::Expr(matrix),
             Value::Integer(exponent.clone()),
         ])
+    }
+
+    /// Like [`LinearAlgebraOperations::echelon_form`], but returns a pending value that is computed when observed.
+    ///
+    /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
+    pub fn echelon_form(&self, matrix: Expr, options: EchelonFormOptions) -> Result<Expr, Error> {
+        let EchelonFormOptions {} = options;
+        lazy_call(self.ctx, &ECHELON_FORM, vec![Value::Expr(matrix)])
+    }
+
+    /// Like [`LinearAlgebraOperations::cofactor_matrix`], but returns a pending value that is computed when observed.
+    ///
+    /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
+    pub fn cofactor_matrix(&self, matrix: Expr, options: CofactorMatrixOptions) -> Result<Expr, Error> {
+        let CofactorMatrixOptions {} = options;
+        lazy_call(self.ctx, &COFACTOR_MATRIX, vec![Value::Expr(matrix)])
+    }
+
+    /// Like [`LinearAlgebraOperations::adjugate`], but returns a pending value that is computed when observed.
+    ///
+    /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
+    pub fn adjugate(&self, matrix: Expr, options: AdjugateOptions) -> Result<Expr, Error> {
+        let AdjugateOptions {} = options;
+        lazy_call(self.ctx, &ADJUGATE, vec![Value::Expr(matrix)])
     }
 }

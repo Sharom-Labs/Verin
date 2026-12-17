@@ -141,6 +141,41 @@ impl Domain<'_> {
     }
 }
 
+impl Domain<'_> {
+    /// Whether the domain is `ℚ[x]` for one variable `x` (no `ⅈ`), where
+    /// polynomials vanish together exactly where their gcd does.
+    pub(crate) fn is_univariate_rational(&self) -> bool {
+        self.variables.len() == 1 && self.imaginary.is_none()
+    }
+
+    /// The primitive gcd of nonzero `polynomials` (`is_univariate_rational`),
+    /// or `None` when it is constant.
+    pub(crate) fn common_divisor(
+        &self,
+        ctx: &Ctx<'_>,
+        polynomials: &[Polynomial],
+    ) -> Result<Option<Expr>, Error> {
+        let ring = self.ring(ctx)?;
+        let run = ctx.run();
+        let mut divisor: Option<MultivariateIntegerPolynomial> = None;
+        for polynomial in polynomials {
+            let content = self.arithmetic.content(polynomial)?;
+            let next = self.to_ring(&ring, polynomial, &content)?;
+            let combined = match divisor {
+                None => next,
+                Some(current) => current.gcd(&next, run).map_err(from_polynomial)?.0,
+            };
+            if combined.total_degree().unwrap_or(0) == 0 {
+                return Ok(None);
+            }
+            divisor = Some(combined);
+        }
+        divisor
+            .map(|divisor| ring_expression(ctx, &ring, &divisor))
+            .transpose()
+    }
+}
+
 fn ring_expression(
     ctx: &Ctx<'_>,
     ring: &Ring,

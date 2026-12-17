@@ -1,0 +1,73 @@
+use cedar::*;
+
+use crate::support::*;
+
+#[test]
+fn powers_multiply_out_and_zero_gives_the_identity() {
+    with_ctx(|ctx| {
+        let a = integers(ctx, &[&[1, 2], &[3, 4]]);
+        assert_eq!(text(ctx, power(ctx, a, 3)?), "matrix((37, 54), (81, 118))");
+        assert_eq!(text(ctx, power(ctx, a, 1)?), "matrix((1, 2), (3, 4))");
+        assert_eq!(text(ctx, power(ctx, a, 0)?), "matrix((1, 0), (0, 1))");
+        let nilpotent = integers(ctx, &[&[0, 1], &[0, 0]]);
+        assert_eq!(
+            text(ctx, power(ctx, nilpotent, 2)?),
+            "matrix((0, 0), (0, 0))"
+        );
+        Ok(())
+    });
+}
+
+#[test]
+fn symbolic_powers_are_expanded() {
+    with_ctx(|ctx| {
+        let s = matrix(ctx, &[&["x", "1"], &["1/2", "x"]]);
+        assert_eq!(
+            text(ctx, power(ctx, s, 3)?),
+            "matrix((x³ + 3·x/2, 3·x² + 1/2), (3·x²/2 + 1/4, x³ + 3·x/2))"
+        );
+        Ok(())
+    });
+}
+
+#[test]
+fn negative_powers_invert_and_carry_the_determinant_guard() {
+    with_ctx(|ctx| {
+        let a = integers(ctx, &[&[1, 2], &[3, 4]]);
+        assert_eq!(
+            text(ctx, power(ctx, a, -2)?),
+            "matrix((11/2, -5/2), (-15/4, 7/4))"
+        );
+        let s = matrix(ctx, &[&["a", "b"], &["c", "d"]]);
+        assert!(text(ctx, power(ctx, s, -2)?).ends_with("  (-b·c + a·d ≠ 0)"));
+        let singular = integers(ctx, &[&[1, 2], &[2, 4]]);
+        assert_eq!(
+            kind(power(ctx, singular, -1).unwrap_err()),
+            ErrorKind::SingularMatrix
+        );
+        Ok(())
+    });
+}
+
+#[test]
+fn large_coefficients_are_exact() {
+    with_ctx(|ctx| {
+        // [[1, 1], [1, 0]]^k holds Fibonacci numbers: F(101) and F(100).
+        let fibonacci = integers(ctx, &[&[1, 1], &[1, 0]]);
+        let result = text(ctx, power(ctx, fibonacci, 100)?);
+        assert!(result.starts_with("matrix((573147844013817084101, 354224848179261915075)"));
+        Ok(())
+    });
+}
+
+#[test]
+fn powers_need_a_square_matrix() {
+    with_ctx(|ctx| {
+        let wide = integers(ctx, &[&[1, 2, 3]]);
+        assert_eq!(
+            kind(power(ctx, wide, 2).unwrap_err()),
+            ErrorKind::ShapeMismatch
+        );
+        Ok(())
+    });
+}

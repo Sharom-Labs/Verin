@@ -89,3 +89,36 @@ pub fn shown(ctx: &Ctx<'_>, items: &[Expr]) -> Vec<String> {
 pub fn kind(error: Error) -> ErrorKind {
     error.kind
 }
+
+pub fn power(ctx: &Ctx<'_>, m: Expr, exponent: i64) -> Result<Expr, Error> {
+    ctx.force(ctx.matrix_power(
+        m,
+        &Integer::from_i64(exponent),
+        MatrixPowerOptions::default(),
+    )?)
+}
+
+pub fn echelon_form(ctx: &Ctx<'_>, m: Expr) -> Result<Expr, Error> {
+    ctx.force(ctx.echelon_form(m, EchelonFormOptions::default())?)
+}
+
+pub fn cofactor(ctx: &Ctx<'_>, m: Expr, row: i64, column: i64) -> Result<Expr, Error> {
+    ctx.cofactor(
+        m,
+        &Integer::from_i64(row),
+        &Integer::from_i64(column),
+        CofactorOptions::default(),
+    )
+}
+
+pub fn adjugate(ctx: &Ctx<'_>, m: Expr) -> Result<Expr, Error> {
+    ctx.force(ctx.adjugate(m, AdjugateOptions::default())?)
+}
+
+pub fn cofactor_matrix(ctx: &Ctx<'_>, m: Expr) -> Result<Expr, Error> {
+    ctx.force(ctx.cofactor_matrix(m, CofactorMatrixOptions::default())?)
+}
+
+pub fn is_nilpotent(ctx: &Ctx<'_>, m: Expr) -> Result<Expr, Error> {
+    ctx.is_nilpotent(m, IsNilpotentOptions::default())
+}

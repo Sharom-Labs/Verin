@@ -1,5 +1,5 @@
 //! SymPy's benchmark suite, `benchmarks/printing.py`: one-line text
-//! (`str`) and LaTeX of deep and wide expressions.
+//! (`str`) and LaTeX of deep and wide expressions, and of `n × n` matrices.
 
 use cedar::*;
 
@@ -40,6 +40,20 @@ fn expanded_binomial(ctx: &Ctx<'_>, n: i64) -> Result<Expr, Error> {
     ctx.construct_builtin(BuiltinFunction::Add, &terms)
 }
 
+/// `Matrix(n, n, lambda i, j: x**(i + j))`, built in setup.
+fn power_grid(ctx: &Ctx<'_>, n: i64) -> Result<Expr, Error> {
+    let x = symbol(ctx, "x")?;
+    let mut rows = Vec::with_capacity(n as usize);
+    for i in 0..n {
+        let mut row = Vec::with_capacity(n as usize);
+        for j in 0..n {
+            row.push(ctx.power(x, integer(ctx, i + j)?)?);
+        }
+        rows.push(row);
+    }
+    ctx.matrix(&rows, MatrixOptions::default())
+}
+
 fn setup_error(error: impl std::fmt::Debug) -> Error {
     Error::new(ErrorKind::Internal, format!("benchmark setup: {error:?}"))
 }
@@ -77,4 +91,10 @@ printing_programs! {
     binomial_latex_10: expanded_binomial(10), Some(ToTextForm::Latex);
     binomial_latex_50: expanded_binomial(50), Some(ToTextForm::Latex);
     binomial_latex_500: expanded_binomial(500), Some(ToTextForm::Latex);
+    matrix_text_10: power_grid(10), None;
+    matrix_text_20: power_grid(20), None;
+    matrix_text_30: power_grid(30), None;
+    matrix_latex_10: power_grid(10), Some(ToTextForm::Latex);
+    matrix_latex_20: power_grid(20), Some(ToTextForm::Latex);
+    matrix_latex_30: power_grid(30), Some(ToTextForm::Latex);
 }

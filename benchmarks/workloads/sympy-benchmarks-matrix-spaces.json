@@ -1,0 +1,750 @@
+{
+ "format": 1,
+ "description": "SymPy's benchmark suite: echelon forms, row and column spaces, cofactors, and nilpotency of the slow matrix benchmarks' 6 \u00d7 6 matrices.",
+ "workloads": [
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeEchelonForm.time_A[0]",
+   "title": "echelon form of the 6 \u00d7 6 matrix A",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeEchelonForm.time_A[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_spaces::echelon_form_a"
+   },
+   "translation": "A.echelon_form() is a row echelon form; Cedar's echelon_form is fraction-free over the entries' polynomial ring (Bareiss below the pivots), so its rows may differ from SymPy's by nonzero factors; symbolic results carry the guards that each pivot is nonzero, where the form is row-equivalent to A. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "PENDING"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 717565979,
+     "seconds": 0.114198
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 4644728,
+     "seconds": 0.001840167
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeEchelonForm.time_B[0]",
+   "title": "echelon form of the 6 \u00d7 6 matrix B",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeEchelonForm.time_B[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_spaces::echelon_form_b"
+   },
+   "translation": "B.echelon_form() is a row echelon form; Cedar's echelon_form is fraction-free over the entries' polynomial ring (Bareiss below the pivots), so its rows may differ from SymPy's by nonzero factors; symbolic results carry the guards that each pivot is nonzero, where the form is row-equivalent to B. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "PENDING"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 722193956,
+     "seconds": 0.12433375
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 8399389,
+     "seconds": 0.002035041
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeEchelonForm.time_C[0]",
+   "title": "echelon form of the 6 \u00d7 6 matrix C",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeEchelonForm.time_C[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_spaces::echelon_form_c"
+   },
+   "translation": "C.echelon_form() is a row echelon form; Cedar's echelon_form is fraction-free over the entries' polynomial ring (Bareiss below the pivots), so its rows may differ from SymPy's by nonzero factors; symbolic results carry the guards that each pivot is nonzero, where the form is row-equivalent to C. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "PENDING"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 341065590,
+     "seconds": 0.060825041
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 18918935,
+     "seconds": 0.002076709
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeEchelonForm.time_D[0]",
+   "title": "echelon form of the 6 \u00d7 6 matrix D",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeEchelonForm.time_D[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_spaces::echelon_form_d"
+   },
+   "translation": "D.echelon_form() is a row echelon form; Cedar's echelon_form is fraction-free over the entries' polynomial ring (Bareiss below the pivots), so its rows may differ from SymPy's by nonzero factors; symbolic results carry the guards that each pivot is nonzero, where the form is row-equivalent to D. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "PENDING"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-corpus-2026-12-14",
+     "instructions": 340450370270,
+     "seconds": 46.493179916
+    },
+    "symrs": {
+     "run": "symrs-547ea04-slow-corpus-2026-12-14",
+     "instructions": 14370038386,
+     "seconds": 1.826604
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeRowSpace.time_A[0]",
+   "title": "row space of the 6 \u00d7 6 matrix A",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeRowSpace.time_A[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_spaces::row_space_a"
+   },
+   "translation": "A.rowspace() is the list of nonzero rows of an echelon form; Cedar's row_space returns the nonzero rows of its echelon_form as 1 \u00d7 6 matrices, with the same guards. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "PENDING"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 719527346,
+     "seconds": 0.115605292
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 4383728,
+     "seconds": 0.001028125
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeRowSpace.time_B[0]",
+   "title": "row space of the 6 \u00d7 6 matrix B",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeRowSpace.time_B[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_spaces::row_space_b"
+   },
+   "translation": "B.rowspace() is the list of nonzero rows of an echelon form; Cedar's row_space returns the nonzero rows of its echelon_form as 1 \u00d7 6 matrices, with the same guards. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "PENDING"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 724304202,
+     "seconds": 0.094663292
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 8263457,
+     "seconds": 0.001094792
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeRowSpace.time_C[0]",
+   "title": "row space of the 6 \u00d7 6 matrix C",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeRowSpace.time_C[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_spaces::row_space_c"
+   },
+   "translation": "C.rowspace() is the list of nonzero rows of an echelon form; Cedar's row_space returns the nonzero rows of its echelon_form as 1 \u00d7 6 matrices, with the same guards. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "PENDING"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 350417308,
+     "seconds": 0.057381583
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 18940800,
+     "seconds": 0.003144125
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeRowSpace.time_D[0]",
+   "title": "row space of the 6 \u00d7 6 matrix D",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeRowSpace.time_D[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_spaces::row_space_d"
+   },
+   "translation": "D.rowspace() is the list of nonzero rows of an echelon form; Cedar's row_space returns the nonzero rows of its echelon_form as 1 \u00d7 6 matrices, with the same guards. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "PENDING"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-corpus-2026-12-14",
+     "instructions": 345470778322,
+     "seconds": 46.052901667
+    },
+    "symrs": {
+     "run": "symrs-547ea04-slow-corpus-2026-12-14",
+     "instructions": 14344506850,
+     "seconds": 1.4523085
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeColumnSpace.time_A[0]",
+   "title": "column space of the 6 \u00d7 6 matrix A",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeColumnSpace.time_A[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_spaces::column_space_a"
+   },
+   "translation": "A.columnspace() is the list of A's columns at its pivot columns; Cedar's column_space returns the same columns as 6 \u00d7 1 matrices, guarded by the last pivot being nonzero where symbolic. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "PENDING"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 720959907,
+     "seconds": 0.096054291
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 4277453,
+     "seconds": 0.000731583
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeColumnSpace.time_B[0]",
+   "title": "column space of the 6 \u00d7 6 matrix B",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeColumnSpace.time_B[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_spaces::column_space_b"
+   },
+   "translation": "B.columnspace() is the list of B's columns at its pivot columns; Cedar's column_space returns the same columns as 6 \u00d7 1 matrices, guarded by the last pivot being nonzero where symbolic. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "PENDING"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 722190614,
+     "seconds": 0.093406084
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 8308166,
+     "seconds": 0.001091666
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeColumnSpace.time_C[0]",
+   "title": "column space of the 6 \u00d7 6 matrix C",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeColumnSpace.time_C[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_spaces::column_space_c"
+   },
+   "translation": "C.columnspace() is the list of C's columns at its pivot columns; Cedar's column_space returns the same columns as 6 \u00d7 1 matrices, guarded by the last pivot being nonzero where symbolic. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "PENDING"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 341929059,
+     "seconds": 0.05261225
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 18977616,
+     "seconds": 0.002135666
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeColumnSpace.time_D[0]",
+   "title": "column space of the 6 \u00d7 6 matrix D",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeColumnSpace.time_D[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_spaces::column_space_d"
+   },
+   "translation": "D.columnspace() is the list of D's columns at its pivot columns; Cedar's column_space returns the same columns as 6 \u00d7 1 matrices, guarded by the last pivot being nonzero where symbolic. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "PENDING"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-corpus-2026-12-14",
+     "instructions": 341889915222,
+     "seconds": 45.718215834
+    },
+    "symrs": {
+     "run": "symrs-547ea04-slow-corpus-2026-12-14",
+     "instructions": 220549758,
+     "seconds": 0.023021125
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeCoFactor.time_A[0]",
+   "title": "cofactor (0, 0) of the 6 \u00d7 6 matrix A",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeCoFactor.time_A[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_spaces::cofactor_a"
+   },
+   "translation": "A.cofactor(0, 0) is the determinant of A without its first row and column; Cedar's cofactor(matrix, 0, 0) counts from 0 too, and returns it expanded. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "PENDING"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 229914896,
+     "seconds": 0.03843575
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 2971271,
+     "seconds": 0.001174833
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeCoFactor.time_B[0]",
+   "title": "cofactor (0, 0) of the 6 \u00d7 6 matrix B",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeCoFactor.time_B[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_spaces::cofactor_b"
+   },
+   "translation": "B.cofactor(0, 0) is the determinant of B without its first row and column; Cedar's cofactor(matrix, 0, 0) counts from 0 too, and returns it expanded. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "PENDING"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 587398049,
+     "seconds": 0.0706385
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 3482845,
+     "seconds": 0.000425042
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeCoFactor.time_C[0]",
+   "title": "cofactor (0, 0) of the 6 \u00d7 6 matrix C",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeCoFactor.time_C[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_spaces::cofactor_c"
+   },
+   "translation": "C.cofactor(0, 0) is the determinant of C without its first row and column; Cedar's cofactor(matrix, 0, 0) counts from 0 too, and returns it expanded. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "PENDING"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 1819018102,
+     "seconds": 0.261151709
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 4106005,
+     "seconds": 0.000545042
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeCoFactor.time_D[0]",
+   "title": "cofactor (0, 0) of the 6 \u00d7 6 matrix D",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeCoFactor.time_D[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_spaces::cofactor_d"
+   },
+   "translation": "D.cofactor(0, 0) is the determinant of D without its first row and column; Cedar's cofactor(matrix, 0, 0) counts from 0 too, and returns it expanded. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "PENDING"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 749460273,
+     "seconds": 0.093892375
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 4312415,
+     "seconds": 0.00053475
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeCoFactorMatrix.time_A[0]",
+   "title": "cofactor matrix of the 6 \u00d7 6 matrix A",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeCoFactorMatrix.time_A[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_spaces::cofactor_matrix_a"
+   },
+   "translation": "A.cofactor_matrix() is the matrix of cofactors; Cedar's cofactor_matrix returns it with expanded entries (the transposed adjugate). The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "PENDING"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 2698881493,
+     "seconds": 0.347471042
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 48157299,
+     "seconds": 0.006101208
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeCoFactorMatrix.time_B[0]",
+   "title": "cofactor matrix of the 6 \u00d7 6 matrix B",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeCoFactorMatrix.time_B[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_spaces::cofactor_matrix_b"
+   },
+   "translation": "B.cofactor_matrix() is the matrix of cofactors; Cedar's cofactor_matrix returns it with expanded entries (the transposed adjugate). The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "PENDING"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 8915400829,
+     "seconds": 1.194265417
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 86892910,
+     "seconds": 0.008555708
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeCoFactorMatrix.time_C[0]",
+   "title": "cofactor matrix of the 6 \u00d7 6 matrix C",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeCoFactorMatrix.time_C[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_spaces::cofactor_matrix_c"
+   },
+   "translation": "C.cofactor_matrix() is the matrix of cofactors; Cedar's cofactor_matrix returns it with expanded entries (the transposed adjugate). The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "PENDING"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-corpus-2026-12-14",
+     "instructions": 61325250613,
+     "seconds": 7.790465791
+    },
+    "symrs": {
+     "run": "symrs-547ea04-slow-corpus-2026-12-14",
+     "instructions": 111464135,
+     "seconds": 0.010151792
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeCoFactorMatrix.time_D[0]",
+   "title": "cofactor matrix of the 6 \u00d7 6 matrix D",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeCoFactorMatrix.time_D[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_spaces::cofactor_matrix_d"
+   },
+   "translation": "D.cofactor_matrix() is the matrix of cofactors; Cedar's cofactor_matrix returns it with expanded entries (the transposed adjugate). The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "PENDING"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 13855620941,
+     "seconds": 1.785827167
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 114132823,
+     "seconds": 0.011810083
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeIsNilpotent.time_A[0]",
+   "title": "is the 6 \u00d7 6 matrix A nilpotent",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeIsNilpotent.time_A[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_spaces::is_nilpotent_a"
+   },
+   "translation": "A.is_nilpotent() is a bool (SymPy answers False when the characteristic polynomial is not identically x**6); Cedar's is_nilpotent returns the condition, true or false for numbers and otherwise the vanishing of the characteristic coefficients. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "PENDING"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 33791477,
+     "seconds": 0.005900292
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 3677296,
+     "seconds": 0.000865167
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeIsNilpotent.time_B[0]",
+   "title": "is the 6 \u00d7 6 matrix B nilpotent",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeIsNilpotent.time_B[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_spaces::is_nilpotent_b"
+   },
+   "translation": "B.is_nilpotent() is a bool (SymPy answers False when the characteristic polynomial is not identically x**6); Cedar's is_nilpotent returns the condition, true or false for numbers and otherwise the vanishing of the characteristic coefficients. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "PENDING"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 45761654,
+     "seconds": 0.007123
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 5238735,
+     "seconds": 0.000585083
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeIsNilpotent.time_C[0]",
+   "title": "is the 6 \u00d7 6 matrix C nilpotent",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeIsNilpotent.time_C[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_spaces::is_nilpotent_c"
+   },
+   "translation": "C.is_nilpotent() is a bool (SymPy answers False when the characteristic polynomial is not identically x**6); Cedar's is_nilpotent returns the condition, true or false for numbers and otherwise the vanishing of the characteristic coefficients. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "PENDING"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 31553803,
+     "seconds": 0.003117625
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 3571677,
+     "seconds": 0.00047125
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeIsNilpotent.time_D[0]",
+   "title": "is the 6 \u00d7 6 matrix D nilpotent",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeIsNilpotent.time_D[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_spaces::is_nilpotent_d"
+   },
+   "translation": "D.is_nilpotent() is a bool (SymPy answers False when the characteristic polynomial is not identically x**6); Cedar's is_nilpotent returns the condition, true or false for numbers and otherwise the vanishing of the characteristic coefficients. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "PENDING"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 649546639,
+     "seconds": 0.06988075
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 51242794,
+     "seconds": 0.006507417
+    }
+   }
+  }
+ ]
+}
