@@ -1,5 +1,5 @@
 module
-public import Cedar.Rules.Groebner
+public import Cedar.Replay.Order
 public import Mathlib.Algebra.MvPolynomial.Funext
 public import Mathlib.Data.Rat.Denumerable
 public import Mathlib.Data.Finsupp.MonomialOrder.DegLex
