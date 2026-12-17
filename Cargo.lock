@@ -372,7 +372,12 @@ name = "cedar-units"
 version = "0.0.0"
 dependencies = [
  "cedar-arithmetic",
+ "cedar-core-functions",
+ "cedar-elementary-functions",
+ "cedar-execution",
  "cedar-kernel",
+ "cedar-sets",
+ "cedar-test-support",
 ]
 
 [[package]]

@@ -1,9 +1,14 @@
 //! The domain-facts hook: what every member of a declared symbol domain
 //! provably is. Only claims that hold for every member are made.
 
-use cedar_kernel::{Ctx, Error, ErrorKind, Expr, Facts, NodeView};
+use cedar_kernel::{Ctx, Error, ErrorKind, Expr, Facts, NodeView, PropertyValue};
 
 use crate::{functions, interval, standard};
+
+/// The property (a `Formula`) by which a crate that registers its own set
+/// function gives the facts of its members: the formula returns a set
+/// every member of whose facts each member of the plug-in's set also has.
+pub const MEMBER_FACTS_FROM: &str = "member_facts_from";
 
 pub(crate) fn facts(ctx: &Ctx<'_>, set: Expr) -> Result<Facts, Error> {
     if let NodeView::Call {
@@ -23,6 +28,16 @@ pub(crate) fn facts(ctx: &Ctx<'_>, set: Expr) -> Result<Facts, Error> {
             && let Some(facts) = standard::member_facts(&descriptor.name)
         {
             return Ok(facts);
+        }
+        // A set another crate owns (a plug-in's `Quantities(kind, values)`)
+        // names a set whose members' facts its own members share.
+        if let Some(key) = ctx.registry().property_key(MEMBER_FACTS_FROM)
+            && let Some(PropertyValue::Formula(hook)) = ctx.property(function, key)
+        {
+            let proxy = hook(ctx, arguments)?;
+            if proxy != set {
+                return facts(ctx, proxy);
+            }
         }
     }
     Err(Error::new(

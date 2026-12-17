@@ -11,3 +11,10 @@ cedar-arithmetic.workspace = true
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+cedar-core-functions.workspace = true
+cedar-elementary-functions.workspace = true
+cedar-execution.workspace = true
+cedar-sets.workspace = true
+cedar-test-support.workspace = true

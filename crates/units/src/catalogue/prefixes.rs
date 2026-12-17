@@ -1,0 +1,30 @@
+//! The 24 SI prefixes (SI Brochure, 9th edition, table 7, with ronna,
+//! quetta, ronto, and quecto from 2022), in slot order: a prefix's slot in
+//! a unit code is its position here plus one. Append-only.
+
+pub(crate) const PREFIXES: [(&str, i32); 24] = [
+    ("q", -30),
+    ("r", -27),
+    ("y", -24),
+    ("z", -21),
+    ("a", -18),
+    ("f", -15),
+    ("p", -12),
+    ("n", -9),
+    ("μ", -6),
+    ("m", -3),
+    ("c", -2),
+    ("d", -1),
+    ("da", 1),
+    ("h", 2),
+    ("k", 3),
+    ("M", 6),
+    ("G", 9),
+    ("T", 12),
+    ("P", 15),
+    ("E", 18),
+    ("Z", 21),
+    ("Y", 24),
+    ("R", 27),
+    ("Q", 30),
+];

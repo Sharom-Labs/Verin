@@ -9,6 +9,7 @@
 
 pub mod derivative_of;
 mod domain;
+pub use domain::MEMBER_FACTS_FROM;
 mod functions;
 mod interval;
 mod standard;
