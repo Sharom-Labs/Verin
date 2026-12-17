@@ -28,6 +28,7 @@
 mod build;
 mod matching;
 mod pattern;
+mod region;
 
 use std::cell::{Cell, RefCell};
 use std::sync::OnceLock;
@@ -387,7 +388,15 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
             }
             cedar_rewriting::substitute(ctx, antiderivative, &[(self.variable(), at)]).map(Some)
         };
-        let built = replacement.build(body, &mut residuals)?;
+        let built = match replacement.build(body, &mut residuals)? {
+            // The theorem speaks where the pattern is defined: the answer
+            // carries that region as guards.
+            Some(value) => match region::conditions(&builder, self.domain, rule.integrand)? {
+                Some(conditions) => Some(ctx.guarded(value, &conditions)?),
+                None => None,
+            },
+            None => None,
+        };
         if built.is_none() {
             self.citations.borrow_mut().truncate(mark);
         }

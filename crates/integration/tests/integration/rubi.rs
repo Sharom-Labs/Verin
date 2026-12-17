@@ -49,9 +49,10 @@ fn real_answers_differentiate_back_and_cite_the_osr_theorems() {
     for (input, answer, theorem) in [
         ("x^3", "x⁴/4", "OSR.Integration.power_real"),
         ("sin(x)", "-cos(x)", "OSR."),
+        // Real log's rule speaks only where x > 0: the answer says so.
         (
             "log(x)",
-            "-x + x·log(x)",
+            "-x + x·log(x)  (x > 0)",
             "OSR.Integration.logMonomial_real",
         ),
         ("x*sin(x)", "-x·cos(x) + sin(x)", "OSR."),
@@ -123,7 +124,7 @@ fn a_complex_variable_uses_only_rules_certified_over_the_complex_numbers() {
     // ∫ log(x) = x log x − x is refuted over ℂ (the cut); a rule certified
     // over ℂ leads to an answer that carries the cut as a guard.
     let (answer, level, cites) = certified(&[], "log(x)");
-    assert_eq!(answer, "x·(log(x) - 1)  (¬(x ∈ NonpositiveReals))");
+    assert_eq!(answer, "x·(log(x) - 1)  (¬(x ∈ NonpositiveReals), x ≠ 0)");
     assert_eq!(level, EvidenceLevel::CedarProved);
     let osr: Vec<&String> = cites.iter().filter(|c| c.starts_with("OSR.")).collect();
     assert!(
@@ -164,17 +165,32 @@ fn coverage_on_rubi_problems() {
     let mut levels = std::collections::BTreeMap::new();
     for line in problems.lines() {
         let mut parts = line.split('\t');
-        let (id, symbols, input) = (parts.next().unwrap(), parts.next().unwrap(), parts.next().unwrap());
+        let (id, symbols, input) = (
+            parts.next().unwrap(),
+            parts.next().unwrap(),
+            parts.next().unwrap(),
+        );
         total += 1;
         let limits = Limits {
             time_limit: Some(Duration::from_secs(2)),
             ..Limits::default()
         };
-        let run = Run::new(limits, Clock::system(), CancelToken::new(), EngineMemory::new(), 1);
+        let run = Run::new(
+            limits,
+            Clock::system(),
+            CancelToken::new(),
+            EngineMemory::new(),
+            1,
+        );
         let workspace = Workspace::new(cedar::registry());
         let outcome = workspace.run(std::sync::Arc::new(Settings::default()), &run, |ctx| {
             let mut declared = vec![("x", "Reals")];
-            declared.extend(symbols.split(' ').filter(|s| !s.is_empty()).map(|s| (s, "Reals")));
+            declared.extend(
+                symbols
+                    .split(' ')
+                    .filter(|s| !s.is_empty())
+                    .map(|s| (s, "Reals")),
+            );
             declare(ctx, &declared);
             let e = ctx.parse(input, ParseOptions::default())?;
             let x = parse(ctx, "x");
@@ -186,7 +202,14 @@ fn coverage_on_rubi_problems() {
             let auto_done = ctx.is_complete(by_auto, IsCompleteOptions::default())?;
             let level = if rubi_done {
                 let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
-                format!("{:?}", check(ctx, &[Value::Expr(e), Value::Expr(x), Value::Text("rubi".into())], &Value::Expr(by_rubi))?)
+                format!(
+                    "{:?}",
+                    check(
+                        ctx,
+                        &[Value::Expr(e), Value::Expr(x), Value::Text("rubi".into())],
+                        &Value::Expr(by_rubi)
+                    )?
+                )
             } else {
                 "-".into()
             };
@@ -198,16 +221,35 @@ fn coverage_on_rubi_problems() {
                 auto_complete += usize::from(auto_done);
                 only_rubi += usize::from(rubi_done && !auto_done);
                 *levels.entry(level.clone()).or_insert(0) += 1;
-                println!("{id}\t{rubi_done}\t{auto_done}\t{level}\t{:.1}ms\t{input}\t{answer}", time.as_secs_f64() * 1e3);
+                println!(
+                    "{id}\t{rubi_done}\t{auto_done}\t{level}\t{:.1}ms\t{input}\t{answer}",
+                    time.as_secs_f64() * 1e3
+                );
             }
             Err(error) => {
                 let message = format!("{error:?}");
                 if message.contains("Refuted") {
                     refuted += 1;
                 }
-                println!("{id}\terror\t\t\t\t{input}\t{}", message.lines().next().unwrap_or_default());
+                println!(
+                    "{id}\terror\t\t\t\t{input}\t{}",
+                    message.lines().next().unwrap_or_default()
+                );
             }
         }
     }
-    println!("SUMMARY total {total} rubi_complete {rubi_complete} auto_complete {auto_complete} only_rubi {only_rubi} refuted {refuted} levels {levels:?}");
+    println!(
+        "SUMMARY total {total} rubi_complete {rubi_complete} auto_complete {auto_complete} only_rubi {only_rubi} refuted {refuted} levels {levels:?}"
+    );
+}
+
+#[test]
+#[ignore = "slow: loads the pinned Rubi rules"]
+fn an_answer_is_guarded_to_the_region_its_theorems_speak_for() {
+    // ∫ 1/(x log x) = log|log x| holds for x > 0 only: for x < 0, log(x) is
+    // not real and the real rule says nothing (found by Rubi's test problems:
+    // without the guard the checker refuted the answer).
+    let (answer, level, _) = certified(REAL, "1/(x*log(x))");
+    assert_eq!(answer, "log(|log(x)|)  (x > 0, x ≠ 0, log(x) ≠ 0)");
+    assert_ne!(level, EvidenceLevel::Failed);
 }
