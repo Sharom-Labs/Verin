@@ -13,29 +13,19 @@ use crate::support::{CASES, Generator, assert_canonical, from_limbs, integer, ru
 
 #[test]
 fn small_and_big_meet_at_the_i64_boundary() {
-    assert_eq!(Integer::from_u64(i64::MAX as u64), Integer::Small(i64::MAX));
-    assert_eq!(
-        Integer::from_u64(1 << 63),
-        Integer::Big {
-            negative: false,
-            limbs: vec![1 << 63]
-        }
-    );
-    assert_eq!(integer(i64::MIN as i128), Integer::Small(i64::MIN));
+    assert_eq!(Integer::from_u64(i64::MAX as u64).to_i64(), Some(i64::MAX));
+    assert_eq!(Integer::from_u64(1 << 63).to_i64(), None);
+    assert_eq!(Integer::from_u64(1 << 63), from_limbs(false, &[1 << 63]));
+    assert_eq!(integer(i64::MIN as i128).to_i64(), Some(i64::MIN));
+    assert_eq!(integer(i64::MIN as i128 - 1).to_i64(), None);
     assert_eq!(
         integer(i64::MIN as i128 - 1),
-        Integer::Big {
-            negative: true,
-            limbs: vec![(1 << 63) + 1]
-        }
+        from_limbs(true, &[(1 << 63) + 1])
     );
-    assert_eq!(
-        integer(1 << 64),
-        Integer::Big {
-            negative: false,
-            limbs: vec![0, 1]
-        }
-    );
+    assert_eq!(integer(1 << 64), from_limbs(false, &[0, 1]));
+    assert_eq!(integer(1 << 64).magnitude_limbs().as_ref(), &[0, 1]);
+    assert_eq!(integer(-5).magnitude_limbs().as_ref(), &[5]);
+    assert!(Integer::ZERO.magnitude_limbs().is_empty());
 }
 
 #[test]
@@ -47,7 +37,7 @@ fn negating_the_extremes_crosses_the_boundary() {
     assert_eq!(minimum.abs(), negated);
     assert_eq!(
         Integer::from_i64(i64::MAX).negate(),
-        Integer::Small(-i64::MAX)
+        Integer::from_i64(-i64::MAX)
     );
     assert_eq!(Integer::ZERO.negate(), Integer::ZERO);
 }

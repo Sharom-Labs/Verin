@@ -1,8 +1,12 @@
 //! Decimal parsing and printing.
 
 use cedar_arithmetic::{Integer, ParseIntegerError};
+use cedar_execution::InterruptKind;
 
-use crate::support::{CASES, Generator, MANY_CASES, assert_canonical, from_limbs, integer, run};
+use crate::support::{
+    CASES, Generator, MANY_CASES, assert_canonical, expired_run, from_limbs, integer, run,
+    unexpired_run,
+};
 
 #[test]
 fn prints_known_values() {
@@ -42,24 +46,24 @@ fn prints_a_multi_limb_power_of_two() {
 
 #[test]
 fn parses_known_values() {
-    assert_eq!(Integer::parse_decimal("0"), Ok(Integer::ZERO));
-    assert_eq!(Integer::parse_decimal("-0"), Ok(Integer::ZERO));
-    assert_eq!(Integer::parse_decimal("+17"), Ok(integer(17)));
-    assert_eq!(Integer::parse_decimal("000123"), Ok(integer(123)));
+    assert_eq!(Integer::parse_decimal("0", &run()), Ok(Integer::ZERO));
+    assert_eq!(Integer::parse_decimal("-0", &run()), Ok(Integer::ZERO));
+    assert_eq!(Integer::parse_decimal("+17", &run()), Ok(integer(17)));
+    assert_eq!(Integer::parse_decimal("000123", &run()), Ok(integer(123)));
     assert_eq!(
-        Integer::parse_decimal("-9223372036854775808"),
+        Integer::parse_decimal("-9223372036854775808", &run()),
         Ok(Integer::from_i64(i64::MIN))
     );
     assert_eq!(
-        Integer::parse_decimal("9223372036854775808"),
+        Integer::parse_decimal("9223372036854775808", &run()),
         Ok(Integer::from_u64(1 << 63))
     );
     assert_eq!(
-        Integer::parse_decimal("18446744073709551616"),
+        Integer::parse_decimal("18446744073709551616", &run()),
         Ok(integer(1 << 64))
     );
     assert_eq!(
-        Integer::parse_decimal("0000000000000000000000000000000000000000005"),
+        Integer::parse_decimal("0000000000000000000000000000000000000000005", &run()),
         Ok(integer(5))
     );
 }
@@ -81,17 +85,38 @@ fn rejects_malformed_text_with_the_offending_position() {
     ];
     for (text, position) in cases {
         assert_eq!(
-            Integer::parse_decimal(text),
-            Err(ParseIntegerError { position }),
+            Integer::parse_decimal(text, &run()),
+            Err(ParseIntegerError::Malformed { position }),
             "{text:?}"
         );
     }
 }
 
+#[test]
+fn long_texts_stop_when_the_run_stops() {
+    let text = "1".repeat(60);
+    let error = Integer::parse_decimal(&text, &expired_run()).unwrap_err();
+    match error {
+        ParseIntegerError::Interrupted(interrupt) => {
+            assert!(matches!(interrupt.kind, InterruptKind::TimeLimit { .. }));
+        }
+        ParseIntegerError::Malformed { .. } => panic!("well-formed text"),
+    }
+    // Short texts need no check, and a standing clock never stops a run.
+    assert_eq!(
+        Integer::parse_decimal("123", &expired_run()),
+        Ok(integer(123))
+    );
+    assert_eq!(
+        Integer::parse_decimal(&text, &unexpired_run()),
+        Integer::parse_decimal(&text, &run())
+    );
+}
+
 fn check_round_trip(generator: &mut Generator, max_limbs: usize) {
     let value = generator.integer(max_limbs);
     let text = value.to_decimal();
-    let parsed = Integer::parse_decimal(&text).unwrap();
+    let parsed = Integer::parse_decimal(&text, &run()).unwrap();
     assert_canonical(&parsed);
     assert_eq!(parsed, value);
 }
@@ -120,7 +145,7 @@ fn matches_i128_formatting() {
         let value = generator.i128_value();
         assert_eq!(integer(value).to_decimal(), value.to_string());
         assert_eq!(
-            Integer::parse_decimal(&value.to_string()),
+            Integer::parse_decimal(&value.to_string(), &run()),
             Ok(integer(value))
         );
     }
@@ -173,7 +198,7 @@ fn large_values_print_like_the_reference() {
         let value = generator.integer_of_length(length);
         let text = value.to_decimal();
         assert_eq!(text, reference_decimal(&value));
-        assert_eq!(Integer::parse_decimal(&text), Ok(value));
+        assert_eq!(Integer::parse_decimal(&text, &run()), Ok(value));
     }
 }
 
@@ -202,11 +227,11 @@ fn very_long_text_round_trips() {
     for length in [2500, 4000] {
         let value = generator.integer_of_length(length);
         let text = value.to_decimal();
-        assert_eq!(Integer::parse_decimal(&text), Ok(value.clone()));
+        assert_eq!(Integer::parse_decimal(&text, &run()), Ok(value.clone()));
         let digits: String = (0..60_000)
             .map(|i| char::from(b'0' + (i * 7 % 10) as u8))
             .collect();
-        let parsed = Integer::parse_decimal(&digits).unwrap();
+        let parsed = Integer::parse_decimal(&digits, &run()).unwrap();
         assert_eq!(parsed.to_decimal(), digits.trim_start_matches('0'));
     }
 }

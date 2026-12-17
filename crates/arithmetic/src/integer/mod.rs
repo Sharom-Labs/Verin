@@ -7,6 +7,7 @@ mod power;
 
 pub use decimal::ParseIntegerError;
 
+use std::borrow::Cow;
 use std::cmp::Ordering;
 use std::fmt;
 
@@ -14,12 +15,18 @@ use crate::magnitude;
 
 /// An arbitrary-precision integer.
 ///
-/// Invariant: `Small` is used exactly when the value fits in an `i64`, and
-/// `Big` magnitudes have no leading zero limbs. Because the representation is
-/// unique, derived equality and hashing are value equality and hashing.
-/// Every operation returns a value in this form.
+/// The representation is private and unique, so derived equality and
+/// hashing are value equality and hashing.
 #[derive(Clone, PartialEq, Eq, Hash)]
-pub enum Integer {
+pub struct Integer {
+    representation: Representation,
+}
+
+/// Invariant: `Small` is used exactly when the value fits in an `i64`, and
+/// `Big` magnitudes have no leading zero limbs. Every operation returns a
+/// value in this form.
+#[derive(Clone, PartialEq, Eq, Hash)]
+enum Representation {
     Small(i64),
     /// Sign and magnitude as little-endian base-2^64 limbs.
     Big {
@@ -32,27 +39,59 @@ pub enum Integer {
 const MINIMUM_SMALL_MAGNITUDE: u64 = 1 << 63;
 
 impl Integer {
-    pub const ZERO: Integer = Integer::Small(0);
-    pub const ONE: Integer = Integer::Small(1);
+    pub const ZERO: Integer = Integer::small(0);
+    pub const ONE: Integer = Integer::small(1);
 
     pub fn from_i64(value: i64) -> Integer {
-        Integer::Small(value)
+        Integer::small(value)
+    }
+
+    /// The integer with this sign and magnitude, given as little-endian
+    /// base-2^64 limbs (leading zero limbs are allowed). Zero is never
+    /// negative, so `negative` is ignored for a zero magnitude.
+    pub fn from_sign_and_limbs(negative: bool, limbs: Vec<u64>) -> Integer {
+        Integer::from_sign_magnitude(negative, limbs)
+    }
+
+    /// The magnitude as little-endian base-2^64 limbs with no leading zero
+    /// limb; empty for zero. Borrowed for values beyond the `i64` range.
+    pub fn magnitude_limbs(&self) -> Cow<'_, [u64]> {
+        match &self.representation {
+            Representation::Small(_) => Cow::Owned(self.magnitude()),
+            Representation::Big { limbs, .. } => Cow::Borrowed(limbs),
+        }
+    }
+
+    /// Whether the value is below zero.
+    pub fn is_negative(&self) -> bool {
+        match &self.representation {
+            Representation::Small(value) => *value < 0,
+            Representation::Big { negative, .. } => *negative,
+        }
+    }
+
+    pub(crate) const fn small(value: i64) -> Integer {
+        Integer {
+            representation: Representation::Small(value),
+        }
     }
 
     pub fn from_u64(value: u64) -> Integer {
         if value <= i64::MAX as u64 {
-            Integer::Small(value as i64)
+            Integer::small(value as i64)
         } else {
-            Integer::Big {
-                negative: false,
-                limbs: vec![value],
+            Integer {
+                representation: Representation::Big {
+                    negative: false,
+                    limbs: vec![value],
+                },
             }
         }
     }
 
     pub fn from_i128(value: i128) -> Integer {
         if value >= i64::MIN as i128 && value <= i64::MAX as i128 {
-            return Integer::Small(value as i64);
+            return Integer::small(value as i64);
         }
         Integer::from_sign_magnitude(
             value < 0,
@@ -61,16 +100,16 @@ impl Integer {
     }
 
     pub fn to_i64(&self) -> Option<i64> {
-        match self {
-            Integer::Small(value) => Some(*value),
-            Integer::Big { .. } => None,
+        match &self.representation {
+            Representation::Small(value) => Some(*value),
+            Representation::Big { .. } => None,
         }
     }
 
     pub fn to_i128(&self) -> Option<i128> {
-        match self {
-            Integer::Small(value) => Some(*value as i128),
-            Integer::Big { negative, limbs } => {
+        match &self.representation {
+            Representation::Small(value) => Some(*value as i128),
+            Representation::Big { negative, limbs } => {
                 if limbs.len() > 2 {
                     return None;
                 }
@@ -89,13 +128,13 @@ impl Integer {
     }
 
     pub fn is_zero(&self) -> bool {
-        matches!(self, Integer::Small(0))
+        matches!(self.representation, Representation::Small(0))
     }
 
     /// -1, 0, or 1.
     pub fn signum(&self) -> i32 {
-        match self {
-            Integer::Small(value) => {
+        match &self.representation {
+            Representation::Small(value) => {
                 if *value < 0 {
                     -1
                 } else if *value > 0 {
@@ -104,7 +143,7 @@ impl Integer {
                     0
                 }
             }
-            Integer::Big { negative, .. } => {
+            Representation::Big { negative, .. } => {
                 if *negative {
                     -1
                 } else {
@@ -115,18 +154,20 @@ impl Integer {
     }
 
     pub fn negate(&self) -> Integer {
-        match self {
-            Integer::Small(value) => {
+        match &self.representation {
+            Representation::Small(value) => {
                 if *value == i64::MIN {
-                    Integer::Big {
-                        negative: false,
-                        limbs: vec![MINIMUM_SMALL_MAGNITUDE],
+                    Integer {
+                        representation: Representation::Big {
+                            negative: false,
+                            limbs: vec![MINIMUM_SMALL_MAGNITUDE],
+                        },
                     }
                 } else {
-                    Integer::Small(-*value)
+                    Integer::small(-*value)
                 }
             }
-            Integer::Big { negative, limbs } => {
+            Representation::Big { negative, limbs } => {
                 Integer::from_sign_magnitude(!*negative, limbs.clone())
             }
         }
@@ -142,11 +183,11 @@ impl Integer {
 
     /// Number of bits in the magnitude; 0 for zero.
     pub fn bit_length(&self) -> u64 {
-        match self {
-            Integer::Small(value) => {
+        match &self.representation {
+            Representation::Small(value) => {
                 64 - magnitude::leading_zero_bits(magnitude::magnitude_of_i64(*value)) as u64
             }
-            Integer::Big { limbs, .. } => magnitude::bit_length(limbs),
+            Representation::Big { limbs, .. } => magnitude::bit_length(limbs),
         }
     }
 
@@ -161,54 +202,48 @@ impl Integer {
         if limbs.len() == 1 {
             let limb = limbs[0];
             if !negative && limb <= i64::MAX as u64 {
-                return Integer::Small(limb as i64);
+                return Integer::small(limb as i64);
             }
             if negative && limb < MINIMUM_SMALL_MAGNITUDE {
-                return Integer::Small(-(limb as i64));
+                return Integer::small(-(limb as i64));
             }
             if negative && limb == MINIMUM_SMALL_MAGNITUDE {
-                return Integer::Small(i64::MIN);
+                return Integer::small(i64::MIN);
             }
         }
-        Integer::Big { negative, limbs }
-    }
-
-    /// Whether the value is below zero.
-    pub(crate) fn is_negative(&self) -> bool {
-        match self {
-            Integer::Small(value) => *value < 0,
-            Integer::Big { negative, .. } => *negative,
+        Integer {
+            representation: Representation::Big { negative, limbs },
         }
     }
 
     /// The magnitude as limbs.
     pub(crate) fn magnitude(&self) -> Vec<u64> {
-        match self {
-            Integer::Small(value) => {
+        match &self.representation {
+            Representation::Small(value) => {
                 let mut limbs = Vec::with_capacity(1);
                 if *value != 0 {
                     limbs.push(magnitude::magnitude_of_i64(*value));
                 }
                 limbs
             }
-            Integer::Big { limbs, .. } => limbs.clone(),
+            Representation::Big { limbs, .. } => limbs.clone(),
         }
     }
 }
 
 impl Ord for Integer {
     fn cmp(&self, other: &Integer) -> Ordering {
-        match (self, other) {
-            (Integer::Small(left), Integer::Small(right)) => left.cmp(right),
+        match (&self.representation, &other.representation) {
+            (Representation::Small(left), Representation::Small(right)) => left.cmp(right),
             // A `Big` value lies outside the `i64` range, so its sign decides.
-            (Integer::Small(_), Integer::Big { negative, .. }) => {
+            (Representation::Small(_), Representation::Big { negative, .. }) => {
                 if *negative {
                     Ordering::Greater
                 } else {
                     Ordering::Less
                 }
             }
-            (Integer::Big { negative, .. }, Integer::Small(_)) => {
+            (Representation::Big { negative, .. }, Representation::Small(_)) => {
                 if *negative {
                     Ordering::Less
                 } else {
@@ -216,11 +251,11 @@ impl Ord for Integer {
                 }
             }
             (
-                Integer::Big {
+                Representation::Big {
                     negative: left_negative,
                     limbs: left_limbs,
                 },
-                Integer::Big {
+                Representation::Big {
                     negative: right_negative,
                     limbs: right_limbs,
                 },
@@ -254,9 +289,9 @@ impl PartialOrd for Integer {
 
 impl fmt::Debug for Integer {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Integer::Small(value) => write!(f, "{value}"),
-            Integer::Big { negative, limbs } => {
+        match &self.representation {
+            Representation::Small(value) => write!(f, "{value}"),
+            Representation::Big { negative, limbs } => {
                 write!(
                     f,
                     "Integer::Big({}{} limbs)",

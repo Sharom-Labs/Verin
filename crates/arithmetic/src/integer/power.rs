@@ -2,7 +2,7 @@
 
 use cedar_execution::{Interrupt, Run};
 
-use super::Integer;
+use super::{Integer, Representation};
 
 impl Integer {
     /// `self` to the power `exponent`; `0^0` is 1.
@@ -17,7 +17,7 @@ impl Integer {
         }
         // Comparisons, not literal patterns: Aeneas's Lean output cannot
         // match on machine-integer literals.
-        if let Integer::Small(value) = self {
+        if let Representation::Small(value) = &self.representation {
             if *value == 0 || *value == 1 {
                 return Ok(self.clone());
             }
