@@ -13,6 +13,7 @@
 
 mod boxes;
 mod compare;
+pub mod derivatives;
 mod enclosures;
 mod evaluate;
 mod gaussian;
@@ -65,6 +66,8 @@ pub const CHECKERS: &[(&str, &str)] = &[
     ("pivot_columns", matrices::MATRIX_AT_POINTS),
     ("rank", matrices::MATRIX_AT_POINTS),
     ("row_reduce", matrices::MATRIX_AT_POINTS),
+    ("derivative", derivatives::TAYLOR_AT_POINTS),
+    ("jacobian", derivatives::TAYLOR_AT_POINTS),
     ("assume", REWRITE_CHAIN),
     ("replace_matching", REWRITE_CHAIN),
     ("simplify", REWRITE_CHAIN),
@@ -93,6 +96,8 @@ pub(crate) const CHECKERS_BY_OPERATION: &[(&str, Checker)] = &[
     ("simplify", check_simplify),
     ("assume", check_assume),
     ("replace_matching", check_replace_matching),
+    ("derivative", derivatives::check_derivative),
+    ("jacobian", derivatives::check_jacobian),
 ];
 
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
@@ -360,6 +365,12 @@ pub fn check_certificate(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<Evi
     }
     if kind(DEGREE) {
         return polynomial::check_degree_payload(ctx, payload);
+    }
+    if kind(derivatives::DERIVATIVE) {
+        return derivatives::check_derivative_payload(ctx, payload, certificate.claim);
+    }
+    if kind(derivatives::JACOBIAN) {
+        return derivatives::check_jacobian_payload(ctx, payload, certificate.claim);
     }
     if let Some(name) = ctx
         .registry()

@@ -70,3 +70,4 @@ pub fn jacobian(ctx: &Ctx<'_>, m: Expr, variables: &[&str]) -> Result<Expr, Erro
     let variables: Vec<Expr> = variables.iter().map(|v| parse(ctx, v)).collect();
     ctx.force(ctx.jacobian(m, &variables, JacobianOptions::default())?)
 }
+

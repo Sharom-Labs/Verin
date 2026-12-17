@@ -67,7 +67,15 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
         format_version: REWRITE_CHAIN_VERSION,
     })?;
     let matrix_kinds = crate::checkers::matrices::MATRIX_CERTIFICATE_KINDS;
-    for &name in ALGEBRA_KINDS.iter().chain(matrix_kinds) {
+    let calculus_kinds = [
+        crate::checkers::derivatives::DERIVATIVE,
+        crate::checkers::derivatives::JACOBIAN,
+    ];
+    for &name in ALGEBRA_KINDS
+        .iter()
+        .chain(matrix_kinds)
+        .chain(calculus_kinds.iter())
+    {
         builder.certificate_kind(CertificateKindDescriptor {
             name: name.into(),
             format_version: 1,

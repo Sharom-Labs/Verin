@@ -1,0 +1,367 @@
+//! Truncated Taylor arithmetic (jets) at a point: forward-mode automatic
+//! differentiation of the input expression along one variable, exactly in
+//! complex rationals and with guaranteed boxes where exact stops.
+//!
+//! A jet holds the coefficients `c_0 .. c_n` of `f(a + t)` around the
+//! point, so `f^(k)(a) = k! c_k`. Every operation is a recurrence on
+//! coefficients (Cauchy products for `·`; `e′ = e u′` for `exp`,
+//! `u l′ = u′` for `log`, the coupled pair for `sin` and `cos`,
+//! `u p′ = w p u′` for constant powers), evaluated on numbers: nothing is
+//! built symbolically, and the code shares nothing with the symbolic rules
+//! it checks, so a wrong rule or a wrong canonical form is refuted.
+
+use std::collections::HashMap;
+
+use cedar_arithmetic::{Integer, Rational};
+use cedar_kernel::{BuiltinFunction, Error, Expr, FunctionId, NodeView, SymbolId, Truth};
+
+use crate::checkers::evaluate::{Evaluation, Evaluator};
+use crate::checkers::gaussian::Gaussian;
+
+pub(crate) type Jet = Vec<Evaluation>;
+
+/// Jets of the nodes of one expression along one variable, to one order.
+pub(crate) struct Taylor {
+    variable: SymbolId,
+    order: usize,
+    memory: HashMap<Expr, Jet>,
+}
+
+fn number(value: i64) -> Evaluation {
+    Evaluation::Value(Gaussian::from_i64(value))
+}
+
+/// `1/k` or `-1/k`.
+fn rational(
+    evaluator: &Evaluator<'_, '_>,
+    numerator: i64,
+    denominator: usize,
+) -> Result<Evaluation, Error> {
+    let value = Rational::new(
+        Integer::from_i64(numerator),
+        Integer::from_i64(denominator as i64),
+        evaluator.ctx.run(),
+    )?;
+    Ok(Evaluation::Value(Gaussian::real(value)))
+}
+
+fn is_zero(value: &Evaluation) -> bool {
+    matches!(value, Evaluation::Value(exact) if exact.is_zero())
+}
+
+fn builtin(b: BuiltinFunction) -> FunctionId {
+    b.id()
+}
+
+impl Taylor {
+    pub(crate) fn new(variable: SymbolId, order: usize) -> Taylor {
+        Taylor {
+            variable,
+            order,
+            memory: HashMap::new(),
+        }
+    }
+
+    /// `k! c_k`: the `k`-th derivative at the point.
+    pub(crate) fn derivative(
+        &mut self,
+        evaluator: &mut Evaluator<'_, '_>,
+        e: Expr,
+    ) -> Result<Evaluation, Error> {
+        let jet = self.jet(evaluator, e)?;
+        let mut factorial = number(1);
+        for k in 2..=self.order {
+            factorial = evaluator.apply(builtin(BuiltinFunction::Multiply), vec![factorial, number(k as i64)])?;
+        }
+        evaluator.apply(
+            builtin(BuiltinFunction::Multiply),
+            vec![factorial, jet[self.order].clone()],
+        )
+    }
+
+    fn constant(&self, value: Evaluation) -> Jet {
+        let mut jet = vec![number(0); self.order + 1];
+        jet[0] = value;
+        jet
+    }
+
+    fn filled(&self, value: Evaluation) -> Jet {
+        vec![value; self.order + 1]
+    }
+
+    fn jet(&mut self, evaluator: &mut Evaluator<'_, '_>, e: Expr) -> Result<Jet, Error> {
+        if let Some(known) = self.memory.get(&e) {
+            return Ok(known.clone());
+        }
+        evaluator.ctx.check()?;
+        let jet = self.compute(evaluator, e)?;
+        self.memory.insert(e, jet.clone());
+        Ok(jet)
+    }
+
+    fn compute(&mut self, evaluator: &mut Evaluator<'_, '_>, e: Expr) -> Result<Jet, Error> {
+        let view = evaluator.ctx.view(e)?;
+        match view {
+            NodeView::Symbol(id) => {
+                let mut jet = self.constant(evaluator.value(e)?);
+                if id == self.variable && self.order > 0 {
+                    jet[1] = number(1);
+                }
+                Ok(jet)
+            }
+            NodeView::Guarded { value, conditions } => Ok(match evaluator.all(conditions)? {
+                Truth::True => self.jet(evaluator, value)?,
+                Truth::False => self.filled(Evaluation::Undefined),
+                Truth::Unknown => self.filled(Evaluation::Unknown),
+            }),
+            NodeView::Call {
+                function,
+                arguments,
+            } => self.call(evaluator, e, function, arguments),
+            _ => Ok(self.constant(evaluator.value(e)?)),
+        }
+    }
+
+    fn call(
+        &mut self,
+        evaluator: &mut Evaluator<'_, '_>,
+        e: Expr,
+        function: FunctionId,
+        arguments: &[Expr],
+    ) -> Result<Jet, Error> {
+        let mut jets = Vec::with_capacity(arguments.len());
+        for &argument in arguments {
+            jets.push(self.jet(evaluator, argument)?);
+        }
+        if jets.iter().all(|jet| jet[1..].iter().all(is_zero)) {
+            return Ok(self.constant(evaluator.value(e)?));
+        }
+        let is = |b: BuiltinFunction| function == b.id();
+        let mut jets = jets.into_iter();
+        let mut next = || jets.next().unwrap_or_default();
+        if is(BuiltinFunction::Add) {
+            let mut total = next();
+            for jet in jets {
+                total = self.add(evaluator, &total, &jet)?;
+            }
+            return Ok(total);
+        }
+        if is(BuiltinFunction::Multiply) {
+            let mut total = next();
+            for jet in jets {
+                total = self.multiply(evaluator, &total, &jet)?;
+            }
+            return Ok(total);
+        }
+        if is(BuiltinFunction::Power) {
+            let (base, exponent) = (next(), next());
+            return self.power(evaluator, &base, &exponent);
+        }
+        if is(BuiltinFunction::Hold) {
+            return Ok(next());
+        }
+        let argument = next();
+        if is(BuiltinFunction::Exp) {
+            return self.exp(evaluator, &argument);
+        }
+        if is(BuiltinFunction::Log) {
+            return self.log(evaluator, &argument);
+        }
+        if is(BuiltinFunction::Sin) {
+            return Ok(self.sine_cosine(evaluator, &argument)?.0);
+        }
+        if is(BuiltinFunction::Cos) {
+            return Ok(self.sine_cosine(evaluator, &argument)?.1);
+        }
+        if is(BuiltinFunction::Tan) {
+            let (sine, cosine) = self.sine_cosine(evaluator, &argument)?;
+            let reciprocal = self.reciprocal(evaluator, &cosine)?;
+            return self.multiply(evaluator, &sine, &reciprocal);
+        }
+        Ok(self.filled(Evaluation::Unknown))
+    }
+
+    fn sum(evaluator: &mut Evaluator<'_, '_>, terms: Vec<Evaluation>) -> Result<Evaluation, Error> {
+        if terms.is_empty() {
+            return Ok(number(0));
+        }
+        evaluator.apply(builtin(BuiltinFunction::Add), terms)
+    }
+
+    fn product(
+        evaluator: &mut Evaluator<'_, '_>,
+        factors: Vec<Evaluation>,
+    ) -> Result<Evaluation, Error> {
+        evaluator.apply(builtin(BuiltinFunction::Multiply), factors)
+    }
+
+    fn add(&self, evaluator: &mut Evaluator<'_, '_>, a: &Jet, b: &Jet) -> Result<Jet, Error> {
+        let mut jet = Vec::with_capacity(self.order + 1);
+        for k in 0..=self.order {
+            jet.push(Self::sum(evaluator, vec![a[k].clone(), b[k].clone()])?);
+        }
+        Ok(jet)
+    }
+
+    /// The Cauchy product, truncated.
+    fn multiply(&self, evaluator: &mut Evaluator<'_, '_>, a: &Jet, b: &Jet) -> Result<Jet, Error> {
+        let mut jet = Vec::with_capacity(self.order + 1);
+        for k in 0..=self.order {
+            let mut terms = Vec::with_capacity(k + 1);
+            for j in 0..=k {
+                terms.push(Self::product(evaluator, vec![a[j].clone(), b[k - j].clone()])?);
+            }
+            jet.push(Self::sum(evaluator, terms)?);
+        }
+        Ok(jet)
+    }
+
+    /// `1/a`: `q_0 = 1/a_0`, `q_k = -q_0 Σ_{j=1..k} a_j q_(k-j)`.
+    fn reciprocal(&self, evaluator: &mut Evaluator<'_, '_>, a: &Jet) -> Result<Jet, Error> {
+        let first = evaluator.apply(
+            builtin(BuiltinFunction::Power),
+            vec![a[0].clone(), number(-1)],
+        )?;
+        let mut jet = vec![first.clone()];
+        for k in 1..=self.order {
+            let mut terms = Vec::with_capacity(k);
+            for j in 1..=k {
+                terms.push(Self::product(evaluator, vec![a[j].clone(), jet[k - j].clone()])?);
+            }
+            let total = Self::sum(evaluator, terms)?;
+            jet.push(Self::product(evaluator, vec![number(-1), first.clone(), total])?);
+        }
+        Ok(jet)
+    }
+
+    /// `e_0 = exp(u_0)`, `e_k = (1/k) Σ_{j=1..k} j u_j e_(k-j)`.
+    fn exp(&self, evaluator: &mut Evaluator<'_, '_>, u: &Jet) -> Result<Jet, Error> {
+        let mut jet = vec![evaluator.apply(builtin(BuiltinFunction::Exp), vec![u[0].clone()])?];
+        for k in 1..=self.order {
+            let mut terms = Vec::with_capacity(k);
+            for j in 1..=k {
+                terms.push(Self::product(
+                    evaluator,
+                    vec![number(j as i64), u[j].clone(), jet[k - j].clone()],
+                )?);
+            }
+            let total = Self::sum(evaluator, terms)?;
+            let weight = rational(evaluator, 1, k)?;
+            jet.push(Self::product(evaluator, vec![weight, total])?);
+        }
+        Ok(jet)
+    }
+
+    /// `l_0 = log(u_0)`, `l_k = (u_k - (1/k) Σ_{j=1..k-1} j l_j u_(k-j)) / u_0`.
+    fn log(&self, evaluator: &mut Evaluator<'_, '_>, u: &Jet) -> Result<Jet, Error> {
+        let mut jet = vec![evaluator.apply(builtin(BuiltinFunction::Log), vec![u[0].clone()])?];
+        let inverse = evaluator.apply(
+            builtin(BuiltinFunction::Power),
+            vec![u[0].clone(), number(-1)],
+        )?;
+        for k in 1..=self.order {
+            let mut terms = Vec::with_capacity(k);
+            for j in 1..k {
+                terms.push(Self::product(
+                    evaluator,
+                    vec![number(j as i64), jet[j].clone(), u[k - j].clone()],
+                )?);
+            }
+            let total = Self::sum(evaluator, terms)?;
+            let weight = rational(evaluator, -1, k)?;
+            let scaled = Self::product(evaluator, vec![weight, total])?;
+            let difference = Self::sum(evaluator, vec![u[k].clone(), scaled])?;
+            jet.push(Self::product(evaluator, vec![inverse.clone(), difference])?);
+        }
+        Ok(jet)
+    }
+
+    /// `s_k = (1/k) Σ j u_j c_(k-j)`, `c_k = -(1/k) Σ j u_j s_(k-j)`.
+    fn sine_cosine(&self, evaluator: &mut Evaluator<'_, '_>, u: &Jet) -> Result<(Jet, Jet), Error> {
+        let mut sine = vec![evaluator.apply(builtin(BuiltinFunction::Sin), vec![u[0].clone()])?];
+        let mut cosine = vec![evaluator.apply(builtin(BuiltinFunction::Cos), vec![u[0].clone()])?];
+        for k in 1..=self.order {
+            let (mut for_sine, mut for_cosine) = (Vec::new(), Vec::new());
+            for j in 1..=k {
+                let weight = number(j as i64);
+                for_sine.push(Self::product(
+                    evaluator,
+                    vec![weight.clone(), u[j].clone(), cosine[k - j].clone()],
+                )?);
+                for_cosine.push(Self::product(
+                    evaluator,
+                    vec![weight, u[j].clone(), sine[k - j].clone()],
+                )?);
+            }
+            let s = Self::sum(evaluator, for_sine)?;
+            let c = Self::sum(evaluator, for_cosine)?;
+            let (positive, negative) = (rational(evaluator, 1, k)?, rational(evaluator, -1, k)?);
+            sine.push(Self::product(evaluator, vec![positive, s])?);
+            cosine.push(Self::product(evaluator, vec![negative, c])?);
+        }
+        Ok((sine, cosine))
+    }
+
+    /// `b^w`: for a constant `w`, by repeated products when `w` is a small
+    /// integer and by `u p′ = w p u′` otherwise; else `exp(w log b)`.
+    fn power(
+        &self,
+        evaluator: &mut Evaluator<'_, '_>,
+        base: &Jet,
+        exponent: &Jet,
+    ) -> Result<Jet, Error> {
+        if !exponent[1..].iter().all(is_zero) {
+            let logarithm = self.log(evaluator, base)?;
+            let product = self.multiply(evaluator, exponent, &logarithm)?;
+            return self.exp(evaluator, &product);
+        }
+        let w = exponent[0].clone();
+        if let Evaluation::Value(exact) = &w
+            && exact.is_real()
+            && exact.real.is_integer()
+            && let Some(n) = exact.real.numerator().to_i64()
+            && n.unsigned_abs() <= 64
+        {
+            let mut result = self.constant(number(1));
+            for _ in 0..n.unsigned_abs() {
+                result = self.multiply(evaluator, &result, base)?;
+            }
+            return if n < 0 {
+                self.reciprocal(evaluator, &result)
+            } else {
+                Ok(result)
+            };
+        }
+        if is_zero(&base[0]) {
+            // Not differentiable at a zero base (or not by this rule).
+            let mut jet = self.filled(Evaluation::Undefined);
+            jet[0] = evaluator.apply(builtin(BuiltinFunction::Power), vec![base[0].clone(), w])?;
+            return Ok(jet);
+        }
+        let inverse = evaluator.apply(
+            builtin(BuiltinFunction::Power),
+            vec![base[0].clone(), number(-1)],
+        )?;
+        let mut jet =
+            vec![evaluator.apply(builtin(BuiltinFunction::Power), vec![base[0].clone(), w.clone()])?];
+        for k in 1..=self.order {
+            let mut terms = Vec::with_capacity(k);
+            for j in 1..=k {
+                // (w j - (k - j)) b_j p_(k-j)
+                let scaled = Self::product(evaluator, vec![w.clone(), number(j as i64)])?;
+                let weight = Self::sum(evaluator, vec![scaled, number(j as i64 - k as i64)])?;
+                terms.push(Self::product(
+                    evaluator,
+                    vec![weight, base[j].clone(), jet[k - j].clone()],
+                )?);
+            }
+            let total = Self::sum(evaluator, terms)?;
+            let weight = rational(evaluator, 1, k)?;
+            jet.push(Self::product(
+                evaluator,
+                vec![weight, inverse.clone(), total],
+            )?);
+        }
+        Ok(jet)
+    }
+}

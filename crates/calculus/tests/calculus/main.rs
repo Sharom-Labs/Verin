@@ -2,6 +2,7 @@
 
 mod support;
 
+mod certificates;
 mod derivative;
 mod jacobian;
 mod properties;
