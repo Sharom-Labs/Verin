@@ -446,14 +446,15 @@ numerically checked because a Piecewise answer's branches are checked at
 points rather than proved. Rubi answers take 3.4 ms at the median, 0.9 s at
 most.
 
-The converter turned Rubi's `E^u` into Cedar's `e^u`, which Cedar keeps
-apart from `exp(u)` and which neither Rubi's rules (they say `exp`) nor the
-algorithms integrate: **a Cedar gap**, `∫ e^x` stays unevaluated while
-`∫ exp(x)` does not. Converting `E^u` to `exp(u)` instead gives 213 Rubi and
-338 `auto` complete on the same sample.
+Rubi's `E^u` converts to Cedar's `E^u`. Cedar kept that apart from
+`exp(u)` at first, and neither Rubi's rules (they say `exp`) nor the
+algorithms integrated it. Since 2026-12-17 `E^u` constructs `exp(u)`
+([elementary rules](elementary-function-rules.md)), and the same sample gives
+212 Rubi and 337 `auto` complete (345 either). Two problems without `E` ran
+past the 2 s limit in that run (0.9 s and 1.8 s before): timing noise.
 
 **Why the rest fail** (the 3,171 problems `method="rubi"` leaves incomplete
-with `exp`, by the first reason the search met):
+with `E^u` read as `exp(u)`, by the first reason the search met):
 
 | Reason | Problems |
 |---|---:|
