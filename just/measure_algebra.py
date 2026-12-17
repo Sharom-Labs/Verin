@@ -38,6 +38,11 @@ WORKLOADS = {
     ),
     "factor((x + y + z)**6 - 1, expanded)": ("(x + y + z)**6 - 1", "expand_then_factor"),
     "factor((x + y + z)**10 - 1, expanded)": ("(x + y + z)**10 - 1", "expand_then_factor"),
+    "factor((x*y + z)**6 - 1, expanded)": ("(x*y + z)**6 - 1", "expand_then_factor"),
+    "factor((x*y + y*z + z*x)**4 - 1, expanded)": (
+        "(x*y + y*z + z*x)**4 - 1",
+        "expand_then_factor",
+    ),
     "factor(x**2 - y**2)": ("x**2 - y**2", "expand_then_factor"),
     "factor(product of three sparse trivariates, expanded)": (
         "(3*x**3*y + 2*x*z**2 - y**2*z + 5*x - 7)"

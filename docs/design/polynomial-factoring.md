@@ -55,13 +55,25 @@ degree, and common exponent steps are deflated (`x^k -> x`; a gcd of
 polynomials in `x^k` is one in `x^k`). One variable goes to the dense
 univariate modular gcd. Several try two algorithms in turn:
 
-1. **Heuristic gcd** (Char, Geddes, Gonnet): evaluate the last variable at
-   `xi = 2 max(|a|, |b|) + 29`, recurse, and read `g` and both cofactors
-   back from balanced base-`xi` digits. Accepted only when `g * A = a` and
-   `g * B = b` exactly (with primitive inputs that also makes `g`
-   primitive, so by their theorem it is the gcd). Six growing points per
-   level; past 6,000-bit points it gives up. Sparse and moderate-degree
-   inputs (all of SymPy's gcd benchmarks) finish here.
+1. **Heuristic gcd** (Char, Geddes, Gonnet; points after Liao and
+   Fateman): evaluate the last variable at `xi`, recurse, and read `g` back
+   from the balanced base-`xi` digits of the images' gcd; the cofactors
+   come from exact division (Johnson's quotient heap, which stops at the
+   first term the divisor's leading term does not divide). When `g`'s
+   digits are too large for `xi`, a cofactor `A` read from its image's
+   digits gives `g = a / A`, accepted when it divides `b` (and the same with
+   `b`'s cofactor). Proof that an accepted `g` is the gcd, for primitive
+   inputs: if `xi >= 2R` with `R = 1 + |a| / |lc a|` (Cauchy's bound for the
+   roots of `a`'s leading coefficient in the other variables, as a
+   polynomial in the evaluated one), a missing factor `h = gcd / g` would
+   have `|h(xi)| <= xi/2` (or `h(xi) = ±1` for the cofactor route), which
+   forces `h` into the evaluated variable alone and then to a constant (the
+   full argument is in `heuristic/mod.rs`). So `xi = max(2 min(|a|/|lc a|,
+   |b|/|lc b|) + 4, ~min(B, 99 sqrt B))` with `B` the smaller height:
+   images grow by about two in bits per level rather than three (the
+   former `xi = 2 max(|a|, |b|) + 29` tripled them). Six points per level,
+   growing like `xi^(5/4)`; past 6,000-bit points it gives up. Sparse and
+   moderate-degree inputs (all of SymPy's gcd benchmarks) finish here.
 2. **Brown's dense modular gcd**, which always finishes. Modulo 63-bit
    primes (skipping those dividing a leading coefficient) the gcd and both
    cofactors are interpolated together, variable by variable, with
@@ -99,15 +111,27 @@ by total degree, number of terms, then terms. Steps:
    keep `L = lc_x(F)` nonzero and `F(x, a)` square-free of full degree. The
    univariate factorizer splits `F(x, a)`; of three good points the one
    with fewest factors is kept. One factor proves irreducibility.
-4. Every factor is given leading coefficient `L` (target `L^(r-1) F`;
-   start `u_i * L(a) / lc(u_i)`), and the factors are lifted by
-   multivariate Hensel lifting modulo a 63-bit prime that keeps `F(x, a)`
-   square-free (coordinates shifted so `a` is zero; one Diophantine
-   equation per power of each variable, base case by partial fractions).
-   With leading coefficients imposed the lift is unique, so the lifts
-   modulo several primes combine by the Chinese remainder theorem. When the
-   images stop changing (or are far below the modulus), the primitive
-   parts in `x` must multiply back to `F` exactly.
+4. **Leading coefficients** (Wang). When `L` is not an integer it is
+   factored, `L = c Π l_j^(k_j)`, and points come from a wider range
+   first: a point must also pass Wang's test (each `l_j(a)` has a prime
+   factor dividing neither `c` times the image's content nor the earlier
+   values; checked before factoring the image). Each image factor `u_i`
+   gets `Π l_j^(k)` for the largest `k` with `l_j(a)^k | lc(u_i) cont`,
+   scaled by integers so its value at `a` is the start's leading
+   coefficient; any remaining image content `δ` multiplies every start and
+   lead (target `δ^(r-1) F`). The distribution is used only when every
+   `l_j` is placed and the leads multiply to the target's leading
+   coefficient. Otherwise, after 24 points without a pass, or when that
+   lift fails, every factor gets the whole `L` (target `L^(r-1) F`; start
+   `u_i * L(a) / lc(u_i)`). The factors are then lifted by multivariate
+   Hensel lifting modulo a 63-bit prime that keeps `F(x, a)` square-free
+   and the target's leading coefficient at `a` nonzero (coordinates
+   shifted so `a` is zero; one Diophantine equation per power of each
+   variable, base case by partial fractions). With leading coefficients
+   imposed the lift is unique, so the lifts modulo several primes combine
+   by the Chinese remainder theorem. When the images stop changing (or are
+   far below the modulus), the primitive parts in `x` must multiply back
+   to `F` exactly; a wrong distribution costs time, never correctness.
 5. A lift whose product differs from the target modulo `p`, or a modulus
    past `2 * 2^(Σ deg) * Σ |coefficients|` (twice the Mahler-measure bound
    on any factor's coefficients) without a match, means `F(x, a)` split
@@ -122,7 +146,6 @@ evidence of the image: a proper factor of a primitive `G` with
 `lc_x(G)(a) ≠ 0` would split `G(x, a)`). Only the univariate evidence's own
 claims remain unchecked, as in one variable.
 
-Not yet: Wang's leading-coefficient distribution (factor `L` and assign its
-factors by distinct prime divisors of their values), which would avoid the
-`L^(r-1)` growth on inputs with polynomial leading coefficients; early
-factor detection; a sparse (Zippel-style) Diophantine solver.
+Not yet: early factor detection; a sparse (Zippel-style) Diophantine
+solver; updating the Hensel error incrementally instead of re-multiplying
+all factors after each correction (now most of the lifting time).
