@@ -23,6 +23,7 @@ mod points;
 mod polynomial;
 mod sampling;
 mod truth;
+mod undefined;
 
 use cedar_kernel::{
     BuiltinFunction, Certificate, Checker, ConstructionStep, Ctx, Error, EvidenceLevel, Expr,

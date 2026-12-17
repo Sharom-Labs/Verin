@@ -20,7 +20,11 @@ fn the_chain_rule_goes_through_undefined_functions() {
         ];
         for (input, expected) in cases {
             let e = parse(ctx, input);
-            assert_eq!(text(ctx, derivative_of(ctx, e, "t", 1)?), expected, "{input}");
+            assert_eq!(
+                text(ctx, derivative_of(ctx, e, "t", 1)?),
+                expected,
+                "{input}"
+            );
         }
         Ok(())
     });
@@ -96,7 +100,12 @@ fn derivatives_of_real_functions_are_real() {
     with_ctx(|ctx| {
         function(ctx, "q", Some(1), "ℝ");
         let e = derivative_of(ctx, parse(ctx, "q(t)"), "t", 1)?;
-        assert!(ctx.facts(e)?.domain.standard.contains(StandardDomain::REALS));
+        assert!(
+            ctx.facts(e)?
+                .domain
+                .standard
+                .contains(StandardDomain::REALS)
+        );
         let complex = function(ctx, "p", None, "ℂ");
         let t = parse(ctx, "t");
         let e = derivative_of(ctx, ctx.apply(complex, &[t])?, "t", 1)?;

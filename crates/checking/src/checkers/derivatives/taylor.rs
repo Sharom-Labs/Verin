@@ -14,10 +14,11 @@
 use std::collections::HashMap;
 
 use cedar_arithmetic::{Integer, Rational};
-use cedar_kernel::{BuiltinFunction, Error, Expr, FunctionId, NodeView, SymbolId, Truth};
+use cedar_kernel::{BuiltinFunction, Error, Expr, FunctionId, NodeView, Truth};
 
 use crate::checkers::evaluate::{Evaluation, Evaluator};
 use crate::checkers::gaussian::Gaussian;
+use crate::checkers::undefined::sample;
 use named::NamedFunctions;
 
 mod named;
@@ -28,7 +29,8 @@ pub(crate) type Jet = Vec<Evaluation>;
 
 /// Jets of the nodes of one expression along one variable, to one order.
 pub(crate) struct Taylor {
-    variable: SymbolId,
+    /// A symbol, or a call (`q(t)`) taken as an independent variable.
+    variable: Expr,
     /// Whether the variable is real, so non-holomorphic functions (the
     /// complex components) have jets along it.
     real: bool,
@@ -64,7 +66,7 @@ fn builtin(b: BuiltinFunction) -> FunctionId {
 }
 
 impl Taylor {
-    pub(crate) fn new(variable: SymbolId, order: usize, real: bool) -> Taylor {
+    pub(crate) fn new(variable: Expr, order: usize, real: bool) -> Taylor {
         Taylor {
             variable,
             real,
@@ -120,15 +122,17 @@ impl Taylor {
     }
 
     fn compute(&mut self, evaluator: &mut Evaluator<'_, '_>, e: Expr) -> Result<Jet, Error> {
+        if e == self.variable {
+            let mut jet = self.constant(evaluator.value(e)?);
+            if self.order > 0 {
+                jet[1] = number(1);
+            }
+            return Ok(jet);
+        }
         let view = evaluator.ctx.view(e)?;
         match view {
-            NodeView::Symbol(id) => {
-                let mut jet = self.constant(evaluator.value(e)?);
-                if id == self.variable && self.order > 0 {
-                    jet[1] = number(1);
-                }
-                Ok(jet)
-            }
+            NodeView::Symbol(_) => Ok(self.constant(evaluator.value(e)?)),
+            NodeView::Apply { head, arguments } => self.application(evaluator, e, head, arguments),
             NodeView::Guarded { value, conditions } => Ok(match evaluator.all(conditions)? {
                 Truth::True => self.jet(evaluator, value)?,
                 Truth::False => self.filled(Evaluation::Undefined),
@@ -208,6 +212,51 @@ impl Taylor {
             return self.component(evaluator, component, &argument);
         }
         Ok(self.filled(Evaluation::Unknown))
+    }
+
+    /// A call of an undefined function: its sampled polynomial composed
+    /// with the arguments' jets (Cauchy products), independently of the
+    /// symbolic chain rule.
+    fn application(
+        &mut self,
+        evaluator: &mut Evaluator<'_, '_>,
+        e: Expr,
+        head: Expr,
+        arguments: &[Expr],
+    ) -> Result<Jet, Error> {
+        let mut jets = Vec::with_capacity(arguments.len());
+        for &argument in arguments {
+            jets.push(self.jet(evaluator, argument)?);
+        }
+        if jets.iter().all(|jet| jet[1..].iter().all(is_zero)) {
+            return Ok(self.constant(evaluator.value(e)?));
+        }
+        let Some(sampled) = sample(evaluator.ctx, evaluator.seed, head, arguments.len())? else {
+            return Ok(self.filled(Evaluation::Unknown));
+        };
+        let real_values = |jet: &Jet| {
+            jet.iter()
+                .all(|c| matches!(c, Evaluation::Value(exact) if exact.is_real()))
+        };
+        if sampled.real && !jets.iter().all(real_values) {
+            return Ok(self.filled(Evaluation::Unknown));
+        }
+        let mut total = self.constant(number(0));
+        for (exponents, coefficient) in &sampled.terms {
+            let mut product = self.constant(Evaluation::Value(coefficient.clone()));
+            for (jet, &power) in jets.iter().zip(exponents) {
+                for _ in 0..power {
+                    product = self.multiply(evaluator, &product, jet)?;
+                }
+            }
+            total = self.add(evaluator, &total, &product)?;
+        }
+        if let Evaluation::Value(value) = &total[0]
+            && sampled.admits(value) == Some(false)
+        {
+            return Ok(self.filled(Evaluation::Unknown));
+        }
+        Ok(total)
     }
 
     pub(super) fn constant_jet(&self, value: Evaluation) -> Jet {
