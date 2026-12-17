@@ -136,6 +136,10 @@ pub struct Workload {
     /// The Rust function, for humans; the runner finds programs by id.
     pub function: String,
     pub translation: Option<String>,
+    /// A file the program reads in setup, from a local checkout of a
+    /// non-redistributable source (see [`crate::data`]): only its path is
+    /// stored. Without the checkout, the workload is skipped.
+    pub data: Option<String>,
     pub expected: Expected,
     /// By system name (`sympy`, `symrs`).
     pub references: BTreeMap<String, Reference>,
@@ -253,6 +257,7 @@ pub fn parse_workload(value: &Value, file: &Path) -> Result<Workload, String> {
         language: text(program, "language", &context)?,
         function: text(program, "function", &context)?,
         translation: optional_text(value, "translation"),
+        data: optional_text(program, "data"),
         expected: parse_expected(
             value
                 .get("expected")

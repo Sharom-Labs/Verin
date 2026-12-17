@@ -13,9 +13,11 @@
 pub mod child;
 pub mod cli;
 pub mod compare;
+pub mod data;
 pub mod definitions;
 pub mod measurement;
 pub mod options;
 pub mod programs;
 pub mod runner;
 pub mod session;
+pub mod srepr;

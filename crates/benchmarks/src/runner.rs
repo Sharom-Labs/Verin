@@ -187,6 +187,10 @@ pub fn run(options: &Options) -> Result<bool, String> {
     if selected.is_empty() {
         return Err("no workload matches".to_string());
     }
+    let selected = crate::data::available(selected);
+    if selected.is_empty() {
+        return Ok(true);
+    }
     if let Some(commit) = &options.compare {
         return crate::compare::run(options, &root, &selected, commit);
     }

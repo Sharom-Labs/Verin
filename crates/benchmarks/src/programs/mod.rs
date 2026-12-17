@@ -6,6 +6,7 @@ mod algebra;
 mod calculus;
 mod core_arithmetic;
 mod examples;
+mod large_expressions;
 mod linear_algebra;
 mod many_generators;
 mod matrix_entries;
@@ -135,6 +136,10 @@ fn calculus_programs() -> Vec<(String, Program)> {
         (
             format!("{DIFF}GriewankLighthouseExampleDerivatives.time_jacobian[0]"),
             calculus::griewank_lighthouse as Program,
+        ),
+        (
+            "sympy-bench:benchmarks.large_exprs:TimeLargeExpressionOperations.time_jacobian_wrt_symbols[0]".to_string(),
+            large_expressions::jacobian_with_respect_to_symbols as Program,
         ),
     ]
 }

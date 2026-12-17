@@ -1,6 +1,6 @@
 {
  "format": 1,
- "description": "SymPy's benchmark suite: benchmarks/core/diff.py (derivatives and Jacobians of the Griewank and Walther examples)",
+ "description": "SymPy's benchmark suite: benchmarks/core/diff.py (derivatives and Jacobians of the Griewank and Walther examples) and the Jacobian of benchmarks/large_exprs.py",
  "workloads": [
   {
    "id": "sympy-bench:benchmarks.core.diff:GriewankBabyExampleDerivatives.time_jacobian[0]",
@@ -65,6 +65,40 @@
      "run": "symrs-cee6b93-slow-review-2026-12-13",
      "instructions": 4322623,
      "seconds": 0.001618166
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.large_exprs:TimeLargeExpressionOperations.time_jacobian_wrt_symbols[0]",
+   "title": "Jacobian of the 6 × 1 equations of motion in benchmarks/eom.txt with respect to 12 symbols",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.large_exprs:TimeLargeExpressionOperations.time_jacobian_wrt_symbols[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "large_expressions::jacobian_with_respect_to_symbols",
+    "data": "benchmarks/eom.txt"
+   },
+   "translation": "sym_matrix.jacobian(syms) maps to jacobian(matrix, [x0, ..., x11]). Setup reads the suite's eom.txt (srepr) from the local checkout named by CEDAR_SYMPY_BENCHMARKS, with q0(t) .. q5(t), u0(t) .. u5(t) read as x0 .. x11, as the original's setup substitutes them. Expected result verified equal to SymPy 1.14.0's (expanded difference zero) on 2026-12-17.",
+   "expected": {
+    "fnv1a64": "03c8c10d6b528994",
+    "length": 8188,
+    "start": "matrix((0, -l0·m1·x7²·sin(x1) - l0·m2·x7²·sin(x1) - "
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 1476680774,
+     "seconds": 0.214027583
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 41157003,
+     "seconds": 0.003677958
     }
    }
   }

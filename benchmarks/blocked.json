@@ -6769,27 +6769,6 @@
    }
   },
   {
-   "id": "sympy-bench:benchmarks.large_exprs:TimeLargeExpressionOperations.time_jacobian_wrt_symbols[0]",
-   "source": "sympy-benchmarks",
-   "pointer": "sympy_benchmarks benchmarks.large_exprs:TimeLargeExpressionOperations.time_jacobian_wrt_symbols[0]",
-   "redistributable": false,
-   "blocked_on": [
-    "calculus"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-review-2026-12-13",
-     "instructions": 1476680774,
-     "seconds": 0.214027583
-    },
-    "symrs": {
-     "run": "symrs-cee6b93-slow-review-2026-12-13",
-     "instructions": 41157003,
-     "seconds": 0.003677958
-    }
-   }
-  },
-  {
    "id": "sympy-bench:benchmarks.large_exprs:TimeLargeExpressionOperations.time_manual_jacobian_wrt_functions[0]",
    "source": "sympy-benchmarks",
    "pointer": "sympy_benchmarks benchmarks.large_exprs:TimeLargeExpressionOperations.time_manual_jacobian_wrt_functions[0]",
