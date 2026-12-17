@@ -1,0 +1,195 @@
+//! `parse(to_text(e)) == e`: the parser reads everything the one-line form
+//! prints, for seeded random expressions.
+
+use cedar_kernel::*;
+
+use crate::support::*;
+
+/// A small deterministic generator (no outside crates).
+struct Generator(u64);
+
+impl Generator {
+    fn below(&mut self, bound: u64) -> u64 {
+        self.0 = self
+            .0
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        (self.0 >> 33) % bound
+    }
+
+    fn small(&mut self) -> i64 {
+        self.below(13) as i64 - 6
+    }
+}
+
+/// A random expression of symbols, small integers, rationals, sums,
+/// products, and powers, `depth` levels deep at most.
+fn random(ctx: &Ctx<'_>, generator: &mut Generator, depth: u32) -> Expr {
+    let symbols = ["x", "y", "z", "alpha", "x_1"];
+    let choice = if depth == 0 {
+        generator.below(3)
+    } else {
+        generator.below(7)
+    };
+    match choice {
+        0 => symbol(ctx, symbols[generator.below(symbols.len() as u64) as usize]),
+        1 => integer(ctx, generator.small()),
+        2 => {
+            let denominator = generator.below(5) as i64 + 1;
+            fraction(ctx, generator.small(), denominator)
+        }
+        3 | 4 => {
+            let count = generator.below(3) + 2;
+            let items: Vec<Expr> = (0..count)
+                .map(|_| random(ctx, generator, depth - 1))
+                .collect();
+            if choice == 3 {
+                add(ctx, &items)
+            } else {
+                multiply(ctx, &items)
+            }
+        }
+        5 => {
+            let base = random(ctx, generator, depth - 1);
+            let exponent = match generator.below(3) {
+                0 => integer(ctx, generator.small()),
+                1 => fraction(ctx, generator.small(), generator.below(4) as i64 + 2),
+                _ => random(ctx, generator, depth - 1),
+            };
+            // Undefined powers such as 0^-1 raise at construction: skip them.
+            ctx.power(base, exponent).unwrap_or(base)
+        }
+        _ => {
+            let value = random(ctx, generator, depth - 1);
+            let zero = integer(ctx, 0);
+            let variable = symbol(ctx, symbols[generator.below(2) as usize]);
+            let condition = call(ctx, BuiltinFunction::NotEqual, &[variable, zero]);
+            ctx.guarded(value, &[condition]).unwrap_or(value)
+        }
+    }
+}
+
+fn round_trips(seed: u64, count: u32, depth: u32) {
+    with_ctx(|ctx| {
+        let mut generator = Generator(seed);
+        for _ in 0..count {
+            let e = random(ctx, &mut generator, depth);
+            let text = line(ctx, e);
+            let back =
+                match ctx.call_named("parse", &[Value::Text(text.clone()), Value::Bool(false)]) {
+                    Ok(Value::Expr(back)) => back,
+                    other => panic!("{text:?} did not parse back: {other:?}"),
+                };
+            assert_eq!(back, e, "{text:?} parsed back as {:?}", line(ctx, back));
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn shallow_expressions_round_trip() {
+    round_trips(0xceda, 24, 2);
+}
+
+#[test]
+#[ignore = "slow: property sweep over 2,000 deeper expressions"]
+fn deeper_expressions_round_trip() {
+    for seed in 0..20 {
+        round_trips(seed, 100, 4);
+    }
+}
+
+#[test]
+fn printed_examples_round_trip() {
+    with_ctx(|ctx| {
+        for text in [
+            "x² + π·√2 + 1/2",
+            "1  (x ≠ 0)",
+            "x - 2·y",
+            "x/(2·y)",
+            "-x/2",
+            "1/√x",
+            "x^(y + 1)",
+            "sin(x)²/(x + 1)",
+            "x < 1 ∧ y ≥ 2 ∨ ¬(x + 1 = y)",
+            "(x, y)",
+            "¹⁴₆C + x̂′₁",
+            "(-2)^x",
+            "1/x^(3/2)",
+            "x ∈ ℝ",
+            "x_alpha + xᵢⱼ",
+        ] {
+            let e = parse(ctx, text);
+            assert_eq!(line(ctx, e), text);
+        }
+        Ok(())
+    });
+}
+
+/// Symbols, integers, sums, products, and integer powers: the part of the
+/// code form that is also math text (`**`, `*`, `/`), so the parser can
+/// check it without Python.
+fn random_polynomial(ctx: &Ctx<'_>, generator: &mut Generator, depth: u32) -> Expr {
+    let symbols = ["x", "y", "alpha", "x_1"];
+    match if depth == 0 {
+        generator.below(2)
+    } else {
+        generator.below(5)
+    } {
+        0 => symbol(ctx, symbols[generator.below(symbols.len() as u64) as usize]),
+        1 => integer(ctx, generator.small()),
+        choice @ (2 | 3) => {
+            let count = generator.below(3) + 2;
+            let items: Vec<Expr> = (0..count)
+                .map(|_| random_polynomial(ctx, generator, depth - 1))
+                .collect();
+            if choice == 2 {
+                add(ctx, &items)
+            } else {
+                multiply(ctx, &items)
+            }
+        }
+        _ => {
+            let base = random_polynomial(ctx, generator, depth - 1);
+            let exponent = integer(ctx, generator.small());
+            ctx.power(base, exponent).unwrap_or(base)
+        }
+    }
+}
+
+#[test]
+fn code_form_reads_back_where_it_is_math_text() {
+    with_ctx(|ctx| {
+        let mut generator = Generator(0xc0de);
+        for _ in 0..12 {
+            let e = random_polynomial(ctx, &mut generator, 3);
+            let text =
+                match ctx.call_named("to_text", &[Value::Expr(e), Value::Text("code".into())])? {
+                    Value::Text(text) => text,
+                    other => panic!("{other:?}"),
+                };
+            // Numbers alone are `Integer(...)` and `Rational(...)` calls, and
+            // guards are `.assume`: Python only.
+            if text.contains("Integer(") || text.contains("Rational(") || text.contains(".assume(")
+            {
+                continue;
+            }
+            assert_eq!(parse(ctx, &text), e, "{text:?}");
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn pending_values_are_forced_when_printed() {
+    with_ctx(|ctx| {
+        let pending = ctx.pending(PendingSpec {
+            operation: ctx.operation("parse").unwrap(),
+            arguments: vec![Value::Text("x + 1".into()), Value::Bool(false)],
+            settings: ctx.settings().clone(),
+            facts: Facts::default(),
+        })?;
+        assert_eq!(line(ctx, pending), "x + 1");
+        Ok(())
+    });
+}

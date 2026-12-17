@@ -1,0 +1,519 @@
+//! The grammar, loosest first:
+//!
+//! ```text
+//! top      = implies [ "  (" implies { "," implies } ")" ]    value, then guards
+//! implies  = or [ "⇒" implies ]
+//! or       = and { "∨" and }
+//! and      = not { "∧" not }
+//! not      = "¬" not | relation
+//! relation = sum { ("=" | "≠" | "<" | "≤" | ">" | "≥" | "∈") sum }   chains join with ∧
+//! sum      = product { ("+" | "-") product }
+//! product  = unary { ("*" | "·" | "×" | "/" | "÷") unary }        no implicit multiplication
+//! unary    = ("-" | "+") unary | power
+//! power    = postfix [ ("^" | "**") unary ]                        right associative
+//! postfix  = primary { superscript }
+//! primary  = integer | name [ "(" arguments ")" ] | "(" implies ")"
+//!          | "(" [ implies { "," implies } [","] ] ")"             tuple
+//!          | ("√" | "∛" | "∜") primary
+//! ```
+//!
+//! Guards need two spaces before their parenthesis, as printed: `1  (x ≠ 0)`.
+
+use std::collections::HashMap;
+
+use cedar_kernel::{BuiltinFunction, Ctx, Decorations, Error, Expr, Integer, NodeView};
+
+use crate::lexer::tokenize;
+use crate::resolve;
+use crate::source::Source;
+use crate::token::{Kind, Token};
+
+pub(crate) fn parse(ctx: &Ctx<'_>, text: &str, hold: bool) -> Result<Expr, Error> {
+    let source = Source::new(text);
+    let tokens = tokenize(&source)?;
+    let mut parser = Parser {
+        ctx,
+        source: &source,
+        tokens,
+        position: 0,
+        hold,
+        names: HashMap::new(),
+    };
+    parser.top()
+}
+
+struct Parser<'c, 'w, 's> {
+    ctx: &'c Ctx<'w>,
+    source: &'s Source,
+    tokens: Vec<Token>,
+    position: usize,
+    /// Hold every number and name, so nothing combines.
+    hold: bool,
+    /// Undecorated names resolved so far.
+    names: HashMap<String, Expr>,
+}
+
+fn relation(kind: &Kind) -> Option<BuiltinFunction> {
+    Some(match kind {
+        Kind::Equal => BuiltinFunction::Equal,
+        Kind::NotEqual => BuiltinFunction::NotEqual,
+        Kind::Less => BuiltinFunction::Less,
+        Kind::LessOrEqual => BuiltinFunction::LessOrEqual,
+        Kind::Greater => BuiltinFunction::Greater,
+        Kind::GreaterOrEqual => BuiltinFunction::GreaterOrEqual,
+        Kind::Element => BuiltinFunction::Element,
+        _ => return None,
+    })
+}
+
+fn negated(value: &Integer) -> Integer {
+    match value {
+        Integer::Small(v) => match v.checked_neg() {
+            Some(n) => Integer::Small(n),
+            None => value.negate(),
+        },
+        Integer::Big { .. } => value.negate(),
+    }
+}
+
+impl<'w> Parser<'_, 'w, '_> {
+    fn peek(&self) -> &Token {
+        // The lexer always ends with `End`, which is never consumed.
+        &self.tokens[self.position.min(self.tokens.len() - 1)]
+    }
+
+    fn advance(&mut self) {
+        if self.peek().kind != Kind::End {
+            self.position += 1;
+        }
+    }
+
+    /// Consumes the next token and returns it, moving its text out (the
+    /// kind stays, for later error messages about the neighbors).
+    fn take(&mut self) -> Token {
+        let index = self.position.min(self.tokens.len() - 1);
+        self.advance();
+        let token = &mut self.tokens[index];
+        let kind = match &mut token.kind {
+            Kind::Integer(digits) => Kind::Integer(std::mem::take(digits)),
+            Kind::Name { name, decorations } => Kind::Name {
+                name: std::mem::take(name),
+                decorations: std::mem::take(decorations),
+            },
+            Kind::Superscript(text) => Kind::Superscript(std::mem::take(text)),
+            other => other.clone(),
+        };
+        Token {
+            kind,
+            start: token.start,
+            end: token.end,
+            spaces: token.spaces,
+        }
+    }
+
+    /// A bare name; undecorated names are cached for the rest of the text.
+    fn name(&mut self, name: &str, decorations: &Decorations) -> Result<Expr, Error> {
+        if !decorations.is_empty() {
+            return resolve::name(self.ctx, name, decorations);
+        }
+        if let Some(&e) = self.names.get(name) {
+            return Ok(e);
+        }
+        let e = resolve::name(self.ctx, name, decorations)?;
+        self.names.insert(name.to_string(), e);
+        Ok(e)
+    }
+
+    fn text(&self, token: &Token) -> String {
+        self.source.chars[token.start..token.end].iter().collect()
+    }
+
+    fn construct(&self, function: BuiltinFunction, arguments: &[Expr]) -> Result<Expr, Error> {
+        self.ctx.construct_builtin(function, arguments)
+    }
+
+    /// Holds a number or name when parsing with `hold`.
+    fn leaf(&self, e: Expr) -> Result<Expr, Error> {
+        if self.hold {
+            self.construct(BuiltinFunction::Hold, &[e])
+        } else {
+            Ok(e)
+        }
+    }
+
+    fn top(&mut self) -> Result<Expr, Error> {
+        let value = self.implies()?;
+        let token = self.peek();
+        if token.kind == Kind::Open && token.spaces >= 2 {
+            self.advance();
+            let hold = std::mem::replace(&mut self.hold, false);
+            let conditions = self.list(Kind::Close)?;
+            self.hold = hold;
+            if self.peek().kind != Kind::End {
+                let token = self.peek().clone();
+                return Err(self.source.error(
+                    token.start,
+                    token.end,
+                    "nothing may follow a value's conditions",
+                ));
+            }
+            return self.ctx.guarded(value, &conditions);
+        }
+        self.expect(Kind::End)?;
+        Ok(value)
+    }
+
+    /// Items separated by commas up to `close`, which is consumed.
+    fn list(&mut self, close: Kind) -> Result<Vec<Expr>, Error> {
+        let mut items = Vec::new();
+        if self.peek().kind == close {
+            self.advance();
+            return Ok(items);
+        }
+        loop {
+            items.push(self.implies()?);
+            if self.peek().kind == Kind::Comma {
+                self.advance();
+                // A trailing comma: `(x,)` is a one-element tuple.
+                if self.peek().kind == close {
+                    self.advance();
+                    return Ok(items);
+                }
+                continue;
+            }
+            self.expect(close)?;
+            return Ok(items);
+        }
+    }
+
+    fn expect(&mut self, kind: Kind) -> Result<(), Error> {
+        if self.peek().kind == kind {
+            self.advance();
+            return Ok(());
+        }
+        let token = self.peek().clone();
+        if token.kind.starts_value() && self.position > 0 {
+            return Err(self.implicit_multiplication(&token));
+        }
+        let wanted = match kind {
+            Kind::Close => "')'",
+            Kind::End => "the end of the text",
+            _ => "something else",
+        };
+        let found = match token.kind {
+            Kind::End => "the end of the text".to_string(),
+            _ => format!("'{}'", self.text(&token)),
+        };
+        Err(self.source.error(
+            token.start,
+            token.end,
+            &format!("expected {wanted}, found {found}"),
+        ))
+    }
+
+    fn implicit_multiplication(&self, right: &Token) -> Error {
+        let left = &self.tokens[self.position - 1];
+        let (left_text, right_text) = (self.text(left), self.text(right));
+        let simple = |kind: &Kind| matches!(kind, Kind::Integer(_) | Kind::Name { .. });
+        let message = if matches!(left.kind, Kind::Name { .. }) && right.kind == Kind::Open {
+            format!(
+                "implicit multiplication is not supported: write {left_text}(...) with no space for a call, or {left_text}*(...)"
+            )
+        } else if simple(&left.kind) && simple(&right.kind) {
+            let call = if matches!(left.kind, Kind::Name { .. }) && right.spaces > 0 {
+                format!(", or {left_text}({right_text}) for a call")
+            } else {
+                String::new()
+            };
+            format!(
+                "implicit multiplication is not supported: write {left_text}*{right_text}{call}"
+            )
+        } else {
+            "implicit multiplication is not supported: write * between the two factors".to_string()
+        };
+        self.source.error(right.start, right.end, &message)
+    }
+
+    fn implies(&mut self) -> Result<Expr, Error> {
+        let left = self.or()?;
+        if self.peek().kind == Kind::Implies {
+            self.advance();
+            let right = self.implies()?;
+            return self.construct(BuiltinFunction::Implies, &[left, right]);
+        }
+        Ok(left)
+    }
+
+    fn or(&mut self) -> Result<Expr, Error> {
+        let mut items = vec![self.and()?];
+        while self.peek().kind == Kind::Or {
+            self.advance();
+            items.push(self.and()?);
+        }
+        match items.as_slice() {
+            [only] => Ok(*only),
+            _ => self.construct(BuiltinFunction::Or, &items),
+        }
+    }
+
+    fn and(&mut self) -> Result<Expr, Error> {
+        let mut items = vec![self.not()?];
+        while self.peek().kind == Kind::And {
+            self.advance();
+            items.push(self.not()?);
+        }
+        match items.as_slice() {
+            [only] => Ok(*only),
+            _ => self.construct(BuiltinFunction::And, &items),
+        }
+    }
+
+    fn not(&mut self) -> Result<Expr, Error> {
+        if self.peek().kind == Kind::Not {
+            self.advance();
+            let operand = self.not()?;
+            return self.construct(BuiltinFunction::Not, &[operand]);
+        }
+        self.relation()
+    }
+
+    /// `a < b < c` means `a < b ∧ b < c`.
+    fn relation(&mut self) -> Result<Expr, Error> {
+        let mut left = self.sum()?;
+        let mut relations = Vec::new();
+        while let Some(function) = relation(&self.peek().kind) {
+            self.advance();
+            let right = self.sum()?;
+            relations.push(self.construct(function, &[left, right])?);
+            left = right;
+        }
+        match relations.as_slice() {
+            [] => Ok(left),
+            [only] => Ok(*only),
+            _ => self.construct(BuiltinFunction::And, &relations),
+        }
+    }
+
+    fn sum(&mut self) -> Result<Expr, Error> {
+        let mut terms = vec![self.product()?];
+        loop {
+            match self.peek().kind {
+                Kind::Plus => {
+                    self.advance();
+                    terms.push(self.product()?);
+                }
+                Kind::Minus => {
+                    self.advance();
+                    let term = self.product()?;
+                    terms.push(self.negate(term)?);
+                }
+                _ => break,
+            }
+        }
+        match terms.as_slice() {
+            [only] => Ok(*only),
+            _ => self.construct(BuiltinFunction::Add, &terms),
+        }
+    }
+
+    fn product(&mut self) -> Result<Expr, Error> {
+        let mut factors = vec![self.unary()?];
+        loop {
+            let token = self.peek();
+            match token.kind {
+                Kind::Times => {
+                    self.advance();
+                    factors.push(self.unary()?);
+                }
+                Kind::Divide => {
+                    self.advance();
+                    let divisor = self.unary()?;
+                    let minus_one = self.ctx.integer(Integer::from_i64(-1))?;
+                    factors.push(self.construct(BuiltinFunction::Power, &[divisor, minus_one])?);
+                }
+                // Two spaces and a parenthesis start the guards (see `top`).
+                Kind::Open if token.spaces >= 2 => break,
+                ref kind if kind.starts_value() => {
+                    let token = token.clone();
+                    return Err(self.implicit_multiplication(&token));
+                }
+                _ => break,
+            }
+        }
+        match factors.as_slice() {
+            [only] => Ok(*only),
+            _ => self.construct(BuiltinFunction::Multiply, &factors),
+        }
+    }
+
+    /// `-e`: a literal number becomes its negative, anything else `-1·e`.
+    fn negate(&self, e: Expr) -> Result<Expr, Error> {
+        let (inner, held) = match self.ctx.view(e)? {
+            NodeView::Call {
+                function,
+                arguments: [inner],
+            } if self.hold && function == BuiltinFunction::Hold.id() => (*inner, true),
+            _ => (e, false),
+        };
+        if (held || !self.hold)
+            && let NodeView::Integer(value) = self.ctx.view(inner)?
+        {
+            let negative = self.ctx.integer(negated(value))?;
+            return self.leaf(negative);
+        }
+        let minus_one = self.leaf(self.ctx.integer(Integer::from_i64(-1))?)?;
+        self.construct(BuiltinFunction::Multiply, &[minus_one, e])
+    }
+
+    fn unary(&mut self) -> Result<Expr, Error> {
+        match self.peek().kind {
+            Kind::Minus => {
+                self.advance();
+                let operand = self.unary()?;
+                self.negate(operand)
+            }
+            Kind::Plus => {
+                self.advance();
+                self.unary()
+            }
+            _ => self.power(),
+        }
+    }
+
+    fn power(&mut self) -> Result<Expr, Error> {
+        let base = self.postfix()?;
+        if self.peek().kind == Kind::Power {
+            self.advance();
+            let exponent = self.unary()?;
+            return self.construct(BuiltinFunction::Power, &[base, exponent]);
+        }
+        Ok(base)
+    }
+
+    fn postfix(&mut self) -> Result<Expr, Error> {
+        let mut value = self.primary()?;
+        while let Kind::Superscript(_) = self.peek().kind {
+            let token = self.take();
+            let Kind::Superscript(text) = &token.kind else {
+                unreachable!("peeked a superscript")
+            };
+            let exponent = self.superscript(text, &token)?;
+            value = self.construct(BuiltinFunction::Power, &[value, exponent])?;
+        }
+        Ok(value)
+    }
+
+    /// A superscript run read back as text (`⁻¹` is `-1`) and parsed; errors
+    /// inside point at the whole run.
+    fn superscript(&self, text: &str, token: &Token) -> Result<Expr, Error> {
+        let inner = Source::new(text);
+        let mut tokens = tokenize(&inner).map_err(|error| {
+            let first = error.message.lines().next().unwrap_or_default();
+            self.source.error(
+                token.start,
+                token.end,
+                &format!("in this superscript: {first}"),
+            )
+        })?;
+        for inner_token in &mut tokens {
+            inner_token.start = token.start;
+            inner_token.end = token.end;
+        }
+        let mut parser = Parser {
+            ctx: self.ctx,
+            source: self.source,
+            tokens,
+            position: 0,
+            hold: self.hold,
+            names: HashMap::new(),
+        };
+        let value = parser.sum()?;
+        parser.expect(Kind::End)?;
+        Ok(value)
+    }
+
+    fn primary(&mut self) -> Result<Expr, Error> {
+        let token = self.take();
+        match token.kind {
+            Kind::Integer(ref digits) => {
+                let value = match digits.parse::<i64>() {
+                    Ok(small) => Integer::from_i64(small),
+                    Err(_) => Integer::parse_decimal(digits).map_err(|_| {
+                        self.source
+                            .error(token.start, token.end, "this number could not be read")
+                    })?,
+                };
+                self.leaf(self.ctx.integer(value)?)
+            }
+            Kind::Name {
+                ref name,
+                ref decorations,
+            } => {
+                let next = self.peek();
+                if next.kind == Kind::Open && next.spaces == 0 {
+                    self.advance();
+                    let arguments = self.list(Kind::Close)?;
+                    let end = self.tokens[self.position - 1].end;
+                    return resolve::call(
+                        self.ctx,
+                        self.source,
+                        name,
+                        decorations,
+                        &arguments,
+                        (token.start, end),
+                    );
+                }
+                let value = self.name(name, decorations)?;
+                self.leaf(value)
+            }
+            Kind::Reserved { character, name } => {
+                let value = resolve::reserved(
+                    self.ctx,
+                    self.source,
+                    character,
+                    name,
+                    (token.start, token.end),
+                )?;
+                self.leaf(value)
+            }
+            Kind::Open => {
+                let items = self.list(Kind::Close)?;
+                let trailing_comma = self.tokens[self.position - 2].kind == Kind::Comma;
+                match items.as_slice() {
+                    [only] if !trailing_comma => Ok(*only),
+                    _ => self.construct(BuiltinFunction::Tuple, &items),
+                }
+            }
+            Kind::Root(index) => {
+                let operand = self.primary()?;
+                if matches!(self.peek().kind, Kind::Superscript(_) | Kind::Power) {
+                    let next = self.peek().clone();
+                    return Err(self.source.error(
+                        token.start,
+                        next.end,
+                        "a power right after a root is ambiguous: write √(x²) for the root of a power, or (√x)² for the power of a root",
+                    ));
+                }
+                let index = self.ctx.integer(Integer::from_i64(index))?;
+                let minus_one = self.ctx.integer(Integer::from_i64(-1))?;
+                let exponent = self.construct(BuiltinFunction::Power, &[index, minus_one])?;
+                self.construct(BuiltinFunction::Power, &[operand, exponent])
+            }
+            Kind::Superscript(_) => Err(self.source.error(
+                token.start,
+                token.end,
+                "a superscript must come right after the value it raises, as in x²",
+            )),
+            Kind::End => Err(self.source.error(
+                token.start,
+                token.end,
+                "the text ended where a value was expected",
+            )),
+            _ => Err(self.source.error(
+                token.start,
+                token.end,
+                &format!("expected a value, found '{}'", self.text(&token)),
+            )),
+        }
+    }
+}

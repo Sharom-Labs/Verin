@@ -12,8 +12,6 @@
 //! })?;
 //! ```
 
-mod temporary_printing_and_parsing;
-
 use std::sync::{Arc, OnceLock};
 
 pub use cedar_api::*;
@@ -57,5 +55,6 @@ const REGISTRATIONS: &[Registration] = &[
     cedar_sets::register,
     cedar_conditions::register,
     cedar_simplification::register,
-    temporary_printing_and_parsing::register,
+    cedar_printing::register,
+    cedar_parsing::register,
 ];

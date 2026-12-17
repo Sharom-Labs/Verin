@@ -1,1 +1,60 @@
-//! str, repr, to_python, to_latex, the 2-D layout, and decorations.
+//! Printing: the one-line Unicode form (`str`), the code form (`repr`), and
+//! LaTeX source, behind the `to_text` operation. The 2-D layout is pending.
+//!
+//! Every form writes into one `String` in a single walk; output depends only
+//! on structure. Holds print transparently except in the code form, and
+//! pending values are forced.
+
+mod code;
+mod form;
+mod latex;
+mod names;
+mod numbers;
+mod one_line;
+mod operators;
+mod structure;
+
+use cedar_kernel::{Ctx, Error, ErrorKind, Expr, RegistrationError, RegistryBuilder, Value};
+
+pub use form::Form;
+
+/// Registers the `to_text` operation.
+pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
+    builder.operation("to_text", to_text_operation)
+}
+
+/// Appends `expression` in `form` to `out`. The fast path for bindings that
+/// print without going through the dispatch table.
+pub fn write_text(
+    ctx: &Ctx<'_>,
+    expression: Expr,
+    form: Form,
+    out: &mut String,
+) -> Result<(), Error> {
+    match form {
+        Form::OneLine => one_line::write(ctx, expression, out),
+        Form::Code => code::write(ctx, expression, out),
+        Form::Latex => latex::write(ctx, expression, out),
+        Form::Pretty => Err(Error::new(
+            ErrorKind::InvalidArgument {
+                parameter: "form".into(),
+            },
+            "the 'pretty' (2-D) form is not implemented yet; leave the form out for the one-line form, or use 'latex' or 'code'",
+        )),
+    }
+}
+
+fn to_text_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    let [Value::Expr(expression), form] = arguments else {
+        return Err(Error::new(
+            ErrorKind::InvalidArgument {
+                parameter: "expression".into(),
+            },
+            "to_text takes an expression and an optional form",
+        ));
+    };
+    let form = Form::from_value(form)?;
+    let mut out = String::new();
+    write_text(ctx, *expression, form, &mut out)?;
+    Ok(Value::Text(out))
+}
