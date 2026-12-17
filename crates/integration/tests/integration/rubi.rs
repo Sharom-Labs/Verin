@@ -152,6 +152,7 @@ fn a_misspelled_method_lists_rubi() {
 /// Coverage over Rubi's own test problems (not a test: a measurement).
 /// `CEDAR_RUBI_PROBLEMS` names a file of `id<TAB>symbols<TAB>integrand`
 /// lines (symbols real, `x` real); prints one line per problem and a summary.
+/// `CEDAR_RUBI_SECONDS` sets the time limit per problem (default 2).
 #[test]
 #[ignore = "measurement: run by hand with CEDAR_RUBI_PROBLEMS"]
 fn coverage_on_rubi_problems() {
@@ -160,6 +161,10 @@ fn coverage_on_rubi_problems() {
         return;
     };
     let problems = std::fs::read_to_string(path).unwrap();
+    let seconds = std::env::var("CEDAR_RUBI_SECONDS")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(2);
     let (mut total, mut rubi_complete, mut auto_complete, mut only_rubi, mut refuted) =
         (0, 0, 0, 0, 0);
     let mut levels = std::collections::BTreeMap::new();
@@ -172,7 +177,7 @@ fn coverage_on_rubi_problems() {
         );
         total += 1;
         let limits = Limits {
-            time_limit: Some(Duration::from_secs(2)),
+            time_limit: Some(Duration::from_secs(seconds)),
             ..Limits::default()
         };
         let run = Run::new(
