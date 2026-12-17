@@ -38,10 +38,8 @@ pub(super) fn compare(ctx: &Ctx<'_>, a: Expr, b: Expr) -> Ordering {
         .cmp(&rank(right))
         .then_with(|| match (left, right) {
             (Node::Integer(x), Node::Integer(y)) => compare_integers(x, y),
-            (Node::Rational(x), Node::Rational(y)) => {
-                compare_integers(x.numerator(), y.numerator())
-                    .then_with(|| compare_integers(x.denominator(), y.denominator()))
-            }
+            // Numeric order: lowest terms make equal values equal nodes.
+            (Node::Rational(x), Node::Rational(y)) => x.cmp(y),
             (Node::Symbol(x), Node::Symbol(y)) => compare_symbols(ctx, *x, *y),
             (Node::Function(f), Node::Function(g)) => compare_functions(ctx, *f, *g),
             (Node::Slot(i), Node::Slot(j)) => i.cmp(j),

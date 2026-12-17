@@ -1,6 +1,7 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use crate::process_memory::MemorySampler;
 use crate::{Clock, EngineMemory, Interrupt, InterruptKind, Limits};
 
 /// Lets a host cancel a computation from another thread.
@@ -35,6 +36,7 @@ pub struct Run {
     cancel: CancelToken,
     engine_memory: EngineMemory,
     threads: usize,
+    memory_sampler: MemorySampler,
 }
 
 impl Run {
@@ -45,7 +47,14 @@ impl Run {
         engine_memory: EngineMemory,
         threads: usize,
     ) -> Run {
-        Run { limits, clock, cancel, engine_memory, threads: threads.max(1) }
+        Run {
+            limits,
+            clock,
+            cancel,
+            engine_memory,
+            threads: threads.max(1),
+            memory_sampler: MemorySampler::new(),
+        }
     }
 
     /// An unlimited run on the system clock, single-threaded.
@@ -78,12 +87,16 @@ impl Run {
     /// Returns an interrupt if the computation must stop now.
     pub fn check(&self) -> Result<(), Interrupt> {
         if self.cancel.is_cancelled() {
-            return Err(Interrupt { kind: InterruptKind::Cancelled });
+            return Err(Interrupt {
+                kind: InterruptKind::Cancelled,
+            });
         }
         if let Some(limit) = self.limits.time_limit {
             let elapsed = self.clock.elapsed();
             if elapsed >= limit {
-                return Err(Interrupt { kind: InterruptKind::TimeLimit { limit, elapsed } });
+                return Err(Interrupt {
+                    kind: InterruptKind::TimeLimit { limit, elapsed },
+                });
             }
         }
         if let Some(limit) = self.limits.memory_limit_engine {
@@ -94,8 +107,17 @@ impl Run {
                 });
             }
         }
-        // Whole-process memory sampling is platform specific; implemented
-        // with the slice (see docs/design/settings-workspaces-cache.md).
+        if let Some(limit) = self.limits.memory_limit {
+            // Sampled at most every few milliseconds; `None` where the
+            // platform cannot report it (see `process_resident_memory`).
+            if let Some(measured) = self.memory_sampler.resident_memory()
+                && measured > limit
+            {
+                return Err(Interrupt {
+                    kind: InterruptKind::MemoryLimit { limit, measured },
+                });
+            }
+        }
         Ok(())
     }
 }

@@ -1,7 +1,6 @@
 use super::*;
 
 #[test]
-#[ignore = "needs kernel"]
 fn exact_folding_and_principal_roots() {
     with_context(|ctx| {
         let third = fraction(ctx, 1, 3);
@@ -25,7 +24,6 @@ fn exact_folding_and_principal_roots() {
 }
 
 #[test]
-#[ignore = "needs kernel"]
 fn exact_bit_boundary() {
     with_context(|ctx| {
         let two = integer(ctx, 2);

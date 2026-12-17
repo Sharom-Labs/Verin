@@ -85,8 +85,8 @@ pub fn power(
         let Some(bottom) = root(ctx, base.denominator(), degree)? else {
             return Ok(None);
         };
-        base = Rational::new(top, bottom, ctx.run())?
-            .map_err(|_| Error::new(cedar_kernel::ErrorKind::Internal, "zero root denominator"))?;
+        base = Rational::new(top, bottom, ctx.run())
+            .map_err(|error| unexpected(error, "zero root denominator"))?;
     }
     if base == integer(-1) {
         return Ok(Some(leaf(
@@ -105,8 +105,8 @@ pub fn power(
         return Ok(None);
     }
     let value = base
-        .power(index, ctx.run())?
-        .map_err(|_| Error::new(cedar_kernel::ErrorKind::Internal, "unexpected zero base"))?;
+        .power(index, ctx.run())
+        .map_err(|error| unexpected(error, "unexpected zero base"))?;
     if fits(&value) {
         Ok(Some(leaf(ctx, value)?))
     } else {
@@ -118,7 +118,17 @@ pub fn even(ctx: &Ctx<'_>, value: &Integer) -> Result<bool, Error> {
     if let Some(small) = value.to_i64() {
         return Ok(small % 2 == 0);
     }
-    Ok(value
-        .divide_floor(&Integer::from_i64(2), ctx.run())?
-        .is_some_and(|(_, remainder)| remainder.is_zero()))
+    let (_, remainder) = value.divide_floor(&Integer::from_i64(2), ctx.run())?;
+    Ok(remainder.is_zero())
+}
+
+/// A division by zero here would be a bug in the caller's checks; interrupts
+/// pass through unchanged.
+fn unexpected(error: cedar_arithmetic::ArithmeticError, what: &str) -> Error {
+    match error {
+        cedar_arithmetic::ArithmeticError::DivisionByZero => {
+            Error::new(cedar_kernel::ErrorKind::Internal, what)
+        }
+        other => Error::from(other),
+    }
 }

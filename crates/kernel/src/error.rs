@@ -1,5 +1,6 @@
 use std::fmt;
 
+use cedar_arithmetic::ArithmeticError;
 use cedar_execution::Interrupt;
 
 use crate::{Expr, PendingId};
@@ -76,6 +77,17 @@ impl From<Interrupt> for Error {
                 resume: None,
             },
             message,
+        }
+    }
+}
+
+impl From<ArithmeticError> for Error {
+    fn from(error: ArithmeticError) -> Error {
+        match error {
+            ArithmeticError::DivisionByZero => {
+                Error::new(ErrorKind::Undefined { condition: None }, "division by zero")
+            }
+            ArithmeticError::Interrupted(interrupt) => Error::from(interrupt),
         }
     }
 }

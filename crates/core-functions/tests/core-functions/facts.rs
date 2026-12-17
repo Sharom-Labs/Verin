@@ -1,7 +1,6 @@
 use super::*;
 
 #[test]
-#[ignore = "needs kernel"]
 fn order_facts_do_not_leak_to_complex_squares() {
     with_context(|ctx| {
         let two = integer(ctx, 2);
