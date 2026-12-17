@@ -164,39 +164,51 @@ impl Atoms {
         let Some(base) = self.read(ctx, base)? else {
             return Ok(None);
         };
-        let magnitude = power.unsigned_abs();
-        let (Some(top), Some(bottom)) = (
-            base.numerator.power(magnitude, ctx)?,
-            base.denominator.power(magnitude, ctx)?,
-        ) else {
-            return Ok(None);
-        };
-        if power >= 0 {
-            return Ok(Some(Reading {
-                numerator: top,
-                denominator: bottom,
-                nonzero: base.nonzero,
-            }));
-        }
-        let mut nonzero = base.nonzero;
-        nonzero.push(base.denominator.clone());
-        nonzero.push(base.numerator.clone());
-        Ok(Some(Reading {
-            numerator: bottom,
-            denominator: top,
-            nonzero,
-        }))
+        power_reading(ctx, base, power)
     }
 }
 
-fn is_arithmetic(function: cedar_kernel::FunctionId) -> bool {
+pub(super) fn power_reading(
+    ctx: &Ctx<'_>,
+    base: Reading,
+    power: i64,
+) -> Result<Option<Reading>, Error> {
+    let magnitude = power.unsigned_abs();
+    let (Some(top), Some(bottom)) = (
+        base.numerator.power(magnitude, ctx)?,
+        base.denominator.power(magnitude, ctx)?,
+    ) else {
+        return Ok(None);
+    };
+    let mut nonzero = base.nonzero;
+    if power >= 0 {
+        // Exponent zero does not make an undefined base defined.
+        if power == 0 && !base.denominator.is_one() {
+            nonzero.push(base.denominator);
+        }
+        return Ok(Some(Reading {
+            numerator: top,
+            denominator: bottom,
+            nonzero,
+        }));
+    }
+    nonzero.push(base.denominator);
+    nonzero.push(base.numerator);
+    Ok(Some(Reading {
+        numerator: bottom,
+        denominator: top,
+        nonzero,
+    }))
+}
+
+pub(super) fn is_arithmetic(function: cedar_kernel::FunctionId) -> bool {
     function == BuiltinFunction::Add.id()
         || function == BuiltinFunction::Multiply.id()
         || function == BuiltinFunction::Power.id()
 }
 
 /// Whether the power's arguments are `(-1, 1/2)`: the imaginary unit.
-fn is_imaginary_unit(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<bool, Error> {
+pub(super) fn is_imaginary_unit(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<bool, Error> {
     let [base, exponent] = arguments else {
         return Ok(false);
     };
@@ -206,7 +218,7 @@ fn is_imaginary_unit(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<bool, Error> {
             if q.numerator().to_i64() == Some(1) && q.denominator().to_i64() == Some(2)))
 }
 
-fn integer_exponent(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<Option<i64>, Error> {
+pub(super) fn integer_exponent(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<Option<i64>, Error> {
     let [_, exponent] = arguments else {
         return Ok(None);
     };
@@ -218,7 +230,11 @@ fn integer_exponent(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<Option<i64>, Er
     })
 }
 
-fn add(ctx: &Ctx<'_>, left: &Reading, right: &Reading) -> Result<Option<Reading>, Error> {
+pub(super) fn add(
+    ctx: &Ctx<'_>,
+    left: &Reading,
+    right: &Reading,
+) -> Result<Option<Reading>, Error> {
     if left.denominator.is_one() && right.denominator.is_one() {
         // Polynomials: no cross-multiplication.
         let mut nonzero = left.nonzero.clone();
@@ -245,7 +261,11 @@ fn add(ctx: &Ctx<'_>, left: &Reading, right: &Reading) -> Result<Option<Reading>
     }))
 }
 
-fn multiply(ctx: &Ctx<'_>, left: &Reading, right: &Reading) -> Result<Option<Reading>, Error> {
+pub(super) fn multiply(
+    ctx: &Ctx<'_>,
+    left: &Reading,
+    right: &Reading,
+) -> Result<Option<Reading>, Error> {
     let denominator = if right.denominator.is_one() {
         Some(left.denominator.clone())
     } else if left.denominator.is_one() {

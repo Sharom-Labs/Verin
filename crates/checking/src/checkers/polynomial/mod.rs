@@ -14,6 +14,7 @@
 
 pub(crate) mod arithmetic;
 mod degree;
+pub(super) mod euler;
 mod gcd;
 pub(crate) mod groebner;
 pub(crate) mod reading;

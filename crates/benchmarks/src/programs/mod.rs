@@ -24,6 +24,7 @@ mod pydy;
 mod remainder_sequences;
 mod repeated;
 mod series;
+mod simplification;
 mod solving;
 mod transcendental;
 
@@ -90,6 +91,7 @@ const MODULES: &[Programs] = &[
     pydy::programs,
     repeated::programs,
     series::programs,
+    simplification::programs,
     solving::programs,
     transcendental::programs,
 ];

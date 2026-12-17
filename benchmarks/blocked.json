@@ -113,27 +113,6 @@
    }
   },
   {
-   "id": "sympy-test:simplify/tests/test_simplify.py::test_issue_17141_slow",
-   "source": "sympy-tests",
-   "pointer": "sympy/simplify/tests/test_simplify.py::test_issue_17141_slow",
-   "redistributable": true,
-   "blocked_on": [
-    "simplification"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-corpus-2026-12-14",
-     "seconds": 60.0,
-     "status": "timeout"
-    },
-    "symrs": {
-     "run": "symrs-547ea04-slow-corpus-2026-12-14",
-     "instructions": 133458180,
-     "seconds": 0.013729583
-    }
-   }
-  },
-  {
    "id": "sympy-test:solvers/ode/tests/test_ode.py::test_issue_25820",
    "source": "sympy-tests",
    "pointer": "sympy/solvers/ode/tests/test_ode.py::test_issue_25820",

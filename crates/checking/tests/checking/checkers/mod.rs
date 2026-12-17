@@ -11,6 +11,7 @@ mod piecewise;
 mod polynomial;
 mod radicals;
 mod rules;
+mod simplification;
 
 pub(crate) fn is_refuted<T: std::fmt::Debug>(result: Result<T, Error>) -> bool {
     matches!(

@@ -120,28 +120,79 @@ by construction) gives the result.
 
 | Level | How |
 |---|---|
-| `cedar_proved` | both sides read as the same rational function of the same atoms with the same domain (`exact_identity`, now used by the `simplify` operation checker and by the `rewrite_chain` certificate checker): rational normalization and collecting |
-| `numerically_checked` | each step and the claim at sample points (trig, exp, log steps for now) |
+| `cedar_proved` | Both sides read as the same rational function with the same domain: ordinary rational normalization and collecting, or the Euler-coordinate check below. A trig/exp rewrite-chain check also requires exact evidence for the recorded steps. |
+| `numerically_checked` | Each step and the claim at sample points when the exact checks decline (for example, log steps). |
 | `lean_certified` | Lean replays the cited rules, checks equality of domains, and checks equality of values there. In particular `log x` needs `x ≠ 0` and `tan x` needs `cos x ≠ 0`. |
+
+### Exact Euler-coordinate check
+
+The checker reads the original expression trees (or a step's raw call and
+output), not the simplifier's normal form. With $E=\exp(iu)$, it reads
+$\sin u=(E-E^{-1})/(2i)$ and $\cos u=(E+E^{-1})/2$; tangent is their
+quotient, including the cosine obstruction. With $E=\exp(u)$ the even
+and odd hyperbolic functions use the same sum and difference divided by
+2, and hyperbolic tangent is their quotient. The arguments must be
+Gaussian-rational affine forms in finite scalar symbols. A common
+rational denominator $d$ puts the linear parts on one lattice: for each
+symbol $z$ the two coordinates are $\exp(z/d)$ and $\exp(iz/d)$.
+Thus $\exp(u+v)$ and $\exp(u)\exp(v)$ use the **same** monomial,
+not three independently named atoms. Constant shifts use separate formal
+units, specialized to $\exp(1/d)$ and $\exp(i/d)$ only in the soundness
+argument. No independence is assumed for those constants.
+
+The underlying independence theorem is the classical solution-space
+theorem for linear ODEs with constant coefficients: the functions
+$t^k e^{\lambda t}$, for distinct characteristic roots $\lambda$ and
+$0 \le k < m_\lambda$ for the corresponding root multiplicity, are
+linearly independent. Equivalently, apply
+$\prod_{\mu\ne\lambda}(D-\mu)^{m_\mu}$ to isolate the $\lambda$ term;
+on its polynomial coefficient each $D+\lambda-\mu$ is invertible
+because it is triangular with nonzero diagonal. Restricting to generic
+lines with distinct slopes for the finitely many distinct linear forms
+proves independence of their exponentials over polynomial coefficients
+in several symbols. This explains the Laurent representation; the
+checker does **not** use the converse to refute a claim, since assumptions
+or the constant specialization can introduce other identities.
+
+Cross multiplication compares the values exactly over $\mathbb Q(i)$.
+The checker tracks both final denominators and intermediate obstructions
+(including explicitly unequal guards). In those obstructions it removes
+only common monomials in the nonvanishing exponential coordinates, never
+powers of ordinary symbols. It proves equal domains by mutual containment
+of the zero sets, using exact polynomial divisibility as a sufficient
+criterion. These identities on formal units remain valid after their
+exponential specialization. Unsupported expressions (logarithms,
+nonlinear exponents, non-integer powers other than the literal imaginary
+unit, other branch-sensitive functions), unproved domain equality and
+size-limit hits all fall through to the existing checks.
 
 ## Workloads
 
-None unblocked yet. Of the three `simplification` items in
-`benchmarks/blocked.json`: `test_issue_17141_slow` needs `acos(1+I)`'s
-logarithmic form (buildable directly) and a check of what Cedar returns;
+`test_issue_17141_slow` is runnable in `benchmarks/workloads/sympy-simplify.json`.
+As in the original test, only `simplify` is measured, after the expression
+has been rewritten to logarithms. The setup uses the explicit principal
+branch for this one value rather than requiring a general inverse-trig
+rewrite. To verify the expected value independently, let $z=1+i$,
+$s=\sqrt{1-z^2}=\sqrt{1-2i}$ (principal root) and $w=s+iz=s-1+i$.
+Then $w^{-1}=s-iz$, so
+$\cos(\pi/2+i\log w)=(w-w^{-1})/(2i)=z$. Writing
+$s=a-i/a$ gives $a=\sqrt{(1+\sqrt 5)/2}>1$, hence $w$ is in the
+open first quadrant. Consequently $\operatorname{Re}(\pi/2+i\log w)$
+is strictly between 0 and $\pi/2$, selecting the principal arccos
+solution in the open strip $0<\operatorname{Re}(\arccos z)<\pi$.
+Squaring this value gives $(\pi+2i\log w)^2/4$, the exponent of 2
+in the expected result. The stored SymPy timeout and symrs comparison
+are carried over from the blocked entry.
+
+The remaining items in `benchmarks/blocked.json` are unchanged:
 `test_sincos_rewrite_sqrt_257` is `rewrite(sqrt)` by Gauss periods (not
 simplify); `stackoverflow:q79910194` is pure-Python polynomial arithmetic
 (degree 131,072), not CAS work.
 
 ## Next steps
 
-1. Exact checking of trig, hyperbolic, and exp steps in Euler coordinates
-   (`sin u = (E − E⁻¹)/(2i)`, `E = exp(iu)` atoms, known nonzero), so they
-   reach `cedar_proved`.
-2. The `test_issue_17141_slow` workload with an independently verified
-   expected value, and the symrs comparison.
-3. OSR's Trigonometry and Algebra rule sets as search moves (growing rules
+1. OSR's Trigonometry and Algebra rule sets as search moves (growing rules
    such as `sin(2x) → 2 sin x cos x`), citing `OSR.Trigonometry.*`; the
    `rewrite_chain` checker must then accept `OSR.` citations as external
    (today an unknown citation makes the certificate `failed`).
-4. The approved e-graph search with its limits; `cost=`; `method_custom=`.
+2. The approved e-graph search with its limits; `cost=`; `method_custom=`.

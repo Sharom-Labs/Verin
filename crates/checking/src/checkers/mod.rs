@@ -159,7 +159,9 @@ fn check_simplify(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<Evi
     }
     // Exactly, when both sides read as the same rational function of the
     // same atoms with the same domain (rational normalization, collecting).
-    if polynomial::exact_identity(ctx, *expression, *result)? {
+    if polynomial::exact_identity(ctx, *expression, *result)?
+        || polynomial::euler::identity(ctx, *expression, *result)?
+    {
         return Ok(EvidenceLevel::CedarProved);
     }
     let roots = [*expression, *result];
@@ -324,6 +326,9 @@ pub fn check_claim(ctx: &Ctx<'_>, claim: Expr) -> Result<EvidenceLevel, Error> {
 /// the input is defined and the step's conditions hold.
 pub fn check_step(ctx: &Ctx<'_>, step: &ConstructionStep) -> Result<EvidenceLevel, Error> {
     let conditions = step_conditions(ctx, step)?;
+    if polynomial::euler::step(ctx, step.function, &step.arguments, step.output)? {
+        return Ok(EvidenceLevel::CedarProved);
+    }
     let mut roots = step.arguments.clone();
     roots.push(step.output);
     roots.extend_from_slice(&conditions);
@@ -387,15 +392,18 @@ pub fn check_certificate(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<Evi
     {
         return Ok(EvidenceLevel::Failed);
     }
+    let mut exact_steps = true;
     for step in rewrite_chain_steps(ctx, certificate)? {
-        check_step(ctx, &step)?;
+        exact_steps &= check_step(ctx, &step)? == EvidenceLevel::CedarProved;
     }
     // An identity is exact when both sides represent the same rational
     // function with the same domain. Prefer the original operands; building
     // the equation may have moved guards out of either one.
     let (identity, _) = crate::certificate::chain_payload(ctx, certificate)?;
     if let Some([left, right]) = identity {
-        if polynomial::exact_identity(ctx, left, right)? {
+        if polynomial::exact_identity(ctx, left, right)?
+            || (exact_steps && polynomial::euler::identity(ctx, left, right)?)
+        {
             return Ok(EvidenceLevel::CedarProved);
         }
     } else {
@@ -411,7 +419,9 @@ pub fn check_certificate(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<Evi
             } else {
                 ctx.guarded(right, guards)?
             };
-            if polynomial::exact_identity(ctx, left, right)? {
+            if polynomial::exact_identity(ctx, left, right)?
+                || (exact_steps && polynomial::euler::identity(ctx, left, right)?)
+            {
                 return Ok(EvidenceLevel::CedarProved);
             }
         }

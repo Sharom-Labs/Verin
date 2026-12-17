@@ -29,6 +29,37 @@ impl Polynomial {
         Polynomial { width, terms }
     }
 
+    pub(super) fn monomial(exponents: Vec<u32>) -> Polynomial {
+        Polynomial {
+            width: exponents.len(),
+            terms: BTreeMap::from([(exponents, Gaussian::ONE)]),
+        }
+    }
+
+    /// On the torus, common powers of the exponential coordinates are
+    /// units. Remove just those powers, never powers of ordinary symbols.
+    pub(super) fn remove_units(self, from: usize) -> Polynomial {
+        let mut minima = vec![u32::MAX; self.width - from];
+        for powers in self.terms.keys() {
+            for (minimum, &power) in minima.iter_mut().zip(&powers[from..]) {
+                *minimum = (*minimum).min(power);
+            }
+        }
+        Polynomial {
+            terms: self
+                .terms
+                .into_iter()
+                .map(|(mut powers, value)| {
+                    for (power, minimum) in powers[from..].iter_mut().zip(&minima) {
+                        *power -= minimum;
+                    }
+                    (powers, value)
+                })
+                .collect(),
+            width: self.width,
+        }
+    }
+
     pub(crate) fn atom(width: usize, index: usize) -> Polynomial {
         let mut exponents = vec![0; width];
         exponents[index] = 1;
@@ -121,7 +152,14 @@ impl Polynomial {
         for (left, a) in &self.terms {
             ctx.check()?;
             for (right, b) in &other.terms {
-                let exponents: Vec<u32> = left.iter().zip(right).map(|(x, y)| x + y).collect();
+                let Some(exponents) = left
+                    .iter()
+                    .zip(right)
+                    .map(|(x, y)| x.checked_add(*y))
+                    .collect::<Option<Vec<_>>>()
+                else {
+                    return Ok(None);
+                };
                 result.add_term(exponents, a.multiply(b, ctx.run())?, ctx)?;
             }
         }
@@ -146,7 +184,11 @@ impl Polynomial {
             }
             let raised = exponents
                 .iter()
-                .map(|&e| u32::try_from(u64::from(e) * exponent).ok())
+                .map(|&e| {
+                    u64::from(e)
+                        .checked_mul(exponent)
+                        .and_then(|n| u32::try_from(n).ok())
+                })
                 .collect::<Option<Vec<u32>>>();
             let Some(raised) = raised else {
                 return Ok(None);
@@ -208,7 +250,14 @@ impl Polynomial {
             let shift: Vec<u32> = top.iter().zip(lead).map(|(t, l)| t - l).collect();
             let factor = top_value.divide(lead_value, ctx.run())?.negate();
             for (exponents, value) in &self.terms {
-                let shifted: Vec<u32> = exponents.iter().zip(&shift).map(|(x, y)| x + y).collect();
+                let Some(shifted) = exponents
+                    .iter()
+                    .zip(&shift)
+                    .map(|(x, y)| x.checked_add(*y))
+                    .collect::<Option<Vec<_>>>()
+                else {
+                    return Ok(None);
+                };
                 remainder.add_term(shifted, value.multiply(&factor, ctx.run())?, ctx)?;
             }
             quotient.terms.insert(shift, factor.negate());
