@@ -17,6 +17,10 @@ fn matches_floor_division() {
             .unwrap();
         assert_eq!(Integer::from_u64(remainder_u64(&value, modulus)), expected);
     }
+    assert_eq!(
+        remainder_u64(&Integer::from_i64(i64::MIN), u64::MAX),
+        i64::MAX as u64
+    );
     assert_eq!(remainder_u64(&integer(-1), 7), 6);
     assert_eq!(remainder_u64(&integer(-14), 7), 0);
 }
