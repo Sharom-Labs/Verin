@@ -4,10 +4,13 @@
 
 mod support;
 
+mod concurrency;
 mod construction;
 mod dispatch;
+mod facts;
 mod generations;
 mod guards;
 mod identity;
 mod pending;
+mod registry;
 mod symbols;

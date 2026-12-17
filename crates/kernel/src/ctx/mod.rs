@@ -1,0 +1,200 @@
+mod construct;
+mod dispatch;
+mod facts;
+mod guards;
+mod hashing;
+mod leaves;
+mod order;
+mod pending;
+
+use std::cmp::Ordering;
+use std::sync::Arc;
+
+use cedar_execution::{Interrupt, Run};
+
+use crate::store::{NodeRecord, Store};
+use crate::{
+    BuiltinFunction, Error, Expr, FactSlotId, Facts, FunctionId, NodeView, OperationId,
+    PropertyKey, PropertyValue, Recorder, Registry, Settings, Step, Workspace,
+};
+
+/// The handle every engine function receives.
+///
+/// Carries the workspace, the settings in effect (immutable, shared), the
+/// [`Run`] (limits and cancellation), and the recording hook. Engine code
+/// never reads ambient state: everything comes through here.
+pub struct Ctx<'w> {
+    workspace: &'w Workspace,
+    settings: Arc<Settings>,
+    run: &'w Run,
+    recorder: Option<Arc<dyn Recorder>>,
+    /// Content key of the operation invocation in progress, from which fresh
+    /// symbols derive their identity.
+    invocation: u128,
+}
+
+impl<'w> Ctx<'w> {
+    pub(crate) fn new(workspace: &'w Workspace, settings: Arc<Settings>, run: &'w Run) -> Ctx<'w> {
+        Ctx {
+            workspace,
+            settings,
+            run,
+            recorder: None,
+            invocation: 0,
+        }
+    }
+
+    pub fn workspace(&self) -> &'w Workspace {
+        self.workspace
+    }
+
+    pub fn registry(&self) -> &'w Registry {
+        self.workspace.registry()
+    }
+
+    pub fn settings(&self) -> &Arc<Settings> {
+        &self.settings
+    }
+
+    pub fn run(&self) -> &'w Run {
+        self.run
+    }
+
+    /// Stops the computation if it was cancelled or hit a limit.
+    pub fn check(&self) -> Result<(), Interrupt> {
+        self.run.check()
+    }
+
+    fn nested(
+        &self,
+        settings: Arc<Settings>,
+        recorder: Option<Arc<dyn Recorder>>,
+        invocation: u128,
+    ) -> Ctx<'w> {
+        Ctx {
+            workspace: self.workspace,
+            settings,
+            run: self.run,
+            recorder,
+            invocation,
+        }
+    }
+
+    /// Runs `body` with different settings (a nested scope).
+    pub fn with_settings<R>(&self, settings: Arc<Settings>, body: impl FnOnce(&Ctx<'w>) -> R) -> R {
+        body(&self.nested(settings, self.recorder.clone(), self.invocation))
+    }
+
+    /// Runs `body` with a recorder attached. Steps reach it only while the
+    /// settings in effect have `recording` on.
+    pub fn with_recorder<R>(
+        &self,
+        recorder: Arc<dyn Recorder>,
+        body: impl FnOnce(&Ctx<'w>) -> R,
+    ) -> R {
+        body(&self.nested(self.settings.clone(), Some(recorder), self.invocation))
+    }
+
+    pub(crate) fn store(&self) -> &'w Store {
+        self.workspace.store()
+    }
+
+    pub(crate) fn record_of(&self, e: Expr) -> Result<&'w NodeRecord, Error> {
+        self.workspace.record(e)
+    }
+
+    /// For the infallible structural queries: a handle that is not valid here
+    /// is a bug in the calling engine code (bindings call `check_handle`).
+    fn record_or_panic(&self, e: Expr) -> &'w NodeRecord {
+        match self.workspace.record(e) {
+            Ok(record) => record,
+            Err(error) => panic!("invalid handle {e:?} passed to a structural query: {error}"),
+        }
+    }
+
+    // Reading nodes.
+
+    /// Checks that `e` belongs to this workspace and generation. Bindings call
+    /// this on handles they receive; engine code only holds valid handles.
+    pub fn check_handle(&self, e: Expr) -> Result<(), Error> {
+        self.record_of(e).map(|_| ())
+    }
+
+    pub fn view(&self, e: Expr) -> Result<NodeView<'w>, Error> {
+        Ok(self.record_of(e)?.node.view())
+    }
+
+    pub fn facts(&self, e: Expr) -> Result<&'w Facts, Error> {
+        Ok(&self.record_of(e)?.facts)
+    }
+
+    /// Canonical structural order: depends only on structure, never on
+    /// creation order or thread scheduling. `Equal` exactly when `a == b`.
+    ///
+    /// Panics if a handle is not valid in this workspace (see
+    /// [`check_handle`](Self::check_handle)). Pending values are ordered by
+    /// their specification, without forcing.
+    pub fn compare(&self, a: Expr, b: Expr) -> Ordering {
+        order::compare(self, a, b)
+    }
+
+    /// A stable 128-bit hash of the structure: the same on every run and
+    /// machine for the same engine build. Used for cache keys.
+    ///
+    /// Panics if the handle is not valid in this workspace (see
+    /// [`check_handle`](Self::check_handle)). A pending value hashes by its
+    /// specification, without forcing; force it first where the hash must
+    /// equal its result's.
+    pub fn content_hash(&self, e: Expr) -> u128 {
+        self.record_or_panic(e).hash
+    }
+
+    // Building calls.
+
+    pub fn construct_builtin(
+        &self,
+        function: BuiltinFunction,
+        arguments: &[Expr],
+    ) -> Result<Expr, Error> {
+        self.construct(function.id(), arguments)
+    }
+
+    pub fn add(&self, a: Expr, b: Expr) -> Result<Expr, Error> {
+        self.construct_builtin(BuiltinFunction::Add, &[a, b])
+    }
+
+    pub fn multiply(&self, a: Expr, b: Expr) -> Result<Expr, Error> {
+        self.construct_builtin(BuiltinFunction::Multiply, &[a, b])
+    }
+
+    pub fn power(&self, base: Expr, exponent: Expr) -> Result<Expr, Error> {
+        self.construct_builtin(BuiltinFunction::Power, &[base, exponent])
+    }
+
+    // Registry lookups.
+
+    pub fn operation(&self, name: &str) -> Option<OperationId> {
+        self.registry().operation(name)
+    }
+
+    pub fn property(&self, function: FunctionId, key: PropertyKey) -> Option<&'w PropertyValue> {
+        self.registry().property(function, key)
+    }
+
+    pub fn fact_slot(&self, name: &str) -> Option<FactSlotId> {
+        self.registry().fact_slot(name)
+    }
+
+    // Recording.
+
+    pub fn recording(&self) -> bool {
+        self.settings.recording && self.recorder.is_some()
+    }
+
+    /// Records a step if recording is on; costs nothing otherwise.
+    pub fn record(&self, step: impl FnOnce() -> Step) {
+        if let (true, Some(recorder)) = (self.settings.recording, &self.recorder) {
+            recorder.record(step());
+        }
+    }
+}

@@ -1,0 +1,41 @@
+use crate::{Ctx, Expr, FunctionId};
+
+/// What a construction rule sees: the context, the function, and the
+/// arguments in generic canonical form with guards stripped.
+pub struct Construction<'c, 'w> {
+    pub(crate) ctx: &'c Ctx<'w>,
+    pub(crate) function: FunctionId,
+    pub(crate) arguments: Vec<Expr>,
+    pub(crate) guards: Vec<Expr>,
+}
+
+impl<'c, 'w> Construction<'c, 'w> {
+    pub fn ctx(&self) -> &'c Ctx<'w> {
+        self.ctx
+    }
+
+    pub fn function(&self) -> FunctionId {
+        self.function
+    }
+
+    pub fn arguments(&self) -> &[Expr] {
+        &self.arguments
+    }
+
+    /// Records a condition the result needs to be defined, such as `x ≠ 0`
+    /// when `x/x` becomes `1`. Attached to the result as a guard.
+    pub fn require(&mut self, condition: Expr) {
+        self.guards.push(condition);
+    }
+}
+
+/// A construction rule's decision.
+#[derive(Clone, Debug)]
+pub enum RuleOutcome {
+    /// Intern the node as is.
+    Keep,
+    /// The result is this value (already constructed).
+    Replace(Expr),
+    /// Same function, new arguments: canonical form and the rule run again.
+    Rebuild(Vec<Expr>),
+}

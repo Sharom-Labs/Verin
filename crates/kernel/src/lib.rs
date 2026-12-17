@@ -24,6 +24,7 @@
 //! Ordering and hashing depend only on structure, never on creation order, so
 //! results are identical on any number of threads.
 
+mod construction;
 mod ctx;
 mod decorations;
 mod error;
@@ -31,28 +32,42 @@ mod evidence;
 mod facts;
 mod function;
 mod handle;
+mod hash;
 mod node;
 mod pending;
 mod registry;
 mod settings;
+mod store;
 mod symbol;
 mod value;
 mod workspace;
 
-pub use ctx::{Construction, Ctx, RuleOutcome};
+/// Re-exported so generated API code can name them without depending on
+/// `cedar-arithmetic` directly.
+pub use cedar_arithmetic::{Integer, Rational};
+pub use construction::{Construction, RuleOutcome};
+pub use ctx::Ctx;
 pub use decorations::{Decorations, Mark};
 pub use error::{Error, ErrorKind};
-pub use evidence::{Certificate, CertificateKindDescriptor, CertificateKindId, EvidenceLevel, RuleTheorem, Step};
-pub use facts::{DomainFact, FactBits, FactSlotDescriptor, FactSlotHook, FactSlotId, FactValue, Facts, Shape, StandardDomain};
-pub use function::{BuiltinFunction, Commutativity, FactsRule, FunctionDescriptor, FunctionId, FunctionProperties, ConstructRule, Identity};
+pub use evidence::{
+    Certificate, CertificateKindDescriptor, CertificateKindId, EvidenceLevel, RuleTheorem, Step,
+};
+pub use facts::{
+    DomainFact, FactBits, FactSlotDescriptor, FactSlotHook, FactSlotId, FactValue, Facts, Shape,
+    StandardDomain,
+};
+pub use function::{
+    BuiltinFunction, Commutativity, ConstructRule, FactsRule, FunctionDescriptor, FunctionId,
+    FunctionProperties, Identity,
+};
 pub use handle::{Expr, WorkspaceId};
 pub use node::NodeView;
 pub use pending::{PendingId, PendingSpec};
 pub use registry::{
-    Checker, Implementation, OperationId, PropertyKey, PropertyValue, Recorder, Registry,
-    RegistryBuilder, RegistrationError,
+    Checker, FormulaHook, Implementation, OperationId, PropertyKey, PropertyValue, Recorder,
+    RegistrationError, Registry, RegistryBuilder,
 };
 pub use settings::{Rounding, Settings};
-pub use symbol::{SymbolId, SymbolOptions};
+pub use symbol::{FreshOrigin, SymbolDefinition, SymbolId, SymbolOptions};
 pub use value::{Truth, Value};
 pub use workspace::Workspace;

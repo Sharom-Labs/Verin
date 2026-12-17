@@ -17,7 +17,9 @@ pub struct Error {
 #[derive(Clone, Debug, PartialEq)]
 pub enum ErrorKind {
     // MathematicalError: the answer provably does not exist.
-    Undefined { condition: Option<Expr> },
+    Undefined {
+        condition: Option<Expr>,
+    },
     NoLimit,
     SingularMatrix,
     NotDiagonalizable,
@@ -26,33 +28,55 @@ pub enum ErrorKind {
     IntegralNotFound,
     RewriteNotFound,
     // LimitReached: a resource ran out; the computation can resume.
-    LimitReached { interrupt: Interrupt, resume: Option<PendingId> },
+    LimitReached {
+        interrupt: Interrupt,
+        resume: Option<PendingId>,
+    },
     // EvidenceError: the answer cannot be vouched for as asked.
     PrecisionNotReached,
     InsufficientEvidence,
     // UsageError: a mistake in how something was called.
-    NameConflict { name: String },
+    NameConflict {
+        name: String,
+    },
     WorkspaceMismatch,
     StaleHandle,
     ShapeMismatch,
     NotPolynomial,
-    InvalidArgument { parameter: String },
-    UnknownName { name: String, suggestions: Vec<String> },
+    InvalidArgument {
+        parameter: String,
+    },
+    UnknownName {
+        name: String,
+        suggestions: Vec<String>,
+    },
     // InternalError: a bug in Cedar.
-    ClaimRefuted { claim: Expr, counterexample: Option<Expr> },
+    ClaimRefuted {
+        claim: Expr,
+        counterexample: Option<Expr>,
+    },
     Internal,
 }
 
 impl Error {
     pub fn new(kind: ErrorKind, message: impl Into<String>) -> Error {
-        Error { kind, message: message.into() }
+        Error {
+            kind,
+            message: message.into(),
+        }
     }
 }
 
 impl From<Interrupt> for Error {
     fn from(interrupt: Interrupt) -> Error {
         let message = interrupt.to_string();
-        Error { kind: ErrorKind::LimitReached { interrupt, resume: None }, message }
+        Error {
+            kind: ErrorKind::LimitReached {
+                interrupt,
+                resume: None,
+            },
+            message,
+        }
     }
 }
 

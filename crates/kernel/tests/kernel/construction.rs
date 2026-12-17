@@ -1,9 +1,10 @@
+use std::sync::Arc;
+
 use cedar_kernel::*;
 
 use crate::support::*;
 
 #[test]
-#[ignore = "kernel not implemented yet"]
 fn interning_makes_equal_structure_one_handle() {
     with_ctx(|ctx| {
         let x = sym(ctx, "x");
@@ -14,7 +15,6 @@ fn interning_makes_equal_structure_one_handle() {
 }
 
 #[test]
-#[ignore = "kernel not implemented yet"]
 fn commutative_arguments_are_sorted_canonically() {
     with_ctx(|ctx| {
         let (x, y) = (sym(ctx, "x"), sym(ctx, "y"));
@@ -24,7 +24,6 @@ fn commutative_arguments_are_sorted_canonically() {
 }
 
 #[test]
-#[ignore = "kernel not implemented yet"]
 fn associative_calls_flatten_and_identities_vanish() {
     with_ctx(|ctx| {
         let (x, y, z) = (sym(ctx, "x"), sym(ctx, "y"), sym(ctx, "z"));
@@ -35,13 +34,151 @@ fn associative_calls_flatten_and_identities_vanish() {
 }
 
 #[test]
-#[ignore = "kernel not implemented yet"]
 fn symbols_are_scalar_complex_by_default() {
     with_ctx(|ctx| {
         let facts = ctx.facts(sym(ctx, "x"))?;
         assert!(facts.domain.standard.contains(StandardDomain::COMPLEXES));
         assert!(!facts.domain.standard.contains(StandardDomain::REALS));
         assert!(facts.bits.contains(FactBits::SCALAR));
+        Ok(())
+    });
+}
+
+/// Drops a leading zero argument by asking to rebuild.
+fn drop_leading_zero(c: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
+    let zero = c.ctx().integer(cedar_arithmetic::Integer::ZERO)?;
+    match c.arguments() {
+        [first, rest @ ..] if *first == zero && !rest.is_empty() => {
+            Ok(RuleOutcome::Rebuild(rest.to_vec()))
+        }
+        _ => Ok(RuleOutcome::Keep),
+    }
+}
+
+/// A buggy rule that never settles.
+fn always_rebuild(c: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
+    Ok(RuleOutcome::Rebuild(c.arguments().to_vec()))
+}
+
+fn plain(name: &str, arity: Option<u32>, construct: Option<ConstructRule>) -> FunctionDescriptor {
+    FunctionDescriptor {
+        arity,
+        ..descriptor(name, FunctionProperties::default(), construct)
+    }
+}
+
+/// The test registry plus: `matrix` (unary, no facts, so not a scalar),
+/// `trim` (drops a leading zero by rebuilding), `restless` (always
+/// rebuilds), and `Tuple` (holds its arguments).
+fn extended() -> Arc<Registry> {
+    let mut b = builder();
+    b.function(plain("matrix", Some(1), None)).unwrap();
+    b.function(plain("trim", None, Some(drop_leading_zero)))
+        .unwrap();
+    b.function(plain("restless", None, Some(always_rebuild)))
+        .unwrap();
+    let holds = FunctionProperties {
+        associative: true,
+        commutativity: Commutativity::Always,
+        identity: Some(Identity::Integer(0)),
+        holds_arguments: true,
+    };
+    b.builtin_function(BuiltinFunction::Tuple, descriptor("tuple", holds, None))
+        .unwrap();
+    Arc::new(b.finish(DECLARED).unwrap())
+}
+
+fn call(ctx: &Ctx<'_>, name: &str, arguments: &[Expr]) -> Result<Expr, Error> {
+    ctx.construct(ctx.registry().function(name).unwrap(), arguments)
+}
+
+#[test]
+fn non_scalars_keep_their_relative_order() {
+    with_registry(extended(), |ctx| {
+        let (a, b, x) = (sym(ctx, "a"), sym(ctx, "b"), sym(ctx, "x"));
+        let (ma, mb) = (call(ctx, "matrix", &[a])?, call(ctx, "matrix", &[b])?);
+        assert_ne!(ctx.multiply(ma, mb)?, ctx.multiply(mb, ma)?);
+        // Scalars move to the front in canonical order.
+        let product = ctx.multiply(ctx.multiply(mb, x)?, ctx.multiply(a, ma)?)?;
+        let NodeView::Call { arguments, .. } = ctx.view(product)? else {
+            panic!("expected a call")
+        };
+        assert_eq!(arguments, &[a, x, mb, ma]);
+        Ok(())
+    });
+}
+
+#[test]
+fn removing_every_identity_leaves_the_identity() {
+    with_ctx(|ctx| {
+        let x = sym(ctx, "x");
+        let zero = int(ctx, 0);
+        assert_eq!(ctx.add(zero, zero)?, zero);
+        assert_eq!(ctx.multiply(int(ctx, 1), x)?, x);
+        Ok(())
+    });
+}
+
+#[test]
+fn held_arguments_stay_as_given() {
+    with_registry(extended(), |ctx| {
+        let (x, y, zero) = (sym(ctx, "x"), sym(ctx, "y"), int(ctx, 0));
+        let inner = call(ctx, "tuple", &[y, x])?;
+        let outer = call(ctx, "tuple", &[inner, zero])?;
+        let NodeView::Call { arguments, .. } = ctx.view(outer)? else {
+            panic!("expected a call")
+        };
+        assert_eq!(arguments, &[inner, zero]);
+        assert_ne!(inner, call(ctx, "tuple", &[x, y])?);
+        Ok(())
+    });
+}
+
+#[test]
+fn rebuilding_reruns_canonical_form_and_the_rule() {
+    with_registry(extended(), |ctx| {
+        let (x, zero) = (sym(ctx, "x"), int(ctx, 0));
+        assert_eq!(
+            call(ctx, "trim", &[zero, zero, x])?,
+            call(ctx, "trim", &[x])?
+        );
+        Ok(())
+    });
+}
+
+#[test]
+fn a_rule_that_never_settles_is_an_internal_error() {
+    with_registry(extended(), |ctx| {
+        let error = call(ctx, "restless", &[sym(ctx, "x")]).unwrap_err();
+        assert!(matches!(error.kind, ErrorKind::Internal));
+        Ok(())
+    });
+}
+
+#[test]
+fn wrong_argument_counts_are_rejected() {
+    with_registry(extended(), |ctx| {
+        let x = sym(ctx, "x");
+        let error = call(ctx, "matrix", &[x, x]).unwrap_err();
+        assert!(matches!(error.kind, ErrorKind::InvalidArgument { .. }));
+        Ok(())
+    });
+}
+
+#[test]
+fn applying_a_function_value_or_a_lambda_constructs() {
+    with_ctx(|ctx| {
+        let (x, y) = (sym(ctx, "x"), sym(ctx, "y"));
+        let add = ctx.function_value(BuiltinFunction::Add.id())?;
+        assert_eq!(ctx.apply(add, &[y, x])?, ctx.add(x, y)?);
+        // (s0 -> s0 + x)(y) is y + x, built through construction.
+        let body = ctx.add(ctx.slot(0)?, x)?;
+        let lambda = ctx.lambda(1, body)?;
+        assert_eq!(ctx.apply(lambda, &[y])?, ctx.add(x, y)?);
+        assert_eq!(ctx.apply(lambda, &[int(ctx, 0)])?, x);
+        // Any other head makes an application node.
+        let applied = ctx.apply(y, &[x])?;
+        assert!(matches!(ctx.view(applied)?, NodeView::Apply { head, .. } if head == y));
         Ok(())
     });
 }

@@ -14,3 +14,22 @@ pub struct SymbolOptions {
     /// by the registered set implementation.
     pub domain: Option<Expr>,
 }
+
+/// A symbol's definition, as stored in its workspace.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SymbolDefinition<'w> {
+    /// Empty for fresh symbols, which printing names from their origin.
+    pub name: &'w str,
+    pub decorations: &'w Decorations,
+    pub domain: Option<Expr>,
+    /// `Some` for symbols made by [`Ctx::fresh_symbol`](crate::Ctx::fresh_symbol).
+    pub fresh: Option<FreshOrigin>,
+}
+
+/// Where a fresh symbol came from: the content key of the operation call
+/// that made it and the index it asked for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct FreshOrigin {
+    pub invocation: u128,
+    pub local_index: u32,
+}

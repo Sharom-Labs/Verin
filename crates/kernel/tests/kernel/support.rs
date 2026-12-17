@@ -10,16 +10,18 @@ fn toy_multiply(c: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
     let args = c.arguments().to_vec();
     if args.len() == 2 {
         for (a, b) in [(args[0], args[1]), (args[1], args[0])] {
-            if let NodeView::Call { function, arguments } = ctx.view(b)? {
-                if function == BuiltinFunction::Power.id()
-                    && arguments[0] == a
-                    && arguments[1] == ctx.integer(Integer::from_i64(-1))?
-                {
-                    let zero = ctx.integer(Integer::ZERO)?;
-                    let condition = ctx.construct_builtin(BuiltinFunction::NotEqual, &[a, zero])?;
-                    c.require(condition);
-                    return Ok(RuleOutcome::Replace(ctx.integer(Integer::ONE)?));
-                }
+            if let NodeView::Call {
+                function,
+                arguments,
+            } = ctx.view(b)?
+                && function == BuiltinFunction::Power.id()
+                && arguments[0] == a
+                && arguments[1] == ctx.integer(Integer::from_i64(-1))?
+            {
+                let zero = ctx.integer(Integer::ZERO)?;
+                let condition = ctx.construct_builtin(BuiltinFunction::NotEqual, &[a, zero])?;
+                c.require(condition);
+                return Ok(RuleOutcome::Replace(ctx.integer(Integer::ONE)?));
             }
         }
     }
@@ -29,7 +31,12 @@ fn toy_multiply(c: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
 fn double(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     match args {
         [Value::Expr(e)] => Ok(Value::Expr(ctx.add(*e, *e)?)),
-        _ => Err(Error::new(ErrorKind::InvalidArgument { parameter: "e".into() }, "expected one expression")),
+        _ => Err(Error::new(
+            ErrorKind::InvalidArgument {
+                parameter: "e".into(),
+            },
+            "expected one expression",
+        )),
     }
 }
 
@@ -45,8 +52,19 @@ fn spin(ctx: &Ctx<'_>, _args: &[Value]) -> Result<Value, Error> {
 
 pub const DECLARED: &[&str] = &["test.double", "test.spin"];
 
-fn descriptor(name: &str, properties: FunctionProperties, construct: Option<ConstructRule>) -> FunctionDescriptor {
-    FunctionDescriptor { name: name.into(), decorations: Decorations::default(), arity: None, properties, construct, facts: None }
+pub fn descriptor(
+    name: &str,
+    properties: FunctionProperties,
+    construct: Option<ConstructRule>,
+) -> FunctionDescriptor {
+    FunctionDescriptor {
+        name: name.into(),
+        decorations: Decorations::default(),
+        arity: None,
+        properties,
+        construct,
+        facts: None,
+    }
 }
 
 pub fn builder() -> RegistryBuilder {
@@ -57,10 +75,23 @@ pub fn builder() -> RegistryBuilder {
         identity: Some(Identity::Integer(identity)),
         holds_arguments: false,
     };
-    b.builtin_function(BuiltinFunction::Add, descriptor("add", ac(0), None)).unwrap();
-    b.builtin_function(BuiltinFunction::Multiply, descriptor("multiply", ac(1), Some(toy_multiply))).unwrap();
-    b.builtin_function(BuiltinFunction::Power, descriptor("power", FunctionProperties::default(), None)).unwrap();
-    b.builtin_function(BuiltinFunction::NotEqual, descriptor("not_equal", FunctionProperties::default(), None)).unwrap();
+    b.builtin_function(BuiltinFunction::Add, descriptor("add", ac(0), None))
+        .unwrap();
+    b.builtin_function(
+        BuiltinFunction::Multiply,
+        descriptor("multiply", ac(1), Some(toy_multiply)),
+    )
+    .unwrap();
+    b.builtin_function(
+        BuiltinFunction::Power,
+        descriptor("power", FunctionProperties::default(), None),
+    )
+    .unwrap();
+    b.builtin_function(
+        BuiltinFunction::NotEqual,
+        descriptor("not_equal", FunctionProperties::default(), None),
+    )
+    .unwrap();
     b.operation("test.double", double).unwrap();
     b.operation("test.spin", spin).unwrap();
     b
@@ -76,9 +107,22 @@ pub fn workspace() -> Workspace {
 
 /// Runs `body` in a fresh workspace with default settings and no limits.
 pub fn with_ctx<R>(body: impl FnOnce(&Ctx<'_>) -> Result<R, Error>) -> R {
-    let ws = workspace();
+    with_registry(registry(), body)
+}
+
+/// Like `with_ctx`, with a registry the test extended.
+pub fn with_registry<R>(
+    registry: Arc<Registry>,
+    body: impl FnOnce(&Ctx<'_>) -> Result<R, Error>,
+) -> R {
+    let ws = Workspace::new(registry);
     let run = Run::unlimited();
     ws.run(Arc::new(Settings::default()), &run, body).unwrap()
+}
+
+/// Declared operations plus the ones a test adds.
+pub fn declared_with(extra: &[&'static str]) -> Vec<&'static str> {
+    DECLARED.iter().chain(extra).copied().collect()
 }
 
 pub fn int(ctx: &Ctx<'_>, v: i64) -> Expr {

@@ -1,0 +1,241 @@
+//! One generation of a workspace's contents: nodes and their intern table,
+//! symbol definitions, and pending values. Restarting a workspace replaces
+//! its store; dropping a store returns every byte it accounted for.
+
+mod arena;
+mod intern;
+
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, MutexGuard, OnceLock};
+
+use cedar_execution::EngineMemory;
+
+use crate::node::Node;
+use crate::{Decorations, Error, ErrorKind, Expr, Facts, PendingId, PendingSpec, SymbolId};
+
+use arena::{Arena, ArenaFull};
+use intern::{Entry, InternTable};
+
+/// A node with its build-time facts and content hash.
+pub(crate) struct NodeRecord {
+    pub(crate) node: Node,
+    pub(crate) facts: Facts,
+    pub(crate) hash: u128,
+}
+
+/// What identifies a symbol in a workspace.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub(crate) enum SymbolKey {
+    Named {
+        name: String,
+        decorations: Decorations,
+    },
+    /// Created by `fresh_symbol`: identity from the invocation and a local
+    /// index, never from a counter.
+    Fresh {
+        invocation: u128,
+        local_index: u32,
+        decorations: Decorations,
+    },
+}
+
+pub(crate) struct SymbolRecord {
+    pub(crate) key: SymbolKey,
+    pub(crate) domain: Option<Expr>,
+    pub(crate) hash: u128,
+}
+
+pub(crate) struct PendingEntry {
+    pub(crate) spec: PendingSpec,
+    /// Content key of the specification; also its node's identity.
+    pub(crate) key: u128,
+    /// Set once, when first forced.
+    pub(crate) result: OnceLock<Expr>,
+}
+
+pub(crate) struct Store {
+    nodes: Arena<NodeRecord>,
+    intern: InternTable,
+    symbols: Arena<SymbolRecord>,
+    symbol_index: Mutex<HashMap<SymbolKey, Expr>>,
+    pendings: Arena<PendingEntry>,
+    pending_index: Mutex<HashMap<u128, Expr>>,
+    memory: EngineMemory,
+    /// Everything this store added to `memory`, released on drop.
+    accounted: AtomicU64,
+}
+
+/// Approximate bytes per intern-table and index entry.
+const TABLE_ENTRY_BYTES: u64 = 24;
+
+fn full(what: &str) -> Error {
+    Error::new(
+        ErrorKind::Internal,
+        format!("the workspace holds the maximum number of {what}; restart it"),
+    )
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+impl Store {
+    pub(crate) fn new(memory: EngineMemory) -> Store {
+        Store {
+            nodes: Arena::new(),
+            intern: InternTable::new(),
+            symbols: Arena::new(),
+            symbol_index: Mutex::new(HashMap::new()),
+            pendings: Arena::new(),
+            pending_index: Mutex::new(HashMap::new()),
+            memory,
+            accounted: AtomicU64::new(0),
+        }
+    }
+
+    fn account(&self, bytes: u64) {
+        if bytes > 0 {
+            self.accounted.fetch_add(bytes, Ordering::Relaxed);
+            self.memory.allocate(bytes);
+        }
+    }
+
+    // Nodes.
+
+    pub(crate) fn node(&self, index: u32) -> Option<&NodeRecord> {
+        self.nodes.get(index)
+    }
+
+    /// The index of a stored node equal to `node`, if any.
+    pub(crate) fn find_node(&self, node: &Node, hash: u128) -> Option<u32> {
+        self.intern.find(hash as u64, |index| {
+            self.nodes.get(index).is_some_and(|r| r.node == *node)
+        })
+    }
+
+    /// Stores `record` unless an equal node is already stored; either way
+    /// returns the index of the one stored node.
+    pub(crate) fn insert_node(&self, record: NodeRecord) -> Result<u32, Error> {
+        let entry = {
+            let node = &record.node;
+            self.intern.entry(record.hash as u64, |index| {
+                self.nodes.get(index).is_some_and(|r| r.node == *node)
+            })
+        };
+        let vacant = match entry {
+            Entry::Found(index) => return Ok(index),
+            Entry::Vacant(vacant) => vacant,
+        };
+        let bytes = record.node.heap_bytes() + facts_heap_bytes(&record.facts) + TABLE_ENTRY_BYTES;
+        let (index, chunk_bytes) = self.nodes.push(record).map_err(|ArenaFull| full("nodes"))?;
+        vacant.insert(index);
+        self.account(bytes + chunk_bytes);
+        Ok(index)
+    }
+
+    // Symbols.
+
+    pub(crate) fn symbol(&self, id: SymbolId) -> Option<&SymbolRecord> {
+        self.symbols.get(id.0)
+    }
+
+    pub(crate) fn find_symbol(&self, key: &SymbolKey) -> Option<Expr> {
+        lock(&self.symbol_index).get(key).copied()
+    }
+
+    /// Stores a symbol definition and returns its identifier. The caller
+    /// interns its node, then publishes it with `publish_symbol`.
+    pub(crate) fn push_symbol(&self, record: SymbolRecord) -> Result<SymbolId, Error> {
+        let bytes = symbol_key_bytes(&record.key) + std::mem::size_of::<SymbolRecord>() as u64;
+        let (index, chunk_bytes) = self
+            .symbols
+            .push(record)
+            .map_err(|ArenaFull| full("symbols"))?;
+        self.account(bytes + chunk_bytes);
+        Ok(SymbolId(index))
+    }
+
+    /// Records `expr` as the symbol for `key` unless another thread got there
+    /// first; returns whichever is recorded.
+    pub(crate) fn publish_symbol(&self, key: SymbolKey, expr: Expr) -> Expr {
+        let bytes = symbol_key_bytes(&key) + TABLE_ENTRY_BYTES;
+        let mut index = lock(&self.symbol_index);
+        if let Some(existing) = index.get(&key) {
+            return *existing;
+        }
+        index.insert(key, expr);
+        drop(index);
+        self.account(bytes);
+        expr
+    }
+
+    // Pending values.
+
+    pub(crate) fn pending(&self, id: PendingId) -> Option<&PendingEntry> {
+        self.pendings.get(id.0)
+    }
+
+    /// Returns the pending value for `key`, creating it with `create` (which
+    /// receives the new entry's identifier) if it is new. `create` must not
+    /// run user code: it runs under the pending-table lock.
+    pub(crate) fn pending_value(
+        &self,
+        key: u128,
+        spec: PendingSpec,
+        create: impl FnOnce(PendingId) -> Result<Expr, Error>,
+    ) -> Result<Expr, Error> {
+        let mut index = lock(&self.pending_index);
+        if let Some(existing) = index.get(&key) {
+            return Ok(*existing);
+        }
+        let bytes = facts_heap_bytes(&spec.facts)
+            + spec.arguments.len() as u64 * std::mem::size_of::<crate::Value>() as u64
+            + TABLE_ENTRY_BYTES;
+        let entry = PendingEntry {
+            spec,
+            key,
+            result: OnceLock::new(),
+        };
+        let (slot, chunk_bytes) = self
+            .pendings
+            .push(entry)
+            .map_err(|ArenaFull| full("pending values"))?;
+        self.account(bytes + chunk_bytes);
+        let expr = create(PendingId(slot))?;
+        index.insert(key, expr);
+        Ok(expr)
+    }
+}
+
+impl Drop for Store {
+    fn drop(&mut self) {
+        self.memory.release(self.accounted.load(Ordering::Relaxed));
+    }
+}
+
+fn facts_heap_bytes(facts: &Facts) -> u64 {
+    let expr = std::mem::size_of::<Expr>() as u64;
+    let shape = facts
+        .domain
+        .shape
+        .as_ref()
+        .map_or(0, |shape| shape.0.len() as u64 * expr);
+    shape + facts.slots.len() as u64 * 16
+}
+
+fn symbol_key_bytes(key: &SymbolKey) -> u64 {
+    let decorations = match key {
+        SymbolKey::Named { decorations, .. } | SymbolKey::Fresh { decorations, .. } => decorations,
+    };
+    let name = match key {
+        SymbolKey::Named { name, .. } => name.len() as u64,
+        SymbolKey::Fresh { .. } => 0,
+    };
+    let text = |t: &Option<String>| t.as_ref().map_or(0, |t| t.len() as u64);
+    name + (decorations.over.len() + decorations.under.len()) as u64
+        + text(&decorations.left_superscript)
+        + text(&decorations.left_subscript)
+}
