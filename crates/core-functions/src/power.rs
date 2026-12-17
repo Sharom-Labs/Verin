@@ -51,10 +51,14 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
         });
     }
     if let (Some(value), Some(number)) = (value, number) {
-        let theorem = exact_power_theorem(&value, &number);
+        let theorem = construction
+            .recording()
+            .then(|| exact_power_theorem(&value, &number));
         return Ok(match exact::power(ctx, value, &number)? {
             Some(result) => {
-                construction.cite(theorem);
+                if let Some(theorem) = theorem {
+                    construction.cite(theorem);
+                }
                 RuleOutcome::Replace(result)
             }
             None => RuleOutcome::Keep,

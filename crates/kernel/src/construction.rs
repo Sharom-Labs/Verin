@@ -8,10 +8,20 @@ pub struct Construction<'c, 'w> {
     pub(crate) function: FunctionId,
     pub(crate) arguments: Handles,
     pub(crate) guards: Handles,
-    /// Whether citations are kept (recording is on); see [`Self::cite`].
-    pub(crate) recording: bool,
-    /// Behind a cell so a rule can cite while it borrows its arguments.
-    pub(crate) cited: std::cell::RefCell<Vec<&'static str>>,
+    /// `Some` only while recording (see [`Self::cite`]): one word, nothing
+    /// to initialize or drop otherwise.
+    pub(crate) cited: Option<&'c Cited>,
+}
+
+/// What one construction's rules cited and required, while recording.
+/// Behind a cell so a rule can cite while it borrows its arguments.
+pub(crate) type Cited = std::cell::RefCell<Citations>;
+
+#[derive(Default)]
+pub(crate) struct Citations {
+    pub(crate) theorems: Vec<&'static str>,
+    /// Conditions the rules required, in order.
+    pub(crate) required: Vec<Expr>,
 }
 
 impl<'c, 'w> Construction<'c, 'w> {
@@ -39,15 +49,15 @@ impl<'c, 'w> Construction<'c, 'w> {
     /// rule cited; otherwise this is a single branch and nothing is kept.
     #[inline]
     pub fn cite(&self, theorem: &'static str) {
-        if self.recording {
-            self.cited.borrow_mut().push(theorem);
+        if let Some(cited) = self.cited {
+            push_citation(cited, theorem);
         }
     }
 
     /// Whether [`cite`](Self::cite) keeps citations, for rules that would do
     /// extra work only to describe a step.
     pub fn recording(&self) -> bool {
-        self.recording
+        self.cited.is_some()
     }
 }
 
@@ -60,4 +70,11 @@ pub enum RuleOutcome {
     Replace(Expr),
     /// Same function, new arguments: canonical form and the rule run again.
     Rebuild(Vec<Expr>),
+}
+
+/// Out of line, so a citation costs rules one branch and no code size.
+#[cold]
+#[inline(never)]
+fn push_citation(cited: &Cited, theorem: &'static str) {
+    cited.borrow_mut().theorems.push(theorem);
 }

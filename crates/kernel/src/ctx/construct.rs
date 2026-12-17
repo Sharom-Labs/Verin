@@ -1,3 +1,4 @@
+use crate::construction::{Citations, Cited};
 use crate::handles::Handles;
 use crate::node::Node;
 use crate::{
@@ -62,9 +63,13 @@ impl<'w> Ctx<'w> {
         )?;
         // Recording only (never while reusing settled calls): the theorems
         // rules cite and the conditions they require.
-        let recording = !reuse && self.recording();
-        let mut cited = Vec::new();
-        let mut required = Vec::new();
+        let cited_cell: Cited;
+        let cited = if !reuse && self.recording() {
+            cited_cell = Cited::default();
+            Some(&cited_cell)
+        } else {
+            None
+        };
         let mut rebuilds = 0;
         let result = loop {
             check_arity(descriptor, arguments.len())?;
@@ -86,13 +91,12 @@ impl<'w> Ctx<'w> {
                 function,
                 arguments,
                 guards: Handles::with_capacity(0),
-                recording,
-                cited: Default::default(),
+                cited,
             };
             let outcome = rule(&mut construction)?;
-            if recording {
-                cited.append(construction.cited.get_mut());
-                required.extend_from_slice(construction.guards.as_slice());
+            if let Some(cited) = cited {
+                let required = construction.guards.as_slice();
+                cited.borrow_mut().required.extend_from_slice(required);
             }
             let settle = reuse && construction.guards.is_empty();
             guards.extend_from_slice(construction.guards.as_slice());
@@ -118,8 +122,8 @@ impl<'w> Ctx<'w> {
                 }
             }
         };
-        if recording && !cited.is_empty() {
-            self.record_cited(function, input.arguments, result, required, cited)?;
+        if let Some(cited) = cited {
+            self.record_cited(function, input.arguments, result, cited.take())?;
         }
         if guards.is_empty() {
             // A guarded result is already in normal form.
@@ -130,14 +134,18 @@ impl<'w> Ctx<'w> {
 
     /// Records a construction whose rule cited theorems: the arguments as
     /// given (guards stripped), the result, and what the rule required.
+    #[cold]
+    #[inline(never)]
     fn record_cited(
         &self,
         function: FunctionId,
         given: &[Expr],
         output: Expr,
-        conditions: Vec<Expr>,
-        cited: Vec<&'static str>,
+        cited: Citations,
     ) -> Result<(), Error> {
+        if cited.theorems.is_empty() {
+            return Ok(());
+        }
         let mut arguments = Vec::with_capacity(given.len());
         for &argument in given {
             arguments.push(match self.view(argument)? {
@@ -149,9 +157,10 @@ impl<'w> Ctx<'w> {
             function,
             arguments,
             output,
-            conditions,
+            conditions: cited.required,
             assumed: self.assumed_given(),
             theorems: cited
+                .theorems
                 .into_iter()
                 .map(|name| RuleTheorem(std::borrow::Cow::Borrowed(name)))
                 .collect(),
