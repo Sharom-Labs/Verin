@@ -1,0 +1,2677 @@
+{
+ "format": 1,
+ "description": "SymPy's benchmark suite: the matrix classes of benchmarks/solve.py and slow_benchmarks/solve.py (rank, row reduction, determinants, sums and products, and linear solves)",
+ "workloads": [
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixOperations.time_rank[0]",
+   "title": "rank of the 3 \u00d7 3 suite matrix with 0 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixOperations.time_rank[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::rank_3_0"
+   },
+   "translation": "rank(); Cedar's rank is the rank over the field of the entries (generic rank for symbolic entries). The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "3"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 110925463,
+     "seconds": 0.027022208
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 261892,
+     "seconds": 0.000113708
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixOperations.time_rref[0]",
+   "title": "reduced row echelon form of the 3 \u00d7 3 suite matrix with 0 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixOperations.time_rref[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::row_reduce_3_0"
+   },
+   "translation": "rref() returns the reduced form and its pivots; Cedar computes row_reduce and pivot_columns, guarded by its symbolic pivots. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "matrix((1, 0, 0), (0, 1, 0), (0, 0, 1)); pivots 0, 1, 2"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 502735,
+     "seconds": 0.00011875
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 407848,
+     "seconds": 0.000178875
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixOperations.time_det[0]",
+   "title": "determinant of the 3 \u00d7 3 suite matrix with 0 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixOperations.time_det[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::determinant_3_0"
+   },
+   "translation": "det() (SymPy's default method); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "12"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 277999,
+     "seconds": 7.4916e-05
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 566174,
+     "seconds": 0.0007515
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixOperations.time_det_bareiss[0]",
+   "title": "determinant of the 3 \u00d7 3 suite matrix with 0 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixOperations.time_det_bareiss[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::determinant_3_0"
+   },
+   "translation": "det(method='bareiss'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "12"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 275286,
+     "seconds": 6.9333e-05
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 212926,
+     "seconds": 6.8792e-05
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixOperations.time_det_berkowitz[0]",
+   "title": "determinant of the 3 \u00d7 3 suite matrix with 0 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixOperations.time_det_berkowitz[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::determinant_3_0"
+   },
+   "translation": "det(method='berkowitz'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "12"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 274795,
+     "seconds": 3.6375e-05
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 204975,
+     "seconds": 9.0042e-05
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixOperations.time_rank[1]",
+   "title": "rank of the 3 \u00d7 3 suite matrix with 2 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixOperations.time_rank[1]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::rank_3_2"
+   },
+   "translation": "rank(); Cedar's rank is the rank over the field of the entries (generic rank for symbolic entries). The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "3"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 834777222,
+     "seconds": 0.126447917
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 801289,
+     "seconds": 0.000158834
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixOperations.time_rref[1]",
+   "title": "reduced row echelon form of the 3 \u00d7 3 suite matrix with 2 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixOperations.time_rref[1]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::row_reduce_3_2"
+   },
+   "translation": "rref() returns the reduced form and its pivots; Cedar computes row_reduce and pivot_columns, guarded by its symbolic pivots. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "matrix((1, 0, 0), (0, 1, 0), (0, 0, 1))  (9\u00b7x\u00b2 - 107\u00b7x + 570 \u2260 0); pivots 0, 1, 2"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 836614638,
+     "seconds": 0.12033575
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 1390292,
+     "seconds": 0.000273292
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixOperations.time_det[1]",
+   "title": "determinant of the 3 \u00d7 3 suite matrix with 2 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixOperations.time_det[1]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::determinant_3_2"
+   },
+   "translation": "det() (SymPy's default method); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "9\u00b7x\u00b2 - 107\u00b7x + 570"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 126176315,
+     "seconds": 0.024700083
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 380091,
+     "seconds": 0.00010125
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixOperations.time_det_bareiss[1]",
+   "title": "determinant of the 3 \u00d7 3 suite matrix with 2 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixOperations.time_det_bareiss[1]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::determinant_3_2"
+   },
+   "translation": "det(method='bareiss'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "9\u00b7x\u00b2 - 107\u00b7x + 570"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 125979614,
+     "seconds": 0.015877166
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 385166,
+     "seconds": 0.00010025
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixOperations.time_det_berkowitz[1]",
+   "title": "determinant of the 3 \u00d7 3 suite matrix with 2 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixOperations.time_det_berkowitz[1]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::determinant_3_2"
+   },
+   "translation": "det(method='berkowitz'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "9\u00b7x\u00b2 - 107\u00b7x + 570"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 126822142,
+     "seconds": 0.020436166
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 385958,
+     "seconds": 0.000122416
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixOperations.time_rank[2]",
+   "title": "rank of the 3 \u00d7 3 suite matrix with 5 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixOperations.time_rank[2]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::rank_3_5"
+   },
+   "translation": "rank(); Cedar's rank is the rank over the field of the entries (generic rank for symbolic entries). The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "3"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 735461149,
+     "seconds": 0.106809417
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 780379,
+     "seconds": 0.000231708
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixOperations.time_rref[2]",
+   "title": "reduced row echelon form of the 3 \u00d7 3 suite matrix with 5 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixOperations.time_rref[2]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::row_reduce_3_5"
+   },
+   "translation": "rref() returns the reduced form and its pivots; Cedar computes row_reduce and pivot_columns, guarded by its symbolic pivots. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "matrix((1, 0, 0), (0, 1, 0), (0, 0, 1))  (x\u00b2 + 63\u00b7x - 330 \u2260 0); pivots 0, 1, 2"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 975524289,
+     "seconds": 0.17685575
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 1348052,
+     "seconds": 0.000255875
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixOperations.time_det[2]",
+   "title": "determinant of the 3 \u00d7 3 suite matrix with 5 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixOperations.time_det[2]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::determinant_3_5"
+   },
+   "translation": "det() (SymPy's default method); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "x\u00b2 + 63\u00b7x - 330"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 126150113,
+     "seconds": 0.018250125
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 372155,
+     "seconds": 7.1541e-05
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixOperations.time_det_bareiss[2]",
+   "title": "determinant of the 3 \u00d7 3 suite matrix with 5 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixOperations.time_det_bareiss[2]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::determinant_3_5"
+   },
+   "translation": "det(method='bareiss'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "x\u00b2 + 63\u00b7x - 330"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 128488704,
+     "seconds": 0.026637292
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 375383,
+     "seconds": 0.000168167
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixOperations.time_det_berkowitz[2]",
+   "title": "determinant of the 3 \u00d7 3 suite matrix with 5 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixOperations.time_det_berkowitz[2]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::determinant_3_5"
+   },
+   "translation": "det(method='berkowitz'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "x\u00b2 + 63\u00b7x - 330"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 125334393,
+     "seconds": 0.02171525
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 369311,
+     "seconds": 0.000166709
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixOperations.time_rank[3]",
+   "title": "rank of the 4 \u00d7 4 suite matrix with 0 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixOperations.time_rank[3]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::rank_4_0"
+   },
+   "translation": "rank(); Cedar's rank is the rank over the field of the entries (generic rank for symbolic entries). The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "4"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 111975903,
+     "seconds": 0.037938875
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 429965,
+     "seconds": 0.000102667
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixOperations.time_rref[3]",
+   "title": "reduced row echelon form of the 4 \u00d7 4 suite matrix with 0 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixOperations.time_rref[3]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::row_reduce_4_0"
+   },
+   "translation": "rref() returns the reduced form and its pivots; Cedar computes row_reduce and pivot_columns, guarded by its symbolic pivots. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "matrix((1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1)); pivots 0, 1, 2, 3"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 595483,
+     "seconds": 0.0001315
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 457795,
+     "seconds": 0.000194833
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixOperations.time_det[3]",
+   "title": "determinant of the 4 \u00d7 4 suite matrix with 0 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixOperations.time_det[3]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::determinant_4_0"
+   },
+   "translation": "det() (SymPy's default method); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "3976"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 2990197,
+     "seconds": 0.000799666
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 412560,
+     "seconds": 0.00010675
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixOperations.time_det_bareiss[3]",
+   "title": "determinant of the 4 \u00d7 4 suite matrix with 0 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixOperations.time_det_bareiss[3]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::determinant_4_0"
+   },
+   "translation": "det(method='bareiss'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "3976"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 3007738,
+     "seconds": 0.000472916
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 365490,
+     "seconds": 9.8584e-05
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixOperations.time_det_berkowitz[3]",
+   "title": "determinant of the 4 \u00d7 4 suite matrix with 0 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixOperations.time_det_berkowitz[3]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::determinant_4_0"
+   },
+   "translation": "det(method='berkowitz'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "3976"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 4147532,
+     "seconds": 0.000604708
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 779265,
+     "seconds": 0.000778
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixOperations.time_rank[4]",
+   "title": "rank of the 4 \u00d7 4 suite matrix with 2 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixOperations.time_rank[4]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::rank_4_2"
+   },
+   "translation": "rank(); Cedar's rank is the rank over the field of the entries (generic rank for symbolic entries). The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "4"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 904484049,
+     "seconds": 0.132794333
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 1216022,
+     "seconds": 0.0001995
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixOperations.time_rref[4]",
+   "title": "reduced row echelon form of the 4 \u00d7 4 suite matrix with 2 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixOperations.time_rref[4]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::row_reduce_4_2"
+   },
+   "translation": "rref() returns the reduced form and its pivots; Cedar computes row_reduce and pivot_columns, guarded by its symbolic pivots. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "matrix((1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1))  (7\u00b7x\u00b2 - 338\u00b7x + 5695 \u2260 0); pivots 0, 1, 2, 3"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 1186143646,
+     "seconds": 0.187902709
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 2029643,
+     "seconds": 0.000571167
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixOperations.time_det[4]",
+   "title": "determinant of the 4 \u00d7 4 suite matrix with 2 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixOperations.time_det[4]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::determinant_4_2"
+   },
+   "translation": "det() (SymPy's default method); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "7\u00b7x\u00b2 - 338\u00b7x + 5695"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 227268274,
+     "seconds": 0.024521708
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 1412975,
+     "seconds": 0.000693625
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixOperations.time_det_bareiss[4]",
+   "title": "determinant of the 4 \u00d7 4 suite matrix with 2 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixOperations.time_det_bareiss[4]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::determinant_4_2"
+   },
+   "translation": "det(method='bareiss'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "7\u00b7x\u00b2 - 338\u00b7x + 5695"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 227860263,
+     "seconds": 0.052766042
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 1364524,
+     "seconds": 0.000235167
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixOperations.time_det_berkowitz[4]",
+   "title": "determinant of the 4 \u00d7 4 suite matrix with 2 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixOperations.time_det_berkowitz[4]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::determinant_4_2"
+   },
+   "translation": "det(method='berkowitz'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "7\u00b7x\u00b2 - 338\u00b7x + 5695"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 208104929,
+     "seconds": 0.039466334
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 1066266,
+     "seconds": 0.000192125
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixOperations.time_rank[5]",
+   "title": "rank of the 4 \u00d7 4 suite matrix with 5 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixOperations.time_rank[5]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::rank_4_5"
+   },
+   "translation": "rank(); Cedar's rank is the rank over the field of the entries (generic rank for symbolic entries). The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "4"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 912501695,
+     "seconds": 0.147035458
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 1196616,
+     "seconds": 0.000185708
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixOperations.time_rref[5]",
+   "title": "reduced row echelon form of the 4 \u00d7 4 suite matrix with 5 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixOperations.time_rref[5]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::row_reduce_4_5"
+   },
+   "translation": "rref() returns the reduced form and its pivots; Cedar computes row_reduce and pivot_columns, guarded by its symbolic pivots. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "matrix((1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1))  (9\u00b7x\u00b2 + 397\u00b7x - 605 \u2260 0); pivots 0, 1, 2, 3"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 1181661628,
+     "seconds": 0.175682042
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 1928504,
+     "seconds": 0.000309958
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixOperations.time_det[5]",
+   "title": "determinant of the 4 \u00d7 4 suite matrix with 5 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixOperations.time_det[5]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::determinant_4_5"
+   },
+   "translation": "det() (SymPy's default method); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "9\u00b7x\u00b2 + 397\u00b7x - 605"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 174553273,
+     "seconds": 0.018891
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 1330415,
+     "seconds": 0.000241417
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixOperations.time_det_bareiss[5]",
+   "title": "determinant of the 4 \u00d7 4 suite matrix with 5 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixOperations.time_det_bareiss[5]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::determinant_4_5"
+   },
+   "translation": "det(method='bareiss'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "9\u00b7x\u00b2 + 397\u00b7x - 605"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 177556396,
+     "seconds": 0.020489
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 1393055,
+     "seconds": 0.000488625
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixOperations.time_det_berkowitz[5]",
+   "title": "determinant of the 4 \u00d7 4 suite matrix with 5 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixOperations.time_det_berkowitz[5]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::determinant_4_5"
+   },
+   "translation": "det(method='berkowitz'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "9\u00b7x\u00b2 + 397\u00b7x - 605"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 244551827,
+     "seconds": 0.035922583
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 1288604,
+     "seconds": 0.000218167
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.solve:TimeMatrixOperations.time_rank[0]",
+   "title": "rank of the 6 \u00d7 6 suite matrix with 0 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.solve:TimeMatrixOperations.time_rank[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::rank_6_0"
+   },
+   "translation": "rank(); Cedar's rank is the rank over the field of the entries (generic rank for symbolic entries). The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "6"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 120728529,
+     "seconds": 0.018376083
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 1148615,
+     "seconds": 0.00016625
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.solve:TimeMatrixOperations.time_rref[0]",
+   "title": "reduced row echelon form of the 6 \u00d7 6 suite matrix with 0 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.solve:TimeMatrixOperations.time_rref[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::row_reduce_6_0"
+   },
+   "translation": "rref() returns the reduced form and its pivots; Cedar computes row_reduce and pivot_columns, guarded by its symbolic pivots. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "matrix((1, 0, 0, 0, 0, 0), (0, 1, 0, 0, 0, 0), (0, 0, 1, 0, 0, 0), (0, 0, 0, 1, 0, 0), (0, 0, 0, 0, 1, 0), (0, 0, 0, 0, 0, 1)); pivots 0, 1, 2, 3, 4, 5"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 907082,
+     "seconds": 0.000186708
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 593939,
+     "seconds": 0.000146333
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.solve:TimeMatrixOperations.time_det[0]",
+   "title": "determinant of the 6 \u00d7 6 suite matrix with 0 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.solve:TimeMatrixOperations.time_det[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::determinant_6_0"
+   },
+   "translation": "det() (SymPy's default method); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "56560"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 8418576,
+     "seconds": 0.001818458
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 968953,
+     "seconds": 0.000175417
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.solve:TimeMatrixOperations.time_det_bareiss[0]",
+   "title": "determinant of the 6 \u00d7 6 suite matrix with 0 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.solve:TimeMatrixOperations.time_det_bareiss[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::determinant_6_0"
+   },
+   "translation": "det(method='bareiss'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "56560"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 8376599,
+     "seconds": 0.0018175
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 943424,
+     "seconds": 0.000155417
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.solve:TimeMatrixOperations.time_det_berkowitz[0]",
+   "title": "determinant of the 6 \u00d7 6 suite matrix with 0 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.solve:TimeMatrixOperations.time_det_berkowitz[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::determinant_6_0"
+   },
+   "translation": "det(method='berkowitz'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "56560"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 9900848,
+     "seconds": 0.001117708
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 2671713,
+     "seconds": 0.000410208
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.solve:TimeMatrixOperations.time_rank[1]",
+   "title": "rank of the 6 \u00d7 6 suite matrix with 2 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.solve:TimeMatrixOperations.time_rank[1]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::rank_6_2"
+   },
+   "translation": "rank(); Cedar's rank is the rank over the field of the entries (generic rank for symbolic entries). The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "6"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 956560882,
+     "seconds": 0.158353208
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 3184998,
+     "seconds": 0.000368292
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.solve:TimeMatrixOperations.time_rref[1]",
+   "title": "reduced row echelon form of the 6 \u00d7 6 suite matrix with 2 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.solve:TimeMatrixOperations.time_rref[1]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::row_reduce_6_2"
+   },
+   "translation": "rref() returns the reduced form and its pivots; Cedar computes row_reduce and pivot_columns, guarded by its symbolic pivots. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "matrix((1, 0, 0, 0, 0, 0), (0, 1, 0, 0, 0, 0), (0, 0, 1, 0, 0, 0), (0, 0, 0, 1, 0, 0), (0, 0, 0, 0, 1, 0), (0, 0, 0, 0, 0, 1))  (181\u00b7x\u00b2 - 4958\u00b7x + 57049 \u2260 0); pivots 0, 1, 2, 3, 4, 5"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 3584596733,
+     "seconds": 0.530627375
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 4321429,
+     "seconds": 0.000549083
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.solve:TimeMatrixOperations.time_det[1]",
+   "title": "determinant of the 6 \u00d7 6 suite matrix with 2 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.solve:TimeMatrixOperations.time_det[1]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::determinant_6_2"
+   },
+   "translation": "det() (SymPy's default method); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "181\u00b7x\u00b2 - 4958\u00b7x + 57049"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 1034058691,
+     "seconds": 0.167186125
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 3889736,
+     "seconds": 0.001365458
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.solve:TimeMatrixOperations.time_det_bareiss[1]",
+   "title": "determinant of the 6 \u00d7 6 suite matrix with 2 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.solve:TimeMatrixOperations.time_det_bareiss[1]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::determinant_6_2"
+   },
+   "translation": "det(method='bareiss'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "181\u00b7x\u00b2 - 4958\u00b7x + 57049"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 1039158552,
+     "seconds": 0.219134792
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 3731658,
+     "seconds": 0.000403083
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.solve:TimeMatrixOperations.time_det_berkowitz[1]",
+   "title": "determinant of the 6 \u00d7 6 suite matrix with 2 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.solve:TimeMatrixOperations.time_det_berkowitz[1]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::determinant_6_2"
+   },
+   "translation": "det(method='berkowitz'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "181\u00b7x\u00b2 - 4958\u00b7x + 57049"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 533455908,
+     "seconds": 0.102235958
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 5146414,
+     "seconds": 0.000718875
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.solve:TimeMatrixOperations.time_rank[2]",
+   "title": "rank of the 6 \u00d7 6 suite matrix with 5 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.solve:TimeMatrixOperations.time_rank[2]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::rank_6_5"
+   },
+   "translation": "rank(); Cedar's rank is the rank over the field of the entries (generic rank for symbolic entries). The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "6"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 1060670627,
+     "seconds": 0.172749458
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 3458259,
+     "seconds": 0.000435
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.solve:TimeMatrixOperations.time_rref[2]",
+   "title": "reduced row echelon form of the 6 \u00d7 6 suite matrix with 5 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.solve:TimeMatrixOperations.time_rref[2]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::row_reduce_6_5"
+   },
+   "translation": "rref() returns the reduced form and its pivots; Cedar computes row_reduce and pivot_columns, guarded by its symbolic pivots. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "fnv1a64": "ff99fe28d976bccf",
+    "length": 201,
+    "start": "matrix((1, 0, 0, 0, 0, 0), (0, 1, 0, 0, 0, 0), (0, 0, 1, 0, "
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 3927342495,
+     "seconds": 0.747423791
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 4608394,
+     "seconds": 0.000561416
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.solve:TimeMatrixOperations.time_det[2]",
+   "title": "determinant of the 6 \u00d7 6 suite matrix with 5 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.solve:TimeMatrixOperations.time_det[2]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::determinant_6_5"
+   },
+   "translation": "det() (SymPy's default method); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "-233\u00b7x\u00b3 + 5434\u00b7x\u00b2 - 37119\u00b7x + 76102"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 1051196054,
+     "seconds": 0.119489792
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 3847511,
+     "seconds": 0.001202625
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.solve:TimeMatrixOperations.time_det_bareiss[2]",
+   "title": "determinant of the 6 \u00d7 6 suite matrix with 5 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.solve:TimeMatrixOperations.time_det_bareiss[2]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::determinant_6_5"
+   },
+   "translation": "det(method='bareiss'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "-233\u00b7x\u00b3 + 5434\u00b7x\u00b2 - 37119\u00b7x + 76102"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 1078753831,
+     "seconds": 0.174430916
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 3821094,
+     "seconds": 0.000458459
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.solve:TimeMatrixOperations.time_det_berkowitz[2]",
+   "title": "determinant of the 6 \u00d7 6 suite matrix with 5 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.solve:TimeMatrixOperations.time_det_berkowitz[2]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::determinant_6_5"
+   },
+   "translation": "det(method='berkowitz'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "-233\u00b7x\u00b3 + 5434\u00b7x\u00b2 - 37119\u00b7x + 76102"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 772328455,
+     "seconds": 0.109391417
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 7483607,
+     "seconds": 0.000978125
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.solve:TimeMatrixOperations.time_rank[3]",
+   "title": "rank of the 10 \u00d7 10 suite matrix with 0 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.solve:TimeMatrixOperations.time_rank[3]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::rank_10_0"
+   },
+   "translation": "rank(); Cedar's rank is the rank over the field of the entries (generic rank for symbolic entries). The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "10"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 146257351,
+     "seconds": 0.02263675
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 6328502,
+     "seconds": 0.000778291
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.solve:TimeMatrixOperations.time_rref[3]",
+   "title": "reduced row echelon form of the 10 \u00d7 10 suite matrix with 0 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.solve:TimeMatrixOperations.time_rref[3]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::row_reduce_10_0"
+   },
+   "translation": "rref() returns the reduced form and its pivots; Cedar computes row_reduce and pivot_columns, guarded by its symbolic pivots. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "fnv1a64": "29615144127319ce",
+    "length": 363,
+    "start": "matrix((1, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0, 1, 0, 0, 0, 0, 0,"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 5557485,
+     "seconds": 0.000598041
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 525620,
+     "seconds": 0.00011475
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.solve:TimeMatrixOperations.time_det[3]",
+   "title": "determinant of the 10 \u00d7 10 suite matrix with 0 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.solve:TimeMatrixOperations.time_det[3]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::determinant_10_0"
+   },
+   "translation": "det() (SymPy's default method); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "-605244978"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 34804894,
+     "seconds": 0.003125833
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 4567511,
+     "seconds": 0.001107042
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.solve:TimeMatrixOperations.time_det_bareiss[3]",
+   "title": "determinant of the 10 \u00d7 10 suite matrix with 0 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.solve:TimeMatrixOperations.time_det_bareiss[3]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::determinant_10_0"
+   },
+   "translation": "det(method='bareiss'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "-605244978"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 34881085,
+     "seconds": 0.003520041
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 4608727,
+     "seconds": 0.000557958
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.solve:TimeMatrixOperations.time_det_berkowitz[3]",
+   "title": "determinant of the 10 \u00d7 10 suite matrix with 0 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.solve:TimeMatrixOperations.time_det_berkowitz[3]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::determinant_10_0"
+   },
+   "translation": "det(method='berkowitz'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "-605244978"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 35406773,
+     "seconds": 0.003349167
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 17158950,
+     "seconds": 0.002530916
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.solve:TimeMatrixOperations.time_rank[4]",
+   "title": "rank of the 10 \u00d7 10 suite matrix with 2 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.solve:TimeMatrixOperations.time_rank[4]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::rank_10_2"
+   },
+   "translation": "rank(); Cedar's rank is the rank over the field of the entries (generic rank for symbolic entries). The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "10"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 1085856624,
+     "seconds": 0.194862458
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 10833858,
+     "seconds": 0.001596333
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.solve:TimeMatrixOperations.time_rref[4]",
+   "title": "reduced row echelon form of the 10 \u00d7 10 suite matrix with 2 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.solve:TimeMatrixOperations.time_rref[4]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::row_reduce_10_2"
+   },
+   "translation": "rref() returns the reduced form and its pivots; Cedar computes row_reduce and pivot_columns, guarded by its symbolic pivots. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "fnv1a64": "4210f76b83c69c4d",
+    "length": 414,
+    "start": "matrix((1, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0, 1, 0, 0, 0, 0, 0,"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 1550802938,
+     "seconds": 0.232023875
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 12993166,
+     "seconds": 0.0021405
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.solve:TimeMatrixOperations.time_det[4]",
+   "title": "determinant of the 10 \u00d7 10 suite matrix with 2 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.solve:TimeMatrixOperations.time_det[4]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::determinant_10_2"
+   },
+   "translation": "det() (SymPy's default method); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "-8150103\u00b7x\u00b2 - 413463897\u00b7x + 2932954182"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 4121846417,
+     "seconds": 0.589710792
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 12680890,
+     "seconds": 0.002038084
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.solve:TimeMatrixOperations.time_det_bareiss[4]",
+   "title": "determinant of the 10 \u00d7 10 suite matrix with 2 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.solve:TimeMatrixOperations.time_det_bareiss[4]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::determinant_10_2"
+   },
+   "translation": "det(method='bareiss'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "-8150103\u00b7x\u00b2 - 413463897\u00b7x + 2932954182"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 4144557042,
+     "seconds": 0.667592166
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 12663849,
+     "seconds": 0.002217167
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.solve:TimeMatrixOperations.time_det_berkowitz[4]",
+   "title": "determinant of the 10 \u00d7 10 suite matrix with 2 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.solve:TimeMatrixOperations.time_det_berkowitz[4]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::determinant_10_2"
+   },
+   "translation": "det(method='berkowitz'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "-8150103\u00b7x\u00b2 - 413463897\u00b7x + 2932954182"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 3179433195,
+     "seconds": 0.494591417
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 63559939,
+     "seconds": 0.009191167
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.solve:TimeMatrixOperations.time_rank[5]",
+   "title": "rank of the 10 \u00d7 10 suite matrix with 5 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.solve:TimeMatrixOperations.time_rank[5]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::rank_10_5"
+   },
+   "translation": "rank(); Cedar's rank is the rank over the field of the entries (generic rank for symbolic entries). The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "10"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 3631058023,
+     "seconds": 0.633804917
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 14188471,
+     "seconds": 0.00178275
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.solve:TimeMatrixOperations.time_rref[5]",
+   "title": "reduced row echelon form of the 10 \u00d7 10 suite matrix with 5 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.solve:TimeMatrixOperations.time_rref[5]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::row_reduce_10_5"
+   },
+   "translation": "rref() returns the reduced form and its pivots; Cedar computes row_reduce and pivot_columns, guarded by its symbolic pivots. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "fnv1a64": "9e06abe5a6f633c7",
+    "length": 440,
+    "start": "matrix((1, 0, 0, 0, 0, 0, 0, 0, 0, 0), (0, 1, 0, 0, 0, 0, 0,"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-corpus-2026-12-14",
+     "instructions": 241560221533,
+     "seconds": 30.486832417
+    },
+    "symrs": {
+     "run": "symrs-547ea04-slow-corpus-2026-12-14",
+     "instructions": 17271414,
+     "seconds": 0.001548833
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.solve:TimeMatrixOperations.time_det[5]",
+   "title": "determinant of the 10 \u00d7 10 suite matrix with 5 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.solve:TimeMatrixOperations.time_det[5]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::determinant_10_5"
+   },
+   "translation": "det() (SymPy's default method); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "41739\u00b7x\u2074 + 191767\u00b7x\u00b3 - 13093544\u00b7x\u00b2 - 85490671\u00b7x + 840337925"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 9923122627,
+     "seconds": 1.524741209
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 18760974,
+     "seconds": 0.001579542
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.solve:TimeMatrixOperations.time_det_bareiss[5]",
+   "title": "determinant of the 10 \u00d7 10 suite matrix with 5 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.solve:TimeMatrixOperations.time_det_bareiss[5]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::determinant_10_5"
+   },
+   "translation": "det(method='bareiss'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "41739\u00b7x\u2074 + 191767\u00b7x\u00b3 - 13093544\u00b7x\u00b2 - 85490671\u00b7x + 840337925"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 9979713181,
+     "seconds": 1.967145542
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 18883385,
+     "seconds": 0.001712875
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.solve:TimeMatrixOperations.time_det_berkowitz[5]",
+   "title": "determinant of the 10 \u00d7 10 suite matrix with 5 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.solve:TimeMatrixOperations.time_det_berkowitz[5]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::determinant_10_5"
+   },
+   "translation": "det(method='berkowitz'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "41739\u00b7x\u2074 + 191767\u00b7x\u00b3 - 13093544\u00b7x\u00b2 - 85490671\u00b7x + 840337925"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 4152016123,
+     "seconds": 0.63200675
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 79321350,
+     "seconds": 0.013052292
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixArithmetic.time_dense_multiply[0]",
+   "title": "square of the 3 \u00d7 3 suite matrix with 0 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixArithmetic.time_dense_multiply[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::multiply_3_0"
+   },
+   "translation": "A * A is matrix_multiply(A, A); entries are built by construction. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "matrix((139, 186, 144), (135, 188, 154), (150, 202, 158))"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 166125,
+     "seconds": 6.8e-05
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 418663,
+     "seconds": 0.000104584
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixArithmetic.time_dense_add[0]",
+   "title": "sum of the 3 \u00d7 3 suite matrix with 0 entries x with itself",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixArithmetic.time_dense_add[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::add_3_0"
+   },
+   "translation": "A + A is matrix_add(A, A). The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "matrix((6, 16, 20), (20, 18, 6), (10, 18, 18))"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 139085,
+     "seconds": 5.3042e-05
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 179757,
+     "seconds": 6.1375e-05
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixArithmetic.time_dense_multiply[1]",
+   "title": "square of the 3 \u00d7 3 suite matrix with 5 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixArithmetic.time_dense_multiply[1]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::multiply_3_5"
+   },
+   "translation": "A * A is matrix_multiply(A, A); entries are built by construction. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "matrix((x\u00b2 + 8\u00b7x + 50, 8\u00b7x + 162, 20\u00b7x + 24), (x\u00b2 + 9\u00b7x + 15, 8\u00b7x + 108, 13\u00b7x + 27), (19\u00b7x, 9\u00b7x + 121, x\u00b2 + 77))"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 124691149,
+     "seconds": 0.021538167
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 517510,
+     "seconds": 0.000189708
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixArithmetic.time_dense_add[1]",
+   "title": "sum of the 3 \u00d7 3 suite matrix with 5 entries x with itself",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixArithmetic.time_dense_add[1]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::add_3_5"
+   },
+   "translation": "A + A is matrix_add(A, A). The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "matrix((2\u00b7x, 16, 20), (2\u00b7x, 18, 6), (10, 18, 2\u00b7x))"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 119517984,
+     "seconds": 0.02211425
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 276254,
+     "seconds": 8.3417e-05
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixArithmetic.time_dense_multiply[2]",
+   "title": "square of the 4 \u00d7 4 suite matrix with 0 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixArithmetic.time_dense_multiply[2]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::multiply_4_0"
+   },
+   "translation": "A * A is matrix_multiply(A, A); entries are built by construction. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "matrix((144, 226, 144, 106), (142, 244, 154, 162), (150, 202, 158, 88), (90, 136, 34, 110))"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 205909,
+     "seconds": 4.1667e-05
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 571449,
+     "seconds": 0.000119375
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixArithmetic.time_dense_add[2]",
+   "title": "sum of the 4 \u00d7 4 suite matrix with 0 entries x with itself",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixArithmetic.time_dense_add[2]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::add_4_0"
+   },
+   "translation": "A + A is matrix_add(A, A). The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "matrix((6, 16, 20, 10), (20, 18, 6, 14), (10, 18, 18, 0), (2, 16, 0, 14))"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 155306,
+     "seconds": 3.4542e-05
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 185199,
+     "seconds": 9.3375e-05
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixArithmetic.time_dense_multiply[3]",
+   "title": "square of the 4 \u00d7 4 suite matrix with 5 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixArithmetic.time_dense_multiply[3]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::multiply_4_5"
+   },
+   "translation": "A * A is matrix_multiply(A, A); entries are built by construction. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "matrix((x\u00b2 + 8\u00b7x + 55, 8\u00b7x + 202, 25\u00b7x + 24, 5\u00b7x + 91), (x\u00b2 + 9\u00b7x + 22, 8\u00b7x + 164, 20\u00b7x + 27, 5\u00b7x + 112), (19\u00b7x, 9\u00b7x + 121, x\u00b2 + 77, 88), (14\u00b7x + 7, 9\u00b7x + 136, x\u00b2 + 7\u00b7x + 34, 110))"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 127810107,
+     "seconds": 0.016272584
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 705498,
+     "seconds": 0.00032025
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixArithmetic.time_dense_add[3]",
+   "title": "sum of the 4 \u00d7 4 suite matrix with 5 entries x with itself",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixArithmetic.time_dense_add[3]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::add_4_5"
+   },
+   "translation": "A + A is matrix_add(A, A). The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "matrix((2\u00b7x, 16, 20, 10), (2\u00b7x, 18, 6, 14), (10, 18, 2\u00b7x, 0), (2, 16, 2\u00b7x, 14))"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 118633339,
+     "seconds": 0.012113917
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 298158,
+     "seconds": 8.8875e-05
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixArithmetic.time_dense_multiply[4]",
+   "title": "square of the 6 \u00d7 6 suite matrix with 0 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixArithmetic.time_dense_multiply[4]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::multiply_6_0"
+   },
+   "translation": "A * A is matrix_multiply(A, A); entries are built by construction. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "matrix((253, 346, 230, 169, 270, 258), (209, 304, 192, 171, 292, 212), (232, 312, 244, 178, 264, 212), (194, 256, 122, 182, 250, 159), (129, 175, 143, 101, 165, 117), (279, 410, 258, 231, 358, 300))"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 409551,
+     "seconds": 0.0001115
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 1130755,
+     "seconds": 0.000186875
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixArithmetic.time_dense_add[4]",
+   "title": "sum of the 6 \u00d7 6 suite matrix with 0 entries x with itself",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixArithmetic.time_dense_add[4]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::add_6_0"
+   },
+   "translation": "A + A is matrix_add(A, A). The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "matrix((6, 16, 20, 10, 20, 14), (20, 18, 6, 14, 20, 2), (10, 18, 18, 0, 4, 20), (2, 16, 0, 14, 16, 16), (12, 10, 6, 0, 6, 8), (14, 20, 16, 18, 20, 14))"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 219113,
+     "seconds": 3.9084e-05
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 213063,
+     "seconds": 6.0833e-05
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixArithmetic.time_dense_multiply[5]",
+   "title": "square of the 6 \u00d7 6 suite matrix with 5 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixArithmetic.time_dense_multiply[5]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::multiply_6_5"
+   },
+   "translation": "A * A is matrix_multiply(A, A); entries are built by construction. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "fnv1a64": "f54e3bfd39cd7734",
+    "length": 458,
+    "start": "matrix((x\u00b2 + 10\u00b7x + 184, 8\u00b7x + 322, 25\u00b7x + 110, 12\u00b7x + "
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 133232804,
+     "seconds": 0.013913875
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 1404116,
+     "seconds": 0.000219209
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixArithmetic.time_dense_add[5]",
+   "title": "sum of the 6 \u00d7 6 suite matrix with 5 entries x with itself",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixArithmetic.time_dense_add[5]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::add_6_5"
+   },
+   "translation": "A + A is matrix_add(A, A). The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "text": "matrix((2\u00b7x, 16, 20, 10, 20, 14), (20, 18, 6, 14, 20, 2), (10, 18, 2\u00b7x, 0, 4, 20), (2, 16, 2\u00b7x, 14, 16, 16), (2\u00b7x, 10, 6, 0, 6, 8), (14, 20, 16, 2\u00b7x, 20, 14))"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 119107807,
+     "seconds": 0.015493667
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 387975,
+     "seconds": 0.000162084
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixArithmetic.time_dense_multiply[6]",
+   "title": "square of the 10 \u00d7 10 suite matrix with 0 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixArithmetic.time_dense_multiply[6]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::multiply_10_0"
+   },
+   "translation": "A * A is matrix_multiply(A, A); entries are built by construction. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "fnv1a64": "82ba1bff345ae9b9",
+    "length": 526,
+    "start": "matrix((535, 494, 448, 427, 372, 422, 424, 338, 358, 440), ("
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 1332426,
+     "seconds": 0.000219542
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 3180851,
+     "seconds": 0.006926167
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixArithmetic.time_dense_add[6]",
+   "title": "sum of the 10 \u00d7 10 suite matrix with 0 entries x with itself",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixArithmetic.time_dense_add[6]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::add_10_0"
+   },
+   "translation": "A + A is matrix_add(A, A). The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "fnv1a64": "c23289e955cfd4a5",
+    "length": 385,
+    "start": "matrix((6, 16, 20, 10, 20, 14, 20, 20, 16, 12), (20, 18, 6, "
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 385341,
+     "seconds": 5.1875e-05
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 269059,
+     "seconds": 6.675e-05
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixArithmetic.time_dense_multiply[7]",
+   "title": "square of the 10 \u00d7 10 suite matrix with 5 entries x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixArithmetic.time_dense_multiply[7]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::multiply_10_5"
+   },
+   "translation": "A * A is matrix_multiply(A, A); entries are built by construction. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "fnv1a64": "f175460a56bef24f",
+    "length": 1025,
+    "start": "matrix((x\u00b2 + 8\u00b7x + 446, 18\u00b7x + 418, 30\u00b7x + 228, 14\u00b7x + "
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 153581802,
+     "seconds": 0.01812525
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 3603654,
+     "seconds": 0.000451542
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixArithmetic.time_dense_add[7]",
+   "title": "sum of the 10 \u00d7 10 suite matrix with 5 entries x with itself",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixArithmetic.time_dense_add[7]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::add_10_5"
+   },
+   "translation": "A + A is matrix_add(A, A). The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "expected": {
+    "fnv1a64": "96ef14c1178e00ed",
+    "length": 398,
+    "start": "matrix((2\u00b7x, 16, 20, 10, 20, 14, 20, 2\u00b7x, 16, 12), (20, 18"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 120680498,
+     "seconds": 0.014348
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 651377,
+     "seconds": 0.000196542
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixSolve.time_solve[0]",
+   "title": "solve the 3 \u00d7 3 matrix of symbols a_ij against b",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixSolve.time_solve[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::solve"
+   },
+   "translation": "A.solve(b, method='GE'); the method is not an option in Cedar: linear_solve returns the unique solution, guarded by determinant != 0. The matrices are built in setup.",
+   "expected": {
+    "fnv1a64": "efbbefa8ea05dea5",
+    "length": 704,
+    "start": "matrix(((-a01\u00b7a22\u00b7b10 - a02\u00b7a11\u00b7b20 - a12\u00b7a21\u00b7b00 + a0"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 4579176528,
+     "seconds": 0.620325458
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 415815899,
+     "seconds": 0.046210833
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixSolve.time_solve_sym[0]",
+   "title": "solve the symmetric 3 \u00d7 3 matrix of symbols against b",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixSolve.time_solve_sym[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::solve_symmetric"
+   },
+   "translation": "A_sym.solve(b, method='GE'); the method is not an option in Cedar: linear_solve returns the unique solution, guarded by determinant != 0. The matrices are built in setup.",
+   "expected": {
+    "fnv1a64": "69555e4ba8bf4ecd",
+    "length": 607,
+    "start": "matrix(((-a01\u00b7a22\u00b7b10 - a02\u00b7a11\u00b7b20 - b00\u00b7a12\u00b2 + a01\u00b7"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 3831227511,
+     "seconds": 0.421823459
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 318438762,
+     "seconds": 0.033463834
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixSolve.time_solve[1]",
+   "title": "solve the 3 \u00d7 3 matrix of symbols a_ij against b",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixSolve.time_solve[1]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::solve"
+   },
+   "translation": "A.solve(b, method='LU'); the method is not an option in Cedar: linear_solve returns the unique solution, guarded by determinant != 0. The matrices are built in setup.",
+   "expected": {
+    "fnv1a64": "efbbefa8ea05dea5",
+    "length": 704,
+    "start": "matrix(((-a01\u00b7a22\u00b7b10 - a02\u00b7a11\u00b7b20 - a12\u00b7a21\u00b7b00 + a0"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 150349375,
+     "seconds": 0.02154825
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 1551009,
+     "seconds": 0.000704083
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixSolve.time_solve_sym[1]",
+   "title": "solve the symmetric 3 \u00d7 3 matrix of symbols against b",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixSolve.time_solve_sym[1]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::solve_symmetric"
+   },
+   "translation": "A_sym.solve(b, method='LU'); the method is not an option in Cedar: linear_solve returns the unique solution, guarded by determinant != 0. The matrices are built in setup.",
+   "expected": {
+    "fnv1a64": "69555e4ba8bf4ecd",
+    "length": 607,
+    "start": "matrix(((-a01\u00b7a22\u00b7b10 - a02\u00b7a11\u00b7b20 - b00\u00b7a12\u00b2 + a01\u00b7"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 163094719,
+     "seconds": 0.018126125
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 1830448,
+     "seconds": 0.000247916
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixSolve.time_solve[2]",
+   "title": "solve the 3 \u00d7 3 matrix of symbols a_ij against b",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixSolve.time_solve[2]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::solve"
+   },
+   "translation": "A.solve(b, method='ADJ'); the method is not an option in Cedar: linear_solve returns the unique solution, guarded by determinant != 0. The matrices are built in setup.",
+   "expected": {
+    "fnv1a64": "efbbefa8ea05dea5",
+    "length": 704,
+    "start": "matrix(((-a01\u00b7a22\u00b7b10 - a02\u00b7a11\u00b7b20 - a12\u00b7a21\u00b7b00 + a0"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 1879303268,
+     "seconds": 0.255486542
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 195165442,
+     "seconds": 0.026450125
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixSolve.time_solve_sym[2]",
+   "title": "solve the symmetric 3 \u00d7 3 matrix of symbols against b",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixSolve.time_solve_sym[2]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::solve_symmetric"
+   },
+   "translation": "A_sym.solve(b, method='ADJ'); the method is not an option in Cedar: linear_solve returns the unique solution, guarded by determinant != 0. The matrices are built in setup.",
+   "expected": {
+    "fnv1a64": "69555e4ba8bf4ecd",
+    "length": 607,
+    "start": "matrix(((-a01\u00b7a22\u00b7b10 - a02\u00b7a11\u00b7b20 - b00\u00b7a12\u00b2 + a01\u00b7"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 1536268840,
+     "seconds": 0.211613583
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 130641584,
+     "seconds": 0.01248125
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixSolve2.time_lusolve[0]",
+   "title": "solve the 3 \u00d7 3 matrix of symbols a_ij against b",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixSolve2.time_lusolve[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::solve"
+   },
+   "translation": "A.LUsolve(b): Cedar's linear_solve returns the unique solution, guarded by determinant != 0. The matrices are built in setup.",
+   "expected": {
+    "fnv1a64": "efbbefa8ea05dea5",
+    "length": 704,
+    "start": "matrix(((-a01\u00b7a22\u00b7b10 - a02\u00b7a11\u00b7b20 - a12\u00b7a21\u00b7b00 + a0"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 149222684,
+     "seconds": 0.019087917
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 1383282,
+     "seconds": 0.000215083
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixSolve2.time_cholesky_solve[0]",
+   "title": "solve the symmetric 3 \u00d7 3 matrix of symbols against b",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixSolve2.time_cholesky_solve[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::solve_symmetric"
+   },
+   "translation": "A_sym.cholesky_solve(b) solves A_sym x = b (SymPy factors A_sym, or its normal equations when it is not Hermitian); Cedar's linear_solve returns the same unique solution, guarded by determinant != 0. The matrices are built in setup.",
+   "expected": {
+    "fnv1a64": "69555e4ba8bf4ecd",
+    "length": 607,
+    "start": "matrix(((-a01\u00b7a22\u00b7b10 - a02\u00b7a11\u00b7b20 - b00\u00b7a12\u00b2 + a01\u00b7"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 142947106,
+     "seconds": 0.020443334
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 1363730,
+     "seconds": 0.000262709
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixSolve2.time_LDLsolve[0]",
+   "title": "solve the symmetric 3 \u00d7 3 matrix of symbols against b",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixSolve2.time_LDLsolve[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_solve::solve_symmetric"
+   },
+   "translation": "A_sym.LDLsolve(b) solves A_sym x = b (SymPy factors A_sym, or its normal equations when it is not Hermitian); Cedar's linear_solve returns the same unique solution, guarded by determinant != 0. The matrices are built in setup.",
+   "expected": {
+    "fnv1a64": "69555e4ba8bf4ecd",
+    "length": 607,
+    "start": "matrix(((-a01\u00b7a22\u00b7b10 - a02\u00b7a11\u00b7b20 - b00\u00b7a12\u00b2 + a01\u00b7"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 143344127,
+     "seconds": 0.015240792
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 1490859,
+     "seconds": 0.001070791
+    }
+   }
+  }
+ ]
+}
