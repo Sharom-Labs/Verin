@@ -24,6 +24,40 @@ noncomputable section
 
 namespace cedar_polynomials
 
+/-- [core::mem::take]:
+    Source: '/rustc/library/core/src/mem/mod.rs', lines 896:0-896:56
+    Name pattern: [core::mem::take]
+    Visibility: public -/
+def core.mem.take
+  {T : Type _} (defaultDefaultInst : core.default.Default T) :
+  T → Result (T × T) := fun x => do
+  let empty ← defaultDefaultInst.default
+  ok (x, empty)
+
+/-- [core::option::{core::option::Option<&'_0 T>}::cloned]:
+    Source: '/rustc/library/core/src/option.rs', lines 2162:4-2164:17
+    Name pattern: [core::option::{core::option::Option<&'0 @T>}::cloned]
+    Visibility: public -/
+def core.option.OptionShared0T.cloned
+  {T : Type _} (cloneCloneInst : core.clone.Clone T) :
+  Option T → Result (Option T) := fun o => match o with
+  | none => ok none
+  | some x => do
+    let y ← cloneCloneInst.clone x
+    ok (some y)
+
+/-- [core::slice::{[T]}::first]:
+    Source: '/rustc/library/core/src/slice/mod.rs', lines 157:4-157:43
+    Name pattern: [core::slice::{[@T]}::first]
+    Visibility: public -/
+def core.slice.Slice.first {T : Type _} : Slice T → Result (Option T) := fun s => ok s.val.head?
+
+/-- [core::slice::raw::from_ref]:
+    Source: '/rustc/library/core/src/slice/raw.rs', lines 203:0-203:39
+    Name pattern: [core::slice::raw::from_ref]
+    Visibility: public -/
+def core.slice.raw.from_ref {T : Type _} : T → Result (Slice T) := fun x => ok (Slice.from [x] (by scalar_tac))
+
 /-- Trait declaration: [alloc::borrow::ToOwned]
     Source: '/rustc/library/alloc/src/borrow.rs', lines 27:0-27:17
     Name pattern: [alloc::borrow::ToOwned]
@@ -81,6 +115,35 @@ def Slice.Insts.AllocBorrowToOwnedVec {T : Type _} (corecloneCloneInst :
   coreborrowBorrowInst := alloc.vec.Vec.Insts.CoreBorrowBorrowSlice T
     alloc.alloc.Global
   to_owned := Slice.Insts.AllocBorrowToOwnedVec.to_owned corecloneCloneInst
+}
+
+/-- [alloc::vec::{alloc::vec::Vec<T>}::remove]:
+    Source: '/rustc/library/alloc/src/vec/mod.rs', lines 2327:4-2327:47
+    Name pattern: [alloc::vec::{alloc::vec::Vec<@T>}::remove]
+    Visibility: public -/
+def alloc.vec.Vec.remove
+  {T : Type _} (A : Type _) :
+  alloc.vec.Vec T → Std.Usize → Result (T × (alloc.vec.Vec T)) := fun v i =>
+  match v.val[i.val]? with
+  | none => fail .panic
+  | some x =>
+    ok (x, alloc.vec.Vec.from (v.val.eraseIdx i.val)
+      (Nat.le_trans (List.length_eraseIdx_le _ _) v.property))
+
+/-- [alloc::vec::{impl core::default::Default for alloc::vec::Vec<T>}::default]:
+    Source: '/rustc/library/alloc/src/vec/mod.rs', lines 4616:4-4616:26
+    Name pattern: [alloc::vec::{core::default::Default<alloc::vec::Vec<@T>>}::default]
+    Visibility: public -/
+def alloc.vec.Vec.Insts.CoreDefaultDefault.default
+  (T : Type _) : Result (alloc.vec.Vec T) := ok (alloc.vec.Vec.new T)
+
+/-- Trait implementation: [alloc::vec::{impl core::default::Default for alloc::vec::Vec<T>}]
+    Source: '/rustc/library/alloc/src/vec/mod.rs', lines 4612:0-4612:32
+    Name pattern: [core::default::Default<alloc::vec::Vec<@T>>] -/
+@[reducible, rust_trait_impl "core::default::Default<alloc::vec::Vec<@T>>"]
+def alloc.vec.Vec.Insts.CoreDefaultDefault (T : Type _) : core.default.Default
+  (alloc.vec.Vec T) := {
+  default := alloc.vec.Vec.Insts.CoreDefaultDefault.default T
 }
 
 /-- [cedar_number_theory::modular::Modulus]
@@ -270,6 +333,2520 @@ def error.PolynomialError.Insts.CoreConvertFromArithmeticError :
   cedar_arithmetic.error.ArithmeticError := {
   «from» := error.PolynomialError.Insts.CoreConvertFromArithmeticError.from
 }
+
+/-- [cedar_polynomials::multivariate::monomial::Exponents]
+    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 33:0-36:1 -/
+@[discriminant isize]
+inductive multivariate.monomial.Exponents where
+| Inline : Std.U8 → Array Std.U32 7#usize → multivariate.monomial.Exponents
+| Heap : alloc.vec.Vec Std.U32 → multivariate.monomial.Exponents
+
+/-- [cedar_polynomials::multivariate::monomial::Monomial]
+    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 26:0-28:1
+    Visibility: public -/
+structure multivariate.monomial.Monomial where
+  exponents : multivariate.monomial.Exponents
+
+/-- [cedar_polynomials::multivariate::monomial::MonomialOrder]
+    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 9:0-17:1
+    Visibility: public -/
+@[discriminant isize]
+inductive multivariate.monomial.MonomialOrder where
+| Lexicographic : multivariate.monomial.MonomialOrder
+| GradedLexicographic : multivariate.monomial.MonomialOrder
+| GradedReverseLexicographic : multivariate.monomial.MonomialOrder
+
+/-- [cedar_polynomials::multivariate::integer::MultivariateIntegerPolynomial]
+    Source: 'crates/polynomials/src/multivariate/integer.rs', lines 27:0-31:1
+    Visibility: public -/
+structure multivariate.integer.MultivariateIntegerPolynomial where
+  variable_count : Std.Usize
+  order : multivariate.monomial.MonomialOrder
+  terms : alloc.vec.Vec (multivariate.monomial.Monomial ×
+    cedar_arithmetic.integer.Integer)
+
+/-- [cedar_polynomials::multivariate::monomial::compare_lexicographic]: loop body 0:
+    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 256:4-266:1 -/
+@[rust_loop_body]
+def multivariate.monomial.compare_lexicographic_loop.body
+  (left : Slice Std.U32) (right : Slice Std.U32) (index : Std.Usize) :
+  Result (ControlFlow Std.Usize Ordering)
+  := do
+  let i := Slice.len left
+  if index < i
+  then
+    let i1 := Slice.len right
+    if index < i1
+    then
+      let i2 ← Slice.index_usize left index
+      let i3 ← Slice.index_usize right index
+      if i2 < i3
+      then ok (done Ordering.lt)
+      else
+        if i2 > i3
+        then ok (done Ordering.gt)
+        else let index1 ← index + 1#usize
+             ok (cont index1)
+    else
+      let i2 := Slice.len left
+      let i3 := Slice.len right
+      let o ← lift (core.cmp.impls.OrdUsize.cmp i2 i3)
+      ok (done o)
+  else
+    let i1 := Slice.len left
+    let i2 := Slice.len right
+    let o ← lift (core.cmp.impls.OrdUsize.cmp i1 i2)
+    ok (done o)
+
+/-- [cedar_polynomials::multivariate::monomial::compare_lexicographic]: loop 0:
+    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 256:4-266:1 -/
+@[rust_loop]
+def multivariate.monomial.compare_lexicographic_loop
+  (left : Slice Std.U32) (right : Slice Std.U32) (index : Std.Usize) :
+  Result Ordering
+  := do
+  loop
+    (fun index1 => multivariate.monomial.compare_lexicographic_loop.body left
+      right index1)
+    index
+
+/-- [cedar_polynomials::multivariate::monomial::compare_lexicographic]:
+    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 254:0-266:1 -/
+@[reducible]
+def multivariate.monomial.compare_lexicographic
+  (left : Slice Std.U32) (right : Slice Std.U32) : Result Ordering := do
+  multivariate.monomial.compare_lexicographic_loop left right 0#usize
+
+/-- [cedar_polynomials::multivariate::monomial::{cedar_polynomials::multivariate::monomial::Monomial}::exponents]:
+    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 124:4-129:5
+    Visibility: public -/
+def multivariate.monomial.Monomial.impl.exponents
+  (self : multivariate.monomial.Monomial) : Result (Slice Std.U32) := do
+  match self.exponents with
+  | multivariate.monomial.Exponents.Inline length values =>
+    let i ← lift (UScalar.cast .Usize length)
+    core.array.Array.index (core.ops.index.IndexSlice
+      (core.slice.index.SliceIndexRangeToUsizeSlice Std.U32)) values
+      { «end» := i }
+  | multivariate.monomial.Exponents.Heap values =>
+    ok (alloc.vec.Vec.deref values)
+
+/-- [cedar_polynomials::multivariate::monomial::{cedar_polynomials::multivariate::monomial::Monomial}::total_degree]: loop body 0:
+    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 147:8-150:9
+    Visibility: public -/
+@[rust_loop_body]
+def multivariate.monomial.Monomial.total_degree_loop.body
+  (exponents : Slice Std.U32) (total : Std.U64) (index : Std.Usize) :
+  Result (ControlFlow (Std.U64 × Std.Usize) Std.U64)
+  := do
+  let i := Slice.len exponents
+  if index < i
+  then
+    let i1 ← Slice.index_usize exponents index
+    let i2 ← lift (UScalar.cast .U64 i1)
+    let total1 ← total + i2
+    let index1 ← index + 1#usize
+    ok (cont (total1, index1))
+  else ok (done total)
+
+/-- [cedar_polynomials::multivariate::monomial::{cedar_polynomials::multivariate::monomial::Monomial}::total_degree]: loop 0:
+    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 147:8-150:9
+    Visibility: public -/
+@[rust_loop]
+def multivariate.monomial.Monomial.total_degree_loop
+  (exponents : Slice Std.U32) (total : Std.U64) (index : Std.Usize) :
+  Result Std.U64
+  := do
+  loop
+    (fun (total1, index1) =>
+      multivariate.monomial.Monomial.total_degree_loop.body exponents total1
+      index1)
+    (total, index)
+
+/-- [cedar_polynomials::multivariate::monomial::{cedar_polynomials::multivariate::monomial::Monomial}::total_degree]:
+    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 143:4-152:5
+    Visibility: public -/
+def multivariate.monomial.Monomial.total_degree
+  (self : multivariate.monomial.Monomial) : Result Std.U64 := do
+  let exponents ← multivariate.monomial.Monomial.impl.exponents self
+  multivariate.monomial.Monomial.total_degree_loop exponents 0#u64 0#usize
+
+/-- [cedar_polynomials::multivariate::monomial::{cedar_polynomials::multivariate::monomial::Monomial}::compare]: loop body 0:
+    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 238:16-247:17
+    Visibility: public -/
+@[rust_loop_body]
+def multivariate.monomial.Monomial.compare_loop.body
+  (left : Slice Std.U32) (right : Slice Std.U32) (result : Ordering)
+  (index : Std.Usize) :
+  Result (ControlFlow (Ordering × Std.Usize) Ordering)
+  := do
+  if index > 0#usize
+  then
+    let b ←
+      match result with
+      | Ordering.lt => ok false
+      | Ordering.eq => ok true
+      | Ordering.gt => ok false
+    if b
+    then
+      let index1 ← index - 1#usize
+      let a ← Slice.index_usize left index1
+      let b1 ← Slice.index_usize right index1
+      if a < b1
+      then ok (cont (Ordering.gt, index1))
+      else
+        if a > b1
+        then ok (cont (Ordering.lt, index1))
+        else ok (cont (result, index1))
+    else ok (done result)
+  else ok (done result)
+
+/-- [cedar_polynomials::multivariate::monomial::{cedar_polynomials::multivariate::monomial::Monomial}::compare]: loop 0:
+    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 238:16-247:17
+    Visibility: public -/
+@[rust_loop]
+def multivariate.monomial.Monomial.compare_loop
+  (left : Slice Std.U32) (right : Slice Std.U32) (result : Ordering)
+  (index : Std.Usize) :
+  Result Ordering
+  := do
+  loop
+    (fun (result1, index1) => multivariate.monomial.Monomial.compare_loop.body
+      left right result1 index1)
+    (result, index)
+
+/-- [cedar_polynomials::multivariate::monomial::{cedar_polynomials::multivariate::monomial::Monomial}::compare]:
+    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 208:4-251:5
+    Visibility: public -/
+def multivariate.monomial.Monomial.compare
+  (self : multivariate.monomial.Monomial)
+  (other : multivariate.monomial.Monomial)
+  (order : multivariate.monomial.MonomialOrder) :
+  Result Ordering
+  := do
+  match order with
+  | multivariate.monomial.MonomialOrder.Lexicographic =>
+    let s ← multivariate.monomial.Monomial.impl.exponents self
+    let s1 ← multivariate.monomial.Monomial.impl.exponents other
+    multivariate.monomial.compare_lexicographic s s1
+  | multivariate.monomial.MonomialOrder.GradedLexicographic =>
+    let left ← multivariate.monomial.Monomial.total_degree self
+    let right ← multivariate.monomial.Monomial.total_degree other
+    if left < right
+    then ok Ordering.lt
+    else
+      if left > right
+      then ok Ordering.gt
+      else
+        let s ← multivariate.monomial.Monomial.impl.exponents self
+        let s1 ← multivariate.monomial.Monomial.impl.exponents other
+        multivariate.monomial.compare_lexicographic s s1
+  | multivariate.monomial.MonomialOrder.GradedReverseLexicographic =>
+    let left ← multivariate.monomial.Monomial.total_degree self
+    let right ← multivariate.monomial.Monomial.total_degree other
+    if left < right
+    then ok Ordering.lt
+    else
+      if left > right
+      then ok Ordering.gt
+      else
+        let left1 ← multivariate.monomial.Monomial.impl.exponents self
+        let right1 ← multivariate.monomial.Monomial.impl.exponents other
+        let i := Slice.len left1
+        let i1 := Slice.len right1
+        let index ← lift (core.cmp.impls.OrdUsize.min i i1)
+        multivariate.monomial.Monomial.compare_loop left1 right1 Ordering.eq
+          index
+
+/-- [cedar_polynomials::multivariate::monomial::{impl core::clone::Clone for cedar_polynomials::multivariate::monomial::Exponents}::clone]:
+    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 32:9-32:14
+    Visibility: public -/
+def multivariate.monomial.Exponents.Insts.CoreCloneClone.clone
+  (self : multivariate.monomial.Exponents) :
+  Result multivariate.monomial.Exponents
+  := do
+  match self with
+  | multivariate.monomial.Exponents.Inline __self_0 __self_1 =>
+    let i ← lift (core.clone.impls.CloneU8.clone __self_0)
+    let a ← core.array.CloneArray.clone core.clone.CloneU32 __self_1
+    ok (multivariate.monomial.Exponents.Inline i a)
+  | multivariate.monomial.Exponents.Heap __self_0 =>
+    let v ← alloc.vec.CloneVec.clone core.clone.CloneU32 __self_0
+    ok (multivariate.monomial.Exponents.Heap v)
+
+/-- [cedar_polynomials::multivariate::monomial::{impl core::clone::Clone for cedar_polynomials::multivariate::monomial::Monomial}::clone]:
+    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 25:9-25:14
+    Visibility: public -/
+def multivariate.monomial.Monomial.Insts.CoreCloneClone.clone
+  (self : multivariate.monomial.Monomial) :
+  Result multivariate.monomial.Monomial
+  := do
+  let e ←
+    multivariate.monomial.Exponents.Insts.CoreCloneClone.clone self.exponents
+  ok { exponents := e }
+
+/-- Trait implementation: [cedar_polynomials::multivariate::monomial::{impl core::clone::Clone for cedar_polynomials::multivariate::monomial::Monomial}]
+    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 25:9-25:14 -/
+@[reducible]
+def multivariate.monomial.Monomial.Insts.CoreCloneClone : core.clone.Clone
+  multivariate.monomial.Monomial := {
+  clone := multivariate.monomial.Monomial.Insts.CoreCloneClone.clone
+}
+
+/-- [cedar_polynomials::multivariate::integer::core::merge]: loop body 0:
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 224:4-259:5 -/
+@[rust_loop_body]
+def multivariate.integer.core.merge_loop.body
+  (left : Slice (multivariate.monomial.Monomial ×
+  cedar_arithmetic.integer.Integer))
+  (right : Slice (multivariate.monomial.Monomial ×
+  cedar_arithmetic.integer.Integer)) (subtract : Bool)
+  (order : multivariate.monomial.MonomialOrder)
+  (result : alloc.vec.Vec (multivariate.monomial.Monomial ×
+  cedar_arithmetic.integer.Integer)) (i : Std.Usize) (j : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec (multivariate.monomial.Monomial ×
+    cedar_arithmetic.integer.Integer)) × Std.Usize × Std.Usize)
+    (alloc.vec.Vec (multivariate.monomial.Monomial ×
+    cedar_arithmetic.integer.Integer)))
+  := do
+  let i1 := Slice.len left
+  if i < i1
+  then
+    let i2 := Slice.len left
+    let comparison ←
+      if i = i2
+      then ok Ordering.lt
+      else
+        let i3 := Slice.len right
+        if j = i3
+        then ok Ordering.gt
+        else
+          do
+          let (m, _) ← Slice.index_usize left i
+          let (m1, _) ← Slice.index_usize right j
+          multivariate.monomial.Monomial.compare m m1 order
+    match comparison with
+    | Ordering.lt =>
+      let coefficient ←
+        if subtract
+        then
+          do
+          let (_, i3) ← Slice.index_usize right j
+          cedar_arithmetic.integer.Integer.negate i3
+        else
+          do
+          let (_, i3) ← Slice.index_usize right j
+          cedar_arithmetic.integer.Integer.Insts.CoreCloneClone.clone i3
+      let (m, _) ← Slice.index_usize right j
+      let m1 ← multivariate.monomial.Monomial.Insts.CoreCloneClone.clone m
+      let result1 ← alloc.vec.Vec.push result (m1, coefficient)
+      let j1 ← j + 1#usize
+      ok (cont (result1, i, j1))
+    | Ordering.eq =>
+      let coefficient ←
+        if subtract
+        then
+          do
+          let (_, i3) ← Slice.index_usize left i
+          let (_, i4) ← Slice.index_usize right j
+          cedar_arithmetic.integer.arithmetic.Integer.subtract i3 i4
+        else
+          do
+          let (_, i3) ← Slice.index_usize left i
+          let (_, i4) ← Slice.index_usize right j
+          cedar_arithmetic.integer.arithmetic.Integer.add i3 i4
+      let b ← cedar_arithmetic.integer.Integer.is_zero coefficient
+      let result1 ←
+        if b
+        then ok result
+        else
+          do
+          let (m, _) ← Slice.index_usize left i
+          let m1 ←
+            multivariate.monomial.Monomial.Insts.CoreCloneClone.clone m
+          alloc.vec.Vec.push result (m1, coefficient)
+      let i3 ← i + 1#usize
+      let j1 ← j + 1#usize
+      ok (cont (result1, i3, j1))
+    | Ordering.gt =>
+      let p ← Slice.index_usize left i
+      let p1 ←
+        core.clone.CloneTuple2.clone
+          multivariate.monomial.Monomial.Insts.CoreCloneClone
+          cedar_arithmetic.integer.Integer.Insts.CoreCloneClone p
+      let result1 ← alloc.vec.Vec.push result p1
+      let i3 ← i + 1#usize
+      ok (cont (result1, i3, j))
+  else
+    let i2 := Slice.len right
+    if j < i2
+    then
+      let i3 := Slice.len left
+      let comparison ←
+        if i = i3
+        then ok Ordering.lt
+        else
+          let i4 := Slice.len right
+          if j = i4
+          then ok Ordering.gt
+          else
+            do
+            let (m, _) ← Slice.index_usize left i
+            let (m1, _) ← Slice.index_usize right j
+            multivariate.monomial.Monomial.compare m m1 order
+      match comparison with
+      | Ordering.lt =>
+        let coefficient ←
+          if subtract
+          then
+            do
+            let (_, i4) ← Slice.index_usize right j
+            cedar_arithmetic.integer.Integer.negate i4
+          else
+            do
+            let (_, i4) ← Slice.index_usize right j
+            cedar_arithmetic.integer.Integer.Insts.CoreCloneClone.clone i4
+        let (m, _) ← Slice.index_usize right j
+        let m1 ← multivariate.monomial.Monomial.Insts.CoreCloneClone.clone m
+        let result1 ← alloc.vec.Vec.push result (m1, coefficient)
+        let j1 ← j + 1#usize
+        ok (cont (result1, i, j1))
+      | Ordering.eq =>
+        let coefficient ←
+          if subtract
+          then
+            do
+            let (_, i4) ← Slice.index_usize left i
+            let (_, i5) ← Slice.index_usize right j
+            cedar_arithmetic.integer.arithmetic.Integer.subtract i4 i5
+          else
+            do
+            let (_, i4) ← Slice.index_usize left i
+            let (_, i5) ← Slice.index_usize right j
+            cedar_arithmetic.integer.arithmetic.Integer.add i4 i5
+        let b ← cedar_arithmetic.integer.Integer.is_zero coefficient
+        let result1 ←
+          if b
+          then ok result
+          else
+            do
+            let (m, _) ← Slice.index_usize left i
+            let m1 ←
+              multivariate.monomial.Monomial.Insts.CoreCloneClone.clone m
+            alloc.vec.Vec.push result (m1, coefficient)
+        let i4 ← i + 1#usize
+        let j1 ← j + 1#usize
+        ok (cont (result1, i4, j1))
+      | Ordering.gt =>
+        let p ← Slice.index_usize left i
+        let p1 ←
+          core.clone.CloneTuple2.clone
+            multivariate.monomial.Monomial.Insts.CoreCloneClone
+            cedar_arithmetic.integer.Integer.Insts.CoreCloneClone p
+        let result1 ← alloc.vec.Vec.push result p1
+        let i4 ← i + 1#usize
+        ok (cont (result1, i4, j))
+    else ok (done result)
+
+/-- [cedar_polynomials::multivariate::integer::core::merge]: loop 0:
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 224:4-259:5 -/
+@[rust_loop]
+def multivariate.integer.core.merge_loop
+  (left : Slice (multivariate.monomial.Monomial ×
+  cedar_arithmetic.integer.Integer))
+  (right : Slice (multivariate.monomial.Monomial ×
+  cedar_arithmetic.integer.Integer)) (subtract : Bool)
+  (order : multivariate.monomial.MonomialOrder)
+  (result : alloc.vec.Vec (multivariate.monomial.Monomial ×
+  cedar_arithmetic.integer.Integer)) (i : Std.Usize) (j : Std.Usize) :
+  Result (alloc.vec.Vec (multivariate.monomial.Monomial ×
+    cedar_arithmetic.integer.Integer))
+  := do
+  loop
+    (fun (result1, i1, j1) => multivariate.integer.core.merge_loop.body left
+      right subtract order result1 i1 j1)
+    (result, i, j)
+
+/-- [cedar_polynomials::multivariate::integer::core::merge]:
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 215:0-261:1 -/
+def multivariate.integer.core.merge
+  (left : Slice (multivariate.monomial.Monomial ×
+  cedar_arithmetic.integer.Integer))
+  (right : Slice (multivariate.monomial.Monomial ×
+  cedar_arithmetic.integer.Integer)) (subtract : Bool)
+  (order : multivariate.monomial.MonomialOrder) :
+  Result (alloc.vec.Vec (multivariate.monomial.Monomial ×
+    cedar_arithmetic.integer.Integer))
+  := do
+  let i := Slice.len left
+  let i1 := Slice.len right
+  let i2 ← i + i1
+  let result :=
+    alloc.vec.Vec.with_capacity (multivariate.monomial.Monomial ×
+      cedar_arithmetic.integer.Integer) i2
+  multivariate.integer.core.merge_loop left right subtract order result 0#usize
+    0#usize
+
+/-- [cedar_polynomials::multivariate::integer::core::{cedar_polynomials::multivariate::integer::MultivariateIntegerPolynomial}::with_terms]:
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 150:4-159:5 -/
+def multivariate.integer.core.MultivariateIntegerPolynomial.with_terms
+  (self : multivariate.integer.MultivariateIntegerPolynomial)
+  (terms : alloc.vec.Vec (multivariate.monomial.Monomial ×
+  cedar_arithmetic.integer.Integer)) :
+  Result multivariate.integer.MultivariateIntegerPolynomial
+  := do
+  ok { self with terms }
+
+/-- [cedar_polynomials::multivariate::monomial::{impl core::cmp::PartialEq<cedar_polynomials::multivariate::monomial::MonomialOrder> for cedar_polynomials::multivariate::monomial::MonomialOrder}::eq]:
+    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 8:29-8:38
+    Visibility: public -/
+def multivariate.monomial.MonomialOrder.Insts.CoreCmpPartialEqMonomialOrder.eq
+  (self : multivariate.monomial.MonomialOrder)
+  (other : multivariate.monomial.MonomialOrder) :
+  Result Bool
+  := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- [cedar_polynomials::multivariate::integer::core::{cedar_polynomials::multivariate::integer::MultivariateIntegerPolynomial}::check_ring]:
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 139:4-148:5 -/
+def multivariate.integer.core.MultivariateIntegerPolynomial.check_ring
+  (self : multivariate.integer.MultivariateIntegerPolynomial)
+  (other : multivariate.integer.MultivariateIntegerPolynomial) :
+  Result (core.result.Result Unit error.PolynomialError)
+  := do
+  if self.variable_count = other.variable_count
+  then
+    let b ←
+      multivariate.monomial.MonomialOrder.Insts.CoreCmpPartialEqMonomialOrder.eq
+        self.order other.order
+    if b
+    then ok (core.result.Result.Ok ())
+    else ok (core.result.Result.Err error.PolynomialError.DifferentRings)
+  else ok (core.result.Result.Err error.PolynomialError.DifferentRings)
+
+/-- [cedar_polynomials::multivariate::integer::core::{cedar_polynomials::multivariate::integer::MultivariateIntegerPolynomial}::add]:
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 12:4-18:5
+    Visibility: public -/
+def multivariate.integer.core.MultivariateIntegerPolynomial.add
+  (self : multivariate.integer.MultivariateIntegerPolynomial)
+  (other : multivariate.integer.MultivariateIntegerPolynomial) :
+  Result (core.result.Result multivariate.integer.MultivariateIntegerPolynomial
+    error.PolynomialError)
+  := do
+  let r ←
+    multivariate.integer.core.MultivariateIntegerPolynomial.check_ring self
+      other
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue _ =>
+    let s := alloc.vec.Vec.deref self.terms
+    let s1 := alloc.vec.Vec.deref other.terms
+    let v ← multivariate.integer.core.merge s s1 false self.order
+    let mip ←
+      multivariate.integer.core.MultivariateIntegerPolynomial.with_terms self v
+    ok (core.result.Result.Ok mip)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      multivariate.integer.MultivariateIntegerPolynomial (core.convert.FromSame
+      error.PolynomialError) residual
+
+/-- [cedar_polynomials::multivariate::integer::core::{cedar_polynomials::multivariate::integer::MultivariateIntegerPolynomial}::subtract]:
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 20:4-26:5
+    Visibility: public -/
+def multivariate.integer.core.MultivariateIntegerPolynomial.subtract
+  (self : multivariate.integer.MultivariateIntegerPolynomial)
+  (other : multivariate.integer.MultivariateIntegerPolynomial) :
+  Result (core.result.Result multivariate.integer.MultivariateIntegerPolynomial
+    error.PolynomialError)
+  := do
+  let r ←
+    multivariate.integer.core.MultivariateIntegerPolynomial.check_ring self
+      other
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue _ =>
+    let s := alloc.vec.Vec.deref self.terms
+    let s1 := alloc.vec.Vec.deref other.terms
+    let v ← multivariate.integer.core.merge s s1 true self.order
+    let mip ←
+      multivariate.integer.core.MultivariateIntegerPolynomial.with_terms self v
+    ok (core.result.Result.Ok mip)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      multivariate.integer.MultivariateIntegerPolynomial (core.convert.FromSame
+      error.PolynomialError) residual
+
+/-- [cedar_polynomials::multivariate::monomial::{cedar_polynomials::multivariate::monomial::Monomial}::exponents_mut]:
+    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 131:4-136:5 -/
+def multivariate.monomial.Monomial.exponents_mut
+  (self : multivariate.monomial.Monomial) :
+  Result ((Slice Std.U32) × (Slice Std.U32 →
+    multivariate.monomial.Monomial))
+  := do
+  match self.exponents with
+  | multivariate.monomial.Exponents.Inline length values =>
+    let i ← lift (UScalar.cast .Usize length)
+    let (s, index_mut_back) ←
+      core.array.Array.index_mut (core.ops.index.IndexMutSlice
+        (core.slice.index.SliceIndexRangeToUsizeSlice Std.U32)) values
+        { «end» := i }
+    let back :=
+      fun s1 =>
+        let values1 := index_mut_back s1
+        ({ exponents := (multivariate.monomial.Exponents.Inline length values1)
+         } : multivariate.monomial.Monomial)
+    ok (s, back)
+  | multivariate.monomial.Exponents.Heap values =>
+    let (s, deref_mut_back) ← lift (alloc.vec.Vec.deref_mut values)
+    let back :=
+      fun s1 =>
+        let values1 := deref_mut_back s1
+        ({ exponents := (multivariate.monomial.Exponents.Heap values1) } :
+          multivariate.monomial.Monomial)
+    ok (s, back)
+
+/-- [cedar_polynomials::multivariate::monomial::INLINE]
+    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 21:0-21:24 -/
+@[global_simps, irreducible]
+def multivariate.monomial.INLINE : Std.Usize := 7#usize
+
+/-- [cedar_polynomials::multivariate::monomial::{cedar_polynomials::multivariate::monomial::Monomial}::zeros]:
+    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 92:4-104:5 -/
+def multivariate.monomial.Monomial.zeros
+  (variable_count : Std.Usize) : Result multivariate.monomial.Monomial := do
+  if variable_count > multivariate.monomial.INLINE
+  then
+    let v ←
+      alloc.vec.from_elem_global core.clone.CloneU32 0#u32 variable_count
+    ok { exponents := (multivariate.monomial.Exponents.Heap v) }
+  else
+    let i ← lift (UScalar.cast .U8 variable_count)
+    let a := Array.repeat 7#usize 0#u32
+    ok { exponents := (multivariate.monomial.Exponents.Inline i a) }
+
+/-- [cedar_polynomials::multivariate::monomial::{cedar_polynomials::multivariate::monomial::Monomial}::multiply]: loop body 0:
+    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 164:8-172:5
+    Visibility: public -/
+@[rust_loop_body]
+def multivariate.monomial.Monomial.multiply_loop.body
+  (exponents_mut_back : Slice Std.U32 → multivariate.monomial.Monomial)
+  (left : Slice Std.U32) (right : Slice Std.U32) (exponents : Slice Std.U32)
+  (index : Std.Usize) :
+  Result (ControlFlow ((Slice Std.U32) × Std.Usize) (core.result.Result
+    multivariate.monomial.Monomial error.PolynomialError))
+  := do
+  let i := Slice.len left
+  if index < i
+  then
+    let i1 ← Slice.index_usize left index
+    let i2 ← Slice.index_usize right index
+    let o ← lift (U32.checked_add i1 i2)
+    match o with
+    | none =>
+      ok (done (core.result.Result.Err error.PolynomialError.ExponentOverflow))
+    | some sum =>
+      let s ← Slice.update exponents index sum
+      let index1 ← index + 1#usize
+      ok (cont (s, index1))
+  else
+    let product := exponents_mut_back exponents
+    ok (done (core.result.Result.Ok product))
+
+/-- [cedar_polynomials::multivariate::monomial::{cedar_polynomials::multivariate::monomial::Monomial}::multiply]: loop 0:
+    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 164:8-172:5
+    Visibility: public -/
+@[rust_loop]
+def multivariate.monomial.Monomial.multiply_loop
+  (exponents_mut_back : Slice Std.U32 → multivariate.monomial.Monomial)
+  (left : Slice Std.U32) (right : Slice Std.U32) (exponents : Slice Std.U32)
+  (index : Std.Usize) :
+  Result (core.result.Result multivariate.monomial.Monomial
+    error.PolynomialError)
+  := do
+  loop
+    (fun (exponents1, index1) =>
+      multivariate.monomial.Monomial.multiply_loop.body exponents_mut_back left
+      right exponents1 index1)
+    (exponents, index)
+
+/-- [cedar_polynomials::multivariate::monomial::{cedar_polynomials::multivariate::monomial::Monomial}::multiply]:
+    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 156:4-172:5
+    Visibility: public -/
+def multivariate.monomial.Monomial.multiply
+  (self : multivariate.monomial.Monomial)
+  (other : multivariate.monomial.Monomial) :
+  Result (core.result.Result multivariate.monomial.Monomial
+    error.PolynomialError)
+  := do
+  let left ← multivariate.monomial.Monomial.impl.exponents self
+  let right ← multivariate.monomial.Monomial.impl.exponents other
+  let i := Slice.len left
+  let i1 := Slice.len right
+  if i != i1
+  then ok (core.result.Result.Err error.PolynomialError.DifferentRings)
+  else
+    let i2 := Slice.len left
+    let product ← multivariate.monomial.Monomial.zeros i2
+    let (exponents, exponents_mut_back) ←
+      multivariate.monomial.Monomial.exponents_mut product
+    multivariate.monomial.Monomial.multiply_loop exponents_mut_back left right
+      exponents 0#usize
+
+/-- [cedar_polynomials::multivariate::monomial::{cedar_polynomials::multivariate::monomial::Monomial}::variable_count]:
+    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 138:4-140:5
+    Visibility: public -/
+def multivariate.monomial.Monomial.variable_count
+  (self : multivariate.monomial.Monomial) : Result Std.Usize := do
+  let s ← multivariate.monomial.Monomial.impl.exponents self
+  ok (Slice.len s)
+
+/-- [cedar_polynomials::multivariate::integer::core::{cedar_polynomials::multivariate::integer::MultivariateIntegerPolynomial}::multiply_by_term]: loop body 0:
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 43:8-53:5
+    Visibility: public -/
+@[rust_loop_body]
+def
+  multivariate.integer.core.MultivariateIntegerPolynomial.multiply_by_term_loop.body
+  (i : Std.Usize) (mo : multivariate.monomial.MonomialOrder)
+  (v : alloc.vec.Vec (multivariate.monomial.Monomial ×
+  cedar_arithmetic.integer.Integer))
+  (monomial : multivariate.monomial.Monomial)
+  (coefficient : cedar_arithmetic.integer.Integer)
+  (run : cedar_arithmetic.cedar_execution.run.Run)
+  (terms : alloc.vec.Vec (multivariate.monomial.Monomial ×
+  cedar_arithmetic.integer.Integer)) (index : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec (multivariate.monomial.Monomial ×
+    cedar_arithmetic.integer.Integer)) × Std.Usize) (core.result.Result
+    multivariate.integer.MultivariateIntegerPolynomial error.PolynomialError))
+  := do
+  let i1 := alloc.vec.Vec.len v
+  if index < i1
+  then
+    let (term_monomial, term_coefficient) ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        (multivariate.monomial.Monomial × cedar_arithmetic.integer.Integer)) v
+        index
+    let r ← multivariate.monomial.Monomial.multiply term_monomial monomial
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let r1 ←
+        cedar_arithmetic.integer.arithmetic.Integer.multiply term_coefficient
+          coefficient run
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let terms1 ← alloc.vec.Vec.push terms (val, val1)
+        let index1 ← index + 1#usize
+        ok (cont (terms1, index1))
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r2 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            multivariate.integer.MultivariateIntegerPolynomial
+            error.PolynomialError.Insts.CoreConvertFromInterrupt residual
+        ok (done r2)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r1 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          multivariate.integer.MultivariateIntegerPolynomial
+          (core.convert.FromSame error.PolynomialError) residual
+      ok (done r1)
+  else
+    let mip ←
+      multivariate.integer.core.MultivariateIntegerPolynomial.with_terms
+        { variable_count := i, order := mo, terms := v } terms
+    ok (done (core.result.Result.Ok mip))
+
+/-- [cedar_polynomials::multivariate::integer::core::{cedar_polynomials::multivariate::integer::MultivariateIntegerPolynomial}::multiply_by_term]: loop 0:
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 43:8-53:5
+    Visibility: public -/
+@[rust_loop]
+def
+  multivariate.integer.core.MultivariateIntegerPolynomial.multiply_by_term_loop
+  (i : Std.Usize) (mo : multivariate.monomial.MonomialOrder)
+  (v : alloc.vec.Vec (multivariate.monomial.Monomial ×
+  cedar_arithmetic.integer.Integer))
+  (monomial : multivariate.monomial.Monomial)
+  (coefficient : cedar_arithmetic.integer.Integer)
+  (run : cedar_arithmetic.cedar_execution.run.Run)
+  (terms : alloc.vec.Vec (multivariate.monomial.Monomial ×
+  cedar_arithmetic.integer.Integer)) (index : Std.Usize) :
+  Result (core.result.Result multivariate.integer.MultivariateIntegerPolynomial
+    error.PolynomialError)
+  := do
+  loop
+    (fun (terms1, index1) =>
+      multivariate.integer.core.MultivariateIntegerPolynomial.multiply_by_term_loop.body
+      i mo v monomial coefficient run terms1 index1)
+    (terms, index)
+
+/-- [cedar_polynomials::multivariate::integer::core::{cedar_polynomials::multivariate::integer::MultivariateIntegerPolynomial}::multiply_by_term]:
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 29:4-53:5
+    Visibility: public -/
+def multivariate.integer.core.MultivariateIntegerPolynomial.multiply_by_term
+  (self : multivariate.integer.MultivariateIntegerPolynomial)
+  (monomial : multivariate.monomial.Monomial)
+  (coefficient : cedar_arithmetic.integer.Integer)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result multivariate.integer.MultivariateIntegerPolynomial
+    error.PolynomialError)
+  := do
+  let i ← multivariate.monomial.Monomial.variable_count monomial
+  if i != self.variable_count
+  then ok (core.result.Result.Err error.PolynomialError.DifferentRings)
+  else
+    let b ← cedar_arithmetic.integer.Integer.is_zero coefficient
+    if b
+    then
+      let mip ←
+        multivariate.integer.core.MultivariateIntegerPolynomial.with_terms self
+          (alloc.vec.Vec.new (multivariate.monomial.Monomial ×
+          cedar_arithmetic.integer.Integer))
+      ok (core.result.Result.Ok mip)
+    else
+      let i1 := alloc.vec.Vec.len self.terms
+      let terms :=
+        alloc.vec.Vec.with_capacity (multivariate.monomial.Monomial ×
+          cedar_arithmetic.integer.Integer) i1
+      multivariate.integer.core.MultivariateIntegerPolynomial.multiply_by_term_loop
+        self.variable_count self.order self.terms monomial coefficient run
+        terms 0#usize
+
+/-- [cedar_polynomials::multivariate::monomial::{impl core::clone::Clone for cedar_polynomials::multivariate::monomial::MonomialOrder}::clone]:
+    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 8:9-8:14
+    Visibility: public -/
+def multivariate.monomial.MonomialOrder.Insts.CoreCloneClone.clone
+  (self : multivariate.monomial.MonomialOrder) :
+  Result multivariate.monomial.MonomialOrder
+  := do
+  ok self
+
+/-- [cedar_polynomials::multivariate::integer::{impl core::clone::Clone for cedar_polynomials::multivariate::integer::MultivariateIntegerPolynomial}::clone]:
+    Source: 'crates/polynomials/src/multivariate/integer.rs', lines 26:9-26:14
+    Visibility: public -/
+def
+  multivariate.integer.MultivariateIntegerPolynomial.Insts.CoreCloneClone.clone
+  (self : multivariate.integer.MultivariateIntegerPolynomial) :
+  Result multivariate.integer.MultivariateIntegerPolynomial
+  := do
+  let i ← lift (core.clone.impls.CloneUsize.clone self.variable_count)
+  let mo ←
+    multivariate.monomial.MonomialOrder.Insts.CoreCloneClone.clone self.order
+  let v ←
+    alloc.vec.CloneVec.clone (core.clone.CloneTuple2
+      multivariate.monomial.Monomial.Insts.CoreCloneClone
+      cedar_arithmetic.integer.Integer.Insts.CoreCloneClone) self.terms
+  ok { variable_count := i, order := mo, terms := v }
+
+/-- [cedar_polynomials::multivariate::monomial::{cedar_polynomials::multivariate::monomial::Monomial}::divides]: loop body 0:
+    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 182:8-189:5
+    Visibility: public -/
+@[rust_loop_body]
+def multivariate.monomial.Monomial.divides_loop.body
+  (left : Slice Std.U32) (right : Slice Std.U32) (index : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  let i := Slice.len left
+  if index < i
+  then
+    let i1 ← Slice.index_usize left index
+    let i2 ← Slice.index_usize right index
+    if i1 > i2
+    then ok (done false)
+    else let index1 ← index + 1#usize
+         ok (cont index1)
+  else ok (done true)
+
+/-- [cedar_polynomials::multivariate::monomial::{cedar_polynomials::multivariate::monomial::Monomial}::divides]: loop 0:
+    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 182:8-189:5
+    Visibility: public -/
+@[rust_loop]
+def multivariate.monomial.Monomial.divides_loop
+  (left : Slice Std.U32) (right : Slice Std.U32) (index : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun index1 => multivariate.monomial.Monomial.divides_loop.body left right
+      index1)
+    index
+
+/-- [cedar_polynomials::multivariate::monomial::{cedar_polynomials::multivariate::monomial::Monomial}::divides]:
+    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 176:4-189:5
+    Visibility: public -/
+def multivariate.monomial.Monomial.divides
+  (self : multivariate.monomial.Monomial)
+  (other : multivariate.monomial.Monomial) :
+  Result Bool
+  := do
+  let left ← multivariate.monomial.Monomial.impl.exponents self
+  let right ← multivariate.monomial.Monomial.impl.exponents other
+  let i := Slice.len left
+  let i1 := Slice.len right
+  if i != i1
+  then ok false
+  else multivariate.monomial.Monomial.divides_loop left right 0#usize
+
+/-- [cedar_polynomials::multivariate::monomial::{cedar_polynomials::multivariate::monomial::Monomial}::divide]: loop body 0:
+    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 200:8-203:9
+    Visibility: public -/
+@[rust_loop_body]
+def multivariate.monomial.Monomial.divide_loop.body
+  (left : Slice Std.U32) (right : Slice Std.U32) (exponents : Slice Std.U32)
+  (index : Std.Usize) :
+  Result (ControlFlow ((Slice Std.U32) × Std.Usize) (Slice Std.U32))
+  := do
+  let i := Slice.len left
+  if index < i
+  then
+    let i1 ← Slice.index_usize left index
+    let i2 ← Slice.index_usize right index
+    let i3 ← i1 - i2
+    let s ← Slice.update exponents index i3
+    let index1 ← index + 1#usize
+    ok (cont (s, index1))
+  else ok (done exponents)
+
+/-- [cedar_polynomials::multivariate::monomial::{cedar_polynomials::multivariate::monomial::Monomial}::divide]: loop 0:
+    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 200:8-203:9
+    Visibility: public -/
+@[rust_loop]
+def multivariate.monomial.Monomial.divide_loop
+  (left : Slice Std.U32) (right : Slice Std.U32) (exponents : Slice Std.U32)
+  (index : Std.Usize) :
+  Result (Slice Std.U32)
+  := do
+  loop
+    (fun (exponents1, index1) =>
+      multivariate.monomial.Monomial.divide_loop.body left right exponents1
+      index1)
+    (exponents, index)
+
+/-- [cedar_polynomials::multivariate::monomial::{cedar_polynomials::multivariate::monomial::Monomial}::divide]:
+    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 192:4-205:5
+    Visibility: public -/
+def multivariate.monomial.Monomial.divide
+  (self : multivariate.monomial.Monomial)
+  (divisor : multivariate.monomial.Monomial) :
+  Result (Option multivariate.monomial.Monomial)
+  := do
+  let b ← multivariate.monomial.Monomial.divides divisor self
+  if b
+  then
+    let left ← multivariate.monomial.Monomial.impl.exponents self
+    let right ← multivariate.monomial.Monomial.impl.exponents divisor
+    let i := Slice.len left
+    let quotient ← multivariate.monomial.Monomial.zeros i
+    let (exponents, exponents_mut_back) ←
+      multivariate.monomial.Monomial.exponents_mut quotient
+    let exponents1 ←
+      multivariate.monomial.Monomial.divide_loop left right exponents 0#usize
+    let quotient1 := exponents_mut_back exponents1
+    ok (some quotient1)
+  else ok none
+
+/-- [cedar_polynomials::multivariate::integer::core::first_division]: loop body 0:
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 201:4-212:1 -/
+@[rust_loop_body]
+def multivariate.integer.core.first_division_loop.body
+  (monomial : multivariate.monomial.Monomial)
+  (coefficient : cedar_arithmetic.integer.Integer)
+  (divisors : Slice multivariate.integer.MultivariateIntegerPolynomial)
+  (run : cedar_arithmetic.cedar_execution.run.Run) (index : Std.Usize) :
+  Result (ControlFlow Std.Usize (core.result.Result (Option (Std.Usize ×
+    multivariate.monomial.Monomial × cedar_arithmetic.integer.Integer))
+    error.PolynomialError))
+  := do
+  let i := Slice.len divisors
+  if index < i
+  then
+    let mip ← Slice.index_usize divisors index
+    let (leading_monomial, leading_coefficient) ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        (multivariate.monomial.Monomial × cedar_arithmetic.integer.Integer))
+        mip.terms 0#usize
+    let o ← multivariate.monomial.Monomial.divide monomial leading_monomial
+    match o with
+    | none => let index1 ← index + 1#usize
+              ok (cont index1)
+    | some quotient_monomial =>
+      let r ←
+        cedar_arithmetic.integer.arithmetic.Integer.divide_floor coefficient
+          leading_coefficient run
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        let (quotient, rest) := val
+        let b ← cedar_arithmetic.integer.Integer.is_zero rest
+        if b
+        then
+          ok (done (core.result.Result.Ok (some (index, quotient_monomial,
+            quotient))))
+        else let index1 ← index + 1#usize
+             ok (cont index1)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r1 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            (Option (Std.Usize × multivariate.monomial.Monomial ×
+            cedar_arithmetic.integer.Integer))
+            error.PolynomialError.Insts.CoreConvertFromArithmeticError residual
+        ok (done r1)
+  else ok (done (core.result.Result.Ok none))
+
+/-- [cedar_polynomials::multivariate::integer::core::first_division]: loop 0:
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 201:4-212:1 -/
+@[rust_loop]
+def multivariate.integer.core.first_division_loop
+  (monomial : multivariate.monomial.Monomial)
+  (coefficient : cedar_arithmetic.integer.Integer)
+  (divisors : Slice multivariate.integer.MultivariateIntegerPolynomial)
+  (run : cedar_arithmetic.cedar_execution.run.Run) (index : Std.Usize) :
+  Result (core.result.Result (Option (Std.Usize ×
+    multivariate.monomial.Monomial × cedar_arithmetic.integer.Integer))
+    error.PolynomialError)
+  := do
+  loop
+    (fun index1 => multivariate.integer.core.first_division_loop.body monomial
+      coefficient divisors run index1)
+    index
+
+/-- [cedar_polynomials::multivariate::integer::core::first_division]:
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 194:0-212:1 -/
+@[reducible]
+def multivariate.integer.core.first_division
+  (monomial : multivariate.monomial.Monomial)
+  (coefficient : cedar_arithmetic.integer.Integer)
+  (divisors : Slice multivariate.integer.MultivariateIntegerPolynomial)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result (Option (Std.Usize ×
+    multivariate.monomial.Monomial × cedar_arithmetic.integer.Integer))
+    error.PolynomialError)
+  := do
+  multivariate.integer.core.first_division_loop monomial coefficient divisors
+    run 0#usize
+
+/-- [cedar_polynomials::multivariate::integer::{cedar_polynomials::multivariate::integer::MultivariateIntegerPolynomial}::is_zero]:
+    Source: 'crates/polynomials/src/multivariate/integer.rs', lines 128:4-130:5
+    Visibility: public -/
+def multivariate.integer.MultivariateIntegerPolynomial.is_zero
+  (self : multivariate.integer.MultivariateIntegerPolynomial) :
+  Result Bool
+  := do
+  alloc.vec.Vec.is_empty self.terms
+
+/-- [cedar_polynomials::multivariate::integer::core::{cedar_polynomials::multivariate::integer::MultivariateIntegerPolynomial}::check_divisors]: loop body 0:
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 129:8-137:5 -/
+@[rust_loop_body]
+def
+  multivariate.integer.core.MultivariateIntegerPolynomial.check_divisors_loop.body
+  (self : multivariate.integer.MultivariateIntegerPolynomial)
+  (divisors : Slice multivariate.integer.MultivariateIntegerPolynomial)
+  (index : Std.Usize) :
+  Result (ControlFlow Std.Usize (core.result.Result Unit
+    error.PolynomialError))
+  := do
+  let i := Slice.len divisors
+  if index < i
+  then
+    let mip ← Slice.index_usize divisors index
+    let r ←
+      multivariate.integer.core.MultivariateIntegerPolynomial.check_ring self
+        mip
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue _ =>
+      let b ← multivariate.integer.MultivariateIntegerPolynomial.is_zero mip
+      if b
+      then
+        ok (done (core.result.Result.Err error.PolynomialError.DivisionByZero))
+      else let index1 ← index + 1#usize
+           ok (cont index1)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r1 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          Unit (core.convert.FromSame error.PolynomialError) residual
+      ok (done r1)
+  else ok (done (core.result.Result.Ok ()))
+
+/-- [cedar_polynomials::multivariate::integer::core::{cedar_polynomials::multivariate::integer::MultivariateIntegerPolynomial}::check_divisors]: loop 0:
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 129:8-137:5 -/
+@[rust_loop]
+def multivariate.integer.core.MultivariateIntegerPolynomial.check_divisors_loop
+  (self : multivariate.integer.MultivariateIntegerPolynomial)
+  (divisors : Slice multivariate.integer.MultivariateIntegerPolynomial)
+  (index : Std.Usize) :
+  Result (core.result.Result Unit error.PolynomialError)
+  := do
+  loop
+    (fun index1 =>
+      multivariate.integer.core.MultivariateIntegerPolynomial.check_divisors_loop.body
+      self divisors index1)
+    index
+
+/-- [cedar_polynomials::multivariate::integer::core::{cedar_polynomials::multivariate::integer::MultivariateIntegerPolynomial}::check_divisors]:
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 124:4-137:5 -/
+@[reducible]
+def multivariate.integer.core.MultivariateIntegerPolynomial.check_divisors
+  (self : multivariate.integer.MultivariateIntegerPolynomial)
+  (divisors : Slice multivariate.integer.MultivariateIntegerPolynomial) :
+  Result (core.result.Result Unit error.PolynomialError)
+  := do
+  multivariate.integer.core.MultivariateIntegerPolynomial.check_divisors_loop
+    self divisors 0#usize
+
+/-- [cedar_polynomials::multivariate::integer::core::{cedar_polynomials::multivariate::integer::MultivariateIntegerPolynomial}::divide_by_list]: loop body 0:
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 75:8-78:9
+    Visibility: public -/
+@[rust_loop_body]
+def
+  multivariate.integer.core.MultivariateIntegerPolynomial.divide_by_list_loop0.body
+  (divisors : Slice multivariate.integer.MultivariateIntegerPolynomial)
+  (quotient_terms : alloc.vec.Vec (alloc.vec.Vec
+  (multivariate.monomial.Monomial × cedar_arithmetic.integer.Integer)))
+  (index : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec (alloc.vec.Vec
+    (multivariate.monomial.Monomial × cedar_arithmetic.integer.Integer))) ×
+    Std.Usize) (alloc.vec.Vec (alloc.vec.Vec (multivariate.monomial.Monomial ×
+    cedar_arithmetic.integer.Integer))))
+  := do
+  let i := Slice.len divisors
+  if index < i
+  then
+    let quotient_terms1 ←
+      alloc.vec.Vec.push quotient_terms (alloc.vec.Vec.new
+        (multivariate.monomial.Monomial × cedar_arithmetic.integer.Integer))
+    let index1 ← index + 1#usize
+    ok (cont (quotient_terms1, index1))
+  else ok (done quotient_terms)
+
+/-- [cedar_polynomials::multivariate::integer::core::{cedar_polynomials::multivariate::integer::MultivariateIntegerPolynomial}::divide_by_list]: loop 0:
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 75:8-78:9
+    Visibility: public -/
+@[rust_loop]
+def
+  multivariate.integer.core.MultivariateIntegerPolynomial.divide_by_list_loop0
+  (divisors : Slice multivariate.integer.MultivariateIntegerPolynomial)
+  (quotient_terms : alloc.vec.Vec (alloc.vec.Vec
+  (multivariate.monomial.Monomial × cedar_arithmetic.integer.Integer)))
+  (index : Std.Usize) :
+  Result (alloc.vec.Vec (alloc.vec.Vec (multivariate.monomial.Monomial ×
+    cedar_arithmetic.integer.Integer)))
+  := do
+  loop
+    (fun (quotient_terms1, index1) =>
+      multivariate.integer.core.MultivariateIntegerPolynomial.divide_by_list_loop0.body
+      divisors quotient_terms1 index1)
+    (quotient_terms, index)
+
+/-- [cedar_polynomials::multivariate::integer::core::{cedar_polynomials::multivariate::integer::MultivariateIntegerPolynomial}::divide_by_list]: loop body 2:
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 100:8-104:9
+    Visibility: public -/
+@[rust_loop_body]
+def
+  multivariate.integer.core.MultivariateIntegerPolynomial.divide_by_list_loop1_loop0.body
+  (self : multivariate.integer.MultivariateIntegerPolynomial)
+  (quotient_terms : alloc.vec.Vec (alloc.vec.Vec
+  (multivariate.monomial.Monomial × cedar_arithmetic.integer.Integer)))
+  (quotients : alloc.vec.Vec
+  multivariate.integer.MultivariateIntegerPolynomial) (index : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec (alloc.vec.Vec
+    (multivariate.monomial.Monomial × cedar_arithmetic.integer.Integer))) ×
+    (alloc.vec.Vec multivariate.integer.MultivariateIntegerPolynomial) ×
+    Std.Usize) (alloc.vec.Vec
+    multivariate.integer.MultivariateIntegerPolynomial))
+  := do
+  let i := alloc.vec.Vec.len quotient_terms
+  if index < i
+  then
+    let (v, index_mut_back) ←
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+        (alloc.vec.Vec (multivariate.monomial.Monomial ×
+        cedar_arithmetic.integer.Integer))) quotient_terms index
+    let (terms, v1) ←
+      core.mem.take (alloc.vec.Vec.Insts.CoreDefaultDefault
+        (multivariate.monomial.Monomial × cedar_arithmetic.integer.Integer)) v
+    let mip ←
+      multivariate.integer.core.MultivariateIntegerPolynomial.with_terms self
+        terms
+    let quotients1 ← alloc.vec.Vec.push quotients mip
+    let index1 ← index + 1#usize
+    let quotient_terms1 := index_mut_back v1
+    ok (cont (quotient_terms1, quotients1, index1))
+  else ok (done quotients)
+
+/-- [cedar_polynomials::multivariate::integer::core::{cedar_polynomials::multivariate::integer::MultivariateIntegerPolynomial}::divide_by_list]: loop 2:
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 100:8-104:9
+    Visibility: public -/
+@[rust_loop]
+def
+  multivariate.integer.core.MultivariateIntegerPolynomial.divide_by_list_loop1_loop0
+  (self : multivariate.integer.MultivariateIntegerPolynomial)
+  (quotient_terms : alloc.vec.Vec (alloc.vec.Vec
+  (multivariate.monomial.Monomial × cedar_arithmetic.integer.Integer)))
+  (quotients : alloc.vec.Vec
+  multivariate.integer.MultivariateIntegerPolynomial) (index : Std.Usize) :
+  Result (alloc.vec.Vec multivariate.integer.MultivariateIntegerPolynomial)
+  := do
+  loop
+    (fun (quotient_terms1, quotients1, index1) =>
+      multivariate.integer.core.MultivariateIntegerPolynomial.divide_by_list_loop1_loop0.body
+      self quotient_terms1 quotients1 index1)
+    (quotient_terms, quotients, index)
+
+/-- [cedar_polynomials::multivariate::integer::core::{cedar_polynomials::multivariate::integer::MultivariateIntegerPolynomial}::divide_by_list]: loop body 1:
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 81:8-106:5
+    Visibility: public -/
+@[rust_loop_body]
+def
+  multivariate.integer.core.MultivariateIntegerPolynomial.divide_by_list_loop1.body
+  (self : multivariate.integer.MultivariateIntegerPolynomial)
+  (divisors : Slice multivariate.integer.MultivariateIntegerPolynomial)
+  (run : cedar_arithmetic.cedar_execution.run.Run)
+  (quotient_terms : alloc.vec.Vec (alloc.vec.Vec
+  (multivariate.monomial.Monomial × cedar_arithmetic.integer.Integer)))
+  (remainder_terms : alloc.vec.Vec (multivariate.monomial.Monomial ×
+  cedar_arithmetic.integer.Integer))
+  (current : multivariate.integer.MultivariateIntegerPolynomial) :
+  Result (ControlFlow ((alloc.vec.Vec (alloc.vec.Vec
+    (multivariate.monomial.Monomial × cedar_arithmetic.integer.Integer))) ×
+    (alloc.vec.Vec (multivariate.monomial.Monomial ×
+    cedar_arithmetic.integer.Integer)) ×
+    multivariate.integer.MultivariateIntegerPolynomial) (core.result.Result
+    ((alloc.vec.Vec multivariate.integer.MultivariateIntegerPolynomial) ×
+    multivariate.integer.MultivariateIntegerPolynomial) error.PolynomialError))
+  := do
+  let s := alloc.vec.Vec.deref current.terms
+  let o ← core.slice.Slice.first s
+  let o1 ←
+    core.option.OptionShared0T.cloned (core.clone.CloneTuple2
+      multivariate.monomial.Monomial.Insts.CoreCloneClone
+      cedar_arithmetic.integer.Integer.Insts.CoreCloneClone) o
+  match o1 with
+  | none =>
+    let i := Slice.len divisors
+    let quotients :=
+      alloc.vec.Vec.with_capacity
+        multivariate.integer.MultivariateIntegerPolynomial i
+    let quotients1 ←
+      multivariate.integer.core.MultivariateIntegerPolynomial.divide_by_list_loop1_loop0
+        self quotient_terms quotients 0#usize
+    let mip ←
+      multivariate.integer.core.MultivariateIntegerPolynomial.with_terms self
+        remainder_terms
+    ok (done (core.result.Result.Ok (quotients1, mip)))
+  | some p =>
+    let (monomial, coefficient) := p
+    let r ← cedar_arithmetic.cedar_execution.run.Run.check run
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue _ =>
+      let r1 ←
+        multivariate.integer.core.first_division monomial coefficient divisors
+          run
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        match val with
+        | none =>
+          let remainder_terms1 ← alloc.vec.Vec.push remainder_terms p
+          let (_, v) ←
+            alloc.vec.Vec.remove alloc.alloc.Global current.terms 0#usize
+          ok (cont (quotient_terms, remainder_terms1,
+            { current with terms := v }))
+        | some t =>
+          let (index, quotient_monomial, quotient_coefficient) := t
+          let mip ← Slice.index_usize divisors index
+          let r2 ←
+            multivariate.integer.core.MultivariateIntegerPolynomial.multiply_by_term
+              mip quotient_monomial quotient_coefficient run
+          let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+          match cf2 with
+          | core.ops.control_flow.ControlFlow.Continue val1 =>
+            let r3 ←
+              multivariate.integer.core.MultivariateIntegerPolynomial.subtract
+                current val1
+            let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val2 =>
+              let (v, index_mut_back) ←
+                alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+                  (alloc.vec.Vec (multivariate.monomial.Monomial ×
+                  cedar_arithmetic.integer.Integer))) quotient_terms index
+              let v1 ←
+                alloc.vec.Vec.push v (quotient_monomial, quotient_coefficient)
+              let quotient_terms1 := index_mut_back v1
+              ok (cont (quotient_terms1, remainder_terms, val2))
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              let r4 ←
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  ((alloc.vec.Vec
+                  multivariate.integer.MultivariateIntegerPolynomial) ×
+                  multivariate.integer.MultivariateIntegerPolynomial)
+                  (core.convert.FromSame error.PolynomialError) residual
+              ok (done r4)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let r3 ←
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                ((alloc.vec.Vec
+                multivariate.integer.MultivariateIntegerPolynomial) ×
+                multivariate.integer.MultivariateIntegerPolynomial)
+                (core.convert.FromSame error.PolynomialError) residual
+            ok (done r3)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r2 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            ((alloc.vec.Vec multivariate.integer.MultivariateIntegerPolynomial)
+            × multivariate.integer.MultivariateIntegerPolynomial)
+            (core.convert.FromSame error.PolynomialError) residual
+        ok (done r2)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r1 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          ((alloc.vec.Vec multivariate.integer.MultivariateIntegerPolynomial)
+          × multivariate.integer.MultivariateIntegerPolynomial)
+          error.PolynomialError.Insts.CoreConvertFromInterrupt residual
+      ok (done r1)
+
+/-- [cedar_polynomials::multivariate::integer::core::{cedar_polynomials::multivariate::integer::MultivariateIntegerPolynomial}::divide_by_list]: loop 1:
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 81:8-106:5
+    Visibility: public -/
+@[rust_loop]
+def
+  multivariate.integer.core.MultivariateIntegerPolynomial.divide_by_list_loop1
+  (self : multivariate.integer.MultivariateIntegerPolynomial)
+  (divisors : Slice multivariate.integer.MultivariateIntegerPolynomial)
+  (run : cedar_arithmetic.cedar_execution.run.Run)
+  (quotient_terms : alloc.vec.Vec (alloc.vec.Vec
+  (multivariate.monomial.Monomial × cedar_arithmetic.integer.Integer)))
+  (remainder_terms : alloc.vec.Vec (multivariate.monomial.Monomial ×
+  cedar_arithmetic.integer.Integer))
+  (current : multivariate.integer.MultivariateIntegerPolynomial) :
+  Result (core.result.Result ((alloc.vec.Vec
+    multivariate.integer.MultivariateIntegerPolynomial) ×
+    multivariate.integer.MultivariateIntegerPolynomial) error.PolynomialError)
+  := do
+  loop
+    (fun (quotient_terms1, remainder_terms1, current1) =>
+      multivariate.integer.core.MultivariateIntegerPolynomial.divide_by_list_loop1.body
+      self divisors run quotient_terms1 remainder_terms1 current1)
+    (quotient_terms, remainder_terms, current)
+
+/-- [cedar_polynomials::multivariate::integer::core::{cedar_polynomials::multivariate::integer::MultivariateIntegerPolynomial}::divide_by_list]:
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 61:4-106:5
+    Visibility: public -/
+def multivariate.integer.core.MultivariateIntegerPolynomial.divide_by_list
+  (self : multivariate.integer.MultivariateIntegerPolynomial)
+  (divisors : Slice multivariate.integer.MultivariateIntegerPolynomial)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result ((alloc.vec.Vec
+    multivariate.integer.MultivariateIntegerPolynomial) ×
+    multivariate.integer.MultivariateIntegerPolynomial) error.PolynomialError)
+  := do
+  let r ←
+    multivariate.integer.core.MultivariateIntegerPolynomial.check_divisors self
+      divisors
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue _ =>
+    let i := Slice.len divisors
+    let quotient_terms :=
+      alloc.vec.Vec.with_capacity (alloc.vec.Vec
+        (multivariate.monomial.Monomial × cedar_arithmetic.integer.Integer)) i
+    let quotient_terms1 ←
+      multivariate.integer.core.MultivariateIntegerPolynomial.divide_by_list_loop0
+        divisors quotient_terms 0#usize
+    let current ←
+      multivariate.integer.MultivariateIntegerPolynomial.Insts.CoreCloneClone.clone
+        self
+    multivariate.integer.core.MultivariateIntegerPolynomial.divide_by_list_loop1
+      self divisors run quotient_terms1 (alloc.vec.Vec.new
+      (multivariate.monomial.Monomial × cedar_arithmetic.integer.Integer))
+      current
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      ((alloc.vec.Vec multivariate.integer.MultivariateIntegerPolynomial) ×
+      multivariate.integer.MultivariateIntegerPolynomial)
+      (core.convert.FromSame error.PolynomialError) residual
+
+/-- [cedar_polynomials::multivariate::integer::core::{cedar_polynomials::multivariate::integer::MultivariateIntegerPolynomial}::divide_exact]:
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 110:4-120:5
+    Visibility: public -/
+def multivariate.integer.core.MultivariateIntegerPolynomial.divide_exact
+  (self : multivariate.integer.MultivariateIntegerPolynomial)
+  (divisor : multivariate.integer.MultivariateIntegerPolynomial)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result multivariate.integer.MultivariateIntegerPolynomial
+    error.PolynomialError)
+  := do
+  let s ← core.slice.raw.from_ref divisor
+  let r ←
+    multivariate.integer.core.MultivariateIntegerPolynomial.divide_by_list self
+      s run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let (quotients, remainder) := val
+    let b ←
+      multivariate.integer.MultivariateIntegerPolynomial.is_zero remainder
+    if b
+    then
+      let (mip, _) ←
+        alloc.vec.Vec.remove alloc.alloc.Global quotients 0#usize
+      ok (core.result.Result.Ok mip)
+    else ok (core.result.Result.Err error.PolynomialError.NotDivisible)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      multivariate.integer.MultivariateIntegerPolynomial (core.convert.FromSame
+      error.PolynomialError) residual
+
+/-- [cedar_polynomials::multivariate::integer::core::schoolbook_row]:
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 181:0-190:1 -/
+def multivariate.integer.core.schoolbook_row
+  (total : multivariate.integer.MultivariateIntegerPolynomial)
+  (term : (multivariate.monomial.Monomial × cedar_arithmetic.integer.Integer))
+  (other : multivariate.integer.MultivariateIntegerPolynomial)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result multivariate.integer.MultivariateIntegerPolynomial
+    error.PolynomialError)
+  := do
+  let r ← cedar_arithmetic.cedar_execution.run.Run.check run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue _ =>
+    let (m, i) := term
+    let r1 ←
+      multivariate.integer.core.MultivariateIntegerPolynomial.multiply_by_term
+        other m i run
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      multivariate.integer.core.MultivariateIntegerPolynomial.add total val
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        multivariate.integer.MultivariateIntegerPolynomial
+        (core.convert.FromSame error.PolynomialError) residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      multivariate.integer.MultivariateIntegerPolynomial
+      error.PolynomialError.Insts.CoreConvertFromInterrupt residual
+
+/-- [cedar_polynomials::multivariate::integer::core::{cedar_polynomials::multivariate::integer::MultivariateIntegerPolynomial}::multiply_schoolbook]: loop body 0:
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 173:8-178:5
+    Visibility: public -/
+@[rust_loop_body]
+def
+  multivariate.integer.core.MultivariateIntegerPolynomial.multiply_schoolbook_loop.body
+  (self : multivariate.integer.MultivariateIntegerPolynomial)
+  (other : multivariate.integer.MultivariateIntegerPolynomial)
+  (run : cedar_arithmetic.cedar_execution.run.Run)
+  (result : multivariate.integer.MultivariateIntegerPolynomial)
+  (index : Std.Usize) :
+  Result (ControlFlow (multivariate.integer.MultivariateIntegerPolynomial ×
+    Std.Usize) (core.result.Result
+    multivariate.integer.MultivariateIntegerPolynomial error.PolynomialError))
+  := do
+  let i := alloc.vec.Vec.len self.terms
+  if index < i
+  then
+    let p ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        (multivariate.monomial.Monomial × cedar_arithmetic.integer.Integer))
+        self.terms index
+    let r ← multivariate.integer.core.schoolbook_row result p other run
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let index1 ← index + 1#usize
+      ok (cont (val, index1))
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r1 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          multivariate.integer.MultivariateIntegerPolynomial
+          (core.convert.FromSame error.PolynomialError) residual
+      ok (done r1)
+  else ok (done (core.result.Result.Ok result))
+
+/-- [cedar_polynomials::multivariate::integer::core::{cedar_polynomials::multivariate::integer::MultivariateIntegerPolynomial}::multiply_schoolbook]: loop 0:
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 173:8-178:5
+    Visibility: public -/
+@[rust_loop]
+def
+  multivariate.integer.core.MultivariateIntegerPolynomial.multiply_schoolbook_loop
+  (self : multivariate.integer.MultivariateIntegerPolynomial)
+  (other : multivariate.integer.MultivariateIntegerPolynomial)
+  (run : cedar_arithmetic.cedar_execution.run.Run)
+  (result : multivariate.integer.MultivariateIntegerPolynomial)
+  (index : Std.Usize) :
+  Result (core.result.Result multivariate.integer.MultivariateIntegerPolynomial
+    error.PolynomialError)
+  := do
+  loop
+    (fun (result1, index1) =>
+      multivariate.integer.core.MultivariateIntegerPolynomial.multiply_schoolbook_loop.body
+      self other run result1 index1)
+    (result, index)
+
+/-- [cedar_polynomials::multivariate::integer::core::{cedar_polynomials::multivariate::integer::MultivariateIntegerPolynomial}::multiply_schoolbook]:
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 164:4-178:5
+    Visibility: public -/
+def multivariate.integer.core.MultivariateIntegerPolynomial.multiply_schoolbook
+  (self : multivariate.integer.MultivariateIntegerPolynomial)
+  (other : multivariate.integer.MultivariateIntegerPolynomial)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result multivariate.integer.MultivariateIntegerPolynomial
+    error.PolynomialError)
+  := do
+  let r ←
+    multivariate.integer.core.MultivariateIntegerPolynomial.check_ring self
+      other
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue _ =>
+    let r1 ← cedar_arithmetic.cedar_execution.run.Run.check run
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue _ =>
+      let result ←
+        multivariate.integer.core.MultivariateIntegerPolynomial.with_terms self
+          (alloc.vec.Vec.new (multivariate.monomial.Monomial ×
+          cedar_arithmetic.integer.Integer))
+      multivariate.integer.core.MultivariateIntegerPolynomial.multiply_schoolbook_loop
+        self other run result 0#usize
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        multivariate.integer.MultivariateIntegerPolynomial
+        error.PolynomialError.Insts.CoreConvertFromInterrupt residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      multivariate.integer.MultivariateIntegerPolynomial (core.convert.FromSame
+      error.PolynomialError) residual
+
+/-- [cedar_polynomials::multivariate::rational::MultivariateRationalPolynomial]
+    Source: 'crates/polynomials/src/multivariate/rational.rs', lines 23:0-27:1
+    Visibility: public -/
+structure multivariate.rational.MultivariateRationalPolynomial where
+  variable_count : Std.Usize
+  order : multivariate.monomial.MonomialOrder
+  terms : alloc.vec.Vec (multivariate.monomial.Monomial ×
+    cedar_arithmetic.rational.Rational)
+
+/-- [cedar_polynomials::multivariate::rational::core::push_nonzero]:
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 273:0-281:1 -/
+def multivariate.rational.core.push_nonzero
+  (result : alloc.vec.Vec (multivariate.monomial.Monomial ×
+  cedar_arithmetic.rational.Rational))
+  (monomial : multivariate.monomial.Monomial)
+  (coefficient : cedar_arithmetic.rational.Rational) :
+  Result (alloc.vec.Vec (multivariate.monomial.Monomial ×
+    cedar_arithmetic.rational.Rational))
+  := do
+  let b ← cedar_arithmetic.rational.Rational.is_zero coefficient
+  if b
+  then ok result
+  else
+    let m ←
+      multivariate.monomial.Monomial.Insts.CoreCloneClone.clone monomial
+    alloc.vec.Vec.push result (m, coefficient)
+
+/-- [cedar_polynomials::multivariate::rational::core::combine]:
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 259:0-270:1 -/
+def multivariate.rational.core.combine
+  (left : cedar_arithmetic.rational.Rational)
+  (right : cedar_arithmetic.rational.Rational) (subtract : Bool)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result cedar_arithmetic.rational.Rational
+    cedar_arithmetic.cedar_execution.interrupt.Interrupt)
+  := do
+  if subtract
+  then cedar_arithmetic.rational.Rational.subtract left right run
+  else cedar_arithmetic.rational.Rational.add left right run
+
+/-- [cedar_polynomials::multivariate::rational::core::merge]: loop body 0:
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 224:4-255:1 -/
+@[rust_loop_body]
+def multivariate.rational.core.merge_loop.body
+  (left : Slice (multivariate.monomial.Monomial ×
+  cedar_arithmetic.rational.Rational))
+  (right : Slice (multivariate.monomial.Monomial ×
+  cedar_arithmetic.rational.Rational)) (subtract : Bool)
+  (order : multivariate.monomial.MonomialOrder) (run : cedar_arithmetic.cedar_execution.run.Run)
+  (result : alloc.vec.Vec (multivariate.monomial.Monomial ×
+  cedar_arithmetic.rational.Rational)) (i : Std.Usize) (j : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec (multivariate.monomial.Monomial ×
+    cedar_arithmetic.rational.Rational)) × Std.Usize × Std.Usize)
+    (core.result.Result (alloc.vec.Vec (multivariate.monomial.Monomial ×
+    cedar_arithmetic.rational.Rational)) cedar_arithmetic.cedar_execution.interrupt.Interrupt))
+  := do
+  let i1 := Slice.len left
+  if i < i1
+  then
+    let i2 := Slice.len left
+    let comparison ←
+      if i = i2
+      then ok Ordering.lt
+      else
+        let i3 := Slice.len right
+        if j = i3
+        then ok Ordering.gt
+        else
+          do
+          let (m, _) ← Slice.index_usize left i
+          let (m1, _) ← Slice.index_usize right j
+          multivariate.monomial.Monomial.compare m m1 order
+    match comparison with
+    | Ordering.lt =>
+      let coefficient ←
+        if subtract
+        then
+          do
+          let (_, r) ← Slice.index_usize right j
+          cedar_arithmetic.rational.Rational.negate r
+        else
+          do
+          let (_, r) ← Slice.index_usize right j
+          cedar_arithmetic.rational.Rational.Insts.CoreCloneClone.clone r
+      let (m, _) ← Slice.index_usize right j
+      let m1 ← multivariate.monomial.Monomial.Insts.CoreCloneClone.clone m
+      let result1 ← alloc.vec.Vec.push result (m1, coefficient)
+      let j1 ← j + 1#usize
+      ok (cont (result1, i, j1))
+    | Ordering.eq =>
+      let (m, r) ← Slice.index_usize left i
+      let (_, r1) ← Slice.index_usize right j
+      let r2 ← multivariate.rational.core.combine r r1 subtract run
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r2
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        let result1 ← multivariate.rational.core.push_nonzero result m val
+        let i3 ← i + 1#usize
+        let j1 ← j + 1#usize
+        ok (cont (result1, i3, j1))
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r3 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            (alloc.vec.Vec (multivariate.monomial.Monomial ×
+            cedar_arithmetic.rational.Rational)) (core.convert.FromSame
+            cedar_arithmetic.cedar_execution.interrupt.Interrupt) residual
+        ok (done r3)
+    | Ordering.gt =>
+      let p ← Slice.index_usize left i
+      let p1 ←
+        core.clone.CloneTuple2.clone
+          multivariate.monomial.Monomial.Insts.CoreCloneClone
+          cedar_arithmetic.rational.Rational.Insts.CoreCloneClone p
+      let result1 ← alloc.vec.Vec.push result p1
+      let i3 ← i + 1#usize
+      ok (cont (result1, i3, j))
+  else
+    let i2 := Slice.len right
+    if j < i2
+    then
+      let i3 := Slice.len left
+      let comparison ←
+        if i = i3
+        then ok Ordering.lt
+        else
+          let i4 := Slice.len right
+          if j = i4
+          then ok Ordering.gt
+          else
+            do
+            let (m, _) ← Slice.index_usize left i
+            let (m1, _) ← Slice.index_usize right j
+            multivariate.monomial.Monomial.compare m m1 order
+      match comparison with
+      | Ordering.lt =>
+        let coefficient ←
+          if subtract
+          then
+            do
+            let (_, r) ← Slice.index_usize right j
+            cedar_arithmetic.rational.Rational.negate r
+          else
+            do
+            let (_, r) ← Slice.index_usize right j
+            cedar_arithmetic.rational.Rational.Insts.CoreCloneClone.clone r
+        let (m, _) ← Slice.index_usize right j
+        let m1 ← multivariate.monomial.Monomial.Insts.CoreCloneClone.clone m
+        let result1 ← alloc.vec.Vec.push result (m1, coefficient)
+        let j1 ← j + 1#usize
+        ok (cont (result1, i, j1))
+      | Ordering.eq =>
+        let (m, r) ← Slice.index_usize left i
+        let (_, r1) ← Slice.index_usize right j
+        let r2 ← multivariate.rational.core.combine r r1 subtract run
+        let cf ← core.result.Result.Insts.CoreOpsTry.branch r2
+        match cf with
+        | core.ops.control_flow.ControlFlow.Continue val =>
+          let result1 ← multivariate.rational.core.push_nonzero result m val
+          let i4 ← i + 1#usize
+          let j1 ← j + 1#usize
+          ok (cont (result1, i4, j1))
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          let r3 ←
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              (alloc.vec.Vec (multivariate.monomial.Monomial ×
+              cedar_arithmetic.rational.Rational)) (core.convert.FromSame
+              cedar_arithmetic.cedar_execution.interrupt.Interrupt) residual
+          ok (done r3)
+      | Ordering.gt =>
+        let p ← Slice.index_usize left i
+        let p1 ←
+          core.clone.CloneTuple2.clone
+            multivariate.monomial.Monomial.Insts.CoreCloneClone
+            cedar_arithmetic.rational.Rational.Insts.CoreCloneClone p
+        let result1 ← alloc.vec.Vec.push result p1
+        let i4 ← i + 1#usize
+        ok (cont (result1, i4, j))
+    else ok (done (core.result.Result.Ok result))
+
+/-- [cedar_polynomials::multivariate::rational::core::merge]: loop 0:
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 224:4-255:1 -/
+@[rust_loop]
+def multivariate.rational.core.merge_loop
+  (left : Slice (multivariate.monomial.Monomial ×
+  cedar_arithmetic.rational.Rational))
+  (right : Slice (multivariate.monomial.Monomial ×
+  cedar_arithmetic.rational.Rational)) (subtract : Bool)
+  (order : multivariate.monomial.MonomialOrder) (run : cedar_arithmetic.cedar_execution.run.Run)
+  (result : alloc.vec.Vec (multivariate.monomial.Monomial ×
+  cedar_arithmetic.rational.Rational)) (i : Std.Usize) (j : Std.Usize) :
+  Result (core.result.Result (alloc.vec.Vec (multivariate.monomial.Monomial ×
+    cedar_arithmetic.rational.Rational)) cedar_arithmetic.cedar_execution.interrupt.Interrupt)
+  := do
+  loop
+    (fun (result1, i1, j1) => multivariate.rational.core.merge_loop.body left
+      right subtract order run result1 i1 j1)
+    (result, i, j)
+
+/-- [cedar_polynomials::multivariate::rational::core::merge]:
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 214:0-255:1 -/
+def multivariate.rational.core.merge
+  (left : Slice (multivariate.monomial.Monomial ×
+  cedar_arithmetic.rational.Rational))
+  (right : Slice (multivariate.monomial.Monomial ×
+  cedar_arithmetic.rational.Rational)) (subtract : Bool)
+  (order : multivariate.monomial.MonomialOrder) (run : cedar_arithmetic.cedar_execution.run.Run)
+  :
+  Result (core.result.Result (alloc.vec.Vec (multivariate.monomial.Monomial ×
+    cedar_arithmetic.rational.Rational)) cedar_arithmetic.cedar_execution.interrupt.Interrupt)
+  := do
+  let i := Slice.len left
+  let i1 := Slice.len right
+  let i2 ← i + i1
+  let result :=
+    alloc.vec.Vec.with_capacity (multivariate.monomial.Monomial ×
+      cedar_arithmetic.rational.Rational) i2
+  multivariate.rational.core.merge_loop left right subtract order run result
+    0#usize 0#usize
+
+/-- [cedar_polynomials::multivariate::rational::core::{cedar_polynomials::multivariate::rational::MultivariateRationalPolynomial}::with_terms]:
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 151:4-160:5 -/
+def multivariate.rational.core.MultivariateRationalPolynomial.with_terms
+  (self : multivariate.rational.MultivariateRationalPolynomial)
+  (terms : alloc.vec.Vec (multivariate.monomial.Monomial ×
+  cedar_arithmetic.rational.Rational)) :
+  Result multivariate.rational.MultivariateRationalPolynomial
+  := do
+  ok { self with terms }
+
+/-- [cedar_polynomials::multivariate::rational::core::{cedar_polynomials::multivariate::rational::MultivariateRationalPolynomial}::check_ring]:
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 140:4-149:5 -/
+def multivariate.rational.core.MultivariateRationalPolynomial.check_ring
+  (self : multivariate.rational.MultivariateRationalPolynomial)
+  (other : multivariate.rational.MultivariateRationalPolynomial) :
+  Result (core.result.Result Unit error.PolynomialError)
+  := do
+  if self.variable_count = other.variable_count
+  then
+    let b ←
+      multivariate.monomial.MonomialOrder.Insts.CoreCmpPartialEqMonomialOrder.eq
+        self.order other.order
+    if b
+    then ok (core.result.Result.Ok ())
+    else ok (core.result.Result.Err error.PolynomialError.DifferentRings)
+  else ok (core.result.Result.Err error.PolynomialError.DifferentRings)
+
+/-- [cedar_polynomials::multivariate::rational::core::{cedar_polynomials::multivariate::rational::MultivariateRationalPolynomial}::add]:
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 12:4-19:5
+    Visibility: public -/
+def multivariate.rational.core.MultivariateRationalPolynomial.add
+  (self : multivariate.rational.MultivariateRationalPolynomial)
+  (other : multivariate.rational.MultivariateRationalPolynomial)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result
+    multivariate.rational.MultivariateRationalPolynomial error.PolynomialError)
+  := do
+  let r ←
+    multivariate.rational.core.MultivariateRationalPolynomial.check_ring self
+      other
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue _ =>
+    let s := alloc.vec.Vec.deref self.terms
+    let s1 := alloc.vec.Vec.deref other.terms
+    let r1 ← multivariate.rational.core.merge s s1 false self.order run
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let mrp ←
+        multivariate.rational.core.MultivariateRationalPolynomial.with_terms
+          self val
+      ok (core.result.Result.Ok mrp)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        multivariate.rational.MultivariateRationalPolynomial
+        error.PolynomialError.Insts.CoreConvertFromInterrupt residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      multivariate.rational.MultivariateRationalPolynomial
+      (core.convert.FromSame error.PolynomialError) residual
+
+/-- [cedar_polynomials::multivariate::rational::core::{cedar_polynomials::multivariate::rational::MultivariateRationalPolynomial}::subtract]:
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 21:4-28:5
+    Visibility: public -/
+def multivariate.rational.core.MultivariateRationalPolynomial.subtract
+  (self : multivariate.rational.MultivariateRationalPolynomial)
+  (other : multivariate.rational.MultivariateRationalPolynomial)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result
+    multivariate.rational.MultivariateRationalPolynomial error.PolynomialError)
+  := do
+  let r ←
+    multivariate.rational.core.MultivariateRationalPolynomial.check_ring self
+      other
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue _ =>
+    let s := alloc.vec.Vec.deref self.terms
+    let s1 := alloc.vec.Vec.deref other.terms
+    let r1 ← multivariate.rational.core.merge s s1 true self.order run
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let mrp ←
+        multivariate.rational.core.MultivariateRationalPolynomial.with_terms
+          self val
+      ok (core.result.Result.Ok mrp)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        multivariate.rational.MultivariateRationalPolynomial
+        error.PolynomialError.Insts.CoreConvertFromInterrupt residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      multivariate.rational.MultivariateRationalPolynomial
+      (core.convert.FromSame error.PolynomialError) residual
+
+/-- [cedar_polynomials::multivariate::rational::core::{cedar_polynomials::multivariate::rational::MultivariateRationalPolynomial}::multiply_by_term]: loop body 0:
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 45:8-55:5
+    Visibility: public -/
+@[rust_loop_body]
+def
+  multivariate.rational.core.MultivariateRationalPolynomial.multiply_by_term_loop.body
+  (i : Std.Usize) (mo : multivariate.monomial.MonomialOrder)
+  (v : alloc.vec.Vec (multivariate.monomial.Monomial ×
+  cedar_arithmetic.rational.Rational))
+  (monomial : multivariate.monomial.Monomial)
+  (coefficient : cedar_arithmetic.rational.Rational)
+  (run : cedar_arithmetic.cedar_execution.run.Run)
+  (terms : alloc.vec.Vec (multivariate.monomial.Monomial ×
+  cedar_arithmetic.rational.Rational)) (index : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec (multivariate.monomial.Monomial ×
+    cedar_arithmetic.rational.Rational)) × Std.Usize) (core.result.Result
+    multivariate.rational.MultivariateRationalPolynomial
+    error.PolynomialError))
+  := do
+  let i1 := alloc.vec.Vec.len v
+  if index < i1
+  then
+    let (term_monomial, term_coefficient) ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        (multivariate.monomial.Monomial × cedar_arithmetic.rational.Rational))
+        v index
+    let r ← multivariate.monomial.Monomial.multiply term_monomial monomial
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let r1 ←
+        cedar_arithmetic.rational.Rational.multiply term_coefficient
+          coefficient run
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let terms1 ← alloc.vec.Vec.push terms (val, val1)
+        let index1 ← index + 1#usize
+        ok (cont (terms1, index1))
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r2 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            multivariate.rational.MultivariateRationalPolynomial
+            error.PolynomialError.Insts.CoreConvertFromInterrupt residual
+        ok (done r2)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r1 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          multivariate.rational.MultivariateRationalPolynomial
+          (core.convert.FromSame error.PolynomialError) residual
+      ok (done r1)
+  else
+    let mrp ←
+      multivariate.rational.core.MultivariateRationalPolynomial.with_terms
+        { variable_count := i, order := mo, terms := v } terms
+    ok (done (core.result.Result.Ok mrp))
+
+/-- [cedar_polynomials::multivariate::rational::core::{cedar_polynomials::multivariate::rational::MultivariateRationalPolynomial}::multiply_by_term]: loop 0:
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 45:8-55:5
+    Visibility: public -/
+@[rust_loop]
+def
+  multivariate.rational.core.MultivariateRationalPolynomial.multiply_by_term_loop
+  (i : Std.Usize) (mo : multivariate.monomial.MonomialOrder)
+  (v : alloc.vec.Vec (multivariate.monomial.Monomial ×
+  cedar_arithmetic.rational.Rational))
+  (monomial : multivariate.monomial.Monomial)
+  (coefficient : cedar_arithmetic.rational.Rational)
+  (run : cedar_arithmetic.cedar_execution.run.Run)
+  (terms : alloc.vec.Vec (multivariate.monomial.Monomial ×
+  cedar_arithmetic.rational.Rational)) (index : Std.Usize) :
+  Result (core.result.Result
+    multivariate.rational.MultivariateRationalPolynomial error.PolynomialError)
+  := do
+  loop
+    (fun (terms1, index1) =>
+      multivariate.rational.core.MultivariateRationalPolynomial.multiply_by_term_loop.body
+      i mo v monomial coefficient run terms1 index1)
+    (terms, index)
+
+/-- [cedar_polynomials::multivariate::rational::core::{cedar_polynomials::multivariate::rational::MultivariateRationalPolynomial}::multiply_by_term]:
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 31:4-55:5
+    Visibility: public -/
+def multivariate.rational.core.MultivariateRationalPolynomial.multiply_by_term
+  (self : multivariate.rational.MultivariateRationalPolynomial)
+  (monomial : multivariate.monomial.Monomial)
+  (coefficient : cedar_arithmetic.rational.Rational)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result
+    multivariate.rational.MultivariateRationalPolynomial error.PolynomialError)
+  := do
+  let i ← multivariate.monomial.Monomial.variable_count monomial
+  if i != self.variable_count
+  then ok (core.result.Result.Err error.PolynomialError.DifferentRings)
+  else
+    let b ← cedar_arithmetic.rational.Rational.is_zero coefficient
+    if b
+    then
+      let mrp ←
+        multivariate.rational.core.MultivariateRationalPolynomial.with_terms
+          self (alloc.vec.Vec.new (multivariate.monomial.Monomial ×
+          cedar_arithmetic.rational.Rational))
+      ok (core.result.Result.Ok mrp)
+    else
+      let i1 := alloc.vec.Vec.len self.terms
+      let terms :=
+        alloc.vec.Vec.with_capacity (multivariate.monomial.Monomial ×
+          cedar_arithmetic.rational.Rational) i1
+      multivariate.rational.core.MultivariateRationalPolynomial.multiply_by_term_loop
+        self.variable_count self.order self.terms monomial coefficient run
+        terms 0#usize
+
+/-- [cedar_polynomials::multivariate::rational::{impl core::clone::Clone for cedar_polynomials::multivariate::rational::MultivariateRationalPolynomial}::clone]:
+    Source: 'crates/polynomials/src/multivariate/rational.rs', lines 22:9-22:14
+    Visibility: public -/
+def
+  multivariate.rational.MultivariateRationalPolynomial.Insts.CoreCloneClone.clone
+  (self : multivariate.rational.MultivariateRationalPolynomial) :
+  Result multivariate.rational.MultivariateRationalPolynomial
+  := do
+  let i ← lift (core.clone.impls.CloneUsize.clone self.variable_count)
+  let mo ←
+    multivariate.monomial.MonomialOrder.Insts.CoreCloneClone.clone self.order
+  let v ←
+    alloc.vec.CloneVec.clone (core.clone.CloneTuple2
+      multivariate.monomial.Monomial.Insts.CoreCloneClone
+      cedar_arithmetic.rational.Rational.Insts.CoreCloneClone) self.terms
+  ok { variable_count := i, order := mo, terms := v }
+
+/-- [cedar_polynomials::multivariate::rational::core::first_division]: loop body 0:
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 202:4-211:1 -/
+@[rust_loop_body]
+def multivariate.rational.core.first_division_loop.body
+  (monomial : multivariate.monomial.Monomial)
+  (coefficient : cedar_arithmetic.rational.Rational)
+  (divisors : Slice multivariate.rational.MultivariateRationalPolynomial)
+  (run : cedar_arithmetic.cedar_execution.run.Run) (index : Std.Usize) :
+  Result (ControlFlow Std.Usize (core.result.Result (Option (Std.Usize ×
+    multivariate.monomial.Monomial × cedar_arithmetic.rational.Rational))
+    error.PolynomialError))
+  := do
+  let i := Slice.len divisors
+  if index < i
+  then
+    let mrp ← Slice.index_usize divisors index
+    let (leading_monomial, leading_coefficient) ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        (multivariate.monomial.Monomial × cedar_arithmetic.rational.Rational))
+        mrp.terms 0#usize
+    let o ← multivariate.monomial.Monomial.divide monomial leading_monomial
+    match o with
+    | none => let index1 ← index + 1#usize
+              ok (cont index1)
+    | some quotient_monomial =>
+      let r ←
+        cedar_arithmetic.rational.Rational.divide coefficient
+          leading_coefficient run
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        ok (done (core.result.Result.Ok (some (index, quotient_monomial,
+          val))))
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r1 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            (Option (Std.Usize × multivariate.monomial.Monomial ×
+            cedar_arithmetic.rational.Rational))
+            error.PolynomialError.Insts.CoreConvertFromArithmeticError residual
+        ok (done r1)
+  else ok (done (core.result.Result.Ok none))
+
+/-- [cedar_polynomials::multivariate::rational::core::first_division]: loop 0:
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 202:4-211:1 -/
+@[rust_loop]
+def multivariate.rational.core.first_division_loop
+  (monomial : multivariate.monomial.Monomial)
+  (coefficient : cedar_arithmetic.rational.Rational)
+  (divisors : Slice multivariate.rational.MultivariateRationalPolynomial)
+  (run : cedar_arithmetic.cedar_execution.run.Run) (index : Std.Usize) :
+  Result (core.result.Result (Option (Std.Usize ×
+    multivariate.monomial.Monomial × cedar_arithmetic.rational.Rational))
+    error.PolynomialError)
+  := do
+  loop
+    (fun index1 => multivariate.rational.core.first_division_loop.body monomial
+      coefficient divisors run index1)
+    index
+
+/-- [cedar_polynomials::multivariate::rational::core::first_division]:
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 195:0-211:1 -/
+@[reducible]
+def multivariate.rational.core.first_division
+  (monomial : multivariate.monomial.Monomial)
+  (coefficient : cedar_arithmetic.rational.Rational)
+  (divisors : Slice multivariate.rational.MultivariateRationalPolynomial)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result (Option (Std.Usize ×
+    multivariate.monomial.Monomial × cedar_arithmetic.rational.Rational))
+    error.PolynomialError)
+  := do
+  multivariate.rational.core.first_division_loop monomial coefficient divisors
+    run 0#usize
+
+/-- [cedar_polynomials::multivariate::rational::{cedar_polynomials::multivariate::rational::MultivariateRationalPolynomial}::is_zero]:
+    Source: 'crates/polynomials/src/multivariate/rational.rs', lines 103:4-105:5
+    Visibility: public -/
+def multivariate.rational.MultivariateRationalPolynomial.is_zero
+  (self : multivariate.rational.MultivariateRationalPolynomial) :
+  Result Bool
+  := do
+  alloc.vec.Vec.is_empty self.terms
+
+/-- [cedar_polynomials::multivariate::rational::core::{cedar_polynomials::multivariate::rational::MultivariateRationalPolynomial}::check_divisors]: loop body 0:
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 130:8-138:5 -/
+@[rust_loop_body]
+def
+  multivariate.rational.core.MultivariateRationalPolynomial.check_divisors_loop.body
+  (self : multivariate.rational.MultivariateRationalPolynomial)
+  (divisors : Slice multivariate.rational.MultivariateRationalPolynomial)
+  (index : Std.Usize) :
+  Result (ControlFlow Std.Usize (core.result.Result Unit
+    error.PolynomialError))
+  := do
+  let i := Slice.len divisors
+  if index < i
+  then
+    let mrp ← Slice.index_usize divisors index
+    let r ←
+      multivariate.rational.core.MultivariateRationalPolynomial.check_ring self
+        mrp
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue _ =>
+      let b ←
+        multivariate.rational.MultivariateRationalPolynomial.is_zero mrp
+      if b
+      then
+        ok (done (core.result.Result.Err error.PolynomialError.DivisionByZero))
+      else let index1 ← index + 1#usize
+           ok (cont index1)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r1 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          Unit (core.convert.FromSame error.PolynomialError) residual
+      ok (done r1)
+  else ok (done (core.result.Result.Ok ()))
+
+/-- [cedar_polynomials::multivariate::rational::core::{cedar_polynomials::multivariate::rational::MultivariateRationalPolynomial}::check_divisors]: loop 0:
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 130:8-138:5 -/
+@[rust_loop]
+def
+  multivariate.rational.core.MultivariateRationalPolynomial.check_divisors_loop
+  (self : multivariate.rational.MultivariateRationalPolynomial)
+  (divisors : Slice multivariate.rational.MultivariateRationalPolynomial)
+  (index : Std.Usize) :
+  Result (core.result.Result Unit error.PolynomialError)
+  := do
+  loop
+    (fun index1 =>
+      multivariate.rational.core.MultivariateRationalPolynomial.check_divisors_loop.body
+      self divisors index1)
+    index
+
+/-- [cedar_polynomials::multivariate::rational::core::{cedar_polynomials::multivariate::rational::MultivariateRationalPolynomial}::check_divisors]:
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 125:4-138:5 -/
+@[reducible]
+def multivariate.rational.core.MultivariateRationalPolynomial.check_divisors
+  (self : multivariate.rational.MultivariateRationalPolynomial)
+  (divisors : Slice multivariate.rational.MultivariateRationalPolynomial) :
+  Result (core.result.Result Unit error.PolynomialError)
+  := do
+  multivariate.rational.core.MultivariateRationalPolynomial.check_divisors_loop
+    self divisors 0#usize
+
+/-- [cedar_polynomials::multivariate::rational::core::{cedar_polynomials::multivariate::rational::MultivariateRationalPolynomial}::divide_by_list]: loop body 0:
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 76:8-79:9
+    Visibility: public -/
+@[rust_loop_body]
+def
+  multivariate.rational.core.MultivariateRationalPolynomial.divide_by_list_loop0.body
+  (divisors : Slice multivariate.rational.MultivariateRationalPolynomial)
+  (quotient_terms : alloc.vec.Vec (alloc.vec.Vec
+  (multivariate.monomial.Monomial × cedar_arithmetic.rational.Rational)))
+  (index : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec (alloc.vec.Vec
+    (multivariate.monomial.Monomial × cedar_arithmetic.rational.Rational))) ×
+    Std.Usize) (alloc.vec.Vec (alloc.vec.Vec (multivariate.monomial.Monomial ×
+    cedar_arithmetic.rational.Rational))))
+  := do
+  let i := Slice.len divisors
+  if index < i
+  then
+    let quotient_terms1 ←
+      alloc.vec.Vec.push quotient_terms (alloc.vec.Vec.new
+        (multivariate.monomial.Monomial × cedar_arithmetic.rational.Rational))
+    let index1 ← index + 1#usize
+    ok (cont (quotient_terms1, index1))
+  else ok (done quotient_terms)
+
+/-- [cedar_polynomials::multivariate::rational::core::{cedar_polynomials::multivariate::rational::MultivariateRationalPolynomial}::divide_by_list]: loop 0:
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 76:8-79:9
+    Visibility: public -/
+@[rust_loop]
+def
+  multivariate.rational.core.MultivariateRationalPolynomial.divide_by_list_loop0
+  (divisors : Slice multivariate.rational.MultivariateRationalPolynomial)
+  (quotient_terms : alloc.vec.Vec (alloc.vec.Vec
+  (multivariate.monomial.Monomial × cedar_arithmetic.rational.Rational)))
+  (index : Std.Usize) :
+  Result (alloc.vec.Vec (alloc.vec.Vec (multivariate.monomial.Monomial ×
+    cedar_arithmetic.rational.Rational)))
+  := do
+  loop
+    (fun (quotient_terms1, index1) =>
+      multivariate.rational.core.MultivariateRationalPolynomial.divide_by_list_loop0.body
+      divisors quotient_terms1 index1)
+    (quotient_terms, index)
+
+/-- [cedar_polynomials::multivariate::rational::core::{cedar_polynomials::multivariate::rational::MultivariateRationalPolynomial}::divide_by_list]: loop body 2:
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 101:8-105:9
+    Visibility: public -/
+@[rust_loop_body]
+def
+  multivariate.rational.core.MultivariateRationalPolynomial.divide_by_list_loop1_loop0.body
+  (self : multivariate.rational.MultivariateRationalPolynomial)
+  (quotient_terms : alloc.vec.Vec (alloc.vec.Vec
+  (multivariate.monomial.Monomial × cedar_arithmetic.rational.Rational)))
+  (quotients : alloc.vec.Vec
+  multivariate.rational.MultivariateRationalPolynomial) (index : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec (alloc.vec.Vec
+    (multivariate.monomial.Monomial × cedar_arithmetic.rational.Rational))) ×
+    (alloc.vec.Vec multivariate.rational.MultivariateRationalPolynomial) ×
+    Std.Usize) (alloc.vec.Vec
+    multivariate.rational.MultivariateRationalPolynomial))
+  := do
+  let i := alloc.vec.Vec.len quotient_terms
+  if index < i
+  then
+    let (v, index_mut_back) ←
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+        (alloc.vec.Vec (multivariate.monomial.Monomial ×
+        cedar_arithmetic.rational.Rational))) quotient_terms index
+    let (terms, v1) ←
+      core.mem.take (alloc.vec.Vec.Insts.CoreDefaultDefault
+        (multivariate.monomial.Monomial × cedar_arithmetic.rational.Rational))
+        v
+    let mrp ←
+      multivariate.rational.core.MultivariateRationalPolynomial.with_terms self
+        terms
+    let quotients1 ← alloc.vec.Vec.push quotients mrp
+    let index1 ← index + 1#usize
+    let quotient_terms1 := index_mut_back v1
+    ok (cont (quotient_terms1, quotients1, index1))
+  else ok (done quotients)
+
+/-- [cedar_polynomials::multivariate::rational::core::{cedar_polynomials::multivariate::rational::MultivariateRationalPolynomial}::divide_by_list]: loop 2:
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 101:8-105:9
+    Visibility: public -/
+@[rust_loop]
+def
+  multivariate.rational.core.MultivariateRationalPolynomial.divide_by_list_loop1_loop0
+  (self : multivariate.rational.MultivariateRationalPolynomial)
+  (quotient_terms : alloc.vec.Vec (alloc.vec.Vec
+  (multivariate.monomial.Monomial × cedar_arithmetic.rational.Rational)))
+  (quotients : alloc.vec.Vec
+  multivariate.rational.MultivariateRationalPolynomial) (index : Std.Usize) :
+  Result (alloc.vec.Vec multivariate.rational.MultivariateRationalPolynomial)
+  := do
+  loop
+    (fun (quotient_terms1, quotients1, index1) =>
+      multivariate.rational.core.MultivariateRationalPolynomial.divide_by_list_loop1_loop0.body
+      self quotient_terms1 quotients1 index1)
+    (quotient_terms, quotients, index)
+
+/-- [cedar_polynomials::multivariate::rational::core::{cedar_polynomials::multivariate::rational::MultivariateRationalPolynomial}::divide_by_list]: loop body 1:
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 82:8-107:5
+    Visibility: public -/
+@[rust_loop_body]
+def
+  multivariate.rational.core.MultivariateRationalPolynomial.divide_by_list_loop1.body
+  (self : multivariate.rational.MultivariateRationalPolynomial)
+  (divisors : Slice multivariate.rational.MultivariateRationalPolynomial)
+  (run : cedar_arithmetic.cedar_execution.run.Run)
+  (quotient_terms : alloc.vec.Vec (alloc.vec.Vec
+  (multivariate.monomial.Monomial × cedar_arithmetic.rational.Rational)))
+  (remainder_terms : alloc.vec.Vec (multivariate.monomial.Monomial ×
+  cedar_arithmetic.rational.Rational))
+  (current : multivariate.rational.MultivariateRationalPolynomial) :
+  Result (ControlFlow ((alloc.vec.Vec (alloc.vec.Vec
+    (multivariate.monomial.Monomial × cedar_arithmetic.rational.Rational))) ×
+    (alloc.vec.Vec (multivariate.monomial.Monomial ×
+    cedar_arithmetic.rational.Rational)) ×
+    multivariate.rational.MultivariateRationalPolynomial) (core.result.Result
+    ((alloc.vec.Vec multivariate.rational.MultivariateRationalPolynomial) ×
+    multivariate.rational.MultivariateRationalPolynomial)
+    error.PolynomialError))
+  := do
+  let s := alloc.vec.Vec.deref current.terms
+  let o ← core.slice.Slice.first s
+  let o1 ←
+    core.option.OptionShared0T.cloned (core.clone.CloneTuple2
+      multivariate.monomial.Monomial.Insts.CoreCloneClone
+      cedar_arithmetic.rational.Rational.Insts.CoreCloneClone) o
+  match o1 with
+  | none =>
+    let i := Slice.len divisors
+    let quotients :=
+      alloc.vec.Vec.with_capacity
+        multivariate.rational.MultivariateRationalPolynomial i
+    let quotients1 ←
+      multivariate.rational.core.MultivariateRationalPolynomial.divide_by_list_loop1_loop0
+        self quotient_terms quotients 0#usize
+    let mrp ←
+      multivariate.rational.core.MultivariateRationalPolynomial.with_terms self
+        remainder_terms
+    ok (done (core.result.Result.Ok (quotients1, mrp)))
+  | some p =>
+    let (monomial, coefficient) := p
+    let r ← cedar_arithmetic.cedar_execution.run.Run.check run
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue _ =>
+      let r1 ←
+        multivariate.rational.core.first_division monomial coefficient divisors
+          run
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        match val with
+        | none =>
+          let remainder_terms1 ← alloc.vec.Vec.push remainder_terms p
+          let (_, v) ←
+            alloc.vec.Vec.remove alloc.alloc.Global current.terms 0#usize
+          ok (cont (quotient_terms, remainder_terms1,
+            { current with terms := v }))
+        | some t =>
+          let (index, quotient_monomial, quotient_coefficient) := t
+          let mrp ← Slice.index_usize divisors index
+          let r2 ←
+            multivariate.rational.core.MultivariateRationalPolynomial.multiply_by_term
+              mrp quotient_monomial quotient_coefficient run
+          let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+          match cf2 with
+          | core.ops.control_flow.ControlFlow.Continue val1 =>
+            let r3 ←
+              multivariate.rational.core.MultivariateRationalPolynomial.subtract
+                current val1 run
+            let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val2 =>
+              let (v, index_mut_back) ←
+                alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+                  (alloc.vec.Vec (multivariate.monomial.Monomial ×
+                  cedar_arithmetic.rational.Rational))) quotient_terms index
+              let v1 ←
+                alloc.vec.Vec.push v (quotient_monomial, quotient_coefficient)
+              let quotient_terms1 := index_mut_back v1
+              ok (cont (quotient_terms1, remainder_terms, val2))
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              let r4 ←
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  ((alloc.vec.Vec
+                  multivariate.rational.MultivariateRationalPolynomial) ×
+                  multivariate.rational.MultivariateRationalPolynomial)
+                  (core.convert.FromSame error.PolynomialError) residual
+              ok (done r4)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let r3 ←
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                ((alloc.vec.Vec
+                multivariate.rational.MultivariateRationalPolynomial) ×
+                multivariate.rational.MultivariateRationalPolynomial)
+                (core.convert.FromSame error.PolynomialError) residual
+            ok (done r3)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r2 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            ((alloc.vec.Vec
+            multivariate.rational.MultivariateRationalPolynomial) ×
+            multivariate.rational.MultivariateRationalPolynomial)
+            (core.convert.FromSame error.PolynomialError) residual
+        ok (done r2)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r1 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          ((alloc.vec.Vec multivariate.rational.MultivariateRationalPolynomial)
+          × multivariate.rational.MultivariateRationalPolynomial)
+          error.PolynomialError.Insts.CoreConvertFromInterrupt residual
+      ok (done r1)
+
+/-- [cedar_polynomials::multivariate::rational::core::{cedar_polynomials::multivariate::rational::MultivariateRationalPolynomial}::divide_by_list]: loop 1:
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 82:8-107:5
+    Visibility: public -/
+@[rust_loop]
+def
+  multivariate.rational.core.MultivariateRationalPolynomial.divide_by_list_loop1
+  (self : multivariate.rational.MultivariateRationalPolynomial)
+  (divisors : Slice multivariate.rational.MultivariateRationalPolynomial)
+  (run : cedar_arithmetic.cedar_execution.run.Run)
+  (quotient_terms : alloc.vec.Vec (alloc.vec.Vec
+  (multivariate.monomial.Monomial × cedar_arithmetic.rational.Rational)))
+  (remainder_terms : alloc.vec.Vec (multivariate.monomial.Monomial ×
+  cedar_arithmetic.rational.Rational))
+  (current : multivariate.rational.MultivariateRationalPolynomial) :
+  Result (core.result.Result ((alloc.vec.Vec
+    multivariate.rational.MultivariateRationalPolynomial) ×
+    multivariate.rational.MultivariateRationalPolynomial)
+    error.PolynomialError)
+  := do
+  loop
+    (fun (quotient_terms1, remainder_terms1, current1) =>
+      multivariate.rational.core.MultivariateRationalPolynomial.divide_by_list_loop1.body
+      self divisors run quotient_terms1 remainder_terms1 current1)
+    (quotient_terms, remainder_terms, current)
+
+/-- [cedar_polynomials::multivariate::rational::core::{cedar_polynomials::multivariate::rational::MultivariateRationalPolynomial}::divide_by_list]:
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 62:4-107:5
+    Visibility: public -/
+def multivariate.rational.core.MultivariateRationalPolynomial.divide_by_list
+  (self : multivariate.rational.MultivariateRationalPolynomial)
+  (divisors : Slice multivariate.rational.MultivariateRationalPolynomial)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result ((alloc.vec.Vec
+    multivariate.rational.MultivariateRationalPolynomial) ×
+    multivariate.rational.MultivariateRationalPolynomial)
+    error.PolynomialError)
+  := do
+  let r ←
+    multivariate.rational.core.MultivariateRationalPolynomial.check_divisors
+      self divisors
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue _ =>
+    let i := Slice.len divisors
+    let quotient_terms :=
+      alloc.vec.Vec.with_capacity (alloc.vec.Vec
+        (multivariate.monomial.Monomial × cedar_arithmetic.rational.Rational))
+        i
+    let quotient_terms1 ←
+      multivariate.rational.core.MultivariateRationalPolynomial.divide_by_list_loop0
+        divisors quotient_terms 0#usize
+    let current ←
+      multivariate.rational.MultivariateRationalPolynomial.Insts.CoreCloneClone.clone
+        self
+    multivariate.rational.core.MultivariateRationalPolynomial.divide_by_list_loop1
+      self divisors run quotient_terms1 (alloc.vec.Vec.new
+      (multivariate.monomial.Monomial × cedar_arithmetic.rational.Rational))
+      current
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      ((alloc.vec.Vec multivariate.rational.MultivariateRationalPolynomial) ×
+      multivariate.rational.MultivariateRationalPolynomial)
+      (core.convert.FromSame error.PolynomialError) residual
+
+/-- [cedar_polynomials::multivariate::rational::core::{cedar_polynomials::multivariate::rational::MultivariateRationalPolynomial}::divide_exact]:
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 111:4-121:5
+    Visibility: public -/
+def multivariate.rational.core.MultivariateRationalPolynomial.divide_exact
+  (self : multivariate.rational.MultivariateRationalPolynomial)
+  (divisor : multivariate.rational.MultivariateRationalPolynomial)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result
+    multivariate.rational.MultivariateRationalPolynomial error.PolynomialError)
+  := do
+  let s ← core.slice.raw.from_ref divisor
+  let r ←
+    multivariate.rational.core.MultivariateRationalPolynomial.divide_by_list
+      self s run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let (quotients, remainder) := val
+    let b ←
+      multivariate.rational.MultivariateRationalPolynomial.is_zero remainder
+    if b
+    then
+      let (mrp, _) ←
+        alloc.vec.Vec.remove alloc.alloc.Global quotients 0#usize
+      ok (core.result.Result.Ok mrp)
+    else ok (core.result.Result.Err error.PolynomialError.NotDivisible)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      multivariate.rational.MultivariateRationalPolynomial
+      (core.convert.FromSame error.PolynomialError) residual
+
+/-- [cedar_polynomials::multivariate::rational::core::schoolbook_row]:
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 182:0-191:1 -/
+def multivariate.rational.core.schoolbook_row
+  (total : multivariate.rational.MultivariateRationalPolynomial)
+  (term : (multivariate.monomial.Monomial ×
+  cedar_arithmetic.rational.Rational))
+  (other : multivariate.rational.MultivariateRationalPolynomial)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result
+    multivariate.rational.MultivariateRationalPolynomial error.PolynomialError)
+  := do
+  let r ← cedar_arithmetic.cedar_execution.run.Run.check run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue _ =>
+    let (m, r1) := term
+    let r2 ←
+      multivariate.rational.core.MultivariateRationalPolynomial.multiply_by_term
+        other m r1 run
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r2
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      multivariate.rational.core.MultivariateRationalPolynomial.add total val
+        run
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        multivariate.rational.MultivariateRationalPolynomial
+        (core.convert.FromSame error.PolynomialError) residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      multivariate.rational.MultivariateRationalPolynomial
+      error.PolynomialError.Insts.CoreConvertFromInterrupt residual
+
+/-- [cedar_polynomials::multivariate::rational::core::{cedar_polynomials::multivariate::rational::MultivariateRationalPolynomial}::multiply_schoolbook]: loop body 0:
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 174:8-179:5
+    Visibility: public -/
+@[rust_loop_body]
+def
+  multivariate.rational.core.MultivariateRationalPolynomial.multiply_schoolbook_loop.body
+  (self : multivariate.rational.MultivariateRationalPolynomial)
+  (other : multivariate.rational.MultivariateRationalPolynomial)
+  (run : cedar_arithmetic.cedar_execution.run.Run)
+  (result : multivariate.rational.MultivariateRationalPolynomial)
+  (index : Std.Usize) :
+  Result (ControlFlow (multivariate.rational.MultivariateRationalPolynomial ×
+    Std.Usize) (core.result.Result
+    multivariate.rational.MultivariateRationalPolynomial
+    error.PolynomialError))
+  := do
+  let i := alloc.vec.Vec.len self.terms
+  if index < i
+  then
+    let p ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        (multivariate.monomial.Monomial × cedar_arithmetic.rational.Rational))
+        self.terms index
+    let r ← multivariate.rational.core.schoolbook_row result p other run
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let index1 ← index + 1#usize
+      ok (cont (val, index1))
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r1 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          multivariate.rational.MultivariateRationalPolynomial
+          (core.convert.FromSame error.PolynomialError) residual
+      ok (done r1)
+  else ok (done (core.result.Result.Ok result))
+
+/-- [cedar_polynomials::multivariate::rational::core::{cedar_polynomials::multivariate::rational::MultivariateRationalPolynomial}::multiply_schoolbook]: loop 0:
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 174:8-179:5
+    Visibility: public -/
+@[rust_loop]
+def
+  multivariate.rational.core.MultivariateRationalPolynomial.multiply_schoolbook_loop
+  (self : multivariate.rational.MultivariateRationalPolynomial)
+  (other : multivariate.rational.MultivariateRationalPolynomial)
+  (run : cedar_arithmetic.cedar_execution.run.Run)
+  (result : multivariate.rational.MultivariateRationalPolynomial)
+  (index : Std.Usize) :
+  Result (core.result.Result
+    multivariate.rational.MultivariateRationalPolynomial error.PolynomialError)
+  := do
+  loop
+    (fun (result1, index1) =>
+      multivariate.rational.core.MultivariateRationalPolynomial.multiply_schoolbook_loop.body
+      self other run result1 index1)
+    (result, index)
+
+/-- [cedar_polynomials::multivariate::rational::core::{cedar_polynomials::multivariate::rational::MultivariateRationalPolynomial}::multiply_schoolbook]:
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 165:4-179:5
+    Visibility: public -/
+def
+  multivariate.rational.core.MultivariateRationalPolynomial.multiply_schoolbook
+  (self : multivariate.rational.MultivariateRationalPolynomial)
+  (other : multivariate.rational.MultivariateRationalPolynomial)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result
+    multivariate.rational.MultivariateRationalPolynomial error.PolynomialError)
+  := do
+  let r ←
+    multivariate.rational.core.MultivariateRationalPolynomial.check_ring self
+      other
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue _ =>
+    let r1 ← cedar_arithmetic.cedar_execution.run.Run.check run
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue _ =>
+      let result ←
+        multivariate.rational.core.MultivariateRationalPolynomial.with_terms
+          self (alloc.vec.Vec.new (multivariate.monomial.Monomial ×
+          cedar_arithmetic.rational.Rational))
+      multivariate.rational.core.MultivariateRationalPolynomial.multiply_schoolbook_loop
+        self other run result 0#usize
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        multivariate.rational.MultivariateRationalPolynomial
+        error.PolynomialError.Insts.CoreConvertFromInterrupt residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      multivariate.rational.MultivariateRationalPolynomial
+      (core.convert.FromSame error.PolynomialError) residual
 
 /-- [cedar_polynomials::univariate::integer::arithmetic::PRODUCTS_PER_CHECK]
     Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs', lines 10:0-10:39 -/

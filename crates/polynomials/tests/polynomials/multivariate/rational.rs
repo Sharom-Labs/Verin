@@ -17,6 +17,7 @@ fn ring_laws() {
         assert_eq!(a.add(&b, &run).unwrap(), b.add(&a, &run).unwrap());
         assert_eq!(a.subtract(&b, &run).unwrap().add(&b, &run).unwrap(), a);
         let ab = a.multiply(&b, &run).unwrap();
+        assert_eq!(ab, a.multiply_schoolbook(&b, &run).unwrap());
         assert_eq!(ab, b.multiply(&a, &run).unwrap());
         assert_eq!(
             a.multiply(&b.add(&c, &run).unwrap(), &run).unwrap(),
