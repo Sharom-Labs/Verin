@@ -145,3 +145,135 @@ fn suggestions_ignore_case_and_skip_distant_names() {
     );
     assert!(registry.suggest_operation("integrate").is_empty());
 }
+
+fn required_early(_: &Ctx<'_>, _: &[Value], _: &Value) -> Result<EvidenceLevel, Error> {
+    Ok(EvidenceLevel::Unsupported)
+}
+
+fn required_late(_: &Ctx<'_>, _: &[Value], _: &Value) -> Result<EvidenceLevel, Error> {
+    Ok(EvidenceLevel::Unsupported)
+}
+
+fn optional_early(_: &Ctx<'_>, _: &[Value], _: &Value) -> Result<EvidenceLevel, Error> {
+    Ok(EvidenceLevel::Unsupported)
+}
+
+fn optional_late(_: &Ctx<'_>, _: &[Value], _: &Value) -> Result<EvidenceLevel, Error> {
+    Ok(EvidenceLevel::Unsupported)
+}
+
+#[test]
+fn checkers_and_marks_may_come_before_their_operation() {
+    let mut b = RegistryBuilder::new();
+    b.checker_if_registered("late", optional_early);
+    b.checker("late", required_early).unwrap();
+    b.cacheable("late");
+    b.operation("early", nothing).unwrap();
+    b.operation("late", nothing).unwrap();
+    b.checker_if_registered("late", optional_late);
+    b.checker("late", required_late).unwrap();
+    b.checker_if_registered("never", optional_late);
+    let registry = b.finish(&["late", "early"]).unwrap();
+    let late = registry.operation("late").unwrap();
+    assert!(registry.is_cacheable(late));
+    // Required checkers first, then optional ones, each in registration order.
+    let expected: [Checker; 4] = [required_early, required_late, optional_early, optional_late];
+    let checkers = registry.checkers(late);
+    assert_eq!(checkers.len(), expected.len());
+    for (checker, expected) in checkers.iter().zip(expected) {
+        assert!(std::ptr::fn_addr_eq(*checker, expected));
+    }
+    let early = registry.operation("early").unwrap();
+    assert!(registry.checkers(early).is_empty());
+    assert!(!registry.is_cacheable(early));
+}
+
+#[test]
+fn problems_are_reported_by_kind_then_in_name_order() {
+    let build = |declared: &[&str]| {
+        let mut b = RegistryBuilder::new();
+        b.operation("d", nothing).unwrap();
+        b.operation("c", nothing).unwrap();
+        b.checker("y", unsupported).unwrap();
+        b.checker("x", unsupported).unwrap();
+        b.checker_if_registered("w", unsupported);
+        b.cacheable("a");
+        b.finish(declared)
+    };
+    let error = |name: &str| name.to_string();
+    assert_eq!(
+        build(&["d", "f", "e", "c"]).err(),
+        Some(RegistrationError::Unimplemented(error("e")))
+    );
+    assert_eq!(
+        build(&[]).err(),
+        Some(RegistrationError::Undeclared(error("c")))
+    );
+    // Checkers come before cacheable marks, whatever their names.
+    assert_eq!(
+        build(&["c", "d"]).err(),
+        Some(RegistrationError::UnknownOperation(error("x")))
+    );
+}
+
+#[test]
+fn every_one_of_many_names_is_found() {
+    let mut b = builder();
+    let count = 300;
+    let mut functions = Vec::new();
+    for index in 0..count {
+        let name = format!("function{index}");
+        functions.push(b.function(plain(&name)).unwrap());
+        let primed = FunctionDescriptor {
+            decorations: Decorations {
+                primes: 1,
+                ..Decorations::default()
+            },
+            ..plain(&name)
+        };
+        b.function(primed).unwrap();
+        b.operation(&format!("operation{index}"), nothing).unwrap();
+        let key = b.property_key(&format!("key{}", index % 7));
+        b.function_property(functions[index], key, PropertyValue::Flag(index % 2 == 0))
+            .unwrap();
+    }
+    assert!(matches!(
+        b.function(plain("function123")),
+        Err(RegistrationError::DuplicateFunction(_))
+    ));
+    let operations: Vec<String> = (0..count)
+        .map(|index| format!("operation{index}"))
+        .collect();
+    let mut declared: Vec<&str> = DECLARED.to_vec();
+    declared.extend(operations.iter().map(String::as_str));
+    let registry = b.finish(&declared).unwrap();
+    let primed = Decorations {
+        primes: 1,
+        ..Decorations::default()
+    };
+    for (index, id) in functions.iter().enumerate() {
+        let name = format!("function{index}");
+        assert_eq!(registry.function(&name), Some(*id));
+        let other = registry.decorated_function(&name, &primed).unwrap();
+        assert_ne!(other, *id);
+        assert_eq!(registry.function_descriptor(other).unwrap().name, name);
+        let key = registry.property_key(&format!("key{}", index % 7)).unwrap();
+        assert!(matches!(
+            registry.property(*id, key),
+            Some(PropertyValue::Flag(flag)) if *flag == (index % 2 == 0)
+        ));
+        assert!(registry.property(other, key).is_none());
+    }
+    assert_eq!(registry.function("function300"), None);
+    // Identifiers follow name order.
+    let mut sorted = declared.clone();
+    sorted.sort_unstable();
+    for (position, name) in sorted.iter().enumerate() {
+        let id = registry.operation(name).unwrap();
+        assert_eq!(registry.operation_name(id), *name);
+        if let Some(next) = sorted.get(position + 1) {
+            assert!(id < registry.operation(next).unwrap());
+        }
+    }
+    assert_eq!(registry.operation("operation300"), None);
+}
