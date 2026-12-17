@@ -244,6 +244,17 @@ because every match is an instance of the rule's theorem:
    who finds them does not matter.
 4. **Linearity first:** sums term by term, factors free of the variable
    pulled out (Cedar's own steps, checked like the rest).
+5. **The theorem's region becomes guards.** A rule holds only where its
+   pattern is defined (registry definedness: `ln u` needs `u > 0` over ℝ and
+   `u ≠ 0` over ℂ, `√u` needs `u > 0` over ℝ, `tan u` needs `cos u ≠ 0`,
+   negative integer powers a nonzero base, …, with strict bounds because
+   "defined near the point" asks for an open set). Cedar's functions are
+   defined on more, so each step's answer is guarded by these conditions
+   (proved ones dropped; one proved false refuses the rule). Without this,
+   `∫ 1/(x log x)` over real `x` gave `log|log x|` unguarded, which is not
+   real for `x < 0`: the checker refuted it on Rubi's test problems (Apostol
+   #64), the one refutation in the first coverage run. Now the answer is
+   `log|log x|  (x > 0, …)`.
 
 Budgets: depth 12, 2,000 rule applications per call, 4,096 candidate matches
 per rule and integrand; an integrand met again inside its own residual
