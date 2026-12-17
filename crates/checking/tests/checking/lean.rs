@@ -49,16 +49,19 @@ fn unknown_theorems_have_no_script() {
     });
 }
 
-/// The Lean project to check scripts in: `CEDAR_LEAN_PROJECT`, else the
-/// shared checkout with Mathlib built (a separate `.lake` costs 7 GB).
+/// The Lean project to check scripts in: `CEDAR_LEAN_PROJECT`, else this
+/// repository's `lean/` when its Mathlib is already built. Never a project
+/// without a built Mathlib: `lake` would fetch a 7 GB copy.
 fn lean_project() -> PathBuf {
-    match std::env::var_os("CEDAR_LEAN_PROJECT") {
-        Some(path) => PathBuf::from(path),
-        None => {
-            let home = std::env::var_os("HOME").expect("HOME is not set");
-            PathBuf::from(home).join("ws/cedar/lean-rules/lean")
-        }
+    if let Some(path) = std::env::var_os("CEDAR_LEAN_PROJECT") {
+        return PathBuf::from(path);
     }
+    let own = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../lean");
+    assert!(
+        own.join(".lake/packages/mathlib").is_dir(),
+        "set CEDAR_LEAN_PROJECT to a Lean project of this repository with Mathlib built"
+    );
+    own
 }
 
 #[test]
