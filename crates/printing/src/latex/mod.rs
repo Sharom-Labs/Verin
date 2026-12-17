@@ -8,7 +8,8 @@ use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, Integer, NodeV
 use crate::numbers::{small, write_integer, write_unsigned};
 use crate::operators::{Operator, Relation, classify, level};
 use crate::structure::{
-    Scratch, is_negative_term, is_reciprocal, number_sign, order_terms, resolve, split_product,
+    Scratch, is_negative_term, is_reciprocal, is_true, number_sign, order_terms, resolve,
+    split_product,
 };
 
 pub(crate) fn write(ctx: &Ctx<'_>, e: Expr, out: &mut String) -> Result<(), Error> {
@@ -174,8 +175,29 @@ impl<'w> Printer<'_, 'w> {
                 self.out.push_str("\\right|");
                 Ok(())
             }
+            (Operator::Other, _) if function == BuiltinFunction::Piecewise.id() => {
+                self.piecewise(arguments)
+            }
             _ => self.other_call(function, arguments),
         }
+    }
+
+    /// `\begin{cases} 1 & \text{if } x \neq 0 \\ 0 & \text{otherwise} \end{cases}`.
+    #[inline(never)]
+    fn piecewise(&mut self, arguments: &[Expr]) -> Result<(), Error> {
+        self.out.push_str("\\begin{cases}");
+        for (index, pair) in arguments.chunks_exact(2).enumerate() {
+            self.out.push_str(if index == 0 { " " } else { " \\\\ " });
+            self.expression(pair[0], level::GUARD)?;
+            if is_true(self.ctx, pair[1])? {
+                self.out.push_str(" & \\text{otherwise}");
+            } else {
+                self.out.push_str(" & \\text{if } ");
+                self.expression(pair[1], level::IMPLIES)?;
+            }
+        }
+        self.out.push_str(" \\end{cases}");
+        Ok(())
     }
 
     /// Calls printed by their name: `matrix` as a matrix, the complex parts

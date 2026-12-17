@@ -8,7 +8,8 @@ use crate::names::superscript_digit;
 use crate::numbers::{small, write_fraction, write_integer, write_unsigned, write_unsigned_mapped};
 use crate::operators::{Operator, Relation, classify, level};
 use crate::structure::{
-    Scratch, is_negative_term, is_reciprocal, number_sign, order_terms, resolve, split_product,
+    Scratch, is_negative_term, is_reciprocal, is_true, number_sign, order_terms, resolve,
+    split_product,
 };
 
 pub(crate) fn write(ctx: &Ctx<'_>, e: Expr, out: &mut String) -> Result<(), Error> {
@@ -197,6 +198,9 @@ impl<'w> Printer<'_, 'w> {
             (Operator::Other, [operand]) if function == BuiltinFunction::Magnitude.id() => {
                 self.magnitude(*operand)
             }
+            (Operator::Other, _) if function == BuiltinFunction::Piecewise.id() => {
+                self.piecewise(arguments)
+            }
             _ => {
                 name::write_function(self.ctx, function, self.out)?;
                 let nullary = self
@@ -248,6 +252,26 @@ impl<'w> Printer<'_, 'w> {
         self.out.push('|');
         self.expression(operand, level::SUM)?;
         self.out.push('|');
+        Ok(())
+    }
+
+    /// `Piecewise((1, x ≠ 0), otherwise=0)`: each branch a pair, the
+    /// otherwise branch (a final condition `true`) by keyword.
+    #[inline(never)]
+    fn piecewise(&mut self, arguments: &[Expr]) -> Result<(), Error> {
+        self.out.push_str("Piecewise(");
+        for (index, pair) in arguments.chunks_exact(2).enumerate() {
+            if index > 0 {
+                self.out.push_str(", ");
+            }
+            if is_true(self.ctx, pair[1])? {
+                self.out.push_str("otherwise=");
+                self.expression(pair[0], level::IMPLIES)?;
+            } else {
+                self.arguments(pair)?;
+            }
+        }
+        self.out.push(')');
         Ok(())
     }
 
