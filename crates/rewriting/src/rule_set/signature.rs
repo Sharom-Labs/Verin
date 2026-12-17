@@ -12,8 +12,8 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 
 use cedar_kernel::{Ctx, Error, Expr, FunctionId, NodeView};
 
-use crate::matching::pattern::optional;
-use crate::matching::{CallKind, Pattern, Variable};
+pub(crate) use crate::matching::pattern::{mandatory, skippable};
+use crate::matching::{Pattern, Variable};
 
 pub(crate) fn head_bit(function: FunctionId) -> u128 {
     let mut hasher = DefaultHasher::new();
@@ -49,27 +49,6 @@ pub(crate) fn of_pattern(ctx: &Ctx<'_>, p: &Pattern, variables: &[Variable]) -> 
             .fold(of_pattern(ctx, head, variables), |bits, argument| {
                 bits | of_pattern(ctx, argument, variables)
             }),
-    }
-}
-
-/// The number of arguments that cannot be absent.
-pub(crate) fn mandatory(arguments: &[Pattern], variables: &[Variable]) -> usize {
-    arguments
-        .iter()
-        .filter(|argument| !optional(argument, variables))
-        .count()
-}
-
-/// Whether a call pattern can match a subject that is not a call of its
-/// function: an ordered call with defaults collapses onto its one other
-/// argument, and an associative call with fewer than two arguments that
-/// must be present matches a single term.
-pub(crate) fn skippable(arguments: &[Pattern], kind: CallKind, variables: &[Variable]) -> bool {
-    let mandatory = mandatory(arguments, variables);
-    match kind {
-        CallKind::Ordered => mandatory == 1 && arguments.len() > 1,
-        CallKind::Commutative => false,
-        CallKind::AssociativeCommutative => mandatory < 2,
     }
 }
 

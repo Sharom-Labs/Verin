@@ -27,6 +27,7 @@
 
 use cedar_kernel::{Commutativity, Error, Expr, FactBits, FunctionId, NodeView};
 
+use super::pattern::skippable;
 use super::{Matcher, Next, Pattern};
 
 /// Subject arguments are tracked in a 64-bit mask.
@@ -86,6 +87,27 @@ impl<'c, 'w> Matcher<'c, 'w> {
                 }
                 Pattern::Variable(index) => variables.push(*index),
                 other => compounds.push(other),
+            }
+        }
+        // The most constrained parts first: calls that must keep their head
+        // fail fastest. A head no remaining argument has fails at once.
+        let variables_of_rule = self.variables;
+        compounds.sort_by_key(|p| match p {
+            Pattern::Call {
+                arguments, kind, ..
+            } => skippable(arguments, *kind, variables_of_rule),
+            _ => true,
+        });
+        for p in &compounds {
+            if let Pattern::Call {
+                function: head,
+                arguments,
+                kind,
+            } = p
+                && !skippable(arguments, *kind, variables_of_rule)
+                && !has_head(ctx, &elements, remaining, *head)?
+            {
+                return Ok(false);
             }
         }
         let among_scalars = ctx
@@ -258,6 +280,23 @@ impl<'c, 'w> Matcher<'c, 'w> {
         let items: Vec<Expr> = ones(subset).map(|i| frame.elements[i]).collect();
         self.ctx.construct(frame.function, &items)
     }
+}
+
+/// Whether some argument in `remaining` is a call of `head`.
+fn has_head(
+    ctx: &cedar_kernel::Ctx<'_>,
+    elements: &[Expr],
+    remaining: u64,
+    head: FunctionId,
+) -> Result<bool, Error> {
+    for i in ones(remaining) {
+        if let NodeView::Call { function, .. } = ctx.view(elements[i])?
+            && function == head
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// The indices of the set bits, lowest first.

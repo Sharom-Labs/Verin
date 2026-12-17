@@ -208,3 +208,24 @@ fn unsupported() -> Error {
 pub(crate) fn optional(p: &Pattern, variables: &[Variable]) -> bool {
     matches!(p, Pattern::Variable(index) if variables[*index as usize].default.is_some())
 }
+
+/// The number of arguments that cannot be absent.
+pub(crate) fn mandatory(arguments: &[Pattern], variables: &[Variable]) -> usize {
+    arguments
+        .iter()
+        .filter(|argument| !optional(argument, variables))
+        .count()
+}
+
+/// Whether a call pattern can match a subject that is not a call of its
+/// function: an ordered call with defaults collapses onto its one other
+/// argument, and an associative call with fewer than two arguments that
+/// must be present matches a single term.
+pub(crate) fn skippable(arguments: &[Pattern], kind: CallKind, variables: &[Variable]) -> bool {
+    let mandatory = mandatory(arguments, variables);
+    match kind {
+        CallKind::Ordered => mandatory == 1 && arguments.len() > 1,
+        CallKind::Commutative => false,
+        CallKind::AssociativeCommutative => mandatory < 2,
+    }
+}
