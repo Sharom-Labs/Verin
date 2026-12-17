@@ -149,13 +149,20 @@ fn main() {
                         continue;
                     }
                     let function = hook(name);
-                    let argument = encode(
-                        &ball(real.0, real.1, precision),
-                        &ball(imaginary.0, imaginary.1, precision),
-                    );
-                    let arguments = [bits.clone(), argument];
+                    // Two roundings of the same point, alternated, so that no
+                    // call reuses the previous one's result (sin and cos keep
+                    // the latest box's pair).
+                    let both = [precision, precision + 1].map(|rounding| {
+                        let argument = encode(
+                            &ball(real.0, real.1, rounding),
+                            &ball(imaginary.0, imaginary.1, rounding),
+                        );
+                        [bits.clone(), argument]
+                    });
+                    let mut turn = 0;
                     let (instructions, microseconds) = measure(calls, || {
-                        function(ctx, &arguments).unwrap();
+                        turn ^= 1;
+                        function(ctx, &both[turn]).unwrap();
                     });
                     println!(
                         "| {label} | {precision} | {instructions:.0} | {microseconds:.1} | {} |",

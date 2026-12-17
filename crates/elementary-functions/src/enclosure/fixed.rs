@@ -79,11 +79,6 @@ pub(crate) fn from_dyadic(value: &Dyadic, scale: u64) -> Integer {
     }
 }
 
-/// `left · right` at scale `scale` (both at that scale): within one unit.
-pub(crate) fn multiply(left: &Integer, right: &Integer, scale: u64, run: &Run) -> Result<Integer> {
-    Ok(shift_right(&left.multiply(right, run)?, scale))
-}
-
 /// `value / divisor` for a positive divisor, rounded toward negative
 /// infinity: within one unit.
 pub(crate) fn divide(value: &Integer, divisor: u64, run: &Run) -> Result<Integer> {

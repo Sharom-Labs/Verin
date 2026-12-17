@@ -11,9 +11,10 @@ use cedar_execution::Run;
 use super::balls::{GUARD, exact, one, relative_bits, top, widen};
 use super::constants::{CONSTANT_ERROR, pi};
 use super::fixed::{
-    Result, approximate, bits, divide, from_dyadic, multiply, power_of_two, shift_right,
-    taylor_length, times, to_ball, total,
+    Result, approximate, bits, from_dyadic, power_of_two, shift_right, taylor_length, times,
+    to_ball, total,
 };
+use super::limbs::{Magnitude, SignedSum, length_for};
 
 /// `(sin x, cos x)` over the ball `x`.
 pub(crate) fn sine_cosine(x: &Ball, precision: u64, run: &Run) -> Result<(Ball, Ball)> {
@@ -92,20 +93,25 @@ pub(crate) fn point(m: &Dyadic, precision: u64, run: &Run) -> Result<(Integer, I
     // |t'| < 2^-size_t.
     let size_t = scale - bits(&reduced);
     let length = taylor_length(size_t, scale).max(2);
-    let mut term = power_of_two(scale);
-    let mut cosine = term.clone();
-    let mut sine = Integer::ZERO;
+    let limbs = length_for(scale);
+    // Magnitudes |t'|^k / k!; the term of index k has the sign
+    // (-1)^(k div 2) times the sign of t' for odd k.
+    let argument = Magnitude::of(&reduced, limbs)?;
+    let odd_negative = reduced.is_negative();
+    let mut term = Magnitude::of(&power_of_two(scale), limbs)?;
+    let mut sine = SignedSum::new(limbs);
+    let mut cosine = SignedSum::new(limbs);
+    cosine.add(&term, false)?;
+    let mut product = Vec::new();
     for k in 1..length {
         run.check()?;
-        term = divide(&multiply(&term, &reduced, scale, run)?, k, run)?;
-        let positive = (k / 2) % 2 == 0;
+        term.multiply_shift(&argument, scale, &mut product)?;
+        term.divide(k);
+        let negative = ((k / 2) % 2 == 1) != (odd_negative && k % 2 == 1);
         let sum = if k % 2 == 1 { &mut sine } else { &mut cosine };
-        *sum = if positive {
-            sum.add(&term)
-        } else {
-            sum.subtract(&term)
-        };
+        sum.add(&term, negative)?;
     }
+    let (sine, cosine) = (sine.to_integer(), cosine.to_integer());
     let error = total(&[times(2, length / 2 + 1)?, 1, perturbation])?;
     let (sine, cosine) = match n.rem_euclid(4) {
         0 => (sine, cosine),

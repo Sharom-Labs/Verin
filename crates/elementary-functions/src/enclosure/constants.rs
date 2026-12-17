@@ -21,9 +21,10 @@ use super::fixed::{Result, divide, power_of_two, shift_left, shift_right, to_bal
 /// Units of `2^-w` within which a constant at scale `w` is guaranteed.
 pub(crate) const CONSTANT_ERROR: u64 = 3;
 
-/// The smallest scale computed, so that the common precisions share one
-/// computation.
-const SMALLEST_SCALE: u64 = 320;
+/// The smallest scale computed: enough for 64-bit requests. Larger requests
+/// at least double the stored scale, so a run that raises its precision
+/// step by step recomputes each constant only a few times.
+const SMALLEST_SCALE: u64 = 128;
 
 struct Stored {
     scale: u64,
@@ -58,7 +59,13 @@ impl Cache {
                 return Ok(shift_right(&stored.value, stored.scale - scale));
             }
         }
-        let fresh = scale.max(SMALLEST_SCALE).next_multiple_of(64);
+        let doubled = self
+            .stored
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+            .map_or(0, |old| 2 * old.scale);
+        let fresh = scale.max(SMALLEST_SCALE).max(doubled).next_multiple_of(64);
         let value = compute(fresh, run)?;
         let mut stored = self.stored.lock().unwrap_or_else(|e| e.into_inner());
         let result = shift_right(&value, fresh - scale);
@@ -182,25 +189,40 @@ fn compute_logarithm_of_two(scale: u64, run: &Run) -> Result<Integer> {
     truncate(&sum, 3 * terms + 1, extra)
 }
 
-/// `atan(x)` for `x = j/8` by Euler's series
-/// `atan x = Σ_n a_n`, `a_0 = x / (1 + x²)`, `a_n = a_(n-1) · 2n y / (2n+1)`
-/// with `y = x² / (1 + x²) = j² / (64 + j²) <= 1/2`, at `scale`, within two
-/// units. Every operation is by a small integer.
-///
-/// `a_0 = ⌊2^s 8j / (64 + j²)⌋` is within one unit, and each later term is
-/// a floor of an exact multiple of the previous one by `2n y/(2n+1) < 1/2`,
-/// so within `e/2 + 1 < 2` units. The terms are positive and shrink by at
-/// least `y`, so the tail after `n` terms is at most `a_n / (1 - y) <=
-/// 2 y^n`: below one unit once `y^n <= 2^-(s+1)`.
+/// `atan(j/8)` at `scale`, within two units: Euler's series at `j/8` for
+/// `j <= 3`, and `π/4 - atan((8 - j)/(8 + j))` above (the addition formula
+/// at `atan 1 = π/4`), where the smaller argument converges faster.
 fn compute_inverse_tangent_of_eighth(j: u64, scale: u64, run: &Run) -> Result<Integer> {
     let extra = guard(scale);
     let working = scale + extra;
-    let denominator = 64 + j * j;
-    // y <= 2^-per_term with per_term = floor(log2((64 + j²) / j²)) >= 1.
-    let per_term = u64::from(63 - (denominator / (j * j)).leading_zeros());
-    let terms = (working + 1) / per_term + 1;
+    if j <= 3 {
+        let (sum, error) = euler_inverse_tangent(j, 8, working, run)?;
+        return truncate(&sum, error, extra);
+    }
+    let (sum, error) = euler_inverse_tangent(8 - j, 8 + j, working, run)?;
+    // π at scale w - 2 is π/4 at scale w.
+    let quarter_pi = pi(working - 2, run)?;
+    truncate(&quarter_pi.subtract(&sum), error + CONSTANT_ERROR, extra)
+}
+
+/// `atan(p/q)` for `0 < p <= q` by Euler's series
+/// `atan x = Σ_n a_n`, `a_0 = x / (1 + x²)`, `a_n = a_(n-1) · 2n y / (2n+1)`
+/// with `y = x² / (1 + x²) = p² / (p² + q²) <= 1/2`, at `scale`, with its
+/// error in units. Every operation is by a small integer.
+///
+/// `a_0 = ⌊2^s pq / (p² + q²)⌋` is within one unit, and each later term is
+/// a floor of an exact multiple of the previous one by `2n y/(2n+1) < 1/2`,
+/// so within `e/2 + 1 < 2` units. The terms are positive and shrink by at
+/// least `y`, so the tail after `n` terms is at most `a_n / (1 - y) <=
+/// 2 y^n a_0 <= 2 y^n` (`a_0 <= 1/2`): below one unit once `y^n <=
+/// 2^-(s+1)`. So the sum is within `2n + 1` units.
+fn euler_inverse_tangent(p: u64, q: u64, scale: u64, run: &Run) -> Result<(Integer, u64)> {
+    let denominator = p * p + q * q;
+    // y <= 2^-per_term with per_term = floor(log2((p² + q²) / p²)) >= 1.
+    let per_term = u64::from(63 - (denominator / (p * p)).leading_zeros());
+    let terms = (scale + 1) / per_term + 1;
     let mut term = divide(
-        &shift_left(&Integer::from_u64(8 * j), working),
+        &shift_left(&Integer::from_u64(p * q), scale),
         denominator,
         run,
     )?;
@@ -208,8 +230,8 @@ fn compute_inverse_tangent_of_eighth(j: u64, scale: u64, run: &Run) -> Result<In
     for n in 1..=terms {
         run.check()?;
         sum = sum.add(&term);
-        let grown = term.multiply(&Integer::from_u64(2 * n * j * j), run)?;
+        let grown = term.multiply(&Integer::from_u64(2 * n * p * p), run)?;
         term = divide(&grown, (2 * n + 1) * denominator, run)?;
     }
-    truncate(&sum, 2 * terms + 1, extra)
+    Ok((sum, 2 * terms + 1))
 }

@@ -13,9 +13,8 @@ use cedar_execution::Run;
 
 use super::balls::{GUARD, exact, one, relative_bits, top, widen, zero};
 use super::constants::{CONSTANT_ERROR, logarithm_of_two};
-use super::fixed::{
-    Result, bits, divide, from_dyadic, multiply, power_of_two, quotient, times, to_ball, total,
-};
+use super::fixed::{Result, bits, from_dyadic, power_of_two, quotient, times, to_ball, total};
+use super::limbs::{Magnitude, length_for};
 
 /// The ball of `log` over a ball of positive reals; a ball reaching zero or
 /// below cannot be decided.
@@ -54,14 +53,21 @@ fn twice_inverse_hyperbolic_tangent(z: &Integer, scale: u64, run: &Run) -> Resul
     }
     let size = scale - bits(z);
     let terms = (scale + 1).div_ceil(size) / 2;
-    let square = multiply(z, z, scale, run)?;
-    let mut power = z.clone();
-    let mut sum = Integer::ZERO;
+    // Every term z^(2j+1) / (2j+1) has the sign of z: sum magnitudes.
+    let limbs = length_for(scale);
+    let mut power = Magnitude::of(z, limbs)?;
+    let mut square = power.clone();
+    let mut product = Vec::new();
+    square.multiply_shift(&power, scale, &mut product)?;
+    let mut term = Magnitude::zero(limbs);
+    let mut magnitude = Magnitude::zero(limbs);
     for j in 0..terms {
         run.check()?;
-        sum = sum.add(&divide(&power, 2 * j + 1, run)?);
-        power = multiply(&power, &square, scale, run)?;
+        term.divide_from(&power, 2 * j + 1);
+        magnitude.add(&term)?;
+        power.multiply_shift(&square, scale, &mut product)?;
     }
+    let sum = magnitude.to_integer(z.is_negative());
     Ok((sum.add(&sum), total(&[times(8, terms)?, 2])?))
 }
 

@@ -12,9 +12,9 @@ use cedar_execution::Run;
 use super::balls::{GUARD, hull, one, top, widen};
 use super::constants::{CONSTANT_ERROR, logarithm_of_two};
 use super::fixed::{
-    Result, approximate, bits, divide, from_dyadic, multiply, power_of_two, taylor_length, times,
-    to_ball, total,
+    Result, approximate, bits, from_dyadic, power_of_two, taylor_length, times, to_ball, total,
 };
+use super::limbs::{Magnitude, SignedSum, length_for};
 
 /// `exp m` as `(value ± error) · 2^exponent`.
 pub(crate) struct Point {
@@ -135,19 +135,30 @@ pub(crate) fn point(m: &Dyadic, precision: u64, run: &Run) -> Result<Point> {
     // |u| < 2^-size_u with u = T 2^-(w+s).
     let size_u = scale + s - bits(&reduced);
     let terms = taylor_length(size_u, scale + 1) - 1;
-    let mut term = power_of_two(scale);
-    let mut sum = term.clone();
+    let limbs = length_for(scale);
+    // Magnitudes |u|^j / j!, negative for odd j when u is.
+    let argument = Magnitude::of(&reduced, limbs)?;
+    let odd_negative = reduced.is_negative();
+    let mut term = Magnitude::of(&power_of_two(scale), limbs)?;
+    let mut series = SignedSum::new(limbs);
+    series.add(&term, false)?;
+    let mut product = Vec::new();
     for j in 1..=terms {
         run.check()?;
-        term = divide(&multiply(&term, &reduced, scale + s, run)?, j, run)?;
-        sum = sum.add(&term);
+        term.multiply_shift(&argument, scale + s, &mut product)?;
+        term.divide(j);
+        series.add(&term, odd_negative && j % 2 == 1)?;
     }
+    // Positive: within 2N + 1 units of exp(u) > 0.6 · 2^w.
+    let mut sum = Magnitude::of(&series.to_integer(), limbs)?;
     let mut relative = times(2, total(&[times(2, terms)?, 1])?)?;
     for _ in 0..s {
         run.check()?;
-        sum = multiply(&sum, &sum, scale, run)?;
+        term.assign(&sum);
+        sum.multiply_shift(&term, scale, &mut product)?;
         relative = total(&[times(2, relative)?, square_over(relative, scale), 2])?;
     }
+    let sum = sum.to_integer(false);
     let error = total(&[times(2, relative)?, times(4, perturbation)?])?;
     let exponent = k
         .checked_sub_unsigned(scale)

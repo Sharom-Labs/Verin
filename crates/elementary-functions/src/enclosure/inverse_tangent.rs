@@ -13,9 +13,10 @@ use cedar_execution::Run;
 use super::balls::{GUARD, relative_bits, widen};
 use super::constants::{CONSTANT_ERROR, inverse_tangent_of_eighth, pi};
 use super::fixed::{
-    Result, bits, divide, from_dyadic, multiply, power_of_two, quotient, shift_left, shift_right,
-    times, to_ball, total,
+    Result, bits, from_dyadic, power_of_two, quotient, shift_left, shift_right, times, to_ball,
+    total,
 };
+use super::limbs::{Magnitude, SignedSum, length_for};
 
 /// The ball of `atan` over the ball `t`.
 pub(crate) fn inverse_tangent(t: &Ball, precision: u64, run: &Run) -> Result<Ball> {
@@ -101,18 +102,20 @@ fn alternating(v: &Integer, scale: u64, run: &Run) -> Result<(Integer, u64)> {
     }
     let size = scale - bits(v);
     let terms = scale.div_ceil(size) / 2;
-    let square = multiply(v, v, scale, run)?;
-    let mut power = v.clone();
-    let mut sum = Integer::ZERO;
+    // The term of index i has the sign (-1)^i times the sign of v.
+    let limbs = length_for(scale);
+    let mut power = Magnitude::of(v, limbs)?;
+    let mut square = power.clone();
+    let mut product = Vec::new();
+    square.multiply_shift(&power, scale, &mut product)?;
+    let mut term = Magnitude::zero(limbs);
+    let mut sum = SignedSum::new(limbs);
     for i in 0..terms {
         run.check()?;
-        let term = divide(&power, 2 * i + 1, run)?;
-        sum = if i % 2 == 0 {
-            sum.add(&term)
-        } else {
-            sum.subtract(&term)
-        };
-        power = multiply(&power, &square, scale, run)?;
+        term.divide_from(&power, 2 * i + 1);
+        sum.add(&term, (i % 2 == 1) != v.is_negative())?;
+        power.multiply_shift(&square, scale, &mut product)?;
     }
+    let sum = sum.to_integer();
     Ok((sum, total(&[times(4, terms)?, 1])?))
 }

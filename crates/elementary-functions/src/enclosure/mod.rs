@@ -8,6 +8,7 @@ mod constants;
 mod exponential;
 mod fixed;
 mod inverse_tangent;
+mod limbs;
 mod logarithm;
 mod trigonometric;
 
