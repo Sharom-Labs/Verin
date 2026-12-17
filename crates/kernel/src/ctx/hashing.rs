@@ -191,6 +191,18 @@ impl<'w> Ctx<'w> {
         Ok(hasher.finish())
     }
 
+    /// The cache key of an operation call: its name, its arguments'
+    /// structure, and the settings that can change its result (see
+    /// [`Settings::result_key`](crate::Settings::result_key)). Stable across
+    /// workspaces, runs, and machines for the same engine build; a cache
+    /// adds the build's identity. Raises for a handle not valid here.
+    pub fn cache_key(&self, operation: OperationId, arguments: &[Value]) -> Result<u128, Error> {
+        let mut hasher = ContentHasher::new(tag::CACHE_KEY);
+        self.hash_call(&mut hasher, operation, arguments)?;
+        hasher.result_settings(&self.settings);
+        Ok(hasher.finish())
+    }
+
     /// The content key of a pending value: the call and the captured settings
     /// that can change its result (a pending value keeps its settings for
     /// life; limits come from the run that forces it).

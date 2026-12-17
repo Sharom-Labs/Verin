@@ -206,6 +206,12 @@ impl<'w> Ctx<'w> {
         self.settings.recording && self.recorder.is_some()
     }
 
+    /// The recorder steps go to, while recording is on. A result cache
+    /// replays stored steps here, and wraps it to collect a call's steps.
+    pub fn active_recorder(&self) -> Option<&Arc<dyn Recorder>> {
+        self.recorder.as_ref().filter(|_| self.settings.recording)
+    }
+
     /// Records a step if recording is on; costs nothing otherwise.
     pub fn record(&self, step: impl FnOnce() -> Step) {
         if let (true, Some(recorder)) = (self.settings.recording, &self.recorder) {

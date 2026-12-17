@@ -1,4 +1,5 @@
 use super::hashing::internal;
+use crate::registry::OperationEntry;
 use crate::{Ctx, Error, ErrorKind, OperationId, Step, Value};
 
 impl<'w> Ctx<'w> {
@@ -7,13 +8,35 @@ impl<'w> Ctx<'w> {
     ///
     /// The implementation runs with the call's content key as the
     /// invocation, so fresh symbols it makes depend only on the operation and
-    /// its arguments. A step is recorded if recording is on.
+    /// its arguments. A step is recorded if recording is on. Operations
+    /// registered as cacheable go through the workspace's result cache, if
+    /// one is attached.
     pub fn call(&self, operation: OperationId, arguments: &[Value]) -> Result<Value, Error> {
         self.check()?;
         let entry = self
             .registry()
             .operation_entry(operation)
             .ok_or_else(|| internal("unknown operation"))?;
+        // Results inside `.assume` depend on the assumed facts, which no key
+        // covers: those calls are never cached.
+        if entry.cacheable
+            && self.assumed.is_none()
+            && let Some(cache) = self.workspace.result_cache()
+        {
+            return cache.call(self, operation, arguments, &mut |ctx| {
+                ctx.run_operation(entry, operation, arguments)
+            });
+        }
+        self.run_operation(entry, operation, arguments)
+    }
+
+    #[inline]
+    fn run_operation(
+        &self,
+        entry: &OperationEntry,
+        operation: OperationId,
+        arguments: &[Value],
+    ) -> Result<Value, Error> {
         let invocation = self.invocation_key(operation, arguments)?;
         let inner = self.nested(self.settings.clone(), self.recorder.clone(), invocation);
         let output = (entry.implementation)(&inner, arguments)?;

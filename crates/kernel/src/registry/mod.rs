@@ -1,4 +1,5 @@
 mod builder;
+mod fingerprint;
 mod suggest;
 
 use std::collections::HashMap;
@@ -87,6 +88,8 @@ pub(crate) struct OperationEntry {
     pub(crate) name: String,
     pub(crate) implementation: Implementation,
     pub(crate) checkers: Vec<Checker>,
+    /// Calls go through the workspace's result cache, if one is attached.
+    pub(crate) cacheable: bool,
 }
 
 /// The frozen registry, shared by every workspace in the process.
@@ -153,6 +156,12 @@ impl Registry {
 
     pub(crate) fn operation_entry(&self, id: OperationId) -> Option<&OperationEntry> {
         self.operations.get(id.0 as usize)
+    }
+
+    /// Whether calls to the operation may be answered from a result cache.
+    pub fn is_cacheable(&self, id: OperationId) -> bool {
+        self.operation_entry(id)
+            .is_some_and(|entry| entry.cacheable)
     }
 
     /// The independent checkers registered for an operation.
