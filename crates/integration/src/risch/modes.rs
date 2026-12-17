@@ -188,7 +188,15 @@ pub(super) fn affine(b: &Builder<'_, '_>, e: Expr) -> Result<Option<Expr>, Error
         let c = b.function(if hyper { "cosh" } else { "cos" }, arg)?;
         let s = b.function(if hyper { "sinh" } else { "sin" }, arg)?;
         let other = at(b, &v, x)?;
-        answer = if sine {
+        answer = if answer == b.integer(0)? {
+            if sine {
+                b.multiply(&[other, c])?
+            } else {
+                b.multiply(&[b.integer(sign)?, other, s])?
+            }
+        } else if other == b.integer(0)? {
+            b.multiply(&[answer, if sine { s } else { c }])?
+        } else if sine {
             b.add(&[b.multiply(&[answer, s])?, b.multiply(&[other, c])?])?
         } else {
             b.add(&[

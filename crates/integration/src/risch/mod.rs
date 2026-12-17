@@ -2,6 +2,7 @@
 //! integrator; only admit an extension after a structure check. A failed
 //! recognition/reduction is *not* evidence of non-elementarity.
 mod base;
+mod change;
 pub(crate) use base::obstruction;
 mod modes;
 mod tower;
@@ -130,9 +131,13 @@ fn solve(b: &Builder<'_, '_>, e: Expr) -> Result<Option<Expr>, Error> {
         {
             return Ok(Some(v));
         }
-        return tower::integrate(b, e, t, u, exp);
+        if let Some(v) = tower::integrate(b, e, t, u, exp)? {
+            return Ok(Some(v));
+        }
+    } else if let Some(v) = change::dependent(b, e, &heads)? {
+        return Ok(Some(v));
     }
-    Ok(None)
+    change::pullback(b, e)
 }
 pub(crate) fn integrate(i: &Integrator<'_, '_>, e: Expr) -> Result<Option<Expr>, Error> {
     match solve(&i.builder(vec![])?, e) {

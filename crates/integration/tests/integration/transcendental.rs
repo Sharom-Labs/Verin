@@ -115,3 +115,40 @@ fn waves() {
         "exp(10*x)*sin(exp(x))",
     ]);
 }
+#[test]
+#[ignore = "slow: pullbacks"]
+fn nested() {
+    certified(&[
+        "exp(sqrt(2)*x)",
+        "exp(exp(x))*exp(x)",
+        "log(log(x))/(x*log(x))",
+        "x^3*exp(-x^4)*(1+x^4)^2",
+        "exp(cos(x^2))*sin(x^2)*x*(1+cos(x^2))",
+        "exp(2*x)/(1+exp(x))",
+        "x*sin(x^2)",
+        "cos(log(x))/x",
+        "exp(x/(x+1))/(x+1)^2",
+    ]);
+}
+
+#[test]
+#[ignore = "slow: parameter specialization and independent jets"]
+fn singular_frequency() {
+    for (s, at_zero) in [
+        ("exp(a*x)", "x"),
+        ("x*sin(a*x)", "0"),
+        ("x^2*cos(a*x)", "x^3/3"),
+    ] {
+        with_plain_ctx(|ctx| {
+            let f = integrate_with(ctx, parse(ctx, s), "x", "risch")?;
+            let answer = ctx.substitute(
+                f,
+                &[(parse(ctx, "a"), parse(ctx, "0"))],
+                SubstituteOptions::default(),
+            )?;
+            assert_eq!(answer, parse(ctx, at_zero), "{s}: {}", text(ctx, answer));
+            Ok(())
+        });
+        assert_eq!(evidence(&[], s), EvidenceLevel::NumericallyChecked, "{s}");
+    }
+}

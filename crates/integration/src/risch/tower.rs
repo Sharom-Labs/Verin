@@ -158,17 +158,21 @@ pub(super) fn integrate(
         return Ok(None);
     }
     let k = &K::new(ctx, 1);
-    let arg = reading::read(k, &dep, &[x], u)?;
-    let u = k.divide(
-        &arg.numerator.coefficient(k, 0),
-        &arg.denominator.coefficient(k, 0),
-    )?;
+    let u = if u == x {
+        k.parameter(0)?
+    } else {
+        let arg = reading::read(k, &dep, &[x], u)?;
+        k.divide(
+            &arg.numerator.coefficient(k, 0),
+            &arg.denominator.coefficient(k, 0),
+        )?
+    };
     let du = base::derive(k, &u)?;
     // Structure test: a nonconstant rational has a nonzero logarithmic
     // residue somewhere; no rational primitive has one. A nonconstant
-    // polynomial derivative cannot be a rational logarithmic derivative
-    // (even after multiplication by a nonzero integer), by infinity.
-    if k.is_zero(&du) || exp && du.denominator.total_degree() != Some(0) {
+    // rational derivative has a multiple pole or a nonzero polynomial
+    // part, so no nonzero integer multiple is a logarithmic derivative.
+    if k.is_zero(&du) {
         return Ok(None);
     }
     let h = if exp { du } else { k.divide(&du, &u)? };

@@ -1,0 +1,258 @@
+//! Lowering the derivation by an exact change of variable. No inverse
+//! substitution (in particular no log(exp(u)) = u assumption) is used.
+use super::*;
+use cedar_kernel::StandardDomain;
+
+/// Divide out a known differential. Cancellation conditions on the
+/// temporary quotient are not needed: only use it when the remaining
+/// expression is in the new variable, then pull back the primitive.
+fn quotient(b: &Builder<'_, '_>, a: Expr, d: Expr) -> Result<Expr, Error> {
+    let v = b.divide(a, d)?;
+    Ok(match b.ctx.view(v)? {
+        NodeView::Guarded { value, .. } => value,
+        _ => v,
+    })
+}
+
+/// The independent variable in a rational pullback can itself be a
+/// composite expression. No use of its algebraic independence is needed.
+fn rational_in(b: &Builder<'_, '_>, t: Expr, e: Expr) -> Result<Option<Expr>, Error> {
+    let ctx = b.ctx;
+    let mut dep = Dependence::new(t);
+    if !reading::parameters(ctx, &mut dep, e)?.is_some_and(|p| p.is_empty()) {
+        return Ok(None);
+    }
+    let k = K::new(ctx, 0);
+    let f = reading::read(&k, &dep, &[], e)?;
+    let q = &crate::field::RationalField { ctx };
+    let read = |p: &P| {
+        p::map(&k, q, p, |c| {
+            k.as_rational(c)
+                .ok_or_else(|| crate::internal("expected rational coefficients"))
+        })
+    };
+    let a = read(&f.numerator)?;
+    let d = read(&f.denominator)?;
+    if d.is_zero() || d.degree_or_zero() > 16 {
+        return Ok(None);
+    }
+    let real = b.real
+        && ctx
+            .facts(t)?
+            .domain
+            .standard
+            .contains(StandardDomain::REALS);
+    let lower = Builder {
+        ctx,
+        variable: t,
+        parameters: vec![],
+        real,
+    };
+    build::antiderivative(q, &lower, &rational::integrate(q, &a, &d)?)
+}
+
+/// Collapse rationally dependent exponentials before adjoining a
+/// generator. Integer powers are single-valued even for complex x.
+pub(super) fn dependent(
+    b: &Builder<'_, '_>,
+    e: Expr,
+    heads: &[(Expr, Expr, bool)],
+) -> Result<Option<Expr>, Error> {
+    if heads.len() < 2 || heads.len() > 16 {
+        return Ok(None);
+    }
+    let ctx = b.ctx;
+    let mut changes = vec![];
+    let t = b.function("exp", b.variable)?;
+    for &(v, u, exp) in heads {
+        if !exp {
+            return Ok(None);
+        }
+        if u == b.variable {
+            continue;
+        }
+        if let NodeView::Call {
+            function,
+            arguments: &[n, x],
+        } = ctx.view(u)?
+            && function == B::Multiply.id()
+            && x == b.variable
+            && reading::integer_exponent(ctx, n)?.is_some_and(|i| i.abs() <= 32)
+        {
+            changes.push((v, ctx.power(t, n)?));
+        } else {
+            return Ok(None);
+        }
+    }
+    let reduced = cedar_rewriting::substitute_exact(ctx, e, &changes)?;
+    let reduced = match ctx.view(reduced)? {
+        NodeView::Guarded { value, .. } => value,
+        _ => reduced,
+    };
+    tower::integrate(b, reduced, t, b.variable, true)
+}
+
+/// An affine argument with algebraic or symbolic slope. The generic
+/// division is only made in the nonzero branch; at zero the mode
+/// is constant. Never assume independence of parameters.
+fn affine(b: &Builder<'_, '_>, e: Expr, t: Expr, du: Expr) -> Result<Option<Expr>, Error> {
+    let ctx = b.ctx;
+    let mut dep = Dependence::new(b.variable);
+    if dep.mentions(ctx, du)? {
+        return Ok(None);
+    }
+    let mut factors = args(ctx, e, B::Multiply)?;
+    let Some(j) = factors.iter().position(|&f| f == t) else {
+        return Ok(None);
+    };
+    factors.remove(j);
+    let mut n = 0;
+    let mut scale = vec![];
+    for f in factors {
+        if !dep.mentions(ctx, f)? {
+            scale.push(f)
+        } else if f == b.variable {
+            n += 1;
+        } else if let NodeView::Call {
+            function,
+            arguments: &[x, i],
+        } = ctx.view(f)?
+            && x == b.variable
+            && function == B::Power.id()
+            && let Some(j @ 0..=128) = reading::integer_exponent(ctx, i)?
+        {
+            n += j;
+        } else {
+            return Ok(None);
+        }
+    }
+    let NodeView::Call {
+        function,
+        arguments: &[u],
+    } = ctx.view(t)?
+    else {
+        return Ok(None);
+    };
+    let wave = trig::head(ctx, function);
+    if wave.is_none() && function != B::Exp.id() {
+        return Ok(None);
+    }
+    let mut terms = vec![];
+    let mut c = b.multiply(&scale)?;
+    for j in (0..=n).rev() {
+        let k = n - j + 1;
+        let mut v = t;
+        if let Some((sine, hyper)) = wave {
+            if (k % 2 == 1) == sine && !hyper {
+                c = b.multiply(&[c, b.integer(-1)?])?;
+            }
+            if k % 2 == 1 {
+                v = b.function(
+                    match (sine, hyper) {
+                        (true, true) => "cosh",
+                        (true, false) => "cos",
+                        (false, true) => "sinh",
+                        (false, false) => "sin",
+                    },
+                    u,
+                )?;
+            }
+        }
+        c = b.divide(c, du)?;
+        let p = if j == 0 {
+            b.integer(1)?
+        } else {
+            ctx.power(b.variable, b.integer(j)?)?
+        };
+        terms.push(b.multiply(&[c, v, p])?);
+        if j > 0 {
+            c = b.multiply(&[c, b.integer(-j)?])?;
+        }
+    }
+    let answer = b.add(&terms)?;
+    let zero = b.integer(0)?;
+    if matches!(ctx.view(du)?, NodeView::Integer(_) | NodeView::Rational(_)) {
+        return Ok(Some(answer));
+    }
+    let special = b.divide(b.multiply(&[e, b.variable])?, b.integer(n + 1)?)?;
+    let nz = ctx.construct_builtin(B::NotEqual, &[du, zero])?;
+    let otherwise = ctx.construct_builtin(B::True, &[])?;
+    ctx.construct_builtin(B::Piecewise, &[answer, nz, special, otherwise])
+        .map(Some)
+}
+
+pub(super) fn pullback(b: &Builder<'_, '_>, e: Expr) -> Result<Option<Expr>, Error> {
+    let ctx = b.ctx;
+    let mut dep = Dependence::new(b.variable);
+    let mut stack = vec![e];
+    let mut seen = std::collections::HashSet::new();
+    while let Some(t) = stack.pop() {
+        if !seen.insert(t) || !dep.mentions(ctx, t)? {
+            continue;
+        }
+        let NodeView::Call {
+            function,
+            arguments,
+        } = ctx.view(t)?
+        else {
+            continue;
+        };
+        if function == B::Add.id() || function == B::Multiply.id() || function == B::Power.id() {
+            stack.extend_from_slice(arguments);
+            continue;
+        }
+        if function != B::Exp.id() && function != B::Log.id() && trig::head(ctx, function).is_none()
+        {
+            continue;
+        }
+        let u = arguments[0];
+        stack.push(u);
+        let Some(du) = derivative(b, u)? else {
+            continue;
+        };
+        if du == b.integer(0)? {
+            continue;
+        }
+        if let Some(v) = affine(b, e, t, du)? {
+            return Ok(Some(v));
+        }
+        if u != b.variable {
+            let reduced = quotient(b, e, du)?;
+            // Use only a polynomial over Q in the new variable and
+            // the selected mode. A residual x is not a constant here.
+            let lower = Builder {
+                ctx,
+                variable: u,
+                parameters: vec![],
+                real: b.real
+                    && ctx
+                        .facts(u)?
+                        .domain
+                        .standard
+                        .contains(StandardDomain::REALS),
+            };
+            if (function == B::Log.id() || function == B::Exp.id())
+                && let Some(v) = tower::integrate(&lower, reduced, t, u, function == B::Exp.id())?
+            {
+                return Ok(Some(v));
+            }
+            let mut factors = args(ctx, reduced, B::Multiply)?;
+            if let Some(j) = factors.iter().position(|&v| v == t) {
+                factors.remove(j);
+                if reading::parameters(ctx, &mut Dependence::new(u), b.multiply(&factors)?)?
+                    .is_some_and(|v| v.is_empty())
+                    && let Some(v) = modes::affine(&lower, reduced)?
+                {
+                    return Ok(Some(v));
+                }
+            }
+        }
+        if let Some(dt) = derivative(b, t)?
+            && dt != b.integer(0)?
+            && let Some(v) = rational_in(b, t, quotient(b, e, dt)?)?
+        {
+            return Ok(Some(v));
+        }
+    }
+    Ok(None)
+}

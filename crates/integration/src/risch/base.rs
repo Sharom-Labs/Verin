@@ -69,14 +69,76 @@ fn reduce(
     }
     Ok((b, rhs))
 }
+
+/// For a rational exponent u, every pole of h=u' is multiple. Thus d
+/// still clears all poles of y. At infinity h has a polynomial part or
+/// decays at least quadratically: if deg b > deg d then deg b ≤ deg a+1.
+/// Echelonize the images of 1,…,x^limit under vD+m, retaining their
+/// preimages; this also covers resonance at deg b = deg d.
+fn image_reduction(
+    q: &RationalField<'_, '_>,
+    v: &Polynomial<Rational>,
+    m: &Polynomial<Rational>,
+    rhs: &Polynomial<Rational>,
+    limit: usize,
+) -> Result<Pair<Rational>, Error> {
+    let mut pivots = std::collections::BTreeMap::<usize, Pair<Rational>>::new();
+    for j in 0..=limit + 1 {
+        q.check()?;
+        let target = j > limit;
+        let mut b = if target {
+            Polynomial::zero()
+        } else {
+            Polynomial::monomial(q, q.one(), j)
+        };
+        let mut r = if target {
+            p::negate(q, rhs)?
+        } else {
+            p::add(
+                q,
+                &p::multiply(q, m, &b)?,
+                &p::multiply(q, v, &p::derivative(q, &b)?)?,
+            )?
+        };
+        while let Some(n) = r.degree() {
+            let Some((pre, image)) = pivots.get(&n) else {
+                break;
+            };
+            let c = q.divide(&r.leading_coefficient(q), &image.leading_coefficient(q))?;
+            r = p::subtract(q, &r, &p::scale(q, image, &c)?)?;
+            b = p::subtract(q, &b, &p::scale(q, pre, &c)?)?;
+        }
+        if target {
+            return Ok((b, r));
+        }
+        if let Some(n) = r.degree() {
+            pivots.insert(n, (b, r));
+        }
+    }
+    unreachable!()
+}
 pub(super) fn exponential(k: &K<'_, '_>, h: &F, f: &F) -> Result<Option<F>, Error> {
     let q = &RationalField { ctx: k.ctx };
     let (a, d) = parts(q, f)?;
     let (h, den) = parts(q, h)?;
-    if den.degree() != Some(0) || h.is_zero() {
+    if h.is_zero() {
         return Ok(None);
     }
-    let (b, r) = reduce(q, &h, &a, &d)?;
+    let (b, r) = if den.degree() == Some(0) {
+        reduce(q, &h, &a, &d)?
+    } else {
+        let limit = d.degree_or_zero().max(a.degree_or_zero() + 1);
+        if limit > 128 {
+            return Ok(None);
+        }
+        let v = p::multiply(q, &den, &d)?;
+        let m = p::subtract(
+            q,
+            &p::multiply(q, &h, &d)?,
+            &p::multiply(q, &den, &p::derivative(q, &d)?)?,
+        )?;
+        image_reduction(q, &v, &m, &p::multiply(q, &a, &v)?, limit)?
+    };
     if !r.is_zero() {
         return Ok(None);
     }
