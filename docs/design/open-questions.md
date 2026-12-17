@@ -335,10 +335,7 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   alternative), the option name `order` (SymPy's positional count; Mathematica `{x, n}`),
   claim kinds and certificate kinds `derivative` and `jacobian`, checker
   `taylor_at_points`, Rust `CalculusOperations`, `DerivativeOptions`, `JacobianOptions`.
-  Questions: (1) the claim says nothing where the derivative does not exist (branch cuts of
-  `log` and non-integer powers, `sqrt` at 0) and the formula there is the one-sided value
-  every CAS gives — or should results carry guards such as `x ∉ (-∞, 0]` for a complex
-  variable (honest but noisy)? (2) A dropped term whose power has an exponent of unknown
+  Questions: (1) decided 2026-12-17: guards (see the branch-cut entries below). (2) A dropped term whose power has an exponent of unknown
   sign adds no guard (the exact condition `b ≠ 0 ∨ Re(w) > 0 ∨ w = 0` is unwieldy) — accept,
   or guard `b ≠ 0` (too strict)? (3) `derivative` of a matrix differentiates entries — keep?
   (4) Derivatives with respect to symbols with `Integers` domains are formal (allowed) —
@@ -551,6 +548,19 @@ approval.
   `c-api.md` still need review.
 - **Branch cuts (decided 2026-12-17):** guards on formulas valid only off a cut, for
   `derivative` and `integrate` (see integration.md). Supersedes derivative open question 2.
+- **Branch-cut guards in `derivative` (as built 2026-12-17, proposed; see
+  [derivatives](derivatives.md#branch-cuts-as-built-2026-12-17)):** the guard is
+  `¬(w ∈ NonpositiveReals)` (Mathlib's `w ∈ slitPlane`) with `w` = `u` (`log`, powers,
+  `phase`), `1 - u²` (`arcsin`, `arccos`, `artanh`), `1 + u²` (`arctan`, `arsinh`), `u - 1`
+  (`arcosh`); `x > 0 ∨ y ≠ 0` for `arctan2(y, x)`. No new names. Questions: (1) print
+  `¬(w ∈ S)` as `w ∉ S` (one-line and LaTeX, parsed back), and/or `NonpositiveReals` as
+  `(-∞, 0]`? Built: printed as is. (2) Along a real variable a real argument needs no cut
+  guard (the path stays on the reals); `x^(3/2)` then keeps `x ≠ 0`, as the Lean theorem
+  requires though the derivative exists at 0 — accept? (3) An exponent not an integer by its
+  facts gets the guard even where its value is an integer (`x^y` at `y = 2`) — accept, or
+  guard `y ∈ Integers ∨ ¬(x ∈ NonpositiveReals)`? (4) Lean (lane D): slit-plane and
+  real-path forms of each derivative theorem, and an integer-power theorem without a branch
+  hypothesis, so certificates can cite theorems whose hypotheses are exactly the guards.
 - **Gröbner bases (proposed, 2026-12-17; see [Gröbner bases](groebner-bases.md)):** names to
   approve: `groebner_basis(polynomials, variables, order=, modulus=)` (SymPy's `groebner`;
   Mathematica's `GroebnerBasis`; the full name says what it returns), the method

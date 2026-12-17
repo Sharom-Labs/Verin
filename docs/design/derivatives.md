@@ -68,29 +68,87 @@ required derivatives (complex derivatives, or along the reals for a real
 variable). At each order the selected branches must be continuous along
 the actual path. In particular `b^w` with varying exponent uses the
 principal `log b` even though that logarithm is not an input node. A
-nonzero base alone does not ensure this continuity. The symbolic guards
-track definedness, not these local analytic conditions.
+nonzero base alone does not ensure this continuity, and neither does
+differentiability of the final expression.
 
 For example, take real `t` and `b(t) = exp(i(t² − π))`. Then `b(0) = −1`
 and `b′(0) = 0`. For small nonzero `t`, `log b(t) = i(t² − π)`, so
 `b(t)^t` has derivative `−iπ` at zero. The symbolic formula uses
-`log(−1) = +iπ` instead. Even differentiability of the final expression
-does not justify that substitution. See
+`log(−1) = +iπ` instead. See
 [`derivativePowerAcrossCut`](../../lean/Cedar/MustFail/Derivatives.lean)
-and the [local hypotheses](../../lean/Cedar/Rules/Derivatives.lean).
-Certificate citations describe the rules used, not a proof that the
-hypotheses hold for a particular expression.
+and the [local hypotheses](../../lean/Cedar/Rules/Derivatives.lean)
+(`branch : ContinuousAt (fun t => log (u t)) x` and its analogues).
 
-Where the derivative does not exist (on the
-branch cut of `log` or a non-integer power, at a zero of a root's argument)
-nothing is claimed; the formula's value there is the one-sided derivative
-every CAS gives (`log(x)′ = 1/x` on the negative reals). The same holds on
-every cut of the named functions: the formula's value is the one-sided
-derivative from the side the principal value is continuous with (`arcsin`
-on real `|u| > 1`, `arcosh` on `u < 1`, `arsinh` and `arctan` on the
-imaginary axis beyond `±i`, `arctan2` on `x < 0, y = 0`), since each rule
-uses the principal roots of the function's defining formula. This is stated
-in the declaration and is an open question below.
+### Branch cuts (as built 2026-12-17)
+
+So every rule whose formula holds only off a cut carries that condition as
+a guard (approved 2026-12-17; see [integration](integration.md)). Each cut
+is where one expression `w` of the argument lies on `(-∞, 0]`, and the
+guard is `¬(w ∈ NonpositiveReals)`, which is Mathlib's `w ∈ slitPlane`
+(`mem_slitPlane_iff_not_le_zero`) and, holding at the point, keeps `w` in
+the open slit plane nearby, so the branch is continuous along any path
+(`ContinuousAt.clog`):
+
+| Rule | Guard | Lean theorem cited | Its branch hypothesis |
+|---|---|---|---|
+| `log(u)` | `¬(u ∈ NonpositiveReals)` | `derivativeLog` | `ContinuousAt (log ∘ u)` |
+| `u^c`, `c` not an integer by its facts (`sqrt`) | `¬(u ∈ NonpositiveReals)`; `u ≠ 0` on a real path | `derivativeConstantExponent` | `ContinuousAt (log ∘ u)`, `u ≠ 0` |
+| `u^v`, both varying | `¬(u ∈ NonpositiveReals)` | `derivativePower` (lane D: `derivativePowerSlitPlane`, guard `u ∈ slitPlane`) | `ContinuousAt (log ∘ u)` |
+| `c^v`, constant base | none | `derivativeConstantBase` | none (`c ≠ 0`, stated by `log(c)`) |
+| `u^n`, `n` an integer by its facts | none | `derivativeNaturalPower` (`n ≥ 0`); `derivativeConstantExponent` otherwise | none for `n ≥ 0`; see below |
+| `arcsin(u)`, `arccos(u)` | `¬(1 - u² ∈ NonpositiveReals)` | `derivativeArcsin`, `derivativeArccos` | `ContinuousAt (arcsin ∘ u)` |
+| `artanh(u)` | `¬(1 - u² ∈ NonpositiveReals)` | `derivativeArtanh` | `ContinuousAt (artanh ∘ u)` |
+| `arctan(u)`, `arsinh(u)` | `¬(1 + u² ∈ NonpositiveReals)` | `derivativeArctan`, `derivativeArsinh` | `ContinuousAt (f ∘ u)` |
+| `arcosh(u)` | `¬(u - 1 ∈ NonpositiveReals)` | `derivativeArcosh` | `ContinuousAt (arcosh ∘ u)` |
+| `phase(u)` (real variable) | `¬(u ∈ NonpositiveReals)` | `derivativePhase` | `ContinuousAt (arg ∘ u)` |
+| `arctan2(y, x)` | `x > 0 ∨ y ≠ 0` (`mem_slitPlane_iff` for `x + iy`) | `derivativeArctan2` | `ContinuousAt (arg ∘ (x, y))` |
+| `exp`, `sin`, `cos`, `tan`, `sinh`, `cosh`, `tanh`, `abs`, `sign`, `conjugate`, `real_part`, `imaginary_part` | none | | none |
+
+Each `w` is exactly the cut: `1 - u² ∈ (-∞, 0]` iff `u` is real with
+`|u| ≥ 1`, `1 + u² ∈ (-∞, 0]` iff `u = iy` with `|y| ≥ 1`, `u - 1 ∈ (-∞,
+0]` iff `u ≤ 1`, and it is also the cut of the formula's own root, so the
+guard implies the formula's nonzero conditions. The guard is dropped:
+
+- when the facts prove `w` positive (`x > 0` for `log(x)`, `x²+1` for
+  `arctan(x)` with real `x`), or, for `arctan2`, `x` positive or `y`
+  nonzero;
+- along a real variable when the argument is real by its facts: the path
+  stays on the real line, where each function is continuous wherever its
+  formula is defined (the principal value on a cut is the limit from one
+  side, and the path cannot leave the cut there without passing a zero of
+  a root). `log(x)′ = 1/x` along the reals needs no guard; `x^(3/2)` keeps
+  `x ≠ 0`, as `derivativeConstantExponent` requires (the result does not
+  state it);
+- for `arctan2(y, x)` when `y` does not depend on the variable (the path
+  never crosses `y = 0`; on the cut itself the angle is constant), and when
+  the rate `x·y′ - y·x′` is zero (`arctan2(x, x)`: the path stays on one
+  ray).
+
+`(x**x).derivative(x)` is `(log(x) + 1)·x^x  (¬(x ∈ NonpositiveReals))` for a
+complex `x` and `(log(x) + 1)·x^x` for a real or positive one; lane D's
+`b(t)^t` gives a guard `¬(exp((t² - π)·ⅈ) ∈ NonpositiveReals)`, which is
+`¬(-1 ∈ NonpositiveReals)`, false, at `t = 0`.
+
+Over-strict by design (honest, not wrong): an exponent not an integer by
+its facts gets the guard even where its value is an integer (`x^y` at
+`y = 2`); `phase(t·z)` keeps the guard though its derivative is `0`. Guards
+read the argument's syntax and facts only; there is no deduction at
+construction.
+
+**Lean.** The rules' theorems take `ContinuousAt (f ∘ u) x`; the guard
+implies it through Mathlib's slit-plane continuity, and a real path implies
+it through continuity of the function on the reals. Neither bridge is a
+theorem yet, so certificates still cite the theorems above by name. Lane D
+has proved `derivativePowerSlitPlane` (guard `u x ∈ slitPlane`); the same
+form is needed for `log`, constant exponents, the inverse functions,
+`phase`, and `arctan2` (`derivative…SlitPlane`), and a real-path form for
+each (`u` real near `x`, `u x ≠ 0` or the function's nonzero conditions).
+Negative integer exponents cite `derivativeConstantExponent`, whose branch
+hypothesis fails on the negative reals for a complex path: they need a
+`zpow` theorem without one (`derivativeIntegerPower`).
+
+Where the derivative does not exist and no guard says so (a zero of a
+root's argument, `abs` and `sign` at `0`), nothing is claimed.
 
 Definedness is kept as construction keeps it (`x/x` is `1  (x ≠ 0)`):
 
@@ -145,8 +203,22 @@ functions and `arctan2` are integrated from their derivatives,
 jet, and only `f_0` from the function's enclosure, so a claimed derivative
 of `arcsin(x²)` is checked without evaluating `arcsin`; `g` is undefined
 exactly where the function is undefined or not differentiable off its cuts,
-so those points are skipped, and on a cut the principal roots give the
-one-sided derivative the claim states. `arctan2` is undefined for non-real
+so those points are skipped.
+
+**Cuts.** A recurrence gives the one-sided derivative on a cut, but whether
+the derivative exists there depends on the whole path, which a truncated
+jet cannot see (`log(-2 + i·t⁵)` jumps at `t = 0` although its first
+coefficients are real). So where `log`, a power with an exponent not an
+integer by its facts (or a varying one), an inverse function, or `phase`
+meets its cut value `w ∈ (-∞, 0]` at the point (exactly, or by a box; an
+undecided box asks for more precision), its jet is undefined beyond the
+value and the point is skipped; for `arctan2`, where `y = 0` and `x ≤ 0`.
+The cut does not matter when the argument does not depend on the variable
+(read structurally), or along a real variable for an argument real by its
+facts: the same conditions under which `derivative` adds no guard, read
+from the input, not from the rules. Points on the real line are checked
+there, so a wrong value on a real cut (`sign(x)/x` for `log(x)` along a real
+`x`) and a cut guard on a real path (too strict) are refuted. `arctan2` is undefined for non-real
 arguments. `sinh`, `cosh`, and `tanh` come from `exp(u)` and `exp(-u)`, so
 they need no enclosure of their own and confirm the claims' `cosh(x)`
 (evaluated through its enclosure) independently. A point where the input's
