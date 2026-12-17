@@ -4,7 +4,7 @@ mod suggest;
 use std::collections::HashMap;
 
 use crate::{
-    CertificateKindDescriptor, CertificateKindId, ConstructionStep, Ctx, Decorations,
+    CertificateKindDescriptor, CertificateKindId, ConstructionRecord, Ctx, Decorations,
     DomainFactsHook, Error, EvidenceLevel, Expr, FactSlotDescriptor, FactSlotId,
     FunctionDescriptor, FunctionId, Step, Value,
 };
@@ -47,11 +47,17 @@ pub enum PropertyValue {
 pub trait Recorder: Send + Sync {
     fn record(&self, step: Step);
 
-    /// Receives a construction whose rule cited theorems. The default
-    /// ignores it, for recorders that keep operation steps only.
-    fn record_construction(&self, step: ConstructionStep) {
+    /// Receives a construction whose rule cited theorems, borrowed (see
+    /// [`ConstructionRecord::to_step`]). The default ignores it, for
+    /// recorders that keep operation steps only.
+    fn record_construction(&self, step: &ConstructionRecord<'_>) {
         let _ = step;
     }
+
+    /// Called on a thread when a [`Ctx::with_recorder`](crate::Ctx::with_recorder)
+    /// scope with this recorder ends there, so a recorder that buffers
+    /// steps per thread can hand them over. The default does nothing.
+    fn flush(&self) {}
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

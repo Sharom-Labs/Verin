@@ -1,8 +1,9 @@
 use crate::construction::{Citations, Cited};
 use crate::handles::Handles;
 use crate::node::Node;
+use crate::store::{QUIET, SETTLED, UNSETTLED};
 use crate::{
-    BuiltinFunction, Commutativity, Construction, ConstructionStep, Ctx, Error, ErrorKind, Expr,
+    BuiltinFunction, Commutativity, Construction, ConstructionRecord, Ctx, Error, ErrorKind, Expr,
     FactBits, Facts, FunctionDescriptor, FunctionId, FunctionProperties, Identity, NodeKind,
     NodeView, RuleOutcome,
 };
@@ -67,11 +68,14 @@ impl<'w> Ctx<'w> {
             prefix,
             lookup: None,
         };
-        if self.assumed.is_none() && !self.settings.recording {
+        if self.assumed.is_none() {
+            // While recording, only calls known to cite nothing are skipped:
+            // a skipped construction records no step.
+            let level = if self.recording() { QUIET } else { SETTLED };
             let hash = self.call_hash_from(prefix, arguments)?;
             let found = self.store().find_call(function, arguments, hash);
             if let Some(index) = found
-                && self.store().is_settled(index)
+                && self.store().is_settled(index, level)
             {
                 return Ok(Lookup::Settled(self.workspace.handle(index)));
             }
@@ -114,10 +118,10 @@ impl<'w> Ctx<'w> {
             &mut guards,
             &mut run,
         )?;
-        // Recording only (never while reusing settled calls): the theorems
-        // rules cite and the conditions they require.
+        // Recording only: the theorems rules cite and the conditions they
+        // require.
         let cited_cell: Cited;
-        let cited = if !reuse && self.recording() {
+        let cited = if self.recording() {
             cited_cell = Cited::default();
             Some(&cited_cell)
         } else {
@@ -137,7 +141,8 @@ impl<'w> Ctx<'w> {
                 }
             }
             let Some(rule) = descriptor.construct else {
-                let e = self.intern_call(function, descriptor, arguments, &input, reuse)?;
+                let settle = if reuse { QUIET } else { UNSETTLED };
+                let e = self.intern_call(function, descriptor, arguments, &input, settle)?;
                 break (e, Some(NodeKind::Call(function)));
             };
             let mut construction = Construction {
@@ -147,12 +152,24 @@ impl<'w> Ctx<'w> {
                 guards: Handles::with_capacity(0),
                 cited,
             };
+            let before = cited.map_or(0, |cited| cited.borrow().theorems.as_slice().len());
             let outcome = rule(&mut construction)?;
-            if let Some(cited) = cited {
-                let required = construction.guards.as_slice();
-                cited.borrow_mut().required.extend_from_slice(required);
+            // Settled when the rule kept the call and required nothing;
+            // quiet when it is also known to have cited nothing (only a
+            // recording construction knows).
+            let mut settle = UNSETTLED;
+            if reuse && construction.guards.is_empty() {
+                settle = SETTLED;
             }
-            let settle = reuse && construction.guards.is_empty();
+            if let Some(cited) = cited {
+                let mut cited = cited.borrow_mut();
+                cited
+                    .required
+                    .extend_from_slice(construction.guards.as_slice());
+                if settle == SETTLED && cited.theorems.as_slice().len() == before {
+                    settle = QUIET;
+                }
+            }
             guards.extend_from_slice(construction.guards.as_slice());
             match outcome {
                 RuleOutcome::Keep => {
@@ -202,23 +219,24 @@ impl<'w> Ctx<'w> {
         output: Expr,
         cited: Citations,
     ) -> Result<(), Error> {
-        if cited.theorems.is_empty() {
+        if cited.theorems.as_slice().is_empty() {
             return Ok(());
         }
-        let mut arguments = Vec::with_capacity(given.len());
+        let mut arguments = Handles::with_capacity(given.len());
         for &argument in given {
             arguments.push(match self.view(argument)? {
                 NodeView::Guarded { value, .. } => value,
                 _ => argument,
             });
         }
-        self.record_construction(|| ConstructionStep {
+        let assumed = self.assumed_given();
+        self.record_construction(&ConstructionRecord {
             function,
-            arguments,
+            arguments: arguments.as_slice(),
             output,
-            conditions: cited.required,
-            assumed: self.assumed_given(),
-            theorems: cited.theorems,
+            conditions: cited.required.as_slice(),
+            assumed: &assumed,
+            theorems: cited.theorems.as_slice(),
         });
         Ok(())
     }
@@ -378,7 +396,7 @@ impl<'w> Ctx<'w> {
         descriptor: &'w FunctionDescriptor,
         arguments: Handles,
         input: &Input<'_>,
-        settle: bool,
+        settle: u8,
     ) -> Result<Expr, Error> {
         // Look the call up before building its node: an existing call costs
         // no allocation. The lookup of the input is reused when the
@@ -392,8 +410,8 @@ impl<'w> Ctx<'w> {
             }
         };
         if let Some(index) = found {
-            if settle {
-                store.settle(index);
+            if settle != UNSETTLED {
+                store.settle(index, settle);
             }
             return Ok(self.workspace.handle(index));
         }
@@ -415,8 +433,8 @@ impl<'w> Ctx<'w> {
             }
             Ok(facts)
         })?;
-        if settle {
-            store.settle(e.index());
+        if settle != UNSETTLED {
+            store.settle(e.index(), settle);
         }
         Ok(e)
     }

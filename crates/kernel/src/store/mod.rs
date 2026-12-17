@@ -6,7 +6,7 @@ mod arena;
 mod intern;
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU8, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
 use cedar_execution::EngineMemory;
@@ -26,8 +26,10 @@ pub(crate) struct NodeRecord {
     hash: [u64; 2],
     /// Set on a call once constructing its function with exactly its
     /// arguments is known to give this node back unchanged (see
-    /// `Ctx::construct`), so later constructions can return it at once.
-    pub(crate) settled: AtomicBool,
+    /// `Ctx::construct`), so later constructions can return it at once:
+    /// [`SETTLED`], or [`QUIET`] once that construction is also known to
+    /// cite no theorem (so recording can skip it too).
+    settled: AtomicU8,
 }
 
 impl NodeRecord {
@@ -36,7 +38,7 @@ impl NodeRecord {
             node,
             facts,
             hash: [hash as u64, (hash >> 64) as u64],
-            settled: AtomicBool::new(false),
+            settled: AtomicU8::new(UNSETTLED),
         }
     }
 
@@ -46,6 +48,11 @@ impl NodeRecord {
         u128::from(self.hash[0]) | (u128::from(self.hash[1]) << 64)
     }
 }
+
+/// Settled levels of a stored call; each implies the ones before.
+pub(crate) const UNSETTLED: u8 = 0;
+pub(crate) const SETTLED: u8 = 1;
+pub(crate) const QUIET: u8 = 2;
 
 /// What identifies a symbol in a workspace.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -210,20 +217,22 @@ impl Store {
         })
     }
 
-    /// Whether the stored call at `index` is settled.
+    /// Whether the stored call at `index` is settled at `level` or above.
     #[inline]
-    pub(crate) fn is_settled(&self, index: u32) -> bool {
+    pub(crate) fn is_settled(&self, index: u32, level: u8) -> bool {
         self.nodes
             .get(index)
-            .is_some_and(|record| record.settled.load(Ordering::Relaxed))
+            .is_some_and(|record| record.settled.load(Ordering::Relaxed) >= level)
     }
 
-    /// Marks a stored call as settled.
-    pub(crate) fn settle(&self, index: u32) {
+    /// Raises a stored call's settled level to at least `level`. (Racing
+    /// threads can only store levels that hold, so the order of their
+    /// stores does not matter.)
+    pub(crate) fn settle(&self, index: u32, level: u8) {
         if let Some(record) = self.nodes.get(index)
-            && !record.settled.load(Ordering::Relaxed)
+            && record.settled.load(Ordering::Relaxed) < level
         {
-            record.settled.store(true, Ordering::Relaxed);
+            record.settled.fetch_max(level, Ordering::Relaxed);
         }
     }
 

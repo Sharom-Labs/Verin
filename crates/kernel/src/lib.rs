@@ -55,8 +55,8 @@ pub use ctx::Ctx;
 pub use decorations::{Decorations, Mark};
 pub use error::{Error, ErrorKind};
 pub use evidence::{
-    Certificate, CertificateKindDescriptor, CertificateKindId, ConstructionStep, EvidenceLevel,
-    RuleTheorem, Step,
+    Certificate, CertificateKindDescriptor, CertificateKindId, ConstructionRecord,
+    ConstructionStep, EvidenceLevel, RuleTheorem, Step,
 };
 pub use facts::{
     DomainFact, DomainFactsHook, FactBits, FactSlotDescriptor, FactSlotHook, FactSlotId, FactValue,

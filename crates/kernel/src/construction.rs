@@ -1,5 +1,5 @@
 use crate::handles::Handles;
-use crate::{Ctx, Expr, FunctionId, RuleTheorem};
+use crate::{Ctx, Expr, FunctionId};
 
 /// What a construction rule sees: the context, the function, and the
 /// arguments in generic canonical form with guards stripped.
@@ -17,11 +17,60 @@ pub struct Construction<'c, 'w> {
 /// Behind a cell so a rule can cite while it borrows its arguments.
 pub(crate) type Cited = std::cell::RefCell<Citations>;
 
-#[derive(Default)]
+/// Kept on the stack: a recorded construction allocates nothing in the
+/// kernel unless its rules cite more than four theorems.
 pub(crate) struct Citations {
-    pub(crate) theorems: Vec<RuleTheorem>,
+    pub(crate) theorems: Theorems,
     /// Conditions the rules required, in order.
-    pub(crate) required: Vec<Expr>,
+    pub(crate) required: Handles,
+}
+
+impl Default for Citations {
+    fn default() -> Citations {
+        Citations {
+            theorems: Theorems::Inline {
+                len: 0,
+                names: [""; INLINE_THEOREMS],
+            },
+            required: Handles::with_capacity(0),
+        }
+    }
+}
+
+const INLINE_THEOREMS: usize = 4;
+
+/// Theorem names a construction cited, in order: a few inline, more on
+/// the heap.
+pub(crate) enum Theorems {
+    Inline {
+        len: usize,
+        names: [&'static str; INLINE_THEOREMS],
+    },
+    Heap(Vec<&'static str>),
+}
+
+impl Theorems {
+    fn push(&mut self, name: &'static str) {
+        match self {
+            Theorems::Inline { len, names } if *len < INLINE_THEOREMS => {
+                names[*len] = name;
+                *len += 1;
+            }
+            Theorems::Inline { names, .. } => {
+                let mut heap = names.to_vec();
+                heap.push(name);
+                *self = Theorems::Heap(heap);
+            }
+            Theorems::Heap(heap) => heap.push(name),
+        }
+    }
+
+    pub(crate) fn as_slice(&self) -> &[&'static str] {
+        match self {
+            Theorems::Inline { len, names } => &names[..*len],
+            Theorems::Heap(heap) => heap,
+        }
+    }
 }
 
 impl<'c, 'w> Construction<'c, 'w> {
@@ -76,6 +125,5 @@ pub enum RuleOutcome {
 #[cold]
 #[inline(never)]
 fn push_citation(cited: &Cited, theorem: &'static str) {
-    let theorem = RuleTheorem(std::borrow::Cow::Borrowed(theorem));
     cited.borrow_mut().theorems.push(theorem);
 }

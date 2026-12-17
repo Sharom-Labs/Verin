@@ -15,7 +15,7 @@ use cedar_execution::{Interrupt, Run};
 
 use crate::store::{NodeRecord, Store};
 use crate::{
-    BuiltinFunction, ConstructionStep, Error, Expr, FactSlotId, FunctionId, NodeKind, NodeView,
+    BuiltinFunction, ConstructionRecord, Error, Expr, FactSlotId, FunctionId, NodeKind, NodeView,
     OperationId, PropertyKey, PropertyValue, Recorder, Registry, Settings, Step, Workspace,
 };
 
@@ -102,7 +102,20 @@ impl<'w> Ctx<'w> {
         recorder: Arc<dyn Recorder>,
         body: impl FnOnce(&Ctx<'w>) -> R,
     ) -> R {
-        body(&self.nested(self.settings.clone(), Some(recorder), self.invocation))
+        // Hands the recorder this thread's buffered steps when the scope
+        // ends, even by a panic.
+        struct Flush<'r>(&'r dyn Recorder);
+        impl Drop for Flush<'_> {
+            fn drop(&mut self) {
+                self.0.flush();
+            }
+        }
+        let _flush = Flush(&*recorder);
+        body(&self.nested(
+            self.settings.clone(),
+            Some(recorder.clone()),
+            self.invocation,
+        ))
     }
 
     #[inline]
@@ -222,9 +235,9 @@ impl<'w> Ctx<'w> {
 
     /// Records a construction step if recording is on; costs nothing
     /// otherwise. Called by construction for rules that cite theorems.
-    pub(crate) fn record_construction(&self, step: impl FnOnce() -> ConstructionStep) {
+    pub(crate) fn record_construction(&self, step: &ConstructionRecord<'_>) {
         if let (true, Some(recorder)) = (self.settings.recording, &self.recorder) {
-            recorder.record_construction(step());
+            recorder.record_construction(step);
         }
     }
 }
