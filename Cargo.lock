@@ -80,6 +80,7 @@ dependencies = [
  "cedar-declarations",
  "cedar-execution",
  "cedar-kernel",
+ "cedar-rewriting",
  "cedar-sets",
  "cedar-simplification",
  "cedar-test-counters",
