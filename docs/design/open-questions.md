@@ -839,3 +839,47 @@ is false. This matches the integration decision (partial answers are values,
 not exceptions): "fewer exceptions are good". It reverses the symrs
 `SolutionNotFound` design of 2026-12-10. Errors for invalid input (wrong
 arguments, misspelled methods) stay errors.
+
+## Solve, as built (2026-12-17)
+
+Built on the `solve` branch; see [solving](solving.md). Every name below is a
+**proposal**, with the reason for it.
+
+- **Node heads:** `solution` (the value: `solution(equations, unknowns, cases)`)
+  and the unevaluated `solve` (same name as the operation, like the unevaluated
+  integral; the alternative `solutions` reads as a plural value).
+- **Set heads:** `ImageSet` and `Union` (SymPy's names; `FiniteSet` is already
+  in the approved type tree). Alternatives: `Family` for `ImageSet`.
+- **Methods:** `"polynomial"` (one polynomial in one unknown) and `"inverse"`
+  (inverting one function with every branch). The approved `"separable"` is
+  separation of variables for ODEs, so it can't name these.
+- **A method that doesn't apply leaves the equations unsolved** instead of
+  raising (the symrs page says it raises; that predates the decision that
+  unsolved regions are values). A misspelled method still raises.
+- **Engine operations behind the Python accessors:** `solution_cases`,
+  `solution_values`, `solution_unknowns`, `solution_set`, `solution_is_finite`,
+  `solution_free_unknowns`, `solution_introduced_symbols`, `solution_general`,
+  `solution_definedness`, and `when`. They are `Expression` methods in the
+  generated code (the declarations have no `Solution` receiver type), so every
+  expression shows them; the prefix keeps them from claiming general names like
+  `is_finite` (a finite number). Alternative: a `Solution` receiver type in the
+  declarations, which would let them drop the prefix.
+- **Certificate kind** `solution_set` and **checker** `substitute_solutions`.
+- **Introduced symbols** print as `_0` (`sin(x) = 0` gives `_0·π`, `_0 ∈ ℤ`):
+  fresh symbols by index. Naming them (`n`, `k`, or `n₁`) needs a naming rule
+  that can't collide with the user's symbols.
+- **Undefined at a special parameter value gives an empty case** (`1/(a - 1)`
+  in an equation, at `a = 1`, means the equation says nothing there, so
+  nothing solves it); the alternative is to leave such values out of the case
+  split as definedness.
+- **Shape errors** are `InvalidArgument` until the approved
+  `SolutionShapeError` exists in the kernel's error kinds.
+- **`SolutionNotFound`** is still in the kernel's `ErrorKind`, Python's
+  `cedar.errors`, and [errors](errors.md), unused by `solve`. Proposal: remove
+  it (kernel change, not made on this branch).
+- **`is_complete`** is a method on every expression but a property on
+  `Solution` (as the approved page says). Same name, two call styles.
+- **`Expression.solve` in Python** takes `*unknowns` (approved) but the
+  generated stub says `unknowns: list` (the declarations have no variadic
+  parameter); the glue overrides it. Proposal: a variadic parameter kind in the
+  declarations.
