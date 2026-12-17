@@ -58,7 +58,7 @@ fn a_flagged_count_is_judged_on_its_cheapest_rerun() {
     ];
     take_cheapest_instructions(&mut tests, &[binary()], &reruns);
     assert_eq!(tests[0].0.observation.metrics.instructions, Some(1_010_000));
-    // A real regression stays: no rerun is cheaper than the first pass.
+    // A rerun never raises a count.
     let mut tests = observe(&[binary()], &reruns[..1], &BTreeMap::new(), &factors, 1);
     take_cheapest_instructions(&mut tests, &[binary()], &first_pass);
     assert_eq!(tests[0].0.observation.metrics.instructions, Some(1_010_000));
