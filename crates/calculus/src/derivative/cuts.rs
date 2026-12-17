@@ -66,11 +66,12 @@ impl Differentiator<'_, '_> {
     /// the cut, and `u ≠ 0` on a real path.
     pub(super) fn constant_exponent_cut(&mut self, u: Expr, exponent: Expr) -> Result<(), Error> {
         let ctx = self.ctx;
-        if ctx
-            .facts(exponent)?
-            .domain
-            .standard
-            .contains(StandardDomain::INTEGERS)
+        if matches!(ctx.view(exponent)?, cedar_kernel::NodeView::Integer(_))
+            || ctx
+                .facts(exponent)?
+                .domain
+                .standard
+                .contains(StandardDomain::INTEGERS)
         {
             return Ok(());
         }
