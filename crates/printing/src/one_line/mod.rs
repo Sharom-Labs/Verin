@@ -155,7 +155,8 @@ impl<'w> Printer<'_, 'w> {
             (Operator::Or, [_, _, ..]) => self.joined(arguments, " ∨ ", level::AND),
             (Operator::Not, [operand]) => {
                 self.out.push('¬');
-                self.expression(*operand, level::NOT)
+                // Parenthesized unless atomic: `¬(x = 1)`, never `¬x = 1`.
+                self.expression(*operand, level::ATOM)
             }
             (Operator::Implies, [left, right]) => {
                 self.expression(*left, level::OR)?;

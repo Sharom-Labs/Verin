@@ -188,7 +188,11 @@ dependencies = [
 name = "cedar-printing"
 version = "0.0.0"
 dependencies = [
+ "cedar-api",
+ "cedar-core-functions",
+ "cedar-execution",
  "cedar-kernel",
+ "cedar-test-support",
 ]
 
 [[package]]
