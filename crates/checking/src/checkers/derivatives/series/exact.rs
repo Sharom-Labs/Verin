@@ -410,3 +410,22 @@ fn leading(
         by_log_power: terms.into_iter().collect(),
     })
 }
+
+/// The constant after removing exactly (log t)^k, for replay in t log t.
+pub(crate) fn log_scalar(ctx: &Ctx<'_>, path: &Path, c: Expr, k: u32) -> Result<Option<Q>, Error> {
+    let mut reader = Reader {
+        ctx,
+        path,
+        cap: int(1),
+        remaining: 512,
+    };
+    let Some(j) = optional(reader.read(c, true, 0))? else {
+        return Ok(None);
+    };
+    let mut key = Key::new(Q::ZERO);
+    key.log = k;
+    Ok(j.terms
+        .get(&key)
+        .filter(|a| a.is_real() && j.terms.len() == 1)
+        .map(|a| a.real.clone()))
+}

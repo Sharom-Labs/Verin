@@ -34,6 +34,14 @@ fn examples(ctx: &Ctx<'_>, limit: bool) -> Result<Vec<Certificate>, Error> {
             ]);
             if !limit {
                 fs.extend([
+                    ctx.power(x, x)?,
+                    ctx.multiply(
+                        ctx.construct_builtin(
+                            BuiltinFunction::Exp,
+                            &[ctx.multiply(symbol(ctx, "a"), x)?],
+                        )?,
+                        inv,
+                    )?,
                     ctx.power(ctx.add(t, ctx.power(t, int(ctx, 2))?)?, fraction(ctx, 1, 2))?,
                     ctx.power(
                         ctx.construct_builtin(BuiltinFunction::Log, &[t])?,

@@ -416,6 +416,8 @@ pub const KNOWN_THEOREMS: &[&str] = &[
     "Cedar.Rules.seriesFinite",
     "Cedar.Rules.seriesLeading",
     "Cedar.Rules.seriesLocal",
+    "Cedar.Rules.seriesLogCompose",
+    "Cedar.Rules.seriesLogCoordinate",
     "Cedar.Rules.seriesLogOnePlus",
     "Cedar.Rules.seriesPositivePath",
     "Cedar.Rules.seriesPowerAsExponential",

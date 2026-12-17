@@ -70,8 +70,8 @@ theorem seriesRestrict {r : ℝ} {k : ℕ} (h : SeriesError F r k) :
     SeriesRight F r k :=
   IsBigO.comp_tendsto h seriesPositivePath
 
-/-- A remainder without logs also meets a weaker log-weighted bound. -/
-theorem seriesWeakenLog {r : ℝ} (k : ℕ) (h : SeriesError F r 0) : SeriesError F r k := by
+/-- A remainder with fewer logarithms also meets a weaker log-weighted bound. -/
+theorem seriesWeakenLog {r : ℝ} {j : ℕ} (k : ℕ) (le : j ≤ k) (h : SeriesError F r j) : SeriesError F r k := by
   refine IsBigO.trans h (IsBigO.of_bound 1 ?_)
   filter_upwards [(Real.tendsto_log_nhdsGT_zero.comp tendsto_norm_nhdsNE_zero).eventually
     (eventually_le_atBot (-1))] with t ht
@@ -79,8 +79,8 @@ theorem seriesWeakenLog {r : ℝ} (k : ℕ) (h : SeriesError F r 0) : SeriesErro
     have b := neg_le_abs (log t).re
     rw [log_re] at b
     exact le_trans (by rw [log_re]; change Real.log ‖t‖ ≤ -1 at ht; linarith) (abs_re_le_norm (log t))
-  rw [pow_zero,mul_one,one_mul,norm_mul,Real.norm_of_nonneg (by positivity : 0 ≤ ‖log t‖^k)]
-  exact le_mul_of_one_le_right (norm_nonneg _) (one_le_pow₀ large)
+  rw [one_mul, Real.norm_of_nonneg (by positivity), Real.norm_of_nonneg (by positivity)]
+  exact mul_le_mul_of_nonneg_left (pow_le_pow_right₀ large le) (by positivity)
 
 /-- Pass a certified complex error estimate to limitLeadingTerm, retaining
 an explicit equality with the real path. A strictly higher power matters. -/
@@ -111,3 +111,30 @@ theorem seriesLeading {f : ℝ → ℝ} {c e r : ℝ} {k : ℕ} (gap : e < r)
   filter_upwards [Real.tendsto_log_nhdsGT_zero.eventually (eventually_le_atBot (-1))] with x hx
   rw [one_mul,norm_mul,norm_pow,Real.norm_eq_abs (Real.log x)]
   exact le_mul_of_one_le_right (norm_nonneg _) (one_le_pow₀ (by linarith [neg_le_abs (Real.log x)]))
+
+/-- A logarithmic change of coordinate, valid even in the punctured
+complex disk. Bounded argument leaves only the real log to control. -/
+theorem seriesLogCoordinate : Tendsto (fun z : ℂ => z * log z) (𝓝[≠] 0) (𝓝 0) := by
+  have m : Tendsto (fun z : ℂ => ‖z‖) (𝓝[≠] 0) (𝓝[>] 0) := tendsto_norm_nhdsNE_zero
+  have small : Tendsto (fun z : ℂ => |Real.log ‖z‖| * ‖z‖ + Real.pi * ‖z‖) (𝓝[≠] 0) (𝓝 0) := by
+    have s := ((tendsto_log_mul_rpow_nhdsGT_zero zero_lt_one).comp m).abs
+    simpa [Function.comp_def,abs_mul] using s.add ((m.mono_right nhdsWithin_le_nhds).const_mul Real.pi)
+  apply tendsto_zero_iff_norm_tendsto_zero.mpr
+  refine squeeze_zero' (Eventually.of_forall fun _ => norm_nonneg _) ?_ small
+  filter_upwards with z
+  rw [norm_mul, mul_comm, ← add_mul]
+  have b := norm_le_abs_re_add_abs_im (log z)
+  rw [log_re,log_im] at b
+  exact mul_le_mul_of_nonneg_right (b.trans (by gcongr; exact abs_arg_le_pi z)) (norm_nonneg z)
+
+theorem seriesLogCompose {n k : ℕ} {r : ℝ} (A : ℂ → ℂ)
+    (ha : AnalyticAt ℂ A 0) (zeros : SeriesZeros A n) (order : (n:ℝ) = r) (le : n ≤ k)
+    (identity : ∀ᶠ z in 𝓝[≠] (0:ℂ), F z = A (z * log z)) : SeriesError F r k := by
+  apply seriesWeakenLog k le
+  refine (seriesAlong (seriesRemainder ha n) seriesLogCoordinate).congr' ?_ ?_
+  · filter_upwards [identity] with z hz
+    rw [zero_add,hz,Finset.sum_eq_zero,sub_zero]
+    intro i hi
+    simp [seriesCoeff,zeros i (Finset.mem_range.mp hi)]
+  · filter_upwards with z
+    rw [norm_mul,mul_pow,← order, Real.rpow_natCast]

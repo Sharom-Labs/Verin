@@ -334,7 +334,7 @@ impl Script<'_, '_> {
             scalar(r)
         ));
         if k > 0 {
-            steps.push_str("apply Cedar.Rules.seriesWeakenLog\n  ");
+            steps.push_str("apply Cedar.Rules.seriesWeakenLog _ (Nat.zero_le _)\n  ");
         }
         steps.push_str(&format!(
             "apply Cedar.Rules.seriesLocal (n := {n}) (p := {}) (fun t => {residual})
@@ -365,6 +365,65 @@ pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<LeanClaim, Error> 
     binds(ctx, c, &c.payload)?;
     let s = expansion(ctx, &c.payload)?.ok_or_else(|| unsupported("series header or guards"))?;
     let mut script = Script::new(ctx, &s.path);
+    if let NodeView::Call {
+        function,
+        arguments: [base, exponent],
+    } = ctx.view(c.payload[0])?
+        && function == B::Power.id()
+        && *base == s.path.x
+        && *exponent == s.path.x
+        && s.path.center.is_zero()
+        && matches!(s.path.side, 0 | 1)
+    {
+        let n = whole(&s.order)?;
+        if !(1..=10).contains(&n) {
+            return Err(unsupported("logarithmic jet order"));
+        }
+        let mut raw = vec!["t ^ t".to_string()];
+        let mut body = vec!["Complex.exp t".to_string()];
+        for (q, c) in s.terms {
+            if number(ctx, c)?.is_some_and(|a| a.is_zero()) {
+                continue;
+            }
+            let i = whole(&q)?;
+            let scalar_part =
+                crate::checkers::derivatives::series::log_scalar(ctx, &s.path, c, i as u32)?
+                    .ok_or_else(|| unsupported("expected a multiple of log(t)^i"))?;
+            raw.push(format!("({} * t^{i})", script.read(c)?.raw));
+            body.push(format!("({} * t^{i})", scalar(&scalar_part)));
+        }
+        let error = format!("(fun t : ℂ => {})", raw.join(" - "));
+        let k = s.logs;
+        let rule = if s.path.side == 0 {
+            "SeriesError"
+        } else {
+            "SeriesRight"
+        };
+        let restrict = if s.path.side == 0 {
+            ""
+        } else {
+            "apply Cedar.Rules.seriesRestrict\n"
+        };
+        return Ok(LeanClaim {
+            imports: imports(),
+            statement: format!(
+                ": Filter.Eventually (fun t : ℂ => t ≠ 0) {NE} ∧ Cedar.Rules.{rule} {error} {n} {k}"
+            ),
+            proof: indent(&format!(
+                "refine ⟨self_mem_nhdsWithin,?_⟩
+{restrict}apply Cedar.Rules.seriesLogCompose (n := {n}) (fun t => {})
+· {ANALYTIC}
+· cedar_zeros
+· norm_num
+· norm_num
+· filter_upwards [self_mem_nhdsWithin] with t ht
+  change t ≠ 0 at ht
+  rw [Cedar.Rules.seriesPowerAsExponential ht]
+  ring1",
+                body.join(" - ")
+            )),
+        });
+    }
     let f = script.read(c.payload[0])?;
     let mut terms = vec![];
     for (p, c) in &s.terms {
