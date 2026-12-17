@@ -24,28 +24,38 @@ Facts are sufficient conditions, not tests by failure. All inputs must be
 defined. Guards already on arguments float up in the kernel. In the tables
 `—` means **no additional guard**. `N(x)` means `NotEqual(x, 0)` via
 `Construction::require`, omitted on proof, `Undefined` on refutation. `D(t)`
-means retain the domain of an erased subtree, as specified below. Lemmas are
-Mathlib correspondences, not verified imports or certificates; *unknown*
-means the exact theorem name or combined theorem is not known.
+means retain the domain of an erased subtree, as specified below.
+
+The last column names checked certificate steps in `lean/Cedar/Rules`.
+`ℂ` arguments are values, not potentially undefined expressions. `powerValue`
+returns `none` outside `PowerDefined`, not Mathlib's junk value. A hypothesis
+named `defined` (or `_defined`) asks for the **source** domain, never an extra
+restriction on it. Where a rewrite transports a possible pole, the domain
+lemma proves equivalence and the value lemma proves equality there. `D(t)`
+composes the local domain steps over the tree; `eraseProduct` and `eraseTerms`
+show how to use the resulting `Option.isSome` proof. The proofs concern
+mathematical steps, not the Rust traversal, budget policy or implementation of
+integer arithmetic. `lake build` in `lean/` runs `Cedar.Audit` and checks the
+counterexamples in `Cedar.MustFail`.
 
 ## Arithmetic and domains
 
-| Input → result | Required evidence or restriction | Extra guard | Lean / Mathlib |
+| Input → result | Required evidence or restriction | Extra guard | Lean certificate steps |
 |---|---|---|---|
-| Flatten, permute scalars in sums/products | Associative; only commuting arguments sorted | — | `add_assoc`, `add_comm`, `mul_assoc`, `mul_comm` |
-| Remove additive zero / multiplicative one; empty → 0 / 1; singleton → operand | Kernel integer identities; scalar laws | — | `add_zero`, `mul_one`, `Finset.sum_empty`, `Finset.prod_empty` |
-| Rational sums/products → reduced rational, denominator one → integer | Exact leaves within budget; integers included | — | `Rat.cast_add`, `Rat.cast_mul`, `Rat.cast_intCast` |
-| `c t + d t → (c+d)t` | Equal ordered nonnumeric factors, exact rational coefficients (implicit 1); includes constants | `D(t)` if coefficient vanishes | `add_mul`, `one_mul`, `zero_mul` |
-| `0 t → 0` | Finite and erasable, never infinity | `D(t)` | `zero_mul` |
-| `x x → x^2`, `x x^a → x^(1+a)` | Plain factor has exponent 1; same restrictions as next rows | As below | `pow_two`, `Complex.cpow_one` |
-| `∏ x^a → x^(Σ a)` | Same base and either `x ≠ 0` proved or **all** exponents strictly positive real | — | `Complex.cpow_add` for nonzero base; at zero `Complex.zero_cpow` and `add_pos` |
-| Same merge, even with unknown exponents | Some exponent strictly negative real, hence the input already excludes zero | `N(x)` unless sum provably negative (pole remains); zero sum still needs the original pole guard | `Complex.cpow_add` under nonzero hypothesis |
-| `x x^(-1) → 1` | Preceding row, including the case of an explicitly vanishing sum | `N(x)`, `D(x)` on erasure | `mul_inv_cancel₀`, `Complex.cpow_neg_one` |
-| Other powers of a possibly zero base | Keep unknown powers as whole factors; identical whole factors may square | — | `pow_two`; no exponent addition across undecided domains |
-| `D(t)` on dropping a subtree | Visit shared nodes once. Numbers/symbols are total; recurse through sums, products and both power arguments. A power with nonzero base or nonnegative real exponent adds nothing. For negative real exponent require nonzero base. Veto erasure for unclassified powers or foreign calls. | Union of all such `N(base)`; commit only after entire check succeeds | unknown (Cedar partiality) |
+| Flatten, permute scalars in sums/products | Associative; only commuting arguments sorted | — | `Cedar.Rules.addFlatten`, `Cedar.Rules.multiplyFlatten`, `Cedar.Rules.addSwap`, `Cedar.Rules.multiplySwap` |
+| Remove additive zero / multiplicative one; empty → 0 / 1; singleton → operand | Kernel integer identities; scalar laws | — | `Cedar.Rules.removeZero`, `Cedar.Rules.removeOne`, `Cedar.Rules.emptySum`, `Cedar.Rules.emptyProduct`, `Cedar.Rules.singletonSum`, `Cedar.Rules.singletonProduct` |
+| Rational sums/products → reduced rational, denominator one → integer | Exact leaves within budget; integers included | — | `Cedar.Rules.rationalAdd`, `Cedar.Rules.rationalMultiply`, `Cedar.Rules.rationalInteger` |
+| `c t + d t → (c+d)t` | Equal ordered nonnumeric factors, exact rational coefficients (implicit 1); includes constants | `D(t)` if coefficient vanishes | `Cedar.Rules.collectTerms`, `Cedar.Rules.implicitCoefficient`, `Cedar.Rules.eraseTerms` |
+| `0 t → 0` | Finite and erasable, never infinity | `D(t)` | `Cedar.Rules.zeroProduct`, `Cedar.Rules.eraseProduct` |
+| `x x → x^2`, `x x^a → x^(1+a)` | Plain factor has exponent 1; same restrictions as next rows | As below | `Cedar.Rules.squareFactor`, `Cedar.Rules.mergeFactor` |
+| `∏ x^a → x^(Σ a)` | Same base and either `x ≠ 0` proved or **all** exponents have positive real part (Rust recognizes positive reals) | — | `Cedar.Rules.mergePowers`, `Cedar.Rules.mergePositive`, `Cedar.Rules.mergeList`, `Cedar.Rules.mergeDomain`, `Cedar.Rules.positiveSum` |
+| Same merge, even with unknown exponents | Some exponent strictly negative real, hence the input already excludes zero | `N(x)` unless sum provably negative (pole remains); zero sum still needs the original pole guard | `Cedar.Rules.negativeMergeDomain`, `Cedar.Rules.mergePowers`, `Cedar.Rules.mergeList`, `Cedar.Rules.retainedPole` |
+| `x x^(-1) → 1` | Preceding row, including the case of an explicitly vanishing sum | `N(x)` for the inverse, `D(x)` on erasure | `Cedar.Rules.cancelInverse` |
+| Other powers of a possibly zero base | Keep unknown powers as whole factors; identical whole factors may square | — | `Cedar.Rules.keep`, `Cedar.Rules.squareFactor` |
+| `D(t)` on dropping a subtree | Visit shared nodes once. Numbers/symbols are total; recurse through sums, products and both power arguments. A power with nonzero base or nonnegative real exponent adds nothing. For negative real exponent require nonzero base. Veto erasure for unclassified powers or foreign calls. | Union of all such `N(base)`; commit only after entire check succeeds | `Cedar.Rules.binaryDomain`, `Cedar.Rules.powerDomain`, `Cedar.Rules.powerAt`, `Cedar.Rules.positiveDomain`, `Cedar.Rules.nonnegativeDomain`, `Cedar.Rules.nonpositiveDomain` |
 
 For example `0 (1 + x^(-1))` becomes guarded zero. `0 x^a` stays intact for
-unknown `x,a`: a blanket `x ≠ 0` would lose the valid point `(0,1)`. Likewise
+unknown `x,a`: a blanket `x ≠ 0` would lose the valid points `(0,1)` and `(0,0)`. Likewise
 one cannot justify combining arbitrary exponents just by looking at their
 sum: `-1 + 2` is positive but the original product has a pole at zero.
 A rational coefficient remains separate from powers, e.g. `2 sqrt(2)`, so
@@ -53,20 +63,20 @@ like terms still have matching keys.
 
 ## Powers
 
-| Input → result | Required evidence or restriction | Extra guard | Lean / Mathlib |
+| Input → result | Required evidence or restriction | Extra guard | Lean certificate steps |
 |---|---|---|---|
-| `x^1 → x` | Exact one | — | `Complex.cpow_one` |
-| `0^a → 0` | `Re(a)>0` | `D(base), D(a)` | `Complex.zero_cpow` |
-| `0^a → Undefined` | `Re(a) ≤ 0`, `a ≠ 0` | Failed `N(0)` | unknown (reject totalization) |
-| `x^0 → 1` | Zero exponent, including `0^0` | `D(x), D(exponent)` | `Complex.cpow_zero` |
-| `1^a → 1` | Exact one, even complex exponent | `D(a)` | `Complex.one_cpow` |
-| `r^n → rational` | Nonzero rational `r`, exact integer `n`, budget below; `(-1)^n` by parity | — | `Complex.cpow_intCast`, `zpow_neg`, `Rat.cast_pow` |
-| `r^(p/q) → s^p` | Positive rational `r`, reduced `q>1`, numerator and denominator both perfect q-th powers; `s>0`, `s^q=r` | — | unknown (real logarithm of positive root, then integer power) |
-| `(∏ x)^n → ∏ x^n` | Integer `n` by facts; at a zero factor both sides require nonnegative `n`; literal zero exponent handled first | —; negative powers still exclude zero | `mul_zpow`, `Complex.cpow_intCast` |
-| `(x^a)^b → x^(a b)` for `x ≠ 0` | `b` integral, **or** `x` positive real and `a` real | — | `Complex.cpow_mul_intCast` for integral outer power; other case unknown |
-| Same when `x` might vanish | Same branch test (allow nonnegative `x` for real `a`); additionally `a>0` and `b` real, or `a<0` | `N(x)` if `a<0`; otherwise — | As above plus `Complex.zero_cpow`, `mul_pos`; combined theorem unknown |
-| `sqrt(t^2) → t` | Special case: **nonnegative real** `t` proved, not merely real | — | `Real.sqrt_sq` with complex coercion (bridge unknown) |
-| Otherwise keep | Includes unresolved zero powers, inexact roots, oversized folds and unproved branch tests | — | reflexivity |
+| `x^1 → x` | Exact one | — | `Cedar.Rules.exponentOne` |
+| `0^a → 0` | `Re(a)>0` | `D(base), D(a)` | `Cedar.Rules.baseZero`, `Cedar.Rules.positiveDomain` |
+| `0^a → Undefined` | `Re(a) ≤ 0`, `a ≠ 0` | Failed `N(0)` | `Cedar.Rules.rejectZero` |
+| `x^0 → 1` | Zero exponent, including `0^0` | `D(x), D(exponent)` | `Cedar.Rules.exponentZero`, `Cedar.Rules.zeroExponentValue` |
+| `1^a → 1` | Exact one, even complex exponent | `D(a)` | `Cedar.Rules.baseOne` |
+| `r^n → rational` | Nonzero rational `r`, exact integer `n`, budget below; `(-1)^n` by parity | — | `Cedar.Rules.rationalPower`, `Cedar.Rules.evenMinusOne`, `Cedar.Rules.oddMinusOne` |
+| `r^(p/q) → s^p` | Positive rational `r`, reduced `q>1`, numerator and denominator both perfect q-th powers; `s>0`, `s^q=r` | — | `Cedar.Rules.rationalRoot` |
+| `(∏ x)^n → ∏ x^n` | Integer `n` by facts; at a zero factor both sides require nonnegative `n`; literal zero exponent handled first | —; negative powers still exclude zero | `Cedar.Rules.distributionDomain`, `Cedar.Rules.distributePower`, `Cedar.Rules.integerDomain` |
+| `(x^a)^b → x^(a b)` for `x ≠ 0` | `b` integral, **or** `x` positive real and `a` real | — | `Cedar.Rules.integerTower`, `Cedar.Rules.positiveTower` |
+| Same when `x` might vanish | Same branch test (allow nonnegative `x` for real `a`); additionally `a>0` and `b` real, or `a<0` | `N(x)` if `a<0`; otherwise — | `Cedar.Rules.positiveIntegerTower`, `Cedar.Rules.nonnegativeTower`, `Cedar.Rules.towerDomain`, `Cedar.Rules.integerTower`, `Cedar.Rules.guardedRealTower`, `Cedar.Rules.retainedPole` |
+| `sqrt(t^2) → t` | Special case: **nonnegative real** `t` proved, not merely real | — | `Cedar.Rules.squareRootSquare` |
+| Otherwise keep | Includes unresolved zero powers, inexact roots, oversized folds and unproved branch tests | — | `Cedar.Rules.keep` |
 
 For nonzero `x`, `log(exp(a log x))` differs from `a log x` by an integral
 multiple of `2πi`. An integral outer exponent kills the discrepancy. A positive
@@ -74,7 +84,9 @@ base and **real** inner exponent avoid it; positivity alone does not. For
 `x = exp(1), a = 2πi, b = 1/2` the two sides are `1` and `-1`. Also
 `sqrt((-1)(-1)) = 1` but `sqrt(-1) sqrt(-1) = -1`. At zero, multiplying a
 real exponent by a positive real preserves its sign; two negative exponents
-instead need the lost inner exclusion, as in `(x^(-1))^(-1)`.
+instead need the lost inner exclusion, as in `(x^(-1))^(-1)`. The nonnegative-base
+branch with negative inner exponent uses `guardedRealTower`; the integral
+outer branch can use `integerTower` with the same nonzero guard.
 
 **Budget:** apply the 10,000-bit limit separately to reduced numerator and
 denominator. Stop a coefficient
@@ -88,24 +100,26 @@ trial values may exceed the output limit; no huge exponent is blindly expanded.
 
 These implications hold **where defined**. They never assert that a guard is
 satisfied. No facts rule adds guards. Require finite scalar domains without
-shape; normalize membership up `ℕ ⊆ ℤ ⊆ ℚ ⊆ ℝ ⊆ ℂ`. Missing evidence means
+shape; normalize membership up `ℕ ⊆ ℤ ⊆ ℚ ⊆ ℝ ⊆ ℂ` using `Cedar.Rules.naturalInteger`,
+`Cedar.Rules.rationalInteger` backwards, `Cedar.Rules.rationalReal` and the
+real embedding. Missing evidence means
 no claim, not a negative result.
 
-| Fact | Sufficient condition | Guard | Lean / Mathlib |
+| Fact | Sufficient condition | Guard | Lean certificate steps |
 |---|---|---|---|
-| Sum/product scalar and in common domain | All operands members; use intersection of known memberships | — | `add_mem`, `mul_mem` (coercions unknown) |
-| Sum weak sign, strict sign, zero | All weakly same sign; strict if any nonzero; zero if both weak signs | — | `add_nonneg`, `add_nonpos`, `add_pos_of_pos_of_nonneg`, `le_antisymm` |
-| Product zero, nonzero, sign | Any zero; all nonzero; signs by negative parity when all signs known, strict if nonzero | — | `zero_mul`, `mul_ne_zero`, `mul_nonneg`, `mul_nonpos_of_nonpos_of_nonneg` |
-| Power scalar complex; integer exponent retains base domain | For possibly negative integers retain at most rational/real/complex memberships, not integer closure | — | `pow_mem`, `zpow_mem` (coercions unknown) |
-| Power zero / nonzero | Zero base with positive exponent / nonzero base or negative real exponent on its domain | — | `Complex.zero_cpow`, `Complex.cpow_ne_zero_iff` |
-| Power real nonnegative; positive if also nonzero | Nonnegative real base with real exponent, or real base with even integer exponent | — | `Real.rpow_nonneg`, `Even.zpow_nonneg` (complex bridge unknown) |
-| Power nonpositive | Nonpositive base, odd integer exponent | — | unknown |
-| Zero is natural; nonnegative integer is natural | Proved zero or both required facts | — | unknown |
-| Propagate pending, pattern, hold markers | Union on arithmetic nodes; avoid combining marked subtrees | — | unknown (representation only) |
+| Sum/product scalar and in common domain | All operands members; use intersection of known memberships | — | `Cedar.Rules.naturalAdd`, `Cedar.Rules.naturalMultiply`, `Cedar.Rules.integerAdd`, `Cedar.Rules.integerMultiply`, `Cedar.Rules.rationalAdd`, `Cedar.Rules.rationalMultiply`, `Cedar.Rules.realAdd`, `Cedar.Rules.realMultiply` |
+| Sum weak sign, strict sign, zero | All weakly same sign; strict if any nonzero; zero if both weak signs | — | `Cedar.Rules.sumNonnegative`, `Cedar.Rules.sumNonpositive`, `Cedar.Rules.sumNonzero`, `Cedar.Rules.strictPositive`, `Cedar.Rules.strictNegative`, `Cedar.Rules.bothSigns` |
+| Product zero, nonzero, sign | Any zero; all nonzero; signs by negative parity when all signs known, strict if nonzero | — | `Cedar.Rules.zeroProduct`, `Cedar.Rules.productNonzero`, `Cedar.Rules.productSameSign`, `Cedar.Rules.productOppositeSign`, `Cedar.Rules.strictPositive`, `Cedar.Rules.strictNegative` |
+| Power scalar complex; integer exponent retains base domain | For possibly negative integers retain at most rational/real/complex memberships, not integer closure | — | `Cedar.Rules.naturalExponent`, `Cedar.Rules.integerExponent`, `Cedar.Rules.naturalPower`, `Cedar.Rules.integerPower`, `Cedar.Rules.rationalIntegerPower`, `Cedar.Rules.realIntegerPower` |
+| Power zero / nonzero | Zero base with positive real part of exponent / nonzero base or negative real exponent on its domain | — | `Cedar.Rules.baseZero`, `Cedar.Rules.powerNonzero`, `Cedar.Rules.negativePowerNonzero` |
+| Power real nonnegative; positive if also nonzero | Nonnegative real base with real exponent, or real base with even integer exponent | — | `Cedar.Rules.nonnegativePower`, `Cedar.Rules.evenPower`, `Cedar.Rules.strictPositive` |
+| Power nonpositive | Nonpositive base, odd integer exponent | — | `Cedar.Rules.oddPower` |
+| Zero is natural; nonnegative integer is natural | Proved zero or both required facts | — | `Cedar.Rules.zeroNatural`, `Cedar.Rules.nonnegativeInteger` |
+| Propagate pending, pattern, hold markers | Union on arithmetic nodes; avoid combining marked subtrees | — | `Cedar.Rules.markerUnion` |
 
 `equal`, `not_equal`, order relations, `element`, logical connectives,
 quantifiers, truth constants, `hold` and `tuple` are kept, with no mathematical
-reduction or extra guard (reflexivity; hold denotes `id`). Binder and tuple
+reduction or extra guard (`Cedar.Rules.keep` for scalars; `Cedar.Rules.holdValue` for `id`). Binder and tuple
 signatures/guard scoping need confirmation from the kernel/conditions owners.
 No inference from attached assumptions is attempted here: `Construction`
 provides stripped arguments, not a view of the active assumptions.
