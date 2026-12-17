@@ -54,6 +54,7 @@ fn _cedar(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(settings::settings, module)?)?;
     module.add_function(wrap_pyfunction!(interrupts::_mark_main_thread, module)?)?;
     module.add_function(wrap_pyfunction!(interrupts::_interrupt, module)?)?;
+    module.add_function(wrap_pyfunction!(interrupts::_set_test_interrupt, module)?)?;
     module.add_function(wrap_pyfunction!(storage::_save, module)?)?;
     module.add_function(wrap_pyfunction!(storage::_load, module)?)?;
     module.add_function(wrap_pyfunction!(storage::use_cache, module)?)?;

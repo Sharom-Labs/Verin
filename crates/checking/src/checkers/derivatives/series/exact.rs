@@ -66,7 +66,7 @@ fn header(ctx: &Ctx<'_>, payload: &[Expr]) -> Check<Expansion> {
         return Err(Unsupported);
     };
     let integer = |e| {
-        super::rational(ctx, e)
+        super::rational(ctx, e)?
             .and_then(|(n, d)| (d == 1).then_some(n))
             .ok_or(Unsupported)
     };
@@ -178,7 +178,7 @@ impl Reader<'_, '_> {
             }
             if function == B::Power.id()
                 && let &[a, n] = arguments
-                && matches!(super::rational(self.ctx,n),Some((i,1)) if i>0)
+                && matches!(super::rational(self.ctx,n)?,Some((i,1)) if i>0)
             {
                 return self.log_polynomial(a, depth + 1);
             }
@@ -324,7 +324,7 @@ fn real_polynomial(ctx: &Ctx<'_>, e: Expr, x: Expr, depth: u32) -> Check<bool> {
         }
         if function == B::Power.id()
             && let [a, p] = arguments
-            && matches!(super::rational(ctx,*p),Some((n,1)) if n>0)
+            && matches!(super::rational(ctx,*p)?,Some((n,1)) if n>0)
         {
             return real_polynomial(ctx, *a, x, depth + 1);
         }

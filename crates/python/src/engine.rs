@@ -146,11 +146,16 @@ where
         STATE.with(|state| {
             let main = state.main.get();
             interrupts::enter(main);
-            let outcome = enter(state, settings, workspace, body);
+            let sender = state.test_interrupt.take();
+            let outcome = match sender {
+                Some(sender) => interrupts::send_test_interrupt(sender)
+                    .map(|()| enter(state, settings, workspace, body)),
+                None => Ok(enter(state, settings, workspace, body)),
+            };
             interrupts::leave(main);
             outcome
         })
-    });
+    })?;
     finish(py, outcome, workspace)
 }
 

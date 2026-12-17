@@ -418,10 +418,10 @@ fn enclosed(ctx: &Ctx<'_>, value: Expr, area: &RationalBox) -> Result<Option<boo
                 imaginary_upper: exact.imaginary,
             },
             Evaluation::Approximate(found) => RationalBox {
-                real_lower: lower(&found.real)?,
-                real_upper: upper(&found.real)?,
-                imaginary_lower: lower(&found.imaginary)?,
-                imaginary_upper: upper(&found.imaginary)?,
+                real_lower: lower(&found.real, ctx.run())?,
+                real_upper: upper(&found.real, ctx.run())?,
+                imaginary_lower: lower(&found.imaginary, ctx.run())?,
+                imaginary_upper: upper(&found.imaginary, ctx.run())?,
             },
             _ => return Ok(None),
         };

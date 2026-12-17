@@ -2,34 +2,33 @@
 //! and balls as rational bounds.
 
 use cedar_arithmetic::{Ball, Integer, Rational};
+use cedar_execution::Run;
 use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView, Value};
 use cedar_polynomials::IntegerPolynomial;
 
-fn dyadic(mantissa: &Integer, exponent: i64) -> Result<Rational, Error> {
-    let run = cedar_execution::Run::unlimited();
+fn dyadic(mantissa: &Integer, exponent: i64, run: &Run) -> Result<Rational, Error> {
+    run.check()?;
     Ok(if exponent >= 0 {
         Rational::from_integer(mantissa.shift_left(exponent as u64))
     } else {
         Rational::new(
             mantissa.clone(),
-            Integer::ONE.shift_left((-exponent) as u64),
-            &run,
+            Integer::ONE.shift_left(exponent.unsigned_abs()),
+            run,
         )?
     })
 }
 
-pub(super) fn lower(ball: &Ball) -> Result<Rational, Error> {
-    let run = cedar_execution::Run::unlimited();
-    let middle = dyadic(ball.midpoint().mantissa(), ball.midpoint().exponent())?;
-    let radius = dyadic(ball.radius().mantissa(), ball.radius().exponent())?;
-    Ok(middle.subtract(&radius, &run)?)
+pub(super) fn lower(ball: &Ball, run: &Run) -> Result<Rational, Error> {
+    let middle = dyadic(ball.midpoint().mantissa(), ball.midpoint().exponent(), run)?;
+    let radius = dyadic(ball.radius().mantissa(), ball.radius().exponent(), run)?;
+    Ok(middle.subtract(&radius, run)?)
 }
 
-pub(super) fn upper(ball: &Ball) -> Result<Rational, Error> {
-    let run = cedar_execution::Run::unlimited();
-    let middle = dyadic(ball.midpoint().mantissa(), ball.midpoint().exponent())?;
-    let radius = dyadic(ball.radius().mantissa(), ball.radius().exponent())?;
-    Ok(middle.add(&radius, &run)?)
+pub(super) fn upper(ball: &Ball, run: &Run) -> Result<Rational, Error> {
+    let middle = dyadic(ball.midpoint().mantissa(), ball.midpoint().exponent(), run)?;
+    let radius = dyadic(ball.radius().mantissa(), ball.radius().exponent(), run)?;
+    Ok(middle.add(&radius, run)?)
 }
 
 /// The input polynomial, read independently of the operation: expanded,

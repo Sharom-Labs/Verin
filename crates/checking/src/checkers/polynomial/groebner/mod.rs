@@ -188,7 +188,7 @@ fn check_basis(
     }
     for (i, g) in basis.iter().enumerate() {
         let (lead, value) = g.leading().expect("nonzero");
-        if !normalized(g, value) {
+        if !normalized(g, value, ctx)? {
             return refute("a Gröbner basis element that is not normalized");
         }
         if i > 0 {
@@ -257,26 +257,26 @@ fn check_basis(
 
 /// A positive leading coefficient, and either monic or a primitive
 /// integer polynomial.
-fn normalized(g: &Terms, leading: &super::super::gaussian::Gaussian) -> bool {
+fn normalized(
+    g: &Terms,
+    leading: &super::super::gaussian::Gaussian,
+    ctx: &Ctx<'_>,
+) -> Result<bool, Error> {
     if !leading.imaginary.is_zero() || leading.real.signum() <= 0 {
-        return false;
+        return Ok(false);
     }
     if leading.real == cedar_kernel::Rational::ONE {
-        return g.list.iter().all(|(_, c)| c.imaginary.is_zero());
+        return Ok(g.list.iter().all(|(_, c)| c.imaginary.is_zero()));
     }
     let mut content = Integer::ZERO;
     for (_, c) in &g.list {
+        ctx.check()?;
         if !c.imaginary.is_zero() || !c.real.is_integer() {
-            return false;
+            return Ok(false);
         }
-        content = gcd(&content, c.real.numerator());
+        content = content.gcd(c.real.numerator(), ctx.run())?;
     }
-    content == Integer::ONE
-}
-
-fn gcd(a: &Integer, b: &Integer) -> Integer {
-    let run = cedar_execution::Run::unlimited();
-    a.gcd(b, &run).unwrap_or(Integer::ZERO)
+    Ok(content == Integer::ONE)
 }
 
 fn level(found: Found) -> EvidenceLevel {

@@ -59,6 +59,7 @@ pub(crate) fn check_payload(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<EvidenceL
     let &[equations, unknowns, result] = payload else {
         return Ok(EvidenceLevel::Failed);
     };
+    ctx.check()?;
     let mut forms = Vec::new();
     if !read_forms(ctx, ctx.force(equations)?, &mut forms)? {
         return Ok(EvidenceLevel::Unsupported);
@@ -136,15 +137,33 @@ fn residual_level(ctx: &Ctx<'_>, residual: Expr, condition: Expr) -> Result<Evid
     if is_zero(ctx, residual)? {
         return Ok(EvidenceLevel::CedarProved);
     }
+    // These are alternative proofs: a successful exact check still suffices.
+    let mut unavailable = false;
     for operation in ["expand", "cancel"] {
-        if let Ok(Value::Expr(value)) = ctx.call_named(operation, &[Value::Expr(residual)])
-            && is_zero(ctx, ctx.force(value)?)?
-        {
-            return Ok(EvidenceLevel::CedarProved);
+        let result = ctx.call_named(operation, &[Value::Expr(residual)]);
+        // Algebraic root values, for example, may be outside these
+        // polynomial operations' domain. The independent sample check
+        // can still check the residual directly in that case.
+        if matches!(&result, Err(error) if matches!(error.kind, ErrorKind::NotPolynomial)) {
+            continue;
+        }
+        match checker_result(result)? {
+            Some(Value::Expr(value)) => {
+                if let Some(value) = checker_result(ctx.force(value))? {
+                    if is_zero(ctx, value)? {
+                        return Ok(EvidenceLevel::CedarProved);
+                    }
+                } else {
+                    unavailable = true;
+                }
+            }
+            _ => unavailable = true,
         }
     }
-    if in_condition_ideal(ctx, residual, condition)? {
-        return Ok(EvidenceLevel::CedarProved);
+    match in_condition_ideal(ctx, residual, condition)? {
+        Some(true) => return Ok(EvidenceLevel::CedarProved),
+        Some(false) => (),
+        None => unavailable = true,
     }
     let zero = ctx.integer(cedar_kernel::Integer::from_i64(0))?;
     let equation = ctx.construct_builtin(BuiltinFunction::Equal, &[residual, zero])?;
@@ -154,12 +173,31 @@ fn residual_level(ctx: &Ctx<'_>, residual: Expr, condition: Expr) -> Result<Evid
     } else {
         ctx.construct_builtin(BuiltinFunction::Implies, &[condition, equation])?
     };
-    super::check_claim(ctx, claim)
+    let level = super::check_claim(ctx, claim)?;
+    Ok(if unavailable {
+        worse(level, EvidenceLevel::Unsupported)
+    } else {
+        level
+    })
+}
+
+/// A failed proof attempt contributes no evidence. Resource stops are not
+/// proof failures: the caller must still see the original interrupt.
+fn checker_result<T>(result: Result<T, Error>) -> Result<Option<T>, Error> {
+    match result {
+        Ok(value) => Ok(Some(value)),
+        Err(error) if matches!(error.kind, ErrorKind::LimitReached { .. }) => Err(error),
+        Err(_) => Ok(None),
+    }
 }
 
 /// Whether the residual's numerator is a combination of the polynomials
 /// the condition's equations set to zero.
-fn in_condition_ideal(ctx: &Ctx<'_>, residual: Expr, condition: Expr) -> Result<bool, Error> {
+fn in_condition_ideal(
+    ctx: &Ctx<'_>,
+    residual: Expr,
+    condition: Expr,
+) -> Result<Option<bool>, Error> {
     let conjuncts = match ctx.view(condition)? {
         NodeView::Call {
             function,
@@ -181,12 +219,16 @@ fn in_condition_ideal(ctx: &Ctx<'_>, residual: Expr, condition: Expr) -> Result<
         }
     }
     if generators.is_empty() {
-        return Ok(false);
+        return Ok(Some(false));
     }
-    let Ok(Value::Expr(together)) = ctx.call_named("together", &[Value::Expr(residual)]) else {
-        return Ok(false);
+    let Some(Value::Expr(together)) =
+        checker_result(ctx.call_named("together", &[Value::Expr(residual)]))?
+    else {
+        return Ok(None);
     };
-    let together = ctx.force(together)?;
+    let Some(together) = checker_result(ctx.force(together))? else {
+        return Ok(None);
+    };
     let numerator = numerator(ctx, together)?;
     let mut variables = free_symbols(ctx, numerator)?;
     for &g in &generators {
@@ -197,8 +239,8 @@ fn in_condition_ideal(ctx: &Ctx<'_>, residual: Expr, condition: Expr) -> Result<
         }
     }
     let list = |items: &[Expr]| Value::List(items.iter().map(|&e| Value::Expr(e)).collect());
-    Ok(matches!(
-        ctx.call_named(
+    Ok(
+        match checker_result(ctx.call_named(
             "is_in_ideal",
             &[
                 Value::Expr(numerator),
@@ -206,9 +248,11 @@ fn in_condition_ideal(ctx: &Ctx<'_>, residual: Expr, condition: Expr) -> Result<
                 list(&variables),
                 Value::Nothing,
             ],
-        ),
-        Ok(Value::Bool(true))
-    ))
+        ))? {
+            Some(Value::Bool(holds)) => Some(holds),
+            _ => None,
+        },
+    )
 }
 
 fn numerator(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
@@ -253,37 +297,60 @@ fn count_roots(
         NodeView::Symbol(id) => ctx.symbol_definition(id)?.domain.is_none(),
         _ => false,
     };
-    if !complex || !rational_polynomial(ctx, form, unknown)? {
+    if !complex {
         return Ok(EvidenceLevel::CedarProved);
     }
-    let one = Value::Integer(cedar_kernel::Integer::from_i64(1));
-    let Ok(Value::Expr(slope)) = ctx.call_named(
-        "derivative",
-        &[Value::Expr(form), Value::Expr(unknown), one],
-    ) else {
-        return Ok(EvidenceLevel::CedarProved);
+    let Some(symbols) = checker_result(free_symbols(ctx, form))? else {
+        return Ok(EvidenceLevel::Unsupported);
     };
-    let slope = ctx.force(slope)?;
-    let Ok(Value::Expr(common)) = ctx.call_named("gcd", &[Value::Expr(form), Value::Expr(slope)])
-    else {
+    if symbols.iter().any(|&symbol| symbol != unknown) {
         return Ok(EvidenceLevel::CedarProved);
-    };
-    let common = ctx.force(common)?;
-    let degree = |e: Expr| -> Result<Option<i64>, Error> {
-        Ok(
-            match ctx.call_named(
-                "degree",
-                &[Value::Expr(e), Value::List(vec![Value::Expr(unknown)])],
-            ) {
-                Ok(Value::Integer(d)) => d.to_i64(),
-                _ => None,
-            },
+    }
+    let degree = |e| {
+        ctx.call_named(
+            "degree",
+            &[Value::Expr(e), Value::List(vec![Value::Expr(unknown)])],
         )
     };
-    let (Some(total), Some(repeated)) = (degree(form)?, degree(common)?) else {
-        return Ok(EvidenceLevel::CedarProved);
+    let Some(Value::Integer(total)) = checker_result(degree(form))? else {
+        return Ok(EvidenceLevel::Unsupported);
     };
-    let distinct = usize::try_from(total - repeated).unwrap_or(0);
+    let one = Value::Integer(cedar_kernel::Integer::from_i64(1));
+    let Some(Value::Expr(slope)) = checker_result(ctx.call_named(
+        "derivative",
+        &[Value::Expr(form), Value::Expr(unknown), one],
+    ))?
+    else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
+    let Some(slope) = checker_result(ctx.force(slope))? else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
+    let Some(Value::Expr(common)) =
+        checker_result(ctx.call_named("gcd", &[Value::Expr(form), Value::Expr(slope)]))?
+    else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
+    let Some(common) = checker_result(ctx.force(common))? else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
+    let Some(Value::Integer(repeated)) = checker_result(degree(common))? else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
+    let distinct = total
+        .to_i64()
+        .zip(repeated.to_i64())
+        .and_then(|(total, repeated)| {
+            if repeated < 0 {
+                return None;
+            }
+            total
+                .checked_sub(repeated)
+                .and_then(|count| usize::try_from(count).ok())
+        });
+    let Some(distinct) = distinct else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
     if members.len() == distinct {
         return Ok(EvidenceLevel::CedarProved);
     }
@@ -298,20 +365,6 @@ fn count_roots(
             "the solution lists {} values, but the polynomial has {distinct} distinct roots",
             members.len()
         ),
-    ))
-}
-
-fn rational_polynomial(ctx: &Ctx<'_>, form: Expr, unknown: Expr) -> Result<bool, Error> {
-    let symbols = free_symbols(ctx, form)?;
-    if symbols.iter().any(|&s| s != unknown) {
-        return Ok(false);
-    }
-    Ok(matches!(
-        ctx.call_named(
-            "degree",
-            &[Value::Expr(form), Value::List(vec![Value::Expr(unknown)])],
-        ),
-        Ok(Value::Integer(_))
     ))
 }
 
@@ -469,13 +522,20 @@ fn substitute(ctx: &Ctx<'_>, e: Expr, replacements: &[(Expr, Expr)]) -> Result<E
 
 fn free_symbols(ctx: &Ctx<'_>, e: Expr) -> Result<Vec<Expr>, Error> {
     match ctx.call_named("free_symbols", &[Value::Expr(e)])? {
-        Value::List(items) => Ok(items
+        Value::List(items) => items
             .into_iter()
-            .filter_map(|item| match item {
-                Value::Expr(e) => Some(e),
-                _ => None,
+            .map(|item| match item {
+                Value::Expr(e) => Ok(e),
+                _ => Err(invalid_free_symbols()),
             })
-            .collect()),
-        _ => Ok(Vec::new()),
+            .collect(),
+        _ => Err(invalid_free_symbols()),
     }
+}
+
+fn invalid_free_symbols() -> Error {
+    Error::new(
+        ErrorKind::Internal,
+        "free_symbols returned something other than a list of expressions",
+    )
 }

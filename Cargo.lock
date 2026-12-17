@@ -418,7 +418,6 @@ dependencies = [
  "cedar-kernel",
  "cedar-linear-algebra",
  "cedar-parsing",
- "cedar-polynomials",
  "cedar-printing",
  "cedar-rewriting",
  "cedar-sets",
