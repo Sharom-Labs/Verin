@@ -25,7 +25,27 @@ for `b` without it, otherwise `b^w·(w′·log(b) + w·b′·b⁻¹)` (so `x^x` 
 `(log(x) + 1)·x^x`). Quotients are negative powers and `sqrt` is a power.
 `exp(u)′ = exp(u)·u′`, `log(u)′ = u⁻¹·u′`, `sin(u)′ = cos(u)·u′`,
 `cos(u)′ = -sin(u)·u′`, `tan(u)′ = (1 + tan(u)²)·u′`; `pi` and `E` are
-constants, `hold(u)′ = u′`.
+constants, `hold(u)′ = u′`. The named elementary functions:
+
+| Input | Derivative |
+|---|---|
+| `arcsin(u)` | `(1 - u²)^(-1/2)·u′` |
+| `arccos(u)` | `-(1 - u²)^(-1/2)·u′` |
+| `arctan(u)` | `(1 + u²)⁻¹·u′` |
+| `arctan2(y, x)` | `(x·y′ - y·x′)·(x² + y²)⁻¹` (either argument may be constant) |
+| `sinh(u)` | `cosh(u)·u′` |
+| `cosh(u)` | `sinh(u)·u′` |
+| `tanh(u)` | `(1 - tanh(u)²)·u′` |
+| `arsinh(u)` | `(1 + u²)^(-1/2)·u′` |
+| `arcosh(u)` | `(u + 1)^(-1/2)·(u - 1)^(-1/2)·u′` |
+| `artanh(u)` | `(1 - u²)⁻¹·u′` |
+
+`arcosh` keeps two roots: `(u² - 1)^(-1/2)` has the wrong sign where
+`Re u < 0` (at `u = -2` the principal `arcosh` has derivative `-1/√3`).
+`sec`, `csc`, `cot`, `sech`, `csch`, and `coth` construct powers and
+products of these, so they need no rule. The named functions are
+recognized by name once per function met in a call, not per node. Cedar
+has no piecewise values yet; they need a rule when they land.
 
 The [complex parts](complex-part-rules.md): for `u` real by its facts,
 `|u|′ = sign(u)·u′` and `sign(u)′ = 0` (keeping `u`'s definedness). Along
@@ -38,8 +58,7 @@ they are not complex-differentiable (unless constant), so `derivative`
 raises `InvalidArgument` and suggests declaring the variable real. As for
 every rule, nothing is claimed where the derivative does not exist (`|u|`
 and `sign(u)` at `u = 0`; there the formula gives `sign(0)·u′ = 0`, the
-symmetric derivative). Cedar has no piecewise values, inverse trigonometric
-or hyperbolic functions yet; each needs a rule when it lands.
+symmetric derivative).
 
 ## Conditions
 
@@ -48,8 +67,13 @@ variable (complex-differentiable; along the reals for a real variable), the
 result equals that derivative. Where the derivative does not exist (on the
 branch cut of `log` or a non-integer power, at a zero of a root's argument)
 nothing is claimed; the formula's value there is the one-sided derivative
-every CAS gives (`log(x)′ = 1/x` on the negative reals). This is stated in
-the declaration and is an open question below.
+every CAS gives (`log(x)′ = 1/x` on the negative reals). The same holds on
+every cut of the named functions: the formula's value is the one-sided
+derivative from the side the principal value is continuous with (`arcsin`
+on real `|u| > 1`, `arcosh` on `u < 1`, `arsinh` and `arctan` on the
+imaginary axis beyond `±i`, `arctan2` on `x < 0, y = 0`), since each rule
+uses the principal roots of the function's defining formula. This is stated
+in the declaration and is an open question below.
 
 Definedness is kept as construction keeps it (`x/x` is `1  (x ≠ 0)`):
 
@@ -59,8 +83,11 @@ Definedness is kept as construction keeps it (`x/x` is `1  (x ≠ 0)`):
   guards: `(x + log(y)).derivative(x)` is `1  (y ≠ 0)`, `x + 1/h` gives
   `1  (h ≠ 0)`. Requirements are read off the dropped term's syntax:
   `b ≠ 0` for a power with a negative exponent, `u ≠ 0` for `log(u)`,
-  `cos(u) ≠ 0` for `tan(u)`, and guards of guarded parts; facts that prove
-  them omit them;
+  `cos(u) ≠ 0` for `tan(u)`, `1 + u² ≠ 0` for `arctan(u)`, `1 - u² ≠ 0`
+  for `artanh(u)`, `cosh(u) ≠ 0` for `tanh(u)`, `x² + y² ≠ 0`, `y ∈ ℝ`,
+  and `x ∈ ℝ` for `arctan2(y, x)`, and guards of guarded parts (`arcsin`,
+  `arccos`, `sinh`, `cosh`, `arsinh`, and `arcosh` are total); facts that
+  prove them omit them (`x + arctan(y)` with real `y` gives `1`);
 - a requirement the result states itself is not repeated:
   `(x/h + 1/h).derivative(x)` is `1/h`, not `1/h  (h ≠ 0)`;
 - not yet: a power whose exponent's sign is unknown adds nothing (`0^w` is
@@ -95,7 +122,18 @@ where exact stops (the elementary functions' enclosures). Each operation is
 a coefficient recurrence (Cauchy products, `e′ = e·u′` for `exp`,
 `u·l′ = u′` for `log`, the coupled `sin`/`cos` pair, `u·p′ = w·p·u′` for
 constant powers, `exp(w·log b)` otherwise); nothing is built symbolically,
-and products fold pairwise, unlike the n-ary symbolic rule. The claimed
+and products fold pairwise, unlike the n-ary symbolic rule. The inverse
+functions and `arctan2` are integrated from their derivatives,
+`f_k = (g(u)·u′)_(k-1) / k` with `g` from powers and reciprocals of `u`'s
+jet, and only `f_0` from the function's enclosure, so a claimed derivative
+of `arcsin(x²)` is checked without evaluating `arcsin`; `g` is undefined
+exactly where the function is undefined or not differentiable off its cuts,
+so those points are skipped, and on a cut the principal roots give the
+one-sided derivative the claim states. `arctan2` is undefined for non-real
+arguments. `sinh`, `cosh`, and `tanh` come from `exp(u)` and `exp(-u)`, so
+they need no enclosure of their own and confirm the claims' `cosh(x)`
+(evaluated through its enclosure) independently. A point where the input's
+value is undefined is skipped, whatever its other coefficients. The claimed
 result is evaluated at the same point and compared exactly or by disjoint
 boxes, so a wrong rule, a missing chain factor, a lost Leibniz term, a wrong
 order, or a guard that is too strict (the result undefined where the

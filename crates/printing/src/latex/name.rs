@@ -8,9 +8,9 @@ use crate::names::{greek_latex, standard_character};
 use crate::numbers::write_unsigned;
 
 /// Functions LaTeX has operator commands for.
-const OPERATOR_NAMES: [&str; 14] = [
-    "sin", "cos", "tan", "cot", "sec", "csc", "sinh", "cosh", "tanh", "exp", "log", "ln", "det",
-    "gcd",
+const OPERATOR_NAMES: [&str; 17] = [
+    "sin", "cos", "tan", "cot", "sec", "csc", "arcsin", "arccos", "arctan", "sinh", "cosh", "tanh",
+    "exp", "log", "ln", "det", "gcd",
 ];
 
 pub(super) fn write_symbol(ctx: &Ctx<'_>, id: SymbolId, out: &mut String) -> Result<(), Error> {

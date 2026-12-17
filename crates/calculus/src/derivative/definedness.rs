@@ -5,8 +5,11 @@
 //! it cancels (`x/x` is `1  (x ≠ 0)`).
 //!
 //! The requirements read off a term's syntax: `b ≠ 0` for a power with a
-//! negative exponent, `u ≠ 0` for `log(u)`, `cos(u) ≠ 0` for `tan(u)`, and
-//! the guards of guarded parts; omitted where the facts prove them. A power
+//! negative exponent, `u ≠ 0` for `log(u)`, `cos(u) ≠ 0` for `tan(u)`,
+//! `1 + u² ≠ 0` for `arctan(u)`, `1 - u² ≠ 0` for `artanh(u)`,
+//! `cosh(u) ≠ 0` for `tanh(u)`, `x² + y² ≠ 0`, `y ∈ ℝ`, and `x ∈ ℝ` for
+//! `arctan2(y, x)`, and the guards of guarded parts; omitted where the facts
+//! prove them. The other named functions are total. A power
 //! whose exponent's sign is unknown adds nothing (`0^w` is defined for
 //! some `w`), so such a result may be defined at a few points where the
 //! input is not.
@@ -14,8 +17,11 @@
 //! A requirement the result states itself (it still contains `1/h`) is not
 //! repeated as a guard.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, FactBits, Integer, NodeView};
+use cedar_kernel::{
+    BuiltinFunction, Ctx, Error, Expr, FactBits, FunctionId, Integer, NodeView, StandardDomain,
+};
 
+use super::named::{Named, NamedFunctions, one_plus_square};
 use crate::handles::HandleMap;
 
 /// Requirements collected over one call: each node is read once.
@@ -26,13 +32,19 @@ pub(crate) struct Definedness {
     /// The requirements found, in the order found, without repeats.
     requirements: Vec<Expr>,
     seen: HandleMap<Expr, ()>,
+    named: NamedFunctions,
 }
 
 impl Definedness {
     /// Adds the requirements of `e` (a dropped term).
     pub(crate) fn add_term(&mut self, ctx: &Ctx<'_>, e: Expr) -> Result<(), Error> {
         let mut found = Vec::new();
-        collect(ctx, e, &mut self.visited, &mut found)?;
+        let mut walk = Walk {
+            visited: &mut self.visited,
+            named: &mut self.named,
+            found: &mut found,
+        };
+        walk.collect(ctx, e)?;
         for requirement in found {
             if self.seen.insert(requirement, ()).is_none() {
                 self.requirements.push(requirement);
@@ -52,14 +64,23 @@ impl Definedness {
 
     /// The requirements the results do not already state, to attach as
     /// guards.
-    pub(crate) fn guards_for(self, ctx: &Ctx<'_>, results: &[Expr]) -> Result<Vec<Expr>, Error> {
+    pub(crate) fn guards_for(
+        mut self,
+        ctx: &Ctx<'_>,
+        results: &[Expr],
+    ) -> Result<Vec<Expr>, Error> {
         if self.requirements.is_empty() {
             return Ok(Vec::new());
         }
         let mut stated = Vec::new();
         let mut visited = HandleMap::default();
+        let mut walk = Walk {
+            visited: &mut visited,
+            named: &mut self.named,
+            found: &mut stated,
+        };
         for &result in results {
-            collect(ctx, result, &mut visited, &mut stated)?;
+            walk.collect(ctx, result)?;
         }
         let stated: HandleMap<Expr, ()> = stated.into_iter().map(|c| (c, ())).collect();
         Ok(self
@@ -70,47 +91,110 @@ impl Definedness {
     }
 }
 
-/// Appends the requirements of every node under `e` not yet visited.
-fn collect(
-    ctx: &Ctx<'_>,
-    e: Expr,
-    visited: &mut HandleMap<Expr, ()>,
-    found: &mut Vec<Expr>,
-) -> Result<(), Error> {
-    let mut pending = vec![e];
-    while let Some(node) = pending.pop() {
-        let view = ctx.view(node)?;
-        let arguments = match view {
-            NodeView::Call { arguments, .. } if !arguments.is_empty() => arguments,
-            NodeView::Guarded { value, conditions } => {
-                if visited.insert(node, ()).is_none() {
-                    found.extend_from_slice(conditions);
-                    pending.push(value);
+/// One walk over nodes, appending requirements to `found`.
+struct Walk<'a> {
+    visited: &'a mut HandleMap<Expr, ()>,
+    named: &'a mut NamedFunctions,
+    found: &'a mut Vec<Expr>,
+}
+
+impl Walk<'_> {
+    /// Appends the requirements of every node under `e` not yet visited.
+    fn collect(&mut self, ctx: &Ctx<'_>, e: Expr) -> Result<(), Error> {
+        let mut pending = vec![e];
+        while let Some(node) = pending.pop() {
+            let view = ctx.view(node)?;
+            let arguments = match view {
+                NodeView::Call { arguments, .. } if !arguments.is_empty() => arguments,
+                NodeView::Guarded { value, conditions } => {
+                    if self.visited.insert(node, ()).is_none() {
+                        self.found.extend_from_slice(conditions);
+                        pending.push(value);
+                    }
+                    continue;
                 }
+                _ => continue,
+            };
+            if self.visited.insert(node, ()).is_some() {
                 continue;
             }
-            _ => continue,
-        };
-        if visited.insert(node, ()).is_some() {
-            continue;
+            ctx.check()?;
+            let NodeView::Call { function, .. } = view else {
+                continue;
+            };
+            self.call(ctx, function, arguments)?;
+            pending.extend_from_slice(arguments);
         }
-        ctx.check()?;
-        let NodeView::Call { function, .. } = view else {
-            continue;
-        };
+        Ok(())
+    }
+
+    /// The requirements of one call itself.
+    fn call(
+        &mut self,
+        ctx: &Ctx<'_>,
+        function: FunctionId,
+        arguments: &[Expr],
+    ) -> Result<(), Error> {
+        let found = &mut *self.found;
+        if function == BuiltinFunction::Add.id() || function == BuiltinFunction::Multiply.id() {
+            return Ok(());
+        }
         if function == BuiltinFunction::Power.id() {
             let exponent = ctx.facts(arguments[1])?.bits;
             if exponent.contains(FactBits::NEGATIVE) {
                 require_nonzero(ctx, arguments[0], found)?;
             }
-        } else if function == BuiltinFunction::Log.id() {
-            require_nonzero(ctx, arguments[0], found)?;
-        } else if function == BuiltinFunction::Tan.id() {
-            let cosine = ctx.construct_builtin(BuiltinFunction::Cos, arguments)?;
-            require_nonzero(ctx, cosine, found)?;
+            return Ok(());
         }
-        pending.extend_from_slice(arguments);
+        if function == BuiltinFunction::Log.id() {
+            return require_nonzero(ctx, arguments[0], found);
+        }
+        if function == BuiltinFunction::Tan.id() {
+            let cosine = ctx.construct_builtin(BuiltinFunction::Cos, arguments)?;
+            return require_nonzero(ctx, cosine, found);
+        }
+        match self.named.of(ctx, function) {
+            Some(Named::Arctan) => {
+                require_nonzero(ctx, one_plus_square(ctx, arguments[0], 1)?, found)
+            }
+            Some(Named::Artanh) => {
+                require_nonzero(ctx, one_plus_square(ctx, arguments[0], -1)?, found)
+            }
+            Some(Named::Tanh) => {
+                let cosh = Named::Cosh.call(ctx, arguments)?;
+                require_nonzero(ctx, cosh, found)
+            }
+            Some(Named::Arctan2) => {
+                let two = ctx.integer(Integer::from_i64(2))?;
+                let (y, x) = (arguments[0], arguments[1]);
+                let squares = ctx.add(ctx.power(x, two)?, ctx.power(y, two)?)?;
+                require_nonzero(ctx, squares, found)?;
+                require_real(ctx, y, found)?;
+                require_real(ctx, x, found)
+            }
+            _ => Ok(()),
+        }
     }
+}
+
+/// `x ∈ ℝ`, unless the facts prove it.
+fn require_real(ctx: &Ctx<'_>, x: Expr, found: &mut Vec<Expr>) -> Result<(), Error> {
+    if ctx
+        .facts(x)?
+        .domain
+        .standard
+        .contains(StandardDomain::REALS)
+    {
+        return Ok(());
+    }
+    let reals = ctx.registry().function("Reals").ok_or_else(|| {
+        Error::new(
+            cedar_kernel::ErrorKind::Internal,
+            "internal error: the set 'Reals' is not registered; please report this bug",
+        )
+    })?;
+    let reals = ctx.construct(reals, &[])?;
+    found.push(ctx.construct_builtin(BuiltinFunction::Element, &[x, reals])?);
     Ok(())
 }
 

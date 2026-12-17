@@ -581,6 +581,200 @@
           "seconds": 0.007654833
         }
       }
+    },
+    {
+      "id": "sympy-bench:benchmarks.printing:TimeNestedAtan2Printing.time_str[0]",
+      "title": "one-line text of atan2(e, e) nested 2 deep (a DAG printed as a tree)",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.printing:TimeNestedAtan2Printing.time_str[0]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "printing::nested_arctan2_text_2"
+      },
+      "translation": "Setup builds atan2(e, e) n times from x, as the original; Cedar's name for atan2 is arctan2 (same argument order, y first), so the printed name differs from SymPy's. The measured region, printing, is the original's.",
+      "expected": {
+        "text": "arctan2(arctan2(x, x), arctan2(x, x))"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 311326,
+          "seconds": 6.2125e-05
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 141860,
+          "seconds": 4.9041e-05
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.printing:TimeNestedAtan2Printing.time_str[1]",
+      "title": "one-line text of atan2(e, e) nested 5 deep (a DAG printed as a tree)",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.printing:TimeNestedAtan2Printing.time_str[1]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "printing::nested_arctan2_text_5"
+      },
+      "translation": "Setup builds atan2(e, e) n times from x, as the original; Cedar's name for atan2 is arctan2 (same argument order, y first), so the printed name differs from SymPy's. The measured region, printing, is the original's.",
+      "expected": {
+        "fnv1a64": "e08b2f21fc5924b3",
+        "length": 373,
+        "start": "arctan2(arctan2(arctan2(arctan2(arctan2(x, x), arctan2(x, x)"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 2257274,
+          "seconds": 0.000412208
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 186290,
+          "seconds": 9.6875e-05
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.printing:TimeNestedAtan2Printing.time_str[2]",
+      "title": "one-line text of atan2(e, e) nested 10 deep (a DAG printed as a tree)",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.printing:TimeNestedAtan2Printing.time_str[2]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "printing::nested_arctan2_text_10"
+      },
+      "translation": "Setup builds atan2(e, e) n times from x, as the original; Cedar's name for atan2 is arctan2 (same argument order, y first), so the printed name differs from SymPy's. The measured region, printing, is the original's.",
+      "expected": {
+        "fnv1a64": "2466f172e3306213",
+        "length": 12277,
+        "start": "arctan2(arctan2(arctan2(arctan2(arctan2(arctan2(arctan2(arct"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 71260165,
+          "seconds": 0.005301375
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 283818,
+          "seconds": 6.8875e-05
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.printing:TimeNestedAtan2Printing.time_latex[0]",
+      "title": "LaTeX of atan2(e, e) nested 2 deep (a DAG printed as a tree)",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.printing:TimeNestedAtan2Printing.time_latex[0]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "printing::nested_arctan2_latex_2"
+      },
+      "translation": "Setup builds atan2(e, e) n times from x, as the original; Cedar's name for atan2 is arctan2 (same argument order, y first), so the printed name differs from SymPy's. The measured region, printing, is the original's.",
+      "expected": {
+        "text": "\\operatorname{arctan2}\\left(\\operatorname{arctan2}\\left(x, x\\right), \\operatorname{arctan2}\\left(x, x\\right)\\right)"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 636573,
+          "seconds": 0.000131667
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 259103,
+          "seconds": 7.1041e-05
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.printing:TimeNestedAtan2Printing.time_latex[1]",
+      "title": "LaTeX of atan2(e, e) nested 5 deep (a DAG printed as a tree)",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.printing:TimeNestedAtan2Printing.time_latex[1]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "printing::nested_arctan2_latex_5"
+      },
+      "translation": "Setup builds atan2(e, e) n times from x, as the original; Cedar's name for atan2 is arctan2 (same argument order, y first), so the printed name differs from SymPy's. The measured region, printing, is the original's.",
+      "expected": {
+        "fnv1a64": "5296f1e5f17f7b49",
+        "length": 1179,
+        "start": "\\operatorname{arctan2}\\left(\\operatorname{arctan2}\\left(\\ope"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 4925181,
+          "seconds": 0.000445709
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 862548,
+          "seconds": 0.000121542
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.printing:TimeNestedAtan2Printing.time_latex[2]",
+      "title": "LaTeX of atan2(e, e) nested 10 deep (a DAG printed as a tree)",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.printing:TimeNestedAtan2Printing.time_latex[2]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "printing::nested_arctan2_latex_10"
+      },
+      "translation": "Setup builds atan2(e, e) n times from x, as the original; Cedar's name for atan2 is arctan2 (same argument order, y first), so the printed name differs from SymPy's. The measured region, printing, is the original's.",
+      "expected": {
+        "fnv1a64": "6f8daf631e66bf29",
+        "length": 38875,
+        "start": "\\operatorname{arctan2}\\left(\\operatorname{arctan2}\\left(\\ope"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 156315393,
+          "seconds": 0.017071334
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 22260104,
+          "seconds": 0.001588416
+        }
+      }
     }
   ]
 }

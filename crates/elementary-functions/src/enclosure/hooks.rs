@@ -1,0 +1,109 @@
+//! Enclosure hooks of the inverse trigonometric and hyperbolic functions.
+//!
+//! Their algorithms form exact ends of balls (`m ± r`) and differences such
+//! as `x - 1`, so a box whose parts are astronomically large or whose
+//! radius is astronomically far in size from its midpoint (beyond
+//! `2^(2^20)` either way) is refused as undecidable rather than spelled out
+//! in millions of bits.
+
+use cedar_arithmetic::{ArithmeticError, Ball};
+use cedar_execution::Run;
+use cedar_kernel::{Ctx, Error, Value};
+
+use super::balls::top;
+use super::complex::Complex;
+use super::{
+    decode, encode, hyperbolic, invalid, inverse_hyperbolic, inverse_hyperbolic_tangent,
+    inverse_trigonometric, point_angle, precision,
+};
+
+/// Sizes beyond `2^(2^20)` (and gaps between midpoint and radius beyond
+/// `2^20` bits) are refused.
+const SIZE_LIMIT: i64 = 1 << 20;
+
+fn ordinary_ball(ball: &Ball) -> bool {
+    let middle = top(ball.midpoint());
+    if !ball.midpoint().is_zero() && middle.abs() > SIZE_LIMIT {
+        return false;
+    }
+    if ball.radius().is_zero() {
+        return true;
+    }
+    let radius = top(ball.radius());
+    if radius.abs() > SIZE_LIMIT {
+        return false;
+    }
+    ball.midpoint().is_zero() || (middle - radius).abs() <= SIZE_LIMIT
+}
+
+fn ordinary(z: &Complex) -> Result<(), Error> {
+    if ordinary_ball(&z.real) && ordinary_ball(&z.imaginary) {
+        Ok(())
+    } else {
+        Err(Error::from(ArithmeticError::NotDetermined))
+    }
+}
+
+/// The precision and one box in, one box out.
+fn unary(
+    ctx: &Ctx<'_>,
+    arguments: &[Value],
+    function: fn(&Complex, u64, &Run) -> Result<Complex, Error>,
+) -> Result<Value, Error> {
+    let bits = precision(arguments.first())?;
+    let [_, argument] = arguments else {
+        return Err(invalid("expected the precision and one argument"));
+    };
+    let z = decode(argument)?;
+    ordinary(&z)?;
+    Ok(encode(&function(&z, bits, ctx.run())?))
+}
+
+pub(crate) fn arcsin(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    unary(ctx, arguments, inverse_trigonometric::arcsin)
+}
+
+pub(crate) fn arccos(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    unary(ctx, arguments, inverse_trigonometric::arccos)
+}
+
+pub(crate) fn arctan(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    unary(ctx, arguments, inverse_hyperbolic_tangent::arctan)
+}
+
+/// `arctan2(y, x)`: the precision and two boxes.
+pub(crate) fn arctan2(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    let bits = precision(arguments.first())?;
+    let [_, y, x] = arguments else {
+        return Err(invalid("expected the precision and two arguments"));
+    };
+    let (y, x) = (decode(y)?, decode(x)?);
+    ordinary(&y)?;
+    ordinary(&x)?;
+    let value = point_angle::arctan2(&y, &x, bits, ctx.run())?;
+    Ok(encode(&value))
+}
+
+pub(crate) fn sinh(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    unary(ctx, arguments, hyperbolic::sinh)
+}
+
+pub(crate) fn cosh(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    unary(ctx, arguments, hyperbolic::cosh)
+}
+
+pub(crate) fn tanh(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    unary(ctx, arguments, hyperbolic::tanh)
+}
+
+pub(crate) fn arsinh(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    unary(ctx, arguments, inverse_hyperbolic::arsinh)
+}
+
+pub(crate) fn arcosh(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    unary(ctx, arguments, inverse_hyperbolic::arcosh)
+}
+
+pub(crate) fn artanh(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    unary(ctx, arguments, inverse_hyperbolic_tangent::artanh)
+}
