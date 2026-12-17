@@ -129,6 +129,7 @@ dependencies = [
  "cedar-execution",
  "cedar-integration",
  "cedar-kernel",
+ "cedar-lean",
  "cedar-linear-algebra",
  "cedar-number-theory",
  "cedar-polynomials",
@@ -224,6 +225,7 @@ name = "cedar-lean"
 version = "0.0.0"
 dependencies = [
  "cedar-kernel",
+ "cedar-test-support",
 ]
 
 [[package]]
