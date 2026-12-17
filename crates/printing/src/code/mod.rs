@@ -1,0 +1,377 @@
+//! The code form: exact, readable Python, such as `sin(x)**2/(x + 1)` and
+//! `Integer(1).assume(x.not_equal_to(0))`. `eval` of the text, with the
+//! user's names in scope, rebuilds the expression.
+//!
+//! Python would compute `1/2` as a float, so a fraction made only of
+//! integers is written `Rational(1, 2)`, and an expression made only of
+//! numbers starts with `Integer(n)` so Python never computes it with ints.
+
+mod name;
+
+use cedar_kernel::{Ctx, Error, Expr, FunctionId, Integer, NodeView};
+
+use crate::numbers::{small, write_integer};
+use crate::operators::{Operator, Relation, classify};
+use crate::structure::{
+    Scratch, is_negative_term, is_reciprocal, number_sign, order_terms, resolve, split_product,
+};
+
+/// Python's binding strengths, loosest first.
+mod level {
+    pub(super) const OR: u8 = 1;
+    pub(super) const AND: u8 = 2;
+    pub(super) const SUM: u8 = 3;
+    pub(super) const PRODUCT: u8 = 4;
+    /// `-x` and `~c`.
+    pub(super) const UNARY: u8 = 5;
+    pub(super) const POWER: u8 = 6;
+    /// Names, literals, calls, and method calls.
+    pub(super) const PRIMARY: u8 = 7;
+}
+
+pub(crate) fn write(ctx: &Ctx<'_>, e: Expr, out: &mut String) -> Result<(), Error> {
+    let mut printer = Printer {
+        ctx,
+        out,
+        scratch: Scratch::default(),
+        wrap_integer: false,
+    };
+    printer.wrap_integer = printer.is_numeric(e)?;
+    printer.expression(e, level::OR)
+}
+
+struct Printer<'c, 'w> {
+    ctx: &'c Ctx<'w>,
+    out: &'c mut String,
+    scratch: Scratch,
+    /// Write the next integer as `Integer(n)`, if nothing else comes first.
+    wrap_integer: bool,
+}
+
+impl<'w> Printer<'_, 'w> {
+    fn expression(&mut self, e: Expr, required: u8) -> Result<(), Error> {
+        let (e, view) = resolve(self.ctx, e, false)?;
+        if self.level(&view)? < required {
+            self.out.push('(');
+            self.node(e, view)?;
+            self.out.push(')');
+            Ok(())
+        } else {
+            self.node(e, view)
+        }
+    }
+
+    /// A value a method is called on: `Integer(1).assume(...)`, `(x + 1).equal_to(y)`.
+    fn receiver(&mut self, e: Expr) -> Result<(), Error> {
+        self.wrap_integer = self.is_numeric(e)?;
+        self.expression(e, level::PRIMARY)
+    }
+
+    /// True for a number, or sums, products, and powers of numbers only:
+    /// Python would compute these with its own ints and floats.
+    fn is_numeric(&self, e: Expr) -> Result<bool, Error> {
+        let (_, view) = resolve(self.ctx, e, false)?;
+        Ok(match view {
+            NodeView::Integer(_) | NodeView::Rational(_) => true,
+            NodeView::Call {
+                function,
+                arguments,
+            } if matches!(
+                classify(function),
+                Operator::Add | Operator::Multiply | Operator::Power
+            ) =>
+            {
+                for &argument in arguments {
+                    if !self.is_numeric(argument)? {
+                        return Ok(false);
+                    }
+                }
+                true
+            }
+            _ => false,
+        })
+    }
+
+    fn level(&self, view: &NodeView<'w>) -> Result<u8, Error> {
+        Ok(match view {
+            NodeView::Integer(_) => match number_sign(view) {
+                Some(true) => level::UNARY,
+                _ => level::PRIMARY,
+            },
+            NodeView::Call { function, .. } => match classify(*function) {
+                Operator::Add => level::SUM,
+                Operator::Multiply => level::PRODUCT,
+                Operator::Power if is_reciprocal(self.ctx, view, false)? => level::PRODUCT,
+                Operator::Power => level::POWER,
+                Operator::And => level::AND,
+                Operator::Or => level::OR,
+                Operator::Not => level::UNARY,
+                _ => level::PRIMARY,
+            },
+            _ => level::PRIMARY,
+        })
+    }
+
+    fn integer(&mut self, value: &Integer, absolute: bool) {
+        if std::mem::take(&mut self.wrap_integer) {
+            self.out.push_str("Integer(");
+            write_integer(self.out, value, absolute);
+            self.out.push(')');
+        } else {
+            write_integer(self.out, value, absolute);
+        }
+    }
+
+    fn node(&mut self, e: Expr, view: NodeView<'w>) -> Result<(), Error> {
+        let numeric_node = matches!(view, NodeView::Call { function, .. }
+            if matches!(classify(function), Operator::Add | Operator::Multiply | Operator::Power));
+        if numeric_node {
+            // Each numbers-only subexpression starts with an `Integer`.
+            if !self.wrap_integer {
+                self.wrap_integer = self.is_numeric(e)?;
+            }
+        } else if !matches!(view, NodeView::Integer(_)) {
+            self.wrap_integer = false;
+        }
+        match view {
+            NodeView::Integer(value) => self.integer(value, false),
+            NodeView::Rational(value) => {
+                self.out.push_str("Rational(");
+                write_integer(self.out, value.numerator(), false);
+                self.out.push_str(", ");
+                write_integer(self.out, value.denominator(), false);
+                self.out.push(')');
+            }
+            NodeView::Symbol(id) => name::write_symbol(self.ctx, id, self.out)?,
+            NodeView::Function(id) => name::write_function(self.ctx, id, self.out)?,
+            NodeView::Slot(index) => {
+                self.out.push_str("Slot(");
+                crate::numbers::write_unsigned(self.out, u64::from(index));
+                self.out.push(')');
+            }
+            NodeView::Lambda { arity, body } => {
+                self.out.push_str("Lambda(");
+                crate::numbers::write_unsigned(self.out, u64::from(arity));
+                self.out.push_str(", ");
+                self.expression(body, level::OR)?;
+                self.out.push(')');
+            }
+            NodeView::Call {
+                function,
+                arguments,
+            } => self.call(e, function, arguments)?,
+            NodeView::Apply { head, arguments } => {
+                self.expression(head, level::PRIMARY)?;
+                self.arguments(arguments)?;
+            }
+            NodeView::Guarded { value, conditions } => {
+                self.receiver(value)?;
+                for &condition in conditions {
+                    self.out.push_str(".assume(");
+                    self.expression(condition, level::OR)?;
+                    self.out.push(')');
+                }
+            }
+            NodeView::Pending(_) => unreachable!("pending values are forced before printing"),
+        }
+        Ok(())
+    }
+
+    fn call(&mut self, e: Expr, function: FunctionId, arguments: &'w [Expr]) -> Result<(), Error> {
+        match (classify(function), arguments) {
+            (Operator::Add, _) => self.sum(arguments),
+            (Operator::Multiply, _) => self.product(arguments, false),
+            (Operator::Power, [base, exponent]) => {
+                let (_, view) = resolve(self.ctx, e, false)?;
+                if is_reciprocal(self.ctx, &view, false)? {
+                    self.product(std::slice::from_ref(&e), false)
+                } else {
+                    self.power(*base, *exponent, false)
+                }
+            }
+            (Operator::Relation(relation), [left, right]) => {
+                self.receiver(*left)?;
+                self.out.push_str(match relation {
+                    Relation::Equal => ".equal_to(",
+                    Relation::NotEqual => ".not_equal_to(",
+                    Relation::Less => ".less_than(",
+                    Relation::LessOrEqual => ".less_than_or_equal_to(",
+                    Relation::Greater => ".greater_than(",
+                    Relation::GreaterOrEqual => ".greater_than_or_equal_to(",
+                    Relation::Element => ".element_of(",
+                });
+                self.expression(*right, level::OR)?;
+                self.out.push(')');
+                Ok(())
+            }
+            (Operator::And, [_, _, ..]) => self.joined(arguments, " & ", level::SUM),
+            (Operator::Or, [_, _, ..]) => self.joined(arguments, " | ", level::AND),
+            (Operator::Not, [operand]) => {
+                self.out.push('~');
+                self.expression(*operand, level::UNARY)
+            }
+            (Operator::Implies, [left, right]) => {
+                self.receiver(*left)?;
+                self.out.push_str(".implies(");
+                self.expression(*right, level::OR)?;
+                self.out.push(')');
+                Ok(())
+            }
+            (Operator::True, []) => {
+                self.out.push_str("Condition.true");
+                Ok(())
+            }
+            (Operator::False, []) => {
+                self.out.push_str("Condition.false");
+                Ok(())
+            }
+            (Operator::Tuple, _) => {
+                self.out.push_str("Tuple");
+                self.arguments(arguments)
+            }
+            (Operator::Hold, _) => {
+                self.out.push_str("hold");
+                self.arguments(arguments)
+            }
+            _ => {
+                name::write_function(self.ctx, function, self.out)?;
+                let nullary = name::descriptor(self.ctx, function)?.arity == Some(0);
+                if !(nullary && arguments.is_empty()) {
+                    self.arguments(arguments)?;
+                }
+                Ok(())
+            }
+        }
+    }
+
+    fn arguments(&mut self, arguments: &[Expr]) -> Result<(), Error> {
+        self.out.push('(');
+        self.joined(arguments, ", ", level::OR)?;
+        self.out.push(')');
+        Ok(())
+    }
+
+    fn joined(&mut self, items: &[Expr], separator: &str, required: u8) -> Result<(), Error> {
+        for (index, &item) in items.iter().enumerate() {
+            if index > 0 {
+                self.out.push_str(separator);
+            }
+            self.expression(item, required)?;
+        }
+        Ok(())
+    }
+
+    fn sum(&mut self, terms: &[Expr]) -> Result<(), Error> {
+        let range = order_terms(self.ctx, terms, false, &mut self.scratch)?;
+        for index in range.clone() {
+            let term = self.scratch.terms[index].1;
+            if index == range.start {
+                self.expression(term, level::PRODUCT)?;
+            } else if is_negative_term(self.ctx, term, false)? {
+                self.out.push_str(" - ");
+                let (_, view) = resolve(self.ctx, term, false)?;
+                match view {
+                    NodeView::Integer(value) => self.integer(value, true),
+                    NodeView::Rational(value) => {
+                        self.out.push_str("Rational(");
+                        write_integer(self.out, value.numerator(), true);
+                        self.out.push_str(", ");
+                        write_integer(self.out, value.denominator(), false);
+                        self.out.push(')');
+                    }
+                    NodeView::Call { arguments, .. } => self.product(arguments, true)?,
+                    _ => unreachable!("only numbers and products are negative terms"),
+                }
+            } else {
+                self.out.push_str(" + ");
+                self.expression(term, level::PRODUCT)?;
+            }
+        }
+        self.scratch.terms.truncate(range.start);
+        Ok(())
+    }
+
+    fn product(&mut self, factors: &[Expr], absolute: bool) -> Result<(), Error> {
+        let product = split_product(self.ctx, factors, false, &mut self.scratch)?;
+        if product.negative && !absolute {
+            self.out.push('-');
+        }
+        if product.numerator_count() == 0 {
+            self.integer(&Integer::ONE, false);
+        }
+        let mut first = true;
+        if let Some(coefficient) = product.numerator_coefficient {
+            self.integer(coefficient, true);
+            first = false;
+        }
+        for index in product.numerator.clone() {
+            if !first {
+                self.out.push('*');
+            }
+            first = false;
+            let factor = self.scratch.factors[index];
+            self.expression(factor, level::UNARY)?;
+        }
+        if product.has_denominator() {
+            self.out.push('/');
+            let grouped = product.denominator_count() > 1;
+            if grouped {
+                self.out.push('(');
+            }
+            let mut first = true;
+            if let Some(coefficient) = product.denominator_coefficient {
+                write_integer(self.out, coefficient, true);
+                first = false;
+            }
+            for index in product.denominator.clone() {
+                if !first {
+                    self.out.push('*');
+                }
+                first = false;
+                let factor = self.scratch.factors[index];
+                self.reciprocal(factor)?;
+            }
+            if grouped {
+                self.out.push(')');
+            }
+        }
+        self.scratch.factors.truncate(product.numerator.start);
+        Ok(())
+    }
+
+    fn reciprocal(&mut self, factor: Expr) -> Result<(), Error> {
+        let (_, view) = resolve(self.ctx, factor, false)?;
+        let NodeView::Call {
+            arguments: [base, exponent],
+            ..
+        } = view
+        else {
+            unreachable!("reciprocal factors are powers")
+        };
+        let (_, exponent_view) = resolve(self.ctx, *exponent, false)?;
+        if matches!(exponent_view, NodeView::Integer(n) if small(n) == Some(-1)) {
+            return self.expression(*base, level::UNARY);
+        }
+        self.power(*base, *exponent, true)
+    }
+
+    /// `x**2`, `x**Rational(1, 2)`, `x**(y + 1)`; `negated` writes the
+    /// exponent's magnitude.
+    fn power(&mut self, base: Expr, exponent: Expr, negated: bool) -> Result<(), Error> {
+        self.expression(base, level::PRIMARY)?;
+        self.out.push_str("**");
+        let (exponent, view) = resolve(self.ctx, exponent, false)?;
+        match view {
+            NodeView::Integer(value) if negated => write_integer(self.out, value, true),
+            NodeView::Rational(value) if negated => {
+                self.out.push_str("Rational(");
+                write_integer(self.out, value.numerator(), true);
+                self.out.push_str(", ");
+                write_integer(self.out, value.denominator(), false);
+                self.out.push(')');
+            }
+            _ => self.expression(exponent, level::PRIMARY)?,
+        }
+        Ok(())
+    }
+}

@@ -1,0 +1,356 @@
+//! LaTeX source: `\frac{x}{2} + \sqrt{2}`, `x^{2}`, `1 \quad \left(x \neq 0\right)`.
+
+mod name;
+
+use cedar_kernel::{Ctx, Error, Expr, FunctionId, Integer, NodeView};
+
+use crate::numbers::{small, write_integer, write_unsigned};
+use crate::operators::{Operator, Relation, classify, level};
+use crate::structure::{
+    Scratch, is_negative_term, is_reciprocal, number_sign, order_terms, resolve, split_product,
+};
+
+pub(crate) fn write(ctx: &Ctx<'_>, e: Expr, out: &mut String) -> Result<(), Error> {
+    Printer {
+        ctx,
+        out,
+        scratch: Scratch::default(),
+    }
+    .expression(e, level::GUARD)
+}
+
+struct Printer<'c, 'w> {
+    ctx: &'c Ctx<'w>,
+    out: &'c mut String,
+    scratch: Scratch,
+}
+
+fn write_frac(out: &mut String, numerator: &Integer, denominator: &Integer, absolute: bool) {
+    if !absolute && crate::numbers::is_negative(numerator) {
+        out.push('-');
+    }
+    out.push_str("\\frac{");
+    write_integer(out, numerator, true);
+    out.push_str("}{");
+    write_integer(out, denominator, true);
+    out.push('}');
+}
+
+impl<'w> Printer<'_, 'w> {
+    fn expression(&mut self, e: Expr, required: u8) -> Result<(), Error> {
+        let (e, view) = resolve(self.ctx, e, true)?;
+        if self.level(&view)? < required {
+            self.out.push_str("\\left(");
+            self.node(e, view)?;
+            self.out.push_str("\\right)");
+            Ok(())
+        } else {
+            self.node(e, view)
+        }
+    }
+
+    fn level(&self, view: &NodeView<'w>) -> Result<u8, Error> {
+        Ok(match view {
+            NodeView::Integer(_) => match number_sign(view) {
+                Some(true) => level::PRODUCT,
+                _ => level::ATOM,
+            },
+            NodeView::Rational(_) => level::PRODUCT,
+            NodeView::Guarded { .. } => level::GUARD,
+            NodeView::Call {
+                function,
+                arguments,
+            } => match classify(*function) {
+                Operator::Add => level::SUM,
+                Operator::Multiply => level::PRODUCT,
+                Operator::Power if is_reciprocal(self.ctx, view, true)? => level::PRODUCT,
+                Operator::Power => level::POWER,
+                Operator::Relation(_) => level::RELATION,
+                Operator::And | Operator::Or if arguments.len() < 2 => level::ATOM,
+                Operator::And => level::AND,
+                Operator::Or => level::OR,
+                Operator::Not => level::NOT,
+                Operator::Implies => level::IMPLIES,
+                _ => level::ATOM,
+            },
+            _ => level::ATOM,
+        })
+    }
+
+    fn node(&mut self, e: Expr, view: NodeView<'w>) -> Result<(), Error> {
+        match view {
+            NodeView::Integer(value) => write_integer(self.out, value, false),
+            NodeView::Rational(value) => {
+                write_frac(self.out, value.numerator(), value.denominator(), false)
+            }
+            NodeView::Symbol(id) => name::write_symbol(self.ctx, id, self.out)?,
+            NodeView::Function(id) => name::write_function(self.ctx, id, self.out)?,
+            NodeView::Slot(index) => {
+                self.out.push_str("\\#");
+                write_unsigned(self.out, u64::from(index) + 1);
+            }
+            NodeView::Lambda { arity, body } => {
+                self.out.push_str("\\left(");
+                for index in 0..arity {
+                    if index > 0 {
+                        self.out.push_str(", ");
+                    }
+                    self.out.push_str("\\#");
+                    write_unsigned(self.out, u64::from(index) + 1);
+                }
+                self.out.push_str(" \\mapsto ");
+                self.expression(body, level::IMPLIES)?;
+                self.out.push_str("\\right)");
+            }
+            NodeView::Call {
+                function,
+                arguments,
+            } => self.call(e, function, arguments)?,
+            NodeView::Apply { head, arguments } => {
+                self.expression(head, level::ATOM)?;
+                self.arguments(arguments)?;
+            }
+            NodeView::Guarded { value, conditions } => {
+                self.expression(value, level::IMPLIES)?;
+                self.out.push_str(" \\quad \\left(");
+                self.joined(conditions, ", ", level::IMPLIES)?;
+                self.out.push_str("\\right)");
+            }
+            NodeView::Pending(_) => unreachable!("pending values are forced before printing"),
+        }
+        Ok(())
+    }
+
+    fn call(&mut self, e: Expr, function: FunctionId, arguments: &'w [Expr]) -> Result<(), Error> {
+        match (classify(function), arguments) {
+            (Operator::Add, _) => self.sum(arguments),
+            (Operator::Multiply, _) => self.product(arguments, false),
+            (Operator::Power, [base, exponent]) => {
+                let (_, view) = resolve(self.ctx, e, true)?;
+                if is_reciprocal(self.ctx, &view, true)? {
+                    self.product(std::slice::from_ref(&e), false)
+                } else {
+                    self.power(*base, *exponent, false)
+                }
+            }
+            (Operator::Relation(relation), [left, right]) => {
+                self.expression(*left, level::SUM)?;
+                self.out.push_str(match relation {
+                    Relation::Equal => " = ",
+                    Relation::NotEqual => " \\neq ",
+                    Relation::Less => " < ",
+                    Relation::LessOrEqual => " \\leq ",
+                    Relation::Greater => " > ",
+                    Relation::GreaterOrEqual => " \\geq ",
+                    Relation::Element => " \\in ",
+                });
+                self.expression(*right, level::SUM)
+            }
+            (Operator::And, [_, _, ..]) => self.joined(arguments, " \\wedge ", level::NOT),
+            (Operator::Or, [_, _, ..]) => self.joined(arguments, " \\vee ", level::AND),
+            (Operator::Not, [operand]) => {
+                self.out.push_str("\\neg ");
+                self.expression(*operand, level::NOT)
+            }
+            (Operator::Implies, [left, right]) => {
+                self.expression(*left, level::OR)?;
+                self.out.push_str(" \\Rightarrow ");
+                self.expression(*right, level::IMPLIES)
+            }
+            (Operator::True, []) => {
+                self.out.push_str("\\text{true}");
+                Ok(())
+            }
+            (Operator::False, []) => {
+                self.out.push_str("\\text{false}");
+                Ok(())
+            }
+            (Operator::Tuple, _) => self.arguments(arguments),
+            _ => {
+                name::write_function(self.ctx, function, self.out)?;
+                let nullary = name::descriptor(self.ctx, function)?.arity == Some(0);
+                if !(nullary && arguments.is_empty()) {
+                    self.arguments(arguments)?;
+                }
+                Ok(())
+            }
+        }
+    }
+
+    fn arguments(&mut self, arguments: &[Expr]) -> Result<(), Error> {
+        self.out.push_str("\\left(");
+        self.joined(arguments, ", ", level::IMPLIES)?;
+        self.out.push_str("\\right)");
+        Ok(())
+    }
+
+    fn joined(&mut self, items: &[Expr], separator: &str, required: u8) -> Result<(), Error> {
+        for (index, &item) in items.iter().enumerate() {
+            if index > 0 {
+                self.out.push_str(separator);
+            }
+            self.expression(item, required)?;
+        }
+        Ok(())
+    }
+
+    fn sum(&mut self, terms: &[Expr]) -> Result<(), Error> {
+        let range = order_terms(self.ctx, terms, true, &mut self.scratch)?;
+        for index in range.clone() {
+            let term = self.scratch.terms[index].1;
+            if index == range.start {
+                self.expression(term, level::PRODUCT)?;
+            } else if is_negative_term(self.ctx, term, true)? {
+                self.out.push_str(" - ");
+                let (_, view) = resolve(self.ctx, term, true)?;
+                match view {
+                    NodeView::Integer(value) => write_integer(self.out, value, true),
+                    NodeView::Rational(value) => {
+                        write_frac(self.out, value.numerator(), value.denominator(), true)
+                    }
+                    NodeView::Call { arguments, .. } => self.product(arguments, true)?,
+                    _ => unreachable!("only numbers and products are negative terms"),
+                }
+            } else {
+                self.out.push_str(" + ");
+                self.expression(term, level::PRODUCT)?;
+            }
+        }
+        self.scratch.terms.truncate(range.start);
+        Ok(())
+    }
+
+    /// True when `factor` prints starting with a digit, so juxtaposition
+    /// would merge it with the number before: `2 \cdot 3^{x}`.
+    fn starts_with_digit(&self, factor: Expr) -> Result<bool, Error> {
+        let (_, view) = resolve(self.ctx, factor, true)?;
+        Ok(match view {
+            NodeView::Integer(_) => true,
+            NodeView::Call {
+                function,
+                arguments: [base, _],
+            } if classify(function) == Operator::Power => {
+                matches!(resolve(self.ctx, *base, true)?.1, NodeView::Integer(_))
+                    && self.root_index(factor)?.is_none()
+            }
+            _ => false,
+        })
+    }
+
+    fn root_index(&self, power: Expr) -> Result<Option<i64>, Error> {
+        let (_, view) = resolve(self.ctx, power, true)?;
+        if let NodeView::Call {
+            arguments: [_, exponent],
+            ..
+        } = view
+            && let NodeView::Rational(value) = resolve(self.ctx, *exponent, true)?.1
+            && small(value.numerator()) == Some(1)
+        {
+            return Ok(small(value.denominator()));
+        }
+        Ok(None)
+    }
+
+    fn product(&mut self, factors: &[Expr], absolute: bool) -> Result<(), Error> {
+        let product = split_product(self.ctx, factors, true, &mut self.scratch)?;
+        if product.negative && !absolute {
+            self.out.push('-');
+        }
+        let fraction = product.has_denominator();
+        if fraction {
+            self.out.push_str("\\frac{");
+        }
+        if product.numerator_count() == 0 {
+            self.out.push('1');
+        }
+        let grouped = !fraction || product.numerator_count() > 1;
+        let mut first = true;
+        if let Some(coefficient) = product.numerator_coefficient {
+            write_integer(self.out, coefficient, true);
+            first = false;
+        }
+        for index in product.numerator.clone() {
+            let factor = self.scratch.factors[index];
+            if !first {
+                let separator = if self.starts_with_digit(factor)? {
+                    " \\cdot "
+                } else {
+                    " "
+                };
+                self.out.push_str(separator);
+            }
+            first = false;
+            self.expression(factor, if grouped { level::POWER } else { level::GUARD })?;
+        }
+        if fraction {
+            self.out.push_str("}{");
+            let grouped = product.denominator_count() > 1;
+            let mut first = true;
+            if let Some(coefficient) = product.denominator_coefficient {
+                write_integer(self.out, coefficient, true);
+                first = false;
+            }
+            for index in product.denominator.clone() {
+                let factor = self.scratch.factors[index];
+                if !first {
+                    self.out.push(' ');
+                }
+                first = false;
+                self.reciprocal(factor, grouped)?;
+            }
+            self.out.push('}');
+        }
+        self.scratch.factors.truncate(product.numerator.start);
+        Ok(())
+    }
+
+    fn reciprocal(&mut self, factor: Expr, grouped: bool) -> Result<(), Error> {
+        let (_, view) = resolve(self.ctx, factor, true)?;
+        let NodeView::Call {
+            arguments: [base, exponent],
+            ..
+        } = view
+        else {
+            unreachable!("reciprocal factors are powers")
+        };
+        let (_, exponent_view) = resolve(self.ctx, *exponent, true)?;
+        if matches!(exponent_view, NodeView::Integer(n) if small(n) == Some(-1)) {
+            return self.expression(*base, if grouped { level::POWER } else { level::GUARD });
+        }
+        self.power(*base, *exponent, true)
+    }
+
+    fn power(&mut self, base: Expr, exponent: Expr, negated: bool) -> Result<(), Error> {
+        let (exponent, view) = resolve(self.ctx, exponent, true)?;
+        if let NodeView::Rational(value) = view {
+            let index = match (small(value.numerator()), small(value.denominator())) {
+                (Some(1), Some(q)) if !negated => Some(q),
+                (Some(-1), Some(q)) if negated => Some(q),
+                _ => None,
+            };
+            if let Some(index) = index {
+                self.out.push_str("\\sqrt");
+                if index != 2 {
+                    self.out.push('[');
+                    write_unsigned(self.out, index.unsigned_abs());
+                    self.out.push(']');
+                }
+                self.out.push('{');
+                self.expression(base, level::GUARD)?;
+                self.out.push('}');
+                return Ok(());
+            }
+        }
+        self.expression(base, level::ATOM)?;
+        self.out.push_str("^{");
+        match view {
+            NodeView::Integer(value) if negated => write_integer(self.out, value, true),
+            NodeView::Rational(value) if negated => {
+                write_frac(self.out, value.numerator(), value.denominator(), true)
+            }
+            _ => self.expression(exponent, level::GUARD)?,
+        }
+        self.out.push('}');
+        Ok(())
+    }
+}
