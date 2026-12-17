@@ -30,9 +30,26 @@ def run(*command: str | Path, **environment: str) -> None:
     )
 
 
+def pinned_python() -> str:
+    """The Python version in .python-version (a uv-managed interpreter)."""
+    return (ROOT / ".python-version").read_text().strip()
+
+
+def venv_matches(version: str) -> bool:
+    configuration = VENV / "pyvenv.cfg"
+    if not configuration.exists():
+        return False
+    for line in configuration.read_text().splitlines():
+        key, _, value = line.partition("=")
+        if key.strip() in ("version_info", "version"):
+            return value.strip().startswith(version + ".")
+    return False
+
+
 def build(*options: str) -> None:
-    if not VENV.exists():
-        run("uv", "venv", VENV)
+    version = pinned_python()
+    if not venv_matches(version):
+        run("uv", "venv", "--clear", "--managed-python", "--python", version, VENV)
     run("uv", "pip", "install", "--quiet", "--python", VENV, "maturin>=1.9,<2", "pytest")
     run(
         BIN / "maturin",
