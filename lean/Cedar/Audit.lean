@@ -10,10 +10,15 @@ import all Cedar.MustFail.Derivatives
 import all Cedar.MustFail.Elementary
 import all Cedar.MustFail.Infinities
 import all Cedar.MustFail.InverseFunctions
+import all Cedar.MustFail.Limits
 import all Cedar.MustFail.Piecewise
 import all Cedar.MustFail.Radicals
 import all Cedar.MustFail.RootIsolation
 import all Cedar.MustFail.SeriesIntegral
+import all Cedar.Replay.Basis
+import all Cedar.Replay.Isolation
+import all Cedar.Replay.Minimal
+import all Cedar.Replay.Order
 import all Cedar.Rules.AlgebraicNumbers
 import all Cedar.Rules.Arithmetic
 import all Cedar.Rules.Assumptions
@@ -32,6 +37,9 @@ import all Cedar.Rules.Infinities
 import all Cedar.Rules.Integration
 import all Cedar.Rules.InverseDerivatives
 import all Cedar.Rules.InverseTrigonometric
+import all Cedar.Rules.LimitLeading
+import all Cedar.Rules.LimitOscillation
+import all Cedar.Rules.Limits
 import all Cedar.Rules.Membership
 import all Cedar.Rules.PathDerivatives
 import all Cedar.Rules.Piecewise

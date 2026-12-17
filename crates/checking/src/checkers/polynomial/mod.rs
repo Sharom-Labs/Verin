@@ -16,7 +16,7 @@ mod arithmetic;
 mod degree;
 mod gcd;
 pub(crate) mod groebner;
-mod reading;
+pub(crate) mod reading;
 mod remainder;
 mod resultant;
 mod subresultants;

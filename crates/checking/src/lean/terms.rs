@@ -62,6 +62,20 @@ impl<'c, 'w> Terms<'c, 'w> {
         Ok(name)
     }
 
+    /// Reserve locally bound unknowns before printing an equation. The
+    /// reserved prefix cannot be captured by a user-supplied name.
+    pub(super) fn local(&mut self, e: Expr, i: usize) -> Result<String, Error> {
+        if !matches!(self.ctx.view(e)?, NodeView::Symbol(_)) || self.names.contains_key(&e) {
+            return Err(unsupported("expected distinct solution variables"));
+        }
+        let name = format!("cedar_unknown_{i}");
+        self.names.insert(e, name.clone());
+        Ok(name)
+    }
+    pub(super) fn release(&mut self, e: Expr) {
+        self.names.remove(&e);
+    }
+
     /// A term of type `ℂ`.
     pub(crate) fn value(&mut self, e: Expr) -> Result<String, Error> {
         Ok(match self.ctx.view(e)? {

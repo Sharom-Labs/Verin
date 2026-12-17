@@ -10,8 +10,6 @@ publish = false
 test = false
 
 [dependencies]
-cedar.workspace = true
-cedar-hints.workspace = true
 
 [lints]
 workspace = true

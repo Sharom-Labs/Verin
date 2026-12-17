@@ -182,7 +182,7 @@ can be checked, and how (the rows other than the first are not built):
 | leading term of an expansion | the recorded `series_expansion` claim (through the leading term) checked by `taylor_coefficients`; reading the limit off a leading term is trivial | as the series claim: Taylor ones today, Laurent and Puiseux `unsupported` until jets carry a valuation |
 | Gruntz | each rewrite step (an identity `exp(h) = exp(h - c·G)·ω^c`, checkable at points), each sub-limit `c = lim h/G` (recursively), and each `ω`-series claim (Puiseux in `ω`, coefficients in `y`) | `unsupported` until the series checker handles Puiseux and symbolic coefficients |
 | `no_limit` by one-sided limits | the two one-sided claims, each certified as above, and that they differ | as the weaker side |
-| `no_limit` by oscillation | the sub-limit `u → ±∞` | as that limit |
+| `no_limit` by oscillation | the sub-limit `u → ±∞` and continuity on a tail | as the weaker proof |
 
 Evaluating `f` along a sequence approaching the point is evidence, not
 proof: at most `numerically_checked`, and never used to decide.
@@ -190,16 +190,40 @@ proof: at most `numerically_checked`, and never used to decide.
 **Lean.** The existing series rules apply to the expansions the limit reads
 (`Cedar.Rules.seriesRealPath`, `seriesSlitPlane`, `seriesSplitPositive`,
 `seriesSplitNearPositiveAxis`, `seriesPowerAsExponential`; see
-[series](series.md#certification)). Missing theorems for lane D (cited by
-name in the steps, none proved yet):
+[series](series.md#certification)). The limit rules in `lean/Cedar/Rules/` prove the following
+implications; citing one does not prove its hypotheses.
 
-- `Cedar.Rules.limitContinuous`: `ContinuousAt f a → Tendsto f (𝓝[≠] a) (𝓝 (f a))`, with continuity from the slit-plane guards (`ContinuousAt.clog`, `continuousAt_cpow`);
-- `Cedar.Rules.limitLeadingTerm`: `f =O[𝓝[>] 0] … ` with `f - c·t^e·(log t)^k = o(t^e·(log t)^k)` gives the limit (`e > 0`: `0`; `e = 0`, `k = 0`: `c`; otherwise `atTop`/`atBot` by the sign) — stated with `Asymptotics.IsLittleO` and `Filter.Tendsto`, over `EReal` for the infinite cases;
-- `Cedar.Rules.limitTwoSided`: equal one-sided limits give the two-sided one (`nhdsWithin_sup` on `Iio`/`Ioi`), different ones refute it;
-- `Cedar.Rules.limitOscillation`: `Tendsto u atTop atTop → ¬ ∃ L, Tendsto (sin ∘ u) atTop (𝓝 L)`;
-- `Cedar.Rules.limitGruntz` and `Cedar.Rules.gruntzRewrite`: the rewrite identity (exact) and the comparability-class lemma that `exp(h - c·G)` is of lower class (Hardy fields: not in Mathlib; a large proof);
-- `Cedar.Rules.limitEventuallyNonzero`: an exp-log function not identically zero is eventually nonzero (Hardy field property);
-- `Cedar.Rules.limitCases`: the case split is exhaustive for a real parameter (`lt_trichotomy`).
+- `Limits.lean`: `limitContinuous` and `limitContinuousWithin` restrict
+  continuity to punctured or one-sided approaches. `limitSlitPlane`,
+  `limitRealPath`, `limitCut` and `limitNegativeRealLog` handle log and
+  powers. The negative real axis belongs to the upper lip; the lower lip
+  requires a strictly negative imaginary part. `limitContinuousQuotient`
+  proves nearby definedness from the nonzero guard at the point.
+- `LimitLeading.lean`: `limitLeadingTerm` assumes the difference from
+  `c·t^e·(log t)^k` is little-o of the monomial as `t → 0⁺`. A positive
+  exponent gives zero and `e = k = 0` gives `c`. Otherwise a nonzero
+  coefficient gives `atTop` or `atBot` according to `c·(−1)^k`.
+  `limitAtInfinity` transports the result via `t = ±1/x`.
+  `limitVanishes` covers a positive-order Big O tail; `limitComplexInfinity`
+  takes a monomial diverging in norm and proves divergence in norm.
+- `limitTwoSided` glues the real sides, including for extended-real targets.
+  `limitDifferentSides` refutes convergence; `limitComplexRestriction`
+  lets a real path refute a complex limit, not establish one.
+  `limitCases` eliminates the three real sign branches.
+- `LimitOscillation.lean`: `limitOscillationBounds` and `limitOscillation`
+  require continuity on a tail **as well as** divergence to either infinity.
+  The sub-limit alone is insufficient:
+  `2π⌊x⌋` skips whole periods (see `Cedar/MustFail/Limits.lean`).
+- `gruntzRewrite` uses the implementation's `ω = exp(G)` and exponent `c`;
+  `gruntzRewriteNeg` uses `ω = exp(−G)` and exponent `−c`. The Hardy-field
+  comparability and eventual-nonzero steps (`limitGruntz`,
+  `limitEventuallyNonzero`) remain future work.
+
+`crates/checking/src/lean/limits.rs` independently replays finite rational
+answers at either real infinity for univariate rational functions with no
+extra denominator guards. `limitRational` checks the reversed-polynomial
+identities, eventual nonvanishing and the quotient at zero. For example,
+`(x+1)/(2x+3)` tends to `1/2`. This does not need the series checker.
 
 ## Speed
 

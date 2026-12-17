@@ -208,6 +208,7 @@ fn branch(
         ctx,
         variable: b.variable,
         method: crate::operation::Method::Risch,
+        citations: Default::default(),
     };
     let answer = i.with_derivative_guards(answer)?;
     let special = i.with_derivative_guards(special)?;

@@ -11,7 +11,7 @@ use cedar_kernel::{
 
 use crate::matching::pattern::{DomainTest, domain_test};
 
-pub(crate) fn decide(ctx: &Ctx<'_>, condition: Expr) -> Result<Truth, Error> {
+pub fn decide(ctx: &Ctx<'_>, condition: Expr) -> Result<Truth, Error> {
     if let Some(always) = ctx.operation("always") {
         return match ctx.call(always, &[Value::Expr(condition)])? {
             Value::Truth(truth) => Ok(truth),

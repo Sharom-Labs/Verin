@@ -14,7 +14,7 @@ pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["integrate"];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
-    crate::OperationSignature { name: "integrate", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Choice(&["auto", "power_rule", "hermite", "risch"])] },
+    crate::OperationSignature { name: "integrate", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Choice(&["auto", "power_rule", "hermite", "risch", "rubi"])] },
 ];
 
 static INTEGRATE: OperationCache = OperationCache::new("integrate");
@@ -26,6 +26,7 @@ pub enum IntegrateMethod {
     PowerRule,
     Hermite,
     Risch,
+    Rubi,
 }
 
 impl IntegrateMethod {
@@ -36,6 +37,7 @@ impl IntegrateMethod {
             IntegrateMethod::PowerRule => "power_rule",
             IntegrateMethod::Hermite => "hermite",
             IntegrateMethod::Risch => "risch",
+            IntegrateMethod::Rubi => "rubi",
         }
     }
 
@@ -46,6 +48,7 @@ impl IntegrateMethod {
             "power_rule" => Some(IntegrateMethod::PowerRule),
             "hermite" => Some(IntegrateMethod::Hermite),
             "risch" => Some(IntegrateMethod::Risch),
+            "rubi" => Some(IntegrateMethod::Rubi),
             _ => None,
         }
     }
@@ -54,7 +57,7 @@ impl IntegrateMethod {
 /// Options for `integrate`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct IntegrateOptions {
-    /// How to integrate: `"auto"` tries every method; `"power_rule"` integrates term by term with the power rule (`c·xⁿ`, symbolic `n` split at `n = −1`); `"hermite"` integrates rational functions of the variable by Hermite reduction and the Rothstein–Trager logarithmic part; `"risch"` uses differential towers, including the rational base case.
+    /// How to integrate: `"auto"` tries every method; `"power_rule"` integrates term by term with the power rule (`c·xⁿ`, symbolic `n` split at `n = −1`); `"hermite"` integrates rational functions of the variable by Hermite reduction and the Rothstein–Trager logarithmic part; `"risch"` uses differential towers, including the rational base case; `"rubi"` applies Rubi's rules that Lean certifies in the variable's domain (OpenSymbolicRules), in order.
     pub method: IntegrateMethod,
 }
 
