@@ -124,6 +124,21 @@ pub(crate) fn function_name(cd: &str, name: &str) -> Option<FunctionName> {
     })
 }
 
+/// The Cedar functions a pattern symbol `cd#name` compiles to calls of.
+pub(crate) fn call_names(cd: &str, name: &str, out: &mut Vec<FunctionName>) {
+    let mut push = |f: FunctionName| {
+        if !out.contains(&f) {
+            out.push(f);
+        }
+    };
+    if let Some(f) = function_name(cd, name) {
+        push(f);
+    } else if let Some((numerator, denominator)) = spelling(cd, name) {
+        numerator.into_iter().for_each(&mut push);
+        push(denominator);
+    }
+}
+
 /// Reciprocal spellings: `sec u = (cos u)^-1`; `cot u = cos u · (sin u)^-1`
 /// (numerator, denominator; Cedar's construction writes them so).
 fn spelling(cd: &str, name: &str) -> Option<(Option<FunctionName>, FunctionName)> {
@@ -255,25 +270,4 @@ fn power(base: Pattern, exponent: Pattern) -> Option<Pattern> {
         },
         (base, _) => Pattern::Power(Box::new(base), Box::new(exponent)),
     })
-}
-
-/// The functions a pattern needs the integrand to call (Cedar names):
-/// a cheap test before matching.
-pub(crate) fn needed_functions(pattern: &Pattern, out: &mut Vec<FunctionName>) {
-    match pattern {
-        Pattern::Call(f, arguments) => {
-            if !out.contains(f) {
-                out.push(f);
-            }
-            arguments.iter().for_each(|a| needed_functions(a, out));
-        }
-        Pattern::Power(base, exponent) => {
-            needed_functions(base, out);
-            needed_functions(exponent, out);
-        }
-        Pattern::Sum(_, parts) | Pattern::Product(_, parts) => {
-            parts.iter().for_each(|p| needed_functions(p, out))
-        }
-        _ => {}
-    }
 }

@@ -62,6 +62,9 @@ pub(crate) enum Method {
     Risch,
     /// Rubi's rules certified in Lean (OpenSymbolicRules), in order.
     Rubi,
+    /// `auto` without Rubi: what Rubi's residual integrals and case
+    /// branches fall back to (not a user-facing method).
+    Algorithms,
 }
 
 pub(crate) const METHODS: &[&str] = &["auto", "power_rule", "hermite", "risch", "rubi"];
@@ -87,11 +90,17 @@ impl Method {
     }
 
     fn power_rule(self) -> bool {
-        matches!(self, Method::Automatic | Method::PowerRule)
+        matches!(
+            self,
+            Method::Automatic | Method::Algorithms | Method::PowerRule
+        )
     }
 
     fn rational(self) -> bool {
-        matches!(self, Method::Automatic | Method::Hermite | Method::Risch)
+        matches!(
+            self,
+            Method::Automatic | Method::Algorithms | Method::Hermite | Method::Risch
+        )
     }
 }
 
@@ -204,13 +213,7 @@ impl Integrator<'_, '_> {
     pub(crate) fn solve(&self, e: Expr, depth: u32) -> Result<Option<Expr>, Error> {
         let ctx = self.ctx;
         if self.method == Method::Rubi {
-            let rubi = crate::rubi::Rubi::new(self)?;
-            let found = rubi.integrate(e, 0)?;
-            self.citations.borrow_mut().extend(rubi.citations.take());
-            return match found {
-                Some(value) => self.with_derivative_guards(value).map(Some),
-                None => Ok(None),
-            };
+            return self.by_rubi(e);
         }
         let mut dependence = Dependence::new(self.variable);
         let builder = self.builder(Vec::new())?;
@@ -223,7 +226,10 @@ impl Integrator<'_, '_> {
         {
             return Ok(Some(result));
         }
-        let risch = matches!(self.method, Method::Automatic | Method::Risch);
+        let risch = matches!(
+            self.method,
+            Method::Automatic | Method::Algorithms | Method::Risch
+        );
         if risch && let Some(answer) = crate::risch::integrate(self, e)? {
             return Ok(Some(answer));
         }
@@ -267,14 +273,51 @@ impl Integrator<'_, '_> {
                 None => unknown.extend(rational_terms),
             }
         }
+        if !unknown.is_empty() {
+            let rest = builder.add(&unknown)?;
+            // `auto`: Rubi's certified rules on what the algorithms leave.
+            match self.rubi_fallback(rest)? {
+                Some(found) => known.push(found),
+                None if known.is_empty() => return Ok(None),
+                None => known.push(self.unevaluated(rest)?),
+            }
+        }
         if known.is_empty() {
             return Ok(None);
         }
-        if !unknown.is_empty() {
-            let rest = builder.add(&unknown)?;
-            known.push(self.unevaluated(rest)?);
-        }
         builder.add(&known).map(Some)
+    }
+
+    /// `method="rubi"`: Rubi's certified rules, the theorems they cite
+    /// recorded for the certificate.
+    fn by_rubi(&self, e: Expr) -> Result<Option<Expr>, Error> {
+        let rubi = crate::rubi::Rubi::new(self)?;
+        let found = rubi.integrate(e, 0)?;
+        let found = match found {
+            Some(value) => Some(self.with_derivative_guards(value)?),
+            None => None,
+        };
+        if found.is_some() {
+            self.citations.borrow_mut().extend(rubi.citations.take());
+        }
+        Ok(found)
+    }
+
+    /// For `auto`: Rubi's complete answer for what the algorithms left
+    /// unevaluated, or `None`.
+    fn rubi_fallback(&self, e: Expr) -> Result<Option<Expr>, Error> {
+        if self.method != Method::Automatic {
+            return Ok(None);
+        }
+        let rubi = crate::rubi::Rubi::new(self)?;
+        let Some(found) = rubi.integrate(e, 0)? else {
+            return Ok(None);
+        };
+        if !cedar_rewriting::is_complete(self.ctx, found)? {
+            return Ok(None);
+        }
+        self.citations.borrow_mut().extend(rubi.citations.take());
+        self.with_derivative_guards(found).map(Some)
     }
 
     /// A rational function of the variable.

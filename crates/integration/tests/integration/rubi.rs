@@ -89,10 +89,37 @@ fn real_answers_differentiate_back_and_cite_the_osr_theorems() {
 
 #[test]
 #[ignore = "slow: loads the pinned Rubi rules"]
-fn a_rule_whose_condition_is_not_proved_does_not_fire() {
-    // (a + b·x)^5 needs b ≠ 0, unknown for a real symbol b.
-    assert_eq!(rubi(REAL, "(a+b*x)^5"), "integral((b·x + a)⁵, x)");
+fn an_undecided_condition_on_a_parameter_splits_the_cases() {
+    // (a + b·x)^5 needs b ≠ 0, unknown for a real symbol b: the answer
+    // holds for b ≠ 0, and b = 0 is integrated again.
+    let (answer, level, _) = certified(REAL, "(a+b*x)^5");
+    assert_eq!(
+        answer,
+        "Piecewise((x·a⁵, b = 0), otherwise=(b·x + a)⁶/(6·b))"
+    );
+    assert_ne!(level, EvidenceLevel::Failed);
     assert_eq!(rubi(REAL, "(2+3*x)^5"), "(3·x + 2)⁶/18");
+}
+
+#[test]
+#[ignore = "slow: loads the pinned Rubi rules"]
+fn a_nonzero_condition_is_solved_for_a_parameter() {
+    // ∫ 1/√(a + b x + c x²) needs b² − 4ac ≠ 0, solved for a where c ≠ 0;
+    // c = 0 comes first. The generic answer holds under both.
+    let answer = rubi(
+        &[
+            ("x", "Reals"),
+            ("a", "Reals"),
+            ("b", "Reals"),
+            ("c", "Reals"),
+        ],
+        "1/sqrt(a+b*x+c*x^2)",
+    );
+    assert!(
+        answer.starts_with("Piecewise((integral(1/√(b·x + a), x), c = 0), (integral("),
+        "{answer}"
+    );
+    assert!(answer.contains("a = b²/(4·c)"), "{answer}");
 }
 
 #[test]
@@ -103,13 +130,9 @@ fn real_rules_need_real_parameters() {
         rubi(&[("x", "Reals"), ("d", "Complexes")], "sin(d*x)"),
         "integral(sin(d·x), x)"
     );
-    // With a real d, a rule rewrites to a residual integral that Cedar's
-    // algorithms solve as a complete case split.
+    // With a real d, the rule's condition d ≠ 0 splits the cases.
     let (answer, level, cites) = certified(&[("x", "Reals"), ("d", "Reals")], "sin(d*x)");
-    assert_eq!(
-        answer,
-        "Piecewise((-cos(d·x)/d, d ≠ 0), otherwise=x·sin(d·x))"
-    );
+    assert_eq!(answer, "Piecewise((0, d = 0), otherwise=-cos(d·x)/d)");
     assert_eq!(level, EvidenceLevel::NumericallyChecked);
     assert!(
         cites

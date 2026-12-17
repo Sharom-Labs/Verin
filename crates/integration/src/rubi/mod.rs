@@ -26,6 +26,7 @@
 //! differentiation.
 
 mod build;
+mod cases;
 mod matching;
 mod pattern;
 mod region;
@@ -36,6 +37,7 @@ use std::sync::OnceLock;
 use cedar_kernel::{
     BuiltinFunction, Ctx, Error, Expr, FunctionId, NodeView, StandardDomain, Truth,
 };
+use cedar_osr::data::Entry;
 use cedar_osr::{Domain, Rule, Term};
 
 use crate::dependence::Dependence;
@@ -62,7 +64,6 @@ struct CompiledRule {
     independent: Vec<usize>,
     /// Exponents of powers in the pattern that are not literal integers.
     exponents: Vec<&'static Term>,
-    needed: Vec<FunctionName>,
     theorem: String,
 }
 
@@ -96,8 +97,6 @@ fn compile(rule: &'static Rule, domain: Domain) -> Option<CompiledRule> {
         .collect();
     let mut exponents = Vec::new();
     collect_exponents(integrand, &mut exponents);
-    let mut needed = Vec::new();
-    pattern::needed_functions(&pattern, &mut needed);
     Some(CompiledRule {
         rule,
         integrand,
@@ -106,7 +105,6 @@ fn compile(rule: &'static Rule, domain: Domain) -> Option<CompiledRule> {
         names,
         independent,
         exponents,
-        needed,
         theorem: record.theorem.clone()?,
     })
 }
@@ -123,21 +121,49 @@ fn collect_exponents<'t>(term: &'t Term, out: &mut Vec<&'t Term>) {
     }
 }
 
-/// The compiled rules for `domain`, in profile order.
-fn rules(domain: Domain) -> &'static [CompiledRule] {
-    static REAL: OnceLock<Vec<CompiledRule>> = OnceLock::new();
-    static COMPLEX: OnceLock<Vec<CompiledRule>> = OnceLock::new();
+/// A rule of the pinned data for one domain: indexed up front, compiled
+/// the first time an integrand could match it.
+struct Slot {
+    entry: &'static Entry,
+    /// The Cedar functions the pattern calls (all of them must be in the
+    /// integrand, and when every rule variable is free of `x`, every call
+    /// on `x` in the integrand must be one of them).
+    calls: Vec<FunctionName>,
+    compiled: OnceLock<Option<CompiledRule>>,
+}
+
+impl Slot {
+    fn compiled(&self, domain: Domain) -> Option<&CompiledRule> {
+        self.compiled
+            .get_or_init(|| compile(self.entry.rule(), domain))
+            .as_ref()
+    }
+}
+
+/// The rules certified in `domain`, in profile order.
+fn rules(domain: Domain) -> &'static [Slot] {
+    static REAL: OnceLock<Vec<Slot>> = OnceLock::new();
+    static COMPLEX: OnceLock<Vec<Slot>> = OnceLock::new();
     let cell = if domain == Domain::Real {
         &REAL
     } else {
         &COMPLEX
     };
     cell.get_or_init(|| {
-        let (rules, _) = cedar_osr::data::integration();
-        let order = rules.profiles.get("default").cloned().unwrap_or_default();
-        order
-            .into_iter()
-            .filter_map(|i| compile(&rules.rules[i], domain))
+        cedar_osr::data::integration_entries()
+            .iter()
+            .filter(|entry| entry.is_certified(domain))
+            .map(|entry| {
+                let mut calls = Vec::new();
+                for &(cd, name) in entry.pattern_symbols {
+                    pattern::call_names(cd, name, &mut calls);
+                }
+                Slot {
+                    entry,
+                    calls,
+                    compiled: OnceLock::new(),
+                }
+            })
             .collect()
     })
 }
@@ -156,6 +182,8 @@ pub(crate) struct Rubi<'i, 'c, 'w> {
     /// The integrands being integrated, outermost first.
     active: RefCell<Vec<Expr>>,
     pub(crate) citations: RefCell<Vec<Citation>>,
+    /// How many case splits enclose the current integrand.
+    splits: Cell<u32>,
 }
 
 impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
@@ -173,6 +201,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
             steps: Cell::new(0),
             active: RefCell::new(Vec::new()),
             citations: RefCell::new(Vec::new()),
+            splits: Cell::new(0),
         })
     }
 
@@ -182,6 +211,48 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
 
     fn variable(&self) -> Expr {
         self.integrator.variable
+    }
+
+    /// The functions called anywhere in `e` (other than sums, products, and
+    /// powers), and those of them called on arguments that mention `x`.
+    fn functions_in(&self, e: Expr) -> Result<(Vec<FunctionId>, Vec<FunctionId>), Error> {
+        let ctx = self.ctx();
+        let structural = [
+            BuiltinFunction::Add.id(),
+            BuiltinFunction::Multiply.id(),
+            BuiltinFunction::Power.id(),
+        ];
+        let mut dependence = Dependence::new(self.variable());
+        let mut found = Vec::new();
+        let mut on_variable = Vec::new();
+        let mut pending = vec![e];
+        let mut seen = Vec::new();
+        while let Some(e) = pending.pop() {
+            if seen.contains(&e) {
+                continue;
+            }
+            seen.push(e);
+            if let NodeView::Call {
+                function,
+                arguments,
+            } = ctx.view(e)?
+            {
+                if !structural.contains(&function) {
+                    if !found.contains(&function) {
+                        found.push(function);
+                    }
+                    if !on_variable.contains(&function) && dependence.mentions(ctx, e)? {
+                        on_variable.push(function);
+                    }
+                }
+                pending.extend_from_slice(arguments);
+            }
+        }
+        Ok((found, on_variable))
+    }
+
+    fn mentions_variable(&self, e: Expr) -> Result<bool, Error> {
+        Dependence::new(self.variable()).mentions(self.ctx(), e)
     }
 
     /// An antiderivative of `f`, or `None`.
@@ -245,16 +316,26 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
 
     fn by_rules(&self, f: Expr, depth: u32) -> Result<Option<Expr>, Error> {
         let ctx = self.ctx();
-        let present = functions_in(ctx, f)?;
-        for rule in rules(self.domain) {
-            let applies = rule.needed.iter().all(|name| {
-                ctx.registry()
-                    .function(name)
-                    .is_some_and(|id| present.contains(&id))
-            });
-            if !applies {
+        let (present, on_variable) = self.functions_in(f)?;
+        let id = |name: &str| ctx.registry().function(name);
+        for slot in rules(self.domain) {
+            // Cheap tests before the rule is read: the pattern's calls must
+            // all be in the integrand, and when no rule variable can hold
+            // `x`, the integrand's calls on `x` must all be in the pattern.
+            let needed = slot
+                .calls
+                .iter()
+                .all(|name| id(name).is_some_and(|f| present.contains(&f)));
+            let covered = slot.entry.open
+                || on_variable
+                    .iter()
+                    .all(|f| slot.calls.iter().any(|name| id(name) == Some(*f)));
+            if !needed || !covered {
                 continue;
             }
+            let Some(rule) = slot.compiled(self.domain) else {
+                continue;
+            };
             if let Some(result) = self.apply(rule, f, depth)? {
                 return Ok(Some(result));
             }
@@ -267,19 +348,24 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
     /// rule's theorem holds for any antiderivative of the residual
     /// integrand (V1-R-005c), whoever finds it.
     fn residual(&self, integrand: Expr, depth: u32) -> Result<Option<Expr>, Error> {
-        if let Some(found) = self.integrate(integrand, depth)? {
+        match self.anything(integrand, depth)? {
+            Some(found) if cedar_rewriting::is_complete(self.ctx(), found)? => Ok(Some(found)),
+            _ => Ok(None),
+        }
+    }
+
+    /// `∫ f` by the rules, else by the algorithms; possibly partial.
+    fn anything(&self, f: Expr, depth: u32) -> Result<Option<Expr>, Error> {
+        if let Some(found) = self.integrate(f, depth)? {
             return Ok(Some(found));
         }
         let algorithms = Integrator {
             ctx: self.ctx(),
             variable: self.variable(),
-            method: crate::operation::Method::Automatic,
+            method: crate::operation::Method::Algorithms,
             citations: Default::default(),
         };
-        match algorithms.solve(integrand, 0)? {
-            Some(found) if cedar_rewriting::is_complete(self.ctx(), found)? => Ok(Some(found)),
-            _ => Ok(None),
-        }
+        algorithms.solve(f, 0)
     }
 
     /// `rule` applied to `f`: the first match that passes every check.
@@ -358,12 +444,20 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
                 return Ok(None);
             }
         }
-        for condition in &rule.rule.conditions {
-            let Some(condition) = builder.build(condition, &mut no_residuals)? else {
+        // An undecided `u ≠ 0` on the parameters splits the integral
+        // (complete case splits); any other undecided condition refuses.
+        let mut nonzero = Vec::new();
+        for term in &rule.rule.conditions {
+            let Some(condition) = builder.build(term, &mut no_residuals)? else {
                 return Ok(None);
             };
-            if cedar_rewriting::decide_condition(ctx, condition)? != Truth::True {
-                return Ok(None);
+            match cedar_rewriting::decide_condition(ctx, condition)? {
+                Truth::True => {}
+                Truth::False => return Ok(None),
+                Truth::Unknown => match self.nonzero(condition)? {
+                    Some(u) => nonzero.push(u),
+                    None => return Ok(None),
+                },
             }
         }
         let Term::Bind(_, bound, body) = &rule.rule.replacement else {
@@ -392,7 +486,11 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
             // The theorem speaks where the pattern is defined: the answer
             // carries that region as guards.
             Some(value) => match region::conditions(&builder, self.domain, rule.integrand)? {
-                Some(conditions) => Some(ctx.guarded(value, &conditions)?),
+                Some(conditions) if nonzero.is_empty() => Some(ctx.guarded(value, &conditions)?),
+                Some(conditions) => {
+                    let answer = ctx.guarded(value, &conditions)?;
+                    Some(self.split_nonzero(f, answer, &nonzero, depth)?)
+                }
                 None => None,
             },
             None => None,
@@ -402,28 +500,4 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         }
         Ok(built)
     }
-}
-
-/// The functions called anywhere in `e`.
-fn functions_in(ctx: &Ctx<'_>, e: Expr) -> Result<Vec<FunctionId>, Error> {
-    let mut found = Vec::new();
-    let mut pending = vec![e];
-    let mut seen = Vec::new();
-    while let Some(e) = pending.pop() {
-        if seen.contains(&e) {
-            continue;
-        }
-        seen.push(e);
-        if let NodeView::Call {
-            function,
-            arguments,
-        } = ctx.view(e)?
-        {
-            if !found.contains(&function) {
-                found.push(function);
-            }
-            pending.extend_from_slice(arguments);
-        }
-    }
-    Ok(found)
 }
