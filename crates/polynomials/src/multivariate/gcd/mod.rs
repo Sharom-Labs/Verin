@@ -126,7 +126,7 @@ fn with_zero(
 
 /// The variables either polynomial uses, by decreasing degree (ties by
 /// index): the first is Brown's main variable.
-fn choose_variables(
+pub(crate) fn choose_variables(
     left: &MultivariateIntegerPolynomial,
     right: &MultivariateIntegerPolynomial,
 ) -> Vec<usize> {
