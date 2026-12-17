@@ -28,6 +28,12 @@ fmt:
 lint:
     cargo clippy --workspace --all-targets -- -D warnings
 
+# `--merge BRANCH` merges first and stops on any conflict; `--detail` adds the
+# per-step table; `--show [N]` prints recent gates and runs nothing.
+# The merge gate: every check before landing, in order, timed (docs/landing.md).
+gate *options:
+    uv run just/gate.py {{options}}
+
 # Write the API and bindings from the declarations (--check: fail if out of date)
 generate *arguments:
     cargo run --quiet --package cedar-generate -- {{arguments}}
