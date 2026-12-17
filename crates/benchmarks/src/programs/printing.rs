@@ -21,7 +21,10 @@ fn nested_logarithm(ctx: &Ctx<'_>, depth: usize) -> Result<Expr, Error> {
 /// built in setup. `arctan2` is Cedar's `atan2` (same argument order).
 fn nested_arctan2(ctx: &Ctx<'_>, depth: usize) -> Result<Expr, Error> {
     let arctan2 = ctx.registry().function("arctan2").ok_or_else(|| {
-        Error::new(ErrorKind::Internal, "benchmark setup: arctan2 is not registered")
+        Error::new(
+            ErrorKind::Internal,
+            "benchmark setup: arctan2 is not registered",
+        )
     })?;
     let mut expression = symbol(ctx, "x")?;
     for _ in 0..depth {

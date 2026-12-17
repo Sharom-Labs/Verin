@@ -87,12 +87,30 @@ pub fn programs() -> Vec<(String, Program)> {
             "TimeNestedLogPrinting.time_latex[2]",
             p::nested_logarithm_latex_100,
         ),
-        ("TimeNestedAtan2Printing.time_str[0]", p::nested_arctan2_text_2),
-        ("TimeNestedAtan2Printing.time_str[1]", p::nested_arctan2_text_5),
-        ("TimeNestedAtan2Printing.time_str[2]", p::nested_arctan2_text_10),
-        ("TimeNestedAtan2Printing.time_latex[0]", p::nested_arctan2_latex_2),
-        ("TimeNestedAtan2Printing.time_latex[1]", p::nested_arctan2_latex_5),
-        ("TimeNestedAtan2Printing.time_latex[2]", p::nested_arctan2_latex_10),
+        (
+            "TimeNestedAtan2Printing.time_str[0]",
+            p::nested_arctan2_text_2,
+        ),
+        (
+            "TimeNestedAtan2Printing.time_str[1]",
+            p::nested_arctan2_text_5,
+        ),
+        (
+            "TimeNestedAtan2Printing.time_str[2]",
+            p::nested_arctan2_text_10,
+        ),
+        (
+            "TimeNestedAtan2Printing.time_latex[0]",
+            p::nested_arctan2_latex_2,
+        ),
+        (
+            "TimeNestedAtan2Printing.time_latex[1]",
+            p::nested_arctan2_latex_5,
+        ),
+        (
+            "TimeNestedAtan2Printing.time_latex[2]",
+            p::nested_arctan2_latex_10,
+        ),
         ("TimePolyPrintin.time_str[0]", p::binomial_text_10),
         ("TimePolyPrintin.time_str[1]", p::binomial_text_50),
         ("TimePolyPrintin.time_str[2]", p::binomial_text_500),
