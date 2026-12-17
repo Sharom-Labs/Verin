@@ -15,6 +15,7 @@
 //!   precision. The checking crate reaches it through the registry only.
 
 mod angles;
+mod compositions;
 mod constants;
 mod enclosure;
 mod exponential;
@@ -25,6 +26,7 @@ mod inverse;
 mod logarithm;
 mod named_facts;
 mod names;
+mod parity;
 mod reciprocal;
 mod roots;
 mod special;

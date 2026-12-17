@@ -7,7 +7,8 @@ use cedar_kernel::{
     BuiltinFunction, Ctx, Error, Expr, FactBits, Facts, FunctionId, NodeView, StandardDomain,
 };
 
-const MARKERS: u32 = FactBits::HAS_HOLD | FactBits::HAS_PATTERN_VARIABLE | FactBits::HAS_PENDING;
+pub(crate) const MARKERS: u32 =
+    FactBits::HAS_HOLD | FactBits::HAS_PATTERN_VARIABLE | FactBits::HAS_PENDING;
 const FINITE: u16 = StandardDomain::NATURALS
     | StandardDomain::INTEGERS
     | StandardDomain::RATIONALS
@@ -50,7 +51,7 @@ pub(crate) fn number(ctx: &Ctx<'_>, e: Expr) -> Result<Option<Rational>, Error> 
     })
 }
 
-fn with_bits(domain: u16, bits: u32) -> Facts {
+pub(crate) fn with_bits(domain: u16, bits: u32) -> Facts {
     let mut facts = Facts::default();
     facts.domain.standard = StandardDomain(domain | StandardDomain::COMPLEXES);
     facts.bits = FactBits(FactBits::SCALAR | bits);

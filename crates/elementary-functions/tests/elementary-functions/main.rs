@@ -3,6 +3,8 @@ mod constants;
 mod enclosure;
 mod exponential;
 mod facts;
+mod hyperbolic;
+mod inverse;
 mod logarithm;
 mod negative_bases;
 mod properties;

@@ -5,11 +5,13 @@ mod values;
 
 use cedar_arithmetic::{Integer, Rational};
 use cedar_kernel::{
-    BuiltinFunction, Construction, Ctx, Error, Expr, FactBits, FunctionId, NodeView, RuleOutcome,
+    BuiltinFunction, Construction, Ctx, Error, Expr, FactBits, FunctionId, RuleOutcome,
 };
 
 use crate::angles::{Angle, rebuild, reduce, split};
-use crate::facts::{eligible, number};
+use crate::compositions::{Outer, inverse_argument};
+use crate::facts::eligible;
+use crate::parity::{negate, negative};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Kind {
@@ -60,6 +62,14 @@ pub(crate) fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleO
     if !eligible(&facts) {
         return Ok(RuleOutcome::Keep);
     }
+    let outer = match kind {
+        Kind::Sine => Outer::Sine,
+        Kind::Cosine => Outer::Cosine,
+        Kind::Tangent => Outer::Tangent,
+    };
+    if let Some(z) = inverse_argument(construction, outer, argument)? {
+        return Ok(RuleOutcome::Replace(z));
+    }
     if facts.bits.contains(FactBits::ZERO) {
         return Ok(match values::value(construction, kind, &zero())? {
             Some(value) => RuleOutcome::Replace(value),
@@ -81,10 +91,6 @@ fn zero() -> Rational {
 
 fn call(ctx: &Ctx<'_>, kind: Kind, argument: Expr) -> Result<Expr, Error> {
     ctx.construct_builtin(kind.function(), &[argument])
-}
-
-fn negate(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
-    ctx.multiply(ctx.integer(Integer::from_i64(-1))?, e)
 }
 
 /// Removes whole periods; at a pure multiple of `π`, looks up the table.
@@ -176,23 +182,4 @@ fn odd_or_even(
     } else {
         value
     }))
-}
-
-fn negative(ctx: &Ctx<'_>, argument: Expr) -> Result<bool, Error> {
-    if let Some(value) = number(ctx, argument)? {
-        return Ok(value.signum() < 0);
-    }
-    if let NodeView::Call {
-        function,
-        arguments,
-    } = ctx.view(argument)?
-        && function == BuiltinFunction::Multiply.id()
-    {
-        for &factor in arguments {
-            if let Some(value) = number(ctx, factor)? {
-                return Ok(value.signum() < 0);
-            }
-        }
-    }
-    Ok(false)
 }
