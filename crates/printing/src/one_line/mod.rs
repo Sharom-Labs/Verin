@@ -202,11 +202,40 @@ impl<'w> Printer<'_, 'w> {
                     .function_descriptor(function)
                     .is_some_and(|descriptor| descriptor.arity == Some(0));
                 if !(nullary && arguments.is_empty()) {
-                    self.arguments(arguments)?;
+                    self.call_arguments(arguments)?;
                 }
                 Ok(())
             }
         }
+    }
+
+    /// A function's arguments. When every argument is the same node
+    /// (`f(e, e)`), its text is printed once and copied, so a DAG of such
+    /// calls prints in time linear in its text.
+    fn call_arguments(&mut self, arguments: &[Expr]) -> Result<(), Error> {
+        match arguments {
+            [first, rest @ ..] if !rest.is_empty() && rest.iter().all(|e| e == first) => {
+                self.repeated_arguments(*first, arguments.len())
+            }
+            _ => self.arguments(arguments),
+        }
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn repeated_arguments(&mut self, argument: Expr, count: usize) -> Result<(), Error> {
+        const OPEN: &str = "(";
+        const CLOSE: &str = ")";
+        let start = self.out.len() + OPEN.len();
+        self.arguments(std::slice::from_ref(&argument))?;
+        let end = self.out.len() - CLOSE.len();
+        self.out.truncate(end);
+        for _ in 1..count {
+            self.out.push_str(", ");
+            self.out.extend_from_within(start..end);
+        }
+        self.out.push_str(CLOSE);
+        Ok(())
     }
 
     fn arguments(&mut self, arguments: &[Expr]) -> Result<(), Error> {
