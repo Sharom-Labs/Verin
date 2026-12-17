@@ -3,6 +3,7 @@
 
 mod support;
 
+mod c;
 mod committed;
 mod files;
 mod generation;
