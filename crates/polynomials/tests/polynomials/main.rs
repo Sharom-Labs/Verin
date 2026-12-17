@@ -7,4 +7,5 @@ mod support;
 // Installs the counting allocator the test runner reads.
 use cedar_test_support as _;
 
+mod multivariate;
 mod univariate;

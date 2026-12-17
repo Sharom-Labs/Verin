@@ -13,7 +13,11 @@
 //! are value equality and hashing.
 
 mod error;
+mod multivariate;
 mod univariate;
 
 pub use error::PolynomialError;
+pub use multivariate::{
+    Monomial, MonomialOrder, MultivariateIntegerPolynomial, MultivariateRationalPolynomial,
+};
 pub use univariate::{IntegerPolynomial, ModularPolynomial, RationalPolynomial};

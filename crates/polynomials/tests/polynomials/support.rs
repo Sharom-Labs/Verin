@@ -158,3 +158,54 @@ impl Generator {
         RationalPolynomial::new(coefficients)
     }
 }
+
+use cedar_polynomials::{
+    Monomial, MonomialOrder, MultivariateIntegerPolynomial, MultivariateRationalPolynomial,
+};
+
+impl Generator {
+    pub fn monomial(&mut self, variable_count: usize, max_exponent: u32) -> Monomial {
+        Monomial::new(
+            (0..variable_count)
+                .map(|_| self.below(max_exponent as u64 + 1) as u32)
+                .collect(),
+        )
+    }
+
+    pub fn order(&mut self) -> MonomialOrder {
+        if self.coin() {
+            MonomialOrder::Lexicographic
+        } else {
+            MonomialOrder::GradedReverseLexicographic
+        }
+    }
+
+    /// Up to `max_terms` terms in three variables with small coefficients.
+    pub fn multivariate_integer(
+        &mut self,
+        order: MonomialOrder,
+        max_terms: usize,
+    ) -> MultivariateIntegerPolynomial {
+        let count = self.below(max_terms as u64 + 1) as usize;
+        let terms = (0..count)
+            .map(|_| (self.monomial(3, 3), integer(self.below(19) as i64 - 9)))
+            .collect();
+        MultivariateIntegerPolynomial::new(3, order, terms).unwrap()
+    }
+
+    pub fn multivariate_rational(
+        &mut self,
+        order: MonomialOrder,
+        max_terms: usize,
+    ) -> MultivariateRationalPolynomial {
+        let count = self.below(max_terms as u64 + 1) as usize;
+        let terms = (0..count)
+            .map(|_| {
+                let numerator = self.below(19) as i64 - 9;
+                let denominator = self.below(4) as i64 + 1;
+                (self.monomial(3, 3), rational(numerator, denominator))
+            })
+            .collect();
+        MultivariateRationalPolynomial::new(3, order, terms, &run()).unwrap()
+    }
+}
