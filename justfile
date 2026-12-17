@@ -46,7 +46,7 @@ test-python *options:
 measure-python:
     uv run just/python.py measure
 
-# Write the list of known Lean rule theorems the checkers accept (--check: fail if out of date)
+# Write the known Lean rule theorems and the audit's imports (--check: fail if out of date)
 lean-theorems *arguments:
     uv run just/lean_theorems.py {{arguments}}
 

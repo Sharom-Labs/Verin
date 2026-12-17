@@ -4,10 +4,16 @@
 # ///
 """Writes crates/checking/src/theorems/known.rs: the sorted full names of
 every theorem in lean/Cedar/Rules/*.lean (namespace Cedar.Rules), and the
-rule modules.
+rule modules. Also writes the import block of lean/Cedar/Audit.lean: every
+module under lean/Cedar, sorted, so the audit covers each new module and
+branches that add modules seldom touch the same lines.
 
-    lean_theorems.py           rewrite the file if its content changed
-    lean_theorems.py --check   fail if the file is out of date
+    lean_theorems.py           rewrite the files whose content changed
+    lean_theorems.py --check   fail if a file is out of date
+
+After a merge conflict in either file, run it again: it rebuilds both from
+the files on disk (conflict markers in the audit's import block are
+dropped).
 """
 
 import re
@@ -17,6 +23,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 RULES = ROOT / "lean" / "Cedar" / "Rules"
 OUTPUT = ROOT / "crates" / "checking" / "src" / "theorems" / "known.rs"
+AUDIT = ROOT / "lean" / "Cedar" / "Audit.lean"
+AUDIT_IMPORT = "import all "
+CONFLICT_MARKERS = ("<<<<<<< ", "||||||| ", "=======", ">>>>>>> ")
 THEOREM = re.compile(r"^theorem\s+([A-Za-z_][A-Za-z0-9_']*)", re.MULTILINE)
 
 
@@ -41,18 +50,42 @@ def render() -> str:
     return "\n".join(lines)
 
 
+def render_audit(current: str) -> str:
+    """The audit with its `import all` block replaced by every Cedar module
+    except the audit itself, sorted; the rest of the file is kept."""
+    modules = sorted(
+        ".".join(path.relative_to(ROOT / "lean").with_suffix("").parts)
+        for path in (ROOT / "lean" / "Cedar").rglob("*.lean")
+        if path != AUDIT
+    )
+    lines = current.splitlines()
+    first = next(i for i, line in enumerate(lines) if line.startswith(AUDIT_IMPORT))
+    end = first
+    while end < len(lines) and (
+        lines[end].startswith(AUDIT_IMPORT) or lines[end].startswith(CONFLICT_MARKERS)
+    ):
+        end += 1
+    block = [AUDIT_IMPORT + module for module in modules]
+    return "\n".join(lines[:first] + block + lines[end:]) + "\n"
+
+
 def main() -> int:
-    content = render()
-    current = OUTPUT.read_text(encoding="utf-8") if OUTPUT.exists() else ""
-    if "--check" in sys.argv[1:]:
-        if current != content:
-            print(f"{OUTPUT.relative_to(ROOT)} is out of date: run `just lean-theorems`")
-            return 1
-        return 0
-    if current != content:
-        OUTPUT.write_text(content, encoding="utf-8", newline="\n")
-        print(f"wrote {OUTPUT.relative_to(ROOT)}")
-    return 0
+    check = "--check" in sys.argv[1:]
+    audit = AUDIT.read_text(encoding="utf-8")
+    stale = 0
+    for path, current, content in [
+        (OUTPUT, OUTPUT.read_text(encoding="utf-8") if OUTPUT.exists() else "", render()),
+        (AUDIT, audit, render_audit(audit)),
+    ]:
+        if current == content:
+            continue
+        if check:
+            print(f"{path.relative_to(ROOT)} is out of date: run `just lean-theorems`")
+            stale += 1
+        else:
+            path.write_text(content, encoding="utf-8", newline="\n")
+            print(f"wrote {path.relative_to(ROOT)}")
+    return 1 if stale else 0
 
 
 if __name__ == "__main__":
