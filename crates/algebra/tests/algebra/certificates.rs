@@ -18,29 +18,45 @@ fn checked(
     checker(ctx, &inputs, &Value::Expr(output))
 }
 
-#[test]
-fn polynomial_results_are_proved_exactly() {
+/// `operation(input)` passes its registered checker at `CedarProved`.
+fn assert_proved(operation: &str, input: &str) {
     with_checked_ctx(|ctx| {
-        for (operation, input) in [
-            ("expand", "(x+y+1)**3"),
-            ("factor", "x**4-1"),
-            ("cancel", "(x**2-1)/(x-1)"),
-            ("cancel", "1/(1/(x+1)+1)"),
-            ("together", "1/x+1/y"),
-        ] {
-            let e = parse(ctx, input);
-            let result = ctx.call_named(operation, &[Value::Expr(e)])?;
-            let Value::Expr(result) = result else {
-                panic!()
-            };
-            assert_eq!(
-                checked(ctx, operation, &[e], result)?,
-                EvidenceLevel::CedarProved,
-                "{operation}({input})"
-            );
-        }
+        let e = parse(ctx, input);
+        let Value::Expr(result) = ctx.call_named(operation, &[Value::Expr(e)])? else {
+            panic!("{operation} returned something other than an expression");
+        };
+        assert_eq!(
+            checked(ctx, operation, &[e], result)?,
+            EvidenceLevel::CedarProved,
+            "{operation}({input})"
+        );
         Ok(())
     });
+}
+
+#[test]
+fn expansions_are_proved_exactly() {
+    assert_proved("expand", "(x+y+1)**3");
+}
+
+#[test]
+fn factorizations_are_proved_exactly() {
+    assert_proved("factor", "x**4-1");
+}
+
+#[test]
+fn cancellations_are_proved_exactly_with_their_guards() {
+    assert_proved("cancel", "(x**2-1)/(x-1)");
+}
+
+#[test]
+fn cancellations_of_inverted_denominators_are_proved_exactly() {
+    assert_proved("cancel", "1/(1/(x+1)+1)");
+}
+
+#[test]
+fn common_denominators_are_proved_exactly() {
+    assert_proved("together", "1/x+1/y");
 }
 
 #[test]

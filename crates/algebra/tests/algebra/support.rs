@@ -4,7 +4,14 @@ use cedar_api::*;
 use cedar_execution::Run;
 use cedar_kernel::*;
 
+/// Cached: generated operation handles remember the registry they last
+/// resolved against, so tests share one registry per kind.
 pub fn registry() -> Arc<Registry> {
+    static REGISTRY: std::sync::OnceLock<Arc<Registry>> = std::sync::OnceLock::new();
+    REGISTRY.get_or_init(build_registry).clone()
+}
+
+fn build_registry() -> Arc<Registry> {
     let mut builder = RegistryBuilder::new();
     cedar_core_functions::register(&mut builder).unwrap();
     cedar_elementary_functions::register(&mut builder).unwrap();
@@ -33,6 +40,11 @@ pub fn with_ctx<R>(body: impl FnOnce(&Ctx<'_>) -> Result<R, Error>) -> R {
 
 /// The registry with `cedar-checking`'s certificate kinds and checkers.
 pub fn checked_registry() -> Arc<Registry> {
+    static REGISTRY: std::sync::OnceLock<Arc<Registry>> = std::sync::OnceLock::new();
+    REGISTRY.get_or_init(build_checked_registry).clone()
+}
+
+fn build_checked_registry() -> Arc<Registry> {
     let mut builder = RegistryBuilder::new();
     cedar_core_functions::register(&mut builder).unwrap();
     cedar_elementary_functions::register(&mut builder).unwrap();
