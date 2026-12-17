@@ -1,4 +1,4 @@
-use crate::arguments::Arguments;
+use crate::handles::Handles;
 use crate::{Ctx, Expr, FunctionId};
 
 /// What a construction rule sees: the context, the function, and the
@@ -6,8 +6,8 @@ use crate::{Ctx, Expr, FunctionId};
 pub struct Construction<'c, 'w> {
     pub(crate) ctx: &'c Ctx<'w>,
     pub(crate) function: FunctionId,
-    pub(crate) arguments: Arguments,
-    pub(crate) guards: Vec<Expr>,
+    pub(crate) arguments: Handles,
+    pub(crate) guards: Handles,
 }
 
 impl<'c, 'w> Construction<'c, 'w> {

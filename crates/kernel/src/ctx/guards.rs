@@ -1,3 +1,4 @@
+use crate::handles::Handles;
 use crate::node::Node;
 use crate::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, Facts};
 
@@ -11,19 +12,18 @@ impl<'w> Ctx<'w> {
     /// sorted canonically and deduplicated. The constant `True` is dropped;
     /// the constant `False` raises `Undefined`.
     pub fn guarded(&self, value: Expr, conditions: &[Expr]) -> Result<Expr, Error> {
-        let mut all = Vec::new();
+        let mut all = Handles::with_capacity(conditions.len());
         let base = self.strip_guard(value, &mut all)?;
         if conditions.is_empty() && all.is_empty() {
             return Ok(base);
         }
-        all.reserve(conditions.len());
         for &condition in conditions {
             let condition = self.strip_guard(condition, &mut all)?;
             all.push(condition);
         }
         let mut kept = 0;
         for index in 0..all.len() {
-            let condition = all[index];
+            let condition = all.as_slice()[index];
             match self.constant_truth(condition)? {
                 Some(true) => {}
                 Some(false) => {
@@ -35,20 +35,29 @@ impl<'w> Ctx<'w> {
                     ));
                 }
                 None => {
-                    all[kept] = condition;
+                    all.as_mut_slice()[kept] = condition;
                     kept += 1;
                 }
             }
         }
         all.truncate(kept);
-        all.sort_by(|a, b| self.compare(*a, *b));
-        all.dedup();
+        let sorted = all.as_mut_slice();
+        sorted.sort_by(|a, b| self.compare(*a, *b));
+        // Deduplicate: equal conditions are adjacent once sorted.
+        let mut unique = 0;
+        for index in 0..sorted.len() {
+            if unique == 0 || sorted[index] != sorted[unique - 1] {
+                sorted[unique] = sorted[index];
+                unique += 1;
+            }
+        }
+        all.truncate(unique);
         if all.is_empty() {
             return Ok(base);
         }
         // Look the guarded value up before building its node.
-        let hash = self.guarded_hash(base, &all)?;
-        if let Some(index) = self.store().find_guarded(base, &all, hash) {
+        let hash = self.guarded_hash(base, all.as_slice())?;
+        if let Some(index) = self.store().find_guarded(base, all.as_slice(), hash) {
             return Ok(self.workspace.handle(index));
         }
         let node = Node::Guarded {
@@ -67,10 +76,10 @@ impl<'w> Ctx<'w> {
 
     /// Returns the value inside a guard (or `e` itself), adding the guard's
     /// conditions to `guards`. Also checks the handle.
-    pub(crate) fn strip_guard(&self, e: Expr, guards: &mut Vec<Expr>) -> Result<Expr, Error> {
+    pub(crate) fn strip_guard(&self, e: Expr, guards: &mut Handles) -> Result<Expr, Error> {
         match &self.record_of(e)?.node {
             Node::Guarded { value, conditions } => {
-                guards.extend(conditions.iter().copied());
+                guards.extend_from_slice(conditions);
                 Ok(*value)
             }
             _ => Ok(e),
@@ -80,7 +89,7 @@ impl<'w> Ctx<'w> {
     pub(crate) fn strip_guards(
         &self,
         arguments: &[Expr],
-        guards: &mut Vec<Expr>,
+        guards: &mut Handles,
     ) -> Result<Vec<Expr>, Error> {
         arguments
             .iter()

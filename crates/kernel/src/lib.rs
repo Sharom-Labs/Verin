@@ -28,7 +28,6 @@
 //! Ordering and hashing depend only on structure, never on creation order, so
 //! results are identical on any number of threads.
 
-mod arguments;
 mod construction;
 mod ctx;
 mod decorations;
@@ -37,6 +36,7 @@ mod evidence;
 mod facts;
 mod function;
 mod handle;
+mod handles;
 mod hash;
 mod node;
 mod pending;

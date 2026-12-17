@@ -150,5 +150,5 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
     if result.is_empty() {
         return Ok(RuleOutcome::Replace(ctx.integer(Integer::ZERO)?));
     }
-    finish(result, changed)
+    finish(&result, changed)
 }

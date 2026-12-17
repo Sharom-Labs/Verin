@@ -1,4 +1,4 @@
-use crate::arguments::Arguments;
+use crate::handles::Handles;
 use crate::node::Node;
 use crate::{
     BuiltinFunction, Commutativity, Construction, Ctx, Error, ErrorKind, Expr, FactBits, Facts,
@@ -38,7 +38,7 @@ impl<'w> Ctx<'w> {
             input.lookup = Some((hash, found));
         }
         let properties = descriptor.properties;
-        let mut guards = Vec::new();
+        let mut guards = Handles::with_capacity(0);
         // An integer identity is recognized by its node, so it is only
         // interned when the result is the identity itself.
         let identity = match properties.identity {
@@ -71,11 +71,11 @@ impl<'w> Ctx<'w> {
                 ctx: self,
                 function,
                 arguments,
-                guards: Vec::new(),
+                guards: Handles::with_capacity(0),
             };
             let outcome = rule(&mut construction)?;
             let settle = reuse && construction.guards.is_empty();
-            guards.append(&mut construction.guards);
+            guards.extend_from_slice(construction.guards.as_slice());
             match outcome {
                 RuleOutcome::Keep => {
                     let arguments = construction.arguments;
@@ -101,7 +101,7 @@ impl<'w> Ctx<'w> {
             // A guarded result is already in normal form.
             return Ok(result);
         }
-        self.guarded(result, &guards)
+        self.guarded(result, guards.as_slice())
     }
 
     /// The arguments with guards stripped (their conditions go to `guards`)
@@ -114,17 +114,17 @@ impl<'w> Ctx<'w> {
         properties: &FunctionProperties,
         identity: Option<IdentityValue>,
         arguments: &[Expr],
-        guards: &mut Vec<Expr>,
-    ) -> Result<Arguments, Error> {
+        guards: &mut Handles,
+    ) -> Result<Handles, Error> {
         if properties.holds_arguments {
-            let mut held = Arguments::with_capacity(arguments.len());
+            let mut held = Handles::with_capacity(arguments.len());
             for &argument in arguments {
                 held.push(self.strip_guard(argument, guards)?);
             }
             return Ok(held);
         }
         let flatten = properties.associative;
-        let mut flat = Arguments::with_capacity(arguments.len());
+        let mut flat = Handles::with_capacity(arguments.len());
         for &argument in arguments {
             let mut record = self.record_of(argument)?;
             let mut value = argument;
@@ -133,7 +133,7 @@ impl<'w> Ctx<'w> {
                 conditions,
             } = &record.node
             {
-                guards.extend(conditions.iter().copied());
+                guards.extend_from_slice(conditions);
                 value = *inner;
                 record = self.record_of(value)?;
             }
@@ -160,7 +160,7 @@ impl<'w> Ctx<'w> {
     fn order_arguments(
         &self,
         properties: &FunctionProperties,
-        arguments: &mut Arguments,
+        arguments: &mut Handles,
     ) -> Result<(), Error> {
         match properties.commutativity {
             Commutativity::Never => {}
@@ -175,7 +175,7 @@ impl<'w> Ctx<'w> {
                 if all_scalar {
                     self.sort(arguments.as_mut_slice());
                 } else {
-                    let mut ordered = Arguments::with_capacity(arguments.len());
+                    let mut ordered = Handles::with_capacity(arguments.len());
                     for &argument in arguments.as_slice() {
                         if self.is_scalar(argument)? {
                             ordered.push(argument);
@@ -218,7 +218,7 @@ impl<'w> Ctx<'w> {
         &self,
         function: FunctionId,
         descriptor: &'w FunctionDescriptor,
-        arguments: Arguments,
+        arguments: Handles,
         input: &Input<'_>,
         settle: bool,
     ) -> Result<Expr, Error> {
@@ -267,7 +267,7 @@ impl<'w> Ctx<'w> {
     /// lambda substitutes the arguments for its slots; any other head makes
     /// an application node. Guards float up from the head and arguments.
     pub fn apply(&self, head: Expr, arguments: &[Expr]) -> Result<Expr, Error> {
-        let mut guards = Vec::new();
+        let mut guards = Handles::with_capacity(0);
         let head = self.strip_guard(head, &mut guards)?;
         let arguments = self.strip_guards(arguments, &mut guards)?;
         let result = match self.view(head)? {
@@ -300,7 +300,7 @@ impl<'w> Ctx<'w> {
                 })?
             }
         };
-        self.guarded(result, &guards)
+        self.guarded(result, guards.as_slice())
     }
 
     /// Replaces `slot(i)` by `arguments[i]` and rebuilds through

@@ -1,9 +1,11 @@
+use crate::buffer::Buffer;
 use crate::{INLINE_KEYS, exact, facts, finish, guards, has_duplicate};
 use cedar_arithmetic::Integer;
 use cedar_kernel::{
     BuiltinFunction, Construction, Ctx, Error, Expr, FactBits, NodeView, RuleOutcome,
 };
 
+#[derive(Clone, Copy)]
 struct Factor {
     original: Expr,
     base: Expr,
@@ -82,7 +84,11 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
         return Ok(RuleOutcome::Keep);
     }
     let one = ctx.integer(Integer::ONE)?;
-    let mut factors = Vec::new();
+    let mut factors: Buffer<Factor, 8> = Buffer::new(Factor {
+        original: one,
+        base: one,
+        exponent: one,
+    });
     let mut numbers = Vec::new();
     for &argument in construction.arguments() {
         if let Some(number) = exact::number(ctx, argument)? {
@@ -99,7 +105,7 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
             factors.push(split(ctx, argument, one)?)
         }
     }
-    let mut result = Vec::new();
+    let mut result: Buffer<Expr, 8> = Buffer::new(one);
     let mut changed = false;
     if !numbers.is_empty() {
         let mut product = numbers[0].1.clone();
@@ -116,14 +122,16 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
                 result.push(exact::leaf(ctx, product)?);
             }
         } else {
-            result.extend(numbers.into_iter().map(|(expression, _)| expression))
+            for (expression, _) in numbers {
+                result.push(expression);
+            }
         }
     }
     // A negative exponent in this product already excludes zero for
     // that base. Otherwise, do not absorb an unknown power: the sum
     // could be positive at zero while an individual exponent is not.
-    let mut excluded_zero = Vec::new();
-    for factor in &factors {
+    let mut excluded_zero: Buffer<Expr, 8> = Buffer::new(one);
+    for factor in factors.as_slice() {
         if ctx
             .facts(factor.exponent)?
             .bits
@@ -132,27 +140,32 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
             excluded_zero.push(factor.base);
         }
     }
-    for factor in &mut factors {
+    for factor in factors.as_mut_slice() {
         if !ctx
             .facts(factor.exponent)?
             .bits
             .contains(FactBits::POSITIVE)
-            && !excluded_zero.contains(&factor.base)
+            && !excluded_zero.as_slice().contains(&factor.base)
             && !facts::nonzero(ctx.facts(factor.base)?.bits)
         {
             factor.base = factor.original;
             factor.exponent = one;
         }
     }
-    factors.sort_by_key(|factor| factor.base.to_bits());
-    for group in factors.chunk_by(|left, right| left.base == right.base) {
+    factors
+        .as_mut_slice()
+        .sort_by_key(|factor| factor.base.to_bits());
+    for group in factors
+        .as_slice()
+        .chunk_by(|left, right| left.base == right.base)
+    {
         ctx.check()?;
         if group.len() == 1 {
             result.push(group[0].original);
             continue;
         }
         let base = group[0].base;
-        let mut exponents = Vec::with_capacity(group.len());
+        let mut exponents: Buffer<Expr, 8> = Buffer::new(one);
         let mut negative = false;
         for factor in group {
             negative |= ctx
@@ -163,9 +176,9 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
         }
         // Integer exponents (as in x * x**-1) add directly: the sum is what
         // constructing their Add gives.
-        let sum = match exact::small_integer_sum(ctx, &exponents)? {
+        let sum = match exact::small_integer_sum(ctx, exponents.as_slice())? {
             Some(sum) => ctx.integer(Integer::from_i64(sum))?,
-            None => ctx.construct_builtin(BuiltinFunction::Add, &exponents)?,
+            None => ctx.construct_builtin(BuiltinFunction::Add, exponents.as_slice())?,
         };
         // A negative sum still excludes zero, but a positive or unknown
         // sum no longer witnesses the domain of a negative summand.
@@ -178,5 +191,5 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
     if result.is_empty() {
         return Ok(RuleOutcome::Replace(one));
     }
-    finish(result, changed)
+    finish(result.as_slice(), changed)
 }

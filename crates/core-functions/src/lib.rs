@@ -1,5 +1,6 @@
 //! Construction over finite complex scalars. See docs/design/core-function-rules.md.
 mod add;
+mod buffer;
 mod exact;
 mod facts;
 mod guards;
@@ -88,10 +89,10 @@ fn mix_key(key: u64, bits: u64) -> u64 {
 
 const KEY_START: u64 = 0xcbf2_9ce4_8422_2325;
 
-fn finish(arguments: Vec<Expr>, changed: bool) -> Result<RuleOutcome, Error> {
-    match arguments.as_slice() {
+fn finish(arguments: &[Expr], changed: bool) -> Result<RuleOutcome, Error> {
+    match arguments {
         [only] => Ok(RuleOutcome::Replace(*only)),
-        _ if changed => Ok(RuleOutcome::Rebuild(arguments)),
+        _ if changed => Ok(RuleOutcome::Rebuild(arguments.to_vec())),
         _ => Ok(RuleOutcome::Keep),
     }
 }

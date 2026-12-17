@@ -1,3 +1,4 @@
+use crate::buffer::Buffer;
 use crate::facts;
 use cedar_arithmetic::Integer;
 use cedar_kernel::{BuiltinFunction, Construction, Error, ErrorKind, Expr, FactBits, NodeView};
@@ -33,7 +34,11 @@ pub fn preserve(
     expressions: &[Expr],
 ) -> Result<bool, Error> {
     let ctx = construction.ctx();
-    let mut pending = expressions.to_vec();
+    let Some(&first) = expressions.first() else {
+        return Ok(true);
+    };
+    let mut pending: Buffer<Expr, 16> = Buffer::new(first);
+    pending.extend_from_slice(expressions);
     let mut seen = HashSet::new();
     let mut requirements = Vec::new();
     while let Some(expression) = pending.pop() {
