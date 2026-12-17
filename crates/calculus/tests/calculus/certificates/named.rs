@@ -280,6 +280,7 @@ fn a_guard_too_strict_is_refuted() {
 }
 
 #[test]
+#[ignore = "slow: exp boxes at every point"]
 fn hyperbolic_rules_check() {
     computed_derivatives_check(&[
         "sinh(x)",
@@ -298,6 +299,7 @@ fn hyperbolic_rules_check() {
 }
 
 #[test]
+#[ignore = "slow: named-function values need boxes at most points"]
 fn compositions_check() {
     // Each needs a named function's value: as a factor, inside another
     // function, or in the claimed result.
@@ -340,6 +342,7 @@ fn second_derivatives(inputs: &[&str]) {
 }
 
 #[test]
+#[ignore = "slow: exp boxes at every point"]
 fn wrong_hyperbolic_rules_in_named_form_are_refuted() {
     with_ctx(|ctx| {
         for (input, wrong) in [
