@@ -171,33 +171,37 @@ fn gaussian_coefficients() {
     assert_result(|ctx| pseudo_remainder(ctx, "x**2 + 1", "x - I", "x"), "0");
 }
 
+/// `gcd(left, right)` printed equals `expected` expanded.
+fn assert_gcd(left: &str, right: &str, expected: &str) {
+    assert_result(
+        |ctx| gcd(ctx, parse(ctx, left), parse(ctx, right)),
+        expected,
+    );
+}
+
 #[test]
 fn gcd_over_the_gaussian_rationals() {
-    assert_result(
-        |ctx| gcd(ctx, parse(ctx, "x**2 + 1"), parse(ctx, "x - I")),
-        "x - I",
-    );
-    assert_result(
-        |ctx| gcd(ctx, parse(ctx, "x**2 + 1"), parse(ctx, "I*x + 1")),
-        "x - I",
-    );
-    assert_result(
-        |ctx| {
-            gcd(
-                ctx,
-                parse(ctx, "(x + I*y)*(x + 1)"),
-                parse(ctx, "(x + I*y)*(x - 1)"),
-            )
-        },
-        "x + I*y",
-    );
-    // Contents: gcd(2, 1 + I) = 1 + I; denominators: gcd(x/2, I*x/3) = x/6.
-    assert_result(
-        |ctx| gcd(ctx, parse(ctx, "2*x + 2"), parse(ctx, "(1 + I)*(x + 1)")),
-        "(1 + I)*(x + 1)",
-    );
-    assert_result(
-        |ctx| gcd(ctx, parse(ctx, "x/2"), parse(ctx, "I*x/3")),
-        "x/6",
-    );
+    assert_gcd("x**2 + 1", "x - I", "x - I");
+}
+
+#[test]
+fn gaussian_gcds_normalize_the_leading_coefficient() {
+    assert_gcd("x**2 + 1", "I*x + 1", "x - I");
+}
+
+#[test]
+fn multivariate_gcd_over_the_gaussian_rationals() {
+    assert_gcd("(x + I*y)*(x + 1)", "(x + I*y)*(x - 1)", "x + I*y");
+}
+
+#[test]
+fn gaussian_contents() {
+    // gcd(2, 1 + I) = 1 + I.
+    assert_gcd("2*x + 2", "(1 + I)*(x + 1)", "(1 + I)*(x + 1)");
+}
+
+#[test]
+fn gaussian_denominators() {
+    // gcd(x/2, I*x/3) = x/6.
+    assert_gcd("x/2", "I*x/3", "x/6");
 }

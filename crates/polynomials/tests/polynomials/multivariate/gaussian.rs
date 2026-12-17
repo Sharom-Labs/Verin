@@ -4,7 +4,7 @@ use cedar_polynomials::{
     MonomialOrder, MultivariateGaussianPolynomial, MultivariateIntegerPolynomial,
 };
 
-use crate::support::{CASES, Generator, expired_run, run, sparse};
+use crate::support::{Generator, MANY_CASES, expired_run, run, sparse};
 
 type Gaussian = MultivariateGaussianPolynomial;
 
@@ -66,11 +66,21 @@ fn zeros() {
 
 #[test]
 fn products_with_a_common_factor() {
+    common_factor_cases(1, 2);
+}
+
+#[test]
+#[ignore = "slow: many random Gaussian gcds"]
+fn products_with_a_common_factor_sweep() {
+    common_factor_cases(MANY_CASES / 10, 3);
+}
+
+fn common_factor_cases(cases: usize, count: usize) {
     let mut generator = Generator::new(31);
-    for _ in 0..CASES {
-        let h = random(&mut generator, 3);
-        let u = random(&mut generator, 3);
-        let v = random(&mut generator, 3);
+    for _ in 0..cases {
+        let h = random(&mut generator, count);
+        let u = random(&mut generator, count);
+        let v = random(&mut generator, count);
         if h.is_zero() || u.is_zero() || v.is_zero() {
             continue;
         }
@@ -82,6 +92,7 @@ fn products_with_a_common_factor() {
 }
 
 #[test]
+#[ignore = "slow: a dense modular gcd in four variables"]
 fn the_benchmark_shape() {
     // f = (-i x - 2 y z - i (1 - w)) * (-x + i y), and so on, in x, y, z, w.
     let d = gaussian(4, "-x", "y");

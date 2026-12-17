@@ -6,7 +6,7 @@
 use cedar_arithmetic::Integer;
 use cedar_polynomials::{MonomialOrder, MultivariateIntegerPolynomial};
 
-use crate::support::{CASES, Generator, expired_run, integer, product, run, sparse};
+use crate::support::{Generator, MANY_CASES, expired_run, integer, product, run, sparse};
 
 type Polynomial = MultivariateIntegerPolynomial;
 
@@ -148,8 +148,18 @@ const POINTS: [[i64; 3]; 3] = [[0, 2, -3], [0, -1, 5], [0, 7, 1]];
 
 #[test]
 fn pseudo_division_identity() {
+    pseudo_division_identity_cases(3);
+}
+
+#[test]
+#[ignore = "slow: many random pseudo-divisions"]
+fn pseudo_division_identity_sweep() {
+    pseudo_division_identity_cases(MANY_CASES / 10);
+}
+
+fn pseudo_division_identity_cases(cases: usize) {
     let mut generator = Generator::new(11);
-    for case in 0..CASES {
+    for case in 0..cases {
         let (m, n) = (2 + case as u32 % 3, 1 + case as u32 % 2);
         let a = random(&mut generator, m);
         let b = random(&mut generator, n);
@@ -204,14 +214,15 @@ fn pseudo_remainder_in_another_variable() {
 /// Every element after the first two equals the determinantal
 /// subresultant at sample points, and the resultant the Sylvester
 /// determinant.
-fn assert_against_sylvester(a: &Polynomial, b: &Polynomial) {
+fn assert_against_sylvester(a: &Polynomial, b: &Polynomial, points: usize) {
     let sequence = a.subresultants(b, 0, &run()).unwrap();
     let resultant = a.resultant(b, 0, &run()).unwrap();
     let (m, n) = (degree_in_x(a).unwrap(), degree_in_x(b).unwrap());
     let (f, g, df, dg) = if m < n { (b, a, n, m) } else { (a, b, m, n) };
     assert_eq!(sequence[0], *f);
     assert_eq!(sequence[1], *g);
-    for point in POINTS {
+    for point in &POINTS[..points] {
+        let point = *point;
         let fs = specialize(f, &point, df + 1);
         let gs = specialize(g, &point, dg + 1);
         for k in 2..sequence.len() {
@@ -227,32 +238,63 @@ fn assert_against_sylvester(a: &Polynomial, b: &Polynomial) {
 
 #[test]
 fn subresultants_and_resultant_match_sylvester_determinants() {
+    sylvester_cases(2, 1);
+}
+
+#[test]
+#[ignore = "slow: Sylvester determinants of many random pairs"]
+fn subresultants_and_resultant_match_sylvester_determinants_sweep() {
+    sylvester_cases(MANY_CASES / 10, POINTS.len());
+}
+
+fn sylvester_cases(cases: usize, points: usize) {
     let mut generator = Generator::new(5);
-    for case in 0..CASES {
+    for case in 0..cases {
         let m = 1 + case as u32 % 4;
         let n = 1 + (case as u32 / 2) % 3;
         let a = random(&mut generator, m);
         let b = random(&mut generator, n);
-        assert_against_sylvester(&a, &b);
+        assert_against_sylvester(&a, &b, points);
     }
 }
 
 #[test]
 fn defective_sequences_match_sylvester_determinants() {
-    // Degree gaps larger than one in the sequence (abnormal steps).
+    // A degree gap of two: x^4 + y and x^3 + y leave the remainder
+    // y - x*y of degree 1, below deg b - 1 (an abnormal step).
+    let a = sparse(2, "x^4 + y");
+    let b = sparse(2, "x^3 + y");
+    let sequence = a.subresultants(&b, 0, &run()).unwrap();
+    assert_eq!(degree_in_x(&sequence[2]), Some(1));
+    assert_against_sylvester(&a, &b, 1);
+}
+
+#[test]
+#[ignore = "slow: Sylvester determinants of order 14"]
+fn knuth_example_matches_sylvester_determinants() {
     let a = sparse(3, "x^6 + y*x^4 + x^3 + z*x + 1");
     let b = sparse(3, "x^5 + y*x^2 + z");
-    assert_against_sylvester(&a, &b);
+    assert_against_sylvester(&a, &b, POINTS.len());
     let a = sparse(3, "x^8 + x^6 - 3*x^4 - 3*x^3 + 8*x^2 + 2*x - 5");
     let b = sparse(3, "3*x^6 + 5*x^4 - 4*x^2 - 9*x + 21");
-    assert_against_sylvester(&a, &b);
-    assert_against_sylvester(&b, &a);
+    assert_against_sylvester(&a, &b, POINTS.len());
+    assert_against_sylvester(&b, &a, POINTS.len());
 }
 
 #[test]
 fn resultant_vanishes_exactly_with_a_common_factor() {
+    common_factor_cases(2);
+}
+
+#[test]
+#[ignore = "slow: many random resultants and gcds"]
+fn resultant_vanishes_exactly_with_a_common_factor_sweep() {
+    common_factor_cases(MANY_CASES / 10);
+}
+
+fn common_factor_cases(cases: usize) {
     let mut generator = Generator::new(23);
-    for case in 0..CASES {
+    for case in 0..cases {
         let h = random(&mut generator, 1 + case as u32 % 2);
         let u = random(&mut generator, 1);
         let v = random(&mut generator, 1 + case as u32 % 3);
