@@ -29,6 +29,7 @@ cedar-lean = { path = "crates/lean" }
 cedar-linear-algebra = { path = "crates/linear-algebra" }
 cedar-number-theory = { path = "crates/number-theory" }
 cedar-numeric = { path = "crates/numeric" }
+cedar-osr = { path = "crates/osr" }
 cedar-parsing = { path = "crates/parsing" }
 cedar-polynomials = { path = "crates/polynomials" }
 cedar-printing = { path = "crates/printing" }
@@ -56,6 +57,14 @@ debug = "line-tables-only"
 # Frozen foundation crates are rarely rebuilt, so dev and test builds compile them
 # optimized: every test that does big-number or ball arithmetic runs much faster.
 [profile.dev.package.cedar-arithmetic]
+opt-level = 2
+
+# OSR files are large JSON (the Rubi set is 70 MB); reading them unoptimized
+# costs most of a test's 1 ms budget even for small rule sets.
+[profile.dev.package.serde_json]
+opt-level = 2
+
+[profile.dev.package.cedar-osr]
 opt-level = 2
 
 # The generator's tests each generate whole sets of files (Rust, Python, and

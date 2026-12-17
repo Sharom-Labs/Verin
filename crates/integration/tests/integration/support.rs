@@ -50,6 +50,7 @@ pub fn integrate_with(ctx: &Ctx<'_>, e: Expr, variable: &str, method: &str) -> R
         "power_rule" => IntegrateMethod::PowerRule,
         "risch" => IntegrateMethod::Risch,
         "hermite" => IntegrateMethod::Hermite,
+        "rubi" => IntegrateMethod::Rubi,
         _ => IntegrateMethod::Auto,
     };
     ctx.force(ctx.integrate(e, variable, IntegrateOptions { method })?)

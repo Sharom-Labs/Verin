@@ -1,0 +1,260 @@
+//! `method="rubi"`: Rubi's rules certified in Lean (OpenSymbolicRules).
+//! Every test here loads the pinned rules once per process (tens of
+//! milliseconds in test builds), so all are in the slow tier.
+
+use crate::support::*;
+use cedar::*;
+use cedar_checking::{RecordedStep, record};
+
+const REAL: &[(&str, &str)] = &[("x", "Reals"), ("a", "Reals"), ("b", "Reals")];
+
+fn rubi(symbols: &[(&str, &str)], input: &str) -> String {
+    with_plain_ctx(|ctx| {
+        declare(ctx, symbols);
+        let e = parse(ctx, input);
+        Ok(text(ctx, integrate_with(ctx, e, "x", "rubi")?))
+    })
+}
+
+/// The answer, its evidence, and the theorems its certificate cites.
+fn certified(symbols: &[(&str, &str)], input: &str) -> (String, EvidenceLevel, Vec<String>) {
+    with_plain_ctx(|ctx| {
+        declare(ctx, symbols);
+        let e = parse(ctx, input);
+        let x = parse(ctx, "x");
+        let (answer, recording) = record(ctx, |ctx| integrate_with(ctx, e, "x", "rubi"));
+        let answer = answer?;
+        let cites = recording
+            .steps()
+            .into_iter()
+            .filter_map(|s| match s {
+                RecordedStep::Operation(op) => op.certificate,
+                _ => None,
+            })
+            .flat_map(|c| c.cites.into_iter().map(|t| t.0.to_string()))
+            .collect();
+        let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+        let level = check(
+            ctx,
+            &[Value::Expr(e), Value::Expr(x), Value::Text("rubi".into())],
+            &Value::Expr(answer),
+        )?;
+        Ok((text(ctx, answer), level, cites))
+    })
+}
+
+#[test]
+#[ignore = "slow: loads the pinned Rubi rules"]
+fn real_answers_differentiate_back_and_cite_the_osr_theorems() {
+    for (input, answer, theorem) in [
+        ("x^3", "x⁴/4", "OSR.Integration.power_real"),
+        ("sin(x)", "-cos(x)", "OSR."),
+        // Real log's rule speaks only where x > 0: the answer says so.
+        (
+            "log(x)",
+            "-x + x·log(x)  (x > 0)",
+            "OSR.Integration.logMonomial_real",
+        ),
+        ("x*sin(x)", "-x·cos(x) + sin(x)", "OSR."),
+        ("sin(x)^2", "x/2 - sin(2·x)/4", "OSR."),
+    ] {
+        let (found, level, cites) = certified(REAL, input);
+        assert_eq!(found, answer, "{input}");
+        assert!(
+            matches!(
+                level,
+                EvidenceLevel::CedarProved | EvidenceLevel::NumericallyChecked
+            ),
+            "{input}: {level:?}"
+        );
+        assert!(
+            cites
+                .iter()
+                .any(|c| c == "Cedar.Rules.antiderivativeCertificate")
+        );
+        assert!(
+            cites
+                .iter()
+                .any(|c| c.starts_with(theorem) && c.ends_with("_real")),
+            "{input}: {cites:?}"
+        );
+        assert!(
+            cites
+                .iter()
+                .all(|c| !c.starts_with("OSR.") || c.ends_with("_real")),
+            "{cites:?}"
+        );
+    }
+}
+
+#[test]
+#[ignore = "slow: loads the pinned Rubi rules"]
+fn a_rule_whose_condition_is_not_proved_does_not_fire() {
+    // (a + b·x)^5 needs b ≠ 0, unknown for a real symbol b.
+    assert_eq!(rubi(REAL, "(a+b*x)^5"), "integral((b·x + a)⁵, x)");
+    assert_eq!(rubi(REAL, "(2+3*x)^5"), "(3·x + 2)⁶/18");
+}
+
+#[test]
+#[ignore = "slow: loads the pinned Rubi rules"]
+fn real_rules_need_real_parameters() {
+    // sin(c + d·x) over ℝ: with a complex d the real theorem says nothing.
+    assert_eq!(
+        rubi(&[("x", "Reals"), ("d", "Complexes")], "sin(d*x)"),
+        "integral(sin(d·x), x)"
+    );
+    // With a real d, a rule rewrites to a residual integral that Cedar's
+    // algorithms solve as a complete case split.
+    let (answer, level, cites) = certified(&[("x", "Reals"), ("d", "Reals")], "sin(d*x)");
+    assert_eq!(
+        answer,
+        "Piecewise((-cos(d·x)/d, d ≠ 0), otherwise=x·sin(d·x))"
+    );
+    assert_eq!(level, EvidenceLevel::NumericallyChecked);
+    assert!(
+        cites
+            .iter()
+            .any(|c| c.starts_with("OSR.") && c.ends_with("_real"))
+    );
+}
+
+#[test]
+#[ignore = "slow: loads the pinned Rubi rules"]
+fn a_complex_variable_uses_only_rules_certified_over_the_complex_numbers() {
+    // ∫ log(x) = x log x − x is refuted over ℂ (the cut); a rule certified
+    // over ℂ leads to an answer that carries the cut as a guard.
+    let (answer, level, cites) = certified(&[], "log(x)");
+    assert_eq!(answer, "x·(log(x) - 1)  (¬(x ∈ NonpositiveReals), x ≠ 0)");
+    assert_eq!(level, EvidenceLevel::CedarProved);
+    let osr: Vec<&String> = cites.iter().filter(|c| c.starts_with("OSR.")).collect();
+    assert!(
+        !osr.is_empty() && osr.iter().all(|c| c.ends_with("_complex")),
+        "{cites:?}"
+    );
+    assert_eq!(rubi(&[], "x^3"), "x⁴/4");
+}
+
+#[test]
+#[ignore = "slow: loads the pinned Rubi rules"]
+fn a_misspelled_method_lists_rubi() {
+    with_plain_ctx(|ctx| {
+        let e = parse(ctx, "x");
+        let x = parse(ctx, "x");
+        let error = ctx.call_named(
+            "integrate",
+            &[Value::Expr(e), Value::Expr(x), Value::Text("rubbi".into())],
+        );
+        assert!(format!("{:?}", error.unwrap_err()).contains("rubi"));
+        Ok(())
+    });
+}
+
+/// Coverage over Rubi's own test problems (not a test: a measurement).
+/// `CEDAR_RUBI_PROBLEMS` names a file of `id<TAB>symbols<TAB>integrand`
+/// lines (symbols real, `x` real); prints one line per problem and a summary.
+/// `CEDAR_RUBI_SECONDS` sets the time limit per problem (default 2).
+#[test]
+#[ignore = "measurement: run by hand with CEDAR_RUBI_PROBLEMS"]
+fn coverage_on_rubi_problems() {
+    use std::time::{Duration, Instant};
+    let Ok(path) = std::env::var("CEDAR_RUBI_PROBLEMS") else {
+        return;
+    };
+    let problems = std::fs::read_to_string(path).unwrap();
+    let seconds = std::env::var("CEDAR_RUBI_SECONDS")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(2);
+    let (mut total, mut rubi_complete, mut auto_complete, mut only_rubi, mut refuted) =
+        (0, 0, 0, 0, 0);
+    let mut levels = std::collections::BTreeMap::new();
+    for line in problems.lines() {
+        let mut parts = line.split('\t');
+        let (id, symbols, input) = (
+            parts.next().unwrap(),
+            parts.next().unwrap(),
+            parts.next().unwrap(),
+        );
+        total += 1;
+        let limits = Limits {
+            time_limit: Some(Duration::from_secs(seconds)),
+            ..Limits::default()
+        };
+        let run = Run::new(
+            limits,
+            Clock::system(),
+            CancelToken::new(),
+            EngineMemory::new(),
+            1,
+        );
+        let workspace = Workspace::new(cedar::registry());
+        let outcome = workspace.run(std::sync::Arc::new(Settings::default()), &run, |ctx| {
+            let mut declared = vec![("x", "Reals")];
+            declared.extend(
+                symbols
+                    .split(' ')
+                    .filter(|s| !s.is_empty())
+                    .map(|s| (s, "Reals")),
+            );
+            declare(ctx, &declared);
+            let e = ctx.parse(input, ParseOptions::default())?;
+            let x = parse(ctx, "x");
+            let started = Instant::now();
+            let by_rubi = integrate_with(ctx, e, "x", "rubi")?;
+            let rubi_time = started.elapsed();
+            let rubi_done = ctx.is_complete(by_rubi, IsCompleteOptions::default())?;
+            let by_auto = integrate_with(ctx, e, "x", "auto")?;
+            let auto_done = ctx.is_complete(by_auto, IsCompleteOptions::default())?;
+            let level = if rubi_done {
+                let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+                format!(
+                    "{:?}",
+                    check(
+                        ctx,
+                        &[Value::Expr(e), Value::Expr(x), Value::Text("rubi".into())],
+                        &Value::Expr(by_rubi)
+                    )?
+                )
+            } else {
+                "-".into()
+            };
+            Ok::<_, Error>((rubi_done, auto_done, level, rubi_time, text(ctx, by_rubi)))
+        });
+        match outcome {
+            Ok((rubi_done, auto_done, level, time, answer)) => {
+                rubi_complete += usize::from(rubi_done);
+                auto_complete += usize::from(auto_done);
+                only_rubi += usize::from(rubi_done && !auto_done);
+                *levels.entry(level.clone()).or_insert(0) += 1;
+                println!(
+                    "{id}\t{rubi_done}\t{auto_done}\t{level}\t{:.1}ms\t{input}\t{answer}",
+                    time.as_secs_f64() * 1e3
+                );
+            }
+            Err(error) => {
+                let message = format!("{error:?}");
+                if message.contains("Refuted") {
+                    refuted += 1;
+                }
+                println!(
+                    "{id}\terror\t\t\t\t{input}\t{}",
+                    message.lines().next().unwrap_or_default()
+                );
+            }
+        }
+    }
+    println!(
+        "SUMMARY total {total} rubi_complete {rubi_complete} auto_complete {auto_complete} only_rubi {only_rubi} refuted {refuted} levels {levels:?}"
+    );
+}
+
+#[test]
+#[ignore = "slow: loads the pinned Rubi rules"]
+fn an_answer_is_guarded_to_the_region_its_theorems_speak_for() {
+    // ∫ 1/(x log x) = log|log x| holds for x > 0 only: for x < 0, log(x) is
+    // not real and the real rule says nothing (found by Rubi's test problems:
+    // without the guard the checker refuted the answer).
+    let (answer, level, _) = certified(REAL, "1/(x*log(x))");
+    assert_eq!(answer, "log(|log(x)|)  (x > 0, x ≠ 0, log(x) ≠ 0)");
+    assert_ne!(level, EvidenceLevel::Failed);
+}

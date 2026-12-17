@@ -1,0 +1,16 @@
+[package]
+name = "cedar-osr"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "OpenSymbolicRules (OSR) v1: reading rule files, the reference rewriter, and the pinned rule data (docs/design/osr.md)."
+
+# serde_json is already in the workspace (benchmarks, test runner). Only the
+# OSR file reader uses it; the pinned rule data Cedar ships is read from the
+# compact form without JSON.
+[dependencies]
+serde_json = "1"
+
+[lints]
+workspace = true

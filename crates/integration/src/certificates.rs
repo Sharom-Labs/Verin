@@ -15,6 +15,7 @@ pub(crate) fn record(
     integrand: Expr,
     variable: Expr,
     result: Expr,
+    citations: &[crate::rubi::Citation],
 ) -> Result<(), Error> {
     let (Some(operation), Some(kind)) = (
         ctx.operation("integrate"),
@@ -33,6 +34,15 @@ pub(crate) fn record(
         && uses_log_abs(ctx, result)?
     {
         cites.push(RuleTheorem("Cedar.Rules.antiderivativeLogAbs".into()));
+    }
+    // `method="rubi"`: the Lean theorems of the OSR rules applied
+    // (OpenSymbolicRules/Lean at the pinned commit; `OSR.` names, never
+    // `Cedar.Rules.`), each once, in order of first use.
+    for citation in citations {
+        let theorem = RuleTheorem(citation.theorem.clone().into());
+        if !cites.contains(&theorem) {
+            cites.push(theorem);
+        }
     }
     ctx.record(|| Step {
         operation,
