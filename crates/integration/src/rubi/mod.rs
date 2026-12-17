@@ -77,7 +77,11 @@ struct CompiledRule<'r> {
     extension: Option<&'static str>,
 }
 
-fn compile(rule: &Rule, domain: Domain) -> Option<CompiledRule<'_>> {
+fn compile<'r>(
+    rule: &'r Rule,
+    domain: Domain,
+    extension: Option<&'static str>,
+) -> Option<CompiledRule<'r>> {
     let Term::Apply(head, arguments) = &rule.pattern else {
         return None;
     };
@@ -115,7 +119,7 @@ fn compile(rule: &Rule, domain: Domain) -> Option<CompiledRule<'_>> {
             .record(domain)
             .filter(|r| r.certified)
             .and_then(|r| r.theorem.clone()),
-        extension: fractional::proof(&rule.id, domain),
+        extension,
     })
 }
 
@@ -139,6 +143,7 @@ struct Slot {
     /// integrand, and when every rule variable is free of `x`, every call
     /// on `x` in the integrand must be one of them).
     calls: u32,
+    extension: Option<&'static str>,
     compiled: OnceLock<Option<CompiledRule<'static>>>,
 }
 
@@ -150,7 +155,7 @@ impl Slot {
                 if rule.is_refuted(domain) {
                     return None;
                 }
-                compile(rule, domain)
+                compile(rule, domain, self.extension)
             })
             .as_ref()
     }
@@ -166,23 +171,46 @@ fn rules(domain: Domain) -> &'static [Slot] {
         &COMPLEX
     };
     cell.get_or_init(|| {
-        cedar_osr::data::integration_entries()
-            .iter()
-            .filter(|entry| {
-                entry.is_certified(domain) || fractional::proof(entry.id, domain).is_some()
-            })
-            .map(|entry| {
-                let calls = entry
-                    .pattern_symbols
-                    .iter()
-                    .fold(0, |bits, &(cd, name)| bits | pattern::call_bits(cd, name));
-                Slot {
-                    entry,
-                    calls,
-                    compiled: OnceLock::new(),
-                }
-            })
-            .collect()
+        use cedar_osr::data::{integration_certified, integration_entries, integration_position};
+        // Index extensions by profile position, not by testing every rule
+        // ID against every extension. Merge the two sorted lists so an
+        // extension neither repeats a certified rule nor changes its order.
+        let mut extensions: Vec<_> = fractional::proofs(domain)
+            .filter_map(|(id, theorem)| Some((integration_position(id)?, theorem)))
+            .collect();
+        extensions.sort_unstable_by_key(|&(position, _)| position);
+        let mut extensions = extensions.into_iter().peekable();
+        let entries = integration_entries();
+        let certified = integration_certified(domain);
+        let mut slots = Vec::with_capacity(certified.len() + extensions.len());
+        let mut add = |position, extension| {
+            let entry: &'static Entry = &entries[position];
+            let calls = entry
+                .pattern_symbols
+                .iter()
+                .fold(0, |bits, &(cd, name)| bits | pattern::call_bits(cd, name));
+            slots.push(Slot {
+                entry,
+                calls,
+                extension,
+                compiled: OnceLock::new(),
+            });
+        };
+        for &position in certified {
+            while let Some((i, theorem)) = extensions.next_if(|&(i, _)| i < position) {
+                add(i, Some(theorem));
+            }
+            add(
+                position,
+                extensions
+                    .next_if(|&(i, _)| i == position)
+                    .map(|(_, theorem)| theorem),
+            );
+        }
+        for (position, theorem) in extensions {
+            add(position, Some(theorem));
+        }
+        slots
     })
 }
 

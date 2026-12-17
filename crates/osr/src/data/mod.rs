@@ -68,3 +68,20 @@ include!(concat!(env!("OUT_DIR"), "/integration_index.rs"));
 pub fn integration_entries() -> &'static [Entry] {
     &INTEGRATION_ENTRIES
 }
+
+/// The position of a rule ID in [`integration_entries`], if present.
+pub fn integration_position(id: &str) -> Option<usize> {
+    INTEGRATION_BY_ID
+        .binary_search_by(|&i| INTEGRATION_ENTRIES[i].id.cmp(id))
+        .ok()
+        .map(|i| INTEGRATION_BY_ID[i])
+}
+
+/// Positions of the certified rules in [`integration_entries`], in profile order.
+pub fn integration_certified(domain: Domain) -> &'static [usize] {
+    match domain {
+        Domain::Real => &INTEGRATION_REAL,
+        Domain::Complex => &INTEGRATION_COMPLEX,
+        Domain::Boolean => &[],
+    }
+}
