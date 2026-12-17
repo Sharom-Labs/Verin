@@ -13,8 +13,7 @@ use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, Integer, NodeV
 use crate::numbers::{small, write_integer};
 use crate::operators::{Operator, Relation, classify};
 use crate::structure::{
-    Scratch, is_negative_term, is_reciprocal, is_true, number_sign, order_terms, resolve,
-    split_product,
+    Scratch, is_negative_term, is_reciprocal, number_sign, order_terms, resolve, split_product,
 };
 
 /// Python's binding strengths, loosest first.
@@ -255,10 +254,10 @@ impl<'w> Printer<'_, 'w> {
                 self.out.push_str("hold");
                 self.arguments(arguments)
             }
-            (Operator::Other, _) if function == BuiltinFunction::Piecewise.id() => {
-                self.piecewise(arguments)
-            }
             _ => {
+                if function == BuiltinFunction::Piecewise.id() {
+                    return self.piecewise(arguments);
+                }
                 name::write_function(self.ctx, function, self.out)?;
                 let nullary = name::descriptor(self.ctx, function)?.arity == Some(0);
                 if !(nullary && arguments.is_empty()) {
@@ -270,6 +269,7 @@ impl<'w> Printer<'_, 'w> {
     }
 
     /// `Piecewise((1, x.not_equal_to(0)), otherwise=0)`.
+    #[cold]
     #[inline(never)]
     fn piecewise(&mut self, arguments: &[Expr]) -> Result<(), Error> {
         self.out.push_str("Piecewise(");
@@ -277,7 +277,7 @@ impl<'w> Printer<'_, 'w> {
             if index > 0 {
                 self.out.push_str(", ");
             }
-            if is_true(self.ctx, pair[1])? {
+            if crate::piecewise::is_otherwise(self.ctx, pair[1])? {
                 self.out.push_str("otherwise=");
                 self.expression(pair[0], level::OR)?;
             } else {

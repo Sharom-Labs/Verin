@@ -231,13 +231,3 @@ fn factor_degree(ctx: &Ctx<'_>, factor: Expr, transparent: bool) -> Result<i64, 
         _ => 0,
     })
 }
-
-/// Whether `e` is the constant `true` (a piecewise value's otherwise
-/// condition).
-pub(crate) fn is_true(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
-    Ok(matches!(
-        ctx.view(e)?,
-        NodeView::Call { function, arguments }
-            if function == BuiltinFunction::True.id() && arguments.is_empty()
-    ))
-}
