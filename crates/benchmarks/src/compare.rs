@@ -28,6 +28,12 @@ const HARNESS_CRATES: &[&str] = &["benchmarks", "test-counters", "test-runner"];
 /// noise of the run says.
 const MINIMUM_CHANGE: f64 = 0.005;
 
+/// Nor is a change of fewer instructions than this: separate builds of
+/// identical code differ by up to about 200 instructions on the smallest
+/// workloads (code layout; see the A/A run in
+/// `docs/measurements/2026-12-17-first-benchmarks.md`).
+const MINIMUM_INSTRUCTIONS: f64 = 300.0;
+
 fn copy_directory(from: &Path, to: &Path) -> Result<(), String> {
     std::fs::create_dir_all(to).map_err(|error| format!("{}: {error}", to.display()))?;
     for entry in std::fs::read_dir(from).map_err(|error| format!("{}: {error}", from.display()))? {
@@ -90,7 +96,13 @@ fn build(directory: &Path) -> Result<PathBuf, String> {
     );
     let status = Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_string()))
         .current_dir(directory)
-        .args(["build", "--release", "--quiet", "--package", "cedar-benchmarks"])
+        .args([
+            "build",
+            "--release",
+            "--quiet",
+            "--package",
+            "cedar-benchmarks",
+        ])
         .env("CARGO_TARGET_DIR", directory.join("target"))
         .status()
         .map_err(|error| format!("cannot run cargo: {error}"))?;
@@ -127,7 +139,11 @@ pub fn pair(a: &Aggregate, b: &Aggregate) -> Paired {
         (Some(x), Some(y)) => Some(x.max(y)),
         (x, y) => x.or(y),
     };
-    let threshold = noise.unwrap_or(0.0).max(MINIMUM_CHANGE);
+    let size = a.instructions.unwrap_or(0).max(1) as f64;
+    let threshold = noise
+        .unwrap_or(0.0)
+        .max(MINIMUM_CHANGE)
+        .max(MINIMUM_INSTRUCTIONS / size);
     let verdict = match ratio {
         None => "unmeasured",
         Some(ratio) if ratio > 1.0 + threshold => "slower",
@@ -147,8 +163,11 @@ pub fn run(
     selected: &[&Workload],
     commit: &str,
 ) -> Result<bool, String> {
-    let full = git(root, &["rev-parse", "--verify", &format!("{commit}^{{commit}}")])
-        .ok_or_else(|| format!("{commit:?} is not a commit"))?;
+    let full = git(
+        root,
+        &["rev-parse", "--verify", &format!("{commit}^{{commit}}")],
+    )
+    .ok_or_else(|| format!("{commit:?} is not a commit"))?;
     let current = git(root, &["rev-parse", "HEAD"]).unwrap_or_else(|| "unknown".to_string());
     let dirty = git(root, &["status", "--porcelain"]).is_some_and(|status| !status.is_empty());
     let directory = root
@@ -172,9 +191,17 @@ pub fn run(
         let a_first = round % 2 == 0;
         for side in [a_first, !a_first] {
             if side {
-                a_runs.push(measurement::run_child(&baseline_binary, &ids, options.repeats)?);
+                a_runs.push(measurement::run_child(
+                    &baseline_binary,
+                    &ids,
+                    options.repeats,
+                )?);
             } else {
-                b_runs.push(measurement::run_child(&current_binary, &ids, options.repeats)?);
+                b_runs.push(measurement::run_child(
+                    &current_binary,
+                    &ids,
+                    options.repeats,
+                )?);
             }
         }
     }
@@ -257,7 +284,10 @@ pub fn run(
         "median_absolute_log_ratio": median_absolute,
         "workloads": rows,
     });
-    let directory = match git(root, &["rev-parse", "--path-format=absolute", "--git-common-dir"]) {
+    let directory = match git(
+        root,
+        &["rev-parse", "--path-format=absolute", "--git-common-dir"],
+    ) {
         Some(common) => PathBuf::from(common).join("cedar-benchmark-results"),
         None => root.join("target").join("cedar-benchmark-results"),
     }

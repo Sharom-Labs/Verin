@@ -304,7 +304,10 @@ pub fn load(root: &Path) -> Result<Definitions, String> {
     let mut files: Vec<PathBuf> = std::fs::read_dir(directory.join("workloads"))
         .map_err(|error| format!("cannot list benchmarks/workloads: {error}"))?
         .filter_map(|entry| entry.ok().map(|entry| entry.path()))
-        .filter(|path| path.extension().is_some_and(|extension| extension == "json"))
+        .filter(|path| {
+            path.extension()
+                .is_some_and(|extension| extension == "json")
+        })
         .collect();
     files.sort();
     for file in files {

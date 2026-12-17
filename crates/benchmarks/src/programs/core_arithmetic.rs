@@ -132,7 +132,10 @@ pub fn power_products_compare(session: &Session<'_, '_>) -> Result<String, Error
         let x_squared = ctx.power(x, two)?;
         let y_squared = ctx.power(y, integer(ctx, 2)?)?;
         let left = ctx.multiply(x_squared, y_squared)?;
-        let right = ctx.multiply(ctx.power(y, integer(ctx, 2)?)?, ctx.power(x, integer(ctx, 2)?)?)?;
+        let right = ctx.multiply(
+            ctx.power(y, integer(ctx, 2)?)?,
+            ctx.power(x, integer(ctx, 2)?)?,
+        )?;
         let different = left != right;
         let two_to_x = ctx.power(integer(ctx, 2)?, x)?;
         let two_x = ctx.multiply(integer(ctx, 2)?, x)?;

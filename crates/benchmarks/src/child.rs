@@ -33,7 +33,10 @@ pub fn run(ids: &[String], repeats: usize) -> Result<(), String> {
     println!("{}", json!({"floor": floor}));
     for id in ids {
         let Some(program) = programs::program(id) else {
-            println!("{}", json!({"id": id, "error": "no program with this id in this build"}));
+            println!(
+                "{}",
+                json!({"id": id, "error": "no program with this id in this build"})
+            );
             continue;
         };
         let mut samples = Vec::with_capacity(repeats);

@@ -28,8 +28,8 @@ use crate::programs;
 /// always failing.
 pub fn policy() -> Policy {
     Policy {
-        instruction_tolerance: 0.03,
-        instruction_slack: 1_000,
+        instruction_tolerance: 0.05,
+        instruction_slack: 300,
         fail_on_regression: true,
         ..Policy::default()
     }
@@ -61,7 +61,10 @@ pub(crate) fn git(root: &Path, arguments: &[&str]) -> Option<String> {
 /// baselines in the git common directory (shared by every worktree, never
 /// committed).
 fn machine_directory(root: &Path, name: &str) -> PathBuf {
-    match git(root, &["rev-parse", "--path-format=absolute", "--git-common-dir"]) {
+    match git(
+        root,
+        &["rev-parse", "--path-format=absolute", "--git-common-dir"],
+    ) {
         Some(common) => PathBuf::from(common).join(name),
         None => root.join("target").join(name),
     }
@@ -70,7 +73,11 @@ fn machine_directory(root: &Path, name: &str) -> PathBuf {
 /// Checks that definitions and programs match one to one.
 pub fn check_programs(definitions: &Definitions) -> Result<(), String> {
     let programs: Vec<String> = programs::programs().into_iter().map(|(id, _)| id).collect();
-    let defined: Vec<&str> = definitions.workloads.iter().map(|w| w.id.as_str()).collect();
+    let defined: Vec<&str> = definitions
+        .workloads
+        .iter()
+        .map(|w| w.id.as_str())
+        .collect();
     let missing: Vec<&str> = defined
         .iter()
         .copied()
@@ -186,8 +193,8 @@ pub fn run(options: &Options) -> Result<bool, String> {
     let ids: Vec<String> = selected.iter().map(|w| w.id.clone()).collect();
 
     let machine = environment::machine_key();
-    let baselines_path = machine_directory(&root, "cedar-benchmark-baselines")
-        .join(format!("{machine}.json"));
+    let baselines_path =
+        machine_directory(&root, "cedar-benchmark-baselines").join(format!("{machine}.json"));
     let mut store = environment::load_baselines(&baselines_path, &machine);
 
     let executable = std::env::current_exe().map_err(|error| error.to_string())?;
@@ -280,11 +287,13 @@ pub fn run(options: &Options) -> Result<bool, String> {
         .iter()
         .any(|report| !report.correct || report.findings.iter().any(|f| f.fails(&policy)));
     let branch = environment::current_branch();
-    let mode = options.baselines.unwrap_or(if branch.as_deref() == Some("main") {
-        UpdateMode::Rolling
-    } else {
-        UpdateMode::NewTestsOnly
-    });
+    let mode = options
+        .baselines
+        .unwrap_or(if branch.as_deref() == Some("main") {
+            UpdateMode::Rolling
+        } else {
+            UpdateMode::NewTestsOnly
+        });
     if mode != UpdateMode::Never {
         let passing: Vec<(&str, &Metrics)> = reports
             .iter()
@@ -383,7 +392,10 @@ pub fn table(
             optional_thousands(aggregate.instructions),
             aggregate
                 .process_spread()
-                .map_or("–".to_string(), |spread| format!("{:.1}%", spread * 100.0)),
+                .map_or("–".to_string(), |spread| format!(
+                    "{:.1}%",
+                    spread * 100.0
+                )),
             aggregate
                 .instructions_per_cycle()
                 .map_or("–".to_string(), |ipc| format!("{ipc:.2}")),
@@ -404,7 +416,11 @@ pub fn table(
         "\ninstructions: median per workload, measurement floor subtracted; ÷symrs and ÷SymPy are\n\
          Cedar over the stored reference (below 1: Cedar does less work); references have their\n\
          harness floor subtracted. Machine {} (calibration {:.2}x){}.",
-        if contention.contended { "busy" } else { "quiet" },
+        if contention.contended {
+            "busy"
+        } else {
+            "quiet"
+        },
         contention.calibration_factor,
         if contention.contended {
             ": wall times withheld, nothing fails for speed except instructions"

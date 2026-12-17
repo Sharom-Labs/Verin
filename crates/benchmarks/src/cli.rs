@@ -26,7 +26,10 @@ pub fn main() -> ExitCode {
         // to store once the result has been verified independently.
         Some("expected") => {
             for (id, program) in programs::programs() {
-                if arguments.get(1).is_some_and(|text| !id.contains(text.as_str())) {
+                if arguments
+                    .get(1)
+                    .is_some_and(|text| !id.contains(text.as_str()))
+                {
                     continue;
                 }
                 let entry = match session::execute(program) {

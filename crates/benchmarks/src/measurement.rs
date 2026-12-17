@@ -60,8 +60,14 @@ pub fn parse_child_output(output: &str) -> Result<ChildRun, String> {
             id.to_string(),
             ChildWorkload {
                 samples: samples(value.get("samples")),
-                result: value.get("result").and_then(Value::as_str).map(str::to_string),
-                error: value.get("error").and_then(Value::as_str).map(str::to_string),
+                result: value
+                    .get("result")
+                    .and_then(Value::as_str)
+                    .map(str::to_string),
+                error: value
+                    .get("error")
+                    .and_then(Value::as_str)
+                    .map(str::to_string),
             },
         );
     }
@@ -134,7 +140,8 @@ pub fn aggregate(id: &str, runs: &[ChildRun]) -> Aggregate {
         (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     for run in runs {
         let Some(workload) = run.workloads.get(id) else {
-            all.error.get_or_insert_with(|| "a process did not run it".to_string());
+            all.error
+                .get_or_insert_with(|| "a process did not run it".to_string());
             continue;
         };
         if let Some(error) = &workload.error {

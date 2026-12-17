@@ -44,7 +44,11 @@ fn setup_error(error: impl std::fmt::Debug) -> Error {
     Error::new(ErrorKind::Internal, format!("benchmark setup: {error:?}"))
 }
 
-fn print(session: &Session<'_, '_>, expression: Expr, form: Option<ToTextForm>) -> Result<String, Error> {
+fn print(
+    session: &Session<'_, '_>,
+    expression: Expr,
+    form: Option<ToTextForm>,
+) -> Result<String, Error> {
     let ctx = session.ctx();
     session.measure(|| ctx.to_text(expression, ToTextOptions { form }))
 }

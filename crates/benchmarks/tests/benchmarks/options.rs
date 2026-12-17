@@ -1,0 +1,24 @@
+use cedar_benchmarks::options::Options;
+
+fn parse(arguments: &[&str]) -> Result<Options, String> {
+    Options::parse(arguments.iter().map(|a| a.to_string()))
+}
+
+#[test]
+fn defaults_and_comparison_rounds() {
+    let _test = cedar_test_support::start();
+    let plain = parse(&[]).unwrap();
+    assert_eq!((plain.rounds(), plain.repeats), (3, 9));
+    let compare = parse(&["--compare", "main", "--only", "Printing"]).unwrap();
+    assert_eq!(compare.rounds(), 5);
+    assert!(compare.selects("sympy-bench:benchmarks.printing:TimePolyPrinting"));
+    assert!(!compare.selects("sympy-bench:benchmarks.core.arit:Time_Arit.time_neg[0]"));
+}
+
+#[test]
+fn bad_options_are_refused() {
+    let _test = cedar_test_support::start();
+    assert!(parse(&["--rounds", "0"]).is_err());
+    assert!(parse(&["--baselines", "sometimes"]).is_err());
+    assert!(parse(&["--frobnicate"]).is_err());
+}
