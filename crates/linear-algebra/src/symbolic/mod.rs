@@ -101,6 +101,30 @@ pub(crate) fn has_symbols(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
     Ok(found)
 }
 
+/// Whether `e` contains `target` (a node equal to it, at any depth).
+pub(crate) fn mentions(ctx: &Ctx<'_>, e: Expr, target: Expr) -> Result<bool, Error> {
+    let mut pending = vec![e];
+    while let Some(current) = pending.pop() {
+        if current == target {
+            return Ok(true);
+        }
+        match ctx.view(current)? {
+            NodeView::Call { arguments, .. } => pending.extend_from_slice(arguments),
+            NodeView::Apply { head, arguments } => {
+                pending.push(head);
+                pending.extend_from_slice(arguments);
+            }
+            NodeView::Guarded { value, conditions } => {
+                pending.push(value);
+                pending.extend_from_slice(conditions);
+            }
+            NodeView::Lambda { body, .. } => pending.push(body),
+            _ => {}
+        }
+    }
+    Ok(false)
+}
+
 /// `value ≠ 0`, for a guard on a value that is not identically zero, or
 /// `None` when that holds for every value of the symbols. For a fraction in
 /// lowest terms only the numerator's factors with symbols are named: the

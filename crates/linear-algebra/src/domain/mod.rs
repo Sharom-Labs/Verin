@@ -1,5 +1,6 @@
 //! The entry domain: matrices whose entries are polynomials in their
-//! symbols with Gaussian rational coefficients (numbers, `ⅈ`, symbols,
+//! symbols and opaque generators (calls such as `sin(q(t))`, applications
+//! such as `q(t)`) with Gaussian rational coefficients (numbers, `ⅈ`,
 //! sums, products, natural powers) are read once into polynomials over the
 //! Gaussian integers, computed on there with no expression built inside
 //! the loops, and written back once.
@@ -14,8 +15,9 @@
 //! - [`adjugate`]: the division-free adjugate;
 //! - [`power`]: matrix powers by repeated squaring.
 //!
-//! Every value is exact and every zero test decides: `ⅈ² = −1` is part of
-//! the coefficient arithmetic, and symbols are independent indeterminates.
+//! Every value is exact and every zero test decides polynomial identity:
+//! `ⅈ² = −1` is part of the coefficient arithmetic, and symbols and
+//! generators are independent indeterminates (see `read`).
 
 pub(crate) mod adjugate;
 pub(crate) mod berkowitz;

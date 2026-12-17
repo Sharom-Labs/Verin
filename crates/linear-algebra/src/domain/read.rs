@@ -1,8 +1,16 @@
 //! Reading matrix entries into the entry domain: polynomials in the
-//! entries' symbols with Gaussian rational coefficients. Only numbers,
-//! symbols, `ⅈ`, sums, products, and natural powers are read; anything else
-//! (other functions, roots, negative powers) leaves the matrix to the
-//! expression path, so zero tests in the domain are exact.
+//! entries' symbols and opaque generators with Gaussian rational
+//! coefficients. Numbers, symbols, `ⅈ`, sums, products, and natural powers
+//! are read as such; calls of other functions (`sin(q(t))`) and
+//! applications (`q(t)`, `f′(t)`) are generators, read as variables.
+//! Anything else (roots and other non-integer powers, negative powers)
+//! leaves the matrix to the expression path.
+//!
+//! Zero tests in the domain decide polynomial identity in the variables:
+//! a zero polynomial is zero for every value of its generators, so a
+//! determinant found zero is zero. Relations between generators
+//! (`sin² + cos² = 1`) are not used, as on the expression path, whose
+//! `expand` does not use them either.
 
 use std::collections::BTreeMap;
 

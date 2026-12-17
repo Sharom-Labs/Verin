@@ -15,7 +15,7 @@ use super::polynomial::Polynomial;
 use super::{Domain, Gaussian, Reach, berkowitz, read_matrix};
 use crate::matrix::Dense;
 use crate::symbolic::elimination::SymbolicReduction;
-use crate::symbolic::nonzero_condition;
+use crate::symbolic::{is_zero, mentions, nonzero_condition};
 
 fn product(ctx: &Ctx<'_>, values: &[Integer]) -> Result<Integer, Error> {
     let mut total = Integer::ONE;
@@ -88,8 +88,12 @@ pub(crate) fn characteristic_polynomial(
     else {
         return Ok(None);
     };
-    if read.domain.variables.contains(&variable) {
-        return Ok(None);
+    // The variable must be apart from every symbol and generator (a
+    // generator such as `sin(x)` is a constant to the domain).
+    for &known in &read.domain.variables {
+        if mentions(ctx, known, variable)? {
+            return Ok(None);
+        }
     }
     // M = N / d, so det(x·I − M) has coefficients c_k(N) / d^k.
     let (mut domain, entries, denominator) = read.whole(ctx)?;
@@ -183,6 +187,10 @@ pub(crate) fn row_reduce(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Symbolic
         )?;
         if bareiss.pivots.len() == rows {
             let determinant = determinant_expression(ctx, &domain, &bareiss, &multipliers)?;
+            if is_zero(ctx, determinant)? {
+                // As in `solve_square`.
+                return Ok(None);
+            }
             let (zero, one) = (ctx.integer(Integer::ZERO)?, ctx.integer(Integer::ONE)?);
             let mut reduced = vec![zero; rows * rows];
             for index in 0..rows {
@@ -306,6 +314,12 @@ pub(crate) fn solve_square(
         }
     }
     let determinant = determinant_expression(ctx, &domain, &elimination, &multipliers)?;
+    if is_zero(ctx, determinant)? {
+        // Generators are independent in the domain; construction may
+        // still know a relation between them that makes the matrix
+        // singular. The expression path decides.
+        return Ok(Square::Outside);
+    }
     let guards = nonzero_condition(ctx, determinant)?.into_iter().collect();
     Ok(Square::Solved((solution, guards)))
 }
