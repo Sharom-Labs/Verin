@@ -35,6 +35,7 @@ pub(crate) fn write(ctx: &Ctx<'_>, e: Expr, out: &mut String) -> Result<(), Erro
         ctx,
         out,
         scratch: Scratch::default(),
+        units: units::anywhere(ctx, e)?,
         wrap_integer: false,
     };
     printer.wrap_integer = printer.is_numeric(e)?;
@@ -45,6 +46,8 @@ struct Printer<'c, 'w> {
     ctx: &'c Ctx<'w>,
     out: &'c mut String,
     scratch: Scratch,
+    /// Whether the printed expression holds units at all.
+    units: bool,
     /// Write the next integer as `Integer(n)`, if nothing else comes first.
     wrap_integer: bool,
 }
@@ -255,7 +258,8 @@ impl<'w> Printer<'_, 'w> {
                 self.out.push_str("hold");
                 self.arguments(arguments)
             }
-            _ if units::may_have_units(self.ctx, e)?
+            _ if self.units
+                && units::may_have_units(self.ctx, e)?
                 && let Some(name) = units::unit_name(self.ctx, e)? =>
             {
                 // The approved Python home of every SI unit.

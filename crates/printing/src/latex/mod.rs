@@ -17,6 +17,7 @@ pub(crate) fn write(ctx: &Ctx<'_>, e: Expr, out: &mut String) -> Result<(), Erro
         ctx,
         out,
         scratch: Scratch::default(),
+        units: units::anywhere(ctx, e)?,
     }
     .expression(e, level::GUARD)
 }
@@ -25,6 +26,8 @@ struct Printer<'c, 'w> {
     ctx: &'c Ctx<'w>,
     out: &'c mut String,
     scratch: Scratch,
+    /// Whether the printed expression holds units at all.
+    units: bool,
 }
 
 fn write_frac(out: &mut String, numerator: &Integer, denominator: &Integer, absolute: bool) {
@@ -200,7 +203,8 @@ impl<'w> Printer<'_, 'w> {
                 self.out.push_str("\\right|");
                 Ok(())
             }
-            _ if units::may_have_units(self.ctx, e)?
+            _ if self.units
+                && units::may_have_units(self.ctx, e)?
                 && let Some(name) = units::unit_name(self.ctx, e)? =>
             {
                 // Units are upright.

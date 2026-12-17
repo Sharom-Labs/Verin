@@ -5,12 +5,19 @@
 //! Units are found cheaply: a node without any registered fact slot value
 //! (every unit-free node) is never looked at further.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView, PropertyValue, Value};
+use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, FactBits, NodeView, PropertyValue, Value};
 
 /// The property a unit head carries.
 const UNIT_NAME: &str = "unit_name";
 
-/// Whether `e` may contain units: it carries a registered slot value.
+/// Whether anything in `e` carries a registered slot value: checked once
+/// per print, so unit-free printing never looks at units again.
+#[inline]
+pub(crate) fn anywhere(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
+    Ok(ctx.facts(e)?.bits.contains(FactBits::HAS_SLOT_VALUE))
+}
+
+/// Whether `e` may be or hold a unit: it carries a registered slot value.
 #[inline]
 pub(crate) fn may_have_units(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
     Ok(!ctx.facts(e)?.slots.is_empty())

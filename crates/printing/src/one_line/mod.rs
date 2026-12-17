@@ -18,6 +18,7 @@ pub(crate) fn write(ctx: &Ctx<'_>, e: Expr, out: &mut String) -> Result<(), Erro
         ctx,
         out,
         scratch: Scratch::default(),
+        units: units::anywhere(ctx, e)?,
         in_units: false,
     }
     .expression(e, level::GUARD)
@@ -27,6 +28,8 @@ struct Printer<'c, 'w> {
     ctx: &'c Ctx<'w>,
     out: &'c mut String,
     scratch: Scratch,
+    /// Whether the printed expression holds units at all.
+    units: bool,
     /// Inside `[...]`: unit atoms print as bare symbols.
     in_units: bool,
 }
@@ -173,11 +176,13 @@ impl<'w> Printer<'_, 'w> {
     fn call(&mut self, e: Expr, function: FunctionId, arguments: &'w [Expr]) -> Result<(), Error> {
         match (classify(function), arguments) {
             (Operator::Add, _) => self.sum(arguments),
-            (Operator::Multiply, _) if units::may_have_units(self.ctx, e)? => {
+            (Operator::Multiply, _) if self.units && units::may_have_units(self.ctx, e)? => {
                 self.unit_product(arguments, false)
             }
             (Operator::Multiply, _) => self.product(arguments, false),
-            (Operator::Power, _) if !self.in_units && units::is_unit_factor(self.ctx, e)? => {
+            (Operator::Power, _)
+                if self.units && !self.in_units && units::is_unit_factor(self.ctx, e)? =>
+            {
                 self.bracketed(&[e])
             }
             (Operator::Power, [base, exponent]) => {
@@ -229,7 +234,8 @@ impl<'w> Printer<'_, 'w> {
                 if function == BuiltinFunction::Piecewise.id() {
                     return self.piecewise(arguments);
                 }
-                if units::may_have_units(self.ctx, e)?
+                if self.units
+                    && units::may_have_units(self.ctx, e)?
                     && let Some(unit) = units::unit_name(self.ctx, e)?
                 {
                     return self.unit(&unit);
@@ -353,7 +359,9 @@ impl<'w> Printer<'_, 'w> {
         match view {
             NodeView::Integer(value) => write_integer(self.out, value, true),
             NodeView::Rational(value) => write_fraction(self.out, value, true),
-            NodeView::Call { arguments, .. } if units::may_have_units(self.ctx, term)? => {
+            NodeView::Call { arguments, .. }
+                if self.units && units::may_have_units(self.ctx, term)? =>
+            {
                 self.unit_product(arguments, true)?
             }
             NodeView::Call { arguments, .. } => self.product(arguments, true)?,
