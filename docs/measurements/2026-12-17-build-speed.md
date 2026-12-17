@@ -166,9 +166,11 @@ rebuild. Optimizing every crate cuts tests to 0.3× but doubles a full
 rebuild and makes every edit compile its dependents optimized. The cost of
 either is debuggability (variables optimized out in those crates). Tests
 take under 1 s of a 10 s edit-to-test, so the gain is mostly headroom under
-the 1 ms budget rather than wall time. Not changed here: it is a trade-off
-(debugging) and it shifts every test's instruction baseline; recommended
-for the three hot crates if the user agrees.
+the 1 ms budget rather than wall time. Adopted for the three hot crates
+(decided after this measurement; `Cargo.toml`). It shifts every test's
+instruction baseline at once, so it lands with `just gate --merge BRANCH
+--restart-baselines`: the landing run's numbers replace the samples instead
+of taking two runs to win the median (`--baselines restart` in the runner).
 
 ### Recommended, not done
 

@@ -53,6 +53,19 @@ debug = "line-tables-only"
 [profile.dev.package.cedar-arithmetic]
 opt-level = 2
 
+# The engine's hot crates build at opt-level 1 for tests: a third fewer test
+# instructions, every regular test under 0.8 ms, no measurable cost to an
+# edit, about 18% on a full rebuild; variables in these crates may be
+# optimized out in a debugger (docs/measurements/2026-12-17-build-speed.md).
+[profile.dev.package.cedar-kernel]
+opt-level = 1
+
+[profile.dev.package.cedar-core-functions]
+opt-level = 1
+
+[profile.dev.package.cedar-polynomials]
+opt-level = 1
+
 # OSR files are large JSON (the Rubi set is 70 MB); reading them unoptimized
 # costs most of a test's 1 ms budget even for small rule sets.
 [profile.dev.package.serde_json]
