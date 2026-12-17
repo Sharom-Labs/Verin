@@ -117,10 +117,13 @@ stating the result's own claim, generated from its certificate
   comparison). The Lean project is named by `CEDAR_LEAN_PROJECT` (proposed);
   without it, `InsufficientEvidence` with the instructions. The Rust entry
   point for many certificates at once is `lean_certify`.
-- **Measured** (loaded machine, 3 build jobs and lanes running): 11
-  certificates of the kinds above in one Lean run, 12.4 s cold (Lean and
-  Mathlib startup dominate); repeated, 4.3 ms for all 11 from the cache
-  (Cedar's own checks included).
+- **Measured** (loaded machine: lanes running): one claim alone, 2.1 s
+  cold (13 s when Mathlib's files are not in the OS cache), almost all of
+  it Lean and Mathlib loading; ten more in one run, 3.0 s (about 0.1 s per
+  claim beyond startup); a repeat from the cache, 0.4 to 0.6 ms per claim,
+  Cedar's own check included. With replay off, `just bench --compare`
+  against main shows no change (geometric mean 1.004, the flagged items
+  "same" when rerun).
 
 Not covered yet, and why:
 
