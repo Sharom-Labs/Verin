@@ -41,7 +41,7 @@ pub(crate) fn inverse_tangent(t: &Ball, precision: u64, run: &Run) -> Result<Bal
 
 fn working_scale(m: &Dyadic, precision: u64) -> u64 {
     precision
-        .saturating_add(GUARD)
+        .saturating_add(if precision <= 512 { 14 } else { GUARD })
         .saturating_add(relative_bits(m, precision.min(1048576)))
 }
 
