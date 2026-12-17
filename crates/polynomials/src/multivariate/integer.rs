@@ -122,6 +122,9 @@ impl MultivariateIntegerPolynomial {
 
     /// The same polynomial with its terms sorted by another order.
     pub fn with_order(&self, order: MonomialOrder) -> MultivariateIntegerPolynomial {
+        if order == self.order {
+            return self.clone();
+        }
         MultivariateIntegerPolynomial {
             variable_count: self.variable_count,
             order,

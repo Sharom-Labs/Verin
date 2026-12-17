@@ -36,6 +36,20 @@ WORKLOADS = {
         "((x + y)**4*(x - 2*y)**2*(y + 3))/((x + y)**2*(x - 2*y)*(y**2 - 9))",
         "expand_parts_then_cancel",
     ),
+    "factor((x + y + z)**6 - 1, expanded)": ("(x + y + z)**6 - 1", "expand_then_factor"),
+    "factor((x + y + z)**10 - 1, expanded)": ("(x + y + z)**10 - 1", "expand_then_factor"),
+    "factor(x**2 - y**2)": ("x**2 - y**2", "expand_then_factor"),
+    "factor(product of three sparse trivariates, expanded)": (
+        "(3*x**3*y + 2*x*z**2 - y**2*z + 5*x - 7)"
+        "*(x**2*z**3 - 4*x*y**2 + y*z + 2)"
+        "*(2*x*y**3 - x*z + 3*z**2 - y + 1)",
+        "expand_then_factor",
+    ),
+    "gcd(G**2*A, G**2*B), trivariate, expanded": (
+        "(x**4*y + 3*x**2*z**3 - 2*y**3*z + x*y*z - 5)**2*(x**3 - y*z**2 + 7*x*y + 1)"
+        "|(x**4*y + 3*x**2*z**3 - 2*y**3*z + x*y*z - 5)**2*(2*x*y**2 - z**3 + x*z + 4)",
+        "expand_parts_then_gcd",
+    ),
 }
 
 
@@ -48,10 +62,11 @@ def instructions() -> int:
 
 def one(library: str, name: str) -> int:
     if library == "cedar":
-        from cedar import Symbol
+        from cedar import Symbol, gcd
     else:
-        from symrs import Symbol
-    x, y = Symbol("x"), Symbol("y")
+        from symrs import Symbol, gcd
+    x, y, z = Symbol("x"), Symbol("y"), Symbol("z")
+    names = {"x": x, "y": y, "z": z}
     # Warm up each operation on a small input first, so lazy imports and
     # first-use setup are not counted: CAS work only.
     ((x + 2) ** 2).expand()
@@ -59,13 +74,14 @@ def one(library: str, name: str) -> int:
     (x * y**2 - 4 * x).factor()
     ((x**2 - 4) / (x - 2)).cancel()
     ((x * y - y) / (x * y)).cancel()
+    gcd(x * y - y, x * z - z)
     source, mode = WORKLOADS[name]
     if source == "product_linear":
         value = 1
         for k in range(1, 21):
             value = value * (x + k)
     else:
-        value = eval(source, {"x": x, "y": y})
+        value = eval(source.split("|")[0], names)
     if mode == "expand":
         start = instructions()
         value.expand()
@@ -75,10 +91,15 @@ def one(library: str, name: str) -> int:
         start = instructions()
         value.factor()
         return instructions() - start
+    if mode == "expand_parts_then_gcd":
+        left, right = (eval(part, names).expand() for part in source.split("|"))
+        start = instructions()
+        gcd(left, right)
+        return instructions() - start
     # A quotient of separately expanded numerator and denominator.
     numerator, denominator = source.split(")/(")
-    top = eval(numerator + ")", {"x": x, "y": y}).expand()
-    bottom = eval("(" + denominator, {"x": x, "y": y}).expand()
+    top = eval(numerator + ")", names).expand()
+    bottom = eval("(" + denominator, names).expand()
     value = top / bottom
     start = instructions()
     value.cancel()

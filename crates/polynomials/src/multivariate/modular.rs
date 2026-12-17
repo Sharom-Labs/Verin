@@ -1,0 +1,480 @@
+//! Sparse polynomials in several variables over Z/pZ: the working type of
+//! the modular gcd and of multivariate Hensel lifting. Internal only.
+//!
+//! Terms are kept in decreasing lexicographic order of their exponent
+//! vectors with nonzero residues, so the form is unique.
+
+use std::cmp::Ordering;
+
+use cedar_arithmetic::Integer;
+use cedar_execution::Run;
+use cedar_number_theory::{Modulus, remainder_u64};
+
+use super::{Monomial, MonomialOrder, MultivariateIntegerPolynomial};
+use crate::{ModularPolynomial, PolynomialError};
+
+/// Term products between two cancellation checks.
+const PRODUCTS_PER_CHECK: usize = 4096;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct ModularMultivariate {
+    pub(crate) modulus: Modulus,
+    pub(crate) variable_count: usize,
+    pub(crate) terms: Vec<(Vec<u32>, u64)>,
+}
+
+pub(crate) fn compare_lexicographic(left: &[u32], right: &[u32]) -> Ordering {
+    let mut index = 0;
+    while index < left.len() && index < right.len() {
+        if left[index] != right[index] {
+            return if left[index] < right[index] {
+                Ordering::Less
+            } else {
+                Ordering::Greater
+            };
+        }
+        index += 1;
+    }
+    left.len().cmp(&right.len())
+}
+
+impl ModularMultivariate {
+    pub(crate) fn zero(modulus: Modulus, variable_count: usize) -> ModularMultivariate {
+        ModularMultivariate {
+            modulus,
+            variable_count,
+            terms: Vec::new(),
+        }
+    }
+
+    pub(crate) fn constant(
+        modulus: Modulus,
+        variable_count: usize,
+        value: u64,
+    ) -> ModularMultivariate {
+        let value = modulus.reduce(value);
+        let mut terms = Vec::new();
+        if value != 0 {
+            terms.push((vec![0; variable_count], value));
+        }
+        ModularMultivariate {
+            modulus,
+            variable_count,
+            terms,
+        }
+    }
+
+    /// Sorts, combines repeated exponent vectors, and drops zeros.
+    pub(crate) fn from_terms(
+        modulus: Modulus,
+        variable_count: usize,
+        terms: Vec<(Vec<u32>, u64)>,
+    ) -> ModularMultivariate {
+        let mut terms = terms;
+        terms.sort_by(|left, right| compare_lexicographic(&right.0, &left.0));
+        let mut result: Vec<(Vec<u32>, u64)> = Vec::with_capacity(terms.len());
+        for (exponents, coefficient) in terms {
+            let length = result.len();
+            if length > 0 && result[length - 1].0 == exponents {
+                result[length - 1].1 = modulus.add(result[length - 1].1, coefficient);
+            } else {
+                if length > 0 && result[length - 1].1 == 0 {
+                    result.pop();
+                }
+                result.push((exponents, coefficient));
+            }
+        }
+        if result.last().is_some_and(|term| term.1 == 0) {
+            result.pop();
+        }
+        ModularMultivariate {
+            modulus,
+            variable_count,
+            terms: result,
+        }
+    }
+
+    /// The image of a polynomial in lexicographic order.
+    pub(crate) fn from_integer(
+        polynomial: &MultivariateIntegerPolynomial,
+        modulus: Modulus,
+    ) -> ModularMultivariate {
+        let mut terms = Vec::with_capacity(polynomial.terms().len());
+        for (monomial, coefficient) in polynomial.terms() {
+            let residue = remainder_u64(coefficient, modulus.value());
+            if residue != 0 {
+                terms.push((monomial.exponents().to_vec(), residue));
+            }
+        }
+        let result = ModularMultivariate {
+            modulus,
+            variable_count: polynomial.variable_count(),
+            terms,
+        };
+        if polynomial.order() == MonomialOrder::Lexicographic {
+            result
+        } else {
+            ModularMultivariate::from_terms(modulus, result.variable_count, result.terms)
+        }
+    }
+
+    /// The polynomial with symmetric residues in `(-p/2, p/2]`.
+    pub(crate) fn to_symmetric_integer(
+        &self,
+    ) -> Result<MultivariateIntegerPolynomial, PolynomialError> {
+        let half = self.modulus.value() / 2;
+        let mut terms = Vec::with_capacity(self.terms.len());
+        for (exponents, value) in &self.terms {
+            let coefficient = if *value > half {
+                Integer::from_u64(self.modulus.value() - value).negate()
+            } else {
+                Integer::from_u64(*value)
+            };
+            terms.push((Monomial::new(exponents.clone()), coefficient));
+        }
+        MultivariateIntegerPolynomial::new(self.variable_count, MonomialOrder::Lexicographic, terms)
+    }
+
+    pub(crate) fn is_zero(&self) -> bool {
+        self.terms.is_empty()
+    }
+
+    pub(crate) fn leading_coefficient(&self) -> u64 {
+        self.terms.first().map_or(0, |term| term.1)
+    }
+
+    pub(crate) fn degree_in(&self, variable: usize) -> u32 {
+        let mut degree = 0;
+        for (exponents, _) in &self.terms {
+            degree = degree.max(exponents[variable]);
+        }
+        degree
+    }
+
+    fn with_terms(&self, terms: Vec<(Vec<u32>, u64)>) -> ModularMultivariate {
+        ModularMultivariate {
+            modulus: self.modulus,
+            variable_count: self.variable_count,
+            terms,
+        }
+    }
+
+    pub(crate) fn add(&self, other: &ModularMultivariate) -> ModularMultivariate {
+        self.with_terms(merge(&self.terms, &other.terms, false, self.modulus))
+    }
+
+    pub(crate) fn subtract(&self, other: &ModularMultivariate) -> ModularMultivariate {
+        self.with_terms(merge(&self.terms, &other.terms, true, self.modulus))
+    }
+
+    pub(crate) fn scale(&self, factor: u64) -> ModularMultivariate {
+        let factor = self.modulus.reduce(factor);
+        if factor == 0 {
+            return self.with_terms(Vec::new());
+        }
+        let mut terms = Vec::with_capacity(self.terms.len());
+        for (exponents, value) in &self.terms {
+            terms.push((exponents.clone(), self.modulus.multiply(*value, factor)));
+        }
+        self.with_terms(terms)
+    }
+
+    pub(crate) fn multiply(
+        &self,
+        other: &ModularMultivariate,
+        run: &Run,
+    ) -> Result<ModularMultivariate, PolynomialError> {
+        run.check()?;
+        if self.is_zero() || other.is_zero() {
+            return Ok(self.with_terms(Vec::new()));
+        }
+        let count = self.variable_count;
+        if let Some(widths) = packing(self, other) {
+            return self.multiply_packed(other, &widths, run);
+        }
+        let mut products = Vec::with_capacity(self.terms.len() * other.terms.len());
+        let mut since_check = 0;
+        for (left_exponents, left_value) in &self.terms {
+            for (right_exponents, right_value) in &other.terms {
+                let mut exponents = Vec::with_capacity(count);
+                let mut index = 0;
+                while index < count {
+                    exponents.push(left_exponents[index] + right_exponents[index]);
+                    index += 1;
+                }
+                products.push((exponents, self.modulus.multiply(*left_value, *right_value)));
+            }
+            since_check += other.terms.len();
+            if since_check >= PRODUCTS_PER_CHECK {
+                run.check()?;
+                since_check = 0;
+            }
+        }
+        Ok(ModularMultivariate::from_terms(
+            self.modulus,
+            count,
+            products,
+        ))
+    }
+
+    /// The product with exponent vectors packed into one `u64` each
+    /// (first variable in the highest bits, so integer order is lex
+    /// order): sorting and combining machine words instead of vectors.
+    fn multiply_packed(
+        &self,
+        other: &ModularMultivariate,
+        widths: &[u32],
+        run: &Run,
+    ) -> Result<ModularMultivariate, PolynomialError> {
+        let left = pack_all(&self.terms, widths);
+        let right = pack_all(&other.terms, widths);
+        let modulus = self.modulus.value() as u128;
+        let mut products: Vec<(u64, u64)> = Vec::with_capacity(left.len() * right.len());
+        let mut since_check = 0;
+        for &(left_key, left_value) in &left {
+            for &(right_key, right_value) in &right {
+                let value = (left_value as u128 * right_value as u128 % modulus) as u64;
+                products.push((left_key + right_key, value));
+            }
+            since_check += right.len();
+            if since_check >= PRODUCTS_PER_CHECK {
+                run.check()?;
+                since_check = 0;
+            }
+        }
+        products.sort_unstable_by_key(|product| std::cmp::Reverse(product.0));
+        let mut terms = Vec::with_capacity(products.len());
+        let mut index = 0;
+        while index < products.len() {
+            let key = products[index].0;
+            let mut value = 0u64;
+            while index < products.len() && products[index].0 == key {
+                value = self.modulus.add(value, products[index].1);
+                index += 1;
+            }
+            if value != 0 {
+                terms.push((unpack(key, widths), value));
+            }
+        }
+        Ok(self.with_terms(terms))
+    }
+
+    /// The coefficient of `x_variable^power`, with that exponent zeroed.
+    pub(crate) fn coefficient_in(&self, variable: usize, power: u32) -> ModularMultivariate {
+        let mut terms = Vec::new();
+        for (exponents, value) in &self.terms {
+            if exponents[variable] == power {
+                let mut reduced = exponents.clone();
+                reduced[variable] = 0;
+                terms.push((reduced, *value));
+            }
+        }
+        // All kept terms agree in `variable`, so the order survives.
+        self.with_terms(terms)
+    }
+
+    /// The terms of degree at most `degree` in `variable`.
+    pub(crate) fn truncate(&self, variable: usize, degree: u32) -> ModularMultivariate {
+        let mut terms = Vec::new();
+        for (exponents, value) in &self.terms {
+            if exponents[variable] <= degree {
+                terms.push((exponents.clone(), *value));
+            }
+        }
+        self.with_terms(terms)
+    }
+
+    /// `self * x_variable^power`.
+    pub(crate) fn shift_up(&self, variable: usize, power: u32) -> ModularMultivariate {
+        let mut terms = Vec::with_capacity(self.terms.len());
+        for (exponents, value) in &self.terms {
+            let mut raised = exponents.clone();
+            raised[variable] += power;
+            terms.push((raised, *value));
+        }
+        self.with_terms(terms)
+    }
+
+    /// `self` with `x_variable` replaced by `x_variable + point`.
+    pub(crate) fn translate(
+        &self,
+        variable: usize,
+        point: u64,
+        run: &Run,
+    ) -> Result<ModularMultivariate, PolynomialError> {
+        if point == 0 {
+            return Ok(self.clone());
+        }
+        let modulus = self.modulus;
+        let degree = self.degree_in(variable) as usize;
+        // Binomial rows by Pascal's rule; powers of the point.
+        let mut rows: Vec<Vec<u64>> = vec![vec![1]];
+        let mut row = 1;
+        while row <= degree {
+            let previous = &rows[row - 1];
+            let mut next = vec![1u64; row + 1];
+            let mut index = 1;
+            while index < row {
+                next[index] = modulus.add(previous[index - 1], previous[index]);
+                index += 1;
+            }
+            rows.push(next);
+            row += 1;
+        }
+        let mut powers = vec![1u64; degree + 1];
+        let mut index = 1;
+        while index <= degree {
+            powers[index] = modulus.multiply(powers[index - 1], point);
+            index += 1;
+        }
+        let mut terms = Vec::new();
+        for (exponents, value) in &self.terms {
+            run.check()?;
+            let power = exponents[variable] as usize;
+            let mut low = 0;
+            while low <= power {
+                // C(power, low) * point^(power - low) * x^low.
+                let factor = modulus.multiply(rows[power][low], powers[power - low]);
+                let mut lowered = exponents.clone();
+                lowered[variable] = low as u32;
+                terms.push((lowered, modulus.multiply(*value, factor)));
+                low += 1;
+            }
+        }
+        Ok(ModularMultivariate::from_terms(
+            modulus,
+            self.variable_count,
+            terms,
+        ))
+    }
+
+    /// `self` as a dense polynomial in `variable`, which must be the only
+    /// variable present.
+    pub(crate) fn to_univariate(&self, variable: usize) -> ModularPolynomial {
+        let degree = self.degree_in(variable) as usize;
+        let mut coefficients = vec![0u64; degree + 1];
+        for (exponents, value) in &self.terms {
+            coefficients[exponents[variable] as usize] = *value;
+        }
+        ModularPolynomial::new(self.modulus, coefficients)
+    }
+
+    pub(crate) fn from_univariate(
+        polynomial: &ModularPolynomial,
+        variable_count: usize,
+        variable: usize,
+    ) -> ModularMultivariate {
+        let mut terms = Vec::with_capacity(polynomial.coefficients().len());
+        let mut power = polynomial.coefficients().len();
+        while power > 0 {
+            power -= 1;
+            let value = polynomial.coefficients()[power];
+            if value != 0 {
+                let mut exponents = vec![0; variable_count];
+                exponents[variable] = power as u32;
+                terms.push((exponents, value));
+            }
+        }
+        // Only when `variable` is the only one present is this order lex.
+        ModularMultivariate::from_terms(polynomial.modulus(), variable_count, terms)
+    }
+}
+
+/// Bits per variable that hold every exponent of the product, if they
+/// fit in 64 bits together.
+fn packing(left: &ModularMultivariate, right: &ModularMultivariate) -> Option<Vec<u32>> {
+    let count = left.variable_count;
+    let mut widths = Vec::with_capacity(count);
+    let mut total = 0;
+    let mut variable = 0;
+    while variable < count {
+        let bound = left.degree_in(variable) as u64 + right.degree_in(variable) as u64;
+        let width = 64 - bound.leading_zeros();
+        total += width;
+        widths.push(width);
+        variable += 1;
+    }
+    if total <= 64 { Some(widths) } else { None }
+}
+
+fn pack_all(terms: &[(Vec<u32>, u64)], widths: &[u32]) -> Vec<(u64, u64)> {
+    let mut result = Vec::with_capacity(terms.len());
+    for (exponents, value) in terms {
+        let mut key = 0u64;
+        let mut index = 0;
+        while index < widths.len() {
+            key = match widths[index] {
+                0 => key,
+                64 => exponents[index] as u64,
+                width => (key << width) | exponents[index] as u64,
+            };
+            index += 1;
+        }
+        result.push((key, *value));
+    }
+    result
+}
+
+fn unpack(key: u64, widths: &[u32]) -> Vec<u32> {
+    let mut exponents = vec![0u32; widths.len()];
+    let mut rest = key;
+    let mut index = widths.len();
+    while index > 0 {
+        index -= 1;
+        let width = widths[index];
+        if width > 0 {
+            exponents[index] = (rest & ((1u64 << width) - 1)) as u32;
+            rest = if width == 64 { 0 } else { rest >> width };
+        }
+    }
+    exponents
+}
+
+/// Merges two sorted term lists (`left - right` when `subtract`).
+fn merge(
+    left: &[(Vec<u32>, u64)],
+    right: &[(Vec<u32>, u64)],
+    subtract: bool,
+    modulus: Modulus,
+) -> Vec<(Vec<u32>, u64)> {
+    let mut result = Vec::with_capacity(left.len() + right.len());
+    let mut i = 0;
+    let mut j = 0;
+    while i < left.len() || j < right.len() {
+        let comparison = if i == left.len() {
+            Ordering::Less
+        } else if j == right.len() {
+            Ordering::Greater
+        } else {
+            compare_lexicographic(&left[i].0, &right[j].0)
+        };
+        match comparison {
+            Ordering::Greater => {
+                result.push(left[i].clone());
+                i += 1;
+            }
+            Ordering::Less => {
+                let value = if subtract {
+                    modulus.negate(right[j].1)
+                } else {
+                    right[j].1
+                };
+                result.push((right[j].0.clone(), value));
+                j += 1;
+            }
+            Ordering::Equal => {
+                let value = if subtract {
+                    modulus.subtract(left[i].1, right[j].1)
+                } else {
+                    modulus.add(left[i].1, right[j].1)
+                };
+                if value != 0 {
+                    result.push((left[i].0.clone(), value));
+                }
+                i += 1;
+                j += 1;
+            }
+        }
+    }
+    result
+}

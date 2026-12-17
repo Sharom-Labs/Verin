@@ -6,10 +6,10 @@
 //! it cancels. Factors are primitive integer polynomials with positive
 //! leading coefficients; the rational constant comes first.
 //!
-//! Univariate parts are factored into irreducibles over the integers
-//! (and so over the rationals, by Gauss's lemma). Multivariate parts are
-//! split by content and square-free decomposition only: a multivariate
-//! factor need not be irreducible (`x**2 - y**2` stays whole).
+//! Polynomials are factored into irreducibles over the integers (and so
+//! over the rationals, by Gauss's lemma): the polynomial core's
+//! univariate factorizer in one variable, its Wang-style evaluation and
+//! Hensel lifting in several. Both multiply back before returning.
 
 use cedar_kernel::{Ctx, Error, Expr, Integer, Rational, Value};
 
@@ -17,10 +17,7 @@ use super::guarded_operation;
 use crate::convert::{Generators, Mode, product, to_expression, to_fraction};
 use crate::error::from_polynomial;
 use crate::guards::removed_definedness;
-use crate::ring::{
-    IntegerPolynomial, as_univariate, from_univariate, only_variable, primitive_form,
-    square_free_decomposition, to_rational,
-};
+use crate::ring::{IntegerPolynomial, primitive_form, to_rational};
 
 pub(crate) fn factor_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     guarded_operation(ctx, "factor", "factorization", arguments, |value| {
@@ -95,33 +92,16 @@ fn factor_power(
 }
 
 /// `(u, [(f, m), ...])` with `polynomial = u * Π f**m`: `u` an integer and
-/// each `f` primitive with a positive leading coefficient. Factors in one
-/// variable are irreducible; multivariate ones are square-free.
+/// each `f` irreducible and primitive with a positive leading coefficient.
 pub(crate) fn factor_polynomial(
     ctx: &Ctx<'_>,
     polynomial: &IntegerPolynomial,
 ) -> Result<(Integer, Vec<(IntegerPolynomial, u32)>), Error> {
-    let (mut unit, square_free) = square_free_decomposition(ctx, polynomial)?;
-    let mut factors = Vec::with_capacity(square_free.len());
-    for (factor, multiplicity) in square_free {
-        let Some(index) = only_variable(&[&factor]) else {
-            factors.push((factor, multiplicity));
-            continue;
-        };
-        let factorization = as_univariate(&factor, index)
-            .factor(ctx.run())
-            .map_err(from_polynomial)?;
-        unit = unit.multiply(
-            &factorization.content.power(multiplicity, ctx.run())?,
-            ctx.run(),
-        )?;
-        for (piece, inner) in &factorization.factors {
-            let inner = u32::try_from(*inner).unwrap_or(u32::MAX);
-            factors.push((
-                from_univariate(factor.variable_count(), index, piece),
-                multiplicity * inner,
-            ));
-        }
-    }
-    Ok((unit, factors))
+    let factorization = polynomial.factor(ctx.run()).map_err(from_polynomial)?;
+    let factors = factorization
+        .factors
+        .into_iter()
+        .map(|(factor, multiplicity)| (factor, u32::try_from(multiplicity).unwrap_or(u32::MAX)))
+        .collect();
+    Ok((factorization.content, factors))
 }

@@ -43,3 +43,86 @@ subset degrees can then prove irreducibility. This cannot always work: the
 Swinnerton–Dyer examples split at every good prime. For those, certify the
 lift by reduction and product congruences and replay bounded subset exclusion,
 or supply a separately checked lattice argument.
+
+# Multivariate gcd and factorization (2026-12-17)
+
+## Greatest common divisor
+
+`MultivariateIntegerPolynomial::gcd` returns `(g, a/g, b/g)` with `g`'s
+leading term positive in the polynomials' own order. Integer contents are
+split off, the variables either input uses are reordered by decreasing
+degree, and common exponent steps are deflated (`x^k -> x`; a gcd of
+polynomials in `x^k` is one in `x^k`). One variable goes to the dense
+univariate modular gcd. Several try two algorithms in turn:
+
+1. **Heuristic gcd** (Char, Geddes, Gonnet): evaluate the last variable at
+   `xi = 2 max(|a|, |b|) + 29`, recurse, and read `g` and both cofactors
+   back from balanced base-`xi` digits. Accepted only when `g * A = a` and
+   `g * B = b` exactly (with primitive inputs that also makes `g`
+   primitive, so by their theorem it is the gcd). Six growing points per
+   level; past 6,000-bit points it gives up. Sparse and moderate-degree
+   inputs (all of SymPy's gcd benchmarks) finish here.
+2. **Brown's dense modular gcd**, which always finishes. Modulo 63-bit
+   primes (skipping those dividing a leading coefficient) the gcd and both
+   cofactors are interpolated together, variable by variable, with
+   contents in the evaluation variable removed and images scaled to
+   `gamma = gcd(lc a, lc b)`. Unlucky points and primes show a larger
+   leading monomial and are skipped; a smaller one restarts. Interpolation
+   stops by Brown's degree test (`H * A = gamma a` holds at more points
+   than its degree, hence identically), so no modular trial division is
+   needed. Primes are combined by the Chinese remainder theorem until the
+   images stop changing (or are far below the modulus), then `pp(H)` and
+   the cofactors must multiply back exactly; otherwise more primes.
+
+Zippel's sparse interpolation was not chosen: it needs a probabilistic
+form assumption plus the leading-coefficient normalization problem
+(Wang's or de Kleine–Monagan–Wittkopf's fix), and the heuristic gcd already
+covers the sparse benchmark inputs. Brown is the robust fallback; a sparse
+algorithm is the next step for dense-in-many-variables inputs that defeat
+the heuristic (exponential in the number of variables).
+
+## Factorization
+
+`MultivariateIntegerPolynomial::factor` returns a signed content and
+irreducible primitive factors with positive leading coefficients, ordered
+by total degree, number of terms, then terms. Steps:
+
+1. Square-free decomposition (Yun in the first variable present, the
+   content in it decomposed recursively; the gcd's cofactors make every
+   division exact). One variable present: the univariate factorizer.
+2. For each square-free layer: choose a main variable `x` (degree one
+   first, then an integer leading coefficient, then the smallest degree),
+   split off and factor the content in `x` recursively. Degree one in `x`
+   and primitive: irreducible.
+3. Otherwise (after Wang): integer points `a` for the other variables,
+   zero first, then pseudo-random in a slowly widening range; a point must
+   keep `L = lc_x(F)` nonzero and `F(x, a)` square-free of full degree. The
+   univariate factorizer splits `F(x, a)`; of three good points the one
+   with fewest factors is kept. One factor proves irreducibility.
+4. Every factor is given leading coefficient `L` (target `L^(r-1) F`;
+   start `u_i * L(a) / lc(u_i)`), and the factors are lifted by
+   multivariate Hensel lifting modulo a 63-bit prime that keeps `F(x, a)`
+   square-free (coordinates shifted so `a` is zero; one Diophantine
+   equation per power of each variable, base case by partial fractions).
+   With leading coefficients imposed the lift is unique, so the lifts
+   modulo several primes combine by the Chinese remainder theorem. When the
+   images stop changing (or are far below the modulus), the primitive
+   parts in `x` must multiply back to `F` exactly.
+5. A lift whose product differs from the target modulo `p`, or a modulus
+   past `2 * 2^(Σ deg) * Σ |coefficients|` (twice the Mahler-measure bound
+   on any factor's coefficients) without a match, means `F(x, a)` split
+   more than `F`: the search continues with further points. By Hilbert's
+   irreducibility theorem good points exist; there is no fixed bound on
+   the attempts, but every loop checks the `Run`.
+
+`check(input, run)` multiplies back exactly. Evidence per factor:
+`Univariate` (the univariate evidence), `Linear` (degree one in a variable,
+primitive), or `Evaluation` (main variable, point, and the univariate
+evidence of the image: a proper factor of a primitive `G` with
+`lc_x(G)(a) ≠ 0` would split `G(x, a)`). Only the univariate evidence's own
+claims remain unchecked, as in one variable.
+
+Not yet: Wang's leading-coefficient distribution (factor `L` and assign its
+factors by distinct prime divisors of their values), which would avoid the
+`L^(r-1)` growth on inputs with polynomial leading coefficients; early
+factor detection; a sparse (Zippel-style) Diophantine solver.

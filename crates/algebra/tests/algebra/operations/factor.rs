@@ -26,9 +26,17 @@ fn multivariate_polynomials_split_by_content_and_square_free_parts() {
 }
 
 #[test]
-fn multivariate_square_free_parts_are_not_split_further() {
-    // Full multivariate factorization is not implemented yet.
-    assert_eq!(after("x**2-y**2", factor), "-y² + x²");
+fn multivariate_polynomials_factor_into_irreducibles() {
+    assert_eq!(after("x**2-y**2", factor), "(x + y)·(x - y)");
+}
+
+#[test]
+#[ignore = "slow: three bivariate factors"]
+fn several_multivariate_factors() {
+    assert_eq!(
+        after("x**3*y - x*y**3 + x**2 - y**2", factor),
+        "(x·y + 1)·(x + y)·(x - y)"
+    );
 }
 
 #[test]
