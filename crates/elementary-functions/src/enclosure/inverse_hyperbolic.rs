@@ -10,8 +10,9 @@
 //! 1]`, `arcosh |x| + iπ` below `-1` (the cut `(-∞, 1)` takes the values
 //! from above).
 //!
-//! Complex: `arsinh z = -i arcsin(iz)`; `arcosh z = arsinh(Re(conj(s) t))
-//! + 2i atan2(Im s, Re t)` with `s = √(z - 1)`, `t = √(z + 1)` (Kahan),
+//! Complex: `arsinh z = -i arcsin(iz)`;
+//! `arcosh z = arsinh(Re(conj(s) t)) + 2i atan2(Im s, Re t)` with
+//! `s = √(z - 1)`, `t = √(z + 1)` (Kahan),
 //! whose root cuts are the cut of `arcosh`, met from above, with `Im(z ∓
 //! 1) = Im z` exactly.
 

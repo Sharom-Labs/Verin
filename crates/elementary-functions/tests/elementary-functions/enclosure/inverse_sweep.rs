@@ -27,7 +27,7 @@ impl Random {
     /// A dyadic in `(-2^size, 2^size)` with a 30-bit mantissa.
     fn dyadic(&mut self, size: i64) -> Dyadic {
         let mantissa = (self.next() >> 34) as i64;
-        let mantissa = if self.next() % 2 == 0 {
+        let mantissa = if self.next().is_multiple_of(2) {
             mantissa
         } else {
             -mantissa
@@ -70,12 +70,12 @@ fn product(a: &Region, b: &Region, run: &cedar_execution::Run) -> Region {
 /// `(exp z ∓ exp(-z)) / 2`.
 fn from_exponentials(ctx: &Ctx<'_>, z: &Region, minus: bool) -> Option<Region> {
     let w = PRECISION_BITS + 32;
-    let up = named(ctx, "exp", &[z.clone()], PRECISION_BITS).ok()?;
+    let up = single(ctx, "exp", z, PRECISION_BITS).ok()?;
     let negated = Region {
         real: z.real.negate(),
         imaginary: z.imaginary.negate(),
     };
-    let down = named(ctx, "exp", &[negated], PRECISION_BITS).ok()?;
+    let down = single(ctx, "exp", &negated, PRECISION_BITS).ok()?;
     let combine = |a: &Ball, b: &Ball| {
         let sum = if minus { a.subtract(b, w) } else { a.add(b, w) }.unwrap();
         Ball::new(
@@ -105,8 +105,8 @@ fn at_least(ball: &Ball, limit: f64) -> bool {
     at_most(&ball.negate(), -limit)
 }
 
-const HALF_PI: f64 = 1.570_796_326_8;
-const PI: f64 = 3.141_592_653_6;
+const HALF_PI: f64 = std::f64::consts::FRAC_PI_2 + 1e-9;
+const PI: f64 = std::f64::consts::PI + 1e-9;
 
 /// The principal range of each inverse.
 fn in_range(function: &str, value: &Region) -> bool {
@@ -138,11 +138,11 @@ fn inverses_give_the_argument_back_in_the_principal_range() {
         for _ in 0..120 {
             let z = random.point();
             for (inverse, forward) in INVERSES {
-                let Ok(value) = named(ctx, inverse, &[z.clone()], PRECISION_BITS) else {
+                let Ok(value) = single(ctx, inverse, &z, PRECISION_BITS) else {
                     continue;
                 };
                 assert!(in_range(inverse, &value), "{inverse}({z:?}) = {value:?}");
-                let Ok(back) = named(ctx, forward, &[value.clone()], PRECISION_BITS) else {
+                let Ok(back) = single(ctx, forward, &value, PRECISION_BITS) else {
                     continue;
                 };
                 assert!(back.overlaps(&z), "{forward}({inverse}({z:?})) = {back:?}");
@@ -161,8 +161,8 @@ fn hyperbolic_functions_agree_with_exponentials() {
         let mut random = Random(11);
         for _ in 0..150 {
             let z = random.point();
-            let sinh = named(ctx, "sinh", &[z.clone()], PRECISION_BITS)?;
-            let cosh = named(ctx, "cosh", &[z.clone()], PRECISION_BITS)?;
+            let sinh = single(ctx, "sinh", &z, PRECISION_BITS)?;
+            let cosh = single(ctx, "cosh", &z, PRECISION_BITS)?;
             assert!(
                 sinh.overlaps(&from_exponentials(ctx, &z, true).unwrap()),
                 "sinh {z:?}"
@@ -171,7 +171,7 @@ fn hyperbolic_functions_agree_with_exponentials() {
                 cosh.overlaps(&from_exponentials(ctx, &z, false).unwrap()),
                 "cosh {z:?}"
             );
-            if let Ok(tanh) = named(ctx, "tanh", &[z.clone()], PRECISION_BITS) {
+            if let Ok(tanh) = single(ctx, "tanh", &z, PRECISION_BITS) {
                 let back = product(&tanh, &cosh, ctx.run());
                 assert!(back.overlaps(&sinh), "tanh {z:?}");
             }
@@ -202,11 +202,11 @@ fn boxes_hold_their_corners() {
                 },
             };
             for function in functions {
-                let Ok(value) = named(ctx, function, &[wide.clone()], 64) else {
+                let Ok(value) = single(ctx, function, &wide, 64) else {
                     continue;
                 };
                 for corner in corners(&wide) {
-                    if let Ok(at) = named(ctx, function, &[corner.clone()], 128) {
+                    if let Ok(at) = single(ctx, function, &corner, 128) {
                         assert!(value.overlaps(&at), "{function} {wide:?} misses {corner:?}");
                     }
                 }
@@ -306,7 +306,7 @@ fn cut_points_take_the_limit_from_their_side() {
                         imaginary: Ball::from_dyadic(Dyadic::ZERO),
                     }
                 };
-                let value = named(ctx, function, &[on.clone()], 64)?;
+                let value = single(ctx, function, &on, 64)?;
                 // The limits differ from these by about 2^-300.
                 let near = loosen(&named(ctx, function, &[off(side)], 128)?);
                 let far = loosen(&named(ctx, function, &[off(-side)], 128)?);

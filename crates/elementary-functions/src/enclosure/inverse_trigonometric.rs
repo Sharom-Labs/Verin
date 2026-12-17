@@ -40,10 +40,10 @@ pub(crate) fn arcsin(
     precision: u64,
     run: &Run,
 ) -> std::result::Result<Complex, Error> {
-    if is_real(z) {
-        if let Some(value) = real_argument(&z.real, true, precision, run)? {
-            return Ok(value);
-        }
+    if is_real(z)
+        && let Some(value) = real_argument(&z.real, true, precision, run)?
+    {
+        return Ok(value);
     }
     settle(complex_arcsin(z, precision, run).map_err(Error::from))
 }
@@ -53,10 +53,10 @@ pub(crate) fn arccos(
     precision: u64,
     run: &Run,
 ) -> std::result::Result<Complex, Error> {
-    if is_real(z) {
-        if let Some(value) = real_argument(&z.real, false, precision, run)? {
-            return Ok(value);
-        }
+    if is_real(z)
+        && let Some(value) = real_argument(&z.real, false, precision, run)?
+    {
+        return Ok(value);
     }
     settle(complex_arccos(z, precision, run).map_err(Error::from))
 }

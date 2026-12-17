@@ -66,6 +66,16 @@ pub fn named(
     )
 }
 
+/// [`named`] with one argument.
+pub fn single(
+    ctx: &Ctx<'_>,
+    function: &str,
+    argument: &Region,
+    precision: u64,
+) -> Result<Region, Error> {
+    named(ctx, function, std::slice::from_ref(argument), precision)
+}
+
 /// Narrower than `2^-(precision - 8)` relative to the ball's size (at
 /// least one).
 fn narrow(ball: &Ball, precision: u64) -> bool {

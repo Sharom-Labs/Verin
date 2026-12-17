@@ -179,13 +179,13 @@ fn poles_are_undefined() {
         }
         // A ball around a pole cannot be decided.
         let near = Region::real(interval(ctx, "1", -20));
-        assert!(is_not_determined(&named(ctx, "artanh", &[near], 64)));
+        assert!(is_not_determined(&single(ctx, "artanh", &near, 64)));
         let near = vertical(ctx, "0", -1, 1);
         let near_i = Region {
             real: near.imaginary,
             imaginary: point(ctx, "1", "0").real,
         };
-        assert!(is_not_determined(&named(ctx, "arctan", &[near_i], 64)));
+        assert!(is_not_determined(&single(ctx, "arctan", &near_i, 64)));
         Ok(())
     })
 }

@@ -10,9 +10,9 @@
 //! ends for a ball near `±1`). Real `arctan`: [`inverse_tangent`] at the
 //! midpoint, widened by `r / (1 + L²)`, `L` the smallest `|x|`.
 //!
-//! Complex `artanh`: `Re = log1p(4x / ((1 - x)² + y²)) / 4` and `Im = (arg(1
-//! + z) - arg(1 - z)) / 2`, with `Im(1 ± z) = ±y` exactly, so the box
-//! decides the side of each logarithm's cut exactly.
+//! Complex `artanh`: `Re = log1p(4x / ((1 - x)² + y²)) / 4` and
+//! `Im = (arg(1 + z) - arg(1 - z)) / 2`, with `Im(1 ± z) = ±y` exactly, so
+//! the box decides the side of each logarithm's cut exactly.
 
 use cedar_arithmetic::{ArithmeticError, Ball, Dyadic};
 use cedar_execution::Run;

@@ -232,7 +232,7 @@ fn branch_points_stay_accurate() {
         assert!(holds(&bottom.real, ARCSIN[3].3));
         // A real ball across 1 is complex on one side, real on the other.
         let across = Region::real(interval(ctx, "1", -20));
-        let value = named(ctx, "arcsin", &[across], 64)?;
+        let value = single(ctx, "arcsin", &across, 64)?;
         assert!(holds(&value.real, ARCSIN[8].3) && holds(&value.imaginary, ARCSIN[9].4));
         assert!(holds(&value.imaginary, "0"));
         Ok(())
@@ -244,7 +244,7 @@ fn radii_widen_arcsin_and_arccos() {
     with_ctx(|ctx| {
         // arcsin over 0.5 ± 2^-11 holds the values at both ends.
         let ball = Region::real(interval(ctx, "0.5", -11));
-        let value = named(ctx, "arcsin", &[ball.clone()], 64)?;
+        let value = single(ctx, "arcsin", &ball, 64)?;
         assert!(holds(
             &value.real,
             "0.523035048683686900905387057178088820555058711232336006747652"
@@ -273,7 +273,7 @@ fn radii_widen_arcsin_and_arccos() {
             real: center.real.add(&spread, 200).unwrap(),
             imaginary: center.imaginary.add(&spread, 200).unwrap(),
         };
-        let value = named(ctx, "arcsin", &[widened], 64)?;
+        let value = single(ctx, "arcsin", &widened, 64)?;
         assert!(holds(&value.real, ARCSIN[4].3) && holds(&value.imaginary, ARCSIN[4].4));
         assert!(value.narrower_than(16) && !value.narrower_than(22));
         Ok(())
@@ -287,7 +287,7 @@ fn small_arguments_stay_relative() {
         let argument = Region::real(cedar_arithmetic::Ball::from_dyadic(tiny.clone()));
         let limit = cedar_arithmetic::Dyadic::power_of_two(-40 - 56);
         for function in ["arcsin", "arctan", "arsinh", "artanh", "sinh", "tanh"] {
-            let value = named(ctx, function, &[argument.clone()], 64)?;
+            let value = single(ctx, function, &argument, 64)?;
             assert!(*value.real.radius() < limit, "{function}: {value:?}");
             // |f(x) - x| <= |x|³ = 2^-120 for each of them.
             let near = cedar_arithmetic::Ball::new(

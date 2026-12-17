@@ -146,7 +146,7 @@ fn tanh_poles_cannot_be_decided() {
             )
             .unwrap(),
         };
-        assert!(is_not_determined(&named(ctx, "tanh", &[near_pole], 64)));
+        assert!(is_not_determined(&single(ctx, "tanh", &near_pole, 64)));
         Ok(())
     })
 }
@@ -172,7 +172,7 @@ fn radii_widen_hyperbolic_functions() {
         // tanh over 10 ± 2^-10 holds the values at both ends and is about
         // 2^-10 sech²(10) ≈ 2^-36 wide.
         let ball = Region::real(interval(ctx, "10", -10));
-        let value = named(ctx, "tanh", &[ball], 64)?;
+        let value = single(ctx, "tanh", &ball, 64)?;
         assert!(holds(
             &value.real,
             "0.999999995869633514516678997991701142411597061318845840788609"
@@ -189,7 +189,7 @@ fn radii_widen_hyperbolic_functions() {
             real: center.real.add(&spread, 200).unwrap(),
             imaginary: center.imaginary,
         };
-        let value = named(ctx, "sinh", &[widened], 64)?;
+        let value = single(ctx, "sinh", &widened, 64)?;
         assert!(holds(&value.real, ROWS[3].3) && holds(&value.imaginary, ROWS[3].4));
         assert!(value.narrower_than(17) && !value.narrower_than(22));
         Ok(())
