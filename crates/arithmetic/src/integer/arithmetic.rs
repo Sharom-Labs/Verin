@@ -120,7 +120,8 @@ impl Integer {
         {
             return Ok(Integer::from_i128(*dividend as i128 / *divisor as i128));
         }
-        let (quotient, _) = magnitude::divide(self.words(&mut [0]), divisor.words(&mut [0]), Some(run))?;
+        let (quotient, _) =
+            magnitude::divide(self.words(&mut [0]), divisor.words(&mut [0]), Some(run))?;
         let negative = self.is_negative() != divisor.is_negative();
         Ok(Integer::from_sign_magnitude(negative, quotient))
     }

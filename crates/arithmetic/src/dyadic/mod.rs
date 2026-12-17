@@ -110,7 +110,7 @@ impl Dyadic {
 
     /// The exact sum.
     pub fn add(&self, other: &Dyadic) -> Result<Dyadic, ArithmeticError> {
-        Scaled::of(self).add(&Scaled::of(other)).to_dyadic()
+        Scaled::of(self).add(&Scaled::of(other)).into_dyadic()
     }
 
     /// The exact difference.
@@ -132,7 +132,20 @@ impl Dyadic {
         precision: u64,
         rounding: Rounding,
     ) -> Result<(Dyadic, Ordering), ArithmeticError> {
-        Scaled::of(self).round(false, precision, rounding)
+        if precision == 0 {
+            return Err(ArithmeticError::ZeroPrecision);
+        }
+        let length = self.mantissa.bit_length();
+        if length <= precision {
+            return Ok((self.clone(), Ordering::Equal));
+        }
+        scaled::round_shorter(
+            &self.mantissa,
+            self.exponent as i128,
+            false,
+            length - precision,
+            rounding,
+        )
     }
 
     /// The exact value as a rational.
@@ -157,7 +170,11 @@ impl Dyadic {
             return Err(ArithmeticError::ExponentOutOfRange);
         }
         Ok(Dyadic {
-            mantissa: mantissa.shift_right_toward_zero(shift),
+            mantissa: if shift == 0 {
+                mantissa
+            } else {
+                mantissa.shift_right_toward_zero(shift)
+            },
             exponent: exponent as i64,
         })
     }
@@ -209,19 +226,23 @@ fn compare_magnitudes(left: &Dyadic, right: &Dyadic) -> Ordering {
     }
     // Same top position: shift the one with the larger exponent down to the
     // other's exponent (by less than its own length).
-    let left_magnitude = left.mantissa.abs();
-    let right_magnitude = right.mantissa.abs();
-    if left.exponent >= right.exponent {
+    if left.exponent == right.exponent {
+        return magnitude::compare(
+            left.mantissa.words(&mut [0]),
+            right.mantissa.words(&mut [0]),
+        );
+    }
+    if left.exponent > right.exponent {
         let shift = (left.exponent as i128 - right.exponent as i128) as u64;
         magnitude::compare(
-            &left_magnitude.shift_left(shift).magnitude(),
-            &right_magnitude.magnitude(),
+            left.mantissa.shift_left(shift).words(&mut [0]),
+            right.mantissa.words(&mut [0]),
         )
     } else {
         let shift = (right.exponent as i128 - left.exponent as i128) as u64;
         magnitude::compare(
-            &left_magnitude.magnitude(),
-            &right_magnitude.shift_left(shift).magnitude(),
+            left.mantissa.words(&mut [0]),
+            right.mantissa.shift_left(shift).words(&mut [0]),
         )
     }
 }
