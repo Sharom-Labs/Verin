@@ -11,6 +11,12 @@ import all Cedar.Rules.Assumptions
 import all Cedar.Verified.Integer
 import all Cedar.Verified.Compare
 import all Cedar.Verified.Wide
+import all Cedar.Verified.Limbs
+import all Cedar.Verified.Addition
+import all Cedar.Verified.Signed
+import all Cedar.Verified.Row
+import all Cedar.Verified.Schoolbook
+import all Cedar.Verified.Multiply
 import all Cedar.Extracted.Arithmetic.Model
 import Lean.Util.CollectAxioms
 import Lean.Elab.Command
