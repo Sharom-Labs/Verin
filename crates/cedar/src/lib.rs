@@ -60,6 +60,7 @@ const REGISTRATIONS: &[Registration] = &[
     cedar_conditions::register,
     cedar_algebra::register,
     cedar_linear_algebra::register,
+    cedar_calculus::register,
     cedar_rewriting::register,
     cedar_simplification::register,
     cedar_printing::register,

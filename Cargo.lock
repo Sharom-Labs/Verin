@@ -89,7 +89,9 @@ dependencies = [
 name = "cedar-calculus"
 version = "0.0.0"
 dependencies = [
+ "cedar",
  "cedar-kernel",
+ "cedar-test-support",
 ]
 
 [[package]]

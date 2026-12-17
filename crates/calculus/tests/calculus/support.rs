@@ -1,0 +1,72 @@
+use std::sync::Arc;
+
+use cedar::*;
+
+/// Runs `body` in a fresh, measured workspace on the process registry.
+pub fn with_ctx<R>(body: impl FnOnce(&Ctx<'_>) -> Result<R, Error>) -> R {
+    let test = cedar_test_support::start();
+    let workspace = Workspace::new(cedar::registry());
+    test.track_engine_memory(workspace.engine_memory());
+    let run = Run::unlimited();
+    let result = workspace
+        .run(Arc::new(Settings::default()), &run, body)
+        .unwrap();
+    drop(workspace);
+    test.finish();
+    result
+}
+
+/// Runs `body` in a fresh workspace without measuring (property tests).
+pub fn with_plain_ctx<R>(body: impl FnOnce(&Ctx<'_>) -> Result<R, Error>) -> R {
+    let workspace = Workspace::new(cedar::registry());
+    let run = Run::unlimited();
+    workspace
+        .run(Arc::new(Settings::default()), &run, body)
+        .unwrap()
+}
+
+pub fn parse(ctx: &Ctx<'_>, text: &str) -> Expr {
+    ctx.parse(text, ParseOptions::default()).unwrap()
+}
+
+pub fn text(ctx: &Ctx<'_>, e: Expr) -> String {
+    ctx.to_text(e, ToTextOptions::default()).unwrap()
+}
+
+pub fn derivative_of(ctx: &Ctx<'_>, e: Expr, variable: &str, order: i64) -> Result<Expr, Error> {
+    let variable = parse(ctx, variable);
+    let options = DerivativeOptions {
+        order: Integer::from_i64(order),
+    };
+    ctx.force(ctx.derivative(e, variable, options)?)
+}
+
+/// The text of the `order`-th derivative of `input` with respect to `variable`.
+pub fn derivative(input: &str, variable: &str, order: i64) -> String {
+    with_ctx(|ctx| {
+        let e = parse(ctx, input);
+        Ok(text(ctx, derivative_of(ctx, e, variable, order)?))
+    })
+}
+
+/// The error kind of differentiating `input`.
+pub fn derivative_error(input: &str, variable: &str) -> ErrorKind {
+    with_ctx(|ctx| {
+        let e = parse(ctx, input);
+        Ok(derivative_of(ctx, e, variable, 1).unwrap_err().kind)
+    })
+}
+
+/// The matrix with these rows, each entry parsed.
+pub fn matrix(ctx: &Ctx<'_>, rows: &[&[&str]]) -> Expr {
+    let rows: Vec<Vec<Expr>> = rows
+        .iter()
+        .map(|row| row.iter().map(|entry| parse(ctx, entry)).collect())
+        .collect();
+    ctx.matrix(&rows, MatrixOptions::default()).unwrap()
+}
+
+pub fn jacobian(ctx: &Ctx<'_>, m: Expr, variables: &[&str]) -> Result<Expr, Error> {
+    let variables: Vec<Expr> = variables.iter().map(|v| parse(ctx, v)).collect();
+    ctx.force(ctx.jacobian(m, &variables, JacobianOptions::default())?)
+}
