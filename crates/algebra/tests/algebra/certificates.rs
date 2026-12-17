@@ -106,15 +106,10 @@ fn gcds_are_proved_and_wrong_ones_refuted() {
     });
 }
 
-#[test]
-fn recorded_certificates_check_exactly() {
+/// Records `body`, then checks its one certificate exactly.
+fn assert_certificate_proved(body: impl FnOnce(&Ctx<'_>) -> Result<Expr, Error>) {
     with_checked_ctx(|ctx| {
-        let (result, recording) = record(ctx, |ctx| {
-            let (a, b) = (parse(ctx, "x**3-x"), parse(ctx, "x**2+x"));
-            gcd(ctx, a, b)?;
-            factor(ctx, parse(ctx, "x**2-4"))?;
-            cancel(ctx, parse(ctx, "(x**2-1)/(x**2+2*x+1)"))
-        });
+        let (result, recording) = record(ctx, body);
         result?;
         let certificates: Vec<Certificate> = recording
             .steps()
@@ -124,13 +119,29 @@ fn recorded_certificates_check_exactly() {
                 RecordedStep::Construction(_) => None,
             })
             .collect();
-        assert_eq!(certificates.len(), 3);
-        for certificate in &certificates {
-            assert_eq!(
-                check_certificate(ctx, certificate)?,
-                EvidenceLevel::CedarProved
-            );
-        }
+        assert_eq!(certificates.len(), 1);
+        assert_eq!(
+            check_certificate(ctx, &certificates[0])?,
+            EvidenceLevel::CedarProved
+        );
         Ok(())
     });
+}
+
+#[test]
+fn a_recorded_gcd_carries_bezout_coefficients_that_check() {
+    assert_certificate_proved(|ctx| {
+        let (a, b) = (parse(ctx, "x**3-x"), parse(ctx, "x**2+x"));
+        gcd(ctx, a, b)
+    });
+}
+
+#[test]
+fn a_recorded_factorization_multiplies_back() {
+    assert_certificate_proved(|ctx| factor(ctx, parse(ctx, "x**2-4")));
+}
+
+#[test]
+fn a_recorded_cancellation_carries_its_cofactors() {
+    assert_certificate_proved(|ctx| cancel(ctx, parse(ctx, "(x**2-1)/(x**2+2*x+1)")));
 }
