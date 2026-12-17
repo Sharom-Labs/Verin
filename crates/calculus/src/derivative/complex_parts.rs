@@ -108,13 +108,19 @@ fn not_differentiable(component: Component) -> Error {
 }
 
 impl Differentiator<'_, '_> {
-    /// `component(u)` (the node `e`).
+    /// `function(u)` (the node `e`) for a complex part, else the error for a
+    /// function with no rule. Out of line, so the common rules' code stays
+    /// as it was.
+    #[inline(never)]
     pub(super) fn complex_part(
         &mut self,
         e: Expr,
-        component: Component,
+        function: FunctionId,
         argument: Expr,
     ) -> Result<Expr, Error> {
+        let Some(component) = Component::of(self.ctx, function) else {
+            return Err(super::no_rule(self.ctx, e));
+        };
         let inner = self.node(argument)?;
         if inner == self.zero {
             self.definedness.add_term(self.ctx, e)?;

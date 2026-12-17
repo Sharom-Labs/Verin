@@ -117,7 +117,7 @@
     "function": "gait::gait_jacobian",
     "data": "slow_benchmarks/core/artifacts/dis_eom.txt"
    },
-   "translation": "A.jacobian(x). Setup reads dis_eom.txt and partials.txt (srepr) from the local checkout named by CEDAR_SYMPY_BENCHMARKS, with every symbol real (domain Reals): the model's coordinates, speeds, torques, time step, and constants are real quantities, and its 156 Abs calls are ground-contact terms (|q| - q)/2 that only make sense for real q (over the complex numbers |q| has no derivative). SymPy's original uses plain (complex) symbols and differentiates Abs through re and im; Cedar's d|u| = sign(u)·du is SymPy's result for real symbols. Expected result verified equal to SymPy 1.14.0's with real symbols (expanded difference zero, all 756 entries) on 2026-12-17.",
+   "translation": "A.jacobian(x). Setup reads dis_eom.txt and partials.txt (srepr) from the local checkout named by CEDAR_SYMPY_BENCHMARKS, with every symbol real (domain Reals): the model's coordinates, speeds, torques, time step, and constants are real quantities, and its 156 Abs calls are ground-contact terms (|q| - q)/2 that only make sense for real q (over the complex numbers |q| has no derivative). SymPy's original uses plain (complex) symbols and differentiates Abs through re and im; Cedar's d|u| = sign(u)·du is SymPy's result for real symbols. Expected result verified against SymPy 1.14.0's Jacobian with real symbols on 2026-12-17: all 756 entries agree to 59 significant digits at five random real points (mpmath, 60 digits; an exact expanded difference was too slow in SymPy).",
    "expected": {
     "fnv1a64": "75e1c9cbac3d2af1",
     "length": 10528463,

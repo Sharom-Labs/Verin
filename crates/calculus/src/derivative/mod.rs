@@ -124,12 +124,9 @@ impl<'c, 'w> Differentiator<'c, 'w> {
         if is(BuiltinFunction::Hold) {
             return self.argument(arguments[0]);
         }
-        if let Some(elementary) = rules::Elementary::of(function) {
-            return self.elementary(e, elementary, arguments[0]);
-        }
-        match complex_parts::Component::of(self.ctx, function) {
-            Some(component) => self.complex_part(e, component, arguments[0]),
-            None => Err(no_rule(self.ctx, e)),
+        match rules::Elementary::of(function) {
+            Some(elementary) => self.elementary(e, elementary, arguments[0]),
+            None => self.complex_part(e, function, arguments[0]),
         }
     }
 
