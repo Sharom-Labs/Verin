@@ -30,6 +30,54 @@ evaluation, and the level is `numerically_checked`.
 - `ClaimRefuted` is raised whenever a checker proves an answer wrong. It is an
   internal error: a bug in Cedar.
 
+### As built: sample-point checkers (2026-12-17)
+
+`cedar-checking` checks a claim (`left = right`, possibly under guards or
+`implies(given, ...)`) or a recorded construction step at deterministic
+sample points: small complex rationals drawn from each symbol's domain and
+sign facts (sometimes beyond `2π`, two in three complex values off the real
+line), seeded by the claim's content.
+
+- **Exact first.** Each point is evaluated in exact complex rationals
+  (`+`, `·`, and powers where the principal power is a complex rational).
+- **Boxes where exact stops.** A point that met a call of a function with
+  the registry property `"enclosure"` (`exp`, `log`, `sin`, `cos`, `tan`,
+  `pi`, `E`, `I`; looked up through the registry, no compile dependency) or
+  an irrational power is evaluated again with complex boxes (a real and an
+  imaginary ball), only while too few exact points agree. Box arithmetic
+  covers `+`, `·`, integer powers, and other powers as `exp(w·log z)`
+  through the same hooks (Mathlib's `cpow`, argument in `(-π, π]`; a base
+  box containing zero is undecided). Boxes are evaluated at 64 bits, raised
+  to 128 and 256 while undecided (a box touching a pole or crossing `log`'s
+  cut, or overlapping boxes wider than `2^-(p/2)` relative).
+- **Conditions** are decided from boxes only when every point of the box
+  agrees: `≠` by disjoint boxes, order by separated real balls (imaginary
+  part exactly zero), membership by realness and sign; otherwise unknown and
+  the point is skipped.
+
+| At a point | Verdict |
+|---|---|
+| Exact values equal | holds (exactly) |
+| Boxes overlap, difference within `2^-(p/2)` of the larger value (at least 1) | holds approximately |
+| Exact values unequal, or boxes disjoint, where the left side is defined | **fails**: `ClaimRefuted` with the point as counterexample |
+| Left defined, right `Undefined` (an enclosure raised `Undefined`, a guard decided false) | **fails** |
+| Left undefined, or anything not decidable at 256 bits | skipped |
+
+| Claim | Level |
+|---|---|
+| Structurally trivial (`e = e`) | `cedar_proved` |
+| No symbols, decided by one exact evaluation | `cedar_proved` |
+| No symbols, decided only by boxes | `numerically_checked`, never `cedar_proved` |
+| At least 4 agreeing points (exact or boxes; up to 8 are tried) | `numerically_checked` |
+| Fewer | `inconclusive` |
+| Any failing point | `ClaimRefuted` (for `replace_matching`, whose user rules need not be true: `inconclusive`) |
+
+Every recorded step of the elementary-function rules checks at
+`numerically_checked` or better (slow test
+`checkers::rules::every_elementary_rule_step_is_numerically_checked`).
+Box checks cost about 0.5 ms per enclosure call in test builds, so their
+tests are in the slow tier.
+
 ## Where proofs come from
 
 - **Algorithms with certificates:** each operation's declaration names its

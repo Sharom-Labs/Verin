@@ -91,7 +91,8 @@ fn every_elementary_rule_step_is_numerically_checked() {
             call(ctx, Exp, call(ctx, Log, x)?)?;
             call(ctx, Exp, ctx.add(x, pi_i(2, 1)?)?)?;
             call(ctx, Exp, ctx.add(x, pi_i(1, 1)?)?)?;
-            let symbolic_turns = ctx.multiply(ctx.multiply(int(ctx, 2), n)?, ctx.multiply(pi, i)?)?;
+            let symbolic_turns =
+                ctx.multiply(ctx.multiply(int(ctx, 2), n)?, ctx.multiply(pi, i)?)?;
             call(ctx, Exp, ctx.add(x, symbolic_turns)?)?;
             call(ctx, Exp, pi_i(1, 2)?)?;
             call(ctx, Exp, pi_i(-1, 2)?)?;

@@ -84,11 +84,19 @@ fn wrong_identities_are_refuted_with_a_counterexample() {
         );
         let point = counterexample(check_claim(ctx, claim));
         // `x = value` for the single symbol.
-        let NodeView::Call { function, arguments } = ctx.view(point)? else {
+        let NodeView::Call {
+            function,
+            arguments,
+        } = ctx.view(point)?
+        else {
             panic!("a counterexample is a conjunction")
         };
         assert_eq!(function, BuiltinFunction::And.id());
-        let NodeView::Call { function, arguments } = ctx.view(arguments[0])? else {
+        let NodeView::Call {
+            function,
+            arguments,
+        } = ctx.view(arguments[0])?
+        else {
             panic!("a counterexample's term is an equation")
         };
         assert_eq!(function, BuiltinFunction::Equal.id());

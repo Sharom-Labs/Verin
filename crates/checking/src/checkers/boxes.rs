@@ -86,9 +86,11 @@ impl ComplexBox {
         run: &Run,
     ) -> Result<ComplexBox, Error> {
         if self.is_real() && other.is_real() {
-            return Ok(ComplexBox::real(
-                self.real.multiply(&other.real, precision, run)?,
-            ));
+            return Ok(ComplexBox::real(self.real.multiply(
+                &other.real,
+                precision,
+                run,
+            )?));
         }
         let (a, b, c, d) = (&self.real, &self.imaginary, &other.real, &other.imaginary);
         let real = a

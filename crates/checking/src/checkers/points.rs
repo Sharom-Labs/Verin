@@ -7,8 +7,8 @@ use std::collections::{HashMap, HashSet};
 use cedar_arithmetic::{Integer, Rational};
 use cedar_kernel::{Ctx, Error, Expr, NodeView, StandardDomain, SymbolId};
 
-use super::truth::satisfies;
 use super::gaussian::Gaussian;
+use super::truth::satisfies;
 
 /// SplitMix64: tiny, fast, and good enough to spread sample points.
 pub(crate) struct Sampler {

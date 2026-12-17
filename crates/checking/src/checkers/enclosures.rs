@@ -8,8 +8,8 @@ use std::cmp::Ordering;
 
 use cedar_arithmetic::{Ball, Dyadic, Integer};
 use cedar_kernel::{
-    BuiltinFunction, Ctx, Error, ErrorKind, FunctionId, Implementation, PropertyKey,
-    PropertyValue, Value,
+    BuiltinFunction, Ctx, Error, ErrorKind, FunctionId, Implementation, PropertyKey, PropertyValue,
+    Value,
 };
 
 use super::boxes::ComplexBox;
