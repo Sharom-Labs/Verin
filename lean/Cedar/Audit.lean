@@ -109,6 +109,29 @@ import all Cedar.Verified.Exp.Add
 import all Cedar.Verified.Exp.Band
 import all Cedar.Verified.Exp.Divide
 import all Cedar.Verified.Exp.Evaluate
+import all Cedar.Verified.Log.Atanh
+import all Cedar.Verified.Log.Error
+import all Cedar.Verified.Log.Evaluate
+import all Cedar.Verified.Log.Examples
+import all Cedar.Verified.Log.Inclusion
+import all Cedar.Verified.Log.Normalize
+import all Cedar.Verified.Log.Output
+import all Cedar.Verified.Log.Point
+import all Cedar.Verified.Log.Radius
+import all Cedar.Verified.Log.Series
+import all Cedar.Verified.Log.Transform
+import all Cedar.Verified.Trig.Atan
+import all Cedar.Verified.Trig.Evaluate
+import all Cedar.Verified.Trig.Examples
+import all Cedar.Verified.Trig.Inclusion
+import all Cedar.Verified.Trig.Machin
+import all Cedar.Verified.Trig.Pi
+import all Cedar.Verified.Trig.Point
+import all Cedar.Verified.Trig.Quadrant
+import all Cedar.Verified.Trig.Reduction
+import all Cedar.Verified.Trig.Series
+import all Cedar.Verified.Trig.Sums
+import all Cedar.Verified.Trig.Taylor
 import all Cedar.Verified.Exp.Examples
 import all Cedar.Verified.Exp.Fixed
 import all Cedar.Verified.Exp.Hull
@@ -211,6 +234,8 @@ run_cmd do
   let mut generated : NameSet := {}
   let mut seen : Array Name := #[]
   let mut polynomials : Nat := 0
+  let mut logCount : Nat := 0
+  let mut trigCount : Nat := 0
   let mut expCount : Nat := 0
   let mut balls : Nat := 0
   let mut theory : Nat := 0
@@ -240,6 +265,8 @@ run_cmd do
           (generated.contains declName && externals.contains dependency) do
         throwError "{declName} depends on forbidden axiom {dependency}"
     unless generated.contains declName do logInfo m!"{declName}: {dependencies}"
+    if declName.getPrefix == `Cedar.Verified.Log then logCount := logCount + 1
+    if declName.getPrefix == `Cedar.Verified.Trig then trigCount := trigCount + 1
     if declName.getPrefix == `Cedar.Verified.Exp then expCount := expCount + 1
     if declName.getPrefix == `Cedar.Verified.Enclosure then balls := balls + 1
     if declName.getPrefix == `Cedar.Theory then theory := theory + 1
@@ -247,5 +274,5 @@ run_cmd do
     if declName.getPrefix == `Cedar.Verified then verified := verified + 1
     if declName.getPrefix == `Cedar.Rules then rules := rules + 1
     if declName.getPrefix == `Cedar.MustFail then counterexamples := counterexamples + 1
-  if expCount == 0 || balls == 0 || theory == 0 || polynomials == 0 || verified == 0 || rules == 0 || counterexamples == 0 then throwError "Incomplete Cedar audit imports"
-  logInfo m!"Checked {expCount} exponential theorems, {balls} enclosure theorems, {theory} theory theorems, {verified} arithmetic theorems, {polynomials} polynomial theorems, {rules} rules and {counterexamples} counterexamples"
+  if logCount == 0 || trigCount == 0 || expCount == 0 || balls == 0 || theory == 0 || polynomials == 0 || verified == 0 || rules == 0 || counterexamples == 0 then throwError "Incomplete Cedar audit imports"
+  logInfo m!"Checked {logCount} logarithm theorems, {trigCount} trigonometric theorems, {expCount} exponential theorems, {balls} enclosure theorems, {theory} theory theorems, {verified} arithmetic theorems, {polynomials} polynomial theorems, {rules} rules and {counterexamples} counterexamples"
