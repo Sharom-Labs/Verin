@@ -1,7 +1,11 @@
 # Elementary function rules
 
 Scope: `cedar-elementary-functions` (as built 2026-12-17, names pending
-approval where marked). `exp`, `log`, `sin`, `cos`, `tan`, `sqrt` and the
+approval where marked). `exp`, `log`, `sin`, `cos`, `tan`, `sqrt`, the
+inverse trigonometric functions `arcsin`, `arccos`, `arctan`, `arctan2`, the
+hyperbolic functions `sinh`, `cosh`, `tanh` and their inverses `arsinh`,
+`arcosh`, `artanh` (see [Inverse trigonometric and hyperbolic
+functions](#inverse-trigonometric-and-hyperbolic-functions)), and the
 constants `pi`, `E`, `I`, over finite complex scalars. Same standard of care
 as the [core rules](core-function-rules.md): every rule has a validity
 condition, a guard where definedness is lost, and a Lean theorem in
@@ -175,7 +179,116 @@ accordingly. `|x| ≥ 2^62` is refused (`PrecisionNotReached`). Cost in a test
 build is about 5 to 10 µs per real call at 64 bits (15 to 25 µs complex); the
 latest `(sin z, cos z)` pair is reused per thread.
 
+## Inverse trigonometric and hyperbolic functions (as built 2026-12-17)
+
+Names are **proposed** (see [open questions](open-questions.md)). They are
+named functions (identity by name, like `pi`), not kernel built-ins, so no
+kernel change was needed; rules recognize a call through its descriptor.
+
+### Meaning, branches, and cuts
+
+Mathlib has only real `arcsin`, `arccos`, `arsinh`, `arcosh`, `artanh` and a
+complex `arctan` that is not odd on its lower cut (`MustFail.mathlibArctanNotOdd`),
+so Cedar defines each through the principal `log` (argument in `(-π, π]`)
+and the principal square root `√t = t^(1/2)`, in
+`lean/Cedar/Rules/InverseTrigonometric.lean` and `Hyperbolic.lean`. These are
+Kahan's formulas ("Branch cuts for complex elementary functions", 1987),
+which give the same cuts as DLMF §4.23 and §4.37 and, on the cuts, the values
+of counterclockwise continuity (the same rule that puts `log(-1) = πi`). SymPy
+and mpmath give the same values everywhere, cuts included (checked at `±2`,
+`±2i`, `i/2` for all six). Mathematica documents the same cut sets; its
+values on the cuts were not checked here.
+
+| Cedar | Definition | Defined | Cuts (value on the cut) |
+|---|---|---|---|
+| `arcsin z` | `-i log(iz + √(1 - z²))` | everywhere | `(-∞, -1)`, `(1, ∞)` (from above on the left, from below on the right) |
+| `arccos z` | `π/2 - arcsin z` | everywhere | as `arcsin` |
+| `arctan z` | `(log(1 + iz) - log(1 - iz)) / (2i)` | `z ≠ ±i` (`arctanValue`, `1 + z² ≠ 0`) | imaginary axis beyond `±i` (from the right above, from the left below) |
+| `arctan2(y, x)` | `arg(x + iy)` in `(-π, π]` | `y`, `x` real, not both zero (`arctan2Value`) | `x < 0, y = 0` gives `π` (from above) |
+| `sinh z`, `cosh z` | Mathlib's `Complex.sinh`, `Complex.cosh` | everywhere | — |
+| `tanh z` | `sinh z / cosh z` | `cosh z ≠ 0` (`tanhValue`; Mathlib's `tanh` is junk there) | — |
+| `arsinh z` | `log(z + √(1 + z²))` | everywhere | imaginary axis beyond `±i` |
+| `arcosh z` | `log(z + √(z + 1)·√(z - 1))` | everywhere | `(-∞, 1)`; not `log(z + √(z² - 1))`, which differs for `Re z < 0` (`MustFail.arcoshSquareForm`) |
+| `artanh z` | `(log(1 + z) - log(1 - z)) / 2` | `z ≠ ±1` (`artanhValue`) | `(-∞, -1]` (from above), `[1, ∞)` (from below) |
+
+`arcsin`, `arctan`, `arsinh`, `artanh` are odd everywhere, cuts included
+(`arcsinNegate`, ...): the single-quotient forms some systems use are not.
+*Why `arctan2` is undefined for complex arguments:* the angle of a point is a
+real notion and Mathlib has no complex extension; SymPy's and Mathematica's
+extensions through `log` are a separate function if ever wanted.
+*Why `arctan2(y, x)` and not a two-argument `arctan`:* Mathematica's
+`ArcTan[x, y]` takes the opposite order of `atan2(y, x)` (C, NumPy, SymPy,
+Maple's `arctan(y, x)`); a separate name never leaves the order in doubt.
+
+**Reciprocal spellings.** `sec`, `csc`, `cot`, `sech`, `csch`, `coth` are
+spellings like `sqrt`: `sec(z)` constructs `cos(z)^-1`, `cot(z)` constructs
+`cos(z)·sin(z)^-1` (so `cot(π/2) = 0`, not undefined as `1/tan` would be),
+and the hyperbolic ones the same over `cosh`, `sinh`. None exists as a node,
+so `sin`, `cos`, and the power rules decide everything about them (the design
+already reads `sqrt` this way; a node of their own would need its own copy of
+every rule). They cite nothing: the spelling is the definition.
+
+### Rules
+
+| Input → result | Required evidence | Extra guard | Lean certificate steps |
+|---|---|---|---|
+| `arcsin(v) → θ` for `v = sin θ` in `{0, 1/2, √2/2, √3/2, 1}` | Exact table value in the `sin` table's canonical form (`(1/2)·2^(1/2)`, also reached from `1/√2`) | — | `arcsinSin` and the `sin` table theorem (`sinPiDivSix`, ...; `squareRootReal`) |
+| `arccos(v) → θ` for `v = cos θ`, `θ ∈ {0, π/6, ..., π}` (negative values through the supplement: `arccos(-1/2) = 2π/3`) | Exact table value or its negation | — | `arccosCos`, `cosSupplement`, the `cos` table theorem |
+| `arctan(v) → θ` for `v ∈ {0, √3/3, 1, √3}` | Exact table value | — | `arctanTan`, the `tan` table theorem |
+| `arcosh(v) → θi` for `v = cos θ`, `θ ∈ [0, π]` (`arcosh(1) = 0`, `arcosh(0) = πi/2`, `arcosh(-1) = πi`) | Exact table value or its negation | — | `arcoshCos`, `cosSupplement`, the `cos` table theorem |
+| `arsinh(0) → 0`, `artanh(0) → 0` | Argument proved zero | — | `arsinhZero`, `artanhZero` |
+| `f(-a) → -f(a)` for `arcsin`, `arctan`, `arsinh`, `artanh` | `a` a negative number or a product with a negative coefficient | — | `arcsinNegate`, `arctanNegate`, `arsinhNegate`, `artanhNegate` |
+| `arccos(-a) → π - arccos(a)` | `a` a negative number (symbolic `arccos(-x)` stays) | — | `arccosNegate` |
+| `arctan(±i)`, `artanh(±1)` → `Undefined` | Exact `±I`, `±1` | Raises | `rejectArctanImaginaryUnit`, `rejectArtanhOne` |
+| `arctan2(0, 0)` → `Undefined` | Both arguments proved zero | Raises | `rejectArctan2Origin` |
+| `arctan2(b, a)` for exact rationals | `a > 0`: `arctan(b/a)`; `a < 0`: `arctan(b/a) ± π` (`+` for `b ≥ 0`); `a = 0`: `±π/2` | — | `arctan2RightHalf`, `arctan2UpperLeft`, `arctan2LowerLeft`, `arctan2Up`, `arctan2Down` |
+| `arctan2(y, x) → arctan(y/x)` | `x` positive real and `y` real by facts (without `y` real the result would be defined where the input is not) | — | `arctan2RightHalf` |
+| `sinh(0) → 0`, `cosh(0) → 1`, `tanh(0) → 0` | Argument proved zero | — | `sinhZero`, `coshZero`, `tanhZero` |
+| `f(-a) → ±f(a)` (odd `sinh`, `tanh`; even `cosh`) | As for `sin` | — | `sinhNegate`, `coshNegate`, `tanhNegate` |
+| `sinh(log r) → (r - 1/r)/2`, `cosh(log r) → (r + 1/r)/2`, `tanh(log r) → (r² - 1)/(r² + 1)` | `r` an exact nonzero rational (so `cosh(log 2) = 5/4`): the result is a rational, a unique canonical form | — | `sinhLog`, `coshLog`, `tanhLog` |
+| `sin(arcsin z)`, `cos(arccos z)`, `sinh(arsinh z)`, `cosh(arcosh z)` → `z` | Any `z` (sound on the cuts too) | — | `sinArcsin`, `cosArccos`, `sinhArsinh`, `coshArcosh` |
+| `tan(arctan z) → z`, `tanh(artanh z) → z` | Any `z` | `1 + z² ≠ 0`, `1 - z² ≠ 0` (omitted when facts prove it, e.g. real `z` for `arctan`) | `tanArctan`, `tanhArtanh` |
+| Otherwise keep | | — | `keep` |
+
+Values that fold are exactly those whose result is a rational multiple of
+`π` (times `i` for `arcosh`) or a rational: forms that are already unique.
+Not folded (kept as calls): other inverse values (`arcsin(1/3)`), `sinh` of
+imaginary multiples of `π` (`sinh(πi/2) = i` would need the `sin` table
+through `i`; later), periodicity of the hyperbolic functions in `2πi`, and
+`arsinh(sinh z)`-style compositions, which hold only on a strip:
+`lean/Cedar/MustFail/InverseFunctions.lean` refutes `arcsin(sin z) = z`
+(`arcsinSinUnrestricted`, at `π`), `arccos(cos z) = z` (at `2π`),
+`arctan(tan z) = z` (at `π`), `arsinh(sinh z) = z` (at `πi`),
+`arcosh(cosh z) = z` (at `2πi`), `artanh(tanh z) = z` (at `πi`),
+`arctan2(y, x) = arctan(y/x)` for `x ≠ 0` (`arctan2AsArctan`, at `(0, -1)`),
+`arcosh z = log(z + √(z² - 1))` (`arcoshSquareForm`, at `-2`), `arcsin` real
+on all reals (`arcsinNotAlwaysReal`, at `2`), Mathlib's `tanh(πi/2) = 0`
+(`tanhPoleNotZero`), and the oddness of Mathlib's `Complex.arctan`
+(`mathlibArctanNotOdd`).
+
+### Facts on kept calls
+
+| Fact | Sufficient condition | Lean certificate steps |
+|---|---|---|
+| `arctan x`, `sinh x`, `tanh x`, `arsinh x` real with the sign of `x` | `x` real | `arctanReal`, `arctanPositive`, `arctanNegative`, `sinhReal`, `sinhPositive`, ..., `arsinhNegative` |
+| `cosh x` positive real | `x` real | `coshPositive` |
+| `arcsin x` real with the sign of `x` | `x` an exact rational in `[-1, 1]` | `arcsinReal`, `arcsinPositive`, `arcsinNegative` |
+| `arccos x` real, positive (nonnegative at 1) | `x` an exact rational in `[-1, 1]` | `arccosReal`, `arccosPositive`, `arccosNonnegative` |
+| `artanh x` real with the sign of `x` | `x` an exact rational in `(-1, 1)` | `artanhReal`, `artanhPositive`, `artanhNegative` |
+| `arcosh x` real, positive above 1 | `x` an exact rational `≥ 1` | `arcoshNonnegative`, `arcoshPositive` |
+| `arctan2(y, x)` real, with the sign of `y` | Always real (defined only for real arguments); sign when `y`'s is known | `arctan2Real`, `arctan2Positive`, `arctan2Negative` |
+
+Facts cannot express `|x| ≤ 1` for a symbol, so `arcsin(x)` of a real
+symbol is not claimed real.
+
 ## Printing and parsing
+
+The new functions print by name (`arcsin(x)`, `arctan2(y, x)`) and parse
+back. LaTeX uses the operator commands `\arcsin`, `\arccos`, `\arctan`,
+`\sinh`, `\cosh`, `\tanh`, and `\operatorname{arsinh}` (and `arcosh`,
+`artanh`, `arctan2`) for the others. The one-line printer prints a call whose
+arguments are all one node (`f(e, e)`) once and copies the text, so a DAG
+such as nested `arctan2(e, e)` prints in time linear in its output.
 
 `E` prints `ℯ` (U+212F) and `(-1)^(1/2)` prints `ⅈ` (U+2148) in the one-line
 form; the parser reads both back (character-table entries naming `E` and
@@ -185,6 +298,9 @@ the core power. Code form keeps `E`, `pi`, and `(-1)**Rational(1, 2)`.
 
 ## Pending approval
 
+- The names `arcsin`, `arccos`, `arctan`, `arctan2`, `sinh`, `cosh`, `tanh`,
+  `arsinh`, `arcosh`, `artanh`, and the spellings `sec`, `csc`, `cot`,
+  `sech`, `csch`, `coth` (see [open questions](open-questions.md)).
 - Glyphs `ℯ` and `ⅈ` (rather than plain `e`, `i`, which would clash with
   symbols of those names).
 - The property name `"enclosure"` and its eight-integer box convention.

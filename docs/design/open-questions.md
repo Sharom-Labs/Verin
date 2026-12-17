@@ -143,6 +143,22 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   function property `"enclosure"`. Questions: should `E**x` and `exp(x)` be one form?
   Should core drop calls of total functions (`0·sin(x)` → 0, `π·π⁻¹` → 1) via a "total"
   function property (changes the proved core table)?
+- **Inverse trigonometric and hyperbolic functions (proposed, 2026-12-17):** names `arcsin`,
+  `arccos`, `arctan`, `arctan2(y, x)`, `sinh`, `cosh`, `tanh`, `arsinh`, `arcosh`, `artanh`;
+  spellings `sec`, `csc`, `cot`, `sech`, `csch`, `coth` that construct powers (like `sqrt`).
+  Convention followed: the standard mathematical abbreviation, as for the accepted `exp`, `log`,
+  `sin`, `cos`, `tan` — never a programming one (`asin`, `atan2` are C's). For the circular
+  inverses that is `arc-` (ISO 80000-2, LaTeX's `\arcsin`, Mathlib's `Real.arcsin`, NumPy). For
+  the hyperbolic inverses ISO 80000-2 and Mathlib (`Real.arsinh`, `Real.arcosh`,
+  `Real.artanh`) write `ar-` (area, not arc); the alternative is NumPy's and Mathematica's
+  `arcsinh`/`arccosh`/`arctanh`, more familiar to programmers but mathematically a misnomer.
+  Proposed: Mathlib's, since Cedar follows Mathlib's conventions. `arctan2(y, x)`: NumPy's name
+  and the universal `atan2` argument order; rejected a two-argument `arctan` because
+  Mathematica's `ArcTan[x, y]` reverses the order (see
+  [elementary function rules](elementary-function-rules.md)). Questions: should `asin`,
+  `atan2`, `asinh`, ... be "did you mean" hints (the hints crate is empty so far)? Should
+  `sinh(iπ/2) = i` and `2πi`-periodicity of the hyperbolic functions fold (needs the `sin`
+  table through `i`)? Should `arctan2` get a complex extension?
 - **Storage (2026-12-17):** the approved design says SQLite; storage built one file per entry
   (sharded folders, atomic rename, checksum, LRU by modification time; no dependency, no shared
   index to lock or corrupt). Needs approval. Unstamped dev builds have no cache (the build
