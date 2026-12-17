@@ -10,6 +10,7 @@ mod power;
 mod properties;
 mod radicals;
 mod settled;
+mod slots;
 
 use cedar_arithmetic::{Integer, Rational};
 use cedar_execution::Run;

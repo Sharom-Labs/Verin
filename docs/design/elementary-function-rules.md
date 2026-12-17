@@ -33,7 +33,11 @@ Mathlib totalizes `log 0 = 0` and `tan` at the poles of `cos` (`tan (π/2) =
 `Undefined`, and a rewrite that loses `z ≠ 0` adds the guard. A call such as
 `log(x)` for unknown `x` is kept with no guard: like `x^-1`, the node itself is
 only defined where its argument allows (core's erasure check `D(t)` vetoes
-dropping any such call).
+dropping any such call). The functions defined everywhere (`exp`, `sin`,
+`cos`, `pi`, `E`, and those marked "everywhere" below) carry the registry
+property `total` instead, so `D(t)` drops their calls like symbols:
+`exp(x)·exp(x)⁻¹` is `1` (proposed 2026-12-17, see
+[open questions](open-questions.md)).
 
 **Representations.** `sqrt(t)` constructs `Power(t, 1/2)` (the core rule
 table's reading), so `sqrt` never exists as a node and the core power rules

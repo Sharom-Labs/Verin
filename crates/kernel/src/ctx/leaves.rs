@@ -161,8 +161,12 @@ impl<'w> Ctx<'w> {
         self.intern(Node::Function(function), true, |_, _| Ok(Facts::default()))
     }
 
+    /// Argument `index` of the enclosing lambda. Like a symbol without a
+    /// declared domain, it stands for a finite complex number (Lean's
+    /// `fun z : ℂ => ...`), so a lambda body is canonical like any other
+    /// expression: `#1 ↦ -1·(2·#1)` is `#1 ↦ -2·#1`.
     pub fn slot(&self, index: u32) -> Result<Expr, Error> {
-        self.intern(Node::Slot(index), true, |_, _| Ok(Facts::default()))
+        self.intern(Node::Slot(index), true, |ctx, _| ctx.symbol_facts(None))
     }
 
     /// An anonymous function of `arity` arguments; `body` refers to them

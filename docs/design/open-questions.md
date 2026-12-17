@@ -647,3 +647,31 @@ approval.
   operation record cofactors whenever fast checks are on? (7) F4 next, or FGLM for
   lexicographic bases of zero-dimensional ideals (grevlex first, then convert)?
 
+
+## Total functions and slots at construction (2026-12-17)
+
+Built on the `construction-fixes` branch. Two user-visible changes, proposed:
+
+1. *Registry property* `total` (a flag, name to approve): a function defined wherever its
+   arguments are (Lean's `f : ℂ → ℂ`). The erasure check `D(t)` now recurses into such calls
+   (citing the generic `Cedar.Rules.applicationDomain`) instead of vetoing every call it did
+   not know. Carried by `exp`, `sin`, `cos`, `sinh`, `cosh`, `arcsin`, `arccos`, `arsinh`,
+   `arcosh`, `pi`, `E`, `abs`, `conjugate`, `real_part`, `imaginary_part`, and `sign`; not by
+   `log`, `tan`, `tanh`, `arctan`, `artanh`, `arctan2`, or `phase`
+   (`Cedar.MustFail.logNotTotal`). Changed results: `exp(x)·exp(x)⁻¹` is `1` (was `exp(x)⁰`;
+   `exp` is nonzero by its facts, so no guard), `sin(x)·sin(x)⁻¹` is `1  (sin(x) ≠ 0)`,
+   `sin(x)⁰`, `π·π⁻¹` are `1`, `0·sin(x)` and `cosh(x) - cosh(x)` are `0`; the derivative of
+   `exp(ⅈ(t² - π))^t` for real `t` loses its factor `exp((t² - π)·ⅈ)⁰`.
+2. *Slots are finite complex scalars,* with the facts of a symbol without a declared domain,
+   so a lambda body is canonical like any expression: `(#1 ↦ -1·2·#1)` holds `-2·#1` (it
+   held the unmerged product `-1·2·#1`), `#1 - #1` is `0`, `#1·#1` is `#1²`, and
+   `#1·#1⁻¹` is `1  (#1 ≠ 0)` with the guard inside the body. Consequence: a lambda over
+   matrices or functions would need a declared parameter domain (none exists today; every
+   lambda built so far is over complex numbers). Alternative: slots without facts, as before,
+   leaving every reader of a body to cope with uncanonical products.
+
+Not yet (proposed follow-up): functions with known poles still veto `D(t)`, so
+`log(x) - log(x)` and `0·log(x)` stay as built. A per-function `definedness` property (the
+values that must be nonzero, `x` for `log(x)` and `cos(x)` for `tan(x)`, with the domain
+theorem to cite) read by `D(t)` and by the complex-part definedness walk would give
+`0  (x ≠ 0)`.

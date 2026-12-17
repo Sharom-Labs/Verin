@@ -4,20 +4,22 @@
 //! is undefined (`imaginary_part(1/h)` at `h = 0`).
 //!
 //! The requirements are read off `t`'s syntax, as the core erasure check
-//! `D(t)` does: numbers, symbols, and constants are total; sums,
-//! products, and the total functions (`exp`, `sin`, `cos`, and the
-//! complex-component functions but `phase`) need their arguments; a power
-//! with a nonzero base or a nonnegative real exponent needs its arguments,
-//! one with a negative real exponent also `base ≠ 0`; `log(u)` and
-//! `phase(u)` also `u ≠ 0`. Anything else (a power of unknown exponent, an
-//! unknown function, `tan`) vetoes the rule: the call is kept.
+//! `D(t)` does: numbers, symbols, and slots are total; sums, products, and
+//! calls of the functions with the [`TOTAL`](crate::TOTAL) property (`exp`,
+//! `sin`, `pi`, the complex-component functions but `phase`, ...) need
+//! their arguments; a power with a nonzero base or a nonnegative real
+//! exponent needs its arguments, one with a negative real exponent also
+//! `base ≠ 0`; `log(u)` and `phase(u)` also `u ≠ 0`. Anything else (a power
+//! of unknown exponent, an unknown function, `tan`) vetoes the rule: the
+//! call is kept.
 
 use std::collections::HashSet;
 
-use cedar_kernel::{BuiltinFunction, Construction, Ctx, Error, Expr, FactBits, Integer, NodeView};
+use cedar_kernel::{
+    BuiltinFunction, Construction, Ctx, Error, Expr, FactBits, Integer, NodeView, PropertyValue,
+};
 
 use super::{Component, part_of};
-use crate::constants::constant;
 use crate::facts::{nonzero, real};
 
 /// Requirements beyond this many nodes veto the rule (a bound on the walk).
@@ -49,6 +51,7 @@ pub(crate) fn require_defined(
 fn collect(ctx: &Ctx<'_>, t: Expr, out: &mut Vec<Expr>) -> Result<bool, Error> {
     let mut seen = HashSet::new();
     let mut pending = vec![t];
+    let total = ctx.registry().property_key(crate::TOTAL);
     while let Some(e) = pending.pop() {
         if !seen.insert(e) {
             continue;
@@ -62,17 +65,19 @@ fn collect(ctx: &Ctx<'_>, t: Expr, out: &mut Vec<Expr>) -> Result<bool, Error> {
         } = ctx.view(e)?
         else {
             match ctx.view(e)? {
-                NodeView::Integer(_) | NodeView::Rational(_) | NodeView::Symbol(_) => continue,
+                NodeView::Integer(_)
+                | NodeView::Rational(_)
+                | NodeView::Symbol(_)
+                | NodeView::Slot(_) => continue,
                 _ => return Ok(false),
             }
         };
         let is = |builtin: BuiltinFunction| function == builtin.id();
         let needs_nonzero = if is(BuiltinFunction::Add)
             || is(BuiltinFunction::Multiply)
-            || is(BuiltinFunction::Exp)
-            || is(BuiltinFunction::Sin)
-            || is(BuiltinFunction::Cos)
-        {
+            || total.is_some_and(|key| {
+                matches!(ctx.property(function, key), Some(PropertyValue::Flag(true)))
+            }) {
             None
         } else if is(BuiltinFunction::Log) {
             Some(arguments[0])
@@ -95,10 +100,8 @@ fn collect(ctx: &Ctx<'_>, t: Expr, out: &mut Vec<Expr>) -> Result<bool, Error> {
             } else {
                 return Ok(false);
             }
-        } else if let Some(part) = part_of(ctx, function) {
-            (part == Component::Phase).then_some(arguments[0])
-        } else if constant(ctx, e)?.is_some() {
-            None
+        } else if part_of(ctx, function) == Some(Component::Phase) {
+            Some(arguments[0])
         } else {
             return Ok(false);
         };

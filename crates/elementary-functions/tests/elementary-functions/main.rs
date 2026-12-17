@@ -1,6 +1,7 @@
 mod citations;
 mod complex_parts;
 mod constants;
+mod definedness;
 mod enclosure;
 mod exponential;
 mod facts;
