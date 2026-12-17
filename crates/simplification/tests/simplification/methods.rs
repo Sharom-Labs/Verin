@@ -1,13 +1,31 @@
 //! What each method simplifies, and what it leaves alone because a fact
 //! is missing.
 use crate::support::*;
+use cedar::SimplificationOperations;
 
 #[test]
 fn pythagorean_identities() {
-    assert_eq!(simplified(&[], "sin(x)^2 + cos(x)^2"), "1");
-    assert_eq!(simplified(&[], "3*sin(x)^2 + 3*cos(x)^2 + y"), "y + 3");
-    assert_eq!(simplified(&[], "1 - sin(x)^2"), "cos(x)²");
-    assert_eq!(simplified(&[], "cosh(x)^2 - sinh(x)^2"), "1");
+    with_ctx(|ctx| {
+        for (input, expected) in [
+            ("sin(x)^2 + cos(x)^2", "1"),
+            ("3*sin(x)^2 + 3*cos(x)^2 + y", "y + 3"),
+        ] {
+            let result = ctx.simplify(parse(ctx, input), cedar::SimplifyOptions::default())?;
+            assert_eq!(text(ctx, result), expected, "{input}");
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn rearranged_and_hyperbolic_pythagorean_identities() {
+    with_ctx(|ctx| {
+        for (input, expected) in [("1 - sin(x)^2", "cos(x)²"), ("cosh(x)^2 - sinh(x)^2", "1")] {
+            let result = ctx.simplify(parse(ctx, input), cedar::SimplifyOptions::default())?;
+            assert_eq!(text(ctx, result), expected, "{input}");
+        }
+        Ok(())
+    });
 }
 
 #[test]

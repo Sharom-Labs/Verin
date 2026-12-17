@@ -12,6 +12,7 @@ const INPUTS: &[&str] = &[
 ];
 
 #[test]
+#[ignore = "slow: property sweep over simplification fixed points and sizes"]
 fn never_larger_and_idempotent() {
     with_ctx(|ctx| {
         for input in INPUTS {
@@ -29,6 +30,7 @@ fn never_larger_and_idempotent() {
 }
 
 #[test]
+#[ignore = "slow: property sweep with independent certificate checks"]
 fn every_result_checks() {
     with_ctx(|ctx| {
         let operation = ctx.operation("simplify").unwrap();

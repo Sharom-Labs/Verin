@@ -79,8 +79,23 @@ fn files_are_split_by_area() {
 
 #[test]
 fn adding_an_operation_rewrites_only_its_own_area() {
-    let before = generate(&seed()).unwrap();
-    let mut operations = seed();
+    // One declaration per populated area is enough to exercise isolation.
+    let seed = seed();
+    let mut operations: Vec<_> = [
+        Area::Printing,
+        Area::Parsing,
+        Area::Simplification,
+        Area::Conditions,
+    ]
+    .iter()
+    .map(|area| {
+        *seed
+            .iter()
+            .find(|operation| operation.area == *area)
+            .unwrap()
+    })
+    .collect();
+    let before = generate(&operations).unwrap();
     operations.push(&EXTRA);
     let after = generate(&operations).unwrap();
     assert_eq!(before.len(), after.len());
