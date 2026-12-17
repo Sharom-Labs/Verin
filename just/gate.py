@@ -387,9 +387,12 @@ def run_gate(arguments: argparse.Namespace) -> int:
         # A merge can replace this driver or a module already imported in
         # this process. Check the merged commit with its own gate and cache
         # schema, not with the version that happened to start the merge.
+        # The driver uses only the standard library. Reuse this interpreter
+        # and PATH; a nested `uv run` prepends its bin directory a second
+        # time and would invalidate source fingerprints across gate modes.
         try:
             return subprocess.run([
-                "uv", "run", "--quiet", str(ROOT / "just/gate.py"), *sys.argv[1:],
+                sys.executable, str(ROOT / "just/gate.py"), *sys.argv[1:],
                 "--after-merge", repr(started),
             ], cwd=ROOT).returncode
         finally:

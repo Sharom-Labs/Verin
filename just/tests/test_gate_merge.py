@@ -32,25 +32,35 @@ class MergeGate(unittest.TestCase):
         self.git(root, "add", "readme.txt")
         self.git(root, "commit", "-qm", "Base documentation")
 
-        self.gate(root)
+        self.gate(root, "--merge", "candidate")
         self.assertEqual(self.git(root, "branch", "--show-current"), "base")
         self.assertEqual(self.git(root, "rev-parse", "HEAD^2"), candidate)
         logs = list((root / ".git" / "cedar-gate-history").glob("*.jsonl"))
         self.assertEqual(len(logs), 1)
         run = json.loads(logs[0].read_text(encoding="utf-8"))
-        self.assertEqual([step["name"] for step in run["steps"]], ["merge", "new-check"])
+        self.assertEqual(
+            [step["name"] for step in run["steps"]], ["merge", "new-check", "extract-arithmetic"],
+        )
         self.assertTrue(run["landed"])
 
         # An already-merged candidate still runs the checks and leaves the
         # base checked out, even though the merge did not advance HEAD.
         landed = self.git(root, "rev-parse", "HEAD")
-        self.gate(root)
+        self.gate(root, "--merge", "candidate")
         self.assertEqual(self.git(root, "branch", "--show-current"), "base")
         self.assertEqual(self.git(root, "rev-parse", "HEAD"), landed)
 
-    def gate(self, root):
+        # The pass recorded by the merge worker must also be reusable by
+        # a normal gate after an unrelated edit, with the same tool PATH.
+        (root / "readme.txt").write_text("Unrelated edit\n", encoding="utf-8")
+        self.gate(root)
+        standalone = json.loads(logs[0].read_text(encoding="utf-8").splitlines()[-1])
+        self.assertEqual(standalone["steps"][-1]["name"], "extract-arithmetic")
+        self.assertTrue(standalone["steps"][-1].get("skipped"), standalone)
+
+    def gate(self, root, *args):
         gate = subprocess.run(
-            ["uv", "run", "--quiet", "just/gate.py", "--merge", "candidate"],
+            ["uv", "run", "--quiet", "just/gate.py", *args],
             cwd=root, capture_output=True, text=True,
             env={**os.environ, "UV_OFFLINE": "1", "PYTHONDONTWRITEBYTECODE": "1"},
         )
@@ -66,10 +76,16 @@ class MergeGate(unittest.TestCase):
     def write_driver(root, check, status):
         source = (DRIVER / "gate.py").read_text(encoding="utf-8")
         # Only replace the expensive checks. Merge, restart, checking the
-        # candidate checkout and landing are the real gate code.
+        # candidate checkout, landing and publishing/reading cache passes
+        # are the real gate code. Model a fingerprint sensitive to PATH,
+        # as the real cache is, without requiring Charon and Aeneas.
         definition = (
+            "class Fingerprints:\n"
+            "    def __init__(self, env): self.path = env['PATH']\n"
+            "    def of(self, step): return self.path\n\n"
             "def steps(*args):\n"
-            f"    return [({check!r}, [sys.executable, '-c', 'raise SystemExit({status})'], ROOT)]\n\n\n"
+            f"    yield ({check!r}, [sys.executable, '-c', 'raise SystemExit({status})'], ROOT)\n"
+            "    yield ('extract-arithmetic', [sys.executable, '-c', 'pass'], ROOT)\n\n\n"
         )
         (root / "just" / "gate.py").write_text(
             source.replace('if __name__ == "__main__":', definition + 'if __name__ == "__main__":'),
