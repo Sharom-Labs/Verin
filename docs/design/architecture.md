@@ -203,6 +203,8 @@ approval.
 
 Cedar lives in a fresh repository. The symrs codebase is reference only.
 
+Branches land through the merge gate: see [landing a branch](../landing.md).
+
 ## Verification-friendly code
 
 Approved 2026-12-16 (tentative choice of tools: Aeneas plus Anneal). Lean
