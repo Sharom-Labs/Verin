@@ -47,11 +47,11 @@ fn negative_rational_bases_split_off_a_power_of_minus_one() {
             power(ctx, integer(ctx, -8), -1, 3),
             times(ctx, &[fraction(ctx, -1, 2), minus_one_power(ctx, 2, 3)])
         );
-        // An inexact root keeps the positive power: 12^(1/2) I.
-        let twelve = power(ctx, integer(ctx, 12), 1, 2);
+        // The positive part takes the canonical radical form: 2·3^(1/2)·I.
+        let root_three = power(ctx, integer(ctx, 3), 1, 2);
         assert_eq!(
             power(ctx, integer(ctx, -12), 1, 2),
-            times(ctx, &[twelve, i])
+            times(ctx, &[integer(ctx, 2), root_three, i])
         );
         // Integer exponents still fold to rationals.
         assert_eq!(
