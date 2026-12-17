@@ -108,7 +108,18 @@ fn header(ctx: &Ctx<'_>, payload: &[Expr]) -> Check<Expansion> {
         if step.numerator().to_i64() != Some(1) {
             return Err(Unsupported);
         }
+        let mut reader = Reader {
+            ctx,
+            path: &path,
+            cap: Q::ONE,
+            remaining: 4096,
+        };
         for c in cs {
+            // Coefficients are not arbitrary germs. In particular, a
+            // malicious t^0 coefficient of x must not certify x at zero.
+            if number(ctx, *c)?.is_none() && super::mentions(ctx, *c, x)? {
+                reader.log_polynomial(*c, 0)?;
+            }
             terms.push((power.clone(), *c));
             power = power.add(&step, run)?;
         }
@@ -145,6 +156,37 @@ impl Reader<'_, '_> {
             -1 => ctx.add(a, ctx.multiply(minus, x)?)?,
             _ => ctx.add(x, ctx.multiply(minus, a)?)?,
         })
+    }
+    fn log_polynomial(&mut self, e: Expr, depth: u32) -> Check<()> {
+        if self.remaining == 0 || depth > 96 || e == self.path.x {
+            return Err(Unsupported);
+        }
+        self.remaining -= 1;
+        if let NodeView::Call {
+            function,
+            arguments,
+        } = self.ctx.view(e)?
+        {
+            if function == B::Log.id() && arguments == [self.basis()?] {
+                return Ok(());
+            }
+            if function == B::Add.id() || function == B::Multiply.id() {
+                for &arg in arguments {
+                    self.log_polynomial(arg, depth + 1)?;
+                }
+                return Ok(());
+            }
+            if function == B::Power.id()
+                && let &[a, n] = arguments
+                && matches!(super::rational(self.ctx,n),Some((i,1)) if i>0)
+            {
+                return self.log_polynomial(a, depth + 1);
+            }
+        }
+        if super::mentions(self.ctx, e, self.path.x)? {
+            return Err(Unsupported);
+        }
+        Ok(())
     }
     fn read(&mut self, e: Expr, coefficient: bool, depth: u32) -> Check<Jet> {
         if depth > 96 || self.remaining == 0 {

@@ -1,22 +1,9 @@
-//! The `taylor_coefficients` checker of `series_expansion`: a Taylor
-//! expansion's coefficients are the input's Taylor coefficients at the
-//! point, `c_k = f⁽ᵏ⁾(a)/k!`, computed independently by the jets of
-//! [`super::taylor`] (forward-mode Taylor arithmetic on the input, exact in
-//! complex rationals, boxes where exact stops), which share no code with
-//! the series engine's recurrences.
-//!
-//! Parameters (symbols other than the variable) are sampled; the variable
-//! is set to the point's value at each sample. With no parameters and an
-//! exact evaluation, every coefficient below the remainder agreeing proves
-//! the claim (Taylor's theorem at a point where the input is analytic, which
-//! the jets establish: they are undefined at singular points and on branch
-//! cuts): `cedar_proved`. With parameters, agreement at sample points is
-//! `numerically_checked`. A point where the result's guards fail, or the
-//! input's jet is undefined, says nothing.
-//!
-//! First attempt an exact sparse Laurent/Puiseux jet with polynomial
-//! log and parameter coefficients. The numerical path below remains a
-//! fallback for ordinary Taylor claims outside that algebra.
+//! `taylor_coefficients` first compares exact sparse jets including their
+//! valuations, log weights and symbolic coefficients (`exact`, `jet`).
+//! For ordinary Taylor claims outside that algebra, use the independent
+//! forward-mode jets of [`super::taylor`] at the centre. A closed exact
+//! evaluation proves the claim. Sampling parameters or using enclosures
+//! supplies at most numerical evidence. Undefined samples are skipped.
 mod exact;
 mod jet;
 pub use exact::{Leading, exact_leading};

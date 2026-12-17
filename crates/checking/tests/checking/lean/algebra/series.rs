@@ -87,6 +87,36 @@ fn examples(ctx: &Ctx<'_>, limit: bool) -> Result<Vec<Certificate>, Error> {
             claims.push(c);
         }
     }
+    // A translated, left-hand removable singularity.
+    let h = ctx.add(x, int(ctx, -2))?;
+    let f = ctx.multiply(
+        ctx.construct_builtin(BuiltinFunction::Sin, &[h])?,
+        ctx.power(h, minus)?,
+    )?;
+    claims.push(if limit {
+        operation(ctx, "limit", |ctx| {
+            ctx.limit(
+                f,
+                x,
+                LimitOptions {
+                    to: Some(int(ctx, 2)),
+                    side: LimitSide::Left,
+                },
+            )
+        })?
+    } else {
+        operation(ctx, "series_expansion", |ctx| {
+            ctx.series_expansion(
+                f,
+                x,
+                SeriesExpansionOptions {
+                    at: Some(int(ctx, 2)),
+                    up_to: Some(int(ctx, 2)),
+                    side: SeriesExpansionSide::Left,
+                },
+            )
+        })?
+    });
     Ok(claims)
 }
 
