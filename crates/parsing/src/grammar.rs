@@ -169,7 +169,7 @@ impl<'w> Parser<'_, 'w, '_> {
             return Ok(items);
         }
         loop {
-            items.push(self.implies()?);
+            items.push(self.item()?);
             if self.peek().kind == Kind::Comma {
                 self.advance();
                 // A trailing comma: `(x,)` is a one-element tuple.
@@ -182,6 +182,88 @@ impl<'w> Parser<'_, 'w, '_> {
             self.expect(close)?;
             return Ok(items);
         }
+    }
+
+    /// A value in a list, with the conditions that may follow it after two
+    /// spaces (a branch value of a piecewise value keeps its guards).
+    fn item(&mut self) -> Result<Expr, Error> {
+        let value = self.implies()?;
+        let token = self.peek();
+        if token.kind == Kind::Open && token.spaces >= 2 {
+            self.advance();
+            let hold = std::mem::replace(&mut self.hold, false);
+            let conditions = self.list(Kind::Close)?;
+            self.hold = hold;
+            return self.ctx.guarded(value, &conditions);
+        }
+        Ok(value)
+    }
+
+    /// After `Piecewise(`: `(value, condition)` pairs, then optionally
+    /// `otherwise=value`, then `)`.
+    fn piecewise(&mut self, start: usize) -> Result<Expr, Error> {
+        let mut arguments = Vec::new();
+        let mut otherwise = None;
+        if self.peek().kind == Kind::Close {
+            self.advance();
+        } else {
+            loop {
+                let token = self.peek().clone();
+                let keyword = matches!(&token.kind, Kind::Name { name, .. } if name == "otherwise")
+                    && self.tokens.get(self.position + 1).map(|next| &next.kind)
+                        == Some(&Kind::Equal);
+                if otherwise.is_some() {
+                    return Err(self.source.error(
+                        token.start,
+                        token.end,
+                        "the otherwise value comes last in a piecewise value",
+                    ));
+                }
+                if keyword {
+                    self.advance();
+                    self.advance();
+                    otherwise = Some(self.item()?);
+                } else {
+                    if token.kind != Kind::Open {
+                        return Err(self.source.error(
+                            token.start,
+                            token.end,
+                            "a piecewise value takes (value, condition) pairs and then otherwise=value",
+                        ));
+                    }
+                    self.advance();
+                    let pair = self.list(Kind::Close)?;
+                    let [value, condition] = pair[..] else {
+                        let end = self.tokens[self.position - 1].end;
+                        return Err(self.source.error(
+                            token.start,
+                            end,
+                            "each branch of a piecewise value is a (value, condition) pair",
+                        ));
+                    };
+                    arguments.extend([value, condition]);
+                }
+                if self.peek().kind == Kind::Comma {
+                    self.advance();
+                    continue;
+                }
+                self.expect(Kind::Close)?;
+                break;
+            }
+        }
+        if let Some(value) = otherwise {
+            arguments.push(value);
+            arguments.push(self.construct(BuiltinFunction::True, &[])?);
+        }
+        if arguments.is_empty() {
+            let end = self.tokens[self.position - 1].end;
+            return Err(self.source.error(
+                start,
+                end,
+                "a piecewise value needs at least one branch or an otherwise value",
+            ));
+        }
+        self.construct(BuiltinFunction::Piecewise, &arguments)
     }
 
     fn expect(&mut self, kind: Kind) -> Result<(), Error> {
@@ -460,6 +542,9 @@ impl<'w> Parser<'_, 'w, '_> {
                 let next = self.peek();
                 if next.kind == Kind::Open && next.spaces == 0 {
                     self.advance();
+                    if name == "Piecewise" && decorations.is_empty() {
+                        return self.piecewise(token.start);
+                    }
                     let arguments = self.list(Kind::Close)?;
                     let end = self.tokens[self.position - 1].end;
                     return resolve::call(
