@@ -14,7 +14,9 @@
 //! hardware instruction counters (macOS on Apple Silicon). The C functions
 //! are called from Rust here; a C caller adds only its own call instruction.
 
-#![allow(unsafe_code)]
+// A measurement calling the exports exactly as a C program does: every
+// pointer passed is a live local or a handle this program created.
+#![allow(unsafe_code, clippy::undocumented_unsafe_blocks)]
 
 use std::hint::black_box;
 use std::sync::Arc;
