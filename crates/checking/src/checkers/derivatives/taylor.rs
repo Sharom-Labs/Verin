@@ -21,6 +21,7 @@ use crate::checkers::gaussian::Gaussian;
 use named::NamedFunctions;
 
 mod named;
+mod piecewise;
 
 use super::components::Component;
 
@@ -134,6 +135,12 @@ impl Taylor {
                 Truth::False => self.filled(Evaluation::Undefined),
                 Truth::Unknown => self.filled(Evaluation::Unknown),
             }),
+            NodeView::Call {
+                function,
+                arguments,
+            } if function == BuiltinFunction::Piecewise.id() => {
+                self.piecewise(evaluator, arguments)
+            }
             NodeView::Call {
                 function,
                 arguments,
