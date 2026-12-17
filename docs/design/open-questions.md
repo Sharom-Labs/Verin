@@ -153,3 +153,7 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   `Ctx::construct_with_kind`, `ConstructionRecord`, `Recorder::flush`. Recording now costs
   +7.7% (was +15.8%): is that low enough to be on by default (certification.md says "a few
   percent")?
+- **Checker with boxes (2026-12-17):** tolerance `2^-(p/2)` for approximate agreement and the
+  precision schedule 64/128/256 bits; `I` has an exact enclosure `0 + 1i`; the sampler now draws
+  larger and more often complex points (to catch branch-cut errors like `log(exp z) = z`).
+  Question: should box checks deliberately aim sample points near branch cuts and periods?
