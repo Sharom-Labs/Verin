@@ -104,19 +104,21 @@ impl ContentHasher {
         }
     }
 
-    /// Relies on `Integer`'s unique representation (`Small` exactly when the
-    /// value fits in an `i64`), so equal values serialize identically.
+    /// Values that fit in an `i64` serialize as that `i64`; others as sign,
+    /// limb count, and the normalized magnitude limbs. Equal values
+    /// serialize identically.
     pub(crate) fn integer(&mut self, value: &Integer) {
-        match value {
-            Integer::Small(v) => {
+        match value.to_i64() {
+            Some(v) => {
                 self.byte(tag::SMALL_INTEGER);
-                self.u64(*v as u64);
+                self.u64(v as u64);
             }
-            Integer::Big { negative, limbs } => {
+            None => {
+                let limbs = value.magnitude_limbs();
                 self.byte(tag::BIG_INTEGER);
-                self.byte(u8::from(*negative));
+                self.byte(u8::from(value.is_negative()));
                 self.length(limbs.len());
-                for limb in limbs {
+                for limb in limbs.iter() {
                     self.u64(*limb);
                 }
             }

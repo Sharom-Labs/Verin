@@ -7,7 +7,9 @@
 //! large constant factor (both remain quadratic until division is
 //! subquadratic).
 
-use super::Integer;
+use cedar_execution::{Interrupt, Run};
+
+use super::{Integer, Representation};
 use crate::magnitude;
 
 /// 10^19.
@@ -17,22 +19,36 @@ const CHUNK_DIGITS: usize = 19;
 /// Up to this many chunks, parsing multiplies chunk by chunk.
 const PARSE_SPLIT_CHUNKS: usize = 2048;
 
+/// Chunks folded in between two cancellation checks while parsing.
+const CHUNKS_PER_CHECK: usize = 256;
+
 /// Up to this many limbs, printing divides limb by limb.
 const PRINT_SPLIT_LIMBS: usize = 24;
 
-/// The text is not an optional sign followed by one or more decimal digits.
+/// Why decimal text gave no integer.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ParseIntegerError {
-    /// Byte offset of the first unexpected character, or the length of the
-    /// text when a digit is missing at the end.
-    pub position: usize,
+pub enum ParseIntegerError {
+    /// The text is not an optional sign followed by one or more decimal
+    /// digits. `position` is the byte offset of the first unexpected
+    /// character, or the length of the text when a digit is missing at the
+    /// end.
+    Malformed { position: usize },
+    /// The run stopped the conversion; see [`Interrupt`].
+    Interrupted(Interrupt),
+}
+
+impl From<Interrupt> for ParseIntegerError {
+    fn from(interrupt: Interrupt) -> ParseIntegerError {
+        ParseIntegerError::Interrupted(interrupt)
+    }
 }
 
 impl Integer {
     /// Parses an optional `+` or `-` sign followed by one or more decimal
     /// digits (ASCII `0`-`9`). Leading zeros are allowed; nothing else is
-    /// (no spaces, underscores, or other bases).
-    pub fn parse_decimal(text: &str) -> Result<Integer, ParseIntegerError> {
+    /// (no spaces, underscores, or other bases). Long texts check `run`
+    /// while converting.
+    pub fn parse_decimal(text: &str, run: &Run) -> Result<Integer, ParseIntegerError> {
         let bytes = text.as_bytes();
         let mut start = 0;
         let mut negative = false;
@@ -41,14 +57,14 @@ impl Integer {
             start = 1;
         }
         if start == bytes.len() {
-            return Err(ParseIntegerError { position: start });
+            return Err(ParseIntegerError::Malformed { position: start });
         }
         let mut index = start;
         while index < bytes.len() && bytes[index] >= b'0' && bytes[index] <= b'9' {
             index += 1;
         }
         if index < bytes.len() {
-            return Err(ParseIntegerError { position: index });
+            return Err(ParseIntegerError::Malformed { position: index });
         }
 
         let digit_count = bytes.len() - start;
@@ -60,7 +76,7 @@ impl Integer {
                 value = value * 10 + (bytes[index] - b'0') as i64;
                 index += 1;
             }
-            return Ok(Integer::Small(if negative { -value } else { value }));
+            return Ok(Integer::small(if negative { -value } else { value }));
         }
 
         // Chunk values, most significant first. The first chunk takes the
@@ -82,22 +98,22 @@ impl Integer {
             chunk_start = chunk_end;
             chunk_end += CHUNK_DIGITS;
         }
-        let powers = chunk_powers_below(chunks.len());
-        let limbs = chunks_to_magnitude(&chunks, 0, chunks.len(), &powers);
+        let powers = chunk_powers_below(chunks.len(), run)?;
+        let limbs = chunks_to_magnitude(&chunks, 0, chunks.len(), &powers, run)?;
         Ok(Integer::from_sign_magnitude(negative, limbs))
     }
 
     /// The decimal digits, with a leading `-` for negative values.
     pub fn to_decimal(&self) -> String {
         let mut digits: Vec<u8> = Vec::new();
-        match self {
-            Integer::Small(value) => {
+        match &self.representation {
+            Representation::Small(value) => {
                 if *value < 0 {
                     digits.push(b'-');
                 }
                 push_digits(&mut digits, magnitude::magnitude_of_i64(*value), 0);
             }
-            Integer::Big { negative, limbs } => {
+            Representation::Big { negative, limbs } => {
                 if *negative {
                     digits.push(b'-');
                 }
@@ -127,26 +143,26 @@ impl Integer {
     }
 }
 
-/// `value^2`, uncancellable (decimal conversion takes no run).
+/// `value^2`, uncancellable (printing takes no run).
 fn square_of(value: &[u64]) -> Vec<u64> {
     // Without a run there is nothing to interrupt.
     magnitude::multiply(value, value, None).unwrap_or_default()
 }
 
 /// `powers[k] = 10^(19 2^k)` for every `k` with `2^k < chunk_count`.
-fn chunk_powers_below(chunk_count: usize) -> Vec<Vec<u64>> {
+fn chunk_powers_below(chunk_count: usize, run: &Run) -> Result<Vec<Vec<u64>>, Interrupt> {
     let mut powers: Vec<Vec<u64>> = Vec::new();
     if chunk_count <= PARSE_SPLIT_CHUNKS {
-        return powers;
+        return Ok(powers);
     }
     let mut power = vec![CHUNK_BASE];
     let mut span = 1;
     loop {
         if 2 * span >= chunk_count {
             powers.push(power);
-            return powers;
+            return Ok(powers);
         }
-        let square = square_of(&power);
+        let square = magnitude::multiply(&power, &power, Some(run))?;
         powers.push(power);
         power = square;
         span *= 2;
@@ -155,16 +171,25 @@ fn chunk_powers_below(chunk_count: usize) -> Vec<Vec<u64>> {
 
 /// The magnitude whose base-10^19 digits are `chunks[start..end]`, most
 /// significant first.
-fn chunks_to_magnitude(chunks: &[u64], start: usize, end: usize, powers: &[Vec<u64>]) -> Vec<u64> {
+fn chunks_to_magnitude(
+    chunks: &[u64],
+    start: usize,
+    end: usize,
+    powers: &[Vec<u64>],
+    run: &Run,
+) -> Result<Vec<u64>, Interrupt> {
     let count = end - start;
     if count <= PARSE_SPLIT_CHUNKS {
         let mut limbs: Vec<u64> = Vec::with_capacity(count);
         let mut index = start;
         while index < end {
+            if (index - start).is_multiple_of(CHUNKS_PER_CHECK) {
+                run.check()?;
+            }
             magnitude::multiply_add_limb(&mut limbs, CHUNK_BASE, chunks[index]);
             index += 1;
         }
-        return limbs;
+        return Ok(limbs);
     }
     // The low part takes the largest power-of-two number of chunks below
     // `count`: value = high * 10^(19 2^level) + low.
@@ -173,11 +198,10 @@ fn chunks_to_magnitude(chunks: &[u64], start: usize, end: usize, powers: &[Vec<u
         level += 1;
     }
     let low_count = 1usize << level;
-    let high = chunks_to_magnitude(chunks, start, end - low_count, powers);
-    let low = chunks_to_magnitude(chunks, end - low_count, end, powers);
-    // Without a run there is nothing to interrupt.
-    let scaled = magnitude::multiply(&high, &powers[level], None).unwrap_or_default();
-    magnitude::add(&scaled, &low)
+    let high = chunks_to_magnitude(chunks, start, end - low_count, powers, run)?;
+    let low = chunks_to_magnitude(chunks, end - low_count, end, powers, run)?;
+    let scaled = magnitude::multiply(&high, &powers[level], Some(run))?;
+    Ok(magnitude::add(&scaled, &low))
 }
 
 /// Appends the base-10^19 digits of `value < 10^(19 2^level)`, most

@@ -98,10 +98,7 @@ fn integers_know_their_sign_and_number_sets() {
         }
         let (bits, _) = facts(int(ctx, 0))?;
         assert!(bits.contains(FactBits::ZERO) && !bits.contains(FactBits::NONZERO));
-        let huge = ctx.integer(Integer::Big {
-            negative: true,
-            limbs: vec![0, 1],
-        })?;
+        let huge = ctx.integer(Integer::from_sign_and_limbs(true, vec![0, 1]))?;
         let (bits, _) = facts(huge)?;
         assert!(bits.contains(FactBits::NEGATIVE) && bits.contains(FactBits::NONPOSITIVE));
         Ok(())

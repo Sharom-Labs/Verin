@@ -1,0 +1,55 @@
+//! Binary shifts, single bits, and square roots, for the dyadic layer.
+
+use cedar_execution::{Interrupt, Run};
+
+use super::Integer;
+use crate::magnitude;
+
+impl Integer {
+    /// `self * 2^bits`.
+    pub(crate) fn shift_left(&self, bits: u64) -> Integer {
+        if bits == 0 || self.is_zero() {
+            return self.clone();
+        }
+        Integer::from_sign_magnitude(
+            self.is_negative(),
+            magnitude::shift_left(&self.magnitude(), bits),
+        )
+    }
+
+    /// `self / 2^bits` rounded toward zero.
+    pub(crate) fn shift_right_toward_zero(&self, bits: u64) -> Integer {
+        if bits == 0 {
+            return self.clone();
+        }
+        Integer::from_sign_magnitude(
+            self.is_negative(),
+            magnitude::shift_right(&self.magnitude(), bits),
+        )
+    }
+
+    /// Number of trailing zero bits; 0 for zero.
+    pub(crate) fn trailing_zero_bits(&self) -> u64 {
+        magnitude::trailing_zeros(&self.magnitude())
+    }
+
+    /// Bit `position` of the magnitude.
+    pub(crate) fn magnitude_bit(&self, position: u64) -> bool {
+        magnitude::bit(&self.magnitude(), position)
+    }
+
+    /// Whether any bit of the magnitude below `position` is set.
+    pub(crate) fn magnitude_has_bits_below(&self, position: u64) -> bool {
+        magnitude::any_bit_below(&self.magnitude(), position)
+    }
+
+    pub(crate) fn is_odd(&self) -> bool {
+        self.magnitude_bit(0)
+    }
+
+    /// `floor(sqrt(|self|))` and whether it is exact.
+    pub(crate) fn floor_square_root(&self, run: &Run) -> Result<(Integer, bool), Interrupt> {
+        let (root, exact) = magnitude::floor_square_root(&self.magnitude(), run)?;
+        Ok((Integer::from_sign_magnitude(false, root), exact))
+    }
+}

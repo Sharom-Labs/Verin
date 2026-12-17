@@ -4,13 +4,15 @@ use std::cmp::Ordering;
 
 use cedar_execution::{Interrupt, Run};
 
-use super::Integer;
+use super::{Integer, Representation};
 use crate::ArithmeticError;
 use crate::magnitude;
 
 impl Integer {
     pub fn add(&self, other: &Integer) -> Integer {
-        if let (Integer::Small(left), Integer::Small(right)) = (self, other) {
+        if let (Representation::Small(left), Representation::Small(right)) =
+            (&self.representation, &other.representation)
+        {
             return Integer::from_i128(*left as i128 + *right as i128);
         }
         add_signed(
@@ -22,7 +24,9 @@ impl Integer {
     }
 
     pub fn subtract(&self, other: &Integer) -> Integer {
-        if let (Integer::Small(left), Integer::Small(right)) = (self, other) {
+        if let (Representation::Small(left), Representation::Small(right)) =
+            (&self.representation, &other.representation)
+        {
             return Integer::from_i128(*left as i128 - *right as i128);
         }
         // `-other` is negative exactly when `other` is positive.
@@ -51,7 +55,9 @@ impl Integer {
         if divisor.is_zero() {
             return Err(ArithmeticError::DivisionByZero);
         }
-        if let (Integer::Small(dividend), Integer::Small(divisor)) = (self, divisor) {
+        if let (Representation::Small(dividend), Representation::Small(divisor)) =
+            (&self.representation, &divisor.representation)
+        {
             // In i128 neither `i64::MIN / -1` nor the adjustment overflows.
             let dividend = *dividend as i128;
             let divisor = *divisor as i128;
@@ -96,7 +102,9 @@ impl Integer {
         other: &Integer,
         run: Option<&Run>,
     ) -> Result<Integer, Interrupt> {
-        if let (Integer::Small(left), Integer::Small(right)) = (self, other) {
+        if let (Representation::Small(left), Representation::Small(right)) =
+            (&self.representation, &other.representation)
+        {
             return Ok(Integer::from_i128(*left as i128 * *right as i128));
         }
         let product = magnitude::multiply(&self.magnitude(), &other.magnitude(), run)?;
@@ -106,7 +114,9 @@ impl Integer {
 
     /// `self / divisor` for a nonzero divisor that divides `self` exactly.
     pub(crate) fn divide_exact(&self, divisor: &Integer, run: &Run) -> Result<Integer, Interrupt> {
-        if let (Integer::Small(dividend), Integer::Small(divisor)) = (self, divisor) {
+        if let (Representation::Small(dividend), Representation::Small(divisor)) =
+            (&self.representation, &divisor.representation)
+        {
             return Ok(Integer::from_i128(*dividend as i128 / *divisor as i128));
         }
         let (quotient, _) = magnitude::divide(&self.magnitude(), &divisor.magnitude(), Some(run))?;

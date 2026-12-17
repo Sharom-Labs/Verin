@@ -1,14 +1,19 @@
 //! Shared test helpers: runs, a seeded generator, and an independent check
 //! of the unique-representation invariant.
 
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::time::Duration;
 
-use cedar_arithmetic::{Integer, Rational};
+use cedar_arithmetic::{Dyadic, Integer, Rational};
 use cedar_execution::{CancelToken, Clock, EngineMemory, FakeClock, Limits, Run};
 
 /// Property-test cases per test in the regular tier (each test must stay
 /// well under 1 ms in a debug build).
 pub const CASES: usize = 24;
+
+/// Cases for property tests whose every case is checked against several
+/// exact-rational references.
+pub const FEW_CASES: usize = 6;
 
 /// Cases for the ignored, slower sweeps (`cargo test -- --ignored`).
 pub const MANY_CASES: usize = 20_000;
@@ -54,49 +59,50 @@ pub fn integer(value: i128) -> Integer {
 }
 
 pub fn parse(text: &str) -> Integer {
-    Integer::parse_decimal(text).unwrap()
+    Integer::parse_decimal(text, &run()).unwrap()
 }
 
 pub fn rational(numerator: i128, denominator: i128) -> Rational {
     Rational::new(integer(numerator), integer(denominator), &run()).unwrap()
 }
 
-/// Builds an integer from a sign and little-endian limbs, choosing the
-/// representation independently of the library.
+/// Builds an integer from a sign and little-endian limbs (leading zero
+/// limbs allowed).
 pub fn from_limbs(negative: bool, limbs: &[u64]) -> Integer {
-    let mut limbs = limbs.to_vec();
-    while limbs.last() == Some(&0) {
-        limbs.pop();
-    }
-    if limbs.is_empty() {
-        return Integer::ZERO;
-    }
-    if limbs.len() == 1 {
-        let limb = limbs[0];
-        if !negative && limb <= i64::MAX as u64 {
-            return Integer::Small(limb as i64);
-        }
-        if negative && limb <= 1 << 63 {
-            return Integer::Small((limb as i64).wrapping_neg());
-        }
-    }
-    Integer::Big { negative, limbs }
+    Integer::from_sign_and_limbs(negative, limbs.to_vec())
 }
 
-/// Panics unless `value` is in the unique representation.
+/// Panics unless the public views of `value` agree with each other: a
+/// normalized magnitude, `to_i64` exactly when the value fits, a sign that
+/// matches `signum`, and a rebuilt value that is equal and hashes equally.
 pub fn assert_canonical(value: &Integer) {
-    if let Integer::Big { negative, limbs } = value {
-        assert!(!limbs.is_empty(), "Big zero");
-        assert_ne!(limbs[limbs.len() - 1], 0, "leading zero limb");
-        if limbs.len() == 1 {
-            let fits = if *negative {
+    let limbs = value.magnitude_limbs();
+    if let Some(top) = limbs.last() {
+        assert_ne!(*top, 0, "leading zero limb");
+    }
+    let negative = value.is_negative();
+    assert_eq!(negative, value.signum() < 0);
+    let fits = match limbs.len() {
+        0 => true,
+        1 => {
+            if negative {
                 limbs[0] <= 1 << 63
             } else {
                 limbs[0] <= i64::MAX as u64
-            };
-            assert!(!fits, "Big value that fits in i64: {negative} {limbs:?}");
+            }
         }
-    }
+        _ => false,
+    };
+    assert_eq!(value.to_i64().is_some(), fits, "to_i64 for {value:?}");
+    let rebuilt = Integer::from_sign_and_limbs(negative, limbs.to_vec());
+    assert_eq!(&rebuilt, value);
+    assert_eq!(hash_of(&rebuilt), hash_of(value));
+}
+
+fn hash_of(value: &Integer) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    value.hash(&mut hasher);
+    hasher.finish()
 }
 
 pub fn assert_rational_canonical(value: &Rational, run: &Run) {
@@ -192,5 +198,33 @@ impl Generator {
         let numerator = self.integer(max_limbs);
         let denominator = self.nonzero_integer(max_limbs);
         Rational::new(numerator, denominator, run).unwrap()
+    }
+}
+
+impl Generator {
+    /// A dyadic rational with a mantissa of up to `max_limbs` limbs and an
+    /// exponent in `-exponent_range..=exponent_range`.
+    pub fn dyadic(&mut self, max_limbs: usize, exponent_range: i64) -> Dyadic {
+        let mantissa = self.integer(max_limbs);
+        let exponent = self.below(2 * exponent_range as u64 + 1) as i64 - exponent_range;
+        Dyadic::from_parts(mantissa, exponent).unwrap()
+    }
+
+    pub fn nonzero_dyadic(&mut self, max_limbs: usize, exponent_range: i64) -> Dyadic {
+        loop {
+            let value = self.dyadic(max_limbs, exponent_range);
+            if !value.is_zero() {
+                return value;
+            }
+        }
+    }
+
+    /// A precision in bits, biased toward small ones and limb edges.
+    pub fn precision(&mut self) -> u64 {
+        match self.below(4) {
+            0 => 1 + self.below(8),
+            1 => 63 + self.below(3),
+            _ => 1 + self.below(200),
+        }
     }
 }

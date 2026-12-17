@@ -4,13 +4,15 @@
 
 use cedar_execution::{Interrupt, Run};
 
-use super::Integer;
+use super::{Integer, Representation};
 use crate::magnitude;
 
 impl Integer {
     /// Non-negative greatest common divisor; gcd(0, 0) is 0.
     pub fn gcd(&self, other: &Integer, run: &Run) -> Result<Integer, Interrupt> {
-        if let (Integer::Small(left), Integer::Small(right)) = (self, other) {
+        if let (Representation::Small(left), Representation::Small(right)) =
+            (&self.representation, &other.representation)
+        {
             let value = binary_gcd(
                 magnitude::magnitude_of_i64(*left) as u128,
                 magnitude::magnitude_of_i64(*right) as u128,

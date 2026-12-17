@@ -51,3 +51,15 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   `cedar-test-support`, `cedar-test-runner`; `cedar_test_support::start()` returning
   `RunningTest`; `CEDAR_TEST_MEASUREMENTS`; the tier word `"slow"`; recipes
   `test`, `test-slow`, `test-changed`.
+- **Names from the arithmetic guaranteed layer (proposed, unapproved, 2026-12-17):**
+  `Dyadic` (exact `mantissa * 2^exponent`, odd mantissa, `i64` exponent; Lean core has
+  a `Dyadic` too) with `add_rounded`, `subtract_rounded`, `multiply_rounded`,
+  `divide_rounded`, `square_root_rounded`, `round`, `from_rational`, `from_parts`,
+  `power_of_two`, `multiply_by_power_of_two`; `Rounding` with `Nearest`, `TowardZero`,
+  `TowardPositiveInfinity`, `TowardNegativeInfinity` (the `rounding=` strings); `Ball`
+  (midpoint-radius, 30-bit outward-rounded radius) with `enclosure`, `compare` (three-valued:
+  `Option<Ordering>`), `contains`, `contains_zero`, `square_root`, `power`; `Float`
+  (a dyadic with its own precision, MPFR semantics, results paired with MPFR's ternary
+  `Ordering`); `ArithmeticError` variants `SquareRootOfNegative`, `ZeroPrecision`,
+  `ExponentOutOfRange`, `NegativeRadius`, `NotDetermined`; `Integer::from_sign_and_limbs`,
+  `magnitude_limbs`, `is_negative`; `ParseIntegerError::Malformed`/`Interrupted`.

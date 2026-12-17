@@ -128,9 +128,10 @@ impl Node {
     }
 }
 
+/// Values beyond the `i64` range keep their limbs on the heap.
 fn integer_heap_bytes(value: &Integer) -> u64 {
-    match value {
-        Integer::Small(_) => 0,
-        Integer::Big { limbs, .. } => limbs.len() as u64 * 8,
+    match value.to_i64() {
+        Some(_) => 0,
+        None => value.magnitude_limbs().len() as u64 * 8,
     }
 }
