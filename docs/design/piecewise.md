@@ -165,5 +165,13 @@ registered, every value is complete.
 
 Construction of non-piecewise values runs the same code as before plus one branch on a
 property already loaded (`keeps_argument_guards`, in the kernel's argument gathering);
-printing tests for piecewise only in the fallback arm of the call printer. A/B against the
-branch point: see the hand-in measurements (`just bench --compare`).
+printing tests for piecewise only in the fallback arm of the call printer.
+
+Paired A/B against the branch point (`just bench --compare 250d7ac`, retired instructions,
+2026-12-17): geometric mean 0.989, nothing slower beyond noise. Two code-placement effects
+were found and fixed on the way. A helper added to `printing/src/structure.rs` changed what
+the compiler inlined (+14% printing polynomials and matrices), so it lives in its own module.
+The piecewise facts rule became a second caller of `Ctx::facts` in core-functions, so it
+stopped being inlined into the sum and product facts loop (+2.3% on a 5000-term sum).
+`Ctx::facts` is now always inlined: that workload takes 13% fewer instructions than before,
+and the small arithmetic workloads 3–9% fewer.
