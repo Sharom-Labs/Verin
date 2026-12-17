@@ -7,6 +7,7 @@ import pytest
 from cedar import (
     Expression,
     InfiniteValue,
+    InvalidArgument,
     Integer,
     NotPolynomial,
     Number,
@@ -75,3 +76,8 @@ def test_polynomial_algebra_stays_off_infinities():
     assert e.expand() == e
     with pytest.raises(NotPolynomial):
         (x * infinity - infinity).factor()
+
+
+def test_no_derivative_through_an_infinity():
+    with pytest.raises(InvalidArgument):
+        (x * infinity).derivative(x)
