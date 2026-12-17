@@ -19,7 +19,9 @@
 //!
 //! Guards need two spaces before their parenthesis, as printed: `1  (x ≠ 0)`.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, NodeView};
+use std::collections::HashMap;
+
+use cedar_kernel::{BuiltinFunction, Ctx, Decorations, Error, Expr, Integer, NodeView};
 
 use crate::lexer::tokenize;
 use crate::resolve;
@@ -35,6 +37,7 @@ pub(crate) fn parse(ctx: &Ctx<'_>, text: &str, hold: bool) -> Result<Expr, Error
         tokens,
         position: 0,
         hold,
+        names: HashMap::new(),
     };
     parser.top()
 }
@@ -46,6 +49,8 @@ struct Parser<'c, 'w, 's> {
     position: usize,
     /// Hold every number and name, so nothing combines.
     hold: bool,
+    /// Undecorated names resolved so far.
+    names: HashMap<String, Expr>,
 }
 
 fn relation(kind: &Kind) -> Option<BuiltinFunction> {
@@ -77,12 +82,46 @@ impl<'w> Parser<'_, 'w, '_> {
         &self.tokens[self.position.min(self.tokens.len() - 1)]
     }
 
-    fn advance(&mut self) -> Token {
-        let token = self.peek().clone();
-        if token.kind != Kind::End {
+    fn advance(&mut self) {
+        if self.peek().kind != Kind::End {
             self.position += 1;
         }
-        token
+    }
+
+    /// Consumes the next token and returns it, moving its text out (the
+    /// kind stays, for later error messages about the neighbors).
+    fn take(&mut self) -> Token {
+        let index = self.position.min(self.tokens.len() - 1);
+        self.advance();
+        let token = &mut self.tokens[index];
+        let kind = match &mut token.kind {
+            Kind::Integer(digits) => Kind::Integer(std::mem::take(digits)),
+            Kind::Name { name, decorations } => Kind::Name {
+                name: std::mem::take(name),
+                decorations: std::mem::take(decorations),
+            },
+            Kind::Superscript(text) => Kind::Superscript(std::mem::take(text)),
+            other => other.clone(),
+        };
+        Token {
+            kind,
+            start: token.start,
+            end: token.end,
+            spaces: token.spaces,
+        }
+    }
+
+    /// A bare name; undecorated names are cached for the rest of the text.
+    fn name(&mut self, name: &str, decorations: &Decorations) -> Result<Expr, Error> {
+        if !decorations.is_empty() {
+            return resolve::name(self.ctx, name, decorations);
+        }
+        if let Some(&e) = self.names.get(name) {
+            return Ok(e);
+        }
+        let e = resolve::name(self.ctx, name, decorations)?;
+        self.names.insert(name.to_string(), e);
+        Ok(e)
     }
 
     fn text(&self, token: &Token) -> String {
@@ -353,10 +392,12 @@ impl<'w> Parser<'_, 'w, '_> {
 
     fn postfix(&mut self) -> Result<Expr, Error> {
         let mut value = self.primary()?;
-        while let Kind::Superscript(text) = &self.peek().kind {
-            let text = text.clone();
-            let token = self.advance();
-            let exponent = self.superscript(&text, &token)?;
+        while let Kind::Superscript(_) = self.peek().kind {
+            let token = self.take();
+            let Kind::Superscript(text) = &token.kind else {
+                unreachable!("peeked a superscript")
+            };
+            let exponent = self.superscript(text, &token)?;
             value = self.construct(BuiltinFunction::Power, &[value, exponent])?;
         }
         Ok(value)
@@ -384,6 +425,7 @@ impl<'w> Parser<'_, 'w, '_> {
             tokens,
             position: 0,
             hold: self.hold,
+            names: HashMap::new(),
         };
         let value = parser.sum()?;
         parser.expect(Kind::End)?;
@@ -391,7 +433,7 @@ impl<'w> Parser<'_, 'w, '_> {
     }
 
     fn primary(&mut self) -> Result<Expr, Error> {
-        let token = self.advance();
+        let token = self.take();
         match token.kind {
             Kind::Integer(ref digits) => {
                 let value = match digits.parse::<i64>() {
@@ -421,7 +463,8 @@ impl<'w> Parser<'_, 'w, '_> {
                         (token.start, end),
                     );
                 }
-                self.leaf(resolve::name(self.ctx, name, decorations)?)
+                let value = self.name(name, decorations)?;
+                self.leaf(value)
             }
             Kind::Reserved { character, name } => {
                 let value = resolve::reserved(
