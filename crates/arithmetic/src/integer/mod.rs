@@ -1,6 +1,7 @@
 //! Arbitrary-precision integers.
 
 mod arithmetic;
+mod bits;
 mod decimal;
 mod gcd;
 mod power;

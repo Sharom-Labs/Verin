@@ -4,7 +4,7 @@
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::time::Duration;
 
-use cedar_arithmetic::{Integer, Rational};
+use cedar_arithmetic::{Dyadic, Integer, Rational};
 use cedar_execution::{CancelToken, Clock, EngineMemory, FakeClock, Limits, Run};
 
 /// Property-test cases per test in the regular tier (each test must stay
@@ -194,5 +194,33 @@ impl Generator {
         let numerator = self.integer(max_limbs);
         let denominator = self.nonzero_integer(max_limbs);
         Rational::new(numerator, denominator, run).unwrap()
+    }
+}
+
+impl Generator {
+    /// A dyadic rational with a mantissa of up to `max_limbs` limbs and an
+    /// exponent in `-exponent_range..=exponent_range`.
+    pub fn dyadic(&mut self, max_limbs: usize, exponent_range: i64) -> Dyadic {
+        let mantissa = self.integer(max_limbs);
+        let exponent = self.below(2 * exponent_range as u64 + 1) as i64 - exponent_range;
+        Dyadic::from_parts(mantissa, exponent).unwrap()
+    }
+
+    pub fn nonzero_dyadic(&mut self, max_limbs: usize, exponent_range: i64) -> Dyadic {
+        loop {
+            let value = self.dyadic(max_limbs, exponent_range);
+            if !value.is_zero() {
+                return value;
+            }
+        }
+    }
+
+    /// A precision in bits, biased toward small ones and limb edges.
+    pub fn precision(&mut self) -> u64 {
+        match self.below(4) {
+            0 => 1 + self.below(8),
+            1 => 63 + self.below(3),
+            _ => 1 + self.below(200),
+        }
     }
 }

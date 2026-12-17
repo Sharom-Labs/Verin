@@ -47,6 +47,15 @@ impl Rational {
         Ok(reduce(numerator, denominator, run)?)
     }
 
+    /// Builds a rational from parts already in lowest terms with a positive
+    /// denominator.
+    pub(crate) fn from_reduced_parts(numerator: Integer, denominator: Integer) -> Rational {
+        Rational {
+            numerator,
+            denominator,
+        }
+    }
+
     pub fn numerator(&self) -> &Integer {
         &self.numerator
     }

@@ -8,12 +8,16 @@
 //! double-width intermediate, and no wrapping or overflowing operations.
 
 mod addition;
+mod bits;
 mod division;
 mod multiplication;
+mod square_root;
 
 pub(crate) use addition::{add, add_limb, subtract};
+pub(crate) use bits::{any_bit_below, bit, trailing_zeros};
 pub(crate) use division::{divide, divide_by_limb};
 pub(crate) use multiplication::{multiply, multiply_add_limb};
+pub(crate) use square_root::floor_square_root;
 
 use std::cmp::Ordering;
 
@@ -54,6 +58,14 @@ pub(crate) fn is_less(ordering: Ordering) -> bool {
     match ordering {
         Ordering::Less => true,
         Ordering::Equal | Ordering::Greater => false,
+    }
+}
+
+/// Whether an ordering is `Equal` (a plain match, which Aeneas translates).
+pub(crate) fn is_equal(ordering: Ordering) -> bool {
+    match ordering {
+        Ordering::Equal => true,
+        Ordering::Less | Ordering::Greater => false,
     }
 }
 
