@@ -190,6 +190,17 @@ fn check_type(kind: Type, is_result: bool, report: &mut impl FnMut(String)) {
             }
             inner => check_type(*inner, is_result, report),
         },
+        Type::Mapping(_, _) if is_result => report("a mapping is only a parameter type".to_owned()),
+        Type::Mapping(from, to) => {
+            for inner in [from, to] {
+                match inner {
+                    Type::Nothing | Type::Optional(_) | Type::Mapping(_, _) => {
+                        report(format!("a mapping of {inner:?} is not allowed"))
+                    }
+                    inner => check_type(*inner, is_result, report),
+                }
+            }
+        }
         Type::Choice(choices) => {
             if choices.is_empty() {
                 report("a choice needs at least one name".to_owned());

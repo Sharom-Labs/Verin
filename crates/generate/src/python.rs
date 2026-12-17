@@ -217,6 +217,10 @@ fn names(kind: Type, typing: &mut BTreeSet<&'static str>, classes: &mut BTreeSet
             typing.insert("Literal");
         }
         Type::List(inner) | Type::Optional(inner) => names(*inner, typing, classes),
+        Type::Mapping(from, to) => {
+            names(*from, typing, classes);
+            names(*to, typing, classes);
+        }
         Type::Bool | Type::Integer | Type::Text | Type::Nothing => {}
     }
 }
@@ -305,6 +309,7 @@ fn hint(kind: Type) -> String {
         Type::Nothing => "None".to_owned(),
         Type::List(inner) => format!("list[{}]", hint(*inner)),
         Type::Optional(inner) => format!("{} | None", hint(*inner)),
+        Type::Mapping(from, to) => format!("dict[{}, {}]", hint(*from), hint(*to)),
         Type::Choice(choices) => {
             let quoted: Vec<String> = choices.iter().map(|choice| format!("{choice:?}")).collect();
             format!("Literal[{}]", quoted.join(", "))

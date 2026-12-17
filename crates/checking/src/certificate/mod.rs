@@ -49,8 +49,14 @@ pub const SUBRESULTANT_SEQUENCE: &str = "subresultant_sequence";
 /// (version 1).
 pub const DEGREE: &str = "degree";
 
+/// Lifted definitions (`lift_repeated`): payload `[input, reduced, s1, v1,
+/// s2, v2, ...]`; substituting the definitions into `reduced`, last first,
+/// gives `input` exactly (version 1).
+pub const LIFTED_DEFINITIONS: &str = "lifted_definitions";
+
 /// The algebra's certificate kinds other than `rewrite_chain`.
 const ALGEBRA_KINDS: &[&str] = &[
+    LIFTED_DEFINITIONS,
     EXPANSION,
     FACTORIZATION,
     GCD_COFACTORS,

@@ -37,6 +37,7 @@ pub(crate) use resultant::{
     check_discriminant, check_discriminant_payload, check_resultant, check_resultant_payload,
 };
 pub(crate) use subresultants::{check_subresultant_payload, check_subresultants};
+pub(crate) use variable::refuted_exactly;
 
 /// The claim of a call with several inputs, as the algebra's certificates
 /// state it: `tuple(inputs..., output)`, lists as tuples.

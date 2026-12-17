@@ -8,7 +8,9 @@
 ///   condition, so Python hints can say `Condition`;
 /// - [`Type::Choice`] is text (`Value::Text`) restricted to exact names, so
 ///   Rust gets an enum and Python a `Literal`;
-/// - [`Type::Optional`] is the inner type or `Value::Nothing`.
+/// - [`Type::Optional`] is the inner type or `Value::Nothing`;
+/// - [`Type::Mapping`] is a list of `[from, to]` pairs (`Value::List`s of
+///   two values), so Rust gets a slice of pairs and Python a `dict`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Type {
     /// Any expression: `Value::Expr`.
@@ -34,6 +36,9 @@ pub enum Type {
     Choice(&'static [&'static str]),
     /// The inner type, or absent (`Value::Nothing`).
     Optional(&'static Type),
+    /// Pairs "from: to", in the caller's order: a `Value::List` whose items
+    /// are two-item `Value::List`s. Only as a parameter.
+    Mapping(&'static Type, &'static Type),
 }
 
 /// The default of an option parameter.

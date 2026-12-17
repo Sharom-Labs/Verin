@@ -35,6 +35,7 @@ pub(super) fn result_helpers(kind: Type, names: &mut BTreeSet<&'static str>) {
             result_helpers(*inner, names);
         }
         Type::Optional(inner) => result_helpers(*inner, names),
+        Type::Mapping(..) => unreachable!("mapping results are rejected by validation"),
     }
 }
 
@@ -47,9 +48,14 @@ pub(super) fn arguments(operation: &Operation) -> String {
         .map(|parameter| {
             let place = match (parameter.default, parameter.kind) {
                 (Some(_), _) => Place::Owned,
-                (None, Type::Text | Type::List(_) | Type::Integer | Type::Certificate) => {
-                    Place::Reference
-                }
+                (
+                    None,
+                    Type::Text
+                    | Type::List(_)
+                    | Type::Mapping(..)
+                    | Type::Integer
+                    | Type::Certificate,
+                ) => Place::Reference,
                 (None, _) => Place::Owned,
             };
             to_value(parameter.kind, parameter.name, place)
@@ -111,6 +117,12 @@ pub(super) fn to_value(kind: Type, expression: &str, place: Place) -> String {
             "match {expression} {{ Some(value) => {}, None => Value::Nothing }}",
             to_value(*inner, "value", place)
         ),
+        Type::Mapping(from, to) => format!(
+            "Value::List({expression}.{}().map(|(key, value)| Value::List(vec![{}, {}])).collect())",
+            if reference { "iter" } else { "into_iter" },
+            to_value(*from, "key", place),
+            to_value(*to, "value", place)
+        ),
         Type::Nothing => unreachable!("`Nothing` is only a result type"),
     }
 }
@@ -136,5 +148,6 @@ pub(super) fn from_value(operation: &Operation, kind: Type, expression: &str) ->
             "match {expression} {{ Value::Nothing => Ok(None), value => {}.map(Some) }}",
             from_value(operation, *inner, "value")
         ),
+        Type::Mapping(..) => unreachable!("mapping results are rejected by validation"),
     }
 }

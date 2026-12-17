@@ -78,6 +78,9 @@ fn takes_integer_values(kind: ParameterType) -> bool {
     match kind {
         ParameterType::Integer => true,
         ParameterType::List(inner) | ParameterType::Optional(inner) => takes_integer_values(*inner),
+        ParameterType::Mapping(from, to) => {
+            takes_integer_values(*from) || takes_integer_values(*to)
+        }
         _ => false,
     }
 }

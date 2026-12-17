@@ -173,4 +173,126 @@ pub const OPERATIONS: &[Operation] = &[
         },
         documentation: "Returns this expression with every match of the rules rewritten, recording one step per rewrite.",
     },
+    Operation {
+        name: "free_symbols",
+        area: Area::Rewriting,
+        style: CallStyle::Method,
+        parameters: &[Parameter::required(
+            "expression",
+            Type::Expression,
+            "The expression to read.",
+        )],
+        result: Type::List(&Type::Expression),
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::None {
+            reason: "A structural reading of the expression: which symbols occur in it outside the binders that bind them.",
+        },
+        certificate: Certification::None {
+            reason: "There is no mathematical claim to certify; property tests check it against substitution.",
+        },
+        documentation: "Returns the symbols this expression depends on, in canonical order, leaving out those bound by `for_all` and `exists`.",
+    },
+    Operation {
+        name: "operation_count",
+        area: Area::Rewriting,
+        style: CallStyle::Method,
+        parameters: &[
+            Parameter::required("expression", Type::Expression, "The expression to measure."),
+            Parameter::keyword(
+                "unique",
+                Type::Bool,
+                DefaultValue::Bool(false),
+                "Count each distinct subexpression once instead of every occurrence.",
+            ),
+        ],
+        result: Type::Integer,
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::None {
+            reason: "A structural measure of the expression's size, by a documented convention.",
+        },
+        certificate: Certification::None {
+            reason: "There is no mathematical claim to certify; property tests check its additivity.",
+        },
+        documentation: "Returns the number of arithmetic operations and function calls in this expression: `n - 1` for a sum of `n` terms or a product of `n` factors, one for each power or other call.",
+    },
+    Operation {
+        name: "substitute",
+        area: Area::Rewriting,
+        style: CallStyle::Method,
+        parameters: &[
+            Parameter::required(
+                "expression",
+                Type::Expression,
+                "The expression to substitute into.",
+            ),
+            Parameter::required(
+                "replacements",
+                Type::Mapping(&Type::Expression, &Type::Expression),
+                "Symbols, or calls of undefined functions such as `f(t)`, and the values that replace them, all at once.",
+            ),
+        ],
+        result: Type::Expression,
+        lazy: LazyForm::Yes,
+        cacheable: false,
+        claim: Claim::Kind {
+            kind: "substitution",
+            statement: "The result is `expression` with every key of `replacements` replaced by its value at the same time, rebuilt through construction.",
+        },
+        certificate: Certification::None {
+            reason: "Substitution is a structural rebuild whose only mathematics is construction, which records and certifies its own rules.",
+        },
+        documentation: "Returns this expression with symbols (or calls of undefined functions) replaced by values, all at once, so `{x: y, y: x}` swaps.",
+    },
+    Operation {
+        name: "substitute_exact",
+        area: Area::Rewriting,
+        style: CallStyle::Method,
+        parameters: &[
+            Parameter::required(
+                "expression",
+                Type::Expression,
+                "The expression to substitute into.",
+            ),
+            Parameter::required(
+                "replacements",
+                Type::Mapping(&Type::Expression, &Type::Expression),
+                "Subexpressions, matched literally as nodes, and the values that replace them, all at once.",
+            ),
+        ],
+        result: Type::Expression,
+        lazy: LazyForm::Yes,
+        cacheable: false,
+        claim: Claim::Kind {
+            kind: "substitution",
+            statement: "The result is `expression` with every occurrence of each key of `replacements` replaced by its value at the same time, rebuilt through construction.",
+        },
+        certificate: Certification::None {
+            reason: "Substitution is a structural rebuild whose only mathematics is construction, which records and certifies its own rules.",
+        },
+        documentation: "Returns this expression with exact subexpressions replaced by values, all at once, with no algebraic matching.",
+    },
+    Operation {
+        name: "lift_repeated",
+        area: Area::Rewriting,
+        style: CallStyle::Method,
+        parameters: &[Parameter::required(
+            "expression",
+            Type::Expression,
+            "The expression to lift from; pass several in a tuple or matrix.",
+        )],
+        result: Type::List(&Type::Expression),
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::Kind {
+            kind: "lifted_definitions",
+            statement: "The result is `[reduced, s1, v1, s2, v2, ...]` with fresh symbols `s1, s2, ...`, each `v` using only earlier symbols, and substituting the definitions into `reduced`, last first, gives `expression` exactly.",
+        },
+        certificate: Certification::Kind {
+            kind: "lifted_definitions",
+            checker: "substitute_back",
+        },
+        documentation: "Returns this expression with every repeated subexpression (and part of a sum or product shared by several) named by a fresh symbol, as the reduced expression followed by the definitions in dependency order.",
+    },
 ];

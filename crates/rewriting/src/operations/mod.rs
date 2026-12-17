@@ -8,12 +8,19 @@ use crate::rule::{as_equation, is_rule, rule};
 use crate::rule_set::RuleSet;
 use crate::variable::{PatternVariableOptions, pattern_variable, pattern_variables};
 
+mod structure;
+
 pub(crate) const NAMES: &[&str] = &[
     "as_equation",
+    "free_symbols",
+    "lift_repeated",
+    "operation_count",
     "pattern_variable",
     "pattern_variables",
     "replace_matching",
     "rule",
+    "substitute",
+    "substitute_exact",
 ];
 
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
@@ -21,10 +28,11 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
     builder.operation("pattern_variable", pattern_variable_operation)?;
     builder.operation("pattern_variables", pattern_variables_operation)?;
     builder.operation("replace_matching", replace_matching_operation)?;
-    builder.operation("rule", rule_operation)
+    builder.operation("rule", rule_operation)?;
+    structure::register(builder)
 }
 
-fn invalid(parameter: &str, message: &str) -> Error {
+pub(super) fn invalid(parameter: &str, message: &str) -> Error {
     Error::new(
         ErrorKind::InvalidArgument {
             parameter: parameter.into(),
@@ -33,7 +41,7 @@ fn invalid(parameter: &str, message: &str) -> Error {
     )
 }
 
-fn expression(value: &Value, parameter: &str) -> Result<Expr, Error> {
+pub(super) fn expression(value: &Value, parameter: &str) -> Result<Expr, Error> {
     match value {
         Value::Expr(e) => Ok(*e),
         _ => Err(invalid(parameter, "expected an expression")),

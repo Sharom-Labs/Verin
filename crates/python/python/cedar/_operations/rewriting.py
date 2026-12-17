@@ -33,6 +33,38 @@ class RewritingMethods:
         """
         return _cedar.call("replace_matching", self, rules, becomes, condition, repeat, order, maximum_steps)
 
+    def free_symbols(self) -> list[Expression]:
+        """Returns the symbols this expression depends on, in canonical order, leaving out those bound by `for_all` and `exists`."""
+        return _cedar.call("free_symbols", self)
+
+    def operation_count(self, *, unique: bool = False) -> int:
+        """Returns the number of arithmetic operations and function calls in this expression: `n - 1` for a sum of `n` terms or a product of `n` factors, one for each power or other call.
+
+        Args:
+            unique: Count each distinct subexpression once instead of every occurrence.
+        """
+        return _cedar.call("operation_count", self, unique)
+
+    def substitute(self, replacements: dict[Expression, Expression]) -> Expression:
+        """Returns this expression with symbols (or calls of undefined functions) replaced by values, all at once, so `{x: y, y: x}` swaps.
+
+        Args:
+            replacements: Symbols, or calls of undefined functions such as `f(t)`, and the values that replace them, all at once.
+        """
+        return _cedar.call("substitute", self, replacements)
+
+    def substitute_exact(self, replacements: dict[Expression, Expression]) -> Expression:
+        """Returns this expression with exact subexpressions replaced by values, all at once, with no algebraic matching.
+
+        Args:
+            replacements: Subexpressions, matched literally as nodes, and the values that replace them, all at once.
+        """
+        return _cedar.call("substitute_exact", self, replacements)
+
+    def lift_repeated(self) -> list[Expression]:
+        """Returns this expression with every repeated subexpression (and part of a sum or product shared by several) named by a fresh symbol, as the reduced expression followed by the definitions in dependency order."""
+        return _cedar.call("lift_repeated", self)
+
 
 EXPRESSION_METHODS = (RewritingMethods,)
 

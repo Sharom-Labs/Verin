@@ -23,6 +23,10 @@ pub(super) fn kernel_names(kind: Type, names: &mut BTreeSet<&'static str>) {
             names.insert("Certificate");
         }
         Type::List(inner) | Type::Optional(inner) => kernel_names(*inner, names),
+        Type::Mapping(from, to) => {
+            kernel_names(*from, names);
+            kernel_names(*to, names);
+        }
         Type::Bool | Type::Text | Type::Nothing | Type::Choice(_) => {}
     }
 }
@@ -33,6 +37,7 @@ pub(super) fn choices(kind: Type) -> Option<&'static [&'static str]> {
     match kind {
         Type::Choice(choices) => Some(choices),
         Type::List(inner) | Type::Optional(inner) => choices(*inner),
+        Type::Mapping(from, to) => choices(*from).or_else(|| choices(*to)),
         _ => None,
     }
 }
@@ -43,6 +48,11 @@ pub(super) fn argument_type(operation: &Operation, parameter: &Parameter) -> Str
     match parameter.kind {
         Type::Text => "&str".to_owned(),
         Type::List(inner) => format!("&[{}]", owned_type(operation, parameter, *inner)),
+        Type::Mapping(from, to) => format!(
+            "&[({}, {})]",
+            owned_type(operation, parameter, *from),
+            owned_type(operation, parameter, *to)
+        ),
         Type::Integer | Type::Certificate => {
             format!("&{}", owned_type(operation, parameter, parameter.kind))
         }
@@ -55,6 +65,11 @@ pub(super) fn owned_type(operation: &Operation, parameter: &Parameter, kind: Typ
         Type::Choice(_) => choice_enum(operation, parameter),
         Type::List(inner) => format!("Vec<{}>", owned_type(operation, parameter, *inner)),
         Type::Optional(inner) => format!("Option<{}>", owned_type(operation, parameter, *inner)),
+        Type::Mapping(from, to) => format!(
+            "Vec<({}, {})>",
+            owned_type(operation, parameter, *from),
+            owned_type(operation, parameter, *to)
+        ),
         other => plain_type(other).to_owned(),
     }
 }
@@ -63,6 +78,7 @@ pub(super) fn result_type(kind: Type) -> String {
     match kind {
         Type::List(inner) => format!("Vec<{}>", result_type(*inner)),
         Type::Optional(inner) => format!("Option<{}>", result_type(*inner)),
+        Type::Mapping(..) => unreachable!("mapping results are rejected by validation"),
         other => plain_type(other).to_owned(),
     }
 }
@@ -77,7 +93,9 @@ pub(super) fn plain_type(kind: Type) -> &'static str {
         Type::Certificate => "Certificate",
         Type::Nothing => "()",
         Type::Choice(_) => unreachable!("choice results are rejected by validation"),
-        Type::List(_) | Type::Optional(_) => unreachable!("not a plain type"),
+        Type::List(_) | Type::Optional(_) | Type::Mapping(..) => {
+            unreachable!("not a plain type")
+        }
     }
 }
 

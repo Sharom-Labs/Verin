@@ -6,7 +6,7 @@ use cedar::{Ctx, Error, Expr, Integer, Truth, Value, Workspace};
 use pyo3::IntoPyObjectExt;
 use pyo3::exceptions::{PyNotImplementedError, PyTypeError};
 use pyo3::prelude::*;
-use pyo3::types::{PyBool, PyInt, PyList, PyString, PyTuple};
+use pyo3::types::{PyBool, PyDict, PyInt, PyList, PyString, PyTuple};
 
 use crate::classes::Described;
 use crate::expression::Expression;
@@ -200,6 +200,18 @@ const CONVERTERS: &[(&str, Converter)] = &[
         let items = o
             .try_iter()?
             .map(|item| argument(&item?))
+            .collect::<PyResult<_>>()?;
+        Ok(Some(Argument::List(items)))
+    }),
+    // A mapping ("from: to") crosses as a list of two-item lists, in the
+    // dict's order.
+    ("dict", |o| {
+        let Ok(dict) = o.cast::<PyDict>() else {
+            return Ok(None);
+        };
+        let items = dict
+            .iter()
+            .map(|(key, value)| Ok(Argument::List(vec![argument(&key)?, argument(&value)?])))
             .collect::<PyResult<_>>()?;
         Ok(Some(Argument::List(items)))
     }),

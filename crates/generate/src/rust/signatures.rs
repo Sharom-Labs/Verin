@@ -43,6 +43,11 @@ fn parameter_type(kind: Type) -> String {
         Type::Nothing => format!("{prefix}Nothing"),
         Type::List(inner) => format!("{prefix}List(&{})", parameter_type(*inner)),
         Type::Optional(inner) => format!("{prefix}Optional(&{})", parameter_type(*inner)),
+        Type::Mapping(from, to) => format!(
+            "{prefix}Mapping(&{}, &{})",
+            parameter_type(*from),
+            parameter_type(*to)
+        ),
         Type::Choice(choices) => {
             let quoted: Vec<String> = choices.iter().map(|choice| format!("{choice:?}")).collect();
             format!("{prefix}Choice(&[{}])", quoted.join(", "))

@@ -59,6 +59,8 @@ pub enum ParameterType {
     Nothing,
     List(&'static ParameterType),
     Optional(&'static ParameterType),
+    /// Pairs "from: to", as a list of two-item lists.
+    Mapping(&'static ParameterType, &'static ParameterType),
     Choice(&'static [&'static str]),
 }
 

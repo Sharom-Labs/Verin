@@ -4,10 +4,10 @@
 
 use cedar_kernel::{Ctx, Error, Expr, Integer, Value};
 
-use crate::{Lazy, OperationCache, into_expression, into_list, lazy_call};
+use crate::{Lazy, OperationCache, into_expression, into_integer, into_list, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["pattern_variable", "pattern_variables", "rule", "as_equation", "replace_matching"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["pattern_variable", "pattern_variables", "rule", "as_equation", "replace_matching", "free_symbols", "operation_count", "substitute", "substitute_exact", "lift_repeated"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
@@ -19,6 +19,11 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "rule", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Condition)] },
     crate::OperationSignature { name: "as_equation", parameters: &[crate::ParameterType::Expression] },
     crate::OperationSignature { name: "replace_matching", parameters: &[crate::ParameterType::Expression, crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Condition), crate::ParameterType::Bool, crate::ParameterType::Choice(&["outermost", "innermost"]), crate::ParameterType::Integer] },
+    crate::OperationSignature { name: "free_symbols", parameters: &[crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "operation_count", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Bool] },
+    crate::OperationSignature { name: "substitute", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Mapping(&crate::ParameterType::Expression, &crate::ParameterType::Expression)] },
+    crate::OperationSignature { name: "substitute_exact", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Mapping(&crate::ParameterType::Expression, &crate::ParameterType::Expression)] },
+    crate::OperationSignature { name: "lift_repeated", parameters: &[crate::ParameterType::Expression] },
 ];
 
 static PATTERN_VARIABLE: OperationCache = OperationCache::new("pattern_variable");
@@ -30,6 +35,16 @@ static RULE: OperationCache = OperationCache::new("rule");
 static AS_EQUATION: OperationCache = OperationCache::new("as_equation");
 
 static REPLACE_MATCHING: OperationCache = OperationCache::new("replace_matching");
+
+static FREE_SYMBOLS: OperationCache = OperationCache::new("free_symbols");
+
+static OPERATION_COUNT: OperationCache = OperationCache::new("operation_count");
+
+static SUBSTITUTE: OperationCache = OperationCache::new("substitute");
+
+static SUBSTITUTE_EXACT: OperationCache = OperationCache::new("substitute_exact");
+
+static LIFT_REPEATED: OperationCache = OperationCache::new("lift_repeated");
 
 /// Options for `pattern_variable`.
 #[derive(Clone, Debug, PartialEq)]
@@ -151,6 +166,61 @@ impl Default for ReplaceMatchingOptions {
     }
 }
 
+/// Options for `free_symbols`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FreeSymbolsOptions {}
+
+impl Default for FreeSymbolsOptions {
+    fn default() -> FreeSymbolsOptions {
+        FreeSymbolsOptions {}
+    }
+}
+
+/// Options for `operation_count`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct OperationCountOptions {
+    /// Count each distinct subexpression once instead of every occurrence.
+    pub unique: bool,
+}
+
+impl Default for OperationCountOptions {
+    fn default() -> OperationCountOptions {
+        OperationCountOptions {
+            unique: false,
+        }
+    }
+}
+
+/// Options for `substitute`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SubstituteOptions {}
+
+impl Default for SubstituteOptions {
+    fn default() -> SubstituteOptions {
+        SubstituteOptions {}
+    }
+}
+
+/// Options for `substitute_exact`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SubstituteExactOptions {}
+
+impl Default for SubstituteExactOptions {
+    fn default() -> SubstituteExactOptions {
+        SubstituteExactOptions {}
+    }
+}
+
+/// Options for `lift_repeated`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LiftRepeatedOptions {}
+
+impl Default for LiftRepeatedOptions {
+    fn default() -> LiftRepeatedOptions {
+        LiftRepeatedOptions {}
+    }
+}
+
 /// Operations owned by `cedar-rewriting`, as methods on [`Ctx`].
 pub trait RewritingOperations {
     /// Returns a placeholder for patterns, never registered as a workspace name.
@@ -194,6 +264,48 @@ pub trait RewritingOperations {
     /// Claim (`equivalence_given_rules`): The result equals `expression` wherever `expression` is defined, given the equations of the rules in `rules`.
     /// Certificate: `rewrite_chain`, checked by `rewrite_chain`.
     fn replace_matching(&self, expression: Expr, rules: &[Expr], options: ReplaceMatchingOptions) -> Result<Expr, Error>;
+
+    /// Returns the symbols this expression depends on, in canonical order, leaving out those bound by `for_all` and `exists`.
+    ///
+    /// - `expression`: The expression to read.
+    ///
+    /// No claim: A structural reading of the expression: which symbols occur in it outside the binders that bind them.
+    /// No certificate: There is no mathematical claim to certify; property tests check it against substitution.
+    fn free_symbols(&self, expression: Expr, options: FreeSymbolsOptions) -> Result<Vec<Expr>, Error>;
+
+    /// Returns the number of arithmetic operations and function calls in this expression: `n - 1` for a sum of `n` terms or a product of `n` factors, one for each power or other call.
+    ///
+    /// - `expression`: The expression to measure.
+    ///
+    /// No claim: A structural measure of the expression's size, by a documented convention.
+    /// No certificate: There is no mathematical claim to certify; property tests check its additivity.
+    fn operation_count(&self, expression: Expr, options: OperationCountOptions) -> Result<Integer, Error>;
+
+    /// Returns this expression with symbols (or calls of undefined functions) replaced by values, all at once, so `{x: y, y: x}` swaps.
+    ///
+    /// - `expression`: The expression to substitute into.
+    /// - `replacements`: Symbols, or calls of undefined functions such as `f(t)`, and the values that replace them, all at once.
+    ///
+    /// Claim (`substitution`): The result is `expression` with every key of `replacements` replaced by its value at the same time, rebuilt through construction.
+    /// No certificate: Substitution is a structural rebuild whose only mathematics is construction, which records and certifies its own rules.
+    fn substitute(&self, expression: Expr, replacements: &[(Expr, Expr)], options: SubstituteOptions) -> Result<Expr, Error>;
+
+    /// Returns this expression with exact subexpressions replaced by values, all at once, with no algebraic matching.
+    ///
+    /// - `expression`: The expression to substitute into.
+    /// - `replacements`: Subexpressions, matched literally as nodes, and the values that replace them, all at once.
+    ///
+    /// Claim (`substitution`): The result is `expression` with every occurrence of each key of `replacements` replaced by its value at the same time, rebuilt through construction.
+    /// No certificate: Substitution is a structural rebuild whose only mathematics is construction, which records and certifies its own rules.
+    fn substitute_exact(&self, expression: Expr, replacements: &[(Expr, Expr)], options: SubstituteExactOptions) -> Result<Expr, Error>;
+
+    /// Returns this expression with every repeated subexpression (and part of a sum or product shared by several) named by a fresh symbol, as the reduced expression followed by the definitions in dependency order.
+    ///
+    /// - `expression`: The expression to lift from; pass several in a tuple or matrix.
+    ///
+    /// Claim (`lifted_definitions`): The result is `[reduced, s1, v1, s2, v2, ...]` with fresh symbols `s1, s2, ...`, each `v` using only earlier symbols, and substituting the definitions into `reduced`, last first, gives `expression` exactly.
+    /// Certificate: `lifted_definitions`, checked by `substitute_back`.
+    fn lift_repeated(&self, expression: Expr, options: LiftRepeatedOptions) -> Result<Vec<Expr>, Error>;
 }
 
 impl RewritingOperations for Ctx<'_> {
@@ -248,6 +360,45 @@ impl RewritingOperations for Ctx<'_> {
         ])?;
         into_expression("replace_matching", result)
     }
+
+    fn free_symbols(&self, expression: Expr, options: FreeSymbolsOptions) -> Result<Vec<Expr>, Error> {
+        let FreeSymbolsOptions {} = options;
+        let result = self.call(FREE_SYMBOLS.resolve(self)?, &[Value::Expr(expression)])?;
+        into_list("free_symbols", result)?.into_iter().map(|item| into_expression("free_symbols", item)).collect()
+    }
+
+    fn operation_count(&self, expression: Expr, options: OperationCountOptions) -> Result<Integer, Error> {
+        let OperationCountOptions { unique } = options;
+        let result = self.call(OPERATION_COUNT.resolve(self)?, &[
+            Value::Expr(expression),
+            Value::Bool(unique),
+        ])?;
+        into_integer("operation_count", result)
+    }
+
+    fn substitute(&self, expression: Expr, replacements: &[(Expr, Expr)], options: SubstituteOptions) -> Result<Expr, Error> {
+        let SubstituteOptions {} = options;
+        let result = self.call(SUBSTITUTE.resolve(self)?, &[
+            Value::Expr(expression),
+            Value::List(replacements.iter().map(|(key, value)| Value::List(vec![Value::Expr(*key), Value::Expr(*value)])).collect()),
+        ])?;
+        into_expression("substitute", result)
+    }
+
+    fn substitute_exact(&self, expression: Expr, replacements: &[(Expr, Expr)], options: SubstituteExactOptions) -> Result<Expr, Error> {
+        let SubstituteExactOptions {} = options;
+        let result = self.call(SUBSTITUTE_EXACT.resolve(self)?, &[
+            Value::Expr(expression),
+            Value::List(replacements.iter().map(|(key, value)| Value::List(vec![Value::Expr(*key), Value::Expr(*value)])).collect()),
+        ])?;
+        into_expression("substitute_exact", result)
+    }
+
+    fn lift_repeated(&self, expression: Expr, options: LiftRepeatedOptions) -> Result<Vec<Expr>, Error> {
+        let LiftRepeatedOptions {} = options;
+        let result = self.call(LIFT_REPEATED.resolve(self)?, &[Value::Expr(expression)])?;
+        into_list("lift_repeated", result)?.into_iter().map(|item| into_expression("lift_repeated", item)).collect()
+    }
 }
 
 impl Lazy<'_, '_> {
@@ -264,6 +415,28 @@ impl Lazy<'_, '_> {
             Value::Bool(repeat),
             Value::Text(order.name().to_owned()),
             Value::Integer(maximum_steps),
+        ])
+    }
+
+    /// Like [`RewritingOperations::substitute`], but returns a pending value that is computed when observed.
+    ///
+    /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
+    pub fn substitute(&self, expression: Expr, replacements: &[(Expr, Expr)], options: SubstituteOptions) -> Result<Expr, Error> {
+        let SubstituteOptions {} = options;
+        lazy_call(self.ctx, &SUBSTITUTE, vec![
+            Value::Expr(expression),
+            Value::List(replacements.iter().map(|(key, value)| Value::List(vec![Value::Expr(*key), Value::Expr(*value)])).collect()),
+        ])
+    }
+
+    /// Like [`RewritingOperations::substitute_exact`], but returns a pending value that is computed when observed.
+    ///
+    /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
+    pub fn substitute_exact(&self, expression: Expr, replacements: &[(Expr, Expr)], options: SubstituteExactOptions) -> Result<Expr, Error> {
+        let SubstituteExactOptions {} = options;
+        lazy_call(self.ctx, &SUBSTITUTE_EXACT, vec![
+            Value::Expr(expression),
+            Value::List(replacements.iter().map(|(key, value)| Value::List(vec![Value::Expr(*key), Value::Expr(*value)])).collect()),
         ])
     }
 }

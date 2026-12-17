@@ -15,6 +15,11 @@
 //!   proved fires. [`replace_matching`] applies a rule set throughout an
 //!   expression and records one step per rewrite.
 //!
+//! Structural operations on large expressions live in `structure`:
+//! [`free_symbols`], [`operation_count`], [`substitute`] and
+//! [`substitute_exact`], and [`lift_repeated`] (common subexpressions).
+//! Each visits every distinct node once.
+//!
 //! The matcher is syntactic, plus commutative and associative-commutative
 //! matching for functions registered as such (`add`, `multiply`); see
 //! `matching` for the search and its cost.
@@ -27,6 +32,7 @@ mod operations;
 mod replace;
 mod rule;
 mod rule_set;
+mod structure;
 mod substitute;
 mod variable;
 
@@ -35,6 +41,9 @@ use cedar_kernel::{RegistrationError, RegistryBuilder};
 pub use replace::{Order, ReplaceOptions, replace_matching};
 pub use rule::{as_equation, is_rule, rule};
 pub use rule_set::{Rewrite, RuleEntry, RuleSet};
+pub use structure::{
+    LiftedExpression, free_symbols, lift_repeated, operation_count, substitute, substitute_exact,
+};
 pub use variable::{PatternVariableOptions, pattern_variable, pattern_variables};
 
 /// The operations this crate implements, for registries built in tests.

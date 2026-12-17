@@ -16,6 +16,7 @@ mod compare;
 mod enclosures;
 mod evaluate;
 mod gaussian;
+mod lifted;
 pub mod matrices;
 mod points;
 mod polynomial;
@@ -28,9 +29,9 @@ use cedar_kernel::{
 };
 
 use crate::certificate::{
-    DEGREE, DISCRIMINANT, EXPANSION, FACTORIZATION, GCD_COFACTORS, PSEUDO_DIVISION, RESULTANT,
-    REWRITE_CHAIN, SUBRESULTANT_SEQUENCE, claim, rewrite_chain, rewrite_chain_steps,
-    step_conditions,
+    DEGREE, DISCRIMINANT, EXPANSION, FACTORIZATION, GCD_COFACTORS, LIFTED_DEFINITIONS,
+    PSEUDO_DIVISION, RESULTANT, REWRITE_CHAIN, SUBRESULTANT_SEQUENCE, claim, rewrite_chain,
+    rewrite_chain_steps, step_conditions,
 };
 use crate::theorems::is_known_theorem;
 use compare::{Agreement, agreement};
@@ -68,6 +69,7 @@ pub const CHECKERS: &[(&str, &str)] = &[
     ("assume", REWRITE_CHAIN),
     ("replace_matching", REWRITE_CHAIN),
     ("simplify", REWRITE_CHAIN),
+    ("lift_repeated", lifted::SUBSTITUTE_BACK),
 ];
 
 /// The checker of `expand`, `factor`, `cancel`, and `together`.
@@ -93,6 +95,7 @@ pub(crate) const CHECKERS_BY_OPERATION: &[(&str, Checker)] = &[
     ("simplify", check_simplify),
     ("assume", check_assume),
     ("replace_matching", check_replace_matching),
+    ("lift_repeated", lifted::check_lift_repeated),
 ];
 
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
@@ -360,6 +363,9 @@ pub fn check_certificate(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<Evi
     }
     if kind(DEGREE) {
         return polynomial::check_degree_payload(ctx, payload);
+    }
+    if kind(LIFTED_DEFINITIONS) {
+        return lifted::check_lifted_payload(ctx, payload);
     }
     if let Some(name) = ctx
         .registry()
