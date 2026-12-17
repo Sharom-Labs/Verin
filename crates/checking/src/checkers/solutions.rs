@@ -140,7 +140,14 @@ fn residual_level(ctx: &Ctx<'_>, residual: Expr, condition: Expr) -> Result<Evid
     // These are alternative proofs: a successful exact check still suffices.
     let mut unavailable = false;
     for operation in ["expand", "cancel"] {
-        match checker_result(ctx.call_named(operation, &[Value::Expr(residual)]))? {
+        let result = ctx.call_named(operation, &[Value::Expr(residual)]);
+        // Algebraic root values, for example, may be outside these
+        // polynomial operations' domain. The independent sample check
+        // can still check the residual directly in that case.
+        if matches!(&result, Err(error) if matches!(error.kind, ErrorKind::NotPolynomial)) {
+            continue;
+        }
+        match checker_result(result)? {
             Some(Value::Expr(value)) => {
                 if let Some(value) = checker_result(ctx.force(value))? {
                     if is_zero(ctx, value)? {
