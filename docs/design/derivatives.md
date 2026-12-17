@@ -76,6 +76,22 @@ hypothesis for a varying power: the base has positive real part or nonzero
 imaginary part at the point. Continuity of the base then keeps it off the
 logarithm cut in a neighborhood.
 
+[Off-cut rules](../../lean/Cedar/Rules/CutDerivatives.lean) derive branch
+continuity from the argument at the point. For `z = a + ib` the guards are:
+
+| Branch | Open domain for differentiation |
+|---|---|
+| `log`, principal root, power with noninteger exponent, `phase`, `arctan2(b, a)` | `a > 0` or `b ≠ 0` |
+| `arcsin`, `arccos`, `artanh` | `b ≠ 0` or `−1 < a < 1` |
+| `arsinh`, `arctan` | `a ≠ 0` or `−1 < b < 1` |
+| `arcosh` | `b ≠ 0` or `a > 1` |
+
+The angle rules are for real paths. These guards exclude the singular
+endpoints as well as the rays. A path that stays on a cut may still admit
+the [path rules](../../lean/Cedar/Rules/InverseDerivatives.lean) if its
+branch continuity is proved separately. A fixed nonzero base needs no cut
+check when only the exponent varies.
+
 For example, take real `t` and `b(t) = exp(i(t² − π))`. Then `b(0) = −1`
 and `b′(0) = 0`. For small nonzero `t`, `log b(t) = i(t² − π)`, so
 `b(t)^t` has derivative `−iπ` at zero. The symbolic formula uses
@@ -204,9 +220,13 @@ is checked by the jet of `F` against `f`, never by the symbolic
   `i` counted from 1 as written in `∂₁f`). `q1(t).derivative(t)` is
   `q1′(t)`, higher orders nest (`q1″(t)`), and nested partials are kept in
   one order (inner positions never exceed outer ones), since mixed
-  partials of an undefined function commute where the claim speaks
-  (jointly holomorphic by Hartogs' theorem; along the reals, twice
-  continuously differentiable). `∂ᵢf` lies in `f`'s function space with
+  partials commute under the appropriate smoothness hypothesis.
+  In [Lean](../../lean/Cedar/Rules/FunctionDerivatives.lean),
+  `derivativeApplication` assumes Fréchet differentiability at the tuple
+  and a derivative for each argument. `derivativeCoordinate` identifies
+  the partial with varying just that coordinate. `derivativeMixed` uses
+  C² for two partials and `derivativePartialsPerm` uses Cᵏ to reorder
+  k nested partials. Totality alone supplies none of these hypotheses. `∂ᵢf` lies in `f`'s function space with
   codomain `Reals` if `f`'s values are real and `Complexes` otherwise.
 - **Differentiating with respect to a call** (`e.derivative(q1(t))`,
   `jacobian(v, [q1(t), ...])`): the call is an independent variable, as if

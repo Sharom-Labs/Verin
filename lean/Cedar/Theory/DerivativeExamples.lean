@@ -8,6 +8,13 @@ namespace Cedar.Theory
 open Cedar.Rules Filter Topology
 open Complex (I)
 
+/-- Moving the second coordinate alone at unit speed. -/
+theorem secondCoordinate (z : Fin 2 → ℝ) :
+    HasDerivAt (fun t : ℝ => (z + t • (Pi.single 1 1 : Fin 2 → ℝ)) 1) 1 0 := by
+  have h := hasFDerivAt_apply (𝕜 := ℝ) 1 z
+  simpa only [derivativeOf,h.fderiv,ContinuousLinearMap.proj_apply,Pi.single_eq_same]
+    using derivativeCoordinate h.differentiableAt 1
+
 /-- Both partials contribute: the product applied to (t,t²) at two. -/
 theorem productApplication : HasDerivAt (fun t : ℝ => t * t^2) 12 2 := by
   let u := fun (t : ℝ) (i : Fin 2) => if i = 0 then t else t^2
