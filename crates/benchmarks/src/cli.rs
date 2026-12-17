@@ -4,9 +4,11 @@ use std::process::ExitCode;
 
 use serde_json::json;
 
-use crate::definitions::Expected;
-use crate::options::{Options, USAGE};
-use crate::{child, programs, runner, session};
+use cedar_benchmark_harness::definitions::Expected;
+use cedar_benchmark_harness::options::{Options, USAGE};
+use cedar_benchmark_harness::runner;
+
+use crate::{child, programs, session};
 
 pub fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
@@ -51,7 +53,8 @@ pub fn main() -> ExitCode {
                     return ExitCode::from(2);
                 }
             };
-            match runner::run(&options) {
+            let ids: Vec<String> = programs::programs().into_iter().map(|(id, _)| id).collect();
+            match runner::run(&options, &ids) {
                 Ok(false) => ExitCode::SUCCESS,
                 Ok(true) => ExitCode::FAILURE,
                 Err(message) => {

@@ -2,19 +2,11 @@
 //! workload. The runner starts children (of this build or another, for a
 //! paired comparison) and reads their lines.
 
+use cedar_benchmark_harness::measurement::sample_json;
 use serde_json::{Value, json};
 
 use crate::programs;
-use crate::session::{self, Sample};
-
-fn sample_json(sample: &Sample) -> Value {
-    json!({
-        "instructions": sample.instructions,
-        "cycles": sample.cycles,
-        "wall_nanoseconds": sample.wall_nanoseconds,
-        "engine_peak_bytes": sample.engine_peak_bytes,
-    })
-}
+use crate::session;
 
 /// Runs each workload `repeats` times (each in a fresh workspace) after one
 /// unmeasured warm-up run, plus the empty program for the measurement

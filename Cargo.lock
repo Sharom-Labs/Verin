@@ -78,13 +78,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "cedar-benchmark-harness"
+version = "0.0.0"
+dependencies = [
+ "cedar-test-runner",
+ "cedar-test-support",
+ "serde_json",
+]
+
+[[package]]
 name = "cedar-benchmarks"
 version = "0.0.0"
 dependencies = [
  "cedar",
+ "cedar-benchmark-harness",
  "cedar-test-counters",
- "cedar-test-runner",
- "cedar-test-support",
  "serde_json",
 ]
 

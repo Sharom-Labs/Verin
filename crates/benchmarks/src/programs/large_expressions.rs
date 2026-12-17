@@ -21,9 +21,9 @@ use cedar::*;
 
 use super::repeated::lifted_text;
 use super::{function, integer, symbol, text};
-use crate::data::read_sympy_benchmarks_file;
 use crate::session::{Program, Session};
 use crate::srepr::{self, expression};
+use cedar_benchmark_harness::data::read_sympy_benchmarks_file;
 
 const LARGE: &str = "sympy-bench:benchmarks.large_exprs:TimeLargeExpressionOperations.";
 

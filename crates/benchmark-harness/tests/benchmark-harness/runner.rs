@@ -1,4 +1,4 @@
-use cedar_benchmarks::runner::{civil_date, short};
+use cedar_benchmark_harness::runner::{civil_date, short};
 
 #[test]
 fn civil_dates() {

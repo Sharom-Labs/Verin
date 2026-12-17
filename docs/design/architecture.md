@@ -369,7 +369,10 @@ paired A/B, an A/A noise floor, references never rerun, disk cache off).
   shows what to add). Non-redistributable sources are referenced by pointer
   only; programs are our own code.
 - **Programs are Rust** against the `cedar` crate (`crates/benchmarks/src/programs/`),
-  keyed by the same id; the runner and a test check one program per definition.
+  keyed by the same id; every run checks one program per definition. The
+  rest of the harness (definitions, runner, measurement, comparison) is the
+  engine-free `cedar-benchmark-harness`, so an engine edit rebuilds only the
+  programs and the command, not the harness or its tests.
   Rust was chosen over Python as the primary language so the count is the
   engine's work with no binding in it, and so the harness can reuse the test
   runner's code; the format's `program.language` leaves room for Python
