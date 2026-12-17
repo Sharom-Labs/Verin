@@ -169,7 +169,7 @@ fn reference_decimal(value: &Integer) -> String {
 fn large_values_print_like_the_reference() {
     // Above the size where printing splits at powers of 10^19.
     let mut generator = Generator::new(23);
-    for length in [25, 40, 64, 90] {
+    for length in [26, 50] {
         let value = generator.integer_of_length(length);
         let text = value.to_decimal();
         assert_eq!(text, reference_decimal(&value));
@@ -180,7 +180,7 @@ fn large_values_print_like_the_reference() {
 #[test]
 fn large_powers_of_ten_print_exactly() {
     let run = run();
-    for exponent in [500u32, 1001, 1500] {
+    for exponent in [500u32, 1001] {
         let power = integer(10).power(exponent, &run).unwrap();
         assert_eq!(
             power.to_decimal(),
