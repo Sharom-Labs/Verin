@@ -37,11 +37,19 @@ pub fn preserve(
     let mut seen = HashSet::new();
     let mut requirements = Vec::new();
     while let Some(expression) = pending.pop() {
+        let view = ctx.view(expression)?;
+        // Leaves need no visit record: they add nothing.
+        if matches!(
+            view,
+            NodeView::Symbol(_) | NodeView::Integer(_) | NodeView::Rational(_)
+        ) {
+            continue;
+        }
         if !seen.insert(expression) {
             continue;
         }
         ctx.check()?;
-        match ctx.view(expression)? {
+        match view {
             NodeView::Symbol(_) | NodeView::Integer(_) | NodeView::Rational(_) => {}
             NodeView::Call {
                 function,

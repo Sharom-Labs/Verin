@@ -3,7 +3,6 @@ use cedar_arithmetic::Integer;
 use cedar_kernel::{
     BuiltinFunction, Construction, Ctx, Error, Expr, FactBits, NodeView, RuleOutcome,
 };
-use std::collections::HashSet;
 
 struct Factor {
     original: Expr,
@@ -123,14 +122,14 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
     // A negative exponent in this product already excludes zero for
     // that base. Otherwise, do not absorb an unknown power: the sum
     // could be positive at zero while an individual exponent is not.
-    let mut excluded_zero = HashSet::new();
+    let mut excluded_zero = Vec::new();
     for factor in &factors {
         if ctx
             .facts(factor.exponent)?
             .bits
             .contains(FactBits::NEGATIVE)
         {
-            excluded_zero.insert(factor.base);
+            excluded_zero.push(factor.base);
         }
     }
     for factor in &mut factors {
@@ -162,7 +161,12 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
                 .contains(FactBits::NEGATIVE);
             exponents.push(factor.exponent);
         }
-        let sum = ctx.construct_builtin(BuiltinFunction::Add, &exponents)?;
+        // Integer exponents (as in x * x**-1) add directly: the sum is what
+        // constructing their Add gives.
+        let sum = match exact::small_integer_sum(ctx, &exponents)? {
+            Some(sum) => ctx.integer(Integer::from_i64(sum))?,
+            None => ctx.construct_builtin(BuiltinFunction::Add, &exponents)?,
+        };
         // A negative sum still excludes zero, but a positive or unknown
         // sum no longer witnesses the domain of a negative summand.
         if negative && !ctx.facts(sum)?.bits.contains(FactBits::NEGATIVE) {

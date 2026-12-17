@@ -11,17 +11,19 @@ impl<'w> Ctx<'w> {
     /// sorted canonically and deduplicated. The constant `True` is dropped;
     /// the constant `False` raises `Undefined`.
     pub fn guarded(&self, value: Expr, conditions: &[Expr]) -> Result<Expr, Error> {
-        let mut all = Vec::with_capacity(conditions.len());
+        let mut all = Vec::new();
         let base = self.strip_guard(value, &mut all)?;
         if conditions.is_empty() && all.is_empty() {
             return Ok(base);
         }
+        all.reserve(conditions.len());
         for &condition in conditions {
             let condition = self.strip_guard(condition, &mut all)?;
             all.push(condition);
         }
-        let mut kept = Vec::with_capacity(all.len());
-        for condition in all {
+        let mut kept = 0;
+        for index in 0..all.len() {
+            let condition = all[index];
             match self.constant_truth(condition)? {
                 Some(true) => {}
                 Some(false) => {
@@ -32,19 +34,28 @@ impl<'w> Ctx<'w> {
                         "the value is undefined: a condition it needs is false",
                     ));
                 }
-                None => kept.push(condition),
+                None => {
+                    all[kept] = condition;
+                    kept += 1;
+                }
             }
         }
-        kept.sort_by(|a, b| self.compare(*a, *b));
-        kept.dedup();
-        if kept.is_empty() {
+        all.truncate(kept);
+        all.sort_by(|a, b| self.compare(*a, *b));
+        all.dedup();
+        if all.is_empty() {
             return Ok(base);
+        }
+        // Look the guarded value up before building its node.
+        let hash = self.guarded_hash(base, &all)?;
+        if let Some(index) = self.store().find_guarded(base, &all, hash) {
+            return Ok(self.workspace.handle(index));
         }
         let node = Node::Guarded {
             value: base,
-            conditions: kept.into_boxed_slice(),
+            conditions: all.into_boxed_slice(),
         };
-        self.intern(node, false, |ctx, node| {
+        self.intern_new(node, hash, false, |ctx, node| {
             let Node::Guarded { value, conditions } = node else {
                 unreachable!()
             };

@@ -57,15 +57,7 @@ impl<'w> Ctx<'w> {
                 }
                 hasher
             }
-            Node::Guarded { value, conditions } => {
-                let mut hasher = ContentHasher::new(tag::GUARDED);
-                hasher.u128(child(*value)?);
-                hasher.length(conditions.len());
-                for condition in conditions.iter() {
-                    hasher.u128(child(*condition)?);
-                }
-                hasher
-            }
+            Node::Guarded { value, conditions } => return self.guarded_hash(*value, conditions),
             Node::Pending(id) => {
                 let mut hasher = ContentHasher::new(tag::PENDING);
                 let entry = self
@@ -90,6 +82,22 @@ impl<'w> Ctx<'w> {
         hasher.length(arguments.len());
         for &argument in arguments {
             hasher.u128(self.record_of(argument)?.hash);
+        }
+        Ok(hasher.finish())
+    }
+
+    /// The content hash of `value` guarded by `conditions`, without
+    /// building the node.
+    pub(crate) fn guarded_hash(
+        &self,
+        value: crate::Expr,
+        conditions: &[crate::Expr],
+    ) -> Result<u128, Error> {
+        let mut hasher = ContentHasher::new(tag::GUARDED);
+        hasher.u128(self.record_of(value)?.hash);
+        hasher.length(conditions.len());
+        for &condition in conditions {
+            hasher.u128(self.record_of(condition)?.hash);
         }
         Ok(hasher.finish())
     }

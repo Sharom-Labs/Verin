@@ -139,6 +139,19 @@ impl Store {
         })
     }
 
+    /// The index of the stored guarded value, if any.
+    pub(crate) fn find_guarded(&self, value: Expr, conditions: &[Expr], hash: u128) -> Option<u32> {
+        self.intern.find(hash as u64, |index| {
+            self.nodes.get(index).is_some_and(|r| match &r.node {
+                Node::Guarded {
+                    value: v,
+                    conditions: c,
+                } => *v == value && **c == *conditions,
+                _ => false,
+            })
+        })
+    }
+
     /// The stored call `function(arguments)` if it is settled.
     pub(crate) fn find_settled_call(
         &self,

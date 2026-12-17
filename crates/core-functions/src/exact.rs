@@ -28,6 +28,22 @@ pub fn number_shape(ctx: &Ctx<'_>, expression: Expr) -> Result<Option<(bool, boo
     })
 }
 
+/// The sum of `expressions` when every one is an integer that fits in an
+/// `i64` and so does the sum; `None` otherwise.
+pub fn small_integer_sum(ctx: &Ctx<'_>, expressions: &[Expr]) -> Result<Option<i64>, Error> {
+    let mut sum: i64 = 0;
+    for &expression in expressions {
+        let NodeView::Integer(value) = ctx.view(expression)? else {
+            return Ok(None);
+        };
+        let Some(next) = value.to_i64().and_then(|value| sum.checked_add(value)) else {
+            return Ok(None);
+        };
+        sum = next;
+    }
+    Ok(Some(sum))
+}
+
 pub fn integer(value: i64) -> Rational {
     Rational::from_integer(Integer::from_i64(value))
 }
