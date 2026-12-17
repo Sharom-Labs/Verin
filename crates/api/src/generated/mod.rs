@@ -7,6 +7,7 @@ mod printing;
 mod parsing;
 mod algebra;
 mod conditions;
+mod linear_algebra;
 mod simplification;
 
 pub use rewriting::*;
@@ -14,6 +15,7 @@ pub use printing::*;
 pub use parsing::*;
 pub use algebra::*;
 pub use conditions::*;
+pub use linear_algebra::*;
 pub use simplification::*;
 
 /// Each area's declared operation names, in area order.
@@ -23,6 +25,7 @@ pub(crate) const OPERATION_NAMES: &[&[&str]] = &[
     parsing::OPERATION_NAMES,
     algebra::OPERATION_NAMES,
     conditions::OPERATION_NAMES,
+    linear_algebra::OPERATION_NAMES,
     simplification::OPERATION_NAMES,
 ];
 
@@ -33,6 +36,7 @@ pub(crate) const CACHEABLE_OPERATIONS: &[&[&str]] = &[
     parsing::CACHEABLE_OPERATIONS,
     algebra::CACHEABLE_OPERATIONS,
     conditions::CACHEABLE_OPERATIONS,
+    linear_algebra::CACHEABLE_OPERATIONS,
     simplification::CACHEABLE_OPERATIONS,
 ];
 
@@ -43,5 +47,6 @@ pub(crate) const OPERATION_SIGNATURES: &[&[crate::OperationSignature]] = &[
     parsing::OPERATION_SIGNATURES,
     algebra::OPERATION_SIGNATURES,
     conditions::OPERATION_SIGNATURES,
+    linear_algebra::OPERATION_SIGNATURES,
     simplification::OPERATION_SIGNATURES,
 ];

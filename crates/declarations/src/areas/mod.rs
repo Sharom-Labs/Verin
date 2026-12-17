@@ -3,6 +3,7 @@
 
 pub mod algebra;
 pub mod conditions;
+pub mod linear_algebra;
 pub mod parsing;
 pub mod printing;
 pub mod rewriting;

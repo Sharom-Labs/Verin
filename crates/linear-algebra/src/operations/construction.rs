@@ -1,0 +1,96 @@
+//! `matrix`, `identity_matrix`, `zero_matrix`, `shape`, `entry`, `transpose`.
+
+use cedar_kernel::{Ctx, Error, ErrorKind, Expr, Value};
+
+use super::{expression, invalid, matrix_argument, size};
+use crate::matrix::{build, with_guards};
+use crate::symbolic::integer;
+
+pub(crate) fn matrix_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    let [Value::List(rows)] = arguments else {
+        return Err(invalid("rows", "matrix takes a list of rows"));
+    };
+    let mut entries = Vec::new();
+    let mut columns = None;
+    for row in rows {
+        let Value::List(row) = row else {
+            return Err(invalid("rows", "each row of a matrix must be a list of entries"));
+        };
+        if columns.is_some_and(|columns| columns != row.len()) {
+            return Err(Error::new(
+                ErrorKind::ShapeMismatch,
+                "the rows of a matrix must all have the same length",
+            ));
+        }
+        columns = Some(row.len());
+        for entry in row {
+            let Value::Expr(entry) = entry else {
+                return Err(invalid("rows", "matrix entries must be expressions"));
+            };
+            entries.push(*entry);
+        }
+    }
+    let result = build(ctx, rows.len(), columns.unwrap_or(0), &entries)?;
+    Ok(Value::Expr(result))
+}
+
+pub(crate) fn identity_matrix_operation(
+    ctx: &Ctx<'_>,
+    arguments: &[Value],
+) -> Result<Value, Error> {
+    let n = size(arguments, 0, "size")?;
+    let (zero, one) = (integer(ctx, 0)?, integer(ctx, 1)?);
+    let mut entries = vec![zero; n * n];
+    for index in 0..n {
+        entries[index * n + index] = one;
+    }
+    Ok(Value::Expr(build(ctx, n, n, &entries)?))
+}
+
+pub(crate) fn zero_matrix_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    let rows = size(arguments, 0, "rows")?;
+    let columns = size(arguments, 1, "columns")?;
+    let entries = vec![integer(ctx, 0)?; rows * columns];
+    Ok(Value::Expr(build(ctx, rows, columns, &entries)?))
+}
+
+/// Read from the build-time facts, so matrix symbols and pending values
+/// answer without computing.
+pub(crate) fn shape_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    let e = expression("shape", arguments, 0)?;
+    let facts = ctx.facts(e)?;
+    let Some(shape) = &facts.domain.shape else {
+        return Err(invalid("matrix", "shape needs a matrix-valued expression"));
+    };
+    Ok(Value::List(
+        shape.0.iter().map(|&dimension| Value::Expr(dimension)).collect(),
+    ))
+}
+
+pub(crate) fn entry_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    let (dense, guards) = matrix_argument(ctx, "entry", arguments, 0)?;
+    let row = size(arguments, 1, "row")?;
+    let column = size(arguments, 2, "column")?;
+    if row >= dense.rows || column >= dense.columns {
+        return Err(invalid(
+            if row >= dense.rows { "row" } else { "column" },
+            format!(
+                "entry ({row}, {column}) is outside this {} × {} matrix; rows and columns count from 0",
+                dense.rows, dense.columns
+            ),
+        ));
+    }
+    Ok(Value::Expr(with_guards(ctx, dense.entry(row, column), &guards)?))
+}
+
+pub(crate) fn transpose_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    let (dense, guards) = matrix_argument(ctx, "transpose", arguments, 0)?;
+    let mut entries: Vec<Expr> = Vec::with_capacity(dense.entries.len());
+    for column in 0..dense.columns {
+        for row in 0..dense.rows {
+            entries.push(dense.entry(row, column));
+        }
+    }
+    let result = build(ctx, dense.columns, dense.rows, &entries)?;
+    Ok(Value::Expr(with_guards(ctx, result, &guards)?))
+}
