@@ -20,7 +20,7 @@ use cedar_kernel::{Ctx, Error, Expr, Rational};
 use cedar_polynomials::{MonomialOrder, MultivariateRationalPolynomial as RationalPolynomial};
 
 use super::split_guards;
-use crate::convert::{Generators, Mode, to_expression, to_integer_polynomial, to_polynomial};
+use crate::convert::{Builder, Generators, Mode, to_integer_polynomial, to_polynomial};
 use crate::error::from_polynomial;
 use crate::ring::{
     IntegerPolynomial, imaginary_unit, integer_primitive_form, primitive_form, reduce, to_rational,
@@ -109,8 +109,22 @@ impl Reading {
         scale: &Rational,
         polynomial: &IntegerPolynomial,
     ) -> Result<Expr, Error> {
-        let rational = self.rational(ctx, scale, polynomial)?;
-        to_expression(ctx, &self.generators, &rational)
+        self.expression_with(&mut Builder::new(ctx, &self.generators)?, scale, polynomial)
+    }
+
+    /// [`expression`](Self::expression) with a builder shared by several
+    /// results.
+    pub fn expression_with(
+        &self,
+        builder: &mut Builder<'_, '_>,
+        scale: &Rational,
+        polynomial: &IntegerPolynomial,
+    ) -> Result<Expr, Error> {
+        if self.imaginary.is_none() {
+            return builder.integer(scale, polynomial);
+        }
+        let rational = self.rational(builder.ctx(), scale, polynomial)?;
+        builder.rational(&rational)
     }
 
     /// `scale * polynomial` over the rationals, with `I**2` reduced.

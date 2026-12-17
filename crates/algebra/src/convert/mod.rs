@@ -24,7 +24,7 @@ use std::collections::HashMap;
 
 use cedar_kernel::{Ctx, Error, Expr, Integer, Rational};
 
-pub(crate) use expression::{product, sum, to_expression};
+pub(crate) use expression::{Builder, product, sum, to_expression};
 pub(crate) use fraction::{Fraction, to_fraction};
 pub(crate) use handles::HandleHasher;
 pub(crate) use polynomial::{to_integer_polynomial, to_polynomial};
