@@ -3557,27 +3557,6 @@
    }
   },
   {
-   "id": "sympy-test:integrals/tests/test_manual.py::test_issue_10847_slow",
-   "source": "sympy-tests",
-   "pointer": "sympy/integrals/tests/test_manual.py::test_issue_10847_slow",
-   "redistributable": true,
-   "blocked_on": [
-    "integration"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-corpus-2026-12-14",
-     "instructions": 62256413763,
-     "seconds": 10.36193575
-    },
-    "symrs": {
-     "run": "symrs-547ea04-slow-corpus-2026-12-14",
-     "instructions": 4153904746,
-     "seconds": 0.406542583
-    }
-   }
-  },
-  {
    "id": "stackoverflow:q76713655",
    "source": "stackoverflow",
    "pointer": "stackoverflow:q76713655",
