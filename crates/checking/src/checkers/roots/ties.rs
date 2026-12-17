@@ -10,7 +10,7 @@ use cedar_polynomials::{ComplexBox, IntegerPolynomial as Poly};
 fn pair_sums(ctx: &Ctx<'_>, p: &Poly) -> Result<Poly, Error> {
     let run = ctx.run();
     let n = p.degree().unwrap_or(0);
-    let m = n * (n - 1) / 2;
+    let m = n * n.saturating_sub(1) / 2;
     // Scale each root by the leading coefficient a, making it integral.
     let a = p.leading_coefficient();
     let mut scale = Integer::ONE;
@@ -64,7 +64,7 @@ fn pair_sums(ctx: &Ctx<'_>, p: &Poly) -> Result<Poly, Error> {
 
 /// The two doubled real parts belong to the same open interval. If that
 /// interval holds just one distinct root of the product, they coincide.
-pub(super) fn equal(
+pub fn equal(
     ctx: &Ctx<'_>,
     p: &Poly,
     a: &ComplexBox,

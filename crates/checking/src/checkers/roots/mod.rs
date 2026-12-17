@@ -22,7 +22,7 @@ pub mod irreducible;
 pub mod minimal;
 pub mod quotient;
 mod reading;
-mod ties;
+pub mod ties;
 
 pub(crate) use certificate::check_isolation_payload;
 use reading::{lower, read_polynomial, upper};
