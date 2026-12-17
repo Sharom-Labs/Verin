@@ -70,3 +70,44 @@ c14 = Symbol("C", decorations=Decorations(left_superscript="14", left_subscript=
 - Rendering: Unicode combining marks in `str`, `\hat{x}` and
   `\underline{\underline{A}}` in LaTeX, the constructor in `repr`. The parser
   reads combining marks back.
+
+## As built (2026-12-17, details pending approval)
+
+`cedar-printing` registers `to_text`; `cedar-parsing` registers `parse` and
+exposes the character table (`CHARACTERS`) that `characters()` will be built
+from. The lexer reads every non-ASCII character only through that table.
+
+- **One-line form:** `·` between factors, superscripts for nonnegative integer
+  exponents, `√`, `∛`, `∜` for exponents 1/2, 1/3, 1/4, otherwise `x^y` with
+  parentheses around anything but an atom. Products print as sign, numerator,
+  `/`, denominator, so `x^-2` is `1/x²` and `-3/2·x/y` is `-3·x/(2·y)`. Sums
+  print by total degree in symbols (a symbol counts one, a symbol to an
+  integer power counts the power), numbers last, otherwise canonical order:
+  `x² + x + 1`. Products keep canonical order. A name splits at its first
+  underscore into a subscript when every character after it has a subscript
+  form and it is not a Greek name (`x_1` is x₁, `x_alpha` stays). Decorations
+  print as combining marks after the base, then primes, then the subscript;
+  left scripts come first (`¹⁴₆C`). Registered `Reals`, `Complexes`,
+  `Rationals`, `Integers`, `Naturals`, and `infinity` print as `ℝ`, `ℂ`, `ℚ`,
+  `ℤ`, `ℕ`, `∞`. `¬` always parenthesizes a non-atomic operand.
+- **Code form:** relations are methods (`equal_to`, `not_equal_to`,
+  `less_than`, `less_than_or_equal_to`, `greater_than`,
+  `greater_than_or_equal_to`, `element_of`), `&`, `|`, `~` for and, or, not,
+  `.implies(...)`, `Condition.true`, `Tuple(...)`, `hold(...)`; a guarded
+  value is a chain of `.assume(c)`, one per condition. An expression made only
+  of numbers starts with `Integer(n)` so Python never computes it with ints.
+  `x**Rational(1, 2)`, not `sqrt(x)` (the elementary-functions `Sqrt` is a
+  different function).
+- **Parsing:** a bare name resolves to a registered function first (a
+  constant such as `pi` is called, any other function is its value), then an
+  existing symbol whatever its domain, then a new symbol. `name(...)` with no
+  space is a call; a symbol called this way is applied. Guards need two
+  spaces before their parenthesis, as printed. `a < b < c` is
+  `a < b ∧ b < c`. `==`, `=>`, `=<`, `&`, `|`, `~`, decimals, a power right
+  after a root (`√x²`), and two values in a row raise with what to write.
+  `hold=True` holds every number and name; generic canonical forms (sorting,
+  flattening) still apply, so `y + x` held prints `x + y`.
+- **Not round-tripping (known):** holds (transparent in the one-line form),
+  fresh symbols (`_1`), names that are not identifiers or that equal a
+  registered function's name, application of a non-symbol head, lambdas,
+  and left scripts with characters that have no super- or subscript form.
