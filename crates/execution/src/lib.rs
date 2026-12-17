@@ -12,6 +12,7 @@ mod interrupt;
 mod limits;
 mod memory;
 mod parallel;
+mod process_memory;
 mod run;
 
 pub use clock::{Clock, FakeClock};
@@ -19,4 +20,5 @@ pub use interrupt::{Interrupt, InterruptKind};
 pub use limits::Limits;
 pub use memory::EngineMemory;
 pub use parallel::map_in_order;
+pub use process_memory::process_resident_memory;
 pub use run::{CancelToken, Run};
