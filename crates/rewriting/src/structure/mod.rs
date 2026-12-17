@@ -18,6 +18,7 @@
 //! not computed yet. The binders `for_all` and `exists` bind the symbols
 //! listed before their body.
 
+mod complete;
 mod free_symbols;
 mod handles;
 mod operation_count;
@@ -28,6 +29,7 @@ use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, NodeView};
 
 use crate::functions::Functions;
 
+pub use complete::{UNEVALUATED_OPERATION, is_complete};
 pub use free_symbols::free_symbols;
 pub use operation_count::operation_count;
 pub use repeated::{LiftedExpression, lift_repeated};

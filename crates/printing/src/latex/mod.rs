@@ -203,12 +203,34 @@ impl<'w> Printer<'_, 'w> {
         }
     }
 
+    /// `\begin{cases} 1 & \text{if } x \neq 0 \\ 0 & \text{otherwise} \end{cases}`.
+    #[cold]
+    #[inline(never)]
+    fn piecewise(&mut self, arguments: &[Expr]) -> Result<(), Error> {
+        self.out.push_str("\\begin{cases}");
+        for (index, pair) in arguments.as_chunks::<2>().0.iter().enumerate() {
+            self.out.push_str(if index == 0 { " " } else { " \\\\ " });
+            self.expression(pair[0], level::GUARD)?;
+            if crate::piecewise::is_otherwise(self.ctx, pair[1])? {
+                self.out.push_str(" & \\text{otherwise}");
+            } else {
+                self.out.push_str(" & \\text{if } ");
+                self.expression(pair[1], level::IMPLIES)?;
+            }
+        }
+        self.out.push_str(" \\end{cases}");
+        Ok(())
+    }
+
     /// Calls printed by their name: `matrix` as a matrix, the complex parts
     /// other than `abs` as `\overline{z}`, `\operatorname{Re}(z)`,
     /// `\operatorname{Im}(z)`, `\operatorname{sgn}(z)`, `\arg(z)`, others as
     /// named calls. One descriptor read decides, since every call printed
     /// asks.
     fn other_call(&mut self, function: FunctionId, arguments: &'w [Expr]) -> Result<(), Error> {
+        if function == BuiltinFunction::Piecewise.id() {
+            return self.piecewise(arguments);
+        }
         let descriptor = name::descriptor(self.ctx, function)?;
         if descriptor.decorations.is_empty() {
             let command = match (descriptor.name.as_str(), arguments) {

@@ -97,7 +97,7 @@ impl<'w> Ctx<'w> {
 
     /// The facts of `e`: stored facts, joined with assumed facts in a
     /// [`with_assumed_facts`](Self::with_assumed_facts) scope.
-    #[inline]
+    #[inline(always)]
     pub fn facts(&self, e: Expr) -> Result<Cow<'w, Facts>, Error> {
         let record = self.record_of(e)?;
         let Some(scope) = &self.assumed else {

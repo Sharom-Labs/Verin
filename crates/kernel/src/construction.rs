@@ -4,7 +4,9 @@ use std::borrow::Cow;
 use crate::{Ctx, Expr, FunctionId, RuleTheorem};
 
 /// What a construction rule sees: the context, the function, and the
-/// arguments in generic canonical form with guards stripped.
+/// arguments in generic canonical form with guards stripped (kept for a
+/// function whose properties say
+/// [`keeps_argument_guards`](crate::FunctionProperties::keeps_argument_guards)).
 pub struct Construction<'c, 'w> {
     pub(crate) ctx: &'c Ctx<'w>,
     pub(crate) function: FunctionId,

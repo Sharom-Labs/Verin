@@ -8,7 +8,7 @@
 
 mod name;
 
-use cedar_kernel::{Ctx, Error, Expr, FunctionId, Integer, NodeView};
+use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, Integer, NodeView};
 
 use crate::numbers::{small, write_integer};
 use crate::operators::{Operator, Relation, classify};
@@ -255,6 +255,9 @@ impl<'w> Printer<'_, 'w> {
                 self.arguments(arguments)
             }
             _ => {
+                if function == BuiltinFunction::Piecewise.id() {
+                    return self.piecewise(arguments);
+                }
                 name::write_function(self.ctx, function, self.out)?;
                 let nullary = name::descriptor(self.ctx, function)?.arity == Some(0);
                 if !(nullary && arguments.is_empty()) {
@@ -263,6 +266,26 @@ impl<'w> Printer<'_, 'w> {
                 Ok(())
             }
         }
+    }
+
+    /// `Piecewise((1, x.not_equal_to(0)), otherwise=0)`.
+    #[cold]
+    #[inline(never)]
+    fn piecewise(&mut self, arguments: &[Expr]) -> Result<(), Error> {
+        self.out.push_str("Piecewise(");
+        for (index, pair) in arguments.as_chunks::<2>().0.iter().enumerate() {
+            if index > 0 {
+                self.out.push_str(", ");
+            }
+            if crate::piecewise::is_otherwise(self.ctx, pair[1])? {
+                self.out.push_str("otherwise=");
+                self.expression(pair[0], level::OR)?;
+            } else {
+                self.arguments(pair)?;
+            }
+        }
+        self.out.push(')');
+        Ok(())
     }
 
     fn arguments(&mut self, arguments: &[Expr]) -> Result<(), Error> {

@@ -45,8 +45,10 @@ constants, `hold(u)′ = u′`. The named elementary functions:
 `Re u < 0` (at `u = -2` the principal `arcosh` has derivative `-1/√3`).
 `sec`, `csc`, `cot`, `sech`, `csch`, and `coth` construct powers and
 products of these, so they need no rule. The named functions are
-recognized by name once per function met in a call, not per node. Cedar
-has no piecewise values yet; they need a rule when they land.
+recognized by name once per function met in a call, not per node. [Piecewise
+values](piecewise.md#derivatives) differentiate branch by branch, with a boundary caveat
+(proposed); a branch's cut guards stay on that branch, like its other
+requirements.
 
 The [complex parts](complex-part-rules.md): for `u` real by its facts,
 `|u|′ = sign(u)·u′` and `sign(u)′ = 0` (keeping `u`'s definedness). Along
@@ -70,6 +72,10 @@ the actual path. In particular `b^w` with varying exponent uses the
 principal `log b` even though that logarithm is not an input node. A
 nonzero base alone does not ensure this continuity, and neither does
 differentiability of the final expression.
+`Cedar.Rules.derivativePowerSlitPlane` supplies a sufficient checkable
+hypothesis for a varying power: the base has positive real part or nonzero
+imaginary part at the point. Continuity of the base then keeps it off the
+logarithm cut in a neighborhood.
 
 For example, take real `t` and `b(t) = exp(i(t² − π))`. Then `b(0) = −1`
 and `b′(0) = 0`. For small nonzero `t`, `log b(t) = i(t² − π)`, so
@@ -93,7 +99,7 @@ the open slit plane nearby, so the branch is continuous along any path
 |---|---|---|---|
 | `log(u)` | `¬(u ∈ NonpositiveReals)` | `derivativeLog` | `ContinuousAt (log ∘ u)` |
 | `u^c`, `c` not an integer by its facts (`sqrt`) | `¬(u ∈ NonpositiveReals)`; `u ≠ 0` on a real path | `derivativeConstantExponent` | `ContinuousAt (log ∘ u)`, `u ≠ 0` |
-| `u^v`, both varying | `¬(u ∈ NonpositiveReals)` | `derivativePower` (lane D: `derivativePowerSlitPlane`, guard `u ∈ slitPlane`) | `ContinuousAt (log ∘ u)` |
+| `u^v`, both varying | `¬(u ∈ NonpositiveReals)` | `derivativePowerSlitPlane` (guarded or `u` positive); `derivativePower` on a real path | `u x ∈ slitPlane`, exactly the guard; `ContinuousAt (log ∘ u)` |
 | `c^v`, constant base | none | `derivativeConstantBase` | none (`c ≠ 0`, stated by `log(c)`) |
 | `u^n`, `n` an integer by its facts | none | `derivativeNaturalPower` (`n ≥ 0`); `derivativeConstantExponent` otherwise | none for `n ≥ 0`; see below |
 | `arcsin(u)`, `arccos(u)` | `¬(1 - u² ∈ NonpositiveReals)` | `derivativeArcsin`, `derivativeArccos` | `ContinuousAt (arcsin ∘ u)` |
@@ -138,9 +144,10 @@ construction.
 **Lean.** The rules' theorems take `ContinuousAt (f ∘ u) x`; the guard
 implies it through Mathlib's slit-plane continuity, and a real path implies
 it through continuity of the function on the reals. Neither bridge is a
-theorem yet, so certificates still cite the theorems above by name. Lane D
-has proved `derivativePowerSlitPlane` (guard `u x ∈ slitPlane`); the same
-form is needed for `log`, constant exponents, the inverse functions,
+theorem yet, so certificates still cite the theorems above by name, except
+the varying power: `derivativePowerSlitPlane` (hypothesis `u x ∈
+slitPlane`, exactly the guard) is cited when the guard is attached or the
+base is positive. The same form is needed for `log`, constant exponents, the inverse functions,
 `phase`, and `arctan2` (`derivative…SlitPlane`), and a real-path form for
 each (`u` real near `x`, `u x ≠ 0` or the function's nonzero conditions).
 Negative integer exponents cite `derivativeConstantExponent`, whose branch

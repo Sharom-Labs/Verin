@@ -61,6 +61,7 @@ import all Cedar.MustFail.Elementary
 import all Cedar.MustFail.ComplexParts
 import all Cedar.MustFail.InverseFunctions
 import all Cedar.MustFail.Radicals
+import all Cedar.MustFail.Piecewise
 import all Cedar.MustFail.RootIsolation
 import all Cedar.Rules.Arithmetic
 import all Cedar.Rules.Domains
@@ -74,7 +75,10 @@ import all Cedar.Rules.Elementary
 import all Cedar.Rules.ComplexParts
 import all Cedar.Rules.InverseTrigonometric
 import all Cedar.Rules.Hyperbolic
+import all Cedar.Rules.Piecewise
 import all Cedar.Rules.RootIsolation
+import all Cedar.Rules.Groebner
+import all Cedar.Rules.Winding
 import all Cedar.Verified.Integer
 import all Cedar.Verified.Compare
 import all Cedar.Verified.Wide
@@ -258,6 +262,19 @@ import all Cedar.Theory.Point
 import all Cedar.Theory.Recovery
 import all Cedar.Theory.Examples
 import all Cedar.Theory.Groebner
+import all Cedar.Theory.Buchberger
+import all Cedar.Theory.Reduction
+import all Cedar.Theory.Reduced
+import all Cedar.Theory.Sturm
+import all Cedar.Theory.SturmJump
+import all Cedar.Theory.SturmCount
+import all Cedar.Theory.SturmChain
+import all Cedar.Theory.Turn
+import all Cedar.Theory.Rectangle
+import all Cedar.Theory.ArgumentPrinciple
+import all Cedar.Theory.Edge
+import all Cedar.Theory.Index
+import all Cedar.Theory.CertificateExamples
 import all Cedar.Extracted.Elementary.Model
 import all Cedar.Extracted.Polynomials.Model
 import all Cedar.Extracted.Arithmetic.Model
@@ -345,7 +362,7 @@ run_cmd do
     if declName.getPrefix == `Cedar.Verified.Trig then trigCount := trigCount + 1
     if declName.getPrefix == `Cedar.Verified.Exp then expCount := expCount + 1
     if declName.getPrefix == `Cedar.Verified.Enclosure then balls := balls + 1
-    if declName.getPrefix == `Cedar.Theory then theory := theory + 1
+    if (`Cedar.Theory).isPrefixOf declName then theory := theory + 1
     if declName.getPrefix == `Cedar.Verified.Poly then polynomials := polynomials + 1
     if declName.getPrefix == `Cedar.Verified then verified := verified + 1
     if declName.getPrefix == `Cedar.Rules then rules := rules + 1

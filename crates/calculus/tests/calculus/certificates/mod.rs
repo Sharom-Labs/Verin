@@ -195,7 +195,7 @@ fn certificates_cite_the_rules_used_across_terms_and_columns() {
         for (steps, rules) in [
             (
                 derivative.steps(),
-                &["Sum", "Product", "Sin", "Power", "Arcsin"][..],
+                &["Sum", "Product", "Sin", "PowerSlitPlane", "Arcsin"][..],
             ),
             (jac.steps(), &["Exp", "Tanh"][..]),
         ] {

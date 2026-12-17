@@ -1,6 +1,8 @@
 //! Branch-cut guards: rules that hold only off a cut say so, and facts
 //! drop the guard where they prove it.
 
+use cedar::*;
+
 use crate::support::*;
 
 #[test]
@@ -113,6 +115,29 @@ fn higher_orders_and_jacobians_keep_the_guard() {
             text(ctx, result),
             "matrix((1/x, 0), (y, x))  (¬(x ∈ NonpositiveReals))"
         );
+        Ok(())
+    });
+}
+
+#[test]
+fn a_cut_guard_stays_on_its_branch() {
+    assert_eq!(
+        derivative("Piecewise((log(x), y > 0), otherwise=x**2)", "x", 1),
+        "Piecewise(((1/x  (¬(x ∈ NonpositiveReals))), y > 0), otherwise=2·x)"
+    );
+    with_ctx(|ctx| {
+        let input = "Piecewise((sqrt(x), y > 0), otherwise=x**2)";
+        let result = derivative_of(ctx, parse(ctx, input), "x", 1)?;
+        let checkers = ctx
+            .registry()
+            .checkers(ctx.operation("derivative").unwrap());
+        let inputs = [
+            Value::Expr(parse(ctx, input)),
+            Value::Expr(parse(ctx, "x")),
+            Value::Integer(Integer::from_i64(1)),
+        ];
+        let level = checkers[0](ctx, &inputs, &Value::Expr(result))?;
+        assert_eq!(level, EvidenceLevel::NumericallyChecked);
         Ok(())
     });
 }

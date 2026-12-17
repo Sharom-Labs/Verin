@@ -107,6 +107,19 @@ void cedar_free_symbols_options_init(cedar_free_symbols_options* options);
 cedar_status cedar_free_symbols(cedar_context* ctx, cedar_expression expression, const cedar_free_symbols_options* options, cedar_value** result);
 
 /*
+ * is_complete: Returns whether this answer is complete: no part of it, in any branch of a piecewise value, is an operation's unevaluated result (such as an integral no method could find).
+ *   expression (expression): The answer to read.
+ * Result (bool): a bool.
+ * No claim: A structural reading of the expression: whether an operation's unevaluated result occurs in it.
+ * No certificate: There is no mathematical claim to certify.
+ */
+typedef struct cedar_is_complete_options {
+    size_t size; /* sizeof(cedar_is_complete_options), set by cedar_is_complete_options_init */
+} cedar_is_complete_options;
+void cedar_is_complete_options_init(cedar_is_complete_options* options);
+cedar_status cedar_is_complete(cedar_context* ctx, cedar_expression expression, const cedar_is_complete_options* options, bool* result);
+
+/*
  * operation_count: Returns the number of arithmetic operations and function calls in this expression: `n - 1` for a sum of `n` terms or a product of `n` factors, one for each power or other call.
  *   expression (expression): The expression to measure.
  * Result (integer): an integer expression.

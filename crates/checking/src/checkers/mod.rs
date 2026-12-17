@@ -19,6 +19,7 @@ mod evaluate;
 mod gaussian;
 mod lifted;
 pub mod matrices;
+mod piecewise;
 mod points;
 mod polynomial;
 pub mod roots;

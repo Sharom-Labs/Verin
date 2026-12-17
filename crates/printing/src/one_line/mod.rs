@@ -216,6 +216,9 @@ impl<'w> Printer<'_, 'w> {
                 self.magnitude(*operand)
             }
             _ => {
+                if function == BuiltinFunction::Piecewise.id() {
+                    return self.piecewise(arguments);
+                }
                 name::write_function(self.ctx, function, self.out)?;
                 let nullary = self
                     .ctx
@@ -266,6 +269,27 @@ impl<'w> Printer<'_, 'w> {
         self.out.push('|');
         self.expression(operand, level::SUM)?;
         self.out.push('|');
+        Ok(())
+    }
+
+    /// `Piecewise((1, x ≠ 0), otherwise=0)`: each branch a pair, the
+    /// otherwise branch (a final condition `true`) by keyword.
+    #[cold]
+    #[inline(never)]
+    fn piecewise(&mut self, arguments: &[Expr]) -> Result<(), Error> {
+        self.out.push_str("Piecewise(");
+        for (index, pair) in arguments.as_chunks::<2>().0.iter().enumerate() {
+            if index > 0 {
+                self.out.push_str(", ");
+            }
+            if crate::piecewise::is_otherwise(self.ctx, pair[1])? {
+                self.out.push_str("otherwise=");
+                self.expression(pair[0], level::IMPLIES)?;
+            } else {
+                self.arguments(pair)?;
+            }
+        }
+        self.out.push(')');
         Ok(())
     }
 

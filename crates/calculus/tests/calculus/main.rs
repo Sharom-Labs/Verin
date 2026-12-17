@@ -9,4 +9,5 @@ mod cuts;
 mod derivative;
 mod jacobian;
 mod named;
+mod piecewise;
 mod properties;

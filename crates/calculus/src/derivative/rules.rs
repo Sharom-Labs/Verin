@@ -85,8 +85,13 @@ impl Differentiator<'_, '_> {
             return self.multiply(&[e, logarithm, exponent_derivative]);
         }
         let base_derivative = self.node(base)?;
-        self.cite("Cedar.Rules.derivativePower");
-        self.off_cut(base, base)?;
+        // The guard (or a positive base) is the slit-plane hypothesis; a
+        // real path has no theorem of that form yet.
+        let cut = self.off_cut(base, base)?;
+        self.cite(match cut {
+            super::cuts::Cut::RealPath => "Cedar.Rules.derivativePower",
+            _ => "Cedar.Rules.derivativePowerSlitPlane",
+        });
         let reciprocal = ctx.power(base, self.integer(-1)?)?;
         let from_exponent = self.multiply(&[exponent_derivative, logarithm])?;
         let from_base = self.multiply(&[exponent, base_derivative, reciprocal])?;

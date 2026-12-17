@@ -74,6 +74,13 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         result: c"list[expression]",
     },
     OperationInfo {
+        name: c"is_complete",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+        ],
+        result: c"bool",
+    },
+    OperationInfo {
         name: c"operation_count",
         parameters: &[
             ParameterInfo { name: c"expression", kind: c"expression", default: None },
@@ -530,6 +537,59 @@ pub unsafe extern "C" fn cedar_free_symbols(
             let expression = Expr::from_bits(expression);
             let options = free_symbols_options(ctx, options)?;
             Ok(ctx.free_symbols(expression, options)?.into_value())
+        })
+    }
+}
+
+/// Options for `is_complete`. Start from `cedar_is_complete_options_init`.
+#[repr(C)]
+pub struct cedar_is_complete_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `cedar_is_complete_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_is_complete_options_init(options: *mut cedar_is_complete_options) {
+    let defaults = cedar_is_complete_options {
+        size: size_of::<cedar_is_complete_options>(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `cedar_is_complete_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `cedar_is_complete_options` of at least its `size` bytes.
+unsafe fn is_complete_options(ctx: &Ctx<'_>, options: *const cedar_is_complete_options) -> Result<IsCompleteOptions, Error> {
+    let _ = (ctx, options);
+    Ok(IsCompleteOptions::default())
+}
+
+/// Returns whether this answer is complete: no part of it, in any branch of a piecewise value, is an operation's unevaluated result (such as an integral no method could find).
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_is_complete(
+    ctx: *const Context,
+    expression: u64,
+    options: *const cedar_is_complete_options,
+    result: *mut bool,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::bool(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let options = is_complete_options(ctx, options)?;
+            ctx.is_complete(expression, options)
         })
     }
 }
