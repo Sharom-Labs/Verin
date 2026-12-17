@@ -23,5 +23,5 @@ theorem recover_one (m : MonomialOrder ℕ) : Greatest (1 : P ℕ) 1 1 := by
   have t : Greatest (1 : P ℕ) 1 1 := ⟨dvd_rfl,dvd_rfl,fun _ d _ => d⟩
   have im : Greatest (atPoint 4 (1 : P ℕ)) (atPoint 4 1) 1 := by
     simp only [map_one]; exact ⟨dvd_rfl,dvd_rfl,fun _ d _ => d⟩
-  exact cofactor m prim far t im (by simp) dvd_rfl 1 (by simp) (A := 1) (by simp) (by simp) (by decide)
+  exact cofactor m prim prim (.inl far) t im (by simp) (by simp) dvd_rfl 1 (by simp) (A := 1) (by simp) (by simp) (by decide)
 end Cedar.Theory

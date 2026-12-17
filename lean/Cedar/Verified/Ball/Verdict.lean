@@ -61,4 +61,17 @@ theorem from_parts (m : Integer) (hm : valid m) (fit : (value m).natAbs < 2^limi
   apply spec_mono (normalize m hm (cap_of hm fit (capacity (by omega))) i (by scalar_tac))
   intro r h d ed; have t := h d ed
   exact ⟨⟨t.toCanonical,t.size.trans_lt fit⟩,by rw [t.eq,hi]⟩
+/-- The four integers read out by the enclosure codec describe an interval
+    that still contains the input point. -/
+theorem parts {x a} (h : Holds x a) :
+    (do let m ← ball.Ball.impl.midpoint a
+        let r ← ball.Ball.impl.radius a
+        let u ← dyadic.Dyadic.impl.mantissa m
+        let e ← dyadic.Dyadic.impl.exponent m
+        let v ← dyadic.Dyadic.impl.mantissa r
+        let f ← dyadic.Dyadic.impl.exponent r
+        ok (u,e,v,f)) ⦃ t => |x - value t.1 * unit t.2.1.val| ≤ value t.2.2.1 * unit t.2.2.2.val ⦄ := by
+  simp only [ball.Ball.impl.midpoint,ball.Ball.impl.radius,dyadic.Dyadic.impl.mantissa,
+    dyadic.Dyadic.impl.exponent,bind_ok,spec_ok]
+  exact h.mem
 end Cedar.Verified.Enclosure
