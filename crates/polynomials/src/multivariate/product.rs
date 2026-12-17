@@ -67,7 +67,7 @@ fn sorted_products(
         }
         i += 1;
     }
-    products.sort_unstable_by(|a, b| b.0.cmp(&a.0));
+    products.sort_unstable_by_key(|product| std::cmp::Reverse(product.0));
     let mut current = products[0].0;
     let mut sum = Sum::default();
     let mut count = 0;
