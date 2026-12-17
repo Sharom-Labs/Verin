@@ -68,3 +68,7 @@ osr-import clone *options:
 # against Cedar's OSR reference engine.
 osr-conformance +cases:
     cargo run --release --quiet --package cedar-osr --bin osr-rules -- conformance {{cases}}
+
+# Release instruction crossover for the dense exact linear algebra kernels.
+bench-linear-algebra *sizes:
+    cargo run --release --quiet -p cedar --example parallel_linear_algebra -- {{sizes}}

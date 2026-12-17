@@ -187,13 +187,96 @@ pub fn row_reduce(
     })
 }
 
+/// Dense inverse crossover is 4; keep margin for sparse or easy pivots.
+pub const MULTIMODULAR_INVERSE_MINIMUM_SIZE: usize = 6;
+/// Dense square solve crossover is 4 (two right-hand sides).
+pub const MULTIMODULAR_SOLVE_MINIMUM_SIZE: usize = 6;
+/// Dense deficient rank is cheaper modulo primes even below this size;
+/// keep the existing small full-rank path, and use modular rank from here.
+pub const MULTIMODULAR_RANK_MINIMUM_SIZE: usize = 6;
+
 /// The inverse of a square matrix, or `None` if it is singular.
 pub fn inverse(matrix: &RationalMatrix, run: &Run) -> Result<Option<RationalMatrix>, Error> {
+    if matrix.rows == matrix.columns && matrix.rows >= MULTIMODULAR_INVERSE_MINIMUM_SIZE {
+        return solve_multimodular(matrix, &RationalMatrix::identity(matrix.rows), run);
+    }
     let reduction = row_reduce(matrix, true, run)?;
     if reduction.pivots.len() < matrix.rows {
         return Ok(None);
     }
     Ok(reduction.transform)
+}
+
+/// Solve a square, numbers-only system `A X = B` via modular images.
+/// Returns `None` if `A` is singular. The caller checks the shapes.
+pub fn solve_multimodular(
+    matrix: &RationalMatrix,
+    right: &RationalMatrix,
+    run: &Run,
+) -> Result<Option<RationalMatrix>, Error> {
+    run.check()?;
+    let (size, width) = (matrix.rows, right.columns);
+    let integers = integer_rows(matrix, Some(right), run)?;
+    let Some((numerators, determinant)) = super::multimodular::solve(size, width, &integers, run)?
+    else {
+        return Ok(None);
+    };
+    let entries = numerators
+        .into_iter()
+        .map(|numerator| Rational::new(numerator, determinant.clone(), run))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(Some(RationalMatrix {
+        rows: size,
+        columns: width,
+        entries,
+    }))
+}
+
+/// The rank of a numbers-only matrix from modular images.
+pub fn rank_multimodular(matrix: &RationalMatrix, run: &Run) -> Result<usize, Error> {
+    run.check()?;
+    let integers = integer_rows(matrix, None, run)?;
+    super::multimodular::rank(matrix.rows, matrix.columns, &integers, run)
+}
+
+/// Clear each row's denominators, including the right side when present.
+/// Multiplying a row by a nonzero integer preserves its equations and rank;
+/// unlike determinant, neither operation needs the product of the scales.
+fn integer_rows(
+    matrix: &RationalMatrix,
+    right: Option<&RationalMatrix>,
+    run: &Run,
+) -> Result<Vec<Integer>, Error> {
+    let width = right.map_or(0, |right| right.columns);
+    let mut integers = Vec::with_capacity(matrix.rows * (matrix.columns + width));
+    for row in 0..matrix.rows {
+        run.check()?;
+        let row_entries = |matrix: &RationalMatrix| {
+            let start = row * matrix.columns;
+            start..start + matrix.columns
+        };
+        let left = &matrix.entries[row_entries(matrix)];
+        let right = right.map_or(&[][..], |right| &right.entries[row_entries(right)]);
+        let row = left.iter().chain(right);
+        let mut scale = Integer::ONE;
+        for entry in row.clone() {
+            let denominator = entry.denominator();
+            if denominator != &Integer::ONE && denominator != &scale {
+                let common = scale.gcd(denominator, run)?;
+                let (part, _) = denominator.divide_floor(&common, run)?;
+                scale = scale.multiply(&part, run)?;
+            }
+        }
+        if scale == Integer::ONE {
+            integers.extend(row.map(|entry| entry.numerator().clone()));
+        } else {
+            for entry in row {
+                let (factor, _) = scale.divide_floor(entry.denominator(), run)?;
+                integers.push(entry.numerator().multiply(&factor, run)?);
+            }
+        }
+    }
+    Ok(integers)
 }
 
 /// The basis of the null space read off a reduced row echelon form: one

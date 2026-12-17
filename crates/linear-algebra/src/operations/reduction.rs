@@ -206,10 +206,15 @@ pub(crate) fn full_rank_modulo_prime(
 pub(crate) fn rank_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     let (dense, _) = matrix_argument(ctx, "rank", arguments, 0)?;
     let full = dense.rows.min(dense.columns);
-    if let Some(matrix) = rational_matrix(ctx, &dense)?
-        && full_rank_modulo_prime(ctx, &matrix)?
-    {
-        return Ok(integer_value(full));
+    if let Some(matrix) = rational_matrix(ctx, &dense)? {
+        let rank = if full >= crate::exact::rational::MULTIMODULAR_RANK_MINIMUM_SIZE {
+            crate::exact::rational::rank_multimodular(&matrix, ctx.run())?
+        } else if full_rank_modulo_prime(ctx, &matrix)? {
+            full
+        } else {
+            row_reduce(&matrix, false, ctx.run())?.pivots.len()
+        };
+        return Ok(integer_value(rank));
     }
     let reduced = reduce(ctx, &dense, false)?;
     Ok(Value::Integer(Integer::from_i64(

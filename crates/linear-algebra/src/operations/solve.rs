@@ -14,7 +14,7 @@
 use cedar_kernel::{Ctx, Error, ErrorKind, Expr, Value};
 
 use super::reduction::{Reduced, reduce};
-use super::{matrix_argument, rational_matrix};
+use super::{from_rational, matrix_argument, rational_matrix};
 use crate::domain::compute::Square;
 use crate::matrix::{Dense, build, with_guards};
 use crate::symbolic::berkowitz::{
@@ -54,6 +54,14 @@ pub(crate) fn linear_solve_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Resu
 }
 
 fn solve(ctx: &Ctx<'_>, matrix: &Dense, right: &Dense) -> Result<(Expr, Vec<Expr>), Error> {
+    if matrix.is_square()
+        && matrix.rows >= crate::exact::rational::MULTIMODULAR_SOLVE_MINIMUM_SIZE
+        && let Some(a) = rational_matrix(ctx, matrix)?
+        && let Some(b) = rational_matrix(ctx, right)?
+        && let Some(solution) = crate::exact::rational::solve_multimodular(&a, &b, ctx.run())?
+    {
+        return Ok((from_rational(ctx, &solution)?, Vec::new()));
+    }
     if matrix.is_square() && rational_matrix(ctx, matrix)?.is_none() {
         let n = matrix.rows;
         match crate::domain::compute::solve_square(ctx, matrix, &right.entries, right.columns)? {

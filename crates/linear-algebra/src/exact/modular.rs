@@ -6,6 +6,7 @@
 //!
 //! Verification candidate, written in the Aeneas style.
 
+use cedar_execution::{Interrupt, Run};
 use cedar_kernel::Integer;
 use cedar_number_theory::{Modulus, remainder_u64};
 
@@ -125,4 +126,28 @@ pub fn reduce(matrix: &ModularMatrix, modulus: &Modulus) -> ModularReduction {
         determinant = 0;
     }
     ModularReduction { rank, determinant }
+}
+
+/// Rank only, taking ownership of the image and checking for interruption
+/// between elimination steps.
+pub(super) fn rank(
+    mut matrix: ModularMatrix,
+    modulus: &Modulus,
+    run: &Run,
+) -> Result<usize, Interrupt> {
+    let mut rank = 0;
+    for column in 0..matrix.columns {
+        run.check()?;
+        if let Some(row) = find_pivot(&matrix, rank, column) {
+            if row != rank {
+                swap_rows(&mut matrix, rank, row);
+            }
+            clear_below(&mut matrix, modulus, rank, column);
+            rank += 1;
+            if rank == matrix.rows {
+                break;
+            }
+        }
+    }
+    Ok(rank)
 }
