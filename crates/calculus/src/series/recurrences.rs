@@ -195,14 +195,8 @@ pub(crate) fn power(
         let divisor = arithmetic.scale(&c0, k)?;
         b.push(arithmetic.divide(&total, &divisor)?);
     }
-    let exact = a.is_exact() && is_natural(exponent);
-    let order = if exact && n as i64 >= relative_wanted.min(EXACT) {
-        // A natural power of a polynomial: the recurrence produced every
-        // coefficient up to the bound; the rest are beyond it.
-        start + n as i64
-    } else {
-        start + n as i64
-    };
+    // Truncated at the bound even for a natural power of a polynomial.
+    let order = start + n as i64;
     Ok(Series {
         denominator: a.denominator,
         start,
@@ -214,10 +208,6 @@ pub(crate) fn power(
         coefficient_logs: a.coefficient_logs.saturating_mul(n as u32),
     }
     .normalized())
-}
-
-fn is_natural(c: &Coefficient) -> bool {
-    matches!(c.rational(), Some(q) if q.is_integer() && q.signum() >= 0)
 }
 
 /// The reciprocal of a normalized `a` (leading coefficient `c₀`), to the

@@ -529,6 +529,47 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   7. *Not done:* certificates for ties between different conjugate pairs (inconclusive today);
      `minimal_polynomial`/`to_root`; comparisons through `ctx.decide`; a short display form;
      eigenvalues (out of this stage).
+## Series expansions (2026-12-17)
+
+Built on the `series` branch; see [series expansions](series.md). Approved in
+the symrs design and followed: `series_expansion(x, at=, up_to=, side=)`,
+inclusive `up_to`, `without_big_o`, `big_o`, `up_to`, `coefficient_of`,
+printing most significant term first. Cedar's rule that an unbounded
+expansion raises replaces symrs's default `up_to=5`. To approve:
+
+1. *Head* `truncated_series(x, a, side, start, order, logs, c₀, …)` (dense,
+   canonical) for the value, and `big_o()` returning the same head with no
+   coefficients (no separate `BigO` head). Python class `SeriesExpansion` for
+   it is not built yet, so `.big_o` and `.up_to` are methods for now.
+2. *Keyword-only* `at=`, `up_to=`, `side=` (the symrs page left it open).
+3. *Remainder on the result's grid:* `up_to=3/2` for `√x·(1 + x)` gives
+   `O(x²)`, not `O(x^(5/2))`: the remainder is the next multiple of `1/q`.
+4. *Left side in powers of `a - x`* (fractional powers of a positive number),
+   printed with `x → a⁻`; one-sided remainders print `O(x³, x → 0⁺)`.
+5. *Two-sided expansions at branch points raise* (`InvalidArgument` naming
+   `side`) unless the split holds near the point (`v = 1`, real `W`,
+   `W(0) > 0`); a number on a cut raises; a symbolic value on a possible cut
+   gets the guard `¬(c ∈ NonpositiveReals)`.
+6. *Checker* `taylor_coefficients`, claim and certificate kind
+   `series_expansion`; Laurent, Puiseux, and log claims are `unsupported`
+   until jets carry a valuation.
+7. *Coefficient form:* coefficients stay as construction builds them (not
+   expanded): `sin(2 + w)` gives `sin(2)`, `cos(2)` products, unexpanded.
+   SymPy expands them. Expand on output (costs time on every symbolic
+   series), or leave it to `expand`?
+8. *Arithmetic on series values* (`s + t`, `s * t`, approved) needs either a
+   construction hook so `Add` and `Multiply` hand series arguments to the
+   series engine (a per-argument check in the hot path) or binding-level
+   operators on the `SeriesExpansion` class calling a series operation. The
+   engine has the arithmetic; neither surface is built.
+9. *Not built:* `at=infinity` from the API (needs infinite values; the engine
+   supports it), `up_to=infinity` (lazy series, `.general_term`), parsing
+   `... + O(x³)` back (the one-line form does not round-trip yet),
+   `derivative` and `integral` of a series, composition of series values,
+   undefined functions (`f(x)` expanded through `derivative_of` heads),
+   `arctan`/`artanh` at their logarithmic branch points, exp-log
+   (transseries) terms that limits at infinity need.
+
 ## C API (2026-12-17)
 
 Built in `crates/c`, described in [the C API](c-api.md). Everything below needs

@@ -20,6 +20,7 @@ Every page records decisions with the date they were approved. Anything marked
 | [Integration](integration.md) | `integrate` first; the shared operation framework; unevaluated results when no method succeeds |
 | [Algebraic numbers](algebraic-numbers.md) | `root(#1 ↦ p(#1), k)`: canonical form, radical folding, root order, isolation, enclosures, checker (proposed, built on the `algebraic-numbers` branch) |
 | [Derivatives](derivatives.md) | `derivative` and `jacobian`: rules, conditions, speed, the `taylor_at_points` checker; unapplied functions (proposed) |
+| [Series expansions](series.md) | `series_expansion`: Taylor, Laurent, and Puiseux series with big-O remainders, branch cuts, the `taylor_coefficients` checker (as built on the `series` branch, names partly approved) |
 | [Gröbner bases](groebner-bases.md) | `groebner_basis`, `reduce`, `is_in_ideal`, `is_zero_dimensional`: orders, algorithm, certificates, workloads (as built, names proposed) |
 | [Rewriting](rewriting.md) | `Rule`, `PatternVariable`, `replace_matching`, Python-backed functions |
 | [Certification](certification.md) | Evidence levels, checkers, recording, the Lean bridge |
