@@ -36,6 +36,22 @@ fn root_sign(denominator: i64) -> Option<char> {
     }
 }
 
+fn is_minus_one(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
+    let (_, view) = resolve(ctx, e, true)?;
+    Ok(matches!(view, NodeView::Integer(n) if small(n) == Some(-1)))
+}
+
+/// `(-1)^(1/2)`, printed `ⅈ` (the parser reads it as `I`).
+fn is_imaginary_unit(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<bool, Error> {
+    let [base, exponent] = arguments else {
+        return Ok(false);
+    };
+    let (_, exponent) = resolve(ctx, *exponent, true)?;
+    let half = matches!(exponent, NodeView::Rational(q)
+        if small(q.numerator()) == Some(1) && small(q.denominator()) == Some(2));
+    Ok(half && is_minus_one(ctx, *base)?)
+}
+
 impl<'w> Printer<'_, 'w> {
     /// Prints `e`, in parentheses if it binds more loosely than `required`.
     fn expression(&mut self, e: Expr, required: u8) -> Result<(), Error> {
@@ -64,6 +80,7 @@ impl<'w> Printer<'_, 'w> {
                 Operator::Add => level::SUM,
                 Operator::Multiply => level::PRODUCT,
                 Operator::Power if is_reciprocal(self.ctx, view, true)? => level::PRODUCT,
+                Operator::Power if is_imaginary_unit(self.ctx, arguments)? => level::ATOM,
                 Operator::Power => level::POWER,
                 Operator::Relation(_) => level::RELATION,
                 Operator::And | Operator::Or if arguments.len() < 2 => level::ATOM,
@@ -330,7 +347,10 @@ impl<'w> Printer<'_, 'w> {
                     (Some(-1), Some(q)) if negated => root_sign(q),
                     _ => None,
                 };
-                if let Some(sign) = root {
+                if root == Some('√') && is_minus_one(self.ctx, base)? {
+                    // (-1)^(1/2) is the imaginary unit `I`.
+                    self.out.push('ⅈ');
+                } else if let Some(sign) = root {
                     self.out.push(sign);
                     self.expression(base, level::ATOM)?;
                 } else {

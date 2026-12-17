@@ -8,6 +8,15 @@ publish = false
 [dependencies]
 cedar-kernel.workspace = true
 cedar-arithmetic.workspace = true
+cedar-execution.workspace = true
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+cedar-core-functions.workspace = true
+cedar-sets.workspace = true
+cedar-printing.workspace = true
+cedar-parsing.workspace = true
+cedar-checking.workspace = true
+cedar-test-support.workspace = true

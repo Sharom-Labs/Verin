@@ -52,6 +52,7 @@ type Registration = fn(&mut RegistryBuilder) -> Result<(), RegistrationError>;
 /// registering something.
 const REGISTRATIONS: &[Registration] = &[
     cedar_core_functions::register,
+    cedar_elementary_functions::register,
     cedar_sets::register,
     cedar_conditions::register,
     cedar_rewriting::register,
