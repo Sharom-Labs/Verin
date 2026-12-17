@@ -21,7 +21,7 @@ mod lifted;
 pub mod matrices;
 mod piecewise;
 mod points;
-mod polynomial;
+pub(crate) mod polynomial;
 pub mod roots;
 mod sampling;
 pub mod solutions;

@@ -19,6 +19,7 @@
 //! Terms cover numbers, symbols, `+`, `·`, and powers so far; anything else
 //! is "no Lean form yet" (an `InvalidArgument` error).
 
+mod polynomial;
 mod replay;
 mod statement;
 mod terms;
@@ -66,6 +67,11 @@ pub fn to_lean(ctx: &Ctx<'_>, certificate: &Certificate, name: &str) -> Result<S
 /// `InvalidArgument` error saying what has no Lean form yet.
 pub fn lean_claim(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<LeanClaim, Error> {
     let kind = |name: &str| ctx.registry().certificate_kind(name) == Some(certificate.kind);
+    if kind(crate::certificate::GCD_COFACTORS)
+        && matches!(ctx.view(certificate.claim)?, NodeView::Call {function, ..} if function == BuiltinFunction::Tuple.id())
+    {
+        return polynomial::gcd(ctx, certificate);
+    }
     if kind(EXPANSION) || kind(FACTORIZATION) {
         let &[input, result] = certificate.payload.as_slice() else {
             return Err(unsupported("its payload is not [input, result]"));
