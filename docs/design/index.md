@@ -26,6 +26,7 @@ Every page records decisions with the date they were approved. Anything marked
 | [Gröbner bases](groebner-bases.md) | `groebner_basis`, `reduce`, `is_in_ideal`, `is_zero_dimensional`: orders, algorithm, certificates, workloads (as built, names proposed) |
 | [OpenSymbolicRules and Rubi](osr.md) | Loading OSR v1 rule files, the term mapping, the reference engine and conformance, Rubi integration by Lean-certified rules (`method="rubi"`), domains, certification, the Lean version problem (proposed, built on the `osr` branch) |
 | [Rewriting](rewriting.md) | `Rule`, `PatternVariable`, `replace_matching`, Python-backed functions |
+| [Parallelism](parallelism.md) | Worker contexts, the pool, thresholds, determinism across thread counts, limits, measurement, defaults, where parallelism pays (proposed; the multi-modular determinant built on the `parallelism` branch) |
 | [Certification](certification.md) | Evidence levels, checkers, recording, the Lean bridge |
 | [Formats](formats.md) | Versioned binary formats: header, determinism, the expression table (proposed) |
 | [Errors](errors.md) | The error hierarchy |

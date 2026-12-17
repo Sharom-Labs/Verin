@@ -128,11 +128,14 @@ they are single constructions, always below every threshold.
 ## Pool
 
 **Measured** (`crates/linear-algebra/examples/parallel_determinant.rs`,
-loaded machine, so upper bounds): starting scoped threads per call costs
-29 µs for one worker, 80 µs for two, and 140 µs for four; sending one job
-each to a persistent pool and waiting costs 10, 40, and 43 µs. On a quiet
-machine both fall, but spawning stays several times dearer and grows with
-the worker count.
+[measurements](../measurements/2026-12-17-parallel-determinant.md)), on a
+loaded machine only, so inconclusive: starting scoped threads per call cost
+23 to 29 µs for one worker and 67 to 140 µs for four; dispatching to
+persistent threads cost 10 to 13 µs and 43 to 73 µs. Both are tens of
+microseconds, and the two runs disagree on which is cheaper for several
+workers. To repeat on a quiet machine. The pool is proposed regardless of
+the outcome, for the budget (nesting) and for warm per-thread caches, not
+only for dispatch cost.
 
 **Proposed:**
 
@@ -258,7 +261,7 @@ Workers check the caller's `Run`, so:
 - **Instructions sum over threads** (the process counter), so they measure
   CPU work, and parallel code is judged exactly as today: a parallel site
   must not raise instructions beyond its coordination overhead (measured:
-  +2 to +3% for the determinant at 2 and 4 threads).
+  +0.03% to +2.5% for the determinant at 2 and 4 threads).
 - **Wall time** shows the speedup and is recorded only on a quiet machine
   (1-minute load below 4, no gate running), never during gates.
 - **`just bench --threads N`** (proposed): runs the workloads with
@@ -398,5 +401,8 @@ Measurements: [2026-12-17-parallel-determinant](../measurements/2026-12-17-paral
 Single thread, instructions (stable under load): the multi-modular method
 uses fewer instructions than Bareiss from size 12 to 16 and fewer cycles
 from about 20 (its 128-bit remainders run at a low IPC; Montgomery or
-floating-point reduction would lower the crossover). Wall-time speedup on 2
-and 4 threads: pending a quiet machine.
+floating-point reduction would lower the crossover). At size 64 with
+64-bit entries it takes a third of Bareiss's instructions (976 million
+against 2,949 million). The parallel path adds 0.03% to 2.5% instructions.
+Wall-time speedup on 2 and 4 threads: **pending a quiet machine** (every run
+so far was at load 28 to 38).

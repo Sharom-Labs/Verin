@@ -1057,3 +1057,38 @@ Names and choices to approve:
    which stopped Gruntz's rewrite). Calls containing `ⅈ` or `π` are still
    never erased (`exp(ⅈ)⁰` stays), a separate gap.
 
+
+## Parallelism (2026-12-17, proposed)
+
+See [parallelism](parallelism.md). Built: only the multi-modular determinant
+(no new names users see). To decide, most important first:
+
+1. *Python default for `threads`:* the performance cores (recommended;
+   `available_parallelism()` where they can't be read), against 1 (as Rust
+   and C) or all cores. Results are identical either way; the question is
+   whether Python users get multicore speed without asking.
+2. *Environment variable* `CEDAR_THREADS` (proposed name): overrides the
+   default, so tests, benchmarks, gates, and lanes force 1. Recommended.
+3. *Pool:* one per process, started lazily, the caller works too, a budget
+   of helper tokens for nesting, `std` only (recommended); against rayon
+   (rejected: a waiting thread runs unrelated stolen tasks and re-enters
+   per-thread state; an outside dependency under everything).
+4. *Kernel change (lands alone):* `Ctx::map_in_order(items, |task, index, item| ...)`
+   (proposed Rust name) with task contexts forked from the caller (invocation
+   key from the position, the same `Run`, a task recording), and the
+   `Recorder` trait's `task()` and `append()` (proposed names) so steps merge
+   in input order. Recommended before any expression-level parallel site.
+5. *"First success" searches:* the smallest position wins (what the
+   sequential loop returns), later candidates run speculatively and are
+   cancelled. Recommended; "fastest wins" breaks the approved rule.
+6. *`just bench --threads N`* (proposed flag): wall time, CPU time,
+   instructions, cycles, and parallel efficiency per workload; the default
+   stays 1. CPU time needs `cedar-test-counters` to expose user and system
+   time (it reads them already).
+7. *`settings(threads=...)` inside an engine call:* today a nested scope
+   changes `Settings.threads` but not `Run::threads()`. Make the `Run` the
+   one source (read at the binding boundary), or derive a `Run` in
+   `with_settings`. Recommended: the first.
+8. *Where first:* multi-modular linear algebra (rank, inverse, solve after
+   the determinant), then large polynomial products (`expand`), then Brown's
+   gcd in batches. All three need no kernel change.
