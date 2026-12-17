@@ -15,16 +15,19 @@ impl Integer {
         if exponent == 0 {
             return Ok(Integer::ONE);
         }
-        match self {
-            Integer::Small(0) | Integer::Small(1) => return Ok(self.clone()),
-            Integer::Small(-1) => {
+        // Comparisons, not literal patterns: Aeneas's Lean output cannot
+        // match on machine-integer literals.
+        if let Integer::Small(value) = self {
+            if *value == 0 || *value == 1 {
+                return Ok(self.clone());
+            }
+            if *value == -1 {
                 return Ok(if exponent.is_multiple_of(2) {
                     Integer::ONE
                 } else {
                     self.clone()
                 });
             }
-            _ => {}
         }
         let mut bit = 63;
         while (exponent >> bit) & 1 == 0 {

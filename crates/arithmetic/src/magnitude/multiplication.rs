@@ -83,20 +83,35 @@ fn schoolbook(long: &[u64], short: &[u64], run: Option<&Run>) -> Result<Vec<u64>
 /// Splits the longer operand into pieces as long as the shorter one.
 fn unbalanced(long: &[u64], short: &[u64], run: Option<&Run>) -> Result<Vec<u64>, Interrupt> {
     let mut result = zeroed(long.len() + short.len());
-    let mut start = 0;
-    while start < long.len() {
-        checkpoint(run)?;
-        let mut end = start + short.len();
-        if end > long.len() {
-            end = long.len();
-        }
-        let piece = copy_range(long, start, end);
-        let product = multiply(&piece, short, run)?;
-        add_into(&mut result, &product, start);
-        start = end;
-    }
+    add_pieces_from(long, short, run, &mut result, 0)?;
     trim(&mut result);
     Ok(result)
+}
+
+/// Adds the products of `short` with the pieces of `long` from `start` on.
+///
+/// Recursion rather than a loop: this is mutually recursive with
+/// `multiply`, and Aeneas's Lean backend cannot yet prove a loop inside a
+/// recursive group monotone.
+fn add_pieces_from(
+    long: &[u64],
+    short: &[u64],
+    run: Option<&Run>,
+    result: &mut Vec<u64>,
+    start: usize,
+) -> Result<(), Interrupt> {
+    if start >= long.len() {
+        return Ok(());
+    }
+    checkpoint(run)?;
+    let mut end = start + short.len();
+    if end > long.len() {
+        end = long.len();
+    }
+    let piece = copy_range(long, start, end);
+    let product = multiply(&piece, short, run)?;
+    add_into(result, &product, start);
+    add_pieces_from(long, short, run, result, end)
 }
 
 /// Karatsuba on operands of similar length (`2 * short.len() > long.len()`).

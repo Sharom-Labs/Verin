@@ -141,3 +141,72 @@ fn digit_count_grows_with_powers_of_ten() {
         );
     }
 }
+
+/// Decimal digits by repeated floor division by 10^19: a reference that
+/// shares no code path with the divide-and-conquer printer.
+fn reference_decimal(value: &Integer) -> String {
+    let run = run();
+    let base = integer(10_000_000_000_000_000_000);
+    let mut chunks = Vec::new();
+    let mut rest = value.abs();
+    while !rest.is_zero() {
+        let (quotient, remainder) = rest.divide_floor(&base, &run).unwrap();
+        chunks.push(remainder.to_i128().unwrap());
+        rest = quotient;
+    }
+    let mut text = String::from(if value.signum() < 0 { "-" } else { "" });
+    match chunks.pop() {
+        None => text.push('0'),
+        Some(top) => text.push_str(&top.to_string()),
+    }
+    while let Some(chunk) = chunks.pop() {
+        text.push_str(&format!("{chunk:019}"));
+    }
+    text
+}
+
+#[test]
+fn large_values_print_like_the_reference() {
+    // Above the size where printing splits at powers of 10^19.
+    let mut generator = Generator::new(23);
+    for length in [25, 40, 64, 90] {
+        let value = generator.integer_of_length(length);
+        let text = value.to_decimal();
+        assert_eq!(text, reference_decimal(&value));
+        assert_eq!(Integer::parse_decimal(&text), Ok(value));
+    }
+}
+
+#[test]
+fn large_powers_of_ten_print_exactly() {
+    let run = run();
+    for exponent in [500u32, 1001, 1500] {
+        let power = integer(10).power(exponent, &run).unwrap();
+        assert_eq!(
+            power.to_decimal(),
+            format!("1{}", "0".repeat(exponent as usize))
+        );
+        let nines = power.subtract(&Integer::ONE);
+        assert_eq!(
+            nines.negate().to_decimal(),
+            format!("-{}", "9".repeat(exponent as usize))
+        );
+    }
+}
+
+#[test]
+#[ignore = "slow sweep"]
+fn very_long_text_round_trips() {
+    // Long enough for parsing to split at powers of 10^19 too.
+    let mut generator = Generator::new(24);
+    for length in [2500, 4000] {
+        let value = generator.integer_of_length(length);
+        let text = value.to_decimal();
+        assert_eq!(Integer::parse_decimal(&text), Ok(value.clone()));
+        let digits: String = (0..60_000)
+            .map(|i| char::from(b'0' + (i * 7 % 10) as u8))
+            .collect();
+        let parsed = Integer::parse_decimal(&digits).unwrap();
+        assert_eq!(parsed.to_decimal(), digits.trim_start_matches('0'));
+    }
+}

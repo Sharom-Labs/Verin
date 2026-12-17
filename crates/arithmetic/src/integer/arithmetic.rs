@@ -25,7 +25,8 @@ impl Integer {
         if let (Integer::Small(left), Integer::Small(right)) = (self, other) {
             return Integer::from_i128(*left as i128 - *right as i128);
         }
-        let other_negative = !other.is_negative() && !other.is_zero();
+        // `-other` is negative exactly when `other` is positive.
+        let other_negative = other.signum() > 0;
         add_signed(
             self.is_negative(),
             &self.magnitude(),
