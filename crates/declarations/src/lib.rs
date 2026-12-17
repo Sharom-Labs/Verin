@@ -53,6 +53,7 @@ pub fn operations() -> Vec<&'static Operation> {
         areas::linear_algebra::OPERATIONS,
         areas::calculus::OPERATIONS,
         areas::simplification::OPERATIONS,
+        areas::integration::OPERATIONS,
     ]
     .into_iter()
     .flatten()

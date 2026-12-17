@@ -6,4 +6,5 @@ mod support;
 mod certificates;
 mod checking;
 mod function;
+mod minimal;
 mod operations;

@@ -127,6 +127,11 @@ fn payload(
         payload.push(ctx.construct_builtin(BuiltinFunction::Tuple, &parts)?);
     }
     let mut cites = Vec::new();
+    if order.distinct.windows(2).any(|pair| matches!((&pair[0].2, &pair[1].2),
+        (RootLocation::Complex(a),RootLocation::Complex(b)) if a.imaginary_lower > Rational::ZERO && a.real_upper > b.real_lower)) {
+        cites.push(RuleTheorem("Cedar.Rules.conjugatePairSum".into()));
+        cites.push(RuleTheorem("Cedar.Rules.equalRealPartOrder".into()));
+    }
     if complex {
         cites.push(RuleTheorem(
             "Cedar.Rules.complexRootIsolationCertificate".into(),
@@ -160,7 +165,8 @@ fn separate(
         };
         // Conjugate pairs come back unrefined (`compare_roots` knows them).
         let overlapping = a.real_lower < b.real_upper && b.real_lower < a.real_upper;
-        if overlapping {
+        // Across factors the pair sort already separated adjacent boxes.
+        if overlapping && first.0 == second.0 {
             compare_roots(
                 &factors[first.0].0,
                 &mut first.2,

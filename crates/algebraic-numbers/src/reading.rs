@@ -135,7 +135,14 @@ pub(crate) fn lambda_polynomial(
 
 /// `#1 ↦ Σ c_k #1^k`.
 pub(crate) fn lambda_of(ctx: &Ctx<'_>, polynomial: &IntegerPolynomial) -> Result<Expr, Error> {
-    let slot = ctx.slot(0)?;
+    ctx.lambda(1, polynomial_in(ctx, polynomial, ctx.slot(0)?)?)
+}
+
+pub(crate) fn polynomial_in(
+    ctx: &Ctx<'_>,
+    polynomial: &IntegerPolynomial,
+    slot: Expr,
+) -> Result<Expr, Error> {
     let mut terms = Vec::with_capacity(polynomial.coefficients().len());
     for (power, coefficient) in polynomial.coefficients().iter().enumerate() {
         if coefficient.is_zero() {
@@ -152,8 +159,7 @@ pub(crate) fn lambda_of(ctx: &Ctx<'_>, polynomial: &IntegerPolynomial) -> Result
             Some(part) => ctx.multiply(constant, part)?,
         });
     }
-    let body = ctx.construct_builtin(BuiltinFunction::Add, &terms)?;
-    ctx.lambda(1, body)
+    ctx.construct_builtin(BuiltinFunction::Add, &terms)
 }
 
 /// The expression argument at `index`.

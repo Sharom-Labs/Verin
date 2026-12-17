@@ -60,6 +60,7 @@ dependencies = [
  "cedar",
  "cedar-checking",
  "cedar-kernel",
+ "cedar-number-theory",
  "cedar-polynomials",
  "cedar-test-support",
 ]
@@ -126,8 +127,10 @@ dependencies = [
  "cedar-declarations",
  "cedar-elementary-functions",
  "cedar-execution",
+ "cedar-integration",
  "cedar-kernel",
  "cedar-linear-algebra",
+ "cedar-number-theory",
  "cedar-polynomials",
  "cedar-rewriting",
  "cedar-sets",
@@ -198,8 +201,12 @@ version = "0.0.0"
 name = "cedar-integration"
 version = "0.0.0"
 dependencies = [
+ "cedar",
+ "cedar-checking",
  "cedar-kernel",
+ "cedar-polynomials",
  "cedar-rewriting",
+ "cedar-test-support",
 ]
 
 [[package]]

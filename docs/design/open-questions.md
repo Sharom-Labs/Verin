@@ -509,8 +509,8 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
      imaginary first (conjugates adjacent); index from 0 (SymPy, Cedar's `entry`), with
      multiplicity.
   4. *Arithmetic:* sums/products of roots stay expressions; explicit
-     `minimal_polynomial(expression, variable)` and `to_root(expression)` by resultants (not
-     built).
+     `minimal_polynomial(expression, variable)` and `to_root(expression)` by quotient elimination
+     (built, names still proposed).
   5. *Names:* function `root`; methods `root_of(variable, index)`, `all_roots(variable)`,
      `real_roots(variable)`; certificate kind `root_isolation`; checker `root_counts`; registry
      property `constant_enclosure`; crate `cedar-algebraic-numbers` and area `AlgebraicNumbers`
@@ -526,8 +526,10 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
      `sturmChainStart` (module `Cedar.Rules.RootIsolation`) and must-fail
      `signChangeNotIsolating`; parsing of slots `#n` and lambdas `(#1 ↦ body)` (new
      character `↦`, token names `Slot`, `MapsTo`).
-  7. *Not done:* certificates for ties between different conjugate pairs (inconclusive today);
-     `minimal_polynomial`/`to_root`; comparisons through `ctx.decide`; a short display form;
+  7. *Follow-ups built:* certify cross-pair ties by unordered Newton sums and Sturm;
+     `algebraic_value` certificates for the two explicit operations (proposed name), with
+     exact quotient reduction, lifted modular irreducibility witnesses and isolation.
+  8. *Not done:* comparisons through `ctx.decide`; a short display form;
      eigenvalues (out of this stage).
 ## Series expansions (2026-12-17)
 
@@ -716,3 +718,30 @@ Not yet (proposed follow-up): functions with known poles still veto `D(t)`, so
 values that must be nonzero, `x` for `log(x)` and `cos(x)` for `tan(x)`, with the domain
 theorem to cite) read by `D(t)` and by the complex-part definedness walk would give
 `0  (x ≠ 0)`.
+
+## Integration (2026-12-17)
+
+Built on the `integrate` branch; see [integration](integration.md#as-built-2026-12-17).
+Names proposed:
+
+- The operation `integrate(e, x, method=)`, with the methods `"auto"`, `"power_rule"`, and
+  `"hermite"`. Alternatives: `"rational"` for `"hermite"` (the method does Hermite reduction
+  and the logarithmic part); `"polynomial"` for `"power_rule"`.
+- The unevaluated integral `integral(f, x)`, a registered function with the
+  `unevaluated_operation` flag, so `is_complete()` is false. Its derivative in `x` is `f`.
+- The certificate kind `antiderivative` (payload `[f, x, F]`), checked by the existing
+  `taylor_at_points` checker.
+
+Decisions taken in the build, to confirm:
+
+- *Depth of case splits:* 3 levels of `c = 0` specialization. Conditions that cannot be
+  solved linearly for a parameter go into the generic branch as `c ≠ 0`, followed by
+  `otherwise=integral(f, x)`.
+- *Real parameters:* a quadratic residue polynomial over real parameters splits on the sign
+  of its discriminant (`w² > 0` gives logarithms, otherwise arctangents).
+- *Lean:* there is no theorem for `integral(f, x)′ = f` (`derivativeIntegral`), so that
+  derivative cites nothing. Antiderivative certificates are `CedarProved` only through the
+  exact rational comparison, with no Lean citation.
+- *Not built:* Rioboo for residue polynomials of degree ≥ 3 (real `x` keeps complex
+  logarithms), residue polynomials of degree ≥ 3 over parameters (unevaluated), and the
+  derivative of `integral(f, x)` in another variable.

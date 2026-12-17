@@ -64,3 +64,41 @@ fn a_wrong_root_is_refuted() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: replay algebraic operations without a recording"]
+fn algebraic_claims_need_the_right_factor_and_conjugate() {
+    with_ctx(|ctx| {
+        let e = parse(ctx, "sqrt(2)+sqrt(3)");
+        let x = parse(ctx, "x");
+        let mp = ctx.minimal_polynomial(e, x, MinimalPolynomialOptions::default())?;
+        let r = ctx.to_root(e, ToRootOptions::default())?;
+        for (name, inputs, right, wrong) in [
+            (
+                "minimal_polynomial",
+                vec![Value::Expr(e), Value::Expr(x)],
+                mp,
+                parse(ctx, "x^5-10*x^3+x"),
+            ),
+            (
+                "to_root",
+                vec![Value::Expr(e)],
+                r,
+                parse(ctx, "sqrt(2)-sqrt(3)"),
+            ),
+        ] {
+            assert_eq!(
+                check(ctx, name, &inputs, &Value::Expr(right))?,
+                EvidenceLevel::CedarProved
+            );
+            assert!(matches!(
+                check(ctx, name, &inputs, &Value::Expr(wrong)),
+                Err(Error {
+                    kind: ErrorKind::ClaimRefuted { .. },
+                    ..
+                })
+            ));
+        }
+        Ok(())
+    });
+}

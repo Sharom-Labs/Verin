@@ -8,6 +8,7 @@ mod core_arithmetic;
 mod examples;
 mod gait;
 mod groebner;
+mod integration;
 mod large_expressions;
 mod linear_algebra;
 mod many_generators;
@@ -15,6 +16,7 @@ mod matrix_entries;
 mod matrix_power;
 mod matrix_solve;
 mod matrix_spaces;
+mod minimal;
 mod printing;
 mod pydy;
 mod remainder_sequences;
@@ -175,7 +177,53 @@ pub fn programs() -> Vec<(String, Program)> {
     all.extend(pydy::programs());
     all.extend(calculus_programs());
     all.extend(groebner::programs());
+    all.extend(integration_programs());
+    all.push((
+        "sympy-test:polys/numberfields/tests/test_minpoly.py::test_minpoly_issue_23677".into(),
+        minimal::cubic_pair,
+    ));
     all
+}
+
+/// `benchmarks/integrate.py` and `benchmarks/manualintegrate.py`.
+fn integration_programs() -> Vec<(String, Program)> {
+    use integration as i;
+    const RISCH: &str = "sympy-bench:benchmarks.integrate:";
+    const MANUAL: &str = "sympy-bench:benchmarks.manualintegrate:";
+    let mut programs: Vec<(String, Program)> = vec![
+        (
+            format!("{RISCH}TimeIntegrationRisch02.time_doit[0]"),
+            i::risch_logarithm_of_one,
+        ),
+        (
+            format!("{RISCH}TimeIntegrationRisch02.time_doit_risch[0]"),
+            i::risch_logarithm_of_one,
+        ),
+        (
+            format!("{RISCH}TimeIntegrationRisch03.time_doit[0]"),
+            i::risch_powers_of_logarithm_one,
+        ),
+        (
+            format!("{RISCH}TimeIntegrationRisch03.time_doit_risch[0]"),
+            i::risch_powers_of_logarithm_one,
+        ),
+        (
+            format!("{MANUAL}TimeManualIntegrateSymbolicQuadratic.time_rational_quadratic[0]"),
+            i::rational_quadratic,
+        ),
+    ];
+    let polynomials: [Program; 3] = [
+        i::polynomial_degree_10,
+        i::polynomial_degree_30,
+        i::polynomial_degree_60,
+    ];
+    for (index, program) in polynomials.into_iter().enumerate() {
+        programs.push((
+            format!("{MANUAL}TimeManualIntegratePolynomial.time_manualintegrate[{index}]"),
+            program,
+        ));
+    }
+    programs
 }
 
 /// `benchmarks/core/diff.py`.

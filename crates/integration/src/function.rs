@@ -1,0 +1,37 @@
+//! The function `integral(f, x)`: the unevaluated result of `integrate`
+//! when no method finds an antiderivative. It is an operation's
+//! unevaluated result (`is_complete` reads the registry property), and
+//! its derivative in `x` is `f` (in `cedar-calculus`).
+
+use cedar_kernel::{
+    Ctx, Decorations, Error, Expr, FunctionDescriptor, FunctionProperties, PropertyValue,
+    RegistrationError, RegistryBuilder,
+};
+
+/// The function's exact name (proposed).
+pub const INTEGRAL: &str = "integral";
+
+use cedar_rewriting::UNEVALUATED_OPERATION;
+
+pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
+    let id = builder.function(FunctionDescriptor {
+        name: INTEGRAL.into(),
+        decorations: Decorations::default(),
+        arity: Some(2),
+        properties: FunctionProperties::default(),
+        construct: None,
+        facts: None,
+    })?;
+    let key = builder.property_key(UNEVALUATED_OPERATION);
+    builder.function_property(id, key, PropertyValue::Flag(true))?;
+    Ok(())
+}
+
+/// `integral(f, x)`.
+pub(crate) fn unevaluated(ctx: &Ctx<'_>, integrand: Expr, variable: Expr) -> Result<Expr, Error> {
+    let function = ctx
+        .registry()
+        .function(INTEGRAL)
+        .ok_or_else(|| crate::internal("the integral function is not registered"))?;
+    ctx.construct(function, &[integrand, variable])
+}

@@ -8,6 +8,7 @@ use crate::support::*;
 /// Records `body` and returns the level of its one certificate, after
 /// `tamper` (which may change the payload).
 fn certificate_level(
+    ties: bool,
     body: impl FnOnce(&Ctx<'_>) -> Result<(), Error>,
     tamper: impl FnOnce(&Ctx<'_>, &mut Vec<Expr>) -> Result<(), Error>,
 ) -> EvidenceLevel {
@@ -54,13 +55,16 @@ fn certificate_level(
             cited("Cedar.Rules.complexRootIsolationCertificate"),
             complex
         );
+        assert_eq!(cited("Cedar.Rules.conjugatePairSum"), ties);
+        assert_eq!(cited("Cedar.Rules.equalRealPartOrder"), ties);
         tamper(ctx, &mut certificate.payload)?;
         check_certificate(ctx, &certificate)
     })
 }
 
-fn all_roots_level(polynomial: &'static str) -> EvidenceLevel {
+fn all_roots_level(polynomial: &'static str, ties: bool) -> EvidenceLevel {
     certificate_level(
+        ties,
         move |ctx| {
             let p = parse(ctx, polynomial);
             let x = parse(ctx, "x");
@@ -73,18 +77,25 @@ fn all_roots_level(polynomial: &'static str) -> EvidenceLevel {
 
 #[test]
 fn root_nodes_are_proved() {
-    assert_eq!(all_roots_level("x^3 - x - 1"), EvidenceLevel::CedarProved);
+    assert_eq!(
+        all_roots_level("x^3 - x - 1", false),
+        EvidenceLevel::CedarProved
+    );
 }
 
 #[test]
 fn radicals_are_proved() {
     // Roots (1 ± √5)/2.
-    assert_eq!(all_roots_level("x^2 - x - 1"), EvidenceLevel::CedarProved);
+    assert_eq!(
+        all_roots_level("x^2 - x - 1", false),
+        EvidenceLevel::CedarProved
+    );
 }
 
 #[test]
 fn real_roots_with_multiplicity_are_proved() {
     let level = certificate_level(
+        false,
         |ctx| {
             let p = parse(ctx, "(2*x - 1)*(x^3 - x - 1)^2");
             let x = parse(ctx, "x");
@@ -99,6 +110,7 @@ fn real_roots_with_multiplicity_are_proved() {
 #[test]
 fn an_indexed_root_is_proved() {
     let level = certificate_level(
+        false,
         |ctx| {
             root_of(ctx, "(x^3 - x - 1)*(2*x - 1)", 2)?;
             Ok(())
@@ -110,17 +122,18 @@ fn an_indexed_root_is_proved() {
 
 #[test]
 #[ignore = "slow: about 1.1 ms in debug builds"]
-fn equal_real_parts_of_different_pairs_are_inconclusive() {
+fn equal_real_parts_of_different_pairs_are_proved() {
     // ±ⅈ and ±2ⅈ: boxes cannot order ⅈ before -2ⅈ.
     assert_eq!(
-        all_roots_level("(x^2 + 1)*(x^2 + 4)"),
-        EvidenceLevel::Inconclusive
+        all_roots_level("(x^2 + 1)*(x^2 + 4)", true),
+        EvidenceLevel::CedarProved
     );
 }
 
 #[test]
 fn a_swapped_value_fails() {
     let level = certificate_level(
+        false,
         |ctx| {
             let p = parse(ctx, "x^3 - 2");
             let x = parse(ctx, "x");
@@ -138,4 +151,14 @@ fn a_swapped_value_fails() {
         },
     );
     assert_eq!(level, EvidenceLevel::Failed);
+}
+
+#[test]
+#[ignore = "slow: four conjugate pairs sharing irrational real parts"]
+fn irrational_projections_are_proved() {
+    // ±√2 ± i and ±√2 ± i√2. The tie is between different quartics.
+    assert_eq!(
+        all_roots_level("x^8-2*x^6+25*x^4-32*x^2+144", true),
+        EvidenceLevel::CedarProved
+    );
 }

@@ -2549,27 +2549,6 @@
    }
   },
   {
-   "id": "sympy-test:polys/numberfields/tests/test_minpoly.py::test_minpoly_issue_23677",
-   "source": "sympy-tests",
-   "pointer": "sympy/polys/numberfields/tests/test_minpoly.py::test_minpoly_issue_23677",
-   "redistributable": true,
-   "blocked_on": [
-    "polynomials"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-corpus-2026-12-14",
-     "instructions": 108640207057,
-     "seconds": 19.541464916
-    },
-    "symrs": {
-     "run": "symrs-547ea04-slow-corpus-2026-12-14",
-     "instructions": 5162773888,
-     "seconds": 0.477784833
-    }
-   }
-  },
-  {
    "id": "stackoverflow:q39552244",
    "source": "stackoverflow",
    "pointer": "stackoverflow:q39552244",
@@ -6078,27 +6057,6 @@
    }
   },
   {
-   "id": "sympy-bench:benchmarks.integrate:TimeIntegrationRisch02.time_doit[0]",
-   "source": "sympy-benchmarks",
-   "pointer": "sympy_benchmarks benchmarks.integrate:TimeIntegrationRisch02.time_doit[0]",
-   "redistributable": false,
-   "blocked_on": [
-    "integration"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-review-2026-12-13",
-     "instructions": 95791,
-     "seconds": 1.9666e-05
-    },
-    "symrs": {
-     "run": "symrs-cee6b93-slow-review-2026-12-13",
-     "instructions": 107508,
-     "seconds": 2.4e-05
-    }
-   }
-  },
-  {
    "id": "sympy-bench:benchmarks.integrate:TimeIntegrationRisch02.time_doit[1]",
    "source": "sympy-benchmarks",
    "pointer": "sympy_benchmarks benchmarks.integrate:TimeIntegrationRisch02.time_doit[1]",
@@ -6137,27 +6095,6 @@
      "run": "symrs-cee6b93-slow-review-2026-12-13",
      "instructions": 2329597955,
      "seconds": 0.219327875
-    }
-   }
-  },
-  {
-   "id": "sympy-bench:benchmarks.integrate:TimeIntegrationRisch02.time_doit_risch[0]",
-   "source": "sympy-benchmarks",
-   "pointer": "sympy_benchmarks benchmarks.integrate:TimeIntegrationRisch02.time_doit_risch[0]",
-   "redistributable": false,
-   "blocked_on": [
-    "integration"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-review-2026-12-13",
-     "instructions": 101684,
-     "seconds": 2.1583e-05
-    },
-    "symrs": {
-     "run": "symrs-cee6b93-slow-review-2026-12-13",
-     "instructions": 87376,
-     "seconds": 1.9834e-05
     }
    }
   },
@@ -6204,27 +6141,6 @@
    }
   },
   {
-   "id": "sympy-bench:benchmarks.integrate:TimeIntegrationRisch03.time_doit[0]",
-   "source": "sympy-benchmarks",
-   "pointer": "sympy_benchmarks benchmarks.integrate:TimeIntegrationRisch03.time_doit[0]",
-   "redistributable": false,
-   "blocked_on": [
-    "integration"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-review-2026-12-13",
-     "instructions": 103678953,
-     "seconds": 0.020038916
-    },
-    "symrs": {
-     "run": "symrs-cee6b93-slow-review-2026-12-13",
-     "instructions": 205186,
-     "seconds": 4.4416e-05
-    }
-   }
-  },
-  {
    "id": "sympy-bench:benchmarks.integrate:TimeIntegrationRisch03.time_doit[1]",
    "source": "sympy-benchmarks",
    "pointer": "sympy_benchmarks benchmarks.integrate:TimeIntegrationRisch03.time_doit[1]",
@@ -6263,27 +6179,6 @@
      "run": "symrs-cee6b93-slow-review-2026-12-13",
      "instructions": 458651378,
      "seconds": 0.053928542
-    }
-   }
-  },
-  {
-   "id": "sympy-bench:benchmarks.integrate:TimeIntegrationRisch03.time_doit_risch[0]",
-   "source": "sympy-benchmarks",
-   "pointer": "sympy_benchmarks benchmarks.integrate:TimeIntegrationRisch03.time_doit_risch[0]",
-   "redistributable": false,
-   "blocked_on": [
-    "integration"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-review-2026-12-13",
-     "instructions": 105186367,
-     "seconds": 0.012021583
-    },
-    "symrs": {
-     "run": "symrs-cee6b93-slow-review-2026-12-13",
-     "instructions": 426039,
-     "seconds": 0.000115458
     }
    }
   },
@@ -7086,69 +6981,6 @@
    }
   },
   {
-   "id": "sympy-bench:benchmarks.manualintegrate:TimeManualIntegratePolynomial.time_manualintegrate[0]",
-   "source": "sympy-benchmarks",
-   "pointer": "sympy_benchmarks benchmarks.manualintegrate:TimeManualIntegratePolynomial.time_manualintegrate[0]",
-   "redistributable": false,
-   "blocked_on": [
-    "integration"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-review-2026-12-13",
-     "instructions": 878845868,
-     "seconds": 0.198966959
-    },
-    "symrs": {
-     "run": "symrs-cee6b93-slow-review-2026-12-13",
-     "instructions": 111594441,
-     "seconds": 0.013206541
-    }
-   }
-  },
-  {
-   "id": "sympy-bench:benchmarks.manualintegrate:TimeManualIntegratePolynomial.time_manualintegrate[1]",
-   "source": "sympy-benchmarks",
-   "pointer": "sympy_benchmarks benchmarks.manualintegrate:TimeManualIntegratePolynomial.time_manualintegrate[1]",
-   "redistributable": false,
-   "blocked_on": [
-    "integration"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-review-2026-12-13",
-     "instructions": 1097504643,
-     "seconds": 0.220981125
-    },
-    "symrs": {
-     "run": "symrs-cee6b93-slow-review-2026-12-13",
-     "instructions": 153372780,
-     "seconds": 0.013984417
-    }
-   }
-  },
-  {
-   "id": "sympy-bench:benchmarks.manualintegrate:TimeManualIntegratePolynomial.time_manualintegrate[2]",
-   "source": "sympy-benchmarks",
-   "pointer": "sympy_benchmarks benchmarks.manualintegrate:TimeManualIntegratePolynomial.time_manualintegrate[2]",
-   "redistributable": false,
-   "blocked_on": [
-    "integration"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-review-2026-12-13",
-     "instructions": 1437942368,
-     "seconds": 0.246914
-    },
-    "symrs": {
-     "run": "symrs-cee6b93-slow-review-2026-12-13",
-     "instructions": 221145932,
-     "seconds": 0.032159833
-    }
-   }
-  },
-  {
    "id": "sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateSpecialFunction.time_manualintegrate[0]",
    "source": "sympy-benchmarks",
    "pointer": "sympy_benchmarks benchmarks.manualintegrate:TimeManualIntegrateSpecialFunction.time_manualintegrate[0]",
@@ -7397,27 +7229,6 @@
      "run": "symrs-cee6b93-slow-review-2026-12-13",
      "instructions": 741581946,
      "seconds": 0.084923958
-    }
-   }
-  },
-  {
-   "id": "sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateSymbolicQuadratic.time_rational_quadratic[0]",
-   "source": "sympy-benchmarks",
-   "pointer": "sympy_benchmarks benchmarks.manualintegrate:TimeManualIntegrateSymbolicQuadratic.time_rational_quadratic[0]",
-   "redistributable": false,
-   "blocked_on": [
-    "integration"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-review-2026-12-13",
-     "instructions": 43942683,
-     "seconds": 0.0164025
-    },
-    "symrs": {
-     "run": "symrs-cee6b93-slow-review-2026-12-13",
-     "instructions": 3322028,
-     "seconds": 0.000680208
     }
    }
   },
