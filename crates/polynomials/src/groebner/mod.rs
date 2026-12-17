@@ -273,13 +273,16 @@ fn check_nonzero(zeros: impl Iterator<Item = bool>) -> Result<(), PolynomialErro
     Ok(())
 }
 
+/// Quotients and a remainder.
+type Division<V> = (Vec<Sparse<V>>, Sparse<V>);
+
 /// Division with remainder over a field, every term reduced.
 fn divide<R: Coefficients>(
     ring: &R,
     order: MonomialOrder,
     dividend: Sparse<R::Value>,
     divisors: Vec<Sparse<R::Value>>,
-) -> Result<(Vec<Sparse<R::Value>>, Sparse<R::Value>), PolynomialError> {
+) -> Result<Division<R::Value>, PolynomialError> {
     let width = dividend.width;
     let mut elements = Vec::with_capacity(divisors.len());
     let mut list = Vec::with_capacity(divisors.len());
