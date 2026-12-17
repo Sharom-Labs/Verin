@@ -347,7 +347,7 @@ fn identity_node(identity: Option<IdentityValue>, e: Expr, node: &Node) -> bool 
         None => false,
         Some(IdentityValue::Expr(value)) => e == value,
         Some(IdentityValue::Integer(value)) => {
-            matches!(node, Node::Integer(cedar_arithmetic::Integer::Small(v)) if *v == value)
+            matches!(node, Node::Integer(v) if v.to_i64() == Some(value))
         }
     }
 }
