@@ -9,7 +9,7 @@ abbrev Run := Option cedar_execution.run.Run
 def ready (run : Run) : Prop := magnitude.checkpoint run = ok (.Ok ())
 
 def product (a b : View) (r : core.result.Result Words cedar_execution.interrupt.Interrupt) :=
-  ∃ w, r = .Ok w ∧ mag w.val = mag a.val * mag b.val
+  ∃ w, r = .Ok w ∧ normalized w.val ∧ mag w.val = mag a.val * mag b.val
 
 theorem rows (a b : View) (run : Run) (hr : ready run) (period : Usize) (v : Words)
     (hv : v.val.length = a.val.length + b.val.length) (hz : mag v.val = 0)
@@ -49,11 +49,11 @@ theorem rows (a b : View) (run : Run) (hr : ready run) (period : Usize) (v : Wor
       · intro m hm; exact cu m (by omega)
       · rw [jval,changed,hk,low_succ _ _ lt,← hx]; ring
     · apply spec_bind (trim_all w)
-      rintro u ⟨_,eu⟩
+      rintro u ⟨nu,eu⟩
       have eq : i.val = b.val.length := by scalar_tac
       rw [eq] at e
       simp only [spec_ok]
-      exact ⟨u,rfl,eu.trans e⟩
+      exact ⟨u,rfl,nu,eu.trans e⟩
   · simp [hz,low]; intro j _ hj; exact hc j (by omega) hj
 
 theorem zero_mag (n : Nat) : mag (List.replicate n 0#u64) = 0 := by

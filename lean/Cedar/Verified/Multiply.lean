@@ -26,7 +26,7 @@ def correctProduct (x y : Integer) (r : core.result.Result Integer cedar_executi
   apply spec_bind (clone_spec w)
   intro u hu; subst u
   apply spec_bind (dispatch v.deref w.deref run hr (by simpa [alloc.vec.Vec.deref] using h))
-  rintro _ ⟨p,rfl,ep⟩
+  rintro _ ⟨p,rfl,_,ep⟩
   simp [core.result.Result.Insts.CoreOpsTry.branch,Integer.is_negative]
   apply spec_bind (pack_all _ p)
   rintro z ⟨hz,e⟩
