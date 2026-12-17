@@ -262,6 +262,15 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         if depth > DEEPEST || self.steps.get() >= MOST_STEPS {
             return Ok(None);
         }
+        // A guarded integrand (`b` where `x ≠ 0`, from a case's
+        // substitution): its integral where the guards hold.
+        if let NodeView::Guarded { value, conditions } = ctx.view(f)? {
+            let conditions = conditions.to_vec();
+            return match self.integrate(value, depth)? {
+                Some(found) => ctx.guarded(found, &conditions).map(Some),
+                None => Ok(None),
+            };
+        }
         let mut dependence = Dependence::new(self.variable());
         if !dependence.mentions(ctx, f)? {
             return ctx.multiply(f, self.variable()).map(Some);
@@ -333,6 +342,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
             }
         }
         let foreign = covered_calls < on_variable.len();
+        let mut partial = None;
         for slot in rules(self.domain) {
             // Cheap tests before the rule is read: the pattern's calls must
             // all be in the integrand, and when no rule variable can hold
@@ -345,11 +355,27 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
             let Some(rule) = slot.compiled(self.domain) else {
                 continue;
             };
-            if let Some(result) = self.apply(rule, f, depth)? {
-                return Ok(Some(result));
+            // A case split with an unevaluated branch is kept only if no
+            // later rule gives a complete answer.
+            let mark = self.citations.borrow().len();
+            match self.apply(rule, f, depth)? {
+                Some(result) if cedar_rewriting::is_complete(ctx, result)? => {
+                    return Ok(Some(result));
+                }
+                Some(result) => {
+                    // Its citations come back only if it is the answer.
+                    let cited: Vec<Citation> = self.citations.borrow_mut().drain(mark..).collect();
+                    if partial.is_none() {
+                        partial = Some((result, cited));
+                    }
+                }
+                None => {}
             }
         }
-        Ok(None)
+        Ok(partial.map(|(result, cited)| {
+            self.citations.borrow_mut().extend(cited);
+            result
+        }))
     }
 
     /// A residual integral: by the rules, else by Cedar's algorithms
