@@ -198,8 +198,12 @@ version = "0.0.0"
 name = "cedar-integration"
 version = "0.0.0"
 dependencies = [
+ "cedar",
+ "cedar-checking",
  "cedar-kernel",
+ "cedar-polynomials",
  "cedar-rewriting",
+ "cedar-test-support",
 ]
 
 [[package]]

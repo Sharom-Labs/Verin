@@ -12,6 +12,7 @@ mod conditions;
 mod linear_algebra;
 mod calculus;
 mod simplification;
+mod integration;
 
 pub use rewriting::*;
 pub use printing::*;
@@ -23,6 +24,7 @@ pub use conditions::*;
 pub use linear_algebra::*;
 pub use calculus::*;
 pub use simplification::*;
+pub use integration::*;
 
 /// Each area's operation descriptions, in area order.
 pub(crate) const OPERATIONS: &[&[crate::operations::OperationInfo]] = &[
@@ -36,4 +38,5 @@ pub(crate) const OPERATIONS: &[&[crate::operations::OperationInfo]] = &[
     linear_algebra::OPERATIONS,
     calculus::OPERATIONS,
     simplification::OPERATIONS,
+    integration::OPERATIONS,
 ];

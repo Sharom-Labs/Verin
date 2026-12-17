@@ -9,8 +9,12 @@
 //! evaluable, say nothing; a point where the claimed result is undefined
 //! but the derivative exists refutes it (a guard too strict).
 
+mod antiderivative;
 mod components;
 mod taylor;
+
+pub use antiderivative::ANTIDERIVATIVE;
+pub(crate) use antiderivative::{check_antiderivative_payload, check_integrate};
 
 use cedar_kernel::{
     BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, NodeView, StandardDomain, Value,
@@ -90,7 +94,7 @@ pub(crate) fn check_jacobian(
 
 /// The claim of a call, as certificates state it: `tuple(inputs...,
 /// output)` (lists of variables as tuples).
-fn statement(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<Expr, Error> {
+pub(super) fn statement(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<Expr, Error> {
     let mut items = Vec::with_capacity(inputs.len() + 1);
     for value in inputs.iter().chain([output]) {
         items.push(match value {

@@ -148,6 +148,26 @@ pub(crate) fn identity(
     super::finish(ctx, outcome, &roots, claim, "an algebraic identity")
 }
 
+/// Whether `a` and `b` read as the same rational function of the same
+/// atoms (cross products equal); domains are not compared. `false` means
+/// "not decided here", never "different".
+pub(crate) fn same_rational_function(ctx: &Ctx<'_>, a: Expr, b: Expr) -> Result<bool, Error> {
+    if a == b {
+        return Ok(true);
+    }
+    let atoms = Atoms::of(ctx, &[a, b])?;
+    let (Some(left), Some(right)) = (atoms.read(ctx, a)?, atoms.read(ctx, b)?) else {
+        return Ok(false);
+    };
+    let (Some(cross_left), Some(cross_right)) = (
+        left.numerator.multiply(&right.denominator, ctx)?,
+        right.numerator.multiply(&left.denominator, ctx)?,
+    ) else {
+        return Ok(false);
+    };
+    Ok(cross_left == cross_right)
+}
+
 /// Whether the identity and equal domains are proved exactly. `false`
 /// means "not decided here", never "refuted".
 fn exact_identity(ctx: &Ctx<'_>, input: Expr, result: Expr) -> Result<bool, Error> {

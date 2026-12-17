@@ -87,6 +87,10 @@ impl<'c, 'w> Differentiator<'c, 'w> {
         self.node(e)
     }
 
+    fn current_variable(&self) -> Expr {
+        self.dependence.variable(self.variable)
+    }
+
     fn mentions(&mut self, e: Expr) -> Result<bool, Error> {
         self.dependence.mentions(self.ctx, e, self.variable)
     }
@@ -166,6 +170,10 @@ impl<'c, 'w> Differentiator<'c, 'w> {
         }
         match self.named_functions.of(self.ctx, function) {
             Some(named) => self.named(e, named, arguments),
+            None if is_integral(self.ctx, function, arguments, self.current_variable()) => {
+                // `integral(f, x)′ = f`: the unevaluated antiderivative.
+                Ok(arguments[0])
+            }
             None => self.complex_part(e, function, arguments[0]),
         }
     }
@@ -229,6 +237,23 @@ impl<'c, 'w> Differentiator<'c, 'w> {
                 .construct_builtin(BuiltinFunction::Multiply, factors),
         }
     }
+}
+
+/// `integral(f, x)` (registered by `cedar-integration`, the unevaluated
+/// result of `integrate`) with `x` the variable of differentiation.
+fn is_integral(
+    ctx: &Ctx<'_>,
+    function: cedar_kernel::FunctionId,
+    arguments: &[Expr],
+    variable: Expr,
+) -> bool {
+    matches!(arguments, [_, x] if *x == variable)
+        && ctx
+            .registry()
+            .function_descriptor(function)
+            .is_some_and(|descriptor| {
+                descriptor.name == "integral" && descriptor.decorations.is_empty()
+            })
 }
 
 /// No rule for this part of the input (a matrix, a set, a condition, a

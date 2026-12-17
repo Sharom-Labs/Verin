@@ -325,5 +325,6 @@ cedar_status cedar_declared_operation_parameter_default(size_t operation, size_t
 #include "cedar/linear_algebra.h"
 #include "cedar/calculus.h"
 #include "cedar/simplification.h"
+#include "cedar/integration.h"
 
 #endif /* CEDAR_H */

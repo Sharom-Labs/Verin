@@ -1,0 +1,270 @@
+//! The `integrate` operation: methods in order, the unevaluated integral
+//! when none succeeds, and the guards an antiderivative needs.
+
+use cedar_kernel::{Ctx, Error, Expr, Integer, NodeView, StandardDomain, Value};
+
+use crate::build::{self, Builder};
+use crate::dependence::Dependence;
+use crate::field::{ParameterField, RationalField, is_not_a_field};
+use crate::polynomial::{self, Polynomial};
+use crate::{cases, power_rule, rational, reading};
+
+/// `method=` (names proposed).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Method {
+    /// Every method, in order.
+    Automatic,
+    /// Linearity and the power rule on each term as written.
+    PowerRule,
+    /// Rational functions: Hermite reduction and Rothstein–Trager.
+    Hermite,
+}
+
+pub(crate) const METHODS: &[&str] = &["auto", "power_rule", "hermite"];
+
+impl Method {
+    fn parse(text: &str) -> Result<Method, Error> {
+        Ok(match text {
+            "auto" => Method::Automatic,
+            "power_rule" => Method::PowerRule,
+            "hermite" => Method::Hermite,
+            _ => {
+                return Err(crate::invalid(
+                    "method",
+                    format!(
+                        "integrate has no method {text:?}; the methods are {}",
+                        METHODS.join(", ")
+                    ),
+                ));
+            }
+        })
+    }
+
+    fn power_rule(self) -> bool {
+        matches!(self, Method::Automatic | Method::PowerRule)
+    }
+
+    fn rational(self) -> bool {
+        matches!(self, Method::Automatic | Method::Hermite)
+    }
+}
+
+/// `integrate(expression, variable, method)`.
+pub(crate) fn integrate_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    let [
+        Value::Expr(expression),
+        Value::Expr(variable),
+        Value::Text(method),
+    ] = arguments
+    else {
+        return Err(crate::invalid(
+            "expression",
+            "integrate takes an expression, a variable, and a method",
+        ));
+    };
+    let method = Method::parse(method)?;
+    let variable = variable_argument(ctx, *variable)?;
+    let (value, guards) = match ctx.view(*expression)? {
+        NodeView::Guarded { value, conditions } => (value, conditions.to_vec()),
+        _ => (*expression, Vec::new()),
+    };
+    let value = ctx.force(value)?;
+    let integrator = Integrator {
+        ctx,
+        variable,
+        method,
+    };
+    let mut result = integrator.integrate(value, 0)?;
+    if !guards.is_empty() {
+        result = ctx.guarded(result, &guards)?;
+    }
+    if ctx.recording() {
+        crate::certificates::record(ctx, arguments, *expression, variable, result)?;
+    }
+    Ok(Value::Expr(result))
+}
+
+fn variable_argument(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
+    match ctx.view(e)? {
+        NodeView::Symbol(_) | NodeView::Apply { .. } => Ok(e),
+        _ => Err(crate::invalid(
+            "variable",
+            "integrate integrates with respect to a symbol, such as Symbol(\"x\")",
+        )),
+    }
+}
+
+pub(crate) struct Integrator<'c, 'w> {
+    pub(crate) ctx: &'c Ctx<'w>,
+    pub(crate) variable: Expr,
+    pub(crate) method: Method,
+}
+
+/// How deep special cases of special cases go before the rest stays
+/// unevaluated.
+pub(crate) const DEEPEST_CASE: u32 = 3;
+
+impl Integrator<'_, '_> {
+    /// The antiderivative, or the unevaluated integral, or a sum of both.
+    pub(crate) fn integrate(&self, e: Expr, depth: u32) -> Result<Expr, Error> {
+        match self.solve(e, depth)? {
+            Some(result) => Ok(result),
+            None => self.unevaluated(e),
+        }
+    }
+
+    pub(crate) fn unevaluated(&self, e: Expr) -> Result<Expr, Error> {
+        crate::function::unevaluated(self.ctx, e, self.variable)
+    }
+
+    pub(crate) fn builder(&self, parameters: Vec<Expr>) -> Result<Builder<'_, '_>, Error> {
+        let mut real = self.is_real(self.variable)?;
+        for &parameter in &parameters {
+            real &= self.is_real(parameter)?;
+        }
+        Ok(Builder {
+            ctx: self.ctx,
+            variable: self.variable,
+            parameters,
+            real,
+        })
+    }
+
+    pub(crate) fn is_real(&self, e: Expr) -> Result<bool, Error> {
+        Ok(self
+            .ctx
+            .facts(e)?
+            .domain
+            .standard
+            .contains(StandardDomain::REALS))
+    }
+
+    fn solve(&self, e: Expr, depth: u32) -> Result<Option<Expr>, Error> {
+        let ctx = self.ctx;
+        let mut dependence = Dependence::new(self.variable);
+        let builder = self.builder(Vec::new())?;
+        if !dependence.mentions(ctx, e)? {
+            return Ok(Some(builder.multiply(&[e, self.variable])?));
+        }
+        if self.method.rational()
+            && let Some(parameters) = reading::parameters(ctx, &mut dependence, e)?
+            && let Some(result) = self.rational(e, &dependence, parameters, depth)?
+        {
+            return Ok(Some(result));
+        }
+        // Term by term.
+        let terms: Vec<Expr> = match ctx.view(e)? {
+            NodeView::Call {
+                function,
+                arguments,
+            } if function == cedar_kernel::BuiltinFunction::Add.id() => arguments.to_vec(),
+            _ => vec![e],
+        };
+        let mut known = Vec::new();
+        let mut rational_terms = Vec::new();
+        let mut unknown = Vec::new();
+        for term in terms {
+            if !dependence.mentions(ctx, term)? {
+                known.push(builder.multiply(&[term, self.variable])?);
+            } else if self.method.power_rule()
+                && let Some(result) = power_rule::integrate(self, &mut dependence, term)?
+            {
+                known.push(result);
+            } else if self.method.rational()
+                && reading::parameters(ctx, &mut dependence, term)?.is_some()
+            {
+                rational_terms.push(term);
+            } else {
+                unknown.push(term);
+            }
+        }
+        if !rational_terms.is_empty() {
+            let sum = builder.add(&rational_terms)?;
+            let parameters = reading::parameters(ctx, &mut dependence, sum)?.unwrap_or_default();
+            match self.rational(sum, &dependence, parameters, depth)? {
+                Some(result) => known.push(result),
+                None => unknown.extend(rational_terms),
+            }
+        }
+        if known.is_empty() {
+            return Ok(None);
+        }
+        if !unknown.is_empty() {
+            let rest = builder.add(&unknown)?;
+            known.push(self.unevaluated(rest)?);
+        }
+        builder.add(&known).map(Some)
+    }
+
+    /// A rational function of the variable.
+    fn rational(
+        &self,
+        e: Expr,
+        dependence: &Dependence,
+        parameters: Vec<Expr>,
+        depth: u32,
+    ) -> Result<Option<Expr>, Error> {
+        let ctx = self.ctx;
+        let field = ParameterField::new(ctx, parameters.len());
+        let fraction = reading::read(&field, dependence, &parameters, e)?;
+        if parameters.is_empty() {
+            let rationals = RationalField { ctx };
+            let to_rational = |p: &Polynomial<_>| {
+                polynomial::map(&field, &rationals, p, |c| {
+                    field
+                        .as_rational(c)
+                        .ok_or_else(|| crate::internal("a constant coefficient was expected"))
+                })
+            };
+            let numerator = to_rational(&fraction.numerator)?;
+            let denominator = to_rational(&fraction.denominator)?;
+            let result = rational::integrate(&rationals, &numerator, &denominator)?;
+            let builder = self.builder(Vec::new())?;
+            return match build::antiderivative(&rationals, &builder, &result)? {
+                Some(value) => self.with_derivative_guards(value).map(Some),
+                None => Ok(None),
+            };
+        }
+        if fraction.denominator.is_zero() {
+            return Ok(None);
+        }
+        field.recording.set(true);
+        let result = match rational::integrate(&field, &fraction.numerator, &fraction.denominator) {
+            Ok(result) => result,
+            Err(error) if is_not_a_field(&error) => return Ok(None),
+            Err(error) => return Err(error),
+        };
+        let builder = self.builder(parameters)?;
+        let generic = match build::antiderivative(&field, &builder, &result) {
+            Ok(Some(value)) => self.with_derivative_guards(value)?,
+            Ok(None) => return Ok(None),
+            Err(error) if is_not_a_field(&error) => return Ok(None),
+            Err(error) => return Err(error),
+        };
+        field.recording.set(false);
+        let conditions = field.conditions.borrow().clone();
+        cases::split(self, &builder, e, generic, &conditions, depth).map(Some)
+    }
+
+    /// `value` with every guard its derivative needs (branch cuts, roots'
+    /// zeros): the claim `value′ = integrand` holds where they do.
+    pub(crate) fn with_derivative_guards(&self, value: Expr) -> Result<Expr, Error> {
+        let ctx = self.ctx;
+        let derivative = ctx.call_named(
+            "derivative",
+            &[
+                Value::Expr(value),
+                Value::Expr(self.variable),
+                Value::Integer(Integer::ONE),
+            ],
+        )?;
+        let Value::Expr(derivative) = derivative else {
+            return Ok(value);
+        };
+        match ctx.view(derivative)? {
+            NodeView::Guarded { conditions, .. } => ctx.guarded(value, conditions),
+            _ => Ok(value),
+        }
+    }
+}
+

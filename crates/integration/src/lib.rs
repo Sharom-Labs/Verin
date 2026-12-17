@@ -1,1 +1,58 @@
-//! The integrate framework.
+//! `integrate`: indefinite integrals, certified by differentiation.
+//!
+//! So far (see docs/design/integration.md): linearity and the power rule
+//! (`c xⁿ`, symbolic `n` split at `n = −1`), and rational functions of the
+//! variable over `ℚ` or over rational functions of the parameters, by
+//! Hermite reduction and the Rothstein–Trager logarithmic part (Trager's
+//! gcd over `K[t]/(q)`), with Rioboo's arctangents for conjugate residues
+//! along a real variable. Answers that depend on the parameters are
+//! complete case splits; integrands outside these methods are returned
+//! as the unevaluated `integral(f, x)`.
+
+mod build;
+mod cases;
+mod certificates;
+mod dependence;
+mod field;
+mod function;
+mod operation;
+mod polynomial;
+mod power_rule;
+mod rational;
+mod reading;
+
+use cedar_kernel::{Error, ErrorKind, RegistrationError, RegistryBuilder};
+
+pub use function::INTEGRAL;
+
+/// The operations [`register`] adds, for registries built from a subset of
+/// crates (tests): pass them to `RegistryBuilder::finish`.
+pub const OPERATIONS: &[&str] = &["integrate"];
+
+/// Registers `integrate` and the function `integral` of its unevaluated
+/// results.
+pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
+    function::register(builder)?;
+    builder.operation("integrate", operation::integrate_operation)
+}
+
+pub(crate) fn invalid(parameter: &str, message: impl Into<String>) -> Error {
+    Error::new(
+        ErrorKind::InvalidArgument {
+            parameter: parameter.into(),
+        },
+        message,
+    )
+}
+
+pub(crate) fn internal(message: &str) -> Error {
+    Error::new(ErrorKind::Internal, message)
+}
+
+/// A polynomial error as a Cedar error.
+pub(crate) fn polynomial_error(error: cedar_polynomials::PolynomialError) -> Error {
+    match error {
+        cedar_polynomials::PolynomialError::Interrupted(interrupt) => interrupt.into(),
+        other => Error::new(ErrorKind::Internal, other.to_string()),
+    }
+}
