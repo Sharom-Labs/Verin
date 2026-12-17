@@ -2,8 +2,6 @@
 //! (pp. 122-123; the items of SymPy's `test_gruntz_evaluation`), with the
 //! values the thesis states.
 
-use cedar::*;
-
 use super::limit;
 
 #[test]
