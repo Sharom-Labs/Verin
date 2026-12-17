@@ -25,7 +25,12 @@ thread_local! {
 }
 
 fn invalid(message: impl Into<String>) -> Error {
-    Error::new(ErrorKind::InvalidArgument { parameter: "request".to_string() }, message.into())
+    Error::new(
+        ErrorKind::InvalidArgument {
+            parameter: "request".to_string(),
+        },
+        message.into(),
+    )
 }
 
 fn field(request: &Value, name: &str) -> Result<String, Error> {
@@ -103,12 +108,18 @@ fn small_calls(session: &Session<'_, '_>, count: usize, cancel: bool) -> Result<
         for k in 1..=count {
             let k = ctx.integer(Integer::from_i64(k as i64))?;
             let result = if cancel {
-                let numerator = ctx.add(ctx.power(x, two)?, ctx.multiply(minus_one, ctx.power(k, two)?)?)?;
+                let numerator = ctx.add(
+                    ctx.power(x, two)?,
+                    ctx.multiply(minus_one, ctx.power(k, two)?)?,
+                )?;
                 let denominator = ctx.add(x, ctx.multiply(minus_one, k)?)?;
                 let quotient = ctx.multiply(numerator, ctx.power(denominator, minus_one)?)?;
                 ctx.cancel(quotient, CancelOptions::default())?
             } else {
-                ctx.expand(ctx.multiply(ctx.add(x, k)?, ctx.add(y, k)?)?, ExpandOptions::default())?
+                ctx.expand(
+                    ctx.multiply(ctx.add(x, k)?, ctx.add(y, k)?)?,
+                    ExpandOptions::default(),
+                )?
             };
             last = std::hint::black_box(result);
         }
@@ -232,7 +243,10 @@ fn run(session: &Session<'_, '_>, request: &Value) -> Result<Vec<Expr>, Error> {
         "code" => session.measure(|| Ok(expressions.clone())),
         "small_calls" => {
             let count = request.get("count").and_then(Value::as_u64).unwrap_or(1000);
-            let cancel = request.get("cancel").and_then(Value::as_bool).unwrap_or(false);
+            let cancel = request
+                .get("cancel")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
             small_calls(session, count as usize, cancel)
         }
         other => Err(invalid(format!("unknown operation {other:?}"))),
@@ -267,7 +281,10 @@ fn program(session: &Session<'_, '_>) -> Result<String, Error> {
             *result = ctx.without_big_o(*result, WithoutBigOOptions::default())?;
         }
     }
-    let print = request.get("print").and_then(Value::as_bool).unwrap_or(true);
+    let print = request
+        .get("print")
+        .and_then(Value::as_bool)
+        .unwrap_or(true);
     let printed = if print {
         results
             .iter()
@@ -287,10 +304,17 @@ fn main() {
     let content = std::fs::read_to_string(&path).expect("cannot read the request");
     let request: Value = serde_json::from_str(&content).expect("the request is not JSON");
     let repeats = request.get("repeats").and_then(Value::as_u64).unwrap_or(3) as usize;
-    let warm_up = request.get("warm_up").and_then(Value::as_bool).unwrap_or(true);
+    let warm_up = request
+        .get("warm_up")
+        .and_then(Value::as_bool)
+        .unwrap_or(true);
     REQUEST.with(|cell| *cell.borrow_mut() = request);
     let floor: Vec<Option<u64>> = (0..3)
-        .map(|_| session::execute(session::empty).ok().and_then(|e| e.sample.instructions))
+        .map(|_| {
+            session::execute(session::empty)
+                .ok()
+                .and_then(|e| e.sample.instructions)
+        })
         .collect();
     let mut instructions = Vec::new();
     let mut wall = Vec::new();

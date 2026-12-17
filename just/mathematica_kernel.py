@@ -151,3 +151,64 @@ def run_script(body: str, timeout: float) -> list[dict]:
     if not rows:
         rows.append({"error": "no output", "stdout": output[-2000:]})
     return rows
+
+
+class Session:
+    """One kernel kept running across many measurements (one per sweep), so
+    paired rounds can alternate Cedar processes and kernel calls without a
+    kernel start each time. Each `run` sends one line of code and reads the
+    emitted objects up to a sentinel; a hung call kills and restarts it."""
+
+    def __init__(self):
+        self.process = None
+        self.lines = None
+
+    def _start(self):
+        import queue
+        import threading
+
+        self.process = subprocess.Popen(
+            low_priority([kernel_path(), "-noprompt"]),
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+        )
+        self.lines = queue.Queue()
+
+        def pump(stream, lines):
+            for text in stream:
+                lines.put(text)
+            lines.put(None)
+
+        threading.Thread(target=pump, args=(self.process.stdout, self.lines), daemon=True).start()
+        self.run(" ".join(line.strip() for line in PRELUDE.splitlines() if line.strip()), 900)
+
+    def run(self, code: str, timeout: float) -> list[dict]:
+        import queue
+
+        if self.process is None or self.process.poll() is not None:
+            self.close()
+            self._start()
+        line = " ".join(code.split("\n"))
+        self.process.stdin.write(f"({line}); WriteString[\"stdout\", \"@@DONE\\n\"];\n")
+        self.process.stdin.flush()
+        rows, deadline = [], time.monotonic() + timeout
+        while True:
+            try:
+                text = self.lines.get(timeout=max(0.0, deadline - time.monotonic()))
+            except queue.Empty:
+                self.close()
+                rows.append({"error": "kernel timeout"})
+                return rows
+            if text is None:
+                self.close()
+                rows.append({"error": "kernel exited"})
+                return rows
+            if text.startswith("@@DONE"):
+                return rows
+            if text.startswith("@@"):
+                rows.append(json.loads(text[2:]))
+
+    def close(self):
+        if self.process is not None:
+            self.process.kill()
+            self.process.wait()
+            self.process = None

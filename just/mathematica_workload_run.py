@@ -135,6 +135,7 @@ def run(options) -> dict:
     translated = {f: translate(f) for f in by_function}
     representatives = {f: ws[0]["id"] for f, ws in by_function.items() if translated[f]}
     cedar_rounds, wolfram_rounds = [], []
+    session = kernel.Session()
     for _ in range(options.rounds):
         if not options.no_wait:
             kernel.wait_until_quiet(options.load)
@@ -147,12 +148,13 @@ def run(options) -> dict:
         numbers = {}
         for module, items in modules.items():
             print(f"  mathematica: {module} ({len(items)} programs)", flush=True)
-            for row in kernel.run_script(wolfram_batch(items, options.repeats), timeout=3600):
+            for row in session.run(wolfram_batch(items, options.repeats), timeout=3600):
                 if "key" in row:
                     numbers[row["key"]] = row
                 else:
                     print("   kernel:", str(row)[:300], flush=True)
         wolfram_rounds.append(numbers)
+    session.close()
     rows = {}
     for function, ws in by_function.items():
         for w in ws:
@@ -177,4 +179,7 @@ def _summary(samples: list[dict]) -> dict:
     def median(key):
         values = sorted(s[key] for s in samples if s.get(key) is not None)
         return values[len(values) // 2] if values else None
-    return {"instructions": median("instructions"), "seconds": median("seconds"), "samples": len(samples)}
+    counts = [s["instructions"] for s in samples if s.get("instructions")]
+    middle = median("instructions")
+    spread = (max(counts) - min(counts)) / middle if len(counts) > 1 and middle else None
+    return {"instructions": middle, "seconds": median("seconds"), "samples": len(samples), "spread": spread}

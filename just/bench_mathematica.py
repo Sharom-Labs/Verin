@@ -56,17 +56,21 @@ def wolfram_script(item: dict, warm: dict | None, cedar_result: dict, reps: int,
 
 
 def side_summary(samples: list[dict], key_seconds: str) -> dict:
+    counts = [s.get("instructions") for s in samples if s.get("instructions") is not None]
+    middle = median(counts)
     return {
-        "instructions": median([s.get("instructions") for s in samples]),
+        "instructions": middle,
         "seconds": median([s.get(key_seconds) for s in samples]),
         "samples": len(samples),
+        # A/A noise: (max - min) / median of repeated identical runs.
+        "spread": (max(counts) - min(counts)) / middle if len(counts) > 1 and middle else None,
     }
 
 
-def run_size(name: str, n, sizes: list, plan: dict, options) -> dict:
+def run_size(name: str, n, sizes: list, plan: dict, options, session) -> dict:
     build, _, _ = SWEEPS[name]
     item = build(n)
-    warm = build(sizes[0])
+    warm = build(sizes[0]) if n == sizes[0] else None
     cedar_samples, wolfram_samples, row = [], [], {"n": n}
     for _ in range(plan["rounds"]):
         request = dict(item["cedar"], repeats=plan["reps"], warm_up=plan["warm"])
@@ -80,7 +84,7 @@ def run_size(name: str, n, sizes: list, plan: dict, options) -> dict:
             ]
             row["cedar_result_length"] = len(result.get("result") or "")
         script = wolfram_script(item, warm, result, plan["reps"], options.limit, options.stop)
-        output = kernel.run_script(script, timeout=options.limit * (plan["reps"] + 2) + 120)[-1]
+        output = (session.run(script, timeout=options.limit * (plan["reps"] + 2) + 600) or [{"error": "no output"}])[-1]
         if "error" in output:
             row["mathematica_error"] = output.get("error") + " " + output.get("stdout", "")[-300:]
             break
@@ -154,11 +158,12 @@ def sweeps(options) -> None:
     for name in names:
         _, sizes, title = SWEEPS[name]
         rows, previous = [], None
+        session = kernel.Session()
         print(f"{name}: {title}", flush=True)
         for n in sizes[: options.sizes]:
             if not options.no_wait:
                 kernel.wait_until_quiet(options.load)
-            row = run_size(name, n, sizes, plan_after(previous), options)
+            row = run_size(name, n, sizes, plan_after(previous), options, session)
             row["run"] = run_key
             rows.append(row)
             print("  ", json.dumps({k: row[k] for k in row if k not in ("check_detail",)}), flush=True)
@@ -170,6 +175,7 @@ def sweeps(options) -> None:
                 continue
             if slow > options.stop or row.get("cedar_error") or row.get("mathematica_error") or row.get("mathematica_timeout"):
                 break
+        session.close()
 
 
 def workloads(options) -> None:
@@ -206,9 +212,18 @@ def main() -> None:
     table.add_argument("--no-wait", action="store_true", help="do not wait for a quiet machine (trial runs only)")
     table.add_argument("--store-references", action="store_true",
                        help="also write mathematica references into benchmarks/workloads/")
+    commands.add_parser("validate", help="check the Mathematica measurement (floor, linearity, whole process)")
     commands.add_parser("report", help="print the stored results as Markdown")
     options = parser.parse_args()
-    if options.command == "workloads":
+    if options.command == "validate":
+        from mathematica_validate import validate
+        kernel.wait_until_quiet(8.0)
+        result = validate()
+        store = load_store()
+        store["validation"] = result
+        save_store(store)
+        print(json.dumps(result, indent=1))
+    elif options.command == "workloads":
         workloads(options)
     elif options.command == "sweeps":
         global STORE
