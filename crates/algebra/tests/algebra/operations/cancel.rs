@@ -1,0 +1,26 @@
+use crate::support::*;
+
+#[test]
+fn common_factors_cancel_with_a_guard_for_their_zeros() {
+    assert_eq!(after("(x**2-1)/(x-1)", cancel), "x + 1  (x ≠ 1)");
+}
+
+#[test]
+fn factors_still_in_the_denominator_need_no_guard() {
+    assert_eq!(after("(x**2-1)/(x**2-2*x+1)", cancel), "(x + 1)/(x - 1)");
+}
+
+#[test]
+fn rational_coefficients_collect_into_one_constant() {
+    assert_eq!(after("(x/2+1/2)/(x/3)", cancel), "3·(x + 1)/(2·x)");
+}
+
+#[test]
+fn multivariate_common_factors_cancel() {
+    assert_eq!(after("(x**2-y**2)/(x-y)", cancel), "x + y  (x - y ≠ 0)");
+}
+
+#[test]
+fn polynomials_are_returned_expanded() {
+    assert_eq!(after("(x+1)**2", cancel), "x² + 2·x + 1");
+}

@@ -31,6 +31,44 @@ pub fn with_ctx<R>(body: impl FnOnce(&Ctx<'_>) -> Result<R, Error>) -> R {
     result
 }
 
+/// The registry with `cedar-checking`'s certificate kinds and checkers.
+pub fn checked_registry() -> Arc<Registry> {
+    let mut builder = RegistryBuilder::new();
+    cedar_core_functions::register(&mut builder).unwrap();
+    cedar_elementary_functions::register(&mut builder).unwrap();
+    cedar_sets::register(&mut builder).unwrap();
+    cedar_printing::register(&mut builder).unwrap();
+    cedar_parsing::register(&mut builder).unwrap();
+    cedar_algebra::register(&mut builder).unwrap();
+    cedar_conditions::register(&mut builder).unwrap();
+    cedar_rewriting::register(&mut builder).unwrap();
+    cedar_simplification::register(&mut builder).unwrap();
+    cedar_checking::register(&mut builder).unwrap();
+    let operations = [
+        &["to_text", "parse", "simplify"],
+        cedar_algebra::OPERATIONS,
+        cedar_conditions::OPERATIONS,
+        cedar_rewriting::OPERATION_NAMES,
+    ]
+    .concat();
+    Arc::new(builder.finish(&operations).unwrap())
+}
+
+/// Runs `body` in a fresh, measured workspace whose registry has the
+/// checkers.
+pub fn with_checked_ctx<R>(body: impl FnOnce(&Ctx<'_>) -> Result<R, Error>) -> R {
+    let test = cedar_test_support::start();
+    let workspace = Workspace::new(checked_registry());
+    test.track_engine_memory(workspace.engine_memory());
+    let run = Run::unlimited();
+    let result = workspace
+        .run(Arc::new(Settings::default()), &run, body)
+        .unwrap();
+    drop(workspace);
+    test.finish();
+    result
+}
+
 /// Runs `body` in a fresh workspace without measuring (property tests).
 pub fn with_plain_ctx<R>(body: impl FnOnce(&Ctx<'_>) -> Result<R, Error>) -> R {
     let workspace = Workspace::new(registry());

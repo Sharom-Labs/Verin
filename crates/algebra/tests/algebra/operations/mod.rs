@@ -1,0 +1,17 @@
+mod cancel;
+mod expand;
+mod factor;
+mod gcd;
+mod together;
+
+use cedar_kernel::{Error, ErrorKind};
+
+pub fn is_not_polynomial<T>(result: Result<T, Error>) -> bool {
+    matches!(
+        result,
+        Err(Error {
+            kind: ErrorKind::NotPolynomial,
+            ..
+        })
+    )
+}

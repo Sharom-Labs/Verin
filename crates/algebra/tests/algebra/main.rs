@@ -2,4 +2,9 @@
 
 mod support;
 
-mod explore;
+mod certificates;
+mod convert;
+mod guards;
+mod operations;
+mod properties;
+mod ring;
