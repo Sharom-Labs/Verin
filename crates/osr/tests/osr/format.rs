@@ -95,7 +95,7 @@ fn invalid_rule_set_files_are_refused() {
 }
 
 #[test]
-fn invalid_rules_are_refused() {
+fn rules_breaking_the_variable_rules_are_refused() {
     refused(&[
         ("an undeclared variable", |v| {
             v["rules"][0]["variables"] = json!([{"kind": "OMV", "name": "x"}])
@@ -104,6 +104,12 @@ fn invalid_rules_are_refused() {
             v["rules"][0]["replacement"] = write_term(&Term::Variable("m".into()));
             v["rules"][0]["pattern"] = write_term(&term("calculus1#int(fns1#lambda[$x]($x))"));
         }),
+    ]);
+}
+
+#[test]
+fn bare_variable_patterns_and_certified_unproved_records_are_refused() {
+    refused(&[
         ("a bare variable pattern", |v| {
             v["rules"][0]["pattern"] = json!({"kind": "OMV", "name": "x"})
         }),
