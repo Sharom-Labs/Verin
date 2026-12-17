@@ -1,0 +1,114 @@
+//! `replace_matching`: passes, order, fixed points, step bounds, recording.
+
+use std::sync::Arc;
+
+use cedar_kernel::*;
+use cedar_rewriting::{Order, ReplaceOptions, replace_matching};
+
+use crate::support::*;
+
+fn f_to_g(ctx: &Ctx<'_>) -> Expr {
+    let a = placeholder(ctx, "a");
+    rule(ctx, call(ctx, "f", &[a]), call(ctx, "g", &[a]))
+}
+
+#[test]
+fn one_outermost_pass_does_not_enter_what_it_rewrote() {
+    with_ctx(|ctx| {
+        let rules = rule_set(ctx, &[f_to_g(ctx)]);
+        let x = symbol(ctx, "x");
+        let nested = call(ctx, "f", &[call(ctx, "f", &[x])]);
+        let once = replace_matching(ctx, nested, &rules, ReplaceOptions::default())?;
+        assert_eq!(once, call(ctx, "g", &[call(ctx, "f", &[x])]));
+        let innermost = ReplaceOptions {
+            order: Order::Innermost,
+            ..ReplaceOptions::default()
+        };
+        let both = replace_matching(ctx, nested, &rules, innermost)?;
+        assert_eq!(both, call(ctx, "g", &[call(ctx, "g", &[x])]));
+        Ok(())
+    });
+}
+
+#[test]
+fn repeating_reaches_a_fixed_point() {
+    with_ctx(|ctx| {
+        let rules = rule_set(ctx, &[f_to_g(ctx)]);
+        let x = symbol(ctx, "x");
+        let nested = call(ctx, "f", &[call(ctx, "f", &[x])]);
+        let repeat = ReplaceOptions {
+            repeat: true,
+            ..ReplaceOptions::default()
+        };
+        let result = replace_matching(ctx, nested, &rules, repeat)?;
+        assert_eq!(result, call(ctx, "g", &[call(ctx, "g", &[x])]));
+        Ok(())
+    });
+}
+
+#[test]
+fn a_rule_that_never_finishes_hits_the_step_bound() {
+    with_ctx(|ctx| {
+        let a = placeholder(ctx, "a");
+        let growing = rule(ctx, call(ctx, "f", &[a]), call(ctx, "f", &[call(ctx, "f", &[a])]));
+        let rules = rule_set(ctx, &[growing]);
+        let options = ReplaceOptions {
+            repeat: true,
+            maximum_steps: 20,
+            ..ReplaceOptions::default()
+        };
+        let error = replace_matching(ctx, call(ctx, "f", &[symbol(ctx, "x")]), &rules, options)
+            .unwrap_err();
+        assert!(error.message.contains("20 steps"), "{}", error.message);
+        Ok(())
+    });
+}
+
+#[test]
+fn rules_apply_inside_sums_and_rebuild_through_construction() {
+    with_ctx(|ctx| {
+        let rules = rule_set(ctx, &[f_to_g(ctx)]);
+        let (x, y) = (symbol(ctx, "x"), symbol(ctx, "y"));
+        let sum = add(ctx, &[call(ctx, "f", &[x]), call(ctx, "g", &[x]), y]);
+        let result = replace_matching(ctx, sum, &rules, ReplaceOptions::default())?;
+        let gx = call(ctx, "g", &[x]);
+        assert_eq!(result, add(ctx, &[multiply(ctx, &[int(ctx, 2), gx]), y]));
+        Ok(())
+    });
+}
+
+#[test]
+fn guards_are_kept() {
+    with_ctx(|ctx| {
+        let rules = rule_set(ctx, &[f_to_g(ctx)]);
+        let x = symbol(ctx, "x");
+        let condition = relation(ctx, BuiltinFunction::NotEqual, x, int(ctx, 0));
+        let guarded = ctx.guarded(call(ctx, "f", &[x]), &[condition])?;
+        let result = replace_matching(ctx, guarded, &rules, ReplaceOptions::default())?;
+        assert_eq!(result, ctx.guarded(call(ctx, "g", &[x]), &[condition])?);
+        Ok(())
+    });
+}
+
+#[test]
+fn each_rewrite_is_recorded_citing_library_theorems() {
+    let settings = Settings {
+        recording: true,
+        ..Settings::default()
+    };
+    let steps = Arc::new(Steps::default());
+    let recorder = steps.clone();
+    with_settings(settings, move |ctx| {
+        ctx.with_recorder(recorder, |ctx| {
+            let x = symbol(ctx, "x");
+            let library = library(ctx, f_to_g(ctx), "Cedar.Rules.example");
+            let nested = call(ctx, "h", &[call(ctx, "f", &[x]), call(ctx, "f", &[int(ctx, 1)])]);
+            replace_matching(ctx, nested, &library, ReplaceOptions::default())
+        })?;
+        Ok(())
+    });
+    let steps = steps.0.lock().unwrap();
+    let rewrites: Vec<&Step> = steps.iter().filter(|step| step.rule.is_some()).collect();
+    assert_eq!(rewrites.len(), 2);
+    assert_eq!(rewrites[0].rule.as_ref().unwrap().0, "Cedar.Rules.example");
+}

@@ -1,0 +1,151 @@
+//! Property tests over seeded random expressions: matches are sound, AC
+//! matching finds every match, and the decision tree agrees with linear
+//! trial.
+
+use cedar_kernel::*;
+
+use crate::support::*;
+
+const SYMBOLS: &[&str] = &["x", "y", "z"];
+
+fn random_expression(ctx: &Ctx<'_>, generator: &mut Generator, depth: u32) -> Expr {
+    let leaf = depth == 0 || generator.below(3) == 0;
+    if leaf {
+        return match generator.below(4) {
+            0 => int(ctx, generator.below(5) as i64 - 2),
+            _ => symbol(ctx, SYMBOLS[generator.below(3) as usize]),
+        };
+    }
+    let child = |generator: &mut Generator| random_expression(ctx, generator, depth - 1);
+    match generator.below(6) {
+        0 => {
+            let a = child(generator);
+            call(ctx, "f", &[a])
+        }
+        1 => {
+            let (a, b) = (child(generator), child(generator));
+            call(ctx, "g", &[a, b])
+        }
+        2 | 3 => {
+            let items: Vec<Expr> = (0..2 + generator.below(2)).map(|_| child(generator)).collect();
+            add(ctx, &items)
+        }
+        4 => {
+            let items: Vec<Expr> = (0..2 + generator.below(2)).map(|_| child(generator)).collect();
+            multiply(ctx, &items)
+        }
+        _ => {
+            let base = symbol(ctx, SYMBOLS[generator.below(3) as usize]);
+            power(ctx, base, int(ctx, 2 + generator.below(2) as i64))
+        }
+    }
+}
+
+/// `e` with some provably complex parts replaced by placeholders (equal
+/// parts by one placeholder), so the original parts are a witness match.
+fn generalize(ctx: &Ctx<'_>, generator: &mut Generator, e: Expr, names: &mut Vec<(Expr, Expr)>) -> Expr {
+    let complex = ctx
+        .facts(e)
+        .unwrap()
+        .domain
+        .standard
+        .contains(StandardDomain::COMPLEXES);
+    if complex && generator.below(3) == 0 {
+        if let Some(&(_, p)) = names.iter().find(|(part, _)| *part == e) {
+            return p;
+        }
+        let p = placeholder(ctx, &format!("p{}", names.len()));
+        names.push((e, p));
+        return p;
+    }
+    match ctx.view(e).unwrap() {
+        NodeView::Call { function, arguments } => {
+            let new: Vec<Expr> = arguments
+                .iter()
+                .map(|&argument| generalize(ctx, generator, argument, names))
+                .collect();
+            ctx.construct(function, &new).unwrap()
+        }
+        _ => e,
+    }
+}
+
+fn check_soundness(seed: u64, cases: usize) {
+    with_ctx(|ctx| {
+        let mut generator = Generator::new(seed);
+        for _ in 0..cases {
+            let subject = random_expression(ctx, &mut generator, 3);
+            let pattern = generalize(ctx, &mut generator, subject, &mut Vec::new());
+            let rules = rule_set(ctx, &[rule(ctx, pattern, pattern)]);
+            let found = rules.matches(ctx, 0, subject, 50)?;
+            assert!(!found.is_empty(), "the witness match was missed");
+            for bindings in found {
+                assert_eq!(rules.instantiate_pattern(ctx, 0, &bindings)?, subject);
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn matches_rebuild_the_subject() {
+    check_soundness(1, 4);
+}
+
+#[test]
+#[ignore = "slow: seeded property sweep"]
+fn matches_rebuild_the_subject_sweep() {
+    for seed in 0..200 {
+        check_soundness(seed, 20);
+    }
+}
+
+#[test]
+fn associative_commutative_matching_finds_every_split() {
+    with_ctx(|ctx| {
+        let (a, b, c) = (placeholder(ctx, "a"), placeholder(ctx, "b"), placeholder(ctx, "c"));
+        let names = ["s", "t", "u", "v", "w"];
+        for n in 2..=names.len() {
+            let terms: Vec<Expr> = names[..n].iter().map(|name| symbol(ctx, name)).collect();
+            let sum = add(ctx, &terms);
+            let two = all_matches(ctx, add(ctx, &[a, b]), sum, 1000).len();
+            assert_eq!(two, (1 << n) - 2);
+            // Surjections onto three placeholders.
+            let three = all_matches(ctx, add(ctx, &[a, b, c]), sum, 1000).len();
+            let expected = 3usize.pow(n as u32) + 3 - 3 * (1 << n);
+            assert_eq!(three, expected, "{n} terms");
+        }
+        Ok(())
+    });
+}
+
+fn check_tree(seed: u64, subjects: usize) {
+    with_ctx(|ctx| {
+        let mut generator = Generator::new(seed);
+        let mut rules = Vec::new();
+        for index in 0..12 {
+            let source = random_expression(ctx, &mut generator, 2);
+            let pattern = generalize(ctx, &mut generator, source, &mut Vec::new());
+            rules.push(rule(ctx, pattern, int(ctx, index)));
+        }
+        let set = rule_set(ctx, &rules);
+        for _ in 0..subjects {
+            let subject = random_expression(ctx, &mut generator, 2);
+            assert_eq!(set.rewrite(ctx, subject)?, set.rewrite_linear(ctx, subject)?);
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn the_tree_gives_the_first_match_of_linear_trial() {
+    check_tree(7, 8);
+}
+
+#[test]
+#[ignore = "slow: seeded property sweep"]
+fn the_tree_gives_the_first_match_of_linear_trial_sweep() {
+    for seed in 0..200 {
+        check_tree(seed, 40);
+    }
+}
