@@ -8,6 +8,7 @@ publish = false
 [dependencies]
 cedar-kernel.workspace = true
 cedar-arithmetic.workspace = true
+cedar-execution.workspace = true
 
 [lints]
 workspace = true
