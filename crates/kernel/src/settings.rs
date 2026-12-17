@@ -1,5 +1,7 @@
 use std::time::Duration;
 
+use cedar_execution::DEFAULT_THREADS;
+
 use crate::EvidenceLevel;
 
 /// How `Float` arithmetic rounds. Guaranteed (ball) arithmetic is unaffected.
@@ -25,6 +27,11 @@ pub struct Settings {
     pub time_limit: Option<Duration>,
     pub memory_limit: Option<u64>,
     pub memory_limit_engine: Option<u64>,
+    /// Threads a call may use (default [`DEFAULT_THREADS`]). Like the
+    /// limits, it is read once, into the call's `Run`, when a binding enters
+    /// a call scope: engine code reads `ctx.run().threads()`, and a nested
+    /// [`Ctx::with_settings`](crate::Ctx::with_settings) inside a call does
+    /// not change it. It never changes a result.
     pub threads: usize,
     pub recording: bool,
     pub minimum_evidence: Option<EvidenceLevel>,
@@ -38,7 +45,7 @@ impl Default for Settings {
             time_limit: None,
             memory_limit: None,
             memory_limit_engine: None,
-            threads: 1,
+            threads: DEFAULT_THREADS,
             recording: false,
             minimum_evidence: None,
         }

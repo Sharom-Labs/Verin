@@ -2,7 +2,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use cedar_execution::{
-    CancelToken, Clock, EngineMemory, InterruptKind, Limits, Run, process_resident_memory,
+    CancelToken, Clock, DEFAULT_THREADS, EngineMemory, InterruptKind, Limits, Run,
+    process_resident_memory,
 };
 
 use crate::support::{fake_run, seconds};
@@ -11,7 +12,7 @@ use crate::support::{fake_run, seconds};
 fn an_unlimited_run_never_interrupts() {
     let run = Run::unlimited();
     assert_eq!(run.check(), Ok(()));
-    assert_eq!(run.threads(), 1);
+    assert_eq!(run.threads(), DEFAULT_THREADS);
     assert_eq!(run.limits(), &Limits::default());
 }
 
@@ -128,4 +129,22 @@ fn process_memory_limit_uses_the_sampled_resident_size() {
     };
     let (run, _, _) = fake_run(generous, 1);
     assert_eq!(run.check(), Ok(()));
+}
+
+#[test]
+fn a_child_stops_on_its_own_or_with_its_parent() {
+    let (run, _, cancel) = fake_run(Limits::default(), 2);
+    let (child, stop) = run.child();
+    let (grandchild, _) = child.child();
+    assert_eq!(child.threads(), 2);
+    stop.cancel();
+    assert_eq!(child.check().unwrap_err().kind, InterruptKind::Cancelled);
+    assert_eq!(
+        grandchild.check().unwrap_err().kind,
+        InterruptKind::Cancelled
+    );
+    assert_eq!(run.check(), Ok(()));
+    let (other, _) = run.child();
+    cancel.cancel();
+    assert_eq!(other.check().unwrap_err().kind, InterruptKind::Cancelled);
 }
