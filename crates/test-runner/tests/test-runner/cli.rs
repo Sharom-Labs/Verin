@@ -39,6 +39,8 @@ fn every_option_is_understood() {
         "--fail-on-regression",
         "--report",
         "out.json",
+        "--timeout",
+        "5",
     ])
     .unwrap();
     assert_eq!(options.tier, Tier::Slow);
@@ -48,6 +50,7 @@ fn every_option_is_understood() {
     assert_eq!(options.baselines, Some(UpdateMode::Never));
     assert!(options.fail_on_regression);
     assert_eq!(options.report, Some(PathBuf::from("out.json")));
+    assert_eq!(options.timeout_seconds, Some(5));
 }
 
 #[test]
