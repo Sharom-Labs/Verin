@@ -2,7 +2,7 @@
 
 //! Operations owned by `cedar-simplification`.
 
-use cedar_kernel::{Ctx, Error, Expr, Value};
+use cedar_kernel::{Ctx, Error, Expr, Integer, Value};
 
 use crate::{Lazy, OperationCache, into_expression, lazy_call};
 
@@ -14,18 +14,58 @@ pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["simplify"];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
-    crate::OperationSignature { name: "simplify", parameters: &[crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "simplify", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::List(&crate::ParameterType::Text)), crate::ParameterType::Optional(&crate::ParameterType::List(&crate::ParameterType::Text)), crate::ParameterType::Choice(&["passes", "search"]), crate::ParameterType::Optional(&crate::ParameterType::Integer)] },
 ];
 
 static SIMPLIFY: OperationCache = OperationCache::new("simplify");
 
+/// The choices for `simplify`'s `strategy`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum SimplifyStrategy {
+    Passes,
+    Search,
+}
+
+impl SimplifyStrategy {
+    /// The exact name the engine receives.
+    pub fn name(self) -> &'static str {
+        match self {
+            SimplifyStrategy::Passes => "passes",
+            SimplifyStrategy::Search => "search",
+        }
+    }
+
+    /// The choice with this exact name.
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "passes" => Some(SimplifyStrategy::Passes),
+            "search" => Some(SimplifyStrategy::Search),
+            _ => None,
+        }
+    }
+}
+
 /// Options for `simplify`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct SimplifyOptions {}
+pub struct SimplifyOptions {
+    /// The methods to use: family names (`"rational"`, `"terms"`, `"powers"`, `"logs"`, `"trig"`) select every method of the family, dotted names (`"trig.matching"`) one. Absent, or `"auto"`, selects every built-in method. Order and overlap do not matter.
+    pub method: Option<Vec<String>>,
+    /// Methods to remove from the selection, named as in `method`; the exclusion wins.
+    pub method_exclude: Option<Vec<String>>,
+    /// `"passes"` repeats cheap passes until nothing shrinks (idempotent); `"search"` then also tries rewrites that first make the expression larger, keeping the best few forms, within the budget.
+    pub strategy: SimplifyStrategy,
+    /// Work units to spend (one per method tried on one part); absent, a budget that grows with the size of the input. When it runs out, the smallest form found so far is returned.
+    pub budget: Option<Integer>,
+}
 
 impl Default for SimplifyOptions {
     fn default() -> SimplifyOptions {
-        SimplifyOptions {}
+        SimplifyOptions {
+            method: None,
+            method_exclude: None,
+            strategy: SimplifyStrategy::Passes,
+            budget: None,
+        }
     }
 }
 
@@ -35,15 +75,21 @@ pub trait SimplificationOperations {
     ///
     /// - `expression`: The expression to simplify.
     ///
-    /// Claim (`equivalence`): The result equals `expression` wherever `expression` is defined, and keeps its conditions.
+    /// Claim (`equivalence`): The result equals `expression` wherever `expression` is defined, and keeps its conditions: where a rewrite would define the result at more points, the result carries the lost definedness as a guard. It is never larger by the size measure.
     /// Certificate: `rewrite_chain`, checked by `rewrite_chain`.
     fn simplify(&self, expression: Expr, options: SimplifyOptions) -> Result<Expr, Error>;
 }
 
 impl SimplificationOperations for Ctx<'_> {
     fn simplify(&self, expression: Expr, options: SimplifyOptions) -> Result<Expr, Error> {
-        let SimplifyOptions {} = options;
-        let result = self.call(SIMPLIFY.resolve(self)?, &[Value::Expr(expression)])?;
+        let SimplifyOptions { method, method_exclude, strategy, budget } = options;
+        let result = self.call(SIMPLIFY.resolve(self)?, &[
+            Value::Expr(expression),
+            match method { Some(value) => Value::List(value.into_iter().map(|item| Value::Text(item)).collect()), None => Value::Nothing },
+            match method_exclude { Some(value) => Value::List(value.into_iter().map(|item| Value::Text(item)).collect()), None => Value::Nothing },
+            Value::Text(strategy.name().to_owned()),
+            match budget { Some(value) => Value::Integer(value), None => Value::Nothing },
+        ])?;
         into_expression("simplify", result)
     }
 }
@@ -53,7 +99,13 @@ impl Lazy<'_, '_> {
     ///
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn simplify(&self, expression: Expr, options: SimplifyOptions) -> Result<Expr, Error> {
-        let SimplifyOptions {} = options;
-        lazy_call(self.ctx, &SIMPLIFY, vec![Value::Expr(expression)])
+        let SimplifyOptions { method, method_exclude, strategy, budget } = options;
+        lazy_call(self.ctx, &SIMPLIFY, vec![
+            Value::Expr(expression),
+            match method { Some(value) => Value::List(value.into_iter().map(|item| Value::Text(item)).collect()), None => Value::Nothing },
+            match method_exclude { Some(value) => Value::List(value.into_iter().map(|item| Value::Text(item)).collect()), None => Value::Nothing },
+            Value::Text(strategy.name().to_owned()),
+            match budget { Some(value) => Value::Integer(value), None => Value::Nothing },
+        ])
     }
 }

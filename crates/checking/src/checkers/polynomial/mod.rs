@@ -327,7 +327,7 @@ pub(crate) fn same_rational_function(ctx: &Ctx<'_>, a: Expr, b: Expr) -> Result<
 
 /// Whether the identity and equal domains are proved exactly. `false`
 /// means "not decided here", never "refuted".
-fn exact_identity(ctx: &Ctx<'_>, input: Expr, result: Expr) -> Result<bool, Error> {
+pub(crate) fn exact_identity(ctx: &Ctx<'_>, input: Expr, result: Expr) -> Result<bool, Error> {
     let (input_value, input_guards) = split(ctx, input)?;
     let (result_value, result_guards) = split(ctx, result)?;
     let input_atoms = Atoms::of(ctx, &[input_value])?;

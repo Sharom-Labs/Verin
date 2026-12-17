@@ -1,0 +1,33 @@
+//! Steps cite their rules; results certify.
+use crate::support::*;
+use cedar::*;
+use cedar_checking::record;
+
+fn certify(symbols: &[(&str, &str)], input: &str) -> (Vec<String>, EvidenceLevel) {
+    with_ctx(|ctx| {
+        declare(ctx, symbols);
+        let e = parse(ctx, input);
+        let (result, recording) = record(ctx, |ctx| ctx.simplify(e, SimplifyOptions::default()));
+        let (certificate, level) = recording.certify(ctx, result?)?;
+        Ok((
+            certificate.cites.iter().map(|t| t.0.to_string()).collect(),
+            level,
+        ))
+    })
+}
+
+#[test]
+fn rule_steps_cite_lean_theorems() {
+    let (cites, level) = certify(&[], "sin(x)^2 + cos(x)^2 + y");
+    assert_eq!(cites, ["Cedar.Rules.simplifySinSquare"]);
+    assert!(level <= EvidenceLevel::NumericallyChecked, "{level:?}");
+    let (cites, _) = certify(&[("p", "PositiveReals")], "log(p) + log(y)");
+    assert_eq!(cites, ["Cedar.Rules.simplifyLogAddPositive"]);
+}
+
+#[test]
+fn rational_results_are_proved_exactly() {
+    let (cites, level) = certify(&[], "(x^2 - 1)/(x - 1) + a*y + b*y");
+    assert!(cites.is_empty());
+    assert_eq!(level, EvidenceLevel::CedarProved);
+}

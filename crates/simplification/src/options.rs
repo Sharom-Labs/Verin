@@ -1,0 +1,208 @@
+//! `simplify`'s options: which methods, how hard to look, how much work.
+
+use cedar_kernel::{Error, Value};
+
+use crate::invalid;
+use crate::methods::{FAMILIES, METHODS};
+
+/// How hard to look (`strategy=`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Strategy {
+    /// Bottom-up sweeps until nothing shrinks: idempotent.
+    Passes,
+    /// The passes, then a bounded search through rewrites that first grow
+    /// the expression; never larger, not idempotent.
+    Search,
+}
+
+/// The parsed options of one call.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Options {
+    /// Indices into [`METHODS`], in registry order (the order they run in).
+    pub methods: Vec<usize>,
+    pub strategy: Strategy,
+    /// Work units; `None` for the default, which grows with the input.
+    pub budget: Option<u64>,
+}
+
+impl Default for Options {
+    fn default() -> Options {
+        Options {
+            methods: (0..METHODS.len()).collect(),
+            strategy: Strategy::Passes,
+            budget: None,
+        }
+    }
+}
+
+impl Options {
+    /// Reads the operation's arguments after the expression: `method`,
+    /// `method_exclude`, `strategy`, `budget`, each optional (a call with
+    /// fewer arguments takes the defaults of the rest).
+    pub fn from_arguments(arguments: &[Value]) -> Result<Options, Error> {
+        let mut options = Options::default();
+        if let Some(method) = arguments.first()
+            && let Some(names) = names("method", method)?
+        {
+            if names.is_empty() {
+                return Err(invalid(
+                    "method",
+                    "an empty selection of methods selects nothing; leave `method` out to use every method",
+                ));
+            }
+            let mut chosen = vec![false; METHODS.len()];
+            for name in &names {
+                for index in resolve("method", name)? {
+                    chosen[index] = true;
+                }
+            }
+            options.methods = (0..METHODS.len()).filter(|&i| chosen[i]).collect();
+        }
+        if let Some(exclude) = arguments.get(1)
+            && let Some(names) = names("method_exclude", exclude)?
+        {
+            for name in &names {
+                let removed = resolve("method_exclude", name)?;
+                options.methods.retain(|index| !removed.contains(index));
+            }
+            if options.methods.is_empty() {
+                return Err(invalid(
+                    "method_exclude",
+                    "method_exclude removes every selected method: no methods left",
+                ));
+            }
+        }
+        if let Some(strategy) = arguments.get(2) {
+            options.strategy = match strategy {
+                Value::Text(text) if text == "passes" => Strategy::Passes,
+                Value::Text(text) if text == "search" => Strategy::Search,
+                Value::Nothing => Strategy::Passes,
+                Value::Text(text) => {
+                    return Err(invalid(
+                        "strategy",
+                        format!(
+                            "simplify has no strategy {text:?}{}; the strategies are passes, search",
+                            suggestion(text, &["passes", "search"])
+                        ),
+                    ));
+                }
+                _ => return Err(invalid("strategy", "strategy is a name: passes or search")),
+            };
+        }
+        if let Some(budget) = arguments.get(3) {
+            options.budget = match budget {
+                Value::Nothing => None,
+                Value::Integer(n) => {
+                    if n.is_negative() {
+                        return Err(invalid("budget", "a budget cannot be negative"));
+                    }
+                    Some(
+                        n.to_i128()
+                            .map_or(u64::MAX, |n| u64::try_from(n).unwrap_or(u64::MAX)),
+                    )
+                }
+                _ => {
+                    return Err(invalid("budget", "budget is a whole number of work units"));
+                }
+            };
+        }
+        if arguments.len() > 4 {
+            return Err(invalid(
+                "expression",
+                "simplify takes one expression and the options method, method_exclude, strategy, and budget",
+            ));
+        }
+        Ok(options)
+    }
+
+    /// The selected methods' names, in the order they run.
+    pub fn method_names(&self) -> Vec<&'static str> {
+        self.methods.iter().map(|&i| METHODS[i].name).collect()
+    }
+}
+
+/// A selection: absent, one name, or a list of names. A string is one name.
+fn names(parameter: &str, value: &Value) -> Result<Option<Vec<String>>, Error> {
+    match value {
+        Value::Nothing => Ok(None),
+        Value::Text(text) => Ok(Some(vec![text.clone()])),
+        Value::List(items) => items
+            .iter()
+            .map(|item| match item {
+                Value::Text(text) => Ok(text.clone()),
+                _ => Err(invalid(
+                    parameter,
+                    format!("{parameter} takes method names, such as [\"trig\", \"logs\"]"),
+                )),
+            })
+            .collect::<Result<Vec<_>, Error>>()
+            .map(Some),
+        _ => Err(invalid(
+            parameter,
+            format!(
+                "{parameter} takes a method name or a list of names, such as [\"trig\", \"logs\"]"
+            ),
+        )),
+    }
+}
+
+/// The methods a name selects: `"auto"` every built-in method, a family
+/// every method in it, a dotted name one.
+fn resolve(parameter: &str, name: &str) -> Result<Vec<usize>, Error> {
+    if name == "auto" {
+        return Ok((0..METHODS.len()).collect());
+    }
+    let selected: Vec<usize> = METHODS
+        .iter()
+        .enumerate()
+        .filter(|(_, method)| method.name == name || method.family == name)
+        .map(|(index, _)| index)
+        .collect();
+    if !selected.is_empty() {
+        return Ok(selected);
+    }
+    let mut valid: Vec<&str> = vec!["auto"];
+    for family in FAMILIES {
+        valid.push(family);
+    }
+    for method in METHODS {
+        if !valid.contains(&method.name) {
+            valid.push(method.name);
+        }
+    }
+    Err(invalid(
+        parameter,
+        format!(
+            "simplify has no method {name:?}{}; the methods are {}",
+            suggestion(name, &valid),
+            valid.join(", ")
+        ),
+    ))
+}
+
+/// ` (did you mean "x"?)` for the closest choice, when one is close.
+fn suggestion(name: &str, choices: &[&str]) -> String {
+    choices
+        .iter()
+        .map(|choice| (distance(name, choice), *choice))
+        .filter(|&(d, choice)| d <= 2.max(choice.len() / 3))
+        .min()
+        .map(|(_, choice)| format!(" (did you mean {choice:?}?)"))
+        .unwrap_or_default()
+}
+
+/// Edit distance between two short names.
+fn distance(a: &str, b: &str) -> usize {
+    let b: Vec<char> = b.chars().collect();
+    let mut row: Vec<usize> = (0..=b.len()).collect();
+    for (i, ca) in a.chars().enumerate() {
+        let mut previous = row[0];
+        row[0] = i + 1;
+        for (j, &cb) in b.iter().enumerate() {
+            let substitution = previous + usize::from(ca != cb);
+            previous = row[j + 1];
+            row[j + 1] = substitution.min(row[j] + 1).min(row[j + 1] + 1);
+        }
+    }
+    row[b.len()]
+}

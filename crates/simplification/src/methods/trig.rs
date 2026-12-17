@@ -1,0 +1,314 @@
+//! `trig.matching`: the Pythagorean identities and their hyperbolic
+//! counterparts, power reduction to double angles, `sin·cos` to a double
+//! angle, and `sin/cos` to `tan`. Every rule holds for complex arguments,
+//! so none needs a condition (`tan` keeps its domain: `sin·cos⁻¹` is
+//! defined exactly where `tan` is).
+
+use cedar_kernel::{BuiltinFunction, Error, Expr, FunctionId, NodeView};
+
+use super::Tools;
+use crate::rewrite::{
+    Rewrite, argument_of, call, factors, integer, power_parts, product, small_integer, sum, terms,
+};
+
+pub(crate) fn matching(
+    tools: &mut Tools<'_, '_>,
+    node: Expr,
+    _root: bool,
+) -> Result<Option<Rewrite>, Error> {
+    let NodeView::Call { function, .. } = tools.ctx.view(node)? else {
+        return Ok(None);
+    };
+    if function == BuiltinFunction::Add.id() {
+        squares(tools, node)
+    } else if function == BuiltinFunction::Multiply.id() {
+        products(tools, node)
+    } else {
+        Ok(None)
+    }
+}
+
+/// The four functions whose squares are related.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Sin,
+    Cos,
+    Sinh,
+    Cosh,
+}
+
+impl Kind {
+    fn function(self, tools: &Tools<'_, '_>) -> Option<FunctionId> {
+        match self {
+            Kind::Sin => Some(BuiltinFunction::Sin.id()),
+            Kind::Cos => Some(BuiltinFunction::Cos.id()),
+            Kind::Sinh => tools.sinh,
+            Kind::Cosh => tools.cosh,
+        }
+    }
+
+    fn hyperbolic(self) -> bool {
+        matches!(self, Kind::Sinh | Kind::Cosh)
+    }
+}
+
+const KINDS: [Kind; 4] = [Kind::Sin, Kind::Cos, Kind::Sinh, Kind::Cosh];
+
+/// `(kind, argument, exponent)` when `factor` is `f(u)^n` for one of the
+/// four functions and an integer `n` (1 for `f(u)` itself).
+fn read_factor(tools: &Tools<'_, '_>, factor: Expr) -> Result<Option<(Kind, Expr, i64)>, Error> {
+    let ctx = tools.ctx;
+    let (base, exponent) = power_parts(ctx, factor)?;
+    let exponent = match exponent {
+        Some(e) => match small_integer(ctx, e)? {
+            Some(n) => n,
+            None => return Ok(None),
+        },
+        None => 1,
+    };
+    for kind in KINDS {
+        if let Some(function) = kind.function(tools)
+            && let Some(u) = argument_of(ctx, base, function)?
+        {
+            return Ok(Some((kind, u, exponent)));
+        }
+    }
+    Ok(None)
+}
+
+/// In a sum: rewrite every even power of `sin u` through `cos u` (and the
+/// reverse, and both through `cos 2u`), keeping the smallest result.
+fn squares(tools: &mut Tools<'_, '_>, node: Expr) -> Result<Option<Rewrite>, Error> {
+    let ctx = tools.ctx;
+    let list = terms(ctx, node)?;
+    // The arguments with an even power of one of the functions, first seen first.
+    let mut arguments: Vec<(bool, Expr)> = Vec::new();
+    for &term in &list {
+        for factor in factors(ctx, term)? {
+            if let Some((kind, u, n)) = read_factor(tools, factor)?
+                && n >= 2
+                && n % 2 == 0
+                && !arguments.contains(&(kind.hyperbolic(), u))
+            {
+                arguments.push((kind.hyperbolic(), u));
+            }
+        }
+    }
+    let mut candidates = Vec::new();
+    for (hyperbolic, u) in arguments {
+        let substitutions: &[(Kind, Substitution, &'static str)] = if hyperbolic {
+            &[
+                (
+                    Kind::Sinh,
+                    Substitution::Square,
+                    "Cedar.Rules.simplifySinhSquare",
+                ),
+                (
+                    Kind::Cosh,
+                    Substitution::Square,
+                    "Cedar.Rules.simplifyCoshSquare",
+                ),
+            ]
+        } else {
+            &[
+                (
+                    Kind::Sin,
+                    Substitution::Square,
+                    "Cedar.Rules.simplifySinSquare",
+                ),
+                (
+                    Kind::Cos,
+                    Substitution::Square,
+                    "Cedar.Rules.simplifyCosSquare",
+                ),
+                (
+                    Kind::Sin,
+                    Substitution::Half,
+                    "Cedar.Rules.simplifySinSquareHalf",
+                ),
+            ]
+        };
+        for &(kind, substitution, theorem) in substitutions {
+            if let Some(output) = substitute(tools, &list, kind, u, substitution)? {
+                let mut theorems = vec![theorem];
+                if substitution == Substitution::Half {
+                    theorems.push("Cedar.Rules.simplifyCosSquareHalf");
+                }
+                candidates.push(Rewrite::new(output, &theorems));
+            }
+        }
+    }
+    tools.best(node, candidates)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Substitution {
+    /// `sin² = 1 − cos²` (and the hyperbolic forms), any even power.
+    Square,
+    /// `sin² = (1 − cos 2u)/2` and `cos² = (1 + cos 2u)/2`, squares only.
+    Half,
+}
+
+/// The sum with the substitution made in every term, each changed term
+/// multiplied out; `None` when nothing changed.
+fn substitute(
+    tools: &mut Tools<'_, '_>,
+    list: &[Expr],
+    kind: Kind,
+    u: Expr,
+    substitution: Substitution,
+) -> Result<Option<Expr>, Error> {
+    let ctx = tools.ctx;
+    let mut changed = false;
+    let mut out = Vec::with_capacity(list.len() + 2);
+    for &term in list {
+        let parts = factors(ctx, term)?;
+        let mut replacement: Option<Vec<Expr>> = None;
+        let mut rest = Vec::with_capacity(parts.len());
+        for &factor in &parts {
+            if replacement.is_none()
+                && let Some((k, v, n)) = read_factor(tools, factor)?
+                && v == u
+                && n >= 2
+                && n % 2 == 0
+            {
+                let wanted = match substitution {
+                    Substitution::Square => k == kind,
+                    Substitution::Half => (k == Kind::Sin || k == Kind::Cos) && n == 2,
+                };
+                if wanted {
+                    replacement = Some(match substitution {
+                        Substitution::Square => square_expansion(tools, k, u, n / 2)?,
+                        Substitution::Half => half_angle(tools, k, u)?,
+                    });
+                    continue;
+                }
+            }
+            rest.push(factor);
+        }
+        match replacement {
+            Some(summands) => {
+                changed = true;
+                let rest = product(ctx, &rest)?;
+                for summand in summands {
+                    out.push(ctx.multiply(rest, summand)?);
+                }
+            }
+            None => out.push(term),
+        }
+    }
+    if !changed {
+        return Ok(None);
+    }
+    Ok(Some(sum(ctx, &out)?))
+}
+
+/// The terms of `f(u)^(2k)` written through the other function:
+/// `(1 − cos²u)^k` for `sin`, `(1 − sin²u)^k` for `cos`, `(cosh²u − 1)^k`
+/// for `sinh`, `(1 + sinh²u)^k` for `cosh`, multiplied out.
+fn square_expansion(
+    tools: &mut Tools<'_, '_>,
+    kind: Kind,
+    u: Expr,
+    k: i64,
+) -> Result<Vec<Expr>, Error> {
+    let ctx = tools.ctx;
+    let (other, sign_of_square, sign_of_one): (Kind, i64, i64) = match kind {
+        Kind::Sin => (Kind::Cos, -1, 1),
+        Kind::Cos => (Kind::Sin, -1, 1),
+        Kind::Sinh => (Kind::Cosh, 1, -1),
+        Kind::Cosh => (Kind::Sinh, 1, 1),
+    };
+    let Some(function) = other.function(tools) else {
+        return Ok(Vec::new());
+    };
+    let value = call(ctx, function, &[u])?;
+    // Σ_j C(k, j) (s·g²)^j (o)^(k−j).
+    let mut out = Vec::with_capacity(k as usize + 1);
+    let mut binomial: i64 = 1;
+    for j in 0..=k {
+        let coefficient = binomial * sign_of_square.pow(j as u32) * sign_of_one.pow((k - j) as u32);
+        let power = ctx.power(value, integer(ctx, 2 * j)?)?;
+        out.push(ctx.multiply(integer(ctx, coefficient)?, power)?);
+        binomial = binomial * (k - j) / (j + 1);
+    }
+    Ok(out)
+}
+
+/// `sin²u = 1/2 − cos(2u)/2`, `cos²u = 1/2 + cos(2u)/2`, as terms.
+fn half_angle(tools: &mut Tools<'_, '_>, kind: Kind, u: Expr) -> Result<Vec<Expr>, Error> {
+    let ctx = tools.ctx;
+    let half = crate::rewrite::half(ctx)?;
+    let double = ctx.multiply(integer(ctx, 2)?, u)?;
+    let cos_double = call(ctx, BuiltinFunction::Cos.id(), &[double])?;
+    let sign = if kind == Kind::Sin { -1 } else { 1 };
+    let term = ctx.multiply(ctx.multiply(half, integer(ctx, sign)?)?, cos_double)?;
+    Ok(vec![half, term])
+}
+
+/// In a product: `sin u · cos u` to `sin(2u)/2` (and the hyperbolic
+/// form), and `sin u · cos(u)⁻¹` to `tan u`.
+fn products(tools: &mut Tools<'_, '_>, node: Expr) -> Result<Option<Rewrite>, Error> {
+    let ctx = tools.ctx;
+    let parts = factors(ctx, node)?;
+    let mut read = Vec::with_capacity(parts.len());
+    for &factor in &parts {
+        read.push(read_factor(tools, factor)?);
+    }
+    let mut candidates = Vec::new();
+    for (i, first) in read.iter().enumerate() {
+        let Some((kind, u, a)) = *first else { continue };
+        let partner = match kind {
+            Kind::Sin => Kind::Cos,
+            Kind::Sinh => Kind::Cosh,
+            _ => continue,
+        };
+        let Some(j) = read
+            .iter()
+            .position(|other| matches!(other, Some((k, v, _)) if *k == partner && *v == u))
+        else {
+            continue;
+        };
+        let Some((_, _, b)) = read[j] else { continue };
+        let (Some(f), Some(g)) = (kind.function(tools), partner.function(tools)) else {
+            continue;
+        };
+        let rebuild = |a2: i64, b2: i64, extra: &[Expr]| -> Result<Expr, Error> {
+            let mut out = Vec::with_capacity(parts.len() + 2);
+            for (index, &factor) in parts.iter().enumerate() {
+                if index == i {
+                    out.push(ctx.power(call(ctx, f, &[u])?, integer(ctx, a2)?)?);
+                } else if index == j {
+                    out.push(ctx.power(call(ctx, g, &[u])?, integer(ctx, b2)?)?);
+                } else {
+                    out.push(factor);
+                }
+            }
+            out.extend_from_slice(extra);
+            product(ctx, &out)
+        };
+        if a >= 1 && b >= 1 {
+            let half = crate::rewrite::half(ctx)?;
+            let double = call(ctx, f, &[ctx.multiply(integer(ctx, 2)?, u)?])?;
+            let theorem = if kind == Kind::Sin {
+                "Cedar.Rules.simplifySinCos"
+            } else {
+                "Cedar.Rules.simplifySinhCosh"
+            };
+            candidates.push(Rewrite::new(
+                rebuild(a - 1, b - 1, &[half, double])?,
+                &[theorem],
+            ));
+        }
+        if kind == Kind::Sin && a >= 1 && b <= -1 {
+            let m = a.min(-b);
+            let tan = call(ctx, BuiltinFunction::Tan.id(), &[u])?;
+            let tan = ctx.power(tan, integer(ctx, m)?)?;
+            candidates.push(Rewrite::new(
+                rebuild(a - m, b + m, &[tan])?,
+                &["Cedar.Rules.simplifyTan"],
+            ));
+        }
+    }
+    tools.best(node, candidates)
+}

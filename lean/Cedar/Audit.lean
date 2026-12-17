@@ -50,6 +50,7 @@ import all Cedar.Rules.Radicals
 import all Cedar.Rules.RootIsolation
 import all Cedar.Rules.SeriesBranches
 import all Cedar.Rules.SeriesRemainders
+import all Cedar.Rules.Simplification
 import all Cedar.Rules.Winding
 import all Cedar.Theory.ArgumentPrinciple
 import all Cedar.Theory.Buchberger

@@ -328,7 +328,10 @@ dependencies = [
 name = "cedar-simplification"
 version = "0.0.0"
 dependencies = [
+ "cedar",
+ "cedar-checking",
  "cedar-kernel",
+ "cedar-test-support",
 ]
 
 [[package]]
