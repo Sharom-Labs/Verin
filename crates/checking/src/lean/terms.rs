@@ -4,6 +4,11 @@
 //! `ComplexOrder`. Real binders and functions are cast into ℂ when used
 //! as complex values.
 
+use cedar_lean::translation::{
+    self as model, Arithmetic, Ast, Atom, Condition, Connective, Domain, Function, Items, Kind,
+    Relation, Sort,
+};
+
 use std::collections::BTreeMap;
 
 use cedar_kernel::{
@@ -26,6 +31,8 @@ pub(crate) struct Terms<'c, 'w> {
     /// Lean name of each symbol met so far, ordered by name for output.
     pub(crate) variables: BTreeMap<String, Expr>,
     names: IdMap<Expr, String>,
+    atoms: Vec<Expr>,
+    atom_ids: IdMap<Expr, usize>,
 }
 
 impl<'c, 'w> Terms<'c, 'w> {
@@ -34,6 +41,8 @@ impl<'c, 'w> Terms<'c, 'w> {
             ctx,
             variables: BTreeMap::new(),
             names: IdMap::default(),
+            atoms: Vec::new(),
+            atom_ids: IdMap::default(),
         }
     }
 
@@ -93,220 +102,150 @@ impl<'c, 'w> Terms<'c, 'w> {
                 .is_some_and(|name| name.starts_with("cedar_unknown_")))
     }
 
-    /// The real term, when its value lies in ℝ independently of any open
-    /// assumptions. Powers stay complex: even for real arguments Cedar's
-    /// principal power need not be real.
-    fn real(&mut self, expression: Expr) -> Result<Option<String>, Error> {
-        Ok(match self.ctx.view(expression)? {
-            NodeView::Integer(value) => Some(format!("({value} : ℝ)")),
-            NodeView::Rational(value) => Some(format!(
-                "(({}) / ({}) : ℝ)",
-                value.numerator(),
-                value.denominator()
-            )),
-            NodeView::Symbol(id) if self.real_symbol(expression)? => {
-                Some(self.variable(expression, id)?)
-            }
-            NodeView::Call {
-                function,
-                arguments,
-            } => {
-                if function == BuiltinFunction::Add.id()
-                    || function == BuiltinFunction::Multiply.id()
-                {
-                    let mut parts = Vec::with_capacity(arguments.len());
-                    for &argument in arguments {
-                        let Some(term) = self.real(argument)? else {
-                            return Ok(None);
-                        };
-                        parts.push(term);
-                    }
-                    let sum = function == BuiltinFunction::Add.id();
-                    if parts.is_empty() {
-                        Some(if sum { "(0 : ℝ)" } else { "(1 : ℝ)" }.into())
-                    } else {
-                        Some(format!("({})", parts.join(if sum { " + " } else { " * " })))
-                    }
-                } else if let &[argument] = arguments {
-                    self.real_function(function, argument)?
-                } else {
-                    None
-                }
-            }
-            _ => None,
+    fn atom(&mut self, expr: Expr) -> usize {
+        *self.atom_ids.entry(expr).or_insert_with(|| {
+            let id = self.atoms.len();
+            self.atoms.push(expr);
+            id
         })
     }
 
-    fn elementary(&self, function: cedar_kernel::FunctionId) -> Option<&'static str> {
-        elementary_builtin(function).or_else(|| {
-            ["sinh", "cosh"]
-                .into_iter()
-                .find(|name| self.ctx.registry().function(name) == Some(function))
-        })
-    }
-
-    fn real_function(
-        &mut self,
-        function: cedar_kernel::FunctionId,
-        argument: Expr,
-    ) -> Result<Option<String>, Error> {
-        let name = self.elementary(function);
-        if name.is_none() && function != BuiltinFunction::Magnitude.id() {
-            return Ok(None);
-        }
-        // Principal log of a negative real is not Real.log. At zero the
-        // enclosing statement still requires the argument to be nonzero.
-        if name == Some("log") {
-            let sign = self.ctx.stored_facts(argument)?.bits;
-            if !sign.contains(FactBits::NONNEGATIVE) && !sign.contains(FactBits::POSITIVE) {
-                return Ok(None);
-            }
-        }
-        Ok(self.real(argument)?.map(|term| match name {
-            Some(name) => format!("(Real.{name} {term})"),
-            None => format!("(|{term}| : ℝ)"),
-        }))
-    }
-
-    /// A term of type `ℂ`.
-    pub(crate) fn value(&mut self, e: Expr) -> Result<String, Error> {
-        Ok(match self.ctx.view(e)? {
-            NodeView::Integer(value) => format!("({value} : ℂ)"),
-            NodeView::Rational(value) => {
-                format!("(({}) / ({}) : ℂ)", value.numerator(), value.denominator())
-            }
-            NodeView::Symbol(id) => {
-                let name = self.variable(e, id)?;
-                if self.real_symbol(e)? {
-                    format!("({name} : ℂ)")
+    fn tree(&mut self, expr: Expr) -> Result<model::Expr, Error> {
+        let bits = self.ctx.stored_facts(expr)?.bits;
+        let nonnegative = bits.contains(FactBits::NONNEGATIVE) || bits.contains(FactBits::POSITIVE);
+        let kind = match self.ctx.view(expr)? {
+            NodeView::Integer(n) => Kind::Literal(self.atom(expr), n.is_negative()),
+            NodeView::Rational(q) => Kind::Literal(self.atom(expr), q.numerator().is_negative()),
+            NodeView::Symbol(_) => Kind::Variable(
+                self.atom(expr),
+                if self.real_symbol(expr)? {
+                    Sort::Real
                 } else {
-                    name
-                }
-            }
+                    Sort::Complex
+                },
+            ),
             NodeView::Call {
                 function,
                 arguments,
-            } => self.call(function, arguments)?,
+            } => self.call_tree(function, arguments)?.kind,
             NodeView::Guarded { .. } => return Err(unsupported("a guarded value inside a term")),
             _ => return Err(unsupported("a node other than numbers, symbols, and calls")),
-        })
+        };
+        Ok(model::Expr { kind, nonnegative })
     }
 
-    /// The term for `function(arguments)`, for steps whose input is never
-    /// built.
-    pub(crate) fn call(
+    fn call_tree(
         &mut self,
         function: cedar_kernel::FunctionId,
-        arguments: &[Expr],
-    ) -> Result<String, Error> {
+        args: &[Expr],
+    ) -> Result<model::Expr, Error> {
         let is = |b: BuiltinFunction| function == b.id();
-        let joined = |terms: &mut Self, separator: &str, empty: &str| -> Result<String, Error> {
-            if arguments.is_empty() {
-                return Ok(empty.to_string());
-            }
-            let parts = arguments
-                .iter()
-                .map(|&argument| terms.value(argument))
-                .collect::<Result<Vec<_>, Error>>()?;
-            Ok(format!("({})", parts.join(separator)))
-        };
-        if is(BuiltinFunction::Add) {
-            joined(self, " + ", "(0 : ℂ)")
-        } else if is(BuiltinFunction::Multiply) {
-            joined(self, " * ", "(1 : ℂ)")
-        } else if is(BuiltinFunction::Power) && arguments.len() == 2 {
-            let base = self.value(arguments[0])?;
-            let exponent = self.value(arguments[1])?;
-            Ok(format!("({base} ^ {exponent})"))
-        } else if let &[argument] = arguments
-            && (self.elementary(function).is_some() || is(BuiltinFunction::Magnitude))
-        {
-            if let Some(real) = self.real_function(function, argument)? {
-                Ok(format!("({real} : ℂ)"))
+        let kind = if is(BuiltinFunction::Add) || is(BuiltinFunction::Multiply) {
+            let op = if is(BuiltinFunction::Add) {
+                Arithmetic::Sum
             } else {
-                let value = self.value(argument)?;
-                Ok(match self.elementary(function) {
-                    Some(name) => format!("(Complex.{name} {value})"),
-                    None => format!("(‖{value}‖ : ℂ)"),
-                })
-            }
+                Arithmetic::Product
+            };
+            Kind::Arithmetic(op, items(args, &mut |e| self.tree(e))?)
+        } else if is(BuiltinFunction::Power)
+            && let &[base, exponent] = args
+        {
+            Kind::Power(Box::new(self.tree(base)?), Box::new(self.tree(exponent)?))
+        } else if let &[arg] = args
+            && let Some(fun) = self.function(function)
+        {
+            Kind::Apply(fun, Box::new(self.tree(arg)?))
         } else {
             let name = self
                 .ctx
                 .registry()
                 .function_descriptor(function)
                 .map_or("an unregistered function", |d| d.name.as_str());
-            Err(unsupported(format!("the function '{name}'")))
-        }
+            return Err(unsupported(format!("the function '{name}'")));
+        };
+        // A raw step call has no stored facts. Only its children can be
+        // arguments of log in this tree, and they keep their stored facts.
+        Ok(model::Expr {
+            kind,
+            nonnegative: false,
+        })
     }
 
-    /// A proposition.
-    pub(crate) fn condition(&mut self, e: Expr) -> Result<String, Error> {
+    fn function(&self, id: cedar_kernel::FunctionId) -> Option<Function> {
+        use BuiltinFunction as B;
+        [
+            (B::Sin, Function::Sin),
+            (B::Cos, Function::Cos),
+            (B::Exp, Function::Exp),
+            (B::Log, Function::Log),
+            (B::Tan, Function::Tan),
+            (B::Magnitude, Function::Magnitude),
+        ]
+        .into_iter()
+        .find_map(|(b, f)| (id == b.id()).then_some(f))
+        .or_else(|| {
+            [("sinh", Function::Sinh), ("cosh", Function::Cosh)]
+                .into_iter()
+                .find_map(|(name, f)| (self.ctx.registry().function(name) == Some(id)).then_some(f))
+        })
+    }
+
+    fn condition_tree(&mut self, expr: Expr) -> Result<Condition, Error> {
+        use BuiltinFunction as B;
         let NodeView::Call {
             function,
             arguments,
-        } = self.ctx.view(e)?
+        } = self.ctx.view(expr)?
         else {
             return Err(unsupported("a condition that is not a call"));
         };
         let is = |b: BuiltinFunction| function == b.id();
-        if is(BuiltinFunction::True) {
-            return Ok("True".into());
+        if is(B::True) || is(B::False) {
+            return Ok(Condition::Truth(is(B::True)));
         }
-        if is(BuiltinFunction::False) {
-            return Ok("False".into());
-        }
-        let parts = |terms: &mut Self, separator: &str| -> Result<String, Error> {
-            let parts = arguments
-                .iter()
-                .map(|&argument| terms.condition(argument))
-                .collect::<Result<Vec<_>, Error>>()?;
-            Ok(format!("({})", parts.join(separator)))
+        let connective = if is(B::And) {
+            Some(Connective::And)
+        } else if is(B::Or) {
+            Some(Connective::Or)
+        } else if is(B::Implies) && arguments.len() == 2 {
+            Some(Connective::Implies)
+        } else {
+            None
         };
-        if is(BuiltinFunction::And) {
-            return parts(self, " ∧ ");
+        if let Some(op) = connective {
+            return Ok(Condition::Connect(
+                op,
+                items(arguments, &mut |e| self.condition_tree(e))?,
+            ));
         }
-        if is(BuiltinFunction::Or) {
-            return parts(self, " ∨ ");
+        if is(B::Not)
+            && let &[e] = arguments
+        {
+            return Ok(Condition::Not(Box::new(self.condition_tree(e)?)));
         }
-        if is(BuiltinFunction::Not) && arguments.len() == 1 {
-            return Ok(format!("(¬ {})", self.condition(arguments[0])?));
-        }
-        if is(BuiltinFunction::Implies) && arguments.len() == 2 {
-            return parts(self, " → ");
-        }
-        if arguments.len() != 2 {
+        let &[left, right] = arguments else {
             return Err(unsupported("a condition with an unexpected shape"));
+        };
+        if is(B::Element) {
+            let domain = self.domain(right)?;
+            return Ok(Condition::Member(self.tree(left)?, domain));
         }
-        if is(BuiltinFunction::Element) {
-            super::statement::require_total(self, self.ctx, &arguments[..1])?;
-            return self.element(arguments[0], arguments[1]);
-        }
-        let relation = [
-            (BuiltinFunction::Equal, "="),
-            (BuiltinFunction::NotEqual, "≠"),
-            (BuiltinFunction::Less, "<"),
-            (BuiltinFunction::LessOrEqual, "≤"),
-            (BuiltinFunction::Greater, ">"),
-            (BuiltinFunction::GreaterOrEqual, "≥"),
+        let rel = [
+            (B::Equal, Relation::Equal),
+            (B::NotEqual, Relation::NotEqual),
+            (B::Less, Relation::Less),
+            (B::LessOrEqual, Relation::LessEqual),
+            (B::Greater, Relation::Greater),
+            (B::GreaterOrEqual, Relation::GreaterEqual),
         ]
         .into_iter()
-        .find(|(b, _)| is(*b))
-        .map(|(_, symbol)| symbol)
+        .find_map(|(b, rel)| is(b).then_some(rel))
         .ok_or_else(|| unsupported("an unknown relation"))?;
-        super::statement::require_total(self, self.ctx, arguments)?;
-        if !matches!(relation, "=" | "≠")
-            && let (Some(left), Some(right)) = (self.real(arguments[0])?, self.real(arguments[1])?)
-        {
-            return Ok(format!("({left} {relation} {right})"));
-        }
-        let left = self.value(arguments[0])?;
-        let right = self.value(arguments[1])?;
-        Ok(format!("({left} {relation} {right})"))
+        Ok(Condition::Compare(rel, self.tree(left)?, self.tree(right)?))
     }
 
-    fn element(&mut self, member: Expr, set: Expr) -> Result<String, Error> {
-        let NodeView::Call { function, .. } = self.ctx.view(set)? else {
+    fn domain(&self, expr: Expr) -> Result<Domain, Error> {
+        let NodeView::Call { function, .. } = self.ctx.view(expr)? else {
             return Err(unsupported(
                 "membership in a set that is not a standard set",
             ));
@@ -317,32 +256,116 @@ impl<'c, 'w> Terms<'c, 'w> {
             .function_descriptor(function)
             .map(|d| d.name.as_str())
             .unwrap_or_default();
-        let member = self.value(member)?;
         Ok(match name {
-            "Complexes" => "True".into(),
-            "Reals" => format!("({member}.im = 0)"),
-            "Rationals" => format!("(∃ q : ℚ, {member} = (q : ℂ))"),
-            "Integers" => format!("(∃ n : ℤ, {member} = (n : ℂ))"),
-            "Naturals" => format!("(∃ n : ℕ, {member} = (n : ℂ))"),
-            "PositiveReals" => format!("(0 < {member})"),
-            "NonnegativeReals" => format!("(0 ≤ {member})"),
-            "NegativeReals" => format!("({member} < 0)"),
-            "NonpositiveReals" => format!("({member} ≤ 0)"),
+            "Complexes" => Domain::Complexes,
+            "Reals" => Domain::Reals,
+            "Rationals" => Domain::Rationals,
+            "Integers" => Domain::Integers,
+            "Naturals" => Domain::Naturals,
+            "PositiveReals" => Domain::PositiveReals,
+            "NonnegativeReals" => Domain::NonnegativeReals,
+            "NegativeReals" => Domain::NegativeReals,
+            "NonpositiveReals" => Domain::NonpositiveReals,
             _ => return Err(unsupported(format!("membership in '{name}'"))),
+        })
+    }
+
+    fn render(&mut self, ast: &Ast) -> Result<String, Error> {
+        model::print(ast, &mut |id| {
+            let expr = self.atoms[id];
+            Ok(match self.ctx.view(expr)? {
+                NodeView::Integer(n) => Atom::Integer(n.to_string()),
+                NodeView::Rational(q) => {
+                    Atom::Rational(q.numerator().to_string(), q.denominator().to_string())
+                }
+                NodeView::Symbol(id) => Atom::Name(self.variable(expr, id)?),
+                _ => unreachable!("atom IDs are assigned only to names or literals"),
+            })
+        })
+    }
+
+    pub(crate) fn condition(&mut self, expr: Expr) -> Result<String, Error> {
+        let tree = self.condition_tree(expr)?;
+        self.render(&model::condition(&tree).ok_or_else(partial_guard)?)
+    }
+
+    pub(crate) fn side(&mut self, expr: Expr) -> Result<super::statement::Side, Error> {
+        let (value, guards) = match self.ctx.view(expr)? {
+            NodeView::Guarded { value, conditions } => (value, conditions),
+            _ => (expr, &[][..]),
+        };
+        let guards = items(guards, &mut |e| self.condition_tree(e))?;
+        let tree = self.tree(value)?;
+        self.render_side(
+            model::translate(&tree, &guards).ok_or_else(partial_guard)?,
+            false,
+        )
+    }
+
+    pub(super) fn call_side(
+        &mut self,
+        function: cedar_kernel::FunctionId,
+        args: &[Expr],
+    ) -> Result<super::statement::Side, Error> {
+        // Raw rewrite-step inputs are not constructed (which could apply
+        // the rewrite before we can state it).
+        let tree = self.call_tree(function, args)?;
+        self.render_side(
+            model::translate(&tree, &Items::Empty).expect("no explicit guards"),
+            true,
+        )
+    }
+
+    fn render_side(
+        &mut self,
+        translated: model::Translated,
+        call_first: bool,
+    ) -> Result<super::statement::Side, Error> {
+        // Preserve the legacy traversal order for allocating printed names:
+        // ordinary sides visit obligations first; raw step calls visit the value first.
+        let first = if call_first {
+            Some(self.render(&translated.value)?)
+        } else {
+            None
+        };
+        let mut defined = Vec::new();
+        let mut uses_power_defined = false;
+        model::each(&translated.defined, &mut |prop| {
+            uses_power_defined |= matches!(prop, Ast::PowerDefined(..));
+            super::statement::push(&mut defined, self.render(prop)?);
+            Ok::<_, Error>(())
+        })?;
+        let term = match first {
+            Some(term) => term,
+            None => self.render(&translated.value)?,
+        };
+        Ok(super::statement::Side {
+            term,
+            defined,
+            uses_power_defined,
         })
     }
 }
 
-fn elementary_builtin(function: cedar_kernel::FunctionId) -> Option<&'static str> {
-    [
-        (BuiltinFunction::Sin, "sin"),
-        (BuiltinFunction::Cos, "cos"),
-        (BuiltinFunction::Exp, "exp"),
-        (BuiltinFunction::Log, "log"),
-        (BuiltinFunction::Tan, "tan"),
-    ]
-    .into_iter()
-    .find_map(|(builtin, name)| (function == builtin.id()).then_some(name))
+fn partial_guard() -> Error {
+    unsupported("a guard with a partial operand")
+}
+
+fn items<T>(
+    input: &[Expr],
+    build: &mut impl FnMut(Expr) -> Result<T, Error>,
+) -> Result<Items<T>, Error> {
+    Ok(match input {
+        [] => Items::Empty,
+        &[expr] => Items::One(Box::new(build(expr)?)),
+        _ => {
+            let (left, right) = input.split_at(input.len() / 2);
+            Items::Pair(
+                Box::new(items(left, build)?),
+                Box::new(items(right, build)?),
+            )
+        }
+    })
 }
 
 /// Lean keywords and the names generated scripts refer to.

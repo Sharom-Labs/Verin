@@ -3,6 +3,7 @@ module
 import all Cedar.Extracted.Arithmetic.Model
 import all Cedar.Extracted.Elementary.Model
 import all Cedar.Extracted.Polynomials.Model
+import all Cedar.Extracted.Translation.Model
 import all Cedar.MustFail
 import all Cedar.MustFail.ComplexParts
 import all Cedar.MustFail.CutDerivatives
@@ -292,6 +293,8 @@ import all Cedar.Verified.Signed
 import all Cedar.Verified.Single
 import all Cedar.Verified.Submul
 import all Cedar.Verified.Top
+import all Cedar.Verified.Translation.Algebra
+import all Cedar.Verified.Translation.Semantics
 import all Cedar.Verified.Trig.Atan
 import all Cedar.Verified.Trig.Evaluate
 import all Cedar.Verified.Trig.Examples

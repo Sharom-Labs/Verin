@@ -14,6 +14,7 @@ mod hash;
 mod output;
 mod project;
 mod run;
+pub mod translation;
 
 pub use cache::VerdictCache;
 pub use claims::{LeanClaim, Verdict};

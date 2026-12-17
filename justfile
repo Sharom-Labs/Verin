@@ -59,6 +59,9 @@ extract-polynomials *options:
 extract-elementary *options:
     uv run just/extract_elementary.py {{options}}
 
+extract-lean-translation *options:
+    uv run just/extract_lean_translation.py {{options}}
+
 # Pin the Rubi rules of a local OpenSymbolicRules/Integration clone into
 # crates/osr/data (`--check`: fail if they differ). No network.
 osr-import clone *options:
