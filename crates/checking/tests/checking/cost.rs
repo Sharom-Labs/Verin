@@ -49,8 +49,8 @@ fn recording_cost() {
             construction_workload(ctx, ROUNDS).unwrap();
         });
     });
-    // Recording on in the settings but no recorder: what skipping the
-    // settled-call shortcut costs by itself.
+    // Recording on in the settings but no recorder: nothing is recorded, so
+    // construction must cost what it costs with recording off.
     let unrecorded = instructions(|ctx| {
         let settings = Arc::new(Settings {
             recording: true,

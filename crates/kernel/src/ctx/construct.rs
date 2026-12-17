@@ -195,7 +195,10 @@ impl<'w> Ctx<'w> {
             }
         };
         if let Some(cited) = cited {
-            self.record_cited(function, input.arguments, result, cited.take())?;
+            let cited = cited.borrow();
+            if !cited.theorems.as_slice().is_empty() {
+                self.record_cited(function, input.arguments, result, &cited)?;
+            }
         }
         if guards.is_empty() {
             // A guarded result is already in normal form.
@@ -217,11 +220,8 @@ impl<'w> Ctx<'w> {
         function: FunctionId,
         given: &[Expr],
         output: Expr,
-        cited: Citations,
+        cited: &Citations,
     ) -> Result<(), Error> {
-        if cited.theorems.as_slice().is_empty() {
-            return Ok(());
-        }
         let mut arguments = Handles::with_capacity(given.len());
         for &argument in given {
             arguments.push(match self.view(argument)? {

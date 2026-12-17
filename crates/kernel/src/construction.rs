@@ -20,7 +20,7 @@ pub struct Construction<'c, 'w> {
 pub(crate) type Cited = std::cell::RefCell<Citations>;
 
 /// Kept on the stack: a recorded construction allocates nothing in the
-/// kernel unless its rules cite more than four theorems.
+/// kernel unless its rules cite more than eight theorems.
 pub(crate) struct Citations {
     pub(crate) theorems: Theorems,
     /// Conditions the rules required, in order.
@@ -39,7 +39,9 @@ impl Default for Citations {
     }
 }
 
-const INLINE_THEOREMS: usize = 4;
+/// Merging powers cites up to seven theorems; most constructions cite one
+/// to three.
+const INLINE_THEOREMS: usize = 8;
 
 /// Theorem names a construction cited, in order: a few inline, more on
 /// the heap.
@@ -60,7 +62,8 @@ impl Theorems {
                 *len += 1;
             }
             Theorems::Inline { names, .. } => {
-                let mut heap = names.to_vec();
+                let mut heap = Vec::with_capacity(4 * INLINE_THEOREMS);
+                heap.extend_from_slice(names);
                 heap.push(name);
                 *self = Theorems::Heap(heap);
             }

@@ -48,7 +48,9 @@ struct Buffer {
 
 #[derive(Debug)]
 enum Entry {
-    Operation(Step),
+    /// Boxed: operation steps are rare, and inline they would triple the
+    /// size of every entry.
+    Operation(Box<Step>),
     Construction {
         function: FunctionId,
         output: Expr,
@@ -114,7 +116,7 @@ impl Buffer {
         self.entries
             .iter()
             .map(|entry| match entry {
-                Entry::Operation(step) => RecordedStep::Operation(step.clone()),
+                Entry::Operation(step) => RecordedStep::Operation(Step::clone(step)),
                 Entry::Construction {
                     function,
                     output,
@@ -254,11 +256,11 @@ impl Recorder for Recording {
         let mut step = Some(step);
         self.with_local(|buffer| {
             if let Some(step) = step.take() {
-                buffer.entries.push(Entry::Operation(step));
+                buffer.entries.push(Entry::Operation(Box::new(step)));
             }
         });
         if let Some(step) = step {
-            self.shared.lock().entries.push(Entry::Operation(step));
+            self.shared.lock().entries.push(Entry::Operation(Box::new(step)));
         }
     }
 
