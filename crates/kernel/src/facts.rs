@@ -77,6 +77,13 @@ pub struct FactValue(pub u64);
 /// (for example, adding a length to a time raises at construction).
 pub type FactSlotHook = fn(&Ctx<'_>, NodeView<'_>) -> Result<Option<FactValue>, Error>;
 
+/// Interprets a declared symbol domain: the facts every member of `set`
+/// provably has (standard-domain membership, sign, scalar), or an error if
+/// `set` is not a set. Registered once, by the crate that owns sets; the
+/// kernel calls it when a symbol is defined with a domain and never looks
+/// inside sets itself.
+pub type DomainFactsHook = fn(&Ctx<'_>, Expr) -> Result<Facts, Error>;
+
 #[derive(Clone, Debug)]
 pub struct FactSlotDescriptor {
     /// Exact name, used by other crates to find the slot at runtime.

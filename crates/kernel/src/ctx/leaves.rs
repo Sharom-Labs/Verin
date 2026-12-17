@@ -1,6 +1,6 @@
 use cedar_arithmetic::{Integer, Rational};
 
-use super::facts::{integer_facts, rational_facts, symbol_facts};
+use super::facts::{integer_facts, rational_facts};
 use super::hashing::internal;
 use crate::hash::symbol_hash;
 use crate::node::Node;
@@ -65,6 +65,8 @@ impl<'w> Ctx<'w> {
         let existing = match store.find_symbol(&key) {
             Some(existing) => existing,
             None => {
+                // Facts first: a domain the hook rejects defines nothing.
+                let facts = self.symbol_facts(domain)?;
                 // Fact-slot hooks may build other symbols, so no lock is held
                 // while the node is built; a racing definition of the same
                 // key is resolved by `publish_symbol`.
@@ -74,7 +76,7 @@ impl<'w> Ctx<'w> {
                     domain,
                     hash,
                 })?;
-                let expr = self.intern(Node::Symbol(id), true, |_, _| Ok(symbol_facts(domain)))?;
+                let expr = self.intern(Node::Symbol(id), true, |_, _| Ok(facts))?;
                 store.publish_symbol(key, expr)
             }
         };

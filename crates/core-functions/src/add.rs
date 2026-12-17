@@ -39,7 +39,7 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
     let mut terms = Vec::new();
     let mut result = Vec::new();
     for &argument in construction.arguments() {
-        if facts::eligible(ctx.facts(argument)?)
+        if facts::eligible(&*ctx.facts(argument)?)
             && let Some(term) = split(ctx, argument)?
         {
             terms.push(term)

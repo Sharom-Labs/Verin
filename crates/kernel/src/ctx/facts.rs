@@ -28,10 +28,15 @@ impl<'w> Ctx<'w> {
         if let Some(index) = store.find_node(&node, hash) {
             return Ok(self.workspace.handle(index));
         }
-        let mut computed = facts(self, &node)?;
-        if slots {
-            self.compute_fact_slots(&node, &mut computed)?;
-        }
+        // Stored facts hold unconditionally, so they are computed without
+        // any facts assumed by an enclosing `.assume`.
+        let computed = self.unassumed(|ctx| -> Result<Facts, Error> {
+            let mut computed = facts(ctx, &node)?;
+            if slots {
+                ctx.compute_fact_slots(&node, &mut computed)?;
+            }
+            Ok(computed)
+        })?;
         let index = store.insert_node(NodeRecord {
             node,
             facts: computed,
@@ -121,10 +126,37 @@ fn number_facts(sign: i64, standard: u16) -> Facts {
     }
 }
 
-/// Facts of a symbol. Without a domain it is a finite complex number. A
-/// declared domain is stored for the sets crate to interpret; the kernel
-/// proves nothing from it.
-pub(crate) fn symbol_facts(domain: Option<Expr>) -> Facts {
+impl<'w> Ctx<'w> {
+    /// The facts every member of `set` has, from the domain-facts hook the
+    /// sets crate registers; `None` if no hook is registered. Raises if the
+    /// hook rejects `set` (for example, it is not a set).
+    pub fn domain_facts(&self, set: Expr) -> Result<Option<Facts>, Error> {
+        match self.registry().domain_facts_hook() {
+            Some(hook) => self.unassumed(|ctx| hook(ctx, set)).map(Some),
+            None => Ok(None),
+        }
+    }
+
+    /// Facts of a new symbol. Without a domain it is a finite complex
+    /// number. A declared domain is interpreted by the domain-facts hook and
+    /// also kept as `custom`; without a hook the kernel proves nothing
+    /// from it.
+    pub(crate) fn symbol_facts(&self, domain: Option<Expr>) -> Result<Facts, Error> {
+        let Some(set) = domain else {
+            return Ok(symbol_facts(None));
+        };
+        Ok(match self.domain_facts(set)? {
+            Some(mut facts) => {
+                facts.domain.custom = Some(set);
+                facts
+            }
+            None => symbol_facts(domain),
+        })
+    }
+}
+
+/// Facts of a symbol without a domain-facts hook.
+fn symbol_facts(domain: Option<Expr>) -> Facts {
     match domain {
         None => Facts {
             domain: DomainFact {

@@ -4,8 +4,9 @@ mod suggest;
 use std::collections::HashMap;
 
 use crate::{
-    CertificateKindDescriptor, CertificateKindId, Ctx, Decorations, Error, EvidenceLevel, Expr,
-    FactSlotDescriptor, FactSlotId, FunctionDescriptor, FunctionId, Step, Value,
+    CertificateKindDescriptor, CertificateKindId, Ctx, Decorations, DomainFactsHook, Error,
+    EvidenceLevel, Expr, FactSlotDescriptor, FactSlotId, FunctionDescriptor, FunctionId, Step,
+    Value,
 };
 
 pub use builder::RegistryBuilder;
@@ -53,6 +54,8 @@ pub enum RegistrationError {
     DuplicateOperation(String),
     DuplicateFactSlot(String),
     DuplicateCertificateKind(String),
+    /// A second crate tried to register the domain-facts hook.
+    DuplicateDomainFacts,
     DuplicateProperty {
         function: String,
         key: String,
@@ -92,6 +95,7 @@ pub struct Registry {
     operation_index: HashMap<String, OperationId>,
     fact_slots: Vec<FactSlotDescriptor>,
     fact_slot_index: HashMap<String, FactSlotId>,
+    domain_facts: Option<DomainFactsHook>,
     property_key_index: HashMap<String, PropertyKey>,
     properties: HashMap<(FunctionId, PropertyKey), PropertyValue>,
     certificate_kinds: Vec<CertificateKindDescriptor>,
@@ -157,6 +161,10 @@ impl Registry {
 
     pub(crate) fn fact_slots(&self) -> &[FactSlotDescriptor] {
         &self.fact_slots
+    }
+
+    pub(crate) fn domain_facts_hook(&self) -> Option<DomainFactsHook> {
+        self.domain_facts
     }
 
     pub fn property_key(&self, name: &str) -> Option<PropertyKey> {

@@ -1,0 +1,122 @@
+//! Which conditions imply which facts, and which are dropped as proved.
+
+use cedar_kernel::*;
+
+use crate::support::*;
+
+#[test]
+fn either_orientation_of_an_order_works() {
+    with_ctx(|ctx| {
+        let t = symbol(ctx, "t");
+        let root = root_of_square(ctx, t)?;
+        let zero = int(ctx, 0);
+        for condition in [
+            relation(ctx, BuiltinFunction::LessOrEqual, zero, t),
+            relation(ctx, BuiltinFunction::Less, zero, t),
+            relation(ctx, BuiltinFunction::Greater, t, zero),
+        ] {
+            assert_eq!(
+                parts(ctx, assume(ctx, root, condition)?),
+                (t, vec![condition])
+            );
+        }
+        // t <= 0 makes t nonpositive: sqrt(t**2) stays.
+        let nonpositive = relation(ctx, BuiltinFunction::LessOrEqual, t, zero);
+        assert_eq!(parts(ctx, assume(ctx, root, nonpositive)?).0, root);
+        Ok(())
+    });
+}
+
+#[test]
+fn orders_and_equations_follow_the_other_side() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let root = root_of_square(ctx, x)?;
+        let y = member(ctx, "y", "PositiveReals");
+        for function in [BuiltinFunction::Greater, BuiltinFunction::Equal] {
+            let condition = relation(ctx, function, x, y);
+            assert_eq!(parts(ctx, assume(ctx, root, condition)?).0, x);
+        }
+        // A chain through another condition: x > z and z >= 1.
+        let z = symbol(ctx, "z");
+        let both = ctx.construct_builtin(
+            BuiltinFunction::And,
+            &[
+                relation(ctx, BuiltinFunction::Greater, x, z),
+                relation(ctx, BuiltinFunction::GreaterOrEqual, z, int(ctx, 1)),
+            ],
+        )?;
+        let (value, guards) = parts(ctx, assume(ctx, root, both)?);
+        assert_eq!((value, guards.len()), (x, 2));
+        // Compared with a value that may be complex, nothing follows.
+        let w = symbol(ctx, "w");
+        let condition = relation(ctx, BuiltinFunction::Greater, x, w);
+        assert_eq!(parts(ctx, assume(ctx, root, condition)?).0, root);
+        Ok(())
+    });
+}
+
+#[test]
+fn a_nonzero_condition_removes_the_need_for_a_guard() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let nonzero = relation(ctx, BuiltinFunction::NotEqual, x, int(ctx, 0));
+        // x**-1 * x**2 merges to x once x is known nonzero.
+        let product = ctx.multiply(ctx.power(x, int(ctx, -1))?, ctx.power(x, int(ctx, 2))?)?;
+        assert_eq!(
+            parts(ctx, assume(ctx, product, nonzero)?),
+            (x, vec![nonzero])
+        );
+        Ok(())
+    });
+}
+
+#[test]
+fn conditions_the_domains_prove_are_dropped() {
+    with_ctx(|ctx| {
+        let t = member(ctx, "t", "PositiveReals");
+        let n = member(ctx, "n", "Naturals");
+        let zero = int(ctx, 0);
+        let e = ctx.add(t, n)?;
+        for condition in [
+            relation(ctx, BuiltinFunction::Greater, t, zero),
+            relation(ctx, BuiltinFunction::GreaterOrEqual, t, zero),
+            relation(ctx, BuiltinFunction::NotEqual, t, zero),
+            relation(ctx, BuiltinFunction::GreaterOrEqual, n, zero),
+            relation(ctx, BuiltinFunction::Element, n, set(ctx, "Naturals")),
+            ctx.construct_builtin(BuiltinFunction::True, &[])?,
+        ] {
+            assert_eq!(assume(ctx, e, condition)?, e);
+        }
+        // n > 0 is not proved: 0 is a natural number.
+        let positive = relation(ctx, BuiltinFunction::Greater, n, zero);
+        assert_eq!(parts(ctx, assume(ctx, e, positive)?), (e, vec![positive]));
+        Ok(())
+    });
+}
+
+#[test]
+fn conditions_on_absent_symbols_stay_attached() {
+    with_ctx(|ctx| {
+        let (x, y) = (symbol(ctx, "x"), symbol(ctx, "y"));
+        let condition = relation(ctx, BuiltinFunction::Greater, y, int(ctx, 0));
+        assert_eq!(parts(ctx, assume(ctx, x, condition)?), (x, vec![condition]));
+        // Chained: the guards accumulate as one set.
+        let other = relation(ctx, BuiltinFunction::NotEqual, x, int(ctx, 0));
+        let twice = assume(ctx, assume(ctx, x, condition)?, other)?;
+        assert_eq!(parts(ctx, twice).1.len(), 2);
+        Ok(())
+    });
+}
+
+#[test]
+fn a_number_is_not_a_condition() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        for condition in [int(ctx, 3), x, ctx.add(x, int(ctx, 1))?] {
+            let error = assume(ctx, x, condition).unwrap_err();
+            assert!(matches!(error.kind, ErrorKind::InvalidArgument { .. }));
+        }
+        Ok(())
+    });
+}

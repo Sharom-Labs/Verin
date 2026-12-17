@@ -37,7 +37,7 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
     let mut factors = Vec::new();
     let mut numbers = Vec::new();
     for &argument in construction.arguments() {
-        if !facts::eligible(ctx.facts(argument)?) {
+        if !facts::eligible(&*ctx.facts(argument)?) {
             return Ok(RuleOutcome::Keep);
         }
     }

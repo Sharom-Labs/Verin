@@ -1,0 +1,165 @@
+//! Facts under attached conditions: a scoped view used while `.assume`
+//! rebuilds an expression.
+//!
+//! Stored facts never depend on conditions: they are computed once, when a
+//! node is interned, and hold everywhere the node is defined. A condition
+//! such as `t >= 0` is only true under a guard, so the facts it implies
+//! cannot be stored on `t`. Instead the crate that interprets conditions
+//! hands the kernel the facts they imply for some expressions, and runs a
+//! rebuild inside [`Ctx::with_assumed_facts`]. In that scope
+//! [`Ctx::facts`] answers with the stored facts joined with the assumed
+//! ones, and recomputes (with each function's facts rule) the facts of every
+//! node above an assumed expression, so construction rules see exactly what
+//! they would see had the facts been declared up front. Everything the scope
+//! interns, pending results it forces, and symbols it defines are computed
+//! without the assumed facts.
+
+use std::borrow::Cow;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+
+use crate::node::Node;
+use crate::{Ctx, Error, Expr, Facts};
+
+/// The assumed facts in effect and the facts derived from them so far.
+pub(crate) struct AssumedScope {
+    given: HashMap<Expr, Facts>,
+    /// `None`: the node's facts do not depend on any assumed fact.
+    derived: Mutex<HashMap<Expr, Option<Facts>>>,
+}
+
+impl<'w> Ctx<'w> {
+    /// Runs `body` with `facts` assumed: each entry says that the expression
+    /// has (at least) these facts. Inside, [`facts`](Self::facts) joins them
+    /// with stored facts and propagates them upward through facts rules.
+    ///
+    /// The caller is responsible for soundness: it must attach the
+    /// conditions that imply these facts as guards on everything it returns
+    /// from the scope. Scopes nest; inner facts join outer ones.
+    pub fn with_assumed_facts<R>(
+        &self,
+        facts: &[(Expr, Facts)],
+        body: impl FnOnce(&Ctx<'w>) -> R,
+    ) -> R {
+        let mut given: HashMap<Expr, Facts> = match &self.assumed {
+            Some(outer) => outer.given.clone(),
+            None => HashMap::new(),
+        };
+        for (e, extra) in facts {
+            match given.get_mut(e) {
+                Some(existing) => join(existing, extra),
+                None => {
+                    given.insert(*e, extra.clone());
+                }
+            }
+        }
+        let scope = Arc::new(AssumedScope {
+            given,
+            derived: Mutex::new(HashMap::new()),
+        });
+        let mut inner = self.nested(
+            self.settings.clone(),
+            self.recorder.clone(),
+            self.invocation,
+        );
+        inner.assumed = Some(scope);
+        body(&inner)
+    }
+
+    /// Runs `body` with no assumed facts: for everything that is stored.
+    pub(crate) fn unassumed<R>(&self, body: impl FnOnce(&Ctx<'w>) -> R) -> R {
+        if self.assumed.is_none() {
+            return body(self);
+        }
+        let mut plain = self.nested(
+            self.settings.clone(),
+            self.recorder.clone(),
+            self.invocation,
+        );
+        plain.assumed = None;
+        body(&plain)
+    }
+
+    /// The facts of `e`: stored facts, joined with assumed facts in a
+    /// [`with_assumed_facts`](Self::with_assumed_facts) scope.
+    pub fn facts(&self, e: Expr) -> Result<Cow<'w, Facts>, Error> {
+        let record = self.record_of(e)?;
+        let Some(scope) = &self.assumed else {
+            return Ok(Cow::Borrowed(&record.facts));
+        };
+        Ok(match self.assumed_facts(scope, e)? {
+            Some(facts) => Cow::Owned(facts),
+            None => Cow::Borrowed(&record.facts),
+        })
+    }
+
+    /// `Some` when `e`'s facts depend on the scope. Memoized per scope, so
+    /// each node is visited once.
+    fn assumed_facts(&self, scope: &AssumedScope, e: Expr) -> Result<Option<Facts>, Error> {
+        if let Some(known) = lock(&scope.derived).get(&e) {
+            return Ok(known.clone());
+        }
+        let record = self.record_of(e)?;
+        let mut derived = match &record.node {
+            Node::Call {
+                function,
+                arguments,
+            } => {
+                let mut affected = false;
+                for &argument in arguments.iter() {
+                    affected |= self.assumed_facts(scope, argument)?.is_some();
+                }
+                let rule = self
+                    .registry()
+                    .function_descriptor(*function)
+                    .and_then(|descriptor| descriptor.facts);
+                match rule {
+                    Some(rule) if affected => {
+                        let mut facts = rule(self, *function, arguments);
+                        join(&mut facts, &record.facts);
+                        Some(facts)
+                    }
+                    _ => None,
+                }
+            }
+            Node::Guarded { value, .. } => self.assumed_facts(scope, *value)?.map(|mut facts| {
+                join(&mut facts, &record.facts);
+                facts
+            }),
+            _ => None,
+        };
+        if let Some(extra) = scope.given.get(&e) {
+            let facts = derived.get_or_insert_with(|| record.facts.clone());
+            join(facts, extra);
+        }
+        lock(&scope.derived).insert(e, derived.clone());
+        Ok(derived)
+    }
+}
+
+/// Both sets of facts hold, so their union does. The shape, the declared
+/// domain, and slot values stay those of `into` (stored facts come first).
+fn join(into: &mut Facts, extra: &Facts) {
+    into.domain.standard.0 |= extra.domain.standard.0;
+    into.bits.0 |= extra.bits.0;
+    if into.domain.shape.is_none() {
+        into.domain.shape = extra.domain.shape.clone();
+    }
+    if into.domain.custom.is_none() {
+        into.domain.custom = extra.domain.custom;
+    }
+    for &(slot, value) in &extra.slots {
+        if !into.slots.iter().any(|(existing, _)| *existing == slot) {
+            into.slots.push((slot, value));
+        }
+    }
+    into.slots.sort_by_key(|(slot, _)| slot.0);
+}
+
+/// The memo holds plain data, so a panic elsewhere cannot leave it
+/// inconsistent; recover it rather than propagate the poison.
+fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
