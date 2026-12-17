@@ -10,7 +10,7 @@ use std::cmp::Ordering;
 
 use crate::node::Node;
 use crate::store::SymbolKey;
-use crate::{Ctx, Expr, FunctionId, SymbolId};
+use crate::{Ctx, Expr, FunctionId, NodeKind, SymbolId};
 
 fn rank(node: &Node) -> u8 {
     match node {
@@ -25,6 +25,35 @@ fn rank(node: &Node) -> u8 {
         Node::Guarded { .. } => 8,
         Node::Pending(_) => 9,
     }
+}
+
+fn kind_rank(kind: NodeKind) -> u8 {
+    match kind {
+        NodeKind::Integer => 0,
+        NodeKind::Rational => 1,
+        NodeKind::Symbol => 2,
+        NodeKind::Function => 3,
+        NodeKind::Slot => 4,
+        NodeKind::Lambda => 5,
+        NodeKind::Call(_) => 6,
+        NodeKind::Apply => 7,
+        NodeKind::Guarded => 8,
+        NodeKind::Pending => 9,
+    }
+}
+
+/// How `e` orders against every node of `kind`: by kind, and for calls by
+/// function (`Equal` when `e` is of that kind).
+pub(super) fn compare_kind(ctx: &Ctx<'_>, e: Expr, kind: NodeKind) -> Ordering {
+    let node = &ctx.record_or_panic(e).node;
+    rank(node)
+        .cmp(&kind_rank(kind))
+        .then_with(|| match (node, kind) {
+            (Node::Call { function, .. }, NodeKind::Call(other)) => {
+                compare_functions(ctx, *function, other)
+            }
+            _ => Ordering::Equal,
+        })
 }
 
 pub(super) fn compare(ctx: &Ctx<'_>, a: Expr, b: Expr) -> Ordering {

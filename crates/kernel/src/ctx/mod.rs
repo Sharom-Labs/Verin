@@ -169,6 +169,20 @@ impl<'w> Ctx<'w> {
         order::compare(self, a, b)
     }
 
+    /// In a list sorted in canonical order, the positions of the nodes of
+    /// one kind (for calls, of one function), found by binary search: the
+    /// order sorts by kind first (integers, rationals, symbols, functions,
+    /// slots, lambdas, calls, applications, guarded values, pending
+    /// values) and calls by function next.
+    ///
+    /// Panics if a handle is not valid in this workspace (see
+    /// [`check_handle`](Self::check_handle)).
+    pub fn kind_range(&self, sorted: &[Expr], kind: NodeKind) -> std::ops::Range<usize> {
+        let start = sorted.partition_point(|&e| order::compare_kind(self, e, kind).is_lt());
+        let len = sorted[start..].partition_point(|&e| order::compare_kind(self, e, kind).is_eq());
+        start..start + len
+    }
+
     /// A stable 128-bit hash of the structure: the same on every run and
     /// machine for the same engine build. Used for cache keys.
     ///

@@ -344,8 +344,16 @@ impl<'w> Ctx<'w> {
             Commutativity::AmongScalars => {
                 // Scalars commute with everything, so they move to the front
                 // in canonical order; the others keep their relative order.
+                // A flattened call's arguments may be known to be scalars.
+                let (before, after) = match run {
+                    Some(run) if self.record_of(run.call)?.scalar_arguments => {
+                        (run.start, run.start + run.len)
+                    }
+                    _ => (arguments.len(), arguments.len()),
+                };
                 let mut all_scalar = true;
-                for &argument in arguments.as_slice() {
+                let all = arguments.as_slice();
+                for &argument in all[..before].iter().chain(&all[after..]) {
                     all_scalar &= self.is_scalar(argument)?;
                 }
                 if all_scalar {
@@ -482,7 +490,7 @@ impl<'w> Ctx<'w> {
             function,
             arguments: arguments.into_boxed_slice(),
         };
-        let e = self.intern_new(node, hash, true, |ctx, node| {
+        let e = self.intern_new_call(node, hash, true, |ctx, node| {
             let Node::Call { arguments, .. } = node else {
                 unreachable!()
             };
@@ -490,11 +498,12 @@ impl<'w> Ctx<'w> {
                 Some(rule) => rule(ctx, function, arguments),
                 None => Facts::default(),
             };
-            facts.bits.0 |= ctx.contained_bits(arguments.iter().copied())?;
+            let (contained, scalar_arguments) = ctx.contained_bits_and_scalar(arguments)?;
+            facts.bits.0 |= contained;
             if function == BuiltinFunction::Hold.id() {
                 facts.bits.0 |= FactBits::HAS_HOLD;
             }
-            Ok(facts)
+            Ok((facts, scalar_arguments))
         })?;
         if settle != UNSETTLED {
             store.settle(e.index(), settle);

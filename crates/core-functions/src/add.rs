@@ -2,7 +2,7 @@ use crate::buffer::Buffer;
 use crate::{INLINE_KEYS, KEY_START, exact, facts, finish, guards, has_duplicate, mix_key};
 use cedar_arithmetic::{Integer, Rational};
 use cedar_kernel::{
-    BuiltinFunction, Construction, Ctx, Error, Expr, FactBits, NodeView, RuleOutcome,
+    BuiltinFunction, Construction, Ctx, Error, Expr, FactBits, NodeKind, NodeView, RuleOutcome,
 };
 use std::cmp::Ordering;
 
@@ -301,30 +301,57 @@ fn add_to_settled(
     if keys.is_empty() {
         return Ok(RuleOutcome::Keep);
     }
-    // The settled sum's terms that join them.
-    let mut next = 0;
-    for (position, &argument) in arguments.iter().enumerate() {
-        if next < added.len() && added[next] == position {
-            next += 1;
+    // The settled sum's terms that may join them, found through the
+    // canonical order (by kind, calls by function): numbers, each group's
+    // only factor, and products. Only products are visited one by one.
+    let mut candidates: Buffer<usize, 16> = Buffer::new(0);
+    let keys_slice = keys.as_slice();
+    if keys_slice.iter().any(|key| key.count == 0) {
+        let integers = ctx.kind_range(arguments, NodeKind::Integer);
+        let rationals = ctx.kind_range(&arguments[integers.end..], NodeKind::Rational);
+        for position in integers.start..integers.end + rationals.end {
+            candidates.push(position);
+        }
+    }
+    for key in keys_slice {
+        if let (1, Some(factor)) = (key.count, key.last) {
+            let start = arguments.partition_point(|&e| ctx.compare(e, factor).is_lt());
+            let len = arguments[start..].partition_point(|&e| e == factor);
+            for position in start..start + len {
+                candidates.push(position);
+            }
+        }
+    }
+    let multiply = BuiltinFunction::Multiply.id();
+    for position in ctx.kind_range(arguments, NodeKind::Call(multiply)) {
+        if let NodeView::Call {
+            arguments: factors, ..
+        } = ctx.view(arguments[position])?
+            && keys_slice.iter().any(|key| {
+                key.last == factors.last().copied()
+                    && (key.count == factors.len() || key.count + 1 == factors.len())
+            })
+        {
+            candidates.push(position);
+        }
+    }
+    for &position in candidates.as_slice() {
+        if added.contains(&position) {
             continue;
         }
-        let mut checked = false;
-        for (group, key) in keys.as_slice().iter().enumerate() {
-            if !may_join(ctx, argument, key)? {
-                continue;
-            }
-            // Factors differ between groups, so a term joins at most one.
-            if !checked && !facts::eligible(&*ctx.facts(argument)?) {
-                break;
-            }
-            checked = true;
-            let Some(term) = split(ctx, argument)? else {
-                break;
-            };
-            if term.factors().eq(key.term.factors()) {
-                members.push((group, position, term));
-                break;
-            }
+        let argument = arguments[position];
+        if !facts::eligible(&*ctx.facts(argument)?) {
+            continue;
+        }
+        let Some(term) = split(ctx, argument)? else {
+            continue;
+        };
+        // Factors differ between groups, so a term joins at most one.
+        if let Some(group) = keys_slice
+            .iter()
+            .position(|key| key.term.factors().eq(term.factors()))
+        {
+            members.push((group, position, term));
         }
     }
     // Collect the groups of two or more terms in the rule's order.
@@ -420,24 +447,6 @@ impl<'w> Key<'w> {
             last: term.factors().last(),
         }
     }
-}
-
-/// Whether a term may join a group, by its shape alone (`split` decides):
-/// a number may join the group without factors, a product one with as
-/// many factors (or one fewer, for its coefficient) and the same last
-/// factor, anything else the group whose only factor it is.
-fn may_join(ctx: &Ctx<'_>, argument: Expr, key: &Key<'_>) -> Result<bool, Error> {
-    Ok(match ctx.view(argument)? {
-        NodeView::Integer(_) | NodeView::Rational(_) => key.count == 0,
-        NodeView::Call {
-            function,
-            arguments,
-        } if function == BuiltinFunction::Multiply.id() => {
-            key.last == arguments.last().copied()
-                && (key.count == arguments.len() || key.count + 1 == arguments.len())
-        }
-        _ => key.count == 1 && key.last == Some(argument),
-    })
 }
 
 /// Whether a collected term would be left alone by the rule run again: a
