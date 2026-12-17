@@ -13,6 +13,12 @@ use cedar_polynomials::{IntegerPolynomial as Poly, ModularPolynomial as Mod, Pol
 /// coefficient is at most 2^deg(g) M(f) ≤ 2^deg(g) ||f||₁ in magnitude
 /// (Mahler measure). Use a modulus strictly larger than twice this.
 pub fn modulus(f: &Poly, field: Modulus, run: &Run) -> Result<Integer, Error> {
+    if field.value() == 1 {
+        return Err(Error::new(
+            cedar_kernel::ErrorKind::Internal,
+            "lifting needs a prime modulus",
+        ));
+    }
     let mut m = Integer::from_u64(field.value());
     let bound = f
         .coefficients()
