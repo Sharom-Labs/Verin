@@ -1,7 +1,7 @@
 //! Factorization of multivariate integer polynomials.
 
 use cedar_polynomials::{
-    MonomialOrder, MultivariateIntegerFactorization, MultivariateIntegerPolynomial,
+    Monomial, MonomialOrder, MultivariateIntegerFactorization, MultivariateIntegerPolynomial,
     MultivariateIrreducibilityEvidence, PolynomialError,
 };
 
@@ -194,5 +194,67 @@ fn property_sweep() {
                 );
             }
         }
+    }
+}
+
+/// Every main variable has a leading coefficient with several factors, so
+/// they are distributed to the image factors (Wang).
+#[test]
+fn leading_coefficients_with_several_factors() {
+    let a = sparse(3, "y^2*x^2 + y + x");
+    let b = sparse(3, "z^2*x^2 - z + 1");
+    let factorization = assert_factors(&product(&[&a, &b]));
+    let listed = factor_list(&factorization);
+    assert_eq!(listed.len(), 2);
+    assert!(listed.contains(&(a, 1)) && listed.contains(&(b, 1)));
+}
+
+/// Products of factors whose leading coefficients in `x` are products of
+/// powers of `y`, `z`, and integers (SymPy-style sparse non-monic inputs):
+/// the factorization lists exactly the factors of the parts.
+#[test]
+#[ignore = "slow: random trivariate products with polynomial leading coefficients"]
+fn property_distributed_leading_coefficients() {
+    let mut generator = Generator::new(0x1ead);
+    for _ in 0..60 {
+        let mut parts = Vec::new();
+        for _ in 0..3 {
+            let lead = generator.sparse_polynomial(3, 2, 2);
+            let lead = Polynomial::new(
+                3,
+                MonomialOrder::Lexicographic,
+                lead.terms()
+                    .iter()
+                    .map(|(monomial, coefficient)| {
+                        let mut exponents = monomial.exponents().to_vec();
+                        exponents[0] = 0;
+                        (Monomial::new(exponents), coefficient.clone())
+                    })
+                    .collect(),
+            )
+            .unwrap();
+            let top = product(&[&lead, &sparse(3, "x^2")]);
+            parts.push(top.add(&generator.sparse_polynomial(3, 3, 1)).unwrap());
+        }
+        let input = product(&[&parts[0], &parts[1], &parts[2]]);
+        if input.is_zero() {
+            continue;
+        }
+        let factorization = assert_factors(&input);
+        let mut expected_count = 0;
+        for part in &parts {
+            let part_factors = part.factor(&run()).unwrap().factors;
+            for (factor, multiplicity) in &part_factors {
+                expected_count += multiplicity;
+                assert!(
+                    factorization
+                        .factors
+                        .iter()
+                        .any(|(listed, _)| listed == factor)
+                );
+            }
+        }
+        let count: usize = factorization.factors.iter().map(|(_, m)| m).sum();
+        assert_eq!(count, expected_count);
     }
 }
