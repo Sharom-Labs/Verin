@@ -425,48 +425,82 @@ own contract tests and by Rubi's test problems.
 Measured 2026-12-17 on every 20th of Rubi's 67,683 test problems that
 convert to Cedar's syntax (3,384), real `x` and real parameters, 2 s per
 problem (the ignored test `coverage_on_rubi_problems`, with
-`CEDAR_RUBI_PROBLEMS` and `CEDAR_RUBI_SECONDS`):
+`CEDAR_RUBI_PROBLEMS` and `CEDAR_RUBI_SECONDS`). "Before" is the first
+build (osr); "after" adds case splits on undecided `≠ 0` conditions, `auto`'s
+Rubi fallback, remembered sub-integrals, and `sec(u)^n` matching
+`cos(u)^(-n)`:
 
-| | Problems |
+| | Before | After |
+|---|---:|---:|
+| `method="rubi"` complete | 138 (4.1%) | 205 (6.1%) |
+| `method="auto"` complete | 223 (6.6%) | 320 (9.5%) |
+| Rubi complete where `auto` is not | 28 | 9 |
+| Either | 251 (7.4%) | 329 (9.7%) |
+| Out of time (2 s) | 83 | 92 |
+| Refuted by the checker | 0 | 0 |
+| Rubi answers `cedar_proved` / `numerically_checked` / inconclusive | 103 / 34 / 1 | 97 / 107 / 1 |
+
+No problem either method completed before is lost; 10 that failed quickly
+before now run out of time in the larger case-split searches. More answers are only
+numerically checked because a Piecewise answer's branches are checked at
+points rather than proved. Rubi answers take 3.4 ms at the median, 0.9 s at
+most.
+
+The converter turned Rubi's `E^u` into Cedar's `e^u`, which Cedar keeps
+apart from `exp(u)` and which neither Rubi's rules (they say `exp`) nor the
+algorithms integrate: **a Cedar gap**, `∫ e^x` stays unevaluated while
+`∫ exp(x)` does not. Converting `E^u` to `exp(u)` instead gives 213 Rubi and
+338 `auto` complete on the same sample.
+
+**Why the rest fail** (the 3,171 problems `method="rubi"` leaves incomplete
+with `exp`, by the first reason the search met):
+
+| Reason | Problems |
 |---|---:|
-| `method="rubi"` complete | 138 (4.1%) |
-| `method="auto"` complete | 223 (6.6%) |
-| Rubi complete where `auto` is not | 28 |
-| Either | 251 (7.4%) |
-| Refuted by the checker | 0 (1 before the region guards) |
-| Rubi answers `cedar_proved` / `numerically_checked` / inconclusive | 103 / 34 / 1 |
+| Exponents not integers: outside the v1 fragment (V1-E-005) | 1,348 (42.5%) |
+| No certified rule matches (a missing rule; matching gaps fixed where ours) | 771 (24.3%) |
+| Half-integer powers (`√` outside `arith1#root`) | 416 (13.1%) |
+| A condition stays undecided (`= 0` tests mostly; `∈ ℤ`; disjunctions) | 249 (7.9%) |
+| Symbolic exponents (must be integers in v1) | 151 (4.8%) |
+| Out of time (2 s) | 92 (2.9%) |
+| A rule matched; its residual integral was not found | 83 (2.6%) |
+| Other non-integer powers | 58 (1.8%) |
+| Only uncertified (counterexampled) rules match | 2 |
+| Step budget or loop check | 1 |
 
-The one inconclusive answer, `∫ x³ arcosh(a x)² / √(1 − a² x²)`, has an
-empty real region (`arcosh` needs `a x ≥ 1`, the root `a x < 1`). Rubi
-answers take 4 ms at the median, 1.5 s at most. Coverage is low because the
-proved v1 fragment is small: Rubi's fractional powers (`(a + b x)^(1/2)`
-outside `arith1#root`), `With`/`Module` locals, and most table rules are not
-in it, and 2,296 of the rules are refuted over ℝ (Rubi's `log(x)` for
-`log|x|`). The gains are where Rubi's reduction formulas reach further than
-the algorithms (`∫ arcsin(x)²`, `∫ x³ sin(x)³`, `∫ 1/√(6x − x²)`).
+So 62% is the fragment (fractional and symbolic exponents), which only a
+later OSR release can open. Undecided `= 0` conditions (a rule's special
+case, `b c − a d = 0`) are not split: the generic rule follows and covers
+them as its own guard. Sign conditions are not split either: in the
+certified rules `>` and `≥` only bound exponents, which are integers already.
 
-**SymPy items in `benchmarks/blocked.json`:** none is handled by the proved
-rules yet. The 22 `rubi:*` items (Charlwood, Bondarenko, Bronstein: chosen
-to defeat integrators, Rubi included) and the radical and symbolic-quadratic
-SymPy benchmarks (`TimeManualIntegrateNestedRadical`,
-`TimeManualIntegrateSymbolicQuadratic` with `sqrt`) stay unevaluated: the
-radicals need fractional powers outside the fragment, and the symbolic
-quadratics need undecided conditions (`c > 0`, `b² − 4ac ≠ 0`) split into
-cases (decision 4). The numeric `∫ 1/√(3x² + 2x + 1)` already works.
+**SymPy items in `benchmarks/blocked.json`:** `test_issue_10847_slow` now
+completes with `auto` (proved by differentiation) and is a workload
+(`transcendental::issue_10847`): 1,887× faster than symrs and 28,000×
+faster than SymPy in instructions. The 22 `rubi:*` items (Charlwood,
+Bondarenko, Bronstein: chosen to defeat integrators, Rubi included) and the
+radical and symbolic-quadratic SymPy benchmarks stay unevaluated. With case
+splits, `∫ 1/√(a + b x + c x²)` now answers the generic case but leaves the
+`c = 0` and `a = b²/(4c)` branches as integrals: their `∫ 1/√(linear)` has
+no rule in the certified set (the linear `√` rules are fractional powers),
+and the algorithms don't do it either. `∫ (d + e x)/√(quadratic)` and
+`∫ 1/(quadratic)^(5/2)` need fractional powers. The numeric
+`∫ 1/√(3x² + 2x + 1)` works.
 
 ## As built (2026-12-17)
 
 - `crates/osr`: `term` (the fragment as data), `model` (rule sets, records),
   `format` (the adapter: JSON reader with the schema's checks, compact
   notation), `reference` (the reference strategy and closed-condition
-  decision), `conformance` (running a suite), `data` (the pinned Rubi rules,
-  read once per process), and the `osr-rules` tool (`import`,
+  decision), `conformance` (running a suite), `data` (the pinned Rubi rules:
+  an index built at compile time, each rule read on first use), and the `osr-rules` tool (`import`,
   `conformance`). Depends only on `serde_json` (already in the workspace).
 - `crates/integration/src/rubi`: `pattern` (compiling OSR patterns for
   Cedar's forms), `matching` (AC matching with defaults, by continuation),
   `build` (OSR terms to Cedar expressions, conditions included), `region`
   (the theorems' regions as guards), `cases` (splits on undecided `u ≠ 0`),
-  `mod` (the engine, the rule prefilter, budgets, citations).
+  `mod` (the engine, the rule prefilter, budgets, remembered
+  sub-integrals, citations).
 - `cedar-rewriting` exports `decide_condition` (how `where=` is decided).
 - Not yet: Lean replay of OSR citations, the opt-in for uncertified rules,
   and OSR's other rule sets (Algebra, Trigonometry, Calculus, Logic) as Cedar
