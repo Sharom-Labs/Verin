@@ -29,6 +29,27 @@ pub(crate) use fraction::{Fraction, to_fraction};
 pub(crate) use handles::HandleHasher;
 pub(crate) use polynomial::{to_integer_polynomial, to_polynomial};
 
+/// `e` (guards stripped) read as `c * P` with `c > 0` rational and `P` a
+/// primitive integer polynomial (see [`primitive_form`](crate::ring::primitive_form)).
+pub(crate) fn read_primitive(
+    ctx: &Ctx<'_>,
+    generators: &Generators,
+    e: Expr,
+) -> Result<(Rational, cedar_polynomials::MultivariateIntegerPolynomial), Error> {
+    if let Some(polynomial) = to_integer_polynomial(ctx, generators, e)? {
+        return crate::ring::integer_primitive_form(ctx, polynomial);
+    }
+    crate::ring::primitive_form(ctx, &to_polynomial(ctx, generators, e)?)
+}
+
+/// `e` (guards stripped) read and built back: its expanded form.
+pub(crate) fn expanded(ctx: &Ctx<'_>, generators: &Generators, e: Expr) -> Result<Expr, Error> {
+    if let Some(polynomial) = to_integer_polynomial(ctx, generators, e)? {
+        return Builder::new(ctx, generators)?.integer(&Rational::ONE, &polynomial);
+    }
+    to_expression(ctx, generators, &to_polynomial(ctx, generators, e)?)
+}
+
 /// How negative powers are read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Mode {
@@ -52,12 +73,15 @@ pub(crate) struct Generators {
     /// Each key's variable index and root order `L`.
     keys: HashMap<Key, (usize, u32), HandleHasher>,
     pub mode: Mode,
+    /// Whether every number outside the generators is an integer, so the
+    /// expressions read over the integers.
+    pub integral: bool,
 }
 
 impl Generators {
     /// Finds the generators of `expressions` (guards already stripped).
     pub fn of(ctx: &Ctx<'_>, expressions: &[Expr], mode: Mode) -> Result<Generators, Error> {
-        let roots = collect::collect(ctx, expressions, mode)?;
+        let (roots, integral) = collect::collect(ctx, expressions, mode)?;
         let mut entries = Vec::with_capacity(roots.len());
         for ((base, negative), order) in roots {
             entries.push((
@@ -77,6 +101,7 @@ impl Generators {
             expressions,
             keys,
             mode,
+            integral,
         })
     }
 

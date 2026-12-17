@@ -8,18 +8,24 @@ use super::{Exponent, HandleHasher, Key, Mode, exponent};
 use crate::error::not_polynomial;
 
 /// Each generator key with the least common multiple of the root orders
-/// it appears with (1 for plain generators).
+/// it appears with (1 for plain generators), and whether every number
+/// outside the generators is an integer.
 pub(super) fn collect(
     ctx: &Ctx<'_>,
     expressions: &[Expr],
     mode: Mode,
-) -> Result<HashMap<Key, u32, HandleHasher>, Error> {
+) -> Result<(HashMap<Key, u32, HandleHasher>, bool), Error> {
     let mut roots: HashMap<Key, u32, HandleHasher> = HashMap::default();
     let mut seen: HashSet<Expr, HandleHasher> = HashSet::default();
     let mut pending: Vec<Expr> = expressions.to_vec();
+    let mut integral = true;
     while let Some(e) = pending.pop() {
         let view = ctx.view(e)?;
-        if matches!(view, NodeView::Integer(_) | NodeView::Rational(_)) || !seen.insert(e) {
+        if matches!(view, NodeView::Rational(_)) {
+            integral = false;
+            continue;
+        }
+        if matches!(view, NodeView::Integer(_)) || !seen.insert(e) {
             continue;
         }
         ctx.check()?;
@@ -41,7 +47,7 @@ pub(super) fn collect(
             _ => insert(ctx, &mut roots, (e, false), 1)?,
         }
     }
-    Ok(roots)
+    Ok((roots, integral))
 }
 
 fn visit_power(

@@ -36,6 +36,9 @@ pub(crate) fn to_integer_polynomial(
     generators: &Generators,
     e: Expr,
 ) -> Result<Option<IntegerPolynomial>, Error> {
+    if !generators.integral {
+        return Ok(None);
+    }
     read::<IntegerPolynomial>(ctx, generators, e)
 }
 

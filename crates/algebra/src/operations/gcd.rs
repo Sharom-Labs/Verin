@@ -14,11 +14,9 @@
 use cedar_kernel::{Ctx, Error, Expr, Rational, Value};
 
 use super::{split_guards, with_guards};
-use crate::convert::{Generators, Mode, to_expression, to_polynomial};
+use crate::convert::{Builder, Generators, Mode, read_primitive, to_expression, to_polynomial};
 use crate::error::invalid_arguments;
-use crate::ring::{
-    IntegerPolynomial, bezout, gcd, imaginary_unit, only_variable, primitive_form, to_rational,
-};
+use crate::ring::{IntegerPolynomial, bezout, gcd, imaginary_unit, only_variable, to_rational};
 
 pub(crate) fn gcd_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     let [Value::Expr(left), Value::Expr(right)] = arguments else {
@@ -45,13 +43,17 @@ fn polynomial_gcd(
     if let Some(index) = imaginary_unit(ctx, &generators)? {
         return super::gaussian_gcd::gaussian_gcd(ctx, &generators, index, left, right);
     }
-    let a = to_polynomial(ctx, &generators, left)?;
-    let b = to_polynomial(ctx, &generators, right)?;
-    let (a_content, a_primitive) = primitive_form(ctx, &a)?;
-    let (b_content, b_primitive) = primitive_form(ctx, &b)?;
+    let (a_content, a_primitive) = read_primitive(ctx, &generators, left)?;
+    let (b_content, b_primitive) = read_primitive(ctx, &generators, right)?;
     let primitive_gcd: IntegerPolynomial = gcd(ctx, &a_primitive, &b_primitive)?;
     let content = rational_gcd(ctx, &a_content, &b_content)?;
     // The integer gcd of primitive polynomials is primitive.
+    let result = Builder::new(ctx, &generators)?.integer(&content, &primitive_gcd)?;
+    if !ctx.recording() || primitive_gcd.is_zero() {
+        return Ok((result, None));
+    }
+    let a = to_polynomial(ctx, &generators, left)?;
+    let b = to_polynomial(ctx, &generators, right)?;
     let scaled = to_rational(ctx, &primitive_gcd)?
         .multiply(
             &cedar_polynomials::MultivariateRationalPolynomial::constant(
@@ -62,10 +64,6 @@ fn polynomial_gcd(
             ctx.run(),
         )
         .map_err(crate::error::from_polynomial)?;
-    let result = to_expression(ctx, &generators, &scaled)?;
-    if !ctx.recording() || scaled.is_zero() {
-        return Ok((result, None));
-    }
     let run = ctx.run();
     let mut payload = vec![left, right, result];
     for side in [&a, &b] {

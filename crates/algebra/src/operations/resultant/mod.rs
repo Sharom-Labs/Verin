@@ -20,11 +20,9 @@ use cedar_kernel::{Ctx, Error, Expr, Rational};
 use cedar_polynomials::{MonomialOrder, MultivariateRationalPolynomial as RationalPolynomial};
 
 use super::split_guards;
-use crate::convert::{Builder, Generators, Mode, to_integer_polynomial, to_polynomial};
+use crate::convert::{Builder, Generators, Mode, read_primitive, to_polynomial};
 use crate::error::from_polynomial;
-use crate::ring::{
-    IntegerPolynomial, imaginary_unit, integer_primitive_form, primitive_form, reduce, to_rational,
-};
+use crate::ring::{IntegerPolynomial, imaginary_unit, primitive_form, reduce, to_rational};
 
 /// The arguments read in a main variable.
 pub(crate) struct Reading {
@@ -64,10 +62,8 @@ impl Reading {
         generators.check_independent(ctx, &[index], operation)?;
         let mut parts = Vec::with_capacity(values.len());
         for value in values {
-            if imaginary.is_none()
-                && let Some(polynomial) = to_integer_polynomial(ctx, &generators, value)?
-            {
-                parts.push(integer_primitive_form(ctx, polynomial)?);
+            if imaginary.is_none() {
+                parts.push(read_primitive(ctx, &generators, value)?);
                 continue;
             }
             let mut polynomial = to_polynomial(ctx, &generators, value)?;

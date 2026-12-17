@@ -12,7 +12,7 @@ use std::collections::HashMap;
 use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView, Value};
 
 use super::{guarded_operation, split_guards, with_guards};
-use crate::convert::{Generators, Mode, to_expression, to_polynomial};
+use crate::convert::{Generators, Mode, expanded};
 
 pub(crate) fn expand_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     guarded_operation(ctx, "expand", "expansion", arguments, |value| {
@@ -30,8 +30,7 @@ pub(crate) fn expand(
     // up); they go back on the result.
     let (prepared, guards) = split_guards(ctx, expand_generators(ctx, e, memo)?)?;
     let generators = Generators::of(ctx, &[prepared], Mode::Polynomial)?;
-    let polynomial = to_polynomial(ctx, &generators, prepared)?;
-    with_guards(ctx, to_expression(ctx, &generators, &polynomial)?, &guards)
+    with_guards(ctx, expanded(ctx, &generators, prepared)?, &guards)
 }
 
 /// `e` with the inside of every generator expanded.
