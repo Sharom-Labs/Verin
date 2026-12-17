@@ -98,10 +98,7 @@ fn different_structure_hashes_differently() {
 fn integers_compare_by_value() {
     with_ctx(|ctx| {
         let big = |negative, limbs: &[u64]| {
-            ctx.integer(Integer::Big {
-                negative,
-                limbs: limbs.to_vec(),
-            })
+            ctx.integer(Integer::from_sign_and_limbs(negative, limbs.to_vec()))
         };
         // Ascending: -(2^65), -(2^64), -5, 0, i64::MAX, 2^64, 2^64 + 5, 2^65.
         let ascending = [

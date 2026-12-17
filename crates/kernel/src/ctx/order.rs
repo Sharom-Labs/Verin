@@ -8,8 +8,6 @@
 
 use std::cmp::Ordering;
 
-use cedar_arithmetic::Integer;
-
 use crate::node::Node;
 use crate::store::SymbolKey;
 use crate::{Ctx, Expr, FunctionId, SymbolId};
@@ -37,7 +35,7 @@ pub(super) fn compare(ctx: &Ctx<'_>, a: Expr, b: Expr) -> Ordering {
     rank(left)
         .cmp(&rank(right))
         .then_with(|| match (left, right) {
-            (Node::Integer(x), Node::Integer(y)) => compare_integers(x, y),
+            (Node::Integer(x), Node::Integer(y)) => x.cmp(y),
             // Numeric order: lowest terms make equal values equal nodes.
             (Node::Rational(x), Node::Rational(y)) => x.cmp(y),
             (Node::Symbol(x), Node::Symbol(y)) => compare_symbols(ctx, *x, *y),
@@ -93,51 +91,6 @@ fn compare_lists(ctx: &Ctx<'_>, xs: &[Expr], ys: &[Expr]) -> Ordering {
         }
     }
     xs.len().cmp(&ys.len())
-}
-
-/// Numeric order, from the representation alone: `Big` values never fit in
-/// an `i64`, so they lie beyond every `Small` on their side of zero.
-pub(crate) fn compare_integers(a: &Integer, b: &Integer) -> Ordering {
-    match (a, b) {
-        (Integer::Small(x), Integer::Small(y)) => x.cmp(y),
-        (Integer::Small(_), Integer::Big { negative, .. }) => {
-            if *negative {
-                Ordering::Greater
-            } else {
-                Ordering::Less
-            }
-        }
-        (Integer::Big { negative, .. }, Integer::Small(_)) => {
-            if *negative {
-                Ordering::Less
-            } else {
-                Ordering::Greater
-            }
-        }
-        (
-            Integer::Big {
-                negative: m,
-                limbs: xs,
-            },
-            Integer::Big {
-                negative: n,
-                limbs: ys,
-            },
-        ) => match (m, n) {
-            (true, false) => Ordering::Less,
-            (false, true) => Ordering::Greater,
-            (false, false) => compare_magnitudes(xs, ys),
-            (true, true) => compare_magnitudes(ys, xs),
-        },
-    }
-}
-
-/// Little-endian limbs without leading zeros: more limbs is larger, then
-/// limbs compare from the top.
-fn compare_magnitudes(xs: &[u64], ys: &[u64]) -> Ordering {
-    xs.len()
-        .cmp(&ys.len())
-        .then_with(|| xs.iter().rev().cmp(ys.iter().rev()))
 }
 
 fn compare_symbols(ctx: &Ctx<'_>, x: SymbolId, y: SymbolId) -> Ordering {

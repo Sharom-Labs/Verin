@@ -77,16 +77,7 @@ impl<'w> Ctx<'w> {
 /// Facts of an integer: its sign, and membership in every number set that
 /// contains it.
 pub(crate) fn integer_facts(value: &Integer) -> Facts {
-    let sign = match value {
-        Integer::Small(v) => v.signum(),
-        Integer::Big { negative, .. } => {
-            if *negative {
-                -1
-            } else {
-                1
-            }
-        }
-    };
+    let sign = value.signum() as i64;
     let mut standard = NUMBER_DOMAINS | StandardDomain::INTEGERS;
     if sign >= 0 {
         standard |= StandardDomain::NATURALS;
@@ -96,16 +87,7 @@ pub(crate) fn integer_facts(value: &Integer) -> Facts {
 
 /// Facts of a rational that is not an integer.
 pub(crate) fn rational_facts(numerator: &Integer) -> Facts {
-    let sign = match numerator {
-        Integer::Small(v) => v.signum(),
-        Integer::Big { negative, .. } => {
-            if *negative {
-                -1
-            } else {
-                1
-            }
-        }
-    };
+    let sign = numerator.signum() as i64;
     number_facts(sign, NUMBER_DOMAINS)
 }
 

@@ -8,11 +8,17 @@
 //! Number theory lives in `cedar-number-theory`; each function's
 //! guaranteed-precision algorithms live in the crate that owns the function.
 
+mod ball;
+mod dyadic;
 mod error;
+mod float;
 mod integer;
 mod magnitude;
 mod rational;
 
+pub use ball::Ball;
+pub use dyadic::{Dyadic, Rounding};
 pub use error::ArithmeticError;
+pub use float::Float;
 pub use integer::{Integer, ParseIntegerError};
 pub use rational::Rational;

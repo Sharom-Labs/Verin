@@ -95,11 +95,11 @@ fn small_operations_overflow_into_big() {
 fn big_results_shrink_back_to_small() {
     let run = run();
     let big = integer(1 << 70);
-    assert_eq!(big.subtract(&big), Integer::Small(0));
-    assert_eq!(big.add(&integer(1 - (1 << 70))), Integer::Small(1));
+    assert_eq!(big.subtract(&big), Integer::from_i64(0));
+    assert_eq!(big.add(&integer(1 - (1 << 70))), Integer::from_i64(1));
     let (quotient, remainder) = big.divide_floor(&integer(1 << 69), &run).unwrap();
-    assert_eq!(quotient, Integer::Small(2));
-    assert_eq!(remainder, Integer::Small(0));
+    assert_eq!(quotient, Integer::from_i64(2));
+    assert_eq!(remainder, Integer::from_i64(0));
 }
 
 fn check_ring_laws(generator: &mut Generator, max_limbs: usize) {
