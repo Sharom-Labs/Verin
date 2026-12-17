@@ -4,7 +4,10 @@
 //! the claim `tuple(payload...)`: wherever the result's guards hold and
 //! the result is differentiable, its derivative is the integrand.
 
-use cedar_kernel::{BuiltinFunction, Certificate, Ctx, Error, Expr, Step, Value};
+use cedar_kernel::{
+    BuiltinFunction, Certificate, Ctx, Error, Expr, NodeView, RuleTheorem, StandardDomain, Step,
+    Value,
+};
 
 pub(crate) fn record(
     ctx: &Ctx<'_>,
@@ -21,6 +24,16 @@ pub(crate) fn record(
     };
     let payload = vec![integrand, variable, result];
     let claim = ctx.construct_builtin(BuiltinFunction::Tuple, &payload)?;
+    let mut cites = vec![RuleTheorem("Cedar.Rules.antiderivativeCertificate".into())];
+    if ctx
+        .facts(variable)?
+        .domain
+        .standard
+        .contains(StandardDomain::REALS)
+        && uses_log_abs(ctx, result)?
+    {
+        cites.push(RuleTheorem("Cedar.Rules.antiderivativeLogAbs".into()));
+    }
     ctx.record(|| Step {
         operation,
         inputs: inputs.to_vec(),
@@ -30,8 +43,42 @@ pub(crate) fn record(
             kind,
             claim,
             payload,
-            cites: Vec::new(),
+            cites,
         }),
     });
     Ok(())
+}
+
+fn uses_log_abs(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
+    match ctx.view(e)? {
+        NodeView::Guarded { value, .. } => uses_log_abs(ctx, value),
+        NodeView::Call {
+            function,
+            arguments,
+        } => {
+            if function == BuiltinFunction::Log.id()
+                && let NodeView::Call {
+                    function: inner,
+                    arguments: &[u],
+                } = ctx.view(arguments[0])?
+                && inner == BuiltinFunction::Magnitude.id()
+                && ctx
+                    .facts(u)?
+                    .domain
+                    .standard
+                    .contains(StandardDomain::REALS)
+            {
+                return Ok(true);
+            }
+            if Some(function) != ctx.registry().function("integral") {
+                for &a in arguments {
+                    if uses_log_abs(ctx, a)? {
+                        return Ok(true);
+                    }
+                }
+            }
+            Ok(false)
+        }
+        _ => Ok(false),
+    }
 }

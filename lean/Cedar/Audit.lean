@@ -87,6 +87,8 @@ import all Cedar.Rules.RootIsolation
 import all Cedar.Rules.Groebner
 import all Cedar.Rules.Winding
 import all Cedar.Rules.AlgebraicNumbers
+import all Cedar.Rules.Integration
+import all Cedar.Rules.SeriesBranches
 import all Cedar.Verified.Integer
 import all Cedar.Verified.Compare
 import all Cedar.Verified.Wide
