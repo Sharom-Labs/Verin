@@ -16,7 +16,7 @@
     "language": "rust",
     "function": "linear_algebra::determinant_a"
    },
-   "translation": "SymPy's method='berkowitz' is not an option in Cedar: determinant picks fraction-free Bareiss for numbers-only matrices and Berkowitz on expressions; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "SymPy's method='berkowitz' is not an option in Cedar: determinant uses fraction-free Bareiss, over the integers for numbers-only matrices and over polynomials with Gaussian integer coefficients for symbolic and complex ones; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "text": "0"
    },
@@ -47,7 +47,7 @@
     "language": "rust",
     "function": "linear_algebra::determinant_b"
    },
-   "translation": "SymPy's method='berkowitz' is not an option in Cedar: determinant picks fraction-free Bareiss for numbers-only matrices and Berkowitz on expressions; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "SymPy's method='berkowitz' is not an option in Cedar: determinant uses fraction-free Bareiss, over the integers for numbers-only matrices and over polynomials with Gaussian integer coefficients for symbolic and complex ones; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "text": "0"
    },
@@ -78,7 +78,7 @@
     "language": "rust",
     "function": "linear_algebra::determinant_c"
    },
-   "translation": "SymPy's method='berkowitz' is not an option in Cedar: determinant picks fraction-free Bareiss for numbers-only matrices and Berkowitz on expressions; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "SymPy's method='berkowitz' is not an option in Cedar: determinant uses fraction-free Bareiss, over the integers for numbers-only matrices and over polynomials with Gaussian integer coefficients for symbolic and complex ones; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "text": "0"
    },
@@ -109,7 +109,7 @@
     "language": "rust",
     "function": "linear_algebra::determinant_d"
    },
-   "translation": "SymPy's method='berkowitz' is not an option in Cedar: determinant picks fraction-free Bareiss for numbers-only matrices and Berkowitz on expressions; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "SymPy's method='berkowitz' is not an option in Cedar: determinant uses fraction-free Bareiss, over the integers for numbers-only matrices and over polynomials with Gaussian integer coefficients for symbolic and complex ones; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "a65ac2bc80c30c5e",
     "length": 3911,
@@ -142,7 +142,7 @@
     "language": "rust",
     "function": "linear_algebra::determinant_a"
    },
-   "translation": "SymPy's method='bareiss' is not an option in Cedar: determinant picks fraction-free Bareiss for numbers-only matrices and Berkowitz on expressions; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "SymPy's method='bareiss' is not an option in Cedar: determinant uses fraction-free Bareiss, over the integers for numbers-only matrices and over polynomials with Gaussian integer coefficients for symbolic and complex ones; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "text": "0"
    },
@@ -173,7 +173,7 @@
     "language": "rust",
     "function": "linear_algebra::determinant_b"
    },
-   "translation": "SymPy's method='bareiss' is not an option in Cedar: determinant picks fraction-free Bareiss for numbers-only matrices and Berkowitz on expressions; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "SymPy's method='bareiss' is not an option in Cedar: determinant uses fraction-free Bareiss, over the integers for numbers-only matrices and over polynomials with Gaussian integer coefficients for symbolic and complex ones; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "text": "0"
    },
@@ -204,7 +204,7 @@
     "language": "rust",
     "function": "linear_algebra::determinant_c"
    },
-   "translation": "SymPy's method='bareiss' is not an option in Cedar: determinant picks fraction-free Bareiss for numbers-only matrices and Berkowitz on expressions; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "SymPy's method='bareiss' is not an option in Cedar: determinant uses fraction-free Bareiss, over the integers for numbers-only matrices and over polynomials with Gaussian integer coefficients for symbolic and complex ones; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "text": "0"
    },
@@ -235,7 +235,7 @@
     "language": "rust",
     "function": "linear_algebra::determinant_d"
    },
-   "translation": "SymPy's method='bareiss' is not an option in Cedar: determinant picks fraction-free Bareiss for numbers-only matrices and Berkowitz on expressions; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "SymPy's method='bareiss' is not an option in Cedar: determinant uses fraction-free Bareiss, over the integers for numbers-only matrices and over polynomials with Gaussian integer coefficients for symbolic and complex ones; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "a65ac2bc80c30c5e",
     "length": 3911,
@@ -268,7 +268,7 @@
     "language": "rust",
     "function": "linear_algebra::determinant_a"
    },
-   "translation": "SymPy's method='lu' is not an option in Cedar: determinant picks fraction-free Bareiss for numbers-only matrices and Berkowitz on expressions; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "SymPy's method='lu' is not an option in Cedar: determinant uses fraction-free Bareiss, over the integers for numbers-only matrices and over polynomials with Gaussian integer coefficients for symbolic and complex ones; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "text": "0"
    },
@@ -299,7 +299,7 @@
     "language": "rust",
     "function": "linear_algebra::determinant_b"
    },
-   "translation": "SymPy's method='lu' is not an option in Cedar: determinant picks fraction-free Bareiss for numbers-only matrices and Berkowitz on expressions; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "SymPy's method='lu' is not an option in Cedar: determinant uses fraction-free Bareiss, over the integers for numbers-only matrices and over polynomials with Gaussian integer coefficients for symbolic and complex ones; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "text": "0"
    },
@@ -330,7 +330,7 @@
     "language": "rust",
     "function": "linear_algebra::determinant_c"
    },
-   "translation": "SymPy's method='lu' is not an option in Cedar: determinant picks fraction-free Bareiss for numbers-only matrices and Berkowitz on expressions; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "SymPy's method='lu' is not an option in Cedar: determinant uses fraction-free Bareiss, over the integers for numbers-only matrices and over polynomials with Gaussian integer coefficients for symbolic and complex ones; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "text": "0"
    },
@@ -361,7 +361,7 @@
     "language": "rust",
     "function": "linear_algebra::determinant_d"
    },
-   "translation": "SymPy's method='lu' is not an option in Cedar: determinant picks fraction-free Bareiss for numbers-only matrices and Berkowitz on expressions; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "SymPy's method='lu' is not an option in Cedar: determinant uses fraction-free Bareiss, over the integers for numbers-only matrices and over polynomials with Gaussian integer coefficients for symbolic and complex ones; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "a65ac2bc80c30c5e",
     "length": 3911,
@@ -904,7 +904,7 @@
     "language": "rust",
     "function": "linear_algebra::inverse_a"
    },
-   "translation": "SymPy's method='GE' is not an option in Cedar: inverse uses Gauss-Jordan for numbers-only matrices and the Cayley-Hamilton adjugate otherwise; symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "SymPy's method='GE' is not an option in Cedar: inverse uses Gauss-Jordan for numbers-only matrices and fraction-free Gauss-Jordan over polynomials with Gaussian integer coefficients for symbolic and complex ones; symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "a045a4b2e820dca4",
     "length": 247,
@@ -937,7 +937,7 @@
     "language": "rust",
     "function": "linear_algebra::inverse_b"
    },
-   "translation": "SymPy's method='GE' is not an option in Cedar: inverse uses Gauss-Jordan for numbers-only matrices and the Cayley-Hamilton adjugate otherwise; symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "SymPy's method='GE' is not an option in Cedar: inverse uses Gauss-Jordan for numbers-only matrices and fraction-free Gauss-Jordan over polynomials with Gaussian integer coefficients for symbolic and complex ones; symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "2e033d3595556b8d",
     "length": 307,
@@ -970,7 +970,7 @@
     "language": "rust",
     "function": "linear_algebra::inverse_c"
    },
-   "translation": "SymPy's method='GE' is not an option in Cedar: inverse uses Gauss-Jordan for numbers-only matrices and the Cayley-Hamilton adjugate otherwise; symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "SymPy's method='GE' is not an option in Cedar: inverse uses Gauss-Jordan for numbers-only matrices and fraction-free Gauss-Jordan over polynomials with Gaussian integer coefficients for symbolic and complex ones; symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "858aa571a4a30369",
     "length": 618,
@@ -1003,7 +1003,7 @@
     "language": "rust",
     "function": "linear_algebra::inverse_d"
    },
-   "translation": "SymPy's method='GE' is not an option in Cedar: inverse uses Gauss-Jordan for numbers-only matrices and the Cayley-Hamilton adjugate otherwise; symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "SymPy's method='GE' is not an option in Cedar: inverse uses Gauss-Jordan for numbers-only matrices and fraction-free Gauss-Jordan over polynomials with Gaussian integer coefficients for symbolic and complex ones; symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "167646a67596be68",
     "length": 1549,
@@ -1036,7 +1036,7 @@
     "language": "rust",
     "function": "linear_algebra::inverse_a"
    },
-   "translation": "SymPy's method='LU' is not an option in Cedar: inverse uses Gauss-Jordan for numbers-only matrices and the Cayley-Hamilton adjugate otherwise; symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "SymPy's method='LU' is not an option in Cedar: inverse uses Gauss-Jordan for numbers-only matrices and fraction-free Gauss-Jordan over polynomials with Gaussian integer coefficients for symbolic and complex ones; symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "a045a4b2e820dca4",
     "length": 247,
@@ -1069,7 +1069,7 @@
     "language": "rust",
     "function": "linear_algebra::inverse_b"
    },
-   "translation": "SymPy's method='LU' is not an option in Cedar: inverse uses Gauss-Jordan for numbers-only matrices and the Cayley-Hamilton adjugate otherwise; symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "SymPy's method='LU' is not an option in Cedar: inverse uses Gauss-Jordan for numbers-only matrices and fraction-free Gauss-Jordan over polynomials with Gaussian integer coefficients for symbolic and complex ones; symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "2e033d3595556b8d",
     "length": 307,
@@ -1102,7 +1102,7 @@
     "language": "rust",
     "function": "linear_algebra::inverse_c"
    },
-   "translation": "SymPy's method='LU' is not an option in Cedar: inverse uses Gauss-Jordan for numbers-only matrices and the Cayley-Hamilton adjugate otherwise; symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "SymPy's method='LU' is not an option in Cedar: inverse uses Gauss-Jordan for numbers-only matrices and fraction-free Gauss-Jordan over polynomials with Gaussian integer coefficients for symbolic and complex ones; symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "858aa571a4a30369",
     "length": 618,
@@ -1135,7 +1135,7 @@
     "language": "rust",
     "function": "linear_algebra::inverse_d"
    },
-   "translation": "SymPy's method='LU' is not an option in Cedar: inverse uses Gauss-Jordan for numbers-only matrices and the Cayley-Hamilton adjugate otherwise; symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "SymPy's method='LU' is not an option in Cedar: inverse uses Gauss-Jordan for numbers-only matrices and fraction-free Gauss-Jordan over polynomials with Gaussian integer coefficients for symbolic and complex ones; symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "167646a67596be68",
     "length": 1549,
