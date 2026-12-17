@@ -59,6 +59,19 @@ fn known_roundings() {
 }
 
 #[test]
+fn scaling_exponents_must_not_wrap() {
+    let run = run();
+    assert_eq!(
+        dyadic(1, i64::MAX).divide_rounded(&dyadic(3, i64::MIN), u64::MAX, Rounding::Nearest, &run),
+        Err(ArithmeticError::ExponentOutOfRange)
+    );
+    assert_eq!(
+        dyadic(3, 0).square_root_rounded(1_u64 << 63, Rounding::Nearest, &run),
+        Err(ArithmeticError::ExponentOutOfRange)
+    );
+}
+
+#[test]
 fn errors_are_explicit() {
     let run = run();
     let one = Dyadic::ONE;
