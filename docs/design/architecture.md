@@ -76,7 +76,7 @@ direction.
 - Lanes work in separate area crates and share one build cache across
   worktrees.
 
-**Certificates (proposed):** a certificate is not an Expression. It is a
+**Certificates (approved 2026-12-16):** a certificate is not an Expression. It is a
 small generic record in the kernel: a registered kind, the claim it supports,
 its mathematical payload as expressions, and the rule theorems it cites. Kinds
 and their formats are registered by `checking`, so adding or changing a
