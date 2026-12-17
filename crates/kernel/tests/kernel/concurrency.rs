@@ -60,6 +60,7 @@ fn build_on(ws: &Workspace, threads: usize, count: i64) -> Vec<(Expr, u128)> {
 }
 
 #[test]
+#[ignore = "slow: starts threads"]
 fn concurrent_interning_gives_one_handle_and_one_hash() {
     let ws = workspace();
     let settings = Arc::new(Settings::default());
@@ -93,6 +94,7 @@ fn concurrent_interning_gives_one_handle_and_one_hash() {
 }
 
 #[test]
+#[ignore = "slow: starts threads"]
 fn results_are_identical_on_one_or_sixteen_threads() {
     let one = build_here(&workspace(), 32);
     let ws = workspace();

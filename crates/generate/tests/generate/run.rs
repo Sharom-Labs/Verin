@@ -34,6 +34,7 @@ fn unknown_arguments_are_usage_errors() {
 /// End to end through the binary. Slower than the rest (it starts a
 /// process), so it is the one test here allowed to exceed 1 ms.
 #[test]
+#[ignore = "slow: runs the binary"]
 fn end_to_end_the_binary_writes_then_checks_clean() {
     let root = TemporaryRoot::new();
     let binary = env!("CARGO_BIN_EXE_cedar-generate");

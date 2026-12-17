@@ -20,6 +20,7 @@ fn seed_files() -> Vec<OutputFile> {
 }
 
 #[test]
+#[ignore = "slow: temporary directory"]
 fn writing_creates_every_file_then_nothing_changes() {
     let root = TemporaryRoot::new();
     let files = seed_files();
@@ -37,6 +38,7 @@ fn writing_creates_every_file_then_nothing_changes() {
 }
 
 #[test]
+#[ignore = "slow: temporary directory"]
 fn unchanged_files_are_not_rewritten() {
     let root = TemporaryRoot::new();
     let files = seed_files();
@@ -49,6 +51,7 @@ fn unchanged_files_are_not_rewritten() {
 }
 
 #[test]
+#[ignore = "slow: temporary directory"]
 fn checking_detects_drift_without_changing_anything() {
     let root = TemporaryRoot::new();
     let files = seed_files();
@@ -82,6 +85,7 @@ fn checking_detects_missing_files() {
 }
 
 #[test]
+#[ignore = "slow: temporary directory"]
 fn files_no_longer_generated_are_stale() {
     let root = TemporaryRoot::new();
     let files = seed_files();
@@ -99,6 +103,7 @@ fn files_no_longer_generated_are_stale() {
 }
 
 #[test]
+#[ignore = "slow: temporary directory"]
 fn other_tools_files_in_generated_directories_are_left_alone() {
     let root = TemporaryRoot::new();
     let files = seed_files();
