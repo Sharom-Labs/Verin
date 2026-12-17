@@ -46,3 +46,6 @@ lean-theorems *arguments:
 
 extract-arithmetic *options:
     uv run just/extract_arithmetic.py {{options}}
+
+extract-polynomials *options:
+    uv run just/extract_polynomials.py {{options}}
