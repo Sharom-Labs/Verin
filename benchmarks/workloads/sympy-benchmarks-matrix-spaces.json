@@ -18,7 +18,7 @@
    },
    "translation": "A.echelon_form() is a row echelon form; Cedar's echelon_form is fraction-free over the entries' polynomial ring (Bareiss below the pivots), so its rows may differ from SymPy's by nonzero factors; symbolic results carry the guards that each pivot is nonzero, where the form is row-equivalent to A. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
-    "text": "PENDING"
+    "text": "matrix((x + 1, -x + 1, x + 1, -x + 1, x + 1, -x + 1), (0, 4\u00b7x, 0, 4\u00b7x, 0, 4\u00b7x), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0))  (x \u2260 0, x + 1 \u2260 0)"
    },
    "references": {
     "sympy": {
@@ -49,7 +49,7 @@
    },
    "translation": "B.echelon_form() is a row echelon form; Cedar's echelon_form is fraction-free over the entries' polynomial ring (Bareiss below the pivots), so its rows may differ from SymPy's by nonzero factors; symbolic results carry the guards that each pivot is nonzero, where the form is row-equivalent to B. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
-    "text": "PENDING"
+    "text": "matrix((x, x + 1, x + 2, x + 3, x + 4, x + 5), (0, -8, -16, -24, -32, -40), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0))  (x \u2260 0)"
    },
    "references": {
     "sympy": {
@@ -80,7 +80,9 @@
    },
    "translation": "C.echelon_form() is a row echelon form; Cedar's echelon_form is fraction-free over the entries' polynomial ring (Bareiss below the pivots), so its rows may differ from SymPy's by nonzero factors; symbolic results carry the guards that each pivot is nonzero, where the form is row-equivalent to C. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
-    "text": "PENDING"
+    "fnv1a64": "209caff89248b95e",
+    "length": 422,
+    "start": "matrix((-96, -296\u00b7\u2148 + 180, 64\u00b7\u2148 + 32, -18\u00b7\u2148 - 258, "
    },
    "references": {
     "sympy": {
@@ -111,7 +113,9 @@
    },
    "translation": "D.echelon_form() is a row echelon form; Cedar's echelon_form is fraction-free over the entries' polynomial ring (Bareiss below the pivots), so its rows may differ from SymPy's by nonzero factors; symbolic results carry the guards that each pivot is nonzero, where the form is row-equivalent to D. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
-    "text": "PENDING"
+    "fnv1a64": "aa7e2cd36b788fbd",
+    "length": 14068,
+    "start": "matrix((-96, -296\u00b7\u2148 + 180, 64\u00b7x + 32, -18\u00b7y - 258, -40"
    },
    "references": {
     "sympy": {
@@ -142,7 +146,7 @@
    },
    "translation": "A.rowspace() is the list of nonzero rows of an echelon form; Cedar's row_space returns the nonzero rows of its echelon_form as 1 \u00d7 6 matrices, with the same guards. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
-    "text": "PENDING"
+    "text": "matrix((x + 1, -x + 1, x + 1, -x + 1, x + 1, -x + 1))  (x \u2260 0, x + 1 \u2260 0); matrix((0, 4\u00b7x, 0, 4\u00b7x, 0, 4\u00b7x))  (x \u2260 0, x + 1 \u2260 0)"
    },
    "references": {
     "sympy": {
@@ -173,7 +177,7 @@
    },
    "translation": "B.rowspace() is the list of nonzero rows of an echelon form; Cedar's row_space returns the nonzero rows of its echelon_form as 1 \u00d7 6 matrices, with the same guards. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
-    "text": "PENDING"
+    "text": "matrix((x, x + 1, x + 2, x + 3, x + 4, x + 5))  (x \u2260 0); matrix((0, -8, -16, -24, -32, -40))  (x \u2260 0)"
    },
    "references": {
     "sympy": {
@@ -204,7 +208,9 @@
    },
    "translation": "C.rowspace() is the list of nonzero rows of an echelon form; Cedar's row_space returns the nonzero rows of its echelon_form as 1 \u00d7 6 matrices, with the same guards. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
-    "text": "PENDING"
+    "fnv1a64": "5126e4da992b62a9",
+    "length": 406,
+    "start": "matrix((-96, -296\u00b7\u2148 + 180, 64\u00b7\u2148 + 32, -18\u00b7\u2148 - 258, "
    },
    "references": {
     "sympy": {
@@ -235,7 +241,9 @@
    },
    "translation": "D.rowspace() is the list of nonzero rows of an echelon form; Cedar's row_space returns the nonzero rows of its echelon_form as 1 \u00d7 6 matrices, with the same guards. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
-    "text": "PENDING"
+    "fnv1a64": "8cc6c0ff82c5e70b",
+    "length": 41413,
+    "start": "matrix((-96, -296\u00b7\u2148 + 180, 64\u00b7x + 32, -18\u00b7y - 258, -40"
    },
    "references": {
     "sympy": {
@@ -266,7 +274,7 @@
    },
    "translation": "A.columnspace() is the list of A's columns at its pivot columns; Cedar's column_space returns the same columns as 6 \u00d7 1 matrices, guarded by the last pivot being nonzero where symbolic. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
-    "text": "PENDING"
+    "text": "matrix((x + 1,), (-x + 1,), (x + 1,), (-x + 1,), (x + 1,), (-x + 1,))  (x \u2260 0); matrix((-x + 1,), (x + 1,), (-x + 1,), (x + 1,), (-x + 1,), (x + 1,))  (x \u2260 0)"
    },
    "references": {
     "sympy": {
@@ -297,7 +305,7 @@
    },
    "translation": "B.columnspace() is the list of B's columns at its pivot columns; Cedar's column_space returns the same columns as 6 \u00d7 1 matrices, guarded by the last pivot being nonzero where symbolic. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
-    "text": "PENDING"
+    "text": "matrix((x,), (x + 8,), (x + 16,), (x + 24,), (x + 32,), (x + 40,)); matrix((x + 1,), (x + 9,), (x + 17,), (x + 25,), (x + 33,), (x + 41,))"
    },
    "references": {
     "sympy": {
@@ -328,7 +336,9 @@
    },
    "translation": "C.columnspace() is the list of C's columns at its pivot columns; Cedar's column_space returns the same columns as 6 \u00d7 1 matrices, guarded by the last pivot being nonzero where symbolic. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
-    "text": "PENDING"
+    "fnv1a64": "7bcfdc562170f4b0",
+    "length": 536,
+    "start": "matrix((-3/4,), (49\u00b7\u2148/32 - 149/64,), (-\u2148 + 1/2,), (-39"
    },
    "references": {
     "sympy": {
@@ -359,7 +369,9 @@
    },
    "translation": "D.columnspace() is the list of D's columns at its pivot columns; Cedar's column_space returns the same columns as 6 \u00d7 1 matrices, guarded by the last pivot being nonzero where symbolic. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
-    "text": "PENDING"
+    "fnv1a64": "54df102131d9efb2",
+    "length": 20104,
+    "start": "matrix((-3/4,), (49\u00b7z/32 - 149/64,), (-z + 1/2,), (-39\u00b7y/1"
    },
    "references": {
     "sympy": {
@@ -390,7 +402,7 @@
    },
    "translation": "A.cofactor(0, 0) is the determinant of A without its first row and column; Cedar's cofactor(matrix, 0, 0) counts from 0 too, and returns it expanded. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
-    "text": "PENDING"
+    "text": "0"
    },
    "references": {
     "sympy": {
@@ -421,7 +433,7 @@
    },
    "translation": "B.cofactor(0, 0) is the determinant of B without its first row and column; Cedar's cofactor(matrix, 0, 0) counts from 0 too, and returns it expanded. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
-    "text": "PENDING"
+    "text": "0"
    },
    "references": {
     "sympy": {
@@ -452,7 +464,7 @@
    },
    "translation": "C.cofactor(0, 0) is the determinant of C without its first row and column; Cedar's cofactor(matrix, 0, 0) counts from 0 too, and returns it expanded. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
-    "text": "PENDING"
+    "text": "0"
    },
    "references": {
     "sympy": {
@@ -483,7 +495,9 @@
    },
    "translation": "D.cofactor(0, 0) is the determinant of D without its first row and column; Cedar's cofactor(matrix, 0, 0) counts from 0 too, and returns it expanded. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
-    "text": "PENDING"
+    "fnv1a64": "749e70c2f3e4af26",
+    "length": 2269,
+    "start": "-1038935469\u00b7x\u00b2\u00b7y\u00b3/16777216 - 4227638415\u00b7x\u00b3\u00b7z\u00b2/134217"
    },
    "references": {
     "sympy": {
@@ -514,7 +528,7 @@
    },
    "translation": "A.cofactor_matrix() is the matrix of cofactors; Cedar's cofactor_matrix returns it with expanded entries (the transposed adjugate). The matrix is built in setup, as the original builds it at import time.",
    "expected": {
-    "text": "PENDING"
+    "text": "matrix((0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0))"
    },
    "references": {
     "sympy": {
@@ -545,7 +559,7 @@
    },
    "translation": "B.cofactor_matrix() is the matrix of cofactors; Cedar's cofactor_matrix returns it with expanded entries (the transposed adjugate). The matrix is built in setup, as the original builds it at import time.",
    "expected": {
-    "text": "PENDING"
+    "text": "matrix((0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0))"
    },
    "references": {
     "sympy": {
@@ -576,7 +590,7 @@
    },
    "translation": "C.cofactor_matrix() is the matrix of cofactors; Cedar's cofactor_matrix returns it with expanded entries (the transposed adjugate). The matrix is built in setup, as the original builds it at import time.",
    "expected": {
-    "text": "PENDING"
+    "text": "matrix((0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0))"
    },
    "references": {
     "sympy": {
@@ -607,7 +621,9 @@
    },
    "translation": "D.cofactor_matrix() is the matrix of cofactors; Cedar's cofactor_matrix returns it with expanded entries (the transposed adjugate). The matrix is built in setup, as the original builds it at import time.",
    "expected": {
-    "text": "PENDING"
+    "fnv1a64": "5549f20d8d01181e",
+    "length": 69343,
+    "start": "matrix((-1038935469\u00b7x\u00b2\u00b7y\u00b3/16777216 - 4227638415\u00b7x\u00b3\u00b7z"
    },
    "references": {
     "sympy": {
@@ -638,7 +654,7 @@
    },
    "translation": "A.is_nilpotent() is a bool (SymPy answers False when the characteristic polynomial is not identically x**6); Cedar's is_nilpotent returns the condition, true or false for numbers and otherwise the vanishing of the characteristic coefficients. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
-    "text": "PENDING"
+    "text": "false"
    },
    "references": {
     "sympy": {
@@ -669,7 +685,7 @@
    },
    "translation": "B.is_nilpotent() is a bool (SymPy answers False when the characteristic polynomial is not identically x**6); Cedar's is_nilpotent returns the condition, true or false for numbers and otherwise the vanishing of the characteristic coefficients. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
-    "text": "PENDING"
+    "text": "false"
    },
    "references": {
     "sympy": {
@@ -700,7 +716,7 @@
    },
    "translation": "C.is_nilpotent() is a bool (SymPy answers False when the characteristic polynomial is not identically x**6); Cedar's is_nilpotent returns the condition, true or false for numbers and otherwise the vanishing of the characteristic coefficients. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
-    "text": "PENDING"
+    "text": "false"
    },
    "references": {
     "sympy": {
@@ -731,7 +747,9 @@
    },
    "translation": "D.is_nilpotent() is a bool (SymPy answers False when the characteristic polynomial is not identically x**6); Cedar's is_nilpotent returns the condition, true or false for numbers and otherwise the vanishing of the characteristic coefficients. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
-    "text": "PENDING"
+    "fnv1a64": "2d3a77e556fbaf34",
+    "length": 6926,
+    "start": "1369\u00b7x + 1369\u00b7y + 1369\u00b7\u2148 + 819 = 0 \u2227 -286228\u00b7y\u00b7z - "
    },
    "references": {
     "sympy": {

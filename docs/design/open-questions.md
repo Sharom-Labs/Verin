@@ -237,3 +237,20 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   `radicalUnique`. Confirm the convention. Canonical only up to a factoring budget for numbers
   above 64 bits (trial division below 2^12). With symbolic exponents equal values can still
   differ (`2^x·√6` vs `2^(x+1/2)·√3`).
+- **Linear algebra, second batch (2026-12-17):** names to approve — `matrix_power(matrix,
+  exponent)` (integer exponent; negative inverts, guarded by `determinant ≠ 0`), `echelon_form`
+  (fraction-free: Bareiss below the pivots, guarded by each pivot ≠ 0; not unique, so it differs
+  from SymPy's rows by nonzero factors), `row_space` / `column_space` (lists of `1 × n` / `m × 1`
+  matrices), `cofactor(matrix, row, column)` (0-based), `cofactor_matrix`, `adjugate`,
+  `is_nilpotent` (returns a condition: `true`/`false` for numbers, otherwise the vanishing
+  characteristic coefficients, one equation per distinct base; over `ℚ[x]` the gcd decides);
+  certificate kinds of the same names; LaTeX matrices print as `\begin{pmatrix} a & b \\ c & d
+  \end{pmatrix}` (SymPy: `\left[\begin{matrix} … \end{matrix}\right]`). Questions: one-line
+  form stays `matrix((a, b), (c, d))` — or `[[a, b], [c, d]]` (the parser would then need to
+  read it)? Is `matrix_power` the name, or should `**` on matrices reach it through `Power`
+  construction (as for `matrix_multiply`)? Positive definiteness is not built: symbols default
+  to `Complexes` and Cedar has no `conjugate`/`real_part`, so the Hermitian part SymPy tests,
+  `(M + Mᴴ)/2`, can't be written for symbolic entries — needs `conjugate` first, or a decision
+  to define it only for Hermitian (or real-domain) matrices. Large-coefficient powers run
+  modulo primes `p ≡ 3 (mod 4)` below `2^31` with Garner recombination, from a 1-norm bound
+  (`n^(k−1)·s^k`) — candidate for a Lean statement.
