@@ -834,7 +834,7 @@ def enclosure.limbs.Magnitude.of
     ok (core.result.Result.Ok { limbs := limbs1 })
 
 /-- [cedar_elementary_functions::enclosure::fixed::taylor_length]: loop body 0:
-    Source: 'crates/elementary-functions/src/enclosure/fixed.rs', lines 92:4-99:5 -/
+    Source: 'crates/elementary-functions/src/enclosure/fixed.rs', lines 73:4-80:5 -/
 @[rust_loop_body]
 def enclosure.fixed.taylor_length_loop.body
   (size : Std.U64) (target : Std.U64) (length : Std.U64) (factorial : Std.U64)
@@ -859,7 +859,7 @@ def enclosure.fixed.taylor_length_loop.body
   else ok (done length)
 
 /-- [cedar_elementary_functions::enclosure::fixed::taylor_length]: loop 0:
-    Source: 'crates/elementary-functions/src/enclosure/fixed.rs', lines 92:4-99:5 -/
+    Source: 'crates/elementary-functions/src/enclosure/fixed.rs', lines 73:4-80:5 -/
 @[rust_loop]
 def enclosure.fixed.taylor_length_loop
   (size : Std.U64) (target : Std.U64) (length : Std.U64) (factorial : Std.U64)
@@ -873,7 +873,7 @@ def enclosure.fixed.taylor_length_loop
     (length, factorial, log, next)
 
 /-- [cedar_elementary_functions::enclosure::fixed::taylor_length]:
-    Source: 'crates/elementary-functions/src/enclosure/fixed.rs', lines 87:0-101:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/fixed.rs', lines 68:0-82:1 -/
 @[reducible]
 def enclosure.fixed.taylor_length
   (size : Std.U64) (target : Std.U64) : Result Std.U64 := do
@@ -2277,7 +2277,7 @@ def enclosure.limbs.Magnitude.divide_from
   enclosure.limbs.Magnitude.divide self1 divisor
 
 /-- [cedar_elementary_functions::enclosure::constants::log_term]:
-    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 221:0-231:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 211:0-221:1 -/
 def enclosure.constants.log_term
   (sum : enclosure.limbs.Magnitude) (term : enclosure.limbs.Magnitude)
   (power : enclosure.limbs.Magnitude) (j : Std.U64)
@@ -2600,11 +2600,418 @@ def enclosure.constants.pi_ball
       cedar_arithmetic.ball.Ball (core.convert.FromSame
       cedar_arithmetic.error.ArithmeticError) residual
 
-/-- [cedar_elementary_functions::enclosure::inverse_tangent::inverse_tangent]:
-    Source: 'crates/elementary-functions/src/enclosure/inverse_tangent.rs', lines 22:0-31:1 -/
-abbrev enclosure.atanType := cedar_arithmetic.ball.Ball → Std.U64 → cedar_arithmetic.cedar_execution.run.Run → Result
-    (core.result.Result cedar_arithmetic.ball.Ball
+/-- [cedar_elementary_functions::enclosure::inverse_tangent::alternating_sum]: loop body 0:
+    Source: 'crates/elementary-functions/src/enclosure/inverse_tangent.rs', lines 140:4-149:1 -/
+@[rust_loop_body]
+def enclosure.inverse_tangent.alternating_sum_loop.body
+  (square : enclosure.limbs.Magnitude) (scale : Std.U64) (terms : Std.U64)
+  (negative : Bool) (run : cedar_arithmetic.cedar_execution.run.Run)
+  (power : enclosure.limbs.Magnitude) (product : alloc.vec.Vec Std.U64)
+  (term : enclosure.limbs.Magnitude) (sum : enclosure.limbs.SignedSum)
+  (i : Std.U64) :
+  Result (ControlFlow (enclosure.limbs.Magnitude × (alloc.vec.Vec Std.U64) ×
+    enclosure.limbs.Magnitude × enclosure.limbs.SignedSum × Std.U64)
+    (core.result.Result (cedar_arithmetic.integer.Integer × Std.U64)
+    cedar_arithmetic.error.ArithmeticError))
+  := do
+  if i < terms
+  then
+    let r ← enclosure.exponential.check run
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue _ =>
+      let i1 ← 2#u64 * i
+      let i2 ← i1 + 1#u64
+      let term1 ← enclosure.limbs.Magnitude.divide_from term power i2
+      let i3 ← i % 2#u64
+      let (r1, sum1) ←
+        enclosure.limbs.SignedSum.add sum term1 ((i3 = 1#u64) != negative)
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue _ =>
+        let (r2, power1, product1) ←
+          enclosure.limbs.Magnitude.multiply_shift power square scale product
+        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue _ =>
+          let i4 ← i + 1#u64
+          ok (cont (power1, product1, term1, sum1, i4))
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          let r3 ←
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              (cedar_arithmetic.integer.Integer × Std.U64)
+              (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+              residual
+          ok (done r3)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r2 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            (cedar_arithmetic.integer.Integer × Std.U64)
+            (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+            residual
+        ok (done r2)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r1 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          (cedar_arithmetic.integer.Integer × Std.U64) (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+      ok (done r1)
+  else
+    let sum1 ← enclosure.limbs.SignedSum.to_integer sum
+    let i1 ← 4#u64 * terms
+    let i2 ← i1 + 1#u64
+    ok (done (core.result.Result.Ok (sum1, i2)))
+
+/-- [cedar_elementary_functions::enclosure::inverse_tangent::alternating_sum]: loop 0:
+    Source: 'crates/elementary-functions/src/enclosure/inverse_tangent.rs', lines 140:4-149:1 -/
+@[rust_loop]
+def enclosure.inverse_tangent.alternating_sum_loop
+  (power : enclosure.limbs.Magnitude) (square : enclosure.limbs.Magnitude)
+  (product : alloc.vec.Vec Std.U64) (scale : Std.U64) (terms : Std.U64)
+  (negative : Bool) (run : cedar_arithmetic.cedar_execution.run.Run)
+  (term : enclosure.limbs.Magnitude) (sum : enclosure.limbs.SignedSum)
+  (i : Std.U64) :
+  Result (core.result.Result (cedar_arithmetic.integer.Integer × Std.U64)
     cedar_arithmetic.error.ArithmeticError)
+  := do
+  loop
+    (fun (power1, product1, term1, sum1, i1) =>
+      enclosure.inverse_tangent.alternating_sum_loop.body square scale terms
+      negative run power1 product1 term1 sum1 i1)
+    (power, product, term, sum, i)
+
+/-- [cedar_elementary_functions::enclosure::inverse_tangent::alternating_sum]:
+    Source: 'crates/elementary-functions/src/enclosure/inverse_tangent.rs', lines 127:0-149:1 -/
+def enclosure.inverse_tangent.alternating_sum
+  (power : enclosure.limbs.Magnitude) (square : enclosure.limbs.Magnitude)
+  (product : alloc.vec.Vec Std.U64) (scale : Std.U64) (terms : Std.U64)
+  (negative : Bool) (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result (cedar_arithmetic.integer.Integer × Std.U64)
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let limbs ← enclosure.limbs.length_for scale
+  let term ← enclosure.limbs.Magnitude.zero limbs
+  let sum ← enclosure.limbs.SignedSum.new limbs
+  enclosure.inverse_tangent.alternating_sum_loop power square product scale
+    terms negative run term sum 0#u64
+
+/-- [cedar_elementary_functions::enclosure::inverse_tangent::alternating]:
+    Source: 'crates/elementary-functions/src/enclosure/inverse_tangent.rs', lines 112:0-125:1 -/
+def enclosure.inverse_tangent.alternating
+  (v : cedar_arithmetic.integer.Integer) (scale : Std.U64)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result (cedar_arithmetic.integer.Integer × Std.U64)
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let b ← cedar_arithmetic.integer.Integer.is_zero v
+  if b
+  then
+    let i ← cedar_arithmetic.integer.Integer.ZERO
+    ok (core.result.Result.Ok (i, 0#u64))
+  else
+    let i ← enclosure.fixed.bits v
+    let size ← scale - i
+    let i1 ← scale + size
+    let i2 ← i1 / size
+    let terms ← i2 / 2#u64
+    let limbs ← enclosure.limbs.length_for scale
+    let r ← enclosure.limbs.Magnitude.of v limbs
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let square ← enclosure.limbs.Magnitude.Insts.CoreCloneClone.clone val
+      let (r1, square1, product) ←
+        enclosure.limbs.Magnitude.multiply_shift square val scale
+          (alloc.vec.Vec.new Std.U64)
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue _ =>
+        let b1 ← cedar_arithmetic.integer.Integer.is_negative v
+        enclosure.inverse_tangent.alternating_sum val square1 product scale
+          terms b1 run
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          (cedar_arithmetic.integer.Integer × Std.U64) (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (cedar_arithmetic.integer.Integer × Std.U64) (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::constants::inverse_tangent_of_eighth]:
+    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 106:0-110:1 -/
+abbrev enclosure.eighthType := Std.U64 → Std.U64 → cedar_arithmetic.cedar_execution.run.Run → Result
+    (core.result.Result cedar_arithmetic.integer.Integer
+    cedar_arithmetic.error.ArithmeticError)
+
+/-- [cedar_elementary_functions::enclosure::inverse_tangent::reduced]:
+    Source: 'crates/elementary-functions/src/enclosure/inverse_tangent.rs', lines 85:0-108:1 -/
+def enclosure.inverse_tangent.reduced
+  (cachedPi : enclosure.cachedPiType) (eighth : enclosure.eighthType)
+  (x : cedar_arithmetic.integer.Integer) (scale : Std.U64)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result (cedar_arithmetic.integer.Integer × Std.U64)
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let i ← scale - 1#u64
+  let half ← enclosure.fixed.power_of_two i
+  let i1 ← enclosure.fixed.shift_left x 3#u64
+  let i2 ← cedar_arithmetic.integer.arithmetic.Integer.add i1 half
+  let i3 ← enclosure.fixed.shift_right i2 scale
+  let o ← cedar_arithmetic.integer.Integer.to_i64 i3
+  let r ←
+    core.option.Option.ok_or o
+      cedar_arithmetic.error.ArithmeticError.NotDetermined
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    if val < 0#i64
+    then
+      ok (core.result.Result.Err
+        cedar_arithmetic.error.ArithmeticError.NotDetermined)
+    else
+      if val > 8#i64
+      then
+        ok (core.result.Result.Err
+          cedar_arithmetic.error.ArithmeticError.NotDetermined)
+      else
+        let j ← lift (IScalar.hcast .U64 val)
+        let unit ← enclosure.fixed.power_of_two scale
+        let small ← cedar_arithmetic.integer.Integer.from_u64 j
+        let r1 ←
+          cedar_arithmetic.integer.arithmetic.Integer.multiply unit small run
+        let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+        match cf1 with
+        | core.ops.control_flow.ControlFlow.Continue val1 =>
+          let numerator ←
+            cedar_arithmetic.integer.arithmetic.Integer.subtract i1 val1
+          let i4 ← enclosure.fixed.shift_left unit 3#u64
+          let r2 ←
+            cedar_arithmetic.integer.arithmetic.Integer.multiply x small run
+          let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+          match cf2 with
+          | core.ops.control_flow.ControlFlow.Continue val2 =>
+            let denominator ←
+              cedar_arithmetic.integer.arithmetic.Integer.add i4 val2
+            let r3 ← enclosure.fixed.quotient numerator denominator scale run
+            let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val3 =>
+              let r4 ← enclosure.inverse_tangent.alternating val3 scale run
+              let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r4
+              match cf4 with
+              | core.ops.control_flow.ControlFlow.Continue val4 =>
+                let (series, series_error) := val4
+                match j with
+                | 0#uscalar =>
+                  let base ← cedar_arithmetic.integer.Integer.ZERO
+                  let i5 ←
+                    cedar_arithmetic.integer.arithmetic.Integer.add base series
+                  let i6 ← series_error + 1#u64
+                  let i7 ← i6 + 0#u64
+                  ok (core.result.Result.Ok (i5, i7))
+                | 8#uscalar =>
+                  let i5 ← scale - 2#u64
+                  let r5 ← cachedPi i5 run
+                  let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r5
+                  match cf5 with
+                  | core.ops.control_flow.ControlFlow.Continue val5 =>
+                    let i6 ←
+                      cedar_arithmetic.integer.arithmetic.Integer.add val5
+                        series
+                    let i7 ← series_error + 1#u64
+                    let i8 ← i7 + enclosure.constants.CONSTANT_ERROR
+                    ok (core.result.Result.Ok (i6, i8))
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                      (cedar_arithmetic.integer.Integer × Std.U64)
+                      (core.convert.FromSame
+                      cedar_arithmetic.error.ArithmeticError) residual
+                | _ =>
+                  let r5 ←
+                    eighth j scale run
+                  let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r5
+                  match cf5 with
+                  | core.ops.control_flow.ControlFlow.Continue val5 =>
+                    let i5 ←
+                      cedar_arithmetic.integer.arithmetic.Integer.add val5
+                        series
+                    let i6 ← series_error + 1#u64
+                    let i7 ← i6 + enclosure.constants.CONSTANT_ERROR
+                    ok (core.result.Result.Ok (i5, i7))
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                      (cedar_arithmetic.integer.Integer × Std.U64)
+                      (core.convert.FromSame
+                      cedar_arithmetic.error.ArithmeticError) residual
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  (cedar_arithmetic.integer.Integer × Std.U64)
+                  (core.convert.FromSame
+                  cedar_arithmetic.error.ArithmeticError) residual
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                (cedar_arithmetic.integer.Integer × Std.U64)
+                (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+                residual
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              (cedar_arithmetic.integer.Integer × Std.U64)
+              cedar_arithmetic.error.ArithmeticError.Insts.CoreConvertFromInterrupt
+              residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            (cedar_arithmetic.integer.Integer × Std.U64)
+            cedar_arithmetic.error.ArithmeticError.Insts.CoreConvertFromInterrupt
+            residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      (cedar_arithmetic.integer.Integer × Std.U64) (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::inverse_tangent::point]:
+    Source: 'crates/elementary-functions/src/enclosure/inverse_tangent.rs', lines 54:0-71:1 -/
+def enclosure.inverse_tangent.point
+  (cachedPi : enclosure.cachedPiType) (eighth : enclosure.eighthType)
+  (m : cedar_arithmetic.dyadic.Dyadic) (scale : Std.U64)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result (cedar_arithmetic.integer.Integer × Std.U64)
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let unit ← enclosure.fixed.power_of_two scale
+  let d ← cedar_arithmetic.dyadic.Dyadic.abs m
+  let magnitude ← enclosure.fixed.from_dyadic d scale
+  let b ←
+    core.cmp.PartialOrd.gt.trait_default
+      cedar_arithmetic.integer.Integer.Insts.CoreCmpPartialOrdInteger magnitude
+      unit
+  if b
+  then
+    let r ← enclosure.fixed.quotient unit magnitude scale run
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let r1 ← enclosure.inverse_tangent.reduced cachedPi eighth val scale run
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let (angle, error) := val1
+        let i ← scale - 1#u64
+        let r2 ← cachedPi i run
+        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val2 =>
+          let value ←
+            cedar_arithmetic.integer.arithmetic.Integer.subtract val2 angle
+          let i1 ← error + 2#u64
+          let error1 ← i1 + enclosure.constants.CONSTANT_ERROR
+          let b1 ← cedar_arithmetic.dyadic.Dyadic.is_negative m
+          if b1
+          then
+            let i2 ← cedar_arithmetic.integer.Integer.negate value
+            ok (core.result.Result.Ok (i2, error1))
+          else ok (core.result.Result.Ok (value, error1))
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            (cedar_arithmetic.integer.Integer × Std.U64)
+            (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+            residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          (cedar_arithmetic.integer.Integer × Std.U64) (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (cedar_arithmetic.integer.Integer × Std.U64) (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+  else
+    let r ← enclosure.inverse_tangent.reduced cachedPi eighth magnitude scale run
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let (angle, error) := val
+      let error1 ← error + 1#u64
+      let b1 ← cedar_arithmetic.dyadic.Dyadic.is_negative m
+      if b1
+      then
+        let i ← cedar_arithmetic.integer.Integer.negate angle
+        ok (core.result.Result.Ok (i, error1))
+      else ok (core.result.Result.Ok (angle, error1))
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (cedar_arithmetic.integer.Integer × Std.U64) (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::inverse_tangent::working_scale]:
+    Source: 'crates/elementary-functions/src/enclosure/inverse_tangent.rs', lines 42:0-46:1 -/
+abbrev enclosure.atanScaleType := cedar_arithmetic.dyadic.Dyadic → Std.U64 → Result Std.U64
+
+/-- [cedar_elementary_functions::enclosure::inverse_tangent::inverse_tangent]:
+    Source: 'crates/elementary-functions/src/enclosure/inverse_tangent.rs', lines 21:0-40:1 -/
+def enclosure.inverse_tangent.inverse_tangent
+  (cachedPi : enclosure.cachedPiType) (eighth : enclosure.eighthType) (atanScale : enclosure.atanScaleType)
+  (t : cedar_arithmetic.ball.Ball) (precision : Std.U64)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result cedar_arithmetic.ball.Ball
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let m ← cedar_arithmetic.ball.Ball.impl.midpoint t
+  let b ← cedar_arithmetic.dyadic.Dyadic.is_zero m
+  if b
+  then
+    let d ← cedar_arithmetic.dyadic.Dyadic.ZERO
+    let d1 ← cedar_arithmetic.ball.Ball.impl.radius t
+    cedar_arithmetic.ball.Ball.new d d1
+  else
+    let d ← cedar_arithmetic.ball.Ball.impl.radius t
+    let exponent ← cedar_arithmetic.dyadic.Dyadic.impl.exponent d
+    let i ← cedar_arithmetic.dyadic.Dyadic.impl.exponent m
+    if i > 1048576#i64
+    then
+      ok (core.result.Result.Err
+        cedar_arithmetic.error.ArithmeticError.NotDetermined)
+    else
+      if exponent < (-4194304)#i64
+      then
+        ok (core.result.Result.Err
+          cedar_arithmetic.error.ArithmeticError.NotDetermined)
+      else
+        if exponent > 4194304#i64
+        then
+          ok (core.result.Result.Err
+            cedar_arithmetic.error.ArithmeticError.NotDetermined)
+        else
+          let scale ← atanScale m precision
+          if scale < 8#u64
+          then
+            ok (core.result.Result.Err
+              cedar_arithmetic.error.ArithmeticError.NotDetermined)
+          else
+            if scale > 1048576#u64
+            then
+              ok (core.result.Result.Err
+                cedar_arithmetic.error.ArithmeticError.NotDetermined)
+            else
+              let r ← enclosure.inverse_tangent.point cachedPi eighth m scale run
+              let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+              match cf with
+              | core.ops.control_flow.ControlFlow.Continue val =>
+                let (value, error) := val
+                let i1 ← lift (UScalar.hcast .I64 scale)
+                let i2 ← -. i1
+                let r1 ← enclosure.fixed.to_ball value error i2
+                let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+                match cf1 with
+                | core.ops.control_flow.ControlFlow.Continue val1 =>
+                  enclosure.balls.widen val1 d
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                    cedar_arithmetic.ball.Ball (core.convert.FromSame
+                    cedar_arithmetic.error.ArithmeticError) residual
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  cedar_arithmetic.ball.Ball (core.convert.FromSame
+                  cedar_arithmetic.error.ArithmeticError) residual
 
 /-- [cedar_elementary_functions::enclosure::complex::half_pi]:
     Source: 'crates/elementary-functions/src/enclosure/complex.rs', lines 201:0-203:1 -/
@@ -2627,7 +3034,7 @@ def enclosure.complex.half_pi
 /-- [cedar_elementary_functions::enclosure::complex::argument]:
     Source: 'crates/elementary-functions/src/enclosure/complex.rs', lines 207:0-232:1 -/
 def enclosure.complex.argument
-  (cachedPi : enclosure.cachedPiType) (atan : enclosure.atanType)
+  (cachedPi : enclosure.cachedPiType) (eighth : enclosure.eighthType) (atanScale : enclosure.atanScaleType)
   (a : cedar_arithmetic.ball.Ball) (b : cedar_arithmetic.ball.Ball)
   (precision : Std.U64) (run : cedar_arithmetic.cedar_execution.run.Run) :
   Result (core.result.Result cedar_arithmetic.ball.Ball
@@ -2652,7 +3059,7 @@ def enclosure.complex.argument
     let cf ← core.result.Result.Insts.CoreOpsTry.branch r
     match cf with
     | core.ops.control_flow.ControlFlow.Continue val =>
-      atan val precision run
+      enclosure.inverse_tangent.inverse_tangent cachedPi eighth atanScale val precision run
     | core.ops.control_flow.ControlFlow.Break residual =>
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
         cedar_arithmetic.ball.Ball (core.convert.FromSame
@@ -2681,7 +3088,7 @@ def enclosure.complex.argument
           match cf with
           | core.ops.control_flow.ControlFlow.Continue val =>
             let r2 ←
-              atan val precision run
+              enclosure.inverse_tangent.inverse_tangent cachedPi eighth atanScale val precision run
             let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r2
             match cf1 with
             | core.ops.control_flow.ControlFlow.Continue val1 =>
@@ -2717,7 +3124,7 @@ def enclosure.complex.argument
         match cf with
         | core.ops.control_flow.ControlFlow.Continue val =>
           let r1 ←
-            atan val precision run
+            enclosure.inverse_tangent.inverse_tangent cachedPi eighth atanScale val precision run
           let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
           match cf1 with
           | core.ops.control_flow.ControlFlow.Continue val1 =>
@@ -2760,7 +3167,7 @@ def enclosure.complex.argument
             match cf with
             | core.ops.control_flow.ControlFlow.Continue val =>
               let r2 ←
-                atan val precision run
+                enclosure.inverse_tangent.inverse_tangent cachedPi eighth atanScale val precision run
               let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r2
               match cf1 with
               | core.ops.control_flow.ControlFlow.Continue val1 =>
@@ -2794,7 +3201,7 @@ def enclosure.complex.argument
         match cf with
         | core.ops.control_flow.ControlFlow.Continue val =>
           let r1 ←
-            atan val precision run
+            enclosure.inverse_tangent.inverse_tangent cachedPi eighth atanScale val precision run
           let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
           match cf1 with
           | core.ops.control_flow.ControlFlow.Continue val1 =>
@@ -2820,7 +3227,7 @@ def enclosure.complex.argument
 /-- [cedar_elementary_functions::enclosure::complex::log_box]:
     Source: 'crates/elementary-functions/src/enclosure/complex.rs', lines 182:0-199:1 -/
 def enclosure.complex.log_box
-  (cached : enclosure.cachedType) (logScale : enclosure.logScaleType) (cachedPi : enclosure.cachedPiType) (atan : enclosure.atanType)
+  (cached : enclosure.cachedType) (logScale : enclosure.logScaleType) (cachedPi : enclosure.cachedPiType) (eighth : enclosure.eighthType) (atanScale : enclosure.atanScaleType)
   (z : enclosure.complex.Complex) (precision : Std.U64)
   (run : cedar_arithmetic.cedar_execution.run.Run) :
   Result (core.result.Result enclosure.complex.Complex
@@ -2884,7 +3291,7 @@ def enclosure.complex.log_box
         match cf2 with
         | core.ops.control_flow.ControlFlow.Continue val2 =>
           let r3 ←
-            enclosure.complex.argument cachedPi atan z.real z.imaginary precision run
+            enclosure.complex.argument cachedPi eighth atanScale z.real z.imaginary precision run
           let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
           match cf3 with
           | core.ops.control_flow.ControlFlow.Continue val3 =>
@@ -2918,7 +3325,7 @@ def enclosure.complex.constant_imaginary_unit
   ok (core.result.Result.Ok { real := b, imaginary := b1 })
 
 /-- [cedar_elementary_functions::enclosure::constants::truncate]:
-    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 125:0-130:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 115:0-120:1 -/
 def enclosure.constants.truncate
   (value : cedar_arithmetic.integer.Integer) (error : Std.U64)
   (extra : Std.U64) :
@@ -2935,7 +3342,7 @@ def enclosure.constants.truncate
     ok (core.result.Result.Ok i1)
 
 /-- [cedar_elementary_functions::enclosure::constants::atan_sum]: loop body 0:
-    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 172:4-180:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 162:4-170:1 -/
 @[rust_loop_body]
 def enclosure.constants.atan_sum_loop.body
   (k : Std.U64) (terms : Std.U64) (run : cedar_arithmetic.cedar_execution.run.Run)
@@ -2984,7 +3391,7 @@ def enclosure.constants.atan_sum_loop.body
     ok (done (core.result.Result.Ok (i, i2)))
 
 /-- [cedar_elementary_functions::enclosure::constants::atan_sum]: loop 0:
-    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 172:4-180:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 162:4-170:1 -/
 @[rust_loop]
 def enclosure.constants.atan_sum_loop
   (k : Std.U64) (terms : Std.U64) (power : enclosure.limbs.Magnitude)
@@ -2999,7 +3406,7 @@ def enclosure.constants.atan_sum_loop
     (power, term, sum, j)
 
 /-- [cedar_elementary_functions::enclosure::constants::atan_sum]:
-    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 163:0-180:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 153:0-170:1 -/
 @[reducible]
 def enclosure.constants.atan_sum
   (k : Std.U64) (terms : Std.U64) (power : enclosure.limbs.Magnitude)
@@ -3011,7 +3418,7 @@ def enclosure.constants.atan_sum
   enclosure.constants.atan_sum_loop k terms power term sum run 0#u64
 
 /-- [cedar_elementary_functions::enclosure::constants::inverse_tangent_of_reciprocal]:
-    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 141:0-161:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 131:0-151:1 -/
 def enclosure.constants.inverse_tangent_of_reciprocal
   (k : Std.U64) (quarter_bits : Std.U64) (scale : Std.U64)
   (run : cedar_arithmetic.cedar_execution.run.Run) :
@@ -3039,7 +3446,7 @@ def enclosure.constants.inverse_tangent_of_reciprocal
       cedar_arithmetic.error.ArithmeticError) residual
 
 /-- [cedar_elementary_functions::enclosure::constants::compute_pi]:
-    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 183:0-192:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 173:0-182:1 -/
 def enclosure.constants.compute_pi
   (scale : Std.U64) (run : cedar_arithmetic.cedar_execution.run.Run) :
   Result (core.result.Result cedar_arithmetic.integer.Integer
@@ -3079,7 +3486,7 @@ def enclosure.constants.compute_pi
       cedar_arithmetic.error.ArithmeticError) residual
 
 /-- [cedar_elementary_functions::enclosure::constants::compute_logarithm_of_two]: loop body 0:
-    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 213:4-219:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 203:4-209:1 -/
 @[rust_loop_body]
 def enclosure.constants.compute_logarithm_of_two_loop.body
   (run : cedar_arithmetic.cedar_execution.run.Run) (terms : Std.U64)
@@ -3112,7 +3519,7 @@ def enclosure.constants.compute_logarithm_of_two_loop.body
     ok (done r)
 
 /-- [cedar_elementary_functions::enclosure::constants::compute_logarithm_of_two]: loop 0:
-    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 213:4-219:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 203:4-209:1 -/
 @[rust_loop]
 def enclosure.constants.compute_logarithm_of_two_loop
   (run : cedar_arithmetic.cedar_execution.run.Run) (terms : Std.U64)
@@ -3128,7 +3535,7 @@ def enclosure.constants.compute_logarithm_of_two_loop
     (power, term, sum, j)
 
 /-- [cedar_elementary_functions::enclosure::constants::compute_logarithm_of_two]:
-    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 202:0-219:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 192:0-209:1 -/
 def enclosure.constants.compute_logarithm_of_two
   (scale : Std.U64) (run : cedar_arithmetic.cedar_execution.run.Run) :
   Result (core.result.Result cedar_arithmetic.integer.Integer
@@ -3152,5 +3559,246 @@ def enclosure.constants.compute_logarithm_of_two
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
       cedar_arithmetic.integer.Integer (core.convert.FromSame
       cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::limbs::{cedar_elementary_functions::enclosure::limbs::Magnitude}::multiply_small]: loop body 0:
+    Source: 'crates/elementary-functions/src/enclosure/limbs.rs', lines 173:8-178:9 -/
+@[rust_loop_body]
+def enclosure.limbs.Magnitude.multiply_small_loop.body
+  (factor : Std.U128) (self : enclosure.limbs.Magnitude) (carry : Std.U128)
+  (index : Std.Usize) :
+  Result (ControlFlow (enclosure.limbs.Magnitude × Std.U128 × Std.Usize)
+    ((alloc.vec.Vec Std.U64) × Std.U128))
+  := do
+  let i := alloc.vec.Vec.len self.limbs
+  if index < i
+  then
+    let i1 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U64)
+        self.limbs index
+    let i2 ← lift (UScalar.cast .U128 i1)
+    let i3 ← i2 * factor
+    let current ← i3 + carry
+    let (_, index_mut_back) ←
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice Std.U64)
+        self.limbs index
+    let i4 ← lift (UScalar.cast .U64 current)
+    let carry1 ← current >>> 64#i32
+    let index1 ← index + 1#usize
+    let v := index_mut_back i4
+    ok (cont ({ limbs := v }, carry1, index1))
+  else ok (done (self.limbs, carry))
+
+/-- [cedar_elementary_functions::enclosure::limbs::{cedar_elementary_functions::enclosure::limbs::Magnitude}::multiply_small]: loop 0:
+    Source: 'crates/elementary-functions/src/enclosure/limbs.rs', lines 173:8-178:9 -/
+@[rust_loop]
+def enclosure.limbs.Magnitude.multiply_small_loop
+  (self : enclosure.limbs.Magnitude) (factor : Std.U128) (carry : Std.U128)
+  (index : Std.Usize) :
+  Result ((alloc.vec.Vec Std.U64) × Std.U128)
+  := do
+  loop
+    (fun (self1, carry1, index1) =>
+      enclosure.limbs.Magnitude.multiply_small_loop.body factor self1 carry1
+      index1)
+    (self, carry, index)
+
+/-- [cedar_elementary_functions::enclosure::limbs::{cedar_elementary_functions::enclosure::limbs::Magnitude}::multiply_small]:
+    Source: 'crates/elementary-functions/src/enclosure/limbs.rs', lines 169:4-183:5 -/
+def enclosure.limbs.Magnitude.multiply_small
+  (self : enclosure.limbs.Magnitude) (factor : Std.U64) :
+  Result ((core.result.Result Unit cedar_arithmetic.error.ArithmeticError) ×
+    enclosure.limbs.Magnitude)
+  := do
+  let factor1 ← lift (core.convert.num.FromU128U64.from factor)
+  let (v, carry) ←
+    enclosure.limbs.Magnitude.multiply_small_loop self factor1 0#u128 0#usize
+  if carry != 0#u128
+  then
+    let ae ← enclosure.limbs.overflow
+    ok (core.result.Result.Err ae, { limbs := v })
+  else ok (core.result.Result.Ok (), { limbs := v })
+
+/-- [cedar_elementary_functions::enclosure::constants::euler_sum]: loop body 0:
+    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 286:4-294:1 -/
+@[rust_loop_body]
+def enclosure.constants.euler_sum_loop.body
+  (p : Std.U64) (denominator : Std.U64) (terms : Std.U64)
+  (run : cedar_arithmetic.cedar_execution.run.Run) (term : enclosure.limbs.Magnitude)
+  (sum : enclosure.limbs.Magnitude) (n : Std.U64) :
+  Result (ControlFlow (enclosure.limbs.Magnitude × enclosure.limbs.Magnitude
+    × Std.U64) (core.result.Result (cedar_arithmetic.integer.Integer ×
+    Std.U64) cedar_arithmetic.error.ArithmeticError))
+  := do
+  if n <= terms
+  then
+    let r ← enclosure.exponential.check run
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue _ =>
+      let (r1, sum1) ← enclosure.limbs.Magnitude.add sum term
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue _ =>
+        let i ← 2#u64 * n
+        let i1 ← i * p
+        let i2 ← i1 * p
+        let (r2, term1) ← enclosure.limbs.Magnitude.multiply_small term i2
+        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue _ =>
+          let i3 ← i + 1#u64
+          let i4 ← i3 * denominator
+          let term2 ← enclosure.limbs.Magnitude.divide term1 i4
+          let n1 ← n + 1#u64
+          ok (cont (term2, sum1, n1))
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          let r3 ←
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              (cedar_arithmetic.integer.Integer × Std.U64)
+              (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+              residual
+          ok (done r3)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r2 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            (cedar_arithmetic.integer.Integer × Std.U64)
+            (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+            residual
+        ok (done r2)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r1 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          (cedar_arithmetic.integer.Integer × Std.U64) (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+      ok (done r1)
+  else
+    let i ← enclosure.limbs.Magnitude.to_integer sum false
+    let i1 ← 2#u64 * terms
+    let i2 ← i1 + 1#u64
+    ok (done (core.result.Result.Ok (i, i2)))
+
+/-- [cedar_elementary_functions::enclosure::constants::euler_sum]: loop 0:
+    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 286:4-294:1 -/
+@[rust_loop]
+def enclosure.constants.euler_sum_loop
+  (p : Std.U64) (denominator : Std.U64) (terms : Std.U64)
+  (term : enclosure.limbs.Magnitude) (sum : enclosure.limbs.Magnitude)
+  (run : cedar_arithmetic.cedar_execution.run.Run) (n : Std.U64) :
+  Result (core.result.Result (cedar_arithmetic.integer.Integer × Std.U64)
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  loop
+    (fun (term1, sum1, n1) => enclosure.constants.euler_sum_loop.body p
+      denominator terms run term1 sum1 n1)
+    (term, sum, n)
+
+/-- [cedar_elementary_functions::enclosure::constants::euler_sum]:
+    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 277:0-294:1 -/
+@[reducible]
+def enclosure.constants.euler_sum
+  (p : Std.U64) (denominator : Std.U64) (terms : Std.U64)
+  (term : enclosure.limbs.Magnitude) (sum : enclosure.limbs.Magnitude)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result (cedar_arithmetic.integer.Integer × Std.U64)
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  enclosure.constants.euler_sum_loop p denominator terms term sum run 1#u64
+
+/-- [cedar_elementary_functions::enclosure::constants::euler_inverse_tangent]:
+    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 250:0-275:1 -/
+def enclosure.constants.euler_inverse_tangent
+  (p : Std.U64) (q : Std.U64) (scale : Std.U64) (run : cedar_arithmetic.cedar_execution.run.Run)
+  :
+  Result (core.result.Result (cedar_arithmetic.integer.Integer × Std.U64)
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let i ← p * p
+  let i1 ← q * q
+  let denominator ← i + i1
+  let ratio ← denominator / i
+  let per_term ←
+    if ratio >= 128#u64
+    then ok 7#u64
+    else
+      if ratio >= 64#u64
+      then ok 6#u64
+      else
+        if ratio >= 32#u64
+        then ok 5#u64
+        else
+          if ratio >= 16#u64
+          then ok 4#u64
+          else
+            if ratio >= 8#u64
+            then ok 3#u64
+            else if ratio >= 4#u64
+                 then ok 2#u64
+                 else ok 1#u64
+  let i2 ← scale + 1#u64
+  let i3 ← i2 / per_term
+  let terms ← i3 + 1#u64
+  let i4 ← scale + 64#u64
+  let limbs ← enclosure.limbs.length_for i4
+  let i5 ← p * q
+  let i6 ← cedar_arithmetic.integer.Integer.from_u64 i5
+  let i7 ← enclosure.fixed.shift_left i6 scale
+  let r ← enclosure.limbs.Magnitude.of i7 limbs
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let val1 ← enclosure.limbs.Magnitude.divide val denominator
+    let m ← enclosure.limbs.Magnitude.zero limbs
+    enclosure.constants.euler_sum p denominator terms val1 m run
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      (cedar_arithmetic.integer.Integer × Std.U64) (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::constants::compute_inverse_tangent_of_eighth]:
+    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 226:0-237:1 -/
+def enclosure.constants.compute_inverse_tangent_of_eighth
+  (cachedPi : enclosure.cachedPiType)
+  (j : Std.U64) (scale : Std.U64) (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result cedar_arithmetic.integer.Integer
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let working ← scale + 32#u64
+  if j <= 3#u64
+  then
+    let r ← enclosure.constants.euler_inverse_tangent j 8#u64 working run
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let (sum, error) := val
+      enclosure.constants.truncate sum error 32#u64
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        cedar_arithmetic.integer.Integer (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+  else
+    let i ← 8#u64 - j
+    let i1 ← 8#u64 + j
+    let r ← enclosure.constants.euler_inverse_tangent i i1 working run
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let (sum, error) := val
+      let i2 ← working - 2#u64
+      let r1 ← cachedPi i2 run
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let i3 ←
+          cedar_arithmetic.integer.arithmetic.Integer.subtract val1 sum
+        let i4 ← error + enclosure.constants.CONSTANT_ERROR
+        enclosure.constants.truncate i3 i4 32#u64
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          cedar_arithmetic.integer.Integer (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        cedar_arithmetic.integer.Integer (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
 
 end cedar_elementary_functions

@@ -39,7 +39,8 @@ def link(text):
                       ("constants.pi", "cachedPi"),
                       ("trigonometric.parameters", "trigPlan"),
                       ("trigonometric.quadrant_integer", "quadrant"),
-                      ("inverse_tangent.inverse_tangent", "atan")):
+                      ("constants.inverse_tangent_of_eighth", "eighth"),
+                      ("inverse_tangent.working_scale", "atanScale")):
         full = "enclosure." + name
         pattern = rf"axiom {re.escape(full)}\s*:\s*(.*?)\n\n"
         decl = re.search(pattern, local, re.S)
@@ -57,8 +58,12 @@ def link(text):
         "trigonometric.sine_cosine": "cachedPi trigPlan quadrant",
         "constants.pi_ball": "cachedPi",
         "complex.half_pi": "cachedPi",
-        "complex.argument": "cachedPi atan",
-        "complex.log_box": "cached logScale cachedPi atan",
+        "constants.compute_inverse_tangent_of_eighth": "cachedPi",
+        "inverse_tangent.reduced": "cachedPi eighth",
+        "inverse_tangent.point": "cachedPi eighth",
+        "inverse_tangent.inverse_tangent": "cachedPi eighth atanScale",
+        "complex.argument": "cachedPi eighth atanScale",
+        "complex.log_box": "cached logScale cachedPi eighth atanScale",
         "complex.hyperbolic": "cached plan suggest",
         "complex.exp_box": "cached plan suggest cachedPi trigPlan quadrant",
         "complex.compute_sine_and_cosine": "cached plan suggest cachedPi trigPlan quadrant",
@@ -102,7 +107,9 @@ def main():
             "--start-from=crate::enclosure::complex::exp_box",
             "--start-from=crate::enclosure::complex::log_box",
             "--start-from=crate::enclosure::complex::compute_sine_and_cosine",
-            "--opaque=crate::enclosure::inverse_tangent::inverse_tangent",
+            "--start-from=crate::enclosure::constants::compute_inverse_tangent_of_eighth",
+            "--opaque=crate::enclosure::constants::inverse_tangent_of_eighth",
+            "--opaque=crate::enclosure::inverse_tangent::working_scale",
             "--dest-file", llbc,
         ], cwd=ROOT / "crates/elementary-functions", check=True)
         subprocess.run(["aeneas", "-backend", "lean", llbc, "-dest", work], check=True)

@@ -109,16 +109,6 @@ pub(crate) fn inverse_tangent_of_eighth(j: u64, scale: u64, run: &Run) -> Result
     })
 }
 
-/// Guard bits for a constant wanted at `scale`: each series below is
-/// computed at `scale + guard` with an accumulated error of fewer than
-/// `2^guard` units (checked by [`truncate`]), which truncating the guard
-/// away turns into less than one unit, plus less than one for the
-/// truncation itself: within two units. (Every series has at most about
-/// `scale + 64` terms of at most 64 units of error each.)
-fn guard(scale: u64) -> u64 {
-    u64::from(64 - (64 * (scale + 64)).leading_zeros()) + 1
-}
-
 /// `value` with `extra` guard bits dropped, given its error in units at the
 /// finer scale; an error too large for the guard is refused rather than
 /// returned unbounded.
@@ -234,7 +224,7 @@ pub(super) fn log_term(
 /// `j <= 3`, and `π/4 - atan((8 - j)/(8 + j))` above (the addition formula
 /// at `atan 1 = π/4`), where the smaller argument converges faster.
 fn compute_inverse_tangent_of_eighth(j: u64, scale: u64, run: &Run) -> Result<Integer> {
-    let extra = guard(scale);
+    let extra = 32;
     let working = scale + extra;
     if j <= 3 {
         let (sum, error) = euler_inverse_tangent(j, 8, working, run)?;
@@ -260,18 +250,45 @@ fn compute_inverse_tangent_of_eighth(j: u64, scale: u64, run: &Run) -> Result<In
 fn euler_inverse_tangent(p: u64, q: u64, scale: u64, run: &Run) -> Result<(Integer, u64)> {
     let denominator = p * p + q * q;
     // y <= 2^-per_term with per_term = floor(log2((p² + q²) / p²)) >= 1.
-    let per_term = u64::from(63 - (denominator / (p * p)).leading_zeros());
+    let ratio = denominator / (p * p);
+    let per_term = if ratio >= 128 {
+        7
+    } else if ratio >= 64 {
+        6
+    } else if ratio >= 32 {
+        5
+    } else if ratio >= 16 {
+        4
+    } else if ratio >= 8 {
+        3
+    } else if ratio >= 4 {
+        2
+    } else {
+        1
+    };
     let terms = (scale + 1) / per_term + 1;
     // Room for a term times 2n p² before its division.
     let limbs = length_for(scale + 64);
     let mut term = Magnitude::of(&shift_left(&Integer::from_u64(p * q), scale), limbs)?;
     term.divide(denominator);
-    let mut sum = Magnitude::zero(limbs);
-    for n in 1..=terms {
-        run.check()?;
+    euler_sum(p, denominator, terms, term, Magnitude::zero(limbs), run)
+}
+
+fn euler_sum(
+    p: u64,
+    denominator: u64,
+    terms: u64,
+    mut term: Magnitude,
+    mut sum: Magnitude,
+    run: &Run,
+) -> Result<(Integer, u64)> {
+    let mut n = 1;
+    while n <= terms {
+        super::exponential::check(run)?;
         sum.add(&term)?;
         term.multiply_small(2 * n * p * p)?;
         term.divide((2 * n + 1) * denominator);
+        n += 1;
     }
     Ok((sum.to_integer(false), 2 * terms + 1))
 }
