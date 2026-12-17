@@ -42,6 +42,7 @@ dependencies = [
  "cedar-elementary-functions",
  "cedar-execution",
  "cedar-kernel",
+ "cedar-linear-algebra",
  "cedar-number-theory",
  "cedar-parsing",
  "cedar-polynomials",
@@ -105,6 +106,7 @@ dependencies = [
  "cedar-elementary-functions",
  "cedar-execution",
  "cedar-kernel",
+ "cedar-linear-algebra",
  "cedar-rewriting",
  "cedar-sets",
  "cedar-simplification",
@@ -197,8 +199,12 @@ dependencies = [
 name = "cedar-linear-algebra"
 version = "0.0.0"
 dependencies = [
+ "cedar",
+ "cedar-checking",
+ "cedar-execution",
  "cedar-kernel",
- "cedar-polynomials",
+ "cedar-number-theory",
+ "cedar-test-support",
 ]
 
 [[package]]

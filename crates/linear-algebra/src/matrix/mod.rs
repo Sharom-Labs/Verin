@@ -1,0 +1,169 @@
+//! The `matrix` function: an explicit matrix is the call
+//! `matrix(tuple(row 1 entries...), tuple(row 2 entries...), ...)`.
+//!
+//! Why a function call and not a new node kind: the kernel already has
+//! everything a matrix needs. A call keeps its arguments in order (the
+//! function is not commutative), `tuple` holds its arguments as given, and
+//! the kernel's build-time facts have a shape slot (`DomainFact::shape`)
+//! and a `SCALAR` bit that matrices leave off, so `Multiply` never reorders
+//! them. Rows as tuples print and parse as nested lists. The only shape a
+//! row list cannot spell is `0 × n` with `n > 0`; construction refuses it.
+//!
+//! Construction checks the rows (each a tuple, all of one length, entries
+//! scalars). The facts rule gives the shape `[rows, columns]` and the
+//! entries' common standard domain ("entry domains are facts by default").
+
+mod read;
+
+pub(crate) use read::{Dense, read_dense, split_guards, with_guards};
+
+use cedar_kernel::{
+    BuiltinFunction, Construction, Ctx, Decorations, Error, ErrorKind, Expr, FactBits, Facts,
+    FunctionDescriptor, FunctionId, FunctionProperties, Integer, NodeView, RegistrationError,
+    RegistryBuilder, RuleOutcome, Shape, StandardDomain,
+};
+
+/// The function's exact name.
+pub const MATRIX: &str = "matrix";
+
+pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
+    builder.function(FunctionDescriptor {
+        name: MATRIX.into(),
+        decorations: Decorations::default(),
+        arity: None,
+        properties: FunctionProperties::default(),
+        construct: Some(construct),
+        facts: Some(facts),
+    })?;
+    Ok(())
+}
+
+/// The registered `matrix` function.
+pub(crate) fn matrix_function(ctx: &Ctx<'_>) -> Result<FunctionId, Error> {
+    ctx.registry()
+        .function(MATRIX)
+        .ok_or_else(|| Error::new(ErrorKind::Internal, "the matrix function is not registered"))
+}
+
+/// The entries of a row argument, if it is a tuple.
+fn row_entries<'w>(ctx: &Ctx<'w>, row: Expr) -> Result<Option<&'w [Expr]>, Error> {
+    Ok(match ctx.view(row)? {
+        NodeView::Call {
+            function,
+            arguments,
+        } if function == BuiltinFunction::Tuple.id() => Some(arguments),
+        _ => None,
+    })
+}
+
+fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
+    let ctx = construction.ctx();
+    let mut width: Option<usize> = None;
+    for &row in construction.arguments() {
+        let Some(entries) = row_entries(ctx, row)? else {
+            return Err(Error::new(
+                ErrorKind::InvalidArgument {
+                    parameter: "rows".into(),
+                },
+                "each row of a matrix must be a list of entries",
+            ));
+        };
+        if width.is_some_and(|width| width != entries.len()) {
+            return Err(Error::new(
+                ErrorKind::ShapeMismatch,
+                "the rows of a matrix must all have the same length",
+            ));
+        }
+        width = Some(entries.len());
+        for &entry in entries {
+            let entry_facts = ctx.facts(entry)?;
+            if entry_facts.domain.shape.is_some() {
+                return Err(Error::new(
+                    ErrorKind::InvalidArgument {
+                        parameter: "rows".into(),
+                    },
+                    "matrix entries must be scalars; block matrices are not supported yet",
+                ));
+            }
+        }
+    }
+    Ok(RuleOutcome::Keep)
+}
+
+/// Shape `[rows, columns]`; entries' common standard domain; never scalar.
+fn facts(ctx: &Ctx<'_>, _: FunctionId, rows: &[Expr]) -> Facts {
+    infer(ctx, rows).unwrap_or_default()
+}
+
+fn infer(ctx: &Ctx<'_>, rows: &[Expr]) -> Result<Facts, Error> {
+    let mut columns = 0;
+    let mut common = u16::MAX;
+    for &row in rows {
+        let entries = row_entries(ctx, row)?.unwrap_or(&[]);
+        columns = entries.len();
+        for &entry in entries {
+            common &= standard_closure(ctx.facts(entry)?.domain.standard.0);
+        }
+    }
+    if rows.is_empty() || columns == 0 {
+        common = 0;
+    }
+    let shape = Shape(vec![
+        ctx.integer(Integer::from_i64(rows.len() as i64))?,
+        ctx.integer(Integer::from_i64(columns as i64))?,
+    ]);
+    let mut result = Facts::default();
+    result.domain.shape = Some(shape);
+    result.domain.standard = StandardDomain(common);
+    // Not SCALAR: matrices do not commute under multiplication.
+    result.bits = FactBits(0);
+    Ok(result)
+}
+
+/// A standard-domain flag set closed upward (an integer is also rational,
+/// real, and complex), so intersecting entries keeps the common superset.
+fn standard_closure(flags: u16) -> u16 {
+    let mut closed = flags;
+    let chain = [
+        StandardDomain::NATURALS,
+        StandardDomain::INTEGERS,
+        StandardDomain::RATIONALS,
+        StandardDomain::REALS,
+        StandardDomain::COMPLEXES,
+    ];
+    for index in 0..chain.len() {
+        if closed & chain[index] != 0 && index + 1 < chain.len() {
+            closed |= chain[index + 1];
+        }
+    }
+    if closed & StandardDomain::REALS != 0 {
+        closed |= StandardDomain::EXTENDED_REALS;
+    }
+    if closed & StandardDomain::COMPLEXES != 0 {
+        closed |= StandardDomain::EXTENDED_COMPLEXES;
+    }
+    closed
+}
+
+/// Builds the explicit matrix with these entries, row-major.
+pub(crate) fn build(
+    ctx: &Ctx<'_>,
+    rows: usize,
+    columns: usize,
+    entries: &[Expr],
+) -> Result<Expr, Error> {
+    if rows == 0 && columns > 0 {
+        return Err(Error::new(
+            ErrorKind::InvalidArgument {
+                parameter: "rows".into(),
+            },
+            "a matrix with no rows and some columns cannot be written yet",
+        ));
+    }
+    let mut row_tuples = Vec::with_capacity(rows);
+    for row in 0..rows {
+        let slice = &entries[row * columns..(row + 1) * columns];
+        row_tuples.push(ctx.construct_builtin(BuiltinFunction::Tuple, slice)?);
+    }
+    ctx.construct(matrix_function(ctx)?, &row_tuples)
+}

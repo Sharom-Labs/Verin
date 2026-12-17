@@ -1,0 +1,277 @@
+//! Gauss-Jordan elimination over the rationals: reduced row echelon form
+//! with pivots and, on request, the transformation `T` with `T·A = R`.
+//!
+//! Verification candidate, written in the Aeneas style: monomorphic, simple
+//! loops, every inner loop in its own helper with no early exit, at most one
+//! fallible loop per function.
+
+use cedar_execution::Run;
+use cedar_kernel::{Error, Integer, Rational};
+
+/// A dense matrix of rationals, row-major.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RationalMatrix {
+    pub rows: usize,
+    pub columns: usize,
+    pub entries: Vec<Rational>,
+}
+
+impl RationalMatrix {
+    pub fn zeros(rows: usize, columns: usize) -> RationalMatrix {
+        let mut entries = Vec::with_capacity(rows * columns);
+        entries.resize(rows * columns, Rational::ZERO);
+        RationalMatrix {
+            rows,
+            columns,
+            entries,
+        }
+    }
+
+    pub fn identity(size: usize) -> RationalMatrix {
+        let mut matrix = RationalMatrix::zeros(size, size);
+        for index in 0..size {
+            matrix.entries[index * size + index] = Rational::ONE;
+        }
+        matrix
+    }
+
+    pub fn get(&self, row: usize, column: usize) -> &Rational {
+        &self.entries[row * self.columns + column]
+    }
+
+    pub fn set(&mut self, row: usize, column: usize, value: Rational) {
+        self.entries[row * self.columns + column] = value;
+    }
+
+    /// `self · other`; the caller checks that the shapes fit.
+    pub fn multiply(&self, other: &RationalMatrix, run: &Run) -> Result<RationalMatrix, Error> {
+        let mut product = RationalMatrix::zeros(self.rows, other.columns);
+        for index in 0..self.rows * other.columns {
+            let value = dot(
+                self,
+                index / other.columns,
+                other,
+                index % other.columns,
+                run,
+            )?;
+            product.entries[index] = value;
+        }
+        Ok(product)
+    }
+}
+
+/// Row `row` of `left` times column `column` of `right`.
+fn dot(
+    left: &RationalMatrix,
+    row: usize,
+    right: &RationalMatrix,
+    column: usize,
+    run: &Run,
+) -> Result<Rational, Error> {
+    let mut sum = Rational::ZERO;
+    for k in 0..left.columns {
+        let term = left.get(row, k).multiply(right.get(k, column), run)?;
+        sum = sum.add(&term, run)?;
+    }
+    Ok(sum)
+}
+
+/// The reduced row echelon form `R` of a matrix, its pivot columns, and
+/// (if asked for) `T` with `T·A = R`, a product of elementary matrices and
+/// so invertible.
+#[derive(Clone, Debug)]
+pub struct Reduction {
+    pub reduced: RationalMatrix,
+    pub pivots: Vec<usize>,
+    pub transform: Option<RationalMatrix>,
+}
+
+/// The first row at or below `start` with a nonzero entry in `column`.
+fn find_pivot(matrix: &RationalMatrix, start: usize, column: usize) -> Option<usize> {
+    let mut found = None;
+    for row in start..matrix.rows {
+        if found.is_none() && !matrix.get(row, column).is_zero() {
+            found = Some(row);
+        }
+    }
+    found
+}
+
+fn swap_rows(matrix: &mut RationalMatrix, first: usize, second: usize) {
+    for column in 0..matrix.columns {
+        matrix.entries.swap(
+            first * matrix.columns + column,
+            second * matrix.columns + column,
+        );
+    }
+}
+
+fn scale_row(
+    matrix: &mut RationalMatrix,
+    row: usize,
+    factor: &Rational,
+    run: &Run,
+) -> Result<(), Error> {
+    for column in 0..matrix.columns {
+        let value = matrix.get(row, column).multiply(factor, run)?;
+        matrix.set(row, column, value);
+    }
+    Ok(())
+}
+
+/// `row ← row − factor · source`.
+fn subtract_row(
+    matrix: &mut RationalMatrix,
+    row: usize,
+    source: usize,
+    factor: &Rational,
+    run: &Run,
+) -> Result<(), Error> {
+    for column in 0..matrix.columns {
+        let term = matrix.get(source, column).multiply(factor, run)?;
+        let value = matrix.get(row, column).subtract(&term, run)?;
+        matrix.set(row, column, value);
+    }
+    Ok(())
+}
+
+/// Clears `column` in every row but `pivot_row` (whose pivot is 1), in
+/// both the matrix and the transform.
+fn clear_column(
+    matrix: &mut RationalMatrix,
+    transform: &mut Option<RationalMatrix>,
+    pivot_row: usize,
+    column: usize,
+    run: &Run,
+) -> Result<(), Error> {
+    for row in 0..matrix.rows {
+        let factor = matrix.get(row, column).clone();
+        if row != pivot_row && !factor.is_zero() {
+            run.check()?;
+            subtract_row(matrix, row, pivot_row, &factor, run)?;
+            if let Some(transform) = transform.as_mut() {
+                subtract_row(transform, row, pivot_row, &factor, run)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Gauss-Jordan elimination: the reduced row echelon form, with the
+/// transform if `with_transform`.
+pub fn row_reduce(
+    matrix: &RationalMatrix,
+    with_transform: bool,
+    run: &Run,
+) -> Result<Reduction, Error> {
+    let mut reduced = matrix.clone();
+    let mut transform = with_transform.then(|| RationalMatrix::identity(matrix.rows));
+    let mut pivots = Vec::new();
+    let mut row = 0;
+    for column in 0..matrix.columns {
+        if row < matrix.rows
+            && let Some(found) = find_pivot(&reduced, row, column)
+        {
+            swap_rows(&mut reduced, row, found);
+            if let Some(transform) = transform.as_mut() {
+                swap_rows(transform, row, found);
+            }
+            let inverse = reduced.get(row, column).reciprocal()?;
+            scale_row(&mut reduced, row, &inverse, run)?;
+            if let Some(transform) = transform.as_mut() {
+                scale_row(transform, row, &inverse, run)?;
+            }
+            clear_column(&mut reduced, &mut transform, row, column, run)?;
+            pivots.push(column);
+            row += 1;
+        }
+    }
+    Ok(Reduction {
+        reduced,
+        pivots,
+        transform,
+    })
+}
+
+/// The inverse of a square matrix, or `None` if it is singular.
+pub fn inverse(matrix: &RationalMatrix, run: &Run) -> Result<Option<RationalMatrix>, Error> {
+    let reduction = row_reduce(matrix, true, run)?;
+    if reduction.pivots.len() < matrix.rows {
+        return Ok(None);
+    }
+    Ok(reduction.transform)
+}
+
+/// The basis of the null space read off a reduced row echelon form: one
+/// vector per free column `f`, with 1 at `f` and `−R[i][f]` at pivot `i`.
+pub fn null_space(reduction: &Reduction) -> Vec<Vec<Rational>> {
+    let reduced = &reduction.reduced;
+    let mut basis = Vec::new();
+    for free in 0..reduced.columns {
+        if !reduction.pivots.contains(&free) {
+            basis.push(null_vector(reduction, free));
+        }
+    }
+    basis
+}
+
+fn null_vector(reduction: &Reduction, free: usize) -> Vec<Rational> {
+    let reduced = &reduction.reduced;
+    let mut vector = Vec::with_capacity(reduced.columns);
+    vector.resize(reduced.columns, Rational::ZERO);
+    vector[free] = Rational::ONE;
+    for (index, &pivot) in reduction.pivots.iter().enumerate() {
+        vector[pivot] = reduced.get(index, free).negate();
+    }
+    vector
+}
+
+/// Each row multiplied by the least common multiple of its denominators,
+/// as integers, and the product of those multipliers.
+pub fn clear_denominators(
+    matrix: &RationalMatrix,
+    run: &Run,
+) -> Result<(Vec<Integer>, Integer), Error> {
+    let mut integers = Vec::with_capacity(matrix.entries.len());
+    let mut scale = Integer::ONE;
+    for row in 0..matrix.rows {
+        let multiplier = row_denominator(matrix, row, run)?;
+        scale_integer_row(matrix, row, &multiplier, &mut integers, run)?;
+        scale = scale.multiply(&multiplier, run)?;
+    }
+    Ok((integers, scale))
+}
+
+fn row_denominator(matrix: &RationalMatrix, row: usize, run: &Run) -> Result<Integer, Error> {
+    let mut lcm = Integer::ONE;
+    for column in 0..matrix.columns {
+        let denominator = matrix.get(row, column).denominator();
+        let common = lcm.gcd(denominator, run)?;
+        let (part, _) = denominator.divide_floor(&common, run)?;
+        lcm = lcm.multiply(&part, run)?;
+    }
+    Ok(lcm)
+}
+
+fn scale_integer_row(
+    matrix: &RationalMatrix,
+    row: usize,
+    multiplier: &Integer,
+    into: &mut Vec<Integer>,
+    run: &Run,
+) -> Result<(), Error> {
+    for column in 0..matrix.columns {
+        let entry = matrix.get(row, column);
+        let (factor, _) = multiplier.divide_floor(entry.denominator(), run)?;
+        into.push(entry.numerator().multiply(&factor, run)?);
+    }
+    Ok(())
+}
+
+/// The determinant of a square rational matrix: rows cleared of
+/// denominators, then fraction-free elimination over the integers.
+pub fn determinant(matrix: &RationalMatrix, run: &Run) -> Result<Rational, Error> {
+    let (integers, scale) = clear_denominators(matrix, run)?;
+    let integer = super::integer::determinant(matrix.rows, integers, run)?;
+    Ok(Rational::new(integer, scale, run)?)
+}

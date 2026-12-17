@@ -86,7 +86,7 @@ theorem signed_division (a b : Integer) (ha : valid a) (hb : valid b) (nz : valu
 
 /-- All signs and arbitrary dividend sizes for a one-word divisor; also
     covers a smaller absolute dividend with a multi-word divisor. -/
-@[step] theorem divide_floor_spec (a b : Integer) (ha : valid a) (hb : valid b) (nz : value b ≠ 0)
+@[step] theorem divide_floor_short_spec (a b : Integer) (ha : valid a) (hb : valid b) (nz : value b ≠ 0)
     (sa : limbs a < Usize.max) (sb : limbs b < Usize.max) (run : cedar_execution.run.Run)
     (short : (value a).natAbs < (value b).natAbs ∨ (value b).natAbs < 2^64) :
     arithmetic.Integer.divide_floor a b run ⦃ quotient (value a) (value b) ⦄ := by
@@ -106,7 +106,7 @@ theorem signed_division (a b : Integer) (ha : valid a) (hb : valid b) (nz : valu
 
 example (run : cedar_execution.run.Run) :
     arithmetic.Integer.divide_floor big ⟨.Small (-3)#i64⟩ run ⦃ quotient (value big) (-3) ⦄ :=
-  divide_floor_spec big ⟨.Small (-3)#i64⟩ big_valid trivial (by simp [value])
+  divide_floor_short_spec big ⟨.Small (-3)#i64⟩ big_valid trivial (by simp [value])
     (by simp [limbs,big]; scalar_tac) (by simp [limbs]; scalar_tac) run (Or.inr (by simp [value]))
 
 end Cedar.Verified

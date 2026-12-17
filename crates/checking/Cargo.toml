@@ -17,6 +17,7 @@ cedar-conditions.workspace = true
 cedar-core-functions.workspace = true
 cedar-declarations.workspace = true
 cedar-elementary-functions.workspace = true
+cedar-linear-algebra.workspace = true
 cedar-rewriting.workspace = true
 cedar-sets.workspace = true
 cedar-simplification.workspace = true

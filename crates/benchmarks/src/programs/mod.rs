@@ -4,6 +4,7 @@
 
 mod algebra;
 mod core_arithmetic;
+mod linear_algebra;
 mod printing;
 
 use cedar::*;
@@ -27,6 +28,7 @@ const ARIT: &str = "sympy-bench:benchmarks.core.arit:";
 const PRINTING: &str = "sympy-bench:benchmarks.printing:";
 const EXPAND: &str = "sympy-bench:benchmarks.core.expand:";
 const POLYS: &str = "sympy-bench:benchmarks.polys:";
+const MATRICES: &str = "sympy-bench:slow_benchmarks.matrices:";
 
 /// Every program, by workload id.
 pub fn programs() -> Vec<(String, Program)> {
@@ -149,6 +151,7 @@ pub fn programs() -> Vec<(String, Program)> {
     all.extend(prefixed(PRINTING, &printing));
     all.extend(prefixed(EXPAND, &expand));
     all.extend(prefixed(POLYS, &gcd));
+    all.extend(matrices());
     all
 }
 
@@ -157,4 +160,89 @@ pub fn program(id: &str) -> Option<Program> {
     programs()
         .into_iter()
         .find_map(|(candidate, program)| (candidate == id).then_some(program))
+}
+
+/// `slow_benchmarks/matrices.py`: each class's `time_A` to `time_D`.
+fn matrices() -> Vec<(String, Program)> {
+    use linear_algebra as l;
+    let classes: [(&str, [Program; 4]); 11] = [
+        (
+            "TimeDetBerkowitz",
+            [
+                l::determinant_a,
+                l::determinant_b,
+                l::determinant_c,
+                l::determinant_d,
+            ],
+        ),
+        (
+            "TimeDetBareiss",
+            [
+                l::determinant_a,
+                l::determinant_b,
+                l::determinant_c,
+                l::determinant_d,
+            ],
+        ),
+        (
+            "TimeDetLU",
+            [
+                l::determinant_a,
+                l::determinant_b,
+                l::determinant_c,
+                l::determinant_d,
+            ],
+        ),
+        (
+            "TimeCharPoly",
+            [
+                l::characteristic_polynomial_a,
+                l::characteristic_polynomial_b,
+                l::characteristic_polynomial_c,
+                l::characteristic_polynomial_d,
+            ],
+        ),
+        (
+            "TimeRREF",
+            [
+                l::row_reduce_a,
+                l::row_reduce_b,
+                l::row_reduce_c,
+                l::row_reduce_d,
+            ],
+        ),
+        ("TimeRank", [l::rank_a, l::rank_b, l::rank_c, l::rank_d]),
+        (
+            "TimeNullSpace",
+            [
+                l::null_space_a,
+                l::null_space_b,
+                l::null_space_c,
+                l::null_space_d,
+            ],
+        ),
+        (
+            "TimeInvGE",
+            [l::inverse_a, l::inverse_b, l::inverse_c, l::inverse_d],
+        ),
+        (
+            "TimeInvLU",
+            [l::inverse_a, l::inverse_b, l::inverse_c, l::inverse_d],
+        ),
+        (
+            "TimeGaussJordanSolve",
+            [l::solve_a, l::solve_b, l::solve_c, l::solve_d],
+        ),
+        (
+            "TimeLUsolve",
+            [l::solve_a, l::solve_b, l::solve_c, l::solve_d],
+        ),
+    ];
+    let mut all = Vec::new();
+    for (class, programs) in classes {
+        for (letter, program) in ["A", "B", "C", "D"].iter().zip(programs) {
+            all.push((format!("{MATRICES}{class}.time_{letter}[0]"), program));
+        }
+    }
+    all
 }

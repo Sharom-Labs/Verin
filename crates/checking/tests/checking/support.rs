@@ -16,12 +16,14 @@ pub fn registry() -> Arc<Registry> {
             cedar_simplification::register(&mut builder).unwrap();
             cedar_rewriting::register(&mut builder).unwrap();
             cedar_algebra::register(&mut builder).unwrap();
+            cedar_linear_algebra::register(&mut builder).unwrap();
             cedar_checking::register(&mut builder).unwrap();
             let operations = [
                 cedar_conditions::OPERATIONS,
                 &["simplify"],
                 cedar_rewriting::OPERATION_NAMES,
                 cedar_algebra::OPERATIONS,
+                cedar_linear_algebra::OPERATIONS,
             ]
             .concat();
             Arc::new(builder.finish(&operations).unwrap())

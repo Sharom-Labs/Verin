@@ -22,7 +22,8 @@ use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
 use cedar_kernel::{
-    Certificate, Ctx, Error, ErrorKind, Expr, Facts, OperationId, PendingSpec, Truth, Value,
+    Certificate, Ctx, Error, ErrorKind, Expr, Facts, Integer, OperationId, PendingSpec, Truth,
+    Value,
 };
 
 pub use generated::*;
@@ -210,6 +211,14 @@ fn into_nothing(operation: &str, value: Value) -> Result<(), Error> {
     match value {
         Value::Nothing => Ok(()),
         other => Err(mismatch(operation, "nothing", &other)),
+    }
+}
+
+#[allow(dead_code)]
+fn into_integer(operation: &str, value: Value) -> Result<Integer, Error> {
+    match value {
+        Value::Integer(integer) => Ok(integer),
+        other => Err(mismatch(operation, "an integer", &other)),
     }
 }
 

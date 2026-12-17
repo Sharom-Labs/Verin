@@ -10,12 +10,14 @@ from . import printing
 from . import parsing
 from . import algebra
 from . import conditions
+from . import linear_algebra
 from . import simplification
 from .rewriting import *  # noqa: F403
 from .printing import *  # noqa: F403
 from .parsing import *  # noqa: F403
 from .algebra import *  # noqa: F403
 from .conditions import *  # noqa: F403
+from .linear_algebra import *  # noqa: F403
 from .simplification import *  # noqa: F403
 
 EXPRESSION_METHODS = (
@@ -24,6 +26,7 @@ EXPRESSION_METHODS = (
     *parsing.EXPRESSION_METHODS,
     *algebra.EXPRESSION_METHODS,
     *conditions.EXPRESSION_METHODS,
+    *linear_algebra.EXPRESSION_METHODS,
     *simplification.EXPRESSION_METHODS,
 )
 
@@ -33,5 +36,6 @@ CONDITION_METHODS = (
     *parsing.CONDITION_METHODS,
     *algebra.CONDITION_METHODS,
     *conditions.CONDITION_METHODS,
+    *linear_algebra.CONDITION_METHODS,
     *simplification.CONDITION_METHODS,
 )

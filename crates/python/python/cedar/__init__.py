@@ -16,6 +16,7 @@ from cedar._cedar import (
     Function,
     FunctionCall,
     Integer,
+    Matrix,
     Number,
     Rational,
     SetExpression,
@@ -87,6 +88,7 @@ from cedar._storage import (  # noqa: E402
 
 Workspace.save = _storage._workspace_save  # type: ignore[attr-defined]
 
+from cedar import _matrices  # noqa: E402, F401
 from cedar import _sets  # noqa: E402
 from cedar._sets import *  # noqa: E402, F403
 
@@ -111,6 +113,7 @@ __all__ = [
     "Function",
     "FunctionCall",
     "Integer",
+    "Matrix",
     "Number",
     "Rational",
     "SetExpression",

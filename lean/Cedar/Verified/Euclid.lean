@@ -78,7 +78,7 @@ theorem gcd_mixed_words (a b : Words) (na : normalized a.val) (nb : normalized b
   have ax := unpack_size a ha sa
   have bx := unpack_size b hb sb
   rcases a with ⟨x | ⟨an,av⟩⟩ <;> rcases b with ⟨y | ⟨bn,bv⟩⟩
-  · exact gcd_spec _ _ ha hb (by simp [limbs]; split <;> omega) (by simp [limbs]; split <;> omega) run
+  · exact gcd_two_spec _ _ ha hb (by simp [limbs]; split <;> omega) (by simp [limbs]; split <;> omega) run
   all_goals
     simp only [gcd.Integer.gcd]
     apply spec_bind ax

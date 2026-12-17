@@ -11,7 +11,8 @@
 //! ├── Function
 //! ├── FunctionCall
 //! ├── Condition
-//! └── SetExpression
+//! ├── SetExpression
+//! └── Matrix
 //! ```
 //!
 //! Sums, products, and powers stay plain `Expression`s. A guarded value
@@ -37,6 +38,7 @@ pub(crate) enum Kind {
     FunctionCall,
     Condition,
     SetExpression,
+    Matrix,
 }
 
 /// Every number.
@@ -70,6 +72,11 @@ pub(crate) struct Condition {}
 /// Any set: `Reals`, `Interval(0, 1)`, ...
 #[pyclass(module = "cedar", name = "SetExpression", extends = Expression, frozen)]
 pub(crate) struct SetExpression {}
+
+/// An explicit matrix: `Matrix([[1, 2], [3, 4]])` (its constructor is set
+/// from Python). `*` is the matrix product.
+#[pyclass(module = "cedar", name = "Matrix", extends = Expression, frozen)]
+pub(crate) struct Matrix {}
 
 /// A result handle with its class, decided inside the engine call.
 pub(crate) struct Described {
@@ -125,6 +132,7 @@ pub(crate) fn wrap(
         Kind::FunctionCall => any(Py::new(py, base.add_subclass(FunctionCall {}))),
         Kind::Condition => any(Py::new(py, base.add_subclass(Condition {}))),
         Kind::SetExpression => any(Py::new(py, base.add_subclass(SetExpression {}))),
+        Kind::Matrix => any(Py::new(py, base.add_subclass(Matrix {}))),
     }
 }
 
@@ -207,6 +215,11 @@ fn set_functions() -> &'static [FunctionId] {
     })
 }
 
+fn matrix_function() -> Option<FunctionId> {
+    static ID: OnceLock<Option<FunctionId>> = OnceLock::new();
+    *ID.get_or_init(|| cedar::registry().function("matrix"))
+}
+
 #[inline]
 fn call_kind(function: FunctionId) -> Kind {
     if function == BuiltinFunction::Add.id()
@@ -218,6 +231,8 @@ fn call_kind(function: FunctionId) -> Kind {
         Kind::Condition
     } else if set_functions().contains(&function) {
         Kind::SetExpression
+    } else if Some(function) == matrix_function() {
+        Kind::Matrix
     } else {
         Kind::FunctionCall
     }

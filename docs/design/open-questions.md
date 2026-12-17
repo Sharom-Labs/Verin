@@ -185,3 +185,19 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   factor, square_free_decomposition, content_in}`, `MultivariateIntegerFactorization`,
   `MultivariateIrreducibilityEvidence::{Univariate, Linear, Evaluation}`. Zippel sparse gcd for
   inputs dense in many variables (Brown blows up there) — schedule it?
+- **Long sums (2026-12-17):** kernel extension names `RuleOutcome::Canonical`,
+  `Construction::added_to_settled`, `Ctx::kind_range`. Products, merging two long sums, and
+  incremental hash/facts are not done yet.
+- **Linear algebra (2026-12-17):** names to approve — the `matrix` function, `identity_matrix`,
+  `zero_matrix`, `shape`, `entry` (0-based), `transpose`, `matrix_add`, `matrix_multiply`,
+  `trace`, `determinant`, `inverse`, `linear_solve`, `row_reduce`, `pivot_columns`, `rank`,
+  `null_space`, `characteristic_polynomial`; Python `Matrix`, `Matrix.identity(size)`,
+  `Matrix.zeros(rows, columns)`, `M[i, j]`; certificate kinds `determinant`, `inverse`,
+  `linear_solution`, `row_reduction`, `kernel_vectors`, `characteristic_polynomial`; checker
+  `matrix_at_points`. Questions: a dedicated `NoSolution` error kind (today `Undefined`)?
+  Should `*` on matrices go through `Multiply` construction (a matrix hook) rather than a
+  separate `matrix_multiply`? Per-pivot guards can be stricter than needed.
+- **Registry coupling (found 2026-12-17):** `cedar_checking::register` attaches claims to
+  operations by name, so any test registry with checking must also register every area checking
+  knows (algebra's tests broke when linear algebra landed). Fix: attach claims only for operations
+  the registry declares.

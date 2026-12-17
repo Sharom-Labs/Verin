@@ -19,12 +19,12 @@ pub struct Expr(pub(crate) u64);
 
 impl Expr {
     /// The raw 64-bit value, for the C API and Lean.
-    pub fn to_bits(self) -> u64 {
+    pub const fn to_bits(self) -> u64 {
         self.0
     }
 
     /// Rebuilds a handle from its raw value. Validity is checked on use.
-    pub fn from_bits(bits: u64) -> Expr {
+    pub const fn from_bits(bits: u64) -> Expr {
         Expr(bits)
     }
 

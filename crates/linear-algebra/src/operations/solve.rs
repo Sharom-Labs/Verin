@@ -1,0 +1,149 @@
+//! `linear_solve(matrix, right_side)`: every solution of `A·x = b`.
+//!
+//! - A unique solution is returned as a matrix with `right_side`'s shape
+//!   (guarded by `determinant ≠ 0` for a symbolic square system).
+//! - A family is returned with one fresh parameter per free variable and
+//!   right-side column: free variables equal their parameters, pivot
+//!   variables are solved for.
+//! - No solution (a pivot in the right side's columns) raises `Undefined`.
+//!
+//! Square symbolic systems with a nonzero determinant use the
+//! Cayley-Hamilton adjugate, like `inverse`; everything else eliminates the
+//! augmented matrix `[A | b]`.
+
+use cedar_kernel::{Ctx, Error, ErrorKind, Expr, Value};
+
+use super::reduction::{Reduced, reduce};
+use super::{matrix_argument, rational_matrix};
+use crate::matrix::{Dense, build, with_guards};
+use crate::symbolic::berkowitz::{
+    cayley_hamilton_cofactor, characteristic_coefficients, determinant_from,
+};
+use crate::symbolic::{cancel, divide, dot, integer, is_zero, negate, nonzero_condition, subtract};
+
+pub(crate) fn linear_solve_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    let (matrix, mut guards) = matrix_argument(ctx, "linear_solve", arguments, 0)?;
+    let (right, right_guards) = matrix_argument(ctx, "linear_solve", arguments, 1)?;
+    guards.extend(right_guards);
+    if matrix.rows != right.rows {
+        return Err(Error::new(
+            ErrorKind::ShapeMismatch,
+            format!(
+                "the right side has {} rows, but the matrix has {}",
+                right.rows, matrix.rows
+            ),
+        ));
+    }
+    let (solution, added) = solve(ctx, &matrix, &right)?;
+    guards.extend(added);
+    let output = Value::Expr(with_guards(ctx, solution, &guards)?);
+    let (a, b) = (
+        super::expression("linear_solve", arguments, 0)?,
+        super::expression("linear_solve", arguments, 1)?,
+    );
+    crate::certificates::record(
+        ctx,
+        "linear_solve",
+        arguments,
+        &output,
+        "linear_solution",
+        || Ok(vec![a, b, solution]),
+    )?;
+    Ok(output)
+}
+
+fn solve(ctx: &Ctx<'_>, matrix: &Dense, right: &Dense) -> Result<(Expr, Vec<Expr>), Error> {
+    if matrix.is_square() && rational_matrix(ctx, matrix)?.is_none() {
+        let n = matrix.rows;
+        let coefficients = characteristic_coefficients(ctx, n, &matrix.entries)?;
+        let determinant = determinant_from(ctx, n, &coefficients)?;
+        if !is_zero(ctx, determinant)? {
+            let cofactor = cayley_hamilton_cofactor(ctx, n, &matrix.entries, &coefficients)?;
+            let scale = negate(ctx, coefficients[n])?;
+            let width = right.columns;
+            let mut entries = Vec::with_capacity(n * width);
+            for row in 0..n {
+                for column in 0..width {
+                    let numerator = dot(ctx, &cofactor, n, row, &right.entries, width, column)?;
+                    let (value, _) = cancel(ctx, divide(ctx, numerator, scale)?)?;
+                    entries.push(value);
+                }
+            }
+            let guards: Vec<Expr> = nonzero_condition(ctx, determinant)?.into_iter().collect();
+            return Ok((build(ctx, n, width, &entries)?, guards));
+        }
+    }
+    augmented(ctx, matrix, right)
+}
+
+/// Eliminates `[A | b]` and reads off the general solution.
+fn augmented(ctx: &Ctx<'_>, matrix: &Dense, right: &Dense) -> Result<(Expr, Vec<Expr>), Error> {
+    let (n, width) = (matrix.columns, right.columns);
+    let total = n + width;
+    let mut entries = Vec::with_capacity(matrix.rows * total);
+    for row in 0..matrix.rows {
+        entries.extend((0..n).map(|column| matrix.entry(row, column)));
+        entries.extend((0..width).map(|column| right.entry(row, column)));
+    }
+    let joined = Dense {
+        rows: matrix.rows,
+        columns: total,
+        entries,
+    };
+    let reduced = reduce(ctx, &joined, false)?;
+    if reduced.pivots().iter().any(|&pivot| pivot >= n) {
+        return Err(Error::new(
+            ErrorKind::Undefined { condition: None },
+            "the system has no solution: its equations are inconsistent",
+        ));
+    }
+    let reduced_matrix = reduced_entries(ctx, &reduced)?;
+    let at = |row: usize, column: usize| reduced_matrix[row * total + column];
+    let pivots = reduced.pivots().to_vec();
+    let mut parameters = vec![None; n * width];
+    let mut index = 0;
+    for free in 0..n {
+        if pivots.contains(&free) {
+            continue;
+        }
+        for column in 0..width {
+            let parameter = ctx.fresh_symbol(index, Default::default())?;
+            parameters[free * width + column] = Some(parameter);
+            index += 1;
+        }
+    }
+    let mut solution = vec![integer(ctx, 0)?; n * width];
+    for (slot, parameter) in parameters.iter().enumerate() {
+        if let Some(parameter) = parameter {
+            solution[slot] = *parameter;
+        }
+    }
+    for (row, &pivot) in pivots.iter().enumerate() {
+        for column in 0..width {
+            let mut value = at(row, n + column);
+            for free in 0..n {
+                if let Some(parameter) = parameters[free * width + column] {
+                    let coefficient = at(row, free);
+                    if !is_zero(ctx, coefficient)? {
+                        value = subtract(ctx, value, ctx.multiply(coefficient, parameter)?)?;
+                    }
+                }
+            }
+            solution[pivot * width + column] = value;
+        }
+    }
+    Ok((build(ctx, n, width, &solution)?, reduced.guards().to_vec()))
+}
+
+fn reduced_entries(ctx: &Ctx<'_>, reduced: &Reduced) -> Result<Vec<Expr>, Error> {
+    Ok(match reduced {
+        Reduced::Exact(reduction) => {
+            let mut entries = Vec::with_capacity(reduction.reduced.entries.len());
+            for value in &reduction.reduced.entries {
+                entries.push(super::rational_expression(ctx, value)?);
+            }
+            entries
+        }
+        Reduced::Symbolic(reduction) => reduction.reduced.clone(),
+    })
+}

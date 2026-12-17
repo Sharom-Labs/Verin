@@ -1,0 +1,39 @@
+//! `determinant`: Bareiss over the integers for numbers-only matrices
+//! (rows cleared of denominators), Berkowitz on expressions otherwise.
+//! The result is expanded; the matrix's guards carry over.
+
+use cedar_kernel::{Ctx, Error, Expr, Value};
+
+use super::{matrix_argument, not_square, rational_expression, rational_matrix};
+use crate::exact;
+use crate::matrix::{Dense, with_guards};
+use crate::symbolic::berkowitz::{characteristic_coefficients, determinant_from};
+
+pub(crate) fn determinant_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    let (dense, guards) = matrix_argument(ctx, "determinant", arguments, 0)?;
+    if !dense.is_square() {
+        return Err(not_square("determinant", &dense));
+    }
+    let value = determinant_of(ctx, &dense)?;
+    let output = Value::Expr(with_guards(ctx, value, &guards)?);
+    let matrix = super::expression("determinant", arguments, 0)?;
+    crate::certificates::record(
+        ctx,
+        "determinant",
+        arguments,
+        &output,
+        "determinant",
+        || Ok(vec![matrix, value]),
+    )?;
+    Ok(output)
+}
+
+/// The determinant of a square explicit matrix, expanded.
+pub(crate) fn determinant_of(ctx: &Ctx<'_>, dense: &Dense) -> Result<Expr, Error> {
+    if let Some(matrix) = rational_matrix(ctx, dense)? {
+        let value = exact::rational::determinant(&matrix, ctx.run())?;
+        return rational_expression(ctx, &value);
+    }
+    let coefficients = characteristic_coefficients(ctx, dense.rows, &dense.entries)?;
+    determinant_from(ctx, dense.rows, &coefficients)
+}
