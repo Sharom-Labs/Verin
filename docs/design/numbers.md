@@ -39,6 +39,96 @@ such as `exp(0)` are recognized first.
 `infinity`, `-infinity`, and `complex_infinity` are `InfiniteValue`s, not
 `Number`s. `infinity - infinity` and `0 * infinity` raise `Undefined`.
 
+### As built (2026-12-17; names marked proposed in open questions)
+
+**Model.** `±∞` are the extended reals' `⊤` and `⊥` (Lean's `EReal`), as
+[principles](principles.md) and [expressions and types](expressions-and-types.md)
+say. `complex_infinity` is the one point at infinity of the Riemann sphere
+(Lean: the `cobounded` filter of `ℂ`). A value at an infinity is the limit
+there: `exp(-∞) = 0` because `exp x → 0` as `x → -∞` along the reals. Where
+the limit does not exist the value raises `Undefined`; where it exists but is
+not one of the three values (`ⅈ·∞`, `log(-∞)`), the expression stays as built.
+No rule ever returns a finite value an infinity does not determine.
+
+**Representation.** Three nullary built-ins with fixed identifiers,
+registered by `core-functions` like `true` and `false`: `infinity`,
+`negative_infinity` (printed `-∞`; one atom, `EReal`'s `⊥`, not the product
+`-1·∞`), and `complex_infinity`. Why atoms and not `-1·∞`: the facts of `-∞`
+(negative, an extended real) belong on one node; Python classifies a value by
+its function alone (`InfiniteValue` costs no extra node read on products);
+and every rule recognizes an infinity with one comparison. Why fixed
+identifiers: the arithmetic rules recognize them on their cold path without a
+registry lookup.
+
+**Facts.** `±∞`: in `ExtendedReals` (not `Reals`, not `Complexes`), positive
+or negative, nonzero, scalar. `complex_infinity`: in `ExtendedComplexes`,
+nonzero, scalar, no sign. All three carry the kernel fact bit `HAS_INFINITY`,
+which propagates to every ancestor like `HAS_PENDING`.
+
+**Zero cost when absent.** The finite-scalar rules (sums, products, powers,
+the elementary functions) already skip arguments that are not finite complex
+scalars; `HAS_INFINITY` is one of the markers they test. The infinity rules
+run only on that skip path, so construction without infinities does the same
+work as before (measured: `just bench --compare`, see the hand-in).
+
+**Arithmetic at construction** (`crates/core-functions/src/infinite`; Lean
+`Cedar.Rules.Infinities`, counterexamples `Cedar.MustFail.Infinities`):
+
+| Input | Result | Lean |
+|---|---|---|
+| `∞ + t`, `-∞ + t`, every other `t` a finite real | `∞`, `-∞` (lost definedness kept as a guard) | `infinityAddReal`, `negativeInfinityAddReal` |
+| `∞ + ∞`, `-∞ + -∞` | `∞`, `-∞` | `infinityAddInfinity`, `negativeInfinityAddNegativeInfinity` |
+| `complex_infinity + t`, every other `t` finite | `complex_infinity` | `complexInfinityAdd` |
+| `∞ + -∞`; `complex_infinity` plus any infinity | `Undefined` | `MustFail.infinityMinusInfinity` |
+| `∞ + x` with `x` not proved real (`x + ∞`, `ⅈ + ∞`) | kept, all or nothing (finite terms still collect) | — |
+| `c·∞`, `c` a finite real of known sign, or a signed infinity | `∞` or `-∞` by the sign of the product | `infinityMultiplyPositive`, `infinityMultiplyNegative`, `negativeInfinityMultiplyPositive`, `negativeInfinityMultiplyNegative` |
+| `c·complex_infinity`, `c` finite nonzero or infinite | `complex_infinity` | `complexInfinityMultiply`, `complexInfinityMultiplyInfinity` |
+| `0·∞` (a zero number or a factor proved zero) | `Undefined` | `MustFail.zeroTimesInfinity` |
+| `x·∞` with the sign of `x` unknown | kept; known signs absorbed (`-2·x·∞` is `x·(-∞)`) | — |
+| `v^0` for an infinite `v` | `1` (the empty product, as `0^0`) | `infinityPowerZero`, `negativeInfinityPowerZero` |
+| `∞^a`, `a` a positive real | `∞` | `infinityPower`, `infinityRealPowerPositive` |
+| `(-∞)^n`, `n` a positive integer | `∞` (even `n`), `-∞` (odd) | `negativeInfinityEvenPower`, `negativeInfinityOddPower` |
+| `complex_infinity^n`, `n` a positive integer | `complex_infinity` | `complexInfinityRealPowerPositive` |
+| `v^a`, `v` infinite, `a` a negative real (so `1/∞ = 0`) | `0` | `infinityRealPowerNegative`, `negativeInfinityRealPowerNegative`, `complexInfinityRealPowerNegative` |
+| `r^∞`, `r^-∞` for an exact rational `r > 0`, `r ≠ 1` | `∞` or `0` by `r` against 1 | `powerInfinityAboveOne`, `powerInfinityBelowOne`, `powerNegativeInfinityAboveOne`, `powerNegativeInfinityBelowOne` |
+| `0^∞` | `0` | `zeroPowerInfinity` |
+| `∞^∞`, `∞^-∞` | `∞`, `0` | `infinityPowerInfinity`, `infinityPowerNegativeInfinity` |
+| `1^∞`, `1^-∞`, `0^-∞` | `Undefined` | `MustFail.oneToInfinity` |
+| anything else (`(-∞)^(1/2)`, `x^∞`, `(-2)^∞`) | kept | — |
+
+*Why all or nothing in sums:* absorbing a real term while keeping `x + ∞`
+would make the canonical form depend on the order terms arrive, and the
+settled-sum fast path (construction and conditions) must agree with the full
+rule. Kept sums stay kept when a finite term is added.
+
+**Elementary functions** (Lean `Cedar.Rules.InfiniteFunctions`, limits along
+the reals): `exp(∞) = ∞`, `exp(-∞) = 0`, `log(∞) = ∞`, `arctan(±∞) = ±π/2`,
+`tanh(±∞) = ±1`, `sinh(±∞) = ±∞`, `cosh(±∞) = ∞`, `|v| = ∞` for every
+infinite `v`, `sqrt(∞) = ∞` (a power). `sin`, `cos`, and `tan` at `±∞` or
+`complex_infinity`, and `exp(complex_infinity)`, raise `Undefined`
+(`MustFail.sineAtInfinity`). Other calls (`log(-∞)`, `arcsin(∞)`,
+`real_part(∞)`) stay as built and have no facts.
+
+**Comparisons and sets.** `ExtendedReals` holds `±∞`, `Reals` does not.
+`Interval(0, infinity, left_open=True, right_open=True)` has real, positive
+members; closed at an infinity, its members are extended reals.
+
+**Elsewhere.** Polynomial algebra refuses a part containing an infinity
+(`NotPolynomial`: ring laws fail, `∞ - ∞`); `expand` leaves such a value as
+built (`(x + 1)·∞` is `∞` for `-1 < x < 0`, `x·∞ + ∞` is undefined there).
+`derivative` refuses one (`InvalidArgument`). Substitution is construction,
+so `(x**2 + 1).substitute({x: infinity})` is `∞` and
+`(x - x**2).substitute({x: infinity})` raises `Undefined`; limits are the
+separate operation.
+
+**Printing.** One-line `∞`, `-∞` (a negative term in sums: `x - ∞`),
+`complex_infinity`; LaTeX `\infty`, `-\infty`, `\tilde{\infty}`; code form
+`infinity`, `-infinity`, `complex_infinity`. Everything printed parses back.
+
+**Python and C.** `cedar.infinity` and `cedar.complex_infinity`; the class
+`InfiniteValue` (a sibling of `Number`). In C, `cedar_construct` with the
+names `infinity`, `negative_infinity`, `complex_infinity`.
+
 ## Large exact values
 
 Exact evaluation stops at 10,000 bits: `factorial(10**6)` stays symbolic, and

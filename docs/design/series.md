@@ -31,9 +31,14 @@ and from Cedar's [evaluation and laziness](evaluation-and-laziness.md) and
   point for a real variable), `"right"` (in powers of `x - a`, `x > a`),
   `"left"` (in powers of `a - x`, `x < a`). The left side is written in
   `a - x` so its fractional powers are of a positive number.
-- `at=infinity` is built in the engine (`x = 1/t`, `x = -1/t`) but not reachable
-  from `series_expansion`: Cedar has no infinite values yet. Parsing reaches
-  it (`1 + 1/x + O(1/x², x → ∞)`).
+- **`at=infinity`, `at=-infinity`** (built 2026-12-17): the expansion along
+  the reals in powers of `t = 1/x` (`-1/x`), `t → 0⁺`, printed with its
+  approach: `(x/(x + 1)).series_expansion(x, at=infinity, up_to=2)` is
+  `1 - 1/x + 1/x² + O(1/x³, x → ∞)`. `side` must stay `"both"` there (the
+  approach has one side); `at=complex_infinity` raises `InvalidArgument` (no
+  direction). The stored node still writes the point as side code `±2` with
+  `a = 0`. The `taylor_coefficients` checker does not check expansions at
+  infinity yet (they are reported unsupported, not passed).
 
 ## The value
 
