@@ -181,11 +181,26 @@ Cedar lives in a fresh repository. The symrs codebase is reference only.
 
 ## Verification-friendly code
 
-Approved 2026-12-16 (tentative choice of tools: Aeneas plus Anneal). Guidelines
-drawn from experience verifying Rust with Lean:
+Approved 2026-12-16 (tentative choice of tools: Aeneas plus Anneal). Lean
+certificates check results, so code whose answers are always checked gains
+little from proofs. Aeneas and Anneal go where certificates can't reach.
 
-- verified paths are plain monomorphic functions, so the code that runs is the
-  code that is verified, never a rewritten model;
+| Crate | Tool | What is proved |
+|---|---|---|
+| `arithmetic` | Aeneas; Anneal for any unsafe fast paths | integers, rationals, ball rounding, correctly rounded `Float` |
+| `lean` | Aeneas | the translation from expressions to Lean terms preserves meaning |
+| `polynomials` | Aeneas, core only | add, multiply, divide (search algorithms are covered by certificates) |
+| `checking` | Aeneas, the exact checkers | multiplying back, substituting solutions |
+| `kernel` | Aeneas and Anneal, chosen parts | canonical ordering, equal nodes hash equally; concurrent interning if unsafe |
+| `elementary-functions`, `numeric` | Aeneas, later | guaranteed-precision algorithms and enclosures |
+
+Not targets: `execution` (mostly concurrency: model checking and property tests
+instead), `storage`, `printing`, `parsing`, the areas, and `rewriting`.
+
+Code in these targets is written in verifiable style from the first line:
+
+- plain monomorphic functions, so the code that runs is the code that is
+  verified, never a rewritten model;
 - no outside crates in verified paths;
 - simple loops;
 - safe Rust; `unsafe` only with measured justification, specified Anneal-style;
