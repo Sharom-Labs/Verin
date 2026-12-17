@@ -257,6 +257,21 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   knows (algebra's tests broke when linear algebra landed). Fixed the same day:
   `RegistryBuilder::checker_if_registered` (name to approve) keeps a checker only if its operation
   is implemented; a `cedar` test makes sure the full registry keeps every checker.
+- **Registry build cost (2026-12-17, `docs/measurements/2026-12-17-registry-build.md`):**
+  the build is now about 181,000 instructions in release (1.2 million in the debug test
+  runner), about 520 per function and 780 per operation, linear except `finish`'s name
+  sort. What remains, each needing a decision:
+  - *Static names (public API change, to approve):* `FunctionDescriptor::name` and
+    `CertificateKindDescriptor::name` are `String`, but every area passes a literal; as
+    `&'static str` (or `Cow<'static, str>` if a runtime-named function ever appears) the
+    92 name allocations, most of the 147 left, and their frees on drop would go.
+  - *Debug builds:* the test runner's count is a debug build, where generic code
+    (`finish`'s sort, hashing) costs 5–10x release; `[profile.dev.package.cedar-kernel]
+    opt-level = 1` would cut every test's kernel cost at some kernel compile time. Not
+    measured here.
+  - *Import time:* the registry is under 1% of a release `import cedar` (109 million
+    instructions, about 13 ms); `-X importtime` puts Python's `dataclasses` (with
+    `inspect` and `re`) at about half of it.
 - **Allocation in the verified arithmetic (2026-12-17):** 30–40% of heuristic-gcd time and most
   of the checker's ball time is `malloc`, because every `Integer`/`Ball` operation allocates.
   In-place operations in cedar-arithmetic are the next big win, but the crate is now fully

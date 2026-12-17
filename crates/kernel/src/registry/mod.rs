@@ -1,14 +1,22 @@
 mod builder;
+mod catalog;
 mod fingerprint;
+mod functions;
+mod index;
+mod names;
+mod properties;
 mod suggest;
-
-use std::collections::HashMap;
 
 use crate::{
     CertificateKindDescriptor, CertificateKindId, ConstructionRecord, Ctx, Decorations,
     DomainFactsHook, Error, EvidenceLevel, Expr, FactSlotDescriptor, FactSlotId,
     FunctionDescriptor, FunctionId, Step, Value,
 };
+
+use catalog::Catalog;
+use functions::Functions;
+use names::Names;
+use properties::Properties;
 
 pub use builder::RegistryBuilder;
 
@@ -93,30 +101,37 @@ pub(crate) struct FunctionEntry {
 }
 
 pub(crate) struct OperationEntry {
-    pub(crate) name: String,
     pub(crate) implementation: Implementation,
-    pub(crate) checkers: Vec<Checker>,
+    /// Where this operation's checkers are in [`Registry`]'s flat list.
+    pub(crate) checkers: (u32, u32),
     /// Calls go through the workspace's result cache, if one is attached.
     pub(crate) cacheable: bool,
 }
 
 /// The frozen registry, shared by every workspace in the process.
+///
+/// Every lookup by name is a hash and a probe of an open-addressing index,
+/// confirmed by comparing the name; none allocates.
 pub struct Registry {
     /// Process-unique; see [`Registry::id`].
     id: u64,
-    builtins: Vec<Option<FunctionEntry>>,
-    assigned: Vec<FunctionEntry>,
-    function_index: HashMap<(String, Decorations), FunctionId>,
-    /// Sorted by name, so identifiers do not depend on registration order.
+    functions: Functions,
+    /// In registration order. Identifiers follow name order instead, so
+    /// they do not depend on registration order.
+    operation_names: Names,
+    /// Each operation's name number, by identifier.
+    operation_numbers: Vec<u32>,
+    /// Each name number's operation identifier (the inverse).
+    operation_ids: Vec<u32>,
     operations: Vec<OperationEntry>,
-    operation_index: HashMap<String, OperationId>,
-    fact_slots: Vec<FactSlotDescriptor>,
-    fact_slot_index: HashMap<String, FactSlotId>,
+    /// Every operation's checkers, grouped by operation identifier.
+    checkers: Vec<Checker>,
+    fact_slots: Catalog<FactSlotDescriptor>,
     domain_facts: Option<DomainFactsHook>,
-    property_key_index: HashMap<String, PropertyKey>,
-    properties: HashMap<(FunctionId, PropertyKey), PropertyValue>,
-    certificate_kinds: Vec<CertificateKindDescriptor>,
-    certificate_kind_index: HashMap<String, CertificateKindId>,
+    /// Numbered by property key.
+    property_keys: Names,
+    properties: Properties,
+    certificate_kinds: Catalog<CertificateKindDescriptor>,
 }
 
 impl Registry {
@@ -134,9 +149,7 @@ impl Registry {
 
     /// The function with this exact name and decorations.
     pub fn decorated_function(&self, name: &str, decorations: &Decorations) -> Option<FunctionId> {
-        self.function_index
-            .get(&(name.to_string(), decorations.clone()))
-            .copied()
+        self.functions.find(name, decorations)
     }
 
     /// `None` if no crate registered the function (for example, a built-in
@@ -146,20 +159,18 @@ impl Registry {
     }
 
     pub(crate) fn function_entry(&self, id: FunctionId) -> Option<&FunctionEntry> {
-        if id.0 >= FIRST_ASSIGNED_FUNCTION {
-            self.assigned.get((id.0 - FIRST_ASSIGNED_FUNCTION) as usize)
-        } else {
-            self.builtins.get(id.0 as usize)?.as_ref()
-        }
+        self.functions.entry(id)
     }
 
     pub fn operation(&self, name: &str) -> Option<OperationId> {
-        self.operation_index.get(name).copied()
+        let number = self.operation_names.find(name)?;
+        Some(OperationId(self.operation_ids[number as usize]))
     }
 
     /// Panics if `id` came from another registry.
     pub fn operation_name(&self, id: OperationId) -> &str {
-        &self.operations[id.0 as usize].name
+        self.operation_names
+            .get(self.operation_numbers[id.0 as usize])
     }
 
     pub(crate) fn operation_entry(&self, id: OperationId) -> Option<&OperationEntry> {
@@ -174,16 +185,19 @@ impl Registry {
 
     /// The independent checkers registered for an operation.
     pub fn checkers(&self, id: OperationId) -> &[Checker] {
-        self.operation_entry(id)
-            .map_or(&[], |entry| &entry.checkers)
+        self.operation_entry(id).map_or(&[], |entry| {
+            &self.checkers[entry.checkers.0 as usize..entry.checkers.1 as usize]
+        })
     }
 
     pub fn fact_slot(&self, name: &str) -> Option<FactSlotId> {
-        self.fact_slot_index.get(name).copied()
+        self.fact_slots
+            .find(name)
+            .map(|number| FactSlotId(number as u16))
     }
 
     pub(crate) fn fact_slots(&self) -> &[FactSlotDescriptor] {
-        &self.fact_slots
+        self.fact_slots.items()
     }
 
     pub(crate) fn domain_facts_hook(&self) -> Option<DomainFactsHook> {
@@ -191,32 +205,34 @@ impl Registry {
     }
 
     pub fn property_key(&self, name: &str) -> Option<PropertyKey> {
-        self.property_key_index.get(name).copied()
+        self.property_keys.find(name).map(PropertyKey)
     }
 
     pub fn property(&self, function: FunctionId, key: PropertyKey) -> Option<&PropertyValue> {
-        self.properties.get(&(function, key))
+        self.properties.get(function, key)
     }
 
     pub fn certificate_kind(&self, name: &str) -> Option<CertificateKindId> {
-        self.certificate_kind_index.get(name).copied()
+        self.certificate_kinds
+            .find(name)
+            .map(|number| CertificateKindId(number as u16))
     }
 
     pub fn certificate_kind_descriptor(
         &self,
         id: CertificateKindId,
     ) -> Option<&CertificateKindDescriptor> {
-        self.certificate_kinds.get(id.0 as usize)
+        self.certificate_kinds.items().get(id.0 as usize)
     }
 
     /// Exact function names close to `name`, for "did you mean" messages.
     pub fn suggest_function(&self, name: &str) -> Vec<String> {
         let mut names: Vec<&str> = self
-            .function_index
-            .keys()
-            .map(|(name, _)| name.as_str())
+            .functions
+            .entries()
+            .map(|entry| entry.descriptor.name.as_str())
             .collect();
-        // The index is a hash map: sort so suggestions never depend on its order.
+        // Sort so suggestions never depend on registration order.
         names.sort_unstable();
         names.dedup();
         suggest::suggestions(name, names.into_iter())
@@ -224,9 +240,6 @@ impl Registry {
 
     /// Exact names that are close to `name`, for "did you mean" messages.
     pub fn suggest_operation(&self, name: &str) -> Vec<String> {
-        suggest::suggestions(
-            name,
-            self.operations.iter().map(|entry| entry.name.as_str()),
-        )
+        suggest::suggestions(name, self.operation_names.iter())
     }
 }
