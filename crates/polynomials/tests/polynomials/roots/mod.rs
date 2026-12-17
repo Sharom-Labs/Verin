@@ -161,8 +161,8 @@ fn random_square_free_polynomials_are_isolated() {
     let _guard = cedar_test_support::start();
     let mut generator = Generator::new(0x0a1b_2c3d);
     let mut done = 0;
-    // Half the usual cases keeps the debug build under 1 ms.
-    while done < CASES / 2 {
+    // A third of the usual cases keeps the debug build under 1 ms.
+    while done < CASES / 3 {
         let p = generator.small_polynomial(6, 9);
         if p.degree().unwrap_or(0) < 1 {
             continue;

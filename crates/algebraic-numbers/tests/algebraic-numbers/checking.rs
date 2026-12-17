@@ -31,9 +31,9 @@ fn all_roots_results_are_numerically_checked() {
 #[test]
 fn radical_results_are_checked() {
     with_ctx(|ctx| {
-        let p = parse(ctx, "x^4 - 10*x^2 + 1");
+        let p = parse(ctx, "(x^2 - 2)*(x^2 + 1)");
         let x = parse(ctx, "x");
-        // Roots ±√2 ± √3.
+        // Roots ±√2 and ±ⅈ.
         let roots = ctx.all_roots(p, x, AllRootsOptions::default())?;
         let output = Value::List(roots.into_iter().map(Value::Expr).collect());
         let level = check(ctx, "all_roots", &[Value::Expr(p), Value::Expr(x)], &output)?;

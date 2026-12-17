@@ -113,6 +113,40 @@ fn compare_boxes(
     }
 }
 
+/// Whether two isolating boxes of the same polynomial hold the same root:
+/// their intersection holds a root exactly then (a root in both is in the
+/// intersection; distinct roots are each outside the other's box). The
+/// intersection's edges lie on the boxes' root-free edges.
+fn same_root(
+    polynomial: &IntegerPolynomial,
+    first: &ComplexBox,
+    second: &ComplexBox,
+    run: &Run,
+) -> Result<bool, PolynomialError> {
+    if first == second {
+        return Ok(true);
+    }
+    let common = ComplexBox {
+        real_lower: first.real_lower.clone().max(second.real_lower.clone()),
+        real_upper: first.real_upper.clone().min(second.real_upper.clone()),
+        imaginary_lower: first
+            .imaginary_lower
+            .clone()
+            .max(second.imaginary_lower.clone()),
+        imaginary_upper: first
+            .imaginary_upper
+            .clone()
+            .min(second.imaginary_upper.clone()),
+    };
+    if common.real_lower >= common.real_upper || common.imaginary_lower >= common.imaginary_upper {
+        return Ok(false);
+    }
+    match polynomial.complex_root_count(&common, run)? {
+        Some(count) => Ok(count > 0),
+        None => Err(PolynomialError::Undecided),
+    }
+}
+
 /// Distinct roots with equal real parts: their imaginary parts differ.
 fn compare_imaginary(
     first_polynomial: &IntegerPolynomial,
@@ -231,17 +265,30 @@ pub fn compare_roots(
             // negative imaginary part first.
             let mut a_mirror = if a_upper { a.clone() } else { a.conjugate() };
             let mut b_mirror = if b_upper { b.clone() } else { b.conjugate() };
-            let same_pair = first_polynomial == second_polynomial && a_mirror == b_mirror;
+            let same_pair = first_polynomial == second_polynomial
+                && same_root(first_polynomial, &a_mirror, &b_mirror, run)?;
             let ordering = if same_pair {
                 Ordering::Equal
             } else {
-                compare_boxes(
+                let ordering = compare_boxes(
                     first_polynomial,
                     &mut a_mirror,
                     second_polynomial,
                     &mut b_mirror,
                     run,
-                )?
+                )?;
+                // Keep the refinement: the callers' boxes shrink too.
+                *a = if a_upper {
+                    a_mirror
+                } else {
+                    a_mirror.conjugate()
+                };
+                *b = if b_upper {
+                    b_mirror
+                } else {
+                    b_mirror.conjugate()
+                };
+                ordering
             };
             Ok(match ordering {
                 Ordering::Equal => match (a_upper, b_upper) {

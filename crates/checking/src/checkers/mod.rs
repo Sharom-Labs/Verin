@@ -385,6 +385,9 @@ pub fn check_certificate(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<Evi
     if kind(derivatives::JACOBIAN) {
         return derivatives::check_jacobian_payload(ctx, payload, certificate.claim);
     }
+    if kind(roots::ROOT_ISOLATION) {
+        return roots::check_isolation_payload(ctx, payload);
+    }
     if let Some(name) = ctx
         .registry()
         .certificate_kind_descriptor(certificate.kind)

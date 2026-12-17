@@ -16,13 +16,23 @@ pub(crate) struct FactorRoot {
     pub(crate) index: usize,
 }
 
+/// The distinct roots of a factored polynomial in root order.
+pub(crate) struct RootOrder {
+    /// Every root, repeated by its factor's multiplicity.
+    pub(crate) roots: Vec<FactorRoot>,
+    /// `(factor, index, location)` of each distinct root, the locations as
+    /// refined by the comparisons (consecutive ones separated, except for
+    /// ties of equal real parts).
+    pub(crate) distinct: Vec<(usize, usize, RootLocation)>,
+}
+
 /// The roots of `Π factors[j].0^factors[j].1` in root order, each repeated
 /// by its factor's multiplicity. Roots of distinct irreducible factors are
 /// distinct, so every comparison terminates.
 pub(crate) fn ordered_roots(
     ctx: &Ctx<'_>,
     factors: &[(IntegerPolynomial, usize)],
-) -> Result<Vec<FactorRoot>, Error> {
+) -> Result<RootOrder, Error> {
     let mut entries: Vec<(usize, usize, RootLocation)> = Vec::new();
     for (factor, (polynomial, _)) in factors.iter().enumerate() {
         let isolation = cache::isolation(ctx, polynomial)?;
@@ -56,11 +66,14 @@ pub(crate) fn ordered_roots(
         }
         sorted.insert(position, entry);
     }
-    let mut result = Vec::new();
-    for (factor, index, _) in sorted {
+    let mut roots = Vec::new();
+    for &(factor, index, _) in &sorted {
         for _ in 0..factors[factor].1 {
-            result.push(FactorRoot { factor, index });
+            roots.push(FactorRoot { factor, index });
         }
     }
-    Ok(result)
+    Ok(RootOrder {
+        roots,
+        distinct: sorted,
+    })
 }

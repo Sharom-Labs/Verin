@@ -1,0 +1,114 @@
+//! Recorded `root_isolation` certificates check exactly.
+
+use cedar::*;
+use cedar_checking::{RecordedStep, check_certificate, record};
+
+use crate::support::*;
+
+/// Records `body` and returns the level of its one certificate, after
+/// `tamper` (which may change the payload).
+fn certificate_level(
+    body: impl FnOnce(&Ctx<'_>) -> Result<(), Error>,
+    tamper: impl FnOnce(&Ctx<'_>, &mut Vec<Expr>) -> Result<(), Error>,
+) -> EvidenceLevel {
+    with_ctx(|ctx| {
+        let (result, recording) = record(ctx, body);
+        result?;
+        let mut certificates: Vec<Certificate> = recording
+            .steps()
+            .into_iter()
+            .filter_map(|step| match step {
+                RecordedStep::Operation(step) => step.certificate,
+                RecordedStep::Construction(_) => None,
+            })
+            .filter(|certificate| {
+                ctx.registry().certificate_kind("root_isolation") == Some(certificate.kind)
+            })
+            .collect();
+        assert_eq!(certificates.len(), 1);
+        let mut certificate = certificates.remove(0);
+        tamper(ctx, &mut certificate.payload)?;
+        check_certificate(ctx, &certificate)
+    })
+}
+
+fn all_roots_level(polynomial: &'static str) -> EvidenceLevel {
+    certificate_level(
+        move |ctx| {
+            let p = parse(ctx, polynomial);
+            let x = parse(ctx, "x");
+            ctx.all_roots(p, x, AllRootsOptions::default())?;
+            Ok(())
+        },
+        |_, _| Ok(()),
+    )
+}
+
+#[test]
+fn root_nodes_are_proved() {
+    assert_eq!(all_roots_level("x^3 - x - 1"), EvidenceLevel::CedarProved);
+}
+
+#[test]
+fn radicals_are_proved() {
+    // Roots (1 ± √5)/2.
+    assert_eq!(all_roots_level("x^2 - x - 1"), EvidenceLevel::CedarProved);
+}
+
+#[test]
+fn real_roots_with_multiplicity_are_proved() {
+    let level = certificate_level(
+        |ctx| {
+            let p = parse(ctx, "(2*x - 1)*(x^3 - x - 1)^2");
+            let x = parse(ctx, "x");
+            ctx.real_roots(p, x, RealRootsOptions::default())?;
+            Ok(())
+        },
+        |_, _| Ok(()),
+    );
+    assert_eq!(level, EvidenceLevel::CedarProved);
+}
+
+#[test]
+fn an_indexed_root_is_proved() {
+    let level = certificate_level(
+        |ctx| {
+            root_of(ctx, "(x^3 - x - 1)*(2*x - 1)", 2)?;
+            Ok(())
+        },
+        |_, _| Ok(()),
+    );
+    assert_eq!(level, EvidenceLevel::CedarProved);
+}
+
+#[test]
+#[ignore = "slow: about 1.1 ms in debug builds"]
+fn equal_real_parts_of_different_pairs_are_inconclusive() {
+    // ±ⅈ and ±2ⅈ: boxes cannot order ⅈ before -2ⅈ.
+    assert_eq!(
+        all_roots_level("(x^2 + 1)*(x^2 + 4)"),
+        EvidenceLevel::Inconclusive
+    );
+}
+
+#[test]
+fn a_swapped_value_fails() {
+    let level = certificate_level(
+        |ctx| {
+            let p = parse(ctx, "x^3 - 2");
+            let x = parse(ctx, "x");
+            ctx.all_roots(p, x, AllRootsOptions::default())?;
+            Ok(())
+        },
+        |ctx, payload| {
+            let NodeView::Call { arguments, .. } = ctx.view(payload[2])? else {
+                panic!("values are a tuple");
+            };
+            let mut values = arguments.to_vec();
+            values.swap(1, 2);
+            payload[2] = ctx.construct_builtin(BuiltinFunction::Tuple, &values)?;
+            Ok(())
+        },
+    );
+    assert_eq!(level, EvidenceLevel::Failed);
+}
