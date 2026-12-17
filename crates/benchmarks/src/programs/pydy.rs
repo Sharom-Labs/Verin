@@ -57,8 +57,8 @@ fn system(ctx: &Ctx<'_>, n: usize) -> Result<(Expr, Expr), Error> {
         m[0][j] = sum(&terms)?;
         m[j][0] = m[0][j];
     }
-    for i in 1..=n {
-        for j in 1..=n {
+    for (i, row) in m.iter_mut().enumerate().skip(1) {
+        for (j, entry) in row.iter_mut().enumerate().skip(1) {
             let (a, b) = (i.min(j), i.max(j));
             let mut terms = Vec::new();
             for k in b..=n {
@@ -72,7 +72,7 @@ fn system(ctx: &Ctx<'_>, n: usize) -> Result<(Expr, Expr), Error> {
                     product(&[length(a - 1)?, length(b - 1)?, mass(k)?, angle])?
                 });
             }
-            m[i][j] = sum(&terms)?;
+            *entry = sum(&terms)?;
         }
     }
     let mut f = Vec::with_capacity(size);
