@@ -30,16 +30,12 @@ fn exported(directory: &Path, names: &mut BTreeSet<String>) {
                         .filter(|name| name.starts_with("cedar_")),
                 );
             }
-            // The arithmetic exports are written through a macro.
+            // The arithmetic exports are written through a macro:
+            // `cedar_add, |ctx, a, b| ...`.
             for line in text.lines() {
                 let line = line.trim();
-                if let Some(name) = line
-                    .strip_prefix("cedar_")
-                    .and_then(|rest| rest.split(',').next())
-                {
-                    if line.ends_with(',') || line.contains(", |ctx") {
-                        names.insert(format!("cedar_{name}"));
-                    }
+                if line.starts_with("cedar_") && line.contains(", |ctx") {
+                    names.extend(line.split(',').next().map(str::to_owned));
                 }
             }
         }
