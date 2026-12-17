@@ -10,6 +10,16 @@ import all Cedar.Rules.Membership
 import all Cedar.Rules.Facts
 import all Cedar.Rules.Assumptions
 import all Cedar.Rules.Elementary
+import all Cedar.Verified.Integer
+import all Cedar.Verified.Compare
+import all Cedar.Verified.Wide
+import all Cedar.Verified.Limbs
+import all Cedar.Verified.Addition
+import all Cedar.Verified.Signed
+import all Cedar.Verified.Row
+import all Cedar.Verified.Schoolbook
+import all Cedar.Verified.Multiply
+import all Cedar.Extracted.Arithmetic.Model
 import Lean.Util.CollectAxioms
 import Lean.Elab.Command
 
@@ -20,22 +30,65 @@ open Lean Elab Command
 
 run_cmd do
   let allowed := #[``propext, ``Classical.choice, ``Quot.sound]
+  -- The extracted multiplication definition transitively mentions Run.check
+  -- and its interrupt types even when only the Small branch executes.
+  let execution := #[`cedar_arithmetic.cedar_execution.run.Run,
+    `cedar_arithmetic.cedar_execution.run.Run.check, `cedar_arithmetic.core.time.Duration]
+  -- Other externals are confined to generated declarations.
+  let externals := #[
+    `cedar_arithmetic.Shared0T.Insts.CoreFmtDisplay.fmt,
+    `cedar_arithmetic.Str.Insts.CoreFmtDisplay.fmt,
+    `cedar_arithmetic.U64.Insts.CoreHashHash.hash,
+    `cedar_arithmetic.Isize.Insts.CoreHashHash.hash,
+    `cedar_arithmetic.I64.Insts.CoreHashHash.hash,
+    `cedar_arithmetic.Bool.Insts.CoreHashHash.hash,
+    `cedar_arithmetic.core.mem.maybe_uninit.MaybeUninit,
+    `cedar_arithmetic.core.result.Result.unwrap_or_default,
+    `cedar_arithmetic.core.str.Str.as_bytes,
+    `cedar_arithmetic.core.time.Duration,
+    `cedar_arithmetic.Pair.Insts.CoreDefaultDefault.default,
+    `cedar_arithmetic.alloc.string.FromUtf8Error,
+    `cedar_arithmetic.alloc.string.String.from_utf8,
+    `cedar_arithmetic.alloc.string.String.Insts.CoreDefaultDefault.default,
+    `cedar_arithmetic.alloc.string.String.Insts.CoreOpsDerefDerefStr.deref,
+    `cedar_arithmetic.alloc.vec.Vec.Insts.CoreHashHash.hash,
+    `cedar_arithmetic.alloc.vec.Vec.Insts.CoreDefaultDefault.default,
+    `cedar_arithmetic.cedar_execution.interrupt.Interrupt.Insts.CoreCloneClone.clone,
+    `cedar_arithmetic.cedar_execution.interrupt.Interrupt.Insts.CoreFmtDebug.fmt,
+    `cedar_arithmetic.cedar_execution.interrupt.Interrupt.Insts.CoreCmpPartialEqInterrupt.eq,
+    `cedar_arithmetic.cedar_execution.interrupt.Interrupt.Insts.CoreFmtDisplay.fmt,
+    `cedar_arithmetic.cedar_execution.run.Run,
+    `cedar_arithmetic.cedar_execution.run.Run.check]
+  let mut arithmetic : NameSet := {}
+  let mut generated : NameSet := {}
+  let mut seen : Array Name := #[]
+  let mut verified : Nat := 0
   let mut names : Array Name := #[]
   let header := (← getEnv).header
   for mod in header.moduleNames, data in header.moduleData do
     if !(`Cedar).isPrefixOf mod then continue
     for info in data.constants do
-      if info.isAxiom then throwError "Cedar declares an axiom: {info.name}"
-      if info.isTheorem then names := names.push info.name
+      if info.isAxiom then
+        unless mod == `Cedar.Extracted.Arithmetic.Model && externals.contains info.name do
+          throwError "Cedar declares an unexpected axiom: {info.name}"
+        seen := seen.push info.name
+      if info.isTheorem then
+        names := names.push info.name
+        if (`Cedar.Verified).isPrefixOf mod then arithmetic := arithmetic.insert info.name
+        if mod == `Cedar.Extracted.Arithmetic.Model then generated := generated.insert info.name
+  unless seen.size == externals.size do throwError "Stale extraction external list"
   let mut rules : Nat := 0
   let mut counterexamples : Nat := 0
-  for name in names.qsort Name.lt do
-    let dependencies ← collectAxioms name
+  for declName in names.qsort Name.lt do
+    let dependencies ← collectAxioms declName
     for dependency in dependencies do
-      unless allowed.contains dependency do
-        throwError "{name} depends on forbidden axiom {dependency}"
-    logInfo m!"{name}: {dependencies}"
-    if name.getPrefix == `Cedar.Rules then rules := rules + 1
-    if name.getPrefix == `Cedar.MustFail then counterexamples := counterexamples + 1
-  if rules == 0 || counterexamples == 0 then throwError "Incomplete Cedar audit imports"
-  logInfo m!"Checked {rules} rules and {counterexamples} counterexamples"
+      unless allowed.contains dependency ||
+          (arithmetic.contains declName && execution.contains dependency) ||
+          (generated.contains declName && externals.contains dependency) do
+        throwError "{declName} depends on forbidden axiom {dependency}"
+    unless generated.contains declName do logInfo m!"{declName}: {dependencies}"
+    if declName.getPrefix == `Cedar.Verified then verified := verified + 1
+    if declName.getPrefix == `Cedar.Rules then rules := rules + 1
+    if declName.getPrefix == `Cedar.MustFail then counterexamples := counterexamples + 1
+  if verified == 0 || rules == 0 || counterexamples == 0 then throwError "Incomplete Cedar audit imports"
+  logInfo m!"Checked {verified} arithmetic theorems, {rules} rules and {counterexamples} counterexamples"
