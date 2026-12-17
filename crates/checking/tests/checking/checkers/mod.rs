@@ -6,6 +6,7 @@ use cedar_kernel::*;
 use crate::support::*;
 
 mod enclosures;
+mod lifted;
 mod polynomial;
 mod radicals;
 mod rules;
