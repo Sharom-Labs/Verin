@@ -1,5 +1,5 @@
 use crate::handles::Handles;
-use crate::{Ctx, Expr, FunctionId};
+use crate::{Ctx, Expr, FunctionId, RuleTheorem};
 
 /// What a construction rule sees: the context, the function, and the
 /// arguments in generic canonical form with guards stripped.
@@ -19,7 +19,7 @@ pub(crate) type Cited = std::cell::RefCell<Citations>;
 
 #[derive(Default)]
 pub(crate) struct Citations {
-    pub(crate) theorems: Vec<&'static str>,
+    pub(crate) theorems: Vec<RuleTheorem>,
     /// Conditions the rules required, in order.
     pub(crate) required: Vec<Expr>,
 }
@@ -76,5 +76,6 @@ pub enum RuleOutcome {
 #[cold]
 #[inline(never)]
 fn push_citation(cited: &Cited, theorem: &'static str) {
+    let theorem = RuleTheorem(std::borrow::Cow::Borrowed(theorem));
     cited.borrow_mut().theorems.push(theorem);
 }

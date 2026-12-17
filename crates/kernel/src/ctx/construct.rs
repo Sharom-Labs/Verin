@@ -4,7 +4,7 @@ use crate::node::Node;
 use crate::{
     BuiltinFunction, Commutativity, Construction, ConstructionStep, Ctx, Error, ErrorKind, Expr,
     FactBits, Facts, FunctionDescriptor, FunctionId, FunctionProperties, Identity, NodeView,
-    RuleOutcome, RuleTheorem,
+    RuleOutcome,
 };
 
 /// A rule that keeps asking to rebuild is a bug: stop after this many.
@@ -159,11 +159,7 @@ impl<'w> Ctx<'w> {
             output,
             conditions: cited.required,
             assumed: self.assumed_given(),
-            theorems: cited
-                .theorems
-                .into_iter()
-                .map(|name| RuleTheorem(std::borrow::Cow::Borrowed(name)))
-                .collect(),
+            theorems: cited.theorems,
         });
         Ok(())
     }

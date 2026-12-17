@@ -49,6 +49,17 @@ fn recording_cost() {
             construction_workload(ctx, ROUNDS).unwrap();
         });
     });
+    // Recording on in the settings but no recorder: what skipping the
+    // settled-call shortcut costs by itself.
+    let unrecorded = instructions(|ctx| {
+        let settings = Arc::new(Settings {
+            recording: true,
+            ..Settings::clone(ctx.settings())
+        });
+        ctx.with_settings(settings, |ctx| {
+            construction_workload(ctx, ROUNDS).unwrap();
+        });
+    });
     let mut steps = 0;
     let on = instructions(|ctx| {
         let (result, recording) = record(ctx, |ctx| construction_workload(ctx, ROUNDS));
@@ -58,11 +69,15 @@ fn recording_cost() {
     let off_again = instructions(|ctx| {
         construction_workload(ctx, ROUNDS).unwrap();
     });
-    let percent = |count: u64| 100.0 * (count as f64 - off as f64) / off as f64;
-    println!("recording off:                 {off:>12} instructions");
+    let percent = |count: u64| 100.0 * (count as f64 - off_again as f64) / off_again as f64;
+    println!("recording off:                 {off_again:>12} instructions");
     println!(
-        "recording off, again:          {off_again:>12} ({:+.2}%)",
-        percent(off_again)
+        "recording off (A/A):           {off:>12} ({:+.2}%)",
+        percent(off)
+    );
+    println!(
+        "settings on, no recorder:      {unrecorded:>12} ({:+.2}%)",
+        percent(unrecorded)
     );
     println!(
         "recorder attached, off:        {attached:>12} ({:+.2}%)",
