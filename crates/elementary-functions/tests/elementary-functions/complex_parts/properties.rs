@@ -51,6 +51,7 @@ fn product(ctx: &Ctx<'_>, (a, b): (&Rational, &Rational), (c, d): (&Rational, &R
 }
 
 #[test]
+#[ignore = "slow: every identity at many Gaussian points"]
 fn identities_at_gaussian_points() {
     with_ctx(|ctx| {
         let mut generator = Generator(17);

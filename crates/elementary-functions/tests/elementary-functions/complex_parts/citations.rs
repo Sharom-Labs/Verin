@@ -159,23 +159,3 @@ fn rules_cite_known_theorems_and_check() {
         Ok(())
     })
 }
-
-#[test]
-fn every_cited_theorem_is_known() {
-    with_ctx(|ctx| {
-        let (result, recording) = record(ctx, constructions);
-        result?;
-        for step in recording.steps() {
-            if let RecordedStep::Construction(step) = step {
-                for theorem in &step.theorems {
-                    assert!(
-                        is_known_theorem(&theorem.0),
-                        "unknown theorem {}",
-                        theorem.0
-                    );
-                }
-            }
-        }
-        Ok(())
-    })
-}

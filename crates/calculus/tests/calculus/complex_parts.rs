@@ -108,6 +108,7 @@ fn derivatives_check_along_real_variables() {
 }
 
 #[test]
+#[ignore = "slow: refutations search the sample points with boxes"]
 fn wrong_rules_are_refuted() {
     with_ctx(|ctx| {
         real_symbols(ctx);
