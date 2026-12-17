@@ -249,18 +249,14 @@ Other gaps:
 
 - **Cedar to Lean:** certificates are structured data, consumed both by
   generated standalone Lean files and by Lean tactics.
-- **Lean to Cedar:** a Lean package provides tactics that read a goal, call
-  Cedar's C library in process (no subprocess, no network), and turn the
-  certificate into a proof that Lean's kernel checks. A local replacement for
-  `polyrith` is a natural first tactic.
-
-**Idea (2026-12-17, not yet designed):** make the Lean side work with any
-compatible computer algebra system, not only Cedar. The certificate format
-becomes an open, versioned protocol; any system that emits it (in process
-through a C ABI, or as a local subprocess) can back the same tactics, and
-Lean's kernel checks the result either way, so a backend never needs to be
-trusted. `polyrith` is the model to improve on: it sends the goal to a remote
-Sage server over the web and gets back `linear_combination` coefficients;
-this would be local first (no network), and cover more than ideals
-(antiderivatives, factorizations, gcds with Bézout cofactors, matrix inverses,
-limits). Candidate name for the package if it becomes standalone: Angreal.
+- **Lean to Cedar (revised 2026-12-17):** through Angreal, a separate Lean
+  package in its own repository (`~/ws/angreal`) that connects Lean to any
+  untrusted oracle. Its tactics read a goal, ask an oracle out of process (a
+  persistent local Cedar process over standard input and output, or a web
+  server, which is opt-in), and turn the certificate into a proof that Lean's
+  kernel checks; the certificate is written into the source, so finished
+  proofs need no oracle. In-process linking through Lean's FFI is only a later
+  fast path. Cedar's Lean library depends on Angreal, never the reverse. A
+  local replacement for `polyrith` is the first tactic. Earlier design (in
+  process, no subprocess) dropped because a crash in linked code takes down
+  the editor and a process boundary is what other systems can use.
