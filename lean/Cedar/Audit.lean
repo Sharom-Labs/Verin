@@ -199,6 +199,7 @@ import all Cedar.Verified.Ball.Zero
 import all Cedar.Theory.Point
 import all Cedar.Theory.Recovery
 import all Cedar.Theory.Examples
+import all Cedar.Theory.Groebner
 import all Cedar.Extracted.Elementary.Model
 import all Cedar.Extracted.Polynomials.Model
 import all Cedar.Extracted.Arithmetic.Model
