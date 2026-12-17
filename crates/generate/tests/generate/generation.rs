@@ -6,7 +6,6 @@ use cedar_generate::{GENERATED_DIRECTORIES, generate};
 use crate::support::*;
 
 #[test]
-#[ignore = "slow: generates every declared operation"]
 fn generation_is_deterministic() {
     assert_eq!(generate(&seed()).unwrap(), generate(&seed()).unwrap());
 }
@@ -69,7 +68,6 @@ fn files_are_split_by_area() {
 }
 
 #[test]
-#[ignore = "slow: generates every declared operation"]
 fn adding_an_operation_rewrites_only_its_own_area() {
     let before = generate(&seed()).unwrap();
     let mut operations = seed();
