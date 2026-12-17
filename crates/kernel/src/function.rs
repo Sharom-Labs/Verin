@@ -37,6 +37,15 @@ pub enum BuiltinFunction {
     /// Ordered branches `value, condition, ...`; a final condition `True`
     /// is the otherwise branch. Registered by `core-functions`.
     Piecewise = 20,
+    /// `+∞` (Lean's `EReal` `⊤`). Not a `Number`: an infinite value.
+    /// Registered by `core-functions`, like the next two; fixed identifiers
+    /// let the arithmetic rules recognize them on their cold path with one
+    /// comparison and no registry lookup.
+    Infinity = 21,
+    /// `-∞` (`EReal` `⊥`): one atom, not the product `-1·∞`.
+    NegativeInfinity = 22,
+    /// The single unsigned point at infinity of the Riemann sphere.
+    ComplexInfinity = 23,
     Exp = 32,
     Log = 33,
     Sin = 34,

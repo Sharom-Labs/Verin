@@ -24,6 +24,7 @@ mod points;
 mod polynomial;
 pub mod roots;
 mod sampling;
+pub mod solutions;
 mod truth;
 mod undefined;
 
@@ -63,6 +64,7 @@ const ALL: &[&Checks] = &[
     &CHECKS,
     &derivatives::CHECKS,
     &derivatives::antiderivative::CHECKS,
+    &derivatives::obstruction::CHECKS,
     &derivatives::series::CHECKS,
     &lifted::CHECKS,
     &matrices::CHECKS,
@@ -70,6 +72,7 @@ const ALL: &[&Checks] = &[
     &polynomial::groebner::CHECKS,
     &roots::CHECKS,
     &roots::minimal::CHECKS,
+    &solutions::CHECKS,
 ];
 
 /// The certificate kind and checker of `convert_units`: both sides read as

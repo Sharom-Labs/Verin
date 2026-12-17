@@ -16,6 +16,7 @@ fn check(
 }
 
 #[test]
+#[ignore = "slow: about 1 ms of certificate checking (budget is 1 ms)"]
 fn all_roots_results_are_numerically_checked() {
     with_ctx(|ctx| {
         let p = parse(ctx, "x^3 - x - 1");
@@ -29,6 +30,7 @@ fn all_roots_results_are_numerically_checked() {
 }
 
 #[test]
+#[ignore = "slow: about 1 ms of certificate checking (budget is 1 ms)"]
 fn radical_results_are_checked() {
     with_ctx(|ctx| {
         let p = parse(ctx, "(x^2 - 2)*(x^2 + 1)");

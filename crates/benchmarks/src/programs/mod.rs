@@ -23,6 +23,8 @@ mod pydy;
 mod remainder_sequences;
 mod repeated;
 mod series;
+mod solving;
+mod transcendental;
 
 use cedar::*;
 
@@ -86,6 +88,8 @@ const MODULES: &[Programs] = &[
     pydy::programs,
     repeated::programs,
     series::programs,
+    solving::programs,
+    transcendental::programs,
 ];
 
 /// Every program, by workload id.

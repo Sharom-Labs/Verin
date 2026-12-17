@@ -1,0 +1,481 @@
+//! The `substitute_solutions` checker of `solve` (certificate kind
+//! `solution_set`, payload `[equations, tuple(unknowns...), result]`).
+//!
+//! Every solution the result lists (each member of a `FiniteSet`, the
+//! element of an `ImageSet` for every value of its symbols) is
+//! substituted into every equation, read again from the input:
+//!
+//! - the residual is exactly zero after `expand` or `cancel`, or its
+//!   numerator lies in the ideal of the case condition's equations
+//!   (`is_in_ideal`): `CedarProved`;
+//! - otherwise it is checked at sample points where the case's condition
+//!   holds (`implies(condition, residual = 0)`): `NumericallyChecked` at
+//!   best;
+//! - a residual that is undefined, or nonzero at a point, refutes the
+//!   claim (`ClaimRefuted`).
+//!
+//! Completeness is the method's claim, not checked here, with one
+//! exception checked exactly: one polynomial with rational coefficients
+//! in one complex unknown, answered by one finite set, must list as many
+//! values as it has distinct roots (`deg p − deg gcd(p, p′)`); the values
+//! are distinct canonical nodes, so distinct numbers. The unevaluated
+//! `solve(...)` parts claim nothing.
+
+use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, EvidenceLevel, Expr, NodeView, Value};
+
+/// The certificate kind (proposed name).
+pub const SOLUTION_SET: &str = "solution_set";
+/// The checker (proposed name).
+pub const SUBSTITUTE_SOLUTIONS: &str = "substitute_solutions";
+
+pub(crate) const CHECKS: super::Checks = super::Checks {
+    operations: &[("solve", SUBSTITUTE_SOLUTIONS, Some(check_solve))],
+    certificates: &[(SOLUTION_SET, Some(|ctx, c| check_payload(ctx, &c.payload)))],
+};
+
+pub(crate) fn check_solve(
+    ctx: &Ctx<'_>,
+    inputs: &[Value],
+    output: &Value,
+) -> Result<EvidenceLevel, Error> {
+    let [Value::Expr(equations), Value::List(unknowns), ..] = inputs else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
+    let Value::Expr(result) = output else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
+    let mut items = Vec::with_capacity(unknowns.len());
+    for unknown in unknowns {
+        let Value::Expr(e) = unknown else {
+            return Ok(EvidenceLevel::Unsupported);
+        };
+        items.push(*e);
+    }
+    let unknowns = ctx.construct_builtin(BuiltinFunction::Tuple, &items)?;
+    check_payload(ctx, &[*equations, unknowns, *result])
+}
+
+pub(crate) fn check_payload(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<EvidenceLevel, Error> {
+    let &[equations, unknowns, result] = payload else {
+        return Ok(EvidenceLevel::Failed);
+    };
+    let mut forms = Vec::new();
+    if !read_forms(ctx, ctx.force(equations)?, &mut forms)? {
+        return Ok(EvidenceLevel::Unsupported);
+    }
+    let result = ctx.force(result)?;
+    let result = match ctx.view(result)? {
+        NodeView::Guarded { value, .. } => value,
+        _ => result,
+    };
+    let NodeView::Call {
+        arguments: &[_, listed, cases],
+        ..
+    } = ctx.view(result)?
+    else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
+    let mut unknowns = tuple_items(ctx, unknowns)?;
+    if unknowns.is_empty() {
+        unknowns = tuple_items(ctx, listed)?;
+    }
+    let mut level = EvidenceLevel::CedarProved;
+    let cases = read_cases(ctx, cases)?;
+    for &(condition, set) in &cases {
+        for part in union_parts(ctx, set)? {
+            let elements = match set_elements(ctx, part)? {
+                Some(elements) => elements,
+                None => continue,
+            };
+            for element in elements {
+                let values = if unknowns.len() == 1 {
+                    vec![element]
+                } else {
+                    tuple_items(ctx, element)?
+                };
+                if values.len() != unknowns.len() {
+                    return Ok(EvidenceLevel::Failed);
+                }
+                let replacements: Vec<(Expr, Expr)> =
+                    unknowns.iter().copied().zip(values).collect();
+                for &form in &forms {
+                    let residual = match substitute(ctx, form, &replacements) {
+                        Ok(residual) => residual,
+                        Err(error) if matches!(error.kind, ErrorKind::Undefined { .. }) => {
+                            return Err(refuted(ctx, form, element)?);
+                        }
+                        Err(error) => return Err(error),
+                    };
+                    level = worse(level, residual_level(ctx, residual, condition)?);
+                }
+            }
+        }
+    }
+    if let ([form], [unknown], [(_, set)]) =
+        (forms.as_slice(), unknowns.as_slice(), cases.as_slice())
+    {
+        level = worse(level, count_roots(ctx, *form, *unknown, *set)?);
+    }
+    Ok(level)
+}
+
+fn refuted(ctx: &Ctx<'_>, form: Expr, element: Expr) -> Result<Error, Error> {
+    let zero = ctx.integer(cedar_kernel::Integer::from_i64(0))?;
+    let claim = ctx.construct_builtin(BuiltinFunction::Equal, &[form, zero])?;
+    Ok(Error::new(
+        ErrorKind::ClaimRefuted {
+            claim,
+            counterexample: Some(element),
+        },
+        "a listed solution makes an equation undefined",
+    ))
+}
+
+/// The residual of one equation at one solution, under a case condition.
+fn residual_level(ctx: &Ctx<'_>, residual: Expr, condition: Expr) -> Result<EvidenceLevel, Error> {
+    if is_zero(ctx, residual)? {
+        return Ok(EvidenceLevel::CedarProved);
+    }
+    for operation in ["expand", "cancel"] {
+        if let Ok(Value::Expr(value)) = ctx.call_named(operation, &[Value::Expr(residual)])
+            && is_zero(ctx, ctx.force(value)?)?
+        {
+            return Ok(EvidenceLevel::CedarProved);
+        }
+    }
+    if in_condition_ideal(ctx, residual, condition)? {
+        return Ok(EvidenceLevel::CedarProved);
+    }
+    let zero = ctx.integer(cedar_kernel::Integer::from_i64(0))?;
+    let equation = ctx.construct_builtin(BuiltinFunction::Equal, &[residual, zero])?;
+    let claim = if matches!(ctx.view(condition)?, NodeView::Call { function, .. } if function == BuiltinFunction::True.id())
+    {
+        equation
+    } else {
+        ctx.construct_builtin(BuiltinFunction::Implies, &[condition, equation])?
+    };
+    super::check_claim(ctx, claim)
+}
+
+/// Whether the residual's numerator is a combination of the polynomials
+/// the condition's equations set to zero.
+fn in_condition_ideal(ctx: &Ctx<'_>, residual: Expr, condition: Expr) -> Result<bool, Error> {
+    let conjuncts = match ctx.view(condition)? {
+        NodeView::Call {
+            function,
+            arguments,
+        } if function == BuiltinFunction::And.id() => arguments.to_vec(),
+        _ => vec![condition],
+    };
+    let mut generators = Vec::new();
+    for conjunct in conjuncts {
+        if let NodeView::Call {
+            function,
+            arguments: &[left, right],
+        } = ctx.view(conjunct)?
+            && function == BuiltinFunction::Equal.id()
+        {
+            let minus = ctx.integer(cedar_kernel::Integer::from_i64(-1))?;
+            let negated = ctx.construct_builtin(BuiltinFunction::Multiply, &[minus, right])?;
+            generators.push(ctx.construct_builtin(BuiltinFunction::Add, &[left, negated])?);
+        }
+    }
+    if generators.is_empty() {
+        return Ok(false);
+    }
+    let Ok(Value::Expr(together)) = ctx.call_named("together", &[Value::Expr(residual)]) else {
+        return Ok(false);
+    };
+    let together = ctx.force(together)?;
+    let numerator = numerator(ctx, together)?;
+    let mut variables = free_symbols(ctx, numerator)?;
+    for &g in &generators {
+        for symbol in free_symbols(ctx, g)? {
+            if !variables.contains(&symbol) {
+                variables.push(symbol);
+            }
+        }
+    }
+    let list = |items: &[Expr]| Value::List(items.iter().map(|&e| Value::Expr(e)).collect());
+    Ok(matches!(
+        ctx.call_named(
+            "is_in_ideal",
+            &[
+                Value::Expr(numerator),
+                list(&generators),
+                list(&variables),
+                Value::Nothing,
+            ],
+        ),
+        Ok(Value::Bool(true))
+    ))
+}
+
+fn numerator(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
+    let e = match ctx.view(e)? {
+        NodeView::Guarded { value, .. } => value,
+        _ => e,
+    };
+    let factors = match ctx.view(e)? {
+        NodeView::Call {
+            function,
+            arguments,
+        } if function == BuiltinFunction::Multiply.id() => arguments.to_vec(),
+        _ => vec![e],
+    };
+    let mut kept = Vec::new();
+    for factor in factors {
+        let denominator = matches!(ctx.view(factor)?, NodeView::Call { function, arguments: &[_, exponent] }
+            if function == BuiltinFunction::Power.id()
+                && matches!(ctx.view(exponent)?, NodeView::Integer(n) if n.is_negative()));
+        if !denominator {
+            kept.push(factor);
+        }
+    }
+    ctx.construct_builtin(BuiltinFunction::Multiply, &kept)
+}
+
+/// For one polynomial with rational coefficients in one complex unknown
+/// answered by one finite set: `CedarProved` when the set has as many
+/// values as the polynomial has distinct roots; `ClaimRefuted` when it
+/// has fewer (a root is missing); `CedarProved` (nothing to add) for any
+/// other shape.
+fn count_roots(
+    ctx: &Ctx<'_>,
+    form: Expr,
+    unknown: Expr,
+    set: Expr,
+) -> Result<EvidenceLevel, Error> {
+    let Some(members) = finite_members(ctx, set)? else {
+        return Ok(EvidenceLevel::CedarProved);
+    };
+    let complex = match ctx.view(unknown)? {
+        NodeView::Symbol(id) => ctx.symbol_definition(id)?.domain.is_none(),
+        _ => false,
+    };
+    if !complex || !rational_polynomial(ctx, form, unknown)? {
+        return Ok(EvidenceLevel::CedarProved);
+    }
+    let one = Value::Integer(cedar_kernel::Integer::from_i64(1));
+    let Ok(Value::Expr(slope)) = ctx.call_named(
+        "derivative",
+        &[Value::Expr(form), Value::Expr(unknown), one],
+    ) else {
+        return Ok(EvidenceLevel::CedarProved);
+    };
+    let slope = ctx.force(slope)?;
+    let Ok(Value::Expr(common)) = ctx.call_named("gcd", &[Value::Expr(form), Value::Expr(slope)])
+    else {
+        return Ok(EvidenceLevel::CedarProved);
+    };
+    let common = ctx.force(common)?;
+    let degree = |e: Expr| -> Result<Option<i64>, Error> {
+        Ok(
+            match ctx.call_named(
+                "degree",
+                &[Value::Expr(e), Value::List(vec![Value::Expr(unknown)])],
+            ) {
+                Ok(Value::Integer(d)) => d.to_i64(),
+                _ => None,
+            },
+        )
+    };
+    let (Some(total), Some(repeated)) = (degree(form)?, degree(common)?) else {
+        return Ok(EvidenceLevel::CedarProved);
+    };
+    let distinct = usize::try_from(total - repeated).unwrap_or(0);
+    if members.len() == distinct {
+        return Ok(EvidenceLevel::CedarProved);
+    }
+    let zero = ctx.integer(cedar_kernel::Integer::from_i64(0))?;
+    let claim = ctx.construct_builtin(BuiltinFunction::Equal, &[form, zero])?;
+    Err(Error::new(
+        ErrorKind::ClaimRefuted {
+            claim,
+            counterexample: None,
+        },
+        format!(
+            "the solution lists {} values, but the polynomial has {distinct} distinct roots",
+            members.len()
+        ),
+    ))
+}
+
+fn rational_polynomial(ctx: &Ctx<'_>, form: Expr, unknown: Expr) -> Result<bool, Error> {
+    let symbols = free_symbols(ctx, form)?;
+    if symbols.iter().any(|&s| s != unknown) {
+        return Ok(false);
+    }
+    Ok(matches!(
+        ctx.call_named(
+            "degree",
+            &[Value::Expr(form), Value::List(vec![Value::Expr(unknown)])],
+        ),
+        Ok(Value::Integer(_))
+    ))
+}
+
+fn worse(a: EvidenceLevel, b: EvidenceLevel) -> EvidenceLevel {
+    fn rank(level: EvidenceLevel) -> u8 {
+        match level {
+            EvidenceLevel::LeanCertified => 0,
+            EvidenceLevel::CedarProved => 1,
+            EvidenceLevel::NumericallyChecked => 2,
+            EvidenceLevel::Inconclusive => 3,
+            EvidenceLevel::Unsupported => 4,
+            EvidenceLevel::Failed => 5,
+        }
+    }
+    if rank(b) > rank(a) { b } else { a }
+}
+
+fn is_zero(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
+    let e = match ctx.view(e)? {
+        NodeView::Guarded { value, .. } => value,
+        _ => e,
+    };
+    Ok(matches!(ctx.view(e)?, NodeView::Integer(n) if n.is_zero()))
+}
+
+/// The equations as expressions equal to zero; `false` for a shape the
+/// checker does not read.
+fn read_forms(ctx: &Ctx<'_>, e: Expr, forms: &mut Vec<Expr>) -> Result<bool, Error> {
+    let e = match ctx.view(e)? {
+        NodeView::Guarded { value, .. } => value,
+        _ => e,
+    };
+    match ctx.view(e)? {
+        NodeView::Call {
+            function,
+            arguments,
+        } if function == BuiltinFunction::And.id() => {
+            for &part in arguments {
+                if !read_forms(ctx, part, forms)? {
+                    return Ok(false);
+                }
+            }
+            Ok(true)
+        }
+        NodeView::Call { function, .. } if function == BuiltinFunction::True.id() => Ok(true),
+        NodeView::Call {
+            function,
+            arguments: &[left, right],
+        } if function == BuiltinFunction::Equal.id() => {
+            let minus = ctx.integer(cedar_kernel::Integer::from_i64(-1))?;
+            let negated = ctx.construct_builtin(BuiltinFunction::Multiply, &[minus, right])?;
+            forms.push(ctx.construct_builtin(BuiltinFunction::Add, &[left, negated])?);
+            Ok(true)
+        }
+        NodeView::Call { function, .. }
+            if [
+                BuiltinFunction::False,
+                BuiltinFunction::NotEqual,
+                BuiltinFunction::Less,
+                BuiltinFunction::LessOrEqual,
+                BuiltinFunction::Greater,
+                BuiltinFunction::GreaterOrEqual,
+                BuiltinFunction::Element,
+                BuiltinFunction::Or,
+                BuiltinFunction::Not,
+            ]
+            .iter()
+            .any(|b| b.id() == function) =>
+        {
+            Ok(false)
+        }
+        _ => {
+            forms.push(e);
+            Ok(true)
+        }
+    }
+}
+
+fn tuple_items(ctx: &Ctx<'_>, e: Expr) -> Result<Vec<Expr>, Error> {
+    Ok(match ctx.view(e)? {
+        NodeView::Call {
+            function,
+            arguments,
+        } if function == BuiltinFunction::Tuple.id() => arguments.to_vec(),
+        _ => vec![e],
+    })
+}
+
+fn read_cases(ctx: &Ctx<'_>, cases: Expr) -> Result<Vec<(Expr, Expr)>, Error> {
+    Ok(match ctx.view(cases)? {
+        NodeView::Call {
+            function,
+            arguments,
+        } if function == BuiltinFunction::Piecewise.id() => arguments
+            .chunks(2)
+            .filter_map(|pair| match pair {
+                [set, condition] => Some((*condition, *set)),
+                _ => None,
+            })
+            .collect(),
+        _ => vec![(ctx.construct_builtin(BuiltinFunction::True, &[])?, cases)],
+    })
+}
+
+fn named<'w>(ctx: &Ctx<'w>, e: Expr, name: &str) -> Result<Option<&'w [Expr]>, Error> {
+    Ok(match ctx.view(e)? {
+        NodeView::Call {
+            function,
+            arguments,
+        } if ctx
+            .registry()
+            .function_descriptor(function)
+            .is_some_and(|d| d.name == name) =>
+        {
+            Some(arguments)
+        }
+        _ => None,
+    })
+}
+
+fn union_parts(ctx: &Ctx<'_>, set: Expr) -> Result<Vec<Expr>, Error> {
+    Ok(match named(ctx, set, "Union")? {
+        Some(parts) => parts.to_vec(),
+        None => vec![set],
+    })
+}
+
+fn finite_members(ctx: &Ctx<'_>, set: Expr) -> Result<Option<Vec<Expr>>, Error> {
+    Ok(named(ctx, set, "FiniteSet")?.map(<[Expr]>::to_vec))
+}
+
+/// The elements a set part claims as solutions: a finite set's members,
+/// an image set's element; `None` for the unevaluated `solve(...)` and
+/// anything else.
+fn set_elements(ctx: &Ctx<'_>, part: Expr) -> Result<Option<Vec<Expr>>, Error> {
+    if let Some(members) = finite_members(ctx, part)? {
+        return Ok(Some(members));
+    }
+    Ok(named(ctx, part, "ImageSet")?.map(|arguments| vec![arguments[0]]))
+}
+
+fn substitute(ctx: &Ctx<'_>, e: Expr, replacements: &[(Expr, Expr)]) -> Result<Expr, Error> {
+    let mapping = replacements
+        .iter()
+        .map(|&(from, to)| Value::List(vec![Value::Expr(from), Value::Expr(to)]))
+        .collect();
+    match ctx.call_named("substitute", &[Value::Expr(e), Value::List(mapping)])? {
+        Value::Expr(value) => ctx.force(value),
+        _ => Err(Error::new(
+            ErrorKind::Internal,
+            "substitute returned a non-expression",
+        )),
+    }
+}
+
+fn free_symbols(ctx: &Ctx<'_>, e: Expr) -> Result<Vec<Expr>, Error> {
+    match ctx.call_named("free_symbols", &[Value::Expr(e)])? {
+        Value::List(items) => Ok(items
+            .into_iter()
+            .filter_map(|item| match item {
+                Value::Expr(e) => Some(e),
+                _ => None,
+            })
+            .collect()),
+        _ => Ok(Vec::new()),
+    }
+}

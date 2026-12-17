@@ -4,6 +4,7 @@ mod buffer;
 mod exact;
 mod facts;
 mod guards;
+pub mod infinite;
 mod multiply;
 mod piecewise;
 mod power;
@@ -45,6 +46,9 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
         (False, "false", Some(0)),
         (Tuple, "tuple", None),
         (Hold, "hold", Some(1)),
+        (Infinity, "infinity", Some(0)),
+        (NegativeInfinity, "negative_infinity", Some(0)),
+        (ComplexInfinity, "complex_infinity", Some(0)),
     ] {
         let mut descriptor = FunctionDescriptor {
             name: name.into(),
@@ -74,6 +78,9 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
                 descriptor.facts = Some(facts::compute);
             }
             Hold | Tuple | ForAll | Exists => descriptor.properties.holds_arguments = true,
+            Infinity | NegativeInfinity | ComplexInfinity => {
+                descriptor.facts = Some(infinite::facts);
+            }
             _ => {}
         }
         builder.builtin_function(function, descriptor)?;

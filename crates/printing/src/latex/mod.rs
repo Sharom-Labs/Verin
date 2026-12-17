@@ -62,6 +62,11 @@ impl<'w> Printer<'_, 'w> {
             },
             NodeView::Rational(_) => level::PRODUCT,
             NodeView::Guarded { .. } => level::GUARD,
+            NodeView::Call { function, .. }
+                if *function == BuiltinFunction::NegativeInfinity.id() =>
+            {
+                level::PRODUCT
+            }
             NodeView::Call {
                 function,
                 arguments,
@@ -351,8 +356,9 @@ impl<'w> Printer<'_, 'w> {
                     NodeView::Rational(value) => {
                         write_frac(self.out, value.numerator(), value.denominator(), true)
                     }
+                    NodeView::Call { arguments: [], .. } => self.out.push_str("\\infty"),
                     NodeView::Call { arguments, .. } => self.product(arguments, true)?,
-                    _ => unreachable!("only numbers and products are negative terms"),
+                    _ => unreachable!("only numbers, products, and -∞ are negative terms"),
                 }
             } else {
                 self.out.push_str(" + ");

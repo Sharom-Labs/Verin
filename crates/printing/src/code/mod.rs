@@ -116,6 +116,11 @@ impl<'w> Printer<'_, 'w> {
                 Some(true) if !self.wrap_integer => level::UNARY,
                 _ => level::PRIMARY,
             },
+            NodeView::Call { function, .. }
+                if *function == BuiltinFunction::NegativeInfinity.id() =>
+            {
+                level::UNARY
+            }
             NodeView::Call { function, .. } => match classify(*function) {
                 Operator::Add => level::SUM,
                 Operator::Multiply => level::PRODUCT,
@@ -336,8 +341,9 @@ impl<'w> Printer<'_, 'w> {
                         write_integer(self.out, value.denominator(), false);
                         self.out.push(')');
                     }
+                    NodeView::Call { arguments: [], .. } => self.out.push_str("infinity"),
                     NodeView::Call { arguments, .. } => self.product(arguments, true)?,
-                    _ => unreachable!("only numbers and products are negative terms"),
+                    _ => unreachable!("only numbers, products, and -∞ are negative terms"),
                 }
             } else {
                 self.out.push_str(" + ");

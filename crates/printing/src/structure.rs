@@ -146,8 +146,8 @@ pub(crate) fn split_product<'w>(
     Ok(product)
 }
 
-/// True for a term a sum prints after ` - `: a negative number, or a product
-/// with a negative leading coefficient.
+/// True for a term a sum prints after ` - `: a negative number, `-∞`, or a
+/// product with a negative leading coefficient.
 pub(crate) fn is_negative_term(
     ctx: &Ctx<'_>,
     term: Expr,
@@ -156,6 +156,11 @@ pub(crate) fn is_negative_term(
     let (_, view) = resolve(ctx, term, transparent)?;
     if let Some(sign) = number_sign(&view) {
         return Ok(sign);
+    }
+    if let NodeView::Call { function, .. } = view
+        && function == BuiltinFunction::NegativeInfinity.id()
+    {
+        return Ok(true);
     }
     if let NodeView::Call {
         function,

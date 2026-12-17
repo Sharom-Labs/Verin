@@ -25,6 +25,9 @@ fn may_need_guards(ctx: &Ctx<'_>, e: Expr, seen: &mut Vec<Expr>) -> Result<bool,
         } => {
             let builtin = |b: cedar_kernel::BuiltinFunction| function == b.id();
             let arithmetic = builtin(cedar_kernel::BuiltinFunction::Add)
+                || builtin(cedar_kernel::BuiltinFunction::Exp)
+                || builtin(cedar_kernel::BuiltinFunction::Sin)
+                || builtin(cedar_kernel::BuiltinFunction::Cos)
                 || builtin(cedar_kernel::BuiltinFunction::Multiply)
                 || (builtin(cedar_kernel::BuiltinFunction::Power)
                     && matches!(ctx.view(arguments[1])?, NodeView::Integer(_)));
@@ -56,15 +59,17 @@ pub(crate) enum Method {
     PowerRule,
     /// Rational functions: Hermite reduction and Rothstein–Trager.
     Hermite,
+    Risch,
 }
 
-pub(crate) const METHODS: &[&str] = &["auto", "power_rule", "hermite"];
+pub(crate) const METHODS: &[&str] = &["auto", "power_rule", "hermite", "risch"];
 
 impl Method {
     fn parse(text: &str) -> Result<Method, Error> {
         Ok(match text {
             "auto" => Method::Automatic,
             "power_rule" => Method::PowerRule,
+            "risch" => Method::Risch,
             "hermite" => Method::Hermite,
             _ => {
                 return Err(crate::invalid(
@@ -83,7 +88,7 @@ impl Method {
     }
 
     fn rational(self) -> bool {
-        matches!(self, Method::Automatic | Method::Hermite)
+        matches!(self, Method::Automatic | Method::Hermite | Method::Risch)
     }
 }
 
@@ -117,6 +122,18 @@ pub(crate) fn integrate_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<
         result = ctx.guarded(result, &guards)?;
     }
     if ctx.recording() {
+        if matches!(method, Method::Automatic | Method::Risch)
+            && let NodeView::Call {
+                function,
+                arguments: &[f, x],
+            } = ctx.view(result)?
+            && Some(function) == ctx.registry().function("integral")
+            && f == *expression
+            && x == variable
+            && let Some(payload) = crate::risch::obstruction(&integrator.builder(vec![])?, f)?
+        {
+            crate::certificates::negative(ctx, arguments, result, payload)?;
+        }
         crate::certificates::record(ctx, arguments, *expression, variable, result)?;
     }
     Ok(Value::Expr(result))
@@ -190,6 +207,10 @@ impl Integrator<'_, '_> {
         {
             return Ok(Some(result));
         }
+        let risch = matches!(self.method, Method::Automatic | Method::Risch);
+        if risch && let Some(answer) = crate::risch::integrate(self, e)? {
+            return Ok(Some(answer));
+        }
         // Term by term.
         let terms: Vec<Expr> = match ctx.view(e)? {
             NodeView::Call {
@@ -201,6 +222,7 @@ impl Integrator<'_, '_> {
         let mut known = Vec::new();
         let mut rational_terms = Vec::new();
         let mut unknown = Vec::new();
+        let split = terms.len() > 1;
         for term in terms {
             if !dependence.mentions(ctx, term)? {
                 known.push(builder.multiply(&[term, self.variable])?);
@@ -212,6 +234,11 @@ impl Integrator<'_, '_> {
                 && reading::parameters(ctx, &mut dependence, term)?.is_some()
             {
                 rational_terms.push(term);
+            } else if split
+                && risch
+                && let Some(answer) = crate::risch::integrate(self, term)?
+            {
+                known.push(answer);
             } else {
                 unknown.push(term);
             }

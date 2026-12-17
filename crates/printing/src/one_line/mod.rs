@@ -90,6 +90,11 @@ impl<'w> Printer<'_, 'w> {
                 _ => level::PRODUCT,
             },
             NodeView::Guarded { .. } => level::GUARD,
+            NodeView::Call { function, .. }
+                if *function == BuiltinFunction::NegativeInfinity.id() =>
+            {
+                level::PRODUCT
+            }
             NodeView::Call {
                 function,
                 arguments,
@@ -379,8 +384,9 @@ impl<'w> Printer<'_, 'w> {
             {
                 self.unit_product(arguments, true)?
             }
+            NodeView::Call { arguments: [], .. } => self.out.push('∞'),
             NodeView::Call { arguments, .. } => self.product(arguments, true)?,
-            _ => unreachable!("only numbers and products are negative terms"),
+            _ => unreachable!("only numbers, products, and -∞ are negative terms"),
         }
         Ok(())
     }

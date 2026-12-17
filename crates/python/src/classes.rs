@@ -8,11 +8,13 @@
 //! │   ├── Integer
 //! │   └── Rational
 //! ├── Symbol
+//! ├── InfiniteValue
 //! ├── Function
 //! ├── FunctionCall
 //! ├── Condition
 //! ├── SetExpression
-//! └── Matrix
+//! ├── Matrix
+//! └── Solution
 //! ```
 //!
 //! Sums, products, and powers stay plain `Expression`s. A guarded value
@@ -34,11 +36,13 @@ pub(crate) enum Kind {
     Integer,
     Rational,
     Symbol,
+    InfiniteValue,
     Function,
     FunctionCall,
     Condition,
     SetExpression,
     Matrix,
+    Solution,
 }
 
 /// Every number.
@@ -56,6 +60,10 @@ pub(crate) struct Rational {}
 /// A value in its domain (by default `Complexes`).
 #[pyclass(module = "cedar", name = "Symbol", extends = Expression, frozen)]
 pub(crate) struct Symbol {}
+
+/// `infinity`, `-infinity`, or `complex_infinity`: not a `Number`.
+#[pyclass(module = "cedar", name = "InfiniteValue", extends = Expression, frozen)]
+pub(crate) struct InfiniteValue {}
 
 /// A function as a value, such as `sin` itself.
 #[pyclass(module = "cedar", name = "Function", extends = Expression, frozen)]
@@ -77,6 +85,11 @@ pub(crate) struct SetExpression {}
 /// from Python). `*` is the matrix product.
 #[pyclass(module = "cedar", name = "Matrix", extends = Expression, frozen)]
 pub(crate) struct Matrix {}
+
+/// Everything `solve` returns: cases covering every parameter value, each
+/// a set of solutions (its accessors are set from Python).
+#[pyclass(module = "cedar", name = "Solution", extends = Expression, frozen)]
+pub(crate) struct Solution {}
 
 /// A result handle with its class, decided inside the engine call.
 pub(crate) struct Described {
@@ -128,11 +141,13 @@ pub(crate) fn wrap(
             base.add_subclass(Number {}).add_subclass(Rational {}),
         )),
         Kind::Symbol => any(Py::new(py, base.add_subclass(Symbol {}))),
+        Kind::InfiniteValue => any(Py::new(py, base.add_subclass(InfiniteValue {}))),
         Kind::Function => any(Py::new(py, base.add_subclass(Function {}))),
         Kind::FunctionCall => any(Py::new(py, base.add_subclass(FunctionCall {}))),
         Kind::Condition => any(Py::new(py, base.add_subclass(Condition {}))),
         Kind::SetExpression => any(Py::new(py, base.add_subclass(SetExpression {}))),
         Kind::Matrix => any(Py::new(py, base.add_subclass(Matrix {}))),
+        Kind::Solution => any(Py::new(py, base.add_subclass(Solution {}))),
     }
 }
 
@@ -226,6 +241,9 @@ const SETS: &[&str] = &[
     "NegativeReals",
     "NonpositiveReals",
     "Interval",
+    "FiniteSet",
+    "Union",
+    "ImageSet",
 ];
 
 fn set_functions() -> &'static [FunctionId] {
@@ -236,6 +254,11 @@ fn set_functions() -> &'static [FunctionId] {
             .filter_map(|name| registry.function(name))
             .collect()
     })
+}
+
+fn solution_function() -> Option<FunctionId> {
+    static ID: OnceLock<Option<FunctionId>> = OnceLock::new();
+    *ID.get_or_init(|| cedar::registry().function("solution"))
 }
 
 fn matrix_function() -> Option<FunctionId> {
@@ -250,12 +273,19 @@ fn call_kind(function: FunctionId) -> Kind {
         || function == BuiltinFunction::Power.id()
     {
         Kind::Expression
+    } else if function == BuiltinFunction::Infinity.id()
+        || function == BuiltinFunction::NegativeInfinity.id()
+        || function == BuiltinFunction::ComplexInfinity.id()
+    {
+        Kind::InfiniteValue
     } else if CONDITIONS.iter().any(|f| f.id() == function) {
         Kind::Condition
     } else if set_functions().contains(&function) {
         Kind::SetExpression
     } else if Some(function) == matrix_function() {
         Kind::Matrix
+    } else if Some(function) == solution_function() {
+        Kind::Solution
     } else if Some(function) == derivative_head() {
         // `derivative_of(f, 1)` is a function value: `f′`.
         Kind::Function
