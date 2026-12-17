@@ -157,6 +157,10 @@ fn two_sided(ctx: &Ctx<'_>, e: Expr, problem: Problem, a: Expr) -> Result<Answer
             if !differ(ctx, l, r)? {
                 return Err(Stop::Undecided);
             }
+            cites.push("Cedar.Rules.limitDifferentSides");
+            if !problem.real_variable {
+                cites.push("Cedar.Rules.limitComplexRestriction");
+            }
             let left = l.infinity_or_value(ctx)?.expect("not a no-limit");
             let right = r.infinity_or_value(ctx)?.expect("not a no-limit");
             Outcome::NoLimit(Evidence::OneSided { left, right })
@@ -284,7 +288,10 @@ fn oscillation(method: &mut gruntz::Gruntz<'_, '_>, f: Expr) -> Result<Answer, S
         return Ok(Answer {
             outcome: Outcome::NoLimit(Evidence::Oscillation { low, high }),
             conditions: Vec::new(),
-            cites: vec!["Cedar.Rules.limitOscillation"],
+            cites: vec![
+                "Cedar.Rules.limitOscillation",
+                "Cedar.Rules.limitOscillationBounds",
+            ],
         });
     }
     Err(Stop::Undecided)
