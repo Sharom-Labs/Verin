@@ -222,10 +222,13 @@ impl<'w> Printer<'_, 'w> {
                 if function == BuiltinFunction::Piecewise.id() {
                     return self.piecewise(arguments);
                 }
-                if *self
-                    .series_head
-                    .get_or_insert_with(|| crate::series::head(self.ctx))
-                    == Some(function)
+                // The series head has at least six arguments: other calls
+                // never pay for the lookup.
+                if arguments.len() >= 6
+                    && *self
+                        .series_head
+                        .get_or_insert_with(|| crate::series::head(self.ctx))
+                        == Some(function)
                     && let Some(parts) = crate::series::parts(self.ctx, arguments)?
                 {
                     return self.series(parts);
