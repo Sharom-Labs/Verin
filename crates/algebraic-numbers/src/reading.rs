@@ -34,7 +34,8 @@ pub(crate) fn coefficients(
 }
 
 /// `(k, c)` for `c · variable^k`, the coefficient possibly a product of
-/// several numbers (as parsed, `-2·#1` may hold `-1 · 2 · #1`).
+/// several numbers: construction folds them, but keeps numbers apart when
+/// their product would exceed its exact budget.
 fn monomial(ctx: &Ctx<'_>, term: Expr, variable: Expr) -> Result<Option<(usize, Rational)>, Error> {
     if let Some(value) = number(ctx, term)? {
         return Ok(Some((0, value)));
