@@ -11,7 +11,7 @@ total with the recent median.
     gate.py --merge BRANCH       merge BRANCH first (stops on any conflict)
     gate.py --detail             also print the per-step table and recent gates
     gate.py --show [N]           print the last N gates (default 10); run nothing
-    gate.py --lean-build DIR     also run `lake build` in DIR (off by default)
+    gate.py --lean-build DIR     also check out the gated commit in DIR and run `lake build` there (off by default)
     gate.py --jobs N             build jobs and test workers (default 2)
     gate.py --no-skip            run every extraction check, even unchanged ones
 
@@ -277,6 +277,10 @@ def run_gate(arguments: argparse.Namespace) -> int:
         lean_changed = git("diff", "--name-only", before, "HEAD", "--", "lean")
         if lean_changed and arguments.lean_build is None:
             print("note: lean/ changed; pass --lean-build DIR to include a lake build")
+    if arguments.lean_build is not None:
+        # Build the gated commit's Lean files, not whatever DIR has checked out.
+        commit = git("rev-parse", "HEAD")
+        subprocess.run(["git", "checkout", "-q", "--detach", commit], cwd=arguments.lean_build, check=True)
     report = target_directory() / "test-runner" / "report.json"
     environ = environment(arguments.jobs)
     failed = None

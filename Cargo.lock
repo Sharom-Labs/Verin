@@ -109,6 +109,7 @@ dependencies = [
  "cedar",
  "cedar-checking",
  "cedar-kernel",
+ "cedar-rewriting",
  "cedar-sets",
  "cedar-test-support",
 ]

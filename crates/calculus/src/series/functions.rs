@@ -277,9 +277,20 @@ impl Expander<'_, '_> {
             .expression(named.call(self.ctx, &[argument0])?)?;
         let ctx = self.ctx;
         let place = self.place;
-        let result = recurrences::integral(&self.arithmetic, &integrand, constant, || {
-            Ok(Coefficient::atom(place.log_basis(ctx)?))
-        })?;
+        let log_value = match self.log_value {
+            Some(_) => Some(self.log_basis()?),
+            None => None,
+        };
+        let result =
+            recurrences::integral(
+                &self.arithmetic,
+                &integrand,
+                constant,
+                || match &log_value {
+                    Some(value) => Ok(value.clone()),
+                    None => Ok(Coefficient::atom(place.log_basis(ctx)?)),
+                },
+            )?;
         Ok(result.truncated_to(bound))
     }
 

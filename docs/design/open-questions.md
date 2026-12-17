@@ -977,3 +977,69 @@ here is unapproved. Details and the arithmetic table: [numbers](numbers.md).
   expansions at infinity are not checked by `taylor_coefficients`; the series
   node still stores `±∞` as a side code.
 
+## Limits (2026-12-17)
+
+Built on the `limits` branch; see [limits](limits.md). Followed from the
+approved symrs page: `e.limit(variable, to, side="both")`, `to`/`side` by
+keyword, sequence limits from an integer variable's domain, parameter cases,
+"outcomes stay distinct", no interval values.
+
+**Reversal question (flagged separately): `NoLimit` as a value, not an
+exception.** The approved `NoLimit` page raises when a limit provably does
+not exist. Following "fewer exceptions are good" (the integration and solve
+decisions), Cedar returns the value `no_limit(e, x, to[, side], evidence)`
+with the approved evidence (`one_sided_limits(left, right)` for `.left` and
+`.right`, `oscillation_bounds(low, high)` for `.bounds`). Reasons: a case
+split can contain it (a parameter value with no limit), it is a complete
+answer, it prints, parses, and certifies, and it can't be confused with the
+unevaluated `limit(...)`. Rejected: keeping the exception (loses case splits),
+the set of limit points as a value, a bare "does not exist" atom (no
+evidence). Proposal: keep the approved class name `NoLimit` for the Python
+class of the value (not built; it prints as the call), and remove the unused
+`ErrorKind::NoLimit` (kernel change, not made here). The same question
+applies to `sum` and `product`, whose approved pages raise `NoLimit` too.
+
+Names and choices to approve:
+
+1. *Heads:* `limit(e, x, to)` / `limit(e, x, to, side)` for the unevaluated
+   limit (same name as the operation, like `solve`; side `1` right, `-1`
+   left, absent for both sides), `no_limit(...)`, `one_sided_limits(left,
+   right)`, `oscillation_bounds(low, high)`. A prettier print
+   (`lim_{x→0⁺}`) is not built.
+2. *`to=` vs `at=`:* the approved limit page says `to=`; `series_expansion`
+   says `at=` for the point. Minimum surprise would use one name; `to`
+   reads as "approaches" and `at` as "expanded at", so both are kept as
+   approved. Keep both?
+3. *`to` is required* (raises `InvalidArgument` naming `to`), as `up_to` is
+   for expansions; the declarations have no required keyword-only kind, so
+   it is an optional keyword that raises when absent.
+4. *Complex variable, two sides:* a punctured complex neighborhood, so
+   `(1/x).limit(x, to=0)` is `complex_infinity` for a complex `x` and
+   `no_limit(..., one_sided_limits(-∞, ∞))` for a real one (the approved
+   example declares `x` real). Equal real one-sided limits of a complex
+   variable prove nothing (unevaluated).
+5. *`complex_infinity` as an answer* when the modulus tends to infinity and
+   the leading coefficient is not known real (`I/x` from the right), as
+   the Riemann sphere's point at infinity; `±∞` only for a real direction.
+6. *Conditions as piecewise answers:* a limit that holds under a cut
+   condition on a symbolic point is `Piecewise((value, condition),
+   otherwise=limit(...))` (`log(x)` at `a`).
+7. *Case splits* only on real symbols (three branches, depth 3); complex
+   parameters stay unevaluated. Should complex ones split on
+   `real_part(a)` with directed infinities?
+8. *Sequences:* a function limit that does not exist is never reported for
+   an integer variable (unevaluated); integer variables at finite points
+   raise.
+9. *Certificate kind* `limit` (payload `[expression, variable, to, side,
+   result]`) and the proposed checker `limit_leading_terms`, registered but
+   minimal: only unevaluated limits check (see
+   [limits](limits.md#certification)).
+10. *Lean rule names* cited by the steps (`limitContinuous`,
+   `limitLeadingTerm`, `limitTwoSided`, `limitOscillation`, `limitGruntz`,
+   `gruntzRewrite`, `limitEventuallyNonzero`, `limitCases`), none proved
+   yet.
+11. *Not built:* multivariable limits (paths), limits at `complex_infinity`,
+   squeeze (`sin(x)/x` at `∞`), irrational exponents in Gruntz
+   (`(3^x + 5^x)^(1/x)`), special functions (`gamma`, `binomial`), the
+   `NoLimit` Python class, and `.suggestions` from the symrs page.
+

@@ -18,6 +18,7 @@ mod enclosures;
 mod evaluate;
 mod gaussian;
 mod lifted;
+pub mod limits;
 pub mod matrices;
 mod piecewise;
 mod points;
@@ -67,6 +68,7 @@ const ALL: &[&Checks] = &[
     &derivatives::obstruction::CHECKS,
     &derivatives::series::CHECKS,
     &lifted::CHECKS,
+    &limits::CHECKS,
     &matrices::CHECKS,
     &polynomial::CHECKS,
     &polynomial::groebner::CHECKS,

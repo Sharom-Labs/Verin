@@ -1,0 +1,54 @@
+"""Limits from Python: the generated `limit` method, its outcomes (values,
+infinities, case splits, a proved nonexistence, the unevaluated limit), and
+invalid input. The methods are tested in Rust
+(crates/calculus/tests/calculus/limit/)."""
+
+import pytest
+
+from cedar import Expression, InvalidArgument, Reals, Symbol, Workspace, infinity
+
+x = Symbol("x")
+
+
+def parse(text):
+    return Expression.parse(text)
+
+
+def test_values_and_infinities():
+    assert str(parse("sin(x)/x").limit(x, to=0)) == "1"
+    assert str(parse("exp(-x)").limit(x, to=infinity)) == "0"
+    assert (1 / x).limit(x, to=0, side="right") == infinity
+    assert (1 / x).limit(x, to=0, side="left") == -infinity
+    assert parse("log(x)").limit(x, to=-1, side="right") == parse("log(-1)")
+
+
+def test_a_real_parameter_gives_a_case_split():
+    with Workspace():
+        y = Symbol("y")
+        a = Symbol("a", domain=Reals)
+        result = (y**a).limit(y, to=0, side="right")
+        assert str(result) == "Piecewise((0, a > 0), (1, a = 0), otherwise=∞)"
+
+
+def test_a_proved_nonexistence_is_a_value():
+    with Workspace():
+        t = Symbol("t", domain=Reals)
+        result = (1 / t).limit(t, to=0)
+        assert str(result) == "no_limit(1/t, t, 0, one_sided_limits(-∞, ∞))"
+        assert result.is_complete()
+        assert Expression.parse(str(result)) == result
+
+
+def test_an_undecided_limit_is_unevaluated():
+    result = parse("exp(a*x)").limit(x, to=infinity)
+    assert str(result) == "limit(exp(a·x), x, ∞)"
+    assert not result.is_complete()
+
+
+def test_invalid_input_raises():
+    with pytest.raises(InvalidArgument):
+        x.limit(x)
+    with pytest.raises(InvalidArgument):
+        x.limit(x, to=0, side="up")
+    with pytest.raises(InvalidArgument):
+        x.limit(x, to=infinity, side="left")

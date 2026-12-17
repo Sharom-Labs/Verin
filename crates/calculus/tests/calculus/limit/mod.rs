@@ -1,0 +1,48 @@
+//! `limit`: values, infinities, case splits, proved nonexistence, and the
+//! unevaluated form.
+
+mod cases;
+mod gruntz;
+mod nonexistence;
+mod properties;
+mod unevaluated;
+mod values;
+
+use cedar::*;
+
+use crate::support::{declare, parse, text, with_ctx};
+
+/// The limit of `input` in `x`, with `symbols` declared first.
+pub fn limit_in(ctx: &Ctx<'_>, input: &str, to: &str, side: LimitSide) -> Result<Expr, Error> {
+    let e = parse(ctx, input);
+    let x = parse(ctx, "x");
+    let options = LimitOptions {
+        to: Some(parse(ctx, to)),
+        side,
+    };
+    ctx.force(ctx.limit(e, x, options)?)
+}
+
+/// The limit of `input` in `x` as text, with `symbols` declared first.
+pub fn limit_declared(symbols: &[(&str, &str)], input: &str, to: &str, side: LimitSide) -> String {
+    with_ctx(|ctx| {
+        declare(ctx, symbols);
+        let result = limit_in(ctx, input, to, side)?;
+        Ok(text(ctx, result))
+    })
+}
+
+/// The two-sided limit along a complex `x`.
+pub fn limit(input: &str, to: &str) -> String {
+    limit_declared(&[], input, to, LimitSide::Both)
+}
+
+/// The one-sided limit along a complex `x` (the path is real).
+pub fn one_sided(input: &str, to: &str, side: LimitSide) -> String {
+    limit_declared(&[], input, to, side)
+}
+
+/// The limit along a real `x`.
+pub fn real_limit(input: &str, to: &str, side: LimitSide) -> String {
+    limit_declared(&[("x", "Reals")], input, to, side)
+}
