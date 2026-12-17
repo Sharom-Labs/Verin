@@ -68,3 +68,23 @@ fn unknown_kinds_raise_with_suggestions() {
         Ok(())
     });
 }
+
+#[test]
+fn a_difference_kind_is_signed_with_the_same_dimension() {
+    with_ctx(|ctx| {
+        let change = quantity(ctx, "dm", "mass.difference")?;
+        assert!(!ctx.facts(change)?.bits.contains(FactBits::NONNEGATIVE));
+        assert!(
+            ctx.facts(change)?
+                .domain
+                .standard
+                .contains(StandardDomain::REALS)
+        );
+        assert_eq!(
+            dimension(ctx, change),
+            Some(dimension_from([0, 1, 0, 0, 0, 0, 0]))
+        );
+        assert!(cedar_units::quantity_kind(ctx, "mass.diference").is_err());
+        Ok(())
+    });
+}

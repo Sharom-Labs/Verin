@@ -38,14 +38,27 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<FunctionId, Regi
     Ok(id)
 }
 
-/// The set of all quantities of `kind`, with its default values.
-pub(crate) fn kind_set(ctx: &Ctx<'_>, kind: &Kind) -> Result<Expr, Error> {
+/// The set of all quantities of `kind`, with its default values; with
+/// `difference`, the signed kind (`units.mass.difference`), whose values
+/// are all reals.
+pub(crate) fn kind_set(ctx: &Ctx<'_>, kind: &Kind, difference: bool) -> Result<Expr, Error> {
     let function = ctx
         .registry()
         .function(NAME)
         .ok_or_else(crate::atoms::not_registered)?;
     let code = ctx.integer(Integer::from_i64(kinds::code(kind)))?;
+    if difference {
+        return ctx.construct(function, &[code, standard_set(ctx, "Reals")?]);
+    }
     ctx.construct(function, &[code])
+}
+
+/// A kind by name: `"mass"`, or `"mass.difference"` for its signed partner.
+pub(crate) fn kind_set_named(ctx: &Ctx<'_>, name: &str) -> Result<Expr, Error> {
+    match name.strip_suffix(".difference") {
+        Some(base) => kind_set(ctx, kinds::lookup(base)?, true),
+        None => kind_set(ctx, kinds::lookup(name)?, false),
+    }
 }
 
 /// The kind of a `Quantities` set, if `e` is one.

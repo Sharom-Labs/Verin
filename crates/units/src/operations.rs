@@ -43,10 +43,7 @@ fn unit(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
 /// `quantity_kind("mass")`: the set of all quantities of the kind.
 fn quantity_kind(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     let name = text(arguments, 0, "name")?;
-    Ok(Value::Expr(quantities::kind_set(
-        ctx,
-        kinds::lookup(name)?,
-    )?))
+    Ok(Value::Expr(quantities::kind_set_named(ctx, name)?))
 }
 
 /// Every unit name with the kind whose namespace lists it (empty text for

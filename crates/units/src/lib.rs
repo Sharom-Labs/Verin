@@ -51,6 +51,7 @@ pub fn unit(ctx: &Ctx<'_>, name: &str) -> Result<Expr, Error> {
 
 /// The set of quantities of the kind with this exact name (`"mass"`), with
 /// the kind's default values: the domain of a `quantity=` symbol.
+/// `"mass.difference"` is the signed kind, whose values are all reals.
 pub fn quantity_kind(ctx: &Ctx<'_>, name: &str) -> Result<Expr, Error> {
-    quantities::kind_set(ctx, kinds::lookup(name)?)
+    quantities::kind_set_named(ctx, name)
 }

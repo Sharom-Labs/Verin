@@ -100,6 +100,7 @@ from cedar import _matrices  # noqa: E402, F401
 from cedar._piecewise import Piecewise  # noqa: E402
 from cedar import _sets  # noqa: E402
 from cedar._sets import *  # noqa: E402, F403
+from cedar import units  # noqa: E402
 
 
 @dataclass(frozen=True)
@@ -132,6 +133,7 @@ __all__ = [
     "Workspace",
     "derivative_of",
     "settings",
+    "units",
     *_FREE_FUNCTIONS,
     *_storage.__all__,
     *_sets.__all__,

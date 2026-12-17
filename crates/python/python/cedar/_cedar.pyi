@@ -50,6 +50,7 @@ class Symbol(Expression):
         name: str,
         decorations: Decorations | None = None,
         domain: SetExpression | None = None,
+        quantity: object | None = None,
     ) -> Symbol: ...
 
 class Function(Expression):

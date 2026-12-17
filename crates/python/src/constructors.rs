@@ -16,17 +16,20 @@ use crate::{decorations, engine, workspaces};
 
 #[pymethods]
 impl Symbol {
-    /// `Symbol(name, decorations=None, domain=None)`: the symbol with this
-    /// name and decorations in the current workspace, created if new. The
-    /// domain defaults to `Complexes`; redefining a name with another domain
-    /// raises `NameConflict`.
+    /// `Symbol(name, decorations=None, domain=None, quantity=None)`: the
+    /// symbol with this name and decorations in the current workspace,
+    /// created if new. The domain defaults to `Complexes`; redefining a name
+    /// with another domain raises `NameConflict`. `quantity=` takes a kind
+    /// (`units.mass`): the symbol's domain is then the set of quantities of
+    /// that kind, with `domain=` narrowing their values.
     #[new]
-    #[pyo3(signature = (name, decorations=None, domain=None))]
+    #[pyo3(signature = (name, decorations=None, domain=None, quantity=None))]
     fn new(
         py: Python<'_>,
         name: &str,
         decorations: Option<&Bound<'_, PyAny>>,
         domain: Option<PyRef<'_, Expression>>,
+        quantity: Option<&Bound<'_, PyAny>>,
     ) -> PyResult<PyClassInitializer<Symbol>> {
         let workspace = workspaces::current(py)?;
         let decorations = match decorations {
@@ -34,15 +37,58 @@ impl Symbol {
             _ => Default::default(),
         };
         let domain = domain.map(|domain| Handle::of(&domain, &workspace));
+        let quantity = match quantity {
+            Some(object) if !object.is_none() => {
+                let kind = kind_set(object)?;
+                Some(Handle::of(&kind, &workspace))
+            }
+            _ => None,
+        };
         let handle = engine::run(py, &workspace, move |ctx| {
+            let domain = domain.map(|domain| domain.resolve(ctx)).transpose()?;
+            let domain = match quantity {
+                Some(kind) => Some(quantity_domain(ctx, kind.resolve(ctx)?, domain)?),
+                None => domain,
+            };
             let options = SymbolOptions {
                 decorations,
-                domain: domain.map(|domain| domain.resolve(ctx)).transpose()?,
+                domain,
             };
             ctx.symbol(name, options)
         })?;
         Ok(PyClassInitializer::from(Expression::new(handle, workspace)).add_subclass(Symbol {}))
     }
+}
+
+/// A quantity kind: its set of quantities (a kind object's `set`, or the
+/// set itself).
+fn kind_set<'py>(object: &Bound<'py, PyAny>) -> PyResult<PyRef<'py, Expression>> {
+    if let Ok(set) = object.cast::<Expression>() {
+        return Ok(set.borrow());
+    }
+    match object.getattr("set") {
+        Ok(set) => Ok(set.cast::<Expression>()?.borrow()),
+        Err(_) => Err(PyTypeError::new_err(
+            "quantity= takes a quantity kind, such as units.mass",
+        )),
+    }
+}
+
+/// The domain of a `quantity=` symbol: the kind's set, with its values
+/// narrowed to `domain` when one is given (`Quantities(kind, domain)`).
+fn quantity_domain(
+    ctx: &cedar::Ctx<'_>,
+    kind: cedar::Expr,
+    domain: Option<cedar::Expr>,
+) -> Result<cedar::Expr, Error> {
+    let Some(domain) = domain else {
+        return Ok(kind);
+    };
+    let quantities = ctx
+        .registry()
+        .function("Quantities")
+        .ok_or_else(|| Error::new(ErrorKind::Internal, "units are not registered"))?;
+    ctx.construct(quantities, &[kind, domain])
 }
 
 fn exact_integer(object: &Bound<'_, PyAny>, parameter: &str) -> PyResult<ExactInteger> {
