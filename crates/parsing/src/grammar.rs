@@ -67,12 +67,9 @@ fn relation(kind: &Kind) -> Option<BuiltinFunction> {
 }
 
 fn negated(value: &Integer) -> Integer {
-    match value {
-        Integer::Small(v) => match v.checked_neg() {
-            Some(n) => Integer::Small(n),
-            None => value.negate(),
-        },
-        Integer::Big { .. } => value.negate(),
+    match value.to_i64().and_then(i64::checked_neg) {
+        Some(n) => Integer::from_i64(n),
+        None => value.negate(),
     }
 }
 
@@ -438,10 +435,18 @@ impl<'w> Parser<'_, 'w, '_> {
             Kind::Integer(ref digits) => {
                 let value = match digits.parse::<i64>() {
                     Ok(small) => Integer::from_i64(small),
-                    Err(_) => Integer::parse_decimal(digits).map_err(|_| {
-                        self.source
-                            .error(token.start, token.end, "this number could not be read")
-                    })?,
+                    Err(_) => {
+                        Integer::parse_decimal(digits, self.ctx.run()).map_err(|error| match error {
+                            cedar_kernel::ParseIntegerError::Interrupted(interrupt) => {
+                                Error::from(interrupt)
+                            }
+                            _ => self.source.error(
+                                token.start,
+                                token.end,
+                                "this number could not be read",
+                            ),
+                        })?
+                    }
                 };
                 self.leaf(self.ctx.integer(value)?)
             }
