@@ -121,14 +121,27 @@ fn check_declared(names: &Names, declared: &[&str]) -> Result<(), RegistrationEr
 /// The operations' numbers in name order: operation identifiers do not
 /// depend on registration order.
 fn name_order(names: &Names) -> Vec<u32> {
-    let mut order: Vec<(u64, &str, u32)> = names
-        .iter()
-        .zip(0..)
-        .map(|(name, number)| (prefix_key(name), name, number))
+    // Sorting plain numbers, each a name's prefix above its number, orders
+    // the names by prefix with no name read; only names that share their
+    // first eight bytes are then compared in full.
+    let mut keys: Vec<u128> = (0..names.len() as u32)
+        .map(|number| (u128::from(prefix_key(names.get(number))) << 64) | u128::from(number))
         .collect();
-    // The prefix decides nearly every comparison without reading the names.
-    order.sort_unstable();
-    order.into_iter().map(|(_, _, number)| number).collect()
+    keys.sort_unstable();
+    let mut order: Vec<u32> = keys.iter().map(|key| *key as u32).collect();
+    let mut start = 0;
+    while start < keys.len() {
+        let prefix = keys[start] >> 64;
+        let mut end = start + 1;
+        while end < keys.len() && keys[end] >> 64 == prefix {
+            end += 1;
+        }
+        if end - start > 1 {
+            order[start..end].sort_unstable_by(|a, b| names.get(*a).cmp(names.get(*b)));
+        }
+        start = end;
+    }
+    order
 }
 
 /// The first eight bytes of `name`, zero-padded, as a big-endian number.
