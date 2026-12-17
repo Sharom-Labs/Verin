@@ -13,6 +13,9 @@ just gate --show [N]         # print the last N gates (default 10); run nothing
 Run it in the `main` worktree. Options: `--jobs N` (build jobs and test
 workers, default 2, matching the machine's Cargo configuration), `--no-skip` (run every extraction check), `--lean-build DIR` (also run `lake build` in the Lean
 project at `DIR`; off by default, pass it when `lean/` changed).
+`--restart-baselines`: when landing on `main`, the test run's numbers replace
+each test's baseline samples instead of joining the rolling window; use it
+for a change that moves every number at once, such as a build profile.
 
 ## What the gate runs
 
@@ -63,6 +66,9 @@ does not move while the gate runs:
   `just gate`, which lands the resolved merge the same way (a note in the
   worktree's git directory, `cedar-gate-landing.json`, remembers the target);
   or undo with `git merge --abort && git switch main`.
+
+While landing on `main` the test step updates the baselines as a run on
+`main` does (rolling), though HEAD is detached.
 
 Delete a merged branch only after its gate passed, as a separate command.
 

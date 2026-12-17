@@ -15,6 +15,8 @@ total with the recent median.
     gate.py --lean-build DIR     also check out the gated commit in DIR and run `lake build` there (off by default)
     gate.py --jobs N             build jobs and test workers (default 2)
     gate.py --no-skip            run every extraction check, even unchanged ones
+    gate.py --restart-baselines  landing on main: this run's test numbers replace
+                                 the baselines' samples (after a build profile change)
 
 Landing: `--merge` detaches HEAD at the branch's commit (no file changes),
 merges there, and runs the steps. On a pass the branch is moved to the merge
@@ -100,9 +102,15 @@ def environment(jobs: int) -> dict[str, str]:
     return {**os.environ, "PATH": os.pathsep.join(path), "CARGO_BUILD_JOBS": str(jobs)}
 
 
-def steps(jobs: int, lean_build: Path | None, report: Path) -> list[tuple[str, list[str], Path]]:
-    """Cheap checks first, so a stale file fails in seconds, not after the build."""
+def steps(
+    jobs: int, lean_build: Path | None, report: Path, onto: str | None = None,
+    restart: bool = False,
+) -> list[tuple[str, list[str], Path]]:
+    """Cheap checks first, so a stale file fails in seconds, not after the build.
+    `onto` is the branch a landing moves: the test runner updates baselines as
+    on that branch, though HEAD is detached while the gate runs."""
     uv = ["uv", "run", "--quiet"]
+    baselines = ["--baselines", "restart" if restart else "rolling"] if onto == "main" else []
     listed = [
         ("fmt", ["cargo", "fmt", "--all", "--check"], ROOT),
         ("lean-theorems", [*uv, "just/lean_theorems.py", "--check"], ROOT),
@@ -119,7 +127,7 @@ def steps(jobs: int, lean_build: Path | None, report: Path) -> list[tuple[str, l
             "test",
             [
                 "cargo", "run", "-q", "-p", "cedar-test-runner", "--",
-                "--workers", str(jobs), "--report", str(report),
+                "--workers", str(jobs), "--report", str(report), *baselines,
             ],
             ROOT,
         ),
@@ -397,7 +405,10 @@ def gate_steps(
     failed = None
     output = ""
     fingerprints = None
-    for name, command, directory in steps(arguments.jobs, arguments.lean_build, report):
+    onto = landing["branch"] if landing else None
+    for name, command, directory in steps(
+        arguments.jobs, arguments.lean_build, report, onto, arguments.restart_baselines
+    ):
         fingerprint = None
         if name in EXTRACTIONS and not arguments.no_skip:
             begun = time.perf_counter()
@@ -485,6 +496,10 @@ def main() -> int:
     parser.add_argument("--jobs", type=int, default=2, help="build jobs and test workers")
     parser.add_argument(
         "--no-skip", action="store_true", help="run extraction checks even when their inputs are unchanged"
+    )
+    parser.add_argument(
+        "--restart-baselines", action="store_true",
+        help="when landing on main, the test run replaces the baselines' samples",
     )
     arguments = parser.parse_args()
     arguments.last = 10
