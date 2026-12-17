@@ -40,6 +40,7 @@ dependencies = [
  "cedar-core-functions",
  "cedar-elementary-functions",
  "cedar-execution",
+ "cedar-format",
  "cedar-kernel",
  "cedar-number-theory",
  "cedar-parsing",
@@ -62,6 +63,7 @@ dependencies = [
  "cedar-core-functions",
  "cedar-elementary-functions",
  "cedar-execution",
+ "cedar-format",
  "cedar-kernel",
  "cedar-number-theory",
  "cedar-parsing",
@@ -111,7 +113,7 @@ name = "cedar-c"
 version = "0.0.0"
 dependencies = [
  "cedar",
- "cedar-checking",
+ "cedar-format",
  "cedar-storage",
  "cedar-test-counters",
  "cedar-test-support",
@@ -129,6 +131,7 @@ dependencies = [
  "cedar-core-functions",
  "cedar-elementary-functions",
  "cedar-execution",
+ "cedar-format",
  "cedar-kernel",
  "cedar-linear-algebra",
  "cedar-parsing",
@@ -153,6 +156,7 @@ dependencies = [
  "cedar-declarations",
  "cedar-elementary-functions",
  "cedar-execution",
+ "cedar-format",
  "cedar-integration",
  "cedar-kernel",
  "cedar-lean",
@@ -202,6 +206,7 @@ dependencies = [
  "cedar-checking",
  "cedar-core-functions",
  "cedar-execution",
+ "cedar-format",
  "cedar-kernel",
  "cedar-parsing",
  "cedar-printing",
@@ -213,6 +218,14 @@ dependencies = [
 [[package]]
 name = "cedar-execution"
 version = "0.0.0"
+
+[[package]]
+name = "cedar-format"
+version = "0.0.0"
+dependencies = [
+ "cedar-arithmetic",
+ "cedar-kernel",
+]
 
 [[package]]
 name = "cedar-generate"
@@ -238,6 +251,7 @@ dependencies = [
  "cedar-core-functions",
  "cedar-elementary-functions",
  "cedar-execution",
+ "cedar-format",
  "cedar-kernel",
  "cedar-osr",
  "cedar-parsing",
@@ -409,6 +423,7 @@ dependencies = [
  "cedar-checking",
  "cedar-core-functions",
  "cedar-execution",
+ "cedar-format",
  "cedar-kernel",
  "cedar-sets",
  "cedar-test-counters",

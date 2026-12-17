@@ -4,7 +4,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use cedar_checking::RecordedStep;
+use cedar_format::RecordedStep;
 use cedar_kernel::{
     Compute, ConstructionRecord, Ctx, Error, ErrorKind, OperationId, Recorder, ResultCache, Step,
     Value,

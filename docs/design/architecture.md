@@ -21,7 +21,7 @@ be clear and unambiguous). From the bottom:
 | No expressions at all | `execution`, `arithmetic` (integers, rationals, core ball and `Float` operations), `number-theory`, `polynomials` (optional FLINT backend: deferred) |
 | Kernel | `kernel`: also `Ctx`, the operation dispatch table, constructors for built-in functions, evidence levels, and the certificate record |
 | Base | `core-functions`, registered into the kernel's construction table |
-| Libraries and services | `rewriting`, `printing`, `parsing`, `storage`, `lean`, `checking` |
+| Libraries and services | `rewriting`, `printing`, `parsing`, `format` (the binary formats), `storage`, `lean`, `checking` |
 | Plug-ins | `units` |
 | Areas | `sets`, `numeric`, `algebra`, `elementary-functions`, `conditions`, `linear-algebra`, `calculus`, `simplification`, `solving`, `integration` |
 | Public API | `cedar-api` (generated typed methods), `cedar` (tiny: links the areas) |
@@ -86,14 +86,15 @@ registry fingerprint. Nothing else in the kernel changed: declared functions
 are symbols.
 
 **As built (2026-12-17):** `storage` depends on `kernel`, `execution`, and
-`checking` (for the shared format header and value encoding); the kernel
+`format` (the shared format header and value encoding, split out of
+`checking` so storage builds beside the checkers); the kernel
 reaches it only through the `ResultCache` hook a host attaches to a workspace.
 
 **Certificates (approved 2026-12-16):** a certificate is not an Expression. It is a
 small generic record in the kernel: a registered kind, the claim it supports,
 its mathematical payload as expressions, and the rule theorems it cites. Kinds
-and their formats are registered by `checking`, so adding or changing a
-format rebuilds only `checking` and the top.
+are registered by `checking` and their formats written by `format`, so
+adding or changing a format rebuilds only those and the top.
 
 ## One public Rust API (approved 2026-12-15)
 

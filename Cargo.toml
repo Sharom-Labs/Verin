@@ -20,6 +20,7 @@ cedar-core-functions = { path = "crates/core-functions" }
 cedar-declarations = { path = "crates/declarations" }
 cedar-elementary-functions = { path = "crates/elementary-functions" }
 cedar-execution = { path = "crates/execution" }
+cedar-format = { path = "crates/format" }
 cedar-integration = { path = "crates/integration" }
 cedar-kernel = { path = "crates/kernel" }
 cedar-lean = { path = "crates/lean" }

@@ -6,20 +6,11 @@ mod trace;
 use std::cell::RefCell;
 use std::sync::{Arc, Mutex, Weak};
 
+use cedar_format::RecordedStep;
 use cedar_kernel::{
     ConstructionRecord, ConstructionStep, Ctx, Expr, Facts, FunctionId, Recorder, RuleTheorem,
     Settings, Step,
 };
-
-/// One recorded step, in the order it finished: inner steps (the
-/// constructions an operation performed) come before the operation's own.
-#[derive(Clone, Debug, PartialEq)]
-pub enum RecordedStep {
-    /// A dispatched operation call.
-    Operation(Step),
-    /// A construction whose rule cited theorems.
-    Construction(ConstructionStep),
-}
 
 /// Collects recorded steps. Thread-safe and cheap per step: each thread
 /// appends to its own buffer (no lock, no allocation for a construction

@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use cedar_checking::theorems::{KNOWN_THEOREMS, is_known_theorem};
+use cedar_format::theorems::{KNOWN_THEOREMS, is_known_theorem};
 
 fn repository() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))

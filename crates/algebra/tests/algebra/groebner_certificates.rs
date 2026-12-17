@@ -45,7 +45,7 @@ fn certificate_level(
         assert_eq!(certificates.len(), 1, "{operation}");
         let cites = &certificates[0].cites;
         for t in cites {
-            assert!(cedar_checking::theorems::is_known_theorem(&t.0));
+            assert!(cedar_format::theorems::is_known_theorem(&t.0));
         }
         let cited = |name: &str| cites.iter().any(|t| t.0 == name);
         if operation != "reduce" {

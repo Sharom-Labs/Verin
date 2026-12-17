@@ -85,7 +85,7 @@ fn integral_citations_follow_the_answer() {
             assert_eq!(cited("Cedar.Rules.antiderivativeLogAbs"), abs);
             assert_eq!(cited("Cedar.Rules.derivativeIntegral"), held);
             for n in names {
-                assert!(cedar_checking::theorems::is_known_theorem(&n));
+                assert!(cedar_format::theorems::is_known_theorem(&n));
             }
         }
         Ok(())

@@ -1,7 +1,8 @@
 //! Recorded constructions cite only theorems of the Lean library, and the
 //! exact checker refutes none of them.
 
-use cedar_checking::{RecordedStep, check_step, record, theorems::is_known_theorem};
+use cedar_checking::{RecordedStep, check_step, record};
+use cedar_format::theorems::is_known_theorem;
 
 use super::*;
 

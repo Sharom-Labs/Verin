@@ -61,7 +61,7 @@ REGENERATED = [
     ("crates/python/python/cedar/_operations/", "`just generate`"),
     ("crates/c/src/generated/", "`just generate`"),
     ("crates/c/include/", "`just generate`"),
-    ("crates/checking/src/theorems/known.rs", "`just lean-theorems`"),
+    ("crates/format/src/theorems/known.rs", "`just lean-theorems`"),
     ("lean/Cedar/Audit.lean", "`just lean-theorems` (imports only)"),
 ]
 

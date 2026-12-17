@@ -56,20 +56,20 @@ first-reference order. Values then refer to nodes by number, so shared
 subexpressions are written once. Reading rebuilds each node through `ctx`
 (calls are constructed again; canonical nodes reconstruct to themselves).
 Pending values and fresh symbols cannot be written in version 1. Node
-layouts: `crates/checking/src/format/expressions.rs`.
+layouts: `crates/format/src/expressions.rs`.
 
 ## Formats so far
 
 | Tag | Version | Contents | Layout |
 |---|---|---|---|
-| `CERT` | 1 | one certificate: kind and payload version, claim, payload, cited theorems | `crates/checking/src/format/certificate.rs` |
-| `STEP` | 1 | recorded steps: operation calls and constructions, with values, conditions, assumed facts, and cited theorems | `crates/checking/src/format/steps.rs` |
+| `CERT` | 1 | one certificate: kind and payload version, claim, payload, cited theorems | `crates/format/src/certificate.rs` |
+| `STEP` | 1 | recorded steps: operation calls and constructions, with values, conditions, assumed facts, and cited theorems | `crates/format/src/steps.rs` |
 | `CACH` | 1 | one disk cache entry: checksum, key, build identity, then the operation's name, its arguments, the result, and optionally the steps | `crates/storage/src/entry.rs` |
 | `WORK` | 1 | a save file: engine version, save date, named items (values, lists, tuples, mappings), and optional `CACH` entries | `crates/storage/src/save/format.rs` |
 | `VALU` | 1 | one value, for the C API's `cedar_value_serialize` (proposed) | `crates/c/src/exports/serialization.rs` |
 
 Formats in other crates build on the same header and value encoding through
-`cedar_checking::format::{header, body, ValueWriter, ValueReader}`: one
+`cedar_format::{header, body, ValueWriter, ValueReader}`: one
 expression table first, then fields in the format's own order, with values
 and steps encoded exactly as in `STEP`.
 

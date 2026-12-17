@@ -38,7 +38,7 @@ use cedar_kernel::{
 use cedar_lean::LeanClaim;
 
 use crate::certificate::{EXPANSION, FACTORIZATION, REWRITE_CHAIN, rewrite_chain_steps};
-use crate::theorems::{RULE_MODULES, is_known_theorem};
+use cedar_format::theorems::{RULE_MODULES, is_known_theorem};
 use statement::{POWERS, anonymous, conditions_tactic, conjunction, identity_tactic, names, side};
 use terms::{Terms, unsupported};
 

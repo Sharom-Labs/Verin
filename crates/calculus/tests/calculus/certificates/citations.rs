@@ -2,7 +2,8 @@
 //! computing it. A reference to an additional, inapplicable rule is a bug too.
 use crate::engine::*;
 use crate::support::*;
-use cedar_checking::{RecordedStep, record, theorems::is_known_theorem};
+use cedar_checking::{RecordedStep, record};
+use cedar_format::theorems::is_known_theorem;
 
 fn cites(ctx: &Ctx<'_>, input: &str, variable: &str, expected: &[&str]) -> Result<(), Error> {
     let e = parse(ctx, input);

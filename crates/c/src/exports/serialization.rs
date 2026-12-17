@@ -1,14 +1,14 @@
 //! Serialized values: the `VALU` format, version 1.
 //!
 //! After the 16-byte header every Cedar format shares (docs/design/formats.md),
-//! a value body (`cedar_checking::format::ValueWriter`): the expression
+//! a value body (`cedar_format::ValueWriter`): the expression
 //! table, then exactly one value, encoded as in `STEP`. Expressions are
 //! written by structure and names, never handles, so the bytes mean the same
 //! in any workspace and process, and the same value always gives the same
 //! bytes. Pending values and fresh symbols cannot be written (version 1).
 
 use cedar::Value;
-use cedar_checking::format::{ValueReader, ValueWriter, body, header};
+use cedar_format::{ValueReader, ValueWriter, body, header};
 
 use crate::calls;
 use crate::context::Context;

@@ -37,7 +37,7 @@ use cedar_kernel::{
 use crate::certificate::{
     REWRITE_CHAIN, claim, rewrite_chain, rewrite_chain_steps, step_conditions,
 };
-use crate::theorems::is_known_theorem;
+use cedar_format::theorems::is_known_theorem;
 use compare::{Agreement, agreement};
 use evaluate::{Evaluation, Evaluator};
 use sampling::{Outcome, Verdict, check_at_points, refuted};

@@ -44,8 +44,8 @@ impl BuildIdentity {
         hasher.bytes(ENGINE_VERSION.as_bytes());
         hasher.bytes(source_stamp.as_bytes());
         hasher.u128(registry.fingerprint());
-        hasher.word(cedar_checking::theorems::KNOWN_THEOREMS.len() as u64);
-        for theorem in cedar_checking::theorems::KNOWN_THEOREMS {
+        hasher.word(cedar_format::theorems::KNOWN_THEOREMS.len() as u64);
+        for theorem in cedar_format::theorems::KNOWN_THEOREMS {
             hasher.bytes(theorem.as_bytes());
         }
         BuildIdentity(hasher.finish())
