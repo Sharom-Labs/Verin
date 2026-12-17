@@ -197,8 +197,11 @@ dependencies = [
 name = "cedar-linear-algebra"
 version = "0.0.0"
 dependencies = [
+ "cedar",
+ "cedar-execution",
  "cedar-kernel",
- "cedar-polynomials",
+ "cedar-number-theory",
+ "cedar-test-support",
 ]
 
 [[package]]
