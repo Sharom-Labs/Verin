@@ -17,6 +17,22 @@ fn quotient(b: &Builder<'_, '_>, a: Expr, d: Expr) -> Result<Expr, Error> {
 /// The independent variable in a rational pullback can itself be a
 /// composite expression. No use of its algebraic independence is needed.
 fn rational_in(b: &Builder<'_, '_>, t: Expr, e: Expr) -> Result<Option<Expr>, Error> {
+    let real = b.real
+        && b.ctx
+            .facts(t)?
+            .domain
+            .standard
+            .contains(StandardDomain::REALS);
+    rational_at(b, t, e, t, real)
+}
+
+pub(super) fn rational_at(
+    b: &Builder<'_, '_>,
+    t: Expr,
+    e: Expr,
+    at: Expr,
+    real: bool,
+) -> Result<Option<Expr>, Error> {
     let ctx = b.ctx;
     let mut dep = Dependence::new(t);
     if !reading::parameters(ctx, &mut dep, e)?.is_some_and(|p| p.is_empty()) {
@@ -36,15 +52,9 @@ fn rational_in(b: &Builder<'_, '_>, t: Expr, e: Expr) -> Result<Option<Expr>, Er
     if d.is_zero() || d.degree_or_zero() > 16 {
         return Ok(None);
     }
-    let real = b.real
-        && ctx
-            .facts(t)?
-            .domain
-            .standard
-            .contains(StandardDomain::REALS);
     let lower = Builder {
         ctx,
-        variable: t,
+        variable: at,
         parameters: vec![],
         real,
     };
@@ -100,6 +110,15 @@ fn affine(b: &Builder<'_, '_>, e: Expr, t: Expr, du: Expr) -> Result<Option<Expr
     let mut dep = Dependence::new(b.variable);
     if dep.mentions(ctx, du)? {
         return Ok(None);
+    }
+    // Rational in exp(ax+b) over Q, with a a symbolic or algebraic
+    // constant. At a=0 the entire integrand is constant.
+    if let NodeView::Call { function, .. } = ctx.view(t)?
+        && function == B::Exp.id()
+        && e != t
+        && let Some(v) = rational_in(b, t, quotient(b, e, t)?)?
+    {
+        return branch(b, du, b.divide(v, du)?, b.multiply(&[e, b.variable])?);
     }
     let mut factors = args(ctx, e, B::Multiply)?;
     let Some(j) = factors.iter().position(|&f| f == t) else {
@@ -170,11 +189,28 @@ fn affine(b: &Builder<'_, '_>, e: Expr, t: Expr, du: Expr) -> Result<Option<Expr
         }
     }
     let answer = b.add(&terms)?;
+    let special = b.divide(b.multiply(&[e, b.variable])?, b.integer(n + 1)?)?;
+    branch(b, du, answer, special)
+}
+fn branch(
+    b: &Builder<'_, '_>,
+    du: Expr,
+    answer: Expr,
+    special: Expr,
+) -> Result<Option<Expr>, Error> {
+    let ctx = b.ctx;
     let zero = b.integer(0)?;
     if matches!(ctx.view(du)?, NodeView::Integer(_) | NodeView::Rational(_)) {
         return Ok(Some(answer));
     }
-    let special = b.divide(b.multiply(&[e, b.variable])?, b.integer(n + 1)?)?;
+    // Carry cuts on the individual branches, never on the whole split.
+    let i = Integrator {
+        ctx,
+        variable: b.variable,
+        method: crate::operation::Method::Risch,
+    };
+    let answer = i.with_derivative_guards(answer)?;
+    let special = i.with_derivative_guards(special)?;
     let nz = ctx.construct_builtin(B::NotEqual, &[du, zero])?;
     let otherwise = ctx.construct_builtin(B::True, &[])?;
     ctx.construct_builtin(B::Piecewise, &[answer, nz, special, otherwise])

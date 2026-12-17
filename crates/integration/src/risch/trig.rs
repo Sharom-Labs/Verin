@@ -26,6 +26,107 @@ struct Wave<'a, 'c, 'w> {
     real: bool,
 }
 impl Wave<'_, '_, '_> {
+    /// A half-angle chart would jump on a regular real period. For
+    /// k/(a+b C+c S) put D=a+b C+c S and T=b S-c C. When Δ²=a²-b²-c²
+    /// is positive, choose Δ of the sign of a: D+Δ never crosses zero.
+    /// The phase of 1+(b-ic)exp(iu)/(a+Δ) then has a single chart.
+    fn periodic(&self, r: &F, i: usize, u: Expr, du: Expr) -> Result<Option<Expr>, Error> {
+        if !self.real
+            || self.sign != -1
+            || r.numerator.total_degree() != Some(0)
+            || r.denominator.total_degree() != Some(1)
+        {
+            return Ok(None);
+        }
+        let b = self.b;
+        let ctx = b.ctx;
+        let mut a = Integer::ZERO;
+        let mut cosine = Integer::ZERO;
+        let mut sine = Integer::ZERO;
+        for (m, v) in r.denominator.terms() {
+            if m.exponents()[i] == 1 {
+                sine = v.clone()
+            } else if m.exponents()[1 - i] == 1 {
+                cosine = v.clone()
+            } else {
+                a = v.clone()
+            }
+        }
+        let square = |v: &Integer| v.multiply(v, ctx.run());
+        let delta = square(&a)?
+            .subtract(&square(&cosine)?)
+            .subtract(&square(&sine)?);
+        if delta.is_negative() || a.is_zero() {
+            return Ok(None);
+        }
+        let k = ctx.integer(r.numerator.terms()[0].1.clone())?;
+        let d = b.add(&[
+            ctx.integer(a.clone())?,
+            b.multiply(&[ctx.integer(cosine.clone())?, self.c])?,
+            b.multiply(&[ctx.integer(sine.clone())?, self.s])?,
+        ])?;
+        let t = b.add(&[
+            b.multiply(&[ctx.integer(cosine)?, self.s])?,
+            b.multiply(&[ctx.integer(sine.negate())?, self.c])?,
+        ])?;
+        if delta.is_zero() {
+            return b
+                .divide(b.multiply(&[k, t])?, b.multiply(&[ctx.integer(a)?, du, d])?)
+                .map(Some);
+        }
+        let root = b.square_root(ctx.integer(delta)?)?;
+        let root = if a.is_negative() {
+            b.multiply(&[b.integer(-1)?, root])?
+        } else {
+            root
+        };
+        let angle = b.function("arctan", b.divide(t, b.add(&[d, root])?)?)?;
+        let v = b.add(&[u, b.multiply(&[b.integer(-2)?, angle])?])?;
+        b.divide(b.multiply(&[k, v])?, b.multiply(&[du, root])?)
+            .map(Some)
+    }
+
+    /// General rational case: change coordinates on z=exp(j u), j²=σ,
+    /// to y=(z−1)/(j(z+1)). S=2y/(1−σy²), C=(1+σy²)/(1−σy²),
+    /// du=2dy/(1−σy²). All coefficients then lie in Q. Evaluate the
+    /// result at S/(1+C) on real paths to keep the paired real form.
+    fn rational(&self, e: Expr, u: Expr, du: Expr) -> Result<Option<Expr>, Error> {
+        let b = self.b;
+        let ctx = b.ctx;
+        let y = b.variable;
+        let one = b.integer(1)?;
+        let two = b.integer(2)?;
+        let square = b.multiply(&[b.integer(self.sign)?, ctx.power(y, two)?])?;
+        let d = b.add(&[one, b.multiply(&[b.integer(-1)?, square])?])?;
+        let sin = b.divide(b.multiply(&[two, y])?, d)?;
+        let cos = b.divide(b.add(&[one, square])?, d)?;
+        let transformed =
+            cedar_rewriting::substitute_exact(ctx, e, &[(self.s, sin), (self.c, cos)])?;
+        let differential = b.divide(b.multiply(&[two, transformed])?, d)?;
+        let differential = match ctx.view(differential)? {
+            NodeView::Guarded { value, .. } => value,
+            _ => differential,
+        };
+        let at = if b.real {
+            b.divide(self.s, b.add(&[one, self.c])?)?
+        } else {
+            let j = if self.sign == 1 {
+                one
+            } else {
+                b.square_root(b.integer(-1)?)?
+            };
+            let z = b.function("exp", b.multiply(&[j, u])?)?;
+            b.divide(
+                b.add(&[z, b.integer(-1)?])?,
+                b.multiply(&[j, b.add(&[z, one])?])?,
+            )?
+        };
+        let Some(v) = change::rational_at(b, y, differential, at, self.real)? else {
+            return Ok(None);
+        };
+        b.divide(v, du).map(Some)
+    }
+
     fn product(&self, m: i64, n: i64) -> Result<Expr, Error> {
         let b = self.b;
         let mut factors = vec![];
@@ -165,9 +266,6 @@ pub(super) fn integrate(b: &Builder<'_, '_>, e: Expr) -> Result<Option<Expr>, Er
         &f.numerator.coefficient(&k, 0),
         &f.denominator.coefficient(&k, 0),
     )?;
-    let [(den, d)] = r.denominator.terms() else {
-        return Ok(None);
-    };
     let real = b.real
         && ctx
             .facts(u)?
@@ -180,6 +278,30 @@ pub(super) fn integrate(b: &Builder<'_, '_>, e: Expr) -> Result<Option<Expr>, Er
         c,
         sign: if hyper { 1 } else { -1 },
         real,
+    };
+    let [(den, d)] = r.denominator.terms() else {
+        if let Some(v) = w.periodic(&r, i, u, du)? {
+            return Ok(Some(v));
+        }
+        // The real circular chart misses S=0,C=-1. Use it only
+        // when that point is already a pole of the input.
+        if b.real && !hyper {
+            let mut point = [Integer::ZERO, Integer::ZERO];
+            point[1 - i] = Integer::from_i64(-1);
+            if !r
+                .denominator
+                .evaluate(&point, ctx.run())
+                .map_err(crate::polynomial_error)?
+                .is_zero()
+                || r.numerator
+                    .evaluate(&point, ctx.run())
+                    .map_err(crate::polynomial_error)?
+                    .is_zero()
+            {
+                return Ok(None);
+            }
+        }
+        return w.rational(e, u, du);
     };
     let mut terms = vec![];
     for (power, a) in r.numerator.terms() {

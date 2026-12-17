@@ -113,7 +113,7 @@ fn exactly(
     }
     let result = without_guards(ctx, result)?;
     let integrand = without_guards(ctx, integrand)?;
-    let Some(result) = without_magnitudes(ctx, result, real)? else {
+    let Some(result) = without_magnitudes(ctx, result, real, variable)? else {
         return Ok(false);
     };
     let derivative = match ctx.call_named(
@@ -135,12 +135,16 @@ fn exactly(
     if same_rational_function(ctx, derivative, integrand)? {
         return Ok(true);
     }
-    let a = normalize(ctx, derivative)?;
-    let b = normalize(ctx, integrand)?;
-    if a == derivative && b == integrand {
-        return Ok(false);
+    for euler in [false, true] {
+        let a = normalize(ctx, derivative, euler)?;
+        let b = normalize(ctx, integrand, euler)?;
+        if (a != derivative || b != integrand)
+            && same_rational_function(ctx, without_guards(ctx, a)?, without_guards(ctx, b)?)?
+        {
+            return Ok(true);
+        }
     }
-    same_rational_function(ctx, without_guards(ctx, a)?, without_guards(ctx, b)?)
+    Ok(false)
 }
 
 fn without_guards(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
@@ -154,7 +158,12 @@ fn without_guards(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
 /// derivative: along a real variable, for `u` real by its facts. `None`
 /// when a `log(|u|)` cannot be replaced, or the expression holds parts the
 /// exact check does not read (piecewise values).
-fn without_magnitudes(ctx: &Ctx<'_>, e: Expr, real: bool) -> Result<Option<Expr>, Error> {
+fn without_magnitudes(
+    ctx: &Ctx<'_>,
+    e: Expr,
+    real: bool,
+    variable: Expr,
+) -> Result<Option<Expr>, Error> {
     let NodeView::Call {
         function,
         arguments,
@@ -185,7 +194,7 @@ fn without_magnitudes(ctx: &Ctx<'_>, e: Expr, real: bool) -> Result<Option<Expr>
     let mut changed = false;
     let mut rebuilt = Vec::with_capacity(arguments.len());
     for &argument in arguments {
-        let Some(next) = without_magnitudes(ctx, argument, real)? else {
+        let Some(next) = without_magnitudes(ctx, argument, real, variable)? else {
             return Ok(None);
         };
         changed |= next != argument;
@@ -194,12 +203,50 @@ fn without_magnitudes(ctx: &Ctx<'_>, e: Expr, real: bool) -> Result<Option<Expr>
     if !changed {
         return Ok(Some(e));
     }
+    // Replacing log|u| by log u preserves derivatives, not values.
+    // Only pass through sums and products with constant cofactors.
+    if function == BuiltinFunction::Multiply.id() {
+        for (&old, &new) in arguments.iter().zip(&rebuilt) {
+            if old == new && !constant(ctx, old, variable)? {
+                return Ok(None);
+            }
+        }
+        if arguments
+            .iter()
+            .zip(&rebuilt)
+            .filter(|(a, b)| a != b)
+            .count()
+            != 1
+        {
+            return Ok(None);
+        }
+    } else if function != BuiltinFunction::Add.id() {
+        return Ok(None);
+    }
     ctx.construct(function, &rebuilt).map(Some)
+}
+
+fn constant(ctx: &Ctx<'_>, e: Expr, x: Expr) -> Result<bool, Error> {
+    if e == x {
+        return Ok(false);
+    }
+    match ctx.view(e)? {
+        NodeView::Call { arguments, .. } => {
+            for &a in arguments {
+                if !constant(ctx, a, x)? {
+                    return Ok(false);
+                }
+            }
+            Ok(true)
+        }
+        NodeView::Integer(_) | NodeView::Rational(_) | NodeView::Symbol(_) => Ok(true),
+        _ => Ok(false),
+    }
 }
 
 /// Only in the differentiated identity: tan = S/C and exp(nu) = exp(u)^n
 /// for integral n. Never split a logarithm or a nonintegral power.
-fn normalize(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
+fn normalize(ctx: &Ctx<'_>, e: Expr, euler: bool) -> Result<Expr, Error> {
     use BuiltinFunction as B;
     let NodeView::Call {
         function,
@@ -208,6 +255,39 @@ fn normalize(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
     else {
         return Ok(e);
     };
+    // Complex rational waves may have been integrated in the Euler
+    // coordinate z. Translate the input independently, after differentiation.
+    if euler && arguments.len() == 1 {
+        let circular = function == B::Sin.id() || function == B::Cos.id();
+        if circular
+            || Some(function) == ctx.registry().function("sinh")
+            || Some(function) == ctx.registry().function("cosh")
+        {
+            let sine = function == B::Sin.id() || Some(function) == ctx.registry().function("sinh");
+            let minus = ctx.integer(Integer::from_i64(-1))?;
+            let two = ctx.integer(Integer::from_i64(2))?;
+            let j = if circular {
+                ctx.power(minus, ctx.power(two, minus)?)?
+            } else {
+                ctx.integer(Integer::ONE)?
+            };
+            let u = ctx.construct_builtin(B::Multiply, &[j, arguments[0]])?;
+            let z = ctx.construct_builtin(B::Exp, &[u])?;
+            let inv = ctx.power(z, minus)?;
+            let other = if sine {
+                ctx.construct_builtin(B::Multiply, &[minus, inv])?
+            } else {
+                inv
+            };
+            let d = if sine {
+                ctx.construct_builtin(B::Multiply, &[two, j])?
+            } else {
+                two
+            };
+            let sum = ctx.construct_builtin(B::Add, &[z, other])?;
+            return ctx.construct_builtin(B::Multiply, &[sum, ctx.power(d, minus)?]);
+        }
+    }
     if function == B::Tan.id() || Some(function) == ctx.registry().function("tanh") {
         let hyper = function != B::Tan.id();
         let Some(s) = ctx.registry().function(if hyper { "sinh" } else { "sin" }) else {
@@ -222,7 +302,8 @@ fn normalize(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
         )?;
         return ctx.construct_builtin(B::Multiply, &[ctx.construct(s, arguments)?, v]);
     }
-    if function == B::Exp.id()
+    if !euler
+        && function == B::Exp.id()
         && let NodeView::Call {
             function: mul,
             arguments: &[n, u],
@@ -238,7 +319,7 @@ fn normalize(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
     }
     let mut out = Vec::new();
     for &a in arguments {
-        out.push(normalize(ctx, a)?);
+        out.push(normalize(ctx, a, euler)?);
     }
     if out == arguments {
         return Ok(e);

@@ -138,6 +138,8 @@ fn nested() {
 fn singular_frequency() {
     for (s, at_zero) in [
         ("exp(a*x)", "x"),
+        ("exp(a*x)/(1+exp(a*x))", "x/2"),
+        ("1/(1+exp(a*x))", "x/2"),
         ("x*sin(a*x)", "0"),
         ("x^2*cos(a*x)", "x^3/3"),
     ] {
@@ -153,4 +155,69 @@ fn singular_frequency() {
         });
         assert_eq!(evidence(&[], s), EvidenceLevel::NumericallyChecked, "{s}");
     }
+}
+#[test]
+#[ignore = "slow: rational trig"]
+fn rational_waves() {
+    let inputs = [
+        "1/(1+cos(x))",
+        "1/(2+cos(x))",
+        "1/(cosh(x)+2)",
+        "1/(1+exp(sqrt(2)*x))",
+        "1/(1+sin(x))",
+        "sin(x)/(1+cos(x)^2)",
+        "3/(5+sin(x)+cos(x))",
+    ];
+    certified(&inputs);
+    for s in inputs {
+        let v = real_integral(s);
+        assert!(!v.contains("integral(") && !v.contains('ⅈ'), "{s}: {v}");
+        assert_eq!(
+            evidence(&[("x", "Reals")], s),
+            EvidenceLevel::CedarProved,
+            "{s}: {v}"
+        );
+    }
+}
+
+#[test]
+fn exponential_method_and_its_rational_base() {
+    with_ctx(|ctx| {
+        let e = parse(ctx, "x*exp(x)");
+        assert_eq!(
+            integrate_with(ctx, e, "x", "risch")?,
+            parse(ctx, "(x-1)*exp(x)")
+        );
+        assert!(!ctx.is_complete(
+            integrate_with(ctx, e, "x", "hermite")?,
+            IsCompleteOptions::default()
+        )?);
+        assert_eq!(
+            integrate_with(ctx, parse(ctx, "(x+1)^2"), "x", "risch")?,
+            parse(ctx, "x^3/3+x^2+x")
+        );
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: branch and pole checks"]
+fn path_guards() {
+    assert!(integral("tan(x)").contains("NonpositiveReals"));
+    assert!(real_integral("tan(x)").contains("log(|cos(x)|)"));
+    assert!(integral("log(x)/x").contains("NonpositiveReals"));
+    assert!(!real_integral("log(x)/x").contains("NonpositiveReals"));
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let x = parse(ctx, "x");
+        let primitive = integrate_with(ctx, parse(ctx, "1/(2+cos(x))"), "x", "auto")?;
+        // The ordinary half-angle formula jumps here, though f is regular.
+        let value = ctx.substitute(
+            primitive,
+            &[(x, parse(ctx, "pi"))],
+            SubstituteOptions::default(),
+        )?;
+        assert_eq!(value, parse(ctx, "pi/sqrt(3)"), "{}", text(ctx, value));
+        Ok(())
+    });
 }
