@@ -191,6 +191,13 @@ fn extension(b: &Builder<'_, '_>, e: Expr) -> Result<Option<Expr>, Error> {
     } else if let Some(v) = change::dependent(b, e, &heads)? {
         return Ok(Some(v));
     }
+    // A sum of distinct monomials falls through to linearity. Trying
+    // every differential against the *whole* sum would be quadratic.
+    if heads.len() > 1
+        && matches!(b.ctx.view(e)?,NodeView::Call{function,..} if function==B::Add.id())
+    {
+        return Ok(None);
+    }
     change::pullback(b, e)
 }
 pub(crate) fn integrate(i: &Integrator<'_, '_>, e: Expr) -> Result<Option<Expr>, Error> {

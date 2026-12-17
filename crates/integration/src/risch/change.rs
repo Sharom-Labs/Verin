@@ -267,11 +267,6 @@ pub(super) fn pullback(b: &Builder<'_, '_>, e: Expr) -> Result<Option<Expr>, Err
                         .standard
                         .contains(StandardDomain::REALS),
             };
-            if (function == B::Log.id() || function == B::Exp.id())
-                && let Some(v) = tower::integrate(&lower, reduced, t, u, function == B::Exp.id())?
-            {
-                return Ok(Some(v));
-            }
             let mut factors = args(ctx, reduced, B::Multiply)?;
             if let Some(j) = factors.iter().position(|&v| v == t) {
                 factors.remove(j);
@@ -281,6 +276,11 @@ pub(super) fn pullback(b: &Builder<'_, '_>, e: Expr) -> Result<Option<Expr>, Err
                 {
                     return Ok(Some(v));
                 }
+            }
+            if (function == B::Log.id() || function == B::Exp.id())
+                && let Some(v) = tower::integrate(&lower, reduced, t, u, function == B::Exp.id())?
+            {
+                return Ok(Some(v));
             }
         }
         if let Some(dt) = derivative(b, t)?
