@@ -1,0 +1,125 @@
+"""Conditions from Python: comparison operators, the relation methods, `&`,
+`|`, `~`, `bool` raising, and `.assume`."""
+
+import pytest
+
+from cedar import (
+    Condition,
+    Integer,
+    Interval,
+    NonnegativeReals,
+    Rational,
+    Reals,
+    Symbol,
+    UsageError,
+)
+
+x = Symbol("x")
+y = Symbol("y")
+t = Symbol("t")
+
+
+@pytest.mark.parametrize(
+    ("built", "method"),
+    [
+        (x < y, x.less_than(y)),
+        (x <= y, x.less_than_or_equal_to(y)),
+        (x > y, x.greater_than(y)),
+        (x >= y, x.greater_than_or_equal_to(y)),
+    ],
+)
+def test_comparison_operators_build_the_relation_methods_conditions(built, method):
+    assert isinstance(built, Condition)
+    assert built == method
+
+
+def test_equality_stays_structural():
+    assert (x == y) is False
+    assert (x != y) is True
+    assert isinstance(x.equal_to(y), Condition)
+    assert isinstance(x.not_equal_to(y), Condition)
+
+
+def test_python_ints_compare_from_either_side():
+    assert (x < 1) == x.less_than(1)
+    assert (0 < x) == x.greater_than(0)
+
+
+def test_logic_operators_combine_conditions():
+    both = (x > 0) & (x < 1)
+    assert isinstance(both, Condition)
+    assert str(both) == "x > 0 ∧ x < 1"
+    assert isinstance((x > 0) | (x < -1), Condition)
+    assert isinstance(~(x > 0), Condition)
+    assert isinstance((x > 0).implies(x >= 0), Condition)
+
+
+def test_a_python_bool_where_a_condition_belongs_teaches_equal_to():
+    with pytest.raises(UsageError, match="equal_to"):
+        (x > 0) & (x == 1)
+
+
+def test_a_condition_has_no_truth_value():
+    with pytest.raises(UsageError, match="always"):
+        bool(x < 1)
+    with pytest.raises(UsageError):
+        0 < x < 1
+
+
+def test_membership():
+    member = x.element_of(Reals)
+    assert isinstance(member, Condition)
+    assert str(member) == "x ∈ ℝ"
+
+
+def test_the_constants():
+    assert isinstance(Condition.true, Condition)
+    assert str(Condition.true) == "true"
+    assert str(Condition.false) == "false"
+
+
+@pytest.mark.parametrize(
+    "condition",
+    [
+        x < y,
+        x <= 1,
+        x > Rational(1, 2),
+        x >= 0,
+        x.not_equal_to(0),
+        x.element_of(Reals),
+        x.element_of(Interval(0, 1, right_open=True)),
+        (x > 0) & (x < 1),
+        (x > 0) | (y > 0),
+        ~(x > 0),
+        (x > 0).implies(x >= 0),
+        Condition.true,
+    ],
+    ids=repr,
+)
+def test_eval_of_repr_gives_the_condition_back(condition):
+    names = {
+        "x": x,
+        "y": y,
+        "Rational": Rational,
+        "Reals": Reals,
+        "Interval": Interval,
+        "Condition": Condition,
+    }
+    assert eval(repr(condition), names) == condition
+
+
+def test_a_root_of_a_square_assumed_nonnegative_is_the_symbol_with_its_guard():
+    root = (t**2) ** Rational(1, 2)
+    assumed = root.assume(t >= 0)
+    assert str(assumed) == "t  (t ≥ 0)"
+    assert assumed == t.assume(t >= 0)
+
+
+def test_a_declared_domain_gives_the_same_rewrite_without_a_guard():
+    s = Symbol("s", domain=NonnegativeReals)
+    assert (s**2) ** Rational(1, 2) == s
+
+
+def test_a_guard_reaches_python_on_a_quotient():
+    assert str(x / x) == "1  (x ≠ 0)"
+    assert (x / x) == Integer(1).assume(x.not_equal_to(0))

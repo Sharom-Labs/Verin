@@ -152,3 +152,13 @@ pub(crate) fn construct(
     })
     .and_then(|value| value.into_py_any(py))
 }
+
+/// `_cedar._panic(message)`: panics inside an engine call, to test that a
+/// bug in Cedar surfaces as `InternalError` without printing to stderr.
+#[pyfunction]
+pub(crate) fn _panic(py: Python<'_>, message: String) -> PyResult<()> {
+    let workspace = workspaces::current(py)?;
+    engine::run(py, &workspace, move |_| -> Result<(), Error> {
+        panic!("{message}")
+    })
+}

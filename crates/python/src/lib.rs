@@ -44,6 +44,7 @@ fn _cedar(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<workspaces::PythonWorkspace>()?;
     module.add_function(wrap_pyfunction!(constructors::rational, module)?)?;
     module.add_function(wrap_pyfunction!(constructors::construct, module)?)?;
+    module.add_function(wrap_pyfunction!(constructors::_panic, module)?)?;
     module.add_function(wrap_pyfunction!(operations::call, module)?)?;
     module.add_function(wrap_pyfunction!(settings::settings, module)?)?;
     module.add_function(wrap_pyfunction!(interrupts::_mark_main_thread, module)?)?;
