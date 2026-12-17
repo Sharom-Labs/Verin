@@ -11,6 +11,7 @@ pub fn registry() -> Arc<Registry> {
             let mut builder = RegistryBuilder::new();
             cedar_core_functions::register(&mut builder).unwrap();
             cedar_sets::register(&mut builder).unwrap();
+            cedar_elementary_functions::register(&mut builder).unwrap();
             cedar_conditions::register(&mut builder).unwrap();
             cedar_simplification::register(&mut builder).unwrap();
             cedar_rewriting::register(&mut builder).unwrap();

@@ -121,7 +121,7 @@ real on negative reals (`logNegativeNotReal`).
 
 ## Enclosures (as built 2026-12-17)
 
-Each function and constant except `sqrt` and `I` (which are powers) has the
+Each function and constant except `sqrt` (which constructs a power) has the
 per-function property `"enclosure"` (name pending approval), a
 `PropertyValue::Native` hook: precision in bits and one complex box per
 argument in, one complex box out, every value at every point of the boxes
@@ -129,8 +129,11 @@ inside. Boxes travel as eight integers (midpoint and radius of the real and
 imaginary balls as mantissa and exponent), so no workspace node is made. The
 hook raises `Undefined` when undefined at every point (`log` of an exact
 zero) and `PrecisionNotReached` when a box touches a pole or crosses the cut
-of `log`. The checking crate can reach it through the registry, never a
-compile dependency.
+of `log`. The checking crate reaches it through the registry, never a
+compile dependency, and checks these rules' recorded steps with it (see
+[certification](certification.md), "As built"). `I` constructs `(-1)^(1/2)`
+and never exists as a node; its enclosure (the exact box `0 + 1i`) lets the
+checker confirm the `imaginaryUnit` step.
 
 Algorithms (simple and rigorous; speed later): a series evaluated in ball
 arithmetic on the input ball encloses its values on the whole ball, and the

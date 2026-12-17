@@ -1,0 +1,197 @@
+//! Claims with transcendental functions, checked with guaranteed boxes
+//! through the functions' `"enclosure"` registry property.
+
+use cedar_checking::{check_claim, check_step};
+use cedar_kernel::*;
+
+use super::is_refuted;
+use crate::support::*;
+
+fn call(ctx: &Ctx<'_>, function: BuiltinFunction, argument: Expr) -> Expr {
+    ctx.construct_builtin(function, &[argument]).unwrap()
+}
+
+fn constant(ctx: &Ctx<'_>, name: &str) -> Expr {
+    ctx.construct(ctx.registry().function(name).unwrap(), &[])
+        .unwrap()
+}
+
+fn equal(ctx: &Ctx<'_>, left: Expr, right: Expr) -> Expr {
+    relation(ctx, BuiltinFunction::Equal, left, right)
+}
+
+/// The counterexample of a refuted claim.
+fn counterexample(result: Result<EvidenceLevel, Error>) -> Expr {
+    match result {
+        Err(Error {
+            kind:
+                ErrorKind::ClaimRefuted {
+                    counterexample: Some(point),
+                    ..
+                },
+            ..
+        }) => point,
+        other => panic!("expected ClaimRefuted with a counterexample, got {other:?}"),
+    }
+}
+
+#[test]
+fn a_constant_claim_needing_boxes_is_numerically_checked() {
+    with_ctx(|ctx| {
+        // exp(1/2)² = E: two exp enclosures, never exact.
+        let root = call(ctx, BuiltinFunction::Exp, fraction(ctx, 1, 2));
+        let square = ctx.power(root, int(ctx, 2))?;
+        let claim = equal(ctx, square, constant(ctx, "E"));
+        assert_eq!(check_claim(ctx, claim)?, EvidenceLevel::NumericallyChecked);
+        Ok(())
+    });
+}
+
+#[test]
+fn a_wrong_constant_claim_is_refuted() {
+    with_ctx(|ctx| {
+        let root = call(ctx, BuiltinFunction::Exp, fraction(ctx, 1, 2));
+        let claim = equal(ctx, root, fraction(ctx, 33, 20));
+        assert!(is_refuted(check_claim(ctx, claim)));
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: enclosure hooks cost about 0.5 ms a call in test builds"]
+fn identities_hold_at_overlapping_boxes() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let sine = call(ctx, BuiltinFunction::Sin, x);
+        let cosine = call(ctx, BuiltinFunction::Cos, x);
+        let two = int(ctx, 2);
+        let pythagoras = ctx.add(ctx.power(sine, two)?, ctx.power(cosine, two)?)?;
+        let claim = equal(ctx, pythagoras, int(ctx, 1));
+        assert_eq!(check_claim(ctx, claim)?, EvidenceLevel::NumericallyChecked);
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: enclosure hooks cost about 0.5 ms a call in test builds"]
+fn wrong_identities_are_refuted_with_a_counterexample() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let claim = equal(
+            ctx,
+            call(ctx, BuiltinFunction::Sin, x),
+            call(ctx, BuiltinFunction::Cos, x),
+        );
+        let point = counterexample(check_claim(ctx, claim));
+        // `x = value` for the single symbol.
+        let NodeView::Call {
+            function,
+            arguments,
+        } = ctx.view(point)?
+        else {
+            panic!("a counterexample is a conjunction")
+        };
+        assert_eq!(function, BuiltinFunction::And.id());
+        let NodeView::Call {
+            function,
+            arguments,
+        } = ctx.view(arguments[0])?
+        else {
+            panic!("a counterexample's term is an equation")
+        };
+        assert_eq!(function, BuiltinFunction::Equal.id());
+        assert_eq!(arguments[0], x);
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: enclosure hooks cost about 0.5 ms a call in test builds"]
+fn the_logarithm_of_a_product_is_refuted_off_the_positive_reals() {
+    with_ctx(|ctx| {
+        let (x, y) = (symbol(ctx, "x"), symbol(ctx, "y"));
+        let log = |e| call(ctx, BuiltinFunction::Log, e);
+        let claim = equal(ctx, log(ctx.multiply(x, y)?), ctx.add(log(x), log(y))?);
+        counterexample(check_claim(ctx, claim));
+        // On the positive reals it holds.
+        let (a, b) = (
+            member(ctx, "a", "PositiveReals"),
+            member(ctx, "b", "PositiveReals"),
+        );
+        let claim = equal(ctx, log(ctx.multiply(a, b)?), ctx.add(log(a), log(b))?);
+        assert_eq!(check_claim(ctx, claim)?, EvidenceLevel::NumericallyChecked);
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: enclosure hooks cost about 0.5 ms a call in test builds"]
+fn symbol_free_claims_decided_by_boxes_are_only_numerically_checked() {
+    with_ctx(|ctx| {
+        let one = int(ctx, 1);
+        let sine = call(ctx, BuiltinFunction::Sin, one);
+        let cosine = call(ctx, BuiltinFunction::Cos, one);
+        let two = int(ctx, 2);
+        let sum = ctx.add(ctx.power(sine, two)?, ctx.power(cosine, two)?)?;
+        let claim = equal(ctx, sum, one);
+        assert_eq!(check_claim(ctx, claim)?, EvidenceLevel::NumericallyChecked);
+        let wrong = equal(ctx, sine, cosine);
+        assert!(is_refuted(check_claim(ctx, wrong)));
+        // Structurally trivial claims stay proved.
+        let pi = constant(ctx, "pi");
+        assert_eq!(
+            check_claim(ctx, equal(ctx, pi, pi))?,
+            EvidenceLevel::CedarProved
+        );
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: enclosure hooks cost about 0.5 ms a call in test builds"]
+fn irrational_powers_are_principal_boxes() {
+    with_ctx(|ctx| {
+        // 2^(1/2) · 3^(1/2) = 6^(1/2) for these positive bases.
+        let half = fraction(ctx, 1, 2);
+        let root = |n| ctx.power(int(ctx, n), half).unwrap();
+        let claim = equal(ctx, ctx.multiply(root(2), root(3))?, root(6));
+        assert_eq!(check_claim(ctx, claim)?, EvidenceLevel::NumericallyChecked);
+        // exp(log(x)/2) = x^(1/2), the principal branch, wherever x ≠ 0.
+        let x = symbol(ctx, "x");
+        let log = call(ctx, BuiltinFunction::Log, x);
+        let exp = call(ctx, BuiltinFunction::Exp, ctx.multiply(half, log)?);
+        let claim = equal(ctx, exp, ctx.power(x, half)?);
+        assert_eq!(check_claim(ctx, claim)?, EvidenceLevel::NumericallyChecked);
+        // ... but not its negation.
+        let negated = ctx.multiply(int(ctx, -1), ctx.power(x, half)?)?;
+        assert!(is_refuted(check_claim(ctx, equal(ctx, exp, negated))));
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: enclosure hooks cost about 0.5 ms a call in test builds"]
+fn guards_are_decided_by_boxes() {
+    with_ctx(|ctx| {
+        let x = member(ctx, "x", "Reals");
+        let sine = call(ctx, BuiltinFunction::Sin, x);
+        let cosine = call(ctx, BuiltinFunction::Cos, x);
+        let step = |output| ConstructionStep {
+            function: BuiltinFunction::Sin.id(),
+            arguments: vec![x],
+            output,
+            conditions: Vec::new(),
+            assumed: Vec::new(),
+            theorems: vec![RuleTheorem("Cedar.Rules.keep".into())],
+        };
+        // cos x < 2 always holds for real x: the guarded output is defined.
+        let below = relation(ctx, BuiltinFunction::Less, cosine, int(ctx, 2));
+        let holds = step(ctx.guarded(sine, &[below])?);
+        assert_eq!(check_step(ctx, &holds)?, EvidenceLevel::NumericallyChecked);
+        // cos x = 2 never does: an output undefined where the input is
+        // defined refutes the step.
+        let never = relation(ctx, BuiltinFunction::Equal, cosine, int(ctx, 2));
+        counterexample(check_step(ctx, &step(ctx.guarded(sine, &[never])?)));
+        Ok(())
+    });
+}

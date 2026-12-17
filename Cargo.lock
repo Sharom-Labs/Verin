@@ -91,6 +91,7 @@ dependencies = [
  "cedar-conditions",
  "cedar-core-functions",
  "cedar-declarations",
+ "cedar-elementary-functions",
  "cedar-execution",
  "cedar-kernel",
  "cedar-rewriting",

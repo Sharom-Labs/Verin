@@ -135,3 +135,7 @@ pub(crate) fn pi(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
 pub(crate) fn euler(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     nullary(ctx, arguments, complex::constant_euler)
 }
+
+pub(crate) fn imaginary_unit(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    nullary(ctx, arguments, complex::constant_imaginary_unit)
+}

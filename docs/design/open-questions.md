@@ -167,3 +167,7 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   like Mathematica and SymPy over the integers (`gcd(2x + 2, 4x + 4) = 2x + 2`; rational
   contents: gcd of numerators over lcm of denominators) rather than Mathlib's monic gcd
   over `ℚ[X]` — right? Guards for cancelled linear factors read `x ≠ 1`, others `f ≠ 0`.
+- **Checker with boxes (2026-12-17):** tolerance `2^-(p/2)` for approximate agreement and the
+  precision schedule 64/128/256 bits; `I` has an exact enclosure `0 + 1i`; the sampler now draws
+  larger and more often complex points (to catch branch-cut errors like `log(exp z) = z`).
+  Question: should box checks deliberately aim sample points near branch cuts and periods?

@@ -187,6 +187,14 @@ pub(crate) fn constant_pi(precision: u64, run: &Run) -> Result<Complex, Error> {
     Ok(Complex::real(pi(precision, run)?))
 }
 
+/// `I`, exactly `0 + 1i`.
+pub(crate) fn constant_imaginary_unit(_precision: u64, _run: &Run) -> Result<Complex, Error> {
+    Ok(Complex {
+        real: zero(),
+        imaginary: one(),
+    })
+}
+
 pub(crate) fn constant_euler(precision: u64, run: &Run) -> Result<Complex, Error> {
     Ok(Complex::real(exponential(&one(), precision, run)?))
 }
