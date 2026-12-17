@@ -41,3 +41,9 @@ def test_lift_repeated_returns_the_reduced_expression_then_definitions():
     assert str(shared) == f"{first} - exp(y)"
     assert reduced.substitute({second: shared}).substitute({first: ratio}) == e
     assert x.lift_repeated() == [x]
+
+
+def test_substitute_exact_releases_a_hold():
+    held = Expression.parse("hold(x)")
+    assert str(Expression.parse("hold(x) + x")) == "x + x"
+    assert Expression.parse("hold(x) + x").substitute_exact({held: x}) == 2 * x

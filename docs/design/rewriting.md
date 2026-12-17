@@ -119,3 +119,55 @@ awaiting approval (marked).
   `from_python`, `matches=` for kinds (`Matrix`), sequence placeholders,
   associative matching for non-commutative functions, the teaching error for
   `where=a == b`, and printing placeholders by name.
+
+## Structural operations (as built, 2026-12-17, `cedar-rewriting`)
+
+Not approved design; names and conventions proposed (see open questions). All
+of them visit each distinct node once (expressions are shared DAGs), so their
+cost follows the number of distinct nodes, never the size written out.
+
+- **`free_symbols()`**: the symbols an expression depends on, once each, in
+  canonical order. It includes the head of an undefined function's call (`q`
+  in `q(t)`), guard conditions, lambda bodies, and rule contents. `for_all`
+  and `exists` bind their symbols, and pending values are forced.
+- **`operation_count(unique=False)`**: a sum of `n` terms or a product of
+  `n` factors counts `n - 1`, and every other call (powers included) and
+  every application of an undefined function counts 1. Containers (`tuple`,
+  `matrix`), `hold`, placeholders, and leaves count 0. A guarded value counts
+  only its value, and a lambda counts its body. So `x - y` is 2 (`x + (-1)·y`)
+  and `x/y` is 2 (`x·y⁻¹`): Cedar counts its own canonical form, not printed
+  operators as SymPy's `count_ops` does. By default every occurrence counts:
+  a part used twice counts twice, exactly, as an `Integer` beyond 64 bits.
+  `unique=True` counts each distinct node once.
+- **`substitute(replacements)`**: replaces symbols, or calls of undefined
+  functions (`q(t)`), by values, all at once (`{x: y, y: x}` swaps). The
+  result is rebuilt through construction, so it simplifies, and it can raise
+  `Undefined` (`1/x` at `x = 0`). Any other key raises `InvalidArgument`
+  pointing to `substitute_exact`. Symbols bound by `for_all`/`exists` are not
+  replaced, and a value that would be captured by a binder raises
+  `InvalidArgument`.
+- **`substitute_exact(replacements)`**: replaces nodes literally (`hold(x)`,
+  `x + y` as a whole node, never part of `x + y + z`). A key given twice raises
+  `InvalidArgument`.
+- **`lift_repeated()`** (common subexpression elimination) returns
+  `[reduced, s1, v1, s2, v2, ...]`: fresh symbols, each with its value in the
+  input's terms, in dependency order (each value uses only earlier symbols).
+  - **What is lifted:** any call, application, or guarded value that occurs
+    at least twice, plus parts of sums and products shared by several of them
+    (`a + b` in `a + b + c` and `a + b + d`). Products are searched only among
+    scalars, and groups are found the way SymPy's `opt_cse` finds them
+    (smallest shared group first).
+  - **What is never lifted:** the whole expression, containers (`tuple`,
+    `matrix`; pass several expressions as a tuple), binders, placeholders,
+    lambdas, and pending values.
+  - **The contract is exact:** substituting the definitions back gives the
+    input node itself. So a sum is not shared with its negation (Cedar keeps
+    `-(a - b)` and `b - a` apart; SymPy shares them).
+  - A node whose rebuild over fresh symbols would do more than reorder its
+    parts keeps its value inside. A fresh symbol is a defined value, so
+    `-s + s` cancels where `-t + t`, with `t` possibly undefined, does not.
+  - The checker `substitute_back` (certificate kind `lifted_definitions`)
+    rebuilds the input from the definitions independently.
+  - **Fresh symbols** print `_0`, `_1`, ... and are numbered from one past
+    the largest fresh symbol already in the input. They depend only on the
+    expression, never on workspace names.

@@ -284,3 +284,28 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   through `re`/`im`. Proposed: `abs` with the rule `abs(u)′ = sign(u)·u′` only for real `u`
   (guard `u ∈ Reals`, `u ≠ 0`), and the workload declares its symbols real (they are
   physical quantities) — confirm before `abs` lands.
+- **Structural operations (proposed, unapproved, 2026-12-17):** methods `free_symbols()`,
+  `operation_count(unique=False)`, `substitute(replacements)`, `substitute_exact(replacements)`,
+  `lift_repeated()` (the first and last three reuse symrs's native names; `unique=` mirrors
+  `walk(unique=)`). Claim kinds `substitution` and `lifted_definitions`, certificate kind
+  `lifted_definitions`, checker `substitute_back`. The declaration type `Mapping(K, V)` (a Python
+  `dict`; parameters only). Rust `LiftedExpression { definitions, expression }`. Questions:
+  - Should Python wrap `lift_repeated`'s flat list `[reduced, s1, v1, ...]` in a
+    `LiftedExpression` with `.definitions` and `.expression`?
+  - Should `free_symbols` be a property returning a frozenset (SymPy's form) instead of a
+    method returning a sorted list?
+  - Should `free_symbols` include an undefined function's head (`q` in `q(t)`, as today)?
+  - Should a list of expressions be passed to `lift_repeated` as a tuple (today), or should
+    there be a free function over several expressions?
+  - Should a sum be shared with its negation, as SymPy does (`x0` and `-x0`)? That breaks the
+    exact round trip unless `-(a - b)` distributes in construction.
+  - Should `operation_count` follow Cedar's form (today: `x - y` is 2) or the printed operators
+    like SymPy?
+  - Python has no way yet to build a call of an undefined function (`q(t)`): `Function("q")(t)`
+    per the printing design?
+- **Benchmarks still blocked (2026-12-17):** `KalmanFilterMatrixEquationCSE` needs matrix
+  symbols and unevaluated matrix expressions (`MatAdd`, `MatMul`, `Inverse`). `lambdify`
+  creation and evaluation need numeric code generation: a compiled or interpreted evaluator
+  over `lift_repeated`'s definitions (the straight-line program), a numeric argument
+  convention, and a design for the Python-facing function object.
+
