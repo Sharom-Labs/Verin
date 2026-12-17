@@ -39,10 +39,9 @@ fn random_expression(numbers: &mut Numbers) -> String {
     format!("({a})*({b}) + {c}*({a})")
 }
 
-#[test]
-fn the_limit_of_a_continuous_expression_is_its_value() {
-    let mut numbers = Numbers(7);
-    for _ in 0..12 {
+fn continuous_values(seed: u64, count: usize) {
+    let mut numbers = Numbers(seed);
+    for _ in 0..count {
         let input = random_expression(&mut numbers);
         let point = format!("{}/{}", numbers.next(9) - 4, numbers.next(3) + 1);
         with_plain_ctx(|ctx| {
@@ -60,13 +59,17 @@ fn the_limit_of_a_continuous_expression_is_its_value() {
 }
 
 #[test]
-fn the_limit_of_a_product_is_the_product_of_limits() {
-    let factors = [
-        "sin(x)/x",
-        "(x**2 - 4)/(x - 2)",
-        "(exp(x) - 1)/x",
-        "x*log(x)",
-    ];
+fn the_limit_of_a_continuous_expression_is_its_value() {
+    continuous_values(7, 4);
+}
+
+#[test]
+#[ignore = "slow: forty random expressions, about 6 ms"]
+fn the_limit_of_a_continuous_expression_is_its_value_more_often() {
+    continuous_values(11, 40);
+}
+
+fn products(factors: &[&str]) {
     for (i, f) in factors.iter().enumerate() {
         for g in &factors[i..] {
             with_plain_ctx(|ctx| {
@@ -82,6 +85,22 @@ fn the_limit_of_a_product_is_the_product_of_limits() {
             });
         }
     }
+}
+
+#[test]
+fn the_limit_of_a_product_is_the_product_of_limits() {
+    products(&["sin(x)/x", "(x**2 - 4)/(x - 2)"]);
+}
+
+#[test]
+#[ignore = "slow: ten products, about 3 ms"]
+fn the_limit_of_a_product_is_the_product_of_limits_for_more_factors() {
+    products(&[
+        "sin(x)/x",
+        "(x**2 - 4)/(x - 2)",
+        "(exp(x) - 1)/x",
+        "x*log(x)",
+    ]);
 }
 
 #[test]

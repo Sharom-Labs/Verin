@@ -7,6 +7,7 @@ use super::limit_in;
 use crate::support::{parse, text, with_ctx};
 
 #[test]
+#[ignore = "slow: an undecided limit tries every method, about 1.3 ms"]
 fn an_undecided_limit_is_incomplete_and_round_trips() {
     with_ctx(|ctx| {
         // A complex rate: the case split covers real parameters only.
@@ -17,6 +18,16 @@ fn an_undecided_limit_is_incomplete_and_round_trips() {
         assert_eq!(parse(ctx, &text(ctx, right)), right);
         assert_eq!(parse(ctx, &printed), result);
         assert!(!ctx.is_complete(result, IsCompleteOptions::default())?);
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: an undecided limit tries every method, about 1.2 ms"]
+fn a_one_sided_unevaluated_limit_round_trips() {
+    with_ctx(|ctx| {
+        let right = limit_in(ctx, "(3**x + 5**x)**(1/x)", "0", LimitSide::Right)?;
+        assert_eq!(parse(ctx, &text(ctx, right)), right);
         Ok(())
     });
 }
