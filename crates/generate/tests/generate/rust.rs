@@ -16,11 +16,11 @@ fn operations_are_methods_on_ctx_with_an_options_struct() {
     assert!(printing.contains("pub trait PrintingOperations {"));
     assert!(printing.contains("impl PrintingOperations for Ctx<'_> {"));
     assert!(printing.contains(
-        "fn print(&self, expression: Expr, options: PrintOptions) -> Result<String, Error>"
+        "fn to_text(&self, expression: Expr, options: ToTextOptions) -> Result<String, Error>"
     ));
-    assert!(printing.contains("pub struct PrintOptions {"));
-    assert!(printing.contains("pub form: Option<PrintForm>,"));
-    assert!(printing.contains("impl Default for PrintOptions {"));
+    assert!(printing.contains("pub struct ToTextOptions {"));
+    assert!(printing.contains("pub form: Option<ToTextForm>,"));
+    assert!(printing.contains("impl Default for ToTextOptions {"));
 }
 
 #[test]
@@ -46,9 +46,9 @@ fn calls_go_through_a_cached_operation_identifier() {
 #[test]
 fn choices_become_enums_with_their_exact_names() {
     let printing = rust(&seed(), "printing");
-    assert!(printing.contains("pub enum PrintForm {\n    Pretty,\n    Latex,\n    Code,\n}"));
-    assert!(printing.contains("PrintForm::Latex => \"latex\","));
-    assert!(printing.contains("\"latex\" => Some(PrintForm::Latex),"));
+    assert!(printing.contains("pub enum ToTextForm {\n    Pretty,\n    Latex,\n    Code,\n}"));
+    assert!(printing.contains("ToTextForm::Latex => \"latex\","));
+    assert!(printing.contains("\"latex\" => Some(ToTextForm::Latex),"));
 }
 
 #[test]

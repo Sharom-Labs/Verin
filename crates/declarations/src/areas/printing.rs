@@ -1,7 +1,7 @@
 use crate::*;
 
 pub const OPERATIONS: &[Operation] = &[Operation {
-    name: "print",
+    name: "to_text",
     area: Area::Printing,
     style: CallStyle::Method,
     parameters: &[
@@ -21,5 +21,5 @@ pub const OPERATIONS: &[Operation] = &[Operation {
     certificate: Certification::None {
         reason: "There is no claim to certify; that the one-line form parses back to the same expression is a tested property.",
     },
-    documentation: "Returns the expression as text in the chosen form.",
+    documentation: "Returns the expression as text in the chosen form (the engine side of str, print, and to_latex).",
 }];

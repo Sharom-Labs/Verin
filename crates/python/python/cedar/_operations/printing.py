@@ -16,13 +16,13 @@ class PrintingMethods:
 
     __slots__ = ()
 
-    def print(self, form: Literal["pretty", "latex", "code"] | None = None) -> str:
-        """Returns the expression as text in the chosen form.
+    def to_text(self, form: Literal["pretty", "latex", "code"] | None = None) -> str:
+        """Returns the expression as text in the chosen form (the engine side of str, print, and to_latex).
 
         Args:
             form: The one-line form when absent, or a 2-D layout, LaTeX source, or code.
         """
-        return _cedar.call("print", self, form)
+        return _cedar.call("to_text", self, form)
 
 
 EXPRESSION_METHODS = (PrintingMethods,)

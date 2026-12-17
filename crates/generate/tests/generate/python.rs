@@ -15,9 +15,9 @@ fn methods_call_the_one_native_entry_point_with_every_argument() {
     let printing = python(&seed(), "printing.py");
     assert!(printing.contains("class PrintingMethods:"));
     assert!(printing.contains(
-        "    def print(self, form: Literal[\"pretty\", \"latex\", \"code\"] | None = None) -> str:"
+        "    def to_text(self, form: Literal[\"pretty\", \"latex\", \"code\"] | None = None) -> str:"
     ));
-    assert!(printing.contains("        return _cedar.call(\"print\", self, form)"));
+    assert!(printing.contains("        return _cedar.call(\"to_text\", self, form)"));
 }
 
 #[test]

@@ -7,49 +7,49 @@ use cedar_kernel::{Ctx, Error, Expr, Value};
 use crate::{OperationCache, into_text};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["print"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["to_text"];
 
-static PRINT: OperationCache = OperationCache::new("print");
+static TO_TEXT: OperationCache = OperationCache::new("to_text");
 
-/// The choices for `print`'s `form`.
+/// The choices for `to_text`'s `form`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum PrintForm {
+pub enum ToTextForm {
     Pretty,
     Latex,
     Code,
 }
 
-impl PrintForm {
+impl ToTextForm {
     /// The exact name the engine receives.
     pub fn name(self) -> &'static str {
         match self {
-            PrintForm::Pretty => "pretty",
-            PrintForm::Latex => "latex",
-            PrintForm::Code => "code",
+            ToTextForm::Pretty => "pretty",
+            ToTextForm::Latex => "latex",
+            ToTextForm::Code => "code",
         }
     }
 
     /// The choice with this exact name.
     pub fn from_name(name: &str) -> Option<Self> {
         match name {
-            "pretty" => Some(PrintForm::Pretty),
-            "latex" => Some(PrintForm::Latex),
-            "code" => Some(PrintForm::Code),
+            "pretty" => Some(ToTextForm::Pretty),
+            "latex" => Some(ToTextForm::Latex),
+            "code" => Some(ToTextForm::Code),
             _ => None,
         }
     }
 }
 
-/// Options for `print`.
+/// Options for `to_text`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct PrintOptions {
+pub struct ToTextOptions {
     /// The one-line form when absent, or a 2-D layout, LaTeX source, or code.
-    pub form: Option<PrintForm>,
+    pub form: Option<ToTextForm>,
 }
 
-impl Default for PrintOptions {
-    fn default() -> PrintOptions {
-        PrintOptions {
+impl Default for ToTextOptions {
+    fn default() -> ToTextOptions {
+        ToTextOptions {
             form: None,
         }
     }
@@ -57,22 +57,22 @@ impl Default for PrintOptions {
 
 /// Operations owned by `cedar-printing`, as methods on [`Ctx`].
 pub trait PrintingOperations {
-    /// Returns the expression as text in the chosen form.
+    /// Returns the expression as text in the chosen form (the engine side of str, print, and to_latex).
     ///
     /// - `expression`: The expression to print.
     ///
     /// No claim: Printing returns text, which states nothing mathematical.
     /// No certificate: There is no claim to certify; that the one-line form parses back to the same expression is a tested property.
-    fn print(&self, expression: Expr, options: PrintOptions) -> Result<String, Error>;
+    fn to_text(&self, expression: Expr, options: ToTextOptions) -> Result<String, Error>;
 }
 
 impl PrintingOperations for Ctx<'_> {
-    fn print(&self, expression: Expr, options: PrintOptions) -> Result<String, Error> {
-        let PrintOptions { form } = options;
-        let result = self.call(PRINT.resolve(self)?, &[
+    fn to_text(&self, expression: Expr, options: ToTextOptions) -> Result<String, Error> {
+        let ToTextOptions { form } = options;
+        let result = self.call(TO_TEXT.resolve(self)?, &[
             Value::Expr(expression),
             match form { Some(value) => Value::Text(value.name().to_owned()), None => Value::Nothing },
         ])?;
-        into_text("print", result)
+        into_text("to_text", result)
     }
 }

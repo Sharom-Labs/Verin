@@ -14,7 +14,7 @@ fn the_seed_declares_the_first_slice() {
         .iter()
         .map(|operation| operation.name)
         .collect();
-    for expected in ["print", "parse", "simplify", "equal_to"] {
+    for expected in ["to_text", "parse", "simplify", "equal_to"] {
         assert!(names.contains(&expected), "{expected} is missing");
     }
 }
@@ -23,7 +23,7 @@ fn the_seed_declares_the_first_slice() {
 fn each_seed_operation_lives_in_its_area() {
     for operation in operations() {
         let expected = match operation.name {
-            "print" => Area::Printing,
+            "to_text" => Area::Printing,
             "parse" => Area::Parsing,
             "simplify" => Area::Simplification,
             "equal_to" => Area::Conditions,

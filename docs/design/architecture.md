@@ -99,8 +99,8 @@ One mechanical mapping, generated from the declarations:
 
 | Python | Rust | C |
 |---|---|---|
-| `e.simplify(method="trig")` | `ctx.simplify(&e, SimplifyOptions { method: Trig, ..Default::default() })?` | `cedar_simplify(ctx, e, &options, &result)` |
-| `e.simplify.lazy()` | `ctx.lazy().simplify(&e, options)?` | `cedar_simplify_lazy(ctx, e, &options, &result)` |
+| `e.simplify(method="trig")` | `ctx.simplify(e, SimplifyOptions { method: Trig, ..Default::default() })?` | `cedar_simplify(ctx, e, &options, &result)` |
+| `e.simplify.lazy()` | `ctx.lazy().simplify(e, options)?` | `cedar_simplify_lazy(ctx, e, &options, &result)` |
 | `x + y` | `ctx.add(&x, &y)?` | `cedar_add(ctx, x, y, &result)` |
 
 - Everything in Rust goes through `ctx`.
@@ -159,6 +159,17 @@ certificate kind, and checkers. A Rust generator program (run by
 
 Generated output is committed with a do-not-edit header, and the gate runs
 `just generate --check`. Crate names are open.
+
+**As built (2026-12-17):** one file per area in `crates/declarations/src/areas/`;
+generated Rust is one extension trait per area on `Ctx` (`use cedar_api::*`),
+every operation has an options struct even when empty, expressions pass by value
+(`Expr` is a `Copy` handle), and only changed files are rewritten so unchanged
+areas never rebuild. Python calls one native entry point,
+`_cedar.call(name, ...)`. `str`, `repr`, and `print(form)` are binding-level
+methods over the `to_text` operation (name pending approval), so `print` can keep
+its approved shape: print, then return the expression. Rust type names
+(`<Area>Operations`, `<Operation>Options`, `LazyCalls`, `Lazy`) are pending
+approval.
 
 ## Functions and dialects (approved 2026-12-16)
 

@@ -5,7 +5,7 @@ from cedar import Expression
 
 
 class PrintingMethods:
-    def print(self, form: Literal["pretty", "latex", "code"] | None = None) -> str: ...
+    def to_text(self, form: Literal["pretty", "latex", "code"] | None = None) -> str: ...
 
 
 EXPRESSION_METHODS: tuple[type, ...] = (PrintingMethods,)
