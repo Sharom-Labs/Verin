@@ -13,6 +13,7 @@ mod names;
 mod numbers;
 mod one_line;
 mod operators;
+mod piecewise;
 mod structure;
 
 use cedar_kernel::{Ctx, Error, ErrorKind, Expr, RegistrationError, RegistryBuilder, Value};

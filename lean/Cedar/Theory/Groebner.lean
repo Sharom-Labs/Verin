@@ -31,10 +31,8 @@ def HasRepresentationBelow (G : Finset (MvPolynomial σ K)) (p : MvPolynomial σ
 /-- Buchberger's criterion (Becker and Weispfenning, Gröbner Bases, theorem
 5.64 with lcm representations): a finite set of nonzero polynomials whose
 S-polynomials all have representations below the lcm of their leading
-monomials is a Gröbner basis of the ideal it generates. Stated here as the
-claim the `buchberger_criterion` checker relies on; Mathlib (pinned version)
-has the division algorithm (`MonomialOrder.div_set`) but not this theorem,
-and its proof is not done yet. -/
+monomials is a Gröbner basis of the ideal it generates. Proved for every monomial order by `buchberger` in
+`Cedar.Theory.Buchberger`. -/
 def BuchbergerCriterion : Prop :=
   ∀ G : Finset (MvPolynomial σ K), (∀ g ∈ G, g ≠ 0) →
     (∀ f ∈ G, ∀ g ∈ G, HasRepresentationBelow m G (sPolynomial m f g) (m.degree f ⊔ m.degree g)) →

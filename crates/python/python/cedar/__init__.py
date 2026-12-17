@@ -97,6 +97,7 @@ def derivative_of(function: Function, position: int) -> Function:
     return _cedar.construct("derivative_of", function, position)
 
 from cedar import _matrices  # noqa: E402, F401
+from cedar._piecewise import Piecewise  # noqa: E402
 from cedar import _sets  # noqa: E402
 from cedar._sets import *  # noqa: E402, F403
 
@@ -123,6 +124,7 @@ __all__ = [
     "Integer",
     "Matrix",
     "Number",
+    "Piecewise",
     "Rational",
     "SetExpression",
     "Settings",

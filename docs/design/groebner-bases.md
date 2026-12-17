@@ -125,8 +125,8 @@ definitions, its own division and S-polynomials; nothing from
    covers the rest), so `G` is a Gröbner basis of `⟨G⟩`;
 4. with cofactors, `g = Σ c_j f_j` multiplies back (`⟨G⟩ ⊆ ⟨F⟩`).
 
-All four: `CedarProved` (the reduced basis of an ideal is unique, so this
-also proves it is *the* reduced basis). Without cofactors (the operation
+All four: `CedarProved` (the reduced basis is unique after making each
+polynomial monic; primitive integer representatives may differ by a scalar). Without cofactors (the operation
 checker, which sees only inputs and output) 1–3 hold at best, so the level is
 `Inconclusive`; any failing step raises `ClaimRefuted`. A `reduce` result is
 re-divided by the checker's own division (`CedarProved`), a
@@ -135,14 +135,21 @@ re-divided by the checker's own division (`CedarProved`), a
 recorded certificates check at `CedarProved`. Claims modulo a prime are
 `Unsupported` by the checker so far.
 
-**Lean** (`lean/Cedar/Theory/Groebner.lean`, compiled against the pinned
-Mathlib): Mathlib has the division algorithm (`MonomialOrder.div_set`) but
-not Gröbner bases or Buchberger's criterion. The file defines
-`IsGroebnerBasis`, `sPolynomial`, and lcm representations, states
-`BuchbergerCriterion` (Becker–Weispfenning theorem 5.64) as a proposition
-(proof not done), and proves `span_eq_of_mutual` (cofactors both ways give
-the same ideal) and `remainder_eq_zero_of_mem` (a Gröbner basis decides
-membership: a nonzero remainder proves non-membership).
+**Lean.** [`buchberger`](../../lean/Cedar/Theory/Buchberger.lean) proves
+Buchberger's criterion for every Mathlib `MonomialOrder` over a field.
+Choose a representation of a nonzero ideal member with least possible
+maximum summand degree. If the leading contributions cancel, rewrite each
+against a common pivot using a shifted S-polynomial. This gives a strictly
+smaller maximum, a contradiction. [`Reduction`](../../lean/Cedar/Theory/Reduction.lean)
+connects zero-remainder traces to these representations and proves the
+product criterion for pairs skipped by the checker.
+
+Complete rational certificates cite [`groebnerBasisCertificate`](../../lean/Cedar/Rules/Groebner.lean)
+for the ideal equality, Gröbner property and uniqueness up to scaling;
+`idealMembershipCertificate` uses the quotient identity and reduced remainder
+to prove the membership equivalence. Sorting and scalar normalization are
+separate checks. These are implications of the mathematical checks, not a
+verification of the Rust decoder or a Lean replay of an individual payload.
 
 ## Workloads
 

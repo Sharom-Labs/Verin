@@ -60,6 +60,11 @@ fn extended() -> Arc<Registry> {
     }
     b.function(descriptor("f", FunctionProperties::default(), None))
         .unwrap();
+    let keeps = FunctionProperties {
+        keeps_argument_guards: true,
+        ..FunctionProperties::default()
+    };
+    b.function(descriptor("branches", keeps, None)).unwrap();
     Arc::new(b.finish(DECLARED).unwrap())
 }
 
@@ -130,6 +135,25 @@ fn guards_float_up_through_application() {
         assert_eq!(value, ctx.construct(f, &[y])?);
         let applied = ctx.apply(guarded, &[x])?;
         assert!(matches!(ctx.view(applied)?, NodeView::Guarded { .. }));
+        Ok(())
+    });
+}
+
+#[test]
+fn a_function_that_keeps_argument_guards_keeps_them_in_place() {
+    with_registry(extended(), |ctx| {
+        let (x, y) = (sym(ctx, "x"), sym(ctx, "y"));
+        let guarded = ctx.guarded(y, &[not_zero(ctx, x)?])?;
+        let branches = ctx.registry().function("branches").unwrap();
+        for e in [
+            ctx.construct(branches, &[guarded, x])?,
+            ctx.apply(ctx.function_value(branches)?, &[guarded, x])?,
+        ] {
+            let NodeView::Call { arguments, .. } = ctx.view(e)? else {
+                panic!("expected a call, not a guard")
+            };
+            assert_eq!(arguments, &[guarded, x]);
+        }
         Ok(())
     });
 }

@@ -2,7 +2,7 @@
 //! Their kinds and formats are `cedar-checking`'s (see its
 //! `check_certificate`); nothing here runs when recording is off.
 
-use cedar_kernel::{BuiltinFunction, Certificate, Ctx, Error, Expr, Step, Value};
+use cedar_kernel::{BuiltinFunction, Certificate, Ctx, Error, Expr, RuleTheorem, Step, Value};
 
 /// Records `operation(inputs) = output` with a certificate of `kind`
 /// stating `claim` (default: `inputs[0] = output`) with `payload`.
@@ -48,6 +48,20 @@ pub(crate) fn record_step(
     kind: &str,
     payload: Vec<Expr>,
 ) -> Result<(), Error> {
+    // Only the complete rational basis payload has the cofactor rows.
+    // The dimension operation cites the basis subclaim, not a dimension theorem.
+    let rules: &[&str] = match kind {
+        "groebner_basis" if payload.len() == 6 => &[
+            "Cedar.Rules.buchbergerCriterion",
+            "Cedar.Rules.groebnerBasisCertificate",
+        ],
+        "ideal_membership" => &[
+            "Cedar.Rules.buchbergerCriterion",
+            "Cedar.Rules.groebnerBasisCertificate",
+            "Cedar.Rules.idealMembershipCertificate",
+        ],
+        _ => &[],
+    };
     let (Some(operation), Some(kind)) = (
         ctx.operation(operation),
         ctx.registry().certificate_kind(kind),
@@ -63,7 +77,7 @@ pub(crate) fn record_step(
             kind,
             claim,
             payload,
-            cites: Vec::new(),
+            cites: rules.iter().map(|&name| RuleTheorem(name.into())).collect(),
         }),
     });
     Ok(())

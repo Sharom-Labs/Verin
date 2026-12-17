@@ -79,6 +79,11 @@ impl<'c, 'w> Evaluator<'c, 'w> {
         self.precision.unwrap_or(EXACT_ONLY)
     }
 
+    /// Whether boxes are on (a precision is set).
+    pub(crate) fn boxes_on(&self) -> bool {
+        self.precision.is_some()
+    }
+
     /// Whether an exact-only evaluation met a value only boxes can give.
     pub(crate) fn needed_boxes(&self) -> bool {
         self.needed_boxes
@@ -107,6 +112,9 @@ impl<'c, 'w> Evaluator<'c, 'w> {
         function: FunctionId,
         arguments: &[Expr],
     ) -> Result<Evaluation, Error> {
+        if function == BuiltinFunction::Piecewise.id() {
+            return self.piecewise(arguments);
+        }
         let mut values = Vec::with_capacity(arguments.len());
         let mut blocked = None;
         for &argument in arguments {
@@ -248,6 +256,10 @@ impl<'c, 'w> Evaluator<'c, 'w> {
                 Some(value) => Evaluation::Value(value.clone()),
                 None => Evaluation::Unknown,
             },
+            NodeView::Call {
+                function,
+                arguments,
+            } if function == BuiltinFunction::Piecewise.id() => self.piecewise(arguments)?,
             NodeView::Call {
                 function,
                 arguments,

@@ -5,6 +5,7 @@ mod exact;
 mod facts;
 mod guards;
 mod multiply;
+mod piecewise;
 mod power;
 
 use cedar_kernel::{
@@ -51,7 +52,7 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
                     associative: true,
                     commutativity: Commutativity::AmongScalars,
                     identity: Some(Identity::Integer(if function == Add { 0 } else { 1 })),
-                    holds_arguments: false,
+                    ..FunctionProperties::default()
                 };
                 descriptor.construct = Some(if function == Add {
                     add::construct
@@ -69,7 +70,7 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
         }
         builder.builtin_function(function, descriptor)?;
     }
-    Ok(())
+    piecewise::register(builder)
 }
 
 /// Keys collected on the stack up to this many; more go to the heap.

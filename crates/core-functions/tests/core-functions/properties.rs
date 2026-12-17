@@ -47,7 +47,12 @@ fn order_grouping_and_reconstruction() {
 
 // An interpreter for the exact fragment, independent of construction. None
 // means that a guard excludes the point, never an ignored evaluation error.
-fn evaluate(ctx: &Ctx<'_>, expression: Expr, x: Expr, point: &Rational) -> Option<Rational> {
+pub(super) fn evaluate(
+    ctx: &Ctx<'_>,
+    expression: Expr,
+    x: Expr,
+    point: &Rational,
+) -> Option<Rational> {
     let run = ctx.run();
     let at = |argument| evaluate(ctx, argument, x, point).unwrap();
     Some(match ctx.view(expression).unwrap() {

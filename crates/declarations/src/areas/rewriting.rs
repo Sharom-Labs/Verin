@@ -194,6 +194,26 @@ pub const OPERATIONS: &[Operation] = &[
         documentation: "Returns the symbols this expression depends on, in canonical order, leaving out those bound by `for_all` and `exists`.",
     },
     Operation {
+        name: "is_complete",
+        area: Area::Rewriting,
+        style: CallStyle::Method,
+        parameters: &[Parameter::required(
+            "expression",
+            Type::Expression,
+            "The answer to read.",
+        )],
+        result: Type::Bool,
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::None {
+            reason: "A structural reading of the expression: whether an operation's unevaluated result occurs in it.",
+        },
+        certificate: Certification::None {
+            reason: "There is no mathematical claim to certify.",
+        },
+        documentation: "Returns whether this answer is complete: no part of it, in any branch of a piecewise value, is an operation's unevaluated result (such as an integral no method could find).",
+    },
+    Operation {
         name: "operation_count",
         area: Area::Rewriting,
         style: CallStyle::Method,

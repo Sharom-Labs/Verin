@@ -45,8 +45,9 @@ constants, `hold(u)′ = u′`. The named elementary functions:
 `Re u < 0` (at `u = -2` the principal `arcosh` has derivative `-1/√3`).
 `sec`, `csc`, `cot`, `sech`, `csch`, and `coth` construct powers and
 products of these, so they need no rule. The named functions are
-recognized by name once per function met in a call, not per node. Cedar
-has no piecewise values yet; they need a rule when they land.
+recognized by name once per function met in a call, not per node. [Piecewise
+values](piecewise.md#derivatives) differentiate branch by branch, with a boundary caveat
+(proposed).
 
 The [complex parts](complex-part-rules.md): for `u` real by its facts,
 `|u|′ = sign(u)·u′` and `sign(u)′ = 0` (keeping `u`'s definedness). Along
@@ -70,6 +71,10 @@ the actual path. In particular `b^w` with varying exponent uses the
 principal `log b` even though that logarithm is not an input node. A
 nonzero base alone does not ensure this continuity. The symbolic guards
 track definedness, not these local analytic conditions.
+`Cedar.Rules.derivativePowerSlitPlane` supplies a sufficient checkable
+hypothesis for a varying power: the base has positive real part or nonzero
+imaginary part at the point. Continuity of the base then keeps it off the
+logarithm cut in a neighborhood.
 
 For example, take real `t` and `b(t) = exp(i(t² − π))`. Then `b(0) = −1`
 and `b′(0) = 0`. For small nonzero `t`, `log b(t) = i(t² − π)`, so

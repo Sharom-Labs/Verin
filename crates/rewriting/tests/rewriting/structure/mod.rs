@@ -3,6 +3,7 @@
 
 mod free_symbols;
 mod operation_count;
+mod piecewise;
 mod properties;
 mod repeated;
 mod substitution;

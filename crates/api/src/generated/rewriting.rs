@@ -4,10 +4,10 @@
 
 use cedar_kernel::{Ctx, Error, Expr, Integer, Value};
 
-use crate::{Lazy, OperationCache, into_expression, into_integer, into_list, lazy_call};
+use crate::{Lazy, OperationCache, into_bool, into_expression, into_integer, into_list, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["pattern_variable", "pattern_variables", "rule", "as_equation", "replace_matching", "free_symbols", "operation_count", "substitute", "substitute_exact", "lift_repeated"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["pattern_variable", "pattern_variables", "rule", "as_equation", "replace_matching", "free_symbols", "is_complete", "operation_count", "substitute", "substitute_exact", "lift_repeated"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
@@ -20,6 +20,7 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "as_equation", parameters: &[crate::ParameterType::Expression] },
     crate::OperationSignature { name: "replace_matching", parameters: &[crate::ParameterType::Expression, crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Condition), crate::ParameterType::Bool, crate::ParameterType::Choice(&["outermost", "innermost"]), crate::ParameterType::Integer] },
     crate::OperationSignature { name: "free_symbols", parameters: &[crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "is_complete", parameters: &[crate::ParameterType::Expression] },
     crate::OperationSignature { name: "operation_count", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Bool] },
     crate::OperationSignature { name: "substitute", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Mapping(&crate::ParameterType::Expression, &crate::ParameterType::Expression)] },
     crate::OperationSignature { name: "substitute_exact", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Mapping(&crate::ParameterType::Expression, &crate::ParameterType::Expression)] },
@@ -37,6 +38,8 @@ static AS_EQUATION: OperationCache = OperationCache::new("as_equation");
 static REPLACE_MATCHING: OperationCache = OperationCache::new("replace_matching");
 
 static FREE_SYMBOLS: OperationCache = OperationCache::new("free_symbols");
+
+static IS_COMPLETE: OperationCache = OperationCache::new("is_complete");
 
 static OPERATION_COUNT: OperationCache = OperationCache::new("operation_count");
 
@@ -176,6 +179,16 @@ impl Default for FreeSymbolsOptions {
     }
 }
 
+/// Options for `is_complete`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct IsCompleteOptions {}
+
+impl Default for IsCompleteOptions {
+    fn default() -> IsCompleteOptions {
+        IsCompleteOptions {}
+    }
+}
+
 /// Options for `operation_count`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct OperationCountOptions {
@@ -273,6 +286,14 @@ pub trait RewritingOperations {
     /// No certificate: There is no mathematical claim to certify; property tests check it against substitution.
     fn free_symbols(&self, expression: Expr, options: FreeSymbolsOptions) -> Result<Vec<Expr>, Error>;
 
+    /// Returns whether this answer is complete: no part of it, in any branch of a piecewise value, is an operation's unevaluated result (such as an integral no method could find).
+    ///
+    /// - `expression`: The answer to read.
+    ///
+    /// No claim: A structural reading of the expression: whether an operation's unevaluated result occurs in it.
+    /// No certificate: There is no mathematical claim to certify.
+    fn is_complete(&self, expression: Expr, options: IsCompleteOptions) -> Result<bool, Error>;
+
     /// Returns the number of arithmetic operations and function calls in this expression: `n - 1` for a sum of `n` terms or a product of `n` factors, one for each power or other call.
     ///
     /// - `expression`: The expression to measure.
@@ -365,6 +386,12 @@ impl RewritingOperations for Ctx<'_> {
         let FreeSymbolsOptions {} = options;
         let result = self.call(FREE_SYMBOLS.resolve(self)?, &[Value::Expr(expression)])?;
         into_list("free_symbols", result)?.into_iter().map(|item| into_expression("free_symbols", item)).collect()
+    }
+
+    fn is_complete(&self, expression: Expr, options: IsCompleteOptions) -> Result<bool, Error> {
+        let IsCompleteOptions {} = options;
+        let result = self.call(IS_COMPLETE.resolve(self)?, &[Value::Expr(expression)])?;
+        into_bool("is_complete", result)
     }
 
     fn operation_count(&self, expression: Expr, options: OperationCountOptions) -> Result<Integer, Error> {
