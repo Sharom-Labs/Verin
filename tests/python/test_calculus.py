@@ -1,0 +1,48 @@
+"""The calculus operations from Python: the generated `derivative` and
+`jacobian` methods, their options, guards, and errors. The mathematics is
+tested in Rust (crates/calculus/tests)."""
+
+import pytest
+
+from cedar import Expression, InvalidArgument, Matrix, ShapeMismatch, Symbol
+
+x = Symbol("x")
+y = Symbol("y")
+
+
+def test_derivative_of_a_polynomial():
+    assert str((x**3 + 2 * x).derivative(x)) == "3·x² + 2"
+
+
+def test_order_counts_repeated_derivatives():
+    assert str((x**3).derivative(x, 2)) == "6·x"
+    assert str((x**3).derivative(x, order=3)) == "6"
+    assert (x**3).derivative(x, order=0) == x**3
+
+
+def test_mixed_partials_chain():
+    assert str((x**2 * y**3).derivative(x).derivative(y)) == "6·x·y²"
+
+
+def test_elementary_functions():
+    e = Expression.parse("sin(x)*exp(x)")
+    assert str(e.derivative(x)) == "cos(x)·exp(x) + exp(x)·sin(x)"
+
+
+def test_lost_definedness_becomes_a_guard():
+    assert str((x + 1 / y).derivative(x)) == "1  (y ≠ 0)"
+
+
+def test_the_variable_must_be_a_symbol():
+    with pytest.raises(InvalidArgument):
+        (x**2).derivative(2 * x)
+
+
+def test_jacobian_of_a_column_vector():
+    f = Matrix([[x * y], [x + y**2]])
+    assert f.jacobian([x, y]) == Matrix([[y, x], [1, 2 * y]])
+
+
+def test_jacobian_needs_a_vector():
+    with pytest.raises(ShapeMismatch):
+        Matrix([[x, y], [y, x]]).jacobian([x])
