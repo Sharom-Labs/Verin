@@ -44,6 +44,8 @@ impl Report {
 pub const GENERATED_DIRECTORIES: &[&str] = &[
     "crates/api/src/generated",
     "crates/python/python/cedar/_operations",
+    "crates/c/src/generated",
+    "crates/c/include",
 ];
 
 /// Brings the files under `root` in line with `files`, rewriting only

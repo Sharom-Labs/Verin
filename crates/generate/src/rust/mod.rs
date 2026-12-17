@@ -17,6 +17,8 @@ mod signatures;
 mod types;
 
 use conversions::{arguments, from_value, result_helpers};
+pub(crate) use types::argument_type as rust_argument_type;
+pub(crate) use types::owned_type as rust_owned_type;
 use types::{argument_type, choices, kernel_names, owned_type, result_type};
 pub use types::{generated_type_names, result_has_choice};
 

@@ -82,7 +82,11 @@ name = "cedar-c"
 version = "0.0.0"
 dependencies = [
  "cedar",
+ "cedar-checking",
  "cedar-hints",
+ "cedar-storage",
+ "cedar-test-counters",
+ "cedar-test-support",
 ]
 
 [[package]]

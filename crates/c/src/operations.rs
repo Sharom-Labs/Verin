@@ -1,0 +1,186 @@
+//! The generic entry point, `cedar_operation_call`, and the description of
+//! every declared operation it reads (generated: names, parameter names,
+//! type spellings, and defaults), which `cedar_declared_operation_*` also hands to
+//! programs that wrap Cedar from the declarations.
+
+use std::collections::HashMap;
+use std::ffi::CStr;
+use std::sync::OnceLock;
+
+use cedar::{Ctx, Error, Integer, ParameterType, Value};
+
+use crate::raw::invalid;
+use crate::values::integer_of;
+
+/// One declared operation, as the C API describes it.
+pub struct OperationInfo {
+    pub name: &'static CStr,
+    pub parameters: &'static [ParameterInfo],
+    /// The result type's spelling.
+    pub result: &'static CStr,
+}
+
+pub struct ParameterInfo {
+    pub name: &'static CStr,
+    /// The type's spelling: `expression`, `list[expression]`,
+    /// `optional[choice[pretty, latex, code]]`.
+    pub kind: &'static CStr,
+    /// `None` for a required parameter.
+    pub default: Option<DefaultValue>,
+}
+
+/// An option's default, as declared.
+#[derive(Clone, Copy)]
+pub enum DefaultValue {
+    Bool(bool),
+    Integer(i64),
+    /// Text, or the name of a choice.
+    Text(&'static str),
+    Nothing,
+}
+
+impl DefaultValue {
+    pub fn value(self) -> Value {
+        match self {
+            DefaultValue::Bool(flag) => Value::Bool(flag),
+            DefaultValue::Integer(integer) => Value::Integer(Integer::from_i64(integer)),
+            DefaultValue::Text(text) => Value::Text(text.to_owned()),
+            DefaultValue::Nothing => Value::Nothing,
+        }
+    }
+}
+
+/// Every declared operation, in declaration order.
+pub fn all() -> &'static [&'static OperationInfo] {
+    static ALL: OnceLock<Vec<&'static OperationInfo>> = OnceLock::new();
+    ALL.get_or_init(|| {
+        crate::generated::OPERATIONS
+            .iter()
+            .flat_map(|area| area.iter())
+            .collect()
+    })
+}
+
+fn by_name(name: &str) -> Option<&'static OperationInfo> {
+    static BY_NAME: OnceLock<HashMap<&'static str, &'static OperationInfo>> = OnceLock::new();
+    BY_NAME
+        .get_or_init(|| {
+            all()
+                .iter()
+                .map(|info| (info.name.to_str().unwrap_or_default(), *info))
+                .collect()
+        })
+        .get(name)
+        .copied()
+}
+
+/// Calls the operation `name` with arguments in declaration order; options
+/// left off the end take their declared defaults. Each argument is checked
+/// against its declared type, with integers accepted for expressions and
+/// integer expressions for integers. An undeclared name raises
+/// `UnknownName` with suggestions.
+pub fn call(ctx: &Ctx<'_>, name: &str, arguments: &[&Value]) -> Result<Value, Error> {
+    let (Some(info), Some(signature)) = (by_name(name), cedar::operation_signature(name)) else {
+        let values: Vec<Value> = arguments.iter().map(|value| (*value).clone()).collect();
+        return ctx.call_named(name, &values);
+    };
+    if arguments.len() > info.parameters.len() {
+        return Err(invalid(
+            "arguments",
+            format!(
+                "`{name}` takes at most {} arguments, but {} were given",
+                info.parameters.len(),
+                arguments.len()
+            ),
+        ));
+    }
+    let mut values = Vec::with_capacity(info.parameters.len());
+    for (index, (parameter, kind)) in info.parameters.iter().zip(signature.parameters).enumerate() {
+        let parameter_name = parameter.name.to_str().unwrap_or_default();
+        let value = match (arguments.get(index), parameter.default) {
+            (Some(argument), _) => convert(ctx, argument, *kind, parameter, parameter_name)?,
+            (None, Some(default)) => default.value(),
+            (None, None) => {
+                return Err(invalid(
+                    parameter_name,
+                    format!("`{name}` needs `{parameter_name}`, which has no default"),
+                ));
+            }
+        };
+        values.push(value);
+    }
+    match ctx.operation(name) {
+        Some(operation) => ctx.call(operation, &values),
+        None => ctx.call_named(name, &values),
+    }
+}
+
+fn convert(
+    ctx: &Ctx<'_>,
+    value: &Value,
+    kind: ParameterType,
+    parameter: &ParameterInfo,
+    name: &str,
+) -> Result<Value, Error> {
+    let converted = match (kind, value) {
+        (ParameterType::Expression | ParameterType::Condition, Value::Expr(_))
+        | (ParameterType::Integer, Value::Integer(_))
+        | (ParameterType::Bool, Value::Bool(_))
+        | (ParameterType::Truth, Value::Truth(_))
+        | (ParameterType::Text, Value::Text(_))
+        | (ParameterType::Certificate, Value::Certificate(_))
+        | (ParameterType::Nothing | ParameterType::Optional(_), Value::Nothing) => value.clone(),
+        (ParameterType::Expression | ParameterType::Condition, Value::Integer(integer)) => {
+            Value::Expr(ctx.integer(integer.clone())?)
+        }
+        (ParameterType::Integer, Value::Expr(e)) => Value::Integer(integer_of(ctx, *e, name)?),
+        (ParameterType::Choice(choices), Value::Text(text)) => {
+            if !choices.contains(&text.as_str()) {
+                return Err(invalid(
+                    name,
+                    format!(
+                        "there is no choice '{text}' for `{name}`; the choices are {}",
+                        choices
+                            .iter()
+                            .map(|choice| format!("'{choice}'"))
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    ),
+                ));
+            }
+            value.clone()
+        }
+        (ParameterType::Optional(inner), _) => convert(ctx, value, *inner, parameter, name)?,
+        (ParameterType::List(inner), Value::List(items)) => Value::List(
+            items
+                .iter()
+                .map(|item| convert(ctx, item, *inner, parameter, name))
+                .collect::<Result<_, _>>()?,
+        ),
+        (ParameterType::Mapping(from, to), Value::List(pairs)) => Value::List(
+            pairs
+                .iter()
+                .map(|pair| match pair {
+                    Value::List(items) if items.len() == 2 => Ok(Value::List(vec![
+                        convert(ctx, &items[0], *from, parameter, name)?,
+                        convert(ctx, &items[1], *to, parameter, name)?,
+                    ])),
+                    _ => Err(mismatch(parameter, name, pair)),
+                })
+                .collect::<Result<_, _>>()?,
+        ),
+        _ => return Err(mismatch(parameter, name, value)),
+    };
+    Ok(converted)
+}
+
+fn mismatch(parameter: &ParameterInfo, name: &str, value: &Value) -> Error {
+    invalid(
+        name,
+        format!(
+            "`{name}` is {}, but its type is {}",
+            crate::values::describe(value),
+            parameter.kind.to_str().unwrap_or_default()
+        ),
+    )
+}
