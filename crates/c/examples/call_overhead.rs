@@ -89,13 +89,12 @@ fn main() {
     );
 
     // add
-    let (rust, scoped) = shared.run(settings.clone(), &run, |c| {
-        let rust = measure(|| {
+    let rust = shared.run(settings.clone(), &run, |c| {
+        measure(|| {
             black_box(c.add(black_box(x), black_box(y)).unwrap());
-        });
-        (rust, 0.0)
+        })
     });
-    let scoped = scoped.max(measure(|| {
+    let scoped = measure(|| {
         black_box(
             shared
                 .run(settings.clone(), &run, |c| {
@@ -103,7 +102,7 @@ fn main() {
                 })
                 .unwrap(),
         );
-    }));
+    });
     let typed = measure(|| {
         let mut result = 0;
         unsafe {
