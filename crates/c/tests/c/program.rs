@@ -35,6 +35,17 @@ fn a_c_program_uses_the_api_end_to_end() {
     }
     let crate_root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let libraries = library_directory();
+    if !libraries.join(library_name()).exists() {
+        // `cargo test` builds only the rlib; build the shared library into
+        // the same target directory (the test binary's profile is debug).
+        let target = libraries.parent().unwrap();
+        let built = Command::new(env!("CARGO"))
+            .args(["build", "--quiet", "--package", "cedar-c"])
+            .env("CARGO_TARGET_DIR", target)
+            .status()
+            .unwrap();
+        assert!(built.success(), "could not build the cedar-c library");
+    }
     assert!(
         libraries.join(library_name()).exists(),
         "the library is not built at {}",
