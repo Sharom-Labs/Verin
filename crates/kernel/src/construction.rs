@@ -7,6 +7,10 @@ pub struct Construction<'c, 'w> {
     pub(crate) function: FunctionId,
     pub(crate) arguments: Vec<Expr>,
     pub(crate) guards: Vec<Expr>,
+    /// Whether citations are kept (recording is on); see [`Self::cite`].
+    pub(crate) recording: bool,
+    /// Behind a cell so a rule can cite while it borrows its arguments.
+    pub(crate) cited: std::cell::RefCell<Vec<&'static str>>,
 }
 
 impl<'c, 'w> Construction<'c, 'w> {
@@ -26,6 +30,23 @@ impl<'c, 'w> Construction<'c, 'w> {
     /// when `x/x` becomes `1`. Attached to the result as a guard.
     pub fn require(&mut self, condition: Expr) {
         self.guards.push(condition);
+    }
+
+    /// Reports that this rule's decision relies on a theorem of Cedar's Lean
+    /// library, by full name (`Cedar.Rules.exponentOne`). When recording is
+    /// on, the construction is recorded as one step citing every theorem its
+    /// rule cited; otherwise this is a single branch and nothing is kept.
+    #[inline]
+    pub fn cite(&self, theorem: &'static str) {
+        if self.recording {
+            self.cited.borrow_mut().push(theorem);
+        }
+    }
+
+    /// Whether [`cite`](Self::cite) keeps citations, for rules that would do
+    /// extra work only to describe a step.
+    pub fn recording(&self) -> bool {
+        self.recording
     }
 }
 

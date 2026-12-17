@@ -1,7 +1,8 @@
 use crate::node::Node;
 use crate::{
-    BuiltinFunction, Commutativity, Construction, Ctx, Error, ErrorKind, Expr, FactBits, Facts,
-    FunctionDescriptor, FunctionId, FunctionProperties, Identity, NodeView, RuleOutcome,
+    BuiltinFunction, Commutativity, Construction, ConstructionStep, Ctx, Error, ErrorKind, Expr,
+    FactBits, Facts, FunctionDescriptor, FunctionId, FunctionProperties, Identity, NodeView,
+    RuleOutcome, RuleTheorem,
 };
 
 /// A rule that keeps asking to rebuild is a bug: stop after this many.
@@ -16,6 +17,10 @@ impl<'w> Ctx<'w> {
         let properties = descriptor.properties;
         let mut guards = Vec::new();
         let mut arguments = self.strip_guards(arguments, &mut guards)?;
+        // Recording only: the input as given, and the theorems rules cite.
+        let recording = self.recording();
+        let input = recording.then(|| (arguments.clone(), guards.len()));
+        let mut cited = Vec::new();
         let identity = match properties.identity {
             Some(identity) if !properties.holds_arguments => Some(self.identity_value(identity)?),
             _ => None,
@@ -41,9 +46,14 @@ impl<'w> Ctx<'w> {
                 function,
                 arguments,
                 guards: Vec::new(),
+                recording,
+                cited: Default::default(),
             };
             let outcome = rule(&mut construction)?;
             guards.append(&mut construction.guards);
+            if recording {
+                cited.append(construction.cited.get_mut());
+            }
             match outcome {
                 RuleOutcome::Keep => {
                     break self.intern_call(function, descriptor, construction.arguments)?;
@@ -64,6 +74,20 @@ impl<'w> Ctx<'w> {
                 }
             }
         };
+        if let Some((input, floated)) = input
+            && !cited.is_empty()
+        {
+            self.record_construction(|| ConstructionStep {
+                function,
+                arguments: input,
+                output: result,
+                conditions: guards[floated..].to_vec(),
+                theorems: cited
+                    .into_iter()
+                    .map(|name| RuleTheorem(name.into()))
+                    .collect(),
+            });
+        }
         self.guarded(result, &guards)
     }
 

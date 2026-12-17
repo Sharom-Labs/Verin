@@ -49,6 +49,7 @@ fn drop_leading_zero(c: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error>
     let zero = c.ctx().integer(cedar_arithmetic::Integer::ZERO)?;
     match c.arguments() {
         [first, rest @ ..] if *first == zero && !rest.is_empty() => {
+            c.cite("Test.dropZero");
             Ok(RuleOutcome::Rebuild(rest.to_vec()))
         }
         _ => Ok(RuleOutcome::Keep),
@@ -179,6 +180,46 @@ fn applying_a_function_value_or_a_lambda_constructs() {
         // Any other head makes an application node.
         let applied = ctx.apply(y, &[x])?;
         assert!(matches!(ctx.view(applied)?, NodeView::Apply { head, .. } if head == y));
+        Ok(())
+    });
+}
+
+/// Collects recorded construction steps.
+#[derive(Default)]
+struct Constructions(std::sync::Mutex<Vec<ConstructionStep>>);
+
+impl Recorder for Constructions {
+    fn record(&self, _step: Step) {}
+
+    fn record_construction(&self, step: ConstructionStep) {
+        self.0.lock().unwrap().push(step);
+    }
+}
+
+#[test]
+fn rules_that_cite_theorems_are_recorded_as_one_step_per_construction() {
+    with_registry(extended(), |ctx| {
+        let (x, zero) = (sym(ctx, "x"), int(ctx, 0));
+        let collector = Arc::new(Constructions::default());
+        // Off: citing keeps nothing.
+        ctx.with_recorder(collector.clone(), |ctx| call(ctx, "trim", &[zero, x]))?;
+        assert!(collector.0.lock().unwrap().is_empty());
+        let recording = Arc::new(Settings {
+            recording: true,
+            ..Settings::default()
+        });
+        let result = ctx.with_recorder(collector.clone(), |ctx| {
+            ctx.with_settings(recording, |ctx| call(ctx, "trim", &[zero, zero, x]))
+        })?;
+        let steps = collector.0.lock().unwrap();
+        assert_eq!(steps.len(), 1);
+        let step = &steps[0];
+        assert_eq!(step.function, ctx.registry().function("trim").unwrap());
+        assert_eq!(step.arguments, vec![zero, zero, x]);
+        assert_eq!(step.output, result);
+        assert!(step.conditions.is_empty());
+        let dropped = RuleTheorem("Test.dropZero".into());
+        assert_eq!(step.theorems, vec![dropped.clone(), dropped]);
         Ok(())
     });
 }

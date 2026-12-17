@@ -1,4 +1,4 @@
-use crate::{Expr, OperationId, Value};
+use crate::{Expr, FunctionId, OperationId, Value};
 
 /// How strongly a result is vouched for, strongest first.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -53,4 +53,22 @@ pub struct Step {
     /// The rule applied, if this step is a rewrite.
     pub rule: Option<RuleTheorem>,
     pub certificate: Option<Certificate>,
+}
+
+/// One recorded construction: a rule turned `function(arguments)` into
+/// `output`, citing `theorems`. Recorded only when the rule cited at least
+/// one theorem (see [`Construction::cite`](crate::Construction::cite)).
+///
+/// The input is kept as the function and its arguments as given (guards
+/// stripped), never as a node: an input such as `x * x` is not canonical, so
+/// it is never interned. `function(arguments) = output` holds wherever the
+/// input is defined and `conditions` hold.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ConstructionStep {
+    pub function: FunctionId,
+    pub arguments: Vec<Expr>,
+    pub output: Expr,
+    /// Conditions the rule required (`x ≠ 0` for `x * x^-1 → 1`).
+    pub conditions: Vec<Expr>,
+    pub theorems: Vec<RuleTheorem>,
 }
