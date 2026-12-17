@@ -1,0 +1,21 @@
+Cedar licensing
+===============
+
+Cedar is a working name. Cedar is free software. You may use, copy, modify,
+and distribute it under any one of these three licenses, at your choice:
+
+  - MIT License                     LICENSES/MIT.txt
+  - Apache License, Version 2.0     LICENSES/Apache-2.0.txt
+  - BSD 3-Clause License            LICENSES/BSD-3-Clause.txt
+
+SPDX expression: MIT OR Apache-2.0 OR BSD-3-Clause
+
+You only need to follow the terms of the license you pick. If you
+redistribute Cedar, include this file and the full text of the license you
+chose.
+
+Contributions
+-------------
+
+Contributions are accepted under the same three licenses. Signing off a
+commit (git commit -s) certifies the Developer Certificate of Origin.

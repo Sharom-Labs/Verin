@@ -69,3 +69,21 @@ exception). Specific twins may be added later, case by case.
 Code is written so that it can be verified later with Aeneas (safe Rust
 translated to Lean) and Anneal (unsafe Rust, specified in Lean). See
 [architecture](architecture.md#verification-friendly-code).
+
+## Project rules (approved 2026-12-17)
+
+- **License:** MIT OR Apache-2.0 OR BSD-3-Clause, the same three as symrs.
+  Contributions under the same three, with a Developer Certificate of Origin
+  sign-off.
+- **Every answer is checkable, by rule:** each operation's declaration names
+  its certificate kind and checker; "none" needs a written reason. Checker
+  coverage and refuted claims (which must stay at zero) are tracked from the
+  first operation.
+- **Every format is versioned from the first byte:** save files, the disk
+  cache, certificates, and the C API. No stability is promised yet, but the
+  version field exists.
+- **Real workloads are benchmarked from the first landing,** in instruction
+  counts, against stored Mathematica, Sage, and symrs numbers. Speed
+  regressions are caught like test failures.
+- **Design pages record why, not only what:** each decision keeps the
+  alternatives rejected and the reasons, before other developers join.
