@@ -3,6 +3,7 @@ mod enclosure;
 mod exponential;
 mod facts;
 mod logarithm;
+mod properties;
 mod roots;
 mod support;
 mod trigonometric;
