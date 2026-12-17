@@ -65,6 +65,22 @@ class ExtractionCache(unittest.TestCase):
             model.extract(self.step, (), lambda text: text, 'test extraction')
         self.assertEqual(self.commands, expected)
 
+    def test_missing_source_disables_the_source_hit(self):
+        source = str(self.source.relative_to(self.root)).encode()
+        listing = subprocess.CompletedProcess([], 0, stdout=source + b"\0")
+        dependencies = [self.source.parent]
+        with (patch.object(cache.Fingerprints, '_shared', return_value=b'config'),
+              patch.object(cache.Fingerprints, '_graph'),
+              patch.object(cache.Fingerprints, '_crate_directories', return_value=dependencies),
+              patch.object(cache.subprocess, 'run', return_value=listing)):
+            fingerprint = cache.Fingerprints({}).of(self.step)
+            self.assertIsNotNone(fingerprint)
+            cache.record_pass(self.common, self.step, fingerprint)
+            self.assertTrue(cache.passed_before(self.common, self.step, fingerprint))
+            self.source.unlink()
+            unavailable = cache.Fingerprints({}).of(self.step)
+            self.assertFalse(cache.passed_before(self.common, self.step, unavailable))
+
     def test_kernel_only_change_skips_aeneas_but_body_edit_runs_it(self):
         self.check(['charon', 'aeneas'])
         self.kernel.write_text('edited outside extracted code', encoding='utf-8')
