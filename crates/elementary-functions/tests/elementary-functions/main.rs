@@ -1,5 +1,11 @@
+mod constants;
 mod enclosure;
+mod exponential;
+mod facts;
+mod logarithm;
+mod roots;
 mod support;
+mod trigonometric;
 
 pub use cedar_arithmetic::{Integer, Rational};
 pub use cedar_kernel::*;

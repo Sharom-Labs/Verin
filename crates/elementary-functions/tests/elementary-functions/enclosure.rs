@@ -126,7 +126,10 @@ fn check(ctx: &Ctx<'_>, function: &str, arguments: &[Region], real: &str, imagin
         value.overlaps(&expected),
         "{function} misses its reference: {value:?}"
     );
-    assert!(value.narrower_than(120), "{function} is too wide: {value:?}");
+    assert!(
+        value.narrower_than(120),
+        "{function} is too wide: {value:?}"
+    );
 }
 
 #[test]

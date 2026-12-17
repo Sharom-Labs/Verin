@@ -172,7 +172,9 @@ impl Region {
     pub fn narrower_than(&self, bits: i64) -> bool {
         let limit = Rational::new(
             Integer::ONE,
-            Integer::from_i64(2).power(bits as u32, &Run::unlimited()).unwrap(),
+            Integer::from_i64(2)
+                .power(bits as u32, &Run::unlimited())
+                .unwrap(),
             &Run::unlimited(),
         )
         .unwrap();
@@ -246,7 +248,12 @@ pub fn enclose(
 }
 
 pub fn enclose_named(ctx: &Ctx<'_>, name: &str, arguments: &[Region]) -> Result<Region, Error> {
-    enclose(ctx, ctx.registry().function(name).unwrap(), arguments, PRECISION)
+    enclose(
+        ctx,
+        ctx.registry().function(name).unwrap(),
+        arguments,
+        PRECISION,
+    )
 }
 
 /// A decimal such as `2.718281828` as an exact rational.
@@ -258,7 +265,11 @@ pub fn decimal(text: &str) -> Rational {
     };
     let (whole, fraction) = digits.split_once('.').unwrap_or((digits, ""));
     let numerator = Integer::parse_decimal(&format!("{whole}{fraction}"), &run).unwrap();
-    let numerator = if negative { numerator.negate() } else { numerator };
+    let numerator = if negative {
+        numerator.negate()
+    } else {
+        numerator
+    };
     let denominator = Integer::from_i64(10)
         .power(fraction.len() as u32, &run)
         .unwrap();
@@ -298,7 +309,11 @@ pub fn evaluate(ctx: &Ctx<'_>, e: Expr, point: &HashMap<Expr, Rational>) -> Opti
     let run = ctx.run();
     let w = PRECISION + 32;
     Some(match ctx.view(e).unwrap() {
-        NodeView::Integer(value) => Region::exact(ctx, &Rational::from_integer(value.clone()), &zero_rational()),
+        NodeView::Integer(value) => Region::exact(
+            ctx,
+            &Rational::from_integer(value.clone()),
+            &zero_rational(),
+        ),
         NodeView::Rational(value) => Region::exact(ctx, value, &zero_rational()),
         NodeView::Symbol(_) => Region::exact(ctx, point.get(&e)?, &zero_rational()),
         NodeView::Guarded { value, conditions } => {
@@ -396,7 +411,13 @@ fn power(
                     .real
                     .multiply(&result.real, w, run)
                     .unwrap()
-                    .add(&result.imaginary.multiply(&result.imaginary, w, run).unwrap(), w)
+                    .add(
+                        &result
+                            .imaginary
+                            .multiply(&result.imaginary, w, run)
+                            .unwrap(),
+                        w,
+                    )
                     .unwrap();
                 result = Region {
                     real: result.real.divide(&norm, w, run).ok()?,
