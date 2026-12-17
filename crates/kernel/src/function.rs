@@ -34,6 +34,9 @@ pub enum BuiltinFunction {
     Tuple = 17,
     True = 18,
     False = 19,
+    /// Ordered branches `value, condition, ...`; a final condition `True`
+    /// is the otherwise branch. Registered by `core-functions`.
+    Piecewise = 20,
     Exp = 32,
     Log = 33,
     Sin = 34,
