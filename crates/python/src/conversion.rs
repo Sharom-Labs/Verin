@@ -45,6 +45,7 @@ pub(crate) enum Operand {
 }
 
 impl Operand {
+    #[inline]
     pub(crate) fn resolve(self, ctx: &Ctx<'_>) -> Result<Expr, Error> {
         match self {
             Operand::Expression(handle) => handle.resolve(ctx),
@@ -55,6 +56,7 @@ impl Operand {
 
 /// `None` when the object is not an operand, so the operator returns
 /// `NotImplemented` and Python tries the other side.
+#[inline]
 pub(crate) fn operand(
     object: &Bound<'_, PyAny>,
     home: &Arc<Workspace>,
@@ -65,6 +67,11 @@ pub(crate) fn operand(
             home,
         ))));
     }
+    integer_operand(object)
+}
+
+#[inline(never)]
+fn integer_operand(object: &Bound<'_, PyAny>) -> PyResult<Option<Operand>> {
     Ok(python_integer(object)?.map(Operand::Integer))
 }
 
