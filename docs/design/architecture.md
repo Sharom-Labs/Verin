@@ -11,6 +11,54 @@
 - Units, frames, mechanics, and other toolkits plug in from outside the kernel
   (see [scope](scope.md)).
 
+## Crates (approved 2026-12-16)
+
+The first stage has 29 crates, each named `cedar-<name>` (names only need to
+be clear and unambiguous). From the bottom:
+
+| Layer | Crates |
+|---|---|
+| No expressions at all | `execution`, `arithmetic`, `polynomials` (optional FLINT backend: deferred) |
+| Kernel | `kernel`, including `Ctx` and its operation dispatch table |
+| Base | `core-functions`, `evidence` |
+| Libraries and services | `rewriting`, `printing`, `parsing`, `storage`, `lean` |
+| Plug-ins | `units` |
+| Areas | `sets`, `numeric`, `algebra`, `elementary-functions`, `conditions`, `linear-algebra`, `calculus`, `simplification`, `solving`, `integration` |
+| Public API | `cedar` |
+| Build time | `declarations`, `generate` |
+| Bindings | `python`, `c`, `webassembly`, `hints`; later `sympy`; the Lean package (not Rust) |
+
+**Rules that keep it fast to build at millions of lines:**
+
+- **Areas call each other through `ctx`, never directly.** Each area registers
+  its operations at startup; `ctx.decide(...)`, `ctx.simplify(...)`, and the
+  rest dispatch to them. An area compiles only against the base, the kernel,
+  `polynomials`, and `rewriting`, so editing it rebuilds only that area, `cedar`,
+  and the bindings. Areas may call each other in both directions.
+- Hot small operations (add, multiply) stay direct calls. Making any other path
+  direct after measuring is a local change.
+- **Declarations are a build-time input only.** `generate` reads `declarations`
+  and writes committed source, one file per area, rewriting only files whose
+  content changed. No runtime crate depends on `declarations`.
+- At startup, `cedar` checks that every declared operation has exactly one
+  registered implementation, so a missing registration fails in any test run.
+- **The kernel and base are frozen after the bones:** they are the only crates
+  whose edits rebuild everything.
+- **The top stays thin:** `cedar` and the bindings hold generated glue and the
+  registry. Development builds link the engine dynamically.
+- Monomorphic code (also the Aeneas rule) compiles once in its own crate. Few
+  procedural macros, no code generation in `build.rs`, no feature-flag
+  combinations. Large rule bases are data, compiled by a step cached on their
+  content hash, never generated Rust.
+- Math is tested in Rust, per crate; the Python suite tests only the binding
+  surface, so a math change never builds a wheel. Gates run the changed crates
+  and what depends on them.
+- A crate splits by concept when its incremental build or test time crosses a
+  budget. Every landing records the time from editing a leaf crate to its test
+  result, and the build's critical path.
+- Lanes work in separate area crates and share one build cache across
+  worktrees.
+
 ## One public Rust API (approved 2026-12-15)
 
 The native Python API, the C API, and every dialect are built on one public
