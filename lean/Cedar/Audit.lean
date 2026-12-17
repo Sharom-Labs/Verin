@@ -34,6 +34,24 @@ import all Cedar.Verified.Binary
 import all Cedar.Verified.Gcd
 import all Cedar.Verified.Euclid
 import all Cedar.Verified.Examples
+import all Cedar.Verified.Capacity
+import all Cedar.Verified.CorrectDigit
+import all Cedar.Verified.Denormalize
+import all Cedar.Verified.Division
+import all Cedar.Verified.Estimate
+import all Cedar.Verified.GeneralGcd
+import all Cedar.Verified.Knuth
+import all Cedar.Verified.KnuthStep
+import all Cedar.Verified.Leading
+import all Cedar.Verified.Lehmer
+import all Cedar.Verified.LehmerLoop
+import all Cedar.Verified.Matrix
+import all Cedar.Verified.Normalize
+import all Cedar.Verified.Prefix
+import all Cedar.Verified.Preview
+import all Cedar.Verified.Submul
+import all Cedar.Verified.Top
+import all Cedar.Verified.Window
 import all Cedar.Extracted.Arithmetic.Model
 import Lean.Util.CollectAxioms
 import Lean.Elab.Command
