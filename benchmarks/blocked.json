@@ -2549,27 +2549,6 @@
    }
   },
   {
-   "id": "sympy-test:polys/numberfields/tests/test_minpoly.py::test_minpoly_issue_23677",
-   "source": "sympy-tests",
-   "pointer": "sympy/polys/numberfields/tests/test_minpoly.py::test_minpoly_issue_23677",
-   "redistributable": true,
-   "blocked_on": [
-    "polynomials"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-corpus-2026-12-14",
-     "instructions": 108640207057,
-     "seconds": 19.541464916
-    },
-    "symrs": {
-     "run": "symrs-547ea04-slow-corpus-2026-12-14",
-     "instructions": 5162773888,
-     "seconds": 0.477784833
-    }
-   }
-  },
-  {
    "id": "stackoverflow:q39552244",
    "source": "stackoverflow",
    "pointer": "stackoverflow:q39552244",

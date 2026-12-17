@@ -15,6 +15,7 @@ mod matrix_entries;
 mod matrix_power;
 mod matrix_solve;
 mod matrix_spaces;
+mod minimal;
 mod printing;
 mod pydy;
 mod remainder_sequences;
@@ -175,6 +176,10 @@ pub fn programs() -> Vec<(String, Program)> {
     all.extend(pydy::programs());
     all.extend(calculus_programs());
     all.extend(groebner::programs());
+    all.push((
+        "sympy-test:polys/numberfields/tests/test_minpoly.py::test_minpoly_issue_23677".into(),
+        minimal::cubic_pair,
+    ));
     all
 }
 
