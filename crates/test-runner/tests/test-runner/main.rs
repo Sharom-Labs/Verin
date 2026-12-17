@@ -2,6 +2,7 @@
 //! `src/`. Classification and baselines are pure functions over recorded
 //! measurements, so fixtures here are plain numbers.
 
+mod aggregation;
 mod baselines;
 mod cargo;
 mod classification;

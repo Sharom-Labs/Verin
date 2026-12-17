@@ -1,4 +1,6 @@
-use cedar_test_runner::execution::{MEASUREMENTS_VARIABLE, chunks, read_records};
+use cedar_test_runner::execution::{
+    MEASUREMENTS_VARIABLE, chunks, plan_jobs, read_records, solo_job,
+};
 use cedar_test_support::{Measurement, start};
 
 #[test]
@@ -26,6 +28,30 @@ fn chunks_bound_test_count_and_command_length() {
             .all(|chunk| chunk.iter().map(|n| n.len() + 1).sum::<usize>() <= 6_000)
     );
     assert!(chunks(&[]).is_empty());
+}
+
+#[test]
+fn every_measured_test_but_the_first_runs_after_a_warm_up() {
+    let _test = start();
+    let names: Vec<String> = (0..150).map(|i| format!("module::test_{i:03}")).collect();
+    let jobs = plan_jobs(7, &names, false);
+    let warm_ups: Vec<Option<&str>> = jobs.iter().map(|job| job.warm_up.as_deref()).collect();
+    assert_eq!(
+        warm_ups,
+        [None, Some("module::test_063"), Some("module::test_127")]
+    );
+    assert!(jobs.iter().all(|job| job.binary == 7 && !job.ignored));
+    assert_eq!(
+        jobs.iter()
+            .flat_map(|job| job.names.clone())
+            .collect::<Vec<_>>(),
+        names
+    );
+    // A test run alone (a repeat) is warmed up by the test before it.
+    let repeat = solo_job(7, &names, "module::test_100", false);
+    assert_eq!(repeat.names, ["module::test_100"]);
+    assert_eq!(repeat.warm_up.as_deref(), Some("module::test_099"));
+    assert_eq!(solo_job(7, &names, "module::test_000", false).warm_up, None);
 }
 
 #[test]

@@ -1,5 +1,6 @@
 //! Combining each test's runs (first pass and repeats) into one
-//! observation per test.
+//! observation per test: wall time is the median of the repeats (if any),
+//! the deterministic metrics (instructions, allocations) are the first pass's.
 
 use std::collections::BTreeMap;
 
@@ -58,10 +59,6 @@ pub fn observe(
                     raw_wall(run).map(|wall| calibrate(wall, factor(*group)))
                 })
                 .collect();
-            let instructions: Vec<u64> = used
-                .iter()
-                .filter_map(|(run, _)| run.record.as_ref()?.instructions)
-                .collect();
             let record = first.record.as_ref();
             let outcome = runs
                 .iter()
@@ -70,7 +67,9 @@ pub fn observe(
                 .unwrap_or_else(|| first.outcome.clone());
             let metrics = Metrics {
                 wall_nanoseconds: median(&calibrated),
-                instructions: median(&instructions),
+                // Deterministic metrics come from the first pass, where every
+                // baseline sample was taken; repeats exist for wall time.
+                instructions: record.and_then(|r| r.instructions),
                 allocations: record.map(|r| r.allocations),
                 allocated_bytes: record.map(|r| r.allocated_bytes),
                 peak_heap_bytes: record.map(|r| r.peak_heap_bytes),

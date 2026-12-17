@@ -51,7 +51,10 @@ fn every_option_is_understood() {
     assert_eq!(options.packages, ["a", "b"]);
     assert_eq!(options.workers, Some(3));
     assert_eq!(options.baselines, Some(UpdateMode::Never));
-    assert_eq!(options.baselines_file, Some(PathBuf::from("baselines.json")));
+    assert_eq!(
+        options.baselines_file,
+        Some(PathBuf::from("baselines.json"))
+    );
     assert!(options.fail_on_regression);
     assert_eq!(options.report, Some(PathBuf::from("out.json")));
     assert_eq!(options.timeout_seconds, Some(5));

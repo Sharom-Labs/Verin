@@ -110,22 +110,22 @@ fn run(options: &Options) -> Result<bool, String> {
     let build_milliseconds = milliseconds(started);
 
     let listed = list_all(&binaries)?;
-    let mut jobs = Vec::new();
+    let ignored = options.tier != Tier::Regular;
+    let tier_names: Vec<Vec<String>> = (0..binaries.len())
+        .map(|binary| {
+            listed
+                .iter()
+                .filter(|test| test.binary == binary && test.tier == Some(options.tier))
+                .map(|test| test.key.name.clone())
+                .collect()
+        })
+        .collect();
+    let jobs: Vec<Job> = tier_names
+        .iter()
+        .enumerate()
+        .flat_map(|(binary, names)| execution::plan_jobs(binary, names, ignored))
+        .collect();
     let mut skipped = Vec::new();
-    for (binary, _) in binaries.iter().enumerate() {
-        let names: Vec<String> = listed
-            .iter()
-            .filter(|test| test.binary == binary && test.tier == Some(options.tier))
-            .map(|test| test.key.name.clone())
-            .collect();
-        for chunk in execution::chunks(&names) {
-            jobs.push(Job {
-                binary,
-                names: chunk,
-                ignored: options.tier != Tier::Regular,
-            });
-        }
-    }
     for test in listed
         .iter()
         .filter(|test| test.tier != Some(options.tier) && test.tier != Some(Tier::Regular))
@@ -191,11 +191,8 @@ fn run(options: &Options) -> Result<bool, String> {
     let repeats: Vec<Job> = over_budget
         .iter()
         .flat_map(|(binary, name)| {
-            (0..policy.repeats_over_budget).map(|_| Job {
-                binary: *binary,
-                names: vec![name.clone()],
-                ignored: false,
-            })
+            (0..policy.repeats_over_budget)
+                .map(|_| execution::solo_job(*binary, &tier_names[*binary], name, false))
         })
         .collect();
     // A crash later in the same process swallows the failure details of
@@ -207,7 +204,8 @@ fn run(options: &Options) -> Result<bool, String> {
         .map(|(binary, run)| Job {
             binary,
             names: vec![run.name.clone()],
-            ignored: options.tier != Tier::Regular,
+            ignored,
+            warm_up: None,
         })
         .collect();
     let details: BTreeMap<(usize, String), String> =
