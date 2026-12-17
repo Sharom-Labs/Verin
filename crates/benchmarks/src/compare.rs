@@ -5,8 +5,11 @@
 //! `target/benchmarks/compare/`, and this checkout's harness crates
 //! (`benchmarks`, `test-counters`, `test-runner`) are copied over it, so
 //! both builds run the same programs and the same measurement code; only
-//! the engine differs. Processes of the two builds alternate (A B, then
-//! B A, ...) so drift in the machine hits both alike.
+//! the engine differs. When this checkout's programs need API COMMIT's
+//! engine lacks, A falls back to COMMIT's own programs, then to its whole
+//! harness (with a warning); workloads A doesn't have come out unmeasured.
+//! Processes of the two builds alternate (A B, then B A, ...) so drift in
+//! the machine hits both alike.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -53,40 +56,104 @@ fn copy_directory(from: &Path, to: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// Extracts `paths` (or the whole tree when empty) of `commit` into
+/// `directory`.
+fn export(root: &Path, commit: &str, directory: &Path, paths: &[&str]) -> Result<(), String> {
+    std::fs::create_dir_all(directory).map_err(|error| error.to_string())?;
+    let mut archive = Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .args(["archive", "--format=tar", commit])
+        .args(paths)
+        .stdout(Stdio::piped())
+        .spawn()
+        .map_err(|error| format!("cannot run git archive: {error}"))?;
+    let stdout = archive.stdout.take().ok_or("git archive has no output")?;
+    let extracted = Command::new("tar")
+        .arg("-x")
+        .arg("-C")
+        .arg(directory)
+        .stdin(stdout)
+        .status()
+        .map_err(|error| format!("cannot run tar: {error}"))?;
+    let archived = archive.wait().map_err(|error| error.to_string())?;
+    if !archived.success() || !extracted.success() {
+        return Err(format!("could not export {commit} {paths:?}"));
+    }
+    Ok(())
+}
+
+/// How much of this checkout's harness goes over the exported tree.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Overlay {
+    /// Every harness crate: same programs, same measurement code.
+    Everything,
+    /// The harness, but COMMIT's own programs, for when this checkout's
+    /// programs use API the engine at COMMIT lacks.
+    KeepTheirPrograms,
+    /// None: COMMIT's harness as committed.
+    Nothing,
+}
+
+/// The programs directory, relative to the tree root.
+const PROGRAMS: &str = "crates/benchmarks/src/programs";
+
 /// Exports `commit` to `directory` (once) and overlays this checkout's
-/// harness crates.
-fn prepare(root: &Path, commit: &str, directory: &Path) -> Result<(), String> {
-    if !directory.join("Cargo.toml").exists() {
-        std::fs::create_dir_all(directory).map_err(|error| error.to_string())?;
-        let mut archive = Command::new("git")
-            .arg("-C")
-            .arg(root)
-            .args(["archive", "--format=tar", commit])
-            .stdout(Stdio::piped())
-            .spawn()
-            .map_err(|error| format!("cannot run git archive: {error}"))?;
-        let stdout = archive.stdout.take().ok_or("git archive has no output")?;
-        let extracted = Command::new("tar")
-            .arg("-x")
-            .arg("-C")
-            .arg(directory)
-            .stdin(stdout)
-            .status()
-            .map_err(|error| format!("cannot run tar: {error}"))?;
-        let archived = archive.wait().map_err(|error| error.to_string())?;
-        if !archived.success() || !extracted.success() {
-            let _ = std::fs::remove_dir_all(directory);
-            return Err(format!("could not export {commit}"));
-        }
+/// harness crates as `overlay` says.
+fn prepare(root: &Path, commit: &str, directory: &Path, overlay: Overlay) -> Result<(), String> {
+    if !directory.join("Cargo.toml").exists()
+        && let Err(error) = export(root, commit, directory, &[])
+    {
+        let _ = std::fs::remove_dir_all(directory);
+        return Err(error);
     }
     for name in HARNESS_CRATES {
         let target = directory.join("crates").join(name);
         if target.exists() {
             std::fs::remove_dir_all(&target).map_err(|error| error.to_string())?;
         }
-        copy_directory(&root.join("crates").join(name), &target)?;
+        if overlay == Overlay::Nothing {
+            export(root, commit, directory, &[&format!("crates/{name}")])?;
+        } else {
+            copy_directory(&root.join("crates").join(name), &target)?;
+        }
+    }
+    if overlay == Overlay::KeepTheirPrograms {
+        std::fs::remove_dir_all(directory.join(PROGRAMS)).map_err(|error| error.to_string())?;
+        export(root, commit, directory, &[PROGRAMS])?;
     }
     Ok(())
+}
+
+/// Prepares and builds the A side, falling back to less of this
+/// checkout's harness when it doesn't compile against COMMIT's engine
+/// (new programs using new API). Workloads the fallback build doesn't
+/// know come out unmeasured.
+fn prepare_and_build(root: &Path, commit: &str, directory: &Path) -> Result<PathBuf, String> {
+    let mut last = String::new();
+    for overlay in [
+        Overlay::Everything,
+        Overlay::KeepTheirPrograms,
+        Overlay::Nothing,
+    ] {
+        prepare(root, commit, directory, overlay)?;
+        match build(directory) {
+            Ok(binary) => {
+                match overlay {
+                    Overlay::Everything => {}
+                    Overlay::KeepTheirPrograms => eprintln!(
+                        "cedar-benchmarks: A uses its own programs (this checkout's need API it lacks); workloads it doesn't have are unmeasured"
+                    ),
+                    Overlay::Nothing => eprintln!(
+                        "cedar-benchmarks: WARNING: A uses its own harness, so measurement code may differ between A and B; workloads it doesn't have are unmeasured"
+                    ),
+                }
+                return Ok(binary);
+            }
+            Err(error) => last = error,
+        }
+    }
+    Err(last)
 }
 
 /// Builds the harness in `directory` (release) and returns its binary.
@@ -176,8 +243,7 @@ pub fn run(
         .join("benchmarks")
         .join("compare")
         .join(&full[..12]);
-    prepare(root, &full, &directory)?;
-    let baseline_binary = build(&directory)?;
+    let baseline_binary = prepare_and_build(root, &full, &directory)?;
     let current_binary = std::env::current_exe().map_err(|error| error.to_string())?;
 
     let ids: Vec<String> = selected.iter().map(|w| w.id.clone()).collect();
@@ -231,8 +297,13 @@ pub fn run(
         if let Some(ratio) = paired.ratio {
             log_ratios.push(ratio.ln());
         }
+        let new_in_b = a
+            .error
+            .as_deref()
+            .is_some_and(|error| error.contains("no program with this id"));
         let verdict = match (correct(&a), correct(&b)) {
             (_, false) => "B WRONG RESULT".to_string(),
+            (false, true) if new_in_b => "new (not in A)".to_string(),
             (false, true) => format!("{} (A gave a wrong result)", paired.verdict),
             _ => paired.verdict.to_string(),
         };
