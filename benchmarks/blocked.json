@@ -4796,27 +4796,6 @@
    }
   },
   {
-   "id": "sympy-test:series/tests/test_gruntz.py::test_gruntz_evaluation",
-   "source": "sympy-tests",
-   "pointer": "sympy/series/tests/test_gruntz.py::test_gruntz_evaluation",
-   "redistributable": true,
-   "blocked_on": [
-    "calculus"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-corpus-2026-12-14",
-     "instructions": 34872442491,
-     "seconds": 6.143189667
-    },
-    "symrs": {
-     "run": "symrs-547ea04-slow-corpus-2026-12-14",
-     "instructions": 1378032771,
-     "seconds": 0.140722209
-    }
-   }
-  },
-  {
    "id": "sympy-test:integrals/tests/test_integrals.py::test_evalf_integrals",
    "source": "sympy-tests",
    "pointer": "sympy/integrals/tests/test_integrals.py::test_evalf_integrals",

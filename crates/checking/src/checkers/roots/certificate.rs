@@ -19,10 +19,8 @@
 //!
 //! Overlapping projections are resolved by `ties`, not assumed equal.
 
-use std::collections::HashMap;
-
 use cedar_arithmetic::{Integer, Rational};
-use cedar_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, NodeView, Value};
+use cedar_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, IdMap, NodeView, Value};
 use cedar_polynomials::{ComplexBox as RationalBox, IntegerPolynomial};
 
 use super::super::evaluate::{Evaluation, Evaluator};
@@ -409,7 +407,7 @@ fn stands_for(
 /// real when `area` is a real interval) at one of the precisions: `false`
 /// once one lies outside it, `None` when neither is shown.
 fn enclosed(ctx: &Ctx<'_>, value: Expr, area: &RationalBox) -> Result<Option<bool>, Error> {
-    let point = HashMap::new();
+    let point = IdMap::default();
     for precision in PRECISIONS {
         let mut evaluator = Evaluator::new(ctx, &point, Some(precision), 0);
         let found = match evaluator.value(value)? {

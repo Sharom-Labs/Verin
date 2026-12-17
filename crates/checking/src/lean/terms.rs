@@ -5,7 +5,7 @@
 
 use std::collections::BTreeMap;
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, Mark, NodeView, SymbolId};
+use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, IdMap, Mark, NodeView, SymbolId};
 
 pub(crate) fn unsupported(what: impl Into<String>) -> Error {
     Error::new(
@@ -21,7 +21,7 @@ pub(crate) struct Terms<'c, 'w> {
     ctx: &'c Ctx<'w>,
     /// Lean name of each symbol met so far, ordered by name for output.
     pub(crate) variables: BTreeMap<String, Expr>,
-    names: std::collections::HashMap<Expr, String>,
+    names: IdMap<Expr, String>,
 }
 
 impl<'c, 'w> Terms<'c, 'w> {
@@ -29,7 +29,7 @@ impl<'c, 'w> Terms<'c, 'w> {
         Terms {
             ctx,
             variables: BTreeMap::new(),
-            names: std::collections::HashMap::new(),
+            names: IdMap::default(),
         }
     }
 

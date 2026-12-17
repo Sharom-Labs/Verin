@@ -7,25 +7,19 @@
 //! Guards are kept; construction adds any it needs (`x*(1/x + 1)` is
 //! `x + 1  (x ≠ 0)`). A value containing an infinity is left as it is.
 
-use std::collections::HashMap;
-
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView, Value};
+use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, IdMap, NodeView, Value};
 
 use super::{guarded_operation, split_guards, with_guards};
 use crate::convert::{Generators, Mode, expanded};
 
 pub(crate) fn expand_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     guarded_operation(ctx, "expand", "expansion", arguments, |value| {
-        Ok((expand(ctx, value, &mut HashMap::new())?, Vec::new()))
+        Ok((expand(ctx, value, &mut IdMap::default())?, Vec::new()))
     })
 }
 
 /// The expansion of `e` (its guards stripped).
-pub(crate) fn expand(
-    ctx: &Ctx<'_>,
-    e: Expr,
-    memo: &mut HashMap<Expr, Expr>,
-) -> Result<Expr, Error> {
+pub(crate) fn expand(ctx: &Ctx<'_>, e: Expr, memo: &mut IdMap<Expr, Expr>) -> Result<Expr, Error> {
     // Distributing over an infinity changes where the value is defined
     // (`(x + 1)·∞` is not `x·∞ + ∞` for -1 < x < 0): leave it as built.
     if ctx
@@ -43,11 +37,7 @@ pub(crate) fn expand(
 }
 
 /// `e` with the inside of every generator expanded.
-fn expand_generators(
-    ctx: &Ctx<'_>,
-    e: Expr,
-    memo: &mut HashMap<Expr, Expr>,
-) -> Result<Expr, Error> {
+fn expand_generators(ctx: &Ctx<'_>, e: Expr, memo: &mut IdMap<Expr, Expr>) -> Result<Expr, Error> {
     if let Some(&known) = memo.get(&e) {
         return Ok(known);
     }
@@ -124,8 +114,8 @@ fn rebuild(
     e: Expr,
     function: cedar_kernel::FunctionId,
     arguments: &[Expr],
-    mut map: impl FnMut(&Ctx<'_>, Expr, &mut HashMap<Expr, Expr>) -> Result<Expr, Error>,
-    memo: &mut HashMap<Expr, Expr>,
+    mut map: impl FnMut(&Ctx<'_>, Expr, &mut IdMap<Expr, Expr>) -> Result<Expr, Error>,
+    memo: &mut IdMap<Expr, Expr>,
 ) -> Result<Expr, Error> {
     let mut changed = false;
     let mut mapped = Vec::with_capacity(arguments.len());

@@ -7,9 +7,7 @@
 //! with such a branch; the walk enters every branch, every guard, and
 //! every argument, and forces pending values.
 
-use cedar_kernel::{Ctx, Error, Expr, NodeView};
-
-use super::handles::HandleSet;
+use cedar_kernel::{Ctx, Error, Expr, IdSet, NodeView};
 
 /// The registry property that marks a function whose calls are an
 /// operation's unevaluated result.
@@ -22,7 +20,7 @@ pub fn is_complete(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
         // No area registers an unevaluated operation result.
         return Ok(true);
     };
-    let mut seen = HandleSet::default();
+    let mut seen = IdSet::default();
     let mut stack = vec![e];
     while let Some(e) = stack.pop() {
         if !seen.insert(e) {

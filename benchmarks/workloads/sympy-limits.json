@@ -1,0 +1,37 @@
+{
+ "format": 1,
+ "description": "Limits from SymPy's tests: Gruntz's algorithm at infinity.",
+ "workloads": [
+  {
+   "id": "sympy-test:series/tests/test_gruntz.py::test_gruntz_evaluation",
+   "title": "The nineteen evaluation examples of Gruntz's thesis (pp. 122-123) in SymPy's test_gruntz_evaluation",
+   "source": {
+    "kind": "sympy-library",
+    "revision": "sympy 1.14.0",
+    "license": "BSD-3-Clause",
+    "redistributable": true,
+    "pointer": "sympy/series/tests/test_gruntz.py::test_gruntz_evaluation"
+   },
+   "program": {
+    "language": "rust",
+    "function": "limits::gruntz_evaluation"
+   },
+   "translation": "Each gruntz(e, x, oo) of the test is e.limit(x, to=infinity); inputs are built in setup and the measured region is the nineteen limits. The expected values are the ones the test states, which are the values of Gruntz's thesis (pp. 122-123); none was recomputed by SymPy. -exp(2) is 8.11, 1/3 is 8.10, 5 is 8.12, and ℯ is 8.20.",
+   "expected": {
+    "text": "-1; 1; ∞; ∞; ∞; 1; 1; 0; 1/3; -exp(2); 5; ∞; ∞; ∞; 1; 1; 1; ℯ; ∞"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-corpus-2026-12-14",
+     "instructions": 34872442491,
+     "seconds": 6.143189667
+    },
+    "symrs": {
+     "run": "symrs-547ea04-slow-corpus-2026-12-14",
+     "instructions": 1378032771,
+     "seconds": 0.140722209
+    }
+   }
+  }
+ ]
+}

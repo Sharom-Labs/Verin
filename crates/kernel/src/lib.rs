@@ -39,6 +39,7 @@ mod function;
 mod handle;
 mod handles;
 mod hash;
+mod id_map;
 mod node;
 mod pending;
 mod registry;
@@ -69,6 +70,7 @@ pub use function::{
     FunctionProperties, Identity,
 };
 pub use handle::{Expr, WorkspaceId};
+pub use id_map::{IdHash, IdHasher, IdMap, IdSet};
 pub use node::{NodeKind, NodeView};
 pub use pending::{PendingId, PendingSpec};
 pub use registry::{

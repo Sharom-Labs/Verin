@@ -1,9 +1,8 @@
 //! The symbols an expression depends on.
 
-use cedar_kernel::{Ctx, Error, Expr, NodeView};
+use cedar_kernel::{Ctx, Error, Expr, IdSet, NodeView};
 
 use super::Heads;
-use super::handles::HandleSet;
 
 /// The symbols occurring free in `e`, in canonical order: every symbol
 /// reachable from it (heads of applications such as `f` in `f(t)`, guard
@@ -12,7 +11,7 @@ use super::handles::HandleSet;
 /// Each distinct node is visited once.
 pub fn free_symbols(ctx: &Ctx<'_>, e: Expr) -> Result<Vec<Expr>, Error> {
     let heads = Heads::of(ctx)?;
-    let mut found = HandleSet::default();
+    let mut found = IdSet::default();
     collect(ctx, heads, e, &mut found)?;
     let mut symbols: Vec<Expr> = found.into_iter().collect();
     symbols.sort_by(|&a, &b| ctx.compare(a, b));
@@ -24,9 +23,9 @@ pub(crate) fn collect(
     ctx: &Ctx<'_>,
     heads: Heads,
     root: Expr,
-    found: &mut HandleSet,
+    found: &mut IdSet<Expr>,
 ) -> Result<(), Error> {
-    let mut seen = HandleSet::default();
+    let mut seen = IdSet::default();
     let mut stack = vec![root];
     while let Some(e) = stack.pop() {
         if !seen.insert(e) {
@@ -69,12 +68,12 @@ fn binder(
     ctx: &Ctx<'_>,
     heads: Heads,
     arguments: &[Expr],
-    found: &mut HandleSet,
+    found: &mut IdSet<Expr>,
 ) -> Result<(), Error> {
     let Some((&body, bound)) = arguments.split_last() else {
         return Ok(());
     };
-    let mut inner = HandleSet::default();
+    let mut inner = IdSet::default();
     collect(ctx, heads, body, &mut inner)?;
     for &variable in bound {
         if matches!(ctx.view(variable)?, NodeView::Symbol(_)) {

@@ -1,7 +1,7 @@
 //! Lowering the derivation by an exact change of variable. No inverse
 //! substitution (in particular no log(exp(u)) = u assumption) is used.
 use super::*;
-use cedar_kernel::StandardDomain;
+use cedar_kernel::{IdSet, StandardDomain};
 
 /// Divide out a known differential. Cancellation conditions on the
 /// temporary quotient are not needed: only use it when the remaining
@@ -222,7 +222,7 @@ pub(super) fn pullback(b: &Builder<'_, '_>, e: Expr) -> Result<Option<Expr>, Err
     let ctx = b.ctx;
     let mut dep = Dependence::new(b.variable);
     let mut stack = vec![e];
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = IdSet::default();
     while let Some(t) = stack.pop() {
         if !seen.insert(t) || !dep.mentions(ctx, t)? {
             continue;

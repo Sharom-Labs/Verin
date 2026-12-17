@@ -5,9 +5,7 @@
 //! indeterminates holds for every value of them, so the reading is valid
 //! whatever the parameters are.
 
-use std::collections::HashMap;
-
-use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, NodeView};
+use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, IdMap, NodeView};
 
 use crate::dependence::Dependence;
 use crate::field::{Field, ParameterField, ParameterFraction};
@@ -22,7 +20,7 @@ pub(crate) fn parameters(
     e: Expr,
 ) -> Result<Option<Vec<Expr>>, Error> {
     let mut found = Vec::new();
-    let mut seen = HashMap::new();
+    let mut seen = IdMap::default();
     if !collect(ctx, dependence, e, &mut found, &mut seen)? {
         return Ok(None);
     }
@@ -36,7 +34,7 @@ fn collect(
     dependence: &mut Dependence,
     e: Expr,
     found: &mut Vec<Expr>,
-    seen: &mut HashMap<Expr, bool>,
+    seen: &mut IdMap<Expr, bool>,
 ) -> Result<bool, Error> {
     if let Some(&known) = seen.get(&e) {
         return Ok(known);
@@ -100,7 +98,7 @@ pub(crate) fn read(
         field,
         variable: dependence.variable(),
         parameters,
-        memo: HashMap::new(),
+        memo: IdMap::default(),
     }
     .read(e)
 }
@@ -109,7 +107,7 @@ struct Reader<'a, 'c, 'w> {
     field: &'a ParameterField<'c, 'w>,
     variable: Expr,
     parameters: &'a [Expr],
-    memo: HashMap<Expr, Fraction>,
+    memo: IdMap<Expr, Fraction>,
 }
 
 impl Reader<'_, '_, '_> {

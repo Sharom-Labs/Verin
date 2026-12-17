@@ -20,9 +20,9 @@
 //! root it stands for.
 
 use cedar_kernel::{
-    BuiltinFunction, Certificate, Ctx, Error, Expr, Integer, Rational, RuleTheorem, Step, Value,
+    BuiltinFunction, Certificate, Ctx, Error, Expr, IdMap, Integer, Rational, RuleTheorem, Step,
+    Value,
 };
-use std::collections::HashMap;
 
 use cedar_polynomials::{ComplexBox, IntegerPolynomial, RootLocation, compare_roots};
 
@@ -178,7 +178,7 @@ fn separate(
         }
     }
     // Each factor's complex roots come in (lower, upper) conjugate pairs.
-    let mut by_root: HashMap<(usize, usize), usize> = HashMap::new();
+    let mut by_root: IdMap<(usize, usize), usize> = IdMap::default();
     for (position, (factor, index, _)) in distinct.iter().enumerate() {
         by_root.insert((*factor, *index), position);
     }

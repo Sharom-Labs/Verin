@@ -6,9 +6,8 @@
 //! are computed from the coefficients' values.
 
 use std::cell::RefCell;
-use std::collections::HashMap;
 
-use cedar_kernel::{Ctx, Error, ErrorKind, EvidenceLevel, Expr, NodeView, Truth};
+use cedar_kernel::{Ctx, Error, ErrorKind, EvidenceLevel, Expr, IdMap, NodeView, Truth};
 
 use super::super::evaluate::Evaluation;
 use super::super::gaussian::Gaussian;
@@ -22,7 +21,7 @@ pub(crate) struct InVariable {
     pub atoms: Atoms,
     pub variable: usize,
     /// Readings already made, by expression.
-    read: RefCell<HashMap<Expr, Option<Polynomial>>>,
+    read: RefCell<IdMap<Expr, Option<Polynomial>>>,
 }
 
 impl InVariable {
@@ -38,7 +37,7 @@ impl InVariable {
         Ok(atoms.index_of(variable).map(|variable| InVariable {
             atoms,
             variable,
-            read: RefCell::new(HashMap::new()),
+            read: RefCell::new(IdMap::default()),
         }))
     }
 

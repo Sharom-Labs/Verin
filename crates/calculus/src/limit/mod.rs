@@ -19,13 +19,14 @@
 //! unevaluated `limit(...)` when no method decides it.
 
 pub(crate) mod continuity;
+pub(crate) mod enclosure;
 pub(crate) mod expansion;
 pub(crate) mod gruntz;
 pub(crate) mod heads;
 pub(crate) mod operation;
 pub(crate) mod outcome;
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, NodeView};
+use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, IdMap, Integer, NodeView};
 use cedar_rewriting::substitute_exact;
 
 use crate::derivative::dependence::Dependence;
@@ -278,6 +279,7 @@ fn oscillation(method: &mut gruntz::Gruntz<'_, '_>, f: Expr) -> Result<Answer, S
     } = ctx.view(f)?
         && (function == BuiltinFunction::Sin.id() || function == BuiltinFunction::Cos.id())
         && outcome::is_real(ctx, *u)?
+        && exp_log(ctx, *u)?
         && matches!(
             method.limit(*u)?,
             Outcome::PositiveInfinity | Outcome::NegativeInfinity
@@ -297,12 +299,47 @@ fn oscillation(method: &mut gruntz::Gruntz<'_, '_>, f: Expr) -> Result<Answer, S
     Err(Stop::Undecided)
 }
 
+/// Whether `u` is built from the variable and constants by sums, products,
+/// powers, `exp`, `log`, and `sqrt` only: an exp-log function, continuous
+/// on a tail wherever it is real and unbounded (Hardy's field). Divergence
+/// alone does not make `sin(u)` oscillate: `sin(2π·floor(x))` is `0` on
+/// every integer step (`Cedar.Rules.limitOscillation` needs continuity).
+fn exp_log(ctx: &Ctx<'_>, u: Expr) -> Result<bool, Error> {
+    let mut stack = vec![u];
+    while let Some(node) = stack.pop() {
+        match ctx.view(node)? {
+            NodeView::Integer(_) | NodeView::Rational(_) | NodeView::Symbol(_) => {}
+            NodeView::Call {
+                function,
+                arguments,
+            } => {
+                let allowed = [
+                    BuiltinFunction::Add,
+                    BuiltinFunction::Multiply,
+                    BuiltinFunction::Power,
+                    BuiltinFunction::Exp,
+                    BuiltinFunction::Log,
+                    BuiltinFunction::Sqrt,
+                ];
+                // A call without arguments is a constant (π, ℯ).
+                if !arguments.is_empty() && !allowed.iter().any(|b| function == b.id()) {
+                    return Ok(false);
+                }
+                stack.extend_from_slice(arguments);
+            }
+            NodeView::Guarded { value, .. } => stack.push(value),
+            _ => return Ok(false),
+        }
+    }
+    Ok(true)
+}
+
 /// Powers with `y` in the exponent, or with a base mentioning `y` and an
 /// exponent that is not a rational number, as `exp(w·log b)`: the form
 /// Gruntz's algorithm compares.
 fn exponentials(ctx: &Ctx<'_>, f: Expr, y: Expr) -> Result<Expr, Stop> {
     let mut dependence = Dependence::new(ctx, vec![y])?;
-    let mut memo = crate::handles::HandleMap::default();
+    let mut memo = IdMap::default();
     rewrite_powers(ctx, f, &mut dependence, &mut memo)
 }
 
@@ -310,7 +347,7 @@ fn rewrite_powers(
     ctx: &Ctx<'_>,
     e: Expr,
     dependence: &mut Dependence,
-    memo: &mut crate::handles::HandleMap<Expr, Expr>,
+    memo: &mut IdMap<Expr, Expr>,
 ) -> Result<Expr, Stop> {
     if !dependence.mentions(ctx, e, 0)? {
         return Ok(e);

@@ -64,3 +64,26 @@ fn partial_calls_are_kept() {
         Ok(())
     })
 }
+
+/// `log u` is defined wherever `u ≠ 0`: with the facts proving it, the call
+/// drops (`log(3)⁰` is `1`, `log(3)·log(3)⁻¹` is `1`); without, it stays.
+#[test]
+fn a_logarithm_of_a_nonzero_argument_drops() {
+    with_ctx(|ctx| {
+        let (zero, one, minus_one) = (int(ctx, 0), int(ctx, 1), int(ctx, -1));
+        for input in ["log(3)", "log(5/7)"] {
+            let u = parse(ctx, input);
+            assert_eq!(ctx.power(u, zero)?, one, "{input}");
+            assert_eq!(ctx.multiply(u, ctx.power(u, minus_one)?)?, one, "{input}");
+        }
+        // log(3) > 0, so the outer call is defined; its sign is not known,
+        // so a reciprocal still asks for log(log(3)) ≠ 0.
+        assert_eq!(ctx.power(parse(ctx, "log(log(3))"), zero)?, one);
+        let u = parse(ctx, "log(x)");
+        assert!(matches!(
+            ctx.view(ctx.power(u, zero)?)?,
+            NodeView::Call { .. }
+        ));
+        Ok(())
+    })
+}

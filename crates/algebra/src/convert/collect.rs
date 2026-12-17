@@ -1,10 +1,8 @@
 //! First pass: find the generators and the root order of each base.
 
-use std::collections::{HashMap, HashSet};
+use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, FactBits, IdMap, IdSet, NodeView};
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, FactBits, NodeView};
-
-use super::{Exponent, HandleHasher, Key, Mode, exponent};
+use super::{Exponent, Key, Mode, exponent};
 use crate::error::not_polynomial;
 
 /// Each generator key with the least common multiple of the root orders
@@ -14,9 +12,9 @@ pub(super) fn collect(
     ctx: &Ctx<'_>,
     expressions: &[Expr],
     mode: Mode,
-) -> Result<(HashMap<Key, u32, HandleHasher>, bool), Error> {
-    let mut roots: HashMap<Key, u32, HandleHasher> = HashMap::default();
-    let mut seen: HashSet<Expr, HandleHasher> = HashSet::default();
+) -> Result<(IdMap<Key, u32>, bool), Error> {
+    let mut roots: IdMap<Key, u32> = IdMap::default();
+    let mut seen: IdSet<Expr> = IdSet::default();
     let mut pending: Vec<Expr> = expressions.to_vec();
     let mut integral = true;
     while let Some(e) = pending.pop() {
@@ -56,7 +54,7 @@ fn visit_power(
     base: Expr,
     power: Expr,
     mode: Mode,
-    roots: &mut HashMap<Key, u32, HandleHasher>,
+    roots: &mut IdMap<Key, u32>,
     pending: &mut Vec<Expr>,
 ) -> Result<(), Error> {
     match exponent(ctx, power)? {
@@ -90,12 +88,7 @@ fn negative_power() -> Error {
     )
 }
 
-fn insert(
-    ctx: &Ctx<'_>,
-    roots: &mut HashMap<Key, u32, HandleHasher>,
-    key: Key,
-    order: u32,
-) -> Result<(), Error> {
+fn insert(ctx: &Ctx<'_>, roots: &mut IdMap<Key, u32>, key: Key, order: u32) -> Result<(), Error> {
     let bits = ctx.facts(key.0)?.bits;
     if !bits.contains(FactBits::SCALAR) {
         return Err(not_polynomial(

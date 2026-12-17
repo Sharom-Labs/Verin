@@ -3,10 +3,8 @@
 //! products, and integer powers is an opaque atom, keyed by its canonical
 //! handle.
 
-use std::collections::{HashMap, HashSet};
-
 use cedar_arithmetic::Rational;
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView};
+use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, IdMap, IdSet, NodeView};
 
 use super::super::gaussian::Gaussian;
 use super::arithmetic::Polynomial;
@@ -14,7 +12,7 @@ use super::arithmetic::Polynomial;
 /// The atoms of some expressions, in first-seen order.
 pub(crate) struct Atoms {
     pub list: Vec<Expr>,
-    index: HashMap<Expr, usize>,
+    index: IdMap<Expr, usize>,
 }
 
 /// `numerator / denominator`, defined where every `nonzero` polynomial and
@@ -32,9 +30,9 @@ impl Atoms {
     pub(crate) fn of(ctx: &Ctx<'_>, roots: &[Expr]) -> Result<Atoms, Error> {
         let mut atoms = Atoms {
             list: Vec::new(),
-            index: HashMap::new(),
+            index: IdMap::default(),
         };
-        let mut seen = HashSet::new();
+        let mut seen = IdSet::default();
         let mut pending = roots.to_vec();
         while let Some(e) = pending.pop() {
             if !seen.insert(e) {
