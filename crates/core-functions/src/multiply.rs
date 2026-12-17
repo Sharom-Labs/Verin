@@ -1,4 +1,4 @@
-use crate::{exact, facts, finish, guards};
+use crate::{INLINE_KEYS, exact, facts, finish, guards, has_duplicate};
 use cedar_arithmetic::Integer;
 use cedar_kernel::{
     BuiltinFunction, Construction, Ctx, Error, Expr, FactBits, NodeView, RuleOutcome,
@@ -31,16 +31,60 @@ fn split(ctx: &Ctx<'_>, original: Expr, one: Expr) -> Result<Factor, Error> {
     })
 }
 
+/// Whether the rule below can change anything: a zero, a second number, a
+/// 1, or two factors that could end up with the same base (each factor's
+/// base is its power base or itself). Allocates nothing for small products.
+fn may_change(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<bool, Error> {
+    let mut inline = [0u64; INLINE_KEYS];
+    let mut heap = Vec::new();
+    let keys: &mut [u64] = if 2 * arguments.len() <= INLINE_KEYS {
+        &mut inline
+    } else {
+        heap.resize(2 * arguments.len(), 0);
+        &mut heap
+    };
+    let mut count = 0;
+    let mut numbers = 0;
+    for &argument in arguments {
+        match ctx.view(argument)? {
+            NodeView::Integer(value) => {
+                if value.is_zero() || *value == Integer::ONE {
+                    return Ok(true);
+                }
+                numbers += 1;
+            }
+            NodeView::Rational(_) => numbers += 1,
+            view => {
+                keys[count] = argument.to_bits();
+                count += 1;
+                if let NodeView::Call {
+                    function,
+                    arguments,
+                } = view
+                    && function == BuiltinFunction::Power.id()
+                {
+                    keys[count] = arguments[0].to_bits();
+                    count += 1;
+                }
+            }
+        }
+    }
+    Ok(numbers > 1 || has_duplicate(&mut keys[..count]))
+}
+
 pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
     let ctx = construction.ctx();
-    let one = ctx.integer(Integer::ONE)?;
-    let mut factors = Vec::new();
-    let mut numbers = Vec::new();
     for &argument in construction.arguments() {
         if !facts::eligible(ctx.facts(argument)?) {
             return Ok(RuleOutcome::Keep);
         }
     }
+    if !may_change(ctx, construction.arguments())? {
+        return Ok(RuleOutcome::Keep);
+    }
+    let one = ctx.integer(Integer::ONE)?;
+    let mut factors = Vec::new();
+    let mut numbers = Vec::new();
     for &argument in construction.arguments() {
         if let Some(number) = exact::number(ctx, argument)? {
             if number.numerator().is_zero() {

@@ -116,6 +116,24 @@ impl Store {
         })
     }
 
+    /// The index of the stored call `function(arguments)`, if any.
+    pub(crate) fn find_call(
+        &self,
+        function: crate::FunctionId,
+        arguments: &[Expr],
+        hash: u128,
+    ) -> Option<u32> {
+        self.intern.find(hash as u64, |index| {
+            self.nodes.get(index).is_some_and(|r| match &r.node {
+                Node::Call {
+                    function: f,
+                    arguments: a,
+                } => *f == function && **a == *arguments,
+                _ => false,
+            })
+        })
+    }
+
     /// Stores `record` unless an equal node is already stored; either way
     /// returns the index of the one stored node.
     pub(crate) fn insert_node(&self, record: NodeRecord) -> Result<u32, Error> {

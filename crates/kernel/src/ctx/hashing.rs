@@ -47,15 +47,7 @@ impl<'w> Ctx<'w> {
             Node::Call {
                 function,
                 arguments,
-            } => {
-                let mut hasher = ContentHasher::new(tag::CALL);
-                hasher.u128(self.function_hash(*function)?);
-                hasher.length(arguments.len());
-                for argument in arguments.iter() {
-                    hasher.u128(child(*argument)?);
-                }
-                hasher
-            }
+            } => return self.call_hash(*function, arguments),
             Node::Apply { head, arguments } => {
                 let mut hasher = ContentHasher::new(tag::APPLY);
                 hasher.u128(child(*head)?);
@@ -84,6 +76,21 @@ impl<'w> Ctx<'w> {
                 hasher
             }
         };
+        Ok(hasher.finish())
+    }
+
+    /// The content hash of `function(arguments)`, without building the node.
+    pub(crate) fn call_hash(
+        &self,
+        function: crate::FunctionId,
+        arguments: &[crate::Expr],
+    ) -> Result<u128, Error> {
+        let mut hasher = ContentHasher::new(tag::CALL);
+        hasher.u128(self.function_hash(function)?);
+        hasher.length(arguments.len());
+        for &argument in arguments {
+            hasher.u128(self.record_of(argument)?.hash);
+        }
         Ok(hasher.finish())
     }
 

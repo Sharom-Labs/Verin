@@ -11,6 +11,23 @@ pub fn number(ctx: &Ctx<'_>, expression: Expr) -> Result<Option<Rational>, Error
     })
 }
 
+/// For a number node: whether it fits (as [`fits`]) and whether it is 1.
+/// `None` for anything else. Clones nothing.
+pub fn number_shape(ctx: &Ctx<'_>, expression: Expr) -> Result<Option<(bool, bool)>, Error> {
+    Ok(match ctx.view(expression)? {
+        NodeView::Integer(value) => Some((value.bit_length() <= LIMIT, *value == Integer::ONE)),
+        NodeView::Rational(value) => Some((
+            value
+                .numerator()
+                .bit_length()
+                .max(value.denominator().bit_length())
+                <= LIMIT,
+            false,
+        )),
+        _ => None,
+    })
+}
+
 pub fn integer(value: i64) -> Rational {
     Rational::from_integer(Integer::from_i64(value))
 }

@@ -24,10 +24,22 @@ impl<'w> Ctx<'w> {
         facts: impl FnOnce(&Ctx<'w>, &Node) -> Result<Facts, Error>,
     ) -> Result<Expr, Error> {
         let hash = self.node_hash(&node)?;
-        let store = self.store();
-        if let Some(index) = store.find_node(&node, hash) {
+        if let Some(index) = self.store().find_node(&node, hash) {
             return Ok(self.workspace.handle(index));
         }
+        self.intern_new(node, hash, slots, facts)
+    }
+
+    /// Interns `node`, known not to be stored yet unless another thread
+    /// stores it first (then that node's handle is returned).
+    pub(crate) fn intern_new(
+        &self,
+        node: Node,
+        hash: u128,
+        slots: bool,
+        facts: impl FnOnce(&Ctx<'w>, &Node) -> Result<Facts, Error>,
+    ) -> Result<Expr, Error> {
+        let store = self.store();
         let mut computed = facts(self, &node)?;
         if slots {
             self.compute_fact_slots(&node, &mut computed)?;

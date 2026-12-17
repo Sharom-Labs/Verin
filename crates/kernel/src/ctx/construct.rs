@@ -15,19 +15,26 @@ impl<'w> Ctx<'w> {
         let descriptor = self.registered(function)?;
         let properties = descriptor.properties;
         let mut guards = Vec::new();
-        let mut arguments = self.strip_guards(arguments, &mut guards)?;
+        // An integer identity is recognized by its node, so it is only
+        // interned when the result is the identity itself.
         let identity = match properties.identity {
-            Some(identity) if !properties.holds_arguments => Some(self.identity_value(identity)?),
+            Some(Identity::Constant(builtin)) if !properties.holds_arguments => {
+                Some(IdentityValue::Expr(self.construct(builtin.id(), &[])?))
+            }
+            Some(Identity::Integer(value)) if !properties.holds_arguments => {
+                Some(IdentityValue::Integer(value))
+            }
             _ => None,
         };
+        let mut arguments = self.gather(function, &properties, identity, arguments, &mut guards)?;
         let mut rebuilds = 0;
         let result = loop {
             check_arity(descriptor, arguments.len())?;
             if !properties.holds_arguments {
-                arguments = self.canonical_arguments(function, &properties, identity, arguments)?;
+                self.order_arguments(&properties, &mut arguments)?;
                 if let Some(identity) = identity {
                     match arguments.as_slice() {
-                        [] => break identity,
+                        [] => break self.identity_value(identity)?,
                         [only] => break *only,
                         _ => {}
                     }
@@ -60,69 +67,134 @@ impl<'w> Ctx<'w> {
                             ),
                         ));
                     }
-                    arguments = self.strip_guards(&new, &mut guards)?;
+                    arguments = self.gather(function, &properties, identity, &new, &mut guards)?;
                 }
             }
         };
         self.guarded(result, &guards)
     }
 
-    /// Flattens nested calls of an associative function, removes identity
-    /// elements, and sorts commuting arguments by [`compare`](Self::compare).
-    fn canonical_arguments(
+    /// The arguments with guards stripped (their conditions go to `guards`)
+    /// and, unless the function holds its arguments, nested calls of an
+    /// associative function flattened and identity elements removed. One
+    /// allocation, sized for the result.
+    fn gather(
         &self,
         function: FunctionId,
         properties: &FunctionProperties,
-        identity: Option<Expr>,
-        arguments: Vec<Expr>,
+        identity: Option<IdentityValue>,
+        arguments: &[Expr],
+        guards: &mut Vec<Expr>,
     ) -> Result<Vec<Expr>, Error> {
-        let mut flat = Vec::with_capacity(arguments.len());
-        for argument in arguments {
-            match &self.record_of(argument)?.node {
+        if properties.holds_arguments {
+            return self.strip_guards(arguments, guards);
+        }
+        let flatten = properties.associative;
+        let mut count = 0;
+        for &argument in arguments {
+            count += match &self.record_of(argument)?.node {
+                Node::Guarded { value, .. } => self.flattened_len(function, flatten, *value)?,
+                node => nested_len(function, flatten, node),
+            };
+        }
+        let mut flat = Vec::with_capacity(count);
+        for &argument in arguments {
+            let mut record = self.record_of(argument)?;
+            let mut value = argument;
+            if let Node::Guarded {
+                value: inner,
+                conditions,
+            } = &record.node
+            {
+                guards.extend(conditions.iter().copied());
+                value = *inner;
+                record = self.record_of(value)?;
+            }
+            match &record.node {
                 Node::Call {
                     function: inner,
                     arguments: nested,
-                } if properties.associative && *inner == function => {
-                    flat.extend(nested.iter().copied());
-                }
-                _ => flat.push(argument),
-            }
-        }
-        if let Some(identity) = identity {
-            flat.retain(|&argument| argument != identity);
-        }
-        match properties.commutativity {
-            Commutativity::Never => {}
-            Commutativity::Always => flat.sort_by(|a, b| self.compare(*a, *b)),
-            Commutativity::AmongScalars => {
-                // Scalars commute with everything, so they move to the front
-                // in canonical order; the others keep their relative order.
-                let mut scalars = Vec::with_capacity(flat.len());
-                let mut others = Vec::new();
-                for argument in flat {
-                    if self
-                        .record_of(argument)?
-                        .facts
-                        .bits
-                        .contains(FactBits::SCALAR)
-                    {
-                        scalars.push(argument);
-                    } else {
-                        others.push(argument);
+                } if flatten && *inner == function => {
+                    for &item in nested.iter() {
+                        if !self.is_identity(identity, item)? {
+                            flat.push(item);
+                        }
                     }
                 }
-                scalars.sort_by(|a, b| self.compare(*a, *b));
-                scalars.append(&mut others);
-                flat = scalars;
+                node => {
+                    if !identity_node(identity, value, node) {
+                        flat.push(value);
+                    }
+                }
             }
         }
         Ok(flat)
     }
 
-    fn identity_value(&self, identity: Identity) -> Result<Expr, Error> {
+    fn flattened_len(&self, function: FunctionId, flatten: bool, e: Expr) -> Result<usize, Error> {
+        Ok(nested_len(function, flatten, &self.record_of(e)?.node))
+    }
+
+    fn is_identity(&self, identity: Option<IdentityValue>, e: Expr) -> Result<bool, Error> {
+        Ok(match identity {
+            None => false,
+            Some(_) => identity_node(identity, e, &self.record_of(e)?.node),
+        })
+    }
+
+    /// Sorts commuting arguments by [`compare`](Self::compare), in place.
+    fn order_arguments(
+        &self,
+        properties: &FunctionProperties,
+        arguments: &mut Vec<Expr>,
+    ) -> Result<(), Error> {
+        match properties.commutativity {
+            Commutativity::Never => {}
+            Commutativity::Always => self.sort(arguments),
+            Commutativity::AmongScalars => {
+                // Scalars commute with everything, so they move to the front
+                // in canonical order; the others keep their relative order.
+                let mut all_scalar = true;
+                for &argument in arguments.iter() {
+                    all_scalar &= self.is_scalar(argument)?;
+                }
+                if all_scalar {
+                    self.sort(arguments);
+                } else {
+                    let mut scalars = Vec::with_capacity(arguments.len());
+                    let mut others = Vec::new();
+                    for &argument in arguments.iter() {
+                        if self.is_scalar(argument)? {
+                            scalars.push(argument);
+                        } else {
+                            others.push(argument);
+                        }
+                    }
+                    self.sort(&mut scalars);
+                    scalars.append(&mut others);
+                    *arguments = scalars;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn is_scalar(&self, e: Expr) -> Result<bool, Error> {
+        Ok(self.record_of(e)?.facts.bits.contains(FactBits::SCALAR))
+    }
+
+    /// Canonical order. (The standard sort detects sorted runs, so sorted
+    /// input costs one comparison per pair.)
+    fn sort(&self, arguments: &mut [Expr]) {
+        arguments.sort_by(|a, b| self.compare(*a, *b));
+    }
+
+    fn identity_value(&self, identity: IdentityValue) -> Result<Expr, Error> {
         match identity {
-            Identity::Integer(value) => self.integer(cedar_arithmetic::Integer::from_i64(value)),
-            Identity::Constant(builtin) => self.construct(builtin.id(), &[]),
+            IdentityValue::Integer(value) => {
+                self.integer(cedar_arithmetic::Integer::from_i64(value))
+            }
+            IdentityValue::Expr(e) => Ok(e),
         }
     }
 
@@ -132,11 +204,17 @@ impl<'w> Ctx<'w> {
         descriptor: &'w FunctionDescriptor,
         arguments: Vec<Expr>,
     ) -> Result<Expr, Error> {
+        // Look the call up before building its node: an existing call costs
+        // no allocation.
+        let hash = self.call_hash(function, &arguments)?;
+        if let Some(index) = self.store().find_call(function, &arguments, hash) {
+            return Ok(self.workspace.handle(index));
+        }
         let node = Node::Call {
             function,
             arguments: arguments.into_boxed_slice(),
         };
-        self.intern(node, true, |ctx, node| {
+        self.intern_new(node, hash, true, |ctx, node| {
             let Node::Call { arguments, .. } = node else {
                 unreachable!()
             };
@@ -242,6 +320,35 @@ impl<'w> Ctx<'w> {
             }
             _ => Ok(e),
         }
+    }
+}
+
+/// A function's identity element: an integer is recognized by its node
+/// without interning it.
+#[derive(Clone, Copy)]
+enum IdentityValue {
+    Integer(i64),
+    Expr(Expr),
+}
+
+fn identity_node(identity: Option<IdentityValue>, e: Expr, node: &Node) -> bool {
+    match identity {
+        None => false,
+        Some(IdentityValue::Expr(value)) => e == value,
+        Some(IdentityValue::Integer(value)) => {
+            matches!(node, Node::Integer(cedar_arithmetic::Integer::Small(v)) if *v == value)
+        }
+    }
+}
+
+/// How many arguments `node` contributes after flattening.
+fn nested_len(function: FunctionId, flatten: bool, node: &Node) -> usize {
+    match node {
+        Node::Call {
+            function: inner,
+            arguments,
+        } if flatten && *inner == function => arguments.len(),
+        _ => 1,
     }
 }
 

@@ -71,6 +71,23 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
     Ok(())
 }
 
+/// Keys collected on the stack up to this many; more go to the heap.
+const INLINE_KEYS: usize = 32;
+
+/// Whether two keys are equal. Sorts `keys`.
+fn has_duplicate(keys: &mut [u64]) -> bool {
+    keys.sort_unstable();
+    keys.windows(2).any(|pair| pair[0] == pair[1])
+}
+
+/// One step of a 64-bit FNV-1a over handle bits: equal sequences give equal
+/// keys (unequal ones rarely collide, which only costs the full rule).
+fn mix_key(key: u64, bits: u64) -> u64 {
+    (key ^ bits).wrapping_mul(0x0000_0100_0000_01b3)
+}
+
+const KEY_START: u64 = 0xcbf2_9ce4_8422_2325;
+
 fn finish(arguments: Vec<Expr>, changed: bool) -> Result<RuleOutcome, Error> {
     match arguments.as_slice() {
         [only] => Ok(RuleOutcome::Replace(*only)),

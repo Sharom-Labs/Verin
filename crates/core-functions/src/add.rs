@@ -1,4 +1,4 @@
-use crate::{exact, facts, finish, guards};
+use crate::{INLINE_KEYS, KEY_START, exact, facts, finish, guards, has_duplicate, mix_key};
 use cedar_arithmetic::{Integer, Rational};
 use cedar_kernel::{BuiltinFunction, Construction, Ctx, Error, Expr, NodeView, RuleOutcome};
 
@@ -34,8 +34,59 @@ fn split(ctx: &Ctx<'_>, expression: Expr) -> Result<Option<Term>, Error> {
     Ok(Some(term))
 }
 
+/// The key of `split`'s factors, without allocating: `None` exactly when
+/// `split` gives `None`.
+fn term_key(ctx: &Ctx<'_>, expression: Expr) -> Result<Option<u64>, Error> {
+    let factors = match ctx.view(expression)? {
+        NodeView::Call {
+            function,
+            arguments,
+        } if function == BuiltinFunction::Multiply.id() => arguments,
+        _ => std::slice::from_ref(&expression),
+    };
+    let mut key = KEY_START;
+    let mut coefficient = false;
+    for &factor in factors {
+        match exact::number_shape(ctx, factor)? {
+            Some((fits, one)) => {
+                if !fits || coefficient {
+                    return Ok(None);
+                }
+                coefficient = !one;
+            }
+            None => key = mix_key(key, factor.to_bits()),
+        }
+    }
+    Ok(Some(key))
+}
+
+/// Whether two terms have equal factors: otherwise the rule changes nothing.
+fn may_combine(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<bool, Error> {
+    let mut inline = [0u64; INLINE_KEYS];
+    let mut heap = Vec::new();
+    let keys: &mut [u64] = if arguments.len() <= INLINE_KEYS {
+        &mut inline
+    } else {
+        heap.resize(arguments.len(), 0);
+        &mut heap
+    };
+    let mut count = 0;
+    for &argument in arguments {
+        if facts::eligible(ctx.facts(argument)?)
+            && let Some(key) = term_key(ctx, argument)?
+        {
+            keys[count] = key;
+            count += 1;
+        }
+    }
+    Ok(has_duplicate(&mut keys[..count]))
+}
+
 pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
     let ctx = construction.ctx();
+    if !may_combine(ctx, construction.arguments())? {
+        return Ok(RuleOutcome::Keep);
+    }
     let mut terms = Vec::new();
     let mut result = Vec::new();
     for &argument in construction.arguments() {
