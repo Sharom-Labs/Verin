@@ -586,9 +586,9 @@
    },
    "translation": "rref() returns the form and the pivots: here row_reduce and pivot_columns, both measured; the result is the form, then the pivots. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
-    "fnv1a64": "94db0bbd4b97f492",
-    "length": 969,
-    "start": "matrix((1, 0, 0, 0, (548667207508836\u00b7\u2148 - 152854502455091)"
+    "fnv1a64": "b2863966ac0f59ca",
+    "length": 539,
+    "start": "matrix((1, 0, 0, 0, 2610044601\u00b7\u2148/5570364530 + 9395686579/"
    },
    "references": {
     "sympy": {
@@ -842,9 +842,9 @@
    },
    "translation": "The basis vectors as column matrices, separated by semicolons. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
-    "fnv1a64": "b99e7a652b84e491",
-    "length": 1163,
-    "start": "matrix((-(548667207508836\u00b7\u2148 - 152854502455091)/(4\u00b7(14351"
+    "fnv1a64": "8e6cf8bad1ed8197",
+    "length": 504,
+    "start": "matrix((-(2610044601\u00b7\u2148/5570364530 + 9395686579/1114072906"
    },
    "references": {
     "sympy": {
@@ -972,9 +972,9 @@
    },
    "translation": "SymPy's method='GE' is not an option in Cedar: inverse uses Gauss-Jordan for numbers-only matrices and the Cayley-Hamilton adjugate otherwise; symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
-    "fnv1a64": "8b06a5592dea7274",
-    "length": 728,
-    "start": "matrix((32\u00b7(-94304081\u00b7\u2148 + 2411449292)/(5181963469\u00b7\u2148 -"
+    "fnv1a64": "858aa571a4a30369",
+    "length": 618,
+    "start": "matrix((-31733264\u00b7\u2148/3470993 - 26194832/3470993, 10325632"
    },
    "references": {
     "sympy": {
@@ -1104,9 +1104,9 @@
    },
    "translation": "SymPy's method='LU' is not an option in Cedar: inverse uses Gauss-Jordan for numbers-only matrices and the Cayley-Hamilton adjugate otherwise; symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
-    "fnv1a64": "8b06a5592dea7274",
-    "length": 728,
-    "start": "matrix((32\u00b7(-94304081\u00b7\u2148 + 2411449292)/(5181963469\u00b7\u2148 -"
+    "fnv1a64": "858aa571a4a30369",
+    "length": 618,
+    "start": "matrix((-31733264\u00b7\u2148/3470993 - 26194832/3470993, 10325632"
    },
    "references": {
     "sympy": {
@@ -1232,9 +1232,9 @@
    },
    "translation": "gauss_jordan_solve(O4) returns the solution and its parameters; Cedar's linear_solve returns the solution (unique here, guarded by determinant != 0). The matrix is built in setup, as the original builds it at import time.",
    "expected": {
-    "fnv1a64": "5bc8b9747f447c0a",
-    "length": 276,
-    "start": "matrix((32\u00b7(-944927899\u00b7\u2148 + 2066072285)/(5181963469\u00b7\u2148 "
+    "fnv1a64": "b8c44bcedd086887",
+    "length": 274,
+    "start": "matrix((-17397006745216\u00b7\u2148/3306971225785 - 32549314808672/"
    },
    "references": {
     "sympy": {
@@ -1360,9 +1360,9 @@
    },
    "translation": "LUsolve(O4); Cedar's linear_solve returns the unique solution, guarded by determinant != 0. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
-    "fnv1a64": "5bc8b9747f447c0a",
-    "length": 276,
-    "start": "matrix((32\u00b7(-944927899\u00b7\u2148 + 2066072285)/(5181963469\u00b7\u2148 "
+    "fnv1a64": "b8c44bcedd086887",
+    "length": 274,
+    "start": "matrix((-17397006745216\u00b7\u2148/3306971225785 - 32549314808672/"
    },
    "references": {
     "sympy": {
