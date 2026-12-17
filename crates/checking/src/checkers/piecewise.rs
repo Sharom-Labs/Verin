@@ -47,9 +47,10 @@ impl Evaluator<'_, '_> {
         })
     }
 
-    /// Whether a side of a relation in `condition` (through the
-    /// connectives) is undefined here: the condition is then undefined,
-    /// not false.
+    /// Whether `condition` is undefined here: a relation with an undefined
+    /// side, read through the connectives left to right (`c ∧ d` where `c`
+    /// is false does not ask `d`; `c ∨ d` where `c` is true neither; nor
+    /// `c ⇒ d` where `c` is false).
     fn has_undefined_side(&mut self, condition: Expr) -> Result<bool, Error> {
         let NodeView::Call {
             function,
@@ -58,21 +59,42 @@ impl Evaluator<'_, '_> {
         else {
             return Ok(false);
         };
-        let connective = [
-            BuiltinFunction::And,
-            BuiltinFunction::Or,
-            BuiltinFunction::Not,
-            BuiltinFunction::Implies,
-        ]
-        .iter()
-        .any(|b| b.id() == function);
-        for &argument in arguments {
-            let undefined = if connective {
-                self.has_undefined_side(argument)?
+        // The truth value of a part that ends the reading.
+        let stops_at =
+            if function == BuiltinFunction::And.id() || function == BuiltinFunction::Implies.id() {
+                Some(Truth::False)
+            } else if function == BuiltinFunction::Or.id() {
+                Some(Truth::True)
+            } else if function == BuiltinFunction::Not.id() {
+                None
             } else {
-                self.value(argument)? == Evaluation::Undefined
+                return self.relation_has_undefined_side(function, arguments);
             };
-            if undefined {
+        let last = arguments.len().saturating_sub(1);
+        for (index, &part) in arguments.iter().enumerate() {
+            if self.has_undefined_side(part)? {
+                return Ok(true);
+            }
+            let Some(stop) = stops_at else { continue };
+            // `c ⇒ d` stops where `c` is false; only `c` is read for that.
+            if index < last
+                && (function != BuiltinFunction::Implies.id() || index == 0)
+                && self.truth(part)? == stop
+            {
+                return Ok(false);
+            }
+        }
+        Ok(false)
+    }
+
+    /// Whether a side of a relation (or other condition call) is undefined.
+    fn relation_has_undefined_side(
+        &mut self,
+        function: cedar_kernel::FunctionId,
+        arguments: &[Expr],
+    ) -> Result<bool, Error> {
+        for &argument in arguments {
+            if self.value(argument)? == Evaluation::Undefined {
                 return Ok(true);
             }
             if function == BuiltinFunction::Element.id() {

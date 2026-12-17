@@ -188,7 +188,11 @@ fn arithmetic_with_piecewise_values_agrees_pointwise() {
             let mut arguments = Vec::new();
             for _ in 0..generator.below(3) + 1 {
                 let k = int(ctx, generator.below(7) as i64 - 3);
-                let value = if generator.below(2) == 0 { k } else { add(ctx, &[x, k]) };
+                let value = if generator.below(2) == 0 {
+                    k
+                } else {
+                    add(ctx, &[x, k])
+                };
                 let bound = int(ctx, generator.below(5) as i64 - 2);
                 arguments.extend([value, relation(ctx, BuiltinFunction::Greater, x, bound)]);
             }
@@ -196,7 +200,10 @@ fn arithmetic_with_piecewise_values_agrees_pointwise() {
             piecewise(ctx, &arguments)
         };
         for _ in 0..100 {
-            let (p, q) = (random_piecewise(&mut generator)?, random_piecewise(&mut generator)?);
+            let (p, q) = (
+                random_piecewise(&mut generator)?,
+                random_piecewise(&mut generator)?,
+            );
             let sum = add(ctx, &[p, q]);
             let product = multiply(ctx, &[p, q]);
             let power_of = power(ctx, p, int(ctx, 2));
