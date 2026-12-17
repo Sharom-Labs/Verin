@@ -72,7 +72,8 @@ where
                 break;
             }
             let end = (start + chunk).min(items.len());
-            for (index, item) in items.iter().enumerate().take(end).skip(start) {
+            for (offset, item) in items[start..end].iter().enumerate() {
+                let index = start + offset;
                 if index > first_interrupt.load(Ordering::Relaxed) {
                     break;
                 }
