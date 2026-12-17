@@ -55,3 +55,10 @@ Antiderivatives follow the variable's domain; ignoring it is a correctness bug. 
 `log(|x|)` for a real `x` and `log(x)` for a complex `x` (Cedar's default). Whether formulas
 valid only off a branch cut carry a guard is decided once for `derivative` and `integrate`
 together (open question).
+
+## Methods
+
+`method=` follows the project-wide convention approved 2026-12-09 (it says how, never what;
+`method="auto"` by default, as in `e.simplify(method="trig")` in
+[architecture](architecture.md)). Which method produced a result comes from the existing
+recording and `describe()` ([certification](certification.md)); nothing new is needed.

@@ -496,3 +496,6 @@ approval.
 - **Not built:** workspace restart, stepping lazy computations, settings beyond
   limits, `.resume` after a limit, reading expression structure, decorations,
   `.assume`, steps and certificates, saving and loading, cache status.
+- **C context (approved 2026-12-17):** an explicit `cedar_context` closed with
+  `cedar_context_free` (settings, cancellation, last error). The other C conventions in
+  `c-api.md` still need review.
