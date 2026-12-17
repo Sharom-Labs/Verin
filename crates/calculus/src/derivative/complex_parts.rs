@@ -130,10 +130,12 @@ impl Differentiator<'_, '_> {
         let real_argument = is_real(ctx, argument)?;
         match component {
             Component::Magnitude if real_argument => {
+                self.cite("Cedar.Rules.derivativeRealAbs");
                 let sign = apply(ctx, Component::Sign, argument)?;
                 return self.multiply(&[sign, inner]);
             }
             Component::Sign if real_argument => {
+                self.cite("Cedar.Rules.derivativeRealSign");
                 self.definedness.add_term(ctx, argument)?;
                 return Ok(self.zero);
             }
@@ -142,6 +144,14 @@ impl Differentiator<'_, '_> {
         if !is_real(ctx, self.dependence.variable(self.variable))? {
             return Err(not_differentiable(component));
         }
+        self.cite(match component {
+            Component::Magnitude => "Cedar.Rules.derivativeAbs",
+            Component::Sign => "Cedar.Rules.derivativeSign",
+            Component::Conjugate => "Cedar.Rules.derivativeConjugate",
+            Component::RealPart => "Cedar.Rules.derivativeRealPart",
+            Component::ImaginaryPart => "Cedar.Rules.derivativeImaginaryPart",
+            Component::Phase => "Cedar.Rules.derivativePhase",
+        });
         let minus_one = ctx.integer(Integer::from_i64(-1))?;
         match component {
             Component::Magnitude => {

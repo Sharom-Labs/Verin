@@ -1,0 +1,285 @@
+//! Making expressions from nothing (symbols, integers, rationals, function
+//! calls), reading integers back, and the arithmetic every binding offers
+//! as operators. Expression handles are plain 64-bit values: equal
+//! handles are equal expressions (nodes are interned), and nothing is
+//! freed one by one.
+
+use std::ffi::c_char;
+
+use cedar::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, Rational, SymbolOptions};
+
+use crate::calls;
+use crate::context::Context;
+use crate::raw::{self, invalid};
+use crate::status::Status;
+use crate::values::{integer_of, optional_expression};
+
+/// Options for `cedar_symbol`. Start from `cedar_symbol_options_init`.
+#[repr(C)]
+#[allow(non_camel_case_types)]
+pub struct cedar_symbol_options {
+    /// `sizeof(cedar_symbol_options)`, set by the init function.
+    pub size: usize,
+    /// The set the symbol belongs to; 0 (`CEDAR_NO_EXPRESSION`) for
+    /// `Complexes`.
+    pub domain: u64,
+}
+
+/// Fills `options` with the defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `cedar_symbol_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_symbol_options_init(options: *mut cedar_symbol_options) {
+    let defaults = cedar_symbol_options {
+        size: size_of::<cedar_symbol_options>(),
+        domain: 0,
+    };
+    // SAFETY: null or writable, per the contract.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// The symbol with this name in the context's workspace (one name, one
+/// symbol; redefining it with another domain is a `NameConflict`).
+///
+/// # Safety
+///
+/// `ctx` is null or live; `name` is valid for `name_length` bytes (or
+/// NUL-terminated for `CEDAR_NUL_TERMINATED`); `options` is null or an
+/// initialized `cedar_symbol_options`; `result` is null or writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_symbol(
+    ctx: *const Context,
+    name: *const c_char,
+    name_length: usize,
+    options: *const cedar_symbol_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its use, per the contract.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let name = raw::text(name, name_length, "name")?;
+            let size = raw::options_size(options);
+            let domain = raw::field::<_, u64>(
+                options,
+                size,
+                std::mem::offset_of!(cedar_symbol_options, domain),
+            )
+            .and_then(optional_expression);
+            ctx.symbol(
+                name,
+                SymbolOptions {
+                    domain,
+                    ..SymbolOptions::default()
+                },
+            )
+        })
+    }
+}
+
+/// The integer `value`.
+///
+/// # Safety
+///
+/// `ctx` is null or live; `result` is null or writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_integer(
+    ctx: *const Context,
+    value: i64,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: the pointers are null or valid, per the contract.
+    unsafe { calls::expression(ctx, result, |ctx| ctx.integer(Integer::from_i64(value))) }
+}
+
+/// The integer written in decimal (an optional sign, then digits), of any
+/// size.
+///
+/// # Safety
+///
+/// As for `cedar_symbol`, with `text` for `name`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_integer_from_text(
+    ctx: *const Context,
+    text: *const c_char,
+    text_length: usize,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its use, per the contract.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let text = raw::text(text, text_length, "text")?;
+            let value = Integer::parse_decimal(text, ctx.run()).map_err(|_| {
+                invalid(
+                    "text",
+                    format!(
+                        "'{text}' is not an integer: write an optional sign, then decimal digits"
+                    ),
+                )
+            })?;
+            ctx.integer(value)
+        })
+    }
+}
+
+/// The rational `numerator / denominator` in lowest terms (an integer when
+/// it is one). A zero denominator is `Undefined`.
+///
+/// # Safety
+///
+/// `ctx` is null or live; `result` is null or writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_rational(
+    ctx: *const Context,
+    numerator: i64,
+    denominator: i64,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: the pointers are null or valid, per the contract.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let numerator = Integer::from_i64(numerator);
+            let denominator = Integer::from_i64(denominator);
+            if denominator.is_zero() {
+                return divide(ctx, ctx.integer(numerator)?, ctx.integer(denominator)?);
+            }
+            ctx.rational(Rational::new(numerator, denominator, ctx.run())?)
+        })
+    }
+}
+
+/// The value of an integer expression, if it fits in 64 bits (otherwise
+/// `InvalidArgument`: read it as text with `cedar_to_text`).
+///
+/// # Safety
+///
+/// `ctx` is null or live; `result` is null or writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_integer_to_int64(
+    ctx: *const Context,
+    expression: u64,
+    result: *mut i64,
+) -> Status {
+    // SAFETY: the pointers are null or valid, per the contract.
+    unsafe {
+        raw::clear(result, 0);
+        calls::nothing(ctx, |ctx| {
+            let value = integer_of(ctx, Expr::from_bits(expression), "expression")?;
+            let small = value.to_i64().ok_or_else(|| {
+                invalid(
+                    "expression",
+                    format!("{value} does not fit in 64 bits; read it with cedar_to_text"),
+                )
+            })?;
+            raw::write(result, small, "result")
+        })
+    }
+}
+
+fn minus_one(ctx: &Ctx<'_>) -> Result<Expr, Error> {
+    ctx.integer(Integer::from_i64(-1))
+}
+
+/// `a / b`: `a * b^-1`, as every binding's division.
+fn divide(ctx: &Ctx<'_>, a: Expr, b: Expr) -> Result<Expr, Error> {
+    ctx.multiply(a, ctx.power(b, minus_one(ctx)?)?)
+}
+
+/// One arithmetic export: two expressions in, one out.
+macro_rules! binary {
+    ($(#[$documentation:meta])* $name:ident, |$ctx:ident, $a:ident, $b:ident| $body:expr) => {
+        $(#[$documentation])*
+        ///
+        /// # Safety
+        ///
+        /// `ctx` is null or live; `result` is null or writable.
+        #[unsafe(no_mangle)]
+        pub unsafe extern "C" fn $name(ctx: *const Context, a: u64, b: u64, result: *mut u64) -> Status {
+            // SAFETY: the pointers are null or valid, per the contract.
+            unsafe {
+                calls::expression(ctx, result, |$ctx| {
+                    let ($a, $b) = (Expr::from_bits(a), Expr::from_bits(b));
+                    $body
+                })
+            }
+        }
+    };
+}
+
+binary!(
+    /// `a + b`.
+    cedar_add, |ctx, a, b| ctx.add(a, b)
+);
+binary!(
+    /// `a - b`: `a + (-1) * b`.
+    cedar_subtract, |ctx, a, b| ctx.add(a, ctx.multiply(minus_one(ctx)?, b)?)
+);
+binary!(
+    /// `a * b`.
+    cedar_multiply, |ctx, a, b| ctx.multiply(a, b)
+);
+binary!(
+    /// `a / b`: `a * b^-1`; exact division by zero is `Undefined`.
+    cedar_divide, |ctx, a, b| divide(ctx, a, b)
+);
+binary!(
+    /// `a ^ b`.
+    cedar_power, |ctx, a, b| ctx.power(a, b)
+);
+
+/// `-a`: `(-1) * a`.
+///
+/// # Safety
+///
+/// `ctx` is null or live; `result` is null or writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_negate(ctx: *const Context, a: u64, result: *mut u64) -> Status {
+    // SAFETY: the pointers are null or valid, per the contract.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            ctx.construct(
+                BuiltinFunction::Multiply.id(),
+                &[minus_one(ctx)?, Expr::from_bits(a)],
+            )
+        })
+    }
+}
+
+/// The function `name` (`"sin"`, `"Interval"`, ...) applied to
+/// `arguments`, through construction: `sin(0)` is `0`.
+///
+/// # Safety
+///
+/// `ctx` is null or live; `name` as in `cedar_symbol`; `arguments` is null
+/// or valid for `count` handles; `result` is null or writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_construct(
+    ctx: *const Context,
+    name: *const c_char,
+    name_length: usize,
+    arguments: *const u64,
+    count: usize,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its use, per the contract.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let name = raw::text(name, name_length, "name")?;
+            let arguments: Vec<Expr> = raw::slice(arguments, count, "arguments")?
+                .iter()
+                .map(|&bits| Expr::from_bits(bits))
+                .collect();
+            let function = ctx.registry().function(name).ok_or_else(|| {
+                Error::new(
+                    ErrorKind::UnknownName {
+                        name: name.to_owned(),
+                        suggestions: Vec::new(),
+                    },
+                    format!("there is no function named '{name}'"),
+                )
+            })?;
+            ctx.construct(function, &arguments)
+        })
+    }
+}

@@ -66,6 +66,7 @@ layouts: `crates/checking/src/format/expressions.rs`.
 | `STEP` | 1 | recorded steps: operation calls and constructions, with values, conditions, assumed facts, and cited theorems | `crates/checking/src/format/steps.rs` |
 | `CACH` | 1 | one disk cache entry: checksum, key, build identity, then the operation's name, its arguments, the result, and optionally the steps | `crates/storage/src/entry.rs` |
 | `WORK` | 1 | a save file: engine version, save date, named items (values, lists, tuples, mappings), and optional `CACH` entries | `crates/storage/src/save/format.rs` |
+| `VALU` | 1 | one value, for the C API's `cedar_value_serialize` (proposed) | `crates/c/src/exports/serialization.rs` |
 
 Formats in other crates build on the same header and value encoding through
 `cedar_checking::format::{header, body, ValueWriter, ValueReader}`: one

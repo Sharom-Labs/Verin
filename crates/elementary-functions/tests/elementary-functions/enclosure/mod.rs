@@ -329,3 +329,8 @@ fn sine_rejects_unrepresentable_top() {
 fn cosine_rejects_unrepresentable_top() {
     rejects_unrepresentable_top("cos");
 }
+
+#[test]
+fn arctangent_rejects_unrepresentable_top() {
+    rejects_unrepresentable_top("arctan");
+}

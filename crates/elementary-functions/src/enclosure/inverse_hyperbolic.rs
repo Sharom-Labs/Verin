@@ -20,15 +20,15 @@ use cedar_arithmetic::{Ball, Dyadic};
 use cedar_execution::Run;
 use cedar_kernel::Error;
 
-use super::balls::{GUARD, exact, hull, one, relative_bits, scale, zero};
+use super::balls::{GUARD, exact, one, relative_bits, scale, zero};
 use super::complex::Complex;
 use super::constants::pi_ball;
+use super::intervals::log_positive as logarithm;
 use super::intervals::{
-    Result, clamp_nonnegative, is_real, lower, product_down, root, root_down, settle, spread_over,
-    sum_down, times_i, times_minus_i, upper,
+    Result, clamp_nonnegative, hull, is_real, lower, product_down, root, root_down, settle,
+    spread_over, sum_down, times_i, times_minus_i, upper,
 };
 use super::inverse_trigonometric::{arccos_real, arcsin};
-use super::logarithm::logarithm;
 use super::near_zero::odd_near_zero;
 use super::point_angle::point_angle;
 use super::square_root::square_root;
@@ -46,6 +46,7 @@ pub(crate) fn arsinh(
 
 /// `arsinh` over a real ball.
 pub(crate) fn arsinh_real(x: &Ball, precision: u64, run: &Run) -> Result<Ball> {
+    super::intervals::check(x)?;
     if let Some(value) = odd_near_zero(x, precision, run)? {
         return Ok(value);
     }
@@ -84,28 +85,34 @@ pub(crate) fn arcosh(
     precision: u64,
     run: &Run,
 ) -> std::result::Result<Complex, Error> {
-    if is_real(z) {
-        let x = &z.real;
-        let low = lower(x)?;
-        let high = upper(x)?;
-        let minus_one = Dyadic::ONE.negate();
-        if low >= Dyadic::ONE {
-            return Ok(Complex::real(arcosh_real(x, precision, run)?));
-        }
-        if low >= minus_one && high <= Dyadic::ONE {
-            return Ok(Complex {
-                real: zero(),
-                imaginary: arccos_real(x, precision, run)?,
-            });
-        }
-        if high <= minus_one {
-            return Ok(Complex {
-                real: arcosh_real(&x.negate(), precision, run)?,
-                imaginary: pi_ball(precision + GUARD, run)?,
-            });
-        }
+    if is_real(z)
+        && let Some(value) = real_argument(&z.real, precision, run)?
+    {
+        return Ok(value);
     }
     settle(complex_arcosh(z, precision, run).map_err(Error::from))
+}
+
+fn real_argument(x: &Ball, precision: u64, run: &Run) -> Result<Option<Complex>> {
+    let low = lower(x)?;
+    let high = upper(x)?;
+    let minus_one = Dyadic::ONE.negate();
+    if low >= Dyadic::ONE {
+        return Ok(Some(Complex::real(arcosh_real(x, precision, run)?)));
+    }
+    if low >= minus_one && high <= Dyadic::ONE {
+        return Ok(Some(Complex {
+            real: zero(),
+            imaginary: arccos_real(x, precision, run)?,
+        }));
+    }
+    if high <= minus_one {
+        return Ok(Some(Complex {
+            real: arcosh_real(&x.negate(), precision, run)?,
+            imaginary: pi_ball(precision + GUARD, run)?,
+        }));
+    }
+    Ok(None)
 }
 
 /// `arcosh` over a real ball at or above one.

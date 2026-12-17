@@ -136,6 +136,7 @@ impl Lexer<'_> {
                 ));
             }
             '|' => Kind::Bar,
+            '#' => return self.slot(start),
             '~' | '!' => {
                 return Err(self
                     .source
@@ -168,6 +169,7 @@ impl Lexer<'_> {
                 Operator::Or => Kind::Or,
                 Operator::Not => Kind::Not,
                 Operator::Implies => Kind::Implies,
+                Operator::MapsTo => Kind::MapsTo,
                 Operator::SquareRoot => Kind::Root(2),
                 Operator::CubeRoot => Kind::Root(3),
                 Operator::FourthRoot => Kind::Root(4),
@@ -235,6 +237,23 @@ impl Lexer<'_> {
                     .error(start, start + 1, "a prime must follow a name"));
             }
         })
+    }
+
+    /// `#` and the slot's number, from 1.
+    fn slot(&mut self, start: usize) -> Result<Kind, Error> {
+        let mut digits = String::new();
+        while let Some(c) = self.peek(0).filter(char::is_ascii_digit) {
+            digits.push(c);
+            self.position += 1;
+        }
+        match digits.parse::<u32>() {
+            Ok(number) if number >= 1 && !digits.starts_with('0') => Ok(Kind::Slot(number)),
+            _ => Err(self.source.error(
+                start,
+                self.position.max(start + 1),
+                "a slot is '#' and its number from 1, as in #1",
+            )),
+        }
     }
 
     /// A run of subscript characters, read back as ASCII.

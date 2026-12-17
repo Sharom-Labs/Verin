@@ -13,8 +13,7 @@ use cedar_execution::Run;
 use super::balls::{GUARD, relative_bits, widen};
 use super::constants::{CONSTANT_ERROR, inverse_tangent_of_eighth, pi};
 use super::fixed::{
-    Result, bits, from_dyadic, power_of_two, quotient, shift_left, shift_right, times, to_ball,
-    total,
+    Result, bits, from_dyadic, power_of_two, quotient, shift_left, shift_right, to_ball,
 };
 use super::limbs::{Magnitude, SignedSum, length_for};
 
@@ -25,9 +24,25 @@ pub(crate) fn inverse_tangent(t: &Ball, precision: u64, run: &Run) -> Result<Bal
         // |atan x| <= |x|.
         return Ball::new(Dyadic::ZERO, t.radius());
     }
-    let scale = precision + GUARD + relative_bits(m, precision);
+    // Bound shifts before computing the binary order or allocating limbs.
+    let exponent = t.radius().exponent();
+    #[allow(clippy::manual_range_contains)] // Keep range traits out of extraction.
+    if m.exponent() > 1048576 || exponent < -4194304 || exponent > 4194304 {
+        return Err(ArithmeticError::NotDetermined);
+    }
+    let scale = working_scale(m, precision);
+    #[allow(clippy::manual_range_contains)] // Keep range traits out of extraction.
+    if scale < 8 || scale > 1048576 {
+        return Err(ArithmeticError::NotDetermined);
+    }
     let (value, error) = point(m, scale, run)?;
     widen(to_ball(value, error, -(scale as i64))?, t.radius())
+}
+
+fn working_scale(m: &Dyadic, precision: u64) -> u64 {
+    precision
+        .saturating_add(if precision <= 512 { 14 } else { GUARD })
+        .saturating_add(relative_bits(m, precision.min(1048576)))
 }
 
 /// `atan m` at `scale` for a nonzero dyadic `m`, with its error in units.
@@ -43,13 +58,10 @@ fn point(m: &Dyadic, scale: u64, run: &Run) -> Result<(Integer, u64)> {
         let inverse = quotient(&unit, &magnitude, scale, run)?;
         let (angle, error) = reduced(&inverse, scale, run)?;
         let half_pi = pi(scale - 1, run)?;
-        (
-            half_pi.subtract(&angle),
-            total(&[error, 2, CONSTANT_ERROR])?,
-        )
+        (half_pi.subtract(&angle), error + 2 + CONSTANT_ERROR)
     } else {
         let (angle, error) = reduced(&magnitude, scale, run)?;
-        (angle, total(&[error, 1])?)
+        (angle, error + 1)
     };
     Ok(if m.is_negative() {
         (value.negate(), error)
@@ -75,7 +87,8 @@ fn reduced(x: &Integer, scale: u64, run: &Run) -> Result<(Integer, u64)> {
     let j = shift_right(&shift_left(x, 3).add(&half), scale)
         .to_i64()
         .ok_or(ArithmeticError::NotDetermined)?;
-    if !(0..=8).contains(&j) {
+    #[allow(clippy::manual_range_contains)] // Keep range traits out of extraction.
+    if j < 0 || j > 8 {
         return Err(ArithmeticError::NotDetermined);
     }
     let j = j as u64;
@@ -91,7 +104,7 @@ fn reduced(x: &Integer, scale: u64, run: &Run) -> Result<(Integer, u64)> {
         8 => (pi(scale - 2, run)?, CONSTANT_ERROR),
         _ => (inverse_tangent_of_eighth(j, scale, run)?, CONSTANT_ERROR),
     };
-    Ok((base.add(&series), total(&[series_error, 1, base_error])?))
+    Ok((base.add(&series), series_error + 1 + base_error))
 }
 
 /// `Σ_(i<n) (-1)^i v^(2i+1) / (2i+1)` at the exact point `V 2^-w`
@@ -101,21 +114,36 @@ fn alternating(v: &Integer, scale: u64, run: &Run) -> Result<(Integer, u64)> {
         return Ok((Integer::ZERO, 0));
     }
     let size = scale - bits(v);
-    let terms = scale.div_ceil(size) / 2;
+    let terms = (scale + size) / size / 2;
     // The term of index i has the sign (-1)^i times the sign of v.
     let limbs = length_for(scale);
-    let mut power = Magnitude::of(v, limbs)?;
+    let power = Magnitude::of(v, limbs)?;
     let mut square = power.clone();
     let mut product = Vec::new();
     square.multiply_shift(&power, scale, &mut product)?;
+    alternating_sum(power, &square, product, scale, terms, v.is_negative(), run)
+}
+
+fn alternating_sum(
+    mut power: Magnitude,
+    square: &Magnitude,
+    mut product: Vec<u64>,
+    scale: u64,
+    terms: u64,
+    negative: bool,
+    run: &Run,
+) -> Result<(Integer, u64)> {
+    let limbs = length_for(scale);
     let mut term = Magnitude::zero(limbs);
     let mut sum = SignedSum::new(limbs);
-    for i in 0..terms {
-        run.check()?;
+    let mut i = 0;
+    while i < terms {
+        super::exponential::check(run)?;
         term.divide_from(&power, 2 * i + 1);
-        sum.add(&term, (i % 2 == 1) != v.is_negative())?;
-        power.multiply_shift(&square, scale, &mut product)?;
+        sum.add(&term, (i % 2 == 1) != negative)?;
+        power.multiply_shift(square, scale, &mut product)?;
+        i += 1;
     }
     let sum = sum.to_integer();
-    Ok((sum, total(&[times(4, terms)?, 1])?))
+    Ok((sum, 4 * terms + 1))
 }

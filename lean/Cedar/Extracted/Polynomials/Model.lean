@@ -209,7 +209,7 @@ def cedar_number_theory.modular.Modulus.multiply
   ok (UScalar.cast .U64 i4)
 
 /-- [cedar_polynomials::error::PolynomialError]
-    Source: 'crates/polynomials/src/error.rs', lines 8:0-25:1
+    Source: 'crates/polynomials/src/error.rs', lines 8:0-29:1
     Visibility: public -/
 @[discriminant isize]
 inductive error.PolynomialError where
@@ -219,10 +219,11 @@ inductive error.PolynomialError where
 | DifferentModuli : error.PolynomialError
 | DifferentRings : error.PolynomialError
 | ExponentOverflow : error.PolynomialError
+| Undecided : error.PolynomialError
 | Interrupted : cedar_arithmetic.cedar_execution.interrupt.Interrupt → error.PolynomialError
 
 /-- [cedar_polynomials::error::{impl core::convert::From<cedar_execution::interrupt::Interrupt> for cedar_polynomials::error::PolynomialError}::from]:
-    Source: 'crates/polynomials/src/error.rs', lines 28:4-30:5
+    Source: 'crates/polynomials/src/error.rs', lines 32:4-34:5
     Visibility: public -/
 def error.PolynomialError.Insts.CoreConvertFromInterrupt.from
   (interrupt : cedar_arithmetic.cedar_execution.interrupt.Interrupt) :
@@ -231,7 +232,7 @@ def error.PolynomialError.Insts.CoreConvertFromInterrupt.from
   ok (error.PolynomialError.Interrupted interrupt)
 
 /-- Trait implementation: [cedar_polynomials::error::{impl core::convert::From<cedar_execution::interrupt::Interrupt> for cedar_polynomials::error::PolynomialError}]
-    Source: 'crates/polynomials/src/error.rs', lines 27:0-31:1 -/
+    Source: 'crates/polynomials/src/error.rs', lines 31:0-35:1 -/
 @[reducible]
 def error.PolynomialError.Insts.CoreConvertFromInterrupt : core.convert.From
   error.PolynomialError cedar_arithmetic.cedar_execution.interrupt.Interrupt := {
@@ -239,7 +240,7 @@ def error.PolynomialError.Insts.CoreConvertFromInterrupt : core.convert.From
 }
 
 /-- [cedar_polynomials::error::{impl core::convert::From<cedar_arithmetic::error::ArithmeticError> for cedar_polynomials::error::PolynomialError}::from]:
-    Source: 'crates/polynomials/src/error.rs', lines 36:4-43:5
+    Source: 'crates/polynomials/src/error.rs', lines 40:4-47:5
     Visibility: public -/
 def error.PolynomialError.Insts.CoreConvertFromArithmeticError.from
   (arithmetic_error : cedar_arithmetic.error.ArithmeticError) :
@@ -262,7 +263,7 @@ def error.PolynomialError.Insts.CoreConvertFromArithmeticError.from
     ok (error.PolynomialError.Interrupted interrupt)
 
 /-- Trait implementation: [cedar_polynomials::error::{impl core::convert::From<cedar_arithmetic::error::ArithmeticError> for cedar_polynomials::error::PolynomialError}]
-    Source: 'crates/polynomials/src/error.rs', lines 33:0-44:1 -/
+    Source: 'crates/polynomials/src/error.rs', lines 37:0-48:1 -/
 @[reducible]
 def error.PolynomialError.Insts.CoreConvertFromArithmeticError :
   core.convert.From error.PolynomialError

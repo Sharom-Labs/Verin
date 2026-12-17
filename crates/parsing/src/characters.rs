@@ -48,6 +48,8 @@ pub enum Operator {
     Or,
     Not,
     Implies,
+    /// `↦`, between a lambda's slots and its body.
+    MapsTo,
     SquareRoot,
     CubeRoot,
     FourthRoot,
@@ -981,6 +983,12 @@ pub const CHARACTERS: &[Character] = &[
         name: "double-struck italic small i",
         latex: "i",
         meaning: Meaning::Name("I"),
+    },
+    Character {
+        character: '↦',
+        name: "rightwards arrow from bar",
+        latex: "\\mapsto",
+        meaning: Meaning::Operator(Operator::MapsTo),
     },
     Character {
         character: '⇒',

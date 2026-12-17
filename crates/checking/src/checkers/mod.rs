@@ -21,6 +21,7 @@ mod lifted;
 pub mod matrices;
 mod points;
 mod polynomial;
+pub mod roots;
 mod sampling;
 mod truth;
 mod undefined;
@@ -52,6 +53,13 @@ pub const CHECKERS: &[(&str, &str)] = &[
     ("discriminant", SYLVESTER_DETERMINANTS),
     ("subresultants", SYLVESTER_DETERMINANTS),
     ("degree", DEGREE_COUNT),
+    ("groebner_basis", polynomial::groebner::BUCHBERGER_CRITERION),
+    ("reduce", polynomial::groebner::BUCHBERGER_CRITERION),
+    ("is_in_ideal", polynomial::groebner::BUCHBERGER_CRITERION),
+    (
+        "is_zero_dimensional",
+        polynomial::groebner::BUCHBERGER_CRITERION,
+    ),
     ("characteristic_polynomial", matrices::MATRIX_AT_POINTS),
     ("determinant", matrices::MATRIX_AT_POINTS),
     ("inverse", matrices::MATRIX_AT_POINTS),
@@ -74,6 +82,9 @@ pub const CHECKERS: &[(&str, &str)] = &[
     ("replace_matching", REWRITE_CHAIN),
     ("simplify", REWRITE_CHAIN),
     ("lift_repeated", lifted::SUBSTITUTE_BACK),
+    ("root_of", roots::ROOT_COUNTS),
+    ("all_roots", roots::ROOT_COUNTS),
+    ("real_roots", roots::ROOT_COUNTS),
 ];
 
 /// The checker of `expand`, `factor`, `cancel`, and `together`.
@@ -96,12 +107,25 @@ pub(crate) const CHECKERS_BY_OPERATION: &[(&str, Checker)] = &[
     ("discriminant", polynomial::check_discriminant),
     ("subresultants", polynomial::check_subresultants),
     ("degree", polynomial::check_degree),
+    ("groebner_basis", polynomial::groebner::check_groebner_basis),
+    ("reduce", polynomial::groebner::check_reduce),
+    (
+        "is_in_ideal",
+        polynomial::groebner::check_through_certificate,
+    ),
+    (
+        "is_zero_dimensional",
+        polynomial::groebner::check_through_certificate,
+    ),
     ("simplify", check_simplify),
     ("assume", check_assume),
     ("replace_matching", check_replace_matching),
     ("lift_repeated", lifted::check_lift_repeated),
     ("derivative", derivatives::check_derivative),
     ("jacobian", derivatives::check_jacobian),
+    ("root_of", roots::check_roots),
+    ("all_roots", roots::check_roots),
+    ("real_roots", roots::check_roots),
 ];
 
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
@@ -112,6 +136,11 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
         builder.checker_if_registered(operation, *checker);
     }
     Ok(())
+}
+
+/// The Gröbner basis certificate kinds.
+pub(crate) fn polynomial_groebner_kinds() -> &'static [&'static str] {
+    polynomial::groebner::KINDS
 }
 
 /// Every operation this crate checks, for tests that the names are real.
@@ -370,6 +399,15 @@ pub fn check_certificate(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<Evi
     if kind(DEGREE) {
         return polynomial::check_degree_payload(ctx, payload);
     }
+    if kind(polynomial::groebner::GROEBNER_BASIS) {
+        return polynomial::groebner::check_groebner_payload(ctx, payload);
+    }
+    if kind(polynomial::groebner::POLYNOMIAL_REDUCTION) {
+        return polynomial::groebner::check_reduction_payload(ctx, payload);
+    }
+    if kind(polynomial::groebner::IDEAL_MEMBERSHIP) {
+        return polynomial::groebner::check_membership_payload(ctx, payload);
+    }
     if kind(LIFTED_DEFINITIONS) {
         return lifted::check_lifted_payload(ctx, payload);
     }
@@ -378,6 +416,9 @@ pub fn check_certificate(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<Evi
     }
     if kind(derivatives::JACOBIAN) {
         return derivatives::check_jacobian_payload(ctx, payload, certificate.claim);
+    }
+    if kind(roots::ROOT_ISOLATION) {
+        return roots::check_isolation_payload(ctx, payload);
     }
     if let Some(name) = ctx
         .registry()

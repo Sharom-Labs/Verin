@@ -20,6 +20,7 @@ cedar-units.workspace = true
 cedar-sets.workspace = true
 cedar-numeric.workspace = true
 cedar-algebra.workspace = true
+cedar-algebraic-numbers.workspace = true
 cedar-elementary-functions.workspace = true
 cedar-conditions.workspace = true
 cedar-linear-algebra.workspace = true

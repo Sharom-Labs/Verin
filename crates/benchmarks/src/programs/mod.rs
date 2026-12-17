@@ -7,6 +7,7 @@ mod calculus;
 mod core_arithmetic;
 mod examples;
 mod gait;
+mod groebner;
 mod large_expressions;
 mod linear_algebra;
 mod many_generators;
@@ -173,6 +174,7 @@ pub fn programs() -> Vec<(String, Program)> {
     all.extend(large_expressions::programs());
     all.extend(pydy::programs());
     all.extend(calculus_programs());
+    all.extend(groebner::programs());
     all
 }
 

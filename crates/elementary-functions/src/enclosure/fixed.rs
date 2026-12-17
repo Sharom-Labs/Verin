@@ -62,25 +62,6 @@ pub(crate) fn to_ball(value: Integer, error: u64, exponent: i64) -> Result<Ball>
     Ball::new(midpoint, &radius)
 }
 
-/// Sums error counts (in units), failing rather than wrapping.
-pub(crate) fn total(errors: &[u64]) -> Result<u64> {
-    let mut i = 0;
-    let mut sum = 0u64;
-    while i < errors.len() {
-        sum = sum
-            .checked_add(errors[i])
-            .ok_or(ArithmeticError::NotDetermined)?;
-        i += 1;
-    }
-    Ok(sum)
-}
-
-/// `left · right` for error counts, failing rather than wrapping.
-pub(crate) fn times(left: u64, right: u64) -> Result<u64> {
-    left.checked_mul(right)
-        .ok_or(ArithmeticError::NotDetermined)
-}
-
 /// The smallest `n >= 1` with `|t|^n / n! < 2^-target` for `|t| < 2^-size`
 /// (`size >= 0`): `n · size + Σ_(j<=n) ⌊log2 j⌋ >= target` suffices, the
 /// sum being a lower bound of `log2(n!)`.

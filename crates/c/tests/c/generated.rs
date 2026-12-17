@@ -1,0 +1,163 @@
+//! The generated typed functions: options structs, choices, lazy forms,
+//! and each shape of argument and result.
+
+use std::mem::MaybeUninit;
+
+use cedar_c::*;
+
+use crate::support::{Session, take_text};
+
+#[test]
+fn options_start_from_their_init_function() {
+    let session = Session::new();
+    let e = session.parse("x^3");
+    let x = session.symbol("x");
+    let mut result = 0;
+    unsafe {
+        let mut options = MaybeUninit::<cedar_derivative_options>::uninit();
+        cedar_derivative_options_init(options.as_mut_ptr());
+        let mut options = options.assume_init();
+        assert_eq!(options.order, 1);
+        options.order = 2;
+        assert_eq!(
+            cedar_derivative(session.ctx, e, x, &options, &mut result),
+            OK
+        );
+        assert_eq!(result, session.parse("6*x"));
+        // NULL options are the defaults.
+        assert_eq!(
+            cedar_derivative(session.ctx, e, x, std::ptr::null(), &mut result),
+            OK
+        );
+        assert_eq!(result, session.parse("3*x^2"));
+        // A program built against an older header passes a shorter struct:
+        // the fields it lacks keep their defaults.
+        options.size = size_of::<usize>();
+        assert_eq!(
+            cedar_derivative(session.ctx, e, x, &options, &mut result),
+            OK
+        );
+        assert_eq!(result, session.parse("3*x^2"));
+    }
+}
+
+#[test]
+fn choices_are_numbered_constants() {
+    let session = Session::new();
+    let e = session.parse("x^2");
+    let mut options = MaybeUninit::<cedar_to_text_options>::uninit();
+    let mut text = std::ptr::null_mut();
+    let mut length = 0;
+    unsafe {
+        cedar_to_text_options_init(options.as_mut_ptr());
+        let mut options = options.assume_init();
+        assert_eq!(options.form, 0, "absent");
+        options.form = 2; // CEDAR_TO_TEXT_FORM_LATEX
+        assert_eq!(
+            cedar_to_text(session.ctx, e, &options, &mut text, &mut length),
+            OK
+        );
+        assert_eq!(take_text(text, length), "x^{2}");
+        options.form = 9;
+        assert_eq!(
+            cedar_to_text(session.ctx, e, &options, &mut text, &mut length),
+            USAGE_ERROR
+        );
+        assert!(text.is_null());
+        assert!(
+            session.message().contains("CEDAR_TO_TEXT_FORM_"),
+            "{}",
+            session.message()
+        );
+    }
+}
+
+#[test]
+fn the_lazy_form_returns_a_pending_value() {
+    let session = Session::new();
+    let e = session.parse("x^3");
+    let x = session.symbol("x");
+    let mut pending = 0;
+    unsafe {
+        assert_eq!(
+            cedar_derivative_lazy(session.ctx, e, x, std::ptr::null(), &mut pending),
+            OK
+        );
+    }
+    assert_eq!(session.text(pending), "3·x²");
+}
+
+#[test]
+fn integer_arguments_and_results() {
+    let session = Session::new();
+    let m = session.parse("matrix((1, 2), (3, 4))");
+    let mut result = 0;
+    unsafe {
+        assert_eq!(
+            cedar_entry(session.ctx, m, 1, 0, std::ptr::null(), &mut result),
+            OK
+        );
+        assert_eq!(result, session.integer(3));
+        let p = session.parse("x^5 + x");
+        let x = cedar_value_new_expression(session.symbol("x"));
+        let mut variables = std::ptr::null_mut();
+        cedar_value_new_list(&x.cast_const(), 1, &mut variables);
+        assert_eq!(
+            cedar_degree(session.ctx, p, variables, std::ptr::null(), &mut result),
+            OK,
+            "{}",
+            session.message()
+        );
+        assert_eq!(
+            result,
+            session.integer(5),
+            "an integer result is an integer expression"
+        );
+        cedar_value_free(x);
+        cedar_value_free(variables);
+    }
+}
+
+#[test]
+fn list_results_and_mapping_arguments_are_values() {
+    let session = Session::new();
+    let e = session.parse("x + y");
+    unsafe {
+        let mut symbols = std::ptr::null_mut();
+        assert_eq!(
+            cedar_free_symbols(session.ctx, e, std::ptr::null(), &mut symbols),
+            OK
+        );
+        assert_eq!(cedar_value_list_length(symbols), 2);
+        cedar_value_free(symbols);
+
+        // substitute(x + y, {x: 2})
+        let from = cedar_value_new_expression(session.symbol("x"));
+        let to = cedar_value_new_integer(2);
+        let mut pair = std::ptr::null_mut();
+        cedar_value_new_list([from.cast_const(), to.cast_const()].as_ptr(), 2, &mut pair);
+        let mut mapping = std::ptr::null_mut();
+        cedar_value_new_list(&pair.cast_const(), 1, &mut mapping);
+        let mut result = 0;
+        assert_eq!(
+            cedar_substitute(session.ctx, e, mapping, std::ptr::null(), &mut result),
+            OK,
+            "{}",
+            session.message()
+        );
+        assert_eq!(result, session.parse("y + 2"));
+        assert_eq!(
+            cedar_substitute(
+                session.ctx,
+                e,
+                std::ptr::null(),
+                std::ptr::null(),
+                &mut result
+            ),
+            USAGE_ERROR
+        );
+        for value in [from, to, pair, mapping] {
+            cedar_value_free(value);
+        }
+    }
+}

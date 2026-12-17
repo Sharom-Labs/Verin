@@ -1,0 +1,73 @@
+//! `root_of`, `all_roots`, `real_roots`.
+
+use cedar::*;
+
+use crate::support::*;
+
+#[test]
+fn quadratics_fold_to_radicals_in_root_order() {
+    with_ctx(|ctx| {
+        assert_eq!(all_roots(ctx, "x^2 - 2"), ["-√2", "√2"]);
+        assert_eq!(all_roots(ctx, "x^2 + 1"), ["-ⅈ", "ⅈ"]);
+        assert_eq!(all_roots(ctx, "x^2 - x - 1"), ["-√5/2 + 1/2", "√5/2 + 1/2"]);
+        Ok(())
+    });
+}
+
+#[test]
+fn rational_roots_and_multiplicity() {
+    with_ctx(|ctx| {
+        assert_eq!(all_roots(ctx, "(x - 1)^2*(2*x + 1)"), ["-1/2", "1", "1"]);
+        Ok(())
+    });
+}
+
+#[test]
+fn binomials_fold_to_radicals() {
+    with_ctx(|ctx| {
+        let roots = all_roots(ctx, "x^3 - 2");
+        assert_eq!(roots[0], "∛2");
+        assert_eq!(roots.len(), 3);
+        Ok(())
+    });
+}
+
+#[test]
+fn cubics_stay_root_values() {
+    with_ctx(|ctx| {
+        let roots = all_roots(ctx, "x^3 - x - 1");
+        assert_eq!(roots.len(), 3);
+        assert_eq!(roots[0], "root((#1 ↦ -#1 + #1³ - 1), 0)");
+        assert_eq!(roots[2], "root((#1 ↦ -#1 + #1³ - 1), 2)");
+        let x = parse(ctx, "x");
+        let p = parse(ctx, "x^3 - x - 1");
+        let real = ctx.real_roots(p, x, RealRootsOptions::default())?;
+        assert_eq!(real.len(), 1);
+        Ok(())
+    });
+}
+
+#[test]
+fn reducible_input_picks_the_owning_factor() {
+    with_ctx(|ctx| {
+        // (x^3 - x - 1)(x - 2): the real roots are 1.32... and 2.
+        let factored = root_of(ctx, "(x^3 - x - 1)*(x - 2)", 0)?;
+        let direct = root_of(ctx, "x^3 - x - 1", 0)?;
+        assert_eq!(factored, direct);
+        assert_eq!(text(ctx, root_of(ctx, "(x^3 - x - 1)*(x - 2)", 1)?), "2");
+        // Rational coefficients and a negative leading coefficient.
+        assert_eq!(root_of(ctx, "-x^3/2 + x/2 + 1/2", 0)?, direct);
+        Ok(())
+    });
+}
+
+#[test]
+fn bad_indices_raise() {
+    with_ctx(|ctx| {
+        let error = root_of(ctx, "x^3 - x - 1", 3).unwrap_err();
+        assert!(matches!(error.kind, ErrorKind::InvalidArgument { .. }));
+        let error = root_of(ctx, "x^3 - x - 1", -1).unwrap_err();
+        assert!(matches!(error.kind, ErrorKind::InvalidArgument { .. }));
+        Ok(())
+    });
+}

@@ -4,10 +4,32 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish = false
+description = "The C API: hand-written core plus functions generated from the declarations (include/cedar.h)."
+
+[lib]
+name = "cedar_c"
+# `cdylib` is the library C programs link; `rlib` lets Rust tests call the
+# same functions directly.
+crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 cedar.workspace = true
+cedar-checking.workspace = true
 cedar-hints.workspace = true
+cedar-storage.workspace = true
 
-[lints]
-workspace = true
+[dev-dependencies]
+cedar-test-counters.workspace = true
+cedar-test-support.workspace = true
+
+# The C boundary is the one engine crate that needs `unsafe`: every exported
+# function reads and writes through pointers the C caller passes. It does not
+# inherit `[workspace.lints]` (which forbids `unsafe`); instead `unsafe` is
+# denied crate-wide and allowed only in `raw` (the pointer helpers) and the
+# modules of exported functions, each block with a `SAFETY:` comment.
+[lints.rust]
+unsafe_code = "deny"
+unsafe_op_in_unsafe_fn = "forbid"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"

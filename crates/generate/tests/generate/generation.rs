@@ -58,8 +58,18 @@ fn files_are_split_by_area() {
             )),
             "{area}"
         );
+        assert!(
+            paths.contains(&format!("crates/c/src/generated/{area}.rs")),
+            "{area}"
+        );
+        assert!(
+            paths.contains(&format!("crates/c/include/cedar/{area}.h")),
+            "{area}"
+        );
     }
     assert!(paths.contains("crates/api/src/generated/mod.rs"));
+    assert!(paths.contains("crates/c/src/generated/mod.rs"));
+    assert!(paths.contains("crates/c/include/cedar.h"));
     assert!(paths.contains("crates/python/python/cedar/_operations/__init__.py"));
     assert!(
         !paths.iter().any(|path| path.contains("integration")),
@@ -87,6 +97,8 @@ fn adding_an_operation_rewrites_only_its_own_area() {
         changed,
         BTreeSet::from([
             "crates/api/src/generated/simplification.rs",
+            "crates/c/include/cedar/simplification.h",
+            "crates/c/src/generated/simplification.rs",
             "crates/python/python/cedar/_operations/simplification.py",
             "crates/python/python/cedar/_operations/simplification.pyi",
         ])

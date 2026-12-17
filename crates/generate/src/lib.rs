@@ -1,5 +1,5 @@
-//! Writes the typed Rust API, the Python layer, and (later) the C surface
-//! and documentation skeletons from the operation declarations.
+//! Writes the typed Rust API, the Python layer, and the C surface (and
+//! later documentation skeletons) from the operation declarations.
 //!
 //! Run by `just generate`; `just generate --check` fails when the committed
 //! output differs. Files are rewritten only when their content changes, so
@@ -78,6 +78,9 @@ fn mapping_problems(operations: &[&Operation]) -> Vec<Problem> {
                 ));
             }
         }
+    }
+    for (operation, message) in c::name_problems(operations) {
+        problems.push(Problem { operation, message });
     }
     problems
 }

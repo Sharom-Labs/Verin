@@ -76,9 +76,11 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
     let calculus_kinds = [
         crate::checkers::derivatives::DERIVATIVE,
         crate::checkers::derivatives::JACOBIAN,
+        crate::checkers::roots::ROOT_ISOLATION,
     ];
     for &name in ALGEBRA_KINDS
         .iter()
+        .chain(crate::checkers::polynomial_groebner_kinds())
         .chain(matrix_kinds)
         .chain(calculus_kinds.iter())
     {

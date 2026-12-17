@@ -19,10 +19,16 @@ use super::evaluate::Evaluation;
 /// The registry property holding a function's enclosure hook.
 pub(crate) const ENCLOSURE: &str = "enclosure";
 
+/// The registry property of functions whose calls are constants whatever
+/// their arguments' form (`root(#1 ↦ p(#1), k)`): a hook taking a
+/// precision and the call itself, returning one box.
+pub(crate) const CONSTANT_ENCLOSURE: &str = "constant_enclosure";
+
 /// The enclosure hooks of one registry.
 pub(crate) struct Enclosures<'c, 'w> {
     ctx: &'c Ctx<'w>,
     key: Option<PropertyKey>,
+    constant_key: Option<PropertyKey>,
 }
 
 fn encode_ball(ball: &Ball, out: &mut Vec<Value>) {
@@ -84,7 +90,37 @@ impl<'c, 'w> Enclosures<'c, 'w> {
         Enclosures {
             ctx,
             key: ctx.registry().property_key(ENCLOSURE),
+            constant_key: ctx.registry().property_key(CONSTANT_ENCLOSURE),
         }
+    }
+
+    pub(crate) fn constant_hook(&self, function: FunctionId) -> Option<Implementation> {
+        match self.ctx.property(function, self.constant_key?) {
+            Some(PropertyValue::Native(hook)) => Some(*hook),
+            _ => None,
+        }
+    }
+
+    /// The box of a constant call through its hook.
+    pub(crate) fn call_constant(
+        &self,
+        hook: Implementation,
+        call: cedar_kernel::Expr,
+        precision: u64,
+    ) -> Result<ComplexBox, Error> {
+        let values = [
+            Value::Integer(Integer::from_i64(precision as i64)),
+            Value::Expr(call),
+        ];
+        let result = hook(self.ctx, &values)?;
+        decode(&result).ok_or_else(|| {
+            Error::new(
+                ErrorKind::InvalidArgument {
+                    parameter: CONSTANT_ENCLOSURE.into(),
+                },
+                "a constant enclosure hook returned something other than a box",
+            )
+        })
     }
 
     pub(crate) fn hook(&self, function: FunctionId) -> Option<Implementation> {

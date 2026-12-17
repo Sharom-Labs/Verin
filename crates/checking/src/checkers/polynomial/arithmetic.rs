@@ -41,6 +41,11 @@ impl Polynomial {
         self.terms.is_empty()
     }
 
+    /// The terms: exponents by atom, and nonzero coefficients.
+    pub(crate) fn terms(&self) -> impl Iterator<Item = (&Vec<u32>, &Gaussian)> {
+        self.terms.iter()
+    }
+
     pub(crate) fn is_one(&self) -> bool {
         self.terms.len() == 1
             && self.terms.iter().all(|(exponents, value)| {

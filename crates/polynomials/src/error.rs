@@ -20,6 +20,10 @@ pub enum PolynomialError {
     DifferentRings,
     /// A monomial exponent left the `u32` range.
     ExponentOverflow,
+    /// A root search could not decide (a split line stayed degenerate after
+    /// every perturbation, or two real parts could not be told apart or
+    /// proved equal within the refinement limit). Never a wrong answer.
+    Undecided,
     /// The run stopped the computation; see [`Interrupt`].
     Interrupted(Interrupt),
 }
@@ -62,6 +66,7 @@ impl fmt::Display for PolynomialError {
                 "the polynomials have different variables or monomial orders"
             ),
             PolynomialError::ExponentOverflow => write!(f, "an exponent exceeds 2^32 - 1"),
+            PolynomialError::Undecided => write!(f, "the root search could not decide"),
             PolynomialError::Interrupted(interrupt) => write!(f, "{interrupt}"),
         }
     }

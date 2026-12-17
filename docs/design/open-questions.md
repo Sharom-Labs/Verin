@@ -27,7 +27,9 @@
   users.
 - What counts as a "fast" check: measured once the engine exists.
 - Evidence in depth: the levels may still change.
-- C ABI stability: the rule exists, but nothing is promised yet.
+- C ABI stability: the rule exists, but nothing is promised yet (the C API
+  has `CEDAR_ABI_VERSION` 1 and size-prefixed options structs; see
+  [the C API](c-api.md)).
 
 ## Storage (2026-12-17)
 
@@ -428,4 +430,152 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
     `FunctionCall` only; `Function.__call__` builds calls for any function value (`sin` too).
   - **Checker:** undefined functions sampled as random polynomials (degree 3 for up to two
     arguments, 2 for three or four, 1 beyond), fixed per check.
+- **Undefined functions (approved 2026-12-17, subject to review of the new parts):** the user
+  approved `Function("q1")` / `q1(t)` building a `FunctionCall` (as in expressions-and-types).
+  Still to review: per-workspace declaration, `arity=`, `codomain=`, `derivative_of(f, i)` and
+  its printed forms `f′`/`∂₁f`, derivatives with respect to a call, wrong-arity behaviour.
+- **Eigenvalues deferred (2026-12-17):** beyond the bones; algebraic numbers stop at the number
+  core (root values, isolation, comparison, arithmetic).
+- **Partial answers (decided 2026-12-17):** a piecewise value whose unsolved branches are the
+  unevaluated operation, with an "otherwise" branch when the unsolved set can't be described
+  (see integration.md). Still to name: the completeness query (e.g. `.is_complete()`).
+  before they are final; see [algebraic numbers](algebraic-numbers.md). To approve (each
+  proposed and built on the `algebraic-numbers` branch, 2026-12-17):
+  1. *Node:* `root(#1 ↦ p(#1), k)`, a call of the function `root` with the polynomial as an
+     anonymous function (Mathematica's form; no disguised free symbol as in SymPy's
+     `CRootOf(x**3 - x - 1, 0)`); `p` irreducible, primitive, positive leading coefficient;
+     equality is node identity; the isolating interval is derived data in a per-thread cache
+     keyed by the polynomial, not part of the node.
+  2. *Folding:* degree 1 → rational, degree 2 → quadratic formula in canonical radicals,
+     irreducible binomials `a xⁿ + b` → `|b/a|^(1/n)·(-1)^t`; degree ≥ 3 otherwise stays a root
+     value (no Cardano/Ferrari). Open: fold other radical products (cyclotomic factors, e.g.
+     `(-1)^(2/7)`), which today have two forms.
+  3. *Order and index:* real ascending, then real part, then |imaginary part|, negative
+     imaginary first (conjugates adjacent); index from 0 (SymPy, Cedar's `entry`), with
+     multiplicity.
+  4. *Arithmetic:* sums/products of roots stay expressions; explicit
+     `minimal_polynomial(expression, variable)` and `to_root(expression)` by resultants (not
+     built).
+  5. *Names:* function `root`; methods `root_of(variable, index)`, `all_roots(variable)`,
+     `real_roots(variable)`; certificate kind `root_isolation`; checker `root_counts`; registry
+     property `constant_enclosure`; crate `cedar-algebraic-numbers` and area `AlgebraicNumbers`
+     (a new crate beyond the approved 31; could merge into `algebra`); polynomial API
+     `IntegerPolynomial::{isolate_real_roots, isolate_roots, refine_real_root,
+     refine_complex_root, real_root_count, complex_root_count, sign_at}`, `compare_roots`,
+     `RealInterval`, `ComplexBox`, `RootIsolation`, `RootLocation`, `PolynomialError::Undecided`.
+  6. *Built since (2026-12-17, second round):* Newton refinement checked by one count; the
+     exact tie test for irrational equal real parts (pair-sum resultants
+     `Res_x(p(x), p(y − x))`); `cedar_proved` `root_isolation` certificates (payload
+     `[p, selection, values, order, factor...]`, selection `-1` all / `-2` real / `n` index);
+     Lean lemmas `signChangeRoot`, `descartesAtMostOne`, `isolatedRoot`, `sturmCommonRoot`,
+     `sturmChainStart` (module `Cedar.Rules.RootIsolation`) and must-fail
+     `signChangeNotIsolating`; parsing of slots `#n` and lambdas `(#1 ↦ body)` (new
+     character `↦`, token names `Slot`, `MapsTo`).
+  7. *Not done:* certificates for ties between different conjugate pairs (inconclusive today);
+     `minimal_polynomial`/`to_root`; comparisons through `ctx.decide`; a short display form;
+     eigenvalues (out of this stage).
+## C API (2026-12-17)
+
+Built in `crates/c`, described in [the C API](c-api.md). Everything below needs
+approval.
+
+- **A context object** (`cedar_context`, closed with `cedar_context_free`):
+  the approved design says only workspaces and stepped lazy computations need
+  closing; a C function cannot take the Rust call-scope closure, so the
+  context is that scope made explicit (settings, cancellation, last error). OK?
+- **Options structs start with `size_t size`** (set by `cedar_<name>_options_init`),
+  and Cedar reads only the fields it covers, so adding an option never breaks a
+  published signature; NULL options are all defaults. The brief asked for a
+  struct-free ABI, the approved design for options structs with init
+  functions: this keeps the structs and makes them extensible. Alternative:
+  opaque options objects with setters (struct-free, but one more object to
+  free per call site).
+- **Integer arguments are `int64_t`, integer results integer expressions**
+  (exact at any size). Alternatives: integer expressions both ways (uniform,
+  but `entry(m, 0, 1)` needs two extra calls in C), or `int64_t` both ways
+  (results would need an overflow error).
+- **Choices are `int32_t` constants numbered from 1, 0 meaning absent**
+  (`CEDAR_TO_TEXT_FORM_LATEX`, `CEDAR_TO_TEXT_FORM_ABSENT`).
+- **Error object owned by the context,** valid until its next call; statuses are
+  the six categories (`CEDAR_OK` 0, `CEDAR_MATHEMATICAL_ERROR` 1 ...
+  `CEDAR_INTERNAL_ERROR` 6); kinds numbered `category * 100 + n`
+  (`CEDAR_ERROR_UNDEFINED` 101, `CEDAR_ERROR_STALE_EXPRESSION` 503 (Python's
+  name for the kernel's `StaleHandle`), `CEDAR_ERROR_INTERNAL_ERROR` 600, ...).
+- **Strings:** pointer and byte length in (`CEDAR_NUL_TERMINATED` = `SIZE_MAX`
+  for C literals); owned, NUL-terminated, length-out results freed with
+  `cedar_text_free`; bytes with `cedar_bytes_free`.
+- **`cedar_value`** (owned values for lists, mappings, certificates, optionals,
+  and the generic entry point), kinds `CEDAR_VALUE_EXPRESSION` 1 ...
+  `CEDAR_VALUE_NOTHING` 8; constructors `cedar_value_new_*`, readers
+  `cedar_value_<kind>`, `cedar_value_list_length`, `cedar_value_list_item`
+  (borrowed), `cedar_value_free`.
+- **Names:** `cedar_workspace_new`/`_free`, `cedar_context_new`/`_free`/`_error`/
+  `_cancel`/`_set_time_limit`/`_set_memory_limit`/`_set_memory_limit_engine`
+  (0 removes a limit; seconds as `double`), `cedar_use_cache`,
+  `cedar_symbol` with `cedar_symbol_options` (`domain`), `cedar_integer`,
+  `cedar_integer_from_text`, `cedar_rational`, `cedar_integer_to_int64`,
+  `cedar_add`, `cedar_subtract`, `cedar_multiply`, `cedar_divide`,
+  `cedar_power`, `cedar_negate`, `cedar_construct` (a function by name),
+  `cedar_error_category`/`_kind`/`_kind_name`/`_message`/`_name`/`_parameter`/
+  `_suggestion_count`/`_suggestion`/`_condition`/`_claim`/`_counterexample`,
+  `cedar_live_objects`, `cedar_abi_version`, `cedar_version`,
+  `cedar_status_name`, `CEDAR_NO_EXPRESSION`, `cedar_truth` with `CEDAR_FALSE`,
+  `CEDAR_TRUE`, `CEDAR_UNKNOWN`.
+- **Generated names:** `cedar_<name>`, `cedar_<name>_lazy`,
+  `cedar_<name>_options`, `cedar_<name>_options_init`, `cedar_<name>_<parameter>`
+  for choice types; reserved C/C++ words get `_value` (`default_value`);
+  `result` and `result_length` for outputs.
+- **The generic entry point and descriptions:** `cedar_operation_call`
+  (approved name) fills trailing defaults and checks types;
+  `cedar_declared_operation_count`/`_name`/`_result_type`/`_parameter_count`/
+  `_parameter_name`/`_parameter_type`/`_parameter_default`, with type
+  spellings `list[expression]`, `mapping[a, b]`, `optional[...]`,
+  `choice[a, b]`. (`cedar_operation_count` was taken: `operation_count` is a
+  declared operation.)
+- **The `VALU` format** (version 1) for `cedar_value_serialize` and
+  `cedar_value_deserialize`.
+- **Headers:** `cedar.h` plus one generated `cedar/<area>.h` per area (the brief
+  said one header; this keeps "adding an operation rewrites only its area"
+  true for C too). Programs include only `cedar.h`.
+- **Disk cache:** a C workspace attaches the process cache, as in Python. Should
+  C default to off instead (hosts may not expect files written)?
+- **Shared arithmetic:** subtract, divide, and negate are defined in each binding
+  (Python's `expression.rs`, C's `exports/expressions.rs`). Move them into the
+  public Rust API (`ctx.subtract`, `ctx.divide`, `ctx.negate`) so there is one
+  definition?
+- **Not built:** workspace restart, stepping lazy computations, settings beyond
+  limits, `.resume` after a limit, reading expression structure, decorations,
+  `.assume`, steps and certificates, saving and loading, cache status.
+- **C context (approved 2026-12-17):** an explicit `cedar_context` closed with
+  `cedar_context_free` (settings, cancellation, last error). The other C conventions in
+  `c-api.md` still need review.
+- **Branch cuts (decided 2026-12-17):** guards on formulas valid only off a cut, for
+  `derivative` and `integrate` (see integration.md). Supersedes derivative open question 2.
+- **Gröbner bases (proposed, 2026-12-17; see [Gröbner bases](groebner-bases.md)):** names to
+  approve: `groebner_basis(polynomials, variables, order=, modulus=)` (SymPy's `groebner`;
+  Mathematica's `GroebnerBasis`; the full name says what it returns), the method
+  `e.reduce(polynomials, variables, order=, modulus=)` returning only the remainder (SymPy's
+  `reduced` and `GroebnerBasis.reduce` return `(quotients, remainder)`, Mathematica's
+  `PolynomialReduce` both: should Cedar return both, or add `quotients=` later?), the method
+  `e.is_in_ideal(polynomials, variables, modulus=)` (SymPy: `GroebnerBasis.contains`), the
+  function `is_zero_dimensional(polynomials, variables, modulus=)` (SymPy's name); order names
+  `"lexicographic"`, `"graded_lexicographic"`, `"graded_reverse_lexicographic"` (full words, the
+  same `order=` parameter on every operation that has one), default lexicographic; `modulus=`
+  (as SymPy's `modulus=`; `None` for the rationals). Certificate kinds `groebner_basis`,
+  `polynomial_reduction`, `ideal_membership`; checker `buchberger_criterion`; claim kind
+  `zero_dimensional`; Rust `MonomialOrder::GradedLexicographic`, `GroebnerCofactors`,
+  `groebner_basis_with_cofactors`, `groebner_basis_modulo`, `reduce_modulo`. Questions:
+  (1) output normalization over the rationals: primitive integer elements with a positive
+  leading coefficient (Mathematica; SymPy over `ZZ`), or monic (the textbook reduced basis;
+  SymPy over `QQ`)? Built: primitive. (2) Modulo `p`: balanced residues (SymPy) or `0..p`
+  (Mathematica)? Built: balanced. (3) `variables` required, with every symbol listed: allow
+  omitting it (all symbols in canonical order) and symbolic coefficients (`QQ(a)[x]`)? (4) Is
+  the whole ring zero-dimensional? Built: no (dimension -1, as SymPy and Singular). (5)
+  Multi-modular acceleration: a reconstructed basis can be checked to be a Gröbner basis
+  containing the inputs, but `⟨G⟩ ⊆ ⟨F⟩` needs cofactors (costly) or a probabilistic
+  argument (Arnold; Idrees–Pfister–Steidel are rigorous only for homogeneous ideals). Accept a
+  probabilistic level for the fast path, or always verify with cofactors? (6) The operation
+  checker for `groebner_basis` (no cofactors) can only reach `Inconclusive`; should the
+  operation record cofactors whenever fast checks are on? (7) F4 next, or FGLM for
+  lexicographic bases of zero-dimensional ideals (grevlex first, then convert)?
 

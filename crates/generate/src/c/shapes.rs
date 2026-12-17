@@ -1,0 +1,123 @@
+//! How each declared type crosses the C boundary.
+//!
+//! | Declared | C argument | C result |
+//! |---|---|---|
+//! | expression, condition | `cedar_expression` | `cedar_expression*` |
+//! | integer | `int64_t` | `cedar_expression*` (an integer expression, exact) |
+//! | bool | `bool` | `bool*` |
+//! | truth | `cedar_truth` | `cedar_truth*` |
+//! | text | `const char*` and `size_t` length | `char**` and `size_t*` (freed with `cedar_text_free`) |
+//! | choice | an `int32_t` constant per choice, from 1 | (not allowed) |
+//! | optional expression, condition | `cedar_expression`, 0 when absent | the same |
+//! | optional text, choice | null text, choice 0 when absent | a value |
+//! | anything else | `const cedar_value*` (null when optional and absent) | `cedar_value**` |
+
+use cedar_declarations::Type;
+
+/// The C shape of an argument or option.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Argument {
+    Expression {
+        optional: bool,
+    },
+    Integer,
+    Bool,
+    Truth,
+    Text {
+        optional: bool,
+    },
+    Choice {
+        optional: bool,
+        choices: &'static [&'static str],
+    },
+    Value {
+        optional: bool,
+    },
+}
+
+pub fn argument(kind: Type) -> Argument {
+    match kind {
+        Type::Expression | Type::Condition => Argument::Expression { optional: false },
+        Type::Integer => Argument::Integer,
+        Type::Bool => Argument::Bool,
+        Type::Truth => Argument::Truth,
+        Type::Text => Argument::Text { optional: false },
+        Type::Choice(choices) => Argument::Choice {
+            optional: false,
+            choices,
+        },
+        Type::Optional(inner) => match *inner {
+            Type::Expression | Type::Condition => Argument::Expression { optional: true },
+            Type::Text => Argument::Text { optional: true },
+            Type::Choice(choices) => Argument::Choice {
+                optional: true,
+                choices,
+            },
+            _ => Argument::Value { optional: true },
+        },
+        Type::List(_) | Type::Mapping(..) | Type::Certificate | Type::Nothing => {
+            Argument::Value { optional: false }
+        }
+    }
+}
+
+/// The C shape of a result.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Output {
+    /// An expression handle; `integer` results are made into integer
+    /// expressions.
+    Expression {
+        optional: bool,
+        integer: bool,
+    },
+    Bool,
+    Truth,
+    Text,
+    Value,
+    Nothing,
+}
+
+pub fn output(kind: Type) -> Output {
+    match kind {
+        Type::Expression | Type::Condition => Output::Expression {
+            optional: false,
+            integer: false,
+        },
+        Type::Integer => Output::Expression {
+            optional: false,
+            integer: true,
+        },
+        Type::Optional(Type::Expression | Type::Condition) => Output::Expression {
+            optional: true,
+            integer: false,
+        },
+        Type::Optional(Type::Integer) => Output::Expression {
+            optional: true,
+            integer: true,
+        },
+        Type::Bool => Output::Bool,
+        Type::Truth => Output::Truth,
+        Type::Text => Output::Text,
+        Type::Nothing => Output::Nothing,
+        _ => Output::Value,
+    }
+}
+
+/// The type's spelling in the C API's description of operations:
+/// `list[expression]`, `optional[choice[pretty, latex, code]]`.
+pub fn spelling(kind: Type) -> String {
+    match kind {
+        Type::Expression => "expression".to_owned(),
+        Type::Condition => "condition".to_owned(),
+        Type::Bool => "bool".to_owned(),
+        Type::Truth => "truth".to_owned(),
+        Type::Integer => "integer".to_owned(),
+        Type::Text => "text".to_owned(),
+        Type::Certificate => "certificate".to_owned(),
+        Type::Nothing => "nothing".to_owned(),
+        Type::List(inner) => format!("list[{}]", spelling(*inner)),
+        Type::Optional(inner) => format!("optional[{}]", spelling(*inner)),
+        Type::Mapping(from, to) => format!("mapping[{}, {}]", spelling(*from), spelling(*to)),
+        Type::Choice(choices) => format!("choice[{}]", choices.join(", ")),
+    }
+}

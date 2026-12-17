@@ -16,10 +16,14 @@ Every page records decisions with the date they were approved. Anything marked
 | [Core function rules](core-function-rules.md) | Add, multiply, power: each rule, its validity condition, guard, and Lean theorem (`lean/Cedar/Rules`) |
 | [Complex-part rules](complex-part-rules.md) | `abs`, `conjugate`, `real_part`, `imaginary_part`, `sign`, `phase`: rules, facts, Lean theorems, enclosures, derivatives (as built, names pending approval) |
 | [Elementary function rules](elementary-function-rules.md) | `exp`, `log`, `sin`, `cos`, `tan`, `sqrt`, `pi`, `E`, `I`: rules, facts, Lean theorems, enclosures (as built, pending approval) |
+| [Integration](integration.md) | `integrate` first; the shared operation framework; unevaluated results when no method succeeds |
+| [Algebraic numbers](algebraic-numbers.md) | `root(#1 ↦ p(#1), k)`: canonical form, radical folding, root order, isolation, enclosures, checker (proposed, built on the `algebraic-numbers` branch) |
 | [Derivatives](derivatives.md) | `derivative` and `jacobian`: rules, conditions, speed, the `taylor_at_points` checker; unapplied functions (proposed) |
+| [Gröbner bases](groebner-bases.md) | `groebner_basis`, `reduce`, `is_in_ideal`, `is_zero_dimensional`: orders, algorithm, certificates, workloads (as built, names proposed) |
 | [Rewriting](rewriting.md) | `Rule`, `PatternVariable`, `replace_matching`, Python-backed functions |
 | [Certification](certification.md) | Evidence levels, checkers, recording, the Lean bridge |
 | [Formats](formats.md) | Versioned binary formats: header, determinism, the expression table (proposed) |
 | [Errors](errors.md) | The error hierarchy |
+| [The C API](c-api.md) | Handles, workspaces and contexts, errors, strings, generated typed functions, the generic entry point (proposed) |
 | [Scope](scope.md) | What the first stage (the "bones") includes, and what waits |
 | [Open questions](open-questions.md) | What is still to be designed |

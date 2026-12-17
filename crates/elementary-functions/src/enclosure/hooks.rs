@@ -22,6 +22,10 @@ use super::{
 const SIZE_LIMIT: i64 = 1 << 20;
 
 fn ordinary_ball(ball: &Ball) -> bool {
+    // Reject before adding the mantissa length to a possibly maximal exponent.
+    if ball.midpoint().exponent() > SIZE_LIMIT || ball.radius().exponent() > SIZE_LIMIT {
+        return false;
+    }
     let middle = top(ball.midpoint());
     if !ball.midpoint().is_zero() && middle.abs() > SIZE_LIMIT {
         return false;

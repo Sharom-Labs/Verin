@@ -9,6 +9,7 @@ license = "MIT OR Apache-2.0 OR BSD-3-Clause"
 
 [workspace.dependencies]
 cedar-algebra = { path = "crates/algebra" }
+cedar-algebraic-numbers = { path = "crates/algebraic-numbers" }
 cedar-api = { path = "crates/api" }
 cedar-arithmetic = { path = "crates/arithmetic" }
 cedar-c = { path = "crates/c" }
@@ -55,6 +56,12 @@ debug = "line-tables-only"
 # Frozen foundation crates are rarely rebuilt, so dev and test builds compile them
 # optimized: every test that does big-number or ball arithmetic runs much faster.
 [profile.dev.package.cedar-arithmetic]
+opt-level = 2
+
+# The generator's tests each generate whole sets of files (Rust, Python, and
+# C), which in an unoptimized build costs most of their 1 ms budget; the
+# crate is small and rarely rebuilt, so it builds optimized.
+[profile.dev.package.cedar-generate]
 opt-level = 2
 
 # One codegen unit for linear algebra's release build: its hot loops call the

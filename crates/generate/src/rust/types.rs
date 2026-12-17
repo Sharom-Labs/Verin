@@ -44,7 +44,7 @@ pub(super) fn choices(kind: Type) -> Option<&'static [&'static str]> {
 
 /// The type of a required argument: small `Copy` values by value, the rest
 /// by reference.
-pub(super) fn argument_type(operation: &Operation, parameter: &Parameter) -> String {
+pub(crate) fn argument_type(operation: &Operation, parameter: &Parameter) -> String {
     match parameter.kind {
         Type::Text => "&str".to_owned(),
         Type::List(inner) => format!("&[{}]", owned_type(operation, parameter, *inner)),
@@ -60,7 +60,7 @@ pub(super) fn argument_type(operation: &Operation, parameter: &Parameter) -> Str
     }
 }
 
-pub(super) fn owned_type(operation: &Operation, parameter: &Parameter, kind: Type) -> String {
+pub(crate) fn owned_type(operation: &Operation, parameter: &Parameter, kind: Type) -> String {
     match kind {
         Type::Choice(_) => choice_enum(operation, parameter),
         Type::List(inner) => format!("Vec<{}>", owned_type(operation, parameter, *inner)),
