@@ -175,21 +175,34 @@ fn compute_pi(scale: u64, run: &Run) -> Result<Integer> {
 /// `2 · 3^-(2n+1) / (2n+1) · 9/8 <= 3^-(2n+1) < 2^-1.5(2n+1)`, below one unit
 /// for `3n >= scale`.
 fn compute_logarithm_of_two(scale: u64, run: &Run) -> Result<Integer> {
-    let extra = guard(scale);
-    let working = scale + extra;
+    // The cache rounds requests up, including doubling on a miss. 32
+    // guard bits cover 3 * terms + 1 throughout the supported range.
+    let working = scale + 32;
     let terms = working / 3 + 1;
     let limbs = length_for(working);
     let mut power = Magnitude::of(&power_of_two(working + 1), limbs)?;
     power.divide(3);
     let mut term = Magnitude::zero(limbs);
     let mut sum = Magnitude::zero(limbs);
-    for j in 0..terms {
-        run.check()?;
-        term.divide_from(&power, 2 * j + 1);
-        sum.add(&term)?;
+    let mut j = 0;
+    while j < terms {
+        log_term(&mut sum, &mut term, &power, j, run)?;
         power.divide(9);
+        j += 1;
     }
-    truncate(&sum.to_integer(false), 3 * terms + 1, extra)
+    truncate(&sum.to_integer(false), 3 * terms + 1, 32)
+}
+
+fn log_term(
+    sum: &mut Magnitude,
+    term: &mut Magnitude,
+    power: &Magnitude,
+    j: u64,
+    run: &Run,
+) -> Result<()> {
+    run.check()?;
+    term.divide_from(power, 2 * j + 1);
+    sum.add(term)
 }
 
 /// `atan(j/8)` at `scale`, within two units: Euler's series at `j/8` for
