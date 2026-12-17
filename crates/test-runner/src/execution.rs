@@ -1,7 +1,7 @@
 //! Running test binaries: listing, and running chunks of tests in worker
 //! processes with one test thread each, calibrating before and after.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -355,11 +355,17 @@ fn run_job(binary: &TestBinary, job: &Job, group: usize, context: &RunContext) -
     let records = read_records(&measurements);
     let _ = std::fs::remove_file(&measurements);
     let output = parser.output().to_string();
-    let retry_warm_up = outcomes.last().map(|(name, _)| name.clone());
-    let warm_up = job.warm_up.as_deref().filter(|_| !job.whole_binary);
+    let retry_warm_up = outcomes
+        .iter()
+        .rev()
+        .find(|(_, outcome)| !matches!(outcome, Outcome::Ignored { .. }))
+        .map(|(name, _)| name.clone());
+    // Only this job's tests: not the warm-up, nor (whole binary) the ignored
+    // tests the harness reports as skipped.
+    let wanted: BTreeSet<&str> = job.names.iter().map(String::as_str).collect();
     let mut runs: Vec<TestRun> = outcomes
         .into_iter()
-        .filter(|(name, _)| Some(name.as_str()) != warm_up)
+        .filter(|(name, _)| wanted.contains(name.as_str()))
         .map(|(name, outcome)| TestRun {
             failure_output: (outcome == Outcome::Failed)
                 .then(|| failure_output(&output, &name))
@@ -373,6 +379,7 @@ fn run_job(binary: &TestBinary, job: &Job, group: usize, context: &RunContext) -
     let finished: Vec<&str> = runs.iter().map(|run| run.name.as_str()).collect();
     // A crashed warm-up is not this job's failure: its tests rerun without
     // one (and the warm-up is reported by its own job).
+    let warm_up = job.warm_up.as_deref().filter(|_| !job.whole_binary);
     let mut crashed = parser.running().map(str::to_string);
     let warm_up_crashed = crashed.is_some() && crashed.as_deref() == warm_up;
     if warm_up_crashed {

@@ -298,11 +298,7 @@ fn run(options: &Options) -> Result<bool, String> {
     // judge each test's cheapest count.
     let confirmations: Vec<Job> = tests
         .iter()
-        .filter(|(test, _)| {
-            test.findings
-                .iter()
-                .any(|finding| matches!(finding, Finding::InstructionRegression { .. }))
-        })
+        .filter(|(test, _)| has_instruction_regression(test))
         .filter_map(|(test, _)| {
             let binary = binaries.iter().position(|binary| {
                 binary.package == test.key.package && binary.target == test.key.target
@@ -322,10 +318,23 @@ fn run(options: &Options) -> Result<bool, String> {
         .into_iter()
         .flat_map(|job| std::iter::repeat_n(job, policy.confirmation_runs))
         .collect();
+    let mut notes = Vec::new();
     if !confirmations.is_empty() {
+        let flagged = |tests: &[(TestReport, usize)]| {
+            tests
+                .iter()
+                .filter(|(test, _)| has_instruction_regression(test))
+                .count()
+        };
+        let before = flagged(&tests);
+        let processes = confirmations.len();
         let confirmed = execution::run_jobs(&binaries, confirmations, &context);
         take_cheapest_instructions(&mut tests, &binaries, &confirmed);
         classify_all(&mut tests);
+        notes.push(format!(
+            "{before} instruction increases rerun to confirm ({processes} processes): {} confirmed",
+            flagged(&tests)
+        ));
     }
 
     let mode =
@@ -357,7 +366,6 @@ fn run(options: &Options) -> Result<bool, String> {
         store.record_calibration(best);
     }
 
-    let mut notes = Vec::new();
     for result in &results {
         if let Some(growth) = result
             .process_growth_bytes
@@ -477,6 +485,12 @@ fn list_all(binaries: &[TestBinary]) -> Result<Vec<Listed>, String> {
         listed.extend(listing?);
     }
     Ok(listed)
+}
+
+fn has_instruction_regression(test: &TestReport) -> bool {
+    test.findings
+        .iter()
+        .any(|finding| matches!(finding, Finding::InstructionRegression { .. }))
 }
 
 fn milliseconds(since: Instant) -> u64 {
