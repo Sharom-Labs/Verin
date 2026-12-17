@@ -121,9 +121,11 @@ fn any<T>(object: PyResult<Py<T>>) -> PyResult<Py<PyAny>> {
 }
 
 /// The class a value belongs in. Cheap: one node read for most values.
+#[inline]
 pub(crate) fn kind_of(ctx: &Ctx<'_>, mut e: Expr) -> Result<Kind, Error> {
     loop {
         return Ok(match ctx.view(e)? {
+            NodeView::Call { function, .. } => call_kind(function),
             NodeView::Integer(_) => Kind::Integer,
             NodeView::Rational(_) => Kind::Rational,
             NodeView::Symbol(_) => Kind::Symbol,
@@ -133,17 +135,10 @@ pub(crate) fn kind_of(ctx: &Ctx<'_>, mut e: Expr) -> Result<Kind, Error> {
                 e = value;
                 continue;
             }
-            NodeView::Call { function, .. } => call_kind(function),
             NodeView::Slot(_) | NodeView::Pending(_) => Kind::Expression,
         });
     }
 }
-
-const ARITHMETIC: [BuiltinFunction; 3] = [
-    BuiltinFunction::Add,
-    BuiltinFunction::Multiply,
-    BuiltinFunction::Power,
-];
 
 const CONDITIONS: [BuiltinFunction; 15] = [
     BuiltinFunction::Equal,
@@ -189,8 +184,12 @@ fn set_functions() -> &'static [FunctionId] {
     })
 }
 
+#[inline]
 fn call_kind(function: FunctionId) -> Kind {
-    if ARITHMETIC.iter().any(|f| f.id() == function) {
+    if function == BuiltinFunction::Add.id()
+        || function == BuiltinFunction::Multiply.id()
+        || function == BuiltinFunction::Power.id()
+    {
         Kind::Expression
     } else if CONDITIONS.iter().any(|f| f.id() == function) {
         Kind::Condition
