@@ -47,7 +47,13 @@ impl RationalMatrix {
     pub fn multiply(&self, other: &RationalMatrix, run: &Run) -> Result<RationalMatrix, Error> {
         let mut product = RationalMatrix::zeros(self.rows, other.columns);
         for index in 0..self.rows * other.columns {
-            let value = dot(self, index / other.columns, other, index % other.columns, run)?;
+            let value = dot(
+                self,
+                index / other.columns,
+                other,
+                index % other.columns,
+                run,
+            )?;
             product.entries[index] = value;
         }
         Ok(product)
@@ -93,9 +99,10 @@ fn find_pivot(matrix: &RationalMatrix, start: usize, column: usize) -> Option<us
 
 fn swap_rows(matrix: &mut RationalMatrix, first: usize, second: usize) {
     for column in 0..matrix.columns {
-        matrix
-            .entries
-            .swap(first * matrix.columns + column, second * matrix.columns + column);
+        matrix.entries.swap(
+            first * matrix.columns + column,
+            second * matrix.columns + column,
+        );
     }
 }
 

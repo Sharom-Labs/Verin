@@ -4,7 +4,9 @@
 
 use cedar_kernel::{Ctx, Error, Expr, Integer, Value};
 
-use super::{expression, from_rational, integer_value, matrix_argument, rational_expression, rational_matrix};
+use super::{
+    expression, from_rational, integer_value, matrix_argument, rational_expression, rational_matrix,
+};
 use crate::exact::modular::{ModularMatrix, reduce as modular_reduce};
 use crate::exact::rational::{Reduction, clear_denominators, null_space, row_reduce};
 use crate::matrix::{Dense, build, with_guards};
@@ -100,13 +102,24 @@ pub(crate) fn row_reduce_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result
     let result = reduced.reduced(ctx)?;
     let output = Value::Expr(with_guards(ctx, result, &guards)?);
     let matrix = expression("row_reduce", arguments, 0)?;
-    crate::certificates::record(ctx, "row_reduce", arguments, &output, "row_reduction", || {
-        let mut payload = vec![matrix, result];
-        if let Reduced::Exact(Reduction { transform: Some(transform), .. }) = &reduced {
-            payload.push(from_rational(ctx, transform)?);
-        }
-        Ok(payload)
-    })?;
+    crate::certificates::record(
+        ctx,
+        "row_reduce",
+        arguments,
+        &output,
+        "row_reduction",
+        || {
+            let mut payload = vec![matrix, result];
+            if let Reduced::Exact(Reduction {
+                transform: Some(transform),
+                ..
+            }) = &reduced
+            {
+                payload.push(from_rational(ctx, transform)?);
+            }
+            Ok(payload)
+        },
+    )?;
     Ok(output)
 }
 
@@ -114,7 +127,11 @@ pub(crate) fn pivot_columns_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Res
     let (dense, _) = matrix_argument(ctx, "pivot_columns", arguments, 0)?;
     let reduced = reduce(ctx, &dense, false)?;
     Ok(Value::List(
-        reduced.pivots().iter().map(|&pivot| integer_value(pivot)).collect(),
+        reduced
+            .pivots()
+            .iter()
+            .map(|&pivot| integer_value(pivot))
+            .collect(),
     ))
 }
 
@@ -133,7 +150,9 @@ pub(crate) fn rank_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value
         }
     }
     let reduced = reduce(ctx, &dense, false)?;
-    Ok(Value::Integer(Integer::from_i64(reduced.pivots().len() as i64)))
+    Ok(Value::Integer(Integer::from_i64(
+        reduced.pivots().len() as i64
+    )))
 }
 
 pub(crate) fn null_space_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
@@ -146,10 +165,17 @@ pub(crate) fn null_space_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result
     }
     let matrix = expression("null_space", arguments, 0)?;
     let output = Value::List(vectors.iter().map(|&v| Value::Expr(v)).collect());
-    crate::certificates::record(ctx, "null_space", arguments, &output, "kernel_vectors", || {
-        let mut payload = vec![matrix];
-        payload.extend_from_slice(&vectors);
-        Ok(payload)
-    })?;
+    crate::certificates::record(
+        ctx,
+        "null_space",
+        arguments,
+        &output,
+        "kernel_vectors",
+        || {
+            let mut payload = vec![matrix];
+            payload.extend_from_slice(&vectors);
+            Ok(payload)
+        },
+    )?;
     Ok(output)
 }

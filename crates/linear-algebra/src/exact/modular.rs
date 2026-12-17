@@ -58,9 +58,10 @@ fn find_pivot(matrix: &ModularMatrix, start: usize, column: usize) -> Option<usi
 
 fn swap_rows(matrix: &mut ModularMatrix, first: usize, second: usize) {
     for column in 0..matrix.columns {
-        matrix
-            .entries
-            .swap(first * matrix.columns + column, second * matrix.columns + column);
+        matrix.entries.swap(
+            first * matrix.columns + column,
+            second * matrix.columns + column,
+        );
     }
 }
 
@@ -112,7 +113,8 @@ pub fn reduce(matrix: &ModularMatrix, modulus: &Modulus) -> ModularReduction {
                     swap_rows(&mut work, rank, row);
                     determinant = modulus.negate(determinant);
                 }
-                determinant = modulus.multiply(determinant, work.entries[rank * work.columns + column]);
+                determinant =
+                    modulus.multiply(determinant, work.entries[rank * work.columns + column]);
                 clear_below(&mut work, modulus, rank, column);
                 rank += 1;
             }

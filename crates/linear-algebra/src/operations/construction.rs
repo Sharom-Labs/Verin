@@ -14,7 +14,10 @@ pub(crate) fn matrix_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Val
     let mut columns = None;
     for row in rows {
         let Value::List(row) = row else {
-            return Err(invalid("rows", "each row of a matrix must be a list of entries"));
+            return Err(invalid(
+                "rows",
+                "each row of a matrix must be a list of entries",
+            ));
         };
         if columns.is_some_and(|columns| columns != row.len()) {
             return Err(Error::new(
@@ -63,7 +66,11 @@ pub(crate) fn shape_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Valu
         return Err(invalid("matrix", "shape needs a matrix-valued expression"));
     };
     Ok(Value::List(
-        shape.0.iter().map(|&dimension| Value::Expr(dimension)).collect(),
+        shape
+            .0
+            .iter()
+            .map(|&dimension| Value::Expr(dimension))
+            .collect(),
     ))
 }
 
@@ -80,7 +87,11 @@ pub(crate) fn entry_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Valu
             ),
         ));
     }
-    Ok(Value::Expr(with_guards(ctx, dense.entry(row, column), &guards)?))
+    Ok(Value::Expr(with_guards(
+        ctx,
+        dense.entry(row, column),
+        &guards,
+    )?))
 }
 
 pub(crate) fn transpose_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {

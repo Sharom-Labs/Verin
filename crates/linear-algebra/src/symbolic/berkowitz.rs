@@ -60,7 +60,7 @@ pub(crate) fn determinant_from(
     coefficients: &[Expr],
 ) -> Result<Expr, Error> {
     let last = coefficients[size];
-    if size % 2 == 0 {
+    if size.is_multiple_of(2) {
         Ok(last)
     } else {
         expand(ctx, negate(ctx, last)?)

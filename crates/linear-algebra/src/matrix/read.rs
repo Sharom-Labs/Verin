@@ -51,7 +51,9 @@ pub(crate) fn read_dense(ctx: &Ctx<'_>, operation: &str, e: Expr) -> Result<Dens
         _ => {
             let symbolic = ctx.facts(e)?.domain.shape.is_some();
             let message = if symbolic {
-                format!("{operation} needs an explicit matrix; matrix symbols are not supported yet")
+                format!(
+                    "{operation} needs an explicit matrix; matrix symbols are not supported yet"
+                )
             } else {
                 format!("{operation} needs a matrix, such as Matrix([[1, 2], [3, 4]])")
             };

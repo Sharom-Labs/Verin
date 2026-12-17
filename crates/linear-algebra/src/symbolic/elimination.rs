@@ -8,7 +8,9 @@
 
 use cedar_kernel::{Ctx, Error, Expr};
 
-use super::{cancel, divide, has_symbols, integer, is_number, is_zero, nonzero_condition, subtract};
+use super::{
+    cancel, divide, has_symbols, integer, is_number, is_zero, nonzero_condition, subtract,
+};
 
 pub(crate) struct SymbolicReduction {
     pub(crate) rows: usize,
@@ -38,8 +40,10 @@ impl Work<'_, '_> {
 
     fn swap_rows(&mut self, first: usize, second: usize) {
         for column in 0..self.columns {
-            self.entries
-                .swap(first * self.columns + column, second * self.columns + column);
+            self.entries.swap(
+                first * self.columns + column,
+                second * self.columns + column,
+            );
         }
     }
 }

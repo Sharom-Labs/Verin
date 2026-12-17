@@ -17,9 +17,14 @@ pub(crate) fn determinant_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Resul
     let value = determinant_of(ctx, &dense)?;
     let output = Value::Expr(with_guards(ctx, value, &guards)?);
     let matrix = super::expression("determinant", arguments, 0)?;
-    crate::certificates::record(ctx, "determinant", arguments, &output, "determinant", || {
-        Ok(vec![matrix, value])
-    })?;
+    crate::certificates::record(
+        ctx,
+        "determinant",
+        arguments,
+        &output,
+        "determinant",
+        || Ok(vec![matrix, value]),
+    )?;
     Ok(output)
 }
 

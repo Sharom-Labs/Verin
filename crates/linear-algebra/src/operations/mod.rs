@@ -33,7 +33,11 @@ pub(crate) fn not_square(operation: &str, dense: &Dense) -> Error {
 }
 
 /// The expression argument at `index`.
-pub(crate) fn expression(operation: &str, arguments: &[Value], index: usize) -> Result<Expr, Error> {
+pub(crate) fn expression(
+    operation: &str,
+    arguments: &[Value],
+    index: usize,
+) -> Result<Expr, Error> {
     match arguments.get(index) {
         Some(Value::Expr(e)) => Ok(*e),
         _ => Err(invalid(
@@ -50,8 +54,16 @@ pub(crate) fn size(arguments: &[Value], index: usize, parameter: &str) -> Result
             .to_i64()
             .and_then(|value| usize::try_from(value).ok())
             .filter(|&value| value <= u32::MAX as usize)
-            .ok_or_else(|| invalid(parameter, format!("{parameter} must be a nonnegative integer"))),
-        _ => Err(invalid(parameter, format!("{parameter} must be an integer"))),
+            .ok_or_else(|| {
+                invalid(
+                    parameter,
+                    format!("{parameter} must be a nonnegative integer"),
+                )
+            }),
+        _ => Err(invalid(
+            parameter,
+            format!("{parameter} must be an integer"),
+        )),
     }
 }
 
@@ -68,7 +80,10 @@ pub(crate) fn matrix_argument(
 }
 
 /// The entries as rationals, if every entry is an integer or a rational.
-pub(crate) fn rational_matrix(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<RationalMatrix>, Error> {
+pub(crate) fn rational_matrix(
+    ctx: &Ctx<'_>,
+    dense: &Dense,
+) -> Result<Option<RationalMatrix>, Error> {
     let mut entries = Vec::with_capacity(dense.entries.len());
     for &entry in &dense.entries {
         match ctx.view(entry)? {

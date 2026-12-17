@@ -111,5 +111,9 @@ pub fn determinant(size: usize, entries: Vec<Integer>, run: &Run) -> Result<Inte
     if singular {
         return Ok(Integer::ZERO);
     }
-    Ok(if negative { previous.negate() } else { previous })
+    Ok(if negative {
+        previous.negate()
+    } else {
+        previous
+    })
 }

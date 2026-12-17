@@ -199,6 +199,7 @@ name = "cedar-linear-algebra"
 version = "0.0.0"
 dependencies = [
  "cedar",
+ "cedar-checking",
  "cedar-execution",
  "cedar-kernel",
  "cedar-number-theory",

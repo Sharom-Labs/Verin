@@ -1,0 +1,66 @@
+use cedar::*;
+
+use crate::support::*;
+
+#[test]
+fn reduced_row_echelon_form_pivots_rank_and_null_space() {
+    with_ctx(|ctx| {
+        let a = integers(ctx, &[&[1, 2, 3], &[2, 4, 6]]);
+        assert_eq!(
+            text(ctx, row_reduce(ctx, a)?),
+            "matrix((1, 2, 3), (0, 0, 0))"
+        );
+        let pivots = ctx.pivot_columns(a, PivotColumnsOptions::default())?;
+        assert_eq!(pivots, [Integer::ZERO]);
+        assert_eq!(rank(ctx, a)?, 1);
+        assert_eq!(
+            shown(ctx, &null_space(ctx, a)?),
+            ["matrix((-2,), (1,), (0,))", "matrix((-3,), (0,), (1,))"]
+        );
+        Ok(())
+    });
+}
+
+#[test]
+fn full_rank_is_found_modulo_a_prime() {
+    with_ctx(|ctx| {
+        let a = integers(ctx, &[&[2, 1, 0], &[1, 3, 1], &[0, 1, 4]]);
+        assert_eq!(rank(ctx, a)?, 3);
+        assert!(null_space(ctx, a)?.is_empty());
+        Ok(())
+    });
+}
+
+#[test]
+fn symbolic_reduction_is_guarded_by_its_pivots() {
+    with_ctx(|ctx| {
+        let s = matrix(ctx, &[&["a", "b"], &["c", "d"]]);
+        assert_eq!(
+            text(ctx, row_reduce(ctx, s)?),
+            "matrix((1, 0), (0, 1))  (a ≠ 0, -b·c + a·d ≠ 0)"
+        );
+        Ok(())
+    });
+}
+
+#[test]
+fn symbolic_rank_is_generic() {
+    with_ctx(|ctx| {
+        // The rank for all values outside a proper algebraic subset.
+        let s = matrix(ctx, &[&["a", "b"], &["c", "d"]]);
+        assert_eq!(rank(ctx, s)?, 2);
+        Ok(())
+    });
+}
+
+#[test]
+fn symbolic_null_spaces_are_guarded() {
+    with_ctx(|ctx| {
+        let dependent = matrix(ctx, &[&["x", "1"], &["x**2", "x"]]);
+        assert_eq!(
+            shown(ctx, &null_space(ctx, dependent)?),
+            ["matrix((-1/x,), (1,))  (x ≠ 0)"]
+        );
+        Ok(())
+    });
+}

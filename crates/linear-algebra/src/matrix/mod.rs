@@ -18,7 +18,7 @@ mod read;
 pub(crate) use read::{Dense, read_dense, split_guards, with_guards};
 
 use cedar_kernel::{
-    BuiltinFunction, Construction, Ctx, Decorations, Error, ErrorKind, Expr, Facts, FactBits,
+    BuiltinFunction, Construction, Ctx, Decorations, Error, ErrorKind, Expr, FactBits, Facts,
     FunctionDescriptor, FunctionId, FunctionProperties, Integer, NodeView, RegistrationError,
     RegistryBuilder, RuleOutcome, Shape, StandardDomain,
 };

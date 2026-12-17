@@ -104,9 +104,7 @@ pub const OPERATIONS: &[Operation] = &[
         result: Type::Expression,
         lazy: LazyForm::No,
         cacheable: false,
-        claim: Claim::None {
-            reason: STRUCTURAL,
-        },
+        claim: Claim::None { reason: STRUCTURAL },
         certificate: Certification::None {
             reason: "There is no claim to certify.",
         },
@@ -120,9 +118,7 @@ pub const OPERATIONS: &[Operation] = &[
         result: Type::Expression,
         lazy: LazyForm::No,
         cacheable: false,
-        claim: Claim::None {
-            reason: STRUCTURAL,
-        },
+        claim: Claim::None { reason: STRUCTURAL },
         certificate: Certification::None {
             reason: "There is no claim to certify.",
         },
