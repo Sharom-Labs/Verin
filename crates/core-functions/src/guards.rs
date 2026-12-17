@@ -45,6 +45,7 @@ pub fn preserve(
     let mut seen = HashSet::new();
     let mut requirements = Vec::new();
     let mut applications = false;
+    let mut logarithms = false;
     let mut total_key = None;
     while let Some(expression) = pending.pop() {
         let view = ctx.view(expression)?;
@@ -82,7 +83,7 @@ pub fn preserve(
                 {
                     // The principal logarithm is defined wherever its
                     // argument is nonzero: `log(3)^0` is `1`.
-                    applications = true;
+                    logarithms = true;
                 } else if function != BuiltinFunction::Add.id()
                     && function != BuiltinFunction::Multiply.id()
                 {
@@ -122,6 +123,9 @@ pub fn preserve(
     }
     if applications {
         construction.cite("Cedar.Rules.applicationDomain");
+    }
+    if logarithms {
+        construction.cite("Cedar.Rules.logDomain");
     }
     // D(t) composes the local domain steps over the erased trees.
     construction.cite("Cedar.Rules.binaryDomain");
