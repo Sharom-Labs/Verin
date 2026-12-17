@@ -36,6 +36,15 @@ ROOT = Path(__file__).resolve().parent.parent
 RECENT = 9  # gates the trend's median is over
 ROSE = 0.25  # a total this much above the recent median is flagged
 TAIL = 300  # lines of a failing step's output to print
+# Files a command writes: after a conflict in one, rerun the command.
+REGENERATED = [
+    ("crates/api/src/generated/", "`just generate`"),
+    ("crates/python/python/cedar/_operations/", "`just generate`"),
+    ("crates/c/src/generated/", "`just generate`"),
+    ("crates/c/include/", "`just generate`"),
+    ("crates/checking/src/theorems/known.rs", "`just lean-theorems`"),
+    ("lean/Cedar/Audit.lean", "`just lean-theorems` (imports only)"),
+]
 
 
 def git(*arguments: str) -> str:
@@ -227,14 +236,22 @@ def merge(branch: str) -> bool:
         if conflicted:
             print("\nmerge CONFLICTED in:", file=sys.stderr)
             for name in conflicted:
-                print(f"  {name}", file=sys.stderr)
+                remedy = next((r for prefix, r in REGENERATED if name.startswith(prefix)), "")
+                print(f"  {name}{remedy and f'  (generated: take either side, then {remedy})'}", file=sys.stderr)
             print(
                 "resolve, `git commit --no-edit`, then `just gate`; "
                 "or `git merge --abort`. Nothing was deleted.",
                 file=sys.stderr,
             )
         return False
-    print(result.stdout.strip().splitlines()[0] if result.stdout.strip() else "merged")
+    print(f"merged {branch}: now {git('rev-parse', '--short=10', 'HEAD')}")
+    if len(git("rev-list", "--parents", "-n1", "HEAD").split()) == 3:  # not a fast-forward
+        base = git("merge-base", "HEAD^1", "HEAD^2")
+        ours = set(git("diff", "--name-only", base, "HEAD^1").splitlines())
+        theirs = set(git("diff", "--name-only", base, "HEAD^2").splitlines())
+        for name in sorted(ours & theirs):
+            if git("check-attr", "merge", "--", name).endswith(": union"):
+                print(f"note: {name} was union-merged (both sides changed it): look for duplicated lines")
     return True
 
 
