@@ -68,10 +68,7 @@ fn may_change(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<bool, Error> {
                 {
                     keys[count] = arguments[0].to_bits();
                     count += 1;
-                    radicals += usize::from(
-                        positive_number(ctx, arguments[0])?
-                            && matches!(ctx.view(arguments[1])?, NodeView::Rational(_)),
-                    );
+                    radicals += usize::from(radical_shape(ctx, arguments[0], arguments[1])?);
                 }
             }
         }
@@ -79,8 +76,14 @@ fn may_change(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<bool, Error> {
     Ok(numbers > 1 || radicals > 1 || has_duplicate(&mut keys[..count]))
 }
 
-fn positive_number(ctx: &Ctx<'_>, expression: Expr) -> Result<bool, Error> {
-    Ok(match ctx.view(expression)? {
+/// Whether a power's base is a positive number and its exponent a
+/// nonintegral rational. Views only; the exponent first, since it rules out
+/// most powers.
+fn radical_shape(ctx: &Ctx<'_>, base: Expr, exponent: Expr) -> Result<bool, Error> {
+    if !matches!(ctx.view(exponent)?, NodeView::Rational(_)) {
+        return Ok(false);
+    }
+    Ok(match ctx.view(base)? {
         NodeView::Integer(value) => value.signum() > 0,
         NodeView::Rational(value) => value.signum() > 0,
         _ => false,
@@ -98,6 +101,15 @@ fn merge_radicals(
     one: Expr,
 ) -> Result<bool, Error> {
     let ctx = construction.ctx();
+    let mut count = 0;
+    for factor in factors.as_slice() {
+        if factor.original != factor.base && radical_shape(ctx, factor.base, factor.exponent)? {
+            count += 1;
+        }
+    }
+    if count < 2 {
+        return Ok(false);
+    }
     let mut radicals = Vec::new();
     for factor in factors.as_slice() {
         if let Some(radical) = radical::radical(ctx, factor.original)? {
