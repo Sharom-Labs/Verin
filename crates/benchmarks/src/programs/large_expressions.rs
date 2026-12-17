@@ -143,8 +143,16 @@ fn symbol_matrix(ctx: &Ctx<'_>, setup: &Setup) -> Result<Expr, Error> {
 /// The first entry of `sym_matrix`, cubed and expanded.
 fn cube(ctx: &Ctx<'_>, setup: &Setup) -> Result<Expr, Error> {
     let matrix = symbol_matrix(ctx, setup)?;
-    let first = ctx.entry(matrix, &Integer::ZERO, &Integer::ZERO, EntryOptions::default())?;
-    ctx.expand(ctx.power(first, integer(ctx, 3)?)?, ExpandOptions::default())
+    let first = ctx.entry(
+        matrix,
+        &Integer::ZERO,
+        &Integer::ZERO,
+        EntryOptions::default(),
+    )?;
+    ctx.expand(
+        ctx.power(first, integer(ctx, 3)?)?,
+        ExpandOptions::default(),
+    )
 }
 
 /// `func_matrix.subs(dict(zip(funcs, syms)))`.
@@ -152,9 +160,8 @@ fn substitution(session: &Session<'_, '_>) -> Result<String, Error> {
     let ctx = session.ctx();
     let setup = setup(ctx)?;
     let pairs = replacements(&setup);
-    let result = session.measure(|| {
-        ctx.substitute(setup.function_matrix, &pairs, SubstituteOptions::default())
-    })?;
+    let result = session
+        .measure(|| ctx.substitute(setup.function_matrix, &pairs, SubstituteOptions::default()))?;
     text(ctx, result)
 }
 

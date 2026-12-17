@@ -15,6 +15,11 @@
 //! entered (lambdas, rules, placeholders, binders, pending values). The
 //! whole expression is never a definition of its own.
 //!
+//! A node whose construction over symbols would do more than reorder its
+//! parts keeps its value inside (it is frozen and planned again): a fresh
+//! symbol is a defined value, so `-s + s` would cancel where the input's
+//! `-t + t`, with `t` possibly undefined, does not.
+//!
 //! Negated sums are not shared: `-(a - b)` and `b - a` are different nodes
 //! in Cedar's canonical form, so sharing them would break the contract
 //! below.
@@ -86,19 +91,30 @@ pub fn lift_repeated(ctx: &Ctx<'_>, e: Expr) -> Result<LiftedExpression, Error> 
     let heads = Heads::of(ctx)?;
     let (mut graph, root) = Graph::of(ctx, heads, e)?;
     groups::regroup(ctx, &mut graph)?;
-    let (order, uses) = match plan::walk(&graph, root) {
-        Some(walked) => walked,
+    if plan::walk(&graph, root).is_none() {
         // Regrouping made a cycle: a bug, recovered from by lifting
         // without groups.
-        None => {
-            (graph, _) = Graph::of(ctx, heads, e)?;
-            plan::walk(&graph, root).ok_or_else(|| {
-                Error::new(
-                    cedar_kernel::ErrorKind::Internal,
-                    "an expression's graph has a cycle; please report this bug",
-                )
-            })?
+        (graph, _) = Graph::of(ctx, heads, e)?;
+    }
+    loop {
+        let (order, uses) = plan::walk(&graph, root).ok_or_else(|| {
+            Error::new(
+                cedar_kernel::ErrorKind::Internal,
+                "an expression's graph has a cycle; please report this bug",
+            )
+        })?;
+        match plan::rebuild(ctx, &graph, root, &order, &uses)? {
+            plan::Rebuilt::Done(lifted) => return Ok(lifted),
+            // Each round freezes at least one node with children, so this
+            // ends.
+            plan::Rebuilt::Frozen(nodes) => {
+                for id in nodes {
+                    let node = &mut graph.nodes[id as usize];
+                    node.children.clear();
+                    node.shape = graph::Shape::Leaf;
+                    node.regrouped = false;
+                }
+            }
         }
-    };
-    plan::rebuild(ctx, &graph, root, &order, &uses)
+    }
 }
