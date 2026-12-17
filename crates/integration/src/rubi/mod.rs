@@ -9,8 +9,8 @@
 //!   associativity and commutativity and the match rebuilds to the
 //!   integrand exactly; each rule variable bound to a part is free of the
 //!   variable where the rule says so (V1-R-005b), real-valued over ℝ, and
-//!   an integer wherever it sits in an exponent (OSR reads powers only with
-//!   integer exponents, V1-E-005); every condition is proved (V1-R-005).
+//!   an integer in exponents unless a separate Cedar proof covers this
+//!   domain (`fractional`); every condition is checked (V1-R-005).
 //! - **Order.** Rules in profile order; the first that applies wins.
 //!   Sums are integrated term by term and factors free of the variable
 //!   are pulled out first (Cedar's own linearity, checked like any step).
@@ -29,6 +29,7 @@
 
 mod build;
 mod cases;
+mod fractional;
 mod matching;
 mod pattern;
 mod region;
@@ -72,10 +73,11 @@ struct CompiledRule<'r> {
     independent: Vec<usize>,
     /// Exponents of powers in the pattern that are not literal integers.
     exponents: Vec<&'r Term>,
-    theorem: String,
+    theorem: Option<String>,
+    extension: Option<&'static str>,
 }
 
-fn compile(rule: &Rule, theorem: String) -> Option<CompiledRule<'_>> {
+fn compile(rule: &Rule, domain: Domain) -> Option<CompiledRule<'_>> {
     let Term::Apply(head, arguments) = &rule.pattern else {
         return None;
     };
@@ -109,7 +111,11 @@ fn compile(rule: &Rule, theorem: String) -> Option<CompiledRule<'_>> {
         names,
         independent,
         exponents,
-        theorem,
+        theorem: rule
+            .record(domain)
+            .filter(|r| r.certified)
+            .and_then(|r| r.theorem.clone()),
+        extension: fractional::proof(&rule.id, domain),
     })
 }
 
@@ -141,11 +147,10 @@ impl Slot {
         self.compiled
             .get_or_init(|| {
                 let rule = self.entry.rule();
-                let record = rule.record(domain)?;
-                if !record.certified {
+                if rule.is_refuted(domain) {
                     return None;
                 }
-                compile(rule, record.theorem.clone()?)
+                compile(rule, domain)
             })
             .as_ref()
     }
@@ -163,7 +168,9 @@ fn rules(domain: Domain) -> &'static [Slot] {
     cell.get_or_init(|| {
         cedar_osr::data::integration_entries()
             .iter()
-            .filter(|entry| entry.is_certified(domain))
+            .filter(|entry| {
+                entry.is_certified(domain) || fractional::proof(entry.id, domain).is_some()
+            })
             .map(|entry| {
                 let calls = entry
                     .pattern_symbols
@@ -570,7 +577,35 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
             names: &rule.names,
             bindings,
         };
-        let Some((_, nonzero)) = self.admissible(rule, f, &builder, false)? else {
+        let Some((fractional, nonzero)) =
+            self.admissible(rule, f, &builder, rule.extension.is_some())?
+        else {
+            return Ok(None);
+        };
+        let Some(theorem) = (if fractional {
+            rule.extension
+        } else {
+            rule.theorem.as_deref()
+        }) else {
+            return Ok(None);
+        };
+        // Only the p = 1 specialization is proved for complex log.
+        let log_parts = fractional && rule.rule.id == fractional::LOG_PARTS;
+        if log_parts {
+            let p = rule
+                .names
+                .iter()
+                .position(|s| s == "p")
+                .and_then(|i| bindings[i]);
+            if p != Some(ctx.integer(cedar_kernel::Integer::ONE)?) {
+                return Ok(None);
+            }
+        }
+        // Check before recursing: a residual should not be searched on a
+        // region already known to be empty.
+        let Some(conditions) =
+            region::conditions(&builder, self.domain, rule.integrand, fractional)?
+        else {
             return Ok(None);
         };
         let Term::Bind(_, bound, body) = &rule.rule.replacement else {
@@ -584,9 +619,23 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         let mark = self.citations.borrow().len();
         self.citations.borrow_mut().push(Citation {
             rule: rule.rule.id.clone(),
-            theorem: rule.theorem.clone(),
+            theorem: theorem.into(),
         });
         let mut residuals = |integrand: Expr, at: Expr| -> Result<Option<Expr>, Error> {
+            // At p=1 the second factor of this residual is a power
+            // of exponent zero. The outer slit-plane guard already covers
+            // its logarithm, so use precisely the residual in the lemma.
+            let integrand = if log_parts {
+                let Term::Apply(_, factors) = rule.integrand else {
+                    return Ok(None);
+                };
+                let Some(power) = builder.build(&factors[0], &mut |_, _| Ok(None))? else {
+                    return Ok(None);
+                };
+                power
+            } else {
+                integrand
+            };
             let Some(antiderivative) = self.residual(integrand, depth + 1)? else {
                 return Ok(None);
             };
@@ -598,14 +647,11 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         let built = match replacement.build(body, &mut residuals)? {
             // The theorem speaks where the pattern is defined: the answer
             // carries that region as guards.
-            Some(value) => match region::conditions(&builder, self.domain, rule.integrand)? {
-                Some(conditions) if nonzero.is_empty() => Some(ctx.guarded(value, &conditions)?),
-                Some(conditions) => {
-                    let answer = ctx.guarded(value, &conditions)?;
-                    Some(self.split_nonzero(f, answer, &nonzero, depth)?)
-                }
-                None => None,
-            },
+            Some(value) if nonzero.is_empty() => Some(ctx.guarded(value, &conditions)?),
+            Some(value) => {
+                let answer = ctx.guarded(value, &conditions)?;
+                Some(self.split_nonzero(f, answer, &nonzero, depth)?)
+            }
             None => None,
         };
         if built.is_none() {

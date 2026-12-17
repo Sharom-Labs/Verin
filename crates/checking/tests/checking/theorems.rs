@@ -12,13 +12,13 @@ fn repository() -> &'static Path {
 }
 
 /// `Cedar.Rules.<name>` for each line starting `theorem <name>`.
-fn theorems_in(text: &str) -> impl Iterator<Item = String> + '_ {
-    text.lines().filter_map(|line| {
+fn theorems_in<'a>(namespace: &'a str, text: &'a str) -> impl Iterator<Item = String> + 'a {
+    text.lines().filter_map(move |line| {
         let name = line.strip_prefix("theorem ")?;
         let end = name
             .find(|c: char| !(c.is_alphanumeric() || c == '_' || c == '\''))
             .unwrap_or(name.len());
-        Some(format!("Cedar.Rules.{}", &name[..end]))
+        Some(format!("{namespace}.{}", &name[..end]))
     })
 }
 
@@ -27,13 +27,25 @@ fn theorems_in(text: &str) -> impl Iterator<Item = String> + '_ {
 fn the_known_theorems_are_exactly_the_lean_rule_library() {
     let mut library = BTreeSet::new();
     let directory = repository().join("lean/Cedar/Rules");
-    for entry in std::fs::read_dir(directory).unwrap() {
-        let path = entry.unwrap().path();
-        if path
-            .extension()
-            .is_some_and(|extension| extension == "lean")
-        {
-            library.extend(theorems_in(&std::fs::read_to_string(path).unwrap()));
+    let mut pending = vec![(directory, "Cedar.Rules".to_string())];
+    while let Some((directory, namespace)) = pending.pop() {
+        for entry in std::fs::read_dir(directory).unwrap() {
+            let entry = entry.unwrap();
+            let path = entry.path();
+            if path.is_dir() {
+                pending.push((
+                    path,
+                    format!("{namespace}.{}", entry.file_name().to_str().unwrap()),
+                ));
+            } else if path
+                .extension()
+                .is_some_and(|extension| extension == "lean")
+            {
+                library.extend(theorems_in(
+                    &namespace,
+                    &std::fs::read_to_string(path).unwrap(),
+                ));
+            }
         }
     }
     let known: Vec<String> = KNOWN_THEOREMS.iter().map(|name| name.to_string()).collect();

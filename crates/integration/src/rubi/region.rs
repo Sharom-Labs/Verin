@@ -8,7 +8,7 @@
 //! "Defined near the point" asks for an open set, so closed domains give
 //! strict conditions (`√u` needs `u > 0` over ℝ).
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, NodeView, Truth};
+use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, NodeView, StandardDomain, Truth};
 use cedar_osr::{Domain, Term};
 
 use super::build::TermBuilder;
@@ -44,9 +44,10 @@ pub(crate) fn conditions(
     builder: &TermBuilder<'_, '_, '_>,
     domain: Domain,
     pattern: &Term,
+    fractional: bool,
 ) -> Result<Option<Vec<Expr>>, Error> {
     let mut found = Vec::new();
-    if !collect(builder, domain, pattern, &mut found)? {
+    if !collect(builder, domain, pattern, fractional, &mut found)? {
         return Ok(None);
     }
     let ctx = builder.ctx;
@@ -69,13 +70,14 @@ fn collect(
     builder: &TermBuilder<'_, '_, '_>,
     domain: Domain,
     term: &Term,
+    fractional: bool,
     out: &mut Vec<Expr>,
 ) -> Result<bool, Error> {
     let Term::Apply(head, arguments) = term else {
         return Ok(true);
     };
     for argument in arguments {
-        if !collect(builder, domain, argument, out)? {
+        if !collect(builder, domain, argument, fractional, out)? {
             return Ok(false);
         }
     }
@@ -104,11 +106,37 @@ fn collect(
     };
     let pushed = match (head.cd.as_str(), head.name.as_str(), built.as_slice()) {
         ("arith1", "power", [base, exponent]) => {
+            // Provisional Cedar semantics (not OSR). For mixed real
+            // reductions the Regular lemma shifts integer powers as well:
+            // require nonzero, not positivity, for those factors.
+            if fractional {
+                // The complex logarithmic recurrence differentiates both
+                // powers via cpow_const even for a mixed integer binding.
+                if !real && matches!(&arguments[1],Term::Variable(v) if v=="m" || v=="n") {
+                    return Ok(push(off_cut(ctx, *base)?));
+                }
+                if !ctx
+                    .facts(*exponent)?
+                    .domain
+                    .standard
+                    .contains(StandardDomain::INTEGERS)
+                {
+                    return if real {
+                        Ok(push(Some(compare(BuiltinFunction::Greater, *base, zero)?)))
+                    } else {
+                        Ok(push(off_cut(ctx, *base)?))
+                    };
+                }
+                if real && !matches!(arguments[1], Term::Integer(_)) {
+                    return Ok(push(Some(compare(BuiltinFunction::NotEqual, *base, zero)?)));
+                }
+            }
             let negative_possible =
                 !matches!(ctx.view(*exponent)?, NodeView::Integer(k) if !k.is_negative());
             !negative_possible || push(Some(compare(BuiltinFunction::NotEqual, *base, zero)?))
         }
         ("transc1", "ln", [u]) if real => push(Some(compare(BuiltinFunction::Greater, *u, zero)?)),
+        ("transc1", "ln", [u]) if fractional => push(off_cut(ctx, *u)?),
         ("transc1", "ln", [u]) => push(Some(compare(BuiltinFunction::NotEqual, *u, zero)?)),
         ("arith1", "root", [u, _]) if real => {
             push(Some(compare(BuiltinFunction::Greater, *u, zero)?))

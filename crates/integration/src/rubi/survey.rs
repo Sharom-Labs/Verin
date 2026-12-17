@@ -12,7 +12,7 @@ impl<'r> Survey<'r> {
             data.rules
                 .iter()
                 .filter_map(|r| {
-                    let rule = compile(r, String::new())?;
+                    let rule = compile(r, Domain::Real)?;
                     let mut symbols = BTreeSet::new();
                     rule.integrand.symbols(&mut symbols);
                     let calls = symbols
@@ -101,7 +101,8 @@ impl<'r> Survey<'r> {
                         bindings: &s.bindings,
                     };
                     if let Some((fractional, _)) = rubi.admissible(rule, f, &b, true)?
-                        && region::conditions(&b, rubi.domain, rule.integrand)?.is_some()
+                        && region::conditions(&b, rubi.domain, rule.integrand, fractional)?
+                            .is_some()
                     {
                         hits.entry(rule.rule.id.as_str())
                             .and_modify(|v| *v |= fractional)

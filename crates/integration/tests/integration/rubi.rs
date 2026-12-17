@@ -116,7 +116,9 @@ fn a_nonzero_condition_is_solved_for_a_parameter() {
         "1/sqrt(a+b*x+c*x^2)",
     );
     assert!(
-        answer.starts_with("Piecewise((integral(1/√(b·x + a), x), c = 0), (integral("),
+        answer.starts_with(
+            "Piecewise((x/√a, c = 0 ∧ b = 0), ((2·√(b·x + a)/b  (b·x + a > 0)), c = 0), (integral("
+        ),
         "{answer}"
     );
     assert!(answer.contains("a = b²/(4·c)"), "{answer}");
@@ -317,5 +319,47 @@ fn survey_on_rubi_problems() {
             }
             Ok(())
         });
+    }
+}
+
+#[test]
+#[ignore = "slow: loads the pinned Rubi rules"]
+fn fractional_primitives_differentiate_on_the_cited_domain() {
+    for (symbols, input, guard, proof) in [
+        (REAL, "sqrt(x)", "x > 0", "power_real"),
+        (
+            REAL,
+            "(2+3*x)^(-2/3)",
+            "3·x + 2 > 0",
+            "linearPowerNondeg_real",
+        ),
+        (REAL, "x^(4/3)*log(x)", "x > 0", "powerLogLinearNondeg_real"),
+        (
+            &[][..],
+            "sqrt(x)",
+            "¬(x ∈ NonpositiveReals)",
+            "power_complex",
+        ),
+        (
+            &[][..],
+            "(2+3*x)^(-2/3)",
+            "¬(3·x + 2 ∈ NonpositiveReals)",
+            "linearPowerNondeg_complex",
+        ),
+        (
+            &[][..],
+            "x^(4/3)*log(x)",
+            "¬(x ∈ NonpositiveReals)",
+            "rubi312r5Nondeg_complex",
+        ),
+    ] {
+        let (answer, level, cites) = certified(symbols, input);
+        assert!(answer.contains(guard), "{input}: {answer} {cites:?}");
+        assert_eq!(level, EvidenceLevel::CedarProved, "{answer} {cites:?}");
+        let name = format!("Cedar.Rules.Rubi.{proof}");
+        assert!(
+            cites.contains(&name) && cedar_checking::theorems::is_known_theorem(&name),
+            "{cites:?}"
+        );
     }
 }

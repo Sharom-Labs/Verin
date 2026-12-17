@@ -14,6 +14,7 @@ pub const KNOWN_THEOREMS: &[&str] = &[
     "Cedar.Rules.Rubi.rubi1132r83Nondeg_complex",
     "Cedar.Rules.Rubi.rubi1132r83Nondeg_real",
     "Cedar.Rules.Rubi.rubi1135r30Nondeg_real",
+    "Cedar.Rules.Rubi.rubi312r5Nondeg_complex",
     "Cedar.Rules.Rubi.splitBinomial_real",
     "Cedar.Rules.aboveNonnegative",
     "Cedar.Rules.abovePositive",
