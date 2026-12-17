@@ -388,9 +388,37 @@ own contract tests and by Rubi's test problems.
 
 ## Coverage
 
-See the hand-in tables for the measured coverage on Rubi's test problems and
-the workloads it unblocks; this section is updated as the measurement is
-repeated.
+Measured 2026-12-17 on every 20th of Rubi's 67,683 test problems that
+convert to Cedar's syntax (3,384), real `x` and real parameters, 2 s per
+problem (the ignored test `coverage_on_rubi_problems`, with
+`CEDAR_RUBI_PROBLEMS` and `CEDAR_RUBI_SECONDS`):
+
+| | Problems |
+|---|---:|
+| `method="rubi"` complete | 138 (4.1%) |
+| `method="auto"` complete | 223 (6.6%) |
+| Rubi complete where `auto` is not | 28 |
+| Either | 251 (7.4%) |
+| Refuted by the checker | 0 (1 before the region guards) |
+| Rubi answers `cedar_proved` / `numerically_checked` / inconclusive | 103 / 34 / 1 |
+
+The one inconclusive answer, `∫ x³ arcosh(a x)² / √(1 − a² x²)`, has an
+empty real region (`arcosh` needs `a x ≥ 1`, the root `a x < 1`). Rubi
+answers take 4 ms at the median, 1.5 s at most. Coverage is low because the
+proved v1 fragment is small: Rubi's fractional powers (`(a + b x)^(1/2)`
+outside `arith1#root`), `With`/`Module` locals, and most table rules are not
+in it, and 2,296 of the rules are refuted over ℝ (Rubi's `log(x)` for
+`log|x|`). The gains are where Rubi's reduction formulas reach further than
+the algorithms (`∫ arcsin(x)²`, `∫ x³ sin(x)³`, `∫ 1/√(6x − x²)`).
+
+**SymPy items in `benchmarks/blocked.json`:** none is handled by the proved
+rules yet. The 22 `rubi:*` items (Charlwood, Bondarenko, Bronstein: chosen
+to defeat integrators, Rubi included) and the radical and symbolic-quadratic
+SymPy benchmarks (`TimeManualIntegrateNestedRadical`,
+`TimeManualIntegrateSymbolicQuadratic` with `sqrt`) stay unevaluated: the
+radicals need fractional powers outside the fragment, and the symbolic
+quadratics need undecided conditions (`c > 0`, `b² − 4ac ≠ 0`) split into
+cases (decision 4). The numeric `∫ 1/√(3x² + 2x + 1)` already works.
 
 ## As built (2026-12-17)
 
