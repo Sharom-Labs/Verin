@@ -252,7 +252,7 @@ pub unsafe extern "C" fn cedar_jacobian_lazy(
 pub struct cedar_series_expansion_options {
     /// The struct's size, set by the init function.
     pub size: usize,
-    /// The point to expand around (default 0).
+    /// The point to expand around (default 0), or `infinity` or `-infinity` for an asymptotic expansion along the reals in powers of `1/variable`.
     pub at: u64,
     /// The highest power to keep, inclusive: an integer, or a rational for Puiseux terms. Required: an expansion with no order is unbounded and raises when evaluated.
     pub up_to: u64,

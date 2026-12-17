@@ -42,6 +42,7 @@ fn _cedar(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<classes::FunctionCall>()?;
     module.add_class::<classes::Condition>()?;
     module.add_class::<classes::SetExpression>()?;
+    module.add_class::<classes::InfiniteValue>()?;
     module.add_class::<classes::Matrix>()?;
     module.add_class::<classes::Solution>()?;
     module.add_class::<settings::PythonSettings>()?;

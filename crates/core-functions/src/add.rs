@@ -122,8 +122,9 @@ fn term_key(ctx: &Ctx<'_>, expression: Expr) -> Result<Option<u64>, Error> {
     Ok(Some(key))
 }
 
-/// Whether two terms have equal factors: otherwise the rule changes nothing.
-fn may_combine(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<bool, Error> {
+/// Whether two terms have equal factors (otherwise the collection changes
+/// nothing), or `None` when a term contains an infinity.
+fn may_combine(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<Option<bool>, Error> {
     let mut inline = [0u64; INLINE_KEYS];
     let mut heap = Vec::new();
     let keys: &mut [u64] = if arguments.len() <= INLINE_KEYS {
@@ -134,14 +135,17 @@ fn may_combine(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<bool, Error> {
     };
     let mut count = 0;
     for &argument in arguments {
-        if facts::eligible(&*ctx.facts(argument)?)
-            && let Some(key) = term_key(ctx, argument)?
-        {
+        let facts = ctx.facts(argument)?;
+        if !facts::eligible(&facts) {
+            if facts.bits.contains(FactBits::HAS_INFINITY) {
+                return Ok(None);
+            }
+        } else if let Some(key) = term_key(ctx, argument)? {
             keys[count] = key;
             count += 1;
         }
     }
-    Ok(has_duplicate(&mut keys[..count]))
+    Ok(Some(has_duplicate(&mut keys[..count])))
 }
 
 pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
@@ -152,10 +156,17 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
         positions[..added.len()].copy_from_slice(added);
         return add_to_settled(construction, &positions[..added.len()]);
     }
-    let ctx = construction.ctx();
-    if !may_combine(ctx, construction.arguments())? {
-        return Ok(RuleOutcome::Keep);
+    match may_combine(construction.ctx(), construction.arguments())? {
+        None => crate::infinite::sum(construction),
+        Some(false) => Ok(RuleOutcome::Keep),
+        Some(true) => collect_all(construction),
     }
+}
+
+/// The rule's collection of like terms over all the arguments; terms with
+/// an infinity pass through untouched.
+pub(crate) fn collect_all(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
+    let ctx = construction.ctx();
     let mut terms = Vec::new();
     let mut result: Buffer<Expr, 8> = Buffer::new(construction.arguments()[0]);
     for &argument in construction.arguments() {
@@ -281,7 +292,11 @@ fn add_to_settled(
     let mut members: Buffer<(usize, usize, Term<'_>), 16> = Buffer::new((0, 0, Key::EMPTY.term));
     for &position in added {
         let argument = arguments[position];
-        if !facts::eligible(&*ctx.facts(argument)?) {
+        let facts = ctx.facts(argument)?;
+        if !facts::eligible(&facts) {
+            if facts.bits.contains(FactBits::HAS_INFINITY) {
+                return crate::infinite::sum(construction);
+            }
             continue;
         }
         let Some(term) = split(ctx, argument)? else {
@@ -412,10 +427,28 @@ fn add_to_settled(
         let at = result.partition_point(|&e| ctx.compare(e, term) != Ordering::Greater);
         result.insert(at, term);
     }
+    // An infinity kept beside a term that was just collected away may now
+    // absorb the rest: the full rule decides.
+    canonical = canonical && !has_infinite_atom(ctx, arguments);
     Ok(match result.as_slice() {
         [only] => RuleOutcome::Replace(*only),
         _ if canonical => RuleOutcome::Canonical(result),
         _ => RuleOutcome::Rebuild(result),
+    })
+}
+
+/// Whether sorted arguments include an infinite value (a few binary
+/// searches over the canonical order, which groups calls by function).
+fn has_infinite_atom(ctx: &Ctx<'_>, arguments: &[Expr]) -> bool {
+    [
+        BuiltinFunction::Infinity,
+        BuiltinFunction::NegativeInfinity,
+        BuiltinFunction::ComplexInfinity,
+    ]
+    .into_iter()
+    .any(|atom| {
+        !ctx.kind_range(arguments, NodeKind::Call(atom.id()))
+            .is_empty()
     })
 }
 

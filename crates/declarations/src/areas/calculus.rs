@@ -76,7 +76,7 @@ pub const OPERATIONS: &[Operation] = &[
                 "at",
                 Type::Optional(&Type::Expression),
                 DefaultValue::Nothing,
-                "The point to expand around (default 0).",
+                "The point to expand around (default 0), or `infinity` or `-infinity` for an asymptotic expansion along the reals in powers of `1/variable`.",
             ),
             Parameter::keyword(
                 "up_to",
@@ -96,7 +96,7 @@ pub const OPERATIONS: &[Operation] = &[
         cacheable: true,
         claim: Claim::Kind {
             kind: "series_expansion",
-            statement: "With `t = variable - at` (`at - variable` for side \"left\"), the result `Σ c_k·t^(e_k) + O(t^N·|log t|^L)` states that `expression - Σ c_k·t^(e_k)` divided by `t^N·|log t|^L` stays bounded as `t → 0` (through positive reals on one side, through a punctured neighborhood for \"both\"; along the reals for a real variable), where the result's guards hold; powers are principal, and coefficients may contain `log t`. Formulas that hold only off a branch cut carry the cut guard `¬(c ∈ NonpositiveReals)` on the value `c` at the point, omitted where the facts prove it or the path stays on the real line with real coefficients; an expansion at a branch point that depends on the side raises instead.",
+            statement: "With `t = variable - at` (`at - variable` for side \"left\", `1/variable` at `infinity`, `-1/variable` at `-infinity`, where `t → 0` through positive reals), the result `Σ c_k·t^(e_k) + O(t^N·|log t|^L)` states that `expression - Σ c_k·t^(e_k)` divided by `t^N·|log t|^L` stays bounded as `t → 0` (through positive reals on one side, through a punctured neighborhood for \"both\"; along the reals for a real variable), where the result's guards hold; powers are principal, and coefficients may contain `log t`. Formulas that hold only off a branch cut carry the cut guard `¬(c ∈ NonpositiveReals)` on the value `c` at the point, omitted where the facts prove it or the path stays on the real line with real coefficients; an expansion at a branch point that depends on the side raises instead.",
         },
         certificate: Certification::Kind {
             kind: "series_expansion",

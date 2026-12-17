@@ -15,6 +15,9 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
     let source = ctx.facts(base)?;
     let index = ctx.facts(exponent)?;
     if !facts::eligible(&source) || !facts::eligible(&index) {
+        if (source.bits.0 | index.bits.0) & FactBits::HAS_INFINITY != 0 {
+            return crate::infinite::power(construction, base, exponent);
+        }
         return Ok(RuleOutcome::Keep);
     }
     if matches!(ctx.view(exponent)?, NodeView::Integer(one) if *one == Integer::ONE) {

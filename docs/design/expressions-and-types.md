@@ -26,7 +26,7 @@ Expression
 ```
 
 **As built in Python (2026-12-17):** native classes `Expression`, `Number` (`Integer`,
-`Rational`), `Symbol`, `Function`, `FunctionCall`, `Condition`, `SetExpression`; each result
+`Rational`), `Symbol`, `InfiniteValue`, `Function`, `FunctionCall`, `Condition`, `SetExpression`; each result
 is wrapped by its node (sums, products, and powers stay `Expression`; a guarded value takes
 its value's class). Generated condition methods attach to `Condition` only. Classifying a
 result costs one node read (about 100 instructions on `x + y`).

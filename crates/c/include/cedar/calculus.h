@@ -46,7 +46,7 @@ cedar_status cedar_jacobian_lazy(cedar_context* ctx, cedar_expression matrix, co
  *   expression (expression): The expression to expand.
  *   variable (expression): The symbol to expand in.
  * Result (expression): an expression.
- * Claim (series_expansion): With `t = variable - at` (`at - variable` for side "left"), the result `Σ c_k·t^(e_k) + O(t^N·|log t|^L)` states that `expression - Σ c_k·t^(e_k)` divided by `t^N·|log t|^L` stays bounded as `t → 0` (through positive reals on one side, through a punctured neighborhood for "both"; along the reals for a real variable), where the result's guards hold; powers are principal, and coefficients may contain `log t`. Formulas that hold only off a branch cut carry the cut guard `¬(c ∈ NonpositiveReals)` on the value `c` at the point, omitted where the facts prove it or the path stays on the real line with real coefficients; an expansion at a branch point that depends on the side raises instead.
+ * Claim (series_expansion): With `t = variable - at` (`at - variable` for side "left", `1/variable` at `infinity`, `-1/variable` at `-infinity`, where `t → 0` through positive reals), the result `Σ c_k·t^(e_k) + O(t^N·|log t|^L)` states that `expression - Σ c_k·t^(e_k)` divided by `t^N·|log t|^L` stays bounded as `t → 0` (through positive reals on one side, through a punctured neighborhood for "both"; along the reals for a real variable), where the result's guards hold; powers are principal, and coefficients may contain `log t`. Formulas that hold only off a branch cut carry the cut guard `¬(c ∈ NonpositiveReals)` on the value `c` at the point, omitted where the facts prove it or the path stays on the real line with real coefficients; an expansion at a branch point that depends on the side raises instead.
  * Certificate: series_expansion, checked by taylor_coefficients.
  */
 typedef int32_t cedar_series_expansion_side;
@@ -55,7 +55,7 @@ typedef int32_t cedar_series_expansion_side;
 #define CEDAR_SERIES_EXPANSION_SIDE_RIGHT 3
 typedef struct cedar_series_expansion_options {
     size_t size; /* sizeof(cedar_series_expansion_options), set by cedar_series_expansion_options_init */
-    cedar_expression at; /* The point to expand around (default 0). Default: absent. CEDAR_NO_EXPRESSION when absent. */
+    cedar_expression at; /* The point to expand around (default 0), or `infinity` or `-infinity` for an asymptotic expansion along the reals in powers of `1/variable`. Default: absent. CEDAR_NO_EXPRESSION when absent. */
     cedar_expression up_to; /* The highest power to keep, inclusive: an integer, or a rational for Puiseux terms. Required: an expansion with no order is unbounded and raises when evaluated. Default: absent. CEDAR_NO_EXPRESSION when absent. */
     cedar_series_expansion_side side; /* Which side of `at` the expansion holds on: "both" (a neighborhood; along the reals for a real variable), "right" (values above `at`, in powers of `x - at`), or "left" (values below `at`, in powers of `at - x`). Default: CEDAR_SERIES_EXPANSION_SIDE_BOTH. */
 } cedar_series_expansion_options;

@@ -603,8 +603,7 @@ expansion raises replaces symrs's default `up_to=5`. To approve:
    `\to`) in the character table. Terms past the remainder are absorbed
    (`x + x⁵ + O(x³)` reads as `x + O(x³)`), as in SymPy; or should that
    raise?
-10. *Not built:* `at=infinity` from the API (needs infinite values; the
-   engine and parsing support it), `up_to=infinity` (lazy series,
+10. *Not built:* `up_to=infinity` (lazy series,
    `.general_term`), `derivative` and `integral` of a series, composition
    of series values, undefined functions (`f(x)` expanded through `derivative_of` heads),
    `arctan`/`artanh` at their logarithmic branch points, exp-log
@@ -914,3 +913,48 @@ Built on the `solve` branch; see [solving](solving.md). Every name below is a
   generated stub says `unknowns: list` (the declarations have no variadic
   parameter); the glue overrides it. Proposal: a variadic parameter kind in the
   declarations.
+
+## Infinite values (built 2026-12-17; proposals for review)
+
+Built from the approved design (numbers.md, "Infinities"); everything listed
+here is unapproved. Details and the arithmetic table: [numbers](numbers.md).
+
+- **Names (proposed):** the registered name `negative_infinity` of the `-∞`
+  atom (users write `-infinity`; the name appears only when parsing it
+  directly and in the C `cedar_construct`); kernel `BuiltinFunction::Infinity`,
+  `NegativeInfinity`, `ComplexInfinity` (identifiers 21-23) and the fact bit
+  `FactBits::HAS_INFINITY`; Rust `cedar_core_functions::infinite::{Infinite,
+  infinite, value, contains_infinity}`; Python class `InfiniteValue` (in the
+  approved tree; its place beside `Number` is as built); 41 Lean theorem names
+  in `Cedar.Rules.Infinities`, `Cedar.Rules.InfiniteFunctions`, and
+  `Cedar.MustFail.Infinities`.
+- **Printing (proposed):** `complex_infinity` prints by its name in the
+  one-line form (a parseable word, no new character); LaTeX `\tilde{\infty}`.
+  Alternative: a character such as `∞̃`, which would need a parser entry.
+- **`v^0 = 1` for infinite `v` (decided provisionally).** Follows the empty
+  product and `EReal`'s monoid power (`pow_zero`), as `0^0 = 1` does; limits
+  must not read it as the indeterminate form `∞⁰`. Mathematica gives
+  `Indeterminate`, SymPy `1`.
+- **Undefined vs. staying as built (question).** The approved design raises
+  `Undefined` for `∞ - ∞` and `0·∞`; built so. Cedar has since preferred values
+  over exceptions (solve's unsolved cases, "fewer exceptions are good"), and
+  guards at construction. Should `∞ - ∞` stay an exception, or become a value
+  (an unevaluated form, or a guard that is false)? An exception is what makes
+  `x - x**2` at `x = ∞` fail loudly instead of carrying an undefined value; a
+  limit is the separate operation that answers it.
+- **Kept forms (question).** `ⅈ·∞`, `x·∞` (unknown sign), `x + ∞` (complex
+  `x`), `log(-∞)`, `arcsin(∞)`, `(-∞)^(1/2)` stay as built: their limits are
+  directed infinities Cedar cannot name (Mathematica's `DirectedInfinity[z]`).
+  Should Cedar have directed infinities, collapse them to `complex_infinity`
+  (the Riemann sphere's answer), or raise?
+- **Oscillating limits (question).** `sin(∞)` raises `Undefined`. Mathematica
+  and SymPy return the range `[-1, 1]` (`Interval`, `AccumBounds`); a range
+  value would be a new kind.
+- **Not built:** deciding comparisons (`x < infinity` for real `x`) waits for
+  `always()`/`sometimes()` in Python; `real_part`, `imaginary_part`,
+  `conjugate`, `sign`, and `phase` of infinities stay as built; `arsinh`,
+  `arcosh` at `±∞`; `f(∞)` for a declared function is built as an application
+  (its facts claim a finite value, harmless only because nothing reduces it);
+  expansions at infinity are not checked by `taylor_coefficients`; the series
+  node still stores `±∞` as a side code.
+

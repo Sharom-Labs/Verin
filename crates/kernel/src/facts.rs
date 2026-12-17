@@ -47,6 +47,12 @@ impl FactBits {
     /// that a facts rule gave a slot value, and on symbols, so work that
     /// never uses a plug-in's slot never pays for its hook.
     pub const HAS_SLOT_VALUE: u32 = 1 << 10;
+    /// Contains an infinite value (`infinity`, `-infinity`,
+    /// `complex_infinity`). Finite-scalar rules (collecting terms,
+    /// distributing, polynomial arithmetic) test it to stay off values
+    /// where their laws fail (`∞ - ∞`, `0·∞`). Set by the infinities'
+    /// facts rule; the kernel propagates it to every ancestor.
+    pub const HAS_INFINITY: u32 = 1 << 11;
 
     pub fn contains(self, flag: u32) -> bool {
         self.0 & flag != 0

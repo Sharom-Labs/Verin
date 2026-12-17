@@ -5,7 +5,7 @@
 //! becomes `sin(x² + x)`. Negative powers stay units with expanded bases:
 //! `(x + 1)**-2` is `1/(x² + 2x + 1)`. Held parts are never entered.
 //! Guards are kept; construction adds any it needs (`x*(1/x + 1)` is
-//! `x + 1  (x ≠ 0)`).
+//! `x + 1  (x ≠ 0)`). A value containing an infinity is left as it is.
 
 use std::collections::HashMap;
 
@@ -26,6 +26,15 @@ pub(crate) fn expand(
     e: Expr,
     memo: &mut HashMap<Expr, Expr>,
 ) -> Result<Expr, Error> {
+    // Distributing over an infinity changes where the value is defined
+    // (`(x + 1)·∞` is not `x·∞ + ∞` for -1 < x < 0): leave it as built.
+    if ctx
+        .facts(e)?
+        .bits
+        .contains(cedar_kernel::FactBits::HAS_INFINITY)
+    {
+        return Ok(e);
+    }
     // Expanding inside generators may add guards (construction floats them
     // up); they go back on the result.
     let (prepared, guards) = split_guards(ctx, expand_generators(ctx, e, memo)?)?;

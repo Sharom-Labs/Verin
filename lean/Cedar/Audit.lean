@@ -70,6 +70,7 @@ import all Cedar.MustFail.InverseFunctions
 import all Cedar.MustFail.Radicals
 import all Cedar.MustFail.Piecewise
 import all Cedar.MustFail.RootIsolation
+import all Cedar.MustFail.Infinities
 import all Cedar.Rules.Arithmetic
 import all Cedar.Rules.Domains
 import all Cedar.Rules.Powers
@@ -90,6 +91,8 @@ import all Cedar.Rules.AlgebraicNumbers
 import all Cedar.Rules.Integration
 import all Cedar.Rules.SeriesBranches
 import all Cedar.Rules.SeriesRemainders
+import all Cedar.Rules.Infinities
+import all Cedar.Rules.InfiniteFunctions
 import all Cedar.MustFail.SeriesIntegral
 import all Cedar.Verified.Integer
 import all Cedar.Verified.Compare

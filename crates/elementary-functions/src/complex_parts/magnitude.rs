@@ -31,6 +31,13 @@ pub(crate) fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleO
     let argument = *argument;
     let facts = ctx.facts(argument)?;
     if !eligible(&facts) {
+        if facts.bits.contains(cedar_kernel::FactBits::HAS_INFINITY) {
+            return crate::infinite::at_infinity(
+                construction,
+                crate::infinite::Function::Magnitude,
+                argument,
+            );
+        }
         return Ok(RuleOutcome::Keep);
     }
     if real(&facts) {

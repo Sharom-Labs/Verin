@@ -1,7 +1,7 @@
 //! Names in the one-line form: Greek letters, subscripts, combining marks,
 //! left scripts, and primes.
 
-use cedar_kernel::{Ctx, Decorations, Error, ErrorKind, FunctionId, SymbolId};
+use cedar_kernel::{BuiltinFunction, Ctx, Decorations, Error, ErrorKind, FunctionId, SymbolId};
 
 use crate::names::{
     combining_above, combining_below, greek_letter, split_subscript, standard_character, subscript,
@@ -25,6 +25,11 @@ pub(super) fn write_symbol(ctx: &Ctx<'_>, id: SymbolId, out: &mut String) -> Res
 
 #[inline(never)]
 pub(super) fn write_function(ctx: &Ctx<'_>, id: FunctionId, out: &mut String) -> Result<(), Error> {
+    // `-∞` is one atom, printed as the negation it reads back as.
+    if id == BuiltinFunction::NegativeInfinity.id() {
+        out.push_str("-∞");
+        return Ok(());
+    }
     let descriptor = ctx.registry().function_descriptor(id).ok_or_else(|| {
         Error::new(
             ErrorKind::Internal,

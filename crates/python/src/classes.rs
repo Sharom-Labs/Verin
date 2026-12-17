@@ -8,6 +8,7 @@
 //! │   ├── Integer
 //! │   └── Rational
 //! ├── Symbol
+//! ├── InfiniteValue
 //! ├── Function
 //! ├── FunctionCall
 //! ├── Condition
@@ -35,6 +36,7 @@ pub(crate) enum Kind {
     Integer,
     Rational,
     Symbol,
+    InfiniteValue,
     Function,
     FunctionCall,
     Condition,
@@ -58,6 +60,10 @@ pub(crate) struct Rational {}
 /// A value in its domain (by default `Complexes`).
 #[pyclass(module = "cedar", name = "Symbol", extends = Expression, frozen)]
 pub(crate) struct Symbol {}
+
+/// `infinity`, `-infinity`, or `complex_infinity`: not a `Number`.
+#[pyclass(module = "cedar", name = "InfiniteValue", extends = Expression, frozen)]
+pub(crate) struct InfiniteValue {}
 
 /// A function as a value, such as `sin` itself.
 #[pyclass(module = "cedar", name = "Function", extends = Expression, frozen)]
@@ -135,6 +141,7 @@ pub(crate) fn wrap(
             base.add_subclass(Number {}).add_subclass(Rational {}),
         )),
         Kind::Symbol => any(Py::new(py, base.add_subclass(Symbol {}))),
+        Kind::InfiniteValue => any(Py::new(py, base.add_subclass(InfiniteValue {}))),
         Kind::Function => any(Py::new(py, base.add_subclass(Function {}))),
         Kind::FunctionCall => any(Py::new(py, base.add_subclass(FunctionCall {}))),
         Kind::Condition => any(Py::new(py, base.add_subclass(Condition {}))),
@@ -266,6 +273,11 @@ fn call_kind(function: FunctionId) -> Kind {
         || function == BuiltinFunction::Power.id()
     {
         Kind::Expression
+    } else if function == BuiltinFunction::Infinity.id()
+        || function == BuiltinFunction::NegativeInfinity.id()
+        || function == BuiltinFunction::ComplexInfinity.id()
+    {
+        Kind::InfiniteValue
     } else if CONDITIONS.iter().any(|f| f.id() == function) {
         Kind::Condition
     } else if set_functions().contains(&function) {

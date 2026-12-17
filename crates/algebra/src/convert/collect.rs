@@ -96,10 +96,17 @@ fn insert(
     key: Key,
     order: u32,
 ) -> Result<(), Error> {
-    if !ctx.facts(key.0)?.bits.contains(FactBits::SCALAR) {
+    let bits = ctx.facts(key.0)?.bits;
+    if !bits.contains(FactBits::SCALAR) {
         return Err(not_polynomial(
             "this operation",
             "a part is not a scalar (polynomial algebra here is commutative)",
+        ));
+    }
+    if bits.contains(FactBits::HAS_INFINITY) {
+        return Err(not_polynomial(
+            "this operation",
+            "a part is infinite, and ring laws fail there (∞ - ∞ has no value)",
         ));
     }
     let entry = roots.entry(key).or_insert(1);

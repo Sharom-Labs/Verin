@@ -1,7 +1,8 @@
 //! Names in LaTeX: `\alpha`, `x_{1}`, `\hat{x}`, `{}^{14}_{6}C`, `\sin`.
 
 use cedar_kernel::{
-    Ctx, Decorations, Error, ErrorKind, FunctionDescriptor, FunctionId, Mark, SymbolId,
+    BuiltinFunction, Ctx, Decorations, Error, ErrorKind, FunctionDescriptor, FunctionId, Mark,
+    SymbolId,
 };
 
 use crate::names::{greek_latex, standard_character};
@@ -37,6 +38,14 @@ pub(super) fn descriptor<'w>(
 }
 
 pub(super) fn write_function(ctx: &Ctx<'_>, id: FunctionId, out: &mut String) -> Result<(), Error> {
+    if id == BuiltinFunction::NegativeInfinity.id() {
+        out.push_str("-\\infty");
+        return Ok(());
+    }
+    if id == BuiltinFunction::ComplexInfinity.id() {
+        out.push_str("\\tilde{\\infty}");
+        return Ok(());
+    }
     let descriptor = descriptor(ctx, id)?;
     if descriptor.decorations.is_empty()
         && let Some((_, latex)) = standard_character(&descriptor.name)

@@ -71,10 +71,15 @@ pub(crate) fn series_expansion_operation(
             "up_to must be at most 100,000 in absolute value",
         ));
     }
+    let point = expansion_point(ctx, point, side)?;
     let place = Place {
         variable: *variable,
-        point: Point::Finite(point),
-        side,
+        point,
+        // At ±∞ the path is one-sided: `t = ±1/x` through positive reals.
+        side: match point {
+            Point::Finite(_) => side,
+            _ => Side::Right,
+        },
     };
     let (series, guards, cites) =
         super::series_of(ctx, *expression, place, numerator, denominator)?;
@@ -87,6 +92,38 @@ pub(crate) fn series_expansion_operation(
         crate::certificates::record_series(ctx, arguments, *expression, result, theorems)?;
     }
     Ok(Value::Expr(result))
+}
+
+/// The point `at` names: a finite value, or `±∞` (approached along the
+/// reals, so `side` must be left at "both"). `complex_infinity` has no
+/// direction to expand along.
+fn expansion_point(ctx: &Ctx<'_>, at: Expr, side: Side) -> Result<Point, Error> {
+    let NodeView::Call {
+        function,
+        arguments: [],
+    } = ctx.view(at)?
+    else {
+        return Ok(Point::Finite(at));
+    };
+    let point = if function == BuiltinFunction::Infinity.id() {
+        Point::PositiveInfinity
+    } else if function == BuiltinFunction::NegativeInfinity.id() {
+        Point::NegativeInfinity
+    } else if function == BuiltinFunction::ComplexInfinity.id() {
+        return Err(crate::invalid(
+            "at",
+            "complex_infinity has no direction to expand along: use at=infinity or at=-infinity (along the reals)",
+        ));
+    } else {
+        return Ok(Point::Finite(at));
+    };
+    if side != Side::Both {
+        return Err(crate::invalid(
+            "side",
+            "at an infinity the expansion runs along the reals from the only side there is: leave side at \"both\"",
+        ));
+    }
+    Ok(point)
 }
 
 /// The stored series of an argument, its guards kept aside.

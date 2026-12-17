@@ -9,7 +9,8 @@ use crate::{Ctx, DomainFact, Error, Expr, FactBits, Facts, StandardDomain};
 const CONTAINS: u32 = FactBits::HAS_PATTERN_VARIABLE
     | FactBits::HAS_PENDING
     | FactBits::HAS_HOLD
-    | FactBits::HAS_SLOT_VALUE;
+    | FactBits::HAS_SLOT_VALUE
+    | FactBits::HAS_INFINITY;
 
 const NUMBER_DOMAINS: u16 = StandardDomain::RATIONALS
     | StandardDomain::REALS
