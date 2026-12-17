@@ -1,0 +1,123 @@
+//! `pseudo_remainder(a, b, variable)` and `subresultants(a, b, variable)`.
+
+use cedar_kernel::{Ctx, Error, ErrorKind, Expr, Value};
+
+use super::{Reading, power};
+use crate::error::{from_polynomial, invalid_arguments};
+use crate::operations::with_guards;
+
+/// `a`, `b`, and `variable`.
+fn three_expressions(operation: &str, arguments: &[Value]) -> Result<(Expr, Expr, Expr), Error> {
+    match arguments {
+        [Value::Expr(a), Value::Expr(b), Value::Expr(variable)] => Ok((*a, *b, *variable)),
+        _ => Err(invalid_arguments(
+            operation,
+            "two polynomials and a variable",
+        )),
+    }
+}
+
+/// `prem(a, b)`: for `a = c_a A`, `b = c_b B` and degrees `m >= n`,
+/// `lc(b)**(m - n + 1) * a = c_a c_b**(m - n + 1) * (q B + prem(A, B))`.
+/// For `m < n` the remainder is `a`.
+pub(crate) fn pseudo_remainder_operation(
+    ctx: &Ctx<'_>,
+    arguments: &[Value],
+) -> Result<Value, Error> {
+    let (a, b, variable) = three_expressions("pseudo_remainder", arguments)?;
+    let reading = Reading::new(ctx, &[a, b], variable)?;
+    let (left_content, left) = &reading.parts[0];
+    let (right_content, right) = &reading.parts[1];
+    let Some(n) = reading.degree(right) else {
+        return Err(Error::new(
+            ErrorKind::Undefined { condition: None },
+            "pseudo_remainder by zero is undefined: the divisor is identically zero",
+        ));
+    };
+    let (scale, remainder) = match reading.degree(left) {
+        Some(m) if m >= n => {
+            let remainder = left
+                .pseudo_remainder(right, reading.variable(), ctx.run())
+                .map_err(from_polynomial)?;
+            let scale = left_content.multiply(&power(ctx, right_content, m - n + 1)?, ctx.run())?;
+            (scale, remainder)
+        }
+        _ => (left_content.clone(), left.clone()),
+    };
+    let result = reading.expression(ctx, &scale, &remainder)?;
+    Ok(Value::Expr(with_guards(ctx, result, &reading.guards)?))
+}
+
+/// The subresultant sequence `[f, g, S_k, ...]`: for `f = c_f F` and
+/// `g = c_g G` of degrees `m >= n`, an element `S_j(F, G)` scales to
+/// `S_j(f, g) = c_f**(n - j) c_g**(m - j) S_j(F, G)`.
+pub(crate) fn subresultants_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    let (a, b, variable) = three_expressions("subresultants", arguments)?;
+    let reading = Reading::new(ctx, &[a, b], variable)?;
+    let (left_content, left) = &reading.parts[0];
+    let (right_content, right) = &reading.parts[1];
+    let swapped = reading.degree(left) < reading.degree(right);
+    let (f_content, g_content) = if swapped {
+        (right_content, left_content)
+    } else {
+        (left_content, right_content)
+    };
+    let sequence = left
+        .subresultants(right, reading.variable(), ctx.run())
+        .map_err(from_polynomial)?;
+    let degrees: Vec<usize> = sequence
+        .iter()
+        .map(|p| reading.degree(p).unwrap_or(0))
+        .collect();
+    let mut items = Vec::with_capacity(sequence.len());
+    for (index, element) in sequence.iter().enumerate() {
+        let scale = match index {
+            0 if sequence.len() == 1 => {
+                // One nonzero argument: itself.
+                if left.is_zero() {
+                    right_content
+                } else {
+                    left_content
+                }
+                .clone()
+            }
+            0 => f_content.clone(),
+            1 => g_content.clone(),
+            _ => {
+                let (m, n, j) = (degrees[0], degrees[1], degrees[index - 1] - 1);
+                power(ctx, f_content, n - j)?.multiply(&power(ctx, g_content, m - j)?, ctx.run())?
+            }
+        };
+        let rational = reading.rational(ctx, &scale, element)?;
+        if reading.has_imaginary_unit() && index >= 1 {
+            check_degree(&reading, &rational, degrees[index])?;
+        }
+        let expression = crate::convert::to_expression(ctx, reading.generators(), &rational)?;
+        items.push(Value::Expr(with_guards(ctx, expression, &reading.guards)?));
+    }
+    Ok(Value::List(items))
+}
+
+/// With `I`, a leading coefficient divisible by `I**2 + 1` would make the
+/// sequence over the Gaussian rationals differ in shape: refused for now.
+fn check_degree(
+    reading: &Reading,
+    rational: &cedar_polynomials::MultivariateRationalPolynomial,
+    expected: usize,
+) -> Result<(), Error> {
+    let degree = rational
+        .terms()
+        .iter()
+        .map(|(monomial, _)| monomial.exponents()[reading.variable()] as usize)
+        .max()
+        .unwrap_or(0);
+    if degree == expected {
+        return Ok(());
+    }
+    Err(Error::new(
+        ErrorKind::InvalidArgument {
+            parameter: "expression".into(),
+        },
+        "subresultants with I: a leading coefficient vanishes at I**2 = -1, which is not supported yet",
+    ))
+}

@@ -1,0 +1,203 @@
+//! `pseudo_remainder`, `subresultants`, `resultant`, `discriminant`, and
+//! `gcd` with `I`.
+
+use cedar_api::*;
+use cedar_kernel::{Ctx, Error, ErrorKind, Expr};
+
+use crate::support::*;
+
+/// The printed form of `expected` expanded, for comparing polynomials.
+fn expanded(ctx: &Ctx<'_>, expected: &str) -> String {
+    text(ctx, expand(ctx, parse(ctx, expected)).unwrap())
+}
+
+fn assert_result(operation: impl FnOnce(&Ctx<'_>) -> Result<Expr, Error>, expected: &str) {
+    with_ctx(|ctx| {
+        let result = operation(ctx)?;
+        assert_eq!(text(ctx, result), expanded(ctx, expected));
+        Ok(())
+    });
+}
+
+fn is_kind<T>(result: Result<T, Error>, check: fn(&ErrorKind) -> bool) -> bool {
+    result.is_err_and(|error| check(&error.kind))
+}
+
+fn pseudo_remainder(ctx: &Ctx<'_>, a: &str, b: &str, x: &str) -> Result<Expr, Error> {
+    let (a, b, x) = (parse(ctx, a), parse(ctx, b), parse(ctx, x));
+    ctx.pseudo_remainder(a, b, x, PseudoRemainderOptions::default())
+}
+
+fn resultant(ctx: &Ctx<'_>, a: &str, b: &str, x: &str) -> Result<Expr, Error> {
+    let (a, b, x) = (parse(ctx, a), parse(ctx, b), parse(ctx, x));
+    ctx.resultant(a, b, x, ResultantOptions::default())
+}
+
+fn discriminant(ctx: &Ctx<'_>, a: &str, x: &str) -> Result<Expr, Error> {
+    let (a, x) = (parse(ctx, a), parse(ctx, x));
+    ctx.discriminant(a, x, DiscriminantOptions::default())
+}
+
+#[test]
+fn pseudo_remainders() {
+    // 4 (x^2 + 1) = (2x - 1)(2x + 1) + 5.
+    assert_result(|ctx| pseudo_remainder(ctx, "x**2 + 1", "2*x + 1", "x"), "5");
+    // Rational contents: 9 * x^2/2 = q (3x + 1) + 1/2.
+    assert_result(|ctx| pseudo_remainder(ctx, "x**2/2", "3*x + 1", "x"), "1/2");
+    // In y, with x a coefficient: 4 (x y^2 + 1) = q (2y + x) + x^3 + 4.
+    assert_result(
+        |ctx| pseudo_remainder(ctx, "x*y**2 + 1", "2*y + x", "y"),
+        "x**3 + 4",
+    );
+    // A divisor of higher degree leaves the dividend.
+    assert_result(|ctx| pseudo_remainder(ctx, "x + y", "x**2", "x"), "x + y");
+}
+
+#[test]
+fn pseudo_remainder_by_zero_is_undefined() {
+    with_ctx(|ctx| {
+        let result = pseudo_remainder(ctx, "x", "0", "x");
+        assert!(is_kind(result, |kind| matches!(
+            kind,
+            ErrorKind::Undefined { .. }
+        )));
+        Ok(())
+    });
+}
+
+#[test]
+fn resultants() {
+    assert_result(|ctx| resultant(ctx, "x**2 - y", "x - z", "x"), "z**2 - y");
+    // c_a^n c_b^m res(A, B): (1/2) * 4 * (1/4 + 2) = 9/2.
+    assert_result(|ctx| resultant(ctx, "x**2/2 + 1", "2*x - 1", "x"), "9/2");
+    assert_result(
+        |ctx| resultant(ctx, "(x + y)*(x - 1)", "(x + y)*z", "x"),
+        "0",
+    );
+    // res(a, x - y) = (-1)^(3 * 1) a(y); swapping odd degrees negates.
+    assert_result(|ctx| resultant(ctx, "x**3 + y", "x - y", "x"), "-y**3 - y");
+    assert_result(|ctx| resultant(ctx, "x - y", "x**3 + y", "x"), "y**3 + y");
+    // A variable the arguments do not use: res(a, b) = a^0 b^0 = 1.
+    assert_result(|ctx| resultant(ctx, "y", "y + 1", "x"), "1");
+    assert_result(|ctx| resultant(ctx, "0", "x", "x"), "0");
+}
+
+#[test]
+fn discriminants() {
+    assert_result(
+        |ctx| discriminant(ctx, "a*x**2 + b*x + c", "x"),
+        "b**2 - 4*a*c",
+    );
+    assert_result(
+        |ctx| discriminant(ctx, "x**3 + p*x + q", "x"),
+        "-4*p**3 - 27*q**2",
+    );
+    assert_result(|ctx| discriminant(ctx, "x**2/2 + x/3", "x"), "1/9");
+    assert_result(|ctx| discriminant(ctx, "(x - 1)**2*(x + 2)", "x"), "0");
+    with_ctx(|ctx| {
+        let result = discriminant(ctx, "y + 1", "x");
+        assert!(is_kind(result, |kind| matches!(
+            kind,
+            ErrorKind::InvalidArgument { .. }
+        )));
+        Ok(())
+    });
+}
+
+#[test]
+fn subresultant_sequences() {
+    with_ctx(|ctx| {
+        let (a, b, x) = (parse(ctx, "x - 1"), parse(ctx, "x**2 + 1"), parse(ctx, "x"));
+        let sequence = ctx.subresultants(a, b, x, SubresultantsOptions::default())?;
+        let printed: Vec<String> = sequence.iter().map(|&e| text(ctx, e)).collect();
+        // The argument of larger degree comes first.
+        assert_eq!(
+            printed,
+            [
+                expanded(ctx, "x**2 + 1"),
+                expanded(ctx, "x - 1"),
+                "2".into()
+            ]
+        );
+        let (a, b) = (parse(ctx, "x**2/2"), parse(ctx, "0"));
+        let sequence = ctx.subresultants(b, a, x, SubresultantsOptions::default())?;
+        assert_eq!(sequence.len(), 1);
+        assert_eq!(text(ctx, sequence[0]), text(ctx, a));
+        Ok(())
+    });
+}
+
+#[test]
+fn rational_subresultants_scale_by_homogeneity() {
+    with_ctx(|ctx| {
+        let x = parse(ctx, "x");
+        let (a, b) = (parse(ctx, "x**3/2 + y*x + 1"), parse(ctx, "3*x**2/4 - y"));
+        let (a2, b2) = (parse(ctx, "x**3 + 2*y*x + 2"), parse(ctx, "3*x**2 - 4*y"));
+        let scaled = ctx.subresultants(a, b, x, SubresultantsOptions::default())?;
+        let integral = ctx.subresultants(a2, b2, x, SubresultantsOptions::default())?;
+        assert_eq!(scaled.len(), integral.len());
+        // S_j(a, b) = (1/2)^(n - j) (1/4)^(m - j) S_j(2a, 4b), m = 3, n = 2.
+        let factors = ["1/2", "1/4", "1/32", "1/256"];
+        for (index, (&s, &i)) in scaled.iter().zip(&integral).enumerate() {
+            let expected = ctx.multiply(parse(ctx, factors[index]), i)?;
+            assert_eq!(text(ctx, s), text(ctx, expand(ctx, expected)?));
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn the_variable_must_be_an_indeterminate() {
+    with_ctx(|ctx| {
+        for variable in ["x**2", "2*x", "I", "x + y"] {
+            let result = resultant(ctx, "x**2 + 1", "x - 1", variable);
+            assert!(
+                is_kind(result, |kind| matches!(
+                    kind,
+                    ErrorKind::InvalidArgument { .. }
+                )),
+                "{variable}"
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn gaussian_coefficients() {
+    assert_result(|ctx| resultant(ctx, "x**2 + 1", "x - I", "x"), "0");
+    assert_result(|ctx| resultant(ctx, "x - I", "x + I", "x"), "2*I");
+    assert_result(|ctx| discriminant(ctx, "x**2 + 2*I*x - 1", "x"), "0");
+    assert_result(|ctx| pseudo_remainder(ctx, "x**2 + 1", "x - I", "x"), "0");
+}
+
+#[test]
+fn gcd_over_the_gaussian_rationals() {
+    assert_result(
+        |ctx| gcd(ctx, parse(ctx, "x**2 + 1"), parse(ctx, "x - I")),
+        "x - I",
+    );
+    assert_result(
+        |ctx| gcd(ctx, parse(ctx, "x**2 + 1"), parse(ctx, "I*x + 1")),
+        "x - I",
+    );
+    assert_result(
+        |ctx| {
+            gcd(
+                ctx,
+                parse(ctx, "(x + I*y)*(x + 1)"),
+                parse(ctx, "(x + I*y)*(x - 1)"),
+            )
+        },
+        "x + I*y",
+    );
+    // Contents: gcd(2, 1 + I) = 1 + I; denominators: gcd(x/2, I*x/3) = x/6.
+    assert_result(
+        |ctx| gcd(ctx, parse(ctx, "2*x + 2"), parse(ctx, "(1 + I)*(x + 1)")),
+        "(1 + I)*(x + 1)",
+    );
+    assert_result(
+        |ctx| gcd(ctx, parse(ctx, "x/2"), parse(ctx, "I*x/3")),
+        "x/6",
+    );
+}

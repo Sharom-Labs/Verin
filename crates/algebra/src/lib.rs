@@ -2,8 +2,9 @@
 //! expressions and polynomials.
 //!
 //! So far: the bridge (see [`convert`](crate)) and the polynomial
-//! operations on expressions: `expand`, `factor`, `cancel`, `together`, and
-//! `gcd`. Each keeps the input's guards and adds one for any definedness
+//! operations on expressions: `expand`, `factor`, `cancel`, `together`,
+//! `gcd`, and in a main variable `pseudo_remainder`, `subresultants`,
+//! `resultant`, and `discriminant`. Each keeps the input's guards and adds one for any definedness
 //! it removes.
 
 mod certificates;
@@ -17,7 +18,17 @@ use cedar_kernel::{RegistrationError, RegistryBuilder};
 
 /// The operations [`register`] adds, for registries built from a subset of
 /// crates (tests): pass them to `RegistryBuilder::finish`.
-pub const OPERATIONS: &[&str] = &["expand", "factor", "cancel", "together", "gcd"];
+pub const OPERATIONS: &[&str] = &[
+    "expand",
+    "factor",
+    "cancel",
+    "together",
+    "gcd",
+    "pseudo_remainder",
+    "subresultants",
+    "resultant",
+    "discriminant",
+];
 
 /// Registers this area's operations.
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
@@ -25,5 +36,10 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
     builder.operation("factor", operations::factor::factor_operation)?;
     builder.operation("cancel", operations::cancel::cancel_operation)?;
     builder.operation("together", operations::together::together_operation)?;
-    builder.operation("gcd", operations::gcd::gcd_operation)
+    builder.operation("gcd", operations::gcd::gcd_operation)?;
+    use operations::resultant as r;
+    builder.operation("pseudo_remainder", r::pseudo_remainder_operation)?;
+    builder.operation("subresultants", r::subresultants_operation)?;
+    builder.operation("resultant", r::resultant_operation)?;
+    builder.operation("discriminant", r::discriminant_operation)
 }

@@ -4,13 +4,13 @@
 
 use cedar_kernel::{Ctx, Error, Expr, Value};
 
-use crate::{Lazy, OperationCache, into_expression, lazy_call};
+use crate::{Lazy, OperationCache, into_expression, into_list, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["expand", "factor", "cancel", "together", "gcd"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["expand", "factor", "cancel", "together", "gcd", "pseudo_remainder", "subresultants", "resultant", "discriminant"];
 
 /// The operations whose calls may be answered from a result cache.
-pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["expand", "factor", "cancel", "together", "gcd"];
+pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["expand", "factor", "cancel", "together", "gcd", "pseudo_remainder", "subresultants", "resultant", "discriminant"];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
@@ -19,6 +19,10 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "cancel", parameters: &[crate::ParameterType::Expression] },
     crate::OperationSignature { name: "together", parameters: &[crate::ParameterType::Expression] },
     crate::OperationSignature { name: "gcd", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "pseudo_remainder", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "subresultants", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "resultant", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "discriminant", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression] },
 ];
 
 static EXPAND: OperationCache = OperationCache::new("expand");
@@ -30,6 +34,14 @@ static CANCEL: OperationCache = OperationCache::new("cancel");
 static TOGETHER: OperationCache = OperationCache::new("together");
 
 static GCD: OperationCache = OperationCache::new("gcd");
+
+static PSEUDO_REMAINDER: OperationCache = OperationCache::new("pseudo_remainder");
+
+static SUBRESULTANTS: OperationCache = OperationCache::new("subresultants");
+
+static RESULTANT: OperationCache = OperationCache::new("resultant");
+
+static DISCRIMINANT: OperationCache = OperationCache::new("discriminant");
 
 /// Options for `expand`.
 #[derive(Clone, Debug, PartialEq)]
@@ -81,6 +93,46 @@ impl Default for GcdOptions {
     }
 }
 
+/// Options for `pseudo_remainder`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PseudoRemainderOptions {}
+
+impl Default for PseudoRemainderOptions {
+    fn default() -> PseudoRemainderOptions {
+        PseudoRemainderOptions {}
+    }
+}
+
+/// Options for `subresultants`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SubresultantsOptions {}
+
+impl Default for SubresultantsOptions {
+    fn default() -> SubresultantsOptions {
+        SubresultantsOptions {}
+    }
+}
+
+/// Options for `resultant`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ResultantOptions {}
+
+impl Default for ResultantOptions {
+    fn default() -> ResultantOptions {
+        ResultantOptions {}
+    }
+}
+
+/// Options for `discriminant`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DiscriminantOptions {}
+
+impl Default for DiscriminantOptions {
+    fn default() -> DiscriminantOptions {
+        DiscriminantOptions {}
+    }
+}
+
 /// Operations owned by `cedar-algebra`, as methods on [`Ctx`].
 pub trait AlgebraOperations {
     /// Returns this expression with products and nonnegative integer powers of sums multiplied out.
@@ -115,14 +167,53 @@ pub trait AlgebraOperations {
     /// Certificate: `expansion`, checked by `polynomial_identity`.
     fn together(&self, expression: Expr, options: TogetherOptions) -> Result<Expr, Error>;
 
-    /// Returns the greatest common divisor of two polynomials over the rationals.
+    /// Returns the greatest common divisor of two polynomials over the rationals, or over the Gaussian rationals when either contains `I`.
     ///
     /// - `expression`: A polynomial.
     /// - `other`: Another polynomial.
     ///
-    /// Claim (`greatest_common_divisor`): The result divides `expression` and `other` as polynomials over the rationals, and every common divisor divides it; normalized to a positive leading coefficient with the gcd of the rational contents.
+    /// Claim (`greatest_common_divisor`): The result divides `expression` and `other` as polynomials over the rationals (the Gaussian rationals when either contains `I`), and every common divisor divides it; normalized to a positive leading coefficient (positive real part and nonnegative imaginary part) with the gcd of the contents.
     /// Certificate: `gcd_cofactors`, checked by `gcd_cofactors`.
     fn gcd(&self, expression: Expr, other: Expr, options: GcdOptions) -> Result<Expr, Error>;
+
+    /// Returns the pseudo-remainder of two polynomials in `variable`, the other symbols being coefficients.
+    ///
+    /// - `expression`: The dividend, a polynomial.
+    /// - `other`: The divisor, a nonzero polynomial.
+    /// - `variable`: The main variable; other symbols are coefficients.
+    ///
+    /// Claim (`pseudo_remainder`): For degrees `m >= n` in `variable`, `lc(other)**(m - n + 1) * expression = q * other + result` for a polynomial `q`, with the result of degree below `n`; for `m < n` the result is `expression`.
+    /// No certificate: The polynomial-identity checker does not take an existential quotient yet; the core's identity is property-tested.
+    fn pseudo_remainder(&self, expression: Expr, other: Expr, variable: Expr, options: PseudoRemainderOptions) -> Result<Expr, Error>;
+
+    /// Returns the subresultant polynomial remainder sequence of two polynomials in `variable`.
+    ///
+    /// - `expression`: A polynomial.
+    /// - `other`: Another polynomial.
+    /// - `variable`: The main variable; other symbols are coefficients.
+    ///
+    /// Claim (`subresultant_sequence`): The result is `[f, g, ...]` with `f` the argument of larger degree in `variable` (`expression` on a tie), followed by the determinantal subresultants `S_(d - 1)(f, g)`, `d` the degree of the element before, up to the last nonzero one.
+    /// No certificate: A Sylvester-determinant checker at sample points is planned; the core is property-tested against Sylvester determinants.
+    fn subresultants(&self, expression: Expr, other: Expr, variable: Expr, options: SubresultantsOptions) -> Result<Vec<Expr>, Error>;
+
+    /// Returns the resultant of two polynomials in `variable`, a polynomial in the other symbols that vanishes exactly when they have a common factor.
+    ///
+    /// - `expression`: A polynomial.
+    /// - `other`: Another polynomial.
+    /// - `variable`: The main variable; other symbols are coefficients.
+    ///
+    /// Claim (`resultant`): The result is the determinant of the Sylvester matrix of `expression` and `other` in `variable`, `expression`'s rows first; zero when either is zero.
+    /// No certificate: A Sylvester-determinant checker at sample points is planned; the core is property-tested against Sylvester determinants.
+    fn resultant(&self, expression: Expr, other: Expr, variable: Expr, options: ResultantOptions) -> Result<Expr, Error>;
+
+    /// Returns the discriminant of a polynomial in `variable`, which vanishes exactly when it has a repeated factor.
+    ///
+    /// - `expression`: A polynomial of degree at least 1 in `variable`.
+    /// - `variable`: The main variable; other symbols are coefficients.
+    ///
+    /// Claim (`discriminant`): For degree `m >= 1` in `variable`, the result is `(-1)**(m (m - 1) / 2) * resultant(expression, d expression / d variable) / lc(expression)`.
+    /// No certificate: A Sylvester-determinant checker at sample points is planned; the core is property-tested against Sylvester determinants.
+    fn discriminant(&self, expression: Expr, variable: Expr, options: DiscriminantOptions) -> Result<Expr, Error>;
 }
 
 impl AlgebraOperations for Ctx<'_> {
@@ -157,6 +248,45 @@ impl AlgebraOperations for Ctx<'_> {
             Value::Expr(other),
         ])?;
         into_expression("gcd", result)
+    }
+
+    fn pseudo_remainder(&self, expression: Expr, other: Expr, variable: Expr, options: PseudoRemainderOptions) -> Result<Expr, Error> {
+        let PseudoRemainderOptions {} = options;
+        let result = self.call(PSEUDO_REMAINDER.resolve(self)?, &[
+            Value::Expr(expression),
+            Value::Expr(other),
+            Value::Expr(variable),
+        ])?;
+        into_expression("pseudo_remainder", result)
+    }
+
+    fn subresultants(&self, expression: Expr, other: Expr, variable: Expr, options: SubresultantsOptions) -> Result<Vec<Expr>, Error> {
+        let SubresultantsOptions {} = options;
+        let result = self.call(SUBRESULTANTS.resolve(self)?, &[
+            Value::Expr(expression),
+            Value::Expr(other),
+            Value::Expr(variable),
+        ])?;
+        into_list("subresultants", result)?.into_iter().map(|item| into_expression("subresultants", item)).collect()
+    }
+
+    fn resultant(&self, expression: Expr, other: Expr, variable: Expr, options: ResultantOptions) -> Result<Expr, Error> {
+        let ResultantOptions {} = options;
+        let result = self.call(RESULTANT.resolve(self)?, &[
+            Value::Expr(expression),
+            Value::Expr(other),
+            Value::Expr(variable),
+        ])?;
+        into_expression("resultant", result)
+    }
+
+    fn discriminant(&self, expression: Expr, variable: Expr, options: DiscriminantOptions) -> Result<Expr, Error> {
+        let DiscriminantOptions {} = options;
+        let result = self.call(DISCRIMINANT.resolve(self)?, &[
+            Value::Expr(expression),
+            Value::Expr(variable),
+        ])?;
+        into_expression("discriminant", result)
     }
 }
 
@@ -201,6 +331,41 @@ impl Lazy<'_, '_> {
         lazy_call(self.ctx, &GCD, vec![
             Value::Expr(expression),
             Value::Expr(other),
+        ])
+    }
+
+    /// Like [`AlgebraOperations::pseudo_remainder`], but returns a pending value that is computed when observed.
+    ///
+    /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
+    pub fn pseudo_remainder(&self, expression: Expr, other: Expr, variable: Expr, options: PseudoRemainderOptions) -> Result<Expr, Error> {
+        let PseudoRemainderOptions {} = options;
+        lazy_call(self.ctx, &PSEUDO_REMAINDER, vec![
+            Value::Expr(expression),
+            Value::Expr(other),
+            Value::Expr(variable),
+        ])
+    }
+
+    /// Like [`AlgebraOperations::resultant`], but returns a pending value that is computed when observed.
+    ///
+    /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
+    pub fn resultant(&self, expression: Expr, other: Expr, variable: Expr, options: ResultantOptions) -> Result<Expr, Error> {
+        let ResultantOptions {} = options;
+        lazy_call(self.ctx, &RESULTANT, vec![
+            Value::Expr(expression),
+            Value::Expr(other),
+            Value::Expr(variable),
+        ])
+    }
+
+    /// Like [`AlgebraOperations::discriminant`], but returns a pending value that is computed when observed.
+    ///
+    /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
+    pub fn discriminant(&self, expression: Expr, variable: Expr, options: DiscriminantOptions) -> Result<Expr, Error> {
+        let DiscriminantOptions {} = options;
+        lazy_call(self.ctx, &DISCRIMINANT, vec![
+            Value::Expr(expression),
+            Value::Expr(variable),
         ])
     }
 }
