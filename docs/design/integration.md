@@ -19,3 +19,17 @@ functions by Hermite reduction and Lazard–Rioboo–Trager) use machinery Cedar
 differentiated (`e.integrate.lazy(x).derivative(x)` gives `e`, as in
 [evaluation and laziness](evaluation-and-laziness.md)), evaluated numerically, or retried. It
 does not raise.
+
+## Answers that depend on parameters
+
+`integrate` returns a **complete case split** (a piecewise value) when the exceptional
+parameter values are finitely many and each case can be integrated: `∫ xⁿ dx` is `log(x)` for
+`n = -1` and `x^(n+1)/(n+1)` otherwise.
+
+When that isn't possible, it falls back to the **generic answer with a guard** that states the
+missing cases (`x^(n+1)/(n+1)  (n ≠ -1)`), and **the user is told it fell back, and why**.
+Never Mathematica's generic answer without a condition.
+
+How the user is told is still open (proposal: the guard always prints with the result, and the
+result's description says which cases are missing and why; not a warning, per the project's
+errors-not-warnings rule).

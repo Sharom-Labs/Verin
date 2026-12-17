@@ -390,3 +390,7 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   its printed forms `f′`/`∂₁f`, derivatives with respect to a call, wrong-arity behaviour.
 - **Eigenvalues deferred (2026-12-17):** beyond the bones; algebraic numbers stop at the number
   core (root values, isolation, comparison, arithmetic).
+- **Integration fallback notice (2026-12-17):** approved that the user must be told when
+  `integrate` falls back from a complete case split to a guarded generic answer. Mechanism to
+  decide (proposal: the guard prints with the result; `describe()` names the missing cases and
+  why).
