@@ -42,7 +42,18 @@ fn term_key(ctx: &Ctx<'_>, expression: Expr) -> Result<Option<u64>, Error> {
             function,
             arguments,
         } if function == BuiltinFunction::Multiply.id() => arguments,
-        _ => std::slice::from_ref(&expression),
+        // A lone number is a coefficient with no factors.
+        NodeView::Integer(value) => {
+            return Ok((value.bit_length() <= exact::LIMIT).then_some(KEY_START));
+        }
+        NodeView::Rational(value) => {
+            let size = value
+                .numerator()
+                .bit_length()
+                .max(value.denominator().bit_length());
+            return Ok((size <= exact::LIMIT).then_some(KEY_START));
+        }
+        _ => return Ok(Some(mix_key(KEY_START, expression.to_bits()))),
     };
     let mut key = KEY_START;
     let mut coefficient = false;

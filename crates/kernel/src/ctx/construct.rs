@@ -23,18 +23,20 @@ impl<'w> Ctx<'w> {
     pub fn construct(&self, function: FunctionId, arguments: &[Expr]) -> Result<Expr, Error> {
         let descriptor = self.registered(function)?;
         let reuse = self.assumed.is_none() && !self.settings.recording;
-        let mut input_hash = None;
+        let mut input = Input {
+            arguments,
+            lookup: None,
+        };
         if reuse {
             let hash = self.call_hash(function, arguments)?;
-            if let Some(index) = self.store().find_settled_call(function, arguments, hash) {
+            let found = self.store().find_call(function, arguments, hash);
+            if let Some(index) = found
+                && self.store().is_settled(index)
+            {
                 return Ok(self.workspace.handle(index));
             }
-            input_hash = Some(hash);
+            input.lookup = Some((hash, found));
         }
-        let input = Input {
-            arguments,
-            hash: input_hash,
-        };
         let properties = descriptor.properties;
         let mut guards = Vec::new();
         // An integer identity is recognized by its node, so it is only
@@ -122,14 +124,7 @@ impl<'w> Ctx<'w> {
             return Ok(held);
         }
         let flatten = properties.associative;
-        let mut count = 0;
-        for &argument in arguments {
-            count += match &self.record_of(argument)?.node {
-                Node::Guarded { value, .. } => self.flattened_len(function, flatten, *value)?,
-                node => nested_len(function, flatten, node),
-            };
-        }
-        let mut flat = Arguments::with_capacity(count);
+        let mut flat = Arguments::with_capacity(arguments.len());
         for &argument in arguments {
             let mut record = self.record_of(argument)?;
             let mut value = argument;
@@ -147,11 +142,9 @@ impl<'w> Ctx<'w> {
                     function: inner,
                     arguments: nested,
                 } if flatten && *inner == function => {
-                    for &item in nested.iter() {
-                        if !self.is_identity(identity, item)? {
-                            flat.push(item);
-                        }
-                    }
+                    // A stored call of this function was gathered when it
+                    // was built, so it holds no identity element.
+                    flat.extend_from_slice(nested);
                 }
                 node => {
                     if !identity_node(identity, value, node) {
@@ -161,17 +154,6 @@ impl<'w> Ctx<'w> {
             }
         }
         Ok(flat)
-    }
-
-    fn flattened_len(&self, function: FunctionId, flatten: bool, e: Expr) -> Result<usize, Error> {
-        Ok(nested_len(function, flatten, &self.record_of(e)?.node))
-    }
-
-    fn is_identity(&self, identity: Option<IdentityValue>, e: Expr) -> Result<bool, Error> {
-        Ok(match identity {
-            None => false,
-            Some(_) => identity_node(identity, e, &self.record_of(e)?.node),
-        })
     }
 
     /// Sorts commuting arguments by [`compare`](Self::compare), in place.
@@ -240,14 +222,17 @@ impl<'w> Ctx<'w> {
         input: &Input<'_>,
         settle: bool,
     ) -> Result<Expr, Error> {
-        let hash = match input.hash {
-            Some(hash) if arguments.as_slice() == input.arguments => hash,
-            _ => self.call_hash(function, arguments.as_slice())?,
-        };
         // Look the call up before building its node: an existing call costs
-        // no allocation.
+        // no allocation. The lookup of the input is reused when the
+        // arguments did not change.
         let store = self.store();
-        let found = store.find_call(function, arguments.as_slice(), hash);
+        let (hash, found) = match input.lookup {
+            Some(lookup) if arguments.as_slice() == input.arguments => lookup,
+            _ => {
+                let hash = self.call_hash(function, arguments.as_slice())?;
+                (hash, store.find_call(function, arguments.as_slice(), hash))
+            }
+        };
         if let Some(index) = found {
             if settle {
                 store.settle(index);
@@ -371,11 +356,12 @@ impl<'w> Ctx<'w> {
     }
 }
 
-/// The arguments `construct` was called with, and their call hash when it
-/// was computed (reused when the final arguments are the same).
+/// The arguments `construct` was called with, and, when they were looked
+/// up, their call hash and the stored call found (reused when the final
+/// arguments are the same).
 struct Input<'a> {
     arguments: &'a [Expr],
-    hash: Option<u128>,
+    lookup: Option<(u128, Option<u32>)>,
 }
 
 /// A function's identity element: an integer is recognized by its node
@@ -393,17 +379,6 @@ fn identity_node(identity: Option<IdentityValue>, e: Expr, node: &Node) -> bool 
         Some(IdentityValue::Integer(value)) => {
             matches!(node, Node::Integer(v) if v.to_i64() == Some(value))
         }
-    }
-}
-
-/// How many arguments `node` contributes after flattening.
-fn nested_len(function: FunctionId, flatten: bool, node: &Node) -> usize {
-    match node {
-        Node::Call {
-            function: inner,
-            arguments,
-        } if flatten && *inner == function => arguments.len(),
-        _ => 1,
     }
 }
 

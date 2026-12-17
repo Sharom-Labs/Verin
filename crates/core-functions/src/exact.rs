@@ -1,7 +1,7 @@
 use cedar_arithmetic::{Integer, Rational};
 use cedar_kernel::{Ctx, Error, Expr, NodeView};
 
-const LIMIT: u64 = 10_000;
+pub const LIMIT: u64 = 10_000;
 
 pub fn number(ctx: &Ctx<'_>, expression: Expr) -> Result<Option<Rational>, Error> {
     Ok(match ctx.view(expression)? {

@@ -178,16 +178,12 @@ impl Store {
         })
     }
 
-    /// The stored call `function(arguments)` if it is settled.
-    pub(crate) fn find_settled_call(
-        &self,
-        function: crate::FunctionId,
-        arguments: &[Expr],
-        hash: u128,
-    ) -> Option<u32> {
-        let index = self.find_call(function, arguments, hash)?;
-        let record = self.nodes.get(index)?;
-        record.settled.load(Ordering::Relaxed).then_some(index)
+    /// Whether the stored call at `index` is settled.
+    #[inline]
+    pub(crate) fn is_settled(&self, index: u32) -> bool {
+        self.nodes
+            .get(index)
+            .is_some_and(|record| record.settled.load(Ordering::Relaxed))
     }
 
     /// Marks a stored call as settled.

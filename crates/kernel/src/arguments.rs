@@ -40,6 +40,22 @@ impl Arguments {
         }
     }
 
+    pub(crate) fn extend_from_slice(&mut self, items: &[Expr]) {
+        match self {
+            Arguments::Inline { len, items: inline } if *len + items.len() <= INLINE => {
+                inline[*len..*len + items.len()].copy_from_slice(items);
+                *len += items.len();
+            }
+            Arguments::Inline { len, items: inline } => {
+                let mut heap = Vec::with_capacity(2 * (*len + items.len()));
+                heap.extend_from_slice(&inline[..*len]);
+                heap.extend_from_slice(items);
+                *self = Arguments::Heap(heap);
+            }
+            Arguments::Heap(heap) => heap.extend_from_slice(items),
+        }
+    }
+
     #[inline]
     pub(crate) fn as_slice(&self) -> &[Expr] {
         match self {
