@@ -20,7 +20,7 @@ pub(crate) enum Choice {
 impl Evaluator<'_, '_> {
     /// The branch chosen at this point.
     pub(crate) fn choose(&mut self, arguments: &[Expr]) -> Result<Choice, Error> {
-        for (index, pair) in arguments.chunks_exact(2).enumerate() {
+        for (index, pair) in arguments.as_chunks::<2>().0.iter().enumerate() {
             if self.has_undefined_side(pair[1])? {
                 return Ok(Choice::Undefined);
             }

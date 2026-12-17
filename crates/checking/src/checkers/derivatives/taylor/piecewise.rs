@@ -26,7 +26,7 @@ impl Taylor {
             Choice::Undefined => return Ok(self.filled(Evaluation::Undefined)),
             Choice::Blocked(blocked) => return Ok(self.filled(blocked)),
         };
-        for pair in arguments[..=position + 1].chunks_exact(2) {
+        for pair in arguments[..=position + 1].as_chunks::<2>().0.iter() {
             if !self.stable(evaluator, pair[1])? {
                 return Ok(self.filled(Evaluation::Unknown));
             }

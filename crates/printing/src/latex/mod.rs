@@ -186,7 +186,7 @@ impl<'w> Printer<'_, 'w> {
     #[inline(never)]
     fn piecewise(&mut self, arguments: &[Expr]) -> Result<(), Error> {
         self.out.push_str("\\begin{cases}");
-        for (index, pair) in arguments.chunks_exact(2).enumerate() {
+        for (index, pair) in arguments.as_chunks::<2>().0.iter().enumerate() {
             self.out.push_str(if index == 0 { " " } else { " \\\\ " });
             self.expression(pair[0], level::GUARD)?;
             if is_true(self.ctx, pair[1])? {

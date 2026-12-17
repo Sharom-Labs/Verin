@@ -26,7 +26,7 @@ impl Rebuild<'_, '_> {
     pub(super) fn piecewise(&mut self, e: Expr, arguments: &[Expr]) -> Result<Expr, Error> {
         let ctx = self.ctx;
         let mut conditions = Vec::with_capacity(arguments.len() / 2);
-        for pair in arguments.chunks_exact(2) {
+        for pair in arguments.as_chunks::<2>().0.iter() {
             match self.run(pair[1]) {
                 Ok(condition) => conditions.push(condition),
                 Err(error) if is_undefined(&error) => break,

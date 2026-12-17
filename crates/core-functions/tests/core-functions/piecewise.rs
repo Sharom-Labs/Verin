@@ -167,10 +167,9 @@ fn facts_decide_conditions_and_the_whole_has_what_every_branch_has() {
 /// whose condition holds, `None` where none does or the value is
 /// undefined. Independent of construction.
 fn choose(ctx: &Ctx<'_>, branches: &[Expr], x: Expr, point: &Rational) -> Option<Rational> {
-    for pair in branches.chunks_exact(2) {
-        match holds(ctx, pair[1], x, point)? {
-            true => return value(ctx, pair[0], x, point),
-            false => {}
+    for pair in branches.as_chunks::<2>().0.iter() {
+        if holds(ctx, pair[1], x, point)? {
+            return value(ctx, pair[0], x, point);
         }
     }
     None

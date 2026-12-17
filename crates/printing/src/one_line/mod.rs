@@ -260,7 +260,7 @@ impl<'w> Printer<'_, 'w> {
     #[inline(never)]
     fn piecewise(&mut self, arguments: &[Expr]) -> Result<(), Error> {
         self.out.push_str("Piecewise(");
-        for (index, pair) in arguments.chunks_exact(2).enumerate() {
+        for (index, pair) in arguments.as_chunks::<2>().0.iter().enumerate() {
             if index > 0 {
                 self.out.push_str(", ");
             }

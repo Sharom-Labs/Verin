@@ -65,8 +65,8 @@ fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Err
     let mut branches = Vec::with_capacity(arguments.len() / 2);
     let mut changed = false;
     let count = arguments.len() / 2;
-    for (index, pair) in arguments.chunks_exact(2).enumerate() {
-        changed |= add_branch(ctx, &mut branches, pair[0], pair[1])?;
+    for (index, pair) in arguments.as_chunks::<2>().0.iter().enumerate() {
+        changed |= add_branch(construction, &mut branches, pair[0], pair[1])?;
         if is_true(ctx, branches.last().map(|branch: &Branch| branch.condition))? {
             // Later branches can never be chosen.
             changed |= index + 1 < count;
@@ -79,12 +79,13 @@ fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Err
             "the piecewise value is undefined: no branch's condition can hold",
         ));
     }
-    changed |= merge_adjacent(ctx, &mut branches)?;
+    changed |= merge_adjacent(construction, &mut branches)?;
     changed |= float_guards(construction, &mut branches)?;
     let ctx = construction.ctx();
     if let [only] = branches.as_slice()
         && is_true(ctx, Some(only.condition))?
     {
+        construction.cite("Cedar.Rules.piecewiseOtherwiseOnly");
         return Ok(RuleOutcome::Replace(only.value));
     }
     if !changed {
@@ -115,27 +116,34 @@ fn is_true(ctx: &Ctx<'_>, condition: Option<Expr>) -> Result<bool, Error> {
 /// splice), deciding its condition from facts. Returns whether anything
 /// differs from the branch as given.
 fn add_branch(
-    ctx: &Ctx<'_>,
+    construction: &Construction<'_, '_>,
     branches: &mut Vec<Branch>,
     value: Expr,
     condition: Expr,
 ) -> Result<bool, Error> {
-    if let Some(inner) = splice(ctx, value, condition)? {
-        for pair in inner.chunks_exact(2) {
-            add_decided(ctx, branches, pair[0], pair[1])?;
+    let ctx = construction.ctx();
+    if let Some(inner) = splice(construction, value, condition)? {
+        for pair in inner.as_chunks::<2>().0.iter() {
+            add_decided(construction, branches, pair[0], pair[1])?;
             if is_true(ctx, branches.last().map(|branch| branch.condition))? {
                 break;
             }
         }
         return Ok(true);
     }
-    add_decided(ctx, branches, value, condition)
+    add_decided(construction, branches, value, condition)
 }
 
 /// `Some(branches)` (conditions conjoined with `condition`) when `value`
 /// is an unguarded piecewise value that may be spliced: it is total, or
-/// `condition` is the otherwise branch's.
-fn splice(ctx: &Ctx<'_>, value: Expr, condition: Expr) -> Result<Option<Vec<Expr>>, Error> {
+/// `condition` is the otherwise branch's. Its conditions must carry no
+/// guards: `c ∧ d` would ask `d`'s guards even where `c` is false.
+fn splice(
+    construction: &Construction<'_, '_>,
+    value: Expr,
+    condition: Expr,
+) -> Result<Option<Vec<Expr>>, Error> {
+    let ctx = construction.ctx();
     let NodeView::Call {
         function,
         arguments,
@@ -151,8 +159,18 @@ fn splice(ctx: &Ctx<'_>, value: Expr, condition: Expr) -> Result<Option<Vec<Expr
     if !total && !last {
         return Ok(None);
     }
+    for pair in arguments.as_chunks::<2>().0.iter() {
+        if !last && matches!(ctx.view(pair[1])?, NodeView::Guarded { .. }) {
+            return Ok(None);
+        }
+    }
+    construction.cite(if last {
+        "Cedar.Rules.piecewiseSpliceLast"
+    } else {
+        "Cedar.Rules.piecewiseSpliceTotal"
+    });
     let mut spliced = Vec::with_capacity(arguments.len());
-    for pair in arguments.chunks_exact(2) {
+    for pair in arguments.as_chunks::<2>().0.iter() {
         spliced.push(pair[0]);
         spliced.push(logic::conjunction(ctx, condition, pair[1])?);
     }
@@ -163,12 +181,14 @@ fn splice(ctx: &Ctx<'_>, value: Expr, condition: Expr) -> Result<Option<Vec<Expr
 /// earlier one; a condition proved true becomes `True` (the caller stops).
 /// Returns whether the branch was dropped or changed.
 fn add_decided(
-    ctx: &Ctx<'_>,
+    construction: &Construction<'_, '_>,
     branches: &mut Vec<Branch>,
     value: Expr,
     condition: Expr,
 ) -> Result<bool, Error> {
+    let ctx = construction.ctx();
     if branches.iter().any(|branch| branch.condition == condition) {
+        construction.cite("Cedar.Rules.piecewiseDropRepeated");
         return Ok(true);
     }
     let (plain, guards) = match ctx.view(condition)? {
@@ -178,8 +198,15 @@ fn add_decided(
     match decide(ctx, plain)? {
         // A guarded condition proved false still needs its guards where
         // it is reached, so its branch stays.
-        Truth::False if guards.is_none() => Ok(true),
+        Truth::False if guards.is_none() => {
+            construction.cite("Cedar.Rules.piecewiseDropFalse");
+            Ok(true)
+        }
         Truth::True => {
+            construction.cite(match guards {
+                Some(_) => "Cedar.Rules.piecewiseEndGuardedTrue",
+                None => "Cedar.Rules.piecewiseEndTrue",
+            });
             let truth = ctx.construct_builtin(BuiltinFunction::True, &[])?;
             // Reached, the condition must be defined: its guards go to the
             // value, which is now the otherwise branch.
@@ -201,13 +228,18 @@ fn add_decided(
 }
 
 /// Merges adjacent branches with the same value: `c₁ ∨ c₂`.
-fn merge_adjacent(ctx: &Ctx<'_>, branches: &mut Vec<Branch>) -> Result<bool, Error> {
+fn merge_adjacent(
+    construction: &Construction<'_, '_>,
+    branches: &mut Vec<Branch>,
+) -> Result<bool, Error> {
+    let ctx = construction.ctx();
     let mut changed = false;
     let mut kept: Vec<Branch> = Vec::with_capacity(branches.len());
     for &branch in branches.iter() {
         match kept.last_mut() {
             Some(last) if last.value == branch.value => {
                 last.condition = logic::disjunction(ctx, last.condition, branch.condition)?;
+                construction.cite("Cedar.Rules.piecewiseMergeAdjacent");
                 changed = true;
             }
             _ => kept.push(branch),
@@ -231,6 +263,7 @@ fn float_guards(
         for &condition in conditions {
             construction.require(condition);
         }
+        construction.cite("Cedar.Rules.piecewiseFloatFirstGuard");
         branches[0].condition = value;
         changed = true;
     }
@@ -264,5 +297,6 @@ fn float_guards(
     for condition in common {
         construction.require(condition);
     }
+    construction.cite("Cedar.Rules.piecewiseFloatCommonGuard");
     Ok(true)
 }

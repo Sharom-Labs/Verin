@@ -47,20 +47,20 @@ pub fn decide(ctx: &Ctx<'_>, condition: Expr) -> Result<Truth, Error> {
         }
         return Ok(result);
     }
-    match arguments {
-        &[part] if is(F::Not) => Ok(negate(decide(ctx, part)?)),
-        &[left, right] if is(F::Implies) => Ok(match (decide(ctx, left)?, decide(ctx, right)?) {
+    match *arguments {
+        [part] if is(F::Not) => Ok(negate(decide(ctx, part)?)),
+        [left, right] if is(F::Implies) => Ok(match (decide(ctx, left)?, decide(ctx, right)?) {
             (Truth::False, _) | (_, Truth::True) => Truth::True,
             (Truth::True, Truth::False) => Truth::False,
             _ => Truth::Unknown,
         }),
-        &[left, right] if is(F::Equal) => equal(ctx, left, right),
-        &[left, right] if is(F::NotEqual) => Ok(negate(equal(ctx, left, right)?)),
-        &[left, right] if is(F::Greater) => order(ctx, left, right, false),
-        &[left, right] if is(F::GreaterOrEqual) => order(ctx, left, right, true),
-        &[left, right] if is(F::Less) => order(ctx, right, left, false),
-        &[left, right] if is(F::LessOrEqual) => order(ctx, right, left, true),
-        &[element, set] if is(F::Element) => membership(ctx, element, set),
+        [left, right] if is(F::Equal) => equal(ctx, left, right),
+        [left, right] if is(F::NotEqual) => Ok(negate(equal(ctx, left, right)?)),
+        [left, right] if is(F::Greater) => order(ctx, left, right, false),
+        [left, right] if is(F::GreaterOrEqual) => order(ctx, left, right, true),
+        [left, right] if is(F::Less) => order(ctx, right, left, false),
+        [left, right] if is(F::LessOrEqual) => order(ctx, right, left, true),
+        [element, set] if is(F::Element) => membership(ctx, element, set),
         _ => Ok(Truth::Unknown),
     }
 }

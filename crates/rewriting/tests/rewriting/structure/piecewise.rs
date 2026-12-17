@@ -127,7 +127,7 @@ fn branch_selection_under_substitution_agrees_with_the_chosen_branch() {
                 let value = int(ctx, point);
                 // The first branch whose condition holds at the point.
                 let mut expected = None;
-                for pair in arguments.chunks_exact(2) {
+                for pair in arguments.as_chunks::<2>().0.iter() {
                     let condition = substitute(ctx, pair[1], &[(x, value)])?;
                     if decide(ctx, condition).unwrap() {
                         expected = Some(substitute(ctx, pair[0], &[(x, value)]));
