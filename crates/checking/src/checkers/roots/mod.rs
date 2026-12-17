@@ -18,7 +18,11 @@ use cedar_polynomials::{ComplexBox as RationalBox, IntegerPolynomial};
 use super::evaluate::{Evaluation, Evaluator};
 
 mod certificate;
+pub mod irreducible;
+pub mod minimal;
+pub mod quotient;
 mod reading;
+pub mod ties;
 
 pub(crate) use certificate::check_isolation_payload;
 use reading::{lower, read_polynomial, upper};
@@ -145,7 +149,10 @@ pub(super) fn located(
 }
 
 pub(super) fn internal(error: cedar_polynomials::PolynomialError) -> Error {
-    Error::new(ErrorKind::Internal, error.to_string())
+    match error {
+        cedar_polynomials::PolynomialError::Interrupted(i) => i.into(),
+        other => Error::new(ErrorKind::Internal, other.to_string()),
+    }
 }
 
 fn widen(

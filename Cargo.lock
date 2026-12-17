@@ -60,6 +60,7 @@ dependencies = [
  "cedar",
  "cedar-checking",
  "cedar-kernel",
+ "cedar-number-theory",
  "cedar-polynomials",
  "cedar-test-support",
 ]
@@ -129,6 +130,7 @@ dependencies = [
  "cedar-integration",
  "cedar-kernel",
  "cedar-linear-algebra",
+ "cedar-number-theory",
  "cedar-polynomials",
  "cedar-rewriting",
  "cedar-sets",

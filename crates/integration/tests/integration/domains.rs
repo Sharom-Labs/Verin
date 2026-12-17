@@ -50,3 +50,74 @@ fn rioboo_avoids_spurious_jumps() {
         "(2·arctan(x) + 2·arctan(x⁵/2 - 3·x³/2 + x/2) + 2·arctan(x³))/2"
     );
 }
+
+#[test]
+#[ignore = "slow: algebraic residue pairs"]
+fn higher_real_residues() {
+    use cedar::*;
+    use cedar_checking::{RecordedStep, check_certificate, record};
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let x = parse(ctx, "x");
+        for (input, exact) in [
+            ("1/(x^4+1)", true),
+            ("1/(x^3+x+1)", false),
+            ("1/(x^4+x+1)", false),
+            ("2*x/(x^8+1)", true),
+            // Substitute x+1/x in the quartic: a naive arctangent of A/B
+            // breaks at x=0 even though the rational integrand is regular.
+            ("(x^2-1)*x^2/((x^2+1)^4+x^4)", true),
+        ] {
+            let f = parse(ctx, input);
+            let (res, rec) = record(ctx, |ctx| integrate_with(ctx, f, "x", "auto"));
+            let value = res?;
+            assert!(text(ctx, value).contains("arctan"), "{input}");
+            let mut pending = vec![value];
+            while let Some(e) = pending.pop() {
+                match ctx.view(e)? {
+                    NodeView::Guarded { value, .. } => pending.push(value),
+                    NodeView::Call { function, .. }
+                        if Some(function) == ctx.registry().function("root") =>
+                    {
+                        assert!(
+                            ctx.facts(e)?
+                                .domain
+                                .standard
+                                .contains(StandardDomain::REALS)
+                        );
+                    }
+                    NodeView::Call { arguments, .. } => pending.extend_from_slice(arguments),
+                    _ => {}
+                }
+            }
+            let at_zero =
+                ctx.substitute(value, &[(x, parse(ctx, "0"))], SubstituteOptions::default())?;
+            assert!(ctx.is_complete(at_zero, IsCompleteOptions::default())?);
+            let cert = rec
+                .steps()
+                .into_iter()
+                .find_map(|step| match step {
+                    RecordedStep::Operation(op)
+                        if Some(op.operation) == ctx.operation("integrate") =>
+                    {
+                        op.certificate
+                    }
+                    _ => None,
+                })
+                .unwrap();
+            let level = check_certificate(ctx, &cert)?;
+            if exact {
+                assert_eq!(level, EvidenceLevel::CedarProved, "{input}");
+            } else {
+                assert!(
+                    matches!(
+                        level,
+                        EvidenceLevel::CedarProved | EvidenceLevel::NumericallyChecked
+                    ),
+                    "{input}: {level:?}"
+                );
+            }
+        }
+        Ok(())
+    });
+}

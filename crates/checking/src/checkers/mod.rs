@@ -92,6 +92,8 @@ pub const CHECKERS: &[(&str, &str)] = &[
     // see docs/design/units.md.
     ("convert_units", UNIT_CONVERSION),
     ("root_of", roots::ROOT_COUNTS),
+    ("minimal_polynomial", roots::minimal::KIND),
+    ("to_root", roots::minimal::KIND),
     ("all_roots", roots::ROOT_COUNTS),
     ("real_roots", roots::ROOT_COUNTS),
 ];
@@ -134,6 +136,8 @@ pub(crate) const CHECKERS_BY_OPERATION: &[(&str, Checker)] = &[
     ("jacobian", derivatives::check_jacobian),
     ("integrate", derivatives::check_integrate),
     ("root_of", roots::check_roots),
+    ("minimal_polynomial", roots::minimal::operation),
+    ("to_root", roots::minimal::operation),
     ("all_roots", roots::check_roots),
     ("real_roots", roots::check_roots),
 ];
@@ -429,6 +433,9 @@ pub fn check_certificate(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<Evi
     }
     if kind(derivatives::ANTIDERIVATIVE) {
         return derivatives::check_antiderivative_payload(ctx, payload, certificate.claim);
+    }
+    if kind(roots::minimal::KIND) {
+        return roots::minimal::certificate(ctx, payload);
     }
     if kind(roots::ROOT_ISOLATION) {
         return roots::check_isolation_payload(ctx, payload);

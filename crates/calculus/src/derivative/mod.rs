@@ -171,6 +171,7 @@ impl<'c, 'w> Differentiator<'c, 'w> {
         match self.named_functions.of(self.ctx, function) {
             Some(named) => self.named(e, named, arguments),
             None if is_integral(self.ctx, function, arguments, self.current_variable()) => {
+                self.cite("Cedar.Rules.derivativeIntegral");
                 // `integral(f, x)′ = f`: the unevaluated antiderivative.
                 Ok(arguments[0])
             }

@@ -1,6 +1,6 @@
 //! One logarithm term `Σ (α | q(α) = 0) α log(s(α, x))` as an expression.
 
-use cedar_kernel::{BuiltinFunction, Error, Expr, Integer, Rational, StandardDomain};
+use cedar_kernel::{BuiltinFunction, Error, ErrorKind, Expr, Integer, Rational};
 
 use super::arctangent;
 use super::{Builder, Expressible, polynomial};
@@ -254,28 +254,69 @@ fn higher<K: Expressible>(
         body.push(builder.rational(c)?);
     }
     let lambda = ctx.lambda(1, builder.polynomial_at(&body, slot)?)?;
-    let mut terms = Vec::with_capacity(q.len() - 1);
-    for index in 0..q.len() - 1 {
-        let alpha = ctx.construct(
+    let degree = q.len() - 1;
+    let real_count = if builder.real {
+        let (_, p) = cedar_polynomials::RationalPolynomial::new(q)
+            .content_and_primitive_part(ctx.run())
+            .map_err(crate::polynomial_error)?;
+        p.real_root_count(None, None, ctx.run())
+            .map_err(crate::polynomial_error)?
+            .ok_or_else(|| crate::internal("unbounded Sturm count has no endpoints"))?
+    } else {
+        degree
+    };
+    let at = |index: usize| {
+        ctx.construct(
             root,
             &[lambda, ctx.integer(Integer::from_i64(index as i64))?],
-        )?;
-        let mut coefficients = Vec::with_capacity(term.s.coefficients().len());
-        for c in term.s.coefficients() {
-            let mut inner = Vec::with_capacity(c.coefficients().len());
-            for value in c.coefficients() {
-                inner.push(k.expression(builder, value)?);
-            }
-            coefficients.push(builder.polynomial_at(&inner, alpha)?);
-        }
+        )
+    };
+    let s = term
+        .s
+        .coefficients()
+        .iter()
+        .map(|c| {
+            c.coefficients()
+                .iter()
+                .map(|v| k.expression(builder, v))
+                .collect::<Result<Vec<_>, Error>>()
+        })
+        .collect::<Result<Vec<_>, Error>>()?;
+    let mut terms = Vec::with_capacity(degree);
+    for index in 0..real_count {
+        let alpha = at(index)?;
+        let coefficients = s
+            .iter()
+            .map(|c| builder.polynomial_at(c, alpha))
+            .collect::<Result<Vec<_>, _>>()?;
         let argument = builder.polynomial_at(&coefficients, builder.variable)?;
-        let real = ctx
-            .facts(alpha)?
-            .domain
-            .standard
-            .contains(StandardDomain::REALS);
-        let logarithm = builder.logarithm(argument, builder.real && real)?;
-        terms.push(builder.multiply(&[alpha, logarithm])?);
+        terms.push(builder.multiply(&[alpha, builder.logarithm(argument, builder.real)?])?);
+    }
+    // A rational residue polynomial can still have a parametric gcd.
+    // The algebraic field below only accepts constant coefficients.
+    if real_count < degree
+        && !builder.parameters.is_empty()
+        && term
+            .s
+            .coefficients()
+            .iter()
+            .any(|c| k.rational_coefficients(c).is_none())
+    {
+        return Ok(None);
+    }
+    for index in (real_count..degree).step_by(2) {
+        match super::real::pair(builder, at(index + 1)?, at(index)?, &s) {
+            Ok(pair) => terms.push(pair),
+            Err(e)
+                if matches!(
+                    e.kind,
+                    ErrorKind::SolutionNotFound | ErrorKind::PrecisionNotReached
+                ) =>
+            {
+                return Ok(None);
+            }
+            Err(e) => return Err(e),
+        }
     }
     builder.add(&terms).map(Some)
 }

@@ -1,0 +1,144 @@
+//! Explicit algebraic composition. The quotient eliminant can have several
+//! factors; only a guaranteed enclosure decides which factor and conjugate.
+use crate::{
+    cache,
+    function::root_function,
+    invalid, lift, polynomial_error,
+    reading::{expression, lambda_of, polynomial_in},
+};
+use cedar_checking::checkers::roots::{
+    minimal::{KIND, area, select},
+    quotient::annihilator,
+};
+use cedar_kernel::{
+    BuiltinFunction, Certificate, Ctx, Error, ErrorKind, Expr, Integer, NodeView, Rational,
+    RuleTheorem, Step, Value,
+};
+use cedar_polynomials::{ComplexBox, IntegerPolynomial as Poly, RootLocation};
+
+pub(crate) fn polynomial(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    let x = expression(args, 1, "variable")?;
+    if !matches!(ctx.view(x)?, NodeView::Symbol(_)) {
+        return Err(invalid(
+            "variable",
+            "the polynomial variable must be a symbol",
+        ));
+    }
+    compose(ctx, args, Some(x))
+}
+pub(crate) fn to_root(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    compose(ctx, args, None)
+}
+
+fn compose(ctx: &Ctx<'_>, args: &[Value], variable: Option<Expr>) -> Result<Value, Error> {
+    let e = expression(args, 0, "expression")?;
+    let ann = annihilator(ctx, e)?;
+    let factors = ann.factor(ctx.run()).map_err(polynomial_error)?.factors;
+    let q = &factors[select(ctx, e, &factors)?].0;
+    let result = if let Some(x) = variable {
+        polynomial_in(ctx, q, x)?
+    } else {
+        let index = conjugate(ctx, e, q)?;
+        ctx.construct(
+            root_function(ctx)?,
+            &[
+                lambda_of(ctx, q)?,
+                ctx.integer(Integer::from_i64(index as i64))?,
+            ],
+        )?
+    };
+    let name = if variable.is_some() {
+        "minimal_polynomial"
+    } else {
+        "to_root"
+    };
+    if ctx.recording()
+        && let (Some(operation), Some(kind)) =
+            (ctx.operation(name), ctx.registry().certificate_kind(KIND))
+    {
+        let (p, lifts) = lift::witness(ctx, q)?;
+        let mut payload = vec![
+            e,
+            variable.unwrap_or(ctx.integer(Integer::ZERO)?),
+            result,
+            lambda_of(ctx, &ann)?,
+            lambda_of(ctx, q)?,
+            ctx.integer(Integer::from_u64(p))?,
+        ];
+        for g in lifts {
+            payload.push(lambda_of(ctx, &g)?);
+        }
+        let claim = ctx.construct_builtin(BuiltinFunction::Tuple, &payload)?;
+        let mut cites = vec![RuleTheorem(
+            "Cedar.Rules.minimalPolynomialCertificate".into(),
+        )];
+        if variable.is_none() {
+            cites.push(RuleTheorem("Cedar.Rules.toRootCertificate".into()));
+        }
+        ctx.record(|| Step {
+            operation,
+            inputs: args.to_vec(),
+            output: Value::Expr(result),
+            rule: None,
+            certificate: Some(Certificate {
+                kind,
+                claim,
+                payload,
+                cites,
+            }),
+        });
+    }
+    Ok(Value::Expr(result))
+}
+
+fn overlaps(a: &ComplexBox, location: &RootLocation) -> bool {
+    match location {
+        RootLocation::Real(r) => {
+            a.imaginary_lower <= Rational::ZERO
+                && a.imaginary_upper >= Rational::ZERO
+                && a.real_lower <= r.upper
+                && a.real_upper >= r.lower
+        }
+        RootLocation::Complex(b) => {
+            a.real_lower <= b.real_upper
+                && b.real_lower <= a.real_upper
+                && a.imaginary_lower <= b.imaginary_upper
+                && b.imaginary_lower <= a.imaginary_upper
+        }
+    }
+}
+
+fn conjugate(ctx: &Ctx<'_>, e: Expr, q: &Poly) -> Result<usize, Error> {
+    if q.degree() == Some(1) {
+        return Ok(0);
+    }
+    let isolation = cache::isolation(ctx, q)?;
+    let mut roots: Vec<_> = (0..isolation.len())
+        .filter_map(|i| isolation.location(i).map(|r| (i, r)))
+        .collect();
+    for bits in [48, 96, 192, 384, 768, 1536, 3072, 6144] {
+        let Some(b) = area(ctx, e, bits)? else {
+            continue;
+        };
+        roots.retain(|(_, r)| overlaps(&b, r));
+        if let [(i, _)] = roots.as_slice() {
+            return Ok(*i);
+        }
+        for (_, r) in &mut roots {
+            *r = match r {
+                RootLocation::Real(a) => RootLocation::Real(
+                    q.refine_real_root(a, bits, ctx.run())
+                        .map_err(polynomial_error)?,
+                ),
+                RootLocation::Complex(a) => RootLocation::Complex(
+                    q.refine_complex_root(a, bits, ctx.run())
+                        .map_err(polynomial_error)?,
+                ),
+            };
+        }
+    }
+    Err(Error::new(
+        ErrorKind::PrecisionNotReached,
+        "could not separate the conjugates of the algebraic number",
+    ))
+}

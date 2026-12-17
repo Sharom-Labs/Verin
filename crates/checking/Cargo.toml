@@ -10,6 +10,7 @@ cedar-arithmetic.workspace = true
 cedar-execution.workspace = true
 cedar-kernel.workspace = true
 cedar-polynomials.workspace = true
+cedar-number-theory.workspace = true
 
 [dev-dependencies]
 cedar-algebra.workspace = true

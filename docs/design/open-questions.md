@@ -509,8 +509,8 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
      imaginary first (conjugates adjacent); index from 0 (SymPy, Cedar's `entry`), with
      multiplicity.
   4. *Arithmetic:* sums/products of roots stay expressions; explicit
-     `minimal_polynomial(expression, variable)` and `to_root(expression)` by resultants (not
-     built).
+     `minimal_polynomial(expression, variable)` and `to_root(expression)` by quotient elimination
+     (built, names still proposed).
   5. *Names:* function `root`; methods `root_of(variable, index)`, `all_roots(variable)`,
      `real_roots(variable)`; certificate kind `root_isolation`; checker `root_counts`; registry
      property `constant_enclosure`; crate `cedar-algebraic-numbers` and area `AlgebraicNumbers`
@@ -526,8 +526,10 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
      `sturmChainStart` (module `Cedar.Rules.RootIsolation`) and must-fail
      `signChangeNotIsolating`; parsing of slots `#n` and lambdas `(#1 ↦ body)` (new
      character `↦`, token names `Slot`, `MapsTo`).
-  7. *Not done:* certificates for ties between different conjugate pairs (inconclusive today);
-     `minimal_polynomial`/`to_root`; comparisons through `ctx.decide`; a short display form;
+  7. *Follow-ups built:* certify cross-pair ties by unordered Newton sums and Sturm;
+     `algebraic_value` certificates for the two explicit operations (proposed name), with
+     exact quotient reduction, lifted modular irreducibility witnesses and isolation.
+  8. *Not done:* comparisons through `ctx.decide`; a short display form;
      eigenvalues (out of this stage).
 ## C API (2026-12-17)
 
@@ -696,11 +698,11 @@ Decisions taken in the build, to confirm:
   `otherwise=integral(f, x)`.
 - *Real parameters:* a quadratic residue polynomial over real parameters splits on the sign
   of its discriminant (`w² > 0` gives logarithms, otherwise arctangents).
-- *Lean:* there is no theorem for `integral(f, x)′ = f` (`derivativeIntegral`), so that
-  derivative cites nothing. Antiderivative certificates are `CedarProved` only through the
-  exact rational comparison, with no Lean citation.
-- *Not built:* Rioboo for residue polynomials of degree ≥ 3 (real `x` keeps complex
-  logarithms), residue polynomials of degree ≥ 3 over parameters (unevaluated), and the
+- *Built since:* `derivativeIntegral` for an unevaluated integral, and
+  `antiderivativeCertificate` and `antiderivativeLogAbs` on the guarded real or complex
+  component. Rioboo now covers higher-degree residues over ℚ on the real path by exact
+  algebraic projections. No new public method or option.
+- *Not built:* residue polynomials of degree ≥ 3 over parameters (unevaluated), and the
   derivative of `integral(f, x)` in another variable.
 
 ## Units (2026-12-17)
