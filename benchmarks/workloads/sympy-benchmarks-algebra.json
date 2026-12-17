@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "description": "SymPy's benchmark suite: benchmarks/core/expand.py and benchmarks/polys.py (gcd)",
+  "description": "SymPy's benchmark suite: benchmarks/core/expand.py and benchmarks/polys.py (gcd, all three implementation variants)",
   "workloads": [
     {
       "id": "sympy-bench:benchmarks.core.expand:TimeExpand.time_expand_nothing_todo[0]",
@@ -77,7 +77,7 @@
         "language": "rust",
         "function": "algebra::gcd_linear_dense_1"
       },
-      "translation": "The expr variant: gcd of the unexpanded products as the original builds them (setup). The dense and sparse variants use Poly and polynomial rings and stay blocked.",
+      "translation": "The expr variant: gcd of the unexpanded products as the original builds them (setup). The dense and sparse variants (time_op[3k+1], [3k+2]) run the same Cedar program.",
       "expected": {
         "text": "2·x·y1 + x² + y1² + 2·x + 2·y1 + 1"
       },
@@ -108,7 +108,7 @@
         "language": "rust",
         "function": "algebra::gcd_linear_dense_2"
       },
-      "translation": "The expr variant: gcd of the unexpanded products as the original builds them (setup). The dense and sparse variants use Poly and polynomial rings and stay blocked.",
+      "translation": "The expr variant: gcd of the unexpanded products as the original builds them (setup). The dense and sparse variants (time_op[3k+1], [3k+2]) run the same Cedar program.",
       "expected": {
         "text": "2·x·y1 + 2·x·y2 + 2·y1·y2 + x² + y1² + y2² + 2·x + 2·y1 + 2·y2 + 1"
       },
@@ -139,7 +139,7 @@
         "language": "rust",
         "function": "algebra::gcd_linear_dense_3"
       },
-      "translation": "The expr variant: gcd of the unexpanded products as the original builds them (setup). The dense and sparse variants use Poly and polynomial rings and stay blocked.",
+      "translation": "The expr variant: gcd of the unexpanded products as the original builds them (setup). The dense and sparse variants (time_op[3k+1], [3k+2]) run the same Cedar program.",
       "expected": {
         "text": "2·x·y1 + 2·x·y2 + 2·x·y3 + 2·y1·y2 + 2·y1·y3 + 2·y2·y3 + x² + y1² + y2² + y3² + 2·x + 2·y1 + 2·y2 + 2·y3 + 1"
       },
@@ -170,7 +170,7 @@
         "language": "rust",
         "function": "algebra::gcd_sparse_high_degree_1"
       },
-      "translation": "The expr variant: gcd of the unexpanded products as the original builds them (setup). The dense and sparse variants use Poly and polynomial rings and stay blocked.",
+      "translation": "The expr variant: gcd of the unexpanded products as the original builds them (setup). The dense and sparse variants (time_op[3k+1], [3k+2]) run the same Cedar program.",
       "expected": {
         "text": "x² + y1² + 1"
       },
@@ -201,7 +201,7 @@
         "language": "rust",
         "function": "algebra::gcd_sparse_high_degree_3"
       },
-      "translation": "The expr variant: gcd of the unexpanded products as the original builds them (setup). The dense and sparse variants use Poly and polynomial rings and stay blocked.",
+      "translation": "The expr variant: gcd of the unexpanded products as the original builds them (setup). The dense and sparse variants (time_op[3k+1], [3k+2]) run the same Cedar program.",
       "expected": {
         "text": "x⁴ + y1⁴ + y2⁴ + y3⁴ + 1"
       },
@@ -232,7 +232,7 @@
         "language": "rust",
         "function": "algebra::gcd_sparse_high_degree_5"
       },
-      "translation": "The expr variant: gcd of the unexpanded products as the original builds them (setup). The dense and sparse variants use Poly and polynomial rings and stay blocked.",
+      "translation": "The expr variant: gcd of the unexpanded products as the original builds them (setup). The dense and sparse variants (time_op[3k+1], [3k+2]) run the same Cedar program.",
       "expected": {
         "text": "x⁶ + y1⁶ + y2⁶ + y3⁶ + y4⁶ + y5⁶ + 1"
       },
@@ -263,7 +263,7 @@
         "language": "rust",
         "function": "algebra::gcd_quadratic_non_monic_1"
       },
-      "translation": "The expr variant: gcd of the unexpanded products as the original builds them (setup). The dense and sparse variants use Poly and polynomial rings and stay blocked.",
+      "translation": "The expr variant: gcd of the unexpanded products as the original builds them (setup). The dense and sparse variants (time_op[3k+1], [3k+2]) run the same Cedar program.",
       "expected": {
         "text": "x²·y1² + 1"
       },
@@ -294,7 +294,7 @@
         "language": "rust",
         "function": "algebra::gcd_quadratic_non_monic_2"
       },
-      "translation": "The expr variant: gcd of the unexpanded products as the original builds them (setup). The dense and sparse variants use Poly and polynomial rings and stay blocked.",
+      "translation": "The expr variant: gcd of the unexpanded products as the original builds them (setup). The dense and sparse variants (time_op[3k+1], [3k+2]) run the same Cedar program.",
       "expected": {
         "text": "x²·y1² + y2² + 1"
       },
@@ -325,7 +325,7 @@
         "language": "rust",
         "function": "algebra::gcd_quadratic_non_monic_3"
       },
-      "translation": "The expr variant: gcd of the unexpanded products as the original builds them (setup). The dense and sparse variants use Poly and polynomial rings and stay blocked.",
+      "translation": "The expr variant: gcd of the unexpanded products as the original builds them (setup). The dense and sparse variants (time_op[3k+1], [3k+2]) run the same Cedar program.",
       "expected": {
         "text": "x²·y1² + y2² + y3² + 1"
       },
@@ -356,7 +356,7 @@
         "language": "rust",
         "function": "algebra::gcd_sparse_non_monic_1"
       },
-      "translation": "The expr variant: gcd of the unexpanded products as the original builds them (setup). The dense and sparse variants use Poly and polynomial rings and stay blocked.",
+      "translation": "The expr variant: gcd of the unexpanded products as the original builds them (setup). The dense and sparse variants (time_op[3k+1], [3k+2]) run the same Cedar program.",
       "expected": {
         "text": "x·y1 - 1"
       },
@@ -387,7 +387,7 @@
         "language": "rust",
         "function": "algebra::gcd_sparse_non_monic_3"
       },
-      "translation": "The expr variant: gcd of the unexpanded products as the original builds them (setup). The dense and sparse variants use Poly and polynomial rings and stay blocked.",
+      "translation": "The expr variant: gcd of the unexpanded products as the original builds them (setup). The dense and sparse variants (time_op[3k+1], [3k+2]) run the same Cedar program.",
       "expected": {
         "text": "x·y1·y2·y3 - 1"
       },
@@ -418,7 +418,7 @@
         "language": "rust",
         "function": "algebra::gcd_sparse_non_monic_5"
       },
-      "translation": "The expr variant: gcd of the unexpanded products as the original builds them (setup). The dense and sparse variants use Poly and polynomial rings and stay blocked.",
+      "translation": "The expr variant: gcd of the unexpanded products as the original builds them (setup). The dense and sparse variants (time_op[3k+1], [3k+2]) run the same Cedar program.",
       "expected": {
         "text": "x·y1·y2·y3·y4·y5 - 1"
       },
@@ -432,6 +432,1029 @@
           "run": "symrs-cee6b93-slow-review-2026-12-13",
           "instructions": 765978,
           "seconds": 0.000192583
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeGCD_GaussInt.time_op[0]",
+      "title": "gcd of two GaussInt polynomials, n = 1, expr variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_GaussInt.time_op[0]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::gcd_gaussian_integer_1"
+      },
+      "translation": "The expr variant of gcd(f, g, x), mapped to Cedar's gcd. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The polynomials have Gaussian-integer coefficients (I); SymPy builds them over ZZ_I, Cedar's gcd works over the Gaussian rationals when I occurs.",
+      "expected": {
+        "text": "x - y1·ⅈ"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 94546611,
+          "seconds": 0.007694208
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 16364897,
+          "seconds": 0.00140325
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeGCD_GaussInt.time_op[1]",
+      "title": "gcd of two GaussInt polynomials, n = 1, dense variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_GaussInt.time_op[1]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::gcd_gaussian_integer_1"
+      },
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of gcd(f, g, x), mapped to Cedar's gcd. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The polynomials have Gaussian-integer coefficients (I); SymPy builds them over ZZ_I, Cedar's gcd works over the Gaussian rationals when I occurs.",
+      "expected": {
+        "text": "x - y1·ⅈ"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 153973634,
+          "seconds": 0.013732167
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 25418404,
+          "seconds": 0.003384
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeGCD_GaussInt.time_op[2]",
+      "title": "gcd of two GaussInt polynomials, n = 1, sparse variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_GaussInt.time_op[2]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::gcd_gaussian_integer_1"
+      },
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of gcd(f, g, x), mapped to Cedar's gcd. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The polynomials have Gaussian-integer coefficients (I); SymPy builds them over ZZ_I, Cedar's gcd works over the Gaussian rationals when I occurs.",
+      "expected": {
+        "text": "x - y1·ⅈ"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 155612164,
+          "seconds": 0.021188125
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 28853800,
+          "seconds": 0.003179125
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeGCD_GaussInt.time_op[3]",
+      "title": "gcd of two GaussInt polynomials, n = 2, expr variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_GaussInt.time_op[3]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::gcd_gaussian_integer_2"
+      },
+      "translation": "The expr variant of gcd(f, g, x), mapped to Cedar's gcd. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The polynomials have Gaussian-integer coefficients (I); SymPy builds them over ZZ_I, Cedar's gcd works over the Gaussian rationals when I occurs.",
+      "expected": {
+        "text": "-2·y1·ⅈ + 2·x"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 392188449,
+          "seconds": 0.032914833
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 54631138,
+          "seconds": 0.004858625
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeGCD_GaussInt.time_op[4]",
+      "title": "gcd of two GaussInt polynomials, n = 2, dense variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_GaussInt.time_op[4]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::gcd_gaussian_integer_2"
+      },
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of gcd(f, g, x), mapped to Cedar's gcd. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The polynomials have Gaussian-integer coefficients (I); SymPy builds them over ZZ_I, Cedar's gcd works over the Gaussian rationals when I occurs.",
+      "expected": {
+        "text": "-2·y1·ⅈ + 2·x"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 681280534,
+          "seconds": 0.097193875
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 87845100,
+          "seconds": 0.009246708
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeGCD_GaussInt.time_op[5]",
+      "title": "gcd of two GaussInt polynomials, n = 2, sparse variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_GaussInt.time_op[5]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::gcd_gaussian_integer_2"
+      },
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of gcd(f, g, x), mapped to Cedar's gcd. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The polynomials have Gaussian-integer coefficients (I); SymPy builds them over ZZ_I, Cedar's gcd works over the Gaussian rationals when I occurs.",
+      "expected": {
+        "text": "-2·y1·ⅈ + 2·x"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 687647726,
+          "seconds": 0.095327583
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 90946721,
+          "seconds": 0.009221292
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeGCD_GaussInt.time_op[6]",
+      "title": "gcd of two GaussInt polynomials, n = 3, expr variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_GaussInt.time_op[6]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::gcd_gaussian_integer_3"
+      },
+      "translation": "The expr variant of gcd(f, g, x), mapped to Cedar's gcd. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The polynomials have Gaussian-integer coefficients (I); SymPy builds them over ZZ_I, Cedar's gcd works over the Gaussian rationals when I occurs.",
+      "expected": {
+        "text": "-3·y1·ⅈ + 3·x"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 1324456033,
+          "seconds": 0.142260666
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 168697819,
+          "seconds": 0.015454375
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeGCD_GaussInt.time_op[7]",
+      "title": "gcd of two GaussInt polynomials, n = 3, dense variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_GaussInt.time_op[7]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::gcd_gaussian_integer_3"
+      },
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of gcd(f, g, x), mapped to Cedar's gcd. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The polynomials have Gaussian-integer coefficients (I); SymPy builds them over ZZ_I, Cedar's gcd works over the Gaussian rationals when I occurs.",
+      "expected": {
+        "text": "-3·y1·ⅈ + 3·x"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 2143016424,
+          "seconds": 0.235546375
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 235745541,
+          "seconds": 0.020039375
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeGCD_GaussInt.time_op[8]",
+      "title": "gcd of two GaussInt polynomials, n = 3, sparse variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_GaussInt.time_op[8]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::gcd_gaussian_integer_3"
+      },
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of gcd(f, g, x), mapped to Cedar's gcd. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The polynomials have Gaussian-integer coefficients (I); SymPy builds them over ZZ_I, Cedar's gcd works over the Gaussian rationals when I occurs.",
+      "expected": {
+        "text": "-3·y1·ⅈ + 3·x"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 2145432581,
+          "seconds": 0.213658
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 239629570,
+          "seconds": 0.026177292
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeGCD_LinearDenseQuadraticGCD.time_op[1]",
+      "title": "gcd of two LinearDenseQuadraticGCD polynomials, n = 1, dense variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_LinearDenseQuadraticGCD.time_op[1]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::gcd_linear_dense_1"
+      },
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of gcd(f, g, x), mapped to Cedar's gcd. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "expected": {
+        "text": "2·x·y1 + x² + y1² + 2·x + 2·y1 + 1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 1531273,
+          "seconds": 0.000252667
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 708564,
+          "seconds": 0.000101125
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeGCD_LinearDenseQuadraticGCD.time_op[2]",
+      "title": "gcd of two LinearDenseQuadraticGCD polynomials, n = 1, sparse variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_LinearDenseQuadraticGCD.time_op[2]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::gcd_linear_dense_1"
+      },
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of gcd(f, g, x), mapped to Cedar's gcd. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "expected": {
+        "text": "2·x·y1 + x² + y1² + 2·x + 2·y1 + 1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 2603774,
+          "seconds": 0.000341209
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 7596008,
+          "seconds": 0.004540375
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeGCD_LinearDenseQuadraticGCD.time_op[4]",
+      "title": "gcd of two LinearDenseQuadraticGCD polynomials, n = 2, dense variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_LinearDenseQuadraticGCD.time_op[4]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::gcd_linear_dense_2"
+      },
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of gcd(f, g, x), mapped to Cedar's gcd. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "expected": {
+        "text": "2·x·y1 + 2·x·y2 + 2·y1·y2 + x² + y1² + y2² + 2·x + 2·y1 + 2·y2 + 1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 5488773,
+          "seconds": 0.000717416
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 2984486,
+          "seconds": 0.000326208
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeGCD_LinearDenseQuadraticGCD.time_op[5]",
+      "title": "gcd of two LinearDenseQuadraticGCD polynomials, n = 2, sparse variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_LinearDenseQuadraticGCD.time_op[5]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::gcd_linear_dense_2"
+      },
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of gcd(f, g, x), mapped to Cedar's gcd. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "expected": {
+        "text": "2·x·y1 + 2·x·y2 + 2·y1·y2 + x² + y1² + y2² + 2·x + 2·y1 + 2·y2 + 1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 5573526,
+          "seconds": 0.001098209
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 10658623,
+          "seconds": 0.001286
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeGCD_LinearDenseQuadraticGCD.time_op[7]",
+      "title": "gcd of two LinearDenseQuadraticGCD polynomials, n = 3, dense variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_LinearDenseQuadraticGCD.time_op[7]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::gcd_linear_dense_3"
+      },
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of gcd(f, g, x), mapped to Cedar's gcd. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "expected": {
+        "text": "2·x·y1 + 2·x·y2 + 2·x·y3 + 2·y1·y2 + 2·y1·y3 + 2·y2·y3 + x² + y1² + y2² + y3² + 2·x + 2·y1 + 2·y2 + 2·y3 + 1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 16147082,
+          "seconds": 0.001488042
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 7404501,
+          "seconds": 0.000694542
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeGCD_LinearDenseQuadraticGCD.time_op[8]",
+      "title": "gcd of two LinearDenseQuadraticGCD polynomials, n = 3, sparse variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_LinearDenseQuadraticGCD.time_op[8]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::gcd_linear_dense_3"
+      },
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of gcd(f, g, x), mapped to Cedar's gcd. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "expected": {
+        "text": "2·x·y1 + 2·x·y2 + 2·x·y3 + 2·y1·y2 + 2·y1·y3 + 2·y2·y3 + x² + y1² + y2² + y3² + 2·x + 2·y1 + 2·y2 + 2·y3 + 1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 11343341,
+          "seconds": 0.00142675
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 20305598,
+          "seconds": 0.003699
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeGCD_QuadraticNonMonicGCD.time_op[1]",
+      "title": "gcd of two QuadraticNonMonicGCD polynomials, n = 1, dense variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_QuadraticNonMonicGCD.time_op[1]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::gcd_quadratic_non_monic_1"
+      },
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of gcd(f, g, x), mapped to Cedar's gcd. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "expected": {
+        "text": "x²·y1² + 1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 1237171,
+          "seconds": 0.000208584
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 513152,
+          "seconds": 9.0833e-05
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeGCD_QuadraticNonMonicGCD.time_op[2]",
+      "title": "gcd of two QuadraticNonMonicGCD polynomials, n = 1, sparse variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_QuadraticNonMonicGCD.time_op[2]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::gcd_quadratic_non_monic_1"
+      },
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of gcd(f, g, x), mapped to Cedar's gcd. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "expected": {
+        "text": "x²·y1² + 1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 1620525,
+          "seconds": 0.000250667
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 3411426,
+          "seconds": 0.00114525
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeGCD_QuadraticNonMonicGCD.time_op[4]",
+      "title": "gcd of two QuadraticNonMonicGCD polynomials, n = 2, dense variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_QuadraticNonMonicGCD.time_op[4]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::gcd_quadratic_non_monic_2"
+      },
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of gcd(f, g, x), mapped to Cedar's gcd. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "expected": {
+        "text": "x²·y1² + y2² + 1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 3598194,
+          "seconds": 0.000476416
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 1741347,
+          "seconds": 0.000406208
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeGCD_QuadraticNonMonicGCD.time_op[5]",
+      "title": "gcd of two QuadraticNonMonicGCD polynomials, n = 2, sparse variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_QuadraticNonMonicGCD.time_op[5]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::gcd_quadratic_non_monic_2"
+      },
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of gcd(f, g, x), mapped to Cedar's gcd. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "expected": {
+        "text": "x²·y1² + y2² + 1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 2882551,
+          "seconds": 0.00035825
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 5793312,
+          "seconds": 0.001017667
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeGCD_QuadraticNonMonicGCD.time_op[7]",
+      "title": "gcd of two QuadraticNonMonicGCD polynomials, n = 3, dense variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_QuadraticNonMonicGCD.time_op[7]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::gcd_quadratic_non_monic_3"
+      },
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of gcd(f, g, x), mapped to Cedar's gcd. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "expected": {
+        "text": "x²·y1² + y2² + y3² + 1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 8328397,
+          "seconds": 0.000888167
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 3750789,
+          "seconds": 0.000678708
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeGCD_QuadraticNonMonicGCD.time_op[8]",
+      "title": "gcd of two QuadraticNonMonicGCD polynomials, n = 3, sparse variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_QuadraticNonMonicGCD.time_op[8]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::gcd_quadratic_non_monic_3"
+      },
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of gcd(f, g, x), mapped to Cedar's gcd. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "expected": {
+        "text": "x²·y1² + y2² + y3² + 1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 5237585,
+          "seconds": 0.000914666
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 9750980,
+          "seconds": 0.00119125
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeGCD_SparseGCDHighDegree.time_op[1]",
+      "title": "gcd of two SparseGCDHighDegree polynomials, n = 1, dense variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_SparseGCDHighDegree.time_op[1]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::gcd_sparse_high_degree_1"
+      },
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of gcd(f, g, x), mapped to Cedar's gcd. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "expected": {
+        "text": "x² + y1² + 1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 1160287,
+          "seconds": 0.00040175
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 439196,
+          "seconds": 7.4375e-05
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeGCD_SparseGCDHighDegree.time_op[2]",
+      "title": "gcd of two SparseGCDHighDegree polynomials, n = 1, sparse variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_SparseGCDHighDegree.time_op[2]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::gcd_sparse_high_degree_1"
+      },
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of gcd(f, g, x), mapped to Cedar's gcd. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "expected": {
+        "text": "x² + y1² + 1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 1716936,
+          "seconds": 0.000270084
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 3767821,
+          "seconds": 0.001591583
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeGCD_SparseGCDHighDegree.time_op[4]",
+      "title": "gcd of two SparseGCDHighDegree polynomials, n = 3, dense variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_SparseGCDHighDegree.time_op[4]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::gcd_sparse_high_degree_3"
+      },
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of gcd(f, g, x), mapped to Cedar's gcd. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "expected": {
+        "text": "x⁴ + y1⁴ + y2⁴ + y3⁴ + 1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 6451542,
+          "seconds": 0.000636708
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 2130699,
+          "seconds": 0.000411666
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeGCD_SparseGCDHighDegree.time_op[5]",
+      "title": "gcd of two SparseGCDHighDegree polynomials, n = 3, sparse variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_SparseGCDHighDegree.time_op[5]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::gcd_sparse_high_degree_3"
+      },
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of gcd(f, g, x), mapped to Cedar's gcd. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "expected": {
+        "text": "x⁴ + y1⁴ + y2⁴ + y3⁴ + 1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 9435564,
+          "seconds": 0.001305917
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 6834159,
+          "seconds": 0.001007167
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeGCD_SparseGCDHighDegree.time_op[7]",
+      "title": "gcd of two SparseGCDHighDegree polynomials, n = 5, dense variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_SparseGCDHighDegree.time_op[7]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::gcd_sparse_high_degree_5"
+      },
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of gcd(f, g, x), mapped to Cedar's gcd. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "expected": {
+        "text": "x⁶ + y1⁶ + y2⁶ + y3⁶ + y4⁶ + y5⁶ + 1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 23597662,
+          "seconds": 0.00239025
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 5393278,
+          "seconds": 0.000581084
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeGCD_SparseGCDHighDegree.time_op[8]",
+      "title": "gcd of two SparseGCDHighDegree polynomials, n = 5, sparse variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_SparseGCDHighDegree.time_op[8]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::gcd_sparse_high_degree_5"
+      },
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of gcd(f, g, x), mapped to Cedar's gcd. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "expected": {
+        "text": "x⁶ + y1⁶ + y2⁶ + y3⁶ + y4⁶ + y5⁶ + 1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 21091024,
+          "seconds": 0.002186208
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 12108949,
+          "seconds": 0.0025905
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeGCD_SparseNonMonicQuadratic.time_op[1]",
+      "title": "gcd of two SparseNonMonicQuadratic polynomials, n = 1, dense variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_SparseNonMonicQuadratic.time_op[1]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::gcd_sparse_non_monic_1"
+      },
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of gcd(f, g, x), mapped to Cedar's gcd. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "expected": {
+        "text": "x·y1 - 1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 910120,
+          "seconds": 0.000172542
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 351713,
+          "seconds": 6.8792e-05
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeGCD_SparseNonMonicQuadratic.time_op[2]",
+      "title": "gcd of two SparseNonMonicQuadratic polynomials, n = 1, sparse variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_SparseNonMonicQuadratic.time_op[2]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::gcd_sparse_non_monic_1"
+      },
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of gcd(f, g, x), mapped to Cedar's gcd. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "expected": {
+        "text": "x·y1 - 1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 1335005,
+          "seconds": 0.000219458
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 2853434,
+          "seconds": 0.0005945
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeGCD_SparseNonMonicQuadratic.time_op[4]",
+      "title": "gcd of two SparseNonMonicQuadratic polynomials, n = 3, dense variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_SparseNonMonicQuadratic.time_op[4]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::gcd_sparse_non_monic_3"
+      },
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of gcd(f, g, x), mapped to Cedar's gcd. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "expected": {
+        "text": "x·y1·y2·y3 - 1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 4465625,
+          "seconds": 0.000512334
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 1634035,
+          "seconds": 0.000205041
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeGCD_SparseNonMonicQuadratic.time_op[5]",
+      "title": "gcd of two SparseNonMonicQuadratic polynomials, n = 3, sparse variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_SparseNonMonicQuadratic.time_op[5]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::gcd_sparse_non_monic_3"
+      },
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of gcd(f, g, x), mapped to Cedar's gcd. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "expected": {
+        "text": "x·y1·y2·y3 - 1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 7736080,
+          "seconds": 0.000919167
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 3862893,
+          "seconds": 0.001530709
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeGCD_SparseNonMonicQuadratic.time_op[7]",
+      "title": "gcd of two SparseNonMonicQuadratic polynomials, n = 5, dense variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_SparseNonMonicQuadratic.time_op[7]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::gcd_sparse_non_monic_5"
+      },
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of gcd(f, g, x), mapped to Cedar's gcd. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "expected": {
+        "text": "x·y1·y2·y3·y4·y5 - 1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 13450475,
+          "seconds": 0.001266334
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 4237432,
+          "seconds": 0.000416
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeGCD_SparseNonMonicQuadratic.time_op[8]",
+      "title": "gcd of two SparseNonMonicQuadratic polynomials, n = 5, sparse variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_SparseNonMonicQuadratic.time_op[8]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::gcd_sparse_non_monic_5"
+      },
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of gcd(f, g, x), mapped to Cedar's gcd. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "expected": {
+        "text": "x·y1·y2·y3·y4·y5 - 1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 16827995,
+          "seconds": 0.00407775
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 5445360,
+          "seconds": 0.000860792
         }
       }
     }
