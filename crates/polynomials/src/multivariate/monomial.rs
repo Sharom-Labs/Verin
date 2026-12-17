@@ -9,6 +9,8 @@ use crate::PolynomialError;
 pub enum MonomialOrder {
     /// Compare exponents of the first variable, then the second, ...
     Lexicographic,
+    /// Compare total degree; ties are broken lexicographically.
+    GradedLexicographic,
     /// Compare total degree; ties go to the monomial with the smaller
     /// exponent in the last variable where they differ.
     GradedReverseLexicographic,
@@ -206,6 +208,17 @@ impl Monomial {
     pub fn compare(&self, other: &Monomial, order: MonomialOrder) -> Ordering {
         match order {
             MonomialOrder::Lexicographic => {
+                compare_lexicographic(self.exponents(), other.exponents())
+            }
+            MonomialOrder::GradedLexicographic => {
+                let left = self.total_degree();
+                let right = other.total_degree();
+                if left < right {
+                    return Ordering::Less;
+                }
+                if left > right {
+                    return Ordering::Greater;
+                }
                 compare_lexicographic(self.exponents(), other.exponents())
             }
             MonomialOrder::GradedReverseLexicographic => {

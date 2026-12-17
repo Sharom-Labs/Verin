@@ -3,6 +3,7 @@ mod degree;
 mod expand;
 mod factor;
 mod gcd;
+pub mod groebner;
 mod resultant;
 mod together;
 

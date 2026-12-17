@@ -507,3 +507,31 @@ approval.
   `c-api.md` still need review.
 - **Branch cuts (decided 2026-12-17):** guards on formulas valid only off a cut, for
   `derivative` and `integrate` (see integration.md). Supersedes derivative open question 2.
+- **Gröbner bases (proposed, 2026-12-17; see [Gröbner bases](groebner-bases.md)):** names to
+  approve: `groebner_basis(polynomials, variables, order=, modulus=)` (SymPy's `groebner`;
+  Mathematica's `GroebnerBasis`; the full name says what it returns), the method
+  `e.reduce(polynomials, variables, order=, modulus=)` returning only the remainder (SymPy's
+  `reduced` and `GroebnerBasis.reduce` return `(quotients, remainder)`, Mathematica's
+  `PolynomialReduce` both: should Cedar return both, or add `quotients=` later?), the method
+  `e.is_in_ideal(polynomials, variables, modulus=)` (SymPy: `GroebnerBasis.contains`), the
+  function `is_zero_dimensional(polynomials, variables, modulus=)` (SymPy's name); order names
+  `"lexicographic"`, `"graded_lexicographic"`, `"graded_reverse_lexicographic"` (full words, the
+  same `order=` parameter on every operation that has one), default lexicographic; `modulus=`
+  (as SymPy's `modulus=`; `None` for the rationals). Certificate kinds `groebner_basis`,
+  `polynomial_reduction`, `ideal_membership`; checker `buchberger_criterion`; claim kind
+  `zero_dimensional`; Rust `MonomialOrder::GradedLexicographic`, `GroebnerCofactors`,
+  `groebner_basis_with_cofactors`, `groebner_basis_modulo`, `reduce_modulo`. Questions:
+  (1) output normalization over the rationals: primitive integer elements with a positive
+  leading coefficient (Mathematica; SymPy over `ZZ`), or monic (the textbook reduced basis;
+  SymPy over `QQ`)? Built: primitive. (2) Modulo `p`: balanced residues (SymPy) or `0..p`
+  (Mathematica)? Built: balanced. (3) `variables` required, with every symbol listed: allow
+  omitting it (all symbols in canonical order) and symbolic coefficients (`QQ(a)[x]`)? (4) Is
+  the whole ring zero-dimensional? Built: no (dimension -1, as SymPy and Singular). (5)
+  Multi-modular acceleration: a reconstructed basis can be checked to be a Gröbner basis
+  containing the inputs, but `⟨G⟩ ⊆ ⟨F⟩` needs cofactors (costly) or a probabilistic
+  argument (Arnold; Idrees–Pfister–Steidel are rigorous only for homogeneous ideals). Accept a
+  probabilistic level for the fast path, or always verify with cofactors? (6) The operation
+  checker for `groebner_basis` (no cofactors) can only reach `Inconclusive`; should the
+  operation record cofactors whenever fast checks are on? (7) F4 next, or FGLM for
+  lexicographic bases of zero-dimensional ideals (grevlex first, then convert)?
+

@@ -105,3 +105,27 @@ def test_gcd_with_the_imaginary_unit():
 
 def test_degree_counts_the_given_variables():
     assert (x**2 * y + x * y**3 + z**5).degree([x, y]) == 4
+
+
+def test_groebner_basis_is_a_free_function_with_keyword_options():
+    from cedar import groebner_basis
+
+    x, y = Symbol("x"), Symbol("y")
+    polynomials = [x * y - 2 * y, 2 * y**2 - x**2]
+    assert groebner_basis(polynomials, [x, y], order="graded_reverse_lexicographic") == [
+        y**3 - 2 * y,
+        x**2 - 2 * y**2,
+        x * y - 2 * y,
+    ]
+    assert groebner_basis([x**2 + 1, x + 1], [x], modulus=2) == [x + 1]
+
+
+def test_reduce_and_ideal_membership_are_methods():
+    from cedar import is_zero_dimensional
+
+    x, y = Symbol("x"), Symbol("y")
+    ideal = [x**2 + y**2 - 1, x - y]
+    assert (x**2 * y + x * y**2 + y**2).reduce([x * y - 1, y**2 - 1], [x, y]) == x + y + 1
+    assert (2 * y**2 - 1).is_in_ideal(ideal, [x, y])
+    assert not (y**2 - 1).is_in_ideal(ideal, [x, y])
+    assert is_zero_dimensional(ideal, [x, y])

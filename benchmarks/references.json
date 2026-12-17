@@ -37,6 +37,18 @@
       "date": "2026-12-14",
       "quiet": false,
       "description": "Same corpus run as the SymPy numbers (engine_main_commit 547ea04)."
+    },
+    "symrs-3cf6e06-groebner-2026-12-17": {
+      "system": "symrs",
+      "version": "symrs development build (python/symrs in the symrs checkout)",
+      "commit": "3cf6e069c3ccda2e29ff9843871a6eb5bc41e928",
+      "date": "2026-12-17",
+      "floor": {
+        "instructions": 174880,
+        "item": "an empty region of the same harness"
+      },
+      "quiet": false,
+      "description": "Gröbner workloads, measured by the groebner lane: symrs's groebner(F, *gens, order=...) called from Python in a fresh process per sample after a warm-up on a small ideal, retired instructions read around the call with proc_pid_rusage (inputs built before), median of 5. The extension build in that checkout may predate its HEAD commit."
     }
   }
 }

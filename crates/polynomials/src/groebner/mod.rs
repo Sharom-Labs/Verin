@@ -1,0 +1,312 @@
+//! Gröbner bases of polynomial ideals over the rationals and over the
+//! integers modulo a prime: Buchberger's algorithm with the Gebauer–Möller
+//! criteria and the sugar strategy, then interreduction to the reduced
+//! basis, which is unique for the ideal and the monomial order.
+//!
+//! Over the rationals the computation is fraction-free: elements are kept
+//! as primitive integer polynomials (reduction steps `s p - t m g` with
+//! `s lc(p) = t lc(g)`, contents removed along the way). With cofactors
+//! requested it runs over the rationals instead, carrying for each element
+//! its expression in the inputs.
+//!
+//! Like factorization, this is a search algorithm: its results are
+//! checked, not verified. A reduced basis is checkable by Buchberger's
+//! criterion (every S-polynomial reduces to zero), by reducing each input
+//! to zero, and by multiplying back the cofactors.
+
+mod buchberger;
+mod coefficients;
+mod convert;
+mod pairs;
+mod reduction;
+mod sparse;
+
+use cedar_execution::Run;
+use cedar_number_theory::Modulus;
+
+use crate::{
+    Monomial, MonomialOrder, MultivariateIntegerPolynomial, MultivariateRationalPolynomial,
+    PolynomialError,
+};
+
+use buchberger::reduced_basis;
+use coefficients::{Coefficients, Integers, Rationals, Residues};
+use reduction::{Divisor, Divisors, Element, reduce};
+use sparse::{Sparse, mask};
+
+/// A reduced Gröbner basis over the rationals with, for each element, its
+/// cofactors: `basis[i] = Σ_k cofactors[i][k] * inputs[k]`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GroebnerCofactors {
+    pub basis: Vec<MultivariateRationalPolynomial>,
+    pub cofactors: Vec<Vec<MultivariateRationalPolynomial>>,
+}
+
+impl MultivariateRationalPolynomial {
+    /// The reduced Gröbner basis of the ideal `polynomials` generate, in
+    /// their (common) monomial order: monic elements sorted by decreasing
+    /// leading monomial. Empty for the zero ideal, `[1]` for the whole
+    /// ring.
+    pub fn groebner_basis(
+        polynomials: &[MultivariateRationalPolynomial],
+        run: &Run,
+    ) -> Result<Vec<MultivariateRationalPolynomial>, PolynomialError> {
+        let Some((count, order)) = rational_ring(polynomials)? else {
+            return Ok(Vec::new());
+        };
+        let mut inputs = Vec::with_capacity(polynomials.len());
+        for polynomial in polynomials {
+            inputs.push(convert::cleared(&convert::from_rational(polynomial)?, run)?);
+        }
+        let elements = reduced_basis(&Integers { run }, order, count + 1, &inputs, false)?;
+        let mut basis = Vec::with_capacity(elements.len());
+        for element in &elements {
+            basis.push(convert::monic(&element.polynomial, order, run)?);
+        }
+        Ok(basis)
+    }
+
+    /// [`groebner_basis`](Self::groebner_basis) with cofactors expressing
+    /// each element in `polynomials` (slower: computed over the
+    /// rationals, carrying the cofactors through every step).
+    pub fn groebner_basis_with_cofactors(
+        polynomials: &[MultivariateRationalPolynomial],
+        run: &Run,
+    ) -> Result<GroebnerCofactors, PolynomialError> {
+        let Some((count, order)) = rational_ring(polynomials)? else {
+            return Ok(GroebnerCofactors {
+                basis: Vec::new(),
+                cofactors: Vec::new(),
+            });
+        };
+        let mut inputs = Vec::with_capacity(polynomials.len());
+        for polynomial in polynomials {
+            inputs.push(convert::from_rational(polynomial)?);
+        }
+        let elements = reduced_basis(&Rationals { run }, order, count + 1, &inputs, true)?;
+        let mut basis = Vec::with_capacity(elements.len());
+        let mut cofactors = Vec::with_capacity(elements.len());
+        for element in &elements {
+            basis.push(convert::to_rational(&element.polynomial, order, run)?);
+            let mut row = Vec::with_capacity(element.cofactors.len());
+            for cofactor in &element.cofactors {
+                row.push(convert::to_rational(cofactor, order, run)?);
+            }
+            cofactors.push(row);
+        }
+        Ok(GroebnerCofactors { basis, cofactors })
+    }
+
+    /// Division by `divisors` in order (Cox, Little, and O'Shea, section
+    /// 2.3), reducing every term: `(quotients, remainder)` with `self =
+    /// Σ quotients[i] * divisors[i] + remainder` and no term of the
+    /// remainder divisible by a divisor's leading monomial. When the
+    /// divisors are a Gröbner basis the remainder is the normal form,
+    /// which is zero exactly for members of the ideal.
+    pub fn reduce(
+        &self,
+        divisors: &[MultivariateRationalPolynomial],
+        run: &Run,
+    ) -> Result<
+        (
+            Vec<MultivariateRationalPolynomial>,
+            MultivariateRationalPolynomial,
+        ),
+        PolynomialError,
+    > {
+        let mut all = vec![self.clone()];
+        all.extend_from_slice(divisors);
+        rational_ring(&all)?;
+        check_nonzero(divisors.iter().map(|d| d.is_zero()))?;
+        let order = self.order();
+        let mut sparse = Vec::with_capacity(divisors.len());
+        for divisor in divisors {
+            sparse.push(convert::from_rational(divisor)?);
+        }
+        let (quotients, remainder) = divide(
+            &Rationals { run },
+            order,
+            convert::from_rational(self)?,
+            sparse,
+        )?;
+        let mut result = Vec::with_capacity(quotients.len());
+        for quotient in &quotients {
+            result.push(convert::to_rational(quotient, order, run)?);
+        }
+        Ok((result, convert::to_rational(&remainder, order, run)?))
+    }
+}
+
+impl MultivariateIntegerPolynomial {
+    /// The reduced Gröbner basis over the rationals of the ideal
+    /// `polynomials` generate, each element scaled to a primitive integer
+    /// polynomial with a positive leading coefficient, sorted by
+    /// decreasing leading monomial.
+    pub fn groebner_basis(
+        polynomials: &[MultivariateIntegerPolynomial],
+        run: &Run,
+    ) -> Result<Vec<MultivariateIntegerPolynomial>, PolynomialError> {
+        let Some((count, order)) = integer_ring(polynomials)? else {
+            return Ok(Vec::new());
+        };
+        let mut inputs = Vec::with_capacity(polynomials.len());
+        for polynomial in polynomials {
+            inputs.push(convert::from_integer(polynomial)?);
+        }
+        let elements = reduced_basis(&Integers { run }, order, count + 1, &inputs, false)?;
+        Ok(elements
+            .iter()
+            .map(|element| convert::to_integer(&element.polynomial, order))
+            .collect())
+    }
+
+    /// The reduced Gröbner basis of the ideal the images of `polynomials`
+    /// generate over the integers modulo the prime `modulus`: monic
+    /// elements with residues in `0..p`, sorted by decreasing leading
+    /// monomial. A composite modulus may fail with
+    /// [`PolynomialError::NotInvertible`]; the caller checks primality.
+    pub fn groebner_basis_modulo(
+        polynomials: &[MultivariateIntegerPolynomial],
+        modulus: Modulus,
+        run: &Run,
+    ) -> Result<Vec<MultivariateIntegerPolynomial>, PolynomialError> {
+        let Some((count, order)) = integer_ring(polynomials)? else {
+            return Ok(Vec::new());
+        };
+        let mut inputs = Vec::with_capacity(polynomials.len());
+        for polynomial in polynomials {
+            inputs.push(convert::residues(
+                &convert::from_integer(polynomial)?,
+                modulus,
+            ));
+        }
+        let ring = Residues { modulus, run };
+        let elements = reduced_basis(&ring, order, count + 1, &inputs, false)?;
+        Ok(elements
+            .iter()
+            .map(|element| convert::residues_to_integer(&element.polynomial, order))
+            .collect())
+    }
+
+    /// [`MultivariateRationalPolynomial::reduce`] over the integers modulo
+    /// the prime `modulus`: quotients and remainder with residues in
+    /// `0..p`.
+    pub fn reduce_modulo(
+        &self,
+        divisors: &[MultivariateIntegerPolynomial],
+        modulus: Modulus,
+        run: &Run,
+    ) -> Result<
+        (
+            Vec<MultivariateIntegerPolynomial>,
+            MultivariateIntegerPolynomial,
+        ),
+        PolynomialError,
+    > {
+        let mut all = vec![self.clone()];
+        all.extend_from_slice(divisors);
+        integer_ring(&all)?;
+        let order = self.order();
+        let mut sparse = Vec::with_capacity(divisors.len());
+        for divisor in divisors {
+            sparse.push(convert::residues(&convert::from_integer(divisor)?, modulus));
+        }
+        check_nonzero(sparse.iter().map(|d| d.is_zero()))?;
+        let dividend = convert::residues(&convert::from_integer(self)?, modulus);
+        let (quotients, remainder) = divide(&Residues { modulus, run }, order, dividend, sparse)?;
+        Ok((
+            quotients
+                .iter()
+                .map(|quotient| convert::residues_to_integer(quotient, order))
+                .collect(),
+            convert::residues_to_integer(&remainder, order),
+        ))
+    }
+}
+
+/// Whether the ideal with this Gröbner basis (given by its leading
+/// monomials) is zero-dimensional: proper, with finitely many common zeros
+/// over the algebraic closure. That holds exactly when every variable has
+/// a pure power among the leading monomials (Cox, Little, and O'Shea,
+/// section 5.3, theorem 6); the whole ring (a constant leading monomial)
+/// has dimension -1 and is not.
+pub fn is_zero_dimensional(leading_monomials: &[Monomial]) -> bool {
+    let Some(first) = leading_monomials.first() else {
+        return false;
+    };
+    let count = first.variable_count();
+    let mut covered = vec![false; count];
+    for monomial in leading_monomials {
+        let exponents = monomial.exponents();
+        if exponents.iter().all(|&e| e == 0) {
+            return false;
+        }
+        let mut used = exponents
+            .iter()
+            .enumerate()
+            .filter(|&(_, &exponent)| exponent > 0);
+        if let (Some((variable, _)), None) = (used.next(), used.next()) {
+            covered[variable] = true;
+        }
+    }
+    covered.iter().all(|&c| c)
+}
+
+fn rational_ring(
+    polynomials: &[MultivariateRationalPolynomial],
+) -> Result<Option<(usize, MonomialOrder)>, PolynomialError> {
+    convert::ring_of(polynomials.iter().map(|p| (p.variable_count(), p.order())))
+}
+
+fn integer_ring(
+    polynomials: &[MultivariateIntegerPolynomial],
+) -> Result<Option<(usize, MonomialOrder)>, PolynomialError> {
+    convert::ring_of(polynomials.iter().map(|p| (p.variable_count(), p.order())))
+}
+
+fn check_nonzero(zeros: impl Iterator<Item = bool>) -> Result<(), PolynomialError> {
+    for zero in zeros {
+        if zero {
+            return Err(PolynomialError::DivisionByZero);
+        }
+    }
+    Ok(())
+}
+
+/// Quotients and a remainder.
+type Division<V> = (Vec<Sparse<V>>, Sparse<V>);
+
+/// Division with remainder over a field, every term reduced.
+fn divide<R: Coefficients>(
+    ring: &R,
+    order: MonomialOrder,
+    dividend: Sparse<R::Value>,
+    divisors: Vec<Sparse<R::Value>>,
+) -> Result<Division<R::Value>, PolynomialError> {
+    let width = dividend.width;
+    let mut elements = Vec::with_capacity(divisors.len());
+    let mut list = Vec::with_capacity(divisors.len());
+    for (index, polynomial) in divisors.into_iter().enumerate() {
+        list.push(Divisor {
+            element: index,
+            mask: mask(polynomial.leading()),
+        });
+        elements.push(Element {
+            polynomial,
+            cofactors: Vec::new(),
+            sugar: 0,
+        });
+    }
+    let mut quotients = vec![Sparse::zero(width); elements.len()];
+    let divisors = Divisors {
+        elements: &elements,
+        list: &list,
+    };
+    let element = Element {
+        polynomial: dividend,
+        cofactors: Vec::new(),
+        sugar: 0,
+    };
+    let remainder = reduce(ring, order, element, 0, &divisors, Some(&mut quotients))?;
+    Ok((quotients, remainder.polynomial))
+}

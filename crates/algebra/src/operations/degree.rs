@@ -2,7 +2,7 @@
 //! other generators being coefficients. `I` reduces by `I**2 = -1` first.
 //! The zero polynomial has no degree (`Undefined`).
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, NodeView, Value};
+use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, NodeKind, Value};
 
 use super::split_guards;
 use crate::convert::{Generators, Mode, to_polynomial};
@@ -98,7 +98,7 @@ fn variable_indices(
     for &variable in variables {
         match generators.index_of(variable) {
             Some(index) => indices.push(index),
-            None if matches!(ctx.view(variable)?, NodeView::Symbol(_)) => {}
+            None if ctx.node_kind(variable)? == NodeKind::Symbol => {}
             None => return Ok(None),
         }
     }

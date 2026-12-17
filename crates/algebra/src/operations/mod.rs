@@ -6,6 +6,7 @@ pub(crate) mod expand;
 pub(crate) mod factor;
 pub(crate) mod gaussian_gcd;
 pub(crate) mod gcd;
+pub(crate) mod groebner;
 pub(crate) mod resultant;
 pub(crate) mod together;
 
