@@ -48,6 +48,20 @@ impl MultivariateIntegerPolynomial {
         })
     }
 
+    /// Terms already in the unique form: strictly decreasing in `order`,
+    /// no zero coefficients, `variable_count` exponents each.
+    pub(crate) fn from_sorted_terms(
+        variable_count: usize,
+        order: MonomialOrder,
+        terms: Vec<(Monomial, Integer)>,
+    ) -> MultivariateIntegerPolynomial {
+        MultivariateIntegerPolynomial {
+            variable_count,
+            order,
+            terms,
+        }
+    }
+
     pub fn zero(variable_count: usize, order: MonomialOrder) -> MultivariateIntegerPolynomial {
         MultivariateIntegerPolynomial {
             variable_count,

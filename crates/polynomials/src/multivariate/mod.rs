@@ -1,5 +1,6 @@
 //! Sparse polynomials in several variables with a monomial order.
 
+mod exact_division;
 mod factor;
 mod gcd;
 mod integer;

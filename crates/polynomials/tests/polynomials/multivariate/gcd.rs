@@ -1,7 +1,7 @@
 //! Greatest common divisors of multivariate integer polynomials.
 
 use cedar_arithmetic::Integer;
-use cedar_polynomials::{MonomialOrder, MultivariateIntegerPolynomial, PolynomialError};
+use cedar_polynomials::{Monomial, MonomialOrder, MultivariateIntegerPolynomial, PolynomialError};
 
 use crate::support::{CASES, Generator, expired_run, integer, product, run, sparse};
 
@@ -168,4 +168,85 @@ fn spurious_integer_factors_of_the_images() {
     let a = product(&[&d, &sparse(2, "x*y + 3")]);
     let b = product(&[&d, &sparse(2, "x*y - 3")]);
     assert_gcd(&a, &b);
+}
+
+/// The variables in reverse order: the heuristic then evaluates them in a
+/// different order, so a wrong (non-greatest) divisor on either path shows.
+fn reversed(polynomial: &Polynomial) -> Polynomial {
+    let terms = polynomial
+        .terms()
+        .iter()
+        .map(|(monomial, coefficient)| {
+            let mut exponents = monomial.exponents().to_vec();
+            exponents.reverse();
+            (Monomial::new(exponents), coefficient.clone())
+        })
+        .collect();
+    Polynomial::new(polynomial.variable_count(), polynomial.order(), terms).unwrap()
+}
+
+/// Leading coefficients with roots, factors in the last variable alone, and
+/// small heights: the cases the evaluation-point bound has to cover. The
+/// gcd found with the variables reversed is the same.
+fn check_variable_order(generator: &mut Generator, terms: usize) {
+    let last_only = generator.sparse_polynomial(1, 2, 2);
+    let last_only = Polynomial::new(
+        3,
+        MonomialOrder::Lexicographic,
+        last_only
+            .terms()
+            .iter()
+            .map(|(monomial, coefficient)| {
+                let exponent = monomial.exponents()[0];
+                (Monomial::new(vec![0, 0, exponent]), coefficient.clone())
+            })
+            .collect(),
+    )
+    .unwrap();
+    let common = product(&[&last_only, &generator.sparse_polynomial(3, terms, 2)]);
+    let a = product(&[&common, &generator.sparse_polynomial(3, terms, 2)]);
+    let b = product(&[&common, &generator.sparse_polynomial(3, terms, 2)]);
+    let (g, _, _) = assert_gcd(&a, &b);
+    assert!(g.divide_exact(&common, &run()).is_ok());
+    let (reversed_gcd, _, _) = assert_gcd(&reversed(&a), &reversed(&b));
+    let back = reversed(&reversed_gcd);
+    assert!(back == g || back == g.negate(), "{g:?} vs {back:?}");
+}
+
+#[test]
+fn property_gcd_does_not_depend_on_the_variable_order() {
+    let mut generator = Generator::new(0x0bd3);
+    for _ in 0..CASES / 4 {
+        check_variable_order(&mut generator, 2);
+    }
+}
+
+#[test]
+#[ignore = "slow: a sweep of random trivariate gcds in both variable orders"]
+fn property_sweep_of_variable_orders() {
+    let mut generator = Generator::new(0x0bd4);
+    for _ in 0..300 {
+        check_variable_order(&mut generator, 4);
+    }
+}
+
+/// SymPy's SparseNonMonicQuadratic shape in seven variables: seven
+/// heuristic levels whose images grow at every level.
+#[test]
+fn many_variables_of_one_monomial() {
+    // `m + constant` with `m` the product of all seven variables.
+    let shifted = |constant: i64| {
+        let terms = vec![
+            (Monomial::new(vec![1; 7]), Integer::ONE),
+            (Monomial::new(vec![0; 7]), integer(constant)),
+        ];
+        Polynomial::new(7, MonomialOrder::Lexicographic, terms).unwrap()
+    };
+    let d = shifted(-1);
+    let a = product(&[&d, &shifted(3)]);
+    let b = product(&[&d, &shifted(-3)]);
+    let (g, left, right) = assert_gcd(&a, &b);
+    assert_eq!(g, d);
+    assert_eq!(left, shifted(3));
+    assert_eq!(right, shifted(-3));
 }

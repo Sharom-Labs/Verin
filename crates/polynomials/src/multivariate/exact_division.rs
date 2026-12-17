@@ -1,0 +1,166 @@
+//! Exact division of sparse integer polynomials with an early exit.
+//!
+//! Johnson's quotient heap (Johnson 1974; Monagan and Pearce, "Sparse
+//! polynomial division using a heap", 2011): the products `q_j * g_i` not
+//! yet subtracted wait in a heap keyed by monomial, at most one per quotient
+//! term, so each step finds the next term of the running remainder without
+//! forming it. When the divisor divides the dividend, every leading term of
+//! the remainder is divisible by the divisor's leading term (coefficient
+//! included), so the first term that is not proves the division inexact and
+//! ends the work. Used to verify candidate gcds, which are usually right but
+//! occasionally far off.
+
+use std::cmp::Ordering;
+use std::collections::BinaryHeap;
+
+use cedar_arithmetic::Integer;
+use cedar_execution::Run;
+
+use super::{Monomial, MonomialOrder, MultivariateIntegerPolynomial};
+use crate::PolynomialError;
+
+/// Heap steps between two cancellation checks.
+const STEPS_PER_CHECK: usize = 256;
+
+/// The product `quotient[quotient_index] * divisor[divisor_index]` waiting
+/// to be subtracted, ordered by its monomial.
+struct Pending {
+    monomial: Monomial,
+    quotient_index: usize,
+    divisor_index: usize,
+    order: MonomialOrder,
+}
+
+impl PartialEq for Pending {
+    fn eq(&self, other: &Pending) -> bool {
+        self.cmp(other) == Ordering::Equal
+    }
+}
+
+impl Eq for Pending {}
+
+impl PartialOrd for Pending {
+    fn partial_cmp(&self, other: &Pending) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for Pending {
+    fn cmp(&self, other: &Pending) -> Ordering {
+        self.monomial
+            .compare(&other.monomial, self.order)
+            .then(other.quotient_index.cmp(&self.quotient_index))
+    }
+}
+
+/// `dividend / divisor` when the division is exact, `None` when it is not.
+/// Both are in the same ring; `divisor` is nonzero.
+pub(crate) fn divide_exactly(
+    dividend: &MultivariateIntegerPolynomial,
+    divisor: &MultivariateIntegerPolynomial,
+    run: &Run,
+) -> Result<Option<MultivariateIntegerPolynomial>, PolynomialError> {
+    if dividend.variable_count() != divisor.variable_count() || dividend.order() != divisor.order()
+    {
+        return Err(PolynomialError::DifferentRings);
+    }
+    let order = dividend.order();
+    let dividend_terms = dividend.terms();
+    let divisor_terms = divisor.terms();
+    let Some((leading_monomial, leading_coefficient)) = divisor_terms.first() else {
+        return Err(PolynomialError::DivisionByZero);
+    };
+    run.check()?;
+    let mut quotient: Vec<(Monomial, Integer)> = Vec::new();
+    let mut heap: BinaryHeap<Pending> = BinaryHeap::new();
+    let mut next = 0;
+    let mut steps = 0;
+    loop {
+        steps += 1;
+        if steps % STEPS_PER_CHECK == 0 {
+            run.check()?;
+        }
+        let from_dividend = dividend_terms.get(next).map(|term| &term.0);
+        let from_heap = heap.peek().map(|pending| &pending.monomial);
+        let monomial = match (from_dividend, from_heap) {
+            (None, None) => break,
+            (Some(monomial), None) | (None, Some(monomial)) => monomial.clone(),
+            (Some(left), Some(right)) => {
+                if left.compare(right, order) == Ordering::Less {
+                    right.clone()
+                } else {
+                    left.clone()
+                }
+            }
+        };
+        let mut coefficient = Integer::ZERO;
+        if from_dividend == Some(&monomial) {
+            coefficient = dividend_terms[next].1.clone();
+            next += 1;
+        }
+        while heap
+            .peek()
+            .is_some_and(|pending| pending.monomial == monomial)
+        {
+            let Some(pending) = heap.pop() else { break };
+            let product = quotient[pending.quotient_index]
+                .1
+                .multiply(&divisor_terms[pending.divisor_index].1, run)?;
+            coefficient = coefficient.subtract(&product);
+            push_next(
+                &mut heap,
+                &quotient,
+                divisor_terms,
+                pending.quotient_index,
+                pending.divisor_index + 1,
+                order,
+            )?;
+        }
+        if coefficient.is_zero() {
+            continue;
+        }
+        let Some(quotient_monomial) = monomial.divide(leading_monomial) else {
+            return Ok(None);
+        };
+        let (quotient_coefficient, rest) = coefficient.divide_floor(leading_coefficient, run)?;
+        if !rest.is_zero() {
+            return Ok(None);
+        }
+        quotient.push((quotient_monomial, quotient_coefficient));
+        push_next(
+            &mut heap,
+            &quotient,
+            divisor_terms,
+            quotient.len() - 1,
+            1,
+            order,
+        )?;
+    }
+    // Quotient terms arrive in decreasing order with nonzero coefficients.
+    Ok(Some(MultivariateIntegerPolynomial::from_sorted_terms(
+        dividend.variable_count(),
+        order,
+        quotient,
+    )))
+}
+
+/// Queues `quotient[quotient_index] * divisor[divisor_index]` when that
+/// divisor term exists.
+fn push_next(
+    heap: &mut BinaryHeap<Pending>,
+    quotient: &[(Monomial, Integer)],
+    divisor_terms: &[(Monomial, Integer)],
+    quotient_index: usize,
+    divisor_index: usize,
+    order: MonomialOrder,
+) -> Result<(), PolynomialError> {
+    if let Some((monomial, _)) = divisor_terms.get(divisor_index) {
+        heap.push(Pending {
+            monomial: quotient[quotient_index].0.multiply(monomial)?,
+            quotient_index,
+            divisor_index,
+            order,
+        });
+    }
+    Ok(())
+}
