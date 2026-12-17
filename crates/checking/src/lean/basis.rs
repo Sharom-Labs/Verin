@@ -96,7 +96,7 @@ fn avoid(p: &Terms, d: &[u32]) -> Result<String, Error> {
             Some(t) => format!("(Cedar.Replay.avoidAdd {a} {t})"),
         });
     }
-    Ok(tail.unwrap_or_else(|| "(by simp [Cedar.Replay.Avoid])".into()))
+    Ok(tail.unwrap_or_else(|| "(by simp [Cedar.Replay.Avoid,r])".into()))
 }
 fn nested(items: Vec<String>) -> String {
     items
@@ -187,7 +187,7 @@ impl Script<'_, '_> {
                     avoid(f, e)?
                 ));
                 if coprime(d, e) {
-                    pair.push(format!("(by rintro _ ⟨k,h,k'⟩; rw [hg{i}.deg] at h; rw [hg{j}.deg] at k'; fin_cases k <;> norm_num [Finsupp.single_apply] at h k')"));
+                    pair.push(format!("(by rintro _ ⟨k,h,k'⟩; rw [hg{i}.deg] at h; rw [hg{j}.deg] at k'; fin_cases k <;> first | (norm_num [Finsupp.single_apply] at h; done) | norm_num [Finsupp.single_apply] at k')"));
                     continue;
                 }
                 if i < j {
@@ -359,6 +359,7 @@ pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<LeanClaim, Error> 
             }
         }
     }
+    let after_heads = sc.proof.len();
     if let Some(rs) = rows {
         let rows = tuple(ctx, rs)?
             .iter()
@@ -387,10 +388,15 @@ pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<LeanClaim, Error> 
         }
         writeln!(sc.proof,"  obtain ⟨q,hq⟩ := {}\n  have back : p = r + ∑ g ∈ G, q g * g := by\n    rw [← hq]; dsimp only [p,r,{}]; {RING}\n  have normal : {normal} := by\n    have h : ∀ g ∈ G, Cedar.Replay.Avoid (m.degree g) r := {}\n    exact fun a ha g hg => h g hg a ha",combo(&q,"g"),sc.unfold,all("G",cases)).unwrap();
         if rows.is_some() {
-            statement.push_str("    p ∈ Ideal.span (F : Set _) ↔ r = 0");
-            sc.proof.push_str(
-                "  exact Cedar.Rules.idealMembershipCertificate m basis p r q back normal\n",
-            );
+            statement.push_str("    (p ∈ Ideal.span (F : Set _) ↔ r = 0) ∧ ");
+            sc.proof.push_str("  have iff_mem := Cedar.Rules.idealMembershipCertificate m basis p r q back normal\n");
+            if let Some((d, a)) = r.leading() {
+                statement.push_str("p ∉ Ideal.span (F : Set _)");
+                writeln!(sc.proof,"  have hr : Cedar.Replay.Head m r {} {} := {}\n  exact ⟨iff_mem,fun h => hr.nz (iff_mem.mp h)⟩",exponent(d),rat(&a.real),head(order,&r)).unwrap();
+            } else {
+                statement.push_str("p ∈ Ideal.span (F : Set _)");
+                sc.proof.push_str("  exact ⟨iff_mem,iff_mem.mpr rfl⟩\n");
+            }
         } else {
             write!(
                 statement,
@@ -405,7 +411,7 @@ pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<LeanClaim, Error> 
     }
     if !checks.is_empty() {
         statement = format!("{} ∧ ({statement})", presentation.join(" ∧ "));
-        let cut = sc.proof.find("  have input").unwrap();
+        let cut = after_heads;
         sc.proof
             .insert_str(cut, &format!("  refine ⟨{}, ?_⟩\n", checks.join(", ")));
     }

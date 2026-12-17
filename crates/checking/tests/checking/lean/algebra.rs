@@ -231,3 +231,37 @@ fn gcd_without_bezout() {
         accepts(ctx, &c)
     });
 }
+
+#[test]
+#[ignore = "slow: runs Lean"]
+fn primitive_basis_and_positive_membership() {
+    use cedar_api::{GroebnerBasisOptions, GroebnerBasisOrder};
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let y = symbol(ctx, "y");
+        let vars = [x, y];
+        let f = ctx.add(ctx.multiply(int(ctx, 2), x)?, int(ctx, 1))?;
+        let fs = [f, y];
+        let basis = operation(ctx, "groebner_basis", |ctx| {
+            ctx.groebner_basis(
+                &fs,
+                &vars,
+                GroebnerBasisOptions {
+                    order: GroebnerBasisOrder::GradedLexicographic,
+                    modulus: None,
+                },
+            )
+        })?;
+        let mem = operation(ctx, "ideal_membership", |ctx| {
+            ctx.is_in_ideal(ctx.add(f, y)?, &fs, &vars, Default::default())
+        })?;
+        let result = lean_certify(ctx, &[basis, mem], &lean_project(), None)?;
+        assert_eq!(
+            result.levels,
+            [EvidenceLevel::LeanCertified; 2],
+            "{:?}",
+            result.reasons
+        );
+        Ok(())
+    });
+}
