@@ -55,12 +55,14 @@ fn build_checked_registry() -> Arc<Registry> {
     cedar_conditions::register(&mut builder).unwrap();
     cedar_rewriting::register(&mut builder).unwrap();
     cedar_simplification::register(&mut builder).unwrap();
+    cedar_linear_algebra::register(&mut builder).unwrap();
     cedar_checking::register(&mut builder).unwrap();
     let operations = [
         &["to_text", "parse", "simplify"],
         cedar_algebra::OPERATIONS,
         cedar_conditions::OPERATIONS,
         cedar_rewriting::OPERATION_NAMES,
+        cedar_linear_algebra::OPERATIONS,
     ]
     .concat();
     Arc::new(builder.finish(&operations).unwrap())
