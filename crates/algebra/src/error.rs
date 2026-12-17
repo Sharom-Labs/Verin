@@ -25,7 +25,9 @@ pub(crate) fn from_polynomial(error: PolynomialError) -> Error {
 pub(crate) fn not_polynomial(operation: &str, why: &str) -> Error {
     Error::new(
         ErrorKind::NotPolynomial,
-        format!("{operation} needs polynomials, but {why}; for rational functions use cancel or together first"),
+        format!(
+            "{operation} needs polynomials, but {why}; for rational functions use cancel or together first"
+        ),
     )
 }
 

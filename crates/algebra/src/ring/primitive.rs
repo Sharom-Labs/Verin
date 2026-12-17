@@ -15,14 +15,16 @@ pub(crate) fn primitive_form(
     let run = ctx.run();
     let count = polynomial.variable_count();
     if polynomial.is_zero() {
-        return Ok((Rational::ZERO, IntegerPolynomial::zero(count, MonomialOrder::Lexicographic)));
+        return Ok((
+            Rational::ZERO,
+            IntegerPolynomial::zero(count, MonomialOrder::Lexicographic),
+        ));
     }
     let mut common = Integer::ONE;
     for (_, coefficient) in polynomial.terms() {
         let denominator = coefficient.denominator();
         let gcd = common.gcd(denominator, run)?;
-        common = common
-            .multiply(&exact_quotient(ctx, denominator, &gcd)?, run)?;
+        common = common.multiply(&exact_quotient(ctx, denominator, &gcd)?, run)?;
     }
     let mut numerators = Vec::with_capacity(polynomial.terms().len());
     let mut content = Integer::ZERO;
@@ -47,10 +49,20 @@ pub(crate) fn to_rational(
     let terms = polynomial
         .terms()
         .iter()
-        .map(|(monomial, coefficient)| (monomial.clone(), Rational::from_integer(coefficient.clone())))
+        .map(|(monomial, coefficient)| {
+            (
+                monomial.clone(),
+                Rational::from_integer(coefficient.clone()),
+            )
+        })
         .collect();
-    RationalPolynomial::new(polynomial.variable_count(), polynomial.order(), terms, ctx.run())
-        .map_err(from_polynomial)
+    RationalPolynomial::new(
+        polynomial.variable_count(),
+        polynomial.order(),
+        terms,
+        ctx.run(),
+    )
+    .map_err(from_polynomial)
 }
 
 pub(crate) fn integer_constant(count: usize, value: Integer) -> IntegerPolynomial {
@@ -78,7 +90,11 @@ pub(crate) fn divide_exact(
         .map_err(from_polynomial)
 }
 
-pub(crate) fn exact_quotient(ctx: &Ctx<'_>, dividend: &Integer, divisor: &Integer) -> Result<Integer, Error> {
+pub(crate) fn exact_quotient(
+    ctx: &Ctx<'_>,
+    dividend: &Integer,
+    divisor: &Integer,
+) -> Result<Integer, Error> {
     let (quotient, _) = dividend.divide_floor(divisor, ctx.run())?;
     Ok(quotient)
 }

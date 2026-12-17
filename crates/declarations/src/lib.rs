@@ -47,6 +47,7 @@ pub fn operations() -> Vec<&'static Operation> {
         areas::printing::OPERATIONS,
         areas::parsing::OPERATIONS,
         areas::conditions::OPERATIONS,
+        areas::algebra::OPERATIONS,
         areas::simplification::OPERATIONS,
     ]
     .into_iter()

@@ -3,9 +3,9 @@
 
 use cedar_kernel::{Ctx, Error, Integer};
 
+use super::IntegerPolynomial;
 use super::gcd::{content_in, degree_in, gcd};
 use super::primitive::{divide_exact, is_constant};
-use super::IntegerPolynomial;
 use crate::error::from_polynomial;
 
 /// `(c, [(f, m), ...])` with `polynomial = c * Π f**m`, `c` an integer,
@@ -47,7 +47,11 @@ fn decompose(
     let negative = primitive
         .leading_term()
         .is_some_and(|(_, c)| c.is_negative());
-    Ok(if negative { constant.negate() } else { constant })
+    Ok(if negative {
+        constant.negate()
+    } else {
+        constant
+    })
 }
 
 fn yun(

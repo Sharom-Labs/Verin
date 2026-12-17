@@ -39,17 +39,6 @@ fn term_expression(
     product(ctx, &factors)
 }
 
-/// The product of the generators' powers in `monomial`.
-pub(crate) fn monomial_expression(
-    ctx: &Ctx<'_>,
-    generators: &Generators,
-    monomial: &Monomial,
-) -> Result<Expr, Error> {
-    let mut factors = Vec::with_capacity(monomial.exponents().len());
-    push_powers(ctx, generators, monomial, &mut factors)?;
-    product(ctx, &factors)
-}
-
 fn push_powers(
     ctx: &Ctx<'_>,
     generators: &Generators,

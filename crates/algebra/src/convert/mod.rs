@@ -23,7 +23,7 @@ use std::collections::HashMap;
 
 use cedar_kernel::{Ctx, Error, Expr, Integer, Rational};
 
-pub(crate) use expression::{monomial_expression, product, sum, to_expression};
+pub(crate) use expression::{product, sum, to_expression};
 pub(crate) use fraction::{Fraction, to_fraction};
 pub(crate) use polynomial::to_polynomial;
 
@@ -58,7 +58,11 @@ impl Generators {
         let roots = collect::collect(ctx, expressions, mode)?;
         let mut entries = Vec::with_capacity(roots.len());
         for ((base, negative), order) in roots {
-            entries.push(((base, negative), order, generator(ctx, base, negative, order)?));
+            entries.push((
+                (base, negative),
+                order,
+                generator(ctx, base, negative, order)?,
+            ));
         }
         entries.sort_by(|left, right| ctx.compare(left.2, right.2));
         let mut keys = HashMap::with_capacity(entries.len());

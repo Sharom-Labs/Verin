@@ -8,11 +8,13 @@ re-exported. Each method calls the native entry point `_cedar.call`.
 from . import rewriting
 from . import printing
 from . import parsing
+from . import algebra
 from . import conditions
 from . import simplification
 from .rewriting import *  # noqa: F403
 from .printing import *  # noqa: F403
 from .parsing import *  # noqa: F403
+from .algebra import *  # noqa: F403
 from .conditions import *  # noqa: F403
 from .simplification import *  # noqa: F403
 
@@ -20,6 +22,7 @@ EXPRESSION_METHODS = (
     *rewriting.EXPRESSION_METHODS,
     *printing.EXPRESSION_METHODS,
     *parsing.EXPRESSION_METHODS,
+    *algebra.EXPRESSION_METHODS,
     *conditions.EXPRESSION_METHODS,
     *simplification.EXPRESSION_METHODS,
 )
@@ -28,6 +31,7 @@ CONDITION_METHODS = (
     *rewriting.CONDITION_METHODS,
     *printing.CONDITION_METHODS,
     *parsing.CONDITION_METHODS,
+    *algebra.CONDITION_METHODS,
     *conditions.CONDITION_METHODS,
     *simplification.CONDITION_METHODS,
 )

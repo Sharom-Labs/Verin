@@ -10,9 +10,9 @@
 use cedar_kernel::{Ctx, Error, Integer};
 use cedar_polynomials::{Monomial, MonomialOrder};
 
+use super::IntegerPolynomial;
 use super::primitive::{divide_exact, integer_constant};
 use super::univariate::{as_univariate, from_univariate, only_variable};
-use super::IntegerPolynomial;
 use crate::error::from_polynomial;
 
 /// The greatest common divisor, with the integer content's gcd included
@@ -141,10 +141,13 @@ pub(crate) fn content_in(
     polynomial: &IntegerPolynomial,
     variable: usize,
 ) -> Result<IntegerPolynomial, Error> {
-    let mut content = IntegerPolynomial::zero(polynomial.variable_count(), MonomialOrder::Lexicographic);
+    let mut content =
+        IntegerPolynomial::zero(polynomial.variable_count(), MonomialOrder::Lexicographic);
     for (_, coefficient) in coefficients_in(polynomial, variable)? {
         content = gcd(ctx, &content, &coefficient)?;
-        if super::is_constant(&content) && content.terms().first().is_some_and(|t| t.1 == Integer::ONE) {
+        if super::is_constant(&content)
+            && content.terms().first().is_some_and(|t| t.1 == Integer::ONE)
+        {
             break;
         }
     }
@@ -192,5 +195,7 @@ fn leading_coefficient_in(
         .into_iter()
         .next()
         .map(|(_, coefficient)| coefficient)
-        .unwrap_or_else(|| IntegerPolynomial::zero(polynomial.variable_count(), MonomialOrder::Lexicographic)))
+        .unwrap_or_else(|| {
+            IntegerPolynomial::zero(polynomial.variable_count(), MonomialOrder::Lexicographic)
+        }))
 }

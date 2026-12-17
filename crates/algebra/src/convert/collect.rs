@@ -78,15 +78,13 @@ fn visit_power(
 }
 
 fn negative_power() -> Error {
-    not_polynomial("gcd", "an argument has a negative power (it is a rational function)")
+    not_polynomial(
+        "gcd",
+        "an argument has a negative power (it is a rational function)",
+    )
 }
 
-fn insert(
-    ctx: &Ctx<'_>,
-    roots: &mut HashMap<Key, u32>,
-    key: Key,
-    order: u32,
-) -> Result<(), Error> {
+fn insert(ctx: &Ctx<'_>, roots: &mut HashMap<Key, u32>, key: Key, order: u32) -> Result<(), Error> {
     if !ctx.facts(key.0)?.bits.contains(FactBits::SCALAR) {
         return Err(not_polynomial(
             "this operation",

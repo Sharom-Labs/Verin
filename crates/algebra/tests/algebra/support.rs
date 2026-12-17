@@ -1,0 +1,77 @@
+use std::sync::Arc;
+
+use cedar_api::*;
+use cedar_execution::Run;
+use cedar_kernel::*;
+
+pub fn registry() -> Arc<Registry> {
+    let mut builder = RegistryBuilder::new();
+    cedar_core_functions::register(&mut builder).unwrap();
+    cedar_elementary_functions::register(&mut builder).unwrap();
+    cedar_sets::register(&mut builder).unwrap();
+    cedar_printing::register(&mut builder).unwrap();
+    cedar_parsing::register(&mut builder).unwrap();
+    cedar_algebra::register(&mut builder).unwrap();
+    let mut operations = vec!["to_text", "parse"];
+    operations.extend_from_slice(cedar_algebra::OPERATIONS);
+    Arc::new(builder.finish(&operations).unwrap())
+}
+
+/// Runs `body` in a fresh, measured workspace.
+pub fn with_ctx<R>(body: impl FnOnce(&Ctx<'_>) -> Result<R, Error>) -> R {
+    let test = cedar_test_support::start();
+    let workspace = Workspace::new(registry());
+    test.track_engine_memory(workspace.engine_memory());
+    let run = Run::unlimited();
+    let result = workspace
+        .run(Arc::new(Settings::default()), &run, body)
+        .unwrap();
+    drop(workspace);
+    test.finish();
+    result
+}
+
+/// Runs `body` in a fresh workspace without measuring (property tests).
+pub fn with_plain_ctx<R>(body: impl FnOnce(&Ctx<'_>) -> Result<R, Error>) -> R {
+    let workspace = Workspace::new(registry());
+    let run = Run::unlimited();
+    workspace
+        .run(Arc::new(Settings::default()), &run, body)
+        .unwrap()
+}
+
+pub fn parse(ctx: &Ctx<'_>, text: &str) -> Expr {
+    ctx.parse(text, ParseOptions::default()).unwrap()
+}
+
+pub fn text(ctx: &Ctx<'_>, e: Expr) -> String {
+    ctx.to_text(e, ToTextOptions::default()).unwrap()
+}
+
+pub fn expand(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
+    ctx.expand(e, ExpandOptions::default())
+}
+
+pub fn factor(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
+    ctx.factor(e, FactorOptions::default())
+}
+
+pub fn cancel(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
+    ctx.cancel(e, CancelOptions::default())
+}
+
+pub fn together(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
+    ctx.together(e, TogetherOptions::default())
+}
+
+pub fn gcd(ctx: &Ctx<'_>, a: Expr, b: Expr) -> Result<Expr, Error> {
+    ctx.gcd(a, b, GcdOptions::default())
+}
+
+/// Parses `input`, applies `operation`, and prints the result.
+pub fn after(input: &str, operation: fn(&Ctx<'_>, Expr) -> Result<Expr, Error>) -> String {
+    with_ctx(|ctx| {
+        let e = parse(ctx, input);
+        Ok(text(ctx, operation(ctx, e)?))
+    })
+}

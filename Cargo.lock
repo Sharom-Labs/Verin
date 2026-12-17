@@ -35,9 +35,17 @@ dependencies = [
 name = "cedar-algebra"
 version = "0.0.0"
 dependencies = [
+ "cedar-api",
+ "cedar-core-functions",
+ "cedar-elementary-functions",
+ "cedar-execution",
  "cedar-kernel",
  "cedar-number-theory",
+ "cedar-parsing",
  "cedar-polynomials",
+ "cedar-printing",
+ "cedar-sets",
+ "cedar-test-support",
 ]
 
 [[package]]

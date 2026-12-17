@@ -62,7 +62,9 @@ impl Reader<'_, '_> {
         let count = self.generators.count();
         let run = self.ctx.run();
         let result = match self.ctx.view(e)? {
-            NodeView::Integer(value) => self.whole(constant(count, Rational::from_integer(value.clone()))),
+            NodeView::Integer(value) => {
+                self.whole(constant(count, Rational::from_integer(value.clone())))
+            }
             NodeView::Rational(value) => self.whole(constant(count, value.clone())),
             NodeView::Call {
                 function,
@@ -179,7 +181,10 @@ fn add(ctx: &Ctx<'_>, left: &Fraction, right: &Fraction) -> Result<Fraction, Err
     let nonzero = union(left.nonzero.clone(), &right.nonzero);
     if left.denominator == right.denominator {
         return Ok(Fraction {
-            numerator: left.numerator.add(&right.numerator, run).map_err(from_polynomial)?,
+            numerator: left
+                .numerator
+                .add(&right.numerator, run)
+                .map_err(from_polynomial)?,
             denominator: left.denominator.clone(),
             nonzero,
         });
