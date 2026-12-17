@@ -6,6 +6,7 @@
 
 mod diophantine;
 mod hensel;
+mod leading;
 mod wang;
 
 use std::cmp::Ordering;
