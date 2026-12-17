@@ -12,6 +12,7 @@
 //! | `rank`, `pivot_columns` | agree at the point (a lower rank there is a special point, skipped; a higher one refutes) |
 //! | `null_space` | `matrix · v = 0` for each vector, and the vectors are independent |
 //! | `characteristic_polynomial` | equals `det(t·I − matrix)` at the sampled `t` |
+//! | `matrix_power` | equals the input multiplied out (inverted for a negative exponent) |
 //!
 //! A numbers-only matrix has no symbols, so one exact point decides the
 //! claim: `CedarProved`. With symbols, agreeing points give
@@ -19,6 +20,7 @@
 //! skip the point for now.
 
 pub(crate) mod arithmetic;
+mod power;
 
 use cedar_kernel::{
     BuiltinFunction, Checker, Ctx, Error, EvidenceLevel, Expr, NodeView, Truth, Value,
@@ -41,6 +43,7 @@ pub(crate) const CHECKERS_BY_OPERATION: &[(&str, Checker)] = &[
     ("pivot_columns", check_pivot_columns),
     ("null_space", check_null_space),
     ("characteristic_polynomial", check_characteristic_polynomial),
+    ("matrix_power", power::check_matrix_power),
 ];
 
 /// The rows of an explicit matrix (guards split off first by the caller).
@@ -491,6 +494,7 @@ pub const MATRIX_CERTIFICATE_KINDS: &[&str] = &[
     "row_reduction",
     "kernel_vectors",
     "characteristic_polynomial",
+    "matrix_power",
 ];
 
 /// Checks a linear-algebra certificate by its payload, or `None` for a
@@ -527,6 +531,7 @@ pub(crate) fn check_matrix_certificate(
                 &Value::Expr(*polynomial),
             )
         }
+        ("matrix_power", _) => power::check_payload(ctx, payload),
         _ if MATRIX_CERTIFICATE_KINDS.contains(&kind) => Ok(EvidenceLevel::Failed),
         _ => return None,
     })

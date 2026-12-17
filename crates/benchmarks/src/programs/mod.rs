@@ -7,6 +7,7 @@ mod core_arithmetic;
 mod examples;
 mod linear_algebra;
 mod many_generators;
+mod matrix_power;
 mod matrix_solve;
 mod printing;
 mod remainder_sequences;
@@ -107,6 +108,7 @@ pub fn programs() -> Vec<(String, Program)> {
     all.extend(polys());
     all.extend(matrices());
     all.extend(matrix_solve::programs());
+    all.extend(matrix_power::programs());
     all
 }
 

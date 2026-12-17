@@ -32,7 +32,7 @@ const SPACE_LIMIT: u64 = 1 << 48;
 pub(crate) struct Layout {
     radices: Vec<u64>,
     strides: Vec<u64>,
-    space: u64,
+    pub(crate) space: u64,
 }
 
 impl Layout {

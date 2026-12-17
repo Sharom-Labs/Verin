@@ -155,7 +155,7 @@ const DD: [[&str; 4]; 4] = [
     ["0", "0", "0", "-1369*x/128 - 177/128"],
 ];
 
-fn parsed(ctx: &Ctx<'_>, rows: &[&[&str]]) -> Result<Expr, Error> {
+pub(crate) fn parsed(ctx: &Ctx<'_>, rows: &[&[&str]]) -> Result<Expr, Error> {
     let mut built = Vec::with_capacity(rows.len());
     for row in rows {
         let mut entries = Vec::with_capacity(row.len());
@@ -198,12 +198,14 @@ fn matrix_b(ctx: &Ctx<'_>) -> Result<Expr, Error> {
     ctx.matrix(&rows, MatrixOptions::default())
 }
 
-fn rows_of<'t, const N: usize>(table: &'t [[&'static str; N]]) -> Vec<&'t [&'static str]> {
+pub(crate) fn rows_of<'t, const N: usize>(
+    table: &'t [[&'static str; N]],
+) -> Vec<&'t [&'static str]> {
     table.iter().map(|row| row.as_slice()).collect()
 }
 
 /// One of the suite's 6 × 6 matrices, by letter.
-fn six(ctx: &Ctx<'_>, letter: char) -> Result<Expr, Error> {
+pub(crate) fn six(ctx: &Ctx<'_>, letter: char) -> Result<Expr, Error> {
     // Symbols first, so parsing finds them.
     for name in ["x", "y", "z"] {
         symbol(ctx, name)?;

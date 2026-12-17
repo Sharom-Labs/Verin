@@ -336,4 +336,29 @@ pub const OPERATIONS: &[Operation] = &[
         },
         documentation: "Returns the characteristic polynomial `det(variable * I - matrix)` of a square matrix.",
     },
+    Operation {
+        name: "matrix_power",
+        area: Area::LinearAlgebra,
+        style: CallStyle::Method,
+        parameters: &[
+            MATRIX,
+            Parameter::required(
+                "exponent",
+                Type::Integer,
+                "The exponent; negative for powers of the inverse.",
+            ),
+        ],
+        result: Type::Expression,
+        lazy: LazyForm::DeferredByDefault,
+        cacheable: true,
+        claim: Claim::Kind {
+            kind: "matrix_power",
+            statement: "The result is `matrix` multiplied by itself `exponent` times (the identity for 0; for a negative exponent the inverse of that power, guarded by `determinant(matrix) ≠ 0`), entries expanded.",
+        },
+        certificate: Certification::Kind {
+            kind: "matrix_power",
+            checker: AT_POINTS,
+        },
+        documentation: "Returns the integer power of a square matrix; a negative exponent inverts, guarded by a nonzero determinant.",
+    },
 ];

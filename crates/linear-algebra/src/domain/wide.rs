@@ -2,6 +2,8 @@
 //! allocation; anything larger is an arbitrary-precision [`Integer`].
 //! Every value is kept in that normal form (`Small` exactly when it fits).
 
+use std::borrow::Cow;
+
 use cedar_execution::Run;
 use cedar_kernel::{Error, Integer};
 
@@ -36,6 +38,14 @@ impl Wide {
         }
     }
 
+    /// The value as an [`Integer`], borrowed when it is already one.
+    fn view(&self) -> Cow<'_, Integer> {
+        match self {
+            Wide::Small(value) => Cow::Owned(Integer::from_i128(*value)),
+            Wide::Big(value) => Cow::Borrowed(value),
+        }
+    }
+
     pub(crate) fn is_zero(&self) -> bool {
         matches!(self, Wide::Small(0))
     }
@@ -60,7 +70,7 @@ impl Wide {
         {
             return Wide::Small(sum);
         }
-        Wide::from_big(self.to_integer().add(&other.to_integer()))
+        Wide::from_big(self.view().add(&other.view()))
     }
 
     pub(crate) fn subtract(&self, other: &Wide) -> Wide {
@@ -69,7 +79,7 @@ impl Wide {
         {
             return Wide::Small(difference);
         }
-        Wide::from_big(self.to_integer().subtract(&other.to_integer()))
+        Wide::from_big(self.view().subtract(&other.view()))
     }
 
     pub(crate) fn multiply(&self, other: &Wide, run: &Run) -> Result<Wide, Error> {
@@ -78,9 +88,7 @@ impl Wide {
         {
             return Ok(Wide::Small(product));
         }
-        Ok(Wide::from_big(
-            self.to_integer().multiply(&other.to_integer(), run)?,
-        ))
+        Ok(Wide::from_big(self.view().multiply(&other.view(), run)?))
     }
 
     /// `self / divisor` if it divides exactly (`divisor` nonzero).
@@ -91,7 +99,7 @@ impl Wide {
         {
             return Ok((remainder == 0).then_some(Wide::Small(quotient)));
         }
-        let (quotient, remainder) = self.to_integer().divide_floor(&divisor.to_integer(), run)?;
+        let (quotient, remainder) = self.view().divide_floor(&divisor.view(), run)?;
         Ok(remainder.is_zero().then(|| Wide::from_big(quotient)))
     }
 
@@ -104,8 +112,6 @@ impl Wide {
             }
             return Ok(Wide::Small(a));
         }
-        Ok(Wide::from_big(
-            self.to_integer().gcd(&other.to_integer(), run)?,
-        ))
+        Ok(Wide::from_big(self.view().gcd(&other.view(), run)?))
     }
 }

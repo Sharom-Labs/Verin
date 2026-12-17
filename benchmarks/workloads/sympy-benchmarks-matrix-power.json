@@ -1,0 +1,347 @@
+{
+ "format": 1,
+ "description": "SymPy's benchmark suite: integer matrix powers (slow_benchmarks/matrices.py TimePow4 and TimePow16, benchmarks/matrices.py TimeMatrixPower)",
+ "workloads": [
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimePow4.time_A[0]",
+   "title": "A**4 for the 6 \u00d7 6 matrix A",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimePow4.time_A[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_power::fourth_a"
+   },
+   "translation": "A**4 is matrix_power(A, 4): repeated squaring over polynomials with Gaussian integer coefficients, entries expanded. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "PENDING"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 64302996,
+     "seconds": 0.010616125
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 3005039,
+     "seconds": 0.000420416
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimePow4.time_B[0]",
+   "title": "B**4 for the 6 \u00d7 6 matrix B",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimePow4.time_B[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_power::fourth_b"
+   },
+   "translation": "B**4 is matrix_power(B, 4): repeated squaring over polynomials with Gaussian integer coefficients, entries expanded. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "PENDING"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 1855184764,
+     "seconds": 0.28412625
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 47049560,
+     "seconds": 0.006677375
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimePow4.time_C[0]",
+   "title": "C**4 for the 6 \u00d7 6 matrix C",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimePow4.time_C[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_power::fourth_c"
+   },
+   "translation": "C**4 is matrix_power(C, 4): repeated squaring over polynomials with Gaussian integer coefficients, entries expanded. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "PENDING"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 989559692,
+     "seconds": 0.148656959
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 60526261,
+     "seconds": 0.006759917
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimePow4.time_D[0]",
+   "title": "D**4 for the 6 \u00d7 6 matrix D",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimePow4.time_D[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_power::fourth_d"
+   },
+   "translation": "D**4 is matrix_power(D, 4): repeated squaring over polynomials with Gaussian integer coefficients, entries expanded. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "PENDING"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 15627266617,
+     "seconds": 2.488620291
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 860330965,
+     "seconds": 0.149157542
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimePow16.time_A[0]",
+   "title": "A**16 for the 6 \u00d7 6 matrix A",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimePow16.time_A[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_power::sixteenth_a"
+   },
+   "translation": "A**16 is matrix_power(A, 16): repeated squaring over polynomials with Gaussian integer coefficients, entries expanded. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "PENDING"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 132806096,
+     "seconds": 0.0489675
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 5581509,
+     "seconds": 0.00071975
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimePow16.time_B[0]",
+   "title": "B**16 for the 6 \u00d7 6 matrix B",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimePow16.time_B[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_power::sixteenth_b"
+   },
+   "translation": "B**16 is matrix_power(B, 16): repeated squaring over polynomials with Gaussian integer coefficients, entries expanded. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "PENDING"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 20022864055,
+     "seconds": 3.275649792
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 269385752,
+     "seconds": 0.0271375
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimePow16.time_C[0]",
+   "title": "C**16 for the 6 \u00d7 6 matrix C",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimePow16.time_C[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_power::sixteenth_c"
+   },
+   "translation": "C**16 is matrix_power(C, 16): repeated squaring over polynomials with Gaussian integer coefficients, entries expanded. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "PENDING"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 2183336114,
+     "seconds": 0.416490667
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 182974551,
+     "seconds": 0.032718625
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimePow16.time_D[0]",
+   "title": "D**16 for the 6 \u00d7 6 matrix D",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimePow16.time_D[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_power::sixteenth_d"
+   },
+   "translation": "D**16 is matrix_power(D, 16): repeated squaring over polynomials with Gaussian integer coefficients, entries expanded. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "PENDING"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-corpus-2026-12-14",
+     "seconds": 60.0,
+     "status": "timeout"
+    },
+    "symrs": {
+     "run": "symrs-547ea04-slow-corpus-2026-12-14",
+     "instructions": 34557212189,
+     "seconds": 2.911928875
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.matrices:TimeMatrixPower.time_Case1[0]",
+   "title": "fourth power of Matrix(8, 8, [n+1]*64)",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.matrices:TimeMatrixPower.time_Case1[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_power::case_1"
+   },
+   "translation": "Case**4 is matrix_power(Case, 4): repeated squaring over polynomials with Gaussian integer coefficients, entries expanded. The matrix is built in setup, as the original builds it as a class attribute.",
+   "expected": {
+    "text": "PENDING"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 77809997,
+     "seconds": 0.014313292
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 4857065,
+     "seconds": 0.001565333
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.matrices:TimeMatrixPower.time_Case2[0]",
+   "title": "fourth power of Matrix(8, 8, [n+i for i in range(64)])",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.matrices:TimeMatrixPower.time_Case2[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_power::case_2"
+   },
+   "translation": "Case**4 is matrix_power(Case, 4): repeated squaring over polynomials with Gaussian integer coefficients, entries expanded. The matrix is built in setup, as the original builds it as a class attribute.",
+   "expected": {
+    "text": "PENDING"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 4871653597,
+     "seconds": 0.716401625
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 106402040,
+     "seconds": 0.012857125
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.matrices:TimeMatrixPower.time_Case3[0]",
+   "title": "fourth power of the suite's 8 \u00d7 8 complex matrix",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.matrices:TimeMatrixPower.time_Case3[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "matrix_power::case_3"
+   },
+   "translation": "Case**4 is matrix_power(Case, 4): repeated squaring over polynomials with Gaussian integer coefficients, entries expanded. The matrix is built in setup, as the original builds it as a class attribute.",
+   "expected": {
+    "text": "PENDING"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 2261005750,
+     "seconds": 0.291839
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 143134129,
+     "seconds": 0.016792583
+    }
+   }
+  }
+ ]
+}

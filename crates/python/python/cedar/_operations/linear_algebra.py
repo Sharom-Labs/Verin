@@ -121,6 +121,14 @@ class LinearAlgebraMethods:
         """
         return _cedar.call("characteristic_polynomial", self, variable)
 
+    def matrix_power(self, exponent: int) -> Expression:
+        """Returns the integer power of a square matrix; a negative exponent inverts, guarded by a nonzero determinant.
+
+        Args:
+            exponent: The exponent; negative for powers of the inverse.
+        """
+        return _cedar.call("matrix_power", self, exponent)
+
 
 EXPRESSION_METHODS = (LinearAlgebraMethods,)
 

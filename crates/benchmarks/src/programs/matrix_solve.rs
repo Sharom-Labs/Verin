@@ -72,13 +72,13 @@ fn suite_matrix(ctx: &Ctx<'_>, n: usize, symbols: usize) -> Result<Expr, Error> 
         .take(symbols)
         .collect();
     let mut rows = Vec::with_capacity(n);
-    for i in 0..n {
+    for (i, big_row) in BIG.iter().enumerate().take(n) {
         let mut row = Vec::with_capacity(n);
-        for j in 0..n {
+        for (j, &value) in big_row.iter().enumerate().take(n) {
             row.push(if chosen.contains(&(i, j)) {
                 x
             } else {
-                integer(ctx, BIG[i][j])?
+                integer(ctx, value)?
             });
         }
         rows.push(row);

@@ -70,14 +70,15 @@ impl Gaussian {
         if self.is_real() {
             return other.scale(&self.re, run);
         }
-        let re = self
+        // Gauss's three products: re = ac − bd, im = (a + b)(c + d) − ac − bd.
+        let ac = self.re.multiply(&other.re, run)?;
+        let bd = self.im.multiply(&other.im, run)?;
+        let cross = self
             .re
-            .multiply(&other.re, run)?
-            .subtract(&self.im.multiply(&other.im, run)?);
-        let im = self
-            .re
-            .multiply(&other.im, run)?
-            .add(&self.im.multiply(&other.re, run)?);
+            .add(&self.im)
+            .multiply(&other.re.add(&other.im), run)?;
+        let re = ac.subtract(&bd);
+        let im = cross.subtract(&ac).subtract(&bd);
         Ok(Gaussian { re, im })
     }
 

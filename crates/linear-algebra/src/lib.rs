@@ -42,6 +42,7 @@ pub const OPERATIONS: &[&str] = &[
     "rank",
     "null_space",
     "characteristic_polynomial",
+    "matrix_power",
 ];
 
 /// Registers the `matrix` function and this area's operations.
@@ -67,5 +68,6 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
     builder.operation(
         "characteristic_polynomial",
         characteristic::characteristic_polynomial_operation,
-    )
+    )?;
+    builder.operation("matrix_power", power::matrix_power_operation)
 }

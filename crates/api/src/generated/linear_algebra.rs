@@ -7,10 +7,10 @@ use cedar_kernel::{Ctx, Error, Expr, Integer, Value};
 use crate::{Lazy, OperationCache, into_expression, into_integer, into_list, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["matrix", "identity_matrix", "zero_matrix", "shape", "entry", "transpose", "matrix_add", "matrix_multiply", "trace", "determinant", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["matrix", "identity_matrix", "zero_matrix", "shape", "entry", "transpose", "matrix_add", "matrix_multiply", "trace", "determinant", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power"];
 
 /// The operations whose calls may be answered from a result cache.
-pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["determinant", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial"];
+pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["determinant", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power"];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
@@ -31,6 +31,7 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "rank", parameters: &[crate::ParameterType::Expression] },
     crate::OperationSignature { name: "null_space", parameters: &[crate::ParameterType::Expression] },
     crate::OperationSignature { name: "characteristic_polynomial", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "matrix_power", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Integer] },
 ];
 
 static MATRIX: OperationCache = OperationCache::new("matrix");
@@ -66,6 +67,8 @@ static RANK: OperationCache = OperationCache::new("rank");
 static NULL_SPACE: OperationCache = OperationCache::new("null_space");
 
 static CHARACTERISTIC_POLYNOMIAL: OperationCache = OperationCache::new("characteristic_polynomial");
+
+static MATRIX_POWER: OperationCache = OperationCache::new("matrix_power");
 
 /// Options for `matrix`.
 #[derive(Clone, Debug, PartialEq)]
@@ -237,6 +240,16 @@ impl Default for CharacteristicPolynomialOptions {
     }
 }
 
+/// Options for `matrix_power`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MatrixPowerOptions {}
+
+impl Default for MatrixPowerOptions {
+    fn default() -> MatrixPowerOptions {
+        MatrixPowerOptions {}
+    }
+}
+
 /// Operations owned by `cedar-linear-algebra`, as methods on [`Ctx`].
 pub trait LinearAlgebraOperations {
     /// Returns the explicit matrix with these rows.
@@ -385,6 +398,17 @@ pub trait LinearAlgebraOperations {
     /// Claim (`characteristic_polynomial`): The result is `determinant(variable * I - matrix)`, expanded, as in Mathlib's `Matrix.charpoly`.
     /// Certificate: `characteristic_polynomial`, checked by `matrix_at_points`.
     fn characteristic_polynomial(&self, matrix: Expr, variable: Expr, options: CharacteristicPolynomialOptions) -> Result<Expr, Error>;
+
+    /// Returns the integer power of a square matrix; a negative exponent inverts, guarded by a nonzero determinant.
+    ///
+    /// - `matrix`: An explicit matrix.
+    /// - `exponent`: The exponent; negative for powers of the inverse.
+    ///
+    /// Claim (`matrix_power`): The result is `matrix` multiplied by itself `exponent` times (the identity for 0; for a negative exponent the inverse of that power, guarded by `determinant(matrix) ≠ 0`), entries expanded.
+    /// Certificate: `matrix_power`, checked by `matrix_at_points`.
+    ///
+    /// Deferred: returns a pending value, computed when observed.
+    fn matrix_power(&self, matrix: Expr, exponent: &Integer, options: MatrixPowerOptions) -> Result<Expr, Error>;
 }
 
 impl LinearAlgebraOperations for Ctx<'_> {
@@ -506,6 +530,14 @@ impl LinearAlgebraOperations for Ctx<'_> {
         ])?;
         into_expression("characteristic_polynomial", result)
     }
+
+    fn matrix_power(&self, matrix: Expr, exponent: &Integer, options: MatrixPowerOptions) -> Result<Expr, Error> {
+        let MatrixPowerOptions {} = options;
+        lazy_call(self, &MATRIX_POWER, vec![
+            Value::Expr(matrix),
+            Value::Integer(exponent.clone()),
+        ])
+    }
 }
 
 impl Lazy<'_, '_> {
@@ -552,6 +584,17 @@ impl Lazy<'_, '_> {
         lazy_call(self.ctx, &CHARACTERISTIC_POLYNOMIAL, vec![
             Value::Expr(matrix),
             Value::Expr(variable),
+        ])
+    }
+
+    /// Like [`LinearAlgebraOperations::matrix_power`], but returns a pending value that is computed when observed.
+    ///
+    /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
+    pub fn matrix_power(&self, matrix: Expr, exponent: &Integer, options: MatrixPowerOptions) -> Result<Expr, Error> {
+        let MatrixPowerOptions {} = options;
+        lazy_call(self.ctx, &MATRIX_POWER, vec![
+            Value::Expr(matrix),
+            Value::Integer(exponent.clone()),
         ])
     }
 }

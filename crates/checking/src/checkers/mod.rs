@@ -53,6 +53,7 @@ pub const CHECKERS: &[(&str, &str)] = &[
     ("determinant", matrices::MATRIX_AT_POINTS),
     ("inverse", matrices::MATRIX_AT_POINTS),
     ("linear_solve", matrices::MATRIX_AT_POINTS),
+    ("matrix_power", matrices::MATRIX_AT_POINTS),
     ("null_space", matrices::MATRIX_AT_POINTS),
     ("pivot_columns", matrices::MATRIX_AT_POINTS),
     ("rank", matrices::MATRIX_AT_POINTS),

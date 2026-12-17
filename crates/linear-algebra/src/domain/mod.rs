@@ -8,7 +8,8 @@
 //!   expression path in `symbolic`);
 //! - [`polynomial`]: the polynomials and their dense accumulator;
 //! - [`elimination`]: fraction-free Gauss-Jordan (Bareiss) elimination;
-//! - [`berkowitz`]: the division-free characteristic polynomial.
+//! - [`berkowitz`]: the division-free characteristic polynomial;
+//! - [`power`]: matrix powers by repeated squaring.
 //!
 //! Every value is exact and every zero test decides: `ⅈ² = −1` is part of
 //! the coefficient arithmetic, and symbols are independent indeterminates.
@@ -19,7 +20,9 @@ pub(crate) mod elimination;
 mod gaussian;
 mod irreducible;
 pub(crate) mod lowest_terms;
+mod modular_power;
 pub(crate) mod polynomial;
+pub(crate) mod power;
 mod read;
 mod wide;
 
@@ -54,6 +57,8 @@ pub(crate) enum Reach {
     Minors,
     /// Products of up to `rows` entries (Berkowitz).
     Products,
+    /// Products of up to this many entries (matrix powers).
+    Power(u64),
 }
 
 /// Reads `entries` (`rows × columns`, row-major), or `None` if some entry
@@ -144,6 +149,14 @@ fn radix(
                 .max()
                 .unwrap_or(0);
             largest.checked_mul(rows as u64)?
+        }
+        Reach::Power(exponent) => {
+            let largest = terms
+                .iter()
+                .map(|entry| degree(entry, variable))
+                .max()
+                .unwrap_or(0);
+            largest.checked_mul(exponent)?
         }
     };
     bound.checked_add(1)

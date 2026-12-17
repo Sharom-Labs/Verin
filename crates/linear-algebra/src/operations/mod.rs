@@ -5,6 +5,7 @@ pub(crate) mod characteristic;
 pub(crate) mod construction;
 pub(crate) mod determinant;
 pub(crate) mod inverse;
+pub(crate) mod power;
 pub(crate) mod reduction;
 pub(crate) mod solve;
 
