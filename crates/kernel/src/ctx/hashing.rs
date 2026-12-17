@@ -19,7 +19,7 @@ impl<'w> Ctx<'w> {
                 hasher.integer(value.denominator());
                 hasher
             }
-            Node::Symbol(id) => {
+            Node::Symbol { id, .. } => {
                 let mut hasher = ContentHasher::new(tag::SYMBOL);
                 let record = self
                     .store()

@@ -148,3 +148,47 @@ fn canonical_order_is_a_total_order_matching_identity() {
         Ok(())
     });
 }
+
+#[test]
+fn symbols_compare_by_name_bytewise() {
+    with_ctx(|ctx| {
+        // Shared prefixes, names longer than eight bytes, embedded NUL
+        // bytes (a proper prefix orders first), and non-ASCII names.
+        let names = [
+            "",
+            "a",
+            "a\0",
+            "a\0b",
+            "ab",
+            "abcdefgh",
+            "abcdefgh\0",
+            "abcdefgha",
+            "abcdefgi",
+            "s10",
+            "s9",
+            "x",
+            "z",
+            "é",
+            "ée",
+        ];
+        let symbols: Vec<Expr> = names.iter().map(|name| sym(ctx, name)).collect();
+        for (a, x) in names.iter().zip(&symbols) {
+            for (b, y) in names.iter().zip(&symbols) {
+                assert_eq!(ctx.compare(*x, *y), a.cmp(b), "{a:?} against {b:?}");
+            }
+        }
+        // Named symbols order before fresh ones; decorations break ties.
+        let hat = SymbolOptions {
+            decorations: Decorations {
+                over: vec![Mark::Hat],
+                ..Decorations::default()
+            },
+            domain: None,
+        };
+        let (x, x_hat) = (sym(ctx, "x"), ctx.symbol("x", hat)?);
+        assert_eq!(ctx.compare(x, x_hat), Ordering::Less);
+        let fresh = ctx.fresh_symbol(0, SymbolOptions::default())?;
+        assert_eq!(ctx.compare(sym(ctx, "zzzzzzzzzz"), fresh), Ordering::Less);
+        Ok(())
+    });
+}

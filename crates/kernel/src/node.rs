@@ -1,5 +1,6 @@
 use cedar_arithmetic::{Integer, Rational};
 
+use crate::store::SymbolKey;
 use crate::{Expr, FunctionId, PendingId, SymbolId};
 
 /// A read-only view of one node.
@@ -65,7 +66,12 @@ pub enum NodeKind {
 pub(crate) enum Node {
     Integer(Integer),
     Rational(Rational),
-    Symbol(SymbolId),
+    /// `order` is a function of the symbol's identity (see
+    /// [`SymbolOrder`]), so it never makes equal symbols differ.
+    Symbol {
+        id: SymbolId,
+        order: SymbolOrder,
+    },
     Function(FunctionId),
     Slot(u32),
     Lambda {
@@ -93,7 +99,7 @@ impl Node {
         match self {
             Node::Integer(_) => NodeKind::Integer,
             Node::Rational(_) => NodeKind::Rational,
-            Node::Symbol(_) => NodeKind::Symbol,
+            Node::Symbol { .. } => NodeKind::Symbol,
             Node::Function(_) => NodeKind::Function,
             Node::Slot(_) => NodeKind::Slot,
             Node::Lambda { .. } => NodeKind::Lambda,
@@ -108,7 +114,7 @@ impl Node {
         match self {
             Node::Integer(value) => NodeView::Integer(value),
             Node::Rational(value) => NodeView::Rational(value),
-            Node::Symbol(id) => NodeView::Symbol(*id),
+            Node::Symbol { id, .. } => NodeView::Symbol(*id),
             Node::Function(id) => NodeView::Function(*id),
             Node::Slot(index) => NodeView::Slot(*index),
             Node::Lambda { arity, body } => NodeView::Lambda {
@@ -159,6 +165,41 @@ impl Node {
             }
             Node::Guarded { conditions, .. } => conditions.len() as u64 * expr,
             _ => 0,
+        }
+    }
+}
+
+/// A prefix of a symbol's canonical sort key, kept in its node so that
+/// comparing two symbols rarely needs their definitions.
+///
+/// Symbols order by kind (named before fresh), then by name (bytewise) or
+/// invocation, then by the rest of their identity. `prefix` holds the first
+/// eight bytes of the name, zero-padded and big-endian (zero is the least
+/// byte, and a proper prefix of a name orders first), or the high half of
+/// the invocation. So when two orders differ they order the symbols as
+/// their full keys do; when equal, the full keys decide.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct SymbolOrder {
+    fresh: bool,
+    prefix: u64,
+}
+
+impl SymbolOrder {
+    pub(crate) fn of(key: &SymbolKey) -> SymbolOrder {
+        match key {
+            SymbolKey::Named { name, .. } => {
+                let mut bytes = [0u8; 8];
+                let head = &name.as_bytes()[..name.len().min(8)];
+                bytes[..head.len()].copy_from_slice(head);
+                SymbolOrder {
+                    fresh: false,
+                    prefix: u64::from_be_bytes(bytes),
+                }
+            }
+            SymbolKey::Fresh { invocation, .. } => SymbolOrder {
+                fresh: true,
+                prefix: (invocation >> 64) as u64,
+            },
         }
     }
 }

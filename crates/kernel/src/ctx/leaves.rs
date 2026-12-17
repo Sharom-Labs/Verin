@@ -3,7 +3,7 @@ use cedar_arithmetic::{Integer, Rational};
 use super::facts::{integer_facts, rational_facts};
 use super::hashing::internal;
 use crate::hash::symbol_hash;
-use crate::node::Node;
+use crate::node::{Node, SymbolOrder};
 use crate::store::{SymbolKey, SymbolRecord};
 use crate::{
     Ctx, Decorations, Error, ErrorKind, Expr, FactBits, Facts, FreshOrigin, FunctionId,
@@ -91,16 +91,17 @@ impl<'w> Ctx<'w> {
                 // while the node is built; a racing definition of the same
                 // key is resolved by `publish_symbol`.
                 let hash = symbol_hash(&key, domain_hash);
+                let order = SymbolOrder::of(&key);
                 let id = store.push_symbol(SymbolRecord {
                     key: key.clone(),
                     domain,
                     hash,
                 })?;
-                let expr = self.intern(Node::Symbol(id), true, |_, _| Ok(facts))?;
+                let expr = self.intern(Node::Symbol { id, order }, true, |_, _| Ok(facts))?;
                 store.publish_symbol(key, expr)
             }
         };
-        let Node::Symbol(id) = self.record_of(existing)?.node else {
+        let Node::Symbol { id, .. } = self.record_of(existing)?.node else {
             return Err(internal("symbol table entry is not a symbol"));
         };
         let record = store.symbol(id).ok_or_else(|| internal("unknown symbol"))?;
