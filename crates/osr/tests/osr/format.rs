@@ -69,14 +69,34 @@ fn a_rule_set_reads_with_its_records() {
     assert_eq!(back, rules);
 }
 
+type Edit = fn(&mut serde_json::Value);
+
+fn refused(edits: &[(&str, Edit)]) {
+    let base = ruleset_json(vec![power_rule()]);
+    for (what, edit) in edits {
+        let mut value = base.clone();
+        edit(&mut value);
+        assert!(read_ruleset_value(&value).is_err(), "{what}");
+    }
+}
+
 #[test]
-fn invalid_rule_sets_are_refused() {
-    type Edit = fn(&mut serde_json::Value);
-    let edits: [(&str, Edit); 8] = [
+fn invalid_rule_set_files_are_refused() {
+    refused(&[
         ("another format version", |v| {
             v["osr_format"] = json!("1.0.0")
         }),
         ("an unknown key", |v| v["extra"] = json!(1)),
+        ("an undeclared symbol", |v| v["symbols"] = json!([])),
+        ("an unknown profile rule", |v| {
+            v["profiles"]["default"]["rules"] = json!(["integration.nothing"])
+        }),
+    ]);
+}
+
+#[test]
+fn invalid_rules_are_refused() {
+    refused(&[
         ("an undeclared variable", |v| {
             v["rules"][0]["variables"] = json!([{"kind": "OMV", "name": "x"}])
         }),
@@ -87,17 +107,8 @@ fn invalid_rule_sets_are_refused() {
         ("a bare variable pattern", |v| {
             v["rules"][0]["pattern"] = json!({"kind": "OMV", "name": "x"})
         }),
-        ("an undeclared symbol", |v| v["symbols"] = json!([])),
         ("a certified unproved record", |v| {
             v["rules"][0]["verification"][1]["certified"] = json!(true)
         }),
-        ("an unknown profile rule", |v| {
-            v["profiles"]["default"]["rules"] = json!(["integration.nothing"])
-        }),
-    ];
-    for (what, edit) in edits {
-        let mut value = ruleset_json(vec![power_rule()]);
-        edit(&mut value);
-        assert!(read_ruleset_value(&value).is_err(), "{what}");
-    }
+    ]);
 }
