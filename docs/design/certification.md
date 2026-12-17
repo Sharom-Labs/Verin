@@ -253,3 +253,14 @@ Other gaps:
   Cedar's C library in process (no subprocess, no network), and turn the
   certificate into a proof that Lean's kernel checks. A local replacement for
   `polyrith` is a natural first tactic.
+
+**Idea (2026-12-17, not yet designed):** make the Lean side work with any
+compatible computer algebra system, not only Cedar. The certificate format
+becomes an open, versioned protocol; any system that emits it (in process
+through a C ABI, or as a local subprocess) can back the same tactics, and
+Lean's kernel checks the result either way, so a backend never needs to be
+trusted. `polyrith` is the model to improve on: it sends the goal to a remote
+Sage server over the web and gets back `linear_combination` coefficients;
+this would be local first (no network), and cover more than ideals
+(antiderivatives, factorizations, gcds with Bézout cofactors, matrix inverses,
+limits). Candidate name for the package if it becomes standalone: Angreal.
