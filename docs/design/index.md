@@ -17,6 +17,7 @@ Every page records decisions with the date they were approved. Anything marked
 | [Complex-part rules](complex-part-rules.md) | `abs`, `conjugate`, `real_part`, `imaginary_part`, `sign`, `phase`: rules, facts, Lean theorems, enclosures, derivatives (as built, names pending approval) |
 | [Elementary function rules](elementary-function-rules.md) | `exp`, `log`, `sin`, `cos`, `tan`, `sqrt`, `pi`, `E`, `I`: rules, facts, Lean theorems, enclosures (as built, pending approval) |
 | [Derivatives](derivatives.md) | `derivative` and `jacobian`: rules, conditions, speed, the `taylor_at_points` checker; unapplied functions (proposed) |
+| [Gröbner bases](groebner-bases.md) | `groebner_basis`, `reduce`, `is_in_ideal`, `is_zero_dimensional`: orders, algorithm, certificates, workloads (as built, names proposed) |
 | [Rewriting](rewriting.md) | `Rule`, `PatternVariable`, `replace_matching`, Python-backed functions |
 | [Certification](certification.md) | Evidence levels, checkers, recording, the Lean bridge |
 | [Formats](formats.md) | Versioned binary formats: header, determinism, the expression table (proposed) |
