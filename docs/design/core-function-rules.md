@@ -71,6 +71,7 @@ like terms still have matching keys.
 | `x^0 → 1` | Zero exponent, including `0^0` | `D(x), D(exponent)` | `Cedar.Rules.exponentZero`, `Cedar.Rules.zeroExponentValue` |
 | `1^a → 1` | Exact one, even complex exponent | `D(a)` | `Cedar.Rules.baseOne` |
 | `r^n → rational` | Nonzero rational `r`, exact integer `n`, budget below; `(-1)^n` by parity | — | `Cedar.Rules.rationalPower`, `Cedar.Rules.evenMinusOne`, `Cedar.Rules.oddMinusOne` |
+| `(-1)^r → ±(-1)^f` | Nonintegral rational `r = n + f`, `n = ⌊r⌋`, `0 < f < 1`; `+` for even `n`, `-` for odd `n`; `n = 0` keeps. So `(-1)^(3/2) → -ⅈ`, `(-1)^(5/3) → -(-1)^(2/3)` | — | `Cedar.Rules.evenShiftMinusOne`, `Cedar.Rules.oddShiftMinusOne` |
 | `r^(p/q) → s^p` | Positive rational `r`, reduced `q>1`, numerator and denominator both perfect q-th powers; `s>0`, `s^q=r` | — | `Cedar.Rules.rationalRoot` |
 | `(∏ x)^n → ∏ x^n` | Integer `n` by facts; at a zero factor both sides require nonnegative `n`; literal zero exponent handled first | —; negative powers still exclude zero | `Cedar.Rules.distributionDomain`, `Cedar.Rules.distributePower`, `Cedar.Rules.integerDomain` |
 | `(x^a)^b → x^(a b)` for `x ≠ 0` | `b` integral, **or** `x` positive real and `a` real | — | `Cedar.Rules.integerTower`, `Cedar.Rules.positiveTower` |
@@ -87,6 +88,23 @@ real exponent by a positive real preserves its sign; two negative exponents
 instead need the lost inner exclusion, as in `(x^(-1))^(-1)`. The nonnegative-base
 branch with negative inner exponent uses `guardedRealTower`; the integral
 outer branch can use `integerTower` with the same nonzero guard.
+
+**Powers of -1.** With the principal branch `(-1)^r = exp(iπr)`, which
+has period 2 in `r` (`Cedar.Rules.minusOnePeriod`). The canonical
+representative of a rational power is `(-1)^f` or `-(-1)^f` with
+`0 < f < 1`, not `(-1)^r'` with `-1 < r' ≤ 1`: `ⅈ` is `(-1)^(1/2)`, so `-ⅈ`
+must be the product `-1·(-1)^(1/2)` that negation and like-term collection
+build anyway, and a negative exponent such as `(-1)^(-1/2)` would be a second
+form of the same value. The sign joins the rational coefficient, so
+`c t + d t` still collects. The forms are unique: distinct `±(-1)^f` with
+`0 ≤ f < 1` have distinct values (`Cedar.Rules.minusOneCanonical`). Products
+merge by the same-base row (`-1 ≠ 0`, so `cpow_add` holds for any exponents)
+and the sum is reduced again: `(-1)^(2/3)·(-1)^(2/3) = (-1)^(4/3) =
+-(-1)^(1/3)`, and `ⅈ·ⅈ·ⅈ = -ⅈ`. Towers do not multiply exponents
+(`Cedar.MustFail.minusOneTower`: `((-1)^2)^(1/2) = 1`), and the period is not
+1 (`Cedar.MustFail.minusOnePeriodNotOne`). Construction does not reduce
+cyclotomic relations: `(-1)^(2/3) - (-1)^(1/3) + 1` is zero but stays a sum;
+only `ⅈ` (`f = 1/2`) has a basis `{1, ⅈ}` free over the rationals.
 
 **Budget:** apply the 10,000-bit limit separately to reduced numerator and
 denominator. Stop a coefficient

@@ -33,7 +33,8 @@ dropping any such call).
 table's reading), so `sqrt` never exists as a node and the core power rules
 decide everything about roots. `I` constructs `(-1)^(1/2)`, the same value the
 checking crate already uses for `i`, so core arithmetic gives `I·I = -1` with
-no extra rule. `pi` and `E` are nullary functions (named functions have
+no extra rule, and the core rule for rational powers of -1 gives `I³ = -I`
+and `I⁴ = 1` (see [core rules](core-function-rules.md), "Powers of -1"). `pi` and `E` are nullary functions (named functions have
 identity by name), recognized by the rules as undecorated `pi`/`E` calls.
 
 *Why `I` is a power and not an atom:* an atom would need its own rules in
