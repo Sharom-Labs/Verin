@@ -22,6 +22,9 @@ use crate::PolynomialError;
 /// Products up to this many are sorted; more are merged by the heap.
 const SORTED_PRODUCTS: usize = 1 << 16;
 
+/// Keys of factors with up to this many terms together live on the stack.
+const STACK_KEYS: usize = 64;
+
 /// Term products between two cancellation checks.
 const PRODUCTS_PER_CHECK: usize = 4096;
 
@@ -33,10 +36,19 @@ pub(crate) fn multiply_packed(
     packing: &Packing,
     run: &Run,
 ) -> Result<Vec<(Monomial, Integer)>, PolynomialError> {
-    let mut all_keys = Vec::with_capacity(left.len() + right.len());
-    push_keys(&mut all_keys, left, packing);
-    push_keys(&mut all_keys, right, packing);
-    let (left_keys, right_keys) = all_keys.split_at(left.len());
+    // Small products keep their keys on the stack.
+    let mut stack = [0u64; STACK_KEYS];
+    let mut heap = Vec::new();
+    let all_keys: &mut [u64] = if left.len() + right.len() <= STACK_KEYS {
+        &mut stack[..left.len() + right.len()]
+    } else {
+        heap.resize(left.len() + right.len(), 0);
+        &mut heap
+    };
+    let (left_keys, right_keys) = all_keys.split_at_mut(left.len());
+    fill_keys(left_keys, left, packing);
+    fill_keys(right_keys, right, packing);
+    let (left_keys, right_keys) = (&*left_keys, &*right_keys);
     if left.len().saturating_mul(right.len()) <= SORTED_PRODUCTS {
         sorted_products(left, right, left_keys, right_keys, packing, run)
     } else {
@@ -129,10 +141,10 @@ fn push_term(terms: &mut Vec<(Monomial, Integer)>, key: u64, sum: Sum, packing: 
     }
 }
 
-fn push_keys(keys: &mut Vec<u64>, terms: &[(Monomial, Integer)], packing: &Packing) {
+fn fill_keys(keys: &mut [u64], terms: &[(Monomial, Integer)], packing: &Packing) {
     let mut index = 0;
     while index < terms.len() {
-        keys.push(packing.pack(&terms[index].0));
+        keys[index] = packing.pack(&terms[index].0);
         index += 1;
     }
 }
