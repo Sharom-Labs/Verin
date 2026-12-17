@@ -133,3 +133,50 @@ fn basis_replay() {
     });
 }
 mod roots;
+fn solved(ctx: &Ctx<'_>, param: bool) -> Result<Certificate, Error> {
+    use cedar_api::SolvingOperations;
+    let x = symbol(ctx, "x");
+    let f = if param {
+        ctx.add(ctx.multiply(symbol(ctx, "a"), x)?, int(ctx, -1))?
+    } else {
+        ctx.add(ctx.power(x, int(ctx, 2))?, int(ctx, -4))?
+    };
+    operation(ctx, "solution_set", |ctx| {
+        ctx.solve(f, &[x], Default::default())
+    })
+}
+#[test]
+fn solution_equations_are_substituted_in_lean() {
+    with_ctx(|ctx| {
+        for param in [true, false] {
+            let c = solved(ctx, param)?;
+            let l = lean_claim(ctx, &c)?;
+            assert!(l.statement.contains("fun (cedar_unknown_0 : ℂ)"));
+            assert_eq!(l, lean_claim(ctx, &c)?);
+            if param {
+                assert!(l.statement.contains("a ≠"), "{}", l.statement);
+            }
+        }
+        Ok(())
+    });
+}
+#[test]
+#[ignore = "slow: runs Lean"]
+fn solution_replay() {
+    with_ctx(|ctx| {
+        for param in [true, false] {
+            let mut c = solved(ctx, param)?;
+            accepts(ctx, &c)?;
+            c.payload[0] = ctx.add(c.payload[0], int(ctx, 1))?;
+            c.claim = ctx.construct_builtin(BuiltinFunction::Tuple, &c.payload)?;
+            let l = lean_claim(ctx, &c)?;
+            assert!(matches!(
+                cedar_lean::check(&lean_project(), &[l], None)
+                    .unwrap()
+                    .verdicts[0],
+                Verdict::Rejected(_)
+            ));
+        }
+        Ok(())
+    });
+}

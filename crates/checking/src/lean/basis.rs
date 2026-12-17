@@ -99,11 +99,10 @@ fn avoid(p: &Terms, d: &[u32]) -> Result<String, Error> {
     Ok(tail.unwrap_or_else(|| "(by simp [Cedar.Replay.Avoid])".into()))
 }
 fn nested(items: Vec<String>) -> String {
-    let proof = items
+    items
         .into_iter()
         .rev()
-        .fold("trivial".to_string(), |t, x| format!("⟨{x}, {t}⟩"));
-    proof
+        .fold("trivial".to_string(), |t, x| format!("⟨{x}, {t}⟩"))
 }
 fn all(name: &str, items: Vec<String>) -> String {
     let proof = nested(items);
@@ -172,7 +171,7 @@ impl Script<'_, '_> {
         let n = self.basis.len();
         let mut reduced = vec![];
         let mut pairs = vec![];
-        for i in 0..n {
+        for (i, row) in rows.iter().enumerate() {
             let mut red = vec![];
             let mut pair = vec![];
             for j in 0..n {
@@ -205,7 +204,7 @@ impl Script<'_, '_> {
             }
             pairs.push(nested(pair));
             reduced.push(nested(red));
-            writeln!(self.proof,"  have co{i} : Cedar.Replay.Combo F g{i} := by\n    have t := {}\n    convert t using 1\n    dsimp only [{}]; {RING}",combo(&rows[i],"f"),self.unfold).unwrap();
+            writeln!(self.proof,"  have co{i} : Cedar.Replay.Combo F g{i} := by\n    have t := {}\n    convert t using 1\n    dsimp only [{}]; {RING}",combo(row,"f"),self.unfold).unwrap();
         }
         let seq = |prefix: &str, suffix: &str, n: usize| {
             (0..n).map(|i| format!("{prefix}{i}{suffix}")).collect()
@@ -224,16 +223,16 @@ fn code(ctx: &Ctx<'_>, e: Expr) -> Result<i64, Error> {
 }
 pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<LeanClaim, Error> {
     let kind = |k| ctx.registry().certificate_kind(k) == Some(c.kind);
-    let (f, v, o, g, rows, div) = match c.payload.as_slice() {
-        &[f, v, o, m, g, rows] if kind(GROEBNER_BASIS) && code(ctx, m)? == 0 => {
+    let (f, v, o, g, rows, div) = match *c.payload.as_slice() {
+        [f, v, o, m, g, rows] if kind(GROEBNER_BASIS) && code(ctx, m)? == 0 => {
             binds(ctx, c, &[f, v, g])?;
             (f, v, o, g, Some(rows), None)
         }
-        &[p, g, v, o, m, r, q] if kind(POLYNOMIAL_REDUCTION) && code(ctx, m)? == 0 => {
+        [p, g, v, o, m, r, q] if kind(POLYNOMIAL_REDUCTION) && code(ctx, m)? == 0 => {
             binds(ctx, c, &[p, g, v, r])?;
             (g, v, o, g, None, Some((p, r, q)))
         }
-        &[p, f, v, o, g, rows, r, q]
+        [p, f, v, o, g, rows, r, q]
             if kind(crate::checkers::polynomial::groebner::IDEAL_MEMBERSHIP) =>
         {
             binds(ctx, c, &[p, f, v, r])?;
