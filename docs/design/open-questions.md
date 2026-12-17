@@ -827,3 +827,15 @@ Names to approve (everything not approved in the symrs design):
   `.difference`; `Symbol(..., quantity=)` takes a kind or its set; the kind text form
   `"mass.difference"` for `quantity_kind`.
 - Kernel: the fact bit `HAS_SLOT_VALUE`.
+
+## Solve: failures inside `Solution` (decided 2026-12-17)
+
+The user decided: Cedar's `solve` keeps the approved symrs `Solution` value
+(cases with conditions, solution sets, free unknowns, `is_complete`) but has
+no `SolutionNotFound` exception and no `partial_result`. A region the solver
+could not handle becomes an unsolved case whose answer is the unevaluated
+`solve(...)` under that case's condition, and the solution's `is_complete()`
+is false. This matches the integration decision (partial answers are values,
+not exceptions): "fewer exceptions are good". It reverses the symrs
+`SolutionNotFound` design of 2026-12-10. Errors for invalid input (wrong
+arguments, misspelled methods) stay errors.
