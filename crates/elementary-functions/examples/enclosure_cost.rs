@@ -19,6 +19,16 @@ use cedar_test_counters::process_counters;
 
 const ROUNDS: usize = 5;
 
+thread_local! {
+    /// Instructions of the latest measurement's first call (which fills the
+    /// constant caches when nothing before needed them).
+    static FIRST: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+fn first() -> u64 {
+    FIRST.with(|cell| cell.get())
+}
+
 fn registry() -> Arc<Registry> {
     let mut builder = RegistryBuilder::new();
     cedar_core_functions::register(&mut builder).unwrap();
@@ -51,7 +61,10 @@ fn encode(real: &Ball, imaginary: &Ball) -> Value {
 
 /// Median instructions and microseconds per call over rounds.
 fn measure(calls: u64, mut body: impl FnMut()) -> (f64, f64) {
+    let start = process_counters().instructions.unwrap_or(0);
     body();
+    let first = process_counters().instructions.unwrap_or(0) - start;
+    FIRST.with(|cell| cell.set(first));
     let mut samples: Vec<(f64, f64)> = (0..ROUNDS)
         .map(|_| {
             let start = process_counters().instructions.unwrap_or(0);
@@ -113,8 +126,8 @@ fn main() {
                     _ => panic!("{name} has no enclosure"),
                 }
             };
-            println!("| case | bits | instructions | microseconds |");
-            println!("|---|---:|---:|---:|");
+            println!("| case | bits | instructions | microseconds | first call |");
+            println!("|---|---:|---:|---:|---:|");
             for precision in [64u64, 128, 256] {
                 let bits = Value::Integer(Integer::from_i64(precision as i64));
                 for name in ["pi", "E"] {
@@ -126,7 +139,10 @@ fn main() {
                     let (instructions, microseconds) = measure(calls, || {
                         function(ctx, &arguments).unwrap();
                     });
-                    println!("| {name} | {precision} | {instructions:.0} | {microseconds:.1} |");
+                    println!(
+                        "| {name} | {precision} | {instructions:.0} | {microseconds:.1} | {} |",
+                        first()
+                    );
                 }
                 for (label, name, real, imaginary) in CASES {
                     if !wanted(label) {
@@ -141,7 +157,10 @@ fn main() {
                     let (instructions, microseconds) = measure(calls, || {
                         function(ctx, &arguments).unwrap();
                     });
-                    println!("| {label} | {precision} | {instructions:.0} | {microseconds:.1} |");
+                    println!(
+                        "| {label} | {precision} | {instructions:.0} | {microseconds:.1} | {} |",
+                        first()
+                    );
                 }
             }
             Ok::<(), Error>(())
