@@ -15,6 +15,13 @@ impl CancelToken {
         CancelToken::default()
     }
 
+    /// A token that reads `flag`: storing `true` there cancels every run
+    /// holding this token. Lets a host share one flag, such as one a signal
+    /// watcher sets, and clear it between calls.
+    pub fn from_flag(flag: Arc<AtomicBool>) -> CancelToken {
+        CancelToken { cancelled: flag }
+    }
+
     pub fn cancel(&self) {
         self.cancelled.store(true, Ordering::SeqCst);
     }
