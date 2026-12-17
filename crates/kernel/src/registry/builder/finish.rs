@@ -2,9 +2,9 @@
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use super::super::names::Names;
-use super::super::{Checker, OperationEntry, RegistrationError, Registry};
 use super::{CheckerMention, Mention, OperationRecord, RegistryBuilder};
+use crate::registry::names::Names;
+use crate::registry::{Checker, OperationEntry, RegistrationError, Registry};
 
 /// Source of [`Registry::id`] values; starts at 1 so 0 never names a registry.
 static NEXT_REGISTRY_ID: AtomicU64 = AtomicU64::new(1);
@@ -33,24 +33,7 @@ impl RegistryBuilder {
             .iter()
             .map(|name| operation_names.find(name))
             .collect();
-        let unknown_cacheable = early_cacheable
-            .iter()
-            .filter(|number| early[**number as usize].is_none())
-            .map(|number| early_names.get(*number))
-            .min();
-        // Checkers are reported first, then cacheable marks.
-        let unknown_checker = checkers
-            .iter()
-            .filter_map(|mention| match mention.operation {
-                Mention::Early(number) if !mention.optional => Some(number),
-                _ => None,
-            })
-            .filter(|number| early[*number as usize].is_none())
-            .map(|number| early_names.get(number))
-            .min();
-        if let Some(name) = unknown_checker.or(unknown_cacheable) {
-            return Err(RegistrationError::UnknownOperation(name.to_string()));
-        }
+        check_mentions(&checkers, &early_cacheable, &early_names, &early)?;
         for number in early_cacheable {
             if let Some(operation) = early[number as usize] {
                 operations[operation as usize].cacheable = true;
@@ -114,6 +97,37 @@ fn check_declared(names: &Names, declared: &[&str]) -> Result<(), RegistrationEr
         .min();
     match undeclared {
         Some(name) => Err(RegistrationError::Undeclared(name.to_string())),
+        None => Ok(()),
+    }
+}
+
+/// Fails unless every checker (except optional ones) and every cacheable
+/// mark names an operation implemented by now: checkers first, then marks,
+/// each in name order.
+fn check_mentions(
+    checkers: &[CheckerMention],
+    early_cacheable: &[u32],
+    early_names: &Names,
+    early: &[Option<u32>],
+) -> Result<(), RegistrationError> {
+    let unknown = |number: &u32| early[*number as usize].is_none();
+    let unknown_checker = checkers
+        .iter()
+        .filter_map(|mention| match mention.operation {
+            Mention::Early(number) if !mention.optional => Some(number),
+            _ => None,
+        })
+        .filter(unknown)
+        .map(|number| early_names.get(number))
+        .min();
+    let unknown_cacheable = early_cacheable
+        .iter()
+        .copied()
+        .filter(unknown)
+        .map(|number| early_names.get(number))
+        .min();
+    match unknown_checker.or(unknown_cacheable) {
+        Some(name) => Err(RegistrationError::UnknownOperation(name.to_string())),
         None => Ok(()),
     }
 }
