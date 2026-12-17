@@ -16,7 +16,8 @@ use cedar_arithmetic::{ArithmeticError, Ball, Integer};
 use cedar_execution::Run;
 
 use super::balls::GUARD;
-use super::fixed::{Result, divide, power_of_two, shift_left, shift_right, to_ball};
+use super::fixed::{Result, power_of_two, shift_left, shift_right, to_ball};
+use super::limbs::{Magnitude, SignedSum, length_for};
 
 /// Units of `2^-w` within which a constant at scale `w` is guaranteed.
 pub(crate) const CONSTANT_ERROR: u64 = 3;
@@ -141,20 +142,18 @@ fn inverse_tangent_of_reciprocal(k: u64, scale: u64, run: &Run) -> Result<(Integ
     // floor(log2 k) bits per factor of k: k^-(2n+1) <= 2^-(per_factor (2n+1)).
     let per_factor = u64::from(63 - k.leading_zeros());
     let terms = scale / (2 * per_factor) + 1;
-    let square = k * k;
-    let mut power = divide(&power_of_two(scale), k, run)?;
-    let mut sum = Integer::ZERO;
+    let limbs = length_for(scale);
+    let mut power = Magnitude::of(&power_of_two(scale), limbs)?;
+    power.divide(k);
+    let mut term = Magnitude::zero(limbs);
+    let mut sum = SignedSum::new(limbs);
     for j in 0..terms {
         run.check()?;
-        let term = divide(&power, 2 * j + 1, run)?;
-        sum = if j % 2 == 0 {
-            sum.add(&term)
-        } else {
-            sum.subtract(&term)
-        };
-        power = divide(&power, square, run)?;
+        term.divide_from(&power, 2 * j + 1);
+        sum.add(&term, j % 2 == 1)?;
+        power.divide(k * k);
     }
-    Ok((sum, 3 * terms + 1))
+    Ok((sum.to_integer(), 3 * terms + 1))
 }
 
 /// `π = 16 atan(1/5) - 4 atan(1/239)` (Machin) at `scale`, within two units.
@@ -179,14 +178,18 @@ fn compute_logarithm_of_two(scale: u64, run: &Run) -> Result<Integer> {
     let extra = guard(scale);
     let working = scale + extra;
     let terms = working / 3 + 1;
-    let mut power = divide(&power_of_two(working + 1), 3, run)?;
-    let mut sum = Integer::ZERO;
+    let limbs = length_for(working);
+    let mut power = Magnitude::of(&power_of_two(working + 1), limbs)?;
+    power.divide(3);
+    let mut term = Magnitude::zero(limbs);
+    let mut sum = Magnitude::zero(limbs);
     for j in 0..terms {
         run.check()?;
-        sum = sum.add(&divide(&power, 2 * j + 1, run)?);
-        power = divide(&power, 9, run)?;
+        term.divide_from(&power, 2 * j + 1);
+        sum.add(&term)?;
+        power.divide(9);
     }
-    truncate(&sum, 3 * terms + 1, extra)
+    truncate(&sum.to_integer(false), 3 * terms + 1, extra)
 }
 
 /// `atan(j/8)` at `scale`, within two units: Euler's series at `j/8` for
@@ -221,17 +224,16 @@ fn euler_inverse_tangent(p: u64, q: u64, scale: u64, run: &Run) -> Result<(Integ
     // y <= 2^-per_term with per_term = floor(log2((p² + q²) / p²)) >= 1.
     let per_term = u64::from(63 - (denominator / (p * p)).leading_zeros());
     let terms = (scale + 1) / per_term + 1;
-    let mut term = divide(
-        &shift_left(&Integer::from_u64(p * q), scale),
-        denominator,
-        run,
-    )?;
-    let mut sum = Integer::ZERO;
+    // Room for a term times 2n p² before its division.
+    let limbs = length_for(scale + 64);
+    let mut term = Magnitude::of(&shift_left(&Integer::from_u64(p * q), scale), limbs)?;
+    term.divide(denominator);
+    let mut sum = Magnitude::zero(limbs);
     for n in 1..=terms {
         run.check()?;
-        sum = sum.add(&term);
-        let grown = term.multiply(&Integer::from_u64(2 * n * p * p), run)?;
-        term = divide(&grown, (2 * n + 1) * denominator, run)?;
+        sum.add(&term)?;
+        term.multiply_small(2 * n * p * p)?;
+        term.divide((2 * n + 1) * denominator);
     }
-    Ok((sum, 2 * terms + 1))
+    Ok((sum.to_integer(false), 2 * terms + 1))
 }

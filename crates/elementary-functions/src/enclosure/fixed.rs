@@ -79,12 +79,6 @@ pub(crate) fn from_dyadic(value: &Dyadic, scale: u64) -> Integer {
     }
 }
 
-/// `value / divisor` for a positive divisor, rounded toward negative
-/// infinity: within one unit.
-pub(crate) fn divide(value: &Integer, divisor: u64, run: &Run) -> Result<Integer> {
-    Ok(value.divide_floor(&Integer::from_u64(divisor), run)?.0)
-}
-
 /// `numerator / denominator` at scale `scale` (both at any common scale),
 /// rounded toward negative infinity: within one unit.
 pub(crate) fn quotient(

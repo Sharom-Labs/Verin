@@ -157,6 +157,23 @@ impl Magnitude {
 }
 
 impl Magnitude {
+    /// `self ← self · factor` (exact).
+    pub(crate) fn multiply_small(&mut self, factor: u64) -> Result<()> {
+        let factor = u128::from(factor);
+        let mut carry = 0u128;
+        let mut index = 0;
+        while index < self.limbs.len() {
+            let current = u128::from(self.limbs[index]) * factor + carry;
+            self.limbs[index] = current as u64;
+            carry = current >> 64;
+            index += 1;
+        }
+        if carry != 0 {
+            return Err(overflow());
+        }
+        Ok(())
+    }
+
     /// `self ← other` (same length).
     pub(crate) fn assign(&mut self, other: &Magnitude) {
         self.limbs.copy_from_slice(&other.limbs);
