@@ -737,13 +737,19 @@ theorem to cite) read by `D(t)` and by the complex-part definedness walk would g
 Built on the `integrate` branch; see [integration](integration.md#as-built-2026-12-17).
 Names proposed:
 
-- The operation `integrate(e, x, method=)`, with the methods `"auto"`, `"power_rule"`, and
-  `"hermite"`. Alternatives: `"rational"` for `"hermite"` (the method does Hermite reduction
+- The operation `integrate(e, x, method=)`, with the methods `"auto"`, `"power_rule"`,
+  `"hermite"` and `"risch"` (proposed for differential towers including their rational
+  base; not a promise of a complete elementary decision procedure). Alternatives: `"rational"` for `"hermite"` (the method does Hermite reduction
   and the logarithmic part); `"polynomial"` for `"power_rule"`.
 - The unevaluated integral `integral(f, x)`, a registered function with the
   `unevaluated_operation` flag, so `is_complete()` is false. Its derivative in `x` is `f`.
 - The certificate kind `antiderivative` (payload `[f, x, F]`), checked by the existing
   `taylor_at_points` checker.
+- Proposed `not_elementary` v1: an additional recorded certificate with claim `(f, x)`
+  when an exact Liouville obstruction is available. Keep the return value `integral(f, x)`
+  and its ordinary derivative certificate. An unsupported problem has **no** negative
+  certificate. Should a future evidence query surface these two claims separately?
+  [Witness formats and assumptions](integration.md#non-elementarity).
 
 Decisions taken in the build, to confirm:
 

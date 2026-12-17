@@ -132,14 +132,15 @@ integral. A zero divisor met in `K[t]/(q)` refuses the extension and gives the u
 integral, never a wrong answer.
 
 **Methods.** `method="auto"` (default), `"power_rule"` (the power rule for each term only),
-and `"hermite"` (the rational algorithm only). Any other string is an error that lists the
-methods.
+`"hermite"` (the rational algorithm only) and `"risch"` (differential towers including the
+rational base). Any other string is an error that lists the methods.
 
 **Certification.** Recording stores an `antiderivative` certificate `[f, x, F]`. Its checker
 is the operation's `taylor_at_points` checker:
 
 - First it tries an exact proof. It differentiates `F` (through `derivative`), rewrites
-  `log(|u|)` as `log(u)` for real `u` on a real path, and compares with `f` as rational
+  `log(|u|)` as `log(u)` for real `u` on a real path **only in a constant linear
+  combination** (the derivatives agree, not the values), and compares with `f` as rational
   functions (`same_rational_function`). Success gives `CedarProved`. This covers
   polynomials, rational logarithms and `ⅈ`. For a radical atom `r = a^(1/d)` with
   rational `a`, reduce the cross difference by `r^d = a`. This proves e.g. the
@@ -179,4 +180,98 @@ where `u ≠ 0`. These statements do not turn sampled checks into exact proofs.
   coefficients. Exhausting `to_root`'s elimination or precision budget leaves an
   unevaluated integral. Independent algebraic root atoms may still require sampling.
 - `integral(f, x)` differentiated in a variable other than `x` is not simplified.
-- There is no definite integration, no transcendental Risch, and no heuristics.
+- There is no definite integration or general heuristic search.
+
+## Transcendental integration (2026-12-17)
+
+`auto` and `risch` try a differential tower before falling back to linearity. For example,
+`x*exp(x)` gives `(x−1) exp(x)`, `log(x)/x` gives `log(x)²/2` with the complex cut excluded,
+and `1/(1+exp(x))` gives `x−log(1+exp(x))` on its guarded domain. `exp(a*x)` gives
+`exp(a*x)/a` if `a ≠ 0`, otherwise `x exp(a*x)`. The latter is just `x` at `a=0`. Guards
+on the generic answer do not restrict the zero-frequency branch.
+
+### Field and reductions
+
+`crates/integration/src/risch/` uses the rational base `K=ℚ(x)` and one transcendental
+monomial at a time. For nonconstant rational `u`:
+
+- `t=exp(u)`, `Dt=h t`, `h=Du`. No nonzero integer multiple of `h` is a rational
+  logarithmic derivative: it has a multiple finite pole or a nonzero polynomial part.
+- `t=log(u)`, `Dt=h=Du/u`. A zero or pole of `u` gives a nonzero simple residue,
+  impossible for a rational primitive.
+
+These are the one-generator structure tests in characteristic zero, valid also over
+algebraically closed constants. They exclude new constants and algebraic generators.
+We do **not** treat arbitrary nested calls as independent variables. Exact differential
+pullbacks can lower another level (e.g. `exp(exp(x)) exp(x)` and `log(log(x))/(x log(x))`).
+Products of exponentials add exponents. Integer frequencies use powers of one generator;
+we never split a principal logarithm. Constant factors and affine rates may be algebraic or
+symbolic. Unknown zero rates use complete case splits. This is not factorization over a
+general algebraic number field or an arbitrary-height Risch solver.
+
+1. Cancel over `K`, divide out the polynomial part, and separate the principal part at
+   the special exponential prime `t` by Bézout. All other factors are normal. Hermite
+   reduction uses the formal derivative in `t` for multiplicities but **D**, including
+   derivatives of coefficients, for eliminating repeated poles.
+2. For the proper square-free remainder `a/d`, compute the monic normalization of
+   `res_t(d, a−z Dd)`. Its coefficients must be constant. Factor over ℚ, then take gcds
+   over the residue extensions as in the rational algorithm. For monic gcd `s`, the
+   polynomial part of `Dlog s` is `deg(s) h` in the exponential case. Subtract the
+   resulting trace contribution before integrating in the lower field.
+3. Exponential Laurent coefficient `fⱼ`, `j ≠ 0`: solve `Dy+j h y=fⱼ` in `K`.
+   A pole of `y` has strictly higher order on the left, so the denominator of `fⱼ`
+   clears `y`. For a polynomial exponent, eliminate leading terms downwards. Otherwise
+   the degree at infinity bounds a finite polynomial image problem (including resonance).
+4. Logarithmic polynomial: in descending positive degrees `j`, solve
+   `fⱼ−(j+1)h yⱼ₊₁ = Dv + c h`. Hermite reduction leaves a proper square-free part which
+   must be a **constant** multiple of `h`. Put `yⱼ=v`, adding `c/(j+1)` to `yⱼ₊₁`.
+   The final coefficient is integrated by the rational algorithm.
+
+### Trigonometric and hyperbolic functions
+
+Write `z=exp(j u)` where `j=ⅈ` or `1`. Keep `C=(z+1/z)/2`, `S=(z−1/z)/(2j)` paired for
+polynomial modes, products and integer harmonics. The cyclic equation diagonalizes at
+`a±jb` for an exponential rate `a` and wave frequency `b`; a zero eigenvalue takes the
+ordinary polynomial primitive. Laurent powers of `S,C` reduce by differentiating products.
+For rational functions the coordinate `(z−1)/(j(z+1))` gives a rational differential over ℚ.
+On real paths write it as `S/(1+C)`. Do not introduce half-angle jumps on regular real
+periods: the circular chart needs an existing pole at the omitted point. For a regular
+linear denominator `D=a+b cos u+c sin u`, use instead
+`(u−2 arctan((b sin u−c cos u)/(D+Δ)))/Δ`, with `Δ²=a²−b²−c²>0` and `Δ` of the sign of `a`.
+`D+Δ` never vanishes. The double-root case uses a rational primitive.
+
+The independent derivative checker can normalize tangent quotients, exponential sums and
+integer multiples, use `C²=1+j²S²`, and retry in Euler coordinates. No sampled agreement is
+promoted to exact evidence. The new workloads require both a complete result and an exact
+check after timing, since a held integral also differentiates back.
+
+### Non-elementarity
+
+An unevaluated result says nothing by itself. When recording, a recognized obstruction
+adds a `not_elementary` certificate **before** the ordinary `antiderivative` step. It claims
+that `f` has no elementary primitive as a differential-field element, not that no special
+function or local analytic primitive exists. The claim is `(f,x)`; the v1 payload starts
+`[f,x,t,U,V,A,D]`, polynomials encoded as tuples of rational coefficients in ascending
+powers. `t=exp(U/V)` or `log(U/V)`. The independent checker reconstructs the input identity
+and checks one of the following over exact polynomials:
+
+- **One more tuple `b`**: `f=(A/D)t`, exponential, `p=U/V` polynomial. Liouville forces
+  `y′+p′y=A/D`: logarithmic derivatives have no positive powers at infinity in `t`.
+  A rational solution has `y=b/D` for some polynomial `b`. The supplied `b` leaves
+  `AD−Db′−(p′D−D′)b` nonzero of degree below `deg(p′D)`. No nonzero correction can have
+  such low degree. Examples: `exp(−x²)`, `x² exp(x²)`, `exp(x)/x`.
+- **No extra tuple**: `f=(A/D)t`, logarithmic, `A/D` proper with square-free denominator.
+  Limited integration would require `A/D` proportional to `Dt` (their difference cannot
+  be a nonzero rational derivative). The checker refutes proportionality, e.g. for
+  `log(x)/(1+x)`.
+- **Two more tuples `P,Q`**: `f=(A/D)/(t−r)`, `r=P/Q`. The normal simple pole has
+  residue `(A/D)/(Dt|ₜ₌ᵣ−Dr)`. A nonzero denominator and nonconstant quotient contradict
+  Liouville. Examples: `1/log(x)` and `1/(x+exp(x))`.
+
+This is `CedarProved`, not `LeanCertified`. Formalizing the negative implication would
+require Liouville's theorem for elementary extensions with algebraically closed constants,
+trace/norm descent, the monomial structure tests, and the pole and degree arguments above.
+The existing Lean citations are for the **positive derivative claim only**. Unrecognized
+shapes, unsupported extensions, and resource cutoffs (including normal denominators above
+degree 12 in the tower) can leave a held integral without negative evidence. For example,
+`exp(sin(x))` receives no such claim. There is no general decision of non-elementarity.
