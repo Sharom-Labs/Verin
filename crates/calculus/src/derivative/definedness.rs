@@ -105,6 +105,17 @@ impl Walk<'_> {
         while let Some(node) = pending.pop() {
             let view = ctx.view(node)?;
             let arguments = match view {
+                // Only the first condition is evaluated for every input;
+                // the rest belongs to the branches.
+                NodeView::Call {
+                    function,
+                    arguments,
+                } if function == BuiltinFunction::Piecewise.id() => {
+                    if self.visited.insert(node, ()).is_none() {
+                        pending.push(arguments[1]);
+                    }
+                    continue;
+                }
                 NodeView::Call { arguments, .. } if !arguments.is_empty() => arguments,
                 NodeView::Guarded { value, conditions } => {
                     if self.visited.insert(node, ()).is_none() {

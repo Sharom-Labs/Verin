@@ -17,6 +17,7 @@ mod definedness;
 pub(crate) mod dependence;
 mod named;
 mod named_rules;
+mod piecewise;
 mod rules;
 
 use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, NodeView, Value};
@@ -126,6 +127,9 @@ impl<'c, 'w> Differentiator<'c, 'w> {
         }
         if is(BuiltinFunction::Power) {
             return self.power(e, arguments[0], arguments[1]);
+        }
+        if is(BuiltinFunction::Piecewise) {
+            return self.piecewise(arguments);
         }
         if is(BuiltinFunction::Hold) {
             return self.argument(arguments[0]);

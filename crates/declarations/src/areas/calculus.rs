@@ -28,7 +28,7 @@ pub const OPERATIONS: &[Operation] = &[
         cacheable: true,
         claim: Claim::Kind {
             kind: "derivative",
-            statement: "Wherever `expression` is differentiable `order` times in `variable` (complex-differentiable; for a real `variable`, along the reals), the result equals that derivative; it keeps the guards of `expression`, adds a guard for every requirement of a dropped term, and is otherwise not claimed at points where the derivative does not exist (on a branch cut of `log` or a power, or where a root is zero).",
+            statement: "Wherever `expression` is differentiable `order` times in `variable` (complex-differentiable; for a real `variable`, along the reals), the result equals that derivative; it keeps the guards of `expression`, adds a guard for every requirement of a dropped term, and is otherwise not claimed at points where the derivative does not exist (on a branch cut of `log` or a power, or where a root is zero). A piecewise value is differentiated branch by branch, each branch keeping its own requirements; nothing is claimed on the boundary of a condition that mentions `variable`, where the chosen branch's derivative may differ from the value's.",
         },
         certificate: Certification::Kind {
             kind: "derivative",

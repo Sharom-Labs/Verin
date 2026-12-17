@@ -15,7 +15,7 @@ extern "C" {
  *   expression (expression): The expression to differentiate; an explicit matrix is differentiated entry by entry.
  *   variable (expression): The symbol to differentiate with respect to; other symbols are constants.
  * Result (expression): an expression.
- * Claim (derivative): Wherever `expression` is differentiable `order` times in `variable` (complex-differentiable; for a real `variable`, along the reals), the result equals that derivative; it keeps the guards of `expression`, adds a guard for every requirement of a dropped term, and is otherwise not claimed at points where the derivative does not exist (on a branch cut of `log` or a power, or where a root is zero).
+ * Claim (derivative): Wherever `expression` is differentiable `order` times in `variable` (complex-differentiable; for a real `variable`, along the reals), the result equals that derivative; it keeps the guards of `expression`, adds a guard for every requirement of a dropped term, and is otherwise not claimed at points where the derivative does not exist (on a branch cut of `log` or a power, or where a root is zero). A piecewise value is differentiated branch by branch, each branch keeping its own requirements; nothing is claimed on the boundary of a condition that mentions `variable`, where the chosen branch's derivative may differ from the value's.
  * Certificate: derivative, checked by taylor_at_points.
  */
 typedef struct cedar_derivative_options {
