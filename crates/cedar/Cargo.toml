@@ -29,6 +29,7 @@ cedar-solving.workspace = true
 cedar-integration.workspace = true
 
 [dev-dependencies]
+cedar-test-counters.workspace = true
 cedar-test-support.workspace = true
 
 [lints]

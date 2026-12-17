@@ -26,6 +26,7 @@ dependencies = [
  "cedar-simplification",
  "cedar-solving",
  "cedar-storage",
+ "cedar-test-counters",
  "cedar-test-support",
  "cedar-units",
 ]

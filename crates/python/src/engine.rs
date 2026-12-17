@@ -26,8 +26,8 @@ pub(crate) fn settings() -> Arc<Settings> {
     SETTINGS.with(|settings| settings.borrow().clone())
 }
 
-/// A `Run` for one call: limits from the settings, a fresh clock and
-/// cancellation token, and the workspace's memory accounting.
+/// A `Run` for one call: limits from the settings, a clock started now,
+/// a cancellation token, and the workspace's memory accounting.
 fn run_for(settings: &Settings, workspace: &Workspace) -> Run {
     Run::new(
         Limits {
@@ -40,6 +40,43 @@ fn run_for(settings: &Settings, workspace: &Workspace) -> Run {
         workspace.engine_memory().clone(),
         settings.threads,
     )
+}
+
+thread_local! {
+    /// The last `Run` built on this thread and the settings it was built
+    /// from, reused while the settings are the same and have no time limit
+    /// (with one, the clock must start at each call). Saves building a run
+    /// (three shared counters) on every call.
+    static RUN: RefCell<Option<(Arc<Settings>, Run)>> = const { RefCell::new(None) };
+}
+
+/// Calls `body` with a run for `settings`, reusing this thread's when it
+/// can. A nested call that finds the cached run in use builds its own.
+fn with_run<R>(
+    settings: Arc<Settings>,
+    workspace: &Workspace,
+    body: impl FnOnce(Arc<Settings>, &Run) -> R,
+) -> R {
+    if settings.time_limit.is_some() {
+        let run = run_for(&settings, workspace);
+        return body(settings, &run);
+    }
+    RUN.with(|cell| {
+        let reusable = matches!(
+            &*cell.borrow(),
+            Some((built_from, _)) if Arc::ptr_eq(built_from, &settings)
+        );
+        if !reusable && let Ok(mut cached) = cell.try_borrow_mut() {
+            *cached = Some((settings.clone(), run_for(&settings, workspace)));
+        }
+        match &*cell.borrow() {
+            Some((built_from, run)) if Arc::ptr_eq(built_from, &settings) => body(settings, run),
+            _ => {
+                let run = run_for(&settings, workspace);
+                body(settings, &run)
+            }
+        }
+    })
 }
 
 /// Runs `body` in the current workspace with the GIL released. Engine
@@ -57,8 +94,9 @@ where
     let settings = settings();
     let workspace = workspace();
     let outcome = py.detach(move || {
-        let run = run_for(&settings, workspace);
-        catch_unwind(AssertUnwindSafe(|| workspace.run(settings, &run, body)))
+        with_run(settings, workspace, |settings, run| {
+            catch_unwind(AssertUnwindSafe(|| workspace.run(settings, run, body)))
+        })
     });
     match outcome {
         Ok(Ok(value)) => Ok(value),

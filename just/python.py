@@ -2,8 +2,12 @@
 # requires-python = ">=3.11"
 # dependencies = []
 # ///
-"""Builds the Python extension into this worktree's .venv and runs the
-Python suite (tests/python). Extra arguments go to pytest."""
+"""Python binding tasks in this worktree's .venv.
+
+    python.py test [pytest options]   build (debug) and run tests/python
+    python.py measure                 build (release) and count instructions
+                                      per call on each Python call path
+"""
 
 import os
 import subprocess
@@ -24,7 +28,7 @@ def run(*command: str | Path, **environment: str) -> None:
     )
 
 
-def main() -> None:
+def build(*options: str) -> None:
     if not VENV.exists():
         run("uv", "venv", VENV)
     run("uv", "pip", "install", "--quiet", "--python", VENV, "maturin>=1.9,<2", "pytest")
@@ -33,11 +37,23 @@ def main() -> None:
         "develop",
         "--uv",
         "--quiet",
+        *options,
         "--manifest-path",
         ROOT / "crates" / "python" / "Cargo.toml",
         VIRTUAL_ENV=str(VENV),
     )
-    run(BIN / "python", "-m", "pytest", "-q", ROOT / "tests" / "python", *sys.argv[1:])
+
+
+def main() -> None:
+    task, *arguments = sys.argv[1:] or ["test"]
+    if task == "test":
+        build()
+        run(BIN / "python", "-m", "pytest", "-q", ROOT / "tests" / "python", *arguments)
+    elif task == "measure":
+        build("--release")
+        run(BIN / "python", ROOT / "just" / "measure_python_calls.py", *arguments)
+    else:
+        sys.exit(f"unknown task '{task}'; the tasks are 'test' and 'measure'")
 
 
 if __name__ == "__main__":
