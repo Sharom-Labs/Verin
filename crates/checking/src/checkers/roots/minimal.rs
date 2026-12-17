@@ -16,6 +16,15 @@ use cedar_kernel::{Ctx, Error, ErrorKind, EvidenceLevel as Level, Expr, IdMap, N
 use cedar_polynomials::{ComplexBox as Area, IntegerPolynomial as Poly};
 
 pub const KIND: &str = "algebraic_value";
+
+/// `KIND` is also the checker's name.
+pub(crate) const CHECKS: super::super::Checks = super::super::Checks {
+    operations: &[
+        ("minimal_polynomial", KIND, Some(operation)),
+        ("to_root", KIND, Some(operation)),
+    ],
+    certificates: &[(KIND, Some(|ctx, c| certificate(ctx, &c.payload)))],
+};
 const BITS: [u64; 8] = [48, 96, 192, 384, 768, 1536, 3072, 6144];
 
 fn enclosure(ctx: &Ctx<'_>, e: Expr, bits: u64) -> Result<Option<ComplexBox>, Error> {

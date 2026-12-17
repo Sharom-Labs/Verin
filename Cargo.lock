@@ -109,6 +109,7 @@ dependencies = [
  "cedar",
  "cedar-checking",
  "cedar-kernel",
+ "cedar-rewriting",
  "cedar-sets",
  "cedar-test-support",
 ]
@@ -129,12 +130,14 @@ dependencies = [
  "cedar-execution",
  "cedar-integration",
  "cedar-kernel",
+ "cedar-lean",
  "cedar-linear-algebra",
  "cedar-number-theory",
  "cedar-polynomials",
  "cedar-rewriting",
  "cedar-sets",
  "cedar-simplification",
+ "cedar-solving",
  "cedar-test-counters",
  "cedar-test-support",
  "cedar-units",
@@ -224,6 +227,7 @@ name = "cedar-lean"
 version = "0.0.0"
 dependencies = [
  "cedar-kernel",
+ "cedar-test-support",
 ]
 
 [[package]]
@@ -333,7 +337,12 @@ dependencies = [
 name = "cedar-solving"
 version = "0.0.0"
 dependencies = [
+ "cedar",
+ "cedar-checking",
  "cedar-kernel",
+ "cedar-polynomials",
+ "cedar-rewriting",
+ "cedar-test-support",
 ]
 
 [[package]]

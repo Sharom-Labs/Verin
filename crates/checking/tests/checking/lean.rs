@@ -1,9 +1,17 @@
-use std::path::PathBuf;
-use std::process::Command;
+//! Lean replay. Regular tier: the generated theorems' text, which is
+//! deterministic and states the claim exactly. Slow tier (needs
+//! `CEDAR_LEAN_PROJECT`, a Lean project of this repository with Mathlib
+//! built): Lean accepts the theorems, rejects tampered ones, and
+//! `certify` reaches `lean_certified`.
 
-use cedar_checking::lean::to_lean;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use cedar_api::{AlgebraOperations, CancelOptions, ExpandOptions, FactorOptions, TogetherOptions};
+use cedar_checking::lean::{lean_certify, lean_claim, to_lean};
 use cedar_checking::{record, rewrite_chain};
 use cedar_kernel::*;
+use cedar_lean::{LeanProject, Verdict, VerdictCache};
 
 use crate::support::*;
 
@@ -17,6 +25,36 @@ fn zero_exponent_script(ctx: &Ctx<'_>) -> Result<String, Error> {
     to_lean(ctx, &certificate, "zero_exponent")
 }
 
+/// `1/x + 1/y`.
+fn reciprocals(ctx: &Ctx<'_>) -> Result<Expr, Error> {
+    let minus_one = int(ctx, -1);
+    let x = ctx.power(symbol(ctx, "x"), minus_one)?;
+    ctx.add(x, ctx.power(symbol(ctx, "y"), minus_one)?)
+}
+
+/// `(x + 1)^2`.
+fn square(ctx: &Ctx<'_>) -> Result<Expr, Error> {
+    ctx.power(ctx.add(symbol(ctx, "x"), int(ctx, 1))?, int(ctx, 2))
+}
+
+/// The certificate `operation` records for its result.
+fn certified(
+    ctx: &Ctx<'_>,
+    e: Expr,
+    operation: fn(&Ctx<'_>, Expr) -> Result<Expr, Error>,
+) -> Result<Certificate, Error> {
+    let (result, recording) = record(ctx, |ctx| operation(ctx, e));
+    recording.certificate(ctx, result?)
+}
+
+fn expand(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
+    ctx.expand(e, ExpandOptions::default())
+}
+
+fn together(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
+    ctx.together(e, TogetherOptions::default())
+}
+
 #[test]
 fn scripts_are_deterministic_and_cite_the_steps_theorems() {
     let first = with_ctx(zero_exponent_script);
@@ -28,6 +66,59 @@ fn scripts_are_deterministic_and_cite_the_steps_theorems() {
     );
     assert!(first.contains("Cedar.Rules.exponentZero"), "{first}");
     assert!(first.contains("import Cedar.Rules.Powers"));
+}
+
+#[test]
+fn a_polynomial_identity_is_stated_as_an_equation() {
+    with_ctx(|ctx| {
+        let claim = lean_claim(ctx, &certified(ctx, square(ctx)?, expand)?)?;
+        assert_eq!(
+            claim.statement,
+            "(x : ℂ) :\n    (((1 : ℂ) + x) ^ (2 : ℂ)) = ((1 : ℂ) + ((2 : ℂ) * x) + (x ^ (2 : ℂ)))"
+        );
+        assert!(claim.proof.contains("ring1"));
+        Ok(())
+    });
+}
+
+#[test]
+fn a_rational_identity_states_both_domains() {
+    with_ctx(|ctx| {
+        let claim = lean_claim(ctx, &certified(ctx, reciprocals(ctx)?, together)?)?;
+        // Equal partial values: the same domain, and equal on it.
+        assert!(
+            claim
+                .statement
+                .contains("(((x ≠ 0) ∧ (y ≠ 0)) ↔ ((x ≠ 0) ∧ (y ≠ 0))) ∧ ((x ≠ 0) → (y ≠ 0) → "),
+            "{}",
+            claim.statement
+        );
+        assert!(claim.proof.contains("field_simp"));
+        Ok(())
+    });
+}
+
+#[test]
+fn names_that_are_not_plain_identifiers_are_numbered() {
+    with_ctx(|ctx| {
+        let odd = symbol(ctx, "sorry");
+        let x = symbol(ctx, "x");
+        let claim = relation(
+            ctx,
+            BuiltinFunction::Equal,
+            ctx.add(odd, x)?,
+            ctx.add(x, odd)?,
+        );
+        let certificate = rewrite_chain(ctx, claim, &[])?;
+        let lean = lean_claim(ctx, &certificate)?;
+        assert!(
+            lean.statement.contains("(cedar_symbol_1 : ℂ)"),
+            "{}",
+            lean.statement
+        );
+        assert_eq!(lean.refusal(), None);
+        Ok(())
+    });
 }
 
 #[test]
@@ -49,54 +140,137 @@ fn unknown_theorems_have_no_script() {
     });
 }
 
-/// The Lean project to check scripts in: `CEDAR_LEAN_PROJECT`, else this
-/// repository's `lean/` when its Mathlib is already built. Never a project
-/// without a built Mathlib: `lake` would fetch a 7 GB copy.
-fn lean_project() -> PathBuf {
-    if let Some(path) = std::env::var_os("CEDAR_LEAN_PROJECT") {
-        return PathBuf::from(path);
-    }
-    let own = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../lean");
-    assert!(
-        own.join(".lake/packages/mathlib").is_dir(),
-        "set CEDAR_LEAN_PROJECT to a Lean project of this repository with Mathlib built"
-    );
-    own
+/// The project named by `CEDAR_LEAN_PROJECT`, else this repository's
+/// `lean/` when its Mathlib is built. Never a project without a built
+/// Mathlib: `lake` would fetch a 7 GB copy.
+fn lean_project() -> LeanProject {
+    let root = std::env::var_os("CEDAR_LEAN_PROJECT")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../lean"));
+    LeanProject::at(&root)
+        .expect("set CEDAR_LEAN_PROJECT to a Lean project of this repository with Mathlib built")
+}
+
+/// Certificates of each kind Lean replay covers.
+fn certificates(ctx: &Ctx<'_>) -> Result<Vec<Certificate>, Error> {
+    let x = symbol(ctx, "x");
+    let difference = ctx.add(ctx.power(x, int(ctx, 2))?, int(ctx, -1))?;
+    let quotient = ctx.multiply(
+        difference,
+        ctx.power(ctx.add(x, int(ctx, -1))?, int(ctx, -1))?,
+    )?;
+    Ok(vec![
+        certified(ctx, square(ctx)?, expand)?,
+        certified(ctx, difference, |ctx, e| {
+            ctx.factor(e, FactorOptions::default())
+        })?,
+        certified(ctx, quotient, |ctx, e| {
+            ctx.cancel(e, CancelOptions::default())
+        })?,
+        certified(ctx, reciprocals(ctx)?, together)?,
+        certified(ctx, ctx.add(square(ctx)?, square(ctx)?)?, simplify)?,
+    ])
 }
 
 #[test]
-#[ignore = "slow: runs lake"]
-fn lean_accepts_generated_scripts() {
-    let scripts = [
-        ("zero_exponent", with_ctx(zero_exponent_script)),
-        (
-            "simplified",
-            with_ctx(|ctx| {
-                let x = symbol(ctx, "x");
-                let e = ctx.add(ctx.power(x, int(ctx, 2))?, int(ctx, 1))?;
-                let (result, recording) = record(ctx, |ctx| simplify(ctx, e));
-                let certificate = recording.certificate(ctx, result?)?;
-                to_lean(ctx, &certificate, "simplified")
-            }),
-        ),
-    ];
+#[ignore = "slow: runs Lean"]
+fn lean_certifies_identities_cancellations_and_rewrite_chains() {
     let project = lean_project();
-    let scratch = project.join("CedarScratch");
+    let levels = with_ctx(|ctx| {
+        let certificates = certificates(ctx)?;
+        let mut scripts = vec![("zero_exponent".to_string(), zero_exponent_script(ctx)?)];
+        for (index, certificate) in certificates.iter().enumerate() {
+            let name = format!("certificate_{index}");
+            scripts.push((name.clone(), to_lean(ctx, certificate, &name)?));
+        }
+        let certification = lean_certify(ctx, &certificates, &project, None)?;
+        Ok((certification, scripts))
+    });
+    let (certification, scripts) = levels;
+    assert_eq!(certification.lean_runs, 1, "{:?}", certification.reasons);
+    for (level, reason) in certification.levels.iter().zip(&certification.reasons) {
+        assert_eq!(*level, EvidenceLevel::LeanCertified, "{reason:?}");
+    }
+    // Standalone files run too (as `.to_lean()` users would).
+    let scratch = std::env::temp_dir().join(format!("cedar-lean-scripts-{}", std::process::id()));
     std::fs::create_dir_all(&scratch).unwrap();
     for (name, script) in scripts {
         let file = scratch.join(format!("{name}.lean"));
         std::fs::write(&file, &script).unwrap();
-        let output = Command::new("lake")
+        let output = std::process::Command::new("lake")
             .args(["env", "lean"])
             .arg(&file)
-            .current_dir(&project)
+            .current_dir(&project.root)
             .output()
             .expect("lake must be on PATH (elan)");
         assert!(
             output.status.success(),
-            "Lean rejected {name}:\n{script}\n{}{}",
-            String::from_utf8_lossy(&output.stdout),
-            String::from_utf8_lossy(&output.stderr)
+            "Lean rejected {name}:\n{script}\n{}",
+            String::from_utf8_lossy(&output.stdout)
         );
     }
+    let _ = std::fs::remove_dir_all(scratch);
+}
+
+#[test]
+#[ignore = "slow: runs Lean"]
+fn lean_rejects_a_tampered_certificate() {
+    let project = lean_project();
+    let claims = with_ctx(|ctx| {
+        let mut certificate = certified(ctx, square(ctx)?, expand)?;
+        // (x + 1)^2 = x^2 + 2x + 2: wrong by one.
+        let x = symbol(ctx, "x");
+        let wrong = ctx.add(
+            ctx.add(ctx.power(x, int(ctx, 2))?, ctx.multiply(int(ctx, 2), x)?)?,
+            int(ctx, 2),
+        )?;
+        let honest = lean_claim(ctx, &certificate)?;
+        certificate.payload[1] = wrong;
+        Ok(vec![honest, lean_claim(ctx, &certificate)?])
+    });
+    let checked = cedar_lean::check(&project, &claims, None).unwrap();
+    assert_eq!(checked.verdicts[0], Verdict::Accepted);
+    assert!(matches!(checked.verdicts[1], Verdict::Rejected(_)));
+}
+
+#[test]
+#[ignore = "slow: runs Lean"]
+fn certify_reaches_lean_certified_when_asked_and_repeats_are_cached() {
+    let project = lean_project();
+    let folder = std::env::temp_dir().join(format!("cedar-lean-certify-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    let cache = VerdictCache::in_directory(&folder);
+    for expected_runs in [1, 0] {
+        let certification = with_ctx(|ctx| {
+            let certificate = certified(ctx, square(ctx)?, expand)?;
+            lean_certify(ctx, &[certificate], &project, Some(&cache))
+        });
+        assert_eq!(certification.levels, [EvidenceLevel::LeanCertified]);
+        assert_eq!(certification.lean_runs, expected_runs);
+    }
+    let _ = std::fs::remove_dir_all(&folder);
+    // Through the settings: `Recording::certify` with minimum_evidence.
+    if std::env::var_os("CEDAR_LEAN_PROJECT").is_some() {
+        let level = with_ctx(|ctx| {
+            let settings = Arc::new(Settings {
+                minimum_evidence: Some(EvidenceLevel::LeanCertified),
+                ..Settings::clone(ctx.settings())
+            });
+            ctx.with_settings(settings, |ctx| {
+                let (result, recording) = record(ctx, |ctx| expand(ctx, square(ctx)?));
+                Ok(recording.certify(ctx, result?)?.1)
+            })
+        });
+        assert_eq!(level, EvidenceLevel::LeanCertified);
+    }
+}
+
+#[test]
+fn certify_asks_for_lean_only_when_lean_certified_is_required() {
+    with_ctx(|ctx| {
+        let (result, recording) = record(ctx, |ctx| expand(ctx, square(ctx)?));
+        let (_, level) = recording.certify(ctx, result?)?;
+        assert_eq!(level, EvidenceLevel::CedarProved);
+        Ok(())
+    });
 }

@@ -15,12 +15,14 @@ from cedar._cedar import (
     Expression,
     Function,
     FunctionCall,
+    InfiniteValue,
     Integer,
     Matrix,
     Number,
     Rational,
     SetExpression,
     Settings,
+    Solution,
     Symbol,
     Workspace,
     settings,
@@ -73,6 +75,10 @@ Rational.__new__ = staticmethod(_rational)  # type: ignore[method-assign]
 Rational.__new__.__doc__ = _cedar.rational.__doc__
 
 Condition.true = _cedar.construct("true")  # type: ignore[attr-defined]
+infinity: InfiniteValue = _cedar.construct("infinity")
+"""`+∞`, the extended reals' top (Lean's `EReal` `⊤`); `-infinity` is `-∞`."""
+complex_infinity: InfiniteValue = _cedar.construct("complex_infinity")
+"""The one unsigned point at infinity of the extended complex plane."""
 Condition.false = _cedar.construct("false")  # type: ignore[attr-defined]
 
 from cedar import _storage  # noqa: E402
@@ -98,6 +104,7 @@ def derivative_of(function: Function, position: int) -> Function:
 
 from cedar import _matrices  # noqa: E402, F401
 from cedar._piecewise import Piecewise  # noqa: E402
+from cedar._solutions import Case  # noqa: E402
 from cedar import _sets  # noqa: E402
 from cedar._sets import *  # noqa: E402, F403
 from cedar import units  # noqa: E402
@@ -117,11 +124,13 @@ class Decorations:
 
 
 __all__ = [
+    "Case",
     "Condition",
     "Decorations",
     "Expression",
     "Function",
     "FunctionCall",
+    "InfiniteValue",
     "Integer",
     "Matrix",
     "Number",
@@ -129,9 +138,12 @@ __all__ = [
     "Rational",
     "SetExpression",
     "Settings",
+    "Solution",
     "Symbol",
     "Workspace",
+    "complex_infinity",
     "derivative_of",
+    "infinity",
     "settings",
     "units",
     *_FREE_FUNCTIONS,

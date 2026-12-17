@@ -76,7 +76,7 @@ pub const OPERATIONS: &[Operation] = &[
                 "at",
                 Type::Optional(&Type::Expression),
                 DefaultValue::Nothing,
-                "The point to expand around (default 0).",
+                "The point to expand around (default 0), or `infinity` or `-infinity` for an asymptotic expansion along the reals in powers of `1/variable`.",
             ),
             Parameter::keyword(
                 "up_to",
@@ -96,7 +96,7 @@ pub const OPERATIONS: &[Operation] = &[
         cacheable: true,
         claim: Claim::Kind {
             kind: "series_expansion",
-            statement: "With `t = variable - at` (`at - variable` for side \"left\"), the result `Σ c_k·t^(e_k) + O(t^N·|log t|^L)` states that `expression - Σ c_k·t^(e_k)` divided by `t^N·|log t|^L` stays bounded as `t → 0` (through positive reals on one side, through a punctured neighborhood for \"both\"; along the reals for a real variable), where the result's guards hold; powers are principal, and coefficients may contain `log t`. Formulas that hold only off a branch cut carry the cut guard `¬(c ∈ NonpositiveReals)` on the value `c` at the point, omitted where the facts prove it or the path stays on the real line with real coefficients; an expansion at a branch point that depends on the side raises instead.",
+            statement: "With `t = variable - at` (`at - variable` for side \"left\", `1/variable` at `infinity`, `-1/variable` at `-infinity`, where `t → 0` through positive reals), the result `Σ c_k·t^(e_k) + O(t^N·|log t|^L)` states that `expression - Σ c_k·t^(e_k)` divided by `t^N·|log t|^L` stays bounded as `t → 0` (through positive reals on one side, through a punctured neighborhood for \"both\"; along the reals for a real variable), where the result's guards hold; powers are principal, and coefficients may contain `log t`. Formulas that hold only off a branch cut carry the cut guard `¬(c ∈ NonpositiveReals)` on the value `c` at the point, omitted where the facts prove it or the path stays on the real line with real coefficients; an expansion at a branch point that depends on the side raises instead.",
         },
         certificate: Certification::Kind {
             kind: "series_expansion",
@@ -186,6 +186,47 @@ pub const OPERATIONS: &[Operation] = &[
             reason: SERIES_NOTHING_TO_CERTIFY,
         },
         documentation: "Returns the coefficient of `power` in this series expansion: zero for a power below the remainder that does not occur; raises for a power at or beyond the remainder, where the coefficient is not known.",
+    },
+    Operation {
+        name: "limit",
+        area: Area::Calculus,
+        style: CallStyle::Method,
+        parameters: &[
+            Parameter::required(
+                "expression",
+                Type::Expression,
+                "The expression whose limit to take.",
+            ),
+            Parameter::required(
+                "variable",
+                Type::Expression,
+                "The symbol that moves; its domain matters: a real variable approaches along the reals, an integer one gives the limit of a sequence.",
+            ),
+            Parameter::keyword(
+                "to",
+                Type::Optional(&Type::Expression),
+                DefaultValue::Nothing,
+                "The point approached: a value, `infinity`, or `-infinity`. Required.",
+            ),
+            Parameter::keyword(
+                "side",
+                Type::Choice(&["both", "left", "right"]),
+                DefaultValue::Choice("both"),
+                "Which side to approach from: \"both\" (the two-sided limit: along the reals for a real variable, through a punctured neighborhood for a complex one), \"left\" (from below), or \"right\" (from above).",
+            ),
+        ],
+        result: Type::Expression,
+        lazy: LazyForm::Yes,
+        cacheable: true,
+        claim: Claim::Kind {
+            kind: "limit",
+            statement: "The result is the limit of `expression` as `variable` tends to `to` from `side` (through values where `expression` is defined; along the reals at `infinity` and `-infinity` and for one-sided limits; through a punctured neighborhood for \"both\" and a complex variable): a finite value, `infinity` or `-infinity` (the values tend to that infinity in the extended reals), or `complex_infinity` (the modulus tends to infinity, no direction claimed). `no_limit(expression, variable, to[, side], evidence)` states that the limit does not exist: `one_sided_limits(left, right)` gives two different one-sided limits, `oscillation_bounds(low, high)` that every value between the bounds is approached arbitrarily close to the point. A piecewise value holds branch by branch: each branch's value is the limit where its condition holds, and an otherwise branch `limit(...)` claims nothing. The unevaluated `limit(expression, variable, to[, side])` claims nothing. For an integer `variable`, the limit of the sequence; a function limit that does not exist is never reported for a sequence.",
+        },
+        certificate: Certification::Kind {
+            kind: "limit",
+            checker: "limit_leading_terms",
+        },
+        documentation: "Returns the limit of this expression as `variable` approaches `to`: a value, an infinity, a piecewise value when a parameter's sign decides it, `no_limit(...)` when the limit provably does not exist, or the unevaluated `limit(...)` when no method decides it.",
     },
 ];
 

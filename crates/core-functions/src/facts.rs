@@ -8,7 +8,12 @@ const REAL: u16 = COMPLEX | StandardDomain::REALS;
 const RATIONAL: u16 = REAL | StandardDomain::RATIONALS;
 const INTEGER: u16 = RATIONAL | StandardDomain::INTEGERS;
 const NATURAL: u16 = INTEGER | StandardDomain::NATURALS;
-const MARKERS: u32 = FactBits::HAS_HOLD | FactBits::HAS_PATTERN_VARIABLE | FactBits::HAS_PENDING;
+/// Values the finite-scalar rules leave alone: an infinity among them
+/// sends a rule to its cold path (see `infinite`).
+const MARKERS: u32 = FactBits::HAS_HOLD
+    | FactBits::HAS_PATTERN_VARIABLE
+    | FactBits::HAS_PENDING
+    | FactBits::HAS_INFINITY;
 
 #[inline]
 pub fn nonzero(bits: FactBits) -> bool {

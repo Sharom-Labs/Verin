@@ -14,7 +14,10 @@ use cedar_kernel::{Ctx, Expr, FactBits, Facts, FunctionId, StandardDomain};
 use super::{Component, part_of};
 use crate::facts::{eligible, nonzero, real};
 
-const MARKERS: u32 = FactBits::HAS_HOLD | FactBits::HAS_PATTERN_VARIABLE | FactBits::HAS_PENDING;
+const MARKERS: u32 = FactBits::HAS_HOLD
+    | FactBits::HAS_PATTERN_VARIABLE
+    | FactBits::HAS_PENDING
+    | FactBits::HAS_INFINITY;
 const REAL: u16 = StandardDomain::REALS | StandardDomain::COMPLEXES;
 const INTEGER: u16 = StandardDomain::INTEGERS | StandardDomain::RATIONALS | REAL;
 const POSITIVE: u32 = FactBits::POSITIVE | FactBits::NONZERO | FactBits::NONNEGATIVE;

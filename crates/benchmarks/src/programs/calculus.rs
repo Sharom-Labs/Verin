@@ -52,3 +52,26 @@ pub fn griewank_lighthouse(session: &Session<'_, '_>) -> Result<String, Error> {
     let result = session.measure(|| ctx.jacobian(y, &variables, JacobianOptions::default()))?;
     text(ctx, result)
 }
+
+/// `benchmarks/core/diff.py`.
+pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
+    const DIFF: &str = "sympy-bench:benchmarks.core.diff:";
+    vec![
+        (
+            format!("{DIFF}GriewankBabyExampleDerivatives.time_jacobian[0]"),
+            griewank_baby as crate::session::Program,
+        ),
+        (
+            format!("{DIFF}GriewankLighthouseExampleDerivatives.time_jacobian[0]"),
+            griewank_lighthouse as crate::session::Program,
+        ),
+        (
+            "sympy-bench:slow_benchmarks.core.diff:Gait2DDerivatives.time_jacobian[0]".to_string(),
+            super::gait::gait_jacobian as crate::session::Program,
+        ),
+        (
+            "sympy-bench:benchmarks.large_exprs:TimeLargeExpressionOperations.time_jacobian_wrt_symbols[0]".to_string(),
+            super::large_expressions::jacobian_with_respect_to_symbols as crate::session::Program,
+        ),
+    ]
+}

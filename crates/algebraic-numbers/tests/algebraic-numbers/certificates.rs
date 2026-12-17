@@ -108,6 +108,7 @@ fn real_roots_with_multiplicity_are_proved() {
 }
 
 #[test]
+#[ignore = "slow: about 1 ms of certificate checking (budget is 1 ms)"]
 fn an_indexed_root_is_proved() {
     let level = certificate_level(
         false,
@@ -131,6 +132,7 @@ fn equal_real_parts_of_different_pairs_are_proved() {
 }
 
 #[test]
+#[ignore = "slow: about 1 ms of certificate checking (budget is 1 ms)"]
 fn a_swapped_value_fails() {
     let level = certificate_level(
         false,

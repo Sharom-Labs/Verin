@@ -29,9 +29,10 @@ mod power;
 mod spaces;
 
 use cedar_kernel::{
-    BuiltinFunction, Checker, Ctx, Error, EvidenceLevel, Expr, NodeView, Truth, Value,
+    BuiltinFunction, Certificate, Ctx, Error, EvidenceLevel, Expr, NodeView, Truth, Value,
 };
 
+use super::Checks;
 use super::evaluate::{Evaluation, Evaluator};
 use super::gaussian::Gaussian;
 use super::sampling::{Verdict, check_at_points};
@@ -40,24 +41,77 @@ use arithmetic::{PointMatrix, row_reduce};
 /// The checker's name, as the declarations spell it.
 pub const MATRIX_AT_POINTS: &str = "matrix_at_points";
 
-pub(crate) const CHECKERS_BY_OPERATION: &[(&str, Checker)] = &[
-    ("determinant", check_determinant),
-    ("inverse", check_inverse),
-    ("linear_solve", check_linear_solve),
-    ("row_reduce", check_row_reduce),
-    ("rank", check_rank),
-    ("pivot_columns", check_pivot_columns),
-    ("null_space", check_null_space),
-    ("characteristic_polynomial", check_characteristic_polynomial),
-    ("matrix_power", power::check_matrix_power),
-    ("echelon_form", spaces::check_echelon_form),
-    ("row_space", spaces::check_row_space),
-    ("column_space", spaces::check_column_space),
-    ("cofactor", cofactors::check_cofactor),
-    ("cofactor_matrix", cofactors::check_cofactor_matrix),
-    ("adjugate", cofactors::check_adjugate),
-    ("is_nilpotent", nilpotent::check_is_nilpotent),
-];
+/// The linear-algebra operations, and the certificate kinds this module
+/// checks by name: their payloads are listed in `cedar-linear-algebra`'s
+/// `certificates` module.
+pub(crate) const CHECKS: Checks = Checks {
+    operations: &[
+        (
+            "adjugate",
+            MATRIX_AT_POINTS,
+            Some(cofactors::check_adjugate),
+        ),
+        (
+            "characteristic_polynomial",
+            MATRIX_AT_POINTS,
+            Some(check_characteristic_polynomial),
+        ),
+        (
+            "cofactor",
+            MATRIX_AT_POINTS,
+            Some(cofactors::check_cofactor),
+        ),
+        (
+            "cofactor_matrix",
+            MATRIX_AT_POINTS,
+            Some(cofactors::check_cofactor_matrix),
+        ),
+        (
+            "column_space",
+            MATRIX_AT_POINTS,
+            Some(spaces::check_column_space),
+        ),
+        ("determinant", MATRIX_AT_POINTS, Some(check_determinant)),
+        (
+            "echelon_form",
+            MATRIX_AT_POINTS,
+            Some(spaces::check_echelon_form),
+        ),
+        ("inverse", MATRIX_AT_POINTS, Some(check_inverse)),
+        (
+            "is_nilpotent",
+            MATRIX_AT_POINTS,
+            Some(nilpotent::check_is_nilpotent),
+        ),
+        ("linear_solve", MATRIX_AT_POINTS, Some(check_linear_solve)),
+        (
+            "matrix_power",
+            MATRIX_AT_POINTS,
+            Some(power::check_matrix_power),
+        ),
+        ("null_space", MATRIX_AT_POINTS, Some(check_null_space)),
+        ("pivot_columns", MATRIX_AT_POINTS, Some(check_pivot_columns)),
+        ("rank", MATRIX_AT_POINTS, Some(check_rank)),
+        ("row_reduce", MATRIX_AT_POINTS, Some(check_row_reduce)),
+        ("row_space", MATRIX_AT_POINTS, Some(spaces::check_row_space)),
+    ],
+    certificates: &[
+        ("adjugate", Some(check_certificate)),
+        ("characteristic_polynomial", Some(check_certificate)),
+        ("cofactor", Some(check_certificate)),
+        ("cofactor_matrix", Some(check_certificate)),
+        ("column_space", Some(check_certificate)),
+        ("determinant", Some(check_certificate)),
+        ("echelon_form", Some(check_certificate)),
+        ("inverse", Some(check_certificate)),
+        ("is_nilpotent", Some(check_certificate)),
+        ("kernel_vectors", Some(check_certificate)),
+        ("linear_solution", Some(check_certificate)),
+        ("matrix_power", Some(check_certificate)),
+        ("row_reduction", Some(check_certificate)),
+        ("row_space", Some(check_certificate)),
+    ],
+};
 
 /// The rows of an explicit matrix (guards split off first by the caller).
 pub(crate) fn rows<'w>(ctx: &Ctx<'w>, e: Expr) -> Result<Option<Vec<&'w [Expr]>>, Error> {
@@ -498,34 +552,14 @@ fn check_characteristic_polynomial(
     )
 }
 
-/// The certificate kinds this module checks, by name: their payloads are
-/// listed in `cedar-linear-algebra`'s `certificates` module.
-pub const MATRIX_CERTIFICATE_KINDS: &[&str] = &[
-    "determinant",
-    "inverse",
-    "linear_solution",
-    "row_reduction",
-    "kernel_vectors",
-    "characteristic_polynomial",
-    "matrix_power",
-    "echelon_form",
-    "row_space",
-    "column_space",
-    "cofactor",
-    "cofactor_matrix",
-    "adjugate",
-    "is_nilpotent",
-];
-
-/// Checks a linear-algebra certificate by its payload, or `None` for a
-/// kind this module does not own.
-pub(crate) fn check_matrix_certificate(
-    ctx: &Ctx<'_>,
-    kind: &str,
-    payload: &[Expr],
-) -> Option<Result<EvidenceLevel, Error>> {
+/// Checks a linear-algebra certificate by its kind's name and its payload.
+fn check_certificate(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<EvidenceLevel, Error> {
+    let Some(descriptor) = ctx.registry().certificate_kind_descriptor(certificate.kind) else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
+    let payload = certificate.payload.as_slice();
     let values = |items: &[Expr]| items.iter().map(|&e| Value::Expr(e)).collect::<Vec<_>>();
-    Some(match (kind, payload) {
+    match (descriptor.name.as_str(), payload) {
         ("determinant", [matrix, value]) => {
             check_determinant(ctx, &values(&[*matrix]), &Value::Expr(*value))
         }
@@ -563,9 +597,8 @@ pub(crate) fn check_matrix_certificate(
         }
         ("adjugate", [matrix, result]) => cofactors::check_cofactors(ctx, *matrix, *result, false),
         ("is_nilpotent", [matrix, condition]) => nilpotent::check(ctx, *matrix, *condition),
-        _ if MATRIX_CERTIFICATE_KINDS.contains(&kind) => Ok(EvidenceLevel::Failed),
-        _ => return None,
-    })
+        _ => Ok(EvidenceLevel::Failed),
+    }
 }
 
 /// `transform · matrix = reduced` with `transform` invertible, and

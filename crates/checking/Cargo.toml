@@ -13,6 +13,7 @@ test = false
 cedar-arithmetic.workspace = true
 cedar-execution.workspace = true
 cedar-kernel.workspace = true
+cedar-lean.workspace = true
 cedar-polynomials.workspace = true
 cedar-number-theory.workspace = true
 
@@ -30,6 +31,7 @@ cedar-linear-algebra.workspace = true
 cedar-rewriting.workspace = true
 cedar-sets.workspace = true
 cedar-simplification.workspace = true
+cedar-solving.workspace = true
 cedar-test-counters.workspace = true
 cedar-test-support.workspace = true
 cedar-units.workspace = true

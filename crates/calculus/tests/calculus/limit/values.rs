@@ -1,0 +1,80 @@
+//! Limits that are values or infinities.
+
+use cedar::*;
+
+use super::{limit, one_sided, real_limit};
+
+#[test]
+fn a_continuous_expression_has_its_value() {
+    assert_eq!(limit("x**2 + 3*x", "2"), "10");
+    assert_eq!(limit("exp(x)*cos(x)", "0"), "1");
+    assert_eq!(limit("log(x)", "2"), "log(2)");
+}
+
+#[test]
+fn removable_singularities_come_from_the_leading_term() {
+    assert_eq!(limit("sin(x)/x", "0"), "1");
+    assert_eq!(limit("(x**2 - 1)/(x - 1)", "1"), "2");
+    assert_eq!(limit("(1 - cos(x))/x**2", "0"), "1/2");
+}
+
+#[test]
+fn rational_functions_at_infinity() {
+    assert_eq!(limit("(x + 1)/(2*x + 3)", "infinity"), "1/2");
+    assert_eq!(limit("(x**3 + 1)/(x + 3)", "-infinity"), "∞");
+    assert_eq!(limit("(x + 1)/(x**2 + 3)", "infinity"), "0");
+}
+
+#[test]
+fn a_pole_on_one_side_is_a_signed_infinity() {
+    assert_eq!(one_sided("1/x", "0", LimitSide::Right), "∞");
+    assert_eq!(one_sided("1/x", "0", LimitSide::Left), "-∞");
+    assert_eq!(real_limit("1/x**2", "0", LimitSide::Both), "∞");
+}
+
+#[test]
+fn a_pole_along_a_complex_variable_is_complex_infinity() {
+    assert_eq!(limit("1/x", "0"), "complex_infinity");
+    assert_eq!(limit("1/x**2", "0"), "complex_infinity");
+}
+
+#[test]
+fn branch_points_from_the_right() {
+    assert_eq!(one_sided("sqrt(x)", "0", LimitSide::Right), "0");
+    assert_eq!(one_sided("x*log(x)", "0", LimitSide::Right), "0");
+    assert_eq!(one_sided("x**x", "0", LimitSide::Right), "1");
+    assert_eq!(one_sided("log(x)", "0", LimitSide::Right), "-∞");
+}
+
+#[test]
+fn one_sided_limits_onto_a_cut_take_the_path_s_side() {
+    // Along the real line onto log's cut, the principal value: log|a| + iπ.
+    assert_eq!(one_sided("log(x)", "-1", LimitSide::Right), "π·ⅈ");
+    assert_eq!(one_sided("log(x)", "-1", LimitSide::Left), "π·ⅈ");
+    assert_eq!(real_limit("log(x)", "-1", LimitSide::Both), "π·ⅈ");
+    assert_eq!(one_sided("sqrt(x)", "-4", LimitSide::Left), "2·ⅈ");
+}
+
+#[test]
+fn exponentials_at_infinity() {
+    assert_eq!(limit("exp(-x)", "infinity"), "0");
+    assert_eq!(limit("exp(x)/x**5", "infinity"), "∞");
+    assert_eq!(limit("log(x)/x", "infinity"), "0");
+    assert_eq!(limit("x*exp(x)", "-infinity"), "0");
+}
+
+#[test]
+fn essential_singularities_one_sided() {
+    assert_eq!(one_sided("exp(-1/x)", "0", LimitSide::Right), "0");
+    assert_eq!(one_sided("exp(-1/x)", "0", LimitSide::Left), "∞");
+    assert_eq!(one_sided("x**2*exp(1/x)", "0", LimitSide::Right), "∞");
+}
+
+#[test]
+fn a_symbolic_point_off_the_cut_is_a_condition() {
+    assert_eq!(
+        limit("log(x)", "a"),
+        "Piecewise((log(a), ¬(a ∈ NonpositiveReals)), otherwise=limit(log(x), x, a))"
+    );
+    assert_eq!(limit("x**2", "a"), "a²");
+}

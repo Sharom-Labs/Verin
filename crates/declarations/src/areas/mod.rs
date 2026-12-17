@@ -12,4 +12,5 @@ pub mod parsing;
 pub mod printing;
 pub mod rewriting;
 pub mod simplification;
+pub mod solving;
 pub mod units;

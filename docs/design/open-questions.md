@@ -31,6 +31,31 @@
   has `CEDAR_ABI_VERSION` 1 and size-prefixed options structs; see
   [the C API](c-api.md)).
 
+## Lean replay (2026-12-17, proposed)
+
+Built on the `lean-replay` branch; see [certification](certification.md#as-built-lean-replay-2026-12-17).
+To approve:
+
+1. *Environment variable* `CEDAR_LEAN_PROJECT`: the built Lean project to check claims in
+   (Cedar's `lean/` after `lake build`). The approved `lean.install(allow_internet=True)`
+   would set it up; until then, the variable.
+2. *Trigger:* `minimum_evidence="lean_certified"` makes `certify` run Lean (approved names,
+   new behaviour). Alternative: a `level=` argument on `.certify` (not proposed: it would
+   duplicate the setting).
+3. *Rust names:* `cedar_checking::lean::{lean_claim, lean_certify, LeanCertification}`,
+   `cedar_lean::{LeanClaim, LeanProject, VerdictCache, Verdict, Checked, check}`, the cache
+   folder `lean-verdicts-v1/`.
+4. *Statement form:* claims with guards are stated as `guards → left defined → right defined
+   ∧ left = right`; `expansion`/`factorization` payloads as equal partial values (`(L ↔ R) ∧
+   (L → left = right)`). Right?
+5. *Process:* one Lean process per batch (not yet the approved persistent process per
+   session); `lean --server` or a REPL would make a lone claim cost milliseconds instead of
+   seconds.
+
+Questions: should a Lean rejection of a claim Cedar proved (a tactic gap) be reported to the
+user, or only kept in the reasons? Should verdicts move into `cedar-storage`'s cache (today a
+separate folder, because `cedar-storage` depends on `cedar-checking`)?
+
 ## Piecewise values (2026-12-17)
 
 Built on the `piecewise` branch; see [piecewise values](piecewise.md). `Piecewise(...,
@@ -578,8 +603,7 @@ expansion raises replaces symrs's default `up_to=5`. To approve:
    `\to`) in the character table. Terms past the remainder are absorbed
    (`x + x⁵ + O(x³)` reads as `x + O(x³)`), as in SymPy; or should that
    raise?
-10. *Not built:* `at=infinity` from the API (needs infinite values; the
-   engine and parsing support it), `up_to=infinity` (lazy series,
+10. *Not built:* `up_to=infinity` (lazy series,
    `.general_term`), `derivative` and `integral` of a series, composition
    of series values, undefined functions (`f(x)` expanded through `derivative_of` heads),
    `arctan`/`artanh` at their logarithmic branch points, exp-log
@@ -737,13 +761,19 @@ theorem to cite) read by `D(t)` and by the complex-part definedness walk would g
 Built on the `integrate` branch; see [integration](integration.md#as-built-2026-12-17).
 Names proposed:
 
-- The operation `integrate(e, x, method=)`, with the methods `"auto"`, `"power_rule"`, and
-  `"hermite"`. Alternatives: `"rational"` for `"hermite"` (the method does Hermite reduction
+- The operation `integrate(e, x, method=)`, with the methods `"auto"`, `"power_rule"`,
+  `"hermite"` and `"risch"` (proposed for differential towers including their rational
+  base; not a promise of a complete elementary decision procedure). Alternatives: `"rational"` for `"hermite"` (the method does Hermite reduction
   and the logarithmic part); `"polynomial"` for `"power_rule"`.
 - The unevaluated integral `integral(f, x)`, a registered function with the
   `unevaluated_operation` flag, so `is_complete()` is false. Its derivative in `x` is `f`.
 - The certificate kind `antiderivative` (payload `[f, x, F]`), checked by the existing
   `taylor_at_points` checker.
+- Proposed `not_elementary` v1: an additional recorded certificate with claim `(f, x)`
+  when an exact Liouville obstruction is available. Keep the return value `integral(f, x)`
+  and its ordinary derivative certificate. An unsupported problem has **no** negative
+  certificate. Should a future evidence query surface these two claims separately?
+  [Witness formats and assumptions](integration.md#non-elementarity).
 
 Decisions taken in the build, to confirm:
 
@@ -827,3 +857,170 @@ Names to approve (everything not approved in the symrs design):
   `.difference`; `Symbol(..., quantity=)` takes a kind or its set; the kind text form
   `"mass.difference"` for `quantity_kind`.
 - Kernel: the fact bit `HAS_SLOT_VALUE`.
+
+## Solve: failures inside `Solution` (decided 2026-12-17)
+
+The user decided: Cedar's `solve` keeps the approved symrs `Solution` value
+(cases with conditions, solution sets, free unknowns, `is_complete`) but has
+no `SolutionNotFound` exception and no `partial_result`. A region the solver
+could not handle becomes an unsolved case whose answer is the unevaluated
+`solve(...)` under that case's condition, and the solution's `is_complete()`
+is false. This matches the integration decision (partial answers are values,
+not exceptions): "fewer exceptions are good". It reverses the symrs
+`SolutionNotFound` design of 2026-12-10. Errors for invalid input (wrong
+arguments, misspelled methods) stay errors.
+
+## Solve, as built (2026-12-17)
+
+Built on the `solve` branch; see [solving](solving.md). Every name below is a
+**proposal**, with the reason for it.
+
+- **Node heads:** `solution` (the value: `solution(equations, unknowns, cases)`)
+  and the unevaluated `solve` (same name as the operation, like the unevaluated
+  integral; the alternative `solutions` reads as a plural value).
+- **Set heads:** `ImageSet` and `Union` (SymPy's names; `FiniteSet` is already
+  in the approved type tree). Alternatives: `Family` for `ImageSet`.
+- **Methods:** `"polynomial"` (one polynomial in one unknown) and `"inverse"`
+  (inverting one function with every branch). The approved `"separable"` is
+  separation of variables for ODEs, so it can't name these.
+- **A method that doesn't apply leaves the equations unsolved** instead of
+  raising (the symrs page says it raises; that predates the decision that
+  unsolved regions are values). A misspelled method still raises.
+- **Engine operations behind the Python accessors:** `solution_cases`,
+  `solution_values`, `solution_unknowns`, `solution_set`, `solution_is_finite`,
+  `solution_free_unknowns`, `solution_introduced_symbols`, `solution_general`,
+  `solution_definedness`, and `when`. They are `Expression` methods in the
+  generated code (the declarations have no `Solution` receiver type), so every
+  expression shows them; the prefix keeps them from claiming general names like
+  `is_finite` (a finite number). Alternative: a `Solution` receiver type in the
+  declarations, which would let them drop the prefix.
+- **Certificate kind** `solution_set` and **checker** `substitute_solutions`.
+- **Introduced symbols** print as `_0` (`sin(x) = 0` gives `_0·π`, `_0 ∈ ℤ`):
+  fresh symbols by index. Naming them (`n`, `k`, or `n₁`) needs a naming rule
+  that can't collide with the user's symbols.
+- **Undefined at a special parameter value gives an empty case** (`1/(a - 1)`
+  in an equation, at `a = 1`, means the equation says nothing there, so
+  nothing solves it); the alternative is to leave such values out of the case
+  split as definedness.
+- **Shape errors** are `InvalidArgument` until the approved
+  `SolutionShapeError` exists in the kernel's error kinds.
+- **`SolutionNotFound`** is still in the kernel's `ErrorKind`, Python's
+  `cedar.errors`, and [errors](errors.md), unused by `solve`. Proposal: remove
+  it (kernel change, not made on this branch).
+- **`is_complete`** is a method on every expression but a property on
+  `Solution` (as the approved page says). Same name, two call styles.
+- **`Expression.solve` in Python** takes `*unknowns` (approved) but the
+  generated stub says `unknowns: list` (the declarations have no variadic
+  parameter); the glue overrides it. Proposal: a variadic parameter kind in the
+  declarations.
+
+## Infinite values (built 2026-12-17; proposals for review)
+
+Built from the approved design (numbers.md, "Infinities"); everything listed
+here is unapproved. Details and the arithmetic table: [numbers](numbers.md).
+
+- **Names (proposed):** the registered name `negative_infinity` of the `-∞`
+  atom (users write `-infinity`; the name appears only when parsing it
+  directly and in the C `cedar_construct`); kernel `BuiltinFunction::Infinity`,
+  `NegativeInfinity`, `ComplexInfinity` (identifiers 21-23) and the fact bit
+  `FactBits::HAS_INFINITY`; Rust `cedar_core_functions::infinite::{Infinite,
+  infinite, value, contains_infinity}`; Python class `InfiniteValue` (in the
+  approved tree; its place beside `Number` is as built); 41 Lean theorem names
+  in `Cedar.Rules.Infinities`, `Cedar.Rules.InfiniteFunctions`, and
+  `Cedar.MustFail.Infinities`.
+- **Printing (proposed):** `complex_infinity` prints by its name in the
+  one-line form (a parseable word, no new character); LaTeX `\tilde{\infty}`.
+  Alternative: a character such as `∞̃`, which would need a parser entry.
+- **`v^0 = 1` for infinite `v` (decided provisionally).** Follows the empty
+  product and `EReal`'s monoid power (`pow_zero`), as `0^0 = 1` does; limits
+  must not read it as the indeterminate form `∞⁰`. Mathematica gives
+  `Indeterminate`, SymPy `1`.
+- **Undefined vs. staying as built (question).** The approved design raises
+  `Undefined` for `∞ - ∞` and `0·∞`; built so. Cedar has since preferred values
+  over exceptions (solve's unsolved cases, "fewer exceptions are good"), and
+  guards at construction. Should `∞ - ∞` stay an exception, or become a value
+  (an unevaluated form, or a guard that is false)? An exception is what makes
+  `x - x**2` at `x = ∞` fail loudly instead of carrying an undefined value; a
+  limit is the separate operation that answers it.
+- **Kept forms (question).** `ⅈ·∞`, `x·∞` (unknown sign), `x + ∞` (complex
+  `x`), `log(-∞)`, `arcsin(∞)`, `(-∞)^(1/2)` stay as built: their limits are
+  directed infinities Cedar cannot name (Mathematica's `DirectedInfinity[z]`).
+  Should Cedar have directed infinities, collapse them to `complex_infinity`
+  (the Riemann sphere's answer), or raise?
+- **Oscillating limits (question).** `sin(∞)` raises `Undefined`. Mathematica
+  and SymPy return the range `[-1, 1]` (`Interval`, `AccumBounds`); a range
+  value would be a new kind.
+- **Not built:** deciding comparisons (`x < infinity` for real `x`) waits for
+  `always()`/`sometimes()` in Python; `real_part`, `imaginary_part`,
+  `conjugate`, `sign`, and `phase` of infinities stay as built; `arsinh`,
+  `arcosh` at `±∞`; `f(∞)` for a declared function is built as an application
+  (its facts claim a finite value, harmless only because nothing reduces it);
+  expansions at infinity are not checked by `taylor_coefficients`; the series
+  node still stores `±∞` as a side code.
+
+## Limits (2026-12-17)
+
+Built on the `limits` branch; see [limits](limits.md). Followed from the
+approved symrs page: `e.limit(variable, to, side="both")`, `to`/`side` by
+keyword, sequence limits from an integer variable's domain, parameter cases,
+"outcomes stay distinct", no interval values.
+
+**Reversal question (flagged separately): `NoLimit` as a value, not an
+exception.** The approved `NoLimit` page raises when a limit provably does
+not exist. Following "fewer exceptions are good" (the integration and solve
+decisions), Cedar returns the value `no_limit(e, x, to[, side], evidence)`
+with the approved evidence (`one_sided_limits(left, right)` for `.left` and
+`.right`, `oscillation_bounds(low, high)` for `.bounds`). Reasons: a case
+split can contain it (a parameter value with no limit), it is a complete
+answer, it prints, parses, and certifies, and it can't be confused with the
+unevaluated `limit(...)`. Rejected: keeping the exception (loses case splits),
+the set of limit points as a value, a bare "does not exist" atom (no
+evidence). Proposal: keep the approved class name `NoLimit` for the Python
+class of the value (not built; it prints as the call), and remove the unused
+`ErrorKind::NoLimit` (kernel change, not made here). The same question
+applies to `sum` and `product`, whose approved pages raise `NoLimit` too.
+
+Names and choices to approve:
+
+1. *Heads:* `limit(e, x, to)` / `limit(e, x, to, side)` for the unevaluated
+   limit (same name as the operation, like `solve`; side `1` right, `-1`
+   left, absent for both sides), `no_limit(...)`, `one_sided_limits(left,
+   right)`, `oscillation_bounds(low, high)`. A prettier print
+   (`lim_{x→0⁺}`) is not built.
+2. *`to=` vs `at=`:* the approved limit page says `to=`; `series_expansion`
+   says `at=` for the point. Minimum surprise would use one name; `to`
+   reads as "approaches" and `at` as "expanded at", so both are kept as
+   approved. Keep both?
+3. *`to` is required* (raises `InvalidArgument` naming `to`), as `up_to` is
+   for expansions; the declarations have no required keyword-only kind, so
+   it is an optional keyword that raises when absent.
+4. *Complex variable, two sides:* a punctured complex neighborhood, so
+   `(1/x).limit(x, to=0)` is `complex_infinity` for a complex `x` and
+   `no_limit(..., one_sided_limits(-∞, ∞))` for a real one (the approved
+   example declares `x` real). Equal real one-sided limits of a complex
+   variable prove nothing (unevaluated).
+5. *`complex_infinity` as an answer* when the modulus tends to infinity and
+   the leading coefficient is not known real (`I/x` from the right), as
+   the Riemann sphere's point at infinity; `±∞` only for a real direction.
+6. *Conditions as piecewise answers:* a limit that holds under a cut
+   condition on a symbolic point is `Piecewise((value, condition),
+   otherwise=limit(...))` (`log(x)` at `a`).
+7. *Case splits* only on real symbols (three branches, depth 3); complex
+   parameters stay unevaluated. Should complex ones split on
+   `real_part(a)` with directed infinities?
+8. *Sequences:* a function limit that does not exist is never reported for
+   an integer variable (unevaluated); integer variables at finite points
+   raise.
+9. *Certificate kind* `limit` (payload `[expression, variable, to, side,
+   result]`) and the proposed checker `limit_leading_terms`, registered but
+   minimal: only unevaluated limits check (see
+   [limits](limits.md#certification)).
+10. *Lean rule names* cited by the steps (`limitContinuous`,
+   `limitLeadingTerm`, `limitTwoSided`, `limitOscillation`, `limitGruntz`,
+   `gruntzRewrite`, `limitEventuallyNonzero`, `limitCases`), none proved
+   yet.
+11. *Not built:* multivariable limits (paths), limits at `complex_infinity`,
+   squeeze (`sin(x)/x` at `∞`), irrational exponents in Gruntz
+   (`(3^x + 5^x)^(1/x)`), special functions (`gamma`, `binomial`), the
+   `NoLimit` Python class, and `.suggestions` from the symrs page.
+

@@ -1,0 +1,272 @@
+//! The fast path: where the expression is continuous at a finite point,
+//! the limit is its value there, found by substitution.
+//!
+//! Continuity is read from the syntax, node by node, with the branch-cut
+//! guards of [derivatives](../../../../docs/design/derivatives.md#branch-cuts-as-built-2026-12-17)
+//! evaluated at the point: `log(u)`, `sqrt(u)`, and powers with exponents
+//! not known to be integers are continuous where `¬(u(a) ∈
+//! NonpositiveReals)` (Mathlib's slit plane, open, so it holds nearby);
+//! the inverse functions where their cut expression `w(u(a))` is off the
+//! cut; `1/u` and `tan(u)` where `u(a) ≠ 0` and `cos(u(a)) ≠ 0`. Along a
+//! real variable a real argument stays on the real line, so `log`, roots,
+//! and powers only need `u(a) ≠ 0` (the real-path alternatives).
+//!
+//! A condition construction decides true is dropped, one it decides false
+//! ends the fast path (the general methods take over: one-sided limits
+//! onto a cut), and one left undecided (a symbolic point) becomes a
+//! condition on the answer, whose otherwise branch is the unevaluated
+//! limit. Anything not listed (undefined functions, piecewise values,
+//! guards that mention the variable, infinities) ends the fast path.
+
+use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, FactBits, IdMap, Integer, NodeView};
+use cedar_rewriting::substitute_exact;
+
+use crate::derivative::named::{Named, NamedFunctions, one_plus_square};
+
+/// The value at the point and the conditions under which the expression is
+/// continuous there, or `None` when continuity is not shown.
+pub(crate) fn continuous_value(
+    ctx: &Ctx<'_>,
+    e: Expr,
+    x: Expr,
+    a: Expr,
+    real_variable: bool,
+) -> Result<Option<(Expr, Vec<Expr>)>, Error> {
+    let mut walk = Walk {
+        ctx,
+        x,
+        a,
+        real_variable,
+        named: NamedFunctions::default(),
+        seen: IdMap::default(),
+        conditions: Vec::new(),
+    };
+    if !walk.continuous(e)? {
+        return Ok(None);
+    }
+    match super::outcome::attempt(substitute_exact(ctx, e, &[(x, a)])) {
+        Ok(Some(value)) => Ok(Some((value, walk.conditions))),
+        Ok(None) => Ok(None),
+        Err(super::outcome::Stop::Error(error)) => Err(error),
+        Err(_) => Ok(None),
+    }
+}
+
+struct Walk<'c, 'w> {
+    ctx: &'c Ctx<'w>,
+    x: Expr,
+    a: Expr,
+    real_variable: bool,
+    named: NamedFunctions,
+    seen: IdMap<Expr, bool>,
+    conditions: Vec<Expr>,
+}
+
+/// What a condition construction decided.
+enum Decided {
+    True,
+    False,
+    Open(Expr),
+}
+
+impl Walk<'_, '_> {
+    fn continuous(&mut self, e: Expr) -> Result<bool, Error> {
+        if let Some(&known) = self.seen.get(&e) {
+            return Ok(known);
+        }
+        let result = self.node(e)?;
+        self.seen.insert(e, result);
+        Ok(result)
+    }
+
+    fn all(&mut self, arguments: &[Expr]) -> Result<bool, Error> {
+        for &argument in arguments {
+            if !self.continuous(argument)? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
+    fn node(&mut self, e: Expr) -> Result<bool, Error> {
+        let ctx = self.ctx;
+        match ctx.view(e)? {
+            NodeView::Integer(_) | NodeView::Rational(_) | NodeView::Symbol(_) => Ok(true),
+            NodeView::Call {
+                function,
+                arguments,
+            } => {
+                let arguments = arguments.to_vec();
+                let is = |builtin: BuiltinFunction| function == builtin.id();
+                if arguments.is_empty() {
+                    // Constants (`pi`, `E`, `I`); infinities are not values.
+                    return Ok(!(is(BuiltinFunction::Infinity)
+                        || is(BuiltinFunction::NegativeInfinity)
+                        || is(BuiltinFunction::ComplexInfinity)));
+                }
+                if !self.all(&arguments)? {
+                    return Ok(false);
+                }
+                if is(BuiltinFunction::Add)
+                    || is(BuiltinFunction::Multiply)
+                    || is(BuiltinFunction::Hold)
+                    || is(BuiltinFunction::Exp)
+                    || is(BuiltinFunction::Sin)
+                    || is(BuiltinFunction::Cos)
+                    || is(BuiltinFunction::Magnitude)
+                {
+                    return Ok(true);
+                }
+                if is(BuiltinFunction::Power) {
+                    return self.power(arguments[0], arguments[1]);
+                }
+                if is(BuiltinFunction::Log) || is(BuiltinFunction::Sqrt) {
+                    return self.off_cut(arguments[0]);
+                }
+                if is(BuiltinFunction::Tan) {
+                    let cosine = ctx.construct_builtin(BuiltinFunction::Cos, &[arguments[0]])?;
+                    return self.nonzero(cosine);
+                }
+                let Some(named) = self.named.of(ctx, function) else {
+                    return Ok(false);
+                };
+                let u = arguments[0];
+                match named {
+                    Named::Sinh | Named::Cosh => Ok(true),
+                    Named::Tanh => {
+                        let cosh = Named::Cosh.call(ctx, &[u])?;
+                        self.nonzero(cosh)
+                    }
+                    Named::Arcsin | Named::Arccos | Named::Artanh => {
+                        self.function_cut(one_plus_square(ctx, u, -1)?, u)
+                    }
+                    Named::Arctan | Named::Arsinh => {
+                        self.function_cut(one_plus_square(ctx, u, 1)?, u)
+                    }
+                    Named::Arcosh => {
+                        let minus_one = ctx.integer(Integer::from_i64(-1))?;
+                        let w = ctx.add(u, minus_one)?;
+                        self.function_cut(w, u)
+                    }
+                    Named::Arctan2 => Ok(false),
+                }
+            }
+            _ => Ok(false),
+        }
+    }
+
+    /// `b^w`.
+    fn power(&mut self, base: Expr, exponent: Expr) -> Result<bool, Error> {
+        if let NodeView::Integer(n) = self.ctx.view(exponent)? {
+            return if n.signum() >= 0 {
+                Ok(true)
+            } else {
+                self.nonzero(base)
+            };
+        }
+        // A varying exponent or one not known to be an integer: the base
+        // must stay off the cut (or nonzero on a real path).
+        self.off_cut(base)
+    }
+
+    /// The value of `u` at the point.
+    fn at_point(&self, u: Expr) -> Result<Expr, Error> {
+        substitute_exact(self.ctx, u, &[(self.x, self.a)])
+    }
+
+    fn decide(&self, condition: Expr) -> Result<Decided, Error> {
+        Ok(match self.ctx.view(condition)? {
+            NodeView::Call { function, .. } if function == BuiltinFunction::True.id() => {
+                Decided::True
+            }
+            NodeView::Call { function, .. } if function == BuiltinFunction::False.id() => {
+                Decided::False
+            }
+            _ => Decided::Open(condition),
+        })
+    }
+
+    fn require(&mut self, condition: Expr) -> Result<bool, Error> {
+        match self.decide(condition)? {
+            Decided::True => Ok(true),
+            Decided::False => Ok(false),
+            Decided::Open(c) => {
+                if !self.conditions.contains(&c) {
+                    self.conditions.push(c);
+                }
+                Ok(true)
+            }
+        }
+    }
+
+    /// `u(a) ≠ 0`.
+    fn nonzero(&mut self, u: Expr) -> Result<bool, Error> {
+        let value = match super::outcome::attempt(self.at_point(u)) {
+            Ok(Some(value)) => value,
+            _ => return Ok(false),
+        };
+        let zero = self.ctx.integer(Integer::ZERO)?;
+        let condition = self
+            .ctx
+            .construct_builtin(BuiltinFunction::NotEqual, &[value, zero])?;
+        self.require(condition)
+    }
+
+    /// `¬(u(a) ∈ NonpositiveReals)`, or `u(a) ≠ 0` for a real `u` along a
+    /// real variable.
+    fn off_cut(&mut self, u: Expr) -> Result<bool, Error> {
+        if self.real_variable && super::outcome::is_real(self.ctx, u)? {
+            return self.nonzero(u);
+        }
+        let value = match super::outcome::attempt(self.at_point(u)) {
+            Ok(Some(value)) => value,
+            _ => return Ok(false),
+        };
+        self.require_off_cut(value)
+    }
+
+    /// `¬(w ∈ NonpositiveReals)` for a value at the point: decided from an
+    /// exact number or the value's facts, else kept as a condition.
+    fn require_off_cut(&mut self, w: Expr) -> Result<bool, Error> {
+        match self.ctx.view(w)? {
+            NodeView::Integer(n) => return Ok(n.signum() > 0),
+            NodeView::Rational(q) => return Ok(q.signum() > 0),
+            _ => {}
+        }
+        let facts = self.ctx.facts(w)?;
+        if facts.bits.contains(FactBits::POSITIVE) {
+            return Ok(true);
+        }
+        if facts.bits.contains(FactBits::NONPOSITIVE) {
+            return Ok(false);
+        }
+        let condition = off_cut_condition(self.ctx, w)?;
+        self.require(condition)
+    }
+
+    /// The cut `w ∈ (-∞, 0]` of an inverse function of `u`; along a real
+    /// variable with `u` real, only `w ≠ 0` (the singular endpoints).
+    fn function_cut(&mut self, w: Expr, u: Expr) -> Result<bool, Error> {
+        if self.real_variable && super::outcome::is_real(self.ctx, u)? {
+            return self.nonzero(w);
+        }
+        let value = match super::outcome::attempt(self.at_point(w)) {
+            Ok(Some(value)) => value,
+            _ => return Ok(false),
+        };
+        self.require_off_cut(value)
+    }
+}
+
+/// `¬(w ∈ NonpositiveReals)`.
+pub(crate) fn off_cut_condition(ctx: &Ctx<'_>, w: Expr) -> Result<Expr, Error> {
+    let set = ctx.registry().function("NonpositiveReals").ok_or_else(|| {
+        Error::new(
+            cedar_kernel::ErrorKind::Internal,
+            "internal error: the set 'NonpositiveReals' is not registered; please report this bug",
+        )
+    })?;
+    let set = ctx.construct(set, &[])?;
+    let member = ctx.construct_builtin(BuiltinFunction::Element, &[w, set])?;
+    ctx.construct_builtin(BuiltinFunction::Not, &[member])
+}

@@ -182,7 +182,11 @@ fn canonical_together(
 pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
     let ctx = construction.ctx();
     for &argument in construction.arguments() {
-        if !facts::eligible(&*ctx.facts(argument)?) {
+        let facts = ctx.facts(argument)?;
+        if !facts::eligible(&facts) {
+            if facts.bits.contains(FactBits::HAS_INFINITY) {
+                return crate::infinite::product(construction);
+            }
             return Ok(RuleOutcome::Keep);
         }
     }

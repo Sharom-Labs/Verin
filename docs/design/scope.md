@@ -21,6 +21,11 @@ Approved 2026-12-16. Build good bones before going further.
 - the **frameworks** of `simplify`, `solve`, and `integrate` (steps, methods,
   evidence), with their algorithms filled in afterwards;
 - elementary functions;
+- **OpenSymbolicRules support and the Lean-proved Rubi rules** (added
+  2026-12-17): an engine that loads and runs OSR rule files as specified
+  (passing OSR's conformance suites), Rubi integration with the rules OSR has
+  proved in Lean for the variable's domain (real or complex), and
+  certificates that cite those proofs. Design in `osr.md`.
 - **units core,** as the first plug-in crate, never in the kernel: dimensions
   with rational exponents as a build-time fact, quantity arithmetic with
   dimension checks at construction, SI base and common derived units,

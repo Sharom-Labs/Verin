@@ -360,6 +360,18 @@ pub(crate) fn derivative(
     let mut differentiator = Differentiator::new(ctx, vec![variable])?;
     let value = strip(ctx, &mut differentiator.definedness, expression)?;
     let value = ctx.force(value)?;
+    if ctx
+        .facts(value)?
+        .bits
+        .contains(cedar_kernel::FactBits::HAS_INFINITY)
+    {
+        // Infinite values have no difference quotients; a value such as
+        // `exp(x·(-∞))` needs a limit, which this rule does not take.
+        return Err(crate::invalid(
+            "expression",
+            "derivative does not differentiate a value containing an infinity: take a limit of the finite expression instead",
+        ));
+    }
     if let Some(mut dense) = crate::matrices::read(ctx, value)? {
         for entry in dense.entries.iter_mut() {
             *entry = differentiator.repeated(*entry, 0, order)?;

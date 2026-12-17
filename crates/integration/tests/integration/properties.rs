@@ -70,3 +70,44 @@ fn random_rational_functions_differentiate_back() {
     check(0x5eed, 30, false);
     check(0xbeef, 30, true);
 }
+
+/// Known elementary by construction, with moving repeated poles, the
+/// special exponential prime, and a logarithmic derivative. A held
+/// integral would differentiate back too, so require completeness.
+#[test]
+#[ignore = "slow: generated differential tower reductions"]
+fn elementary_tower_derivatives_are_recovered() {
+    use cedar::*;
+    let mut g = Generator(8127);
+    for t in ["exp(x^2+x)", "log(x^2+1)"] {
+        for _ in 0..5 {
+            let q = format!("({t}+x+({}))", g.small());
+            let p = g.polynomial(2);
+            let input = format!("({p})/{q}^2+({})*log({q})+({p})*{t}^2", g.small());
+            with_plain_ctx(|ctx| {
+                let x = parse(ctx, "x");
+                let primitive = parse(ctx, &input);
+                let derivative =
+                    ctx.force(ctx.derivative(primitive, x, DerivativeOptions::default())?)?;
+                let v = integrate_with(ctx, derivative, "x", "risch")?;
+                assert!(
+                    ctx.is_complete(v, IsCompleteOptions::default())?,
+                    "{input}: {}",
+                    text(ctx, v)
+                );
+                let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+                assert_eq!(
+                    check(
+                        ctx,
+                        &[Value::Expr(derivative), Value::Expr(x)],
+                        &Value::Expr(v)
+                    )?,
+                    EvidenceLevel::CedarProved,
+                    "{input}: {}",
+                    text(ctx, v)
+                );
+                Ok(())
+            });
+        }
+    }
+}

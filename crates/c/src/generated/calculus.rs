@@ -74,6 +74,16 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         ],
         result: c"expression",
     },
+    OperationInfo {
+        name: c"limit",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+            ParameterInfo { name: c"variable", kind: c"expression", default: None },
+            ParameterInfo { name: c"to", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"side", kind: c"choice[both, left, right]", default: Some(DefaultValue::Text("both")) },
+        ],
+        result: c"expression",
+    },
 ];
 
 /// Options for `derivative`. Start from `cedar_derivative_options_init`.
@@ -252,7 +262,7 @@ pub unsafe extern "C" fn cedar_jacobian_lazy(
 pub struct cedar_series_expansion_options {
     /// The struct's size, set by the init function.
     pub size: usize,
-    /// The point to expand around (default 0).
+    /// The point to expand around (default 0), or `infinity` or `-infinity` for an asymptotic expansion along the reals in powers of `1/variable`.
     pub at: u64,
     /// The highest power to keep, inclusive: an integer, or a rational for Puiseux terms. Required: an expansion with no order is unbounded and raises when evaluated.
     pub up_to: u64,
@@ -566,6 +576,111 @@ pub unsafe extern "C" fn cedar_coefficient_of(
             let power = Expr::from_bits(power);
             let options = coefficient_of_options(ctx, options)?;
             ctx.coefficient_of(series, power, options)
+        })
+    }
+}
+
+/// Options for `limit`. Start from `cedar_limit_options_init`.
+#[repr(C)]
+pub struct cedar_limit_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    /// The point approached: a value, `infinity`, or `-infinity`. Required.
+    pub to: u64,
+    /// Which side to approach from: "both" (the two-sided limit: along the reals for a real variable, through a punctured neighborhood for a complex one), "left" (from below), or "right" (from above).
+    pub side: i32,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `cedar_limit_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_limit_options_init(options: *mut cedar_limit_options) {
+    let defaults = cedar_limit_options {
+        size: size_of::<cedar_limit_options>(),
+        to: 0,
+        side: 1,
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `cedar_limit_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `cedar_limit_options` of at least its `size` bytes.
+unsafe fn limit_options(ctx: &Ctx<'_>, options: *const cedar_limit_options) -> Result<LimitOptions, Error> {
+    let mut chosen = LimitOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(cedar_limit_options, to)) { chosen.to = optional_expression(bits); }
+        if let Some(number) = raw::field::<_, i32>(options, size, offset_of!(cedar_limit_options, side)) { chosen.side = required(limit_side(number, "side")?, "side")?; }
+    }
+    Ok(chosen)
+}
+
+/// `cedar_limit_side` as a choice of `limit`'s `side` (0: absent).
+fn limit_side(number: i32, parameter: &str) -> Result<Option<LimitSide>, Error> {
+    match number {
+        0 => Ok(None),
+        1 => Ok(Some(LimitSide::Both)),
+        2 => Ok(Some(LimitSide::Left)),
+        3 => Ok(Some(LimitSide::Right)),
+        other => Err(raw::invalid(parameter, format!("`{parameter}` is {other}, not one of the CEDAR_LIMIT_SIDE_* constants"))),
+    }
+}
+
+/// Returns the limit of this expression as `variable` approaches `to`: a value, an infinity, a piecewise value when a parameter's sign decides it, `no_limit(...)` when the limit provably does not exist, or the unevaluated `limit(...)` when no method decides it.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_limit(
+    ctx: *const Context,
+    expression: u64,
+    variable: u64,
+    options: *const cedar_limit_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let variable = Expr::from_bits(variable);
+            let options = limit_options(ctx, options)?;
+            ctx.limit(expression, variable, options)
+        })
+    }
+}
+
+/// Returns the limit of this expression as `variable` approaches `to`: a value, an infinity, a piecewise value when a parameter's sign decides it, `no_limit(...)` when the limit provably does not exist, or the unevaluated `limit(...)` when no method decides it.
+///
+/// The lazy form: returns a pending value, computed when observed.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_limit_lazy(
+    ctx: *const Context,
+    expression: u64,
+    variable: u64,
+    options: *const cedar_limit_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let variable = Expr::from_bits(variable);
+            let options = limit_options(ctx, options)?;
+            ctx.lazy().limit(expression, variable, options)
         })
     }
 }

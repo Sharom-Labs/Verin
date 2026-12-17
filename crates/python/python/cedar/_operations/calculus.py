@@ -38,7 +38,7 @@ class CalculusMethods:
 
         Args:
             variable: The symbol to expand in.
-            at: The point to expand around (default 0).
+            at: The point to expand around (default 0), or `infinity` or `-infinity` for an asymptotic expansion along the reals in powers of `1/variable`.
             up_to: The highest power to keep, inclusive: an integer, or a rational for Puiseux terms. Required: an expansion with no order is unbounded and raises when evaluated.
             side: Which side of `at` the expansion holds on: "both" (a neighborhood; along the reals for a real variable), "right" (values above `at`, in powers of `x - at`), or "left" (values below `at`, in powers of `at - x`).
         """
@@ -63,6 +63,16 @@ class CalculusMethods:
             power: A power of the expansion variable `t`, such as `x**3`, `x**Rational(1, 2)`, or `1` (with `t = x - a` at a point `a`).
         """
         return _cedar.call("coefficient_of", self, power)
+
+    def limit(self, variable: Expression, *, to: Expression | None = None, side: Literal["both", "left", "right"] = "both") -> Expression:
+        """Returns the limit of this expression as `variable` approaches `to`: a value, an infinity, a piecewise value when a parameter's sign decides it, `no_limit(...)` when the limit provably does not exist, or the unevaluated `limit(...)` when no method decides it.
+
+        Args:
+            variable: The symbol that moves; its domain matters: a real variable approaches along the reals, an integer one gives the limit of a sequence.
+            to: The point approached: a value, `infinity`, or `-infinity`. Required.
+            side: Which side to approach from: "both" (the two-sided limit: along the reals for a real variable, through a punctured neighborhood for a complex one), "left" (from below), or "right" (from above).
+        """
+        return _cedar.call("limit", self, variable, to, side)
 
 
 EXPRESSION_METHODS = (CalculusMethods,)

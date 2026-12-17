@@ -5,7 +5,8 @@
 //! Payloads (format version 1), stated as the claim `tuple(payload...)`:
 //! - `derivative`: `[expression, variable, order, result]`;
 //! - `jacobian`: `[matrix, tuple(variables...), result]`;
-//! - `series_expansion`: `[expression, variable, at, up_to, side, result]`.
+//! - `series_expansion`: `[expression, variable, at, up_to, side, result]`;
+//! - `limit`: `[expression, variable, to, side, result]`.
 
 use cedar_kernel::{
     BuiltinFunction, Certificate, Ctx, Error, Expr, Integer, RuleTheorem, Step, Value,
@@ -94,6 +95,34 @@ pub(crate) fn record_series(
         result,
         "series_expansion",
         vec![expression, *variable, at, up_to, side, result],
+        cites,
+    )
+}
+
+/// `limit`: `[expression, variable, to, side, result]` (side as `-1`, `0`,
+/// `1`).
+pub(crate) fn record_limit(
+    ctx: &Ctx<'_>,
+    inputs: &[Value],
+    expression: Expr,
+    result: Expr,
+    cites: Vec<RuleTheorem>,
+) -> Result<(), Error> {
+    let [_, Value::Expr(variable), Value::Expr(to), Value::Text(side)] = inputs else {
+        return Ok(());
+    };
+    let side = ctx.integer(Integer::from_i64(match side.as_str() {
+        "left" => -1,
+        "right" => 1,
+        _ => 0,
+    }))?;
+    record(
+        ctx,
+        "limit",
+        inputs,
+        result,
+        "limit",
+        vec![expression, *variable, *to, side, result],
         cites,
     )
 }

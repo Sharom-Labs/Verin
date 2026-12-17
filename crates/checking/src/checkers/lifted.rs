@@ -5,10 +5,20 @@
 
 use cedar_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, IdMap, NodeView, Value};
 
+use super::Checks;
 use super::polynomial::refuted_exactly;
+use crate::certificate::LIFTED_DEFINITIONS;
 
 /// The checker's name, as the declarations spell it.
 pub const SUBSTITUTE_BACK: &str = "substitute_back";
+
+pub(crate) const CHECKS: Checks = Checks {
+    operations: &[("lift_repeated", SUBSTITUTE_BACK, Some(check_lift_repeated))],
+    certificates: &[(
+        LIFTED_DEFINITIONS,
+        Some(|ctx, c| check_lifted_payload(ctx, &c.payload)),
+    )],
+};
 
 /// `lift_repeated(expression) = [reduced, s1, v1, ...]`.
 pub(crate) fn check_lift_repeated(

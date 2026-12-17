@@ -1,0 +1,279 @@
+//! Proposed `method="polynomial"`: one polynomial equation in one unknown.
+//!
+//! - Rational coefficients: every root, exact, from the algebraic-number
+//!   area (`all_roots`; `real_roots` for a real unknown): rationals,
+//!   canonical radicals (degree 2 and binomials), and `root(...)` values.
+//!   The roots are complete by the degree count (root isolation).
+//! - Coefficients with parameters: cases on the leading coefficients
+//!   (`c_d ≠ 0`, then `c_d = 0 ∧ c_{d-1} ≠ 0`, …), the formulas up to
+//!   degree 2 (cases on the discriminant: one root where it vanishes, two
+//!   otherwise; for a real unknown with real coefficients its sign), and
+//!   the unsolved case above degree 2.
+//!
+//! Several equations in the unknown: the first is solved and its
+//! solutions kept where the others are decided to vanish.
+
+use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, Truth, Value};
+
+use crate::build;
+use crate::domain::{self, Domain};
+use crate::operation::Solver;
+use crate::polynomial::{self, Polynomial};
+use crate::value::{self, Case};
+
+pub(crate) fn solve(
+    solver: &Solver<'_, '_>,
+    forms: &[Expr],
+    polynomials: &[Polynomial],
+    unknown: Expr,
+    depth: u32,
+) -> Result<Vec<Case>, Error> {
+    let unknowns = [unknown];
+    let first = (0..polynomials.len())
+        .min_by_key(|&i| polynomials[i].total_degree())
+        .unwrap_or(0);
+    let mut cases = one(solver, forms, &polynomials[first], unknown, depth)?;
+    if polynomials.len() > 1 {
+        let others: Vec<Expr> = (0..forms.len())
+            .filter(|&i| i != first)
+            .map(|i| forms[i])
+            .collect();
+        cases = filter(solver, cases, forms, &others, &unknowns)?;
+    }
+    Ok(cases)
+}
+
+fn one(
+    solver: &Solver<'_, '_>,
+    forms: &[Expr],
+    p: &Polynomial,
+    unknown: Expr,
+    _depth: u32,
+) -> Result<Vec<Case>, Error> {
+    let ctx = solver.ctx;
+    let unknowns = [unknown];
+    if p.is_rational(ctx)? {
+        return rational(solver, forms, p, unknown);
+    }
+    let coefficients = p.univariate(ctx, 0)?;
+    let degree = coefficients.len() - 1;
+    let zero = build::integer(ctx, 0)?;
+    let mut cases = Vec::new();
+    for k in (1..=degree).rev() {
+        let mut parts = Vec::new();
+        for &higher in &coefficients[k + 1..] {
+            parts.push(build::equal(ctx, higher, zero)?);
+        }
+        parts.push(build::not_equal(ctx, coefficients[k], zero)?);
+        let Some(condition) = build::conjunction(ctx, &parts)? else {
+            continue;
+        };
+        let inner = match k {
+            1 => {
+                let root =
+                    build::divide(ctx, build::negate(ctx, coefficients[0])?, coefficients[1])?;
+                let set = value::finite_set(ctx, &[root])?;
+                domain::restrict(solver, value::always(ctx, set)?, forms, &unknowns)?
+            }
+            2 => quadratic(solver, forms, &coefficients, unknown)?,
+            _ => solver.unsolved(forms, &unknowns)?,
+        };
+        for case in inner {
+            if let Some(condition) = build::conjunction(ctx, &[condition, case.condition])? {
+                cases.push(Case {
+                    condition,
+                    set: case.set,
+                });
+            }
+        }
+    }
+    // Every coefficient but the constant vanishes.
+    let mut parts = Vec::new();
+    for &higher in &coefficients[1..] {
+        parts.push(build::equal(ctx, higher, zero)?);
+    }
+    if let Some(condition) = build::conjunction(ctx, &parts)? {
+        let vanishes = build::equal(ctx, coefficients[0], zero)?;
+        if let Some(all) = build::conjunction(ctx, &[condition, vanishes])? {
+            cases.push(Case {
+                condition: all,
+                set: solver.everything(&unknowns)?,
+            });
+        }
+        let constant = build::not_equal(ctx, coefficients[0], zero)?;
+        if let Some(none) = build::conjunction(ctx, &[condition, constant])? {
+            cases.push(Case {
+                condition: none,
+                set: value::empty_set(ctx)?,
+            });
+        }
+    }
+    Ok(cases)
+}
+
+/// Every root of a polynomial with rational coefficients, each once.
+fn rational(
+    solver: &Solver<'_, '_>,
+    forms: &[Expr],
+    p: &Polynomial,
+    unknown: Expr,
+) -> Result<Vec<Case>, Error> {
+    let ctx = solver.ctx;
+    let unknowns = [unknown];
+    if p.total_degree() == 0 {
+        return value::always(ctx, value::empty_set(ctx)?);
+    }
+    let expression = polynomial::expression(ctx, p, &unknowns)?;
+    let domain = domain::of(ctx, unknown)?;
+    let operation = if domain == Domain::Reals {
+        "real_roots"
+    } else {
+        "all_roots"
+    };
+    let roots = build::operation_list(
+        ctx,
+        operation,
+        &[Value::Expr(expression), Value::Expr(unknown)],
+    )?;
+    let mut distinct: Vec<Expr> = Vec::with_capacity(roots.len());
+    for root in roots {
+        if distinct.contains(&root) {
+            continue;
+        }
+        if let Domain::Other(_) = domain {
+            match domain::admits(ctx, root, unknown)? {
+                Truth::True => {}
+                Truth::False => continue,
+                Truth::Unknown => return solver.unsolved(forms, &unknowns),
+            }
+        }
+        distinct.push(root);
+    }
+    value::always(ctx, value::finite_set(ctx, &distinct)?)
+}
+
+/// `c₂x² + c₁x + c₀` with `c₂ ≠ 0`.
+fn quadratic(
+    solver: &Solver<'_, '_>,
+    forms: &[Expr],
+    c: &[Expr],
+    unknown: Expr,
+) -> Result<Vec<Case>, Error> {
+    let ctx = solver.ctx;
+    let unknowns = [unknown];
+    let four = build::integer(ctx, 4)?;
+    let two = build::integer(ctx, 2)?;
+    let zero = build::integer(ctx, 0)?;
+    let square = ctx.power(c[1], two)?;
+    let product = build::multiply(ctx, &[four, c[2], c[0]])?;
+    let discriminant = build::expand(ctx, build::subtract(ctx, square, product)?)?;
+    let denominator = build::multiply(ctx, &[two, c[2]])?;
+    let minus_b = build::negate(ctx, c[1])?;
+    let double = value::finite_set(ctx, &[build::divide(ctx, minus_b, denominator)?])?;
+    let root = ctx.power(
+        discriminant,
+        build::divide(ctx, build::integer(ctx, 1)?, two)?,
+    )?;
+    let lower = build::divide(ctx, build::subtract(ctx, minus_b, root)?, denominator)?;
+    let upper = build::divide(ctx, build::add(ctx, &[minus_b, root])?, denominator)?;
+    let pair = value::finite_set(ctx, &[lower, upper])?;
+    let domain = domain::of(ctx, unknown)?;
+    let mut cases = Vec::new();
+    let mut push = |condition: Expr, set: Expr| -> Result<(), Error> {
+        if let Some(condition) = build::conjunction(ctx, &[condition])? {
+            cases.push(Case { condition, set });
+        }
+        Ok(())
+    };
+    match domain {
+        Domain::Reals => {
+            let mut real = true;
+            for &coefficient in c {
+                let reals = build::call(ctx, "Reals", &[])?;
+                let member =
+                    ctx.construct_builtin(BuiltinFunction::Element, &[coefficient, reals])?;
+                real &= build::decide(ctx, member)? == Truth::True;
+            }
+            if !real {
+                return solver.unsolved(forms, &unknowns);
+            }
+            let greater = ctx.construct_builtin(BuiltinFunction::Greater, &[discriminant, zero])?;
+            let less = ctx.construct_builtin(BuiltinFunction::Less, &[discriminant, zero])?;
+            push(greater, pair)?;
+            push(build::equal(ctx, discriminant, zero)?, double)?;
+            push(less, value::empty_set(ctx)?)?;
+        }
+        _ => {
+            push(build::equal(ctx, discriminant, zero)?, double)?;
+            push(build::not_equal(ctx, discriminant, zero)?, pair)?;
+        }
+    }
+    if let Domain::Other(_) = domain {
+        return domain::restrict(solver, cases, forms, &unknowns);
+    }
+    Ok(cases)
+}
+
+/// `cases` with only the solutions at which every one of `others` is
+/// decided to vanish; anything undecided becomes unsolved.
+pub(crate) fn filter(
+    solver: &Solver<'_, '_>,
+    cases: Vec<Case>,
+    forms: &[Expr],
+    others: &[Expr],
+    unknowns: &[Expr],
+) -> Result<Vec<Case>, Error> {
+    let ctx = solver.ctx;
+    let mut result = Vec::with_capacity(cases.len());
+    for case in cases {
+        let set = match value::finite_members(ctx, case.set)? {
+            Some(members) => {
+                let mut kept = Vec::new();
+                let mut undecided = false;
+                for member in members {
+                    match vanishes_at(ctx, others, unknowns, member)? {
+                        Truth::True => kept.push(member),
+                        Truth::False => {}
+                        Truth::Unknown => undecided = true,
+                    }
+                }
+                if undecided {
+                    solver.unsolved_set(forms, unknowns)?
+                } else {
+                    value::finite_set(ctx, &kept)?
+                }
+            }
+            None => solver.unsolved_set(forms, unknowns)?,
+        };
+        result.push(Case {
+            condition: case.condition,
+            set,
+        });
+    }
+    Ok(result)
+}
+
+/// Whether every one of `forms` is zero at the solution `element`.
+pub(crate) fn vanishes_at(
+    ctx: &Ctx<'_>,
+    forms: &[Expr],
+    unknowns: &[Expr],
+    element: Expr,
+) -> Result<Truth, Error> {
+    let values = value::element_values(ctx, element, unknowns.len())?;
+    let replacements: Vec<(Expr, Expr)> = unknowns.iter().copied().zip(values).collect();
+    let zero = build::integer(ctx, 0)?;
+    let mut result = Truth::True;
+    for &form in forms {
+        let Some(at) = build::substitute(ctx, form, &replacements)? else {
+            return Ok(Truth::False);
+        };
+        let at = build::expand(ctx, at)?;
+        match build::decide(ctx, build::equal(ctx, at, zero)?)? {
+            Truth::True => {}
+            Truth::False => return Ok(Truth::False),
+            Truth::Unknown => result = Truth::Unknown,
+        }
+    }
+    Ok(result)
+}

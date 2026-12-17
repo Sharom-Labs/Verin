@@ -22,6 +22,17 @@ pub(crate) fn reduce<K: Field>(
     a: &Polynomial<K::Element>,
     d: &Polynomial<K::Element>,
 ) -> Result<Reduced<K::Element>, Error> {
+    differential(k, a, d, |p| polynomial::derivative(k, p))
+}
+
+/// Reduction at normal factors only: gcd(v,Dv)=1 for every square-free v.
+/// Multiplicities still come from the formal polynomial derivative.
+pub(crate) fn differential<K: Field>(
+    k: &K,
+    a: &Polynomial<K::Element>,
+    d: &Polynomial<K::Element>,
+    derive: impl Fn(&Polynomial<K::Element>) -> Result<Polynomial<K::Element>, Error>,
+) -> Result<Reduced<K::Element>, Error> {
     let mut a = a.clone();
     let mut d = d.clone();
     let (mut g_numerator, mut g_denominator) =
@@ -34,7 +45,7 @@ pub(crate) fn reduce<K: Field>(
         }
         let v_power = polynomial::power(k, v, i as u32)?;
         let u = polynomial::divide_with_remainder(k, &d, &v_power)?.0;
-        let uv_derivative = polynomial::multiply(k, &u, &polynomial::derivative(k, v)?)?;
+        let uv_derivative = polynomial::multiply(k, &u, &derive(v)?)?;
         for j in (1..i).rev() {
             k.check()?;
             let j_value = k.integer(j as i64)?;
@@ -52,7 +63,7 @@ pub(crate) fn reduce<K: Field>(
             a = polynomial::subtract(
                 k,
                 &polynomial::scale(k, &c, &k.negate(&j_value)?)?,
-                &polynomial::multiply(k, &u, &polynomial::derivative(k, &b)?)?,
+                &polynomial::multiply(k, &u, &derive(&b)?)?,
             )?;
         }
         d = polynomial::multiply(k, &u, v)?;

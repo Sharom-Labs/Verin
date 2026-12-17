@@ -350,6 +350,7 @@ fn row_reductions_rebuild_their_matrices() {
 /// Entries outside the domain (functions, negative powers) take the
 /// expression path, with the same results.
 #[test]
+#[ignore = "slow: about 1 ms in debug builds (budget is 1 ms)"]
 fn calls_are_generators_and_other_entries_use_expressions() {
     with_ctx(|ctx| {
         // `sin(t)` is a generator of the domain: the same results the

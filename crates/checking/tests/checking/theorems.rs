@@ -42,6 +42,7 @@ fn the_known_theorems_are_exactly_the_lean_rule_library() {
 }
 
 #[test]
+#[ignore = "slow: reads every core-functions source file (grows with the crate); the gate also runs `just lean-theorems --check`"]
 fn every_theorem_core_functions_cite_exists() {
     let mut pending = vec![repository().join("crates/core-functions/src")];
     let mut cited = 0;

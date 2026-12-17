@@ -146,3 +146,27 @@ pub fn power_products_compare(session: &Session<'_, '_>) -> Result<String, Error
     })?;
     Ok(format!("{different} {equal}"))
 }
+
+/// `benchmarks/core/arit.py`, by workload id.
+pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
+    const ARIT: &str = "sympy-bench:benchmarks.core.arit:";
+    let arithmetic: [(&str, crate::session::Program); 13] = [
+        ("Time_Arit.time_neg[0]", negate),
+        ("Time_Arit.time_Add_x1[0]", add_symbol_one),
+        ("Time_Arit.time_Add_1x[0]", add_one_symbol),
+        ("Time_Arit.time_Add_xy[0]", add_two_symbols),
+        ("Time_Arit.time_Add_xyz[0]", add_three_symbols),
+        (
+            "Time_Arit.time_Add_thousands[0]",
+            add_to_five_thousand_terms,
+        ),
+        ("Time_Arit.time_Mul_xy[0]", multiply_two_symbols),
+        ("Time_Arit.time_Mul_xyz[0]", multiply_three_symbols),
+        ("Time_Arit.time_Div_xy[0]", divide_symbols),
+        ("Time_Arit.time_Div_2y[0]", divide_two_by_symbol),
+        ("Time_Arit.time_pow2[0]", power_two),
+        ("Time_Arit.time_pow100[0]", power_hundred),
+        ("Time_assumption.time_ncpow[0]", power_products_compare),
+    ];
+    super::prefixed(ARIT, &arithmetic)
+}

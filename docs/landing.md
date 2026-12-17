@@ -1,0 +1,102 @@
+# Landing a branch
+
+Branches land on `main` through the merge gate. One command does the merge and
+every check, in order, timed:
+
+```
+just gate --merge BRANCH     # merge BRANCH into the checkout, then gate it
+just gate                    # gate the checkout as it is (after resolving a conflict)
+just gate --detail           # also print the per-step table and the recent gates
+just gate --show [N]         # print the last N gates (default 10); run nothing
+```
+
+Run it in the `main` worktree. Options: `--jobs N` (build jobs and test
+workers, default 2, matching the machine's Cargo configuration), `--no-skip` (run every extraction check), `--lean-build DIR` (also run `lake build` in the Lean
+project at `DIR`; off by default, pass it when `lean/` changed).
+
+## What the gate runs
+
+Cheap checks first, so a stale file fails in seconds rather than after a build:
+
+| Step | Command |
+|---|---|
+| `fmt` | `cargo fmt --all --check` |
+| `lean-theorems` | `just lean-theorems --check` (known theorems and the audit's imports) |
+| `generate` | `just generate --check` |
+| `extract-arithmetic`, `extract-polynomials`, `extract-elementary` | `just extract-… --check` (Charon and Aeneas from `tools/bin` beside the clone) |
+| `clippy` | `cargo clippy -q --workspace --all-targets -- -D warnings` |
+| `test` | `just test --workers N` (regular tier; its report gives the build and run split) |
+| `test-python` | `just test-python` |
+| `lean-build` | `lake build` in `--lean-build DIR`, when given |
+
+The gate stops at the first failing step and prints that step's output.
+
+Extractions run one at a time on the machine: each `just extract-*` (from
+the gate or not, in any worktree) holds `<git-common-dir>/cedar-extract.lock`
+while it runs, and waits with a note while another holds it, because Aeneas
+takes a core for minutes and the machine has few. A check is skipped when its inputs are byte for byte those of an
+earlier passing check: the extracted crate and every workspace crate it depends
+on (normal and build dependencies), `Cargo.toml`, `Cargo.lock`, any toolchain
+or Cargo configuration file, the script, the committed `Model.lean`, the
+charon, charon-driver, and aeneas binaries, `rustc -vV` of Charon's toolchain,
+and the compiler environment variables (`just/extract_cache.py`). If any of
+these cannot be read, the check runs. Passing fingerprints are kept in
+`<git-common-dir>/cedar-gate-history/extract-passed.json`. `--no-skip` runs
+every check.
+
+## The merge
+
+`--merge BRANCH` refuses to start with uncommitted changes or with a merge in
+progress. If the merge conflicts, it stops: it lists the conflicted files and
+leaves the merge in place. It never continues, never aborts, and never deletes a
+branch. Resolve, `git commit --no-edit`, then run `just gate`; or undo with
+`git merge --abort`. Delete a merged branch only after its gate passed, as a
+separate command.
+
+For a conflicted generated file the list names the command that rebuilds it:
+take either side, then run the command (`just generate` for the API, Python,
+and C files; `just lean-theorems` for `known.rs` and the audit's imports).
+
+## Timing history
+
+Each gate appends one JSON line to
+`<git-common-dir>/cedar-gate-history/<machine>.jsonl` (for this clone,
+`.git/cedar-gate-history/` in the bare repository): date, commit, branch, the
+merged branch, whether the tree had uncommitted changes, the result, each
+step's wall time, and the test runner's build time and edit-to-test time. The
+file sits beside the test runner's baselines for the same reasons: timings are
+machine-specific, so they are never committed; every worktree shares it; and
+`cargo clean` keeps it.
+
+The summary line compares the total with the median of the last 9 passing gates
+with the same steps, and prints `ROSE` with the step that rose most when the
+total is more than 25% above that median. The first gate, on a heavily loaded
+machine (load average 25):
+
+```
+gate passed on ed46bf13bf (merge-tooling) in 16 m 14 s: first recorded gate of these steps; slowest extract-arithmetic 6 m 34 s (test build 26.5 s, edit-to-test 30.8 s)
+```
+
+## Shared lists
+
+Lists every feature appends to are split so parallel branches do not edit the
+same lines. Each list below is sorted with one entry per line: two branches
+conflict only when they insert into the same gap. Keep new entries in order.
+
+- **Checkers** (`crates/checking`): each checker module declares a `CHECKS`
+  table: the operations it checks (with the checker's declared name) and the
+  certificate kinds it reads (with the function that checks them).
+  `checkers::ALL` lists the modules. A new check in an existing module edits
+  only that module's table; a new module adds its `mod` line and one line in
+  `ALL`. Kinds are registered and certificates dispatched from these tables.
+- **Benchmark programs** (`crates/benchmarks/src/programs`): each module lists
+  its own workload ids in `programs()`; `programs::MODULES` lists the modules.
+- **Lean audit imports** (`lean/Cedar/Audit.lean`): written by
+  `just lean-theorems` from the files under `lean/Cedar`. Add the Lean module and
+  run it; the gate checks the list is current.
+- **Design pages** (`docs/design/open-questions.md` and `docs/design/index.md`)
+  merge with git's `union` driver (`.gitattributes`): when two branches both
+  append, both additions are kept. Union keeps both sides of any conflicting
+  hunk without a check, so it is used only for these append-only pages, never
+  for code. When both sides changed one of them, `just gate --merge` says so:
+  look at the merged page for duplicated lines.

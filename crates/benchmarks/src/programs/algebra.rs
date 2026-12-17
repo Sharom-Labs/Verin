@@ -91,3 +91,17 @@ gcd_programs! {
     gcd_gaussian_integer_2: gaussian_integer(2);
     gcd_gaussian_integer_3: gaussian_integer(3);
 }
+
+/// `benchmarks/core/expand.py`, by workload id (the gcd workloads of
+/// `benchmarks/polys.py` are in `polys`).
+pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
+    const EXPAND: &str = "sympy-bench:benchmarks.core.expand:";
+    let expand: [(&str, crate::session::Program); 2] = [
+        (
+            "TimeExpand.time_expand_nothing_todo[0]",
+            expand_nothing_to_do,
+        ),
+        ("TimeExpand.time_expand_arit[0]", expand_products),
+    ];
+    super::prefixed(EXPAND, &expand)
+}

@@ -40,6 +40,77 @@ pub(crate) use resultant::{
 pub(crate) use subresultants::{check_subresultant_payload, check_subresultants};
 pub(crate) use variable::refuted_exactly;
 
+use super::{Checks, DEGREE_COUNT, POLYNOMIAL_IDENTITY, SYLVESTER_DETERMINANTS};
+use crate::certificate::{
+    DEGREE, DISCRIMINANT, EXPANSION, FACTORIZATION, GCD_COFACTORS, PSEUDO_DIVISION, RESULTANT,
+    SUBRESULTANT_SEQUENCE,
+};
+
+/// The algebra's operations and certificate kinds (Gröbner bases apart).
+pub(crate) const CHECKS: Checks = Checks {
+    operations: &[
+        ("cancel", POLYNOMIAL_IDENTITY, Some(check_cancel)),
+        ("degree", DEGREE_COUNT, Some(check_degree)),
+        (
+            "discriminant",
+            SYLVESTER_DETERMINANTS,
+            Some(check_discriminant),
+        ),
+        ("expand", POLYNOMIAL_IDENTITY, Some(check_expand)),
+        ("factor", POLYNOMIAL_IDENTITY, Some(check_factor)),
+        ("gcd", GCD_COFACTORS, Some(check_gcd)),
+        (
+            "pseudo_remainder",
+            PSEUDO_DIVISION,
+            Some(check_pseudo_remainder),
+        ),
+        ("resultant", SYLVESTER_DETERMINANTS, Some(check_resultant)),
+        (
+            "subresultants",
+            SYLVESTER_DETERMINANTS,
+            Some(check_subresultants),
+        ),
+        ("together", POLYNOMIAL_IDENTITY, Some(check_together)),
+    ],
+    certificates: &[
+        (DEGREE, Some(|ctx, c| check_degree_payload(ctx, &c.payload))),
+        (
+            DISCRIMINANT,
+            Some(|ctx, c| check_discriminant_payload(ctx, &c.payload)),
+        ),
+        (EXPANSION, Some(check_identity_certificate)),
+        (FACTORIZATION, Some(check_identity_certificate)),
+        (
+            GCD_COFACTORS,
+            Some(|ctx, c| check_gcd_payload(ctx, &c.payload)),
+        ),
+        (
+            PSEUDO_DIVISION,
+            Some(|ctx, c| check_pseudo_division_payload(ctx, &c.payload)),
+        ),
+        (
+            RESULTANT,
+            Some(|ctx, c| check_resultant_payload(ctx, &c.payload)),
+        ),
+        (
+            SUBRESULTANT_SEQUENCE,
+            Some(|ctx, c| check_subresultant_payload(ctx, &c.payload)),
+        ),
+    ],
+};
+
+/// `expansion` and `factorization`: payload `[input, result]`, checked as
+/// an identity with equal domains.
+fn check_identity_certificate(
+    ctx: &Ctx<'_>,
+    certificate: &cedar_kernel::Certificate,
+) -> Result<EvidenceLevel, Error> {
+    let &[input, result] = certificate.payload.as_slice() else {
+        return Ok(EvidenceLevel::Failed);
+    };
+    identity(ctx, input, result, || Ok(certificate.claim))
+}
+
 /// The claim of a call with several inputs, as the algebra's certificates
 /// state it: `tuple(inputs..., output)`, lists as tuples.
 pub(crate) fn tuple_claim(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<Expr, Error> {
@@ -215,6 +286,41 @@ pub(crate) fn same_rational_function(ctx: &Ctx<'_>, a: Expr, b: Expr) -> Result<
         for (i, part) in c[1..d].iter().enumerate() {
             difference = difference.add(&part.shift(index, i as u32 + 1), ctx)?;
         }
+    }
+    // Antiderivative replay: reduce paired waves by C² = 1 ± S².
+    // There is no square-root or sign choice, even on a complex path.
+    for (i, &atom) in atoms.list.iter().enumerate() {
+        let NodeView::Call {
+            function,
+            arguments: &[u],
+        } = ctx.view(atom)?
+        else {
+            continue;
+        };
+        let circular = function == BuiltinFunction::Cos.id();
+        if !circular && Some(function) != ctx.registry().function("cosh") {
+            continue;
+        }
+        let Some(degree @ 2..=256) = difference.degree_in(i) else {
+            continue;
+        };
+        let Some(sine) = ctx
+            .registry()
+            .function(if circular { "sin" } else { "sinh" })
+        else {
+            continue;
+        };
+        let s = ctx.construct(sine, &[u])?;
+        let Some(j) = atoms.list.iter().position(|&v| v == s) else {
+            continue;
+        };
+        let mut c = difference.coefficients_in(i);
+        for n in (2..=degree).rev() {
+            let square = c[n].shift(j, 2);
+            let signed = if circular { square.negate() } else { square };
+            c[n - 2] = c[n - 2].add(&c[n], ctx)?.add(&signed, ctx)?;
+        }
+        difference = c[0].add(&c[1].shift(i, 1), ctx)?;
     }
     Ok(difference.is_zero())
 }

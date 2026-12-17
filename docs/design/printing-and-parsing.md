@@ -89,7 +89,9 @@ from. The lexer reads every non-ASCII character only through that table.
   print as combining marks after the base, then primes, then the subscript;
   left scripts come first (`¹⁴₆C`). Registered `Reals`, `Complexes`,
   `Rationals`, `Integers`, `Naturals`, and `infinity` print as `ℝ`, `ℂ`, `ℚ`,
-  `ℤ`, `ℕ`, `∞`. `¬` always parenthesizes a non-atomic operand. The
+  `ℤ`, `ℕ`, `∞`; `-∞` prints `-∞` (a negative term in sums, parenthesized
+  as a factor: `x·(-∞)`), and `complex_infinity` by its name (LaTeX
+  `\tilde{\infty}`; as built 2026-12-17). `¬` always parenthesizes a non-atomic operand. The
   magnitude prints `|x|`; a function whose name is words joined by an
   underscore (`real_part`) prints as written rather than with a subscript.
 - **Code form:** relations are methods (`equal_to`, `not_equal_to`,

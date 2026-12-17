@@ -347,3 +347,56 @@ by_letter! {
     solve_c => solve('C');
     solve_d => solve('D');
 }
+
+/// `slow_benchmarks/matrices.py`: each class's `time_A` to `time_D`.
+pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
+    const MATRICES: &str = "sympy-bench:slow_benchmarks.matrices:";
+    let classes: [(&str, [crate::session::Program; 4]); 16] = [
+        (
+            "TimeDetBerkowitz",
+            [determinant_a, determinant_b, determinant_c, determinant_d],
+        ),
+        (
+            "TimeDetBareiss",
+            [determinant_a, determinant_b, determinant_c, determinant_d],
+        ),
+        (
+            "TimeDetLU",
+            [determinant_a, determinant_b, determinant_c, determinant_d],
+        ),
+        (
+            "TimeCharPoly",
+            [
+                characteristic_polynomial_a,
+                characteristic_polynomial_b,
+                characteristic_polynomial_c,
+                characteristic_polynomial_d,
+            ],
+        ),
+        (
+            "TimeRREF",
+            [row_reduce_a, row_reduce_b, row_reduce_c, row_reduce_d],
+        ),
+        ("TimeRank", [rank_a, rank_b, rank_c, rank_d]),
+        (
+            "TimeNullSpace",
+            [null_space_a, null_space_b, null_space_c, null_space_d],
+        ),
+        ("TimeInvGE", [inverse_a, inverse_b, inverse_c, inverse_d]),
+        ("TimeInvLU", [inverse_a, inverse_b, inverse_c, inverse_d]),
+        ("TimeGaussJordanSolve", [solve_a, solve_b, solve_c, solve_d]),
+        ("TimeLUsolve", [solve_a, solve_b, solve_c, solve_d]),
+        ("TimeInvADJ", [inverse_a, inverse_b, inverse_c, inverse_d]),
+        ("TimeInvCH", [inverse_a, inverse_b, inverse_c, inverse_d]),
+        ("TimeInvLDL", [inverse_a, inverse_b, inverse_c, inverse_d]),
+        ("TimeCholeskySolve", [solve_a, solve_b, solve_c, solve_d]),
+        ("TimeLDLsolve", [solve_a, solve_b, solve_c, solve_d]),
+    ];
+    let mut all = Vec::new();
+    for (class, programs) in classes {
+        for (letter, program) in ["A", "B", "C", "D"].iter().zip(programs) {
+            all.push((format!("{MATRICES}{class}.time_{letter}[0]"), program));
+        }
+    }
+    all
+}

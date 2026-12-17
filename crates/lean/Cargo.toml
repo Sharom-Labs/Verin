@@ -12,5 +12,8 @@ test = false
 [dependencies]
 cedar-kernel.workspace = true
 
+[dev-dependencies]
+cedar-test-support.workspace = true
+
 [lints]
 workspace = true

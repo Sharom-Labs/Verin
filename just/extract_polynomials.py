@@ -10,6 +10,8 @@ import re
 import subprocess
 from tempfile import TemporaryDirectory
 
+from machine_lock import machine_lock
+
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "lean/Cedar/Extracted/Polynomials/Model.lean"
 # Only the dense arithmetic, not search, certificates or multivariate sorting.
@@ -80,4 +82,6 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    # Aeneas takes a core for minutes: one extraction per machine at a time.
+    with machine_lock("extract"):
+        main()
