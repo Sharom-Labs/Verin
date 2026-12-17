@@ -1,0 +1,429 @@
+//! Replay the rational checker with explicit head cancellations. Only the
+//! choice of witnesses is done in Rust. Lean checks each sparse term, order
+//! comparison, multiply-back, normality test and reduction step.
+use super::polynomial::{binds, tuple};
+use super::terms::unsupported;
+use crate::checkers::polynomial::groebner::{
+    GROEBNER_BASIS, POLYNOMIAL_REDUCTION, Reader,
+    terms::{Order, Terms, coprime, divides, s_polynomial},
+};
+use cedar_kernel::{Certificate, Ctx, Error, Expr, NodeView, Rational};
+use cedar_lean::LeanClaim;
+use std::fmt::Write;
+
+fn exponent(d: &[u32]) -> String {
+    let mut a = format!("(0 : Fin {} →₀ ℕ)", d.len());
+    for (i, &e) in d.iter().enumerate() {
+        if e != 0 {
+            write!(a, " + Finsupp.single ({i} : Fin {}) {e}", d.len()).unwrap();
+        }
+    }
+    format!("({a})")
+}
+fn rat(a: &Rational) -> String {
+    format!("({} / {} : ℚ)", a.numerator(), a.denominator())
+}
+fn poly(p: &Terms) -> String {
+    p.list
+        .iter()
+        .rev()
+        .map(|(d, q)| format!("(MvPolynomial.monomial {} {})", exponent(d), rat(&q.real)))
+        .reduce(|tail, t| format!("({t} + {tail})"))
+        .unwrap_or_else(|| "0".into())
+}
+fn index(a: &[u32], b: &[u32]) -> usize {
+    a.iter().zip(b).position(|(x, y)| x != y).unwrap_or(0)
+}
+const NUM: &str = "norm_num [Finsupp.single_apply, Finsupp.sup_apply, Finsupp.tsub_apply]";
+fn less(o: Order, a: &[u32], b: &[u32]) -> String {
+    let lex = format!(
+        "exact Cedar.Replay.lexLt {} (by intro j; fin_cases j <;> {NUM}) (by {NUM})",
+        index(a, b)
+    );
+    match o {
+        Order::Lexicographic => lex,
+        Order::GradedLexicographic => {
+            let deg = |d: &[u32]| d.iter().map(|&v| v as u64).sum::<u64>();
+            let tail = if deg(a) < deg(b) {
+                "left; norm_num".into()
+            } else {
+                format!("right; refine ⟨by norm_num, ?_⟩; apply MonomialOrder.lex_lt_iff.mp; {lex}")
+            };
+            format!("rw [MonomialOrder.degLex_lt_iff, Finsupp.DegLex.lt_iff]; {tail}")
+        }
+        Order::GradedReverseLexicographic => {
+            let k = (0..a.len())
+                .find(|&i| {
+                    a[..a.len() - i]
+                        .iter()
+                        .zip(b)
+                        .map(|(&x, &y)| i64::from(x) - i64::from(y))
+                        .sum::<i64>()
+                        != 0
+                })
+                .unwrap_or(0);
+            let simp =
+                "norm_num [Cedar.Replay.prefixSum, Finset.sum_range_succ, Finsupp.single_apply]";
+            format!(
+                "exact Cedar.Replay.grevLt {k} (by intro j; fin_cases j <;> {simp}) (by {simp})"
+            )
+        }
+    }
+}
+fn head(o: Order, p: &Terms) -> String {
+    let mut proof = "(Cedar.Replay.single _ _ (by norm_num))".to_string();
+    for w in p.list.windows(2).rev() {
+        let lt = less(o, &w[1].0, &w[0].0);
+        proof = format!(
+            "(Cedar.Replay.cons (e := {}) (b := {}) (by norm_num) {proof} (by {lt}))",
+            exponent(&w[1].0),
+            rat(&w[1].1.real)
+        );
+    }
+    proof
+}
+fn avoid(p: &Terms, d: &[u32]) -> Result<String, Error> {
+    let mut tail = None;
+    for (e, _) in p.list.iter().rev() {
+        let i = d
+            .iter()
+            .zip(e)
+            .position(|(a, b)| a > b)
+            .ok_or_else(|| unsupported("a reducible term"))?;
+        let a = format!("(Cedar.Replay.avoidSingle {i} (by {NUM}))");
+        tail = Some(match tail {
+            None => a,
+            Some(t) => format!("(Cedar.Replay.avoidAdd {a} {t})"),
+        });
+    }
+    Ok(tail.unwrap_or_else(|| "(by simp [Cedar.Replay.Avoid])".into()))
+}
+fn nested(items: Vec<String>) -> String {
+    let proof = items
+        .into_iter()
+        .rev()
+        .fold("trivial".to_string(), |t, x| format!("⟨{x}, {t}⟩"));
+    proof
+}
+fn all(name: &str, items: Vec<String>) -> String {
+    let proof = nested(items);
+    format!(
+        "(by simp only [{name}, Finset.forall_mem_insert, Finset.notMem_empty, IsEmpty.forall_iff, forall_const]; exact {proof})"
+    )
+}
+fn combo(q: &[Terms], prefix: &str) -> String {
+    q.iter()
+        .enumerate()
+        .map(|(i, t)| format!("(Cedar.Replay.oneTerm {} mem{prefix}{i})", poly(t)))
+        .reduce(|a, b| format!("(Cedar.Replay.plus {a} {b})"))
+        .unwrap()
+}
+const RING: &str = "simp only [MvPolynomial.monomial_add_single, MvPolynomial.monomial_zero']; apply MvPolynomial.funext; intro v; simp only [map_add, map_mul, map_sub, map_pow, map_zero, map_one, MvPolynomial.eval_C, MvPolynomial.eval_X] <;> ring1";
+struct Script<'a, 'w> {
+    ctx: &'a Ctx<'w>,
+    order: Order,
+    basis: Vec<Terms>,
+    proof: String,
+    unfold: String,
+}
+impl Script<'_, '_> {
+    fn trace(&mut self, label: &str, mut p: Terms) -> Result<(), Error> {
+        let mut steps = vec![];
+        while let Some((d, a)) = p.leading() {
+            self.ctx.check()?;
+            if steps.len() >= 128 {
+                return Err(unsupported("a long basis trace"));
+            }
+            let (i, g) = self
+                .basis
+                .iter()
+                .enumerate()
+                .find(|(_, g)| divides(&g.list[0].0, d))
+                .ok_or_else(|| unsupported("nonzero remainder in basis trace"))?;
+            let (e, b) = &g.list[0];
+            let s: Vec<_> = d.iter().zip(e).map(|(x, y)| x - y).collect();
+            let factor = a.divide(b, self.ctx.run())?.negate();
+            let next = p.add_multiple(&factor, &s, g, self.order, self.ctx)?;
+            steps.push((p, i, s));
+            p = next;
+        }
+        for (j, (p, i, s)) in steps.iter().enumerate().rev() {
+            let next = if j + 1 == steps.len() {
+                "Cedar.Theory.Groebner.ReducesToZero.done".into()
+            } else {
+                format!("{label}{}", j + 1)
+            };
+            let (d, a) = &p.list[0];
+            writeln!(self.proof,"  have {label}{j} : Cedar.Theory.Groebner.ReducesToZero m G {} := by\n    have hp : Cedar.Replay.Head m {} {} {} := {}\n    exact Cedar.Replay.step (s := {}) hp hg{i} memg{i} (by rw [Finsupp.le_def]; intro k; fin_cases k <;> {NUM}) (by ext k; fin_cases k <;> {NUM}) (by dsimp only [g{i}]; {RING}) {next}",poly(p),poly(p),exponent(d),rat(&a.real),head(self.order,p),exponent(s)).unwrap();
+        }
+        if steps.is_empty() {
+            writeln!(
+                self.proof,
+                "  have {label}0 : Cedar.Theory.Groebner.ReducesToZero m G 0 := .done"
+            )
+            .unwrap();
+        }
+        Ok(())
+    }
+    fn basis(&mut self, inputs: &[Terms], rows: &[Vec<Terms>]) -> Result<(), Error> {
+        for (i, f) in inputs.iter().enumerate() {
+            self.trace(&format!("input{i}_"), f.clone())?;
+        }
+        let n = self.basis.len();
+        let mut reduced = vec![];
+        let mut pairs = vec![];
+        for i in 0..n {
+            let mut red = vec![];
+            let mut pair = vec![];
+            for j in 0..n {
+                if i == j {
+                    red.push("(fun h => (h rfl).elim)".into());
+                    pair.push("(fun h => (h rfl).elim)".into());
+                    continue;
+                }
+                let (f, g) = (&self.basis[i], &self.basis[j]);
+                let (d, e) = (&f.list[0].0, &g.list[0].0);
+                red.push(format!(
+                    "(by intro _; rw [hg{j}.deg]; exact {})",
+                    avoid(f, e)?
+                ));
+                if coprime(d, e) {
+                    pair.push(format!("(by rintro _ ⟨k,h,k'⟩; rw [hg{i}.deg] at h; rw [hg{j}.deg] at k'; fin_cases k <;> norm_num [Finsupp.single_apply] at h k')"));
+                    continue;
+                }
+                if i < j {
+                    let s = s_polynomial(f, g, self.order, self.ctx)?;
+                    let left: Vec<_> = d.iter().zip(e).map(|(x, y)| y.saturating_sub(*x)).collect();
+                    let right: Vec<_> =
+                        e.iter().zip(d).map(|(x, y)| y.saturating_sub(*x)).collect();
+                    let label = format!("pair{i}_{j}_");
+                    self.trace(&label, s.clone())?;
+                    writeln!(self.proof,"  have {label}eq : Cedar.Theory.Groebner.sPolynomial m g{i} g{j} = {} := by\n    rw [Cedar.Replay.pair (s := {}) (t := {}) hg{i} hg{j} (by ext k; fin_cases k <;> {NUM}) (by ext k; fin_cases k <;> {NUM})]\n    dsimp only [g{i},g{j}]; {RING}\n  rw [← {label}eq] at {label}0",poly(&s),exponent(&left),exponent(&right)).unwrap();
+                }
+                let (a, b, side) = if i < j { (i, j, "inl") } else { (j, i, "inr") };
+                pair.push(format!("(fun _ _ => Or.{side} pair{a}_{b}_0)"));
+            }
+            pairs.push(nested(pair));
+            reduced.push(nested(red));
+            writeln!(self.proof,"  have co{i} : Cedar.Replay.Combo F g{i} := by\n    have t := {}\n    convert t using 1\n    dsimp only [{}]; {RING}",combo(&rows[i],"f"),self.unfold).unwrap();
+        }
+        let seq = |prefix: &str, suffix: &str, n: usize| {
+            (0..n).map(|i| format!("{prefix}{i}{suffix}")).collect()
+        };
+        writeln!(self.proof,"  have basis : Cedar.Rules.CheckedBasis m F G := by\n    refine ⟨{}, ?_, {}, {}, {}⟩\n    unfold Cedar.Theory.Groebner.Reduced\n    simp only [Finset.mem_coe]\n    exact {}",all("G",seq("hg",".nz",n)),all("F",seq("input","_0",inputs.len())),all("G",seq("co","",n)),all("G",pairs),all("G",reduced)).unwrap();
+        Ok(())
+    }
+}
+fn code(ctx: &Ctx<'_>, e: Expr) -> Result<i64, Error> {
+    if let NodeView::Integer(i) = ctx.view(e)?
+        && let Some(k) = i.to_i64()
+    {
+        return Ok(k);
+    }
+    Err(unsupported("non-integer order or modulus"))
+}
+pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<LeanClaim, Error> {
+    let kind = |k| ctx.registry().certificate_kind(k) == Some(c.kind);
+    let (f, v, o, g, rows, div) = match c.payload.as_slice() {
+        &[f, v, o, m, g, rows] if kind(GROEBNER_BASIS) && code(ctx, m)? == 0 => {
+            binds(ctx, c, &[f, v, g])?;
+            (f, v, o, g, Some(rows), None)
+        }
+        &[p, g, v, o, m, r, q] if kind(POLYNOMIAL_REDUCTION) && code(ctx, m)? == 0 => {
+            binds(ctx, c, &[p, g, v, r])?;
+            (g, v, o, g, None, Some((p, r, q)))
+        }
+        &[p, f, v, o, g, rows, r, q]
+            if kind(crate::checkers::polynomial::groebner::IDEAL_MEMBERSHIP) =>
+        {
+            binds(ctx, c, &[p, f, v, r])?;
+            (f, v, o, g, Some(rows), Some((p, r, q)))
+        }
+        _ => {
+            return Err(unsupported(
+                "expected a complete rational basis or reduction",
+            ));
+        }
+    };
+    let order = Order::from_code(code(ctx, o)?).ok_or_else(|| unsupported("monomial order"))?;
+    let vars = tuple(ctx, v)?;
+    let n = vars.len();
+    for (i, &x) in vars.iter().enumerate() {
+        if !matches!(ctx.view(x)?, NodeView::Symbol(_)) || vars[..i].contains(&x) {
+            return Err(unsupported("basis variables must be distinct symbols"));
+        }
+    }
+    let reader =
+        Reader::new(ctx, &[], vars, order)?.ok_or_else(|| unsupported("variable order"))?;
+    let read = |e| -> Result<Terms, Error> {
+        if matches!(ctx.view(e)?, NodeView::Guarded { .. }) {
+            return Err(unsupported("guarded polynomial"));
+        }
+        let t = reader
+            .read(ctx, e)?
+            .ok_or_else(|| unsupported("non-polynomial term"))?;
+        if t.list.iter().any(|(_, q)| !q.imaginary.is_zero()) {
+            return Err(unsupported("non-rational coefficient"));
+        }
+        Ok(t)
+    };
+    let many = |e| {
+        tuple(ctx, e)?
+            .iter()
+            .copied()
+            .map(read)
+            .collect::<Result<Vec<_>, Error>>()
+    };
+    let fs = many(f)?;
+    let gs = many(g)?;
+    if fs.is_empty() || gs.is_empty() || gs.iter().any(Terms::is_zero) {
+        return Err(unsupported("empty inputs or zero divisor"));
+    }
+    let m = match order {
+        Order::Lexicographic => "MonomialOrder.lex",
+        Order::GradedLexicographic => "MonomialOrder.degLex",
+        Order::GradedReverseLexicographic => "Cedar.Replay.grevlex",
+    };
+    let ty = format!("MvPolynomial (Fin {n}) ℚ");
+    let mut defs = vec![(
+        "m".to_string(),
+        format!("MonomialOrder (Fin {n})"),
+        m.to_string(),
+    )];
+    let mut statement = String::new();
+
+    let mut unfold = vec![];
+    let mut mem = String::new();
+    for (ps, prefix, set) in [(&fs, "f", "F"), (&gs, "g", "G")] {
+        if rows.is_none() && prefix == "f" {
+            continue;
+        }
+        let mut elems = String::new();
+        for (i, p) in ps.iter().enumerate() {
+            let name = format!("{prefix}{i}");
+            defs.push((name.clone(), ty.clone(), poly(p)));
+            write!(elems, "insert {name} (").unwrap();
+            writeln!(mem, "  have mem{name} : {name} ∈ {set} := by simp [{set}]").unwrap();
+            unfold.push(name.clone());
+        }
+        defs.push((
+            set.into(),
+            format!("Finset ({ty})"),
+            format!("{elems}∅{}", ")".repeat(ps.len())),
+        ));
+    }
+    let mut presentation = vec![];
+    let mut checks = vec![];
+    let mut sc = Script {
+        ctx,
+        order,
+        basis: gs,
+        proof: mem,
+        unfold: unfold.join(", "),
+    };
+    for (i, p) in sc.basis.iter().enumerate() {
+        let (d, q) = &p.list[0];
+        writeln!(
+            sc.proof,
+            "  have hg{i} : Cedar.Replay.Head m g{i} {} {} := {}",
+            exponent(d),
+            rat(&q.real),
+            head(order, p)
+        )
+        .unwrap();
+    }
+    // Presentation is separate from the basis theorem (which is invariant
+    // under scaling). Prove the ordering and normalization of these rows.
+    if rows.is_some() {
+        for (i, g) in sc.basis.iter().enumerate() {
+            let a = &g.list[0].1.real;
+            if a == &Rational::ONE {
+                presentation.push(format!("m.leadingCoeff g{i} = 1"));
+                checks.push(format!("(by rw [hg{i}.lc]; norm_num)"));
+            } else {
+                if g.list.iter().any(|(_, q)| !q.real.is_integer()) {
+                    return Err(unsupported("nonintegral nonmonic basis"));
+                }
+                let content = g.list.iter().fold("0".to_string(), |s, (_, q)| {
+                    format!("(Nat.gcd ({} : ℤ).natAbs {s})", q.real.numerator())
+                });
+                presentation.push(format!("(0 < m.leadingCoeff g{i} ∧ {content} = 1)"));
+                checks.push(format!("(by rw [hg{i}.lc]; constructor; norm_num; decide)"));
+            }
+            if i > 0 {
+                let j = i - 1;
+                presentation.push(format!("m.toSyn (m.degree g{i}) < m.toSyn (m.degree g{j})"));
+                checks.push(format!(
+                    "(by rw [hg{i}.deg,hg{j}.deg]; {})",
+                    less(order, &g.list[0].0, &sc.basis[j].list[0].0)
+                ));
+            }
+        }
+    }
+    if let Some(rs) = rows {
+        let rows = tuple(ctx, rs)?
+            .iter()
+            .copied()
+            .map(many)
+            .collect::<Result<Vec<_>, _>>()?;
+        if rows.len() != sc.basis.len() || rows.iter().any(|r| r.len() != fs.len()) {
+            return Err(unsupported("wrong cofactor dimensions"));
+        }
+        sc.basis(&fs, &rows)?;
+    }
+    if let Some((p, r, q)) = div {
+        let (p, r, q) = (read(p)?, read(r)?, many(q)?);
+        if q.len() != sc.basis.len() {
+            return Err(unsupported("wrong quotient count"));
+        }
+        defs.push(("p".into(), ty.clone(), poly(&p)));
+        defs.push(("r".into(), ty.clone(), poly(&r)));
+        let normal = "∀ a ∈ r.support, ∀ g ∈ G, ¬ m.degree g ≤ a";
+        let mut cases = vec![];
+        for (i, g) in sc.basis.iter().enumerate() {
+            cases.push(format!(
+                "(by rw [hg{i}.deg]; exact {})",
+                avoid(&r, &g.list[0].0)?
+            ));
+        }
+        writeln!(sc.proof,"  obtain ⟨q,hq⟩ := {}\n  have back : p = r + ∑ g ∈ G, q g * g := by\n    rw [← hq]; dsimp only [p,r,{}]; {RING}\n  have normal : {normal} := by\n    have h : ∀ g ∈ G, Cedar.Replay.Avoid (m.degree g) r := {}\n    exact fun a ha g hg => h g hg a ha",combo(&q,"g"),sc.unfold,all("G",cases)).unwrap();
+        if rows.is_some() {
+            statement.push_str("    p ∈ Ideal.span (F : Set _) ↔ r = 0");
+            sc.proof.push_str(
+                "  exact Cedar.Rules.idealMembershipCertificate m basis p r q back normal\n",
+            );
+        } else {
+            write!(
+                statement,
+                "    (∃ q : {ty} → {ty}, p = r + ∑ g ∈ G, q g * g) ∧ ({normal})"
+            )
+            .unwrap();
+            sc.proof.push_str("  exact ⟨⟨q,back⟩,normal⟩\n");
+        }
+    } else {
+        statement.push_str("    Ideal.span (F : Set _) = Ideal.span (G : Set _) ∧\n    Cedar.Theory.Groebner.IsGroebnerBasis m (G : Set _) (Ideal.span (F : Set _)) ∧\n    Cedar.Theory.Groebner.Reduced m (G : Set _) ∧ (∀ g ∈ G, g ≠ 0)");
+        sc.proof.push_str("  have h := Cedar.Rules.groebnerBasisCertificate m basis\n  exact ⟨h.1,h.2.1,basis.reduced,basis.nonzero⟩\n");
+    }
+    if !checks.is_empty() {
+        statement = format!("{} ∧ ({statement})", presentation.join(" ∧ "));
+        let cut = sc.proof.find("  have input").unwrap();
+        sc.proof
+            .insert_str(cut, &format!("  refine ⟨{}, ?_⟩\n", checks.join(", ")));
+    }
+    statement = statement.replace("Set _", &format!("Set ({ty})"));
+    let mut proof = "  classical\n".to_string();
+    for (x, t, v) in &defs {
+        writeln!(proof, "  let {x} : {t} := {v}").unwrap();
+    }
+    writeln!(proof, "  change {}", statement.trim()).unwrap();
+    for (x, t, v) in defs.into_iter().rev() {
+        statement = format!("((fun ({x} : {t}) => {statement}) ({v}))");
+    }
+    let statement = format!(":\n    {statement}");
+    proof.push_str(&sc.proof);
+    Ok(LeanClaim {
+        imports: vec!["Cedar.Replay.Basis".into()],
+        statement,
+        proof,
+    })
+}

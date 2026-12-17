@@ -50,3 +50,85 @@ fn gcd_replay() {
         Ok(())
     });
 }
+fn operation<T>(
+    ctx: &Ctx<'_>,
+    kind: &str,
+    call: impl FnOnce(&Ctx<'_>) -> Result<T, Error>,
+) -> Result<Certificate, Error> {
+    let (res, recording) = record(ctx, call);
+    res?;
+    Ok(recording
+        .steps()
+        .into_iter()
+        .find_map(|s| match s {
+            cedar_checking::RecordedStep::Operation(s) => s
+                .certificate
+                .filter(|c| Some(c.kind) == ctx.registry().certificate_kind(kind)),
+            _ => None,
+        })
+        .expect(kind))
+}
+fn basis_case(ctx: &Ctx<'_>, kind: &str) -> Result<Certificate, Error> {
+    let x = symbol(ctx, "x");
+    let y = symbol(ctx, "y");
+    let vars = &[x, y];
+    let f = ctx.add(ctx.power(x, int(ctx, 2))?, ctx.multiply(int(ctx, -1), x)?)?;
+    let g = ctx.multiply(x, y)?;
+    let fs = &[f, g];
+    let p = ctx.add(g, y)?;
+    match kind {
+        "groebner_basis" => operation(ctx, kind, |ctx| {
+            ctx.groebner_basis(fs, vars, Default::default())
+        }),
+        "polynomial_reduction" => {
+            operation(ctx, kind, |ctx| ctx.reduce(p, fs, vars, Default::default()))
+        }
+        _ => operation(ctx, kind, |ctx| {
+            ctx.is_in_ideal(p, fs, vars, Default::default())
+        }),
+    }
+}
+const KINDS: [&str; 3] = ["polynomial_reduction", "groebner_basis", "ideal_membership"];
+#[test]
+fn basis_statements() {
+    with_ctx(|ctx| {
+        for (k, expected) in KINDS
+            .into_iter()
+            .zip(["r.support", "IsGroebnerBasis", "↔ r = 0"])
+        {
+            let c = basis_case(ctx, k)?;
+            let l = lean_claim(ctx, &c)?;
+            assert!(l.statement.contains(expected));
+            assert_eq!(l, lean_claim(ctx, &c)?);
+            assert_eq!(l.refusal(), None);
+        }
+        Ok(())
+    });
+}
+#[test]
+#[ignore = "slow: runs Lean"]
+fn basis_replay() {
+    with_ctx(|ctx| {
+        for k in KINDS {
+            let mut c = basis_case(ctx, k)?;
+            accepts(ctx, &c)?;
+            let zero = ctx.construct_builtin(BuiltinFunction::Tuple, &[int(ctx, 0); 2])?;
+            *c.payload.last_mut().unwrap() = if k == "groebner_basis" {
+                ctx.construct_builtin(BuiltinFunction::Tuple, &[zero; 2])?
+            } else {
+                zero
+            };
+            let claim = lean_claim(ctx, &c)?;
+            assert!(
+                matches!(
+                    cedar_lean::check(&lean_project(), &[claim], None)
+                        .unwrap()
+                        .verdicts[0],
+                    Verdict::Rejected(_)
+                ),
+                "{k}"
+            );
+        }
+        Ok(())
+    });
+}
