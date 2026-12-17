@@ -14,6 +14,8 @@
 
 mod definedness;
 pub(crate) mod dependence;
+mod named;
+mod named_rules;
 mod rules;
 
 use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, NodeView, Value};
@@ -21,6 +23,7 @@ use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, NodeVi
 use crate::handles::HandleMap;
 pub(crate) use definedness::Definedness;
 use dependence::Dependence;
+use named::NamedFunctions;
 
 /// Differentiates expressions of one call: the masks and the definedness
 /// requirements are shared by every derivative it takes; the memo of
@@ -32,6 +35,8 @@ pub(crate) struct Differentiator<'c, 'w> {
     /// The variable of the memo below.
     variable: usize,
     memo: HandleMap<Expr, Expr>,
+    /// The named elementary functions met so far.
+    named_functions: NamedFunctions,
     zero: Expr,
     one: Expr,
 }
@@ -44,6 +49,7 @@ impl<'c, 'w> Differentiator<'c, 'w> {
             definedness: Definedness::default(),
             variable: 0,
             memo: HandleMap::default(),
+            named_functions: NamedFunctions::default(),
             zero: ctx.integer(Integer::ZERO)?,
             one: ctx.integer(Integer::ONE)?,
         })
@@ -123,8 +129,11 @@ impl<'c, 'w> Differentiator<'c, 'w> {
         if is(BuiltinFunction::Hold) {
             return self.argument(arguments[0]);
         }
-        match rules::Elementary::of(function) {
-            Some(elementary) => self.elementary(e, elementary, arguments[0]),
+        if let Some(elementary) = rules::Elementary::of(function) {
+            return self.elementary(e, elementary, arguments[0]);
+        }
+        match self.named_functions.of(self.ctx, function) {
+            Some(named) => self.named(e, named, arguments),
             None => Err(no_rule(self.ctx, e)),
         }
     }
@@ -206,7 +215,7 @@ fn no_rule(ctx: &Ctx<'_>, e: Expr) -> Error {
             parameter: "expression".into(),
         },
         format!(
-            "derivative has no rule for {what}; it differentiates sums, products, powers, and the elementary functions exp, log, sin, cos, and tan"
+            "derivative has no rule for {what}; it differentiates sums, products, powers, and the elementary functions exp, log, sin, cos, tan, arcsin, arccos, arctan, arctan2, sinh, cosh, tanh, arsinh, arcosh, and artanh"
         ),
     )
 }

@@ -5,4 +5,5 @@ mod support;
 mod certificates;
 mod derivative;
 mod jacobian;
+mod named;
 mod properties;

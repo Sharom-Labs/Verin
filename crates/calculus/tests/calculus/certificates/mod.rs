@@ -5,7 +5,9 @@ use cedar::*;
 
 use crate::support::*;
 
-fn check_derivative(
+mod named;
+
+pub(crate) fn check_derivative(
     ctx: &Ctx<'_>,
     input: &str,
     variable: &str,
@@ -16,7 +18,7 @@ fn check_derivative(
     check_derivative_expr(ctx, input, variable, order, result)
 }
 
-fn check_derivative_expr(
+pub(crate) fn check_derivative_expr(
     ctx: &Ctx<'_>,
     input: &str,
     variable: &str,
@@ -35,7 +37,7 @@ fn check_derivative_expr(
     checkers[0](ctx, &inputs, &Value::Expr(result))
 }
 
-fn refuted(result: Result<EvidenceLevel, Error>) -> bool {
+pub(crate) fn refuted(result: Result<EvidenceLevel, Error>) -> bool {
     matches!(
         result,
         Err(Error {

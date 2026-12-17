@@ -6,7 +6,8 @@
 //! point, so `f^(k)(a) = k! c_k`. Every operation is a recurrence on
 //! coefficients (Cauchy products for `·`; `e′ = e u′` for `exp`,
 //! `u l′ = u′` for `log`, the coupled pair for `sin` and `cos`,
-//! `u p′ = w p u′` for constant powers), evaluated on numbers: nothing is
+//! `u p′ = w p u′` for constant powers; the named functions in [`named`]),
+//! evaluated on numbers: nothing is
 //! built symbolically, and the code shares nothing with the symbolic rules
 //! it checks, so a wrong rule or a wrong canonical form is refuted.
 
@@ -17,6 +18,9 @@ use cedar_kernel::{BuiltinFunction, Error, Expr, FunctionId, NodeView, SymbolId,
 
 use crate::checkers::evaluate::{Evaluation, Evaluator};
 use crate::checkers::gaussian::Gaussian;
+use named::NamedFunctions;
+
+mod named;
 
 pub(crate) type Jet = Vec<Evaluation>;
 
@@ -25,6 +29,7 @@ pub(crate) struct Taylor {
     variable: SymbolId,
     order: usize,
     memory: HashMap<Expr, Jet>,
+    named: NamedFunctions,
 }
 
 fn number(value: i64) -> Evaluation {
@@ -59,6 +64,7 @@ impl Taylor {
             variable,
             order,
             memory: HashMap::new(),
+            named: NamedFunctions::default(),
         }
     }
 
@@ -97,7 +103,12 @@ impl Taylor {
             return Ok(known.clone());
         }
         evaluator.ctx.check()?;
-        let jet = self.compute(evaluator, e)?;
+        let mut jet = self.compute(evaluator, e)?;
+        if matches!(jet[0], Evaluation::Undefined) {
+            // Undefined at the point, so not differentiable there either
+            // (`x + log(y)` at `y = 0`), whatever the other coefficients.
+            jet = self.filled(Evaluation::Undefined);
+        }
         self.memory.insert(e, jet.clone());
         Ok(jet)
     }
@@ -180,6 +191,10 @@ impl Taylor {
             let (sine, cosine) = self.sine_cosine(evaluator, &argument)?;
             let reciprocal = self.reciprocal(evaluator, &cosine)?;
             return self.multiply(evaluator, &sine, &reciprocal);
+        }
+        if let Some(named) = self.named.of(evaluator.ctx, function) {
+            let second = next();
+            return self.named(evaluator, function, named, &argument, &second);
         }
         Ok(self.filled(Evaluation::Unknown))
     }

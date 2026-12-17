@@ -1,0 +1,91 @@
+//! The named elementary functions (registered by name, not built-ins): the
+//! inverse trigonometric functions, `arctan2`, and the hyperbolic functions
+//! and their inverses. A call is recognized by its function's undecorated
+//! name, looked up once per function met in a call (not once per node).
+
+use cedar_kernel::{Ctx, Error, ErrorKind, Expr, FunctionId, Integer};
+
+/// A named elementary function with a derivative rule.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Named {
+    Arcsin,
+    Arccos,
+    Arctan,
+    Arctan2,
+    Sinh,
+    Cosh,
+    Tanh,
+    Arsinh,
+    Arcosh,
+    Artanh,
+}
+
+const NAMES: [(&str, Named); 10] = [
+    ("arcsin", Named::Arcsin),
+    ("arccos", Named::Arccos),
+    ("arctan", Named::Arctan),
+    ("arctan2", Named::Arctan2),
+    ("sinh", Named::Sinh),
+    ("cosh", Named::Cosh),
+    ("tanh", Named::Tanh),
+    ("arsinh", Named::Arsinh),
+    ("arcosh", Named::Arcosh),
+    ("artanh", Named::Artanh),
+];
+
+impl Named {
+    pub(crate) fn name(self) -> &'static str {
+        NAMES
+            .iter()
+            .find(|(_, named)| *named == self)
+            .map_or("", |(name, _)| name)
+    }
+
+    /// The call `self(arguments)`, by ordinary construction.
+    pub(crate) fn call(self, ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<Expr, Error> {
+        let function = ctx.registry().function(self.name()).ok_or_else(|| {
+            Error::new(
+                ErrorKind::Internal,
+                format!(
+                    "internal error: the function '{}' is not registered; please report this bug",
+                    self.name()
+                ),
+            )
+        })?;
+        ctx.construct(function, arguments)
+    }
+}
+
+/// Which functions met so far are named ones: each function's descriptor
+/// is read once.
+#[derive(Default)]
+pub(crate) struct NamedFunctions {
+    known: Vec<(FunctionId, Option<Named>)>,
+}
+
+impl NamedFunctions {
+    pub(crate) fn of(&mut self, ctx: &Ctx<'_>, function: FunctionId) -> Option<Named> {
+        if let Some(&(_, named)) = self.known.iter().find(|(id, _)| *id == function) {
+            return named;
+        }
+        let named = ctx
+            .registry()
+            .function_descriptor(function)
+            .filter(|descriptor| descriptor.decorations.is_empty())
+            .and_then(|descriptor| {
+                NAMES
+                    .iter()
+                    .find(|(name, _)| *name == descriptor.name)
+                    .map(|&(_, named)| named)
+            });
+        self.known.push((function, named));
+        named
+    }
+}
+
+/// `1 + sign·u²`.
+pub(crate) fn one_plus_square(ctx: &Ctx<'_>, u: Expr, sign: i64) -> Result<Expr, Error> {
+    let square = ctx.power(u, ctx.integer(Integer::from_i64(2))?)?;
+    let signed = ctx.multiply(ctx.integer(Integer::from_i64(sign))?, square)?;
+    ctx.add(ctx.integer(Integer::ONE)?, signed)
+}
