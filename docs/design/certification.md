@@ -89,7 +89,8 @@ stating the result's own claim, generated from its certificate
 |---|---|---|---|
 | `expansion`, `factorization` | `expand`, `factor`, `together` | equal partial values: `(L ↔ R) ∧ (L₁ → … → left = right)`, or `left = right` when neither side can be undefined | `ring1`, `field_simp` (nonzero factors by `grind`) |
 | `gcd_cofactors` with an equation claim | `cancel` | the claim: where its guards hold and the left side is defined, the right side is defined and equal | the same |
-| `rewrite_chain` | `simplify`, `assume`, `replace_matching` | the claim, as above | the same, plus each step as a local lemma proved from the theorems it cites (a step Lean can't prove is left out) |
+| `rewrite_chain` | `simplify` | equal partial values, with the original guards on each side | prove each step using its citations or algebra, then use the steps to prove the equality |
+| `rewrite_chain` | `assume`, `replace_matching` | the guarded claim, as above | cited rules and algebra (the final claim can be proved without a step lemma) |
 | `gcd_cofactors` with a tuple claim | `gcd` | polynomial divisibility and a Bézout identity or greatest divisibility | cofactor identities, disjoint leading terms |
 | `groebner_basis` | `groebner_basis` | equal spans, reduced Gröbner basis, presentation | `groebnerBasisCertificate` |
 | `polynomial_reduction` | `reduce` | multiply-back and normal remainder | sparse support |
@@ -100,10 +101,14 @@ stating the result's own claim, generated from its certificate
 
 - **Exact, no junk values.** Each side's definedness is spelled out: every
   power `b^a` needs `Cedar.Rules.PowerDefined b a` (for a number `a < 0`:
-  `b ≠ 0`), every guard holds. Lean's `x⁻¹ = 0` at `0` never decides a claim.
+  `b ≠ 0`), `log x` needs `x ≠ 0`, `tan x` needs `cos x ≠ 0`, and
+  every guard holds. Lean's totalized values at poles never decide a claim.
   Powers are Mathlib's principal `cpow`; the proof rewrites integer
-  exponents to monoid powers with Mathlib's unconditional lemmas. Symbols
-  are variables of `ℂ` with their domains' facts as hypotheses.
+  exponents to monoid powers with Mathlib's unconditional lemmas. Declared
+  real symbols and real elementary calls use `ℝ` and are cast into `ℂ`
+  when needed. The principal log of a negative or possibly negative real
+  argument stays complex. Domain facts come from declarations, not from
+  scoped assumptions that would escape the claim being proved.
 - **Never claimed unless Lean said so:** `lean_certified` only when Lean
   exited 0 on a file holding the theorem, and `#print axioms` lists only
   `propext`, `Classical.choice`, and `Quot.sound` (as `Audit.lean`). Claims

@@ -390,23 +390,30 @@ pub fn check_certificate(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<Evi
     for step in rewrite_chain_steps(ctx, certificate)? {
         check_step(ctx, &step)?;
     }
-    // An equation proved exactly (both sides the same rational function
-    // of the same atoms, with the same domain; the claim's guards are the
-    // result's, floated up).
-    let (statement, guards) = split_guards(ctx, certificate.claim)?;
-    if let NodeView::Call {
-        function,
-        arguments: &[left, right],
-    } = ctx.view(statement)?
-        && function == BuiltinFunction::Equal.id()
-    {
-        let right = if guards.is_empty() {
-            right
-        } else {
-            ctx.guarded(right, guards)?
-        };
+    // An identity is exact when both sides represent the same rational
+    // function with the same domain. Prefer the original operands; building
+    // the equation may have moved guards out of either one.
+    let (identity, _) = crate::certificate::chain_payload(ctx, certificate)?;
+    if let Some([left, right]) = identity {
         if polynomial::exact_identity(ctx, left, right)? {
             return Ok(EvidenceLevel::CedarProved);
+        }
+    } else {
+        let (statement, guards) = split_guards(ctx, certificate.claim)?;
+        if let NodeView::Call {
+            function,
+            arguments: &[left, right],
+        } = ctx.view(statement)?
+            && function == BuiltinFunction::Equal.id()
+        {
+            let right = if guards.is_empty() {
+                right
+            } else {
+                ctx.guarded(right, guards)?
+            };
+            if polynomial::exact_identity(ctx, left, right)? {
+                return Ok(EvidenceLevel::CedarProved);
+            }
         }
     }
     check_claim(ctx, certificate.claim)

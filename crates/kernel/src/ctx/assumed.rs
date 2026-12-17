@@ -94,6 +94,13 @@ impl<'w> Ctx<'w> {
         body(&plain)
     }
 
+    /// The facts of `e` that hold without any scoped assumptions.
+    /// Use these when turning declared facts into a standalone theorem.
+    #[inline]
+    pub fn stored_facts(&self, e: Expr) -> Result<&'w Facts, Error> {
+        Ok(&self.record_of(e)?.facts)
+    }
+
     /// The facts of `e`: stored facts, joined with assumed facts in a
     /// [`with_assumed_facts`](Self::with_assumed_facts) scope.
     #[inline(always)]

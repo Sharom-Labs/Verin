@@ -8,8 +8,8 @@ public import Mathlib.Analysis.SpecialFunctions.Pow.Complex
     (facts the engine proved before applying it). Orientation is the
     engine's: the left side is the part rewritten. Powers with exponent 2
     are monoid powers; the replay rewrites Cedar's `x ^ (2 : ℂ)` to them
-    first. `tan` is Cedar's `tanValue` (undefined where `cos` vanishes);
-    `sin u * (cos u)⁻¹` is defined exactly there too. -/
+    first. The replay checks the domain of `tan` separately: `cos u ≠ 0`,
+    the same as for `sin u * (cos u)⁻¹`. -/
 
 public section
 namespace Cedar.Rules
@@ -35,14 +35,14 @@ theorem simplifySinhSquare (u : ℂ) : sinh u ^ 2 = cosh u ^ 2 - 1 := by
 theorem simplifyCoshSquare (u : ℂ) : cosh u ^ 2 = 1 + sinh u ^ 2 := by
   rw [← Complex.cosh_sq_sub_sinh_sq u]; ring
 
-theorem simplifySinCos (u : ℂ) : sin u * cos u = sin (2 * u) / 2 := by
+theorem simplifySinCos (u : ℂ) : 2 * cos u * sin u = sin (2 * u) := by
   rw [Complex.sin_two_mul]; ring
 
-theorem simplifySinhCosh (u : ℂ) : sinh u * cosh u = sinh (2 * u) / 2 := by
+theorem simplifySinhCosh (u : ℂ) : 2 * cosh u * sinh u = sinh (2 * u) := by
   rw [Complex.sinh_two_mul]; ring
 
-theorem simplifyTan (u : ℂ) (h : cos u ≠ 0) : tanValue u = some (sin u * (cos u)⁻¹) := by
-  rw [tanAt u h, div_eq_mul_inv]
+theorem simplifyTan (u : ℂ) : sin u * (cos u)⁻¹ = Complex.tan u := by
+  rw [Complex.tan, div_eq_mul_inv]
 
 /- powers.combine, powers.denest -/
 

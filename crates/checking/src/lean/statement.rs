@@ -3,10 +3,11 @@
 //!
 //! An expression is defined where every power `b ^ a` in it is
 //! (`Cedar.Rules.PowerDefined b a`: `b ≠ 0`, `a = 0`, or `0 < Re a`; for a
-//! number `a` this is `b ≠ 0` when `a < 0` and nothing otherwise) and
-//! every guard in it holds. Two statement forms:
+//! number `a` this is `b ≠ 0` when `a < 0` and nothing otherwise),
+//! each `log x` needs `x ≠ 0`, each `tan x` needs `cos x ≠ 0`, and
+//! every guard must hold. Two statement forms:
 //!
-//! - **Identity** (`expansion`, `factorization`: the two sides are equal
+//! - **Identity** (`expansion`, `factorization`, `simplify`: the two sides are equal
 //!   partial values): `(L ↔ R) ∧ (L₁ → … → Lₙ → left = right)`, where `L`
 //!   and `R` are the conjunctions of the sides' definedness conditions;
 //!   just `left = right` when neither side has any.
@@ -15,7 +16,7 @@
 //!   right)`: where the guards (and a premise) hold and the left side is
 //!   defined, the right side is defined and equal to it.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView};
+use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, NodeView};
 
 use super::terms::{Terms, unsupported};
 
@@ -48,10 +49,26 @@ pub(crate) fn side(terms: &mut Terms<'_, '_>, ctx: &Ctx<'_>, e: Expr) -> Result<
     Ok(side)
 }
 
-fn push(list: &mut Vec<String>, condition: String) {
+pub(super) fn push(list: &mut Vec<String>, condition: String) {
     if !list.contains(&condition) {
         list.push(condition);
     }
+}
+
+/// A relational guard with a partial operand needs a model of partial
+/// propositions (in particular under `Not`). Decline rather than translating
+/// it as a proposition about Mathlib's totalized value.
+pub(super) fn require_total(
+    terms: &mut Terms<'_, '_>,
+    ctx: &Ctx<'_>,
+    operands: &[Expr],
+) -> Result<(), Error> {
+    for &operand in operands {
+        if !side(terms, ctx, operand)?.defined.is_empty() {
+            return Err(unsupported("a guard with a partial operand"));
+        }
+    }
+    Ok(())
 }
 
 fn definedness(
@@ -67,8 +84,45 @@ fn definedness(
     else {
         return Ok(());
     };
+    call_definedness(terms, ctx, function, arguments, side)
+}
+
+/// Step inputs are raw calls, not rebuilt (which could apply the step itself).
+pub(super) fn call_side(
+    terms: &mut Terms<'_, '_>,
+    ctx: &Ctx<'_>,
+    function: FunctionId,
+    arguments: &[Expr],
+) -> Result<Side, Error> {
+    let mut side = Side {
+        term: terms.call(function, arguments)?,
+        defined: Vec::new(),
+        uses_power_defined: false,
+    };
+    call_definedness(terms, ctx, function, arguments, &mut side)?;
+    Ok(side)
+}
+
+fn call_definedness(
+    terms: &mut Terms<'_, '_>,
+    ctx: &Ctx<'_>,
+    function: FunctionId,
+    arguments: &[Expr],
+    side: &mut Side,
+) -> Result<(), Error> {
     for &argument in arguments {
         definedness(terms, ctx, argument, side)?;
+    }
+    if function == BuiltinFunction::Log.id() || function == BuiltinFunction::Tan.id() {
+        let &[argument] = arguments else {
+            return Err(unsupported("a partial function without one argument"));
+        };
+        let term = if function == BuiltinFunction::Log.id() {
+            terms.value(argument)?
+        } else {
+            terms.call(BuiltinFunction::Cos.id(), arguments)?
+        };
+        push(&mut side.defined, format!("({term} ≠ 0)"));
     }
     if function != BuiltinFunction::Power.id() {
         return Ok(());
@@ -114,6 +168,12 @@ pub(crate) fn conjunction(conditions: &[String]) -> String {
 pub(crate) const POWERS: &str = "Complex.cpow_ofNat, Complex.cpow_neg, Complex.cpow_one, \
      Complex.cpow_zero, Complex.cpow_natCast, Complex.cpow_intCast";
 
+/// Casts of real terms used by the complex rule library. This direction
+/// never turns a complex log of an arbitrary real into a real log.
+pub(super) const REAL_CASTS: &str = "Complex.ofReal_add, Complex.ofReal_mul, \
+    Complex.ofReal_sin, Complex.ofReal_cos, Complex.ofReal_sinh, Complex.ofReal_cosh, \
+    Complex.ofReal_exp, Complex.ofReal_tan, Complex.ofReal_log";
+
 /// Closes `left = right` given nonzero denominators in context (one line).
 /// `grind` discharges nonzero factors the hypotheses imply (`y - 1 ≠ 0`
 /// from `y ≠ 1`). `ring1`, not `ring`: `ring` falls back to `ring_nf` without failing, so
@@ -130,7 +190,8 @@ pub(crate) fn identity_tactic() -> String {
 /// Proves side conditions (a conjunction of them) from those in context.
 pub(crate) fn conditions_tactic() -> String {
     format!(
-        "first | assumption | grind | (simp only [{POWERS}] at *; grind) \
+        "first | assumption | (simp_all only [mul_ne_zero_iff, Complex.ofReal_ne_zero]; first | done | grind) \
+         | grind | (simp only [{POWERS}, {REAL_CASTS}] at *; grind) \
          | (norm_num at *; grind)"
     )
 }

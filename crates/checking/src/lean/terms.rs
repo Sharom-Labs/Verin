@@ -1,11 +1,15 @@
 //! Expressions as Lean terms over `ℂ`, following the rule library's
-//! conventions: numbers are casts (`(2 : ℂ)`, `((1/2 : ℚ) : ℂ)`), powers are
+//! conventions: numbers are typed (`(2 : ℂ)`, `(1 / 2 : ℂ)`), powers are
 //! Mathlib's principal complex power `x ^ (a : ℂ)`, and order is
-//! `ComplexOrder`.
+//! `ComplexOrder`. Real binders and functions are cast into ℂ when used
+//! as complex values.
 
 use std::collections::BTreeMap;
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, IdMap, Mark, NodeView, SymbolId};
+use cedar_kernel::{
+    BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, IdMap, Mark, NodeView, StandardDomain,
+    SymbolId,
+};
 
 pub(crate) fn unsupported(what: impl Into<String>) -> Error {
     Error::new(
@@ -76,16 +80,109 @@ impl<'c, 'w> Terms<'c, 'w> {
         self.names.remove(&e);
     }
 
+    pub(crate) fn real_symbol(&self, symbol: Expr) -> Result<bool, Error> {
+        Ok(self
+            .ctx
+            .stored_facts(symbol)?
+            .domain
+            .standard
+            .contains(StandardDomain::REALS)
+            && !self
+                .names
+                .get(&symbol)
+                .is_some_and(|name| name.starts_with("cedar_unknown_")))
+    }
+
+    /// The real term, when its value lies in ℝ independently of any open
+    /// assumptions. Powers stay complex: even for real arguments Cedar's
+    /// principal power need not be real.
+    fn real(&mut self, expression: Expr) -> Result<Option<String>, Error> {
+        Ok(match self.ctx.view(expression)? {
+            NodeView::Integer(value) => Some(format!("({value} : ℝ)")),
+            NodeView::Rational(value) => Some(format!(
+                "(({}) / ({}) : ℝ)",
+                value.numerator(),
+                value.denominator()
+            )),
+            NodeView::Symbol(id) if self.real_symbol(expression)? => {
+                Some(self.variable(expression, id)?)
+            }
+            NodeView::Call {
+                function,
+                arguments,
+            } => {
+                if function == BuiltinFunction::Add.id()
+                    || function == BuiltinFunction::Multiply.id()
+                {
+                    let mut parts = Vec::with_capacity(arguments.len());
+                    for &argument in arguments {
+                        let Some(term) = self.real(argument)? else {
+                            return Ok(None);
+                        };
+                        parts.push(term);
+                    }
+                    let sum = function == BuiltinFunction::Add.id();
+                    if parts.is_empty() {
+                        Some(if sum { "(0 : ℝ)" } else { "(1 : ℝ)" }.into())
+                    } else {
+                        Some(format!("({})", parts.join(if sum { " + " } else { " * " })))
+                    }
+                } else if let &[argument] = arguments {
+                    self.real_function(function, argument)?
+                } else {
+                    None
+                }
+            }
+            _ => None,
+        })
+    }
+
+    fn elementary(&self, function: cedar_kernel::FunctionId) -> Option<&'static str> {
+        elementary_builtin(function).or_else(|| {
+            ["sinh", "cosh"]
+                .into_iter()
+                .find(|name| self.ctx.registry().function(name) == Some(function))
+        })
+    }
+
+    fn real_function(
+        &mut self,
+        function: cedar_kernel::FunctionId,
+        argument: Expr,
+    ) -> Result<Option<String>, Error> {
+        let name = self.elementary(function);
+        if name.is_none() && function != BuiltinFunction::Magnitude.id() {
+            return Ok(None);
+        }
+        // Principal log of a negative real is not Real.log. At zero the
+        // enclosing statement still requires the argument to be nonzero.
+        if name == Some("log") {
+            let sign = self.ctx.stored_facts(argument)?.bits;
+            if !sign.contains(FactBits::NONNEGATIVE) && !sign.contains(FactBits::POSITIVE) {
+                return Ok(None);
+            }
+        }
+        Ok(self.real(argument)?.map(|term| match name {
+            Some(name) => format!("(Real.{name} {term})"),
+            None => format!("(|{term}| : ℝ)"),
+        }))
+    }
+
     /// A term of type `ℂ`.
     pub(crate) fn value(&mut self, e: Expr) -> Result<String, Error> {
         Ok(match self.ctx.view(e)? {
             NodeView::Integer(value) => format!("({value} : ℂ)"),
-            NodeView::Rational(value) => format!(
-                "((({}) / ({}) : ℚ) : ℂ)",
-                value.numerator(),
-                value.denominator()
-            ),
-            NodeView::Symbol(id) => self.variable(e, id)?,
+            NodeView::Rational(value) => {
+                format!("(({}) / ({}) : ℂ)", value.numerator(), value.denominator())
+            }
+            NodeView::Symbol(id) => {
+                let name = self.variable(e, id)?;
+                if self.real_symbol(e)? {
+                    format!("({name} : ℂ)")
+                } else {
+                    name
+                }
+            }
             NodeView::Call {
                 function,
                 arguments,
@@ -121,6 +218,18 @@ impl<'c, 'w> Terms<'c, 'w> {
             let base = self.value(arguments[0])?;
             let exponent = self.value(arguments[1])?;
             Ok(format!("({base} ^ {exponent})"))
+        } else if let &[argument] = arguments
+            && (self.elementary(function).is_some() || is(BuiltinFunction::Magnitude))
+        {
+            if let Some(real) = self.real_function(function, argument)? {
+                Ok(format!("({real} : ℂ)"))
+            } else {
+                let value = self.value(argument)?;
+                Ok(match self.elementary(function) {
+                    Some(name) => format!("(Complex.{name} {value})"),
+                    None => format!("(‖{value}‖ : ℂ)"),
+                })
+            }
         } else {
             let name = self
                 .ctx
@@ -170,6 +279,7 @@ impl<'c, 'w> Terms<'c, 'w> {
             return Err(unsupported("a condition with an unexpected shape"));
         }
         if is(BuiltinFunction::Element) {
+            super::statement::require_total(self, self.ctx, &arguments[..1])?;
             return self.element(arguments[0], arguments[1]);
         }
         let relation = [
@@ -184,6 +294,12 @@ impl<'c, 'w> Terms<'c, 'w> {
         .find(|(b, _)| is(*b))
         .map(|(_, symbol)| symbol)
         .ok_or_else(|| unsupported("an unknown relation"))?;
+        super::statement::require_total(self, self.ctx, arguments)?;
+        if !matches!(relation, "=" | "≠")
+            && let (Some(left), Some(right)) = (self.real(arguments[0])?, self.real(arguments[1])?)
+        {
+            return Ok(format!("({left} {relation} {right})"));
+        }
         let left = self.value(arguments[0])?;
         let right = self.value(arguments[1])?;
         Ok(format!("({left} {relation} {right})"))
@@ -215,6 +331,18 @@ impl<'c, 'w> Terms<'c, 'w> {
             _ => return Err(unsupported(format!("membership in '{name}'"))),
         })
     }
+}
+
+fn elementary_builtin(function: cedar_kernel::FunctionId) -> Option<&'static str> {
+    [
+        (BuiltinFunction::Sin, "sin"),
+        (BuiltinFunction::Cos, "cos"),
+        (BuiltinFunction::Exp, "exp"),
+        (BuiltinFunction::Log, "log"),
+        (BuiltinFunction::Tan, "tan"),
+    ]
+    .into_iter()
+    .find_map(|(builtin, name)| (function == builtin.id()).then_some(name))
 }
 
 /// Lean keywords and the names generated scripts refer to.

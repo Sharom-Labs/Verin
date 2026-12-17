@@ -77,7 +77,7 @@ pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<LeanClaim, Error> 
     let mut locals = vec![];
     for (i, &x) in listed.iter().enumerate() {
         let name = terms.local(x, i)?;
-        body.extend(domain_hypotheses(ctx, x, &name)?);
+        body.extend(domain_hypotheses(ctx, x, &name, false)?);
         locals.push(name);
     }
     equation(ctx, &mut terms, ctx.force(input)?, &mut body)?;
