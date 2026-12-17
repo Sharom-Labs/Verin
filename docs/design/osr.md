@@ -1,0 +1,401 @@
+# OpenSymbolicRules (OSR) and Rubi
+
+Proposed 2026-12-17 (nothing here is approved yet). Built on the `osr`
+branch: the crate `cedar-osr` (reading OSR v1 files, the reference rewriter,
+the pinned Rubi rules) and `integrate(method="rubi")` in `cedar-integration`.
+
+OpenSymbolicRules publishes symbolic rewrite rules as data, each with a Lean 4
+proof against Mathlib per domain (ℝ and ℂ). Its Integration rule set is Rubi
+(Rule-based integration, 4.17.3.0 and a later maintenance revision) restated
+in OSR's v1 fragment: 4,096 rules, of which Lean certifies 1,800 over ℝ and
+419 over ℂ. Cedar's certification page already says "Rubi builds on
+OpenSymbolicRules"; this page says how.
+
+## Decisions for the user, in priority order
+
+Each is one question; the recommendation comes first, then why.
+
+1. **The Lean version mismatch** (Cedar: Lean v4.36.0 and Mathlib `054b228`;
+   OSR: Lean v4.35.0 and Mathlib `56a0058`). *Recommendation:* ask OSR's
+   author (you, personally) whether OSR can follow Cedar's pin, or both follow
+   Mathlib's tagged releases on a shared cadence. Until then, OSR citations
+   are recorded but never reach `lean_certified`. *Why:* one Lean environment
+   is the only arrangement in which "Lean's kernel only" stays true for a
+   result that cites both libraries; the alternatives (below) either trust a
+   statement copied across two kernels or rebuild 81 MB of proofs against a
+   Mathlib they were not written for. See [the Lean versions](#the-lean-versions).
+2. **Shipping the rule data.** *Recommendation:* keep what is built: vendor a
+   compact extract (3.0 MB, the 1,803 rules certified in some domain) pinned
+   by the OSR commit and the source file's SHA-256, with the MIT notices in
+   `crates/osr/data/NOTICE.md`; `just osr-import CLONE` rewrites it from a
+   local clone, `--check` compares. *Why:* local-first, no network, reviewable
+   diffs when OSR changes; fetching at build time needs the network, and a
+   runtime path to a clone makes Rubi missing by default.
+3. **How `method="auto"` uses Rubi.** *Recommendation:* algorithms first
+   (power rule, Hermite and Rothstein–Trager, Risch), then Rubi for the parts
+   they leave unevaluated, with Rubi's residual integrals going back to the
+   algorithms. *Why:* the algorithms are decision procedures with complete
+   case splits and exact certificates; Rubi's certified subset is partial
+   (most basic table rules such as `∫ exp`, `∫ cos` are absent from the
+   proved set) and refuses undecided conditions. Measured on Rubi's own test
+   problems: see [coverage](#coverage). `auto` is unchanged on the branch.
+4. **Undecided conditions.** *Recommendation:* split the case, as
+   `integrate` does elsewhere: a condition over parameters that Cedar can
+   neither prove nor refute (`b ≠ 0` with `b` a real symbol) becomes a
+   piecewise answer whose other branch is integrated again under the negated
+   condition. *Why:* the approved integration design wants complete case
+   splits; Rubi itself assumes generic parameters, which is Mathematica's
+   unconditioned answer we rejected. As built, an undecided condition never
+   fires (V1-R-005), so `∫ (a + b x)⁵` stays unevaluated by Rubi.
+5. **Rubi's optional arguments (`a_.`).** *Recommendation:* keep what is
+   built: a rule variable that sits directly in a sum may be absent (0), in a
+   product absent (1), and an exponent absent (1). *Why:* any instantiation of
+   a rule's variables is an instance of its Lean theorem, so defaults are
+   sound; without them `∫ x dx` does not match `x^m` and `∫ sin(x)` does not
+   match `sin(c + d x)`, and the proved set integrates almost nothing. It is
+   wider than Rubi (which defaults only its optional wildcards) and than OSR
+   v1 (which matches only literally). Narrowing to Rubi's optional wildcards
+   needs OSR to export them (today they are only in a finding's prose).
+6. **Rules that are not certified.** *Recommendation:* certified rules only,
+   no opt-in yet. Refuted rules never, by any option. If an opt-in is wanted
+   later, name it once for every rule-based method (see the proposal under
+   [domains](#domains-which-rules-for-which-variable)). *Why:* every answer is
+   still checked by differentiation, so an unproved rule cannot produce a
+   wrong answer silently, but it can produce an answer that is valid on a
+   smaller region than its guard claims.
+7. **Names** (see [open questions](open-questions.md#opensymbolicrules-2026-12-17-proposed)):
+   `method="rubi"`; `RuleTheorem` holding external theorem names (`OSR.…`);
+   the crate `cedar-osr`; `just osr-import` and `just osr-conformance`.
+8. **Conformance in the gate.** *Recommendation:* not in the gate (the suites
+   live in the OSR clone, 75 MB for Integration); run `just
+   osr-conformance` when the pinned data or the reader changes, and vendor
+   the four small suites (algebra, calculus, logic, trigonometry; 640 kB,
+   MIT) into slow-tier tests if you want them always run.
+
+## Loading rule files
+
+### The adapter layer
+
+`crates/osr/src/format/` is the only code that knows OSR's file formats. OSR
+v1 is a pilot (`osr_format` `1.0.0-alpha.1`); when it changes, this module
+changes and nothing else does.
+
+- **`json.rs`, `openmath.rs`, `ruleset.rs`** read a rule set
+  (`<ruleset>.osr.json`). There is no generic JSON Schema validator (it would
+  be a new dependency); the reader enforces the schema's constraints in typed
+  code instead: every object rejects keys the schema does not allow
+  (`additionalProperties: false`), required keys, constants (`orientation
+  forward`, `applicability defined_pattern`, the encoding and CD base),
+  enumerations, and the patterns of ids, variable names, digests, and
+  toolchains. So a format change fails loudly at the first unknown key.
+  The schema checked is `schemas/v1/ruleset.schema.json` of
+  OpenSymbolicRules/Specification at `6a16693` (SHA-256 `9a370c83…`).
+- **Consumer rules (V1-C-001)** on top of the schema: another `osr_format`
+  is refused, even a later `1.x` (the pilot promises no compatibility);
+  every expression is in the fragment (`OMS`, `OMV`, 64-bit `OMI`, `OMA` with
+  a symbol applicant, `OMBIND` with a symbol binder and at least one variable,
+  and residual integrals); floats, strings, attributions, and larger integers
+  are refused, never rounded (`serde_json` would read a larger integer as a
+  float); every symbol a rule uses is in the symbol table (V1-E-003); every
+  variable is declared, the replacement's variables occur in the pattern, and
+  the pattern is not a bare variable (V1-R-002); independence constraints name
+  pattern variables (V1-R-005b); residual integrals occur only in the
+  replacement of an antiderivative rule (V1-E-002b); a certified record is
+  proved with reviewed or formally related symbols, an unproved one carries
+  no theorem, axioms are within `propext`, `Classical.choice`, and
+  `Quot.sound` (V1-V-002, -003, -006); profiles reference existing rules once.
+- **`compact.rs`** is Cedar's own notation for the fields Cedar uses (ids,
+  priorities, variables, independence, pattern, replacement, conditions,
+  records), a tenth of the JSON's size: `arith1#times($a,arith1#power($x,-1))`,
+  `fns1#lambda[$x](…)`, `(calculus1#int(…))($g)` for a residual integral.
+  Descriptions, findings, provenance, and registry justifications stay in the
+  source file, which the pin identifies.
+
+### Pinned data
+
+`crates/osr/data/integration/integration.osr.txt` holds the rules of
+`v1/integration.osr.json` certified in some domain (1,803 of 4,096), in
+profile order. Its header records the repository, commit (`cdbe5b7`), path,
+the file's SHA-256, the OSR build (source digest, Lean toolchain, Mathlib
+revision, generator), and the selection. `just osr-import CLONE` writes it
+(the import reads the JSON, checks it, writes the compact form, and reads it
+back to compare); `--check` fails when the clone's file and the data differ.
+The clone must be clean at the file; no network is used. The data is
+compiled into the binary (`include_str!`) and read once per process.
+
+### Errata
+
+The Integration repository's `editions/rubi-4.17.3.0/errata.json` corrects
+the **v0.1** edition (the Mathematica-derived rules). Cedar does not load
+v0.1: its rules have no proofs and use Rubi's predicates (`PosQ`, `EqQ` by
+`Simplify`, …), which have no exact semantics. The v1 file is generated from
+Lean (V1-P-002), and corrections reach it as their own rules (`corrected`,
+`strengthened`, `generalized` variants, V1-R-005e to -g) with their own
+proofs; the refuted originals stay in the file with their counterexamples
+and are never applied. So there is nothing to apply. If Cedar ever loads v0.1
+(it should not for computation), the errata must be matched by revision,
+file, local rule id, and payload digest, as the edition's notes say.
+
+## Terms and Cedar expressions
+
+### Heads
+
+| OpenMath (OSR v1) | Cedar | Agreement (registry definedness) |
+|---|---|---|
+| `arith1#plus`, `times` (binary, left-nested) | `add`, `multiply` (n-ary) | everywhere |
+| `arith1#power(b, k)` | `b^k` | OSR reads only integer `k` (and `b ≠ 0` when `k < 0`); Cedar's integer powers are the same (`0^0 = 1` in both) |
+| `arith1#root(t, 2)` | `sqrt(t)` = `t^(1/2)` | ℝ: `t ≥ 0`; ℂ: off the negative reals (`OSR.FnC.sqrt`, provisional) |
+| `transc1#ln` | `log` | ℝ: `x > 0` (`Real.log`); ℂ: `z ≠ 0` (`Complex.log`, same principal branch) |
+| `exp`, `sin`, `cos`, `tan` | the built-ins | everywhere (`tan`: `cos ≠ 0`) |
+| `sec`, `csc`, `cot`, `sech`, `csch`, `coth` | Cedar's spellings: `cos^-1`, `sin^-1`, `cos·sin^-1`, … | where the denominator is nonzero |
+| `arcsin`, `arccos`, `arctan`, `sinh`, `cosh`, `tanh` | same names | ℝ: on the registry's domains (`arcsin` on `[-1, 1]`) |
+| `arcsinh`, `arccosh`, `arctanh` | `arsinh`, `arcosh`, `artanh` | ℝ: `arcosh` on `x ≥ 1`, `artanh` on `(-1, 1)` |
+| `arith1#abs` (ℝ only) | `abs` | everywhere on ℝ |
+| `nums1#pi` | `pi` | constant |
+| `relation1#neq`, `eq`, `gt`, `geq`, `logic1#or`, `set1#in(·, setname1#Z)` | `≠`, `=`, `>`, `≥`, `or`, `∈ Integers` | conditions only |
+
+The mapping is exact on the region a rule speaks about: OSR's rules hold
+where the pattern is defined in the registry's sense (V1-R-004), and there
+each Lean function and Cedar's function agree (Lean's junk values, such as
+`Real.log (-x) = log x`, lie outside that region). Outside it, Cedar's
+functions keep their own (complex) values and the rule says nothing; the
+answer's guards then come from its own derivative (below).
+
+Rules whose terms use a symbol outside this table are not used (none in the
+pinned data).
+
+### Pattern variables, binders, and independence
+
+- The pattern is `int(λx. F)`; its bound variable `x` is the integration
+  variable (V1-E-002a). Every other variable is a rule variable.
+- **Independence** (`independent`, Rubi's `FreeQ`, V1-R-005b) is checked on
+  the match: the part bound to `v` must not mention the integration variable.
+  Variables without a constraint may depend on it.
+- **No `Module`-style locals** exist in v1: Rubi's `With[{…}]` and `Module`
+  locals are outside the fragment, so rules that need them were not migrated
+  (the report lists 532 such source rules with reasons). If a later format
+  adds them, a local becomes a fresh symbol (`Ctx::fresh_symbol`), never a
+  workspace name.
+- **Unbound symbols.** Eight Rubi rules use the package symbol `u` unbound
+  (Integration issue 15). They are v0.1 matters: in v1 every variable of a
+  replacement or condition must occur in the pattern (V1-R-002), and the
+  reader refuses a rule that breaks this.
+
+### Predicates
+
+All of Rubi's predicates reach v1 as six condition forms plus `independent`.
+In the 1,800 rules certified over ℝ: `≠` 2,511 times, `>` 1,418, `=` 1,305,
+`∈ ℤ` 1,284, `or` 501, `≥` 87. Their semantics (V1-R-005): both operands
+defined, then the relation of their values; `or` holds when one side holds.
+Over ℂ, `>` and `≥` are provisional (`OSR.Registry.complexGt`), so rules with
+them are not certified there.
+
+- The **reference engine** decides a condition only when it is closed:
+  integers with `+`, `-`, `×`, `÷`, unary minus, and integer powers, by exact
+  rational arithmetic (V1-R-005d). Anything else is undecided and the rule is
+  not applied. Cedar's reference engine computes in 128-bit fractions and
+  treats an overflow as undecided (the safe direction).
+- **Rubi in Cedar** builds the condition with the match substituted and
+  decides it as a rule's `where=` is decided (`decide_condition`): by the
+  `always` operation when registered, otherwise from facts. Only `True` fires.
+  This decides more than closed arithmetic (`a > 0` for a positive symbol),
+  soundly; for Lean replay each decided condition becomes a hypothesis to
+  discharge (`norm_num` for numbers, the symbol's domain facts otherwise).
+
+## The engine
+
+### The reference strategy (conformance)
+
+`cedar_osr::reference` implements V1-T-002 exactly, on OSR terms: rules in
+profile order, the root first, then arguments left to right, then a
+binding's body; one rewrite per step; syntactic matching (a repeated variable
+matches equal terms, integers by value, a pattern binder binds the input's
+bound variable); refuted rules never; only certified rules; conditional rules
+only for calculus heads, with conditions decided as above; no rule with
+residual integrals (the reference does not rewrite inside them, V1-R-005c).
+
+### Rubi in Cedar: `integrate(method="rubi")`
+
+The reference strategy is the contract for conformance, not a way to
+integrate: 1,657 of the 1,800 rules certified over ℝ reduce to residual
+integrals, which the reference never applies. Cedar's Rubi engine
+(`crates/integration/src/rubi/`) therefore differs in four ways, each sound
+because every match is an instance of the rule's theorem:
+
+1. **Matching modulo associativity and commutativity**, against Cedar's
+   canonical forms. OSR patterns are compiled once per process (no workspace
+   handles): sums and products flattened with their numeric part split off
+   (`-3x` matches `-b·x` with `b = 3`), reciprocal spellings respelled
+   (`sec u` as `(cos u)^-1`), integer powers of products distributed, and
+   Rubi's defaults (decision 5). **Every candidate match is confirmed** by
+   rebuilding the pattern instance through construction and comparing it with
+   the integrand node: the matcher can only miss matches, never accept a
+   wrong one.
+2. **Checks per match:** independence; over ℝ every bound part provably real;
+   every exponent of a pattern power provably an integer (OSR reads powers
+   only with integer exponents, V1-E-005; `x^(1/2)` is not an instance of
+   `x^m`); every condition proved.
+3. **Residual integrals are integrated** (V1-R-005c requires an engine to
+   continue inside them before applying such a rule): first by Rubi, then by
+   Cedar's algorithms; the antiderivative is evaluated at the residual's
+   argument by substitution. A rule whose residual integral stays unsolved is
+   not used (the next match, then the next rule, is tried). The rule's
+   theorem holds for *every* antiderivative of the residual integrands, so
+   who finds them does not matter.
+4. **Linearity first:** sums term by term, factors free of the variable
+   pulled out (Cedar's own steps, checked like the rest).
+
+Budgets: depth 12, 2,000 rule applications per call, 4,096 candidate matches
+per rule and integrand; an integrand met again inside its own residual
+integrals is refused (Rubi has rules that rewrite into each other, such as
+the shifts between `cos` and `sin`). The answer gets the guards its
+derivative needs (`with_derivative_guards`, as every method).
+
+### Termination
+
+OSR proves the reference strategy terminates for its profile
+(`OSR.Calculus.rewrite_result`: no rule applies to a rule's result) only
+because it never enters residual integrals. With recursion, Rubi's
+termination is Rubi's design plus Cedar's budgets and loop check, never a
+proof; a budget hit means no answer by Rubi, never a wrong one.
+
+## Domains: which rules for which variable
+
+| Variable | Rules used | Rule variables must be |
+|---|---|---|
+| real (`Reals` or narrower) | certified over ℝ (1,800) | provably real |
+| complex (Cedar's default) | certified over ℂ (419) | any |
+
+- **Refuted** rules (2,296 over ℝ, 1,821 over ℂ) are never used: Lean proves
+  them false in that domain (most are Rubi's `log(x)` where only `log|x|` is a
+  real antiderivative, or branch-cut failures over ℂ).
+- **Proved but not certified** over ℂ (381: a provisional symbol mapping such
+  as `arctan`) and **unproved** (1,468 over ℂ) are not used.
+- **Proposal for an opt-in** (not built; decision 6): one name for every
+  rule-based method, such as `settings(rules="certified" | "proved" |
+  "unrefuted")`. A step using a rule below `certified` would cite
+  `osr-unproved:<rule id>` instead of a theorem; certificates with such a
+  citation can never reach `lean_certified`, and the answer still needs the
+  differentiation check.
+
+## Certification
+
+### What is recorded
+
+`integrate` records its `antiderivative` certificate `[f, x, F]` as for any
+method. With `method="rubi"`, its `cites` gain the Lean theorem of every OSR
+rule applied (in order of first use, each once), such as
+`OSR.Integration.power_real` or `OSR.IntegrationRec300.rubi33r1Nondeg_complex`.
+OSR theorem names start `OSR.`, never `Cedar.Rules.`, so the Lean bridge (which
+refuses names outside Cedar's library) can never certify them by accident.
+
+### What certifies the answer today
+
+The existing checker: differentiate `F` and compare with `f`, exactly where it
+can (`cedar_proved`), else at sample points (`numerically_checked`). This is
+independent of the rules: a rule bug, a matcher bug, or a mapping bug would
+have to agree with the derivative checker to pass.
+
+### What OSR citations add
+
+- **Step-level proofs where differentiation-back is hard.** The checker can
+  decide `F′ = f` exactly only for rational functions, logarithms, and a few
+  radicals; `∫ sin(d x)` or anything with `arcsin` stays `numerically_checked`.
+  Each OSR step is a Lean theorem whatever functions it involves, so a Rubi
+  answer can be proved in Lean without deciding a transcendental identity.
+- **The region.** A theorem states where it holds: wherever the pattern is
+  defined near the point. That is the part of the answer Lean can vouch for.
+
+### Lean replay of a Rubi answer (to build)
+
+1. **Citation check:** each cited theorem exists in OSR's Lean project at the
+   pinned commit, its type is `OSR.Calculus.CRule.Holds <rule> <domain>` for
+   the rule as exported (the exporter checks this too, V1-V-002), and its
+   axioms are the accepted three. Cached by theorem and OSR commit.
+2. **Instantiation:** per step, instantiate the statement at Cedar's match:
+   `env` maps each rule variable to the bound value (a real or complex term),
+   and OSR's `eval`/`Defined` unfold to that term (`simp` with OSR's `eval`
+   lemmas); the definedness hypothesis becomes the guard of the step's region.
+   Each decided condition becomes a hypothesis discharged by `norm_num` or by
+   domain facts.
+3. **Composition:** linearity (`HasDerivAt.add`, `.const_mul`), residual
+   integrals evaluated at `g` (`HasDerivAt.comp`; OSR's `AntiderivSubstHolds`
+   already quantifies over every antiderivative), and Cedar's construction
+   rewrites (`Cedar.Rules.*`, as the rewrite-chain replay does).
+4. **The claim:** `F′ = f` on the intersection of the steps' regions. Where
+   Cedar's guard claims more (a real `log(x)` answer is valid for `x < 0` too,
+   while `Real.log`'s rule speaks only for `x > 0`), the certificate must say
+   which part Lean proves; the rest keeps the checker's level.
+
+What is missing: all of it beyond step 1's design. It needs one Lean
+environment holding both Cedar's library and OSR's (decision 1), a real-valued
+term printer (the bridge prints `ℂ` terms only), and an OSR `eval` simp set.
+
+### The Lean versions
+
+| Option | Cost | Trust | Verdict |
+|---|---|---|---|
+| **A. OSR moves to Cedar's pin** (or both follow Mathlib's tagged releases) | a conversation (the user's), then OSR rebuilds | one kernel | **recommended** |
+| B. Build OSR at its own pin as a second Lean project; check citations there; vendor OSR's semantic core (`Expr`, `eval`, `Defined`, `CRule.Holds`) into Cedar's project so the statements also exist at 4.36; compose with the OSR statements as hypotheses | a second Mathlib build (hours of CPU, about 5 GB; or Mathlib's cache, which needs the network), and a text check that the two cores are identical | two kernels plus a textual bridge: not "Lean's kernel only" | interim at best; would need its own evidence label |
+| C. Vendor OSR's proofs into Cedar's project and build them at 4.36 | 81 MB of Lean source; proofs may break on a newer Mathlib; every OSR update is a port | one kernel | only for a small, used subset |
+| D. Cedar moves to OSR's pin | Cedar's library and lane D's replay work move back a version | one kernel | no: OSR would pin Cedar's toolchain |
+
+Neither project's Lean code was built for this page (budget rule: a Mathlib
+build at another pin is hours of CPU). Contacting OSR's author is the user's
+alone.
+
+## `method="rubi"` and `method="auto"`
+
+- `method="rubi"` (built): linearity, then Rubi's certified rules; residual
+  integrals by Rubi, then by the algorithms. Anything else stays
+  unevaluated; no partial Rubi steps are kept.
+- `method="auto"` (unchanged on the branch; decision 3): proposed order is
+  the algorithms, then Rubi on what they leave unevaluated. Because Rubi runs
+  only where everything else failed, existing results and speeds do not
+  change. The opposite order (Rubi first, for its often simpler forms) would
+  change existing answers and certificates and lose case splits.
+
+## Conformance
+
+`just osr-conformance SUITES...` runs OSR's Conformance suites (each
+`<suite>.cases.json` with its own rule set; digests must agree) against
+`cedar_osr::reference`: a case passes when the result, the trace of rule ids,
+and normality equal the case's (V1-T-005). At Conformance `70349ef`:
+
+| Suite | Cases | Applying a rule | Passed |
+|---|---:|---:|---:|
+| algebra | 56 | 24 | 56 |
+| calculus | 67 | 59 | 67 |
+| integration | 5,681 | 8 | 5,681 |
+| logic | 150 | 110 | 150 |
+| trigonometry | 84 | 33 | 84 |
+
+The integration suite applies a rule in only 8 cases, because the reference
+does not apply rules with residual integrals. Cedar's Rubi engine is outside
+V1-T-005's claim (V1-T-005 allows other strategies), so it is tested by its
+own contract tests and by Rubi's test problems.
+
+## Coverage
+
+See the hand-in tables for the measured coverage on Rubi's test problems and
+the workloads it unblocks; this section is updated as the measurement is
+repeated.
+
+## As built (2026-12-17)
+
+- `crates/osr`: `term` (the fragment as data), `model` (rule sets, records),
+  `format` (the adapter: JSON reader with the schema's checks, compact
+  notation), `reference` (the reference strategy and closed-condition
+  decision), `conformance` (running a suite), `data` (the pinned Rubi rules,
+  read once per process), and the `osr-rules` tool (`import`,
+  `conformance`). Depends only on `serde_json` (already in the workspace).
+- `crates/integration/src/rubi`: `pattern` (compiling OSR patterns for
+  Cedar's forms), `matching` (AC matching with defaults, by continuation),
+  `build` (OSR terms to Cedar expressions, conditions included), `mod` (the
+  engine, budgets, citations).
+- `cedar-rewriting` exports `decide_condition` (how `where=` is decided).
+- Not yet: Lean replay of OSR citations, case splits on undecided conditions,
+  the opt-in for uncertified rules, `auto` with Rubi, OSR's other rule sets
+  (Algebra, Trigonometry, Calculus, Logic) as Cedar `Rule`s for `simplify` and
+  `derivative`, and generating the compiled patterns at build time (the first
+  `method="rubi"` call in a process reads 3 MB and compiles 1,800 patterns).

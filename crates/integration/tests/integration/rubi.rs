@@ -147,3 +147,67 @@ fn a_misspelled_method_lists_rubi() {
         Ok(())
     });
 }
+
+/// Coverage over Rubi's own test problems (not a test: a measurement).
+/// `CEDAR_RUBI_PROBLEMS` names a file of `id<TAB>symbols<TAB>integrand`
+/// lines (symbols real, `x` real); prints one line per problem and a summary.
+#[test]
+#[ignore = "measurement: run by hand with CEDAR_RUBI_PROBLEMS"]
+fn coverage_on_rubi_problems() {
+    use std::time::{Duration, Instant};
+    let Ok(path) = std::env::var("CEDAR_RUBI_PROBLEMS") else {
+        return;
+    };
+    let problems = std::fs::read_to_string(path).unwrap();
+    let (mut total, mut rubi_complete, mut auto_complete, mut only_rubi, mut refuted) =
+        (0, 0, 0, 0, 0);
+    let mut levels = std::collections::BTreeMap::new();
+    for line in problems.lines() {
+        let mut parts = line.split('\t');
+        let (id, symbols, input) = (parts.next().unwrap(), parts.next().unwrap(), parts.next().unwrap());
+        total += 1;
+        let limits = Limits {
+            time_limit: Some(Duration::from_secs(2)),
+            ..Limits::default()
+        };
+        let run = Run::new(limits, Clock::system(), CancelToken::new(), EngineMemory::new(), 1);
+        let workspace = Workspace::new(cedar::registry());
+        let outcome = workspace.run(std::sync::Arc::new(Settings::default()), &run, |ctx| {
+            let mut declared = vec![("x", "Reals")];
+            declared.extend(symbols.split(' ').filter(|s| !s.is_empty()).map(|s| (s, "Reals")));
+            declare(ctx, &declared);
+            let e = ctx.parse(input, ParseOptions::default())?;
+            let x = parse(ctx, "x");
+            let started = Instant::now();
+            let by_rubi = integrate_with(ctx, e, "x", "rubi")?;
+            let rubi_time = started.elapsed();
+            let rubi_done = ctx.is_complete(by_rubi, IsCompleteOptions::default())?;
+            let by_auto = integrate_with(ctx, e, "x", "auto")?;
+            let auto_done = ctx.is_complete(by_auto, IsCompleteOptions::default())?;
+            let level = if rubi_done {
+                let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+                format!("{:?}", check(ctx, &[Value::Expr(e), Value::Expr(x), Value::Text("rubi".into())], &Value::Expr(by_rubi))?)
+            } else {
+                "-".into()
+            };
+            Ok::<_, Error>((rubi_done, auto_done, level, rubi_time, text(ctx, by_rubi)))
+        });
+        match outcome {
+            Ok((rubi_done, auto_done, level, time, answer)) => {
+                rubi_complete += usize::from(rubi_done);
+                auto_complete += usize::from(auto_done);
+                only_rubi += usize::from(rubi_done && !auto_done);
+                *levels.entry(level.clone()).or_insert(0) += 1;
+                println!("{id}\t{rubi_done}\t{auto_done}\t{level}\t{:.1}ms\t{input}\t{answer}", time.as_secs_f64() * 1e3);
+            }
+            Err(error) => {
+                let message = format!("{error:?}");
+                if message.contains("Refuted") {
+                    refuted += 1;
+                }
+                println!("{id}\terror\t\t\t\t{input}\t{}", message.lines().next().unwrap_or_default());
+            }
+        }
+    }
+    println!("SUMMARY total {total} rubi_complete {rubi_complete} auto_complete {auto_complete} only_rubi {only_rubi} refuted {refuted} levels {levels:?}");
+}
