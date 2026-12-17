@@ -44,6 +44,21 @@ def enclosure.balls.zero : Result cedar_arithmetic.ball.Ball := do
   let d ← cedar_arithmetic.dyadic.Dyadic.ZERO
   enclosure.balls.exact d
 
+/-- [cedar_elementary_functions::enclosure::balls::top]:
+    Source: 'crates/elementary-functions/src/enclosure/balls.rs', lines 33:0-39:1 -/
+def enclosure.balls.top
+  (d : cedar_arithmetic.dyadic.Dyadic) : Result Std.I64 := do
+  let b ← cedar_arithmetic.dyadic.Dyadic.is_zero d
+  if b
+  then let i ← 1#i64 <<< 40#i32
+       -. i
+  else
+    let i ← cedar_arithmetic.dyadic.Dyadic.impl.exponent d
+    let i1 ← cedar_arithmetic.dyadic.Dyadic.impl.mantissa d
+    let i2 ← cedar_arithmetic.integer.Integer.bit_length i1
+    let i3 ← lift (UScalar.hcast .I64 i2)
+    i + i3
+
 /-- [cedar_elementary_functions::enclosure::balls::widen]:
     Source: 'crates/elementary-functions/src/enclosure/balls.rs', lines 42:0-48:1 -/
 def enclosure.balls.widen
@@ -908,7 +923,7 @@ def enclosure.limbs.Magnitude.multiply_shift
   ok (r, self1, product3)
 
 /-- [cedar_elementary_functions::enclosure::exponential::within_unit]:
-    Source: 'crates/elementary-functions/src/enclosure/exponential.rs', lines 146:0-148:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/exponential.rs', lines 150:0-152:1 -/
 def enclosure.exponential.within_unit
   (n : Std.U128) (scale : Std.U64) : Result Bool := do
   if scale >= 128#u64
@@ -1217,12 +1232,11 @@ def enclosure.exponential.evaluate
       cedar_arithmetic.error.ArithmeticError) residual
 
 /-- [cedar_elementary_functions::enclosure::exponential::parameters]:
-    Source: 'crates/elementary-functions/src/enclosure/exponential.rs', lines 176:0-187:1 -/
-abbrev enclosure.planType := cedar_arithmetic.dyadic.Dyadic → Std.U64 → Result (core.result.Result
-    (Std.I64 × Std.U64 × Std.U64) cedar_arithmetic.error.ArithmeticError)
+    Source: 'crates/elementary-functions/src/enclosure/exponential.rs', lines 180:0-187:1 -/
+abbrev enclosure.planType := Std.I64 → Std.U64 → Result (Std.U64 × Std.U64)
 
 /-- [cedar_elementary_functions::enclosure::exponential::finish]:
-    Source: 'crates/elementary-functions/src/enclosure/exponential.rs', lines 159:0-173:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/exponential.rs', lines 163:0-177:1 -/
 def enclosure.exponential.finish
   (sum : cedar_arithmetic.integer.Integer) (relative : Std.U64)
   (perturbation : Std.U128) (k : Std.I64) (scale : Std.U64) :
@@ -1253,7 +1267,7 @@ def enclosure.exponential.finish
       ok (core.result.Result.Ok { value := sum, error := i7, exponent := i8 })
 
 /-- [cedar_elementary_functions::enclosure::exponential::reduction_error]:
-    Source: 'crates/elementary-functions/src/enclosure/exponential.rs', lines 150:0-157:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/exponential.rs', lines 154:0-161:1 -/
 def enclosure.exponential.reduction_error (k : Std.I64) : Result Std.U128 := do
   let magnitude ←
     if k < 0#i64
@@ -1275,7 +1289,7 @@ abbrev enclosure.suggestType := cedar_arithmetic.dyadic.Dyadic → Std.I64 →
     cedar_arithmetic.error.ArithmeticError)
 
 /-- [cedar_elementary_functions::enclosure::exponential::point]:
-    Source: 'crates/elementary-functions/src/enclosure/exponential.rs', lines 110:0-144:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/exponential.rs', lines 110:0-148:1 -/
 def enclosure.exponential.point
   (cached : enclosure.cachedType) (plan : enclosure.planType) (suggest : enclosure.suggestType)
   (m : cedar_arithmetic.dyadic.Dyadic) (precision : Std.U64)
@@ -1296,86 +1310,90 @@ def enclosure.exponential.point
       ok (core.result.Result.Err
         cedar_arithmetic.error.ArithmeticError.NotDetermined)
     else
-      let r ← plan m precision
-      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-      match cf with
-      | core.ops.control_flow.ControlFlow.Continue val =>
-        let (size, scale, s) := val
+      let size ← enclosure.balls.top m
+      if size > 62#i64
+      then
+        ok (core.result.Result.Err
+          cedar_arithmetic.error.ArithmeticError.NotDetermined)
+      else
         let i1 ← 1#u64 <<< 20#i32
-        if scale > i1
+        if precision > i1
         then
           ok (core.result.Result.Err
             cedar_arithmetic.error.ArithmeticError.NotDetermined)
         else
-          if s > scale
+          let (scale, s) ← plan size precision
+          if scale > i1
           then
             ok (core.result.Result.Err
               cedar_arithmetic.error.ArithmeticError.NotDetermined)
           else
-            let scaled ← enclosure.fixed.from_dyadic m scale
-            let r1 ← cached scale run
-            let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
-            match cf1 with
-            | core.ops.control_flow.ControlFlow.Continue val1 =>
-              let r2 ←
-                suggest m size scaled val1 run
-              let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
-              match cf2 with
-              | core.ops.control_flow.ControlFlow.Continue val2 =>
-                let i2 ← cedar_arithmetic.integer.Integer.from_i64 val2
-                let r3 ←
-                  cedar_arithmetic.integer.arithmetic.Integer.multiply val1 i2
-                    run
-                let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
-                match cf3 with
-                | core.ops.control_flow.ControlFlow.Continue val3 =>
-                  let reduced ←
-                    cedar_arithmetic.integer.arithmetic.Integer.subtract scaled
-                      val3
-                  let i3 ← enclosure.fixed.bits reduced
-                  if i3 >= scale
-                  then
-                    ok (core.result.Result.Err
-                      cedar_arithmetic.error.ArithmeticError.NotDetermined)
-                  else
-                    let perturbation ←
-                      enclosure.exponential.reduction_error val2
-                    let b1 ←
-                      enclosure.exponential.within_unit perturbation scale
-                    if b1
+            if s > scale
+            then
+              ok (core.result.Result.Err
+                cedar_arithmetic.error.ArithmeticError.NotDetermined)
+            else
+              let scaled ← enclosure.fixed.from_dyadic m scale
+              let r ← cached scale run
+              let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+              match cf with
+              | core.ops.control_flow.ControlFlow.Continue val =>
+                let r1 ←
+                  suggest m size scaled val run
+                let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+                match cf1 with
+                | core.ops.control_flow.ControlFlow.Continue val1 =>
+                  let i2 ← cedar_arithmetic.integer.Integer.from_i64 val1
+                  let r2 ←
+                    cedar_arithmetic.integer.arithmetic.Integer.multiply val i2
+                      run
+                  let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+                  match cf2 with
+                  | core.ops.control_flow.ControlFlow.Continue val2 =>
+                    let reduced ←
+                      cedar_arithmetic.integer.arithmetic.Integer.subtract
+                        scaled val2
+                    let i3 ← enclosure.fixed.bits reduced
+                    if i3 >= scale
                     then
-                      let r4 ←
-                        enclosure.exponential.evaluate reduced scale s run
-                      let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r4
-                      match cf4 with
-                      | core.ops.control_flow.ControlFlow.Continue val4 =>
-                        let (sum, relative) := val4
-                        enclosure.exponential.finish sum relative perturbation
-                          val2 scale
-                      | core.ops.control_flow.ControlFlow.Break residual =>
-                        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-                          enclosure.exponential.Point (core.convert.FromSame
-                          cedar_arithmetic.error.ArithmeticError) residual
-                    else
                       ok (core.result.Result.Err
                         cedar_arithmetic.error.ArithmeticError.NotDetermined)
+                    else
+                      let perturbation ←
+                        enclosure.exponential.reduction_error val1
+                      let b1 ←
+                        enclosure.exponential.within_unit perturbation scale
+                      if b1
+                      then
+                        let r3 ←
+                          enclosure.exponential.evaluate reduced scale s run
+                        let cf3 ←
+                          core.result.Result.Insts.CoreOpsTry.branch r3
+                        match cf3 with
+                        | core.ops.control_flow.ControlFlow.Continue val3 =>
+                          let (sum, relative) := val3
+                          enclosure.exponential.finish sum relative
+                            perturbation val1 scale
+                        | core.ops.control_flow.ControlFlow.Break residual =>
+                          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                            enclosure.exponential.Point (core.convert.FromSame
+                            cedar_arithmetic.error.ArithmeticError) residual
+                      else
+                        ok (core.result.Result.Err
+                          cedar_arithmetic.error.ArithmeticError.NotDetermined)
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                      enclosure.exponential.Point
+                      cedar_arithmetic.error.ArithmeticError.Insts.CoreConvertFromInterrupt
+                      residual
                 | core.ops.control_flow.ControlFlow.Break residual =>
                   core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-                    enclosure.exponential.Point
-                    cedar_arithmetic.error.ArithmeticError.Insts.CoreConvertFromInterrupt
-                    residual
+                    enclosure.exponential.Point (core.convert.FromSame
+                    cedar_arithmetic.error.ArithmeticError) residual
               | core.ops.control_flow.ControlFlow.Break residual =>
                 core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
                   enclosure.exponential.Point (core.convert.FromSame
                   cedar_arithmetic.error.ArithmeticError) residual
-            | core.ops.control_flow.ControlFlow.Break residual =>
-              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-                enclosure.exponential.Point (core.convert.FromSame
-                cedar_arithmetic.error.ArithmeticError) residual
-      | core.ops.control_flow.ControlFlow.Break residual =>
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-          enclosure.exponential.Point (core.convert.FromSame
-          cedar_arithmetic.error.ArithmeticError) residual
 
 /-- [cedar_elementary_functions::enclosure::fixed::to_ball]:
     Source: 'crates/elementary-functions/src/enclosure/fixed.rs', lines 59:0-63:1 -/

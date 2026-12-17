@@ -99,7 +99,7 @@ def Provenance (w : U64) (v : Integer) : Prop :=
     the supplied integer. Both the computation and truncation are extracted. -/
 theorem cached_inclusion {run} (hr : ready (some run)) {cache : cachedType} {plan suggest}
     (lookup : ∀ w : U64, w.val ≤ 1048576 → cache w run ⦃ success (Provenance w) ⦄)
-    (tuning : ∀ m p, plan m p ⦃ success (fun _ => True) ⦄)
+    (tuning : ∀ (i : I64) (p : U64), i.val ≤ 62 → p.val ≤ 1048576 → plan i p ⦃ _ => True ⦄)
     (proposal : ∀ m i a b, suggest m i a b run ⦃ success (fun _ => True) ⦄)
     {x a} (h : InputBall x a) (p : U64) :
     exponential.exponential cache plan suggest a p run ⦃ success (Holds (exp x)) ⦄ := by

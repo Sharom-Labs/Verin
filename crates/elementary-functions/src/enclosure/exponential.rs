@@ -119,7 +119,11 @@ pub(crate) fn point(m: &Dyadic, precision: u64, run: &Run) -> Result<Point> {
     if m.exponent() > 62 {
         return Err(ArithmeticError::NotDetermined);
     }
-    let (size, scale, s) = parameters(m, precision)?;
+    let size = top(m);
+    if size > 62 || precision > 1 << 20 {
+        return Err(ArithmeticError::NotDetermined);
+    }
+    let (scale, s) = parameters(size, precision);
     // Reserve headroom for exact endpoint alignment, even at the maximum
     // public precision (100,000 bits plus guards).
     if scale > 1 << 20 || s > scale {
@@ -173,17 +177,13 @@ fn finish(sum: Integer, relative: u64, perturbation: u128, k: i64, scale: u64) -
 }
 
 /// Cost and accuracy heuristic. Inclusion does not depend on its choices.
-fn parameters(m: &Dyadic, precision: u64) -> Result<(i64, u64, u64)> {
-    let size = top(m);
-    if size > 62 {
-        return Err(ArithmeticError::NotDetermined);
-    }
+fn parameters(size: i64, precision: u64) -> (u64, u64) {
     // |k| <= |m| / log 2 + 1 < 2^(size + 1) + 1.
     let k_bits = (size.max(0) + 2) as u64;
     let halvings_guess = halvings(precision + GUARD);
     let scale = precision + GUARD + halvings_guess + k_bits;
     let s = halvings(scale);
-    Ok((size, scale, s))
+    (scale, s)
 }
 
 fn evaluate(reduced: &Integer, scale: u64, s: u64, run: &Run) -> Result<(Integer, u64)> {

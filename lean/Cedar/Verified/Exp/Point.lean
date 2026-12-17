@@ -8,10 +8,10 @@ open Enclosure
 open Real
 
 /-- Cache coherence is the only numerical obligation of the environment.
-    Planning and integer selection may refuse, or return *any* values. -/
+    Planning and integer selection may return *any* values. -/
 structure Environment (cache : cachedType) (plan : planType) (suggest : suggestType) (run : Exec) : Prop where
   lookup : ∀ w : U64, w.val ≤ 1048576 → cache w run ⦃ success (LogApprox w.val 3) ⦄
-  tuning : ∀ m p, plan m p ⦃ success (fun _ => True) ⦄
+  tuning : ∀ (i : I64) (p : U64), i.val ≤ 62 → p.val ≤ 1048576 → plan i p ⦃ _ => True ⦄
   proposal : ∀ m i a b, suggest m i a b run ⦃ success (fun _ => True) ⦄
 
 theorem sub_cap {a b r : Integer} (ha : limbs a ≤ 3*limit) (hb : limbs b ≤ 3*limit)
@@ -38,9 +38,20 @@ theorem point_spec {cache plan suggest run} (env : Environment cache plan sugges
   split
   · simp
   have he : m.exponent.val ≤ 62 := by scalar_tac
-  take_ok (env.tuning m p) with cfg hc
-  obtain ⟨i,w,s⟩ := cfg; simp
-  step as ⟨u,hu⟩; split
+  rename_i nz _
+  have top_ok : balls.top m ⦃ _ => True ⦄ := by
+    simp only [balls.top,Enclosure.is_zero hm,bind_ok,decide_eq_true_eq,nz,ite_false,
+      dyadic.Dyadic.impl.exponent,dyadic.Dyadic.impl.mantissa]
+    apply spec_bind (length _ hm.mant hm.cap); intro n hn
+    have sn := hn.le hm.fit
+    apply spec_bind (UScalar.hcast_inBounds_spec .I64 n (by scalar_tac)); intro j hj
+    step as ⟨v,hv⟩
+  apply spec_bind top_ok; intro i _; split
+  · simp
+  step as ⟨v,hv⟩; split
+  · simp
+  apply spec_bind (env.tuning i p (by scalar_tac) (by scalar_tac)); rintro ⟨w,s⟩ _; simp
+  split
   · simp
   have hw : w.val ≤ 1048576 := by scalar_tac
   split

@@ -8,7 +8,7 @@ open Enclosure
 /-- Instantiate the cache contract with the actual extracted series, without
     retaining results. No numerical assumptions on tuning or reduction. -/
 theorem fresh {run} (hr : ready (some run)) {plan suggest}
-    (tuning : ∀ m p, plan m p ⦃ success (fun _ => True) ⦄)
+    (tuning : ∀ (i : I64) (p : U64), i.val ≤ 62 → p.val ≤ 1048576 → plan i p ⦃ _ => True ⦄)
     (proposal : ∀ m i a b, suggest m i a b run ⦃ success (fun _ => True) ⦄)
     {x a} (h : InputBall x a) (p : U64) :
     exponential.exponential constants.compute_logarithm_of_two plan suggest a p run
