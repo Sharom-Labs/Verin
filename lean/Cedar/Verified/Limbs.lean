@@ -83,6 +83,9 @@ theorem pack_all (b : Bool) (v : Words) : Integer.from_sign_magnitude b v
 
 def signed (b : Bool) (n : Nat) : Int := if b then -(n : Int) else n
 
+/-- Separate the resource precondition from normal form. Addition computes
+    `long.len() + 1` before allocating. The model permits length `usize::MAX`,
+    unlike a real Rust Vec of eight-byte elements. -/
 def room (x : Integer) : Prop := match x.representation with
   | .Small _ => True
   | .Big _ v => v.val.length < Usize.max

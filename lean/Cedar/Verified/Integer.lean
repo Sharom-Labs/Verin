@@ -28,6 +28,12 @@ def valid (x : Integer) : Prop :=
   | .Big neg v => normalized v.val ∧
       (if neg then 2^63 < mag v.val else 2^63 ≤ mag v.val)
 
+theorem small_iff (x : Integer) (hx : valid x) :
+    (∃ i, x.representation = .Small i) ↔ -(2^63) ≤ value x ∧ value x < 2^63 := by
+  rcases x with ⟨i | ⟨b,v⟩⟩
+  · simp [value]; scalar_tac
+  · cases b <;> simp [valid,value] at hx ⊢ <;> omega
+
 @[step] theorem from_i64_spec (i : I64) :
     Integer.from_i64 i ⦃ z => valid z ∧ value z = i.val ⦄ := by
   simp [Integer.from_i64, Integer.small, valid, value]

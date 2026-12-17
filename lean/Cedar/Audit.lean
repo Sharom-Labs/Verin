@@ -84,7 +84,7 @@ run_cmd do
           (arithmetic.contains declName && execution.contains dependency) ||
           (generated.contains declName && externals.contains dependency) do
         throwError "{declName} depends on forbidden axiom {dependency}"
-    logInfo m!"{declName}: {dependencies}"
+    unless generated.contains declName do logInfo m!"{declName}: {dependencies}"
     if declName.getPrefix == `Cedar.Verified then verified := verified + 1
     if declName.getPrefix == `Cedar.Rules then rules := rules + 1
     if declName.getPrefix == `Cedar.MustFail then counterexamples := counterexamples + 1

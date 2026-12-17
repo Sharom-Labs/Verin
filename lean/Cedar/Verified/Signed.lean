@@ -101,11 +101,14 @@ theorem sub_general (x y : Integer) (hx : valid x) (hy : valid y) (rx : room x) 
   · exact subtract_small_spec i j
   all_goals simp only [arithmetic.Integer.subtract]; exact sub_general _ _ hx hy rx ry
 
-/-- A concrete two-word input, exercising carry and cancellation. -/
+/-- A concrete two-word input, exercising both loops and cancellation. -/
 def big : Integer := ⟨.Big false (.from [0#u64,1#u64] (by simp; scalar_tac))⟩
 
 theorem big_valid : valid big := by simp [valid,big,normalized,mag,low]
 theorem big_room : room big := by simp [room,big]; scalar_tac
+
+example : Integer.Insts.CoreCmpOrd.cmp big big ⦃ z => z = Ordering.eq ⦄ := by
+  simpa using cmp_spec big big big_valid big_valid
 
 example : arithmetic.Integer.add big big ⦃ z => valid z ∧ value z = 2^65 ⦄ := by
   simpa [big,value,mag,low] using integer_add_spec big big big_valid big_valid big_room big_room

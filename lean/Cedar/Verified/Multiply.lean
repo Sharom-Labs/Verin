@@ -41,6 +41,13 @@ def correctProduct (x y : Integer) (r : core.result.Result Integer cedar_executi
   unfold arithmetic.Integer.multiply
   exact multiply_schoolbook_spec x y hx hy _ hr h
 
+/-- Remaining target, not a theorem: remove the schoolbook dispatch
+    restriction. This includes the one-limb, unbalanced and Karatsuba paths. -/
+def FullMultiplication : Prop :=
+  ∀ (x y : Integer) (run : Run), valid x → valid y → ready run →
+    limbs x + limbs y < Usize.max →
+    arithmetic.Integer.multiply_checked x y run ⦃ correctProduct x y ⦄
+
 theorem square_path : usesSchoolbook (limbs big) (limbs big) := by
   simp [usesSchoolbook,limbs,big]; scalar_tac
 
