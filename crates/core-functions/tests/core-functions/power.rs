@@ -7,7 +7,9 @@ fn zero_and_unit_bases() {
         let zero = integer(ctx, 0);
         let one = integer(ctx, 1);
         let z = symbol(ctx, "z");
-        for exponent in [zero, integer(ctx, -1), fraction(ctx, -1, 3)] {
+        assert_eq!(ctx.power(zero, zero)?, one);
+        assert_eq!(ctx.power(z, zero)?, one);
+        for exponent in [integer(ctx, -1), fraction(ctx, -1, 3)] {
             assert!(matches!(
                 ctx.power(zero, exponent).unwrap_err().kind,
                 ErrorKind::Undefined { .. }

@@ -6,22 +6,19 @@ the separate `Sqrt` name. This is construction, not a decision procedure or a
 complete algebraic normal form. See [conditions](construction-and-conditions.md),
 [numbers](numbers.md) and [principles](principles.md).
 
-## Meaning and open boundary
+## Meaning and definedness
 
 For `x ≠ 0` use Mathlib's principal complex power `exp(log(x) a)`, with
 `-π < arg(x) ≤ π`. This includes the negative real axis with argument **+π**.
 Even if a negative real has a real odd root, this is not a real-root operator:
 `(-8)^(1/3)` is `1 + i sqrt(3)`, not `-2`.
 
-At zero, accept strictly positive real exponents and reject negative real
-exponents. **Open design question:** is exponent zero an empty product even
-at zero, or is this generic function partial there? Mathlib's `Complex.cpow`
-returns one at exponent zero, and zero at base zero for *every* nonzero
-exponent. Those totalizations are not definedness proofs. Pending a decision,
-fail closed at `0^0` and require a nonzero base for `x^0`. This is not a claim
-that the natural-number empty product is undefined. A separate decision is
-needed on `0^a` for nonreal `a` (extend by continuity when `Re(a)>0`?). Keep
-undecided cases intact, without exporting Mathlib's fallback as an answer.
+At zero, `0^0 = 1` (empty product), and `0^a = 0` for `Re(a)>0`. For the
+latter, the argument factor `exp(-arg(x) Im(a))` stays bounded as `x → 0`.
+Other nonzero exponents at zero are undefined, even though Mathlib totalizes
+those values. `PowerDefined x a` means `x ≠ 0 ∨ a = 0 ∨ 0 < Re(a)`.
+Rust currently sees only real sign bits, not the sign of a complex real part;
+it keeps undecided powers intact. `sqrt(t)` lowers to `Power(t, 1/2)`.
 
 Facts are sufficient conditions, not tests by failure. All inputs must be
 defined. Guards already on arguments float up in the kernel. In the tables
@@ -42,10 +39,10 @@ means the exact theorem name or combined theorem is not known.
 | `0 t → 0` | Finite and erasable, never infinity | `D(t)` | `zero_mul` |
 | `x x → x^2`, `x x^a → x^(1+a)` | Plain factor has exponent 1; same restrictions as next rows | As below | `pow_two`, `Complex.cpow_one` |
 | `∏ x^a → x^(Σ a)` | Same base and either `x ≠ 0` proved or **all** exponents strictly positive real | — | `Complex.cpow_add` for nonzero base; at zero `Complex.zero_cpow` and `add_pos` |
-| Same merge, even with unknown exponents | Some exponent strictly negative real, hence the input already excludes zero | `N(x)` unless sum provably negative (pole remains); zero sum also uses zero-power rule | `Complex.cpow_add` under nonzero hypothesis |
+| Same merge, even with unknown exponents | Some exponent strictly negative real, hence the input already excludes zero | `N(x)` unless sum provably negative (pole remains); zero sum still needs the original pole guard | `Complex.cpow_add` under nonzero hypothesis |
 | `x x^(-1) → 1` | Preceding row, including the case of an explicitly vanishing sum | `N(x)`, `D(x)` on erasure | `mul_inv_cancel₀`, `Complex.cpow_neg_one` |
 | Other powers of a possibly zero base | Keep unknown powers as whole factors; identical whole factors may square | — | `pow_two`; no exponent addition across undecided domains |
-| `D(t)` on dropping a subtree | Visit shared nodes once. Numbers/symbols are total; recurse through sums, products and both power arguments. A power with nonzero base or positive real exponent adds nothing. For nonpositive real exponent require nonzero base. Veto erasure for unclassified powers or foreign calls. | Union of all such `N(base)`; commit only after entire check succeeds | unknown (Cedar partiality) |
+| `D(t)` on dropping a subtree | Visit shared nodes once. Numbers/symbols are total; recurse through sums, products and both power arguments. A power with nonzero base or nonnegative real exponent adds nothing. For negative real exponent require nonzero base. Veto erasure for unclassified powers or foreign calls. | Union of all such `N(base)`; commit only after entire check succeeds | unknown (Cedar partiality) |
 
 For example `0 (1 + x^(-1))` becomes guarded zero. `0 x^a` stays intact for
 unknown `x,a`: a blanket `x ≠ 0` would lose the valid point `(0,1)`. Likewise
@@ -59,13 +56,13 @@ like terms still have matching keys.
 | Input → result | Required evidence or restriction | Extra guard | Lean / Mathlib |
 |---|---|---|---|
 | `x^1 → x` | Exact one | — | `Complex.cpow_one` |
-| `0^a → 0` | Positive real `a` | `D(base), D(a)` | `Complex.zero_cpow` |
-| `0^a → Undefined` | Nonpositive real `a`, including provisional zero case | Failed `N(0)` | unknown (reject totalization) |
-| `x^0 → 1` | Zero exponent, base not refuted | `N(x), D(x), D(exponent)` | `Complex.cpow_zero` restricted |
+| `0^a → 0` | `Re(a)>0` | `D(base), D(a)` | `Complex.zero_cpow` |
+| `0^a → Undefined` | `Re(a) ≤ 0`, `a ≠ 0` | Failed `N(0)` | unknown (reject totalization) |
+| `x^0 → 1` | Zero exponent, including `0^0` | `D(x), D(exponent)` | `Complex.cpow_zero` |
 | `1^a → 1` | Exact one, even complex exponent | `D(a)` | `Complex.one_cpow` |
 | `r^n → rational` | Nonzero rational `r`, exact integer `n`, budget below; `(-1)^n` by parity | — | `Complex.cpow_intCast`, `zpow_neg`, `Rat.cast_pow` |
 | `r^(p/q) → s^p` | Positive rational `r`, reduced `q>1`, numerator and denominator both perfect q-th powers; `s>0`, `s^q=r` | — | unknown (real logarithm of positive root, then integer power) |
-| `(∏ x)^n → ∏ x^n` | Integer `n` by facts; at a zero factor both sides require positive `n`; literal zero exponent handled first | —; negative powers still exclude zero | `mul_zpow`, `Complex.cpow_intCast` |
+| `(∏ x)^n → ∏ x^n` | Integer `n` by facts; at a zero factor both sides require nonnegative `n`; literal zero exponent handled first | —; negative powers still exclude zero | `mul_zpow`, `Complex.cpow_intCast` |
 | `(x^a)^b → x^(a b)` for `x ≠ 0` | `b` integral, **or** `x` positive real and `a` real | — | `Complex.cpow_mul_intCast` for integral outer power; other case unknown |
 | Same when `x` might vanish | Same branch test (allow nonnegative `x` for real `a`); additionally `a>0` and `b` real, or `a<0` | `N(x)` if `a<0`; otherwise — | As above plus `Complex.zero_cpow`, `mul_pos`; combined theorem unknown |
 | `sqrt(t^2) → t` | Special case: **nonnegative real** `t` proved, not merely real | — | `Real.sqrt_sq` with complex coercion (bridge unknown) |
@@ -80,7 +77,7 @@ real exponent by a positive real preserves its sign; two negative exponents
 instead need the lost inner exclusion, as in `(x^(-1))^(-1)`.
 
 **Budget:** apply the 10,000-bit limit separately to reduced numerator and
-denominator (open question: per component or combined?). Stop a coefficient
+denominator. Stop a coefficient
 fold on overflow. Exact root search builds positive integer roots bit by bit,
 checking equality. For a largest component of bit length `k>1`, raising to
 absolute index `m` requires at least `m(k-1)+1` bits in that component. Bound
