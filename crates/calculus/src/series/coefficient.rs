@@ -40,7 +40,6 @@ impl Coefficient {
     pub(crate) fn is_one(&self) -> bool {
         matches!(self, Coefficient::Rational(q) if q.is_integer() && q.numerator().to_i64() == Some(1))
     }
-
 }
 
 /// Coefficient arithmetic in one workspace.
