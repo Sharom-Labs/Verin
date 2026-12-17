@@ -165,7 +165,58 @@ pub(crate) fn same_rational_function(ctx: &Ctx<'_>, a: Expr, b: Expr) -> Result<
     ) else {
         return Ok(false);
     };
-    Ok(cross_left == cross_right)
+    if cross_left == cross_right {
+        return Ok(true);
+    }
+    // Rioboo can introduce constant radicals. They are not independent
+    // atoms: for r = a^(1/d), r^d = a even on the principal cut. Reduce
+    // the cross difference, without making any branch choice for r.
+    let mut difference = cross_left.add(&cross_right.negate(), ctx)?;
+    for (index, &atom) in atoms.list.iter().enumerate() {
+        let NodeView::Call {
+            function,
+            arguments: &[base, power],
+        } = ctx.view(atom)?
+        else {
+            continue;
+        };
+        if function != BuiltinFunction::Power.id() {
+            continue;
+        }
+        let NodeView::Rational(q) = ctx.view(power)? else {
+            continue;
+        };
+        if q.numerator() != &cedar_kernel::Integer::ONE {
+            continue;
+        }
+        let Some(d) = q
+            .denominator()
+            .to_i64()
+            .and_then(|n| usize::try_from(n).ok())
+        else {
+            continue;
+        };
+        let Some(degree) = difference.degree_in(index) else {
+            break;
+        };
+        if degree < d || degree > 4096 {
+            continue;
+        }
+        let a = super::gaussian::Gaussian::real(match ctx.view(base)? {
+            NodeView::Integer(v) => cedar_kernel::Rational::from_integer(v.clone()),
+            NodeView::Rational(v) => v.clone(),
+            _ => continue,
+        });
+        let mut c = difference.coefficients_in(index);
+        for i in (d..=degree).rev() {
+            c[i - d] = c[i - d].add(&c[i].scale(&a, ctx)?, ctx)?;
+        }
+        difference = c[0].clone();
+        for (i, part) in c[1..d].iter().enumerate() {
+            difference = difference.add(&part.shift(index, i as u32 + 1), ctx)?;
+        }
+    }
+    Ok(difference.is_zero())
 }
 
 /// Whether the identity and equal domains are proved exactly. `false`

@@ -8,6 +8,7 @@
 mod arctangent;
 mod elements;
 mod logarithms;
+mod real;
 
 use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, Rational};
 
