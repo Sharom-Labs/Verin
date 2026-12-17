@@ -1,3 +1,4 @@
+mod citations;
 mod constants;
 mod enclosure;
 mod exponential;
