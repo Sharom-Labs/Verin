@@ -4,7 +4,10 @@ pub mod radical;
 
 use crate::{exact, facts, guards};
 use cedar_arithmetic::{Integer, Rational};
-use cedar_kernel::{BuiltinFunction, Construction, Error, Expr, FactBits, NodeView, RuleOutcome};
+use cedar_kernel::{
+    BuiltinFunction, Construction, Ctx, Error, Expr, FactBits, FunctionId, NodeView, PropertyValue,
+    RuleOutcome,
+};
 
 pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
     let ctx = construction.ctx();
@@ -12,6 +15,19 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
         return Ok(RuleOutcome::Keep);
     };
     let (base, exponent) = (*base, *exponent);
+    // Views borrow the stored numbers: nothing is cloned on the common path.
+    let base_view = ctx.view(base)?;
+    if let NodeView::Call {
+        function,
+        arguments: [],
+    } = base_view
+        && exponential_base(ctx, function)
+    {
+        construction.cite("Cedar.Rules.eulerPower");
+        return Ok(RuleOutcome::Replace(
+            ctx.construct_builtin(BuiltinFunction::Exp, &[exponent])?,
+        ));
+    }
     let source = ctx.facts(base)?;
     let index = ctx.facts(exponent)?;
     if !facts::eligible(&source) || !facts::eligible(&index) {
@@ -47,8 +63,6 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
         }
         return Ok(RuleOutcome::Keep);
     }
-    // Views borrow the stored numbers: nothing is cloned on the common path.
-    let base_view = ctx.view(base)?;
     let exponent_view = ctx.view(exponent)?;
     if matches!(base_view, NodeView::Integer(one) if *one == Integer::ONE) {
         return Ok(if guards::preserve(construction, &[exponent])? {
@@ -142,6 +156,14 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
         return Ok(RuleOutcome::Replace(ctx.power(arguments[0], combined)?));
     }
     Ok(RuleOutcome::Keep)
+}
+
+/// Whether the nullary `function` is `E` (its owner sets
+/// [`EXPONENTIAL_BASE`](crate::EXPONENTIAL_BASE)).
+fn exponential_base(ctx: &Ctx<'_>, function: FunctionId) -> bool {
+    ctx.registry()
+        .property_key(crate::EXPONENTIAL_BASE)
+        .is_some_and(|key| matches!(ctx.property(function, key), Some(PropertyValue::Flag(true))))
 }
 
 /// `r^a` for an exact number `r ≠ 0, 1` and a nonintegral rational `a`.

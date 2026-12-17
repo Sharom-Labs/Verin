@@ -50,8 +50,14 @@ identity by name), recognized by the rules as undecorated `pi`/`E` calls.
 *Why `I` is a power and not an atom:* an atom would need its own rules in
 `Multiply` (`I² = -1`) and in the exact checker; the power is already handled
 everywhere. *Why `E` is an atom and `exp(1)` constructs it:* `log(E) = 1` and
-the printed `ℯ` follow at once, as in SymPy and Mathematica; `E^x` and
-`exp(x)` stay two spellings (a later rule may join them).
+the printed `ℯ` follow at once, as in SymPy and Mathematica. *Why `E^u`
+constructs `exp(u)`* (decided 2026-12-17, the anticipated later rule): the
+principal power is `E^u = exp(u·log E) = exp(u)` for every complex `u`, with
+no guard, so the two spellings are one node, as in SymPy and Mathematica.
+Kept apart, every rule written for `exp` (derivatives, integration, limits,
+Rubi's rules) missed `E^x`: `∫ E^x` stayed unevaluated. Core's power rule
+does it for a base with the property `"exponential_base"`, which only `E`
+has.
 
 `—` means no additional guard. `N(x)` is `x ≠ 0` via `Construction::require`,
 omitted when the facts prove it and `Undefined` when they refute it.
@@ -62,6 +68,7 @@ omitted when the facts prove it and `Undefined` when they refute it.
 |---|---|---|---|
 | `exp(0) → 1` | Argument proved zero | — | `Cedar.Rules.expZero` |
 | `exp(1) → E` | Exact one | — | `Cedar.Rules.expOne` |
+| `E^u → exp(u)` (core's power rule) | Any `u`: the base is the constant `E` | — | `Cedar.Rules.eulerPower` |
 | `exp(log x) → x` | Any `x` (log already excludes zero) | `N(x)` | `Cedar.Rules.expLog`, `Cedar.Rules.logDomain` |
 | `exp(z + 2πik) → exp(z)` | Exact rational multiples of `πi` reduced into `(-1, 1]`; symbolic terms `c·n·π·i` with `c` an even integer and all other factors integral by facts | — | `Cedar.Rules.expPeriodic` (`Cedar.Rules.integerMultiply` for symbolic `n`) |
 | `exp(z + πi) → -exp(z)` | Remaining multiple exactly 1, `z` not empty | — | `Cedar.Rules.expAntiperiodic` |

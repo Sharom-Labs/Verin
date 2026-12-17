@@ -138,6 +138,12 @@ theorem logOne : log 1 = 0 := Complex.log_one
 theorem logE : log ((Real.exp 1 : ℝ) : ℂ) = 1 := by
   rw [← Complex.ofReal_log (Real.exp_pos 1).le, Real.log_exp]; simp
 
+/-- `E^u = exp u` for every complex `u`: the principal power is
+    `exp (u · log E)` and `log E = 1`. Construction builds `exp u` for `E^u`. -/
+theorem eulerPower (u : ℂ) : ((Real.exp 1 : ℝ) : ℂ) ^ u = exp u := by
+  rw [Complex.cpow_def_of_ne_zero (Complex.ofReal_ne_zero.mpr (Real.exp_pos 1).ne'), logE,
+    one_mul]
+
 theorem logMinusOne : log (-1) = pi * I := Complex.log_neg_one
 
 /-- The imaginary part of the argument decides; facts prove it only for
@@ -309,6 +315,7 @@ example := piPositive
 example := eulerPositive
 example := expZero
 example := expOne
+example := eulerPower 0
 example := expLog 1 one_ne_zero
 example := expPeriodic 0 1
 example := expAntiperiodic 0

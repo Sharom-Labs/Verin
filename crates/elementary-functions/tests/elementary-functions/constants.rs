@@ -60,7 +60,7 @@ fn constants_print_and_parse() {
             (constant(ctx, "E"), "ℯ"),
             (i(ctx), "ⅈ"),
             (three_plus_four_i, "4·ⅈ + 3"),
-            (ctx.power(constant(ctx, "E"), x)?, "ℯ^x"),
+            (ctx.power(constant(ctx, "E"), x)?, "exp(x)"),
             (ctx.power(i(ctx), int(ctx, -1))?, "-ⅈ"),
             (sqrt(ctx, x), "√x"),
             (pi_times(ctx, 1, 7), "π/7"),
@@ -72,6 +72,10 @@ fn constants_print_and_parse() {
         assert_eq!(parse(ctx, "3 + 4*I"), parse(ctx, "4·ⅈ + 3"));
         assert_eq!(parse(ctx, "pi"), pi(ctx));
         assert_eq!(parse(ctx, "E"), constant(ctx, "E"));
+        // `E^u` is `exp(u)` (`Cedar.Rules.eulerPower`), however it is written.
+        for text in ["ℯ^x", "E^x", "E**x"] {
+            assert_eq!(parse(ctx, text), parse(ctx, "exp(x)"), "{text}");
+        }
         assert_eq!(parse(ctx, "sqrt(x)"), sqrt(ctx, x));
         // `e` and `i` stay ordinary symbols.
         assert_eq!(parse(ctx, "e"), symbol(ctx, "e"));

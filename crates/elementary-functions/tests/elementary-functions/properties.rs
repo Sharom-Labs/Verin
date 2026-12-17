@@ -169,3 +169,47 @@ fn rules_are_sound_at_one_point() {
         Ok(())
     })
 }
+
+/// A random expression of `x` and `y` up to `depth`: numbers, `π`, `ⅈ`,
+/// sums, products, powers, and the elementary functions.
+fn random_expression(ctx: &Ctx<'_>, generator: &mut Generator, depth: u32) -> Expr {
+    let leaf = depth == 0 || generator.next(3) == 0;
+    if leaf {
+        return match generator.next(6) {
+            0 => symbol(ctx, "x"),
+            1 => symbol(ctx, "y"),
+            2 => int(ctx, generator.next(7) - 3),
+            3 => fraction(ctx, generator.next(9) - 4, generator.next(4) + 1),
+            4 => pi(ctx),
+            _ => i(ctx),
+        };
+    }
+    let a = random_expression(ctx, generator, depth - 1);
+    let b = random_expression(ctx, generator, depth - 1);
+    let built = match generator.next(6) {
+        0 => ctx.add(a, b),
+        1 => ctx.multiply(a, b),
+        2 => ctx.power(a, int(ctx, generator.next(5) - 2)),
+        3 => call(ctx, BuiltinFunction::Exp, a),
+        4 => call(ctx, BuiltinFunction::Log, a),
+        _ => call(ctx, BuiltinFunction::Sin, a),
+    };
+    // An undefined combination (`log(0)`) falls back to a leaf.
+    built.unwrap_or(a)
+}
+
+/// `E^u` and `exp(u)` are one node for every `u` (`Cedar.Rules.eulerPower`).
+#[test]
+fn powers_of_e_are_exponentials() {
+    with_ctx(|ctx| {
+        let mut generator = Generator(0xe);
+        let e = constant(ctx, "E");
+        for _ in 0..40 {
+            let u = random_expression(ctx, &mut generator, 3);
+            let power = ctx.power(e, u)?;
+            let exponential = call(ctx, BuiltinFunction::Exp, u)?;
+            assert_eq!(power, exponential, "{}", line(ctx, u));
+        }
+        Ok(())
+    })
+}
