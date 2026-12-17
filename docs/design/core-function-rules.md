@@ -121,5 +121,7 @@ no claim, not a negative result.
 quantifiers, truth constants, `hold` and `tuple` are kept, with no mathematical
 reduction or extra guard (`Cedar.Rules.keep` for scalars; `Cedar.Rules.holdValue` for `id`). Binder and tuple
 signatures/guard scoping need confirmation from the kernel/conditions owners.
-No inference from attached assumptions is attempted here: `Construction`
-provides stripped arguments, not a view of the active assumptions.
+No inference from attached assumptions is attempted here: rules read
+`ctx.facts`, which inside `.assume`'s scoped view already includes the facts
+the attached conditions imply (see
+[construction and conditions](construction-and-conditions.md)).
