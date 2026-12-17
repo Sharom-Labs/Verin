@@ -14,10 +14,12 @@
 //! `numerically_checked`. A point where the result's guards fail, or the
 //! input's jet is undefined, says nothing.
 //!
-//! Laurent, Puiseux, and log-series claims (negative or fractional
-//! exponents, coefficients mentioning the variable) are `unsupported` for
-//! now: their check needs jets with a valuation (proposed in the series
-//! design).
+//! First attempt an exact sparse Laurent/Puiseux jet with polynomial
+//! log and parameter coefficients. The numerical path below remains a
+//! fallback for ordinary Taylor claims outside that algebra.
+mod exact;
+mod jet;
+pub(crate) use exact::expansion;
 
 use std::collections::HashMap;
 
@@ -94,7 +96,7 @@ fn read(ctx: &Ctx<'_>, series: Expr, variable: Expr) -> Result<Option<Claim>, Er
         return Ok(None);
     };
     // Powers of x - a only (both sides, or the right side).
-    if !(side == 0 || side == 1) || sd != 1 || od != 1 || sn < 0 || on > LARGEST_ORDER {
+    if !(side == 0 || side == 1) || sd != 1 || od != 1 || sn < 0 || on < sn || on > LARGEST_ORDER {
         return Ok(None);
     }
     let count = stored.len() as i64;
@@ -122,14 +124,34 @@ pub(crate) fn check_series(
     inputs: &[Value],
     output: &Value,
 ) -> Result<EvidenceLevel, Error> {
-    let ([Value::Expr(expression), Value::Expr(variable), ..], Value::Expr(result)) =
-        (inputs, output)
+    let (
+        [
+            Value::Expr(expression),
+            Value::Expr(variable),
+            at,
+            Value::Expr(up),
+            Value::Text(side),
+        ],
+        Value::Expr(result),
+    ) = (inputs, output)
     else {
         return Ok(EvidenceLevel::Unsupported);
     };
-    check_claim(ctx, *expression, *variable, *result, || {
-        super::statement(ctx, inputs, output)
-    })
+    let at = match at {
+        Value::Expr(a) => *a,
+        _ => ctx.integer(Integer::ZERO)?,
+    };
+    let side = ctx.integer(Integer::from_i64(match side.as_str() {
+        "left" => -1,
+        "right" => 1,
+        "both" => 0,
+        _ => return Ok(EvidenceLevel::Failed),
+    }))?;
+    check_claim(
+        ctx,
+        [*expression, *variable, at, *up, side, *result],
+        || super::statement(ctx, inputs, output),
+    )
 }
 
 /// Checks a `series_expansion` certificate's payload.
@@ -138,23 +160,58 @@ pub(crate) fn check_series_payload(
     payload: &[Expr],
     statement: Expr,
 ) -> Result<EvidenceLevel, Error> {
-    let &[expression, variable, _, _, _, result] = payload else {
+    let Ok(fields) = <[Expr; 6]>::try_from(payload) else {
         return Ok(EvidenceLevel::Failed);
     };
-    check_claim(ctx, expression, variable, result, || Ok(statement))
+    if !matches!(ctx.view(statement)?,NodeView::Call{function,arguments} if function==cedar_kernel::BuiltinFunction::Tuple.id() && arguments==payload)
+    {
+        return Ok(EvidenceLevel::Failed);
+    }
+    check_claim(ctx, fields, || Ok(statement))
 }
 
 fn check_claim(
     ctx: &Ctx<'_>,
-    expression: Expr,
-    variable: Expr,
-    result: Expr,
+    fields: [Expr; 6],
     statement: impl FnOnce() -> Result<Expr, Error>,
 ) -> Result<EvidenceLevel, Error> {
+    let [expression, variable, at, up, side, result] = fields;
     let NodeView::Symbol(variable_id) = ctx.view(variable)? else {
         return Ok(EvidenceLevel::Unsupported);
     };
     let (value, guards) = split_guards(ctx, result)?;
+    if guards.is_empty()
+        && let Some(s) = expansion(ctx, &fields)?
+        && let Some(ok) = exact::optional(exact::verify(ctx, expression, &s))?
+    {
+        if ok {
+            return Ok(EvidenceLevel::CedarProved);
+        }
+        return Err(super::super::sampling::refuted(
+            ctx,
+            statement()?,
+            &HashMap::new(),
+            &[],
+            "a series expansion",
+        )?);
+    }
+    let NodeView::Call {
+        arguments: [_, a, dir, _, order, ..],
+        ..
+    } = ctx.view(value)?
+    else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
+    let Some(bound) = crate::checkers::roots::reading::number(ctx, up)? else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
+    if *a != at
+        || *dir != side
+        || crate::checkers::roots::reading::number(ctx, *order)?
+            .is_none_or(|n| n <= bound || n.signum() <= 0)
+    {
+        return Ok(EvidenceLevel::Unsupported);
+    }
     let Some(claim) = read(ctx, value, variable)? else {
         return Ok(EvidenceLevel::Unsupported);
     };

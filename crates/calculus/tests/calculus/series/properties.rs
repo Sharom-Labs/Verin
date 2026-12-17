@@ -93,12 +93,9 @@ fn taylor_claims_are_proved_without_parameters() {
                 "{input}"
             );
         }
-        // exp(0) comes from an enclosure: checked, not proved.
+        // exp at a vanishing argument now has an exact jet.
         let s = series(ctx, "exp(x)", "0", "4", SeriesExpansionSide::Both)?;
-        assert_eq!(
-            checker(ctx, "exp(x)", "4", s)?,
-            EvidenceLevel::NumericallyChecked
-        );
+        assert_eq!(checker(ctx, "exp(x)", "4", s)?, EvidenceLevel::CedarProved);
         Ok(())
     });
 }
@@ -167,6 +164,54 @@ fn the_benchmark_expansions_are_confirmed_by_the_checker() {
                 "{input}: {level:?}"
             );
         }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: checks several expansions through the operation recorder"]
+fn exact_valuations_log_coefficients_and_parameters() {
+    use SeriesExpansionSide::{Both, Left, Right};
+    with_ctx(|ctx| {
+        for (input, point, order, side) in [
+            ("1/sin(x)", "0", "3", Both),
+            ("(exp(x)-1)/x^2", "0", "2", Both),
+            ("sqrt(x+x^2)", "0", "5/2", Right),
+            ("sqrt(x^2+x^3)", "0", "2", Left),
+            ("log(x+x^2)", "0", "2", Both),
+            ("log(x)^2/x", "0", "1", Right),
+            ("exp(a*x)/x", "0", "3", Both),
+            ("1/(x-2)^2", "2", "1", Both),
+            ("sin(1/x)", "-infinity", "4", Both),
+            ("log(x)", "infinity", "2", Both),
+            ("log(1+1/x)", "infinity", "3", Both),
+        ] {
+            let (res, r) =
+                cedar_checking::record(ctx, |ctx| series(ctx, input, point, order, side));
+            let value = res?;
+            let cert = r.certificate(ctx, value)?;
+            assert_eq!(
+                cedar_checking::check_certificate(ctx, &cert)?,
+                EvidenceLevel::CedarProved,
+                "{input}: {}",
+                crate::support::text(ctx, value)
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn a_missing_log_at_the_remainder_order_is_refuted() {
+    with_ctx(|ctx| {
+        let wrong = parse(ctx, "truncated_series(x, 0, 0, 2, 2, 0)");
+        assert!(matches!(
+            checker(ctx, "x^2*log(x)", "1", wrong),
+            Err(Error {
+                kind: ErrorKind::ClaimRefuted { .. },
+                ..
+            })
+        ));
         Ok(())
     });
 }
