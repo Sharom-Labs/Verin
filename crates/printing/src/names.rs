@@ -57,6 +57,7 @@ const GREEK: [(&str, char, &str); 48] = [
     ("Omega", 'Ω', "\\Omega"),
 ];
 
+#[inline]
 fn greek(name: &str) -> Option<&'static (&'static str, char, &'static str)> {
     // Greek names are 2 to 7 ASCII letters; skip the scan for anything else.
     if !(2..=7).contains(&name.len()) {
@@ -65,10 +66,12 @@ fn greek(name: &str) -> Option<&'static (&'static str, char, &'static str)> {
     GREEK.iter().find(|(candidate, _, _)| *candidate == name)
 }
 
+#[inline]
 pub(crate) fn greek_letter(name: &str) -> Option<char> {
     greek(name).map(|entry| entry.1)
 }
 
+#[inline]
 pub(crate) fn greek_latex(name: &str) -> Option<&'static str> {
     greek(name).map(|entry| entry.2)
 }
@@ -76,6 +79,7 @@ pub(crate) fn greek_latex(name: &str) -> Option<&'static str> {
 /// The character standing for a registered set or value: `ℝ` for `Reals`,
 /// `ℯ` for `E`.
 /// The parser's character table reads the same characters back.
+#[inline]
 pub(crate) fn standard_character(name: &str) -> Option<(char, &'static str)> {
     Some(match name {
         "Reals" => ('ℝ', "\\mathbb{R}"),

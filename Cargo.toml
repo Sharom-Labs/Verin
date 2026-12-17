@@ -64,3 +64,9 @@ opt-level = 2
 # 2026-12-17 by paired A/B against main).
 [profile.release.package.cedar-linear-algebra]
 codegen-units = 1
+
+# The same for construction (found 2026-12-17 by paired A/B: new code in
+# guards.rs, never run by the workload, slowed collecting a 5,000-term sum by
+# 2.3%). Printing is faster with the default partitioning.
+[profile.release.package.cedar-core-functions]
+codegen-units = 1
