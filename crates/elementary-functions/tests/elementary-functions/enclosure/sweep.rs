@@ -28,7 +28,7 @@ impl Random {
     /// A dyadic with a 62-bit mantissa and `2^(size-1) <= |d| < 2^size`.
     fn dyadic(&mut self, size: i64, positive: bool) -> Dyadic {
         let mantissa = (self.next() >> 2) | (1 << 61);
-        let negative = !positive && self.next() % 2 == 0;
+        let negative = !positive && self.next().is_multiple_of(2);
         let mantissa = Integer::from_i64(if negative {
             -(mantissa as i64)
         } else {
@@ -206,7 +206,7 @@ fn samples(region: &Region) -> Vec<Region> {
 /// A random argument box for `function`: real or complex, at a size where
 /// the function is interesting (log: positive reals, and near 1).
 fn argument_box(random: &mut Random, function: Function, precision: u64) -> Region {
-    let complex = !matches!(function, Function::Tan) && random.next() % 3 == 0;
+    let complex = !matches!(function, Function::Tan) && random.next().is_multiple_of(3);
     let size = |random: &mut Random| match function {
         Function::Exp => random.between(-30, 6),
         Function::Log => random.between(-30, 30),
@@ -229,7 +229,7 @@ fn argument_box(random: &mut Random, function: Function, precision: u64) -> Regi
             imaginary: ball(random, imaginary),
         };
     }
-    let midpoint = if matches!(function, Function::Log) && random.next() % 4 == 0 {
+    let midpoint = if matches!(function, Function::Log) && random.next().is_multiple_of(4) {
         // 1 ± a little.
         let offset = {
             let size = random.between(-60, -1);
