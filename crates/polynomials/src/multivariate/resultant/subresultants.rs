@@ -43,7 +43,7 @@ pub(crate) fn sequence(
     let n = degree(f).expect("f is nonzero");
     let mut polynomials = vec![f.to_vec(), g.to_vec()];
     let mut d = n - m;
-    let sign = if (d + 1) % 2 == 0 {
+    let sign = if (d + 1).is_multiple_of(2) {
         one.clone()
     } else {
         one.negate()
