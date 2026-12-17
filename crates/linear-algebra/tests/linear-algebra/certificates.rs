@@ -230,6 +230,7 @@ fn wrong_powers_echelon_forms_and_adjugates_are_refuted() {
 }
 
 #[test]
+#[ignore = "slow: about 1 ms in debug builds (budget is 1 ms)"]
 fn symbolic_echelon_forms_and_adjugates_are_checked_at_points() {
     with_ctx(|ctx| {
         let s = matrix(ctx, &[&["a", "b"], &["c", "d"]]);

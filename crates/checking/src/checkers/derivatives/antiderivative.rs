@@ -27,6 +27,14 @@ use super::taylor::Taylor;
 /// An antiderivative: payload `[integrand, variable, result]` (version 1).
 pub const ANTIDERIVATIVE: &str = "antiderivative";
 
+pub(crate) const CHECKS: super::super::Checks = super::super::Checks {
+    operations: &[("integrate", super::TAYLOR_AT_POINTS, Some(check_integrate))],
+    certificates: &[(
+        ANTIDERIVATIVE,
+        Some(|ctx, c| check_antiderivative_payload(ctx, &c.payload, c.claim)),
+    )],
+};
+
 pub(crate) fn check_integrate(
     ctx: &Ctx<'_>,
     inputs: &[Value],

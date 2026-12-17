@@ -40,6 +40,77 @@ pub(crate) use resultant::{
 pub(crate) use subresultants::{check_subresultant_payload, check_subresultants};
 pub(crate) use variable::refuted_exactly;
 
+use super::{Checks, DEGREE_COUNT, POLYNOMIAL_IDENTITY, SYLVESTER_DETERMINANTS};
+use crate::certificate::{
+    DEGREE, DISCRIMINANT, EXPANSION, FACTORIZATION, GCD_COFACTORS, PSEUDO_DIVISION, RESULTANT,
+    SUBRESULTANT_SEQUENCE,
+};
+
+/// The algebra's operations and certificate kinds (Gröbner bases apart).
+pub(crate) const CHECKS: Checks = Checks {
+    operations: &[
+        ("cancel", POLYNOMIAL_IDENTITY, Some(check_cancel)),
+        ("degree", DEGREE_COUNT, Some(check_degree)),
+        (
+            "discriminant",
+            SYLVESTER_DETERMINANTS,
+            Some(check_discriminant),
+        ),
+        ("expand", POLYNOMIAL_IDENTITY, Some(check_expand)),
+        ("factor", POLYNOMIAL_IDENTITY, Some(check_factor)),
+        ("gcd", GCD_COFACTORS, Some(check_gcd)),
+        (
+            "pseudo_remainder",
+            PSEUDO_DIVISION,
+            Some(check_pseudo_remainder),
+        ),
+        ("resultant", SYLVESTER_DETERMINANTS, Some(check_resultant)),
+        (
+            "subresultants",
+            SYLVESTER_DETERMINANTS,
+            Some(check_subresultants),
+        ),
+        ("together", POLYNOMIAL_IDENTITY, Some(check_together)),
+    ],
+    certificates: &[
+        (DEGREE, Some(|ctx, c| check_degree_payload(ctx, &c.payload))),
+        (
+            DISCRIMINANT,
+            Some(|ctx, c| check_discriminant_payload(ctx, &c.payload)),
+        ),
+        (EXPANSION, Some(check_identity_certificate)),
+        (FACTORIZATION, Some(check_identity_certificate)),
+        (
+            GCD_COFACTORS,
+            Some(|ctx, c| check_gcd_payload(ctx, &c.payload)),
+        ),
+        (
+            PSEUDO_DIVISION,
+            Some(|ctx, c| check_pseudo_division_payload(ctx, &c.payload)),
+        ),
+        (
+            RESULTANT,
+            Some(|ctx, c| check_resultant_payload(ctx, &c.payload)),
+        ),
+        (
+            SUBRESULTANT_SEQUENCE,
+            Some(|ctx, c| check_subresultant_payload(ctx, &c.payload)),
+        ),
+    ],
+};
+
+/// `expansion` and `factorization`: payload `[input, result]`, checked as
+/// an identity with equal domains.
+fn check_identity_certificate(
+    ctx: &Ctx<'_>,
+    certificate: &cedar_kernel::Certificate,
+) -> Result<EvidenceLevel, Error> {
+    let &[input, result] = certificate.payload.as_slice() else {
+        return Ok(EvidenceLevel::Failed);
+    };
+    identity(ctx, input, result, || Ok(certificate.claim))
+}
+
 /// The claim of a call with several inputs, as the algebra's certificates
 /// state it: `tuple(inputs..., output)`, lists as tuples.
 pub(crate) fn tuple_claim(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<Expr, Error> {

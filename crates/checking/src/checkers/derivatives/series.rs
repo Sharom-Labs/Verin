@@ -25,6 +25,7 @@ use cedar_kernel::{
     Ctx, Error, EvidenceLevel, Expr, Integer, NodeView, StandardDomain, Truth, Value,
 };
 
+use super::super::Checks;
 use super::super::evaluate::{Evaluation, Evaluator};
 use super::super::points::symbols;
 use super::super::sampling::{Verdict, check_at_points};
@@ -36,6 +37,14 @@ pub const TAYLOR_COEFFICIENTS: &str = "taylor_coefficients";
 /// A series expansion: payload `[expression, variable, at, up_to, side,
 /// result]` (version 1).
 pub const SERIES_EXPANSION: &str = "series_expansion";
+
+pub(crate) const CHECKS: Checks = Checks {
+    operations: &[("series_expansion", TAYLOR_COEFFICIENTS, Some(check_series))],
+    certificates: &[(
+        SERIES_EXPANSION,
+        Some(|ctx, c| check_series_payload(ctx, &c.payload, c.claim)),
+    )],
+};
 
 /// The longest expansion checked (coefficients beyond are not checked).
 const LARGEST_ORDER: i64 = 64;

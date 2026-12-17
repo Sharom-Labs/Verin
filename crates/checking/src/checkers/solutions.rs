@@ -28,6 +28,11 @@ pub const SOLUTION_SET: &str = "solution_set";
 /// The checker (proposed name).
 pub const SUBSTITUTE_SOLUTIONS: &str = "substitute_solutions";
 
+pub(crate) const CHECKS: super::Checks = super::Checks {
+    operations: &[("solve", SUBSTITUTE_SOLUTIONS, Some(check_solve))],
+    certificates: &[(SOLUTION_SET, Some(|ctx, c| check_payload(ctx, &c.payload)))],
+};
+
 pub(crate) fn check_solve(
     ctx: &Ctx<'_>,
     inputs: &[Value],

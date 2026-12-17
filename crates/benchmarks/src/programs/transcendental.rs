@@ -108,3 +108,38 @@ pub fn nested(session: &Session<'_, '_>) -> Result<String, Error> {
         IntegrateMethod::Auto,
     )
 }
+
+/// Every program, by workload id.
+pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
+    vec![
+        ("sympy-test:integrals/tests/test_manual.py::test_issue_9858".into(), nested),
+        ("sympy-bench:benchmarks.integrate:TimeIntegrationRisch01.time_doit[0]".into(), risch::<1, 1, false>),
+        ("sympy-bench:benchmarks.integrate:TimeIntegrationRisch01.time_doit[1]".into(), risch::<1, 10, false>),
+        ("sympy-bench:benchmarks.integrate:TimeIntegrationRisch01.time_doit[2]".into(), risch::<1, 100, false>),
+        ("sympy-bench:benchmarks.integrate:TimeIntegrationRisch01.time_doit_risch[0]".into(), risch::<1, 1, true>),
+        ("sympy-bench:benchmarks.integrate:TimeIntegrationRisch01.time_doit_risch[1]".into(), risch::<1, 10, true>),
+        ("sympy-bench:benchmarks.integrate:TimeIntegrationRisch01.time_doit_risch[2]".into(), risch::<1, 100, true>),
+        ("sympy-bench:benchmarks.integrate:TimeIntegrationRisch02.time_doit[1]".into(), risch::<2, 10, false>),
+        ("sympy-bench:benchmarks.integrate:TimeIntegrationRisch02.time_doit[2]".into(), risch::<2, 100, false>),
+        ("sympy-bench:benchmarks.integrate:TimeIntegrationRisch02.time_doit_risch[1]".into(), risch::<2, 10, true>),
+        ("sympy-bench:benchmarks.integrate:TimeIntegrationRisch02.time_doit_risch[2]".into(), risch::<2, 100, true>),
+        ("sympy-bench:benchmarks.integrate:TimeIntegrationRisch03.time_doit[1]".into(), risch::<3, 10, false>),
+        ("sympy-bench:benchmarks.integrate:TimeIntegrationRisch03.time_doit[2]".into(), risch::<3, 100, false>),
+        ("sympy-bench:benchmarks.integrate:TimeIntegrationRisch03.time_doit_risch[1]".into(), risch::<3, 10, true>),
+        ("sympy-bench:benchmarks.integrate:TimeIntegrationRisch03.time_doit_risch[2]".into(), risch::<3, 100, true>),
+        ("sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateCyclicParts.time_manualintegrate[0]".into(), cyclic::<1>),
+        ("sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateCyclicParts.time_manualintegrate[1]".into(), cyclic::<2>),
+        ("sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateCyclicParts.time_manualintegrate[2]".into(), cyclic::<3>),
+        ("sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateIBPChain.time_manualintegrate[0]".into(), parts::<8>),
+        ("sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateIBPChain.time_manualintegrate[1]".into(), parts::<16>),
+        ("sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateIBPChain.time_manualintegrate[2]".into(), parts::<24>),
+        ("sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateSubstitutionSearch.time_manualintegrate[0]".into(), substitution::<0>),
+        ("sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateSubstitutionSearch.time_manualintegrate[1]".into(), substitution::<1>),
+        ("sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateSubstitutionSearch.time_manualintegrate[2]".into(), substitution::<2>),
+        ("sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateSubstitutionSearch.time_manualintegrate[3]".into(), substitution::<3>),
+        ("sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateTrigPower.time_manualintegrate[0]".into(), powers::<0>),
+        ("sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateTrigPower.time_manualintegrate[1]".into(), powers::<1>),
+        ("sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateTrigPower.time_manualintegrate[2]".into(), powers::<2>),
+        ("sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateTrigPower.time_manualintegrate[3]".into(), powers::<3>),
+    ]
+}

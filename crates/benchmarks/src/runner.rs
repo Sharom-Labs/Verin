@@ -73,6 +73,11 @@ fn machine_directory(root: &Path, name: &str) -> PathBuf {
 /// Checks that definitions and programs match one to one.
 pub fn check_programs(definitions: &Definitions) -> Result<(), String> {
     let programs: Vec<String> = programs::programs().into_iter().map(|(id, _)| id).collect();
+    let mut seen = std::collections::HashSet::new();
+    let twice: Vec<&String> = programs.iter().filter(|id| !seen.insert(*id)).collect();
+    if !twice.is_empty() {
+        return Err(format!("programs listed twice: {twice:?}"));
+    }
     let defined: Vec<&str> = definitions
         .workloads
         .iter()

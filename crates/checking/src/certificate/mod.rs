@@ -54,43 +54,14 @@ pub const DEGREE: &str = "degree";
 /// gives `input` exactly (version 1).
 pub const LIFTED_DEFINITIONS: &str = "lifted_definitions";
 
-/// The algebra's certificate kinds other than `rewrite_chain`.
-const ALGEBRA_KINDS: &[&str] = &[
-    LIFTED_DEFINITIONS,
-    EXPANSION,
-    FACTORIZATION,
-    GCD_COFACTORS,
-    PSEUDO_DIVISION,
-    RESULTANT,
-    DISCRIMINANT,
-    SUBRESULTANT_SEQUENCE,
-    DEGREE,
-];
-
+/// Registers `rewrite_chain`, then every kind a checker module reads (each
+/// module lists its own; see `checkers::ALL`).
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     builder.certificate_kind(CertificateKindDescriptor {
         name: REWRITE_CHAIN.into(),
         format_version: REWRITE_CHAIN_VERSION,
     })?;
-    let matrix_kinds = crate::checkers::matrices::MATRIX_CERTIFICATE_KINDS;
-    let calculus_kinds = [
-        crate::checkers::derivatives::DERIVATIVE,
-        crate::checkers::derivatives::JACOBIAN,
-        crate::checkers::derivatives::series::SERIES_EXPANSION,
-        crate::checkers::limits::LIMIT,
-        crate::checkers::derivatives::ANTIDERIVATIVE,
-        crate::checkers::derivatives::obstruction::KIND,
-        crate::checkers::roots::ROOT_ISOLATION,
-        crate::checkers::UNIT_CONVERSION,
-        crate::checkers::roots::minimal::KIND,
-        crate::checkers::solutions::SOLUTION_SET,
-    ];
-    for &name in ALGEBRA_KINDS
-        .iter()
-        .chain(crate::checkers::polynomial_groebner_kinds())
-        .chain(matrix_kinds)
-        .chain(calculus_kinds.iter())
-    {
+    for name in crate::checkers::certificate_kinds() {
         builder.certificate_kind(CertificateKindDescriptor {
             name: name.into(),
             format_version: 1,

@@ -15,6 +15,7 @@ use cedar_arithmetic::{Integer, Rational};
 use cedar_kernel::{Ctx, Error, ErrorKind, EvidenceLevel, Expr, Value};
 use cedar_polynomials::{ComplexBox as RationalBox, IntegerPolynomial};
 
+use super::Checks;
 use super::evaluate::{Evaluation, Evaluator};
 
 mod certificate;
@@ -31,6 +32,18 @@ use reading::{lower, read_polynomial, upper};
 pub const ROOT_COUNTS: &str = "root_counts";
 /// The certificate kind recorded by the operations (payload `[p, roots...]`).
 pub const ROOT_ISOLATION: &str = "root_isolation";
+
+pub(crate) const CHECKS: Checks = Checks {
+    operations: &[
+        ("all_roots", ROOT_COUNTS, Some(check_roots)),
+        ("real_roots", ROOT_COUNTS, Some(check_roots)),
+        ("root_of", ROOT_COUNTS, Some(check_roots)),
+    ],
+    certificates: &[(
+        ROOT_ISOLATION,
+        Some(|ctx, c| check_isolation_payload(ctx, &c.payload)),
+    )],
+};
 
 const PRECISIONS: [u64; 4] = [32, 64, 128, 256];
 

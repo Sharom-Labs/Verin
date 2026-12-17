@@ -9,10 +9,17 @@
 
 use cedar_kernel::{Ctx, Error, EvidenceLevel, Expr, NodeView, Value};
 
+use super::Checks;
+
 /// The certificate and claim kind.
 pub const LIMIT: &str = "limit";
 /// The checker's name.
 pub const LIMIT_LEADING_TERMS: &str = "limit_leading_terms";
+
+pub(crate) const CHECKS: Checks = Checks {
+    operations: &[("limit", LIMIT_LEADING_TERMS, Some(check_limit))],
+    certificates: &[(LIMIT, Some(|ctx, c| check_limit_payload(ctx, &c.payload)))],
+};
 
 fn level(ctx: &Ctx<'_>, result: Expr) -> Result<EvidenceLevel, Error> {
     let unevaluated = ctx.registry().function(LIMIT);

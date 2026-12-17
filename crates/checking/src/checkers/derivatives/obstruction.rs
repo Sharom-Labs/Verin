@@ -12,6 +12,11 @@ use cedar_kernel::{
 use cedar_polynomials::RationalPolynomial as Poly;
 
 pub(crate) const KIND: &str = "not_elementary";
+
+pub(crate) const CHECKS: super::super::Checks = super::super::Checks {
+    operations: &[],
+    certificates: &[(KIND, Some(check))],
+};
 fn polynomial(ctx: &Ctx<'_>, e: Expr) -> Result<Option<Poly>, Error> {
     let NodeView::Call {
         function,

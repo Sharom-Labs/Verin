@@ -38,3 +38,11 @@ pub fn cubic_pair(session: &Session<'_, '_>) -> Result<String, Error> {
     }
     super::text(ctx, result)
 }
+
+/// The workload ids of this module.
+pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
+    vec![(
+        "sympy-test:polys/numberfields/tests/test_minpoly.py::test_minpoly_issue_23677".into(),
+        cubic_pair,
+    )]
+}
