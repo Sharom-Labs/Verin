@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use cedar_execution::{CancelToken, Clock, EngineMemory, FakeClock, Limits, Run};
@@ -55,4 +55,65 @@ fn time_limits_interrupt_without_sleeping() {
         ctx.call_named("test.spin", &[]).unwrap_err()
     });
     assert!(matches!(err.kind, ErrorKind::LimitReached { .. }));
+}
+
+/// Collects recorded steps.
+#[derive(Default)]
+struct Collector(Mutex<Vec<Step>>);
+
+impl Recorder for Collector {
+    fn record(&self, step: Step) {
+        self.0.lock().unwrap().push(step);
+    }
+}
+
+#[test]
+fn calls_are_recorded_only_while_recording_is_on() {
+    with_ctx(|ctx| {
+        let x = sym(ctx, "x");
+        let collector = Arc::new(Collector::default());
+        ctx.with_recorder(collector.clone(), |ctx| {
+            ctx.call_named("test.double", &[Value::Expr(x)])
+        })?;
+        assert!(collector.0.lock().unwrap().is_empty());
+        let recording = Arc::new(Settings {
+            recording: true,
+            ..Settings::default()
+        });
+        ctx.with_recorder(collector.clone(), |ctx| {
+            ctx.with_settings(recording, |ctx| {
+                ctx.call_named("test.double", &[Value::Expr(x)])
+            })
+        })?;
+        let steps = collector.0.lock().unwrap();
+        assert_eq!(steps.len(), 1);
+        assert_eq!(steps[0].operation, ctx.operation("test.double").unwrap());
+        assert_eq!(steps[0].output, Value::Expr(ctx.add(x, x)?));
+        Ok(())
+    });
+}
+
+#[test]
+fn calls_reject_handles_from_elsewhere() {
+    let other = workspace();
+    let run = Run::unlimited();
+    let foreign = other.run(Arc::new(Settings::default()), &run, |ctx| sym(ctx, "x"));
+    with_ctx(|ctx| {
+        let error = ctx
+            .call_named("test.double", &[Value::List(vec![Value::Expr(foreign)])])
+            .unwrap_err();
+        assert!(matches!(error.kind, ErrorKind::WorkspaceMismatch));
+        Ok(())
+    });
+}
+
+#[test]
+fn unknown_names_without_close_matches_get_no_suggestions() {
+    with_ctx(|ctx| {
+        let error = ctx.call_named("integrate", &[]).unwrap_err();
+        assert!(
+            matches!(error.kind, ErrorKind::UnknownName { suggestions, .. } if suggestions.is_empty())
+        );
+        Ok(())
+    });
 }

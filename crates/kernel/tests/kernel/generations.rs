@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use cedar_execution::Run;
+use cedar_execution::{EngineMemory, Run};
 use cedar_kernel::*;
 
 use crate::support::*;
@@ -39,4 +39,41 @@ fn restart_returns_every_accounted_byte() {
     assert!(ws.engine_memory().current() > before);
     ws.restart();
     assert_eq!(ws.engine_memory().current(), before);
+}
+
+#[test]
+fn dropping_a_workspace_returns_every_accounted_byte() {
+    let memory = EngineMemory::new();
+    let ws = Workspace::with_engine_memory(registry(), memory.clone());
+    let run = Run::unlimited();
+    ws.run(Arc::new(Settings::default()), &run, |ctx| {
+        let x = sym(ctx, "x");
+        for i in 0..20 {
+            let _ = ctx.multiply(x, int(ctx, i));
+        }
+    });
+    assert!(memory.current() > 0);
+    drop(ws);
+    assert_eq!(memory.current(), 0);
+}
+
+#[test]
+fn a_restarted_workspace_rebuilds_from_scratch() {
+    let mut ws = workspace();
+    let run = Run::unlimited();
+    let settings = Arc::new(Settings::default());
+    let (old, old_hash) = ws.run(settings.clone(), &run, |ctx| {
+        let e = ctx.add(sym(ctx, "x"), int(ctx, 1)).unwrap();
+        (e, ctx.content_hash(e))
+    });
+    ws.restart();
+    ws.run(settings, &run, |ctx| {
+        let e = ctx.add(sym(ctx, "x"), int(ctx, 1)).unwrap();
+        assert_ne!(e, old);
+        assert_eq!(ctx.content_hash(e), old_hash);
+        assert!(matches!(
+            ctx.check_handle(old).unwrap_err().kind,
+            ErrorKind::StaleHandle
+        ));
+    });
 }
