@@ -147,9 +147,22 @@ Cheapest first (`limit/mod.rs`):
   up, probes up to `t⁶⁴` for a leading term; running out is undecided,
   never an answer. A leading coefficient that is zero in disguise (sign `0`)
   is undecided too.
-- **Not yet:** exponents `c` that are not rational (`(3^x + 5^x)^(1/x)`,
-  thesis 8.5 and 8.12: the series engine's exponents are rationals), and
-  thesis 8.14 (a leading coefficient whose sign Cedar does not read).
+- **Exponents that are not rational** (`limit/gruntz/generalized.rs`).
+  `3^x` against `5^x` gives `ω^(log 3/log 5)` (thesis 8.12), and 8.5 gives
+  `ω^(1 - 1/e)`; the series engine's exponents are rationals. When it can't
+  expand, a small calculus reads each node as `c·ω^e·(1 + O(ω^δ))` with `e`
+  any real constant: products add exponents; a sum takes its least
+  exponents, compared by the sign of their difference, and its leading
+  coefficients must not cancel; `exp(u)` needs `e ≥ 0` for `u`; `log` gives
+  `log c + e·log ω`. Anything else (another function of `ω`, a cancelling
+  sum, an order it can't decide) is undecided. It cites
+  `Cedar.Rules.limitGeneralizedLeadingTerm`.
+- **Signs of constants** (`limit/enclosure.rs`): from exact values and
+  facts, then from guaranteed enclosures. Ball arithmetic for sums,
+  products, and powers, and the functions' own enclosure hooks for calls,
+  at 64, 256, and 1,024 bits. A sign is read only when the ball excludes
+  zero, so it is never a guess; a constant that is zero stays undecided.
+  This decides 8.14 (`log 5 − log 3` and similar).
 
 ## Parameters
 
@@ -161,28 +174,41 @@ three deep (deeper: unevaluated). A branch whose input is undefined (`1/a`
 at `a = 0`) is left out, and then `a < 0` stays a condition (no otherwise
 branch). Complex parameters are not split (the answer would need
 `real_part(a)` cases and directed infinities): those limits stay
-unevaluated. Signs of constants come from exact values and facts only: a
-constant such as `log(2) - 1` whose sign the facts do not give leaves the
-step undecided (no numeric evaluation in the algorithm).
+unevaluated. Signs of constants come from exact values and facts, then
+from guaranteed enclosures (above): `exp(x·(log(2) − 1))` tends to `0`.
 
 ## Certification
 
 Claim and certificate kind `limit`, payload `[expression, variable, to,
 side, result]`, citing the rule theorems the steps used. The checker
-`limit_leading_terms` (`crates/checking/src/checkers/limits.rs`, name
-proposed) is registered but minimal: an unevaluated `limit(...)` is
-`cedar_proved` (it claims nothing), every decided answer `unsupported`. What
-can be checked, and how (the rows other than the first are not built):
+`limit_leading_terms` (`crates/checking/src/checkers/limits/`, name
+proposed) recomputes the limit from leading terms by code that shares
+nothing with the engine's methods, and compares it with the claim. It
+covers inputs without parameters and results without guards:
 
-| Method | Check | Level |
+| Answer | Check (built) | Level |
 |---|---|---|
-| unevaluated `limit(...)` | claims nothing | trivially `cedar_proved` |
-| rational function at a rational point or `±∞` | independent: numerator and denominator as polynomials (`cedar-polynomials`), order of vanishing at the point by repeated exact division by `x - a` (degrees at `±∞`), the quotient of leading coefficients, the sign for infinities and both sides | `cedar_proved` |
-| continuity | the value at the point by the checkers' exact evaluator, and the cut guards decided at the point by the jets' cut test (`taylor_at_points` skips points on a cut) | `cedar_proved` for exact values, `numerically_checked` through boxes |
-| leading term of an expansion | the recorded `series_expansion` claim (through the leading term) checked by `taylor_coefficients`; reading the limit off a leading term is trivial | as the series claim: Taylor ones today, Laurent and Puiseux `unsupported` until jets carry a valuation |
-| Gruntz | each rewrite step (an identity `exp(h) = exp(h - c·G)·ω^c`, checkable at points), each sub-limit `c = lim h/G` (recursively), and each `ω`-series claim (Puiseux in `ω`, coefficients in `y`) | `unsupported` until the series checker handles Puiseux and symbolic coefficients |
-| `no_limit` by one-sided limits | the two one-sided claims, each certified as above, and that they differ | as the weaker side |
-| `no_limit` by oscillation | the sub-limit `u → ±∞` | as that limit |
+| unevaluated `limit(...)` | claims nothing | `cedar_proved` |
+| at a finite point: continuity, removable singularities, poles (`jets.rs`) | the input read as `N/D` (factors with negative integer exponents form `D`); Taylor jets of `N` and `D` at the point (forward-mode, the `taylor_coefficients` jets), along the reals for a real variable or one side, complex otherwise; the valuations (first coefficients not exactly zero; a nonzero one may be a box excluding zero) give `0`, `n_m/d_n`, or a pole whose order and sign give `±∞`, `complex_infinity`, or `no_limit(…, one_sided_limits(…))`. Continuity is `D = 1`. Taylor's theorem holds because the jets are defined only where each factor is analytic | `cedar_proved` when the value is exact (or an infinity, or a nonexistence), `numerically_checked` when the value agrees as boxes (`log(x)` at `2`) |
+| rational function at `±∞` (`rational.rs`) | numerator and denominator as polynomials over the Gaussian rationals; degrees and leading coefficients, exactly | `cedar_proved` |
+| Gruntz, oscillation, log-series and Puiseux leading terms (`x·log x`, `x^x` at `0⁺`, `exp(−1/x)`) | jets are undefined at branch points and essential singularities | `unsupported` |
+
+A disagreement refutes the claim (`ClaimRefuted`). Tests: the engine's
+answers are confirmed, and wrong values, directions, and infinities are
+refuted (`limit::certificates`).
+
+What the series checker needs before the remaining answers can be checked
+"as the series claim": jets with a valuation (a Laurent jet `t^v·(c_0 +
+c_1 t + …)`, so a quotient of jets with zero leading coefficients shifts
+instead of failing); Puiseux jets (`t = s^q` for algebraic branch points
+of a real path); a `log t` basis element with polynomial coefficients
+(log-series); and coefficients with symbols, so Gruntz's `ω`-expansions
+(coefficients in `y`, exponents possibly irrational) can be checked at
+sampled `y`. Then each Gruntz step is a series claim plus the rewrite
+identity `exp(h) = exp(h − c·G)·ω^c` (exact) and the sub-limits
+`c = lim h/G` (recursively). A one-sided limit onto a cut along a complex
+variable is not checked either: the jets' cut rule asks for an argument
+real by its facts.
 
 Evaluating `f` along a sequence approaching the point is evidence, not
 proof: at most `numerically_checked`, and never used to decide.
@@ -199,20 +225,22 @@ name in the steps, none proved yet):
 - `Cedar.Rules.limitOscillation`: `Tendsto u atTop atTop → ¬ ∃ L, Tendsto (sin ∘ u) atTop (𝓝 L)`;
 - `Cedar.Rules.limitGruntz` and `Cedar.Rules.gruntzRewrite`: the rewrite identity (exact) and the comparability-class lemma that `exp(h - c·G)` is of lower class (Hardy fields: not in Mathlib; a large proof);
 - `Cedar.Rules.limitEventuallyNonzero`: an exp-log function not identically zero is eventually nonzero (Hardy field property);
+- `Cedar.Rules.limitGeneralizedLeadingTerm`: the leading-term calculus with real exponents (`c·ω^e·(1 + O(ω^δ))` closed under products, sums with distinct least exponents, `exp` of a bounded argument, and `log`), stated with `Asymptotics.IsEquivalent` along `𝓝[>] 0`;
 - `Cedar.Rules.limitCases`: the case split is exhaustive for a real parameter (`lt_trichotomy`).
 
 ## Speed
 
-Instructions per call are small: the sixteen thesis items Cedar decides
-take about 20 ms together in a test build (slow-tier test
-`limit::gruntz::the_thesis_evaluation_examples`). No workload is unblocked
-yet: `sympy-test:series/tests/test_gruntz.py::test_gruntz_evaluation`
-needs all nineteen items (8.5, 8.12, 8.14 are not decided), and the other
-blocked limit items (`test_issue_10801`, `test_issue_16722`) need
-`binomial` and `gamma` asymptotics.
+Workload `sympy-test:series/tests/test_gruntz.py::test_gruntz_evaluation`
+(`benchmarks/workloads/sympy-limits.json`, program `limits::gruntz_evaluation`):
+the test's nineteen limits, checked against the values it states (those of
+Gruntz's thesis). 85.8 million instructions on 2026-12-17 against symrs's
+1,378 million (16× faster) and SymPy's 34,872 million (406× faster); the
+references are the stored slow-corpus runs of the whole test. The other
+blocked limit items (`test_issue_10801`, `test_issue_16722`) need `binomial`
+and `gamma` asymptotics.
 
-Wall time per item, 2026-12-17, on a loaded machine (not a benchmark: no
-instruction counts). Cedar: a release test build, with a fresh workspace
+Wall time per item before 8.5, 8.12, and 8.14 were decided, 2026-12-17, on
+a loaded machine (not a benchmark: no instruction counts). Cedar: a release test build, with a fresh workspace
 and parsing included. symrs: `gruntz(e, x, oo)` on built expressions, median
 of five. symrs agrees with every stated value.
 

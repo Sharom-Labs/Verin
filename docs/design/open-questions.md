@@ -1012,15 +1012,29 @@ Names and choices to approve:
    an integer variable (unevaluated); integer variables at finite points
    raise.
 9. *Certificate kind* `limit` (payload `[expression, variable, to, side,
-   result]`) and the proposed checker `limit_leading_terms`, registered but
-   minimal: only unevaluated limits check (see
+   result]`) and the proposed checker `limit_leading_terms`: analytic
+   quotients by jets at finite points and rational functions at `±∞`
+   (`cedar_proved`, or `numerically_checked` for values only boxes reach);
+   Gruntz and log-series answers are `unsupported` (see
    [limits](limits.md#certification)).
 10. *Lean rule names* cited by the steps (`limitContinuous`,
    `limitLeadingTerm`, `limitTwoSided`, `limitOscillation`, `limitGruntz`,
    `gruntzRewrite`, `limitEventuallyNonzero`, `limitCases`), none proved
    yet.
 11. *Not built:* multivariable limits (paths), limits at `complex_infinity`,
-   squeeze (`sin(x)/x` at `∞`), irrational exponents in Gruntz
-   (`(3^x + 5^x)^(1/x)`), special functions (`gamma`, `binomial`), the
+   squeeze (`sin(x)/x` at `∞`), special functions (`gamma`, `binomial`), the
    `NoLimit` Python class, and `.suggestions` from the symrs page.
+12. *Signs of constants by enclosures in the engine* (`limit/enclosure.rs`):
+   Gruntz needs the sign of constants such as `log 5 − log 3`; the engine
+   now reads it from guaranteed enclosures (the functions' own hooks, ball
+   arithmetic), only when the ball excludes zero. Numeric, but never a
+   guess: a sign is proved or the step is undecided. Should this move to a
+   shared place (a kernel or `cedar-numeric` "sign of a constant") so
+   solving and simplification decide the same way? `sign(log(5) − log(3))`
+   itself still stays unevaluated at construction.
+13. *`log u` is defined where `u ≠ 0`* (core-functions `guards::preserve`):
+   erasing a subtree now accepts `log` of an argument whose facts say it is
+   nonzero, so `log(3)⁰` and `log(3)·log(3)⁻¹` are `1` (they were kept,
+   which stopped Gruntz's rewrite). Calls containing `ⅈ` or `π` are still
+   never erased (`exp(ⅈ)⁰` stays), a separate gap.
 
