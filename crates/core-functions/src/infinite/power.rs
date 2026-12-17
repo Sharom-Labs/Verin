@@ -5,7 +5,7 @@
 //! | `v^0`, `v` infinite | `1` (the empty product, as for every base) | `infinityPowerZero`, `negativeInfinityPowerZero` |
 //! | `∞^a`, `a` a positive real | `∞` | `infinityPower`, `infinityRealPowerPositive` |
 //! | `(-∞)^n`, `n` a positive integer | `∞` for even `n`, `-∞` for odd | `negativeInfinityEvenPower`, `negativeInfinityOddPower` |
-//! | `complex_infinity^a`, `a` a positive real | `complex_infinity` | `complexInfinityRealPowerPositive` |
+//! | `complex_infinity^n`, `n` a positive integer | `complex_infinity` | `complexInfinityRealPowerPositive` |
 //! | `v^a`, `v` infinite, `a` a negative real | `0` (`1/∞ = 0`) | `infinityRealPowerNegative`, `negativeInfinityRealPowerNegative`, `complexInfinityRealPowerNegative` |
 //! | `r^∞`, `r^-∞` for an exact `r > 0`, `r ≠ 1` | `∞` or `0` by `r` against 1 | `powerInfinityAboveOne`, `powerInfinityBelowOne`, `powerNegativeInfinityAboveOne`, `powerNegativeInfinityBelowOne` |
 //! | `0^∞` | `0` | `zeroPowerInfinity` |
@@ -82,7 +82,14 @@ fn infinite_base(
     }
     let positive = index.bits.contains(FactBits::POSITIVE);
     let negative = index.bits.contains(FactBits::NEGATIVE);
-    if !(negative || positive && atom != Infinite::Negative) {
+    // `complex_infinity` to a positive power is proved for integers only.
+    let integer = matches!(ctx.view(exponent)?, NodeView::Integer(_));
+    let raises = match atom {
+        Infinite::Positive => positive,
+        Infinite::Negative => false,
+        Infinite::Complex => positive && integer,
+    };
+    if !(negative || raises) {
         return Ok(RuleOutcome::Keep);
     }
     if !guards::preserve(construction, &[exponent])? {
@@ -98,7 +105,7 @@ fn infinite_base(
     }
     construction.cite(match atom {
         Infinite::Complex => "Cedar.Rules.complexInfinityRealPowerPositive",
-        _ if matches!(ctx.view(exponent)?, NodeView::Integer(_)) => "Cedar.Rules.infinityPower",
+        _ if integer => "Cedar.Rules.infinityPower",
         _ => "Cedar.Rules.infinityRealPowerPositive",
     });
     Ok(RuleOutcome::Replace(base))
