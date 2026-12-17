@@ -3,7 +3,6 @@ use cedar_kernel::*;
 use crate::support::*;
 
 #[test]
-#[ignore = "kernel not implemented yet"]
 fn interning_makes_equal_structure_one_handle() {
     with_ctx(|ctx| {
         let x = sym(ctx, "x");
@@ -14,7 +13,6 @@ fn interning_makes_equal_structure_one_handle() {
 }
 
 #[test]
-#[ignore = "kernel not implemented yet"]
 fn commutative_arguments_are_sorted_canonically() {
     with_ctx(|ctx| {
         let (x, y) = (sym(ctx, "x"), sym(ctx, "y"));
@@ -24,7 +22,6 @@ fn commutative_arguments_are_sorted_canonically() {
 }
 
 #[test]
-#[ignore = "kernel not implemented yet"]
 fn associative_calls_flatten_and_identities_vanish() {
     with_ctx(|ctx| {
         let (x, y, z) = (sym(ctx, "x"), sym(ctx, "y"), sym(ctx, "z"));
@@ -35,7 +32,6 @@ fn associative_calls_flatten_and_identities_vanish() {
 }
 
 #[test]
-#[ignore = "kernel not implemented yet"]
 fn symbols_are_scalar_complex_by_default() {
     with_ctx(|ctx| {
         let facts = ctx.facts(sym(ctx, "x"))?;

@@ -16,14 +16,121 @@ pub enum NodeView<'w> {
     /// Argument `n` of the enclosing formula (see `Lambda`).
     Slot(u32),
     /// An anonymous function: identity by formula. The body uses `Slot`s.
-    Lambda { arity: u32, body: Expr },
+    Lambda {
+        arity: u32,
+        body: Expr,
+    },
     /// A named function applied to arguments, such as `sin(x)`.
-    Call { function: FunctionId, arguments: &'w [Expr] },
+    Call {
+        function: FunctionId,
+        arguments: &'w [Expr],
+    },
     /// A non-named head applied to arguments, such as `f′(x)`.
-    Apply { head: Expr, arguments: &'w [Expr] },
+    Apply {
+        head: Expr,
+        arguments: &'w [Expr],
+    },
     /// A value with the conditions under which it is defined, such as
     /// `1  (x ≠ 0)`. Conditions are a set: sorted canonically, deduplicated.
-    Guarded { value: Expr, conditions: &'w [Expr] },
+    Guarded {
+        value: Expr,
+        conditions: &'w [Expr],
+    },
     /// A deferred value that has not been forced yet.
     Pending(PendingId),
+}
+
+/// A stored node. Children are handles in the same workspace, which are
+/// canonical, so derived equality is structural equality.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Node {
+    Integer(Integer),
+    Rational(Rational),
+    Symbol(SymbolId),
+    Function(FunctionId),
+    Slot(u32),
+    Lambda {
+        arity: u32,
+        body: Expr,
+    },
+    Call {
+        function: FunctionId,
+        arguments: Box<[Expr]>,
+    },
+    Apply {
+        head: Expr,
+        arguments: Box<[Expr]>,
+    },
+    Guarded {
+        value: Expr,
+        conditions: Box<[Expr]>,
+    },
+    Pending(PendingId),
+}
+
+impl Node {
+    pub(crate) fn view(&self) -> NodeView<'_> {
+        match self {
+            Node::Integer(value) => NodeView::Integer(value),
+            Node::Rational(value) => NodeView::Rational(value),
+            Node::Symbol(id) => NodeView::Symbol(*id),
+            Node::Function(id) => NodeView::Function(*id),
+            Node::Slot(index) => NodeView::Slot(*index),
+            Node::Lambda { arity, body } => NodeView::Lambda {
+                arity: *arity,
+                body: *body,
+            },
+            Node::Call {
+                function,
+                arguments,
+            } => NodeView::Call {
+                function: *function,
+                arguments,
+            },
+            Node::Apply { head, arguments } => NodeView::Apply {
+                head: *head,
+                arguments,
+            },
+            Node::Guarded { value, conditions } => NodeView::Guarded {
+                value: *value,
+                conditions,
+            },
+            Node::Pending(id) => NodeView::Pending(*id),
+        }
+    }
+
+    /// The child handles, in order.
+    pub(crate) fn children(&self) -> impl Iterator<Item = Expr> + '_ {
+        let (first, rest): (Option<Expr>, &[Expr]) = match self {
+            Node::Lambda { body, .. } => (Some(*body), &[]),
+            Node::Call { arguments, .. } => (None, arguments),
+            Node::Apply { head, arguments } => (Some(*head), arguments),
+            Node::Guarded { value, conditions } => (Some(*value), conditions),
+            _ => (None, &[]),
+        };
+        first.into_iter().chain(rest.iter().copied())
+    }
+
+    /// Heap bytes owned by the node, for engine-memory accounting.
+    pub(crate) fn heap_bytes(&self) -> u64 {
+        let expr = std::mem::size_of::<Expr>() as u64;
+        match self {
+            Node::Integer(value) => integer_heap_bytes(value),
+            Node::Rational(value) => {
+                integer_heap_bytes(value.numerator()) + integer_heap_bytes(value.denominator())
+            }
+            Node::Call { arguments, .. } | Node::Apply { arguments, .. } => {
+                arguments.len() as u64 * expr
+            }
+            Node::Guarded { conditions, .. } => conditions.len() as u64 * expr,
+            _ => 0,
+        }
+    }
+}
+
+fn integer_heap_bytes(value: &Integer) -> u64 {
+    match value {
+        Integer::Small(_) => 0,
+        Integer::Big { limbs, .. } => limbs.len() as u64 * 8,
+    }
 }

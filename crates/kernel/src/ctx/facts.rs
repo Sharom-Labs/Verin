@@ -1,0 +1,150 @@
+use cedar_arithmetic::Integer;
+
+use crate::node::Node;
+use crate::store::NodeRecord;
+use crate::{Ctx, DomainFact, Error, Expr, FactBits, Facts, StandardDomain};
+
+/// Bits that say what a node contains; they propagate from children to
+/// parents whatever the function's facts rule says.
+const CONTAINS: u32 = FactBits::HAS_PATTERN_VARIABLE | FactBits::HAS_PENDING | FactBits::HAS_HOLD;
+
+const NUMBER_DOMAINS: u16 = StandardDomain::RATIONALS
+    | StandardDomain::REALS
+    | StandardDomain::COMPLEXES
+    | StandardDomain::EXTENDED_REALS
+    | StandardDomain::EXTENDED_COMPLEXES;
+
+impl<'w> Ctx<'w> {
+    /// Interns `node`. Its facts are computed by `facts` (then the registered
+    /// fact slots, if `slots` is set) only when the node is new.
+    pub(crate) fn intern(
+        &self,
+        node: Node,
+        slots: bool,
+        facts: impl FnOnce(&Ctx<'w>, &Node) -> Result<Facts, Error>,
+    ) -> Result<Expr, Error> {
+        let hash = self.node_hash(&node)?;
+        let store = self.store();
+        if let Some(index) = store.find_node(&node, hash) {
+            return Ok(self.workspace.handle(index));
+        }
+        let mut computed = facts(self, &node)?;
+        if slots {
+            self.compute_fact_slots(&node, &mut computed)?;
+        }
+        let index = store.insert_node(NodeRecord {
+            node,
+            facts: computed,
+            hash,
+        })?;
+        Ok(self.workspace.handle(index))
+    }
+
+    /// Runs every registered slot hook; a hook's value replaces any value
+    /// the facts rule gave. Slots end sorted by slot.
+    fn compute_fact_slots(&self, node: &Node, facts: &mut Facts) -> Result<(), Error> {
+        for (index, slot) in self.registry().fact_slots().iter().enumerate() {
+            if let Some(value) = (slot.hook)(self, node.view())? {
+                let id = crate::FactSlotId(index as u16);
+                match facts.slots.iter_mut().find(|(existing, _)| *existing == id) {
+                    Some(entry) => entry.1 = value,
+                    None => facts.slots.push((id, value)),
+                }
+            }
+        }
+        facts.slots.sort_by_key(|(id, _)| id.0);
+        Ok(())
+    }
+
+    /// The union of the "contains" bits of `children`.
+    pub(crate) fn contained_bits(
+        &self,
+        children: impl Iterator<Item = Expr>,
+    ) -> Result<u32, Error> {
+        let mut bits = 0;
+        for child in children {
+            bits |= self.record_of(child)?.facts.bits.0 & CONTAINS;
+        }
+        Ok(bits)
+    }
+}
+
+/// Facts of an integer: its sign, and membership in every number set that
+/// contains it.
+pub(crate) fn integer_facts(value: &Integer) -> Facts {
+    let sign = match value {
+        Integer::Small(v) => v.signum(),
+        Integer::Big { negative, .. } => {
+            if *negative {
+                -1
+            } else {
+                1
+            }
+        }
+    };
+    let mut standard = NUMBER_DOMAINS | StandardDomain::INTEGERS;
+    if sign >= 0 {
+        standard |= StandardDomain::NATURALS;
+    }
+    number_facts(sign, standard)
+}
+
+/// Facts of a rational that is not an integer.
+pub(crate) fn rational_facts(numerator: &Integer) -> Facts {
+    let sign = match numerator {
+        Integer::Small(v) => v.signum(),
+        Integer::Big { negative, .. } => {
+            if *negative {
+                -1
+            } else {
+                1
+            }
+        }
+    };
+    number_facts(sign, NUMBER_DOMAINS)
+}
+
+fn number_facts(sign: i64, standard: u16) -> Facts {
+    let sign_bits = match sign {
+        1 => FactBits::POSITIVE | FactBits::NONZERO | FactBits::NONNEGATIVE,
+        -1 => FactBits::NEGATIVE | FactBits::NONZERO | FactBits::NONPOSITIVE,
+        _ => FactBits::ZERO | FactBits::NONNEGATIVE | FactBits::NONPOSITIVE,
+    };
+    Facts {
+        domain: DomainFact {
+            standard: StandardDomain(standard),
+            shape: None,
+            custom: None,
+        },
+        bits: FactBits(sign_bits | FactBits::SCALAR),
+        slots: Vec::new(),
+    }
+}
+
+/// Facts of a symbol. Without a domain it is a finite complex number. A
+/// declared domain is stored for the sets crate to interpret; the kernel
+/// proves nothing from it.
+pub(crate) fn symbol_facts(domain: Option<Expr>) -> Facts {
+    match domain {
+        None => Facts {
+            domain: DomainFact {
+                standard: StandardDomain(
+                    StandardDomain::COMPLEXES | StandardDomain::EXTENDED_COMPLEXES,
+                ),
+                shape: None,
+                custom: None,
+            },
+            bits: FactBits(FactBits::SCALAR),
+            slots: Vec::new(),
+        },
+        Some(domain) => Facts {
+            domain: DomainFact {
+                standard: StandardDomain(0),
+                shape: None,
+                custom: Some(domain),
+            },
+            bits: FactBits(0),
+            slots: Vec::new(),
+        },
+    }
+}

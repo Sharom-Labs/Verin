@@ -6,7 +6,6 @@ use cedar_kernel::*;
 use crate::support::*;
 
 #[test]
-#[ignore = "kernel not implemented yet"]
 fn handles_from_an_older_generation_are_rejected() {
     let mut ws = workspace();
     let run = Run::unlimited();
@@ -18,7 +17,6 @@ fn handles_from_an_older_generation_are_rejected() {
 }
 
 #[test]
-#[ignore = "kernel not implemented yet"]
 fn handles_from_another_workspace_are_rejected() {
     let (a, b) = (workspace(), workspace());
     let run = Run::unlimited();
@@ -29,7 +27,6 @@ fn handles_from_another_workspace_are_rejected() {
 }
 
 #[test]
-#[ignore = "kernel not implemented yet"]
 fn restart_returns_every_accounted_byte() {
     let mut ws = workspace();
     let before = ws.engine_memory().current();

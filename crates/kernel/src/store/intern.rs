@@ -1,0 +1,108 @@
+use std::collections::HashMap;
+use std::hash::{BuildHasherDefault, Hasher};
+use std::sync::{Mutex, MutexGuard};
+
+/// Number of independently locked shards; a power of two.
+const SHARDS: usize = 16;
+
+/// Keys are already well-mixed 64-bit hashes, so the map uses them as is.
+#[derive(Default)]
+struct PassThrough(u64);
+
+impl Hasher for PassThrough {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    fn write(&mut self, bytes: &[u8]) {
+        for &byte in bytes {
+            self.0 = (self.0 << 8) | u64::from(byte);
+        }
+    }
+
+    fn write_u64(&mut self, value: u64) {
+        self.0 = value;
+    }
+}
+
+/// Arena indices whose nodes share a 64-bit hash (almost always one).
+enum Bucket {
+    One(u32),
+    Many(Vec<u32>),
+}
+
+type Shard = HashMap<u64, Bucket, BuildHasherDefault<PassThrough>>;
+
+/// Maps node hashes to arena indices. The table never stores nodes: callers
+/// compare candidates against the arena, so each node is stored once.
+///
+/// Lookup and insertion for one hash happen under that hash's shard lock,
+/// which is what makes interning one-result across threads.
+pub(crate) struct InternTable {
+    shards: [Mutex<Shard>; SHARDS],
+}
+
+impl InternTable {
+    pub(crate) fn new() -> InternTable {
+        InternTable {
+            shards: std::array::from_fn(|_| Mutex::new(Shard::default())),
+        }
+    }
+
+    fn shard(&self, key: u64) -> MutexGuard<'_, Shard> {
+        // Middle bits: the map itself uses the low bits and the top seven.
+        let index = (key >> 32) as usize % SHARDS;
+        // A panic while holding the lock cannot leave a shard half-updated
+        // (each update is one map operation), so poisoning is ignored.
+        self.shards[index]
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// The index whose entry `matches`, among those stored under `key`.
+    pub(crate) fn find(&self, key: u64, matches: impl Fn(u32) -> bool) -> Option<u32> {
+        let shard = self.shard(key);
+        find_in(shard.get(&key)?, &matches)
+    }
+
+    /// The matching index, or a vacant entry that keeps the shard locked
+    /// until the caller stores the node and records its index.
+    pub(crate) fn entry(&self, key: u64, matches: impl Fn(u32) -> bool) -> Entry<'_> {
+        let shard = self.shard(key);
+        match shard.get(&key).and_then(|bucket| find_in(bucket, &matches)) {
+            Some(found) => Entry::Found(found),
+            None => Entry::Vacant(VacantEntry { shard, key }),
+        }
+    }
+}
+
+pub(crate) enum Entry<'t> {
+    Found(u32),
+    Vacant(VacantEntry<'t>),
+}
+
+pub(crate) struct VacantEntry<'t> {
+    shard: MutexGuard<'t, Shard>,
+    key: u64,
+}
+
+impl VacantEntry<'_> {
+    pub(crate) fn insert(mut self, index: u32) {
+        match self.shard.get_mut(&self.key) {
+            None => {
+                self.shard.insert(self.key, Bucket::One(index));
+            }
+            Some(bucket) => match bucket {
+                Bucket::One(existing) => *bucket = Bucket::Many(vec![*existing, index]),
+                Bucket::Many(indices) => indices.push(index),
+            },
+        }
+    }
+}
+
+fn find_in(bucket: &Bucket, matches: &impl Fn(u32) -> bool) -> Option<u32> {
+    match bucket {
+        Bucket::One(index) => matches(*index).then_some(*index),
+        Bucket::Many(indices) => indices.iter().copied().find(|&index| matches(index)),
+    }
+}

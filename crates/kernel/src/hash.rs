@@ -1,0 +1,222 @@
+//! The stable content hash.
+//!
+//! Definition: FNV-1a with 128-bit parameters over a canonical byte
+//! serialization, followed by a fixed bijective finalizer that mixes the high
+//! half into the low half. Every node's serialization starts with a tag byte
+//! and contains its children's content hashes (16 bytes, little-endian), so a
+//! node's hash depends only on its structure: never on handles, creation
+//! order, the workspace, or the process. Integers are little-endian; text is
+//! its UTF-8 length (8 bytes) followed by its bytes.
+//!
+//! Changing anything here changes every cache key: bump the cache format.
+
+use cedar_arithmetic::Integer;
+
+use crate::store::SymbolKey;
+use crate::{Decorations, Settings};
+
+const OFFSET_BASIS: u128 = 0x6c62_272e_07bb_0142_62b8_2175_6295_c58d;
+const PRIME: u128 = 0x0000_0000_0100_0000_0000_0000_0000_013b;
+
+/// Node tags. Append-only.
+pub(crate) mod tag {
+    pub(crate) const SMALL_INTEGER: u8 = 1;
+    pub(crate) const BIG_INTEGER: u8 = 2;
+    pub(crate) const RATIONAL: u8 = 3;
+    pub(crate) const SYMBOL: u8 = 4;
+    pub(crate) const FUNCTION: u8 = 5;
+    pub(crate) const SLOT: u8 = 6;
+    pub(crate) const LAMBDA: u8 = 7;
+    pub(crate) const CALL: u8 = 8;
+    pub(crate) const APPLY: u8 = 9;
+    pub(crate) const GUARDED: u8 = 10;
+    pub(crate) const PENDING: u8 = 11;
+    pub(crate) const NAMED_SYMBOL: u8 = 12;
+    pub(crate) const FRESH_SYMBOL: u8 = 13;
+    pub(crate) const FUNCTION_NAME: u8 = 14;
+    pub(crate) const INVOCATION: u8 = 15;
+    pub(crate) const PENDING_SPEC: u8 = 16;
+    pub(crate) const INTEGER: u8 = 17;
+}
+
+/// Value tags, for invocation and pending keys. Append-only.
+pub(crate) mod value_tag {
+    pub(crate) const EXPR: u8 = 0;
+    pub(crate) const BOOL: u8 = 1;
+    pub(crate) const TRUTH: u8 = 2;
+    pub(crate) const INTEGER: u8 = 3;
+    pub(crate) const TEXT: u8 = 4;
+    pub(crate) const LIST: u8 = 5;
+    pub(crate) const CERTIFICATE: u8 = 6;
+    pub(crate) const NOTHING: u8 = 7;
+}
+
+pub(crate) struct ContentHasher(u128);
+
+impl ContentHasher {
+    pub(crate) fn new(tag: u8) -> ContentHasher {
+        let mut hasher = ContentHasher(OFFSET_BASIS);
+        hasher.byte(tag);
+        hasher
+    }
+
+    pub(crate) fn byte(&mut self, byte: u8) {
+        self.0 ^= u128::from(byte);
+        self.0 = self.0.wrapping_mul(PRIME);
+    }
+
+    pub(crate) fn bytes(&mut self, bytes: &[u8]) {
+        for &byte in bytes {
+            self.byte(byte);
+        }
+    }
+
+    pub(crate) fn u32(&mut self, value: u32) {
+        self.bytes(&value.to_le_bytes());
+    }
+
+    pub(crate) fn u64(&mut self, value: u64) {
+        self.bytes(&value.to_le_bytes());
+    }
+
+    pub(crate) fn u128(&mut self, value: u128) {
+        self.bytes(&value.to_le_bytes());
+    }
+
+    pub(crate) fn length(&mut self, length: usize) {
+        self.u64(length as u64);
+    }
+
+    pub(crate) fn text(&mut self, text: &str) {
+        self.length(text.len());
+        self.bytes(text.as_bytes());
+    }
+
+    pub(crate) fn optional_text(&mut self, text: &Option<String>) {
+        match text {
+            None => self.byte(0),
+            Some(text) => {
+                self.byte(1);
+                self.text(text);
+            }
+        }
+    }
+
+    /// Relies on `Integer`'s unique representation (`Small` exactly when the
+    /// value fits in an `i64`), so equal values serialize identically.
+    pub(crate) fn integer(&mut self, value: &Integer) {
+        match value {
+            Integer::Small(v) => {
+                self.byte(tag::SMALL_INTEGER);
+                self.bytes(&v.to_le_bytes());
+            }
+            Integer::Big { negative, limbs } => {
+                self.byte(tag::BIG_INTEGER);
+                self.byte(u8::from(*negative));
+                self.length(limbs.len());
+                for limb in limbs {
+                    self.u64(*limb);
+                }
+            }
+        }
+    }
+
+    pub(crate) fn decorations(&mut self, decorations: &Decorations) {
+        self.length(decorations.over.len());
+        for mark in &decorations.over {
+            self.byte(*mark as u8);
+        }
+        self.length(decorations.under.len());
+        for mark in &decorations.under {
+            self.byte(*mark as u8);
+        }
+        self.optional_text(&decorations.left_superscript);
+        self.optional_text(&decorations.left_subscript);
+        self.byte(decorations.primes);
+    }
+
+    pub(crate) fn settings(&mut self, settings: &Settings) {
+        self.u32(settings.precision_bits);
+        self.byte(settings.rounding as u8);
+        match settings.time_limit {
+            None => self.byte(0),
+            Some(limit) => {
+                self.byte(1);
+                self.u64(limit.as_secs());
+                self.u32(limit.subsec_nanos());
+            }
+        }
+        for limit in [settings.memory_limit, settings.memory_limit_engine] {
+            match limit {
+                None => self.byte(0),
+                Some(bytes) => {
+                    self.byte(1);
+                    self.u64(bytes);
+                }
+            }
+        }
+        self.u64(settings.threads as u64);
+        self.byte(u8::from(settings.recording));
+        match settings.minimum_evidence {
+            None => self.byte(0),
+            Some(level) => self.byte(1 + level as u8),
+        }
+    }
+
+    pub(crate) fn finish(self) -> u128 {
+        let high = (self.0 >> 64) as u64;
+        let low = self.0 as u64;
+        let low = mix64(low ^ high.rotate_left(32));
+        let high = mix64(high ^ low);
+        (u128::from(high) << 64) | u128::from(low)
+    }
+}
+
+/// MurmurHash3's 64-bit finalizer (a bijection).
+fn mix64(mut k: u64) -> u64 {
+    k ^= k >> 33;
+    k = k.wrapping_mul(0xff51_afd7_ed55_8ccd);
+    k ^= k >> 33;
+    k = k.wrapping_mul(0xc4ce_b9fe_1a85_ec53);
+    k ^= k >> 33;
+    k
+}
+
+/// A function's identity hash: its name and decorations.
+pub(crate) fn function_hash(name: &str, decorations: &Decorations) -> u128 {
+    let mut hasher = ContentHasher::new(tag::FUNCTION_NAME);
+    hasher.text(name);
+    hasher.decorations(decorations);
+    hasher.finish()
+}
+
+/// A symbol's identity hash: its key and the content hash of its domain.
+pub(crate) fn symbol_hash(key: &SymbolKey, domain: Option<u128>) -> u128 {
+    let mut hasher = match key {
+        SymbolKey::Named { name, decorations } => {
+            let mut hasher = ContentHasher::new(tag::NAMED_SYMBOL);
+            hasher.text(name);
+            hasher.decorations(decorations);
+            hasher
+        }
+        SymbolKey::Fresh {
+            invocation,
+            local_index,
+            decorations,
+        } => {
+            let mut hasher = ContentHasher::new(tag::FRESH_SYMBOL);
+            hasher.u128(*invocation);
+            hasher.u32(*local_index);
+            hasher.decorations(decorations);
+            hasher
+        }
+    };
+    match domain {
+        None => hasher.byte(0),
+        Some(domain) => {
+            hasher.byte(1);
+            hasher.u128(domain);
+        }
+    }
+    hasher.finish()
+}

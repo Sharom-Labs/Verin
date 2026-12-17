@@ -1,0 +1,194 @@
+use crate::hash::{ContentHasher, tag, value_tag};
+use crate::node::Node;
+use crate::{Ctx, Error, ErrorKind, OperationId, PendingSpec, Value};
+
+impl<'w> Ctx<'w> {
+    /// The content hash of a node about to be interned. Its children,
+    /// symbol, function, or pending entry must already exist.
+    pub(crate) fn node_hash(&self, node: &Node) -> Result<u128, Error> {
+        let child = |e| self.record_of(e).map(|record| record.hash);
+        let hasher = match node {
+            Node::Integer(value) => {
+                let mut hasher = ContentHasher::new(tag::INTEGER);
+                hasher.integer(value);
+                hasher
+            }
+            Node::Rational(value) => {
+                let mut hasher = ContentHasher::new(tag::RATIONAL);
+                hasher.integer(value.numerator());
+                hasher.integer(value.denominator());
+                hasher
+            }
+            Node::Symbol(id) => {
+                let mut hasher = ContentHasher::new(tag::SYMBOL);
+                let record = self
+                    .store()
+                    .symbol(*id)
+                    .ok_or_else(|| internal("unknown symbol"))?;
+                hasher.u128(record.hash);
+                hasher
+            }
+            Node::Function(id) => {
+                let mut hasher = ContentHasher::new(tag::FUNCTION);
+                hasher.u128(self.function_hash(*id)?);
+                hasher
+            }
+            Node::Slot(index) => {
+                let mut hasher = ContentHasher::new(tag::SLOT);
+                hasher.u32(*index);
+                hasher
+            }
+            Node::Lambda { arity, body } => {
+                let mut hasher = ContentHasher::new(tag::LAMBDA);
+                hasher.u32(*arity);
+                hasher.u128(child(*body)?);
+                hasher
+            }
+            Node::Call {
+                function,
+                arguments,
+            } => {
+                let mut hasher = ContentHasher::new(tag::CALL);
+                hasher.u128(self.function_hash(*function)?);
+                hasher.length(arguments.len());
+                for argument in arguments.iter() {
+                    hasher.u128(child(*argument)?);
+                }
+                hasher
+            }
+            Node::Apply { head, arguments } => {
+                let mut hasher = ContentHasher::new(tag::APPLY);
+                hasher.u128(child(*head)?);
+                hasher.length(arguments.len());
+                for argument in arguments.iter() {
+                    hasher.u128(child(*argument)?);
+                }
+                hasher
+            }
+            Node::Guarded { value, conditions } => {
+                let mut hasher = ContentHasher::new(tag::GUARDED);
+                hasher.u128(child(*value)?);
+                hasher.length(conditions.len());
+                for condition in conditions.iter() {
+                    hasher.u128(child(*condition)?);
+                }
+                hasher
+            }
+            Node::Pending(id) => {
+                let mut hasher = ContentHasher::new(tag::PENDING);
+                let entry = self
+                    .store()
+                    .pending(*id)
+                    .ok_or_else(|| internal("unknown pending value"))?;
+                hasher.u128(entry.key);
+                hasher
+            }
+        };
+        Ok(hasher.finish())
+    }
+
+    fn function_hash(&self, id: crate::FunctionId) -> Result<u128, Error> {
+        self.registry()
+            .function_entry(id)
+            .map(|entry| entry.hash)
+            .ok_or_else(|| internal("unregistered function"))
+    }
+
+    fn hash_value(&self, hasher: &mut ContentHasher, value: &Value) -> Result<(), Error> {
+        match value {
+            Value::Expr(e) => {
+                hasher.byte(value_tag::EXPR);
+                hasher.u128(self.record_of(*e)?.hash);
+            }
+            Value::Bool(b) => {
+                hasher.byte(value_tag::BOOL);
+                hasher.byte(u8::from(*b));
+            }
+            Value::Truth(truth) => {
+                hasher.byte(value_tag::TRUTH);
+                hasher.byte(*truth as u8);
+            }
+            Value::Integer(integer) => {
+                hasher.byte(value_tag::INTEGER);
+                hasher.integer(integer);
+            }
+            Value::Text(text) => {
+                hasher.byte(value_tag::TEXT);
+                hasher.text(text);
+            }
+            Value::List(values) => {
+                hasher.byte(value_tag::LIST);
+                hasher.length(values.len());
+                for value in values {
+                    self.hash_value(hasher, value)?;
+                }
+            }
+            Value::Certificate(certificate) => {
+                hasher.byte(value_tag::CERTIFICATE);
+                let kind = self
+                    .registry()
+                    .certificate_kind_descriptor(certificate.kind)
+                    .ok_or_else(|| internal("unregistered certificate kind"))?;
+                hasher.text(&kind.name);
+                hasher.u32(kind.format_version);
+                hasher.u128(self.record_of(certificate.claim)?.hash);
+                hasher.length(certificate.payload.len());
+                for e in &certificate.payload {
+                    hasher.u128(self.record_of(*e)?.hash);
+                }
+                hasher.length(certificate.cites.len());
+                for theorem in &certificate.cites {
+                    hasher.text(&theorem.0);
+                }
+            }
+            Value::Nothing => hasher.byte(value_tag::NOTHING),
+        }
+        Ok(())
+    }
+
+    fn hash_call(
+        &self,
+        hasher: &mut ContentHasher,
+        operation: OperationId,
+        arguments: &[Value],
+    ) -> Result<(), Error> {
+        let entry = self
+            .registry()
+            .operation_entry(operation)
+            .ok_or_else(|| internal("unknown operation"))?;
+        hasher.text(&entry.name);
+        hasher.length(arguments.len());
+        for argument in arguments {
+            self.hash_value(hasher, argument)?;
+        }
+        Ok(())
+    }
+
+    /// The content key of an operation call: its name and its arguments'
+    /// structure. Also checks every handle among the arguments.
+    pub(crate) fn invocation_key(
+        &self,
+        operation: OperationId,
+        arguments: &[Value],
+    ) -> Result<u128, Error> {
+        let mut hasher = ContentHasher::new(tag::INVOCATION);
+        self.hash_call(&mut hasher, operation, arguments)?;
+        Ok(hasher.finish())
+    }
+
+    /// The content key of a pending value: the call and every captured
+    /// setting (a pending value keeps its settings for life).
+    pub(crate) fn pending_key(&self, spec: &PendingSpec) -> Result<u128, Error> {
+        let mut hasher = ContentHasher::new(tag::PENDING_SPEC);
+        self.hash_call(&mut hasher, spec.operation, &spec.arguments)?;
+        hasher.settings(&spec.settings);
+        Ok(hasher.finish())
+    }
+}
+
+pub(crate) fn internal(what: &str) -> Error {
+    Error::new(
+        ErrorKind::Internal,
+        format!("internal error: {what}; please report this bug"),
+    )
+}

@@ -3,29 +3,40 @@ use cedar_kernel::*;
 use crate::support::*;
 
 #[test]
-#[ignore = "kernel not implemented yet"]
 fn one_name_means_one_symbol() {
     with_ctx(|ctx| {
         assert_eq!(sym(ctx, "x"), sym(ctx, "x"));
         let real = ctx.symbol("Reals", SymbolOptions::default())?; // stand-in set expression
-        let err = ctx.symbol("x", SymbolOptions { domain: Some(real), ..SymbolOptions::default() }).unwrap_err();
+        let err = ctx
+            .symbol(
+                "x",
+                SymbolOptions {
+                    domain: Some(real),
+                    ..SymbolOptions::default()
+                },
+            )
+            .unwrap_err();
         assert!(matches!(err.kind, ErrorKind::NameConflict { .. }));
         Ok(())
     });
 }
 
 #[test]
-#[ignore = "kernel not implemented yet"]
 fn decorations_are_part_of_identity() {
     with_ctx(|ctx| {
-        let hat = SymbolOptions { decorations: Decorations { over: vec![Mark::Hat], ..Decorations::default() }, domain: None };
+        let hat = SymbolOptions {
+            decorations: Decorations {
+                over: vec![Mark::Hat],
+                ..Decorations::default()
+            },
+            domain: None,
+        };
         assert_ne!(ctx.symbol("x", hat)?, sym(ctx, "x"));
         Ok(())
     });
 }
 
 #[test]
-#[ignore = "kernel not implemented yet"]
 fn fresh_symbols_derive_identity_from_their_origin() {
     with_ctx(|ctx| {
         let a = ctx.fresh_symbol(0, SymbolOptions::default())?;

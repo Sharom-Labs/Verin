@@ -47,6 +47,12 @@ impl Expr {
 
 impl std::fmt::Debug for Expr {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "Expr(w{} g{} #{})", self.workspace().0, self.generation(), self.index())
+        write!(
+            f,
+            "Expr(w{} g{} #{})",
+            self.workspace().0,
+            self.generation(),
+            self.index()
+        )
     }
 }

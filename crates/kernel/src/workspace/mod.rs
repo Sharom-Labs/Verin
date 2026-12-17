@@ -1,0 +1,113 @@
+mod ids;
+
+use std::sync::Arc;
+
+use cedar_execution::{EngineMemory, Run};
+
+use crate::store::{NodeRecord, Store};
+use crate::{Ctx, Error, ErrorKind, Expr, Registry, Settings, WorkspaceId};
+
+/// Everything a session builds: interned nodes, symbol definitions, pending
+/// values, and the current generation.
+///
+/// Shared safely between threads: interning is concurrent and one-result
+/// (two threads building the same node get the same handle). Python has one
+/// default workspace per process; `with Workspace():` isolates.
+pub struct Workspace {
+    id: WorkspaceId,
+    registry: Arc<Registry>,
+    memory: EngineMemory,
+    generation: u16,
+    store: Store,
+}
+
+impl Workspace {
+    pub fn new(registry: Arc<Registry>) -> Workspace {
+        Workspace::with_engine_memory(registry, EngineMemory::new())
+    }
+
+    /// A workspace that accounts its memory to `memory`. Pass the same
+    /// counter to the [`Run`]s that use the workspace, so
+    /// `memory_limit_engine` sees the workspace's allocations.
+    pub fn with_engine_memory(registry: Arc<Registry>, memory: EngineMemory) -> Workspace {
+        let (id, generation) = ids::acquire();
+        Workspace {
+            id: WorkspaceId(id),
+            registry,
+            store: Store::new(memory.clone()),
+            memory,
+            generation,
+        }
+    }
+
+    pub fn id(&self) -> WorkspaceId {
+        self.id
+    }
+
+    pub fn registry(&self) -> &Registry {
+        &self.registry
+    }
+
+    /// Bytes this workspace has accounted for. Returns to its starting value
+    /// when the workspace is dropped or restarted (tests check this to find
+    /// leaks).
+    pub fn engine_memory(&self) -> &EngineMemory {
+        &self.memory
+    }
+
+    /// Runs `body` with a context for this workspace. This is the call scope
+    /// every binding enters: `workspace.run(settings, run, |ctx| ...)`.
+    pub fn run<R>(
+        &self,
+        settings: Arc<Settings>,
+        run: &Run,
+        body: impl FnOnce(&Ctx<'_>) -> R,
+    ) -> R {
+        let ctx = Ctx::new(self, settings, run);
+        body(&ctx)
+    }
+
+    /// Starts a new generation: symbols, nodes, pending values, and
+    /// fresh-symbol state are discarded. Handles from older generations
+    /// are rejected from now on.
+    pub fn restart(&mut self) {
+        self.generation = self.generation.wrapping_add(1);
+        self.store = Store::new(self.memory.clone());
+    }
+
+    pub(crate) fn store(&self) -> &Store {
+        &self.store
+    }
+
+    pub(crate) fn handle(&self, index: u32) -> Expr {
+        Expr::new(self.id, self.generation, index)
+    }
+
+    /// The record behind a handle, after checking that the handle belongs to
+    /// this workspace and generation.
+    pub(crate) fn record(&self, e: Expr) -> Result<&NodeRecord, Error> {
+        if e.workspace() != self.id {
+            return Err(Error::new(
+                ErrorKind::WorkspaceMismatch,
+                "this value belongs to another workspace; values from different workspaces cannot be combined",
+            ));
+        }
+        if e.generation() != self.generation {
+            return Err(stale());
+        }
+        self.store.node(e.index()).ok_or_else(stale)
+    }
+}
+
+fn stale() -> Error {
+    Error::new(
+        ErrorKind::StaleHandle,
+        "this value is from before the workspace was restarted; rebuild it in the current workspace",
+    )
+}
+
+impl Drop for Workspace {
+    fn drop(&mut self) {
+        ids::release(self.id.0, self.generation.wrapping_add(1));
+    }
+}
