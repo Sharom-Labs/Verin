@@ -1,4 +1,5 @@
 mod cancel;
+mod degree;
 mod expand;
 mod factor;
 mod gcd;

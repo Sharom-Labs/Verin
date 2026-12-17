@@ -6,6 +6,7 @@ mod algebra;
 mod core_arithmetic;
 mod examples;
 mod linear_algebra;
+mod many_generators;
 mod printing;
 mod remainder_sequences;
 
@@ -296,6 +297,30 @@ fn polys() -> Vec<(String, Program)> {
         ),
     ];
     let mut all = Vec::new();
+    use many_generators as m;
+    let many: [(&str, [Program; 4]); 2] = [
+        (
+            "time_create_poly",
+            [m::degree_1, m::degree_10, m::degree_100, m::degree_500],
+        ),
+        (
+            "time_is_linear",
+            [
+                m::is_linear_1,
+                m::is_linear_10,
+                m::is_linear_100,
+                m::is_linear_500,
+            ],
+        ),
+    ];
+    for (method, programs) in many {
+        for (index, program) in programs.into_iter().enumerate() {
+            all.push((
+                format!("{POLYS}TimePolyManyGens.{method}[{index}]"),
+                program,
+            ));
+        }
+    }
     for (class, programs) in classes {
         for (size, program) in programs.into_iter().enumerate() {
             for implementation in 0..3 {

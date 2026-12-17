@@ -2,15 +2,15 @@
 
 //! Operations owned by `cedar-algebra`.
 
-use cedar_kernel::{Ctx, Error, Expr, Value};
+use cedar_kernel::{Ctx, Error, Expr, Integer, Value};
 
-use crate::{Lazy, OperationCache, into_expression, into_list, lazy_call};
+use crate::{Lazy, OperationCache, into_expression, into_integer, into_list, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["expand", "factor", "cancel", "together", "gcd", "pseudo_remainder", "subresultants", "resultant", "discriminant"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["expand", "factor", "cancel", "together", "gcd", "pseudo_remainder", "subresultants", "resultant", "discriminant", "degree"];
 
 /// The operations whose calls may be answered from a result cache.
-pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["expand", "factor", "cancel", "together", "gcd", "pseudo_remainder", "subresultants", "resultant", "discriminant"];
+pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["expand", "factor", "cancel", "together", "gcd", "pseudo_remainder", "subresultants", "resultant", "discriminant", "degree"];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
@@ -23,6 +23,7 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "subresultants", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Expression] },
     crate::OperationSignature { name: "resultant", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Expression] },
     crate::OperationSignature { name: "discriminant", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "degree", parameters: &[crate::ParameterType::Expression, crate::ParameterType::List(&crate::ParameterType::Expression)] },
 ];
 
 static EXPAND: OperationCache = OperationCache::new("expand");
@@ -42,6 +43,8 @@ static SUBRESULTANTS: OperationCache = OperationCache::new("subresultants");
 static RESULTANT: OperationCache = OperationCache::new("resultant");
 
 static DISCRIMINANT: OperationCache = OperationCache::new("discriminant");
+
+static DEGREE: OperationCache = OperationCache::new("degree");
 
 /// Options for `expand`.
 #[derive(Clone, Debug, PartialEq)]
@@ -133,6 +136,16 @@ impl Default for DiscriminantOptions {
     }
 }
 
+/// Options for `degree`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DegreeOptions {}
+
+impl Default for DegreeOptions {
+    fn default() -> DegreeOptions {
+        DegreeOptions {}
+    }
+}
+
 /// Operations owned by `cedar-algebra`, as methods on [`Ctx`].
 pub trait AlgebraOperations {
     /// Returns this expression with products and nonnegative integer powers of sums multiplied out.
@@ -214,6 +227,15 @@ pub trait AlgebraOperations {
     /// Claim (`discriminant`): For degree `m >= 1` in `variable`, the result is `(-1)**(m (m - 1) / 2) * resultant(expression, d expression / d variable) / lc(expression)`.
     /// No certificate: A Sylvester-determinant checker at sample points is planned; the core is property-tested against Sylvester determinants.
     fn discriminant(&self, expression: Expr, variable: Expr, options: DiscriminantOptions) -> Result<Expr, Error>;
+
+    /// Returns the total degree of a polynomial in `variables`.
+    ///
+    /// - `expression`: A nonzero polynomial.
+    /// - `variables`: The variables to count; other symbols are coefficients.
+    ///
+    /// Claim (`degree`): The result is the largest total degree in `variables` of a term of `expression` expanded as a polynomial, the other symbols being coefficients.
+    /// No certificate: Reading the expanded polynomial is the whole computation; a checker would repeat it.
+    fn degree(&self, expression: Expr, variables: &[Expr], options: DegreeOptions) -> Result<Integer, Error>;
 }
 
 impl AlgebraOperations for Ctx<'_> {
@@ -287,6 +309,15 @@ impl AlgebraOperations for Ctx<'_> {
             Value::Expr(variable),
         ])?;
         into_expression("discriminant", result)
+    }
+
+    fn degree(&self, expression: Expr, variables: &[Expr], options: DegreeOptions) -> Result<Integer, Error> {
+        let DegreeOptions {} = options;
+        let result = self.call(DEGREE.resolve(self)?, &[
+            Value::Expr(expression),
+            Value::List(variables.iter().map(|item| Value::Expr(*item)).collect()),
+        ])?;
+        into_integer("degree", result)
     }
 }
 

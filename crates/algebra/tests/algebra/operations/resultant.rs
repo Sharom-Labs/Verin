@@ -205,3 +205,16 @@ fn gaussian_denominators() {
     // gcd(x/2, I*x/3) = x/6.
     assert_gcd("x/2", "I*x/3", "x/6");
 }
+
+#[test]
+fn parts_that_depend_on_the_variable_are_not_coefficients() {
+    with_ctx(|ctx| {
+        assert!(super::is_not_polynomial(resultant(
+            ctx,
+            "sin(x)*y + x",
+            "x - 1",
+            "x"
+        )));
+        Ok(())
+    });
+}

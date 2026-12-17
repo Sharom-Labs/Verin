@@ -195,6 +195,30 @@ pub const OPERATIONS: &[Operation] = &[
         },
         documentation: "Returns the discriminant of a polynomial in `variable`, which vanishes exactly when it has a repeated factor.",
     },
+    Operation {
+        name: "degree",
+        area: Area::Algebra,
+        style: CallStyle::Method,
+        parameters: &[
+            Parameter::required("expression", Type::Expression, "A nonzero polynomial."),
+            Parameter::required(
+                "variables",
+                Type::List(&Type::Expression),
+                "The variables to count; other symbols are coefficients.",
+            ),
+        ],
+        result: Type::Integer,
+        lazy: LazyForm::No,
+        cacheable: true,
+        claim: Claim::Kind {
+            kind: "degree",
+            statement: "The result is the largest total degree in `variables` of a term of `expression` expanded as a polynomial, the other symbols being coefficients.",
+        },
+        certificate: Certification::None {
+            reason: "Reading the expanded polynomial is the whole computation; a checker would repeat it.",
+        },
+        documentation: "Returns the total degree of a polynomial in `variables`.",
+    },
 ];
 
 const VARIABLE: Parameter = Parameter::required(

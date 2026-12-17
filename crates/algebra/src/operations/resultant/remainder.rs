@@ -25,7 +25,7 @@ pub(crate) fn pseudo_remainder_operation(
     arguments: &[Value],
 ) -> Result<Value, Error> {
     let (a, b, variable) = three_expressions("pseudo_remainder", arguments)?;
-    let reading = Reading::new(ctx, &[a, b], variable)?;
+    let reading = Reading::new(ctx, "pseudo_remainder", &[a, b], variable)?;
     let (left_content, left) = &reading.parts[0];
     let (right_content, right) = &reading.parts[1];
     let Some(n) = reading.degree(right) else {
@@ -53,7 +53,7 @@ pub(crate) fn pseudo_remainder_operation(
 /// `S_j(f, g) = c_f**(n - j) c_g**(m - j) S_j(F, G)`.
 pub(crate) fn subresultants_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     let (a, b, variable) = three_expressions("subresultants", arguments)?;
-    let reading = Reading::new(ctx, &[a, b], variable)?;
+    let reading = Reading::new(ctx, "subresultants", &[a, b], variable)?;
     let (left_content, left) = &reading.parts[0];
     let (right_content, right) = &reading.parts[1];
     let swapped = reading.degree(left) < reading.degree(right);

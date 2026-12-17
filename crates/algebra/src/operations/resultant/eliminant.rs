@@ -15,7 +15,7 @@ pub(crate) fn resultant_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<
             "two polynomials and a variable",
         ));
     };
-    let reading = Reading::new(ctx, &[*a, *b], *variable)?;
+    let reading = Reading::new(ctx, "resultant", &[*a, *b], *variable)?;
     let (left_content, left) = &reading.parts[0];
     let (right_content, right) = &reading.parts[1];
     let resultant = left
@@ -39,7 +39,7 @@ pub(crate) fn discriminant_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Resu
             "a polynomial and a variable",
         ));
     };
-    let reading = Reading::new(ctx, &[*a], *variable)?;
+    let reading = Reading::new(ctx, "discriminant", &[*a], *variable)?;
     let (content, polynomial) = &reading.parts[0];
     let discriminant = polynomial
         .discriminant(reading.variable(), ctx.run())

@@ -1,0 +1,52 @@
+//! `degree(expression, variables)`.
+
+use cedar_api::*;
+use cedar_kernel::{Ctx, Error, ErrorKind, Integer};
+
+use crate::support::*;
+
+fn degree(ctx: &Ctx<'_>, expression: &str, variables: &[&str]) -> Result<Integer, Error> {
+    let expression = parse(ctx, expression);
+    let variables: Vec<_> = variables.iter().map(|v| parse(ctx, v)).collect();
+    ctx.degree(expression, &variables, DegreeOptions::default())
+}
+
+fn degree_of(expression: &str, variables: &[&str]) -> Option<i64> {
+    with_ctx(|ctx| Ok(degree(ctx, expression, variables)?.to_i64()))
+}
+
+#[test]
+fn total_degrees_in_the_chosen_variables() {
+    assert_eq!(degree_of("x**2*y + x*y**3 + z**5", &["x", "y"]), Some(4));
+    assert_eq!(degree_of("x**2*y + x*y**3 + z**5", &["x"]), Some(2));
+    assert_eq!(degree_of("x**2*y + x*y**3 + z**5", &["z"]), Some(5));
+    assert_eq!(degree_of("y", &["x"]), Some(0));
+    // Products and powers are read expanded: (x + 1)^2 - x^2 = 2x + 1.
+    assert_eq!(degree_of("(x + 1)**2 - x**2", &["x"]), Some(1));
+    assert_eq!(degree_of("(x + I)*(x - I) - x**2", &["x"]), Some(0));
+}
+
+#[test]
+fn zero_has_no_degree_and_variables_must_be_indeterminates() {
+    with_ctx(|ctx| {
+        let zero = degree(ctx, "x - x", &["x"]);
+        assert!(zero.is_err_and(|e| matches!(e.kind, ErrorKind::Undefined { .. })));
+        for variable in ["x**2", "I", "2"] {
+            let result = degree(ctx, "x + 1", &[variable]);
+            assert!(result.is_err_and(|e| matches!(e.kind, ErrorKind::InvalidArgument { .. })));
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn parts_that_depend_on_a_variable_are_not_coefficients() {
+    with_ctx(|ctx| {
+        let result = degree(ctx, "sin(x)*y + x", &["x"]);
+        assert!(super::is_not_polynomial(result));
+        assert_eq!(degree(ctx, "sin(x)*y**2 + x", &["y"])?.to_i64(), Some(2));
+        // A variable the expression does not use.
+        assert_eq!(degree(ctx, "y", &["x", "sin(z)"])?.to_i64(), Some(0));
+        Ok(())
+    });
+}

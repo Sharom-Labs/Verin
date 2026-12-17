@@ -101,3 +101,7 @@ def test_discriminant_of_a_constant_raises():
 def test_gcd_with_the_imaginary_unit():
     i = Expression.parse("I")
     assert gcd(x**2 + 1, x - i) == x - i
+
+
+def test_degree_counts_the_given_variables():
+    assert (x**2 * y + x * y**3 + z**5).degree([x, y]) == 4

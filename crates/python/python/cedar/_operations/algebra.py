@@ -40,6 +40,14 @@ class AlgebraMethods:
         """
         return _cedar.call("discriminant", self, variable)
 
+    def degree(self, variables: list[Expression]) -> int:
+        """Returns the total degree of a polynomial in `variables`.
+
+        Args:
+            variables: The variables to count; other symbols are coefficients.
+        """
+        return _cedar.call("degree", self, variables)
+
 
 EXPRESSION_METHODS = (AlgebraMethods,)
 

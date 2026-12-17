@@ -1,7 +1,255 @@
 {
   "format": 1,
-  "description": "SymPy's benchmark suite: benchmarks/polys.py (prem and subresultants, all three implementation variants)",
+  "description": "SymPy's benchmark suite: benchmarks/polys.py (many generators, prem, and subresultants, all implementation variants)",
   "workloads": [
+    {
+      "id": "sympy-bench:benchmarks.polys:TimePolyManyGens.time_create_poly[0]",
+      "title": "read one generator as a polynomial in 1 generators",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimePolyManyGens.time_create_poly[0]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "many_generators::degree_1"
+      },
+      "translation": "The original measures Poly(x, xs) for x = xs[n // 2] of n = 1 symbols. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials); the closest operation that reads an expression as a polynomial in given generators is degree(x, xs), which is measured instead.",
+      "expected": {
+        "text": "1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 261119,
+          "seconds": 8.1083e-05
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 72222,
+          "seconds": 2.4375e-05
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimePolyManyGens.time_create_poly[1]",
+      "title": "read one generator as a polynomial in 10 generators",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimePolyManyGens.time_create_poly[1]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "many_generators::degree_10"
+      },
+      "translation": "The original measures Poly(x, xs) for x = xs[n // 2] of n = 10 symbols. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials); the closest operation that reads an expression as a polynomial in given generators is degree(x, xs), which is measured instead.",
+      "expected": {
+        "text": "1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 412772,
+          "seconds": 0.000228917
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 205277,
+          "seconds": 0.002105
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimePolyManyGens.time_create_poly[2]",
+      "title": "read one generator as a polynomial in 100 generators",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimePolyManyGens.time_create_poly[2]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "many_generators::degree_100"
+      },
+      "translation": "The original measures Poly(x, xs) for x = xs[n // 2] of n = 100 symbols. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials); the closest operation that reads an expression as a polynomial in given generators is degree(x, xs), which is measured instead.",
+      "expected": {
+        "text": "1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 4322160,
+          "seconds": 0.000759167
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 299828,
+          "seconds": 3.7333e-05
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimePolyManyGens.time_create_poly[3]",
+      "title": "read one generator as a polynomial in 500 generators",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimePolyManyGens.time_create_poly[3]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "many_generators::degree_500"
+      },
+      "translation": "The original measures Poly(x, xs) for x = xs[n // 2] of n = 500 symbols. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials); the closest operation that reads an expression as a polynomial in given generators is degree(x, xs), which is measured instead.",
+      "expected": {
+        "text": "1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 80499177,
+          "seconds": 0.015137125
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 1938532,
+          "seconds": 0.000178875
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimePolyManyGens.time_is_linear[0]",
+      "title": "whether one generator is linear in 1 generators",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimePolyManyGens.time_is_linear[0]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "many_generators::is_linear_1"
+      },
+      "translation": "The original measures .is_linear of the Poly(x, xs) built in setup (n = 1). Cedar has no polynomial type; the program measures degree(x, xs) <= 1, which includes reading x as a polynomial (the original's setup).",
+      "expected": {
+        "text": "true"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 41376,
+          "seconds": 8e-06
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 662301,
+          "seconds": 0.001598625
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimePolyManyGens.time_is_linear[1]",
+      "title": "whether one generator is linear in 10 generators",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimePolyManyGens.time_is_linear[1]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "many_generators::is_linear_10"
+      },
+      "translation": "The original measures .is_linear of the Poly(x, xs) built in setup (n = 10). Cedar has no polynomial type; the program measures degree(x, xs) <= 1, which includes reading x as a polynomial (the original's setup).",
+      "expected": {
+        "text": "true"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 127914,
+          "seconds": 2.025e-05
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 85870,
+          "seconds": 2.0166e-05
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimePolyManyGens.time_is_linear[2]",
+      "title": "whether one generator is linear in 100 generators",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimePolyManyGens.time_is_linear[2]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "many_generators::is_linear_100"
+      },
+      "translation": "The original measures .is_linear of the Poly(x, xs) built in setup (n = 100). Cedar has no polynomial type; the program measures degree(x, xs) <= 1, which includes reading x as a polynomial (the original's setup).",
+      "expected": {
+        "text": "true"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 3376536,
+          "seconds": 0.000225333
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 277059,
+          "seconds": 6.5584e-05
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimePolyManyGens.time_is_linear[3]",
+      "title": "whether one generator is linear in 500 generators",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimePolyManyGens.time_is_linear[3]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "many_generators::is_linear_500"
+      },
+      "translation": "The original measures .is_linear of the Poly(x, xs) built in setup (n = 500). Cedar has no polynomial type; the program measures degree(x, xs) <= 1, which includes reading x as a polynomial (the original's setup).",
+      "expected": {
+        "text": "true"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 76316234,
+          "seconds": 0.004326959
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 1476300,
+          "seconds": 0.000201541
+        }
+      }
+    },
     {
       "id": "sympy-bench:benchmarks.polys:TimePREM_LinearDenseQuadraticGCD.time_op[0]",
       "title": "pseudo-remainder of two LinearDenseQuadraticGCD polynomials in x, n = 1, expr variant",

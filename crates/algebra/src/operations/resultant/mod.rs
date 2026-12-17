@@ -16,7 +16,7 @@ mod remainder;
 pub(crate) use eliminant::{discriminant_operation, resultant_operation};
 pub(crate) use remainder::{pseudo_remainder_operation, subresultants_operation};
 
-use cedar_kernel::{Ctx, Error, ErrorKind, Expr, Rational};
+use cedar_kernel::{Ctx, Error, Expr, Rational};
 use cedar_polynomials::{MonomialOrder, MultivariateRationalPolynomial as RationalPolynomial};
 
 use super::split_guards;
@@ -38,7 +38,12 @@ pub(crate) struct Reading {
 }
 
 impl Reading {
-    pub fn new(ctx: &Ctx<'_>, expressions: &[Expr], variable: Expr) -> Result<Reading, Error> {
+    pub fn new(
+        ctx: &Ctx<'_>,
+        operation: &str,
+        expressions: &[Expr],
+        variable: Expr,
+    ) -> Result<Reading, Error> {
         let mut values = Vec::with_capacity(expressions.len() + 1);
         let mut guards = Vec::new();
         for &e in expressions {
@@ -50,16 +55,11 @@ impl Reading {
         all.push(variable);
         let generators = Generators::of(ctx, &all, Mode::Strict)?;
         let imaginary = imaginary_unit(ctx, &generators)?;
-        let index = variable_index(ctx, &generators, variable)?
+        let index = generators
+            .index_of(variable)
             .filter(|&index| Some(index) != imaginary)
-            .ok_or_else(|| {
-                Error::new(
-                    ErrorKind::InvalidArgument {
-                        parameter: "variable".into(),
-                    },
-                    "variable must be a symbol or another indeterminate, such as x or sin(y), that the arguments use only to nonnegative integer powers",
-                )
-            })?;
+            .ok_or_else(crate::operations::degree::not_a_variable)?;
+        generators.check_independent(ctx, &[index], operation)?;
         let mut parts = Vec::with_capacity(values.len());
         for value in values {
             let mut polynomial = to_polynomial(ctx, &generators, value)?;
@@ -131,26 +131,6 @@ impl Reading {
     pub fn has_imaginary_unit(&self) -> bool {
         self.imaginary.is_some()
     }
-}
-
-/// The generator `variable` reads as, when it reads as exactly one
-/// generator to the first power.
-fn variable_index(
-    ctx: &Ctx<'_>,
-    generators: &Generators,
-    variable: Expr,
-) -> Result<Option<usize>, Error> {
-    let polynomial = to_polynomial(ctx, generators, variable)?;
-    let [(monomial, coefficient)] = polynomial.terms() else {
-        return Ok(None);
-    };
-    if *coefficient != Rational::ONE || monomial.total_degree() != 1 {
-        return Ok(None);
-    }
-    Ok(monomial
-        .exponents()
-        .iter()
-        .position(|&exponent| exponent == 1))
 }
 
 /// `value ** exponent` for a rational constant.

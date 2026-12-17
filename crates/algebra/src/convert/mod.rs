@@ -82,6 +82,18 @@ impl Generators {
         self.expressions.len()
     }
 
+    /// The index of the generator that is exactly `e`, if one is.
+    pub fn index_of(&self, e: Expr) -> Option<usize> {
+        // A generator `b` (positive, order 1) is keyed by its base.
+        match self.keys.get(&(e, false)) {
+            Some(&(index, 1)) => Some(index),
+            _ => self
+                .expressions
+                .iter()
+                .position(|&generator| generator == e),
+        }
+    }
+
     /// The variable and its exponent for `base**(numerator/denominator)`
     /// (a positive exponent; `negative` selects the negative-root key).
     fn lookup(
@@ -101,6 +113,75 @@ impl Generators {
         })?;
         Ok((index, exponent))
     }
+}
+
+impl Generators {
+    /// Refuses a reading in which another generator depends on one of the
+    /// variables at `indices` (`sin(x)` as a coefficient while `x` is the
+    /// variable): such an expression is not a polynomial in the variables.
+    /// Only symbol variables are looked for.
+    pub fn check_independent(
+        &self,
+        ctx: &Ctx<'_>,
+        indices: &[usize],
+        operation: &str,
+    ) -> Result<(), Error> {
+        let mut targets = Vec::new();
+        for &index in indices {
+            let variable = self.expressions[index];
+            if matches!(ctx.view(variable)?, cedar_kernel::NodeView::Symbol(_)) {
+                targets.push(variable);
+            }
+        }
+        if targets.is_empty() {
+            return Ok(());
+        }
+        for (index, &generator) in self.expressions.iter().enumerate() {
+            if indices.contains(&index) {
+                continue;
+            }
+            if mentions(ctx, generator, &targets)? {
+                return Err(Error::new(
+                    cedar_kernel::ErrorKind::NotPolynomial,
+                    format!(
+                        "{operation} needs polynomials in its variables, but a non-polynomial part of the expression depends on them (such as sin(x) when x is a variable)"
+                    ),
+                ));
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Whether `e` contains one of the symbols `targets`.
+fn mentions(ctx: &Ctx<'_>, e: Expr, targets: &[Expr]) -> Result<bool, Error> {
+    use cedar_kernel::NodeView;
+    let mut pending = vec![e];
+    let mut seen = std::collections::HashSet::new();
+    while let Some(next) = pending.pop() {
+        if !seen.insert(next) {
+            continue;
+        }
+        match ctx.view(next)? {
+            NodeView::Symbol(_) => {
+                if targets.contains(&next) {
+                    return Ok(true);
+                }
+            }
+            NodeView::Call { arguments, .. } => pending.extend_from_slice(arguments),
+            NodeView::Apply { head, arguments } => {
+                pending.push(head);
+                pending.extend_from_slice(arguments);
+            }
+            NodeView::Guarded { value, conditions } => {
+                pending.push(value);
+                pending.extend_from_slice(conditions);
+            }
+            NodeView::Lambda { body, .. } => pending.push(body),
+            _ => {}
+        }
+    }
+    Ok(false)
 }
 
 /// `b**(1/L)` or `b**(-1/L)`; `b` itself for `L = 1` and positive.

@@ -28,6 +28,7 @@ pub const OPERATIONS: &[&str] = &[
     "subresultants",
     "resultant",
     "discriminant",
+    "degree",
 ];
 
 /// Registers this area's operations.
@@ -41,5 +42,6 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
     builder.operation("pseudo_remainder", r::pseudo_remainder_operation)?;
     builder.operation("subresultants", r::subresultants_operation)?;
     builder.operation("resultant", r::resultant_operation)?;
-    builder.operation("discriminant", r::discriminant_operation)
+    builder.operation("discriminant", r::discriminant_operation)?;
+    builder.operation("degree", operations::degree::degree_operation)
 }

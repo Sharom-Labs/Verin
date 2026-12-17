@@ -1,6 +1,7 @@
 //! The registered operations and the guard handling they share.
 
 pub(crate) mod cancel;
+pub(crate) mod degree;
 pub(crate) mod expand;
 pub(crate) mod factor;
 pub(crate) mod gaussian_gcd;
