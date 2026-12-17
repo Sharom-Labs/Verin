@@ -40,8 +40,8 @@ impl<'c, 'w> Printer<'c, 'w> {
     /// The whole expression. In code form a lone number is wrapped, so
     /// Python sees an expression rather than an `int`.
     pub(super) fn top(&self, e: Expr) -> Result<String, Error> {
-        if self.form == Form::Code {
-            return self.receiver(e);
+        if let (Form::Code, NodeView::Integer(value)) = (self.form, self.ctx.view(e)?) {
+            return Ok(format!("Integer({})", value.to_decimal()));
         }
         Ok(self.piece(e)?.text)
     }
@@ -283,9 +283,27 @@ impl<'c, 'w> Printer<'c, 'w> {
     }
 
     fn sum(&self, terms: &[Expr]) -> Result<Piece, Error> {
+        // Numbers last, as in `x² + 1/2`.
+        let mut ordered = Vec::with_capacity(terms.len());
+        let mut numbers = Vec::new();
+        for &term in terms {
+            match self.ctx.view(term)? {
+                NodeView::Integer(_) | NodeView::Rational(_) => numbers.push(term),
+                _ => ordered.push(term),
+            }
+        }
+        ordered.extend(numbers);
+        let mut signed = Vec::with_capacity(ordered.len());
+        for term in ordered {
+            signed.push(self.signed(term)?);
+        }
+        // Lead with a positive term where there is one: `x² - 3·y`.
+        if let Some(first) = signed.iter().position(|(negative, _)| !negative) {
+            let term = signed.remove(first);
+            signed.insert(0, term);
+        }
         let mut text = String::new();
-        for (index, &term) in terms.iter().enumerate() {
-            let (negative, magnitude) = self.signed(term)?;
+        for (index, (negative, magnitude)) in signed.into_iter().enumerate() {
             let magnitude = self.wrap(magnitude, PRODUCT);
             match (index, negative) {
                 (0, false) => {}
@@ -418,10 +436,9 @@ impl<'c, 'w> Printer<'c, 'w> {
 
     fn power(&self, base: Expr, exponent: Expr) -> Result<Piece, Error> {
         if let Some(reciprocal) = self.reciprocal(base, exponent)? {
-            let bottom = self.wrap(reciprocal, POWER);
             return Ok(match self.form {
-                Form::Latex => piece(format!("\\frac{{1}}{{{bottom}}}"), ATOM),
-                _ => piece(format!("1/{bottom}"), PRODUCT),
+                Form::Latex => piece(format!("\\frac{{1}}{{{}}}", reciprocal.text), ATOM),
+                _ => piece(format!("1/{}", self.wrap(reciprocal, POWER)), PRODUCT),
             });
         }
         Ok(self.power_piece(self.piece(base)?, self.piece(exponent)?))

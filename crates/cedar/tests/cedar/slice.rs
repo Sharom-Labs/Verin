@@ -61,8 +61,6 @@ fn sums_products_and_powers_print_in_both_forms() {
         let y = symbol(ctx, "y")?;
         let two = integer(ctx, 2)?;
         let minus_three = integer(ctx, -3)?;
-        // x² - 3·y + 1/2·... built as x**2 + (-3)*y + y/2 would combine;
-        // keep distinct terms.
         let square = ctx.power(x, two)?;
         let term = ctx.multiply(minus_three, y)?;
         let sum = ctx.add(square, term)?;
