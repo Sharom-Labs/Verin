@@ -2,6 +2,7 @@ mod add;
 mod exact;
 mod facts;
 mod guards;
+mod infinities;
 mod minus_one;
 mod multiply;
 mod negative_bases;
