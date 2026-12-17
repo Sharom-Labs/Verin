@@ -35,7 +35,7 @@ pub struct Report {
 /// Records the call's `rewrite_chain` certificate (kind and payload owned
 /// by `cedar-checking`; payload format version 1: one
 /// `tuple(function, tuple(arguments), output, tuple(conditions),
-/// tuple(theorem indices))` per step).
+/// tuple(theorem indices))` per step, after `tuple(input, result, input guards, result guards)`).
 pub(crate) fn record(
     ctx: &Ctx<'_>,
     inputs: &[Value],
@@ -56,7 +56,18 @@ pub(crate) fn record(
     cites.sort();
     cites.dedup();
     let tuple = |items: &[Expr]| ctx.construct_builtin(BuiltinFunction::Tuple, items);
-    let mut payload = Vec::with_capacity(steps.len());
+    let mut payload = Vec::with_capacity(steps.len() + 1);
+    // Equal floats both sides' guards out to its wrapper. The pair and separate guard lists
+    // let replay check the domain of each side, not just their intersection.
+    let split = |expr| -> Result<_, Error> {
+        match ctx.view(expr)? {
+            NodeView::Guarded { value, conditions } => Ok((value, tuple(conditions)?)),
+            _ => Ok((expr, tuple(&[])?)),
+        }
+    };
+    let (left, left_guards) = split(expression)?;
+    let (right, right_guards) = split(result)?;
+    payload.push(tuple(&[left, right, left_guards, right_guards])?);
     for step in steps {
         let subject = match ctx.view(step.subject)? {
             NodeView::Guarded { value, .. } => value,

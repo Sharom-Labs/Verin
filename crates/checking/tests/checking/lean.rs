@@ -276,3 +276,5 @@ fn certify_asks_for_lean_only_when_lean_certified_is_required() {
 }
 
 mod algebra;
+
+mod simplification;

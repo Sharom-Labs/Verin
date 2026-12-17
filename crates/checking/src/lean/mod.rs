@@ -10,9 +10,8 @@
 //!
 //! - `expansion` and `factorization` (`expand`, `factor`, `together`):
 //!   the payload's identity with equal domains, by `ring` or `field_simp`.
-//! - `rewrite_chain` (`simplify`, `assume`, `replace_matching`): the claim,
-//!   with each step as a local lemma `conditions → input = output` proved
-//!   from the theorems it cites.
+//! - `rewrite_chain`: `simplify` checks equal domains and replays every
+//!   step; `assume` and `replace_matching` check the conditional claim.
 //! - Other kinds whose claim is an equation (`cancel`'s `gcd_cofactors`):
 //!   the claim, proved from scratch.
 //!
@@ -39,9 +38,14 @@ use cedar_kernel::{
 };
 use cedar_lean::LeanClaim;
 
-use crate::certificate::{EXPANSION, FACTORIZATION, REWRITE_CHAIN, rewrite_chain_steps};
+use crate::certificate::{
+    EXPANSION, FACTORIZATION, REWRITE_CHAIN, chain_payload, rewrite_chain_steps,
+};
 use cedar_format::theorems::{RULE_MODULES, is_known_theorem};
-use statement::{POWERS, anonymous, conditions_tactic, conjunction, identity_tactic, names, side};
+use statement::{
+    POWERS, REAL_CASTS, anonymous, call_side, conditions_tactic, conjunction, identity_tactic,
+    names, push, side,
+};
 use terms::{Terms, unsupported};
 
 pub use replay::{LeanCertification, lean_certify};
@@ -49,6 +53,7 @@ pub use replay::{LeanCertification, lean_certify};
 /// Modules every claim imports: principal powers, and the tactics.
 const BASE_IMPORTS: &[&str] = &[
     "Mathlib.Analysis.SpecialFunctions.Pow.Complex",
+    "Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic",
     "Mathlib.Tactic.FieldSimp",
     "Mathlib.Tactic.Ring",
     "Mathlib.Tactic.NormNum",
@@ -124,7 +129,12 @@ pub fn lean_claim(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<LeanClaim,
     } else {
         None
     };
-    equation_claim(ctx, certificate.claim, steps.as_deref())
+    let identity = if steps.is_some() {
+        chain_payload(ctx, certificate)?.0
+    } else {
+        None
+    };
+    equation_claim(ctx, certificate.claim, identity, steps.as_deref())
 }
 
 /// The binders for the variables met, and their domains' hypotheses.
@@ -132,8 +142,10 @@ fn binders(ctx: &Ctx<'_>, terms: &Terms<'_, '_>) -> Result<String, Error> {
     let mut out = String::new();
     let mut hypotheses = Vec::new();
     for (variable, &symbol) in &terms.variables {
-        out.push_str(&format!("({variable} : ℂ) "));
-        hypotheses.extend(domain_hypotheses(ctx, symbol, variable)?);
+        let real = terms.real_symbol(symbol)?;
+        let ty = if real { "ℝ" } else { "ℂ" };
+        out.push_str(&format!("({variable} : {ty}) "));
+        hypotheses.extend(domain_hypotheses(ctx, symbol, variable, real)?);
     }
     for (name, hypothesis) in names("domain", hypotheses.len()).iter().zip(&hypotheses) {
         out.push_str(&format!("\n    ({name} : {hypothesis}) "));
@@ -205,78 +217,76 @@ fn identity_claim(ctx: &Ctx<'_>, input: Expr, result: Expr) -> Result<LeanClaim,
 fn equation_claim(
     ctx: &Ctx<'_>,
     claim: Expr,
+    identity: Option<[Expr; 2]>,
     steps: Option<&[cedar_kernel::ConstructionStep]>,
 ) -> Result<LeanClaim, Error> {
     let mut terms = Terms::new(ctx);
-    let (statement, guards) = match ctx.view(claim)? {
-        NodeView::Guarded { value, conditions } => (value, conditions.to_vec()),
-        _ => (claim, Vec::new()),
+    let (left, right, hypotheses) = if let Some([left, right]) = identity {
+        (left, right, Vec::new())
+    } else {
+        equation_parts(ctx, &mut terms, claim)?
     };
-    let (premise, equation) = match ctx.view(statement)? {
-        NodeView::Call {
-            function,
-            arguments: &[premise, body],
-        } if function == BuiltinFunction::Implies.id() => (Some(premise), body),
-        _ => (None, statement),
-    };
-    let NodeView::Call {
-        function,
-        arguments: &[left, right],
-    } = ctx.view(equation)?
-    else {
-        return Err(unsupported("its claim is not an equation"));
-    };
-    if function != BuiltinFunction::Equal.id() {
-        return Err(unsupported("its claim is not an equation"));
-    }
-    let mut hypotheses = Vec::new();
-    for &guard in &guards {
-        hypotheses.push(terms.condition(guard)?);
-    }
-    if let Some(premise) = premise {
-        hypotheses.push(terms.condition(premise)?);
-    }
     let left = side(&mut terms, ctx, left)?;
     let right = side(&mut terms, ctx, right)?;
-    hypotheses.extend(left.defined.iter().cloned());
+    let mut hypotheses = hypotheses;
+    if identity.is_none() {
+        hypotheses.extend(left.defined.iter().cloned());
+    }
     let equation = format!("{} = {}", left.term, right.term);
 
     let mut lemmas = Vec::new();
     for (index, step) in steps.unwrap_or_default().iter().enumerate() {
-        let input = terms.call(step.function, &step.arguments)?;
-        let output = terms.value(step.output)?;
-        let conditions = step
+        let input = call_side(&mut terms, ctx, step.function, &step.arguments)?;
+        let output = side(&mut terms, ctx, step.output)?;
+        let mut conditions = step
             .conditions
             .iter()
             .map(|&condition| terms.condition(condition))
             .collect::<Result<Vec<_>, Error>>()?;
+        for condition in &input.defined {
+            push(&mut conditions, condition.clone());
+        }
         let theorems: Vec<&str> = step.theorems.iter().map(|t| t.0.as_ref()).collect();
         lemmas.push(step_lemma(
             index + 1,
             &conditions,
-            &input,
+            &input.term,
             &output,
             &theorems,
+            identity.is_some(),
         ));
     }
 
     let mut proof = String::new();
-    let proposition = if right.defined.is_empty() {
-        equation
-    } else {
-        let r = conjunction(&right.defined);
-        proof.push_str(&format!("  have cedar_right : {r} := by\n"));
-        proof.push_str(&format!("    {}\n", conditions_tactic()));
-        proof.push_str("  refine ⟨cedar_right, ?_⟩\n");
-        let derived = names("right", right.defined.len());
-        if derived.len() > 1 {
-            proof.push_str(&format!(
-                "  obtain {} := cedar_right\n",
-                anonymous(&derived)
-            ));
-        }
-        format!("{r} ∧ {equation}")
-    };
+    let proposition =
+        if identity.is_some() && !(left.defined.is_empty() && right.defined.is_empty()) {
+            let (l, r) = (conjunction(&left.defined), conjunction(&right.defined));
+            proof.push_str(&format!("  have cedar_domain : {l} ↔ {r} := by\n"));
+            proof.push_str("    constructor <;> intro cedar_defined\n");
+            proof.push_str(&format!("    all_goals ({})\n", conditions_tactic()));
+            proof.push_str("  refine ⟨cedar_domain, ?_⟩\n");
+            let left_names = names("left", left.defined.len());
+            if !left_names.is_empty() {
+                proof.push_str(&format!("  intro {}\n", left_names.join(" ")));
+            }
+            let premises: String = left.defined.iter().map(|c| format!("{c} → ")).collect();
+            format!("({l} ↔ {r}) ∧ ({premises}{equation})")
+        } else if right.defined.is_empty() {
+            equation
+        } else {
+            let r = conjunction(&right.defined);
+            proof.push_str(&format!("  have cedar_right : {r} := by\n"));
+            proof.push_str(&format!("    {}\n", conditions_tactic()));
+            proof.push_str("  refine ⟨cedar_right, ?_⟩\n");
+            let derived = names("right", right.defined.len());
+            if derived.len() > 1 {
+                proof.push_str(&format!(
+                    "  obtain {} := cedar_right\n",
+                    anonymous(&derived)
+                ));
+            }
+            format!("{r} ∧ {equation}")
+        };
     for lemma in &lemmas {
         proof.push_str(lemma);
     }
@@ -284,9 +294,19 @@ fn equation_claim(
     proof.push_str("  first\n");
     if !step_names.is_empty() {
         let list = step_names.join(", ");
+        for step in &step_names {
+            proof.push_str(&format!(
+                "    | (apply {step} <;> (first | assumption | positivity | grind))\n"
+            ));
+        }
         proof.push_str(&format!("    | (simp only [{list}] at *; done)\n"));
         proof.push_str(&format!("    | (rw [{list}] at *; done)\n"));
         proof.push_str(&format!("    | (norm_num [{list}, *] at *; done)\n"));
+        proof.push_str(&format!(
+            "    | ((try simp (disch := positivity) only [{POWERS}, {REAL_CASTS}] at *); \
+            simp (disch := (first | assumption | positivity)) only [{list}]; {})\n",
+            identity_tactic()
+        ));
     }
     proof.push_str(&format!("    | (simp only [{POWERS}] at *; done)\n"));
     proof.push_str(&format!(
@@ -309,70 +329,171 @@ fn equation_claim(
     })
 }
 
+/// Legacy equations carry hypotheses, not a pair of partial values.
+fn equation_parts(
+    ctx: &Ctx<'_>,
+    terms: &mut Terms<'_, '_>,
+    claim: Expr,
+) -> Result<(Expr, Expr, Vec<String>), Error> {
+    let (statement, guards) = match ctx.view(claim)? {
+        NodeView::Guarded { value, conditions } => (value, conditions),
+        _ => (claim, &[][..]),
+    };
+    let (premise, equation) = match ctx.view(statement)? {
+        NodeView::Call {
+            function,
+            arguments: &[premise, body],
+        } if function == BuiltinFunction::Implies.id() => (Some(premise), body),
+        _ => (None, statement),
+    };
+    let NodeView::Call {
+        function,
+        arguments: &[left, right],
+    } = ctx.view(equation)?
+    else {
+        return Err(unsupported("its claim is not an equation"));
+    };
+    if function != BuiltinFunction::Equal.id() {
+        return Err(unsupported("its claim is not an equation"));
+    }
+    let hypotheses = guards
+        .iter()
+        .copied()
+        .chain(premise)
+        .map(|guard| terms.condition(guard))
+        .collect::<Result<_, _>>()?;
+    Ok((left, right, hypotheses))
+}
+
 /// `have cedar_step<i> : c₁ → … → input = output`, proved from the cited
-/// theorems or by algebra. Inside `try`: a step whose lemma is not proved
-/// is left out, and the claim must then be closed without it.
+/// theorems or by algebra. For simplify identities every step must be
+/// proved; other rewrite-chain claims may be proved without a step.
 fn step_lemma(
     index: usize,
     conditions: &[String],
     input: &str,
-    output: &str,
+    output: &statement::Side,
     theorems: &[&str],
+    strict: bool,
 ) -> String {
     let mut statement = String::new();
     for condition in conditions {
         statement.push_str(&format!("{condition} → "));
     }
-    statement.push_str(&format!("{input} = {output}"));
-    let mut lemma = format!("  try have cedar_step{index} : {statement} := by\n");
+    let equation = format!("{input} = {}", output.term);
+    if output.defined.is_empty() || !strict {
+        statement.push_str(&equation);
+    } else {
+        statement.push_str(&format!("{} ∧ ({equation})", conjunction(&output.defined)));
+    }
+    let start = if strict { "have" } else { "try have" };
+    let name = if strict && !output.defined.is_empty() {
+        format!("cedar_checked{index}")
+    } else {
+        format!("cedar_step{index}")
+    };
+    let mut lemma = format!("  {start} {name} : {statement} := by\n");
     if !conditions.is_empty() {
         let names = names("condition", conditions.len());
         lemma.push_str(&format!("        intro {}\n", names.join(" ")));
     }
-    let mut alternatives = Vec::new();
-    for theorem in theorems {
-        alternatives.push(format!("(exact {theorem} ..)"));
-        alternatives.push(format!("(apply {theorem} <;> assumption)"));
+    if strict && !output.defined.is_empty() {
+        lemma.push_str(&format!(
+            "        have cedar_defined : {} := by\n            {}\n",
+            conjunction(&output.defined),
+            conditions_tactic()
+        ));
+        lemma.push_str("        refine ⟨cedar_defined, ?_⟩\n");
     }
     let list = theorems.join(", ");
-    alternatives.push(format!("(simp only [{list}] at *; done)"));
-    alternatives.push(format!("(norm_num [{list}, *] at *; done)"));
-    alternatives.push(format!("(simp [{list}, *] at *; done)"));
-    alternatives.push(format!(
-        "((try simp only [{POWERS}] at *); {})",
-        identity_tactic()
-    ));
+    let mut alternatives = Vec::new();
+    if strict && !theorems.is_empty() {
+        // Match the cited rule after translating casts and principal integer
+        // powers. A rewrite may affect only a summand of a larger ring term.
+        let normalize = format!("(try simp (disch := positivity) only [{POWERS}, {REAL_CASTS}])");
+        let rewrite = |rules: &str| {
+            format!(
+                "({normalize}; simp (disch := (first | assumption | positivity)) only [{rules}]; (try {normalize}); first | done | ring1)"
+            )
+        };
+        for theorem in theorems {
+            alternatives.push(rewrite(theorem));
+            alternatives.push(format!(
+                "({normalize}; rw [← {theorem}] <;> ((try {normalize}); first | done | ring1))"
+            ));
+        }
+        if theorems.len() > 1 {
+            alternatives.push(rewrite(&list));
+        }
+    } else {
+        for theorem in theorems {
+            alternatives.push(format!("(exact {theorem} ..)"));
+            alternatives.push(format!("(apply {theorem} <;> assumption)"));
+        }
+        alternatives.push(format!("(simp only [{list}] at *; done)"));
+        alternatives.push(format!("(norm_num [{list}, *] at *; done)"));
+        alternatives.push(format!("(simp [{list}, *] at *; done)"));
+        alternatives.push(format!(
+            "((try simp only [{POWERS}] at *); {})",
+            identity_tactic()
+        ));
+    }
     // Deeper than `have`, which `try` moves to column 6.
     lemma.push_str("        first\n");
     for alternative in alternatives {
         lemma.push_str(&format!("          | {alternative}\n"));
     }
+    if strict && !output.defined.is_empty() {
+        let premises = conditions
+            .iter()
+            .map(|c| format!("{c} → "))
+            .collect::<String>();
+        let names = names("condition", conditions.len()).join(" ");
+        let lambda = if names.is_empty() {
+            String::new()
+        } else {
+            format!("fun {names} => ")
+        };
+        lemma.push_str(&format!("  have cedar_step{index} : {premises}{equation} := {lambda}(cedar_checked{index} {names}).2\n"));
+    }
     lemma
 }
 
 /// Hypotheses for the facts of a symbol's declared domain.
-fn domain_hypotheses(ctx: &Ctx<'_>, symbol: Expr, variable: &str) -> Result<Vec<String>, Error> {
-    let facts = ctx.facts(symbol)?;
+fn domain_hypotheses(
+    ctx: &Ctx<'_>,
+    symbol: Expr,
+    variable: &str,
+    real: bool,
+) -> Result<Vec<String>, Error> {
+    let facts = ctx.stored_facts(symbol)?;
+    let ty = if real { "ℝ" } else { "ℂ" };
     let standard = facts.domain.standard;
     let mut out = Vec::new();
     if standard.contains(StandardDomain::NATURALS) {
-        out.push(format!("(∃ n : ℕ, {variable} = (n : ℂ))"));
+        out.push(format!(
+            "(∃ cedar_member : ℕ, {variable} = (cedar_member : {ty}))"
+        ));
     } else if standard.contains(StandardDomain::INTEGERS) {
-        out.push(format!("(∃ n : ℤ, {variable} = (n : ℂ))"));
+        out.push(format!(
+            "(∃ cedar_member : ℤ, {variable} = (cedar_member : {ty}))"
+        ));
     } else if standard.contains(StandardDomain::RATIONALS) {
-        out.push(format!("(∃ q : ℚ, {variable} = (q : ℂ))"));
-    } else if standard.contains(StandardDomain::REALS) {
+        out.push(format!(
+            "(∃ cedar_member : ℚ, {variable} = (cedar_member : {ty}))"
+        ));
+    } else if !real && standard.contains(StandardDomain::REALS) {
         out.push(format!("({variable}.im = 0)"));
     }
     for (flag, relation) in [
-        (FactBits::POSITIVE, "0 <"),
-        (FactBits::NEGATIVE, "0 >"),
-        (FactBits::NONNEGATIVE, "0 ≤"),
-        (FactBits::NONPOSITIVE, "0 ≥"),
-        (FactBits::NONZERO, "0 ≠"),
+        (FactBits::POSITIVE, "<"),
+        (FactBits::NEGATIVE, ">"),
+        (FactBits::NONNEGATIVE, "≤"),
+        (FactBits::NONPOSITIVE, "≥"),
+        (FactBits::NONZERO, "≠"),
     ] {
         if facts.bits.contains(flag) {
-            out.push(format!("({relation} {variable})"));
+            out.push(format!("((0 : {ty}) {relation} {variable})"));
         }
     }
     Ok(out)

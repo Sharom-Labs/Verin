@@ -111,7 +111,8 @@ the passes stop. This is the approved measure minus the haversine weights
 ## Certification
 
 While recording, `simplify` records its own `rewrite_chain` certificate:
-claim `equal(expression, result)`, one payload entry per accepted step
+claim `equal(expression, result)`, a payload header holding the two sides
+and their separate guard lists, then one entry per accepted step
 (the rewritten part as function and arguments, its output, the side
 conditions, and the indices of the theorems it cites). Replaying the steps
 in order from the input (each part replaced by its output, parents rebuilt
@@ -121,7 +122,7 @@ by construction) gives the result.
 |---|---|
 | `cedar_proved` | both sides read as the same rational function of the same atoms with the same domain (`exact_identity`, now used by the `simplify` operation checker and by the `rewrite_chain` certificate checker): rational normalization and collecting |
 | `numerically_checked` | each step and the claim at sample points (trig, exp, log steps for now) |
-| `lean_certified` | not yet reached: the Lean term printer refuses `sin`, `cos`, `exp`, `log`, `tan` (see next steps) |
+| `lean_certified` | Lean replays the cited rules, checks equality of domains, and checks equality of values there. In particular `log x` needs `x ≠ 0` and `tan x` needs `cos x ≠ 0`. |
 
 ## Workloads
 
@@ -134,17 +135,13 @@ simplify); `stackoverflow:q79910194` is pure-Python polynomial arithmetic
 
 ## Next steps
 
-1. Lean: print `sin`, `cos`, `exp`, `sinh`, `cosh` (total) and `log`
-   (definedness `x ≠ 0`), `tan` (`cos x ≠ 0`) in `crates/checking/src/lean/terms.rs`
-   and `statement.rs`; add a step-lemma tactic `simp only [POWERS]; simp only
-   [theorems]; ring1`; then test `lean_certified` on the trig and log examples.
-2. Exact checking of trig, hyperbolic, and exp steps in Euler coordinates
+1. Exact checking of trig, hyperbolic, and exp steps in Euler coordinates
    (`sin u = (E − E⁻¹)/(2i)`, `E = exp(iu)` atoms, known nonzero), so they
    reach `cedar_proved`.
-3. The `test_issue_17141_slow` workload with an independently verified
+2. The `test_issue_17141_slow` workload with an independently verified
    expected value, and the symrs comparison.
-4. OSR's Trigonometry and Algebra rule sets as search moves (growing rules
+3. OSR's Trigonometry and Algebra rule sets as search moves (growing rules
    such as `sin(2x) → 2 sin x cos x`), citing `OSR.Trigonometry.*`; the
    `rewrite_chain` checker must then accept `OSR.` citations as external
    (today an unknown citation makes the certificate `failed`).
-5. The approved e-graph search with its limits; `cost=`; `method_custom=`.
+4. The approved e-graph search with its limits; `cost=`; `method_custom=`.

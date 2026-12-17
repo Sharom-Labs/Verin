@@ -9,6 +9,8 @@
 //! it need not be canonical. Facts a step assumed (inside `.assume`) are
 //! written as conditions (`x ∈ Reals`, `x ≥ 0`). Guards on `output` float up to the step's
 //! tuple; reading a step returns them as conditions.
+//! An identity (from `simplify`) starts with `tuple(input, result, input guards, result guards)`,
+//! so any guards on either side survive equation construction.
 
 mod assumed;
 mod claims;
@@ -127,11 +129,32 @@ pub fn rewrite_chain_steps(
     if Some(certificate.kind) != ctx.registry().certificate_kind(REWRITE_CHAIN) {
         return Err(malformed("it is of another kind"));
     }
-    certificate
-        .payload
+    let (_, steps) = chain_payload(ctx, certificate)?;
+    steps
         .iter()
         .map(|&entry| read_step(ctx, entry, &certificate.cites))
         .collect()
+}
+
+/// The optional identity and the subsequent step entries. A four-element
+/// header is unambiguous: every step is a five-element tuple.
+pub(crate) fn chain_payload<'a>(
+    ctx: &Ctx<'_>,
+    certificate: &'a Certificate,
+) -> Result<(Option<[Expr; 2]>, &'a [Expr]), Error> {
+    let payload = certificate.payload.as_slice();
+    if let Some((&header, steps)) = payload.split_first()
+        && let Ok(&[left, right, left_guards, right_guards]) = tuple_items(ctx, header)
+    {
+        let left = ctx.guarded(left, tuple_items(ctx, left_guards)?)?;
+        let right = ctx.guarded(right, tuple_items(ctx, right_guards)?)?;
+        if ctx.construct_builtin(BuiltinFunction::Equal, &[left, right])? != certificate.claim {
+            return Err(malformed("the identity does not match its claim"));
+        }
+        Ok((Some([left, right]), steps))
+    } else {
+        Ok((None, payload))
+    }
 }
 
 fn tuple_items<'w>(ctx: &Ctx<'w>, e: Expr) -> Result<&'w [Expr], Error> {
