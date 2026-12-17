@@ -129,3 +129,22 @@ fn positions_beyond_a_declared_arity_raise() {
         Ok(())
     });
 }
+
+#[test]
+fn calls_and_their_derivatives_are_substituted_whole() {
+    with_ctx(|ctx| {
+        function(ctx, "q", Some(1), "ℂ");
+        function(ctx, "u", Some(1), "ℂ");
+        let e = derivative_of(ctx, parse(ctx, "q(t)**2"), "t", 1)?;
+        let pairs = [
+            (parse(ctx, "q′(t)"), parse(ctx, "u(t)")),
+            (parse(ctx, "q(t)"), parse(ctx, "x")),
+        ];
+        let replaced = ctx.substitute(e, &pairs, SubstituteOptions::default())?;
+        assert_eq!(text(ctx, replaced), "2·x·u(t)");
+        // `q(t)` is not part of `q′(t)`.
+        let only_call = ctx.substitute(e, &pairs[1..], SubstituteOptions::default())?;
+        assert_eq!(text(ctx, only_call), "2·x·q′(t)");
+        Ok(())
+    });
+}

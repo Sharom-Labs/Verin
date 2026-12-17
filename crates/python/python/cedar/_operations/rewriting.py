@@ -49,7 +49,7 @@ class RewritingMethods:
         """Returns this expression with symbols (or calls of undefined functions) replaced by values, all at once, so `{x: y, y: x}` swaps.
 
         Args:
-            replacements: Symbols, or calls of undefined functions such as `f(t)`, and the values that replace them, all at once.
+            replacements: Symbols, or calls of undefined functions or their derivatives such as `f(t)` and `f′(t)` (each replaced whole), and the values that replace them, all at once.
         """
         return _cedar.call("substitute", self, replacements)
 

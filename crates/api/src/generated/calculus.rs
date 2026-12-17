@@ -52,16 +52,16 @@ pub trait CalculusOperations {
     /// Returns the derivative of this expression with respect to `variable`, `order` times.
     ///
     /// - `expression`: The expression to differentiate; an explicit matrix is differentiated entry by entry.
-    /// - `variable`: The symbol to differentiate with respect to; other symbols are constants.
+    /// - `variable`: The symbol to differentiate with respect to, or a call of an undefined function such as `q(t)` (or of its derivative), taken as an independent variable; other symbols are constants.
     ///
-    /// Claim (`derivative`): Wherever `expression` is differentiable `order` times in `variable` (complex-differentiable; for a real `variable`, along the reals), the result equals that derivative; it keeps the guards of `expression`, adds a guard for every requirement of a dropped term, and is otherwise not claimed at points where the derivative does not exist (on a branch cut of `log` or a power, or where a root is zero).
+    /// Claim (`derivative`): Wherever `expression` is differentiable `order` times in `variable` (complex-differentiable; for a real `variable`, along the reals; a call variable such as `q(t)` is replaced by a fresh symbol, differentiated with respect to, and put back), the result equals that derivative, with undefined functions differentiated by the chain rule through `derivative_of(f, i)` heads (mixed partials taken to commute); it keeps the guards of `expression`, adds a guard for every requirement of a dropped term, and is otherwise not claimed at points where the derivative does not exist (on a branch cut of `log` or a power, or where a root is zero).
     /// Certificate: `derivative`, checked by `taylor_at_points`.
     fn derivative(&self, expression: Expr, variable: Expr, options: DerivativeOptions) -> Result<Expr, Error>;
 
     /// Returns the Jacobian matrix of this vector of expressions with respect to `variables`.
     ///
     /// - `matrix`: A column or row vector: an explicit matrix with one column or one row.
-    /// - `variables`: The symbols to differentiate with respect to, one column each.
+    /// - `variables`: The symbols (or calls of undefined functions such as `q(t)`, taken as independent variables) to differentiate with respect to, one column each.
     ///
     /// Claim (`jacobian`): The result is the matrix whose entry in row `i` and column `j` is the derivative of entry `i` of `matrix` with respect to `variables[j]`, each as `derivative` claims; guards of all entries are on the matrix.
     /// Certificate: `jacobian`, checked by `taylor_at_points`.

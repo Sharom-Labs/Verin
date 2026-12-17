@@ -14,7 +14,7 @@ pub const OPERATIONS: &[Operation] = &[
             Parameter::required(
                 "variable",
                 Type::Expression,
-                "The symbol to differentiate with respect to; other symbols are constants.",
+                "The symbol to differentiate with respect to, or a call of an undefined function such as `q(t)` (or of its derivative), taken as an independent variable; other symbols are constants.",
             ),
             Parameter::option(
                 "order",
@@ -28,7 +28,7 @@ pub const OPERATIONS: &[Operation] = &[
         cacheable: true,
         claim: Claim::Kind {
             kind: "derivative",
-            statement: "Wherever `expression` is differentiable `order` times in `variable` (complex-differentiable; for a real `variable`, along the reals), the result equals that derivative; it keeps the guards of `expression`, adds a guard for every requirement of a dropped term, and is otherwise not claimed at points where the derivative does not exist (on a branch cut of `log` or a power, or where a root is zero).",
+            statement: "Wherever `expression` is differentiable `order` times in `variable` (complex-differentiable; for a real `variable`, along the reals; a call variable such as `q(t)` is replaced by a fresh symbol, differentiated with respect to, and put back), the result equals that derivative, with undefined functions differentiated by the chain rule through `derivative_of(f, i)` heads (mixed partials taken to commute); it keeps the guards of `expression`, adds a guard for every requirement of a dropped term, and is otherwise not claimed at points where the derivative does not exist (on a branch cut of `log` or a power, or where a root is zero).",
         },
         certificate: Certification::Kind {
             kind: "derivative",
@@ -49,7 +49,7 @@ pub const OPERATIONS: &[Operation] = &[
             Parameter::required(
                 "variables",
                 Type::List(&Type::Expression),
-                "The symbols to differentiate with respect to, one column each.",
+                "The symbols (or calls of undefined functions such as `q(t)`, taken as independent variables) to differentiate with respect to, one column each.",
             ),
         ],
         result: Type::Expression,

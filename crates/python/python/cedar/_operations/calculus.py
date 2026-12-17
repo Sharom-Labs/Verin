@@ -20,7 +20,7 @@ class CalculusMethods:
         """Returns the derivative of this expression with respect to `variable`, `order` times.
 
         Args:
-            variable: The symbol to differentiate with respect to; other symbols are constants.
+            variable: The symbol to differentiate with respect to, or a call of an undefined function such as `q(t)` (or of its derivative), taken as an independent variable; other symbols are constants.
             order: How many times to differentiate, at least 0.
         """
         return _cedar.call("derivative", self, variable, order)
@@ -29,7 +29,7 @@ class CalculusMethods:
         """Returns the Jacobian matrix of this vector of expressions with respect to `variables`.
 
         Args:
-            variables: The symbols to differentiate with respect to, one column each.
+            variables: The symbols (or calls of undefined functions such as `q(t)`, taken as independent variables) to differentiate with respect to, one column each.
         """
         return _cedar.call("jacobian", self, variables)
 
