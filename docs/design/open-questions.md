@@ -58,6 +58,36 @@ otherwise=...)` is approved. To approve:
 Not yet: `.assume` on a piecewise value rebuilds every branch (a branch the assumption makes
 undefined raises instead of dropping); `0·Piecewise(...)` stays a product.
 
+## Linear solves with function entries (2026-12-17)
+
+Built on the `symbolic-solve-speed` branch; measurements in
+`docs/measurements/2026-12-17-pydy-solve.md`. To approve:
+
+1. *Calls and applications are generators of the entry domain.* `sin(q(t))`, `q(t)`,
+   `f′(t)`, `pi` are read as independent indeterminates, so matrices with them take the
+   fraction-free domain path instead of the expression path. Results are identities over
+   independent generators, so they stay correct; relations between generators
+   (`sin² + cos² = 1`) go unused, as `expand` on the expression path never used them. Roots,
+   other non-integer powers, and negative powers stay on the expression path (where
+   construction merges `√t·√t` into `t`). Every stored workload result is unchanged; the one
+   visible change is `echelon_form` of such matrices, now the fraction-free form symbol
+   matrices already get (`matrix((sin(x), 1), (1, cos(x)))` gives
+   `matrix((1, cos(x)), (0, -cos(x)·sin(x) + 1))  (-cos(x)·sin(x) + 1 ≠ 0)` instead of the
+   identity under the same guard). OK?
+2. *The form of symbolic solutions.* Results stay in lowest terms, written expanded as
+   `cancel` writes them (lowest terms now costs no gcd when the denominator is a monomial
+   times an irreducible polynomial, the PyDy case). That form cannot be faster than symrs on
+   PyDy's 2- and 3-link pendulums: for the 3-link system (4 × 4) the fraction-free
+   elimination of expanded polynomials alone costs about 20 times symrs's whole solve, and
+   writing the 2,600 expanded terms alone costs about 4 times it. symrs (like SymPy's
+   `LUsolve`) returns nested, unexpanded expressions. Options: (a) keep expanded lowest
+   terms and accept these two workloads slower than symrs; (b) a compact solution form, such
+   as entries `numerator / D` with `D = det A` written once and numerators kept as
+   unexpanded combinations of the input entries (LU or cofactor form), expanded only when
+   asked; equal values would then no longer be guaranteed the same node (it is the
+   canonical form question for rational functions again). Proposed: (a) now, (b) as a design
+   question for the rational-function canonical form.
+
 ## Storage (2026-12-17)
 
 - The approved design says SQLite; the build uses one file per entry (see
