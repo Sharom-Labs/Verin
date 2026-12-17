@@ -1,9 +1,9 @@
 //! `matrix_add`, `matrix_multiply`, and `trace`: entries built by
 //! construction (not expanded).
 
-use cedar_kernel::{Ctx, Error, ErrorKind, Expr, Value};
+use cedar_kernel::{Ctx, Error, ErrorKind, Expr, NodeView, Rational, Value};
 
-use super::{expression, matrix_argument, not_square};
+use super::{expression, matrix_argument, not_square, rational_expression};
 use crate::matrix::{build, read_dense, split_guards, with_guards};
 use crate::symbolic::sum;
 
@@ -22,10 +22,22 @@ pub(crate) fn matrix_add_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result
     }
     let mut entries = Vec::with_capacity(left.entries.len());
     for (a, b) in left.entries.iter().zip(&right.entries) {
-        entries.push(ctx.add(*a, *b)?);
+        entries.push(match (number(ctx, *a)?, number(ctx, *b)?) {
+            (Some(a), Some(b)) => rational_expression(ctx, &a.add(&b, ctx.run())?)?,
+            _ => ctx.add(*a, *b)?,
+        });
     }
     let result = build(ctx, left.rows, left.columns, &entries)?;
     Ok(Value::Expr(with_guards(ctx, result, &guards)?))
+}
+
+/// The entry as a rational, if it is a number.
+fn number(ctx: &Ctx<'_>, e: Expr) -> Result<Option<Rational>, Error> {
+    Ok(match ctx.view(e)? {
+        NodeView::Integer(value) => Some(Rational::from_integer(value.clone())),
+        NodeView::Rational(value) => Some(value.clone()),
+        _ => None,
+    })
 }
 
 /// Whether `e` is matrix-valued, by its facts.
@@ -76,14 +88,30 @@ fn product(ctx: &Ctx<'_>, left: Expr, right: Expr) -> Result<Expr, Error> {
             ),
         ));
     }
+    // Numbers are read once; products and sums of numbers are computed
+    // directly, and only terms with symbols go through construction (whose
+    // canonical sum collects the numbers the same way).
+    let read = |dense: &crate::matrix::Dense| -> Result<Vec<Option<Rational>>, Error> {
+        dense.entries.iter().map(|&e| number(ctx, e)).collect()
+    };
+    let (left_numbers, right_numbers) = (read(&left)?, read(&right)?);
     let mut entries = Vec::with_capacity(left.rows * right.columns);
-    let mut terms = Vec::with_capacity(left.columns);
+    let mut terms = Vec::with_capacity(left.columns + 1);
+    let run = ctx.run();
     for row in 0..left.rows {
         ctx.check()?;
         for column in 0..right.columns {
             terms.clear();
+            let mut constant = Rational::ZERO;
             for k in 0..left.columns {
-                terms.push(ctx.multiply(left.entry(row, k), right.entry(k, column))?);
+                let (a, b) = (row * left.columns + k, k * right.columns + column);
+                match (&left_numbers[a], &right_numbers[b]) {
+                    (Some(x), Some(y)) => constant = constant.add(&x.multiply(y, run)?, run)?,
+                    _ => terms.push(ctx.multiply(left.entries[a], right.entries[b])?),
+                }
+            }
+            if terms.is_empty() || !constant.is_zero() {
+                terms.push(rational_expression(ctx, &constant)?);
             }
             entries.push(sum(ctx, &terms)?);
         }

@@ -8,7 +8,9 @@ use super::{
     expression, from_rational, integer_value, matrix_argument, rational_expression, rational_matrix,
 };
 use crate::exact::modular::{ModularMatrix, reduce as modular_reduce};
-use crate::exact::rational::{Reduction, clear_denominators, null_space, row_reduce};
+use crate::exact::rational::{
+    RationalMatrix, Reduction, clear_denominators, null_space, row_reduce,
+};
 use crate::matrix::{Dense, build, with_guards};
 use crate::symbolic::berkowitz::{characteristic_coefficients, determinant_from};
 use crate::symbolic::elimination::{SymbolicReduction, row_reduce as symbolic_row_reduce};
@@ -84,8 +86,19 @@ impl Reduced {
 pub(crate) fn reduce(ctx: &Ctx<'_>, dense: &Dense, with_transform: bool) -> Result<Reduced, Error> {
     Ok(match rational_matrix(ctx, dense)? {
         Some(matrix) => {
-            let reduction = row_reduce(&matrix, with_transform, ctx.run())?;
-            Reduced::Exact(reduction)
+            // A square matrix of full rank reduces to the identity; the rank
+            // modulo a prime is a lower bound, so a full one decides it.
+            if matrix.rows == matrix.columns
+                && !with_transform
+                && full_rank_modulo_prime(ctx, &matrix)?
+            {
+                return Ok(Reduced::Exact(Reduction {
+                    reduced: RationalMatrix::identity(matrix.rows),
+                    pivots: (0..matrix.rows).collect(),
+                    transform: None,
+                }));
+            }
+            Reduced::Exact(row_reduce(&matrix, with_transform, ctx.run())?)
         }
         None => match crate::domain::compute::row_reduce(ctx, dense)? {
             Some(reduction) => Reduced::Symbolic(reduction),
@@ -174,19 +187,29 @@ pub(crate) fn pivot_columns_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Res
     ))
 }
 
-/// For numbers-only matrices the rank modulo a large prime is a lower
-/// bound; when it is already full, no rational elimination is needed.
+/// Whether the rank modulo a large prime is already the largest possible
+/// (the modular rank is a lower bound of the rational rank).
+pub(crate) fn full_rank_modulo_prime(
+    ctx: &Ctx<'_>,
+    matrix: &RationalMatrix,
+) -> Result<bool, Error> {
+    let Some(modulus) = cedar_number_theory::Modulus::new(RANK_PRIME) else {
+        return Ok(false);
+    };
+    let (integers, _) = clear_denominators(matrix, ctx.run())?;
+    let reduced = ModularMatrix::reduce(matrix.rows, matrix.columns, &integers, &modulus);
+    Ok(modular_reduce(&reduced, &modulus).rank == matrix.rows.min(matrix.columns))
+}
+
+/// For numbers-only matrices a full rank modulo a prime needs no rational
+/// elimination.
 pub(crate) fn rank_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     let (dense, _) = matrix_argument(ctx, "rank", arguments, 0)?;
     let full = dense.rows.min(dense.columns);
     if let Some(matrix) = rational_matrix(ctx, &dense)?
-        && let Some(modulus) = cedar_number_theory::Modulus::new(RANK_PRIME)
+        && full_rank_modulo_prime(ctx, &matrix)?
     {
-        let (integers, _) = clear_denominators(&matrix, ctx.run())?;
-        let reduced = ModularMatrix::reduce(matrix.rows, matrix.columns, &integers, &modulus);
-        if modular_reduce(&reduced, &modulus).rank == full {
-            return Ok(integer_value(full));
-        }
+        return Ok(integer_value(full));
     }
     let reduced = reduce(ctx, &dense, false)?;
     Ok(Value::Integer(Integer::from_i64(
