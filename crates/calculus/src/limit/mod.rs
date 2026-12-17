@@ -19,6 +19,7 @@
 //! unevaluated `limit(...)` when no method decides it.
 
 pub(crate) mod continuity;
+pub(crate) mod enclosure;
 pub(crate) mod expansion;
 pub(crate) mod gruntz;
 pub(crate) mod heads;

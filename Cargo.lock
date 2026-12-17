@@ -107,6 +107,7 @@ name = "cedar-calculus"
 version = "0.0.0"
 dependencies = [
  "cedar",
+ "cedar-arithmetic",
  "cedar-checking",
  "cedar-kernel",
  "cedar-rewriting",

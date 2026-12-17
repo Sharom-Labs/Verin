@@ -6,6 +6,7 @@ license.workspace = true
 publish = false
 
 [dependencies]
+cedar-arithmetic.workspace = true
 cedar-kernel.workspace = true
 cedar-rewriting.workspace = true
 cedar-sets.workspace = true
