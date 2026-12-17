@@ -44,6 +44,9 @@ pub(crate) enum Kind {
     Partial(u64),
     Open,
     Close,
+    /// `[` and `]`, around units: `3 [kg·m/s²]`.
+    OpenBracket,
+    CloseBracket,
     Comma,
     /// `|`, around a magnitude: `|x|`.
     Bar,

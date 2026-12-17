@@ -10,6 +10,7 @@ use crate::operators::{Operator, Relation, classify, level};
 use crate::structure::{
     Scratch, is_negative_term, is_reciprocal, number_sign, order_terms, resolve, split_product,
 };
+use crate::units;
 
 pub(crate) fn write(ctx: &Ctx<'_>, e: Expr, out: &mut String) -> Result<(), Error> {
     Printer {
@@ -197,6 +198,15 @@ impl<'w> Printer<'_, 'w> {
                 self.out.push_str("\\left|");
                 self.expression(*operand, level::GUARD)?;
                 self.out.push_str("\\right|");
+                Ok(())
+            }
+            _ if units::may_have_units(self.ctx, e)?
+                && let Some(name) = units::unit_name(self.ctx, e)? =>
+            {
+                // Units are upright.
+                self.out.push_str("\\mathrm{");
+                self.out.push_str(&name);
+                self.out.push('}');
                 Ok(())
             }
             _ => self.other_call(function, arguments),

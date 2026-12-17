@@ -15,6 +15,7 @@ use crate::operators::{Operator, Relation, classify};
 use crate::structure::{
     Scratch, is_negative_term, is_reciprocal, number_sign, order_terms, resolve, split_product,
 };
+use crate::units;
 
 /// Python's binding strengths, loosest first.
 mod level {
@@ -253,6 +254,14 @@ impl<'w> Printer<'_, 'w> {
             (Operator::Hold, _) => {
                 self.out.push_str("hold");
                 self.arguments(arguments)
+            }
+            _ if units::may_have_units(self.ctx, e)?
+                && let Some(name) = units::unit_name(self.ctx, e)? =>
+            {
+                // The approved Python home of every SI unit.
+                self.out.push_str("units.si.");
+                self.out.push_str(&name);
+                Ok(())
             }
             _ => {
                 if function == BuiltinFunction::Piecewise.id() {

@@ -376,6 +376,8 @@ dependencies = [
  "cedar-elementary-functions",
  "cedar-execution",
  "cedar-kernel",
+ "cedar-parsing",
+ "cedar-printing",
  "cedar-sets",
  "cedar-test-support",
 ]

@@ -11,12 +11,14 @@ use crate::operators::{Operator, Relation, classify, level};
 use crate::structure::{
     Scratch, is_negative_term, is_reciprocal, number_sign, order_terms, resolve, split_product,
 };
+use crate::units;
 
 pub(crate) fn write(ctx: &Ctx<'_>, e: Expr, out: &mut String) -> Result<(), Error> {
     Printer {
         ctx,
         out,
         scratch: Scratch::default(),
+        in_units: false,
     }
     .expression(e, level::GUARD)
 }
@@ -25,6 +27,8 @@ struct Printer<'c, 'w> {
     ctx: &'c Ctx<'w>,
     out: &'c mut String,
     scratch: Scratch,
+    /// Inside `[...]`: unit atoms print as bare symbols.
+    in_units: bool,
 }
 
 /// `√`, `∛`, `∜` for exponents 1/2, 1/3, 1/4.
@@ -169,7 +173,13 @@ impl<'w> Printer<'_, 'w> {
     fn call(&mut self, e: Expr, function: FunctionId, arguments: &'w [Expr]) -> Result<(), Error> {
         match (classify(function), arguments) {
             (Operator::Add, _) => self.sum(arguments),
+            (Operator::Multiply, _) if units::may_have_units(self.ctx, e)? => {
+                self.unit_product(arguments, false)
+            }
             (Operator::Multiply, _) => self.product(arguments, false),
+            (Operator::Power, _) if !self.in_units && units::is_unit_factor(self.ctx, e)? => {
+                self.bracketed(&[e])
+            }
             (Operator::Power, [base, exponent]) => {
                 let (_, view) = resolve(self.ctx, e, true)?;
                 if is_reciprocal(self.ctx, &view, true)? {
@@ -218,6 +228,11 @@ impl<'w> Printer<'_, 'w> {
             _ => {
                 if function == BuiltinFunction::Piecewise.id() {
                     return self.piecewise(arguments);
+                }
+                if units::may_have_units(self.ctx, e)?
+                    && let Some(unit) = units::unit_name(self.ctx, e)?
+                {
+                    return self.unit(&unit);
                 }
                 name::write_function(self.ctx, function, self.out)?;
                 let nullary = self
@@ -338,9 +353,56 @@ impl<'w> Printer<'_, 'w> {
         match view {
             NodeView::Integer(value) => write_integer(self.out, value, true),
             NodeView::Rational(value) => write_fraction(self.out, value, true),
+            NodeView::Call { arguments, .. } if units::may_have_units(self.ctx, term)? => {
+                self.unit_product(arguments, true)?
+            }
             NodeView::Call { arguments, .. } => self.product(arguments, true)?,
             _ => unreachable!("only numbers and products are negative terms"),
         }
+        Ok(())
+    }
+
+    /// A unit atom: its symbol inside brackets, `[kg]` alone.
+    #[inline(never)]
+    fn unit(&mut self, name: &str) -> Result<(), Error> {
+        if self.in_units {
+            self.out.push_str(name);
+        } else {
+            self.out.push('[');
+            self.out.push_str(name);
+            self.out.push(']');
+        }
+        Ok(())
+    }
+
+    /// `3·x [kg·m/s²]`: the scalar part as a product, then the unit factors
+    /// in brackets (the approved text syntax for units, so the one-line
+    /// form parses back).
+    #[inline(never)]
+    fn unit_product(&mut self, factors: &[Expr], absolute: bool) -> Result<(), Error> {
+        if self.in_units {
+            return self.product(factors, absolute);
+        }
+        let Some(units::UnitSplit { scalars, units }) = units::split_units(self.ctx, factors)?
+        else {
+            return self.product(factors, absolute);
+        };
+        if scalars.is_empty() {
+            return self.bracketed(&units);
+        }
+        self.product(&scalars, absolute)?;
+        self.out.push(' ');
+        self.bracketed(&units)
+    }
+
+    /// Unit factors in brackets: `[kg·m/s²]`, `[1/s]`.
+    fn bracketed(&mut self, units: &[Expr]) -> Result<(), Error> {
+        self.out.push('[');
+        self.in_units = true;
+        let printed = self.product(units, false);
+        self.in_units = false;
+        printed?;
+        self.out.push(']');
         Ok(())
     }
 

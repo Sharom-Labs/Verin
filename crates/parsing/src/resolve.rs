@@ -142,3 +142,30 @@ pub(crate) fn derivative(ctx: &Ctx<'_>, function: Expr, position: u64) -> Result
     let position = ctx.integer(cedar_kernel::Integer::from_i64(position as i64))?;
     ctx.construct(derivative_of, &[function, position])
 }
+
+/// A unit name inside brackets, looked up among units only (through the
+/// `unit` operation a units plug-in registers), so `[m]` is the metre even
+/// when a symbol `m` exists.
+pub(crate) fn unit(
+    ctx: &Ctx<'_>,
+    source: &Source,
+    name: &str,
+    token: &crate::token::Token,
+) -> Result<Expr, Error> {
+    if ctx.operation("unit").is_none() {
+        return Err(source.error(
+            token.start,
+            token.end,
+            "units in brackets need the units plug-in, which this registry does not have",
+        ));
+    }
+    match ctx.call_named("unit", &[cedar_kernel::Value::Text(name.to_string())]) {
+        Ok(cedar_kernel::Value::Expr(e)) => Ok(e),
+        Ok(_) => Err(source.error(
+            token.start,
+            token.end,
+            "the unit lookup returned no expression",
+        )),
+        Err(error) => Err(source.error(token.start, token.end, &error.message)),
+    }
+}

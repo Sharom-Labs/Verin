@@ -451,6 +451,11 @@ impl<'w> Parser<'_, 'w, '_> {
                     let minus_one = self.ctx.integer(Integer::from_i64(-1))?;
                     factors.push(self.construct(BuiltinFunction::Power, &[divisor, minus_one])?);
                 }
+                // Units after a product: `3·x [kg·m/s²]` is `3·x·kg·m/s²`.
+                Kind::OpenBracket => {
+                    let open = self.take();
+                    factors.push(self.units(&open)?);
+                }
                 // Two spaces and a parenthesis start the guards (see `top`).
                 Kind::Open if token.spaces >= 2 => break,
                 ref kind if kind.starts_value() => {
@@ -582,6 +587,115 @@ impl<'w> Parser<'_, 'w, '_> {
         resolve::derivative(self.ctx, inner, position)
     }
 
+    /// Units in brackets, after `[`: unit names (looked up among units
+    /// only, never symbols), `1`, parentheses, powers, and products written
+    /// with `*`, `·`, `/`, or a space: `[kg m/s^2]`, `[kg·m/s²]`, `[1/s]`.
+    fn units(&mut self, open: &Token) -> Result<Expr, Error> {
+        let mut factors = vec![self.unit_power()?];
+        loop {
+            let token = self.peek().clone();
+            match token.kind {
+                Kind::Times => {
+                    self.advance();
+                    factors.push(self.unit_power()?);
+                }
+                Kind::Divide => {
+                    self.advance();
+                    let divisor = self.unit_power()?;
+                    let minus_one = self.ctx.integer(Integer::from_i64(-1))?;
+                    factors.push(self.construct(BuiltinFunction::Power, &[divisor, minus_one])?);
+                }
+                Kind::CloseBracket => {
+                    self.advance();
+                    break;
+                }
+                Kind::Name { .. } | Kind::Open => factors.push(self.unit_power()?),
+                _ => {
+                    return Err(self.source.error(
+                        open.start,
+                        token.end,
+                        "units in brackets end with ']', as in 3 [kg·m/s²]",
+                    ));
+                }
+            }
+        }
+        match factors.as_slice() {
+            [only] => Ok(*only),
+            _ => self.construct(BuiltinFunction::Multiply, &factors),
+        }
+    }
+
+    /// One unit factor with its power: `m`, `s²`, `m^(1/2)`, `(m/s)^2`.
+    fn unit_power(&mut self) -> Result<Expr, Error> {
+        let token = self.take();
+        let mut value = match token.kind {
+            Kind::Name {
+                ref name,
+                ref decorations,
+            } if decorations.is_empty() => resolve::unit(self.ctx, self.source, name, &token)?,
+            Kind::Integer(ref digits) if digits == "1" => self.ctx.integer(Integer::from_i64(1))?,
+            Kind::Open => {
+                let inner = self.units_in_parentheses(&token)?;
+                self.expect(Kind::Close)?;
+                inner
+            }
+            _ => {
+                return Err(self.source.error(
+                    token.start,
+                    token.end,
+                    &format!("expected a unit name, found '{}'", self.text(&token)),
+                ));
+            }
+        };
+        while let Kind::Superscript(_) = self.peek().kind {
+            let token = self.take();
+            let Kind::Superscript(text) = &token.kind else {
+                unreachable!("peeked a superscript")
+            };
+            let exponent = self.superscript(text, &token)?;
+            value = self.construct(BuiltinFunction::Power, &[value, exponent])?;
+        }
+        if self.peek().kind == Kind::Power {
+            self.advance();
+            let exponent = self.unary()?;
+            value = self.construct(BuiltinFunction::Power, &[value, exponent])?;
+        }
+        Ok(value)
+    }
+
+    /// Units inside parentheses within brackets, up to the `)`.
+    fn units_in_parentheses(&mut self, open: &Token) -> Result<Expr, Error> {
+        let mut factors = vec![self.unit_power()?];
+        loop {
+            match self.peek().kind {
+                Kind::Times => {
+                    self.advance();
+                    factors.push(self.unit_power()?);
+                }
+                Kind::Divide => {
+                    self.advance();
+                    let divisor = self.unit_power()?;
+                    let minus_one = self.ctx.integer(Integer::from_i64(-1))?;
+                    factors.push(self.construct(BuiltinFunction::Power, &[divisor, minus_one])?);
+                }
+                Kind::Name { .. } | Kind::Open => factors.push(self.unit_power()?),
+                Kind::Close => break,
+                _ => {
+                    let token = self.peek().clone();
+                    return Err(self.source.error(
+                        open.start,
+                        token.end,
+                        "a parenthesis in units needs its ')'",
+                    ));
+                }
+            }
+        }
+        match factors.as_slice() {
+            [only] => Ok(*only),
+            _ => self.construct(BuiltinFunction::Multiply, &factors),
+        }
+    }
+
     fn primary(&mut self) -> Result<Expr, Error> {
         let token = self.take();
         match token.kind {
@@ -640,6 +754,7 @@ impl<'w> Parser<'_, 'w, '_> {
                 self.leaf(value)
             }
             Kind::Slot(number) => self.ctx.slot(number - 1),
+            Kind::OpenBracket => self.units(&token),
             Kind::Open => {
                 if let Some(lambda) = self.lambda(&token)? {
                     return Ok(lambda);

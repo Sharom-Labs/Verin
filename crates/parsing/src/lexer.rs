@@ -93,6 +93,8 @@ impl Lexer<'_> {
             '^' => Kind::Power,
             '(' => Kind::Open,
             ')' => Kind::Close,
+            '[' => Kind::OpenBracket,
+            ']' => Kind::CloseBracket,
             ',' => Kind::Comma,
             '=' => match self.peek(0) {
                 Some('=') => {

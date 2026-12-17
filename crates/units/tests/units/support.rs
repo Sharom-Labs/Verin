@@ -12,7 +12,10 @@ pub fn registry() -> Arc<Registry> {
             cedar_elementary_functions::register(&mut builder).unwrap();
             cedar_sets::register(&mut builder).unwrap();
             cedar_units::register(&mut builder).unwrap();
+            cedar_printing::register(&mut builder).unwrap();
+            cedar_parsing::register(&mut builder).unwrap();
             let declared = [
+                &["parse", "to_text"],
                 cedar_elementary_functions::OPERATIONS,
                 cedar_units::OPERATIONS,
             ]
@@ -120,4 +123,14 @@ impl Random {
     pub fn exponent(&mut self) -> i32 {
         self.below(7) as i32 - 3
     }
+}
+
+pub fn text(ctx: &Ctx<'_>, e: Expr, form: cedar_printing::Form) -> String {
+    let mut out = String::new();
+    cedar_printing::write_text(ctx, e, form, &mut out).unwrap();
+    out
+}
+
+pub fn parse(ctx: &Ctx<'_>, text: &str) -> Result<Expr, Error> {
+    cedar_parsing::parse(ctx, text, false)
 }

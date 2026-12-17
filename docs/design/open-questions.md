@@ -702,3 +702,64 @@ Decisions taken in the build, to confirm:
 - *Not built:* Rioboo for residue polynomials of degree ≥ 3 (real `x` keeps complex
   logarithms), residue polynomials of degree ≥ 3 over parameters (unevaluated), and the
   derivative of `integral(f, x)` in another variable.
+
+## Units (2026-12-17)
+
+Built on the `units` branch; see [units](units.md). The symrs units design (approved
+2026-12-11) is followed; where Cedar's approved designs differ, the Cedar-consistent option was
+built and the conflict is listed here for a decision.
+
+Conflicts with the symrs design:
+
+1. *Where the units bit lives.* symrs: unit atoms are kernel atoms with a flag bit in the
+   kernel's child-flag pass. Cedar: units never in the kernel; plug-ins register fact slots.
+   Built: a `dimension` fact slot registered by `cedar-units`, no kernel change. Cost: one
+   empty-list check per argument of each new node (measured in the hand-in).
+2. *How a symbol carries its kind.* symrs: `quantity=` is a separate symbol property.
+   Cedar: a symbol is a value in its domain, and the symbol table keys identity on the
+   domain. Built: the kind is the domain, `Quantities(kind, values)`; `domain=` with
+   `quantity=` narrows the values. `units.mass` is the set of masses, and
+   `units.mass.difference` is `Quantities(mass, Reals)`.
+3. *Printing.* symrs: units print upright with a thin space, `3 kg·m/s²`. Cedar: the one-line
+   form must parse back (`Expression.parse(str(e)) == e`), and the approved text syntax for
+   units is brackets, `3 [kg m/s^2]`. Built (if on the branch): the one-line form prints
+   `3 [kg·m/s²]`; LaTeX keeps upright units.
+4. *The error.* symrs: a "dimension error". Cedar's error tree has no such leaf. Built:
+   `InvalidArgument` with `parameter="dimension"` (a `UsageError`). Proposed: a
+   `DimensionMismatch` leaf under `UsageError` (a kernel `ErrorKind` change, so not built).
+5. *Where the checker lives.* Cedar: checkers and certificate kinds live in `checking`. The
+   `unit_conversion` checker needs the catalogue's scales, which `checking` cannot see.
+   Built: the kind is registered by `checking`, the checker by `cedar-units`. Question:
+   do plug-ins own their checkers?
+
+Decisions taken in the build, to confirm:
+
+- *Undefined functions of quantities:* `f(t)` with `t` a time is allowed, and its value counts
+  as dimensionless, so `f(t) + t` raises. Alternative: an "unknown dimension" that unifies with
+  anything; better: functions declare a `quantity=` codomain.
+- *Zero:* `3·kg - 3·kg` is the integer `0`, with no dimension; it fits every dimension.
+- *Exponent range:* dimension exponents are exact twelfths within ±21, else an error.
+- *Quantity symbols in conversions:* a mass `m` converted to grams is `1000·m/kg·g` (exact,
+  but it shows the coherent unit). Alternative: leave symbols alone and convert only units.
+- *Temperature differences:* `celsius.difference(5)` is `5·K` for now; the difference kind
+  (`units.temperature.difference`) waits for stage 2.
+
+Names to approve (everything not approved in the symrs design):
+
+- Operations: `unit(name)` (a free function: a string has no Cedar value to call a method on),
+  `quantity_kind(name)`, `unit_catalogue()` (for bindings that build the namespaces); Rust
+  `cedar_units::temperature_at` and `temperature_difference` behind the approved Python
+  `.at(...)` and `.difference(...)`, `cedar_units::dimension_of`, `Dimension`.
+- Heads and registry names: `Unit(code)`, `Quantities(kind, values)`, the fact slot
+  `dimension`, the property keys `unit_name` and `member_facts_from`, the certificate kind and
+  checker `unit_conversion`.
+- Kind names beyond the approved examples: `electric_current`, `amount_of_substance`,
+  `luminous_intensity`, `solid_angle`, `force`, `pressure`, `power`, `electric_charge`,
+  `electric_potential`, `capacitance`, `resistance`, `conductance`, `magnetic_flux`,
+  `magnetic_flux_density`, `inductance`, `luminous_flux`, `illuminance`, `activity`,
+  `absorbed_dose`, `equivalent_dose`, `catalytic_activity`, `area`, `volume`, `velocity`,
+  `acceleration` (ISO 80000 names).
+- Unit names that are not plain SI symbols: `ohm` (for Ω), `degree`, `arcminute`,
+  `arcsecond`, `celsius`, `percent`, `cycle`; `L` for the litre (not `l`).
+- Printing: `[kg·m/s²]` in the one-line form, `units.si.kg` in the code form, `\mathrm{kg}`
+  in LaTeX.
