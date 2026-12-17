@@ -1,7 +1,7 @@
 //! Lean replay: a certificate's claim as a Lean theorem with its proof,
 //! and checking it with Lean (`lean_certified`).
 //!
-//! The theorem states the claim exactly, over `ℂ`, without Lean's junk
+//! Expression equations are stated over `ℂ`, without Lean's junk
 //! values: a variable per symbol, a hypothesis per fact of its declared
 //! domain, and each side's definedness spelled out (see [`statement`]).
 //! Lean checks everything, so a theorem Lean accepts proves the claim
@@ -16,8 +16,12 @@
 //! - Other kinds whose claim is an equation (`cancel`'s `gcd_cofactors`):
 //!   the claim, proved from scratch.
 //!
-//! Terms cover numbers, symbols, `+`, `·`, and powers so far; anything else
-//! is "no Lean form yet" (an `InvalidArgument` error).
+//! - `gcd`, basis, reduction and membership claims: polynomials over ℚ.
+//! - Root isolation and algebraic values: real intervals, complex rectangles,
+//!   ordered roots, minimal polynomials and conversion identities.
+//! - Solutions: substitute into the original equations, under each case.
+//!
+//! Unsupported fragments yield `InvalidArgument`, not a weaker theorem.
 
 mod basis;
 mod polynomial;
