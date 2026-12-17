@@ -38,7 +38,9 @@ fn calls_go_through_a_cached_operation_identifier() {
             .contains("static SIMPLIFY: OperationCache = OperationCache::new(\"simplify\");")
     );
     assert!(
-        simplification.contains("self.call(SIMPLIFY.resolve(self)?, &[Value::Expr(expression)])?")
+        simplification.contains(
+            "self.call(SIMPLIFY.resolve(self)?, &[\n            Value::Expr(expression),"
+        )
     );
     assert!(simplification.contains("into_expression(\"simplify\", result)"));
 }
@@ -59,7 +61,8 @@ fn lazy_forms_are_methods_on_lazy() {
         "pub fn simplify(&self, expression: Expr, options: SimplifyOptions) -> Result<Expr, Error>"
     ));
     assert!(
-        simplification.contains("lazy_call(self.ctx, &SIMPLIFY, vec![Value::Expr(expression)])")
+        simplification
+            .contains("lazy_call(self.ctx, &SIMPLIFY, vec![\n            Value::Expr(expression),")
     );
     assert!(!rust(&seed(), "printing").contains("impl Lazy"));
 }
