@@ -25,8 +25,9 @@ use crate::runner::{dated_name, git, short};
 const HARNESS_CRATES: &[&str] = &["benchmarks", "test-counters", "test-runner"];
 
 /// A change smaller than this is never called a difference, whatever the
-/// noise of the run says.
-const MINIMUM_CHANGE: f64 = 0.005;
+/// noise of the run says: two A/A runs drifted by up to 2.1% on the largest
+/// (allocation-heavy) workloads between processes.
+const MINIMUM_CHANGE: f64 = 0.02;
 
 /// Nor is a change of fewer instructions than this: separate builds of
 /// identical code differ by up to about 200 instructions on the smallest

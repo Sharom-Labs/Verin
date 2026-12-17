@@ -36,9 +36,9 @@ fn a_change_beyond_the_noise_is_reported() {
 }
 
 #[test]
-fn half_a_percent_is_never_called_a_difference() {
+fn two_percent_is_never_called_a_difference() {
     let _test = cedar_test_support::start();
-    let paired = pair(&measured(&[100_000; 3]), &measured(&[100_400; 3]));
+    let paired = pair(&measured(&[100_000; 3]), &measured(&[101_900; 3]));
     assert_eq!(paired.verdict, "same");
 }
 
