@@ -1,0 +1,481 @@
+//! Checkers for the linear-algebra operations (`matrix_at_points`): each
+//! evaluates the input and the result at sample points, exactly in complex
+//! rationals, and confirms the result's defining relation there with an
+//! independent elimination:
+//!
+//! | Operation | At each point where the result's guards hold |
+//! |---|---|
+//! | `determinant` | equals the determinant by Gauss-Jordan |
+//! | `inverse` | `matrix · result = I` |
+//! | `linear_solve` | `matrix · result = right_side` (parameters sampled too) |
+//! | `row_reduce` | equals the reduced row echelon form at the point |
+//! | `rank`, `pivot_columns` | agree at the point (a lower rank there is a special point, skipped; a higher one refutes) |
+//! | `null_space` | `matrix · v = 0` for each vector, and the vectors are independent |
+//! | `characteristic_polynomial` | equals `det(t·I − matrix)` at the sampled `t` |
+//!
+//! A numbers-only matrix has no symbols, so one exact point decides the
+//! claim: `CedarProved`. With symbols, agreeing points give
+//! `NumericallyChecked`. Entries that evaluate only to boxes (`I`, `pi`)
+//! skip the point for now.
+
+mod arithmetic;
+
+use cedar_kernel::{
+    BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, NodeView, RegistrationError,
+    RegistryBuilder, Truth, Value,
+};
+
+use super::evaluate::{Evaluation, Evaluator};
+use super::gaussian::Gaussian;
+use super::sampling::{Verdict, check_at_points};
+use crate::certificate::claim;
+use arithmetic::{PointMatrix, row_reduce};
+
+/// The checker's name, as the declarations spell it.
+pub const MATRIX_AT_POINTS: &str = "matrix_at_points";
+
+pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
+    builder.checker("determinant", check_determinant)?;
+    builder.checker("inverse", check_inverse)?;
+    builder.checker("linear_solve", check_linear_solve)?;
+    builder.checker("row_reduce", check_row_reduce)?;
+    builder.checker("rank", check_rank)?;
+    builder.checker("pivot_columns", check_pivot_columns)?;
+    builder.checker("null_space", check_null_space)?;
+    builder.checker("characteristic_polynomial", check_characteristic_polynomial)
+}
+
+/// The rows of an explicit matrix (guards split off first by the caller).
+fn rows<'w>(ctx: &Ctx<'w>, e: Expr) -> Result<Option<Vec<&'w [Expr]>>, Error> {
+    let Some(function) = ctx.registry().function("matrix") else {
+        return Ok(None);
+    };
+    let NodeView::Call {
+        function: head,
+        arguments,
+    } = ctx.view(e)?
+    else {
+        return Ok(None);
+    };
+    if head != function {
+        return Ok(None);
+    }
+    let mut rows = Vec::with_capacity(arguments.len());
+    for &row in arguments {
+        match ctx.view(row)? {
+            NodeView::Call {
+                function,
+                arguments,
+            } if function == BuiltinFunction::Tuple.id() => rows.push(arguments),
+            _ => return Ok(None),
+        }
+    }
+    Ok(Some(rows))
+}
+
+/// What a matrix is at a point.
+enum AtPoint {
+    Matrix(PointMatrix),
+    /// Its guards fail or are unknown here, or an entry is undefined.
+    Excluded,
+    /// An entry is not an exact complex rational here.
+    NotExact,
+    /// Not an explicit matrix.
+    Unsupported,
+}
+
+fn matrix_at(evaluator: &mut Evaluator<'_, '_>, e: Expr) -> Result<AtPoint, Error> {
+    let ctx = evaluator.ctx;
+    let (value, guards): (Expr, &[Expr]) = match ctx.view(e)? {
+        NodeView::Guarded { value, conditions } => (value, conditions),
+        _ => (e, &[]),
+    };
+    if evaluator.all(guards)? != Truth::True {
+        return Ok(AtPoint::Excluded);
+    }
+    let Some(rows) = rows(ctx, value)? else {
+        return Ok(AtPoint::Unsupported);
+    };
+    let columns = rows.first().map_or(0, |row| row.len());
+    let mut entries = Vec::with_capacity(rows.len() * columns);
+    for row in &rows {
+        for &entry in row.iter() {
+            match evaluator.value(entry)? {
+                Evaluation::Value(value) => entries.push(value),
+                Evaluation::Undefined => return Ok(AtPoint::Excluded),
+                _ => return Ok(AtPoint::NotExact),
+            }
+        }
+    }
+    Ok(AtPoint::Matrix(PointMatrix {
+        rows: rows.len(),
+        columns,
+        entries,
+    }))
+}
+
+/// The input matrix at a point, or the verdict when there is none.
+fn input_at(evaluator: &mut Evaluator<'_, '_>, e: Expr) -> Result<Result<PointMatrix, Verdict>, Error> {
+    Ok(match matrix_at(evaluator, e)? {
+        AtPoint::Matrix(matrix) => Ok(matrix),
+        _ => Err(Verdict::Skip),
+    })
+}
+
+/// A result at a point where the input is defined: excluded by its own
+/// guards skips; anything else unevaluable skips too.
+fn output_at(evaluator: &mut Evaluator<'_, '_>, e: Expr) -> Result<Result<PointMatrix, Verdict>, Error> {
+    Ok(match matrix_at(evaluator, e)? {
+        AtPoint::Matrix(matrix) => Ok(matrix),
+        AtPoint::Excluded | AtPoint::NotExact | AtPoint::Unsupported => Err(Verdict::Skip),
+    })
+}
+
+/// A scalar result at a point, where its guards hold.
+fn scalar_at(evaluator: &mut Evaluator<'_, '_>, e: Expr) -> Result<Result<Gaussian, Verdict>, Error> {
+    let ctx = evaluator.ctx;
+    let (value, guards): (Expr, &[Expr]) = match ctx.view(e)? {
+        NodeView::Guarded { value, conditions } => (value, conditions),
+        _ => (e, &[]),
+    };
+    if evaluator.all(guards)? != Truth::True {
+        return Ok(Err(Verdict::Skip));
+    }
+    Ok(match evaluator.value(value)? {
+        Evaluation::Value(value) => Ok(value),
+        Evaluation::Undefined => Err(Verdict::Fails),
+        _ => Err(Verdict::Skip),
+    })
+}
+
+fn holds(condition: bool) -> Verdict {
+    if condition {
+        Verdict::Holds
+    } else {
+        Verdict::Fails
+    }
+}
+
+macro_rules! take {
+    ($value:expr) => {
+        match $value? {
+            Ok(value) => value,
+            Err(verdict) => return Ok(verdict),
+        }
+    };
+}
+
+/// Runs `property` at points for the roots, and finishes with the
+/// operation's claim on refutation.
+fn run_check(
+    ctx: &Ctx<'_>,
+    operation: &str,
+    inputs: &[Value],
+    output: &Value,
+    roots: &[Expr],
+    property: impl FnMut(&mut Evaluator<'_, '_>) -> Result<Verdict, Error>,
+) -> Result<EvidenceLevel, Error> {
+    let outcome = check_at_points(ctx, roots, property)?;
+    super::finish(
+        ctx,
+        outcome,
+        roots,
+        || claim(ctx, operation, inputs, output),
+        "a matrix result",
+    )
+}
+
+fn expressions(inputs: &[Value], output: &Value) -> Option<(Vec<Expr>, Expr)> {
+    let mut found = Vec::with_capacity(inputs.len());
+    for input in inputs {
+        let Value::Expr(e) = input else {
+            return None;
+        };
+        found.push(*e);
+    }
+    let Value::Expr(result) = output else {
+        return None;
+    };
+    Some((found, *result))
+}
+
+fn check_determinant(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<EvidenceLevel, Error> {
+    let Some((found, result)) = expressions(inputs, output) else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
+    let matrix = found[0];
+    run_check(ctx, "determinant", inputs, output, &[matrix, result], |evaluator| {
+        let run = evaluator.ctx.run();
+        let a = take!(input_at(evaluator, matrix));
+        let value = take!(scalar_at(evaluator, result));
+        Ok(holds(row_reduce(&a, run)?.determinant == value))
+    })
+}
+
+fn check_inverse(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<EvidenceLevel, Error> {
+    let Some((found, result)) = expressions(inputs, output) else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
+    let matrix = found[0];
+    run_check(ctx, "inverse", inputs, output, &[matrix, result], |evaluator| {
+        let run = evaluator.ctx.run();
+        let a = take!(input_at(evaluator, matrix));
+        let r = take!(output_at(evaluator, result));
+        if (r.rows, r.columns) != (a.rows, a.columns) {
+            return Ok(Verdict::Fails);
+        }
+        Ok(holds(a.multiply(&r, run)? == PointMatrix::identity(a.rows)))
+    })
+}
+
+fn check_linear_solve(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<EvidenceLevel, Error> {
+    let Some((found, result)) = expressions(inputs, output) else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
+    let (matrix, right) = (found[0], found[1]);
+    run_check(ctx, "linear_solve", inputs, output, &[matrix, right, result], |evaluator| {
+        let run = evaluator.ctx.run();
+        let a = take!(input_at(evaluator, matrix));
+        let b = take!(input_at(evaluator, right));
+        let x = take!(output_at(evaluator, result));
+        if a.columns != x.rows || (x.columns, a.rows) != (b.columns, b.rows) {
+            return Ok(Verdict::Fails);
+        }
+        Ok(holds(a.multiply(&x, run)? == b))
+    })
+}
+
+fn check_row_reduce(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<EvidenceLevel, Error> {
+    let Some((found, result)) = expressions(inputs, output) else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
+    let matrix = found[0];
+    run_check(ctx, "row_reduce", inputs, output, &[matrix, result], |evaluator| {
+        let run = evaluator.ctx.run();
+        let a = take!(input_at(evaluator, matrix));
+        let r = take!(output_at(evaluator, result));
+        Ok(holds(row_reduce(&a, run)?.reduced == r))
+    })
+}
+
+/// The rank's claim is generic: a lower rank at a point is a special
+/// point, a higher one refutes.
+fn check_rank(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<EvidenceLevel, Error> {
+    let (Some(Value::Expr(matrix)), Value::Integer(rank)) = (inputs.first(), output) else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
+    let (matrix, claimed) = (*matrix, rank.to_i64().unwrap_or(-1));
+    let rank_claim = || -> Result<Expr, Error> {
+        let rank = ctx.integer(rank.clone())?;
+        ctx.construct_builtin(BuiltinFunction::Tuple, &[matrix, rank])
+    };
+    let outcome = check_at_points(ctx, &[matrix], |evaluator| {
+        let run = evaluator.ctx.run();
+        let a = take!(input_at(evaluator, matrix));
+        let at_point = row_reduce(&a, run)?.pivots.len() as i64;
+        Ok(match at_point.cmp(&claimed) {
+            std::cmp::Ordering::Equal => Verdict::Holds,
+            std::cmp::Ordering::Greater => Verdict::Fails,
+            std::cmp::Ordering::Less => Verdict::Skip,
+        })
+    })?;
+    super::finish(ctx, outcome, &[matrix], rank_claim, "a rank")
+}
+
+fn check_pivot_columns(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<EvidenceLevel, Error> {
+    let (Some(Value::Expr(matrix)), Value::List(items)) = (inputs.first(), output) else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
+    let mut claimed = Vec::with_capacity(items.len());
+    for item in items {
+        let Value::Integer(value) = item else {
+            return Ok(EvidenceLevel::Unsupported);
+        };
+        claimed.push(value.to_i64().unwrap_or(-1));
+    }
+    let matrix = *matrix;
+    let outcome = check_at_points(ctx, &[matrix], |evaluator| {
+        let run = evaluator.ctx.run();
+        let a = take!(input_at(evaluator, matrix));
+        let pivots: Vec<i64> = row_reduce(&a, run)?.pivots.iter().map(|&p| p as i64).collect();
+        Ok(if pivots == claimed {
+            Verdict::Holds
+        } else if pivots.len() > claimed.len() {
+            Verdict::Fails
+        } else {
+            Verdict::Skip
+        })
+    })?;
+    super::finish(ctx, outcome, &[matrix], || Ok(matrix), "pivot columns")
+}
+
+fn check_null_space(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<EvidenceLevel, Error> {
+    let (Some(Value::Expr(matrix)), Value::List(items)) = (inputs.first(), output) else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
+    let mut vectors = Vec::with_capacity(items.len());
+    for item in items {
+        let Value::Expr(vector) = item else {
+            return Ok(EvidenceLevel::Unsupported);
+        };
+        vectors.push(*vector);
+    }
+    let matrix = *matrix;
+    let mut roots = vec![matrix];
+    roots.extend_from_slice(&vectors);
+    let null_claim = || ctx.construct_builtin(BuiltinFunction::Tuple, &roots);
+    let outcome = check_at_points(ctx, &roots, |evaluator| {
+        let run = evaluator.ctx.run();
+        let a = take!(input_at(evaluator, matrix));
+        let mut columns = Vec::with_capacity(vectors.len());
+        for &vector in &vectors {
+            let v = take!(output_at(evaluator, vector));
+            if v.columns != 1 || v.rows != a.columns {
+                return Ok(Verdict::Fails);
+            }
+            if !a.multiply(&v, run)?.is_zero() {
+                return Ok(Verdict::Fails);
+            }
+            columns.push(v);
+        }
+        // Independence: the vectors as rows have full rank. Together with
+        // rank-nullity at a generic point, they span the null space.
+        let stacked = PointMatrix {
+            rows: columns.len(),
+            columns: a.columns,
+            entries: columns.into_iter().flat_map(|v| v.entries).collect(),
+        };
+        let independent = row_reduce(&stacked, run)?.pivots.len() == vectors.len();
+        let nullity = a.columns - row_reduce(&a, run)?.pivots.len();
+        Ok(if !independent {
+            Verdict::Skip
+        } else if vectors.len() == nullity {
+            Verdict::Holds
+        } else {
+            Verdict::Skip
+        })
+    })?;
+    super::finish(ctx, outcome, &roots, null_claim, "a null space basis")
+}
+
+fn check_characteristic_polynomial(
+    ctx: &Ctx<'_>,
+    inputs: &[Value],
+    output: &Value,
+) -> Result<EvidenceLevel, Error> {
+    let Some((found, result)) = expressions(inputs, output) else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
+    let (matrix, variable) = (found[0], found[1]);
+    if !matches!(ctx.view(variable)?, NodeView::Symbol(_)) {
+        return Ok(EvidenceLevel::Unsupported);
+    }
+    run_check(
+        ctx,
+        "characteristic_polynomial",
+        inputs,
+        output,
+        &[matrix, variable, result],
+        |evaluator| {
+            let run = evaluator.ctx.run();
+            let a = take!(input_at(evaluator, matrix));
+            let Evaluation::Value(t) = evaluator.value(variable)? else {
+                return Ok(Verdict::Skip);
+            };
+            let value = take!(scalar_at(evaluator, result));
+            let mut shifted = a.clone();
+            for row in 0..a.rows {
+                for column in 0..a.columns {
+                    let entry = a.at(row, column);
+                    let negated = Gaussian {
+                        real: entry.real.negate(),
+                        imaginary: entry.imaginary.negate(),
+                    };
+                    shifted.entries[row * a.columns + column] = if row == column {
+                        t.add(&negated, run)?
+                    } else {
+                        negated
+                    };
+                }
+            }
+            Ok(holds(row_reduce(&shifted, run)?.determinant == value))
+        },
+    )
+}
+
+/// The certificate kinds this module checks, by name: their payloads are
+/// listed in `cedar-linear-algebra`'s `certificates` module.
+pub const MATRIX_CERTIFICATE_KINDS: &[&str] = &[
+    "determinant",
+    "inverse",
+    "linear_solution",
+    "row_reduction",
+    "kernel_vectors",
+    "characteristic_polynomial",
+];
+
+/// Checks a linear-algebra certificate by its payload, or `None` for a
+/// kind this module does not own.
+pub(crate) fn check_matrix_certificate(
+    ctx: &Ctx<'_>,
+    kind: &str,
+    payload: &[Expr],
+) -> Option<Result<EvidenceLevel, Error>> {
+    let values = |items: &[Expr]| items.iter().map(|&e| Value::Expr(e)).collect::<Vec<_>>();
+    Some(match (kind, payload) {
+        ("determinant", [matrix, value]) => {
+            check_determinant(ctx, &values(&[*matrix]), &Value::Expr(*value))
+        }
+        ("inverse", [matrix, inverse]) => {
+            check_inverse(ctx, &values(&[*matrix]), &Value::Expr(*inverse))
+        }
+        ("linear_solution", [matrix, right, solution]) => {
+            check_linear_solve(ctx, &values(&[*matrix, *right]), &Value::Expr(*solution))
+        }
+        ("row_reduction", [matrix, reduced]) => {
+            check_row_reduce(ctx, &values(&[*matrix]), &Value::Expr(*reduced))
+        }
+        ("row_reduction", [matrix, reduced, transform]) => {
+            check_transform(ctx, *matrix, *reduced, *transform)
+        }
+        ("kernel_vectors", [matrix, vectors @ ..]) => check_null_space(
+            ctx,
+            &values(&[*matrix]),
+            &Value::List(values(vectors)),
+        ),
+        ("characteristic_polynomial", [matrix, variable, polynomial]) => {
+            check_characteristic_polynomial(
+                ctx,
+                &values(&[*matrix, *variable]),
+                &Value::Expr(*polynomial),
+            )
+        }
+        _ if MATRIX_CERTIFICATE_KINDS.contains(&kind) => Ok(EvidenceLevel::Failed),
+        _ => return None,
+    })
+}
+
+/// `transform · matrix = reduced` with `transform` invertible, and
+/// `reduced` the reduced row echelon form.
+fn check_transform(
+    ctx: &Ctx<'_>,
+    matrix: Expr,
+    reduced: Expr,
+    transform: Expr,
+) -> Result<EvidenceLevel, Error> {
+    let roots = [matrix, reduced, transform];
+    let transform_claim = || ctx.construct_builtin(BuiltinFunction::Tuple, &roots);
+    let outcome = check_at_points(ctx, &roots, |evaluator| {
+        let run = evaluator.ctx.run();
+        let a = take!(input_at(evaluator, matrix));
+        let r = take!(output_at(evaluator, reduced));
+        let t = take!(output_at(evaluator, transform));
+        if t.columns != a.rows || t.rows != t.columns {
+            return Ok(Verdict::Fails);
+        }
+        let invertible = !row_reduce(&t, run)?.determinant.is_zero();
+        let echelon = row_reduce(&r, run)?.reduced == r;
+        Ok(holds(invertible && echelon && t.multiply(&a, run)? == r))
+    })?;
+    super::finish(ctx, outcome, &roots, transform_claim, "a row reduction")
+}

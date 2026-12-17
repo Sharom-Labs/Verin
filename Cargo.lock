@@ -105,6 +105,7 @@ dependencies = [
  "cedar-elementary-functions",
  "cedar-execution",
  "cedar-kernel",
+ "cedar-linear-algebra",
  "cedar-rewriting",
  "cedar-sets",
  "cedar-simplification",
