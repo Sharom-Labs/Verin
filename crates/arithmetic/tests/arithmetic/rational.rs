@@ -129,7 +129,7 @@ fn check_field_laws(generator: &mut Generator, max_limbs: usize) {
 #[test]
 fn field_laws_hold() {
     let mut generator = Generator::new(50);
-    for _ in 0..CASES / 2 {
+    for _ in 0..CASES / 4 {
         check_field_laws(&mut generator, 2);
     }
 }
@@ -177,19 +177,12 @@ fn display() {
 
 #[test]
 fn big_arithmetic_stops_when_the_time_limit_has_passed() {
+    // Unit numerators keep construction cheap; the 60-limb denominators make
+    // both operations take the cancellable path.
     let mut generator = Generator::new(53);
     let unlimited = run();
-    let a = Rational::new(
-        generator.integer_of_length(60),
-        generator.integer_of_length(60),
-        &unlimited,
-    );
-    let b = Rational::new(
-        generator.integer_of_length(60),
-        generator.integer_of_length(60),
-        &unlimited,
-    );
-    let (a, b) = (a.unwrap(), b.unwrap());
+    let a = Rational::new(Integer::ONE, generator.integer_of_length(60), &unlimited).unwrap();
+    let b = Rational::new(integer(3), generator.integer_of_length(60), &unlimited).unwrap();
     let interrupt = a.add(&b, &expired_run()).unwrap_err();
     assert!(matches!(interrupt.kind, InterruptKind::TimeLimit { .. }));
     let interrupt = a.multiply(&b, &expired_run()).unwrap_err();

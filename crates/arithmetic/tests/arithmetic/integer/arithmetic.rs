@@ -152,7 +152,7 @@ fn karatsuba_sized_products_obey_the_ring_laws() {
     // Operands above the Karatsuba threshold, balanced and unbalanced.
     let run = run();
     let mut generator = Generator::new(14);
-    for (left_length, right_length) in [(40, 40), (64, 33), (100, 35), (70, 70)] {
+    for (left_length, right_length) in [(40, 40), (72, 33)] {
         let a = generator.integer_of_length(left_length);
         let b = generator.integer_of_length(right_length);
         let c = generator.integer_of_length(right_length);

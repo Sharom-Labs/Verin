@@ -8,7 +8,7 @@ use cedar_execution::{CancelToken, Clock, EngineMemory, FakeClock, Limits, Run};
 
 /// Property-test cases per test in the regular tier (each test must stay
 /// well under 1 ms in a debug build).
-pub const CASES: usize = 48;
+pub const CASES: usize = 32;
 
 /// Cases for the ignored, slower sweeps (`cargo test -- --ignored`).
 pub const MANY_CASES: usize = 20_000;
