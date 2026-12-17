@@ -51,6 +51,28 @@ theorem atanBox {k e s c t run} (env : Atan.Environment k e s run) (lg : Log.Env
     obtain ⟨q,eq,hq⟩ := success_ok.mp t
     apply spec_bind (back hq); intro d hd; rw [spec_ok,success_ok]; exact ⟨_,rotateAtanh eq,hd⟩
 
+/-- A quarter turn can land on the real fast path, even on the lower
+arctan cut. In these lemmas `b` is the rotated input and `eq` follows
+from the exact-axis test. The None case for asin uses arsinhBox instead. -/
+theorem atanImaginary {c t k u v run} (lg : Log.Environment c t run) (tr : Trig.Environment k u v run)
+    (hr : ready (some run)) {z : ℂ} {x : ℝ} {b} (eq : I*z = x) (hb : FitsB x b)
+    (p : U64) (hp : p.val+48 ≤ 1048576) :
+    inverse_hyperbolic_tangent.real_artanh c t k b p run ⦃ success (fun r =>
+      intervals.times_minus_i r ⦃ Encloses (Rules.arctanValue z) ⦄) ⦄ := by
+  apply spec_mono (artanhReal lg tr hr hb p hp); intro r h d e
+  obtain ⟨q,et,hq⟩ := h d e
+  rw [← eq] at et
+  apply spec_mono (back hq); intro a ha; exact ⟨_,rotateAtanh et,ha⟩
+
+theorem arsinhImaginary {k e s c t run} (env : Atan.Environment k e s run) (lg : Log.Environment c t run)
+    (hr : ready (some run)) {z : ℂ} {x : ℝ} {b} (eq : I*z = x) (hb : FitsB x b)
+    (p : U64) (hp : 3*p.val+112 ≤ 1048576) :
+    inverse_trigonometric.real_argument c t k e s b true p run ⦃ success (fun r => ∀ d, r = some d →
+      intervals.times_minus_i d ⦃ box (Rules.arsinh z) ⦄) ⦄ := by
+  apply spec_mono (arcAll env lg hr hb true p hp); intro r h a ea d ed
+  have hd : box (Rules.arcsin (I*z)) d := by simpa [eq] using h a ea d ed
+  rw [← rotateAsin]; exact back hd
+
 theorem atan2 {k e s run} (env : Atan.Environment k e s run) (hr : ready (some run))
     {x y : ℝ} {a b} (ha : Holds x a) (hb : Holds y b) (p : U64) (hp : p.val+24 ≤ 1048576) :
     point_angle.point_angle k e s b a p run ⦃ success (fun d => ∃ t : ℝ, Rules.arctan2Value y x = some t ∧ Holds t d) ⦄ := by
