@@ -104,13 +104,3 @@ fn results_are_identical_on_one_or_sixteen_threads() {
     // Rebuilding sequentially in the same workspace finds the same nodes.
     assert_eq!(build_here(&ws, 32), sixteen);
 }
-
-/// Worker threads of a parallel map read their caller's context: a `&Ctx`
-/// crosses threads, and a context can be moved to the thread that uses it.
-#[test]
-fn contexts_can_be_shared_with_workers() {
-    fn shareable<T: Send + Sync>() {}
-    shareable::<Ctx<'static>>();
-    shareable::<Workspace>();
-    shareable::<Run>();
-}

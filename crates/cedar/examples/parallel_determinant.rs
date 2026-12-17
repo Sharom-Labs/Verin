@@ -3,7 +3,7 @@
 //! dispatching to a persistent pool.
 //!
 //! ```text
-//! cargo run --release -p cedar-linear-algebra --example parallel_determinant -- [size] [limbs] [repeats]
+//! cargo run --release -p cedar --example parallel_determinant -- [size] [limbs] [repeats]
 //! ```
 //!
 //! Instructions and cycles are the whole process's, so they sum over threads
@@ -40,7 +40,7 @@ impl Random {
         for _ in 0..limbs {
             value = value.shift_left(64).add(&Integer::from_u64(self.next()));
         }
-        if self.next() % 2 == 0 {
+        if self.next().is_multiple_of(2) {
             value.negate()
         } else {
             value

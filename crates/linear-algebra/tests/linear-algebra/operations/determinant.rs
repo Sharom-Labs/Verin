@@ -108,3 +108,14 @@ fn large_determinants_are_identical_on_any_number_of_threads() {
         );
     }
 }
+
+/// Worker threads of a parallel map read their caller's context: a `&Ctx`
+/// crosses threads, and a context can be moved to the thread that uses it.
+/// (A kernel contract, kept here until the kernel's worker contexts land.)
+#[test]
+fn contexts_can_be_shared_with_workers() {
+    fn shareable<T: Send + Sync>() {}
+    shareable::<Ctx<'static>>();
+    shareable::<Workspace>();
+    shareable::<Run>();
+}

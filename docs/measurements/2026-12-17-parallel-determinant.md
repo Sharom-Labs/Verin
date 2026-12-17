@@ -1,7 +1,7 @@
 # Parallel multi-modular determinant (2026-12-17)
 
 Branch `parallelism`. Release build, `nice -n 10`, macOS on Apple Silicon.
-Script: `cargo run --release -p cedar-linear-algebra --example parallel_determinant -- SIZE LIMBS REPEATS`
+Script: `cargo run --release -p cedar --example parallel_determinant -- SIZE LIMBS REPEATS`
 (`LIMBS` 0: entries are digits in `-9..=9`; otherwise random integers of that
 many 64-bit limbs, either sign). Retired instructions and cycles are the whole
 process's (`proc_pid_rusage`), so they **sum over threads**; the best of the

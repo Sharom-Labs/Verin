@@ -64,8 +64,9 @@ worker contexts.
 
 ## Worker contexts
 
-`Ctx` is already `Send + Sync` (tested: `crates/kernel/tests/kernel/concurrency.rs`,
-`contexts_can_be_shared_with_workers`): it holds the workspace, an `Arc` of
+`Ctx` is already `Send + Sync` (tested: `contexts_can_be_shared_with_workers` in
+`crates/linear-algebra/tests/linear-algebra/operations/determinant.rs`, to
+move to the kernel's tests with the kernel change): it holds the workspace, an `Arc` of
 the settings, the `Run`, an `Arc<dyn Recorder>`, the invocation key, and the
 assumed-facts scope, all shareable. What is missing is a way to give each
 task its *own* context with the right pieces.
@@ -95,7 +96,7 @@ by construction rather than by testing alone.
 
 **Recording.** Today each thread appends to a thread-local buffer, and the
 recording receives buffers "in the order threads handed them over"
-(`crates/checking/src/recording/mod.rs:169`, `steps()` at 192). With worker
+(`crates/checking/src/recording/mod.rs:169`, `steps()` at 201). With worker
 threads that order is scheduling, and on a persistent pool thread the steps
 would sit in the worker's buffer until something flushes it. Proposed: the
 `Recorder` trait (`crates/kernel/src/registry/mod.rs:56`) gains
@@ -112,7 +113,7 @@ position, as below). `Recording` implements both with its existing
 
 **Citations are not a blocker.** A construction's citations are a `RefCell`
 on the stack of that one construction (`construction.rs:36`, created at
-`ctx/construct.rs:123`), never shared between threads.
+`ctx/construct.rs:125`), never shared between threads.
 
 **Errors.** Tasks return `Result<R, Error>`, not only interrupts. The first
 error *by position* wins, as for interrupts today: `map_in_order` becomes
@@ -127,7 +128,7 @@ they are single constructions, always below every threshold.
 
 ## Pool
 
-**Measured** (`crates/linear-algebra/examples/parallel_determinant.rs`,
+**Measured** (`crates/cedar/examples/parallel_determinant.rs`,
 [measurements](../measurements/2026-12-17-parallel-determinant.md)), on a
 loaded machine only, so inconclusive: starting scoped threads per call cost
 23 to 29 µs for one worker and 67 to 140 µs for four; dispatching to
@@ -156,7 +157,7 @@ only for dispatch cost.
   always makes progress).
 - Load balance within a map is already handled: workers claim chunks of
   about a quarter of their fair share from an atomic counter
-  (`parallel.rs:62`).
+  (`parallel.rs:60`).
 - Panics in a task are caught on the worker and resumed on the caller, as
   `thread::scope` does today.
 
@@ -213,9 +214,12 @@ The rules, each enforced in `Ctx::map_in_order` or by review:
 4. **Handles are not values.** Node indices are assigned by an atomic
    counter (`store/arena.rs:47`), so with several threads the same structure
    gets a different handle *value* from run to run. `Expr` has no `Ord`, and
-   the canonical order is structural (`ctx/order.rs`), but a `HashMap` keyed
-   by handle (22 sites use `HandleHasher`) iterated to build output would
-   leak scheduling into results. The property test below catches it.
+   the canonical order is structural (`ctx/order.rs`), but the `IdMap` and
+   `IdSet` tables (`kernel/src/id_map.rs`, a fixed-seed hash of the handle
+   value, used across the areas) iterate in an order that follows handle
+   values. Iterating one to build output leaks interning order into results:
+   history-dependent already on one thread, scheduling-dependent on several.
+   The property test below catches it.
 5. **Property test** for every parallel site: the result (by content hash
    and text), its recorded steps, and its fresh symbols are identical for
    `threads` = 1, 2, and 4, in fresh workspaces. Slow tier.
@@ -349,13 +353,13 @@ cores.
 
 | Where | What | Change |
 |---|---|---|
-| `kernel/src/ctx/mod.rs:27`, `:41` (`Ctx::new` is crate-private), `:78` (`nested` is private) | no way to make a task context carrying the recorder, invocation, and assumed scope | `Ctx::map_in_order` with forked task contexts (lands alone, as kernel changes do) |
+| `kernel/src/ctx/mod.rs:27`, `:40` (`Ctx::new` is crate-private), `:77` (`nested` is private) | no way to make a task context carrying the recorder, invocation, and assumed scope | `Ctx::map_in_order` with forked task contexts (lands alone, as kernel changes do) |
 | `kernel/src/registry/mod.rs:56` (`Recorder`) | no task recordings | `task()` and `append()` |
-| `checking/src/recording/mod.rs:169`, `:192` | steps merge in hand-over order; steps of a pool thread wait in its buffer | implement `task`/`append`; task recordings flushed at the end of each task |
+| `checking/src/recording/mod.rs:169`, `:201` | steps merge in hand-over order; steps of a pool thread wait in its buffer | implement `task`/`append`; task recordings flushed at the end of each task |
 | `execution/src/parallel.rs:17` | tasks may fail only with `Interrupt` | generic error type, first error by position |
-| `execution/src/parallel.rs:88` | spawns threads per call | the pool and its token budget |
-| `execution/src/run.rs:39` | no child `Run` with an extra flag | `Run` child for speculative searches |
-| `kernel/src/ctx/mod.rs:96` (`with_settings`) | a nested settings scope changes `Settings.threads` but not `Run::threads()`, so `threads` set inside an engine call has no effect; the bindings copy one into the other (`python/src/engine.rs:32`, `c/src/context.rs:85`) | make `Run::threads()` the single source, read at the boundary, or have `with_settings` derive a `Run` when limits or threads change |
+| `execution/src/parallel.rs:90` | spawns threads per call | the pool and its token budget |
+| `execution/src/run.rs:40` | no child `Run` with an extra flag | `Run` child for speculative searches |
+| `kernel/src/ctx/mod.rs:94` (`with_settings`) | a nested settings scope changes `Settings.threads` but not `Run::threads()`, so `threads` set inside an engine call has no effect; the bindings copy one into the other (`python/src/engine.rs:32`, `c/src/context.rs:94`) | make `Run::threads()` the single source, read at the boundary, or have `with_settings` derive a `Run` when limits or threads change |
 
 Not blockers, recorded so nobody rediscovers them:
 
@@ -367,11 +371,12 @@ Not blockers, recorded so nobody rediscovers them:
   `elementary-functions/src/enclosure/complex.rs:68`): correct; each pool
   thread warms its own.
 - Area-level `!Sync` per-call state: `solving/src/operation.rs:144`,
-  `checking/src/checkers/polynomial/variable.rs:25`,
-  `algebra/src/convert/polynomial.rs:161` (an `Rc` memo),
+  `checking/src/checkers/polynomial/variable.rs:24`,
+  `algebra/src/convert/polynomial.rs:159` (an `Rc` memo),
   `calculus/src/series/coefficient.rs:23` (`Rc`). Each is per call; a site
   that parallelises one of these areas gives each task its own.
-- Handle-keyed `HashMap`s iterated for output (rule 4 under determinism).
+- Handle-keyed `IdMap`s and `IdSet`s iterated for output (rule 4 under
+  determinism).
 
 ## Prototype: the multi-modular determinant
 

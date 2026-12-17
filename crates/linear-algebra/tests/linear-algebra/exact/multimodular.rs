@@ -25,7 +25,7 @@ impl Random {
         for _ in 0..limbs {
             value = value.shift_left(64).add(&Integer::from_u64(self.next()));
         }
-        if self.next() % 2 == 0 {
+        if self.next().is_multiple_of(2) {
             value.negate()
         } else {
             value
