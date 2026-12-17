@@ -333,7 +333,7 @@ fn options_definition(out: &mut String, operation: &Operation) {
 fn default_value(operation: &Operation, parameter: &Parameter, default: DefaultValue) -> String {
     let value = match default {
         DefaultValue::Bool(value) => value.to_string(),
-        DefaultValue::Integer(value) => format!("Integer::from({value}i64)"),
+        DefaultValue::Integer(value) => format!("Integer::from_i64({value})"),
         DefaultValue::Text(text) => format!("String::from({text:?})"),
         DefaultValue::Choice(choice) => {
             format!(

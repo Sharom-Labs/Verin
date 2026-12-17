@@ -54,6 +54,7 @@ const REGISTRATIONS: &[Registration] = &[
     cedar_core_functions::register,
     cedar_sets::register,
     cedar_conditions::register,
+    cedar_rewriting::register,
     cedar_simplification::register,
     cedar_printing::register,
     cedar_parsing::register,

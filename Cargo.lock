@@ -228,7 +228,12 @@ dependencies = [
 name = "cedar-rewriting"
 version = "0.0.0"
 dependencies = [
+ "cedar-core-functions",
+ "cedar-execution",
  "cedar-kernel",
+ "cedar-sets",
+ "cedar-test-counters",
+ "cedar-test-support",
 ]
 
 [[package]]

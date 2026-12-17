@@ -42,6 +42,7 @@ pub use validate::{Problem, validate};
 /// Every declared operation, area file by area file, in a fixed order.
 pub fn operations() -> Vec<&'static Operation> {
     [
+        areas::rewriting::OPERATIONS,
         areas::printing::OPERATIONS,
         areas::parsing::OPERATIONS,
         areas::conditions::OPERATIONS,
