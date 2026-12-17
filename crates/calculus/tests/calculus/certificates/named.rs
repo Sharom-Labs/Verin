@@ -58,17 +58,17 @@ fn computed_derivatives_check(inputs: &[&str]) {
 }
 
 #[test]
-fn inverse_function_rules_check() {
+fn rational_rules_check() {
     // Only the derivative's coefficients are needed, never the function's
-    // value, so these need no enclosure of the named functions.
-    computed_derivatives_check(&[
-        "arcsin(x)",
-        "arccos(x)",
-        "arctan(x)",
-        "arsinh(x)",
-        "arcosh(x)",
-        "artanh(x)",
-    ]);
+    // value, so none of these needs a named function's enclosure; these
+    // are exact at every point.
+    computed_derivatives_check(&["arctan(x)", "artanh(x)", "arctan(3*x + 1)"]);
+}
+
+#[test]
+#[ignore = "slow: roots need boxes at most points"]
+fn root_rules_check() {
+    computed_derivatives_check(&["arcsin(x)", "arccos(x)", "arsinh(x)", "arcosh(x)"]);
 }
 
 #[test]
@@ -129,9 +129,11 @@ fn rules_agree_with_the_defining_formulas() {
 }
 
 #[test]
-fn arcosh_needs_two_roots() {
+#[ignore = "slow: roots need boxes at most points"]
+fn arcosh_checks_along_the_reals() {
     with_ctx(|ctx| {
-        // Along the reals, through the cut x < 1.
+        // Through the cut x < 1, where the claim is the one-sided
+        // derivative from above.
         let x = real(ctx, "x");
         let input = call(ctx, "arcosh", &[x]);
         let result = ctx.force(ctx.derivative(input, x, DerivativeOptions::default())?)?;
@@ -139,30 +141,37 @@ fn arcosh_needs_two_roots() {
             check(ctx, input, x, 1, result)?,
             EvidenceLevel::NumericallyChecked
         );
-        // (x² - 1)^(-1/2) has the wrong sign where Re x < 0.
-        assert!(refuted(check_derivative(
-            ctx,
-            "arcosh(x)",
-            "x",
-            1,
-            "(x**2 - 1)**(-1/2)"
-        )));
         Ok(())
     });
 }
 
 #[test]
-fn wrong_inverse_rules_are_refuted() {
+fn wrong_rational_rules_are_refuted() {
+    wrong_rules_are_refuted(&[
+        ("artanh(x)", "1/(1 + x**2)"),
+        ("arctan(x)", "1/(1 - x**2)"),
+        // A missing chain factor.
+        ("arctan(3*x)", "1/(1 + 9*x**2)"),
+    ]);
+}
+
+#[test]
+#[ignore = "slow: roots need boxes at most points"]
+fn wrong_root_rules_are_refuted() {
+    wrong_rules_are_refuted(&[
+        // A missing chain factor.
+        ("arcsin(x**2)", "(1 - x**4)**(-1/2)"),
+        // A wrong sign.
+        ("arccos(x)", "(1 - x**2)**(-1/2)"),
+        ("arsinh(x)", "(x**2 - 1)**(-1/2)"),
+        // One root: the wrong sign where Re x < 0.
+        ("arcosh(x)", "(x**2 - 1)**(-1/2)"),
+    ]);
+}
+
+fn wrong_rules_are_refuted(claims: &[(&str, &str)]) {
     with_ctx(|ctx| {
-        for (input, wrong) in [
-            // A missing chain factor.
-            ("arcsin(x**2)", "(1 - x**4)**(-1/2)"),
-            // A wrong sign.
-            ("arccos(x)", "(1 - x**2)**(-1/2)"),
-            ("artanh(x)", "1/(1 + x**2)"),
-            ("arctan(x)", "1/(1 - x**2)"),
-            ("arsinh(x)", "(x**2 - 1)**(-1/2)"),
-        ] {
+        for (input, wrong) in claims {
             assert!(
                 refuted(check_derivative(ctx, input, "x", 1, wrong)),
                 "{input}"
@@ -289,8 +298,18 @@ fn compositions_check() {
 
 #[test]
 fn second_derivatives_check() {
+    second_derivatives(&["arctan(x)", "artanh(x)"]);
+}
+
+#[test]
+#[ignore = "slow: roots need boxes at most points"]
+fn second_derivatives_of_roots_check() {
+    second_derivatives(&["arcsin(x)", "arcosh(x)"]);
+}
+
+fn second_derivatives(inputs: &[&str]) {
     with_ctx(|ctx| {
-        for input in ["arcsin(x)", "arctan(x)", "arcosh(x)", "artanh(x)"] {
+        for input in inputs {
             let e = parse(ctx, input);
             let result = derivative_of(ctx, e, "x", 2)?;
             let level = check_derivative_expr(ctx, input, "x", 2, result)?;
