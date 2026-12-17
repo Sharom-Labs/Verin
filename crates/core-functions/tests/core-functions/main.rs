@@ -4,6 +4,7 @@ mod facts;
 mod guards;
 mod minus_one;
 mod multiply;
+mod negative_bases;
 mod power;
 mod properties;
 mod settled;

@@ -4,22 +4,28 @@ use std::collections::{HashMap, HashSet};
 
 use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, FactBits, NodeView};
 
-use super::{Exponent, Key, Mode, exponent};
+use super::{Exponent, HandleHasher, Key, Mode, exponent};
 use crate::error::not_polynomial;
 
 /// Each generator key with the least common multiple of the root orders
-/// it appears with (1 for plain generators).
+/// it appears with (1 for plain generators), and whether every number
+/// outside the generators is an integer.
 pub(super) fn collect(
     ctx: &Ctx<'_>,
     expressions: &[Expr],
     mode: Mode,
-) -> Result<HashMap<Key, u32>, Error> {
-    let mut roots: HashMap<Key, u32> = HashMap::new();
-    let mut seen = HashSet::new();
+) -> Result<(HashMap<Key, u32, HandleHasher>, bool), Error> {
+    let mut roots: HashMap<Key, u32, HandleHasher> = HashMap::default();
+    let mut seen: HashSet<Expr, HandleHasher> = HashSet::default();
     let mut pending: Vec<Expr> = expressions.to_vec();
+    let mut integral = true;
     while let Some(e) = pending.pop() {
         let view = ctx.view(e)?;
-        if matches!(view, NodeView::Integer(_) | NodeView::Rational(_)) || !seen.insert(e) {
+        if matches!(view, NodeView::Rational(_)) {
+            integral = false;
+            continue;
+        }
+        if matches!(view, NodeView::Integer(_)) || !seen.insert(e) {
             continue;
         }
         ctx.check()?;
@@ -41,7 +47,7 @@ pub(super) fn collect(
             _ => insert(ctx, &mut roots, (e, false), 1)?,
         }
     }
-    Ok(roots)
+    Ok((roots, integral))
 }
 
 fn visit_power(
@@ -50,7 +56,7 @@ fn visit_power(
     base: Expr,
     power: Expr,
     mode: Mode,
-    roots: &mut HashMap<Key, u32>,
+    roots: &mut HashMap<Key, u32, HandleHasher>,
     pending: &mut Vec<Expr>,
 ) -> Result<(), Error> {
     match exponent(ctx, power)? {
@@ -84,7 +90,12 @@ fn negative_power() -> Error {
     )
 }
 
-fn insert(ctx: &Ctx<'_>, roots: &mut HashMap<Key, u32>, key: Key, order: u32) -> Result<(), Error> {
+fn insert(
+    ctx: &Ctx<'_>,
+    roots: &mut HashMap<Key, u32, HandleHasher>,
+    key: Key,
+    order: u32,
+) -> Result<(), Error> {
     if !ctx.facts(key.0)?.bits.contains(FactBits::SCALAR) {
         return Err(not_polynomial(
             "this operation",

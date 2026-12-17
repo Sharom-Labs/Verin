@@ -120,10 +120,9 @@ pub(crate) fn from_gaussian(
     let mut terms = Vec::new();
     for (part, power) in [(gaussian.real(), 0), (gaussian.imaginary(), 1)] {
         for (monomial, coefficient) in part.terms() {
-            let mut exponents = monomial.exponents().to_vec();
-            exponents[index] = power;
+            let monomial = monomial.with_exponent(index, power);
             let value = Rational::new(coefficient.clone(), denominator.clone(), run)?;
-            terms.push((Monomial::new(exponents), value));
+            terms.push((monomial, value));
         }
     }
     RationalPolynomial::new(

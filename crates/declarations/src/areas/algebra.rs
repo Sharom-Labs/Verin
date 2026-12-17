@@ -136,8 +136,9 @@ pub const OPERATIONS: &[Operation] = &[
             kind: "pseudo_remainder",
             statement: "For degrees `m >= n` in `variable`, `lc(other)**(m - n + 1) * expression = q * other + result` for a polynomial `q`, with the result of degree below `n`; for `m < n` the result is `expression`.",
         },
-        certificate: Certification::None {
-            reason: "The polynomial-identity checker does not take an existential quotient yet; the core's identity is property-tested.",
+        certificate: Certification::Kind {
+            kind: "pseudo_division",
+            checker: "pseudo_division",
         },
         documentation: "Returns the pseudo-remainder of two polynomials in `variable`, the other symbols being coefficients.",
     },
@@ -157,8 +158,9 @@ pub const OPERATIONS: &[Operation] = &[
             kind: "subresultant_sequence",
             statement: "The result is `[f, g, ...]` with `f` the argument of larger degree in `variable` (`expression` on a tie), followed by the determinantal subresultants `S_(d - 1)(f, g)`, `d` the degree of the element before, up to the last nonzero one.",
         },
-        certificate: Certification::None {
-            reason: "A Sylvester-determinant checker at sample points is planned; the core is property-tested against Sylvester determinants.",
+        certificate: Certification::Kind {
+            kind: "subresultant_sequence",
+            checker: "sylvester_determinants",
         },
         documentation: "Returns the subresultant polynomial remainder sequence of two polynomials in `variable`.",
     },
@@ -178,8 +180,9 @@ pub const OPERATIONS: &[Operation] = &[
             kind: "resultant",
             statement: "The result is the determinant of the Sylvester matrix of `expression` and `other` in `variable`, `expression`'s rows first; zero when either is zero.",
         },
-        certificate: Certification::None {
-            reason: "A Sylvester-determinant checker at sample points is planned; the core is property-tested against Sylvester determinants.",
+        certificate: Certification::Kind {
+            kind: "resultant",
+            checker: "sylvester_determinants",
         },
         documentation: "Returns the resultant of two polynomials in `variable`, a polynomial in the other symbols that vanishes exactly when they have a common factor.",
     },
@@ -202,8 +205,9 @@ pub const OPERATIONS: &[Operation] = &[
             kind: "discriminant",
             statement: "For degree `m >= 1` in `variable`, the result is `(-1)**(m (m - 1) / 2) * resultant(expression, d expression / d variable) / lc(expression)`.",
         },
-        certificate: Certification::None {
-            reason: "A Sylvester-determinant checker at sample points is planned; the core is property-tested against Sylvester determinants.",
+        certificate: Certification::Kind {
+            kind: "discriminant",
+            checker: "sylvester_determinants",
         },
         documentation: "Returns the discriminant of a polynomial in `variable`, which vanishes exactly when it has a repeated factor.",
     },
@@ -226,8 +230,9 @@ pub const OPERATIONS: &[Operation] = &[
             kind: "degree",
             statement: "The result is the largest total degree in `variables` of a term of `expression` expanded as a polynomial, the other symbols being coefficients.",
         },
-        certificate: Certification::None {
-            reason: "Reading the expanded polynomial is the whole computation; a checker would repeat it.",
+        certificate: Certification::Kind {
+            kind: "degree",
+            checker: "degree_count",
         },
         documentation: "Returns the total degree of a polynomial in `variables`.",
     },

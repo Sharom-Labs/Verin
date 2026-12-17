@@ -1,10 +1,10 @@
 //! `exp`: exact values, `exp(log x) = x`, and periodicity in `2πi`.
 
-use cedar_arithmetic::Integer;
+use cedar_arithmetic::{Integer, Rational};
 use cedar_kernel::{BuiltinFunction, Construction, Error, FactBits, NodeView, RuleOutcome};
 
-use crate::angles::{rebuild, reduce, split};
-use crate::constants::{euler, imaginary};
+use crate::angles::{leaf, rebuild, reduce, split};
+use crate::constants::euler;
 use crate::facts::{eligible, number};
 use crate::guards::require_nonzero;
 
@@ -50,34 +50,24 @@ pub(crate) fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleO
             construction.cite("Cedar.Rules.integerMultiply");
         }
     }
-    let half = |n: i64| -> Result<bool, Error> {
-        Ok(multiple
-            == cedar_arithmetic::Rational::new(
-                Integer::from_i64(n),
-                Integer::from_i64(2),
-                ctx.run(),
-            )?)
-    };
-    let minus_one = || ctx.integer(Integer::from_i64(-1));
-    let rest = || -> Result<_, Error> { ctx.construct_builtin(BuiltinFunction::Add, &angle.rest) };
     let exponential = |e| ctx.construct_builtin(BuiltinFunction::Exp, &[e]);
+    let rest = || -> Result<_, Error> { ctx.construct_builtin(BuiltinFunction::Add, &angle.rest) };
     if multiple.is_zero() {
         return Ok(RuleOutcome::Replace(exponential(rest()?)?));
     }
-    if half(2)? {
-        construction.cite("Cedar.Rules.expAntiperiodic");
+    // exp(qπi) = (-1)^q, which power construction reduces to ±(-1)^f.
+    if angle.rest.is_empty() {
+        construction.cite("Cedar.Rules.expMinusOnePower");
+        let minus_one = ctx.integer(Integer::from_i64(-1))?;
         return Ok(RuleOutcome::Replace(
-            ctx.multiply(minus_one()?, exponential(rest()?)?)?,
+            ctx.power(minus_one, leaf(ctx, &multiple)?)?,
         ));
     }
-    if angle.rest.is_empty() && half(1)? {
-        construction.cite("Cedar.Rules.expHalfPi");
-        return Ok(RuleOutcome::Replace(imaginary(ctx)?));
-    }
-    if angle.rest.is_empty() && half(-1)? {
-        construction.cite("Cedar.Rules.expNegativeHalfPi");
+    if multiple == Rational::from_integer(Integer::ONE) {
+        construction.cite("Cedar.Rules.expAntiperiodic");
+        let minus_one = ctx.integer(Integer::from_i64(-1))?;
         return Ok(RuleOutcome::Replace(
-            ctx.multiply(minus_one()?, imaginary(ctx)?)?,
+            ctx.multiply(minus_one, exponential(rest()?)?)?,
         ));
     }
     if !periodic {
@@ -91,6 +81,6 @@ pub(crate) fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleO
     )?)?))
 }
 
-fn integer_one() -> cedar_arithmetic::Rational {
-    cedar_arithmetic::Rational::from_integer(Integer::ONE)
+fn integer_one() -> Rational {
+    Rational::from_integer(Integer::ONE)
 }

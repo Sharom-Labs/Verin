@@ -30,6 +30,20 @@ fn zero() -> Rational {
 }
 
 impl Gaussian {
+    pub(crate) const ZERO: Gaussian = Gaussian {
+        real: Rational::ZERO,
+        imaginary: Rational::ZERO,
+    };
+    pub(crate) const ONE: Gaussian = Gaussian {
+        real: Rational::ONE,
+        imaginary: Rational::ZERO,
+    };
+    /// The imaginary unit `i`.
+    pub(crate) const UNIT: Gaussian = Gaussian {
+        real: Rational::ZERO,
+        imaginary: Rational::ONE,
+    };
+
     pub(crate) fn real(value: Rational) -> Gaussian {
         Gaussian {
             real: value,
@@ -50,13 +64,30 @@ impl Gaussian {
     }
 
     pub(crate) fn add(&self, other: &Gaussian, run: &Run) -> Result<Gaussian, Error> {
+        if self.is_real() && other.is_real() {
+            return Ok(Gaussian::real(self.real.add(&other.real, run)?));
+        }
         Ok(Gaussian {
             real: self.real.add(&other.real, run)?,
             imaginary: self.imaginary.add(&other.imaginary, run)?,
         })
     }
 
+    pub(crate) fn negate(&self) -> Gaussian {
+        Gaussian {
+            real: self.real.negate(),
+            imaginary: self.imaginary.negate(),
+        }
+    }
+
+    pub(crate) fn subtract(&self, other: &Gaussian, run: &Run) -> Result<Gaussian, Error> {
+        self.add(&other.negate(), run)
+    }
+
     pub(crate) fn multiply(&self, other: &Gaussian, run: &Run) -> Result<Gaussian, Error> {
+        if self.is_real() && other.is_real() {
+            return Ok(Gaussian::real(self.real.multiply(&other.real, run)?));
+        }
         let real = self
             .real
             .multiply(&other.real, run)?
@@ -68,8 +99,16 @@ impl Gaussian {
         Ok(Gaussian { real, imaginary })
     }
 
+    /// `self / other`; the caller excludes a zero `other`.
+    pub(crate) fn divide(&self, other: &Gaussian, run: &Run) -> Result<Gaussian, Error> {
+        if self.is_real() && other.is_real() {
+            return Ok(Gaussian::real(self.real.divide(&other.real, run)?));
+        }
+        self.multiply(&other.reciprocal(run)?, run)
+    }
+
     /// `1 / self`; the caller excludes zero.
-    fn reciprocal(&self, run: &Run) -> Result<Gaussian, Error> {
+    pub(crate) fn reciprocal(&self, run: &Run) -> Result<Gaussian, Error> {
         let norm = self
             .real
             .multiply(&self.real, run)?

@@ -218,3 +218,12 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   (total degree in listed variables), core `MultivariateGaussianPolynomial`. Benchmark mapping:
   SymPy's `Poly(x, xs)` / `.is_linear` items map to `degree(...)` / `degree(...) <= 1` since
   Cedar has no expression-level polynomial type — confirm. Checkers for these not built yet.
+- **Resultant checkers (2026-12-17):** built; certificate kinds `pseudo_division`, `resultant`,
+  `discriminant`, `subresultant_sequence`, `degree`; checkers `pseudo_division`,
+  `sylvester_determinants`, `degree_count`. `degree` with a repeated variable now raises
+  `InvalidArgument` (it counted the variable twice; the checker caught it).
+- **Canonical powers (2026-12-17):** positive bases are not canonical: `12^(1/2)` stays (not
+  `2·3^(1/2)`), and `4^(1/4)` and `2^(1/2)` are two nodes for one value. Reduce perfect-power
+  bases and pull square factors out of roots? Also: `(c·z)^b = c^b·z^b` for `c > 0`; splitting
+  `exp(z + qπi)`; `log(c·(-1)^f) = log c + fπi`; `log` of a negative rational; and
+  `(-2)^x`. Relations between roots of unity (`(-1)^(2/3) - (-1)^(1/3) + 1 = 0`) are not reduced.

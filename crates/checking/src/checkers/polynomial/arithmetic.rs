@@ -1,4 +1,5 @@
-//! A deliberately plain reference polynomial: dense exponent vectors in a
+//! A deliberately plain reference polynomial over the Gaussian rationals
+//! (`I` is a coefficient, not an atom): dense exponent vectors in a
 //! `BTreeMap` (derived order: lexicographic, first atom most significant),
 //! schoolbook products, and one-divisor division. Independent of
 //! `cedar-polynomials` and of `cedar-algebra`'s conversion, so a bug has
@@ -6,8 +7,9 @@
 
 use std::collections::BTreeMap;
 
-use cedar_arithmetic::Rational;
 use cedar_kernel::Error;
+
+use super::super::gaussian::Gaussian;
 
 /// Readings larger than this are left to sampling.
 pub(crate) const MAXIMUM_TERMS: usize = 20_000;
@@ -15,11 +17,11 @@ pub(crate) const MAXIMUM_TERMS: usize = 20_000;
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Polynomial {
     width: usize,
-    terms: BTreeMap<Vec<u32>, Rational>,
+    terms: BTreeMap<Vec<u32>, Gaussian>,
 }
 
 impl Polynomial {
-    pub(crate) fn constant(width: usize, value: Rational) -> Polynomial {
+    pub(crate) fn constant(width: usize, value: Gaussian) -> Polynomial {
         let mut terms = BTreeMap::new();
         if !value.is_zero() {
             terms.insert(vec![0; width], value);
@@ -31,12 +33,19 @@ impl Polynomial {
         let mut exponents = vec![0; width];
         exponents[index] = 1;
         let mut terms = BTreeMap::new();
-        terms.insert(exponents, Rational::ONE);
+        terms.insert(exponents, Gaussian::ONE);
         Polynomial { width, terms }
     }
 
     pub(crate) fn is_zero(&self) -> bool {
         self.terms.is_empty()
+    }
+
+    pub(crate) fn is_one(&self) -> bool {
+        self.terms.len() == 1
+            && self.terms.iter().all(|(exponents, value)| {
+                *value == Gaussian::ONE && exponents.iter().all(|&e| e == 0)
+            })
     }
 
     pub(crate) fn is_constant(&self) -> bool {
@@ -56,7 +65,7 @@ impl Polynomial {
     fn add_term(
         &mut self,
         exponents: Vec<u32>,
-        value: Rational,
+        value: Gaussian,
         ctx: &cedar_kernel::Ctx<'_>,
     ) -> Result<(), Error> {
         let sum = match self.terms.get(&exponents) {
@@ -103,7 +112,7 @@ impl Polynomial {
         if self.terms.len().saturating_mul(other.terms.len()) > MAXIMUM_TERMS * 8 {
             return Ok(None);
         }
-        let mut result = Polynomial::constant(self.width, Rational::ZERO);
+        let mut result = Polynomial::constant(self.width, Gaussian::ZERO);
         for (left, a) in &self.terms {
             ctx.check()?;
             for (right, b) in &other.terms {
@@ -119,8 +128,33 @@ impl Polynomial {
         exponent: u64,
         ctx: &cedar_kernel::Ctx<'_>,
     ) -> Result<Option<Polynomial>, Error> {
-        let mut result = Polynomial::constant(self.width, Rational::ONE);
-        for _ in 0..exponent {
+        if exponent == 0 || self.is_one() {
+            return Ok(Some(Polynomial::constant(self.width, Gaussian::ONE)));
+        }
+        if let Some((exponents, value)) = self.terms.iter().next()
+            && self.terms.len() == 1
+        {
+            // A monomial: no products of sums.
+            let mut power = Gaussian::ONE;
+            for _ in 0..exponent {
+                power = power.multiply(value, ctx.run())?;
+            }
+            let raised = exponents
+                .iter()
+                .map(|&e| u32::try_from(u64::from(e) * exponent).ok())
+                .collect::<Option<Vec<u32>>>();
+            let Some(raised) = raised else {
+                return Ok(None);
+            };
+            let mut terms = BTreeMap::new();
+            terms.insert(raised, power);
+            return Ok(Some(Polynomial {
+                width: self.width,
+                terms,
+            }));
+        }
+        let mut result = self.clone();
+        for _ in 1..exponent {
             match result.multiply(self, ctx)? {
                 Some(product) => result = product,
                 None => return Ok(None),
@@ -154,7 +188,7 @@ impl Polynomial {
         let Some((lead, lead_value)) = self.terms.last_key_value() else {
             return Ok(None);
         };
-        let mut quotient = Polynomial::constant(self.width, Rational::ZERO);
+        let mut quotient = Polynomial::constant(self.width, Gaussian::ZERO);
         let mut remainder = dividend.clone();
         let mut steps = 0usize;
         while let Some((top, top_value)) = remainder.terms.last_key_value() {
@@ -167,15 +201,12 @@ impl Polynomial {
                 break;
             }
             let shift: Vec<u32> = top.iter().zip(lead).map(|(t, l)| t - l).collect();
-            let factor = top_value.divide(lead_value, ctx.run())?;
-            quotient.terms.insert(shift.clone(), factor.clone());
-            let mut step = Polynomial::constant(self.width, Rational::ZERO);
+            let factor = top_value.divide(lead_value, ctx.run())?.negate();
             for (exponents, value) in &self.terms {
                 let shifted: Vec<u32> = exponents.iter().zip(&shift).map(|(x, y)| x + y).collect();
-                step.terms
-                    .insert(shifted, value.multiply(&factor, ctx.run())?.negate());
+                remainder.add_term(shifted, value.multiply(&factor, ctx.run())?, ctx)?;
             }
-            remainder = remainder.add(&step, ctx)?;
+            quotient.terms.insert(shift, factor.negate());
         }
         Ok(Some((quotient, remainder)))
     }
@@ -189,7 +220,7 @@ impl Polynomial {
 
     pub(crate) fn scale(
         &self,
-        factor: &Rational,
+        factor: &Gaussian,
         ctx: &cedar_kernel::Ctx<'_>,
     ) -> Result<Polynomial, Error> {
         let mut terms = BTreeMap::new();
@@ -205,7 +236,7 @@ impl Polynomial {
     }
 
     /// The constant value, for a constant polynomial.
-    pub(crate) fn constant_value(&self) -> Option<Rational> {
+    pub(crate) fn constant_value(&self) -> Option<Gaussian> {
         if !self.is_constant() {
             return None;
         }
@@ -214,7 +245,75 @@ impl Polynomial {
                 .values()
                 .next()
                 .cloned()
-                .unwrap_or(Rational::ZERO),
+                .unwrap_or(Gaussian::ZERO),
         )
+    }
+
+    /// The largest total degree of a term in the atoms `indices`.
+    pub(crate) fn total_degree_in(&self, indices: &[usize]) -> u64 {
+        self.terms
+            .keys()
+            .map(|exponents| indices.iter().map(|&k| u64::from(exponents[k])).sum())
+            .max()
+            .unwrap_or(0)
+    }
+
+    /// The degree in atom `index`; `None` for zero.
+    pub(crate) fn degree_in(&self, index: usize) -> Option<usize> {
+        self.terms
+            .keys()
+            .map(|exponents| exponents[index] as usize)
+            .max()
+    }
+
+    /// The coefficients in atom `index`, lowest first (polynomials in the
+    /// other atoms); empty for zero.
+    pub(crate) fn coefficients_in(&self, index: usize) -> Vec<Polynomial> {
+        let length = self.degree_in(index).map_or(0, |degree| degree + 1);
+        let mut coefficients = vec![Polynomial::constant(self.width, Gaussian::ZERO); length];
+        for (exponents, value) in &self.terms {
+            let mut rest = exponents.clone();
+            rest[index] = 0;
+            coefficients[exponents[index] as usize]
+                .terms
+                .insert(rest, value.clone());
+        }
+        coefficients
+    }
+
+    /// `self` times atom `index` to the power `exponent`.
+    pub(crate) fn shift(&self, index: usize, exponent: u32) -> Polynomial {
+        Polynomial {
+            width: self.width,
+            terms: self
+                .terms
+                .iter()
+                .map(|(exponents, value)| {
+                    let mut shifted = exponents.clone();
+                    shifted[index] += exponent;
+                    (shifted, value.clone())
+                })
+                .collect(),
+        }
+    }
+
+    /// The value with each atom `k` set to `values[k]`.
+    pub(crate) fn evaluate(
+        &self,
+        values: &[Gaussian],
+        ctx: &cedar_kernel::Ctx<'_>,
+    ) -> Result<Gaussian, Error> {
+        let run = ctx.run();
+        let mut total = Gaussian::ZERO;
+        for (exponents, value) in &self.terms {
+            let mut term = value.clone();
+            for (atom, &exponent) in values.iter().zip(exponents) {
+                for _ in 0..exponent {
+                    term = term.multiply(atom, run)?;
+                }
+            }
+            total = total.add(&term, run)?;
+        }
+        Ok(total)
     }
 }

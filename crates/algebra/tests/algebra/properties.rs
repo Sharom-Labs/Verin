@@ -107,3 +107,101 @@ fn expansion_round_trips() {
         Ok(())
     });
 }
+
+impl Random {
+    /// A nested expression as text: sums, products, and small powers of
+    /// `leaves` and integers.
+    fn nested(&mut self, leaves: &[&str], depth: u32) -> String {
+        if depth == 0 || self.below(4) == 0 {
+            return match self.below(3) {
+                0 => format!("({})", self.below(9) as i64 - 4),
+                _ => leaves[self.below(leaves.len() as u64) as usize].to_string(),
+            };
+        }
+        let parts: Vec<String> = (0..2 + self.below(2))
+            .map(|_| self.nested(leaves, depth - 1))
+            .collect();
+        match self.below(3) {
+            0 => format!("({})", parts.join(" + ")),
+            1 => format!("({})", parts.join("*")),
+            _ => format!("({})**{}", parts.join(" - "), 1 + self.below(3)),
+        }
+    }
+}
+
+/// Reading over the integers (every number an integer) and over the
+/// rationals (a fraction present) give the same polynomial: `expand(e)`
+/// against `3 * expand(e / 3)`, expanded again. Also checked at points
+/// against the unexpanded input.
+#[test]
+#[ignore = "slow: property test over many random nested expressions"]
+fn integer_and_rational_readings_agree() {
+    let mut random = Random(0x1e_ad_e5);
+    let mut sums = 0;
+    with_plain_ctx(|ctx| {
+        for round in 0..60 {
+            let leaves: &[&str] = if round % 3 == 2 {
+                &["x", "y", "sin(x)", "x**(1/2)"]
+            } else {
+                &["x", "y", "z"]
+            };
+            let input = random.nested(leaves, 3);
+            let e = parse(ctx, &input);
+            let direct = expand(ctx, e)?;
+            let thirds = expand(ctx, parse(ctx, &format!("({input})/3")))?;
+            let tripled = ctx.multiply(parse(ctx, "3"), thirds)?;
+            assert_eq!(expand(ctx, tripled)?, direct, "{input}");
+            sums += usize::from(text(ctx, direct).matches(" + ").count() >= 2);
+            if round % 3 != 2 {
+                // At points: the input and its expansion (printed, which
+                // parses back) are the same number.
+                let printed = text(ctx, direct);
+                for (x, y, z) in [(2, -1, 3), (-3, 5, 1)] {
+                    let at = |source: &str| {
+                        let text = source
+                            .replace('x', &format!("({x})"))
+                            .replace('y', &format!("({y})"))
+                            .replace('z', &format!("({z})"));
+                        parse(ctx, &text)
+                    };
+                    assert_eq!(at(&input), at(&printed), "{input} = {printed}");
+                }
+            }
+        }
+        Ok(())
+    });
+    // Most inputs expand to sums of several terms.
+    assert!(sums >= 30, "only {sums} of 60 expansions were long sums");
+}
+
+/// Pseudo-remainders read over the integers and over the rationals agree:
+/// `prem(f, g) = 3 * prem(f / 3, g)` (the remainder is linear in `f`).
+#[test]
+#[ignore = "slow: property test over many random nested expressions"]
+fn pseudo_remainders_read_both_ways_agree() {
+    use cedar_api::{AlgebraOperations, PseudoRemainderOptions};
+    let mut random = Random(0x9e_a1);
+    with_plain_ctx(|ctx| {
+        let x = parse(ctx, "x");
+        let mut compared = 0;
+        for _ in 0..40 {
+            let f = random.nested(&["x", "y", "z"], 3);
+            let g = random.nested(&["x", "y"], 2);
+            let options = PseudoRemainderOptions::default;
+            let Ok(direct) = ctx.pseudo_remainder(parse(ctx, &f), parse(ctx, &g), x, options())
+            else {
+                continue;
+            };
+            let thirds = parse(ctx, &format!("({f})/3"));
+            let scaled = ctx.pseudo_remainder(thirds, parse(ctx, &g), x, options())?;
+            let tripled = expand(ctx, ctx.multiply(parse(ctx, "3"), scaled)?)?;
+            assert_eq!(tripled, direct, "prem({f}, {g})");
+            compared += 1;
+        }
+        assert!(
+            compared >= 20,
+            "only {compared} of 40 pairs had a remainder"
+        );
+        Ok(())
+    });
+}

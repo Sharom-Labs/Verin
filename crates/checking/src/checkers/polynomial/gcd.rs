@@ -27,9 +27,9 @@ pub(crate) fn check_gcd(
     let (g, _) = split(ctx, *g)?;
     let atoms = Atoms::of(ctx, &[a, b, g])?;
     let (Some(pa), Some(pb), Some(pg)) = (
-        polynomial(ctx, &atoms, a)?,
-        polynomial(ctx, &atoms, b)?,
-        polynomial(ctx, &atoms, g)?,
+        atoms.polynomial(ctx, a)?,
+        atoms.polynomial(ctx, b)?,
+        atoms.polynomial(ctx, g)?,
     ) else {
         return Ok(EvidenceLevel::Unsupported);
     };
@@ -76,7 +76,7 @@ pub(crate) fn check_gcd_payload(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Evide
     let atoms = Atoms::of(ctx, payload)?;
     let mut read = Vec::with_capacity(payload.len());
     for &e in payload {
-        let Some(p) = polynomial(ctx, &atoms, e)? else {
+        let Some(p) = atoms.polynomial(ctx, e)? else {
             return Ok(EvidenceLevel::Unsupported);
         };
         read.push(p);
@@ -103,22 +103,6 @@ pub(crate) fn check_gcd_payload(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Evide
         Some(false) => return Err(refuted(ctx, a, b, g, "a larger common divisor exists")),
         None => EvidenceLevel::Inconclusive,
     })
-}
-
-/// A polynomial reading (constant denominator, nothing inverted).
-fn polynomial(ctx: &Ctx<'_>, atoms: &Atoms, e: Expr) -> Result<Option<Polynomial>, Error> {
-    let Some(reading) = atoms.read(ctx, e)? else {
-        return Ok(None);
-    };
-    let Some(denominator) = reading.denominator.constant_value() else {
-        return Ok(None);
-    };
-    if !reading.nonzero.is_empty() || denominator.is_zero() {
-        return Ok(None);
-    }
-    Ok(Some(
-        reading.numerator.scale(&denominator.reciprocal()?, ctx)?,
-    ))
 }
 
 /// Whether two polynomials are coprime: decided when one is a nonzero

@@ -13,8 +13,14 @@
 //! points instead (`NumericallyChecked`, or `ClaimRefuted`).
 
 mod arithmetic;
+mod degree;
 mod gcd;
 mod reading;
+mod remainder;
+mod resultant;
+mod subresultants;
+mod sylvester;
+mod variable;
 
 use cedar_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, NodeView, Value};
 
@@ -24,7 +30,43 @@ use crate::certificate::claim;
 use arithmetic::Polynomial;
 use reading::{Atoms, Reading};
 
+pub(crate) use degree::{check_degree, check_degree_payload};
 pub(crate) use gcd::{check_gcd, check_gcd_payload};
+pub(crate) use remainder::{check_pseudo_division_payload, check_pseudo_remainder};
+pub(crate) use resultant::{
+    check_discriminant, check_discriminant_payload, check_resultant, check_resultant_payload,
+};
+pub(crate) use subresultants::{check_subresultant_payload, check_subresultants};
+
+/// The claim of a call with several inputs, as the algebra's certificates
+/// state it: `tuple(inputs..., output)`, lists as tuples.
+pub(crate) fn tuple_claim(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<Expr, Error> {
+    let mut items = Vec::with_capacity(inputs.len() + 1);
+    for value in inputs.iter().chain([output]) {
+        items.push(value_expression(ctx, value)?);
+    }
+    ctx.construct_builtin(BuiltinFunction::Tuple, &items)
+}
+
+fn value_expression(ctx: &Ctx<'_>, value: &Value) -> Result<Expr, Error> {
+    match value {
+        Value::Expr(e) => Ok(*e),
+        Value::Integer(n) => ctx.integer(n.clone()),
+        Value::List(items) => {
+            let mut parts = Vec::with_capacity(items.len());
+            for item in items {
+                parts.push(value_expression(ctx, item)?);
+            }
+            ctx.construct_builtin(BuiltinFunction::Tuple, &parts)
+        }
+        _ => Err(Error::new(
+            cedar_kernel::ErrorKind::InvalidArgument {
+                parameter: "value".into(),
+            },
+            "a claim can only state expressions, integers, and lists of them",
+        )),
+    }
+}
 
 /// `expand(e) = result`: equal wherever `e` is defined, undefined where it is.
 pub(crate) fn check_expand(

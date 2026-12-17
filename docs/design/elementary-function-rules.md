@@ -54,8 +54,8 @@ omitted when the facts prove it and `Undefined` when they refute it.
 | `exp(1) → E` | Exact one | — | `Cedar.Rules.expOne` |
 | `exp(log x) → x` | Any `x` (log already excludes zero) | `N(x)` | `Cedar.Rules.expLog`, `Cedar.Rules.logDomain` |
 | `exp(z + 2πik) → exp(z)` | Exact rational multiples of `πi` reduced into `(-1, 1]`; symbolic terms `c·n·π·i` with `c` an even integer and all other factors integral by facts | — | `Cedar.Rules.expPeriodic` (`Cedar.Rules.integerMultiply` for symbolic `n`) |
-| `exp(z + πi) → -exp(z)` | Remaining multiple exactly 1 | — | `Cedar.Rules.expAntiperiodic` |
-| `exp(πi/2) → I`, `exp(-πi/2) → -I` | Pure multiple `±1/2` | — | `Cedar.Rules.expHalfPi`, `Cedar.Rules.expNegativeHalfPi` |
+| `exp(z + πi) → -exp(z)` | Remaining multiple exactly 1, `z` not empty | — | `Cedar.Rules.expAntiperiodic` |
+| `exp(qπi) → (-1)^q` | Pure exact rational multiple `q` (after the period reduction); power construction reduces `(-1)^q` to `±(-1)^f`, so `exp(πi/2) → I`, `exp(-πi/2) → -I`, `exp(πi/3) → (-1)^(1/3)`, `exp(πi) → -1` | — | `Cedar.Rules.expMinusOnePower` |
 | Otherwise keep | | — | `Cedar.Rules.keep` |
 
 ## log
@@ -66,6 +66,8 @@ omitted when the facts prove it and `Undefined` when they refute it.
 | `log(1) → 0` | Exact one | — | `Cedar.Rules.logOne` |
 | `log(-1) → π·I` | Exact minus one (argument +π) | — | `Cedar.Rules.logMinusOne` |
 | `log(E) → 1` | The constant `E` | — | `Cedar.Rules.logE` |
+| `log((-1)^f) → fπi` | Rational `-1 < f ≤ 1` (canonical `0 < f < 1`); so `log(I) → πi/2` | — | `Cedar.Rules.logMinusOnePower` |
+| `log(-(-1)^f) → (f-1)πi` | Rational `0 < f ≤ 2`; so `log(-I) → -πi/2` | — | `Cedar.Rules.logNegatedMinusOnePower` |
 | `log(exp z) → z` | `z` real by facts | — | `Cedar.Rules.logExpReal` |
 | `log(exp(r + qπi)) → r + qπi` | Every other term real by facts, `-1 < q ≤ 1` exact rational | — | `Cedar.Rules.logExpShift`, `Cedar.Rules.realAdd` |
 | Otherwise keep (also `log(exp z)` for complex `z`) | | — | `Cedar.Rules.keep` |
@@ -118,7 +120,11 @@ all `z` (`logExpUnrestricted`, at `2πi`); `log(x²) = 2 log x`
 (`logSquare`); `exp(log x) = x` without the guard (`expLogUnguarded`, Mathlib's
 `log 0 = 0`); `tan(π/2) = 0` (`tanPoleNotZero`); `exp z` positive or `sin z`
 real for complex `z` (`expNotAlwaysPositive`, `sinNotAlwaysReal`); `log`
-real on negative reals (`logNegativeNotReal`).
+real on negative reals (`logNegativeNotReal`); `log((-1)^f) = fπi` outside
+`(-1, 1]` (`logMinusOnePowerOutside`, at `f = 3/2`). The negative-base
+counterexamples of the power rules live here too because they use `I`:
+`negativeBaseNotNegated`, `negativeBaseNeedsSign`, `negativeProductSplit`,
+`minusOneTowerLowerEndpoint`.
 
 ## Enclosures (as built 2026-12-17)
 

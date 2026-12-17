@@ -7,7 +7,9 @@ use cedar_arithmetic::Integer;
 use cedar_execution::Run;
 
 use crate::multivariate::exact_division::divide_exactly;
-use crate::{Monomial, MultivariateIntegerPolynomial as Polynomial, PolynomialError};
+use crate::{
+    Monomial, MonomialOrder, MultivariateIntegerPolynomial as Polynomial, PolynomialError,
+};
 
 pub(crate) type Coefficients = Vec<Polynomial>;
 
@@ -21,15 +23,15 @@ pub(crate) fn split(polynomial: &Polynomial, variable: usize) -> Coefficients {
         if buckets.len() <= power {
             buckets.resize(power + 1, Vec::new());
         }
-        let mut exponents = monomial.exponents().to_vec();
-        exponents[variable] = 0;
-        buckets[power].push((Monomial::new(exponents), coefficient.clone()));
+        let monomial = monomial.with_exponent(variable, 0);
+        buckets[power].push((monomial, coefficient.clone()));
     }
     let mut coefficients = Vec::with_capacity(buckets.len());
     for terms in buckets {
-        // Zeroing one exponent keeps lexicographic order only when the
-        // variable is the first; other orders need sorting.
-        coefficients.push(Polynomial::new(count, order, terms).expect("same ring"));
+        // The terms of a bucket share their exponent of `x_variable`, so
+        // zeroing it keeps their order (lexicographic, and graded reverse
+        // lexicographic: every total degree drops by the same amount).
+        coefficients.push(Polynomial::from_sorted_terms(count, order, terms));
     }
     coefficients
 }
@@ -41,16 +43,21 @@ pub(crate) fn join(
     template: &Polynomial,
 ) -> Polynomial {
     let mut terms = Vec::new();
-    let mut power = 0;
-    while power < coefficients.len() {
+    // Highest power first: in lexicographic order with the first variable
+    // as the main one, the terms then arrive sorted.
+    let mut power = coefficients.len();
+    while power > 0 {
+        power -= 1;
         for (monomial, coefficient) in coefficients[power].terms() {
-            let mut exponents = monomial.exponents().to_vec();
-            exponents[variable] = power as u32;
-            terms.push((Monomial::new(exponents), coefficient.clone()));
+            let monomial = monomial.with_exponent(variable, power as u32);
+            terms.push((monomial, coefficient.clone()));
         }
-        power += 1;
     }
-    Polynomial::new(template.variable_count(), template.order(), terms).expect("same ring")
+    let (count, order) = (template.variable_count(), template.order());
+    if variable == 0 && order == MonomialOrder::Lexicographic {
+        return Polynomial::from_sorted_terms(count, order, terms);
+    }
+    Polynomial::new(count, order, terms).expect("same ring")
 }
 
 /// The degree in the main variable; `None` for zero.

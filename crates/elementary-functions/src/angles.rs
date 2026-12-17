@@ -150,16 +150,20 @@ pub(crate) fn rebuild(
 ) -> Result<Expr, Error> {
     let mut terms = rest.to_vec();
     if !multiple.is_zero() {
-        let coefficient = if multiple.is_integer() {
-            ctx.integer(multiple.numerator().clone())?
-        } else {
-            ctx.rational(multiple.clone())?
-        };
-        let mut factors = vec![coefficient, crate::constants::pi(ctx)?];
+        let mut factors = vec![leaf(ctx, multiple)?, crate::constants::pi(ctx)?];
         if imaginary {
             factors.push(crate::constants::imaginary(ctx)?);
         }
         terms.push(ctx.construct_builtin(BuiltinFunction::Multiply, &factors)?);
     }
     ctx.construct_builtin(BuiltinFunction::Add, &terms)
+}
+
+/// The number node for `value`: an integer when it is one.
+pub(crate) fn leaf(ctx: &Ctx<'_>, value: &Rational) -> Result<Expr, Error> {
+    if value.is_integer() {
+        ctx.integer(value.numerator().clone())
+    } else {
+        ctx.rational(value.clone())
+    }
 }

@@ -1,0 +1,290 @@
+//! The algebra checkers for polynomials in a main variable (pseudo
+//! remainders, resultants, discriminants, subresultants), degrees, and
+//! gcds over the Gaussian rationals, on hand-computed results.
+
+use cedar_checking::check_certificate;
+use cedar_kernel::*;
+
+use super::is_refuted;
+use crate::support::*;
+
+/// A polynomial written as terms joined by `+`, each a product of `*`
+/// factors: integers, symbols, `I`, and `name^k`. `"x^2+-4*c"`.
+fn polynomial(ctx: &Ctx<'_>, text: &str) -> Expr {
+    let mut sum = int(ctx, 0);
+    for term in text.split('+') {
+        let mut product = int(ctx, 1);
+        for factor in term.split('*') {
+            let (base, exponent) = factor.split_once('^').unwrap_or((factor, "1"));
+            let base = if let Some(name) = base.strip_prefix('-') {
+                product = ctx.multiply(product, int(ctx, -1)).unwrap();
+                name
+            } else {
+                base
+            };
+            let value = match base {
+                "" => int(ctx, 1),
+                "I" => ctx.power(int(ctx, -1), fraction(ctx, 1, 2)).unwrap(),
+                _ => match base.parse::<i64>() {
+                    Ok(n) => int(ctx, n),
+                    Err(_) => symbol(ctx, base),
+                },
+            };
+            let power = ctx
+                .power(value, int(ctx, exponent.parse().unwrap()))
+                .unwrap();
+            product = ctx.multiply(product, power).unwrap();
+        }
+        sum = ctx.add(sum, product).unwrap();
+    }
+    sum
+}
+
+fn expressions(ctx: &Ctx<'_>, texts: &[&str]) -> Vec<Value> {
+    texts
+        .iter()
+        .map(|text| Value::Expr(polynomial(ctx, text)))
+        .collect()
+}
+
+fn checked(
+    ctx: &Ctx<'_>,
+    operation: &str,
+    inputs: &[Value],
+    output: &Value,
+) -> Result<EvidenceLevel, Error> {
+    let checker = ctx.registry().checkers(ctx.operation(operation).unwrap())[0];
+    checker(ctx, inputs, output)
+}
+
+/// `operation(inputs) = output`, all written as polynomials.
+fn level(
+    ctx: &Ctx<'_>,
+    operation: &str,
+    inputs: &[&str],
+    output: &str,
+) -> Result<EvidenceLevel, Error> {
+    let output = Value::Expr(polynomial(ctx, output));
+    checked(ctx, operation, &expressions(ctx, inputs), &output)
+}
+
+fn refuted_at_a_point<T: std::fmt::Debug>(result: Result<T, Error>) -> bool {
+    matches!(
+        result,
+        Err(Error {
+            kind: ErrorKind::ClaimRefuted {
+                counterexample: Some(_),
+                ..
+            },
+            ..
+        })
+    )
+}
+
+fn certificate(ctx: &Ctx<'_>, kind: &str, payload: &[&str]) -> Result<EvidenceLevel, Error> {
+    let payload: Vec<Expr> = payload.iter().map(|text| polynomial(ctx, text)).collect();
+    let claim = ctx.construct_builtin(BuiltinFunction::Tuple, &payload)?;
+    check_certificate(
+        ctx,
+        &Certificate {
+            kind: ctx.registry().certificate_kind(kind).unwrap(),
+            claim,
+            payload,
+            cites: Vec::new(),
+        },
+    )
+}
+
+#[test]
+fn resultants_are_proved_and_a_wrong_sign_refuted() {
+    with_ctx(|ctx| {
+        // res(x^2 + y, x - 1) = (1 + y), x - 1 being monic and linear.
+        let inputs = ["x^2+y", "x+-1", "x"];
+        assert_eq!(
+            level(ctx, "resultant", &inputs, "y+1")?,
+            EvidenceLevel::CedarProved
+        );
+        assert!(refuted_at_a_point(level(
+            ctx,
+            "resultant",
+            &inputs,
+            "-y+-1"
+        )));
+        assert_eq!(
+            level(ctx, "resultant", &["x^2+y", "0", "x"], "0")?,
+            EvidenceLevel::CedarProved
+        );
+        let payload = ["x^2+y", "x+-1", "x", "y+1"];
+        assert_eq!(
+            certificate(ctx, "resultant", &payload)?,
+            EvidenceLevel::CedarProved
+        );
+        Ok(())
+    });
+}
+
+#[test]
+fn discriminants_are_proved_and_a_wrong_sign_refuted() {
+    with_ctx(|ctx| {
+        let inputs = ["x^2+b*x+c", "x"];
+        assert_eq!(
+            level(ctx, "discriminant", &inputs, "b^2+-4*c")?,
+            EvidenceLevel::CedarProved
+        );
+        assert!(refuted_at_a_point(level(
+            ctx,
+            "discriminant",
+            &inputs,
+            "-1*b^2+4*c"
+        )));
+        // a x^3 + d: -27 a^2 d^2.
+        assert_eq!(
+            level(ctx, "discriminant", &["a*x^3+d", "x"], "-27*a^2*d^2")?,
+            EvidenceLevel::CedarProved
+        );
+        Ok(())
+    });
+}
+
+#[test]
+fn pseudo_remainders_are_proved_and_wrong_ones_refuted() {
+    with_ctx(|ctx| {
+        // 4 (x^2 + 1) = (2x - 1)(2x + 1) + 5.
+        let inputs = ["x^2+1", "2*x+1", "x"];
+        assert_eq!(
+            level(ctx, "pseudo_remainder", &inputs, "5")?,
+            EvidenceLevel::CedarProved
+        );
+        assert!(refuted_at_a_point(level(
+            ctx,
+            "pseudo_remainder",
+            &inputs,
+            "4"
+        )));
+        let payload = ["x^2+1", "2*x+1", "x", "5", "2*x+-1"];
+        assert_eq!(
+            certificate(ctx, "pseudo_division", &payload)?,
+            EvidenceLevel::CedarProved
+        );
+        let wrong_quotient = ["x^2+1", "2*x+1", "x", "5", "2*x+1"];
+        assert!(is_refuted(certificate(
+            ctx,
+            "pseudo_division",
+            &wrong_quotient
+        )));
+        Ok(())
+    });
+}
+
+#[test]
+fn subresultant_sequences_are_proved_and_wrong_ones_refuted() {
+    with_ctx(|ctx| {
+        let inputs = expressions(ctx, &["x^2", "x+y", "x"]);
+        let sequence = |items: &[&str]| Value::List(expressions(ctx, items));
+        // S_0(x^2, x + y) = y^2.
+        let right = sequence(&["x^2", "x+y", "y^2"]);
+        assert_eq!(
+            checked(ctx, "subresultants", &inputs, &right)?,
+            EvidenceLevel::CedarProved
+        );
+        let negated = sequence(&["x^2", "x+y", "-1*y^2"]);
+        assert!(refuted_at_a_point(checked(
+            ctx,
+            "subresultants",
+            &inputs,
+            &negated
+        )));
+        // Stopping early: S_0 does not vanish.
+        let short = sequence(&["x^2", "x+y"]);
+        assert!(refuted_at_a_point(checked(
+            ctx,
+            "subresultants",
+            &inputs,
+            &short
+        )));
+        // The larger degree comes first.
+        let swapped = sequence(&["x+y", "x^2", "y^2"]);
+        assert!(is_refuted(checked(ctx, "subresultants", &inputs, &swapped)));
+        Ok(())
+    });
+}
+
+#[test]
+fn degrees_are_proved_and_wrong_ones_refuted() {
+    with_ctx(|ctx| {
+        let inputs = [
+            Value::Expr(polynomial(ctx, "x^2*y+y^3*z")),
+            Value::List(expressions(ctx, &["x", "y", "w"])),
+        ];
+        let three = Value::Integer(Integer::from_i64(3));
+        assert_eq!(
+            checked(ctx, "degree", &inputs, &three)?,
+            EvidenceLevel::CedarProved
+        );
+        let four = Value::Integer(Integer::from_i64(4));
+        assert!(is_refuted(checked(ctx, "degree", &inputs, &four)));
+        Ok(())
+    });
+}
+
+#[test]
+fn gaussian_gcds_are_proved_and_wrong_ones_refuted() {
+    with_ctx(|ctx| {
+        let inputs = ["x^2+1", "x+-1*I"];
+        assert_eq!(
+            level(ctx, "gcd", &inputs, "x+-1*I")?,
+            EvidenceLevel::CedarProved
+        );
+        assert!(is_refuted(level(ctx, "gcd", &inputs, "x+I")));
+        let payload = ["x^2+1", "x+-1*I", "x+-1*I", "x+I", "1"];
+        assert_eq!(
+            certificate(ctx, "gcd_cofactors", &payload)?,
+            EvidenceLevel::CedarProved
+        );
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: an 18 by 18 Sylvester determinant at eight points"]
+fn large_resultants_are_checked_at_points() {
+    with_ctx(|ctx| {
+        // x^9 + y is monic, so res(x^9 + y, x^9 + 2) = res(x^9 + y, 2 - y).
+        let inputs = ["x^9+y", "x^9+2", "x"];
+        let expected = ctx.power(polynomial(ctx, "2+-1*y"), int(ctx, 9))?;
+        let output = Value::Expr(expected);
+        let inputs = expressions(ctx, &inputs);
+        assert_eq!(
+            checked(ctx, "resultant", &inputs, &output)?,
+            EvidenceLevel::NumericallyChecked
+        );
+        let negated = Value::Expr(ctx.multiply(int(ctx, -1), expected)?);
+        assert!(refuted_at_a_point(checked(
+            ctx,
+            "resultant",
+            &inputs,
+            &negated
+        )));
+        Ok(())
+    });
+}
+
+#[test]
+fn related_atoms_are_checked_at_points() {
+    with_ctx(|ctx| {
+        // With s = y^(1/2), res(x - s, x^2 - y) = s^2 - y = 0, which the
+        // independent-atom reading cannot see.
+        let y = symbol(ctx, "y");
+        let root = ctx.power(y, fraction(ctx, 1, 2))?;
+        let x = symbol(ctx, "x");
+        let a = ctx.add(x, ctx.multiply(int(ctx, -1), root)?)?;
+        let inputs = [
+            Value::Expr(a),
+            Value::Expr(polynomial(ctx, "x^2+-1*y")),
+            Value::Expr(x),
+        ];
+        let level = checked(ctx, "resultant", &inputs, &Value::Expr(int(ctx, 0)))?;
+        assert_eq!(level, EvidenceLevel::NumericallyChecked);
+        Ok(())
+    });
+}

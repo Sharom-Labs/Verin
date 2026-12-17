@@ -17,15 +17,48 @@
 mod collect;
 mod expression;
 mod fraction;
+mod handles;
 mod polynomial;
 
 use std::collections::HashMap;
 
 use cedar_kernel::{Ctx, Error, Expr, Integer, Rational};
 
-pub(crate) use expression::{product, sum, to_expression};
+pub(crate) use expression::{Builder, product, sum, to_expression};
 pub(crate) use fraction::{Fraction, to_fraction};
-pub(crate) use polynomial::to_polynomial;
+pub(crate) use handles::HandleHasher;
+pub(crate) use polynomial::{to_integer_polynomials, to_polynomial, to_polynomials};
+
+/// `expressions` (guards stripped) each read as `c * P` with `c > 0`
+/// rational and `P` a primitive integer polynomial (see
+/// [`primitive_form`](crate::ring::primitive_form)), parts they share read
+/// once.
+pub(crate) fn read_primitive(
+    ctx: &Ctx<'_>,
+    generators: &Generators,
+    expressions: &[Expr],
+) -> Result<Vec<(Rational, cedar_polynomials::MultivariateIntegerPolynomial)>, Error> {
+    let mut parts = Vec::with_capacity(expressions.len());
+    if let Some(polynomials) = to_integer_polynomials(ctx, generators, expressions)? {
+        for polynomial in polynomials {
+            parts.push(crate::ring::integer_primitive_form(ctx, polynomial)?);
+        }
+        return Ok(parts);
+    }
+    for polynomial in to_polynomials(ctx, generators, expressions)? {
+        parts.push(crate::ring::primitive_form(ctx, &polynomial)?);
+    }
+    Ok(parts)
+}
+
+/// `e` (guards stripped) read and built back: its expanded form.
+pub(crate) fn expanded(ctx: &Ctx<'_>, generators: &Generators, e: Expr) -> Result<Expr, Error> {
+    if let Some(mut polynomials) = to_integer_polynomials(ctx, generators, &[e])? {
+        let polynomial = polynomials.remove(0);
+        return Builder::new(ctx, generators)?.integer(&Rational::ONE, &polynomial);
+    }
+    to_expression(ctx, generators, &to_polynomial(ctx, generators, e)?)
+}
 
 /// How negative powers are read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -48,14 +81,17 @@ pub(crate) struct Generators {
     /// The generator expressions; index `i` is variable `x_i`.
     pub expressions: Vec<Expr>,
     /// Each key's variable index and root order `L`.
-    keys: HashMap<Key, (usize, u32)>,
+    keys: HashMap<Key, (usize, u32), HandleHasher>,
     pub mode: Mode,
+    /// Whether every number outside the generators is an integer, so the
+    /// expressions read over the integers.
+    pub integral: bool,
 }
 
 impl Generators {
     /// Finds the generators of `expressions` (guards already stripped).
     pub fn of(ctx: &Ctx<'_>, expressions: &[Expr], mode: Mode) -> Result<Generators, Error> {
-        let roots = collect::collect(ctx, expressions, mode)?;
+        let (roots, integral) = collect::collect(ctx, expressions, mode)?;
         let mut entries = Vec::with_capacity(roots.len());
         for ((base, negative), order) in roots {
             entries.push((
@@ -65,7 +101,7 @@ impl Generators {
             ));
         }
         entries.sort_by(|left, right| ctx.compare(left.2, right.2));
-        let mut keys = HashMap::with_capacity(entries.len());
+        let mut keys = HashMap::with_capacity_and_hasher(entries.len(), HandleHasher);
         let mut expressions = Vec::with_capacity(entries.len());
         for (index, (key, order, expression)) in entries.into_iter().enumerate() {
             keys.insert(key, (index, order));
@@ -75,6 +111,7 @@ impl Generators {
             expressions,
             keys,
             mode,
+            integral,
         })
     }
 
@@ -157,7 +194,7 @@ impl Generators {
 fn mentions(ctx: &Ctx<'_>, e: Expr, targets: &[Expr]) -> Result<bool, Error> {
     use cedar_kernel::NodeView;
     let mut pending = vec![e];
-    let mut seen = std::collections::HashSet::new();
+    let mut seen: std::collections::HashSet<Expr, HandleHasher> = Default::default();
     while let Some(next) = pending.pop() {
         if !seen.insert(next) {
             continue;

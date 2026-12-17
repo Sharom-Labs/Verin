@@ -2,7 +2,7 @@
 //! other generators being coefficients. `I` reduces by `I**2 = -1` first.
 //! The zero polynomial has no degree (`Undefined`).
 
-use cedar_kernel::{Ctx, Error, ErrorKind, Expr, Integer, NodeView, Value};
+use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, NodeView, Value};
 
 use super::split_guards;
 use crate::convert::{Generators, Mode, to_polynomial};
@@ -37,6 +37,14 @@ pub(crate) fn degree_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Val
             variable_indices(ctx, &generators, &variable_expressions)?.ok_or_else(not_a_variable)?
         }
     };
+    for (position, index) in indices.iter().enumerate() {
+        if indices[..position].contains(index) {
+            return Err(invalid_arguments(
+                "degree",
+                "a list of distinct variables (a variable is repeated)",
+            ));
+        }
+    }
     let imaginary = imaginary_unit(ctx, &generators)?;
     if indices.iter().any(|&index| Some(index) == imaginary) {
         return Err(not_a_variable());
@@ -61,7 +69,22 @@ pub(crate) fn degree_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Val
             .sum();
         degree = degree.max(term);
     }
-    Ok(Value::Integer(Integer::from_u64(degree)))
+    let degree = Integer::from_u64(degree);
+    if ctx.recording() {
+        let listed = ctx.construct_builtin(BuiltinFunction::Tuple, &variable_expressions)?;
+        let value = ctx.integer(degree.clone())?;
+        let claim = ctx.construct_builtin(BuiltinFunction::Tuple, &[*expression, listed, value])?;
+        crate::certificates::record_step(
+            ctx,
+            "degree",
+            arguments.to_vec(),
+            Value::Integer(degree.clone()),
+            claim,
+            "degree",
+            vec![*expression, listed, value],
+        )?;
+    }
+    Ok(Value::Integer(degree))
 }
 
 /// The generator index of each variable that occurs; symbols that do not

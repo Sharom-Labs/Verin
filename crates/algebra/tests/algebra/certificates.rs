@@ -145,3 +145,239 @@ fn a_recorded_factorization_multiplies_back() {
 fn a_recorded_cancellation_carries_its_cofactors() {
     assert_certificate_proved(|ctx| cancel(ctx, parse(ctx, "(x**2-1)/(x**2+2*x+1)")));
 }
+
+/// Calls `operation` on parsed arguments (a `[...]` text is a list) and
+/// returns the arguments and the result.
+fn call(ctx: &Ctx<'_>, operation: &str, arguments: &[&str]) -> (Vec<Value>, Value) {
+    let values: Vec<Value> = arguments
+        .iter()
+        .map(|&text| match text.strip_prefix('[') {
+            Some(list) => Value::List(
+                list.trim_end_matches(']')
+                    .split(',')
+                    .map(|item| Value::Expr(parse(ctx, item)))
+                    .collect(),
+            ),
+            None => Value::Expr(parse(ctx, text)),
+        })
+        .collect();
+    let output = ctx.call_named(operation, &values).unwrap();
+    (values, output)
+}
+
+fn level(
+    ctx: &Ctx<'_>,
+    operation: &str,
+    inputs: &[Value],
+    output: &Value,
+) -> Result<EvidenceLevel, Error> {
+    let checker = ctx.registry().checkers(ctx.operation(operation).unwrap())[0];
+    checker(ctx, inputs, output)
+}
+
+/// `operation(arguments)` passes its checker at `expected`, and its
+/// recorded certificate checks at `CedarProved`.
+fn assert_checked(operation: &str, arguments: &[&str], expected: EvidenceLevel) {
+    with_checked_ctx(|ctx| {
+        let (inputs, output) = call(ctx, operation, arguments);
+        assert_eq!(
+            level(ctx, operation, &inputs, &output)?,
+            expected,
+            "{operation}{arguments:?}"
+        );
+        Ok(())
+    });
+    assert_certificate_proved(|ctx| {
+        call(ctx, operation, arguments);
+        Ok(parse(ctx, "0"))
+    });
+}
+
+#[test]
+fn pseudo_remainders_are_proved() {
+    assert_checked(
+        "pseudo_remainder",
+        &["x*y**2 + 1", "2*y + x", "y"],
+        EvidenceLevel::CedarProved,
+    );
+    assert_checked(
+        "pseudo_remainder",
+        &["x + y", "x**2", "x"],
+        EvidenceLevel::CedarProved,
+    );
+}
+
+#[test]
+fn resultants_are_proved() {
+    assert_checked(
+        "resultant",
+        &["x**2*y + 1", "x**2 + y", "x"],
+        EvidenceLevel::CedarProved,
+    );
+}
+
+#[test]
+fn gaussian_resultants_are_proved() {
+    assert_checked(
+        "resultant",
+        &["x**2 - 2", "x - I", "x"],
+        EvidenceLevel::CedarProved,
+    );
+}
+
+#[test]
+fn discriminants_are_proved() {
+    assert_checked(
+        "discriminant",
+        &["a*x**2 + b*x + c", "x"],
+        EvidenceLevel::CedarProved,
+    );
+}
+
+#[test]
+fn subresultant_sequences_are_proved() {
+    assert_checked(
+        "subresultants",
+        &["x**3 + 1", "x**2 + y", "x"],
+        EvidenceLevel::CedarProved,
+    );
+}
+
+#[test]
+fn degrees_are_proved() {
+    assert_checked(
+        "degree",
+        &["x**2*y + y**3*z", "[x,y]"],
+        EvidenceLevel::CedarProved,
+    );
+}
+
+#[test]
+fn gaussian_gcds_are_proved() {
+    assert_checked("gcd", &["x**2 + 1", "x - I"], EvidenceLevel::CedarProved);
+}
+
+fn refuted_at_a_point(result: Result<EvidenceLevel, Error>) -> bool {
+    matches!(
+        result,
+        Err(Error {
+            kind: ErrorKind::ClaimRefuted {
+                counterexample: Some(_),
+                ..
+            },
+            ..
+        })
+    )
+}
+
+#[test]
+fn an_off_by_sign_resultant_is_refuted_with_a_counterexample() {
+    with_checked_ctx(|ctx| {
+        let (inputs, output) = call(ctx, "resultant", &["x**2*y + 1", "x + y", "x"]);
+        let Value::Expr(result) = output else {
+            unreachable!()
+        };
+        let negated = Value::Expr(ctx.multiply(parse(ctx, "-1"), result)?);
+        assert!(refuted_at_a_point(level(
+            ctx,
+            "resultant",
+            &inputs,
+            &negated
+        )));
+        Ok(())
+    });
+}
+
+#[test]
+fn a_wrong_pseudo_remainder_is_refuted_with_a_counterexample() {
+    with_checked_ctx(|ctx| {
+        let (inputs, _) = call(ctx, "pseudo_remainder", &["x*y**2 + 1", "2*y + x", "y"]);
+        let wrong = Value::Expr(parse(ctx, "x**3 + 3"));
+        assert!(refuted_at_a_point(level(
+            ctx,
+            "pseudo_remainder",
+            &inputs,
+            &wrong
+        )));
+        Ok(())
+    });
+}
+
+#[test]
+fn a_wrong_subresultant_is_refuted_with_a_counterexample() {
+    with_checked_ctx(|ctx| {
+        let (inputs, output) = call(ctx, "subresultants", &["x**2 + y", "x + 1", "x"]);
+        let Value::List(mut items) = output else {
+            unreachable!()
+        };
+        let Some(Value::Expr(last)) = items.pop() else {
+            unreachable!()
+        };
+        items.push(Value::Expr(ctx.add(last, parse(ctx, "y"))?));
+        let wrong = Value::List(items);
+        assert!(refuted_at_a_point(level(
+            ctx,
+            "subresultants",
+            &inputs,
+            &wrong
+        )));
+        Ok(())
+    });
+}
+
+#[test]
+fn results_keeping_their_inputs_guards_are_proved() {
+    with_checked_ctx(|ctx| {
+        let guarded = cancel(ctx, parse(ctx, "(x**2 - 1)/(x - 1)"))?;
+        let inputs = [
+            Value::Expr(guarded),
+            Value::Expr(parse(ctx, "x**2 + y")),
+            Value::Expr(parse(ctx, "x")),
+        ];
+        for operation in ["subresultants", "resultant", "pseudo_remainder"] {
+            let output = ctx.call_named(operation, &inputs)?;
+            assert_eq!(
+                level(ctx, operation, &inputs, &output)?,
+                EvidenceLevel::CedarProved,
+                "{operation}"
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: four checked operations on a dozen pairs, defective and Gaussian ones included"]
+fn varied_eliminants_are_proved() {
+    let pairs = [
+        ("x**4 + x**3 - y*x + 1", "2*x**3 + y*x**2 - 1"),
+        ("x**2 + y", "x**5 + 2"),
+        ("x**6 + x**4 - 2*x + 1", "x**3 - 1"),
+        ("(x - 1)**2*(x + y)", "(x - 1)*(x**2 + 3)"),
+        ("x**3 + I*x + 1", "x**2 - I"),
+        ("3*x**2/2 + y/3", "x/5 - 1"),
+        ("y*x**3 + x", "y*x**2 + 1"),
+        (
+            "x**8 + x**6 - 3*x**4 - 3*x**3 + 8*x**2 + 2*x - 5",
+            "3*x**6 + 5*x**4 - 4*x**2 - 9*x + 21",
+        ),
+        ("x**2 + 1", "7"),
+        ("5", "x**2 + 1"),
+        ("x**2*z + y", "z*x + y**2"),
+    ];
+    with_checked_ctx(|ctx| {
+        for (a, b) in pairs {
+            for operation in ["resultant", "subresultants", "pseudo_remainder"] {
+                let (inputs, output) = call(ctx, operation, &[a, b, "x"]);
+                let found = level(ctx, operation, &inputs, &output)?;
+                assert_eq!(found, EvidenceLevel::CedarProved, "{operation}({a}, {b})");
+            }
+            if a != "5" {
+                let (inputs, output) = call(ctx, "discriminant", &[a, "x"]);
+                let found = level(ctx, "discriminant", &inputs, &output)?;
+                assert_eq!(found, EvidenceLevel::CedarProved, "discriminant({a})");
+            }
+        }
+        Ok(())
+    });
+}

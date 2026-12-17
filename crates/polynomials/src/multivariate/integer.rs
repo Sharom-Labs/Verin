@@ -5,6 +5,8 @@ use std::cmp::Ordering;
 use cedar_arithmetic::Integer;
 use cedar_execution::{Interrupt, Run};
 
+use super::packed::Packing;
+use super::product::multiply_packed;
 use super::{Monomial, MonomialOrder};
 use crate::PolynomialError;
 
@@ -55,6 +57,14 @@ impl MultivariateIntegerPolynomial {
         order: MonomialOrder,
         terms: Vec<(Monomial, Integer)>,
     ) -> MultivariateIntegerPolynomial {
+        debug_assert!(
+            terms
+                .windows(2)
+                .all(|pair| { pair[0].0.compare(&pair[1].0, order) == Ordering::Greater })
+        );
+        debug_assert!(terms.iter().all(|(monomial, coefficient)| {
+            !coefficient.is_zero() && monomial.variable_count() == variable_count
+        }));
         MultivariateIntegerPolynomial {
             variable_count,
             order,
@@ -181,6 +191,23 @@ impl MultivariateIntegerPolynomial {
     ) -> Result<MultivariateIntegerPolynomial, PolynomialError> {
         self.check_ring(other)?;
         run.check()?;
+        if self.terms.is_empty() || other.terms.is_empty() {
+            return Ok(self.with_terms(Vec::new()));
+        }
+        // Multiplying by one term keeps the order of the terms.
+        if let [(monomial, coefficient)] = other.terms.as_slice() {
+            return self.multiply_by_term(monomial, coefficient, run);
+        }
+        if let [(monomial, coefficient)] = self.terms.as_slice() {
+            return other.multiply_by_term(monomial, coefficient, run);
+        }
+        if self.order == MonomialOrder::Lexicographic
+            && let Some(packing) =
+                Packing::for_product(&self.terms, &other.terms, self.variable_count)
+        {
+            let terms = multiply_packed(&self.terms, &other.terms, &packing, run)?;
+            return Ok(self.with_terms(terms));
+        }
         let mut products = Vec::with_capacity(self.terms.len() * other.terms.len());
         let mut since_check = 0;
         let mut i = 0;
@@ -321,13 +348,9 @@ impl MultivariateIntegerPolynomial {
             let (monomial, coefficient) = &self.terms[index];
             let exponent = monomial.exponents()[variable];
             if exponent > 0 {
-                let mut exponents = monomial.exponents().to_vec();
-                exponents[variable] = exponent - 1;
+                let monomial = monomial.with_exponent(variable, exponent - 1);
                 let factor = Integer::from_u64(exponent as u64);
-                terms.push((
-                    Monomial::new(exponents),
-                    coefficient.multiply(&factor, run)?,
-                ));
+                terms.push((monomial, coefficient.multiply(&factor, run)?));
             }
             index += 1;
         }
