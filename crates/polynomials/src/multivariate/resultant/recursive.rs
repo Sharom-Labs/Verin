@@ -21,9 +21,8 @@ pub(crate) fn split(polynomial: &Polynomial, variable: usize) -> Coefficients {
         if buckets.len() <= power {
             buckets.resize(power + 1, Vec::new());
         }
-        let mut exponents = monomial.exponents().to_vec();
-        exponents[variable] = 0;
-        buckets[power].push((Monomial::new(exponents), coefficient.clone()));
+        let monomial = monomial.with_exponent(variable, 0);
+        buckets[power].push((monomial, coefficient.clone()));
     }
     let mut coefficients = Vec::with_capacity(buckets.len());
     for terms in buckets {
@@ -44,9 +43,8 @@ pub(crate) fn join(
     let mut power = 0;
     while power < coefficients.len() {
         for (monomial, coefficient) in coefficients[power].terms() {
-            let mut exponents = monomial.exponents().to_vec();
-            exponents[variable] = power as u32;
-            terms.push((Monomial::new(exponents), coefficient.clone()));
+            let monomial = monomial.with_exponent(variable, power as u32);
+            terms.push((monomial, coefficient.clone()));
         }
         power += 1;
     }
