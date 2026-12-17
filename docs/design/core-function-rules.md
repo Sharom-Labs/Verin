@@ -73,6 +73,10 @@ like terms still have matching keys.
 | `r^n → rational` | Nonzero rational `r`, exact integer `n`, budget below; `(-1)^n` by parity | — | `Cedar.Rules.rationalPower`, `Cedar.Rules.evenMinusOne`, `Cedar.Rules.oddMinusOne` |
 | `(-1)^r → ±(-1)^f` | Nonintegral rational `r = n + f`, `n = ⌊r⌋`, `0 < f < 1`; `+` for even `n`, `-` for odd `n`; `n = 0` keeps. So `(-1)^(3/2) → -ⅈ`, `(-1)^(5/3) → -(-1)^(2/3)` | — | `Cedar.Rules.evenShiftMinusOne`, `Cedar.Rules.oddShiftMinusOne` |
 | `r^(p/q) → s^p` | Positive rational `r`, reduced `q>1`, numerator and denominator both perfect q-th powers; `s>0`, `s^q=r` | — | `Cedar.Rules.rationalRoot` |
+| `(-r)^a → r^a (-1)^a` | Negative rational `-r`, nonintegral rational `a`; then `r^a` folds by the row above and `(-1)^a` reduces. So `(-4)^(1/2) → 2ⅈ`, `(-8)^(1/3) → 2(-1)^(1/3)`, `(-2)^(1/2) → √2·ⅈ`, `(-4)^(3/2) → -8ⅈ` | — | `Cedar.Rules.negativeBase` |
+| `y^a → (-y)^a (-1)^a` | `y` a nonpositive real by facts (not a number), nonintegral rational `a`; so `(-p)^(1/2) → √p·ⅈ` for `p ≥ 0` and `n^(1/3) → (-n)^(1/3)(-1)^(1/3)` for `n < 0` | — (`-1 ≠ 0`, so the domain is unchanged, also at `y = 0`) | `Cedar.Rules.negativeBase`, `Cedar.Rules.negativeBaseDomain` |
+| `((-1)^f)^b → (-1)^(f b)` | Rational `f` with `-1 < f ≤ 1`, any `b` (also symbolic or complex) | — | `Cedar.Rules.reducedMinusOneTower` |
+| `(-(-1)^f)^b → (-1)^((f-1) b)` | Rational `f` with `0 < f ≤ 2`, `b` not integral by facts (integral `b` distributes over the product); so `(-ⅈ)^(1/2) → -(-1)^(3/4)` | — | `Cedar.Rules.negatedMinusOneTower` |
 | `(∏ x)^n → ∏ x^n` | Integer `n` by facts; at a zero factor both sides require nonnegative `n`; literal zero exponent handled first | —; negative powers still exclude zero | `Cedar.Rules.distributionDomain`, `Cedar.Rules.distributePower`, `Cedar.Rules.integerDomain` |
 | `(x^a)^b → x^(a b)` for `x ≠ 0` | `b` integral, **or** `x` positive real and `a` real | — | `Cedar.Rules.integerTower`, `Cedar.Rules.positiveTower` |
 | Same when `x` might vanish | Same branch test (allow nonnegative `x` for real `a`); additionally `a>0` and `b` real, or `a<0` | `N(x)` if `a<0`; otherwise — | `Cedar.Rules.positiveIntegerTower`, `Cedar.Rules.nonnegativeTower`, `Cedar.Rules.towerDomain`, `Cedar.Rules.integerTower`, `Cedar.Rules.guardedRealTower`, `Cedar.Rules.retainedPole` |
@@ -100,16 +104,33 @@ form of the same value. The sign joins the rational coefficient, so
 `0 ≤ f < 1` have distinct values (`Cedar.Rules.minusOneCanonical`). Products
 merge by the same-base row (`-1 ≠ 0`, so `cpow_add` holds for any exponents)
 and the sum is reduced again: `(-1)^(2/3)·(-1)^(2/3) = (-1)^(4/3) =
--(-1)^(1/3)`, and `ⅈ·ⅈ·ⅈ = -ⅈ`. Towers do not multiply exponents
-(`Cedar.MustFail.minusOneTower`: `((-1)^2)^(1/2) = 1`), and the period is not
-1 (`Cedar.MustFail.minusOnePeriodNotOne`). Construction does not reduce
+-(-1)^(1/3)`, and `ⅈ·ⅈ·ⅈ = -ⅈ`. Towers do not multiply exponents in
+general (`Cedar.MustFail.minusOneTower`: `((-1)^2)^(1/2) = 1`), but they do
+when the inner exponent `f` lies in `(-1, 1]`: then `log((-1)^f) = iπf` is
+inside the principal strip (Mathlib's `cpow_mul`), for every outer exponent.
+The endpoint `-1` is excluded (`Cedar.MustFail.minusOneTowerLowerEndpoint`:
+`((-1)^(-1))^(1/2) = ⅈ` but `(-1)^(-1/2) = -ⅈ`). The period is not 1
+(`Cedar.MustFail.minusOnePeriodNotOne`).
+
+**Negative bases.** For real `y ≥ 0`, `arg(-y) = π`, so `log(-y) = log y +
+iπ` and `(-y)^a = y^a (-1)^a` for every `a` on the principal branch
+(`Cedar.Rules.negativeBase`; at `y = 0` both sides are `0^a`). Construction
+applies it only for nonintegral rational `a`, where the power of -1 reduces;
+integer exponents fold or distribute as before, and a symbolic exponent keeps
+`(-2)^x` (splitting would only add a node). The sign goes to `(-1)^a`, never
+to the result: `(-r)^a = -(r^a)` is false (`Cedar.MustFail.negativeBaseNotNegated`),
+the base must be nonpositive (`Cedar.MustFail.negativeBaseNeedsSign`), and
+powers still do not distribute over two negative factors
+(`Cedar.MustFail.negativeProductSplit`). A complex `x` keeps `(-x)^(1/2)`.
+Positive bases are not split further: `12^(1/2)` stays (no `2·3^(1/2)`), and
+`4^(1/4)` and `2^(1/2)` are two nodes for one value. Construction does not reduce
 cyclotomic relations: `(-1)^(2/3) - (-1)^(1/3) + 1` is zero but stays a sum;
 only `ⅈ` (`f = 1/2`) has a basis `{1, ⅈ}` free over the rationals.
 
 **Budget:** apply the 10,000-bit limit separately to reduced numerator and
 denominator. Stop a coefficient
-fold on overflow. Exact root search builds positive integer roots bit by bit,
-checking equality. For a largest component of bit length `k>1`, raising to
+fold on overflow. Exact roots use Newton's iteration from above
+(`cedar_number_theory::integer_root`) and check equality. For a largest component of bit length `k>1`, raising to
 absolute index `m` requires at least `m(k-1)+1` bits in that component. Bound
 `m` before computing and check the actual size before returning. Intermediate
 trial values may exceed the output limit; no huge exponent is blindly expanded.
