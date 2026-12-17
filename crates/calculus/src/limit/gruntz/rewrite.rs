@@ -77,7 +77,7 @@ impl Gruntz<'_, '_> {
     }
 }
 
-fn push_children(
+pub(super) fn push_children(
     ctx: &cedar_kernel::Ctx<'_>,
     node: Expr,
     stack: &mut Vec<Expr>,

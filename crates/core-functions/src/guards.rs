@@ -77,6 +77,12 @@ pub fn preserve(
                         }
                         requirements.push(base);
                     }
+                } else if function == BuiltinFunction::Log.id()
+                    && facts::nonzero(ctx.facts(arguments[0])?.bits)
+                {
+                    // The principal logarithm is defined wherever its
+                    // argument is nonzero: `log(3)^0` is `1`.
+                    applications = true;
                 } else if function != BuiltinFunction::Add.id()
                     && function != BuiltinFunction::Multiply.id()
                 {
