@@ -108,7 +108,7 @@ fn readers_reject_other_formats_versions_and_damaged_bytes() {
         let mut longer = bytes.clone();
         longer.push(0);
         assert!(rejected(&longer));
-        assert!(matches!(read_steps(ctx, &bytes), Err(_)));
+        assert!(read_steps(ctx, &bytes).is_err());
         Ok(())
     });
 }

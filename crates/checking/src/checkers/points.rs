@@ -40,7 +40,7 @@ impl Sampler {
     fn rational(&mut self, integral: bool, ctx: &Ctx<'_>) -> Result<Rational, Error> {
         let numerator = self.between(-6, 6);
         let denominator = if integral { 1 } else { self.between(1, 4) };
-        let (numerator, denominator) = if self.next() % 3 == 0 {
+        let (numerator, denominator) = if self.next().is_multiple_of(3) {
             (numerator * numerator.abs(), denominator * denominator)
         } else {
             (numerator, denominator)
@@ -63,7 +63,7 @@ impl Sampler {
             || domain.contains(StandardDomain::REALS);
         for _ in 0..32 {
             let mut value = Gaussian::real(self.rational(integral, ctx)?);
-            if !real && self.next() % 2 == 0 {
+            if !real && self.next().is_multiple_of(2) {
                 value.imaginary = self.rational(false, ctx)?;
             }
             if satisfies(&value, domain, facts.bits) != Some(false) {
