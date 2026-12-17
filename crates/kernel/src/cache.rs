@@ -18,6 +18,10 @@ pub type Compute<'a> = &'a mut dyn FnMut(&Ctx<'_>) -> Result<Value, Error>;
 /// unreadable disk) is a miss, never an answer. Errors from `compute` pass
 /// through unchanged; a cache's own failures never surface as errors.
 pub trait ResultCache: Send + Sync {
+    /// For hosts that need the concrete cache back (saving the entries a
+    /// workspace produced).
+    fn as_any(&self) -> &dyn std::any::Any;
+
     fn call(
         &self,
         ctx: &Ctx<'_>,

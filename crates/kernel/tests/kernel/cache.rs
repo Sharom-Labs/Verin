@@ -16,6 +16,10 @@ struct Counting {
 }
 
 impl ResultCache for Counting {
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+
     fn call(
         &self,
         ctx: &Ctx<'_>,

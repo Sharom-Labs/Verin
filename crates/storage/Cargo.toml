@@ -6,8 +6,9 @@ license.workspace = true
 publish = false
 
 [dependencies]
-cedar-kernel.workspace = true
+cedar-checking.workspace = true
 cedar-execution.workspace = true
+cedar-kernel.workspace = true
 
 [lints]
 workspace = true
