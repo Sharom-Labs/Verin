@@ -1,7 +1,7 @@
 //! Lean replay: a certificate's claim as a Lean theorem with its proof,
 //! and checking it with Lean (`lean_certified`).
 //!
-//! The theorem states the claim exactly, over `ℂ`, without Lean's junk
+//! Expression equations are stated over `ℂ`, without Lean's junk
 //! values: a variable per symbol, a hypothesis per fact of its declared
 //! domain, and each side's definedness spelled out (see [`statement`]).
 //! Lean checks everything, so a theorem Lean accepts proves the claim
@@ -16,10 +16,18 @@
 //! - Other kinds whose claim is an equation (`cancel`'s `gcd_cofactors`):
 //!   the claim, proved from scratch.
 //!
-//! Terms cover numbers, symbols, `+`, `·`, and powers so far; anything else
-//! is "no Lean form yet" (an `InvalidArgument` error).
+//! - `gcd`, basis, reduction and membership claims: polynomials over ℚ.
+//! - Root isolation and algebraic values: real intervals, complex rectangles,
+//!   ordered roots, minimal polynomials and conversion identities.
+//! - Solutions: substitute into the original equations, under each case.
+//!
+//! Unsupported fragments yield `InvalidArgument`, not a weaker theorem.
 
+mod basis;
+mod polynomial;
 mod replay;
+mod roots;
+mod solutions;
 mod statement;
 mod terms;
 
@@ -66,6 +74,25 @@ pub fn to_lean(ctx: &Ctx<'_>, certificate: &Certificate, name: &str) -> Result<S
 /// `InvalidArgument` error saying what has no Lean form yet.
 pub fn lean_claim(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<LeanClaim, Error> {
     let kind = |name: &str| ctx.registry().certificate_kind(name) == Some(certificate.kind);
+    use crate::checkers::polynomial::groebner as gb;
+    if kind(crate::checkers::solutions::SOLUTION_SET) {
+        return solutions::claim(ctx, certificate);
+    }
+    if kind(crate::checkers::roots::ROOT_ISOLATION) || kind(crate::checkers::roots::minimal::KIND) {
+        return roots::claim(
+            ctx,
+            certificate,
+            kind(crate::checkers::roots::ROOT_ISOLATION),
+        );
+    }
+    if kind(gb::GROEBNER_BASIS) || kind(gb::POLYNOMIAL_REDUCTION) || kind(gb::IDEAL_MEMBERSHIP) {
+        return basis::claim(ctx, certificate);
+    }
+    if kind(crate::certificate::GCD_COFACTORS)
+        && matches!(ctx.view(certificate.claim)?, NodeView::Call {function, ..} if function == BuiltinFunction::Tuple.id())
+    {
+        return polynomial::gcd(ctx, certificate);
+    }
     if kind(EXPANSION) || kind(FACTORIZATION) {
         let &[input, result] = certificate.payload.as_slice() else {
             return Err(unsupported("its payload is not [input, result]"));

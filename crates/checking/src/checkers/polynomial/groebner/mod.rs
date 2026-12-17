@@ -20,7 +20,7 @@
 //! Only claims over the rationals are checked so far (`modulus` 0); claims
 //! modulo a prime are `Unsupported`.
 
-mod terms;
+pub(crate) mod terms;
 
 use cedar_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, Integer, NodeView, Value};
 
@@ -84,7 +84,7 @@ pub(crate) const CHECKS: Checks = Checks {
 };
 
 /// Polynomials read in given variables.
-struct Reader {
+pub(crate) struct Reader {
     atoms: Atoms,
     /// For each variable, its atom index.
     columns: Vec<usize>,
@@ -94,7 +94,7 @@ struct Reader {
 impl Reader {
     /// `None` when a variable is not an atom or an expression uses an atom
     /// that is not a variable.
-    fn new(
+    pub(crate) fn new(
         ctx: &Ctx<'_>,
         roots: &[Expr],
         variables: &[Expr],
@@ -120,7 +120,7 @@ impl Reader {
         }))
     }
 
-    fn read(&self, ctx: &Ctx<'_>, e: Expr) -> Result<Option<Terms>, Error> {
+    pub(crate) fn read(&self, ctx: &Ctx<'_>, e: Expr) -> Result<Option<Terms>, Error> {
         let (value, _) = split(ctx, e)?;
         let Some(polynomial) = self.atoms.polynomial(ctx, value)? else {
             return Ok(None);

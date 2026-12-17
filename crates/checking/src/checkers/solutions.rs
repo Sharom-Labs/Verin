@@ -400,7 +400,7 @@ fn tuple_items(ctx: &Ctx<'_>, e: Expr) -> Result<Vec<Expr>, Error> {
     })
 }
 
-fn read_cases(ctx: &Ctx<'_>, cases: Expr) -> Result<Vec<(Expr, Expr)>, Error> {
+pub(crate) fn read_cases(ctx: &Ctx<'_>, cases: Expr) -> Result<Vec<(Expr, Expr)>, Error> {
     Ok(match ctx.view(cases)? {
         NodeView::Call {
             function,
@@ -432,7 +432,7 @@ fn named<'w>(ctx: &Ctx<'w>, e: Expr, name: &str) -> Result<Option<&'w [Expr]>, E
     })
 }
 
-fn union_parts(ctx: &Ctx<'_>, set: Expr) -> Result<Vec<Expr>, Error> {
+pub(crate) fn union_parts(ctx: &Ctx<'_>, set: Expr) -> Result<Vec<Expr>, Error> {
     Ok(match named(ctx, set, "Union")? {
         Some(parts) => parts.to_vec(),
         None => vec![set],
@@ -446,7 +446,7 @@ fn finite_members(ctx: &Ctx<'_>, set: Expr) -> Result<Option<Vec<Expr>>, Error> 
 /// The elements a set part claims as solutions: a finite set's members,
 /// an image set's element; `None` for the unevaluated `solve(...)` and
 /// anything else.
-fn set_elements(ctx: &Ctx<'_>, part: Expr) -> Result<Option<Vec<Expr>>, Error> {
+pub(crate) fn set_elements(ctx: &Ctx<'_>, part: Expr) -> Result<Option<Vec<Expr>>, Error> {
     if let Some(members) = finite_members(ctx, part)? {
         return Ok(Some(members));
     }

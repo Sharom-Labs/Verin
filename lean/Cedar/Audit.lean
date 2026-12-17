@@ -14,6 +14,10 @@ import all Cedar.MustFail.Piecewise
 import all Cedar.MustFail.Radicals
 import all Cedar.MustFail.RootIsolation
 import all Cedar.MustFail.SeriesIntegral
+import all Cedar.Replay.Basis
+import all Cedar.Replay.Isolation
+import all Cedar.Replay.Minimal
+import all Cedar.Replay.Order
 import all Cedar.Rules.AlgebraicNumbers
 import all Cedar.Rules.Arithmetic
 import all Cedar.Rules.Assumptions

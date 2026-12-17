@@ -90,6 +90,13 @@ stating the result's own claim, generated from its certificate
 | `expansion`, `factorization` | `expand`, `factor`, `together` | equal partial values: `(L ↔ R) ∧ (L₁ → … → left = right)`, or `left = right` when neither side can be undefined | `ring1`, `field_simp` (nonzero factors by `grind`) |
 | `gcd_cofactors` with an equation claim | `cancel` | the claim: where its guards hold and the left side is defined, the right side is defined and equal | the same |
 | `rewrite_chain` | `simplify`, `assume`, `replace_matching` | the claim, as above | the same, plus each step as a local lemma proved from the theorems it cites (a step Lean can't prove is left out) |
+| `gcd_cofactors` with a tuple claim | `gcd` | polynomial divisibility and a Bézout identity or greatest divisibility | cofactor identities, disjoint leading terms |
+| `groebner_basis` | `groebner_basis` | equal spans, reduced Gröbner basis, presentation | `groebnerBasisCertificate` |
+| `polynomial_reduction` | `reduce` | multiply-back and normal remainder | sparse support |
+| `ideal_membership` | `is_in_ideal` | membership iff zero remainder, and the actual verdict | `idealMembershipCertificate` |
+| `root_isolation` | `root_of`, `all_roots`, `real_roots` | ordered isolated roots and multiplicities | Sturm, winding and polynomial identities |
+| `algebraic_value` | `minimal_polynomial`, `to_root` | monic normalization is the minimal polynomial; for conversion, equality of values | `minimalPolynomialCertificate`, `toRootCertificate` |
+| `solution_set` | `solve` | substitution, including definedness, under exhaustive disjoint cases | β reduction, `ring1`, `field_simp`, `grind` |
 
 - **Exact, no junk values.** Each side's definedness is spelled out: every
   power `b^a` needs `Cedar.Rules.PowerDefined b a` (for a number `a < 0`:
@@ -125,19 +132,65 @@ stating the result's own claim, generated from its certificate
   against main shows no change (geometric mean 1.004, the flagged items
   "same" when rerun).
 
-Not covered yet, and why:
+#### Algebraic replay and its limits
 
-- `gcd` (claim `tuple(a, b, g)`): the statement belongs in `MvPolynomial`
-  (divisibility of polynomials, not of functions); the cofactors and the
-  Bézout pair would prove it by `ring`, but the term printer only writes
-  `ℂ` terms so far.
+`crates/checking/src/lean/` emits the data; `lean/Cedar/Replay/` supplies
+proofs used by the generated theorem. These are not extra trusted checks.
+The same runner and axiom policy apply. For non-expression results (lists
+and booleans), pass the recorded operation step's certificate to
+`lean_certify`. A refused translation or rejected theorem cannot upgrade
+the original evidence.
+
+- Polynomials live in `MvPolynomial (Fin n) ℚ`. Indeterminates follow the
+  payload's variable order (for gcd, the checker's atom enumeration).
+  `MvPolynomial.funext` reduces ring identities to evaluations over the
+  infinite field ℚ. A Bézout pair or a unit cofactor proves greatest
+  divisibility. When neither is available, disjoint leading monomials of
+  the cofactors also suffice, e.g. `gcd(x*y,x*z)`. Overlapping heads in
+  this last case still need a coprimality witness.
+- For rational bases, Lean verifies heads, interreduction, sorted order,
+  monicity or primitive integer content, both inclusions, and each
+  required S-pair by explicit head cancellations. Even a skipped pair
+  needs a proof of disjoint support. Graded reverse lexicographic order
+  compares prefix totals from longest to shortest. Small examples include
+  `x²−x, xy` (nonzero S-polynomial) and `xy−1, y²−x` (elimination).
+  No prime-field replay, missing cofactor rows, zero divisors, empty
+  bases, dimension claims, or guarded/non-symbol generators. A trace of
+  more than 128 cancellations is refused; large proofs can also exceed
+  Lean's ordinary elaboration budget.
+- For explicit roots the statement includes the entire splitting identity
+  with multiplicities, the order, and one unique-root proposition per box.
+  Real intervals use signed Euclidean remainders with quotient, degree
+  and endpoint sign proofs. A single square-free all-real factor can also
+  have formal indexed root nodes: an increasing list of witnesses fills
+  the degree, with the exact multiset of roots. For a monic quadratic
+  off the real axis each horizontal or vertical edge has linear imaginary
+  part `p`, and real part `q` quadratic in the same coordinate. The chain
+  `p, q, −p, −r` ends at a nonzero constant. Four variation drops prove
+  the rectangle count. Tied projections use the linear pair-sum
+  polynomial and `equalRealPartOrder`, for example `(x²+1)(x²+4)`.
+  Higher-degree winding chains, nonquadratic pair sums, mixed formal
+  conjugates, and edges with vanishing corner imaginary part or final
+  remainder need other witnesses.
+- Closed values use rationals, `I`, positive real square roots and
+  arithmetic. Lean proves the annihilator identity, factorization and
+  complementary nonvanishing at the value. It proves irreducibility
+  independently by degree one or nonsquare quadratic discriminant, not
+  by trusting a lift. Higher degrees still need a modular proof or another
+  irreducibility test. For quadratic conversion the rational enclosure is
+  only a candidate: Lean proves containment for both expressions and
+  excludes the other root throughout the rectangle.
+- `solution_set` replays the substitution claim, not completeness of the
+  solving algorithm. Substituting into the original expression in Lean
+  retains denominators even if Cedar would cancel them. Unknown-domain
+  facts are obligations. Empty-only and unsolved sets, and identities
+  needing further algebraic relations or non-arithmetic functions, may
+  have no proof.
+
+Other gaps:
+
 - Matrices (`determinant`, `inverse`, `linear_solve`, ...): claims are
   checked at points, and their certificates carry no symbolic identity yet.
-- Gröbner bases and root isolation: the certificate theorems exist
-  (`groebnerBasisCertificate`, `idealMembershipCertificate`,
-  `realRootIsolationCertificate`, `rectangleRootCount`, ...), but their data
-  must first be written as `MvPolynomial`/`Polynomial` terms with
-  `decide`/`norm_num` side conditions.
 - Functions other than `+`, `·`, and powers (`exp`, `log`, `sin`, ...): the
   term printer refuses them; derivatives and antiderivatives with
   transcendental functions stay `numerically_checked` (their Taylor jets
