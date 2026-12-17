@@ -58,27 +58,29 @@ theorem add_ordered (a b : View) (hlen : b.val.length ≤ a.val.length)
         if c != 0#u128 then
           let d ← lift (UScalar.cast .U64 c)
           w.push d
-        else ok w) ⦃ v => mag v.val = mag a.val + mag b.val ⦄ := by
+        else ok w) ⦃ v => v.val.length ≤ max a.val.length b.val.length + 1 ∧
+      mag v.val = mag a.val + mag b.val ⦄ := by
   step as ⟨n,hn⟩
   apply spec_bind (add_loop_spec a b hlen room _ (by simp [alloc.vec.Vec.with_capacity]))
   rintro ⟨w,c⟩ ⟨hw,hc,e⟩
   dsimp only at *
   simp
   split
-  · rename_i h; simpa [h] using e
+  · rename_i h; simp only [spec_ok]; exact ⟨by omega,by simpa [h] using e⟩
   · step as ⟨d,hd⟩
     step as ⟨u,hu⟩
     have eq : d.val = c.val := by scalar_tac
-    rw [hu,mag_push,hw,eq,e]
+    exact ⟨by simp [hu]; omega,by rw [hu,mag_push,hw,eq,e]⟩
 
 
-theorem add_spec (a b : View) (ha : a.val.length < Usize.max) (hb : b.val.length < Usize.max) :
-    magnitude.addition.add a b ⦃ v => mag v.val = mag a.val + mag b.val ⦄ := by
+theorem add_size (a b : View) (ha : a.val.length < Usize.max) (hb : b.val.length < Usize.max) :
+    magnitude.addition.add a b ⦃ v => v.val.length ≤ max a.val.length b.val.length + 1 ∧
+      mag v.val = mag a.val + mag b.val ⦄ := by
   unfold magnitude.addition.add
   dsimp only
   split
   · simpa using add_ordered a b (by scalar_tac) ha
-  · rw [Nat.add_comm (mag a.val)]
+  · rw [Nat.add_comm (mag a.val),max_comm a.val.length]
     simpa using add_ordered b a (by scalar_tac) hb
 
 /-- One column of the borrow chain, including both branches of the
@@ -146,9 +148,9 @@ theorem sub_loop_spec (a b : View) (hlen : b.val.length ≤ a.val.length)
       omega
   · simp [hv,mag,low]
 
-theorem sub_spec (a b : View) (hb : normalized b.val) (hmag : mag b.val ≤ mag a.val)
+theorem sub_normal (a b : View) (hb : normalized b.val) (hmag : mag b.val ≤ mag a.val)
     (room : a.val.length < Usize.max) :
-    magnitude.addition.subtract a b ⦃ v => mag v.val + mag b.val = mag a.val ⦄ := by
+    magnitude.addition.subtract a b ⦃ v => normalized v.val ∧ mag v.val + mag b.val = mag a.val ⦄ := by
   have hlen : b.val.length ≤ a.val.length := by
     by_contra! h; exact Nat.not_lt_of_le hmag (shorter h hb)
   unfold magnitude.addition.subtract
@@ -156,6 +158,15 @@ theorem sub_spec (a b : View) (hb : normalized b.val) (hmag : mag b.val ≤ mag 
   apply spec_bind (sub_loop_spec a b hlen hmag room _ (by simp [alloc.vec.Vec.with_capacity]))
   intro w hw
   apply spec_mono (trim_all w)
-  rintro z ⟨_,e⟩; rw [e,hw]
+  rintro z ⟨hn,e⟩; exact ⟨hn,by rw [e,hw]⟩
+
+theorem add_spec (a b : View) (ha : a.val.length < Usize.max) (hb : b.val.length < Usize.max) :
+    magnitude.addition.add a b ⦃ v => mag v.val = mag a.val + mag b.val ⦄ := by
+  apply spec_mono (add_size a b ha hb); exact fun _ h => h.2
+
+theorem sub_spec (a b : View) (hb : normalized b.val) (hmag : mag b.val ≤ mag a.val)
+    (room : a.val.length < Usize.max) :
+    magnitude.addition.subtract a b ⦃ v => mag v.val + mag b.val = mag a.val ⦄ := by
+  apply spec_mono (sub_normal a b hb hmag room); exact fun _ h => h.2
 
 end Cedar.Verified
