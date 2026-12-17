@@ -17,9 +17,11 @@
 //! - **Residual integrals** are integrated by the same method, then
 //!   evaluated at their argument; a rule whose residual integral is not
 //!   found is not used.
-//! - **Budgets:** depth 12 and 2,000 rule applications per call; an
-//!   integrand met again inside its own residual integrals is refused
-//!   (rules that rewrite into each other, as Rubi's `cos` to `sin` shifts).
+//! - **Budgets:** depth 12 and 2,000 rule applications per call (300 when
+//!   `auto` asks about what its algorithms left); an integrand met again
+//!   inside its own residual integrals is refused (rules that rewrite into
+//!   each other, as Rubi's `cos` to `sin` shifts). Answers and refusals are
+//!   remembered within a call.
 //!
 //! Every applied rule's Lean theorem is recorded for the certificate. The
 //! answer itself is certified like every antiderivative, by
@@ -32,6 +34,7 @@ mod pattern;
 mod region;
 
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::sync::OnceLock;
 
 use cedar_kernel::{
@@ -47,7 +50,11 @@ use matching::{State, match_pattern};
 use pattern::Pattern;
 
 const DEEPEST: u32 = 12;
-const MOST_STEPS: u32 = 2_000;
+/// Rule applications per call of `method="rubi"`.
+pub(crate) const MOST_STEPS: u32 = 2_000;
+/// Rule applications when `auto` asks Rubi about what the algorithms
+/// left: an unevaluated answer should stay quick.
+pub(crate) const MOST_STEPS_AFTER_ALGORITHMS: u32 = 300;
 /// Candidate matches tried per rule and integrand.
 const MATCH_BUDGET: u32 = 4_096;
 
@@ -179,17 +186,26 @@ pub(crate) struct Rubi<'i, 'c, 'w> {
     integrator: &'i Integrator<'c, 'w>,
     domain: Domain,
     steps: Cell<u32>,
+    most_steps: u32,
     /// The integrands being integrated, outermost first.
     active: RefCell<Vec<Expr>>,
     pub(crate) citations: RefCell<Vec<Citation>>,
     /// How many case splits enclose the current integrand.
     splits: Cell<u32>,
+    /// Integrals already found (with their citations) or refused, by
+    /// integrand and case depth.
+    memo: RefCell<HashMap<(Expr, u32), Option<(Expr, Vec<Citation>)>>>,
+    /// How many searches a budget or the loop check cut short.
+    cutoffs: Cell<u32>,
 }
 
 impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
     /// `None` when the variable's domain has no certified rules (neither
     /// real nor complex).
-    pub(crate) fn new(integrator: &'i Integrator<'c, 'w>) -> Result<Rubi<'i, 'c, 'w>, Error> {
+    pub(crate) fn new(
+        integrator: &'i Integrator<'c, 'w>,
+        most_steps: u32,
+    ) -> Result<Rubi<'i, 'c, 'w>, Error> {
         let domain = if integrator.is_real(integrator.variable)? {
             Domain::Real
         } else {
@@ -199,9 +215,12 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
             integrator,
             domain,
             steps: Cell::new(0),
+            most_steps,
             active: RefCell::new(Vec::new()),
             citations: RefCell::new(Vec::new()),
             splits: Cell::new(0),
+            memo: RefCell::new(HashMap::new()),
+            cutoffs: Cell::new(0),
         })
     }
 
@@ -257,11 +276,37 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
 
     /// An antiderivative of `f`, or `None`.
     pub(crate) fn integrate(&self, f: Expr, depth: u32) -> Result<Option<Expr>, Error> {
-        let ctx = self.ctx();
-        ctx.check()?;
-        if depth > DEEPEST || self.steps.get() >= MOST_STEPS {
+        self.ctx().check()?;
+        if depth > DEEPEST || self.steps.get() >= self.most_steps {
+            self.cutoffs.set(self.cutoffs.get() + 1);
             return Ok(None);
         }
+        // Rubi's search meets the same integrands again and again (by parts,
+        // case branches): an answer is remembered with what it cites, and a
+        // failure when no budget or loop check cut its search short.
+        let key = (f, self.splits.get());
+        if let Some(known) = self.memo.borrow().get(&key) {
+            return Ok(known.as_ref().map(|(value, cited)| {
+                self.citations.borrow_mut().extend(cited.iter().cloned());
+                *value
+            }));
+        }
+        let mark = self.citations.borrow().len();
+        let cutoffs = self.cutoffs.get();
+        let found = self.integrate_anew(f, depth)?;
+        let remembered = match found {
+            Some(value) => Some(Some((value, self.citations.borrow()[mark..].to_vec()))),
+            None if self.cutoffs.get() == cutoffs => Some(None),
+            None => None,
+        };
+        if let Some(remembered) = remembered {
+            self.memo.borrow_mut().insert(key, remembered);
+        }
+        Ok(found)
+    }
+
+    fn integrate_anew(&self, f: Expr, depth: u32) -> Result<Option<Expr>, Error> {
+        let ctx = self.ctx();
         // A guarded integrand (`b` where `x ≠ 0`, from a case's
         // substitution): its integral where the guards hold.
         if let NodeView::Guarded { value, conditions } = ctx.view(f)? {
@@ -315,6 +360,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
             }
         }
         if self.active.borrow().contains(&f) {
+            self.cutoffs.set(self.cutoffs.get() + 1);
             return Ok(None);
         }
         self.active.borrow_mut().push(f);
@@ -423,6 +469,9 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
                 None => Ok(false),
             }
         })?;
+        if state.budget == 0 {
+            self.cutoffs.set(self.cutoffs.get() + 1);
+        }
         Ok(result)
     }
 

@@ -291,7 +291,7 @@ impl Integrator<'_, '_> {
     /// `method="rubi"`: Rubi's certified rules, the theorems they cite
     /// recorded for the certificate.
     fn by_rubi(&self, e: Expr) -> Result<Option<Expr>, Error> {
-        let rubi = crate::rubi::Rubi::new(self)?;
+        let rubi = crate::rubi::Rubi::new(self, crate::rubi::MOST_STEPS)?;
         let found = rubi.integrate(e, 0)?;
         let found = match found {
             Some(value) => Some(self.with_derivative_guards(value)?),
@@ -309,7 +309,7 @@ impl Integrator<'_, '_> {
         if self.method != Method::Automatic {
             return Ok(None);
         }
-        let rubi = crate::rubi::Rubi::new(self)?;
+        let rubi = crate::rubi::Rubi::new(self, crate::rubi::MOST_STEPS_AFTER_ALGORITHMS)?;
         let Some(found) = rubi.integrate(e, 0)? else {
             return Ok(None);
         };

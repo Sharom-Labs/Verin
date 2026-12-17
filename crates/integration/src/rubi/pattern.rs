@@ -280,6 +280,19 @@ fn power(base: Pattern, exponent: Pattern) -> Option<Pattern> {
                 Box::new(exponent),
             ),
         },
+        // (u^e)^k = u^(e·k) for integers e and k: a symbolic k must be an
+        // integer for the rule to apply (V1-E-005), so `sec(u)^n` matches
+        // Cedar's `cos(u)^(-n)`.
+        (Pattern::Power(inner, inner_exponent), None) if matches!(*inner_exponent, Pattern::Number(e) if e.denominator == 1) =>
+        {
+            let Pattern::Number(e) = *inner_exponent else {
+                unreachable!()
+            };
+            Pattern::Power(
+                inner,
+                Box::new(product(vec![Pattern::Number(e), exponent])?),
+            )
+        }
         (base, _) => Pattern::Power(Box::new(base), Box::new(exponent)),
     })
 }
