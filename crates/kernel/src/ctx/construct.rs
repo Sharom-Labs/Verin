@@ -295,13 +295,12 @@ impl<'w> Ctx<'w> {
         let others = &mut others[..extra];
         self.sort(others);
         arguments.copy_within(start..start + len, 0);
-        let mut filled = len;
-        for &other in others.iter() {
+        for (index, &other) in others.iter().enumerate() {
+            let filled = len + index;
             let at = arguments[..filled]
                 .partition_point(|&e| self.compare(e, other) != std::cmp::Ordering::Greater);
             arguments.copy_within(at..filled, at + 1);
             arguments[at] = other;
-            filled += 1;
         }
     }
 
