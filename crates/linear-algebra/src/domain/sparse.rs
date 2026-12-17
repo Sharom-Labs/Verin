@@ -1,0 +1,162 @@
+//! The hash-map accumulator, for key spaces too large for the dense array
+//! (many variables, such as a matrix of distinct symbols). Same operations
+//! and results as the dense accumulator in [`super::polynomial`]; kept
+//! apart so the dense loops, the hot path, compile exactly as before.
+
+use std::collections::{BinaryHeap, HashMap};
+
+use cedar_execution::Run;
+use cedar_kernel::{Error, ErrorKind};
+
+use super::gaussian::Gaussian;
+use super::polynomial::{Layout, Polynomial, not_exact};
+
+#[derive(Default)]
+pub(crate) struct Sparse {
+    map: HashMap<u64, Gaussian>,
+    touched: Vec<u64>,
+    heap: BinaryHeap<u64>,
+}
+
+impl Sparse {
+    fn accumulate(
+        &mut self,
+        left: &Polynomial,
+        right: &Polynomial,
+        negate: bool,
+        run: &Run,
+    ) -> Result<(), Error> {
+        for (left_key, left_value) in &left.terms {
+            for (right_key, right_value) in &right.terms {
+                let product = left_value.multiply(right_value, run)?;
+                let key = left_key + right_key;
+                let slot = self.map.entry(key).or_insert_with(|| {
+                    self.touched.push(key);
+                    Gaussian::ZERO
+                });
+                *slot = if negate {
+                    slot.subtract(&product)
+                } else {
+                    slot.add(&product)
+                };
+            }
+        }
+        Ok(())
+    }
+
+    fn take(&mut self) -> Polynomial {
+        let mut touched = std::mem::take(&mut self.touched);
+        touched.sort_unstable_by_key(|&key| std::cmp::Reverse(key));
+        let mut terms = Vec::with_capacity(touched.len());
+        for &key in &touched {
+            if let Some(value) = self.map.remove(&key)
+                && !value.is_zero()
+            {
+                terms.push((key, value));
+            }
+        }
+        touched.clear();
+        self.touched = touched;
+        Polynomial { terms }
+    }
+
+    /// The accumulated polynomial divided by `divisor`, largest key first,
+    /// if that is exact; the accumulator is left empty either way.
+    fn take_divided(
+        &mut self,
+        divisor: &Polynomial,
+        layout: &Layout,
+        run: &Run,
+    ) -> Result<Option<Polynomial>, Error> {
+        if divisor.is_one() {
+            return Ok(Some(self.take()));
+        }
+        let Some((lead_key, lead)) = divisor.terms.first() else {
+            return Err(Error::new(
+                ErrorKind::Internal,
+                "division by the zero polynomial",
+            ));
+        };
+        self.heap.extend(self.touched.drain(..));
+        let mut quotient = Vec::new();
+        let mut exact = true;
+        while let Some(key) = self.heap.pop() {
+            let Some(value) = self.map.remove(&key) else {
+                continue;
+            };
+            if value.is_zero() || !exact {
+                continue;
+            }
+            if !layout.divides(*lead_key, key) {
+                exact = false;
+                continue;
+            }
+            let Some(coefficient) = value.divide_exact(lead, run)? else {
+                exact = false;
+                continue;
+            };
+            let shift = key - lead_key;
+            for (divisor_key, divisor_value) in &divisor.terms[1..] {
+                let product = coefficient.multiply(divisor_value, run)?;
+                let target = shift + divisor_key;
+                let heap = &mut self.heap;
+                let slot = self.map.entry(target).or_insert_with(|| {
+                    heap.push(target);
+                    Gaussian::ZERO
+                });
+                *slot = slot.subtract(&product);
+            }
+            quotient.push((shift, coefficient));
+        }
+        Ok(exact.then_some(Polynomial { terms: quotient }))
+    }
+
+    pub(crate) fn multiply(
+        &mut self,
+        left: &Polynomial,
+        right: &Polynomial,
+        run: &Run,
+    ) -> Result<Polynomial, Error> {
+        self.accumulate(left, right, false, run)?;
+        Ok(self.take())
+    }
+
+    pub(crate) fn dot(
+        &mut self,
+        left: &[&Polynomial],
+        right: &[&Polynomial],
+        run: &Run,
+    ) -> Result<Polynomial, Error> {
+        for (a, b) in left.iter().zip(right) {
+            self.accumulate(a, b, false, run)?;
+        }
+        Ok(self.take())
+    }
+
+    pub(crate) fn divide_exact(
+        &mut self,
+        dividend: &Polynomial,
+        divisor: &Polynomial,
+        layout: &Layout,
+        run: &Run,
+    ) -> Result<Option<Polynomial>, Error> {
+        for (key, value) in &dividend.terms {
+            self.map.insert(*key, value.clone());
+            self.touched.push(*key);
+        }
+        self.take_divided(divisor, layout, run)
+    }
+
+    pub(crate) fn cross(
+        &mut self,
+        [a, b, c, d]: [&Polynomial; 4],
+        divisor: &Polynomial,
+        layout: &Layout,
+        run: &Run,
+    ) -> Result<Polynomial, Error> {
+        self.accumulate(a, b, false, run)?;
+        self.accumulate(c, d, true, run)?;
+        self.take_divided(divisor, layout, run)?
+            .ok_or_else(not_exact)
+    }
+}

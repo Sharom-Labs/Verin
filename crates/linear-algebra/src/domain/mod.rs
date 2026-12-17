@@ -7,6 +7,7 @@
 //! - [`read`]: entries into the domain (anything else stays on the
 //!   expression path in `symbolic`);
 //! - [`polynomial`]: the polynomials and their dense accumulator;
+//! - [`sparse`]: the hash-map accumulator for large key spaces;
 //! - [`elimination`]: fraction-free Gauss-Jordan (Bareiss) elimination;
 //! - [`berkowitz`]: the division-free characteristic polynomial;
 //! - [`echelon`]: the fraction-free row echelon form;
@@ -29,6 +30,8 @@ pub(crate) mod nilpotent;
 pub(crate) mod polynomial;
 pub(crate) mod power;
 mod read;
+mod sparse;
+
 mod wide;
 
 use cedar_execution::Run;
