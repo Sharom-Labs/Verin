@@ -205,6 +205,7 @@ pub const KNOWN_THEOREMS: &[&str] = &[
     "Cedar.Rules.oddPower",
     "Cedar.Rules.oddShiftMinusOne",
     "Cedar.Rules.phaseDomain",
+    "Cedar.Rules.phaseGaussian",
     "Cedar.Rules.phaseIsReal",
     "Cedar.Rules.phaseMinusOnePower",
     "Cedar.Rules.phaseNegatedMinusOnePower",

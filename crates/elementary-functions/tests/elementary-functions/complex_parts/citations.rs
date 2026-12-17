@@ -69,7 +69,14 @@ fn constructions(ctx: &Ctx<'_>) -> Result<(), Error> {
     ] {
         apply(ctx, "sign", e)?;
     }
-    for e in [p, n, root, negate(ctx, root), ctx.multiply(p, x)?] {
+    for e in [
+        p,
+        n,
+        root,
+        negate(ctx, root),
+        ctx.multiply(p, x)?,
+        gaussian(ctx, -3, 4),
+    ] {
         apply(ctx, "phase", e)?;
     }
     Ok(())
@@ -150,6 +157,7 @@ fn rules_cite_known_theorems_and_check() {
             "Cedar.Rules.phaseMinusOnePower",
             "Cedar.Rules.phaseNegatedMinusOnePower",
             "Cedar.Rules.phasePositiveFactor",
+            "Cedar.Rules.phaseGaussian",
         ] {
             assert!(
                 cited.iter().any(|name| name == expected),

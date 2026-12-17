@@ -8,6 +8,7 @@
 //! | `phase 0` raises `Undefined` | argument proved zero | `rejectPhaseZero` |
 //! | `phase t → 0`, `π` | `t` positive, negative real; keeps `t`'s definedness | `phasePositive`, `phaseNegative` |
 //! | `phase(c·(-1)^f) → fπ`, `(f - 1)π` | exact rational `c > 0`, `c < 0`; rational `0 < f < 1` | `phaseMinusOnePower`, `phaseNegatedMinusOnePower` |
+//! | `phase(a + bⅈ) → arctan2(b, a)` | exact rationals `a`, `b ≠ 0` (`arctan2` then folds) | `phaseGaussian` |
 //! | `phase(c·w) → phase(w)` | `c` the product of the positive real factors; keeps their definedness | `phasePositiveFactor` |
 
 use cedar_arithmetic::Rational;
@@ -16,10 +17,11 @@ use cedar_kernel::{
 };
 
 use super::definedness::require_defined;
-use super::{Component, build};
+use super::{Component, build, gaussian};
 use crate::angles::leaf;
 use crate::constants::pi;
 use crate::facts::{eligible, number, real};
+use crate::names::Named;
 
 /// `f` for the canonical `(-1)^f`, `0 < f < 1`.
 fn minus_one_exponent(e: Expr, ctx: &cedar_kernel::Ctx<'_>) -> Result<Option<Rational>, Error> {
@@ -79,6 +81,17 @@ pub(crate) fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleO
     else {
         return Ok(RuleOutcome::Keep);
     };
+    if function == BuiltinFunction::Add.id()
+        && let Some(value) = gaussian::read(ctx, argument)?
+    {
+        let Some(arctan2) = ctx.registry().function(Named::Arctan2.name()) else {
+            return Ok(RuleOutcome::Keep);
+        };
+        construction.cite("Cedar.Rules.phaseGaussian");
+        let b = leaf(ctx, &value.imaginary)?;
+        let a = leaf(ctx, &value.real)?;
+        return Ok(RuleOutcome::Replace(ctx.construct(arctan2, &[b, a])?));
+    }
     if function != BuiltinFunction::Multiply.id() {
         return Ok(RuleOutcome::Keep);
     }

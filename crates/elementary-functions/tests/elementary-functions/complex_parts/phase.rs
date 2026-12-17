@@ -21,7 +21,21 @@ fn positive_factors_drop() {
         let x = symbol(ctx, "x");
         let p = member(ctx, "p", "PositiveReals");
         assert_eq!(phase(ctx, ctx.multiply(p, x)?), phase(ctx, x));
-        assert!(is_call(ctx, phase(ctx, gaussian(ctx, 1, 1)), "phase"));
+        Ok(())
+    })
+}
+
+#[test]
+fn gaussian_rationals_through_arctan2() {
+    with_ctx(|ctx| {
+        assert_eq!(phase(ctx, gaussian(ctx, 1, 1)), pi_times(ctx, 1, 4));
+        assert_eq!(phase(ctx, gaussian(ctx, -1, 1)), pi_times(ctx, 3, 4));
+        assert_eq!(phase(ctx, gaussian(ctx, -1, -1)), pi_times(ctx, -3, 4));
+        assert_eq!(line(ctx, phase(ctx, gaussian(ctx, 3, 4))), "arctan(4/3)");
+        assert_eq!(
+            line(ctx, phase(ctx, gaussian(ctx, -3, -4))),
+            "arctan(4/3) - π"
+        );
         Ok(())
     })
 }

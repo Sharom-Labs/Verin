@@ -1,5 +1,6 @@
 module
 
+public import Cedar.Rules.InverseTrigonometric
 public import Mathlib.Analysis.SpecialFunctions.Complex.Arg
 public import Mathlib.Analysis.SpecialFunctions.Complex.Log
 public import Mathlib.Analysis.SpecialFunctions.Pow.Real
@@ -101,6 +102,18 @@ theorem conjugateExp (z : ℂ) : conj (exp z) = exp (conj z) := (Complex.exp_con
 theorem conjugateSin (z : ℂ) : conj (sin z) = sin (conj z) := (Complex.sin_conj z).symm
 
 theorem conjugateCos (z : ℂ) : conj (cos z) = cos (conj z) := (Complex.cos_conj z).symm
+
+/-- The phase of `a + bⅈ` (real `a`, `b`, `b ≠ 0`) is `arctan2(b, a)`. -/
+theorem phaseGaussian (a b : ℝ) (hb : b ≠ 0) :
+    phaseValue ((a : ℂ) + (b : ℂ) * I) = arctan2Value (b : ℂ) (a : ℂ) := by
+  have hz : ((a : ℂ) + (b : ℂ) * I) ≠ 0 := by
+    intro h
+    have := congrArg Complex.im h
+    simp at this
+    exact hb this
+  have hd : Arctan2Defined (b : ℂ) (a : ℂ) :=
+    ⟨by simp, by simp, Or.inr (by exact_mod_cast hb)⟩
+  simp [phaseValue, hz, arctan2Value, hd]
 
 /-- `tan` as `sin / cos`, defined where `cos z ≠ 0`; conjugation keeps that
     domain (`cos (conj z) = conj (cos z)`). -/
