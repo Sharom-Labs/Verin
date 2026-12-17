@@ -6,8 +6,6 @@
 //! arithmetic per term (one integer operation instead of several rounded
 //! dyadic ones), and the error analysis lives next to each series.
 
-use std::borrow::Cow;
-
 use cedar_arithmetic::{ArithmeticError, Ball, Dyadic, Integer};
 use cedar_execution::Run;
 
@@ -15,52 +13,12 @@ pub(crate) type Result<T> = std::result::Result<T, ArithmeticError>;
 
 /// `value · 2^bits`, exactly.
 pub(crate) fn shift_left(value: &Integer, bits: u64) -> Integer {
-    if value.is_zero() || bits == 0 {
-        return value.clone();
-    }
-    let limbs = value.magnitude_limbs();
-    let whole = (bits / 64) as usize;
-    let part = bits % 64;
-    let mut shifted = vec![0u64; whole];
-    shifted.reserve(limbs.len() + 1);
-    let mut carry = 0u64;
-    for &limb in limbs.iter() {
-        if part == 0 {
-            shifted.push(limb);
-        } else {
-            shifted.push((limb << part) | carry);
-            carry = limb >> (64 - part);
-        }
-    }
-    if carry != 0 {
-        shifted.push(carry);
-    }
-    Integer::from_sign_and_limbs(value.is_negative(), shifted)
+    value.shift_left(bits)
 }
 
-/// `value · 2^-bits` truncated toward zero: within one unit of the exact
-/// quotient, and never larger in magnitude.
+/// `value · 2^-bits` truncated toward zero.
 pub(crate) fn shift_right(value: &Integer, bits: u64) -> Integer {
-    if bits == 0 {
-        return value.clone();
-    }
-    if bits >= value.bit_length() {
-        return Integer::ZERO;
-    }
-    let limbs: Cow<'_, [u64]> = value.magnitude_limbs();
-    let whole = (bits / 64) as usize;
-    let part = bits % 64;
-    let mut shifted = Vec::with_capacity(limbs.len() - whole);
-    for index in whole..limbs.len() {
-        let low = limbs[index];
-        if part == 0 {
-            shifted.push(low);
-        } else {
-            let high = limbs.get(index + 1).copied().unwrap_or(0);
-            shifted.push((low >> part) | (high << (64 - part)));
-        }
-    }
-    Integer::from_sign_and_limbs(value.is_negative(), shifted)
+    value.shift_right_toward_zero(bits)
 }
 
 /// `2^bits` as an integer: one at scale `bits`.
@@ -75,7 +33,7 @@ pub(crate) fn from_dyadic(value: &Dyadic, scale: u64) -> Integer {
     if shift >= 0 {
         shift_left(value.mantissa(), shift as u64)
     } else {
-        shift_right(value.mantissa(), shift.unsigned_abs() as u64)
+        shift_right(value.mantissa(), (-shift) as u64)
     }
 }
 

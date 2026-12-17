@@ -934,7 +934,8 @@ def integer.Integer.Insts.CoreCloneClone.clone
   ok { representation := r }
 
 /-- [cedar_arithmetic::integer::bits::{cedar_arithmetic::integer::Integer}::shift_right_toward_zero]:
-    Source: 'crates/arithmetic/src/integer/bits.rs', lines 21:4-29:5 -/
+    Source: 'crates/arithmetic/src/integer/bits.rs', lines 21:4-29:5
+    Visibility: public -/
 def integer.bits.Integer.shift_right_toward_zero
   (self : integer.Integer) (bits : Std.U64) : Result integer.Integer := do
   if bits = 0#u64
@@ -1631,7 +1632,8 @@ def magnitude.shift_left
       else ok result2
 
 /-- [cedar_arithmetic::integer::bits::{cedar_arithmetic::integer::Integer}::shift_left]:
-    Source: 'crates/arithmetic/src/integer/bits.rs', lines 10:4-18:5 -/
+    Source: 'crates/arithmetic/src/integer/bits.rs', lines 10:4-18:5
+    Visibility: public -/
 def integer.bits.Integer.shift_left
   (self : integer.Integer) (bits : Std.U64) : Result integer.Integer := do
   if bits = 0#u64
@@ -6194,7 +6196,8 @@ def rational.Rational.ZERO : Result rational.Rational := do
   ok { numerator := i, denominator := i1 }
 
 /-- [cedar_arithmetic::integer::{cedar_arithmetic::integer::Integer}::magnitude]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 242:4-253:5 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 242:4-253:5
+    Visibility: public -/
 def integer.Integer.magnitude
   (self : integer.Integer) : Result (alloc.vec.Vec Std.U64) := do
   match self.representation with
