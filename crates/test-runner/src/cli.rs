@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Instant;
 
-use crate::aggregation::{observe, tests_to_repeat};
+use crate::aggregation::{observe, raw_wall};
 use crate::baselines::UpdateMode;
 use crate::cargo::{self, TestBinary};
 use crate::classification::{
@@ -177,30 +177,22 @@ fn run(options: &Options) -> Result<bool, String> {
     };
     let mut results = execution::run_jobs(&binaries, jobs, &context);
 
-    let machine = environment::machine_key();
-    let baselines_path = options
-        .baselines_file
-        .clone()
-        .unwrap_or_else(|| environment::baselines_path(&target_directory, &machine));
-    let mut store = environment::load_baselines(&baselines_path, &machine);
-    let first_pass_calibration = results.iter().flat_map(|r| r.calibration_nanoseconds).min();
-    let first_pass_reference = [store.calibration_reference(), first_pass_calibration]
-        .into_iter()
-        .flatten()
-        .min()
-        .unwrap_or(0);
-
-    let repeated_tests = match options.tier {
-        Tier::Regular => {
-            tests_to_repeat(&binaries, &results, &store, first_pass_reference, &policy)
-        }
-        Tier::Slow => Vec::new(),
-    };
-    let repeats: Vec<Job> = repeated_tests
+    // Repeat only tests over budget on their first run.
+    let over_budget: Vec<(usize, String)> = results
+        .iter()
+        .flat_map(|result| result.runs.iter().map(move |run| (result.binary, run)))
+        .filter(|(_, run)| {
+            options.tier == Tier::Regular
+                && run.outcome == Outcome::Passed
+                && raw_wall(run).is_some_and(|wall| wall > policy.budget_nanoseconds)
+        })
+        .map(|(binary, run)| (binary, run.name.clone()))
+        .collect();
+    let repeats: Vec<Job> = over_budget
         .iter()
         .flat_map(|(binary, name)| {
             (0..policy.repeats_over_budget)
-                .map(|_| execution::solo_job(*binary, &tier_names[*binary], name, ignored))
+                .map(|_| execution::solo_job(*binary, &tier_names[*binary], name, false))
         })
         .collect();
     // A crash later in the same process swallows the failure details of
@@ -241,6 +233,12 @@ fn run(options: &Options) -> Result<bool, String> {
     }
     results.extend(repeated);
 
+    let machine = environment::machine_key();
+    let baselines_path = options
+        .baselines_file
+        .clone()
+        .unwrap_or_else(|| environment::baselines_path(&target_directory, &machine));
+    let mut store = environment::load_baselines(&baselines_path, &machine);
     let run_calibration = results.iter().flat_map(|r| r.calibration_nanoseconds).min();
     let reference = [store.calibration_reference(), run_calibration]
         .into_iter()

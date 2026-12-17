@@ -4,9 +4,8 @@
 
 use std::collections::BTreeMap;
 
-use crate::baselines::BaselineStore;
 use crate::cargo::TestBinary;
-use crate::classification::{Policy, calibrate, contention_factor};
+use crate::classification::calibrate;
 use crate::execution::{JobResult, TestRun};
 use crate::libtest::Outcome;
 use crate::measurement::{Metrics, Observation, TestKey, Tier};
@@ -20,49 +19,6 @@ pub fn raw_wall(run: &TestRun) -> Option<u64> {
         .as_ref()
         .map(|record| record.wall_nanoseconds)
         .or(run.progress_wall_nanoseconds)
-}
-
-/// The regular-tier tests of a first pass to run again, alone: those over
-/// budget, and unmeasured tests (wall time is all that is known of them)
-/// that look slower than their baseline, since one sub-millisecond wall time
-/// read from the harness's output is too noisy to flag on. Many unmeasured
-/// tests slow at once is contention, which fails nothing: those are not
-/// repeated. `reference` is the quiet machine's calibration time.
-pub fn tests_to_repeat(
-    binaries: &[TestBinary],
-    results: &[JobResult],
-    baselines: &BaselineStore,
-    reference: u64,
-    policy: &Policy,
-) -> Vec<(usize, String)> {
-    let mut over_budget = Vec::new();
-    let mut suspects = Vec::new();
-    for result in results {
-        let binary = &binaries[result.binary];
-        let factor = contention_factor(&result.calibration_nanoseconds, reference);
-        for run in result
-            .runs
-            .iter()
-            .filter(|run| run.outcome == Outcome::Passed)
-        {
-            let Some(wall) = raw_wall(run) else { continue };
-            let entry = (result.binary, run.name.clone());
-            if wall > policy.budget_nanoseconds {
-                over_budget.push(entry);
-            } else if run.record.is_none()
-                && baselines
-                    .summary(&TestKey::new(&binary.package, &binary.target, &run.name).id())
-                    .and_then(|baseline| baseline.wall_nanoseconds)
-                    .is_some_and(|before| policy.wall_grew(calibrate(wall, factor), before))
-            {
-                suspects.push(entry);
-            }
-        }
-    }
-    if suspects.len() <= policy.maximum_confirmations {
-        over_budget.extend(suspects);
-    }
-    over_budget
 }
 
 /// Combines each test's runs into one report (findings filled in later),

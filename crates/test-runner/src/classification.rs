@@ -9,12 +9,8 @@ use crate::statistics::median_f64;
 pub struct Policy {
     /// A regular-tier test whose calibrated median exceeds this fails.
     pub budget_nanoseconds: u64,
-    /// Repeats for a test over budget on its first run, or (unmeasured
-    /// tests) slower than its baseline; the median of the repeats is judged.
+    /// Repeats for a test over budget on its first run.
     pub repeats_over_budget: usize,
-    /// More unmeasured tests than this slower than baseline at once: the
-    /// machine was busy, nothing is repeated to confirm.
-    pub maximum_confirmations: usize,
     /// Relative instruction growth tolerated before it is a regression.
     pub instruction_tolerance: f64,
     /// Absolute instruction growth always tolerated (guard overhead, noise).
@@ -54,7 +50,6 @@ impl Default for Policy {
         Policy {
             budget_nanoseconds: 1_000_000,
             repeats_over_budget: 5,
-            maximum_confirmations: 20,
             instruction_tolerance: 0.10,
             instruction_slack: 50_000,
             wall_tolerance: 0.5,
@@ -146,18 +141,6 @@ impl Finding {
             finding if finding.is_regression() => policy.fail_on_regression,
             _ => false,
         }
-    }
-}
-
-impl Policy {
-    /// Whether a wall time grew beyond tolerance and slack over `before`.
-    pub fn wall_grew(&self, now: u64, before: u64) -> bool {
-        grew(
-            now,
-            before,
-            self.wall_tolerance,
-            self.wall_slack_nanoseconds,
-        )
     }
 }
 
@@ -298,7 +281,12 @@ fn classify_speed(
     }
     let ratio = wall_ratio(current, baseline)?;
     let (now, before) = (current.wall_nanoseconds?, baseline.wall_nanoseconds?);
-    if !policy.wall_grew(now, before) {
+    if !grew(
+        now,
+        before,
+        policy.wall_tolerance,
+        policy.wall_slack_nanoseconds,
+    ) {
         return None;
     }
     // With instruction counts on both sides, flat instructions explain the
