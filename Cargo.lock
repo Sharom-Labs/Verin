@@ -112,6 +112,7 @@ name = "cedar-checking"
 version = "0.0.0"
 dependencies = [
  "cedar-algebra",
+ "cedar-algebraic-numbers",
  "cedar-api",
  "cedar-arithmetic",
  "cedar-calculus",

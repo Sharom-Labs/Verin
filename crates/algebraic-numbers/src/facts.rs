@@ -6,10 +6,9 @@ use cedar_polynomials::RootLocation;
 use crate::function::root_parts;
 
 pub(crate) fn facts(ctx: &Ctx<'_>, _: FunctionId, arguments: &[Expr]) -> Facts {
-    infer(ctx, arguments).unwrap_or_else(|_| {
-        let mut facts = Facts::default();
-        facts.bits = FactBits(FactBits::SCALAR);
-        facts
+    infer(ctx, arguments).unwrap_or_else(|_| Facts {
+        bits: FactBits(FactBits::SCALAR),
+        ..Facts::default()
     })
 }
 

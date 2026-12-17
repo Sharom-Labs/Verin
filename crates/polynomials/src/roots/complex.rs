@@ -65,8 +65,10 @@ impl IntegerPolynomial {
         Ok(RootIsolation { real, complex })
     }
 
-    /// The box narrowed by quadrisection until both sides are at most
-    /// `2^-bits` wide, still isolating its root.
+    /// The box narrowed by bisection (the longer side first) until both
+    /// sides are at most `2^-bits` wide, still isolating its root. One
+    /// count per step: the split line is free of roots once the first half
+    /// is decided, so the other half holds the root when the first does not.
     pub fn refine_complex_root(
         &self,
         area: &ComplexBox,
@@ -84,14 +86,52 @@ impl IntegerPolynomial {
             if width <= limit && height <= limit {
                 return Ok(current);
             }
-            let children = split(self, &current, run)?;
-            current = children
-                .into_iter()
-                .find(|(_, count)| *count == 1)
-                .map(|(child, _)| child)
-                .ok_or(PolynomialError::Undecided)?;
+            current = halve(self, &current, width >= height, run)?;
         }
     }
+}
+
+/// The half of an isolating box that holds its root, splitting the real
+/// side (`along_real`) or the imaginary side near the middle.
+fn halve(
+    polynomial: &IntegerPolynomial,
+    area: &ComplexBox,
+    along_real: bool,
+    run: &Run,
+) -> Result<ComplexBox, PolynomialError> {
+    let (lower, upper) = if along_real {
+        (&area.real_lower, &area.real_upper)
+    } else {
+        (&area.imaginary_lower, &area.imaginary_upper)
+    };
+    let middle = half(lower, upper, run)?;
+    let side = upper.subtract(lower, run)?;
+    for attempt in 0..SPLIT_ATTEMPTS {
+        run.check()?;
+        let step = if attempt % 2 == 1 {
+            (attempt + 1) / 2
+        } else {
+            -(attempt / 2)
+        };
+        let fraction = Rational::new(Integer::from_i64(step), Integer::from_i64(64), run)?;
+        let split = middle.add(&side.multiply(&fraction, run)?, run)?;
+        let mut first = area.clone();
+        let mut second = area.clone();
+        if along_real {
+            first.real_upper = split.clone();
+            second.real_lower = split;
+        } else {
+            first.imaginary_upper = split.clone();
+            second.imaginary_lower = split;
+        }
+        match polynomial.complex_root_count(&first, run)? {
+            Some(1) => return Ok(first),
+            Some(0) => return Ok(second),
+            Some(_) => return Err(PolynomialError::Undecided),
+            None => continue,
+        }
+    }
+    Err(PolynomialError::Undecided)
 }
 
 /// The Cauchy index of `R / I` along one edge, or `None` (degenerate).

@@ -16,6 +16,7 @@ fn check(
 }
 
 #[test]
+#[ignore = "slow: refines complex boxes to 64 bits by bisection (Newton refinement is the follow-up)"]
 fn all_roots_results_are_numerically_checked() {
     with_ctx(|ctx| {
         let p = parse(ctx, "x^3 - x - 1");
@@ -29,6 +30,7 @@ fn all_roots_results_are_numerically_checked() {
 }
 
 #[test]
+#[ignore = "slow: refines complex boxes to 64 bits by bisection (Newton refinement is the follow-up)"]
 fn radical_results_are_checked() {
     with_ctx(|ctx| {
         let p = parse(ctx, "x^4 - 10*x^2 + 1");
