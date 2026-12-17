@@ -189,6 +189,9 @@ impl ModularMultivariate {
             return Ok(self.with_terms(Vec::new()));
         }
         let count = self.variable_count;
+        if let Some(widths) = packing(self, other) {
+            return self.multiply_packed(other, &widths, run);
+        }
         let mut products = Vec::with_capacity(self.terms.len() * other.terms.len());
         let mut since_check = 0;
         for (left_exponents, left_value) in &self.terms {
@@ -212,6 +215,48 @@ impl ModularMultivariate {
             count,
             products,
         ))
+    }
+
+    /// The product with exponent vectors packed into one `u64` each
+    /// (first variable in the highest bits, so integer order is lex
+    /// order): sorting and combining machine words instead of vectors.
+    fn multiply_packed(
+        &self,
+        other: &ModularMultivariate,
+        widths: &[u32],
+        run: &Run,
+    ) -> Result<ModularMultivariate, PolynomialError> {
+        let left = pack_all(&self.terms, widths);
+        let right = pack_all(&other.terms, widths);
+        let modulus = self.modulus.value() as u128;
+        let mut products: Vec<(u64, u64)> = Vec::with_capacity(left.len() * right.len());
+        let mut since_check = 0;
+        for &(left_key, left_value) in &left {
+            for &(right_key, right_value) in &right {
+                let value = (left_value as u128 * right_value as u128 % modulus) as u64;
+                products.push((left_key + right_key, value));
+            }
+            since_check += right.len();
+            if since_check >= PRODUCTS_PER_CHECK {
+                run.check()?;
+                since_check = 0;
+            }
+        }
+        products.sort_unstable_by_key(|product| std::cmp::Reverse(product.0));
+        let mut terms = Vec::with_capacity(products.len());
+        let mut index = 0;
+        while index < products.len() {
+            let key = products[index].0;
+            let mut value = 0u64;
+            while index < products.len() && products[index].0 == key {
+                value = self.modulus.add(value, products[index].1);
+                index += 1;
+            }
+            if value != 0 {
+                terms.push((unpack(key, widths), value));
+            }
+        }
+        Ok(self.with_terms(terms))
     }
 
     /// The coefficient of `x_variable^power`, with that exponent zeroed.
@@ -333,6 +378,56 @@ impl ModularMultivariate {
         // Only when `variable` is the only one present is this order lex.
         ModularMultivariate::from_terms(polynomial.modulus(), variable_count, terms)
     }
+}
+
+/// Bits per variable that hold every exponent of the product, if they
+/// fit in 64 bits together.
+fn packing(left: &ModularMultivariate, right: &ModularMultivariate) -> Option<Vec<u32>> {
+    let count = left.variable_count;
+    let mut widths = Vec::with_capacity(count);
+    let mut total = 0;
+    let mut variable = 0;
+    while variable < count {
+        let bound = left.degree_in(variable) as u64 + right.degree_in(variable) as u64;
+        let width = 64 - bound.leading_zeros();
+        total += width;
+        widths.push(width);
+        variable += 1;
+    }
+    if total <= 64 { Some(widths) } else { None }
+}
+
+fn pack_all(terms: &[(Vec<u32>, u64)], widths: &[u32]) -> Vec<(u64, u64)> {
+    let mut result = Vec::with_capacity(terms.len());
+    for (exponents, value) in terms {
+        let mut key = 0u64;
+        let mut index = 0;
+        while index < widths.len() {
+            key = match widths[index] {
+                0 => key,
+                64 => exponents[index] as u64,
+                width => (key << width) | exponents[index] as u64,
+            };
+            index += 1;
+        }
+        result.push((key, *value));
+    }
+    result
+}
+
+fn unpack(key: u64, widths: &[u32]) -> Vec<u32> {
+    let mut exponents = vec![0u32; widths.len()];
+    let mut rest = key;
+    let mut index = widths.len();
+    while index > 0 {
+        index -= 1;
+        let width = widths[index];
+        if width > 0 {
+            exponents[index] = (rest & ((1u64 << width) - 1)) as u32;
+            rest = if width == 64 { 0 } else { rest >> width };
+        }
+    }
+    exponents
 }
 
 /// Merges two sorted term lists (`left - right` when `subtract`).
