@@ -73,3 +73,52 @@ fn integer_outer_power_distributes_but_square_root_does_not() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "needs kernel"]
+fn real_alone_is_insufficient_but_a_real_square_is_nonnegative() {
+    // A registered real-valued function supplies the domain without a sets crate.
+    let mut builder = RegistryBuilder::new();
+    cedar_core_functions::register(&mut builder).unwrap();
+    let real = builder
+        .function(FunctionDescriptor {
+            name: "real_part".into(),
+            arity: Some(1),
+            decorations: Decorations::default(),
+            properties: FunctionProperties::default(),
+            construct: None,
+            facts: Some(|_, _, _| Facts {
+                domain: DomainFact {
+                    standard: StandardDomain(StandardDomain::REALS),
+                    ..DomainFact::default()
+                },
+                bits: FactBits(FactBits::SCALAR),
+                slots: vec![],
+            }),
+        })
+        .unwrap();
+    let workspace = Workspace::new(Arc::new(builder.finish(&[]).unwrap()));
+    workspace
+        .run(
+            Arc::new(Settings::default()),
+            &Run::unlimited(),
+            |ctx| -> Result<(), Error> {
+                let t = ctx.construct(real, &[symbol(ctx, "x")])?;
+                let two = integer(ctx, 2);
+                let half = fraction(ctx, 1, 2);
+                let square = ctx.power(t, two)?;
+                assert!(ctx.facts(square)?.bits.contains(FactBits::NONNEGATIVE));
+                assert_eq!(
+                    arguments(ctx, ctx.power(square, half)?, BuiltinFunction::Power),
+                    &[square, half]
+                );
+                let nonnegative = ctx.add(
+                    square,
+                    ctx.power(ctx.construct(real, &[symbol(ctx, "y")])?, two)?,
+                )?;
+                assert_eq!(ctx.power(ctx.power(nonnegative, two)?, half)?, nonnegative);
+                Ok(())
+            },
+        )
+        .unwrap();
+}

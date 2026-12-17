@@ -3,6 +3,7 @@ use cedar_arithmetic::Integer;
 use cedar_kernel::{
     BuiltinFunction, Construction, Ctx, Error, Expr, FactBits, NodeView, RuleOutcome,
 };
+use std::collections::HashSet;
 
 struct Factor {
     original: Expr,
@@ -17,22 +18,11 @@ fn split(ctx: &Ctx<'_>, original: Expr, one: Expr) -> Result<Factor, Error> {
     } = ctx.view(original)?
         && function == BuiltinFunction::Power.id()
     {
-        let base = arguments[0];
-        let exponent = arguments[1];
-        // Leave undecided powers atomic. Even two identical copies can
-        // then become a square without changing the original domain.
-        if facts::nonzero(ctx.facts(base)?.bits)
-            || ctx
-                .facts(exponent)?
-                .bits
-                .contains(FactBits::POSITIVE | FactBits::NEGATIVE)
-        {
-            return Ok(Factor {
-                original,
-                base,
-                exponent,
-            });
-        }
+        return Ok(Factor {
+            original,
+            base: arguments[0],
+            exponent: arguments[1],
+        });
     }
     Ok(Factor {
         original,
@@ -84,6 +74,31 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
             }
         } else {
             result.extend(numbers.into_iter().map(|(expression, _)| expression))
+        }
+    }
+    // A negative exponent in this product already excludes zero for
+    // that base. Otherwise, do not absorb an unknown power: the sum
+    // could be positive at zero while an individual exponent is not.
+    let mut excluded_zero = HashSet::new();
+    for factor in &factors {
+        if ctx
+            .facts(factor.exponent)?
+            .bits
+            .contains(FactBits::NEGATIVE)
+        {
+            excluded_zero.insert(factor.base);
+        }
+    }
+    for factor in &mut factors {
+        if !ctx
+            .facts(factor.exponent)?
+            .bits
+            .contains(FactBits::POSITIVE)
+            && !excluded_zero.contains(&factor.base)
+            && !facts::nonzero(ctx.facts(factor.base)?.bits)
+        {
+            factor.base = factor.original;
+            factor.exponent = one;
         }
     }
     factors.sort_by_key(|factor| factor.base.to_bits());

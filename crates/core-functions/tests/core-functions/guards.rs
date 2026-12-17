@@ -20,6 +20,13 @@ fn cancelling_negative_exponents_preserves_the_pole() {
         let one = integer(ctx, 1);
         let inverse = ctx.power(x, integer(ctx, -1))?;
         guarded(ctx, ctx.multiply(x, inverse)?, one, x);
+        let a = symbol(ctx, "a");
+        guarded(
+            ctx,
+            ctx.multiply(ctx.power(x, a)?, inverse)?,
+            ctx.power(x, ctx.add(a, integer(ctx, -1))?)?,
+            x,
+        );
         guarded(ctx, ctx.power(x, integer(ctx, 0))?, one, x);
         guarded(
             ctx,
