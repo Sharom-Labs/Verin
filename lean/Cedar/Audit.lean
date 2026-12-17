@@ -5,6 +5,8 @@ import all Cedar.Rules.Derivatives
 import all Cedar.Rules.ComponentDerivatives
 import all Cedar.Rules.InverseDerivatives
 import all Cedar.Rules.CutDerivatives
+import all Cedar.Rules.PathDerivatives
+import all Cedar.Theory.DerivativeGuards
 import all Cedar.Rules.FunctionDerivatives
 import all Cedar.Rules.PiecewiseDerivatives
 import all Cedar.MustFail.CutDerivatives
