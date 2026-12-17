@@ -33,3 +33,10 @@ Never Mathematica's generic answer without a condition.
 How the user is told is still open (proposal: the guard always prints with the result, and the
 result's description says which cases are missing and why; not a warning, per the project's
 errors-not-warnings rule).
+
+## Following the variable's domain (approved 2026-12-17)
+
+Antiderivatives follow the variable's domain; ignoring it is a correctness bug. `∫ 1/x dx` is
+`log(|x|)` for a real `x` and `log(x)` for a complex `x` (Cedar's default). Whether formulas
+valid only off a branch cut carry a guard is decided once for `derivative` and `integrate`
+together (open question).
