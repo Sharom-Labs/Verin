@@ -40,6 +40,24 @@ fn canonical_radical_steps_are_checked() {
                 ctx.power(int(ctx, base), fraction(ctx, top, bottom))?;
             }
             ctx.power(fraction(ctx, 2, 3), fraction(ctx, 1, 2))?;
+            Ok(())
+        })?;
+        for name in [
+            "Cedar.Rules.positiveProductPower",
+            "Cedar.Rules.positiveIntegerPart",
+            "Cedar.Rules.positiveInversePower",
+            "Cedar.Rules.positiveTower",
+        ] {
+            assert!(cited.iter().any(|c| c == name), "{name} not cited");
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn radical_product_steps_are_checked() {
+    with_ctx(|ctx| {
+        let cited = checked_citations(ctx, |ctx| {
             let root_two = ctx.power(int(ctx, 2), fraction(ctx, 1, 2))?;
             let root_six = ctx.power(int(ctx, 6), fraction(ctx, 1, 2))?;
             ctx.multiply(root_two, root_six)?;
@@ -50,9 +68,7 @@ fn canonical_radical_steps_are_checked() {
         })?;
         for name in [
             "Cedar.Rules.positiveProductPower",
-            "Cedar.Rules.positiveIntegerPart",
-            "Cedar.Rules.positiveInversePower",
-            "Cedar.Rules.positiveTower",
+            "Cedar.Rules.mergePowers",
         ] {
             assert!(cited.iter().any(|c| c == name), "{name} not cited");
         }

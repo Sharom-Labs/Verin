@@ -13,7 +13,7 @@ use cedar_number_theory::{NumberTheoryError, factor_u64, gcd_u64, remainder_u64}
 /// Trial division beyond 64 bits uses the primes below this bound. A
 /// cofactor below the bound squared is then prime, and one that fits in 64
 /// bits is factored completely.
-pub const TRIAL_BOUND: u64 = 1 << 16;
+pub const TRIAL_BOUND: u64 = 1 << 12;
 
 /// One atom and its total exponent.
 pub struct Atom {

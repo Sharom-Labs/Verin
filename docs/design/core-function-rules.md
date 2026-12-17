@@ -155,12 +155,12 @@ real bases and the positive root. Symbolic exponents keep their bases
 
 **Factorization budget.** The form is canonical when every numerator and
 denominator involved is fully factored. Numbers up to 64 bits always are
-(`factor_u64`). Larger ones are divided by the primes below 2^16 until what
+(`factor_u64`). Larger ones are divided by the primes below 2^12 until what
 remains fits in 64 bits; otherwise the rest is reduced to a perfect-power root
 and kept as one atom, and atoms from different numbers are refined by greatest
 common divisors so all atoms are pairwise coprime. A remaining atom that hides a
-square of a prime above 2^16, like `(p q^2)^(1/2)` with `p q^2` beyond 64 bits and
-both primes beyond the trial bound, keeps the square inside: the value is exact,
+square of a prime above 2^12, like `(p q^2)^(1/2)` with `p q^2` beyond 64 bits and
+both primes above 2^12, keeps the square inside: the value is exact,
 but `q (p)^(1/2)` built another way is a second node. A coefficient or integer
 part beyond the exact budget keeps the power (`2^(20001/2)` stays).
 
