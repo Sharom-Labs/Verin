@@ -1,0 +1,67 @@
+"""Matrices from Python: the constructor, operators, generated methods, and
+guards in results. The mathematics is tested in Rust
+(crates/linear-algebra/tests)."""
+
+import pytest
+
+from cedar import Expression, Matrix, ShapeMismatch, SingularMatrix, Symbol
+
+
+def test_matrices_have_their_own_class():
+    m = Matrix([[1, 2], [3, 4]])
+    assert type(m) is Matrix
+    assert isinstance(m, Expression)
+    assert [str(d) for d in m.shape()] == ["2", "2"]
+    assert str(m[1, 0]) == "3"
+
+
+def test_determinant():
+    assert str(Matrix([[1, 2], [3, 4]]).determinant()) == "-2"
+
+
+def test_inverse_round_trip():
+    m = Matrix([[1, 2], [3, 4]])
+    inverse = m.inverse()
+    assert str(inverse) == "matrix((-2, 1), (3/2, -1/2))"
+    assert m * inverse == Matrix.identity(2)
+
+
+def test_symbolic_inverse_carries_the_determinant_guard():
+    a, b, c, d = (Symbol(name) for name in "abcd")
+    inverse = Matrix([[a, b], [c, d]]).inverse()
+    assert str(inverse).endswith("(-b·c + a·d ≠ 0)")
+
+
+def test_singular_matrices_raise():
+    with pytest.raises(SingularMatrix):
+        Matrix([[1, 2], [2, 4]]).inverse()
+
+
+def test_linear_solve():
+    solution = Matrix([[1, 2], [3, 4]]).linear_solve(Matrix([[5], [6]]))
+    assert str(solution) == "matrix((-4,), (9/2,))"
+
+
+def test_operators():
+    m = Matrix([[1, 2], [3, 4]])
+    assert str(m + m) == "matrix((2, 4), (6, 8))"
+    assert str(2 * m) == "matrix((2, 4), (6, 8))"
+    assert str(m - m) == "matrix((0, 0), (0, 0))"
+    with pytest.raises(ShapeMismatch):
+        m * Matrix([[1, 2, 3]])
+
+
+def test_rank_null_space_and_row_reduce():
+    m = Matrix([[1, 2, 3], [2, 4, 6]])
+    assert m.rank() == 1
+    assert [str(v) for v in m.null_space()] == [
+        "matrix((-2,), (1,), (0,))",
+        "matrix((-3,), (0,), (1,))",
+    ]
+    assert str(m.row_reduce()) == "matrix((1, 2, 3), (0, 0, 0))"
+    assert m.pivot_columns() == [0]
+
+
+def test_characteristic_polynomial():
+    x = Symbol("x")
+    assert str(Matrix([[1, 2], [3, 4]]).characteristic_polynomial(x)) == "x² - 5·x - 2"
