@@ -4885,6 +4885,22 @@ def enclosure.intervals.root
       cedar_arithmetic.ball.Ball (core.convert.FromSame
       cedar_arithmetic.error.ArithmeticError) residual
 
+/-- [cedar_elementary_functions::enclosure::intervals::times_i]:
+    Source: 'crates/elementary-functions/src/enclosure/intervals.rs', lines 126:0-131:1 -/
+def enclosure.intervals.times_i
+  (z : enclosure.complex.Complex) : Result enclosure.complex.Complex := do
+  let b ← cedar_arithmetic.ball.Ball.negate z.imaginary
+  let b1 ← cedar_arithmetic.ball.Ball.Insts.CoreCloneClone.clone z.real
+  ok { real := b, imaginary := b1 }
+
+/-- [cedar_elementary_functions::enclosure::intervals::times_minus_i]:
+    Source: 'crates/elementary-functions/src/enclosure/intervals.rs', lines 134:0-139:1 -/
+def enclosure.intervals.times_minus_i
+  (z : enclosure.complex.Complex) : Result enclosure.complex.Complex := do
+  let b ← cedar_arithmetic.ball.Ball.Insts.CoreCloneClone.clone z.imaginary
+  let b1 ← cedar_arithmetic.ball.Ball.negate z.real
+  ok { real := b, imaginary := b1 }
+
 /-- [cedar_elementary_functions::enclosure::intervals::product_down]:
     Source: 'crates/elementary-functions/src/enclosure/intervals.rs', lines 150:0-155:1 -/
 def enclosure.intervals.product_down

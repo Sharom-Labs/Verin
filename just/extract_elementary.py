@@ -2,7 +2,7 @@
 # requires-python = ">=3.10"
 # dependencies = []
 # ///
-"""Extract the real exp/log/sin/cos, cached constants and imaginary-unit enclosures and link to the arithmetic model."""
+"""Extract the real and complex elementary kernels and cached constants and link to the arithmetic model."""
 
 import argparse
 from pathlib import Path
@@ -125,6 +125,8 @@ def main():
             "--opaque=crate::enclosure::constants::inverse_tangent_of_eighth",
             "--opaque=crate::enclosure::inverse_tangent::working_scale",
             "--start-from=crate::enclosure::parts::sign",
+            "--start-from=crate::enclosure::intervals::times_i",
+            "--start-from=crate::enclosure::intervals::times_minus_i",
             "--start-from=crate::enclosure::hyperbolic::sinh_real",
             "--start-from=crate::enclosure::hyperbolic::cosh_real",
             "--start-from=crate::enclosure::hyperbolic::tanh_real",
