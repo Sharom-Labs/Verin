@@ -17,6 +17,7 @@ pub const EXTRA: Operation = Operation {
     )],
     result: Type::Expression,
     lazy: LazyForm::No,
+    cacheable: false,
     claim: Claim::Kind {
         kind: "equivalence",
         statement: "The result equals `expression`.",
@@ -60,6 +61,7 @@ pub const RICH: Operation = Operation {
     ],
     result: Type::List(&Type::Condition),
     lazy: LazyForm::No,
+    cacheable: false,
     claim: Claim::None {
         reason: "A sample.",
     },
@@ -81,6 +83,7 @@ pub const DEFERRED: Operation = Operation {
     )],
     result: Type::Condition,
     lazy: LazyForm::DeferredByDefault,
+    cacheable: true,
     claim: Claim::Kind {
         kind: "equivalence",
         statement: "The result is equivalent to `condition`.",

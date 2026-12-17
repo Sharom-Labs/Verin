@@ -10,6 +10,7 @@ const VALID: Operation = Operation {
     ],
     result: Type::Expression,
     lazy: LazyForm::Yes,
+    cacheable: true,
     claim: Claim::Kind {
         kind: "equivalence",
         statement: "The result equals `expression`.",
@@ -289,6 +290,7 @@ fn only_expression_results_have_lazy_forms() {
         problems(Operation {
             result: Type::Text,
             lazy: LazyForm::No,
+            cacheable: false,
             ..VALID
         })
         .is_empty()
@@ -312,6 +314,7 @@ fn nothing_is_only_a_result() {
         problems(Operation {
             result: Type::Nothing,
             lazy: LazyForm::No,
+            cacheable: false,
             ..VALID
         })
         .is_empty()
@@ -325,6 +328,7 @@ fn nested_optionals_are_rejected() {
         Operation {
             result,
             lazy: LazyForm::No,
+            cacheable: false,
             ..VALID
         },
         "optional",
@@ -346,5 +350,18 @@ fn required_parameters_cannot_be_keyword_only() {
             ..VALID
         },
         "cannot be keyword-only",
+    );
+}
+
+#[test]
+fn cacheable_operations_return_something() {
+    assert_rejected(
+        Operation {
+            result: Type::Nothing,
+            lazy: LazyForm::No,
+            cacheable: true,
+            ..VALID
+        },
+        "no result to cache",
     );
 }

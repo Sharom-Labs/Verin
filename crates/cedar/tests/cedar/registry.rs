@@ -61,3 +61,19 @@ fn every_declared_operation_has_a_signature_for_bindings() {
     );
     assert!(cedar::operation_signature("simplfy").is_none());
 }
+
+#[test]
+fn exactly_the_declared_cacheable_operations_are_cacheable() {
+    let _test = cedar_test_support::start();
+    let registry = cedar::registry();
+    let cacheable = cedar::cacheable_operations();
+    assert!(cacheable.contains(&"simplify"));
+    for name in cedar::declared_operations() {
+        let id = registry.operation(name).unwrap();
+        assert_eq!(
+            registry.is_cacheable(id),
+            cacheable.contains(&name),
+            "{name}"
+        );
+    }
+}

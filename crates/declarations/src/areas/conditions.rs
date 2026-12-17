@@ -15,6 +15,7 @@ pub const OPERATIONS: &[Operation] = &[
         ],
         result: Type::Condition,
         lazy: LazyForm::No,
+        cacheable: false,
         claim: Claim::None {
             reason: "Builds the condition without deciding it; deciding is `always` and `sometimes`, which carry their own claims.",
         },
@@ -33,6 +34,7 @@ pub const OPERATIONS: &[Operation] = &[
         ],
         result: Type::Condition,
         lazy: LazyForm::No,
+        cacheable: false,
         claim: Claim::None {
             reason: BUILDS_ONLY,
         },
@@ -51,6 +53,7 @@ pub const OPERATIONS: &[Operation] = &[
         ],
         result: Type::Condition,
         lazy: LazyForm::No,
+        cacheable: false,
         claim: Claim::None {
             reason: BUILDS_ONLY,
         },
@@ -69,6 +72,7 @@ pub const OPERATIONS: &[Operation] = &[
         ],
         result: Type::Condition,
         lazy: LazyForm::No,
+        cacheable: false,
         claim: Claim::None {
             reason: BUILDS_ONLY,
         },
@@ -87,6 +91,7 @@ pub const OPERATIONS: &[Operation] = &[
         ],
         result: Type::Condition,
         lazy: LazyForm::No,
+        cacheable: false,
         claim: Claim::None {
             reason: BUILDS_ONLY,
         },
@@ -105,6 +110,7 @@ pub const OPERATIONS: &[Operation] = &[
         ],
         result: Type::Condition,
         lazy: LazyForm::No,
+        cacheable: false,
         claim: Claim::None {
             reason: BUILDS_ONLY,
         },
@@ -127,6 +133,7 @@ pub const OPERATIONS: &[Operation] = &[
         ],
         result: Type::Condition,
         lazy: LazyForm::No,
+        cacheable: false,
         claim: Claim::None {
             reason: BUILDS_ONLY,
         },
@@ -145,6 +152,7 @@ pub const OPERATIONS: &[Operation] = &[
         ],
         result: Type::Condition,
         lazy: LazyForm::No,
+        cacheable: false,
         claim: Claim::None {
             reason: BUILDS_ONLY,
         },
@@ -167,6 +175,7 @@ pub const OPERATIONS: &[Operation] = &[
         ],
         result: Type::Expression,
         lazy: LazyForm::No,
+        cacheable: false,
         claim: Claim::Kind {
             kind: "restriction",
             statement: "The result equals `expression` wherever `expression` is defined and `condition` holds, and carries `condition` as a guard.",

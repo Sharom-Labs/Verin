@@ -11,6 +11,7 @@ pub const OPERATIONS: &[Operation] = &[Operation {
     )],
     result: Type::Expression,
     lazy: LazyForm::Yes,
+    cacheable: true,
     claim: Claim::Kind {
         kind: "equivalence",
         statement: "The result equals `expression` wherever `expression` is defined, and keeps its conditions.",

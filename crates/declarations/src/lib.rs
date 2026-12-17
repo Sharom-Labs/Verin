@@ -18,6 +18,7 @@
 //!     parameters: &[Parameter::required("expression", Type::Expression, "The expression to simplify.")],
 //!     result: Type::Expression,
 //!     lazy: LazyForm::Yes,
+//!     cacheable: true,
 //!     claim: Claim::Kind {
 //!         kind: "equivalence",
 //!         statement: "The result equals `expression` wherever `expression` is defined.",

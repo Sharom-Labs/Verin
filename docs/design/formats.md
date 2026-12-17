@@ -64,6 +64,18 @@ layouts: `crates/checking/src/format/expressions.rs`.
 |---|---|---|---|
 | `CERT` | 1 | one certificate: kind and payload version, claim, payload, cited theorems | `crates/checking/src/format/certificate.rs` |
 | `STEP` | 1 | recorded steps: operation calls and constructions, with values, conditions, assumed facts, and cited theorems | `crates/checking/src/format/steps.rs` |
+| `CACH` | 1 | one disk cache entry: checksum, key, build identity, then the operation's name, its arguments, the result, and optionally the steps | `crates/storage/src/entry.rs` |
+| `WORK` | 1 | a save file: engine version, save date, named items (values, lists, tuples, mappings), and optional `CACH` entries | `crates/storage/src/save/format.rs` |
+
+Formats in other crates build on the same header and value encoding through
+`cedar_checking::format::{header, body, ValueWriter, ValueReader}`: one
+expression table first, then fields in the format's own order, with values
+and steps encoded exactly as in `STEP`.
+
+`CACH` adds a checksum (16 bytes, of everything after it) because a damaged
+cache entry must be detected and treated as a miss; the other formats are
+checked by their strict readers. A `WORK` file is deterministic except for
+its save date.
 
 The `rewrite_chain` payload (version 1) is one tuple per step; see
 `crates/checking/src/certificate/mod.rs`.

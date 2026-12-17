@@ -150,6 +150,7 @@ fn choice_results_are_not_supported_yet() {
     let operation = Operation {
         result: Type::Choice(&["yes"]),
         lazy: LazyForm::No,
+        cacheable: false,
         ..EXTRA
     };
     let problems = generate(&[&operation]).unwrap_err();

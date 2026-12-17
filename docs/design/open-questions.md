@@ -12,6 +12,11 @@
 
 - The project's final name (Cedar is a placeholder).
 - The declarations and generator crate names.
+- Storage (2026-12-17): `SaveReport`, `SavedWork` (and its `engine_version`,
+  `date`, `cache_entries`, `cache_entries_imported`), `CacheStatus` (`state`,
+  `directory`, `reason`, `hits`, `misses`, `writes`), `load(..., merge=True)`,
+  the environment variables `CEDAR_CACHE` and `CEDAR_CACHE_DIRECTORY`, the
+  declaration field `cacheable`, and the file layout `entries-v1/`.
 
 ## Deferred decisions
 
@@ -23,6 +28,23 @@
 - What counts as a "fast" check: measured once the engine exists.
 - Evidence in depth: the levels may still change.
 - C ABI stability: the rule exists, but nothing is promised yet.
+
+## Storage (2026-12-17)
+
+- The approved design says SQLite; the build uses one file per entry (see
+  [settings, workspaces, and the cache](settings-workspaces-cache.md)). Needs
+  approval.
+- Unstamped builds (plain `cargo build` without `CEDAR_SOURCE_STAMP`) have no
+  disk cache. Alternative: identify unstamped builds by a hash of their own
+  library file at run time.
+- Negative results, checkpoints of long computations, and seeds derived from
+  keys are not built.
+- When `minimum_evidence` is implemented, it must be part of the cache key or
+  checked again on a hit (today a hit would skip the check).
+- Calls with pending arguments are not cached (forcing them for the key would
+  make caching observable).
+- The default `minimum_work` of one second means tests of Python hits need a
+  slow computation; Rust tests set it to zero.
 
 ## Toolchain findings (2026-12-17)
 

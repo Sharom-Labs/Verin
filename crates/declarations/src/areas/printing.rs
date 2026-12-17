@@ -15,6 +15,7 @@ pub const OPERATIONS: &[Operation] = &[Operation {
     ],
     result: Type::Text,
     lazy: LazyForm::No,
+    cacheable: false,
     claim: Claim::None {
         reason: "Printing returns text, which states nothing mathematical.",
     },

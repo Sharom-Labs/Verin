@@ -1,5 +1,6 @@
 use super::hashing::internal;
-use crate::{Ctx, Error, ErrorKind, OperationId, Step, Value};
+use crate::registry::OperationEntry;
+use crate::{Ctx, Error, ErrorKind, OperationId, ResultCache, Step, Value};
 
 impl<'w> Ctx<'w> {
     /// Calls an operation through the dispatch table. This is how areas call
@@ -7,13 +8,61 @@ impl<'w> Ctx<'w> {
     ///
     /// The implementation runs with the call's content key as the
     /// invocation, so fresh symbols it makes depend only on the operation and
-    /// its arguments. A step is recorded if recording is on.
+    /// its arguments. A step is recorded if recording is on. Operations
+    /// registered as cacheable go through the workspace's result cache, if
+    /// one is attached.
     pub fn call(&self, operation: OperationId, arguments: &[Value]) -> Result<Value, Error> {
         self.check()?;
         let entry = self
             .registry()
             .operation_entry(operation)
             .ok_or_else(|| internal("unknown operation"))?;
+        if entry.cacheable
+            && let Some(cache) = self.workspace.result_cache()
+        {
+            return self.call_through_cache(cache.as_ref(), entry, operation, arguments);
+        }
+        let invocation = self.invocation_key(operation, arguments)?;
+        let inner = self.nested(self.settings.clone(), self.recorder.clone(), invocation);
+        let output = (entry.implementation)(&inner, arguments)?;
+        self.record(|| Step {
+            operation,
+            inputs: arguments.to_vec(),
+            output: output.clone(),
+            rule: None,
+            certificate: None,
+        });
+        Ok(output)
+    }
+
+    /// Calls a cacheable operation through the workspace's result cache.
+    /// Kept out of line so other calls pay only the flag test.
+    #[cold]
+    #[inline(never)]
+    fn call_through_cache(
+        &self,
+        cache: &dyn ResultCache,
+        entry: &OperationEntry,
+        operation: OperationId,
+        arguments: &[Value],
+    ) -> Result<Value, Error> {
+        // Results inside `.assume` depend on the assumed facts, which no key
+        // covers: those calls are never cached.
+        if self.assumed.is_some() {
+            return self.run_operation(entry, operation, arguments);
+        }
+        cache.call(self, operation, arguments, &mut |ctx| {
+            ctx.run_operation(entry, operation, arguments)
+        })
+    }
+
+    /// The uncached body of [`call`](Self::call), for the cache to run.
+    fn run_operation(
+        &self,
+        entry: &OperationEntry,
+        operation: OperationId,
+        arguments: &[Value],
+    ) -> Result<Value, Error> {
         let invocation = self.invocation_key(operation, arguments)?;
         let inner = self.nested(self.settings.clone(), self.recorder.clone(), invocation);
         let output = (entry.implementation)(&inner, arguments)?;
