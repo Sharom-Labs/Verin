@@ -191,6 +191,7 @@ pub const KNOWN_THEOREMS: &[&str] = &[
     "Cedar.Rules.eraseProduct",
     "Cedar.Rules.eraseTerms",
     "Cedar.Rules.eulerPositive",
+    "Cedar.Rules.eulerPower",
     "Cedar.Rules.evenMinusOne",
     "Cedar.Rules.evenPower",
     "Cedar.Rules.evenShiftMinusOne",

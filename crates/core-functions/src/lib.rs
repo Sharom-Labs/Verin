@@ -22,6 +22,12 @@ use cedar_kernel::{
 /// needs nothing beyond `x`'s own definedness.
 pub const TOTAL: &str = "total";
 
+/// The per-function property (`PropertyValue::Flag(true)`) of the constant
+/// `E`: a power with it as base constructs `exp` of the exponent, for every
+/// exponent (`E^u = exp(u·log E) = exp(u)`, `Cedar.Rules.eulerPower`), so
+/// `E^u` and `exp(u)` are one node. The crate that owns `E` sets it.
+pub const EXPONENTIAL_BASE: &str = "exponential_base";
+
 /// Install the scalar arithmetic rules and the unevaluated condition vocabulary.
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     use BuiltinFunction::*;
