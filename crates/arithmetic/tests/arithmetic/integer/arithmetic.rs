@@ -328,3 +328,22 @@ fn big_division_stops_when_the_time_limit_has_passed() {
             if matches!(interrupt.kind, InterruptKind::TimeLimit { .. })
     ));
 }
+
+#[test]
+fn known_big_floor_division() {
+    // Stored from Python: divmod(3**200 + 7, -(2**150 + 12345)).
+    let run = run();
+    let dividend = parse(
+        "265613988875874769338781322035779626829233452653394495974574961739092490901302182994384699044008",
+    );
+    let divisor = parse("-1427247692705959881058285969449495136382758969");
+    let (quotient, remainder) = dividend.divide_floor(&divisor, &run).unwrap();
+    assert_eq!(
+        quotient,
+        parse("-186102237357476179396909148862230175011514491338159")
+    );
+    assert_eq!(
+        remainder,
+        parse("-148206393390330452465767882268533392470154063")
+    );
+}

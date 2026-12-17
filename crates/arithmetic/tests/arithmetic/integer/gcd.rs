@@ -3,7 +3,7 @@
 use cedar_arithmetic::Integer;
 use cedar_execution::InterruptKind;
 
-use crate::support::{CASES, Generator, MANY_CASES, expired_run, integer, run};
+use crate::support::{CASES, Generator, MANY_CASES, expired_run, integer, parse, run};
 
 fn divides(divisor: &Integer, value: &Integer) -> bool {
     let (_, remainder) = value.divide_floor(divisor, &run()).unwrap();
@@ -117,4 +117,17 @@ fn big_gcd_stops_when_the_time_limit_has_passed() {
     let b = generator.integer_of_length(50);
     let interrupt = a.gcd(&b, &expired_run()).unwrap_err();
     assert!(matches!(interrupt.kind, InterruptKind::TimeLimit { .. }));
+}
+
+#[test]
+fn known_big_gcd() {
+    // Stored from Python: gcd((2**127 - 1) 3**80 5**30, (2**127 - 1) 7**40 3**20).
+    let run = run();
+    let left = parse(
+        "23421243915765947371543917663281191089240215139304874960182352189981555064140819013118743896484375",
+    );
+    let right =
+        parse("3777079659430997223932397868759510869624334781823887460541123400115838080645412527");
+    let expected = parse("593245624457643317342501508006294035772738364527");
+    assert_eq!(left.gcd(&right, &run).unwrap(), expected);
 }

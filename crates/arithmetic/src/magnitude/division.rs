@@ -1,10 +1,8 @@
-use std::cmp::Ordering;
-
 use cedar_execution::{Interrupt, Run};
 
 use super::{
-    LIMB_BASE, checkpoint, compare, copy_range, leading_zero_bits, shift_left, shift_right, trim,
-    zeroed,
+    LIMB_BASE, checkpoint, compare, copy_range, is_less, leading_zero_bits, shift_left,
+    shift_right, trim, zeroed,
 };
 
 /// Roughly how many limb products run between two cancellation checks.
@@ -33,7 +31,7 @@ pub(crate) fn divide(
     divisor: &[u64],
     run: Option<&Run>,
 ) -> Result<(Vec<u64>, Vec<u64>), Interrupt> {
-    if compare(dividend, divisor) == Ordering::Less {
+    if is_less(compare(dividend, divisor)) {
         return Ok((Vec::new(), copy_range(dividend, 0, dividend.len())));
     }
     if divisor.len() == 1 {
