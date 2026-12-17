@@ -33,3 +33,12 @@
   targets, and its Lean sandbox is Linux-only. Open: where Anneal runs (an x86_64 Linux
   machine, or an emulated VM, which is untested and likely slow). Nothing needs it until
   the first unsafe fast path exists; until then the code stays free of unsafe.
+
+## Needs the user (from core-function rules, 2026-12-17)
+
+- **`0**0`.** Provisionally undefined, so `x**0` becomes `1` with the guard `x ≠ 0`.
+  The alternative is `0**0 = 1` (the empty product, as in Mathlib), which makes `x**0 = 1`
+  unconditional. Recommendation: `1`.
+
+Decided as technical (no user-facing change): `0**a = 0` for `Re(a) > 0`; the 10,000-bit
+exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t**(1/2)`.
