@@ -14,7 +14,7 @@ mod logarithm;
 use cedar_kernel::Error;
 
 use crate::field::Field;
-use crate::polynomial::{self, Polynomial};
+use crate::polynomial::{self, Pair, Polynomial};
 
 pub(crate) use factoring::Factoring;
 pub(crate) use logarithm::LogarithmTerm;
@@ -82,7 +82,7 @@ pub(crate) fn lowest_terms<K: Field>(
     k: &K,
     a: &Polynomial<K::Element>,
     b: &Polynomial<K::Element>,
-) -> Result<(Polynomial<K::Element>, Polynomial<K::Element>), Error> {
+) -> Result<Pair<K::Element>, Error> {
     if a.is_zero() {
         return Ok((Polynomial::zero(), Polynomial::constant(k, k.one())));
     }

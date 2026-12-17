@@ -7,14 +7,14 @@ use cedar_kernel::{Error, Expr};
 
 use super::Builder;
 use crate::field::Field;
-use crate::polynomial::{self, Polynomial};
+use crate::polynomial::{self, Pair, Polynomial};
 
 /// `[(nᵢ, dᵢ)]` with `(Σ 2 arctan(nᵢ/dᵢ))' = (i log((a + ib)/(a − ib)))'`.
 pub(crate) fn log_to_arctangent<L: Field>(
     l: &L,
     a: &Polynomial<L::Element>,
     b: &Polynomial<L::Element>,
-) -> Result<Vec<(Polynomial<L::Element>, Polynomial<L::Element>)>, Error> {
+) -> Result<Vec<Pair<L::Element>>, Error> {
     let (mut a, mut b) = (a.clone(), b.clone());
     let mut pairs = Vec::new();
     loop {
@@ -34,7 +34,7 @@ pub(crate) fn log_to_arctangent<L: Field>(
             continue;
         }
         // b d − a c = g.
-        let (d, c, g) = polynomial::extended_gcd(l, &b, &polynomial::negate(l, &a)?)?;
+        let ((d, c), g) = polynomial::extended_gcd(l, &b, &polynomial::negate(l, &a)?)?;
         let numerator = polynomial::add(
             l,
             &polynomial::multiply(l, &a, &d)?,

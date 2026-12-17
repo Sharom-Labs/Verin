@@ -3,10 +3,8 @@
 
 use cedar_kernel::Error;
 
-use super::{Polynomial, derivative, monic, multiply, scale, subtract};
+use super::{Bezout, Pair, Polynomial, derivative, monic, multiply, scale, subtract};
 use crate::field::Field;
-
-type Pair<E> = (Polynomial<E>, Polynomial<E>);
 
 /// `(q, r)` with `a = q b + r` and `deg r < deg b`; `b` nonzero.
 pub(crate) fn divide_with_remainder<K: Field>(
@@ -90,14 +88,7 @@ pub(crate) fn extended_gcd<K: Field>(
     k: &K,
     a: &Polynomial<K::Element>,
     b: &Polynomial<K::Element>,
-) -> Result<
-    (
-        Polynomial<K::Element>,
-        Polynomial<K::Element>,
-        Polynomial<K::Element>,
-    ),
-    Error,
-> {
+) -> Result<Bezout<K::Element>, Error> {
     let (s, g) = half_extended_gcd(k, a, b)?;
     // t = (g - s a) / b, exact.
     let t = if b.is_zero() {
@@ -105,7 +96,7 @@ pub(crate) fn extended_gcd<K: Field>(
     } else {
         divide_with_remainder(k, &subtract(k, &g, &multiply(k, &s, a)?)?, b)?.0
     };
-    Ok((s, t, g))
+    Ok(((s, t), g))
 }
 
 /// The resultant of `a` and `b` (both nonzero) by the Euclidean

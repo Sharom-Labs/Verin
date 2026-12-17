@@ -11,6 +11,12 @@ pub(crate) use euclid::{
     divide_with_remainder, extended_gcd, gcd, half_extended_gcd, resultant, square_free,
 };
 
+/// Two polynomials: a quotient and remainder, a fraction, ...
+pub(crate) type Pair<E> = (Polynomial<E>, Polynomial<E>);
+
+/// Bézout coefficients `(s, t)` and the gcd `g`, `s a + t b = g`.
+pub(crate) type Bezout<E> = (Pair<E>, Polynomial<E>);
+
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Polynomial<E> {
     coefficients: Vec<E>,

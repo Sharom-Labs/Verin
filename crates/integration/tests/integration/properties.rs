@@ -31,7 +31,7 @@ impl Generator {
         let count = 1 + self.next() % 3;
         let mut factors = Vec::new();
         for _ in 0..count {
-            let factor = if self.next() % 2 == 0 {
+            let factor = if self.next().is_multiple_of(2) {
                 format!("(x + ({}))", self.small())
             } else {
                 format!("(x**2 + ({})*x + ({}))", self.small(), 1 + self.next() % 4)

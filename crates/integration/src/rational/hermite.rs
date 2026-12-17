@@ -5,7 +5,7 @@
 use cedar_kernel::Error;
 
 use crate::field::Field;
-use crate::polynomial::{self, Polynomial};
+use crate::polynomial::{self, Pair, Polynomial};
 
 pub(crate) struct Reduced<E> {
     /// The rational part `numerator / denominator`.
@@ -72,7 +72,7 @@ fn solve<K: Field>(
     a: &Polynomial<K::Element>,
     b: &Polynomial<K::Element>,
     c: &Polynomial<K::Element>,
-) -> Result<(Polynomial<K::Element>, Polynomial<K::Element>), Error> {
+) -> Result<Pair<K::Element>, Error> {
     let (s, g) = polynomial::half_extended_gcd(k, a, b)?;
     if g.degree_or_zero() != 0 {
         return Err(crate::internal(
