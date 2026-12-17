@@ -1,10 +1,10 @@
 use std::sync::Arc;
 
 use cedar_checking::format::{
-    CERTIFICATE_TAG, CERTIFICATE_VERSION, MAGIC, read_certificate, read_steps, write_certificate,
-    write_steps,
+    CERTIFICATE_TAG, CERTIFICATE_VERSION, MAGIC, ValueReader, ValueWriter, body, header,
+    read_certificate, read_steps, write_certificate, write_steps,
 };
-use cedar_checking::{record, rewrite_chain};
+use cedar_checking::{RecordedStep, record, rewrite_chain};
 use cedar_execution::Run;
 use cedar_kernel::*;
 
@@ -129,6 +129,51 @@ fn recorded_steps_round_trip_with_their_assumed_facts() {
         let bytes = write_steps(ctx, &steps)?;
         assert_eq!(read_steps(ctx, &bytes)?, steps);
         assert_eq!(write_steps(ctx, &read_steps(ctx, &bytes)?)?, bytes);
+        Ok(())
+    });
+}
+
+#[test]
+fn value_bodies_round_trip_fields_in_order() {
+    with_ctx(|ctx| {
+        let certificate = sample(ctx)?;
+        let x = symbol(ctx, "x");
+        let values = [
+            Value::Expr(certificate.claim),
+            Value::List(vec![Value::Truth(Truth::Unknown), Value::Text("t".into())]),
+            Value::Certificate(Box::new(certificate.clone())),
+        ];
+        let step = RecordedStep::Operation(Step {
+            operation: ctx.operation("simplify").unwrap(),
+            inputs: vec![Value::Expr(x)],
+            output: Value::Expr(x),
+            rule: None,
+            certificate: None,
+        });
+        let mut writer = ValueWriter::new(ctx);
+        writer.text("label");
+        for value in &values {
+            writer.value(value)?;
+        }
+        writer.expression(x)?;
+        writer.step(&step)?;
+        writer.unsigned(300);
+        writer.bytes(b"nested");
+        let mut bytes = header(*b"TEST", 7);
+        bytes.extend_from_slice(&writer.finish());
+
+        let mut reader = ValueReader::new(ctx, body(&bytes, *b"TEST", 7)?)?;
+        assert_eq!(reader.text()?, "label");
+        for value in &values {
+            assert_eq!(&reader.value(ctx)?, value);
+        }
+        assert_eq!(reader.expression()?, x);
+        assert_eq!(reader.step(ctx)?, step);
+        assert_eq!(reader.unsigned()?, 300);
+        assert_eq!(reader.bytes()?, b"nested");
+        reader.finish()?;
+        assert!(body(&bytes, *b"TEST", 8).is_err());
+        assert!(body(&bytes, *b"CERT", 7).is_err());
         Ok(())
     });
 }

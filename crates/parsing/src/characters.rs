@@ -968,6 +968,18 @@ pub const CHARACTERS: &[Character] = &[
         meaning: Meaning::Name("Integers"),
     },
     Character {
+        character: 'ℯ',
+        name: "script small e",
+        latex: "e",
+        meaning: Meaning::Name("E"),
+    },
+    Character {
+        character: 'ⅈ',
+        name: "double-struck italic small i",
+        latex: "i",
+        meaning: Meaning::Name("I"),
+    },
+    Character {
         character: '⇒',
         name: "rightwards double arrow",
         latex: "\\Rightarrow",

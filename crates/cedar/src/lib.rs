@@ -43,6 +43,9 @@ pub fn build_registry() -> Result<Registry, RegistrationError> {
     for register in REGISTRATIONS {
         register(&mut builder)?;
     }
+    for operation in cedar_api::cacheable_operations() {
+        builder.cacheable(operation);
+    }
     builder.finish(&cedar_api::declared_operations())
 }
 
@@ -52,8 +55,10 @@ type Registration = fn(&mut RegistryBuilder) -> Result<(), RegistrationError>;
 /// registering something.
 const REGISTRATIONS: &[Registration] = &[
     cedar_core_functions::register,
+    cedar_elementary_functions::register,
     cedar_sets::register,
     cedar_conditions::register,
+    cedar_rewriting::register,
     cedar_simplification::register,
     cedar_printing::register,
     cedar_parsing::register,

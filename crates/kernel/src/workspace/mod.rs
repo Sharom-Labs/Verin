@@ -1,11 +1,11 @@
 mod ids;
 
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use cedar_execution::{EngineMemory, Run};
 
 use crate::store::{NodeRecord, Store};
-use crate::{Ctx, Error, ErrorKind, Expr, Registry, Settings, WorkspaceId};
+use crate::{Ctx, Error, ErrorKind, Expr, Registry, ResultCache, Settings, WorkspaceId};
 
 /// Everything a session builds: interned nodes, symbol definitions, pending
 /// values, and the current generation.
@@ -19,6 +19,7 @@ pub struct Workspace {
     memory: EngineMemory,
     generation: u16,
     store: Store,
+    result_cache: OnceLock<Arc<dyn ResultCache>>,
 }
 
 impl Workspace {
@@ -37,6 +38,7 @@ impl Workspace {
             store: Store::new(memory.clone()),
             memory,
             generation,
+            result_cache: OnceLock::new(),
         }
     }
 
@@ -60,6 +62,23 @@ impl Workspace {
     /// handle from another workspace or generation.
     pub fn content_hash(&self, e: Expr) -> Result<u128, Error> {
         Ok(self.record(e)?.hash())
+    }
+
+    /// Attaches the result cache that calls to cacheable operations consult
+    /// (implemented by `cedar-storage`). Once per workspace: returns the
+    /// cache back if one is already attached. Without one, nothing is
+    /// cached.
+    pub fn attach_result_cache(
+        &self,
+        cache: Arc<dyn ResultCache>,
+    ) -> Result<(), Arc<dyn ResultCache>> {
+        self.result_cache.set(cache)
+    }
+
+    /// The attached result cache, if any.
+    #[inline]
+    pub fn result_cache(&self) -> Option<&Arc<dyn ResultCache>> {
+        self.result_cache.get()
     }
 
     /// Runs `body` with a context for this workspace. This is the call scope

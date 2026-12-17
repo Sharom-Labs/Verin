@@ -17,6 +17,7 @@ pub const OPERATIONS: &[Operation] = &[Operation {
     ],
     result: Type::Expression,
     lazy: LazyForm::No,
+    cacheable: false,
     claim: Claim::None {
         reason: "The text is the specification, so reading it states nothing to prove.",
     },

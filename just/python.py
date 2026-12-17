@@ -14,6 +14,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from source_stamp import source_stamp
+
 ROOT = Path(__file__).resolve().parent.parent
 VENV = ROOT / ".venv"
 BIN = VENV / ("Scripts" if sys.platform == "win32" else "bin")
@@ -41,6 +43,7 @@ def build(*options: str) -> None:
         "--manifest-path",
         ROOT / "crates" / "python" / "Cargo.toml",
         VIRTUAL_ENV=str(VENV),
+        CEDAR_SOURCE_STAMP=source_stamp(),
     )
 
 
@@ -48,10 +51,16 @@ def main() -> None:
     task, *arguments = sys.argv[1:] or ["test"]
     if task == "test":
         build()
-        run(BIN / "python", "-m", "pytest", "-q", ROOT / "tests" / "python", *arguments)
+        # Tests run with the disk cache off; cache tests turn it on in a
+        # temporary folder.
+        run(
+            BIN / "python", "-m", "pytest", "-q", ROOT / "tests" / "python", *arguments,
+            CEDAR_CACHE="off",
+        )
     elif task == "measure":
         build("--release")
-        run(BIN / "python", ROOT / "just" / "measure_python_calls.py", *arguments)
+        # Every timing harness runs with the disk cache off.
+        run(BIN / "python", ROOT / "just" / "measure_python_calls.py", *arguments, CEDAR_CACHE="off")
     else:
         sys.exit(f"unknown task '{task}'; the tasks are 'test' and 'measure'")
 

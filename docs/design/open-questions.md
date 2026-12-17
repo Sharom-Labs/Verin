@@ -12,6 +12,11 @@
 
 - The project's final name (Cedar is a placeholder).
 - The declarations and generator crate names.
+- Storage (2026-12-17): `SaveReport`, `SavedWork` (and its `engine_version`,
+  `date`, `cache_entries`, `cache_entries_imported`), `CacheStatus` (`state`,
+  `directory`, `reason`, `hits`, `misses`, `writes`), `load(..., merge=True)`,
+  the environment variables `CEDAR_CACHE` and `CEDAR_CACHE_DIRECTORY`, the
+  declaration field `cacheable`, and the file layout `entries-v1/`.
 
 ## Deferred decisions
 
@@ -23,6 +28,23 @@
 - What counts as a "fast" check: measured once the engine exists.
 - Evidence in depth: the levels may still change.
 - C ABI stability: the rule exists, but nothing is promised yet.
+
+## Storage (2026-12-17)
+
+- The approved design says SQLite; the build uses one file per entry (see
+  [settings, workspaces, and the cache](settings-workspaces-cache.md)). Needs
+  approval.
+- Unstamped builds (plain `cargo build` without `CEDAR_SOURCE_STAMP`) have no
+  disk cache. Alternative: identify unstamped builds by a hash of their own
+  library file at run time.
+- Negative results, checkpoints of long computations, and seeds derived from
+  keys are not built.
+- When `minimum_evidence` is implemented, it must be part of the cache key or
+  checked again on a hit (today a hit would skip the check).
+- Calls with pending arguments are not cached (forcing them for the key would
+  make caching observable).
+- The default `minimum_work` of one second means tests of Python hits need a
+  slow computation; Rust tests set it to zero.
 
 ## Toolchain findings (2026-12-17)
 
@@ -106,3 +128,24 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   module constants such as `Reals` work inside `with Workspace():` — acceptable? `bool(c)`
   raises `UsageError` (a `ValueError`); a Python `bool` given to `&`/`|` raises the same
   with a pointer to `equal_to`.
+- **Number theory (from polynomials, 2026-12-17):** is `-7` prime? Lean's `Nat.Prime` says
+  the question doesn't arise; Mathlib's `Prime (-7 : ℤ)` is true; SymPy says False. Today
+  `primality(-7)` is `NotPrime`. Names proposed for number-theory and polynomials are in
+  their hand-in (Modulus, IntegerPolynomial, RationalPolynomial, ModularPolynomial,
+  Multivariate*Polynomial, Monomial, MonomialOrder, PrattCertificate, U64Factorization, ...).
+- **Names from rewriting (proposed):** `default=` on placeholders; `replace_matching(repeat=,
+  order="outermost"|"innermost", maximum_steps=10000)`; claim kind `equivalence_given_rules`;
+  the declaration spells `where=` as `condition` (reserved word) — Python maps `where=`;
+  Rust `RuleSet`, `RuleEntry`, `Rewrite`, `Order`, `ReplaceOptions`. Question: should rules
+  keep placeholder names for printing (needs a kernel text node)?
+- **Names from elementary functions (proposed):** glyphs `ℯ` (for `E`) and `ⅈ` (for `I`),
+  since plain `e`/`i` are ordinary symbols; `I` is `(-1)**(1/2)` and `exp(1)` is `E`; the
+  function property `"enclosure"`. Questions: should `E**x` and `exp(x)` be one form?
+  Should core drop calls of total functions (`0·sin(x)` → 0, `π·π⁻¹` → 1) via a "total"
+  function property (changes the proved core table)?
+- **Storage (2026-12-17):** the approved design says SQLite; storage built one file per entry
+  (sharded folders, atomic rename, checksum, LRU by modification time; no dependency, no shared
+  index to lock or corrupt). Needs approval. Unstamped dev builds have no cache (the build
+  identity includes a source hash from `just/source_stamp.py`). Proposed names: `SaveReport`,
+  `SavedWork`, `CacheStatus`, `load(path, merge=True)`, `CEDAR_CACHE=on|off`,
+  `CEDAR_CACHE_DIRECTORY`, declaration field `cacheable`, 100 MB cap on cache entries in saves.

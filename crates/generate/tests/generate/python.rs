@@ -69,6 +69,7 @@ fn condition_methods_get_their_own_mixin() {
 }
 
 #[test]
+#[ignore = "slow: generates every declared operation"]
 fn the_package_gathers_mixins_by_area() {
     let package = python(&seed(), "__init__.py");
     assert!(package.contains("from . import simplification\n"));

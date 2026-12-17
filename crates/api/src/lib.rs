@@ -36,6 +36,15 @@ pub fn declared_operations() -> Vec<&'static str> {
         .collect()
 }
 
+/// The declared operations whose calls may be answered from a result
+/// cache, for `RegistryBuilder::cacheable`.
+pub fn cacheable_operations() -> Vec<&'static str> {
+    generated::CACHEABLE_OPERATIONS
+        .iter()
+        .flat_map(|names| names.iter().copied())
+        .collect()
+}
+
 /// A parameter's declared type, as bindings see it (mirrors the
 /// declarations' `Type`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

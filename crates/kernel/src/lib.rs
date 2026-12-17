@@ -28,6 +28,7 @@
 //! Ordering and hashing depend only on structure, never on creation order, so
 //! results are identical on any number of threads.
 
+mod cache;
 mod construction;
 mod ctx;
 mod decorations;
@@ -47,6 +48,7 @@ mod symbol;
 mod value;
 mod workspace;
 
+pub use cache::{Compute, ResultCache};
 /// Re-exported so generated API code can name them without depending on
 /// `cedar-arithmetic` directly.
 pub use cedar_arithmetic::{Integer, ParseIntegerError, Rational};

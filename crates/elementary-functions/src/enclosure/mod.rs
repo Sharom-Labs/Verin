@@ -1,0 +1,137 @@
+//! The enclosure hooks registered under [`crate::ENCLOSURE`], and their
+//! calling convention: a precision and complex boxes as integers in, one
+//! complex box as integers out.
+
+mod complex;
+mod series;
+
+use cedar_arithmetic::{Ball, Dyadic, Integer};
+use cedar_kernel::{Ctx, Error, ErrorKind, Value};
+
+use complex::Complex;
+
+/// The largest working precision accepted, in bits.
+const MAXIMUM_PRECISION: u64 = 100_000;
+
+fn invalid(message: &str) -> Error {
+    Error::new(
+        ErrorKind::InvalidArgument {
+            parameter: "arguments".into(),
+        },
+        format!("enclosure: {message}"),
+    )
+}
+
+fn precision(value: Option<&Value>) -> Result<u64, Error> {
+    match value {
+        Some(Value::Integer(bits)) => match bits.to_i64() {
+            Some(bits) if (1..=MAXIMUM_PRECISION as i64).contains(&bits) => Ok(bits as u64),
+            _ => Err(Error::new(
+                ErrorKind::InvalidArgument {
+                    parameter: "precision".into(),
+                },
+                format!("enclosure: the precision must be 1 to {MAXIMUM_PRECISION} bits"),
+            )),
+        },
+        _ => Err(invalid("the first argument must be the precision in bits")),
+    }
+}
+
+fn ball(parts: &[Value]) -> Result<Ball, Error> {
+    let [
+        Value::Integer(mantissa),
+        Value::Integer(exponent),
+        Value::Integer(radius_mantissa),
+        Value::Integer(radius_exponent),
+    ] = parts
+    else {
+        return Err(invalid("a ball is four integers"));
+    };
+    let small = |e: &Integer| {
+        e.to_i64()
+            .ok_or_else(|| invalid("an exponent is too large"))
+    };
+    let midpoint = Dyadic::from_parts(mantissa.clone(), small(exponent)?)?;
+    let radius = Dyadic::from_parts(radius_mantissa.clone(), small(radius_exponent)?)?;
+    Ok(Ball::new(midpoint, &radius)?)
+}
+
+fn decode(value: &Value) -> Result<Complex, Error> {
+    match value {
+        Value::List(parts) if parts.len() == 8 => Ok(Complex {
+            real: ball(&parts[..4])?,
+            imaginary: ball(&parts[4..])?,
+        }),
+        _ => Err(invalid("an argument is a list of eight integers")),
+    }
+}
+
+fn encode_ball(ball: &Ball, out: &mut Vec<Value>) {
+    for dyadic in [ball.midpoint(), ball.radius()] {
+        out.push(Value::Integer(dyadic.mantissa().clone()));
+        out.push(Value::Integer(Integer::from_i64(dyadic.exponent())));
+    }
+}
+
+fn encode(value: &Complex) -> Value {
+    let mut parts = Vec::with_capacity(8);
+    encode_ball(&value.real, &mut parts);
+    encode_ball(&value.imaginary, &mut parts);
+    Value::List(parts)
+}
+
+fn unary(
+    ctx: &Ctx<'_>,
+    arguments: &[Value],
+    function: fn(&Complex, u64, &cedar_execution::Run) -> Result<Complex, Error>,
+) -> Result<Value, Error> {
+    let bits = precision(arguments.first())?;
+    let [_, argument] = arguments else {
+        return Err(invalid("expected the precision and one argument"));
+    };
+    Ok(encode(&function(&decode(argument)?, bits, ctx.run())?))
+}
+
+fn nullary(
+    ctx: &Ctx<'_>,
+    arguments: &[Value],
+    constant: fn(u64, &cedar_execution::Run) -> Result<Complex, Error>,
+) -> Result<Value, Error> {
+    let bits = precision(arguments.first())?;
+    if arguments.len() != 1 {
+        return Err(invalid("a constant takes only the precision"));
+    }
+    Ok(encode(&constant(bits, ctx.run())?))
+}
+
+pub(crate) fn exp(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    unary(ctx, arguments, complex::exp)
+}
+
+pub(crate) fn log(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    unary(ctx, arguments, complex::log)
+}
+
+pub(crate) fn sin(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    unary(ctx, arguments, |z, bits, run| {
+        Ok(complex::sine_and_cosine(z, bits, run)?.0)
+    })
+}
+
+pub(crate) fn cos(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    unary(ctx, arguments, |z, bits, run| {
+        Ok(complex::sine_and_cosine(z, bits, run)?.1)
+    })
+}
+
+pub(crate) fn tan(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    unary(ctx, arguments, complex::tan)
+}
+
+pub(crate) fn pi(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    nullary(ctx, arguments, complex::constant_pi)
+}
+
+pub(crate) fn euler(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    nullary(ctx, arguments, complex::constant_euler)
+}

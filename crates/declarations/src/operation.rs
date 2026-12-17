@@ -17,6 +17,11 @@ pub struct Operation {
     pub parameters: &'static [Parameter],
     pub result: Type,
     pub lazy: LazyForm,
+    /// Calls may be answered from the disk cache. Only for operations whose
+    /// result depends on nothing but their arguments and the result
+    /// settings, and that cost more than reading a stored result (not
+    /// printing, parsing, or plain construction).
+    pub cacheable: bool,
     /// What the result asserts, mathematically.
     pub claim: Claim,
     /// How the claim is certified and checked.

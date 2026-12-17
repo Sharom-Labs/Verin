@@ -21,8 +21,7 @@ use crate::scopes;
 
 /// The process-default workspace.
 pub(crate) fn default() -> &'static Arc<Workspace> {
-    static DEFAULT: LazyLock<Arc<Workspace>> =
-        LazyLock::new(|| Arc::new(Workspace::new(cedar::registry())));
+    static DEFAULT: LazyLock<Arc<Workspace>> = LazyLock::new(crate::storage::new_workspace);
     &DEFAULT
 }
 
@@ -43,7 +42,7 @@ impl PythonWorkspace {
     #[new]
     fn new() -> PythonWorkspace {
         PythonWorkspace {
-            inner: Arc::new(Workspace::new(cedar::registry())),
+            inner: crate::storage::new_workspace(),
         }
     }
 

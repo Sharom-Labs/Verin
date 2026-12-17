@@ -105,3 +105,48 @@ fn a_value_no_operation_returned_has_no_certificate() {
         Ok(())
     });
 }
+
+#[test]
+fn a_replace_matching_claim_is_conditional_on_its_rules() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let a = ctx.call_named(
+            "pattern_variable",
+            &[
+                Value::Text("a".into()),
+                Value::Nothing,
+                Value::Nothing,
+                Value::Nothing,
+            ],
+        )?;
+        let Value::Expr(a) = a else {
+            panic!("a placeholder is an expression")
+        };
+        let subject = ctx.power(x, int(ctx, 2))?;
+        // A false rule: applying it must not count as a bug in Cedar.
+        let arguments = [
+            Value::Expr(subject),
+            Value::List(vec![Value::Expr(ctx.power(a, int(ctx, 2))?)]),
+            Value::Expr(ctx.power(a, int(ctx, 3))?),
+            Value::Nothing,
+            Value::Bool(false),
+            Value::Text("outermost".into()),
+            Value::Integer(Integer::from_i64(100)),
+        ];
+        let (result, recording) = record(ctx, |ctx| {
+            match ctx.call_named("replace_matching", &arguments)? {
+                Value::Expr(e) => Ok::<Expr, Error>(e),
+                _ => panic!("replace_matching returns an expression"),
+            }
+        });
+        let result = result?;
+        assert_eq!(result, ctx.power(x, int(ctx, 3))?);
+        let (certificate, level) = recording.certify(ctx, result)?;
+        let NodeView::Call { function, .. } = ctx.view(certificate.claim)? else {
+            panic!("the claim is a call")
+        };
+        assert_eq!(function, BuiltinFunction::Implies.id());
+        assert_ne!(level, EvidenceLevel::CedarProved);
+        Ok(())
+    });
+}

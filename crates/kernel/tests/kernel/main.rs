@@ -5,6 +5,7 @@
 mod support;
 
 mod assumed;
+mod cache;
 mod concurrency;
 mod construction;
 mod dispatch;

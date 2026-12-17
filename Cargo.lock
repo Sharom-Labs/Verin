@@ -80,6 +80,7 @@ dependencies = [
  "cedar-declarations",
  "cedar-execution",
  "cedar-kernel",
+ "cedar-rewriting",
  "cedar-sets",
  "cedar-simplification",
  "cedar-test-counters",
@@ -117,7 +118,14 @@ name = "cedar-elementary-functions"
 version = "0.0.0"
 dependencies = [
  "cedar-arithmetic",
+ "cedar-checking",
+ "cedar-core-functions",
+ "cedar-execution",
  "cedar-kernel",
+ "cedar-parsing",
+ "cedar-printing",
+ "cedar-sets",
+ "cedar-test-support",
 ]
 
 [[package]]
@@ -173,6 +181,7 @@ version = "0.0.0"
 dependencies = [
  "cedar-arithmetic",
  "cedar-execution",
+ "cedar-test-support",
 ]
 
 [[package]]
@@ -202,6 +211,7 @@ dependencies = [
  "cedar-arithmetic",
  "cedar-execution",
  "cedar-number-theory",
+ "cedar-test-support",
 ]
 
 [[package]]
@@ -221,6 +231,7 @@ version = "0.0.0"
 dependencies = [
  "cedar",
  "cedar-hints",
+ "cedar-storage",
  "pyo3",
 ]
 
@@ -228,7 +239,12 @@ dependencies = [
 name = "cedar-rewriting"
 version = "0.0.0"
 dependencies = [
+ "cedar-core-functions",
+ "cedar-execution",
  "cedar-kernel",
+ "cedar-sets",
+ "cedar-test-counters",
+ "cedar-test-support",
 ]
 
 [[package]]
@@ -260,8 +276,13 @@ dependencies = [
 name = "cedar-storage"
 version = "0.0.0"
 dependencies = [
+ "cedar-checking",
+ "cedar-core-functions",
  "cedar-execution",
  "cedar-kernel",
+ "cedar-sets",
+ "cedar-test-counters",
+ "cedar-test-support",
 ]
 
 [[package]]

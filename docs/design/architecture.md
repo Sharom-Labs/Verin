@@ -76,6 +76,10 @@ direction.
 - Lanes work in separate area crates and share one build cache across
   worktrees.
 
+**As built (2026-12-17):** `storage` depends on `kernel`, `execution`, and
+`checking` (for the shared format header and value encoding); the kernel
+reaches it only through the `ResultCache` hook a host attaches to a workspace.
+
 **Certificates (approved 2026-12-16):** a certificate is not an Expression. It is a
 small generic record in the kernel: a registered kind, the claim it supports,
 its mathematical payload as expressions, and the rule theorems it cites. Kinds
@@ -218,6 +222,17 @@ Code in these targets is written in verifiable style from the first line:
 - one pinned Lean and Mathlib version, shared by code proofs and answer
   certificates.
 
+
+**Aeneas rules learned while building (2026-12-17):** no early exit (`?`, `return`,
+`break`, `continue`) from an inner loop — move inner loops into single-loop helpers;
+at most one loop with `?` per function, and don't mix error-converting and
+non-converting `?` in one loop (put `run.check()` inside the step helper); no local or
+parameter named like a module (`error`, `rounding`) — it shadows the Lean namespace;
+`Cow` deref counts as a nested borrow (`.into_owned()`); `Vec::pop`, `truncate`,
+`unsigned_abs`, `Ordering::reverse`/`is_lt`, and comparing `Ordering`s with `==` become
+opaque axioms — use `resize`, explicit matches, and plain arithmetic. Fast paths that
+are not themselves verified (Kronecker multiplication, Karatsuba) keep a verified
+reference (`multiply_schoolbook`) and are checked against it by property tests.
 ## Tests (2026-12-16)
 
 - Each crate's tests live in that crate, under `crates/<name>/tests/`, and use

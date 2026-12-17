@@ -1,5 +1,6 @@
 //! Versioned binary formats: certificates (`CERT`) and recorded steps
-//! (`STEP`). See docs/design/formats.md for the rules every Cedar format
+//! (`STEP`), plus the shared header and value encoding that formats in
+//! other crates build on ([`ValueWriter`], [`ValueReader`]). See docs/design/formats.md for the rules every Cedar format
 //! follows; the layouts are documented in the modules that write them.
 //!
 //! Every format starts with the same 16-byte header: the 8-byte Cedar
@@ -11,11 +12,13 @@ mod certificate;
 mod expressions;
 mod primitives;
 mod steps;
+mod values;
 
 use cedar_kernel::{Error, ErrorKind};
 
 pub use certificate::{read_certificate, write_certificate};
 pub use steps::{read_steps, write_steps};
+pub use values::{ValueReader, ValueWriter};
 
 /// The first bytes of every Cedar binary format. The high first byte and
 /// the CR LF catch text-mode transfers, as in PNG.
@@ -29,7 +32,9 @@ pub const CERTIFICATE_VERSION: u32 = 1;
 pub const STEPS_TAG: [u8; 4] = *b"STEP";
 pub const STEPS_VERSION: u32 = 1;
 
-pub(crate) fn header(tag: [u8; 4], version: u32) -> Vec<u8> {
+/// The 16-byte header of a Cedar format: the magic, the tag, and the
+/// version (little-endian).
+pub fn header(tag: [u8; 4], version: u32) -> Vec<u8> {
     let mut bytes = MAGIC.to_vec();
     bytes.extend_from_slice(&tag);
     bytes.extend_from_slice(&version.to_le_bytes());
@@ -45,8 +50,9 @@ pub(crate) fn invalid(message: impl Into<String>) -> Error {
     )
 }
 
-/// Checks the header and returns the body.
-pub(crate) fn body(bytes: &[u8], tag: [u8; 4], version: u32) -> Result<&[u8], Error> {
+/// Checks the header and returns the body. Another magic, tag, or version
+/// is an error naming what was found and what this build reads.
+pub fn body(bytes: &[u8], tag: [u8; 4], version: u32) -> Result<&[u8], Error> {
     let name = String::from_utf8_lossy(&tag).into_owned();
     if bytes.len() < 16 || bytes[..8] != MAGIC {
         return Err(invalid(format!(

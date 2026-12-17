@@ -25,11 +25,16 @@ use evaluate::{Evaluation, Evaluator};
 use sampling::{Outcome, Verdict, check_at_points, refuted};
 
 /// Each certified operation and its checker, as the declarations name them.
-pub const CHECKERS: &[(&str, &str)] = &[("assume", REWRITE_CHAIN), ("simplify", REWRITE_CHAIN)];
+pub const CHECKERS: &[(&str, &str)] = &[
+    ("assume", REWRITE_CHAIN),
+    ("replace_matching", REWRITE_CHAIN),
+    ("simplify", REWRITE_CHAIN),
+];
 
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     builder.checker("simplify", check_simplify)?;
-    builder.checker("assume", check_assume)
+    builder.checker("assume", check_assume)?;
+    builder.checker("replace_matching", check_replace_matching)
 }
 
 fn split_guards<'w>(ctx: &Ctx<'w>, e: Expr) -> Result<(Expr, &'w [Expr]), Error> {
@@ -91,6 +96,31 @@ fn check_assume(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<Evide
         || claim(ctx, "assume", inputs, output),
         "an assumption",
     )
+}
+
+/// `replace_matching(expression, rules, ...) = result`: equal given the
+/// rules' equations. User rules need not be true, so a point where the two
+/// sides differ refutes a rule, not Cedar: the level is then
+/// `Inconclusive`, never `ClaimRefuted`.
+fn check_replace_matching(
+    ctx: &Ctx<'_>,
+    inputs: &[Value],
+    output: &Value,
+) -> Result<EvidenceLevel, Error> {
+    let (Some(Value::Expr(expression)), Value::Expr(result)) = (inputs.first(), output) else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
+    if expression == result {
+        return Ok(EvidenceLevel::CedarProved);
+    }
+    let roots = [*expression, *result];
+    let outcome = check_at_points(ctx, &roots, |evaluator| {
+        equation_at_point(evaluator, Truth::True, *expression, *result)
+    })?;
+    Ok(match outcome {
+        Outcome::Level(level) => level,
+        Outcome::Refuted(_) => EvidenceLevel::Inconclusive,
+    })
 }
 
 /// Where `left` is defined (and `given` is true), `right` must be defined

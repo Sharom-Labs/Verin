@@ -13,12 +13,15 @@ pub fn registry() -> Arc<Registry> {
             cedar_sets::register(&mut builder).unwrap();
             cedar_conditions::register(&mut builder).unwrap();
             cedar_simplification::register(&mut builder).unwrap();
+            cedar_rewriting::register(&mut builder).unwrap();
             cedar_checking::register(&mut builder).unwrap();
-            Arc::new(
-                builder
-                    .finish(&[cedar_conditions::OPERATIONS, &["simplify"]].concat())
-                    .unwrap(),
-            )
+            let operations = [
+                cedar_conditions::OPERATIONS,
+                &["simplify"],
+                cedar_rewriting::OPERATION_NAMES,
+            ]
+            .concat();
+            Arc::new(builder.finish(&operations).unwrap())
         })
         .clone()
 }

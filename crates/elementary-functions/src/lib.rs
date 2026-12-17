@@ -1,1 +1,126 @@
-//! exp, log, trigonometric and hyperbolic functions, roots, and their guaranteed-precision algorithms.
+//! The elementary functions `exp`, `log`, `sin`, `cos`, `tan`, and `sqrt`,
+//! the constants `pi`, `E`, and `I`, their construction and facts rules, and
+//! their guaranteed enclosures. See docs/design/elementary-function-rules.md.
+//!
+//! - `sqrt(t)` constructs `t^(1/2)` and `I` constructs `(-1)^(1/2)`, so the
+//!   core power rules (and the exact checker) treat them like any power.
+//! - `pi` and `E` are nullary functions: positive real constants.
+//! - `exp`, `log`, `sin`, `cos`, `tan`, `pi`, and `E` have the per-function
+//!   property [`ENCLOSURE`]: a guaranteed enclosure at a requested
+//!   precision. The checking crate reaches it through the registry only.
+
+mod angles;
+mod constants;
+mod enclosure;
+mod exponential;
+mod facts;
+mod guards;
+mod logarithm;
+mod roots;
+mod trigonometric;
+
+use cedar_kernel::{
+    BuiltinFunction, ConstructRule, Decorations, FactsRule, FunctionDescriptor, FunctionProperties,
+    Implementation, PropertyValue, RegistrationError, RegistryBuilder,
+};
+
+/// The per-function property holding a guaranteed enclosure, a
+/// [`PropertyValue::Native`] called with
+///
+/// - `Value::Integer(precision)`: working precision in bits (1 to 100,000);
+/// - one `Value::List` per argument (none for a constant): a complex box of
+///   eight `Value::Integer`s, the real part's midpoint mantissa and
+///   exponent and radius mantissa and exponent, then the same for the
+///   imaginary part (each part is `mantissa * 2^exponent`, radius
+///   nonnegative).
+///
+/// It returns the box of the function's values in the same eight-integer
+/// form: every value at every point of the argument boxes lies inside. Its
+/// width is about the arguments' width (propagated) plus `2^-precision`
+/// relative. It raises `Undefined` when the function is undefined at every
+/// point (`log` of an exact zero) and `PrecisionNotReached` when the boxes
+/// are too wide to decide (they touch a pole or cross the branch cut of
+/// `log`), never a junk value.
+pub const ENCLOSURE: &str = "enclosure";
+
+/// Registers the functions, constants, and their enclosures.
+pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
+    let key = builder.property_key(ENCLOSURE);
+    type Entry = (
+        BuiltinFunction,
+        &'static str,
+        ConstructRule,
+        Option<FactsRule>,
+        Option<Implementation>,
+    );
+    let builtins: [Entry; 6] = [
+        (
+            BuiltinFunction::Exp,
+            "exp",
+            exponential::construct,
+            Some(facts::compute),
+            Some(enclosure::exp),
+        ),
+        (
+            BuiltinFunction::Log,
+            "log",
+            logarithm::construct,
+            Some(facts::compute),
+            Some(enclosure::log),
+        ),
+        (
+            BuiltinFunction::Sin,
+            "sin",
+            trigonometric::construct,
+            Some(facts::compute),
+            Some(enclosure::sin),
+        ),
+        (
+            BuiltinFunction::Cos,
+            "cos",
+            trigonometric::construct,
+            Some(facts::compute),
+            Some(enclosure::cos),
+        ),
+        (
+            BuiltinFunction::Tan,
+            "tan",
+            trigonometric::construct,
+            Some(facts::compute),
+            Some(enclosure::tan),
+        ),
+        // Never interned: it constructs a power.
+        (BuiltinFunction::Sqrt, "sqrt", roots::construct, None, None),
+    ];
+    for (function, name, construct, facts, enclosure) in builtins {
+        let id = builder.builtin_function(function, descriptor(name, 1, Some(construct), facts))?;
+        if let Some(hook) = enclosure {
+            builder.function_property(id, key, PropertyValue::Native(hook))?;
+        }
+    }
+    let facts = Some(constants::facts as FactsRule);
+    let pi = builder.function(descriptor(constants::PI, 0, None, facts))?;
+    builder.function_property(pi, key, PropertyValue::Native(enclosure::pi))?;
+    let euler = builder.function(descriptor(constants::EULER, 0, None, facts))?;
+    builder.function_property(euler, key, PropertyValue::Native(enclosure::euler))?;
+    // Never interned: it constructs `(-1)^(1/2)`.
+    let unit = Some(constants::imaginary_unit as ConstructRule);
+    builder.function(descriptor(constants::IMAGINARY_UNIT, 0, unit, None))?;
+    Ok(())
+}
+
+fn descriptor(
+    name: &str,
+    arity: u32,
+    construct: Option<ConstructRule>,
+    facts: Option<FactsRule>,
+) -> FunctionDescriptor {
+    FunctionDescriptor {
+        name: name.into(),
+        decorations: Decorations::default(),
+        arity: Some(arity),
+        properties: FunctionProperties::default(),
+        construct,
+        facts,
+    }
+}

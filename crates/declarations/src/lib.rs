@@ -18,6 +18,7 @@
 //!     parameters: &[Parameter::required("expression", Type::Expression, "The expression to simplify.")],
 //!     result: Type::Expression,
 //!     lazy: LazyForm::Yes,
+//!     cacheable: true,
 //!     claim: Claim::Kind {
 //!         kind: "equivalence",
 //!         statement: "The result equals `expression` wherever `expression` is defined.",
@@ -42,6 +43,7 @@ pub use validate::{Problem, validate};
 /// Every declared operation, area file by area file, in a fixed order.
 pub fn operations() -> Vec<&'static Operation> {
     [
+        areas::rewriting::OPERATIONS,
         areas::printing::OPERATIONS,
         areas::parsing::OPERATIONS,
         areas::conditions::OPERATIONS,

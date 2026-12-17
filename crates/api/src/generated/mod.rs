@@ -2,11 +2,13 @@
 
 //! The generated typed API, one module per area that declares operations.
 
+mod rewriting;
 mod printing;
 mod parsing;
 mod conditions;
 mod simplification;
 
+pub use rewriting::*;
 pub use printing::*;
 pub use parsing::*;
 pub use conditions::*;
@@ -14,14 +16,25 @@ pub use simplification::*;
 
 /// Each area's declared operation names, in area order.
 pub(crate) const OPERATION_NAMES: &[&[&str]] = &[
+    rewriting::OPERATION_NAMES,
     printing::OPERATION_NAMES,
     parsing::OPERATION_NAMES,
     conditions::OPERATION_NAMES,
     simplification::OPERATION_NAMES,
 ];
 
+/// Each area's cacheable operation names, in area order.
+pub(crate) const CACHEABLE_OPERATIONS: &[&[&str]] = &[
+    rewriting::CACHEABLE_OPERATIONS,
+    printing::CACHEABLE_OPERATIONS,
+    parsing::CACHEABLE_OPERATIONS,
+    conditions::CACHEABLE_OPERATIONS,
+    simplification::CACHEABLE_OPERATIONS,
+];
+
 /// Each area's operation signatures, in area order.
 pub(crate) const OPERATION_SIGNATURES: &[&[crate::OperationSignature]] = &[
+    rewriting::OPERATION_SIGNATURES,
     printing::OPERATION_SIGNATURES,
     parsing::OPERATION_SIGNATURES,
     conditions::OPERATION_SIGNATURES,

@@ -27,6 +27,7 @@ pub struct RegistryBuilder {
     function_index: HashMap<(String, Decorations), FunctionId>,
     operations: BTreeMap<String, Implementation>,
     checkers: BTreeMap<String, Vec<Checker>>,
+    cacheable: BTreeSet<String>,
     fact_slots: Vec<FactSlotDescriptor>,
     domain_facts: Option<DomainFactsHook>,
     property_keys: BTreeMap<String, PropertyKey>,
@@ -107,6 +108,13 @@ impl RegistryBuilder {
             .or_default()
             .push(checker);
         Ok(())
+    }
+
+    /// Marks a declared operation as cacheable: its calls may be answered
+    /// from a result cache. The operation must be implemented by the time
+    /// [`finish`](Self::finish) runs.
+    pub fn cacheable(&mut self, operation: &str) {
+        self.cacheable.insert(operation.to_string());
     }
 
     pub fn fact_slot(
@@ -215,6 +223,14 @@ impl RegistryBuilder {
         {
             return Err(RegistrationError::UnknownOperation(name.clone()));
         }
+        if let Some(name) = self
+            .cacheable
+            .iter()
+            .find(|name| !self.operations.contains_key(*name))
+        {
+            return Err(RegistrationError::UnknownOperation(name.clone()));
+        }
+        let cacheable = self.cacheable;
         let mut checkers = self.checkers;
         let operations: Vec<OperationEntry> = self
             .operations
@@ -222,6 +238,7 @@ impl RegistryBuilder {
             .map(|(name, implementation)| {
                 let checkers = checkers.remove(&name).unwrap_or_default();
                 OperationEntry {
+                    cacheable: cacheable.contains(&name),
                     name,
                     implementation,
                     checkers,
