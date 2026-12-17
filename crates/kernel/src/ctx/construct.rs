@@ -1,10 +1,11 @@
 use crate::construction::{Citations, Cited};
 use crate::handles::Handles;
 use crate::node::Node;
+use crate::store::{QUIET, SETTLED, UNSETTLED};
 use crate::{
-    BuiltinFunction, Commutativity, Construction, ConstructionStep, Ctx, Error, ErrorKind, Expr,
-    FactBits, Facts, FunctionDescriptor, FunctionId, FunctionProperties, Identity, NodeView,
-    RuleOutcome,
+    BuiltinFunction, Commutativity, Construction, ConstructionRecord, Ctx, Error, ErrorKind, Expr,
+    FactBits, Facts, FunctionDescriptor, FunctionId, FunctionProperties, Identity, NodeKind,
+    NodeView, RuleOutcome,
 };
 
 /// A rule that keeps asking to rebuild is a bug: stop after this many.
@@ -23,22 +24,78 @@ impl<'w> Ctx<'w> {
     /// those arguments return it at once. Inside an assumed-facts scope, and
     /// while recording, construction always runs in full.
     pub fn construct(&self, function: FunctionId, arguments: &[Expr]) -> Result<Expr, Error> {
-        let descriptor = self.registered(function)?;
-        let reuse = self.assumed.is_none() && !self.settings.recording;
+        let entry = self.registered_entry(function)?;
+        let descriptor = &entry.descriptor;
+        let input = match self.settled(function, entry.call_prefix, arguments)? {
+            Lookup::Settled(e) => return Ok(e),
+            Lookup::Input(input) => input,
+        };
+        Ok(self.construct_in_full(function, descriptor, input)?.0)
+    }
+
+    /// [`construct`](Self::construct), also returning the result's
+    /// [`NodeKind`]. When the result is a call of `function` (as it is
+    /// whenever the rule keeps the call) the kind is known without reading
+    /// the node, so a binding can choose the class of a new value for free.
+    pub fn construct_with_kind(
+        &self,
+        function: FunctionId,
+        arguments: &[Expr],
+    ) -> Result<(Expr, NodeKind), Error> {
+        let entry = self.registered_entry(function)?;
+        let descriptor = &entry.descriptor;
+        let input = match self.settled(function, entry.call_prefix, arguments)? {
+            Lookup::Settled(e) => return Ok((e, NodeKind::Call(function))),
+            Lookup::Input(input) => input,
+        };
+        match self.construct_in_full(function, descriptor, input)? {
+            (e, Some(kind)) => Ok((e, kind)),
+            (e, None) => Ok((e, self.node_kind(e)?)),
+        }
+    }
+
+    /// The settled call `function(arguments)`, if there is one; otherwise
+    /// the input with its lookup, for the full construction to reuse.
+    #[inline]
+    fn settled<'a>(
+        &self,
+        function: FunctionId,
+        prefix: u128,
+        arguments: &'a [Expr],
+    ) -> Result<Lookup<'a>, Error> {
         let mut input = Input {
             arguments,
+            prefix,
             lookup: None,
         };
-        if reuse {
-            let hash = self.call_hash(function, arguments)?;
+        if self.assumed.is_none() {
+            // While recording, only calls known to cite nothing are skipped:
+            // a skipped construction records no step.
+            let level = if self.recording() { QUIET } else { SETTLED };
+            let hash = self.call_hash_from(prefix, arguments)?;
             let found = self.store().find_call(function, arguments, hash);
             if let Some(index) = found
-                && self.store().is_settled(index)
+                && self.store().is_settled(index, level)
             {
-                return Ok(self.workspace.handle(index));
+                return Ok(Lookup::Settled(self.workspace.handle(index)));
             }
             input.lookup = Some((hash, found));
         }
+        Ok(Lookup::Input(input))
+    }
+
+    /// The construction itself, after the settled-call lookup, with the
+    /// result's kind when it is known without reading the node. Inlined
+    /// into both callers: a call boundary here costs every construction.
+    #[inline(always)]
+    fn construct_in_full(
+        &self,
+        function: FunctionId,
+        descriptor: &'w FunctionDescriptor,
+        input: Input<'_>,
+    ) -> Result<(Expr, Option<NodeKind>), Error> {
+        let reuse = input.lookup.is_some();
+        let arguments = input.arguments;
         let properties = descriptor.properties;
         let mut guards = Handles::with_capacity(0);
         // An integer identity is recognized by its node, so it is only
@@ -61,30 +118,32 @@ impl<'w> Ctx<'w> {
             &mut guards,
             &mut run,
         )?;
-        // Recording only (never while reusing settled calls): the theorems
-        // rules cite and the conditions they require.
+        // Recording only: the theorems rules cite and the conditions they
+        // require.
         let cited_cell: Cited;
-        let cited = if !reuse && self.recording() {
+        let cited = if self.recording() {
             cited_cell = Cited::default();
             Some(&cited_cell)
         } else {
             None
         };
         let mut rebuilds = 0;
-        let result = loop {
+        let (result, kind) = loop {
             check_arity(descriptor, arguments.len())?;
             if !properties.holds_arguments {
                 self.order_arguments(&properties, &mut arguments, run)?;
                 if let Some(identity) = identity {
                     match arguments.as_slice() {
-                        [] => break self.identity_value(identity)?,
-                        [only] => break *only,
+                        [] => break (self.identity_value(identity)?, None),
+                        [only] => break (*only, None),
                         _ => {}
                     }
                 }
             }
             let Some(rule) = descriptor.construct else {
-                break self.intern_call(function, descriptor, arguments, &input, reuse)?;
+                let settle = if reuse { QUIET } else { UNSETTLED };
+                let e = self.intern_call(function, descriptor, arguments, &input, settle)?;
+                break (e, Some(NodeKind::Call(function)));
             };
             let mut construction = Construction {
                 ctx: self,
@@ -93,19 +152,32 @@ impl<'w> Ctx<'w> {
                 guards: Handles::with_capacity(0),
                 cited,
             };
+            let before = cited.map_or(0, |cited| cited.borrow().theorems.as_slice().len());
             let outcome = rule(&mut construction)?;
-            if let Some(cited) = cited {
-                let required = construction.guards.as_slice();
-                cited.borrow_mut().required.extend_from_slice(required);
+            // Settled when the rule kept the call and required nothing;
+            // quiet when it is also known to have cited nothing (only a
+            // recording construction knows).
+            let mut settle = UNSETTLED;
+            if reuse && construction.guards.is_empty() {
+                settle = SETTLED;
             }
-            let settle = reuse && construction.guards.is_empty();
+            if let Some(cited) = cited {
+                let mut cited = cited.borrow_mut();
+                cited
+                    .required
+                    .extend_from_slice(construction.guards.as_slice());
+                if settle == SETTLED && cited.theorems.as_slice().len() == before {
+                    settle = QUIET;
+                }
+            }
             guards.extend_from_slice(construction.guards.as_slice());
             match outcome {
                 RuleOutcome::Keep => {
                     let arguments = construction.arguments;
-                    break self.intern_call(function, descriptor, arguments, &input, settle)?;
+                    let e = self.intern_call(function, descriptor, arguments, &input, settle)?;
+                    break (e, Some(NodeKind::Call(function)));
                 }
-                RuleOutcome::Replace(e) => break e,
+                RuleOutcome::Replace(e) => break (e, None),
                 RuleOutcome::Rebuild(new) => {
                     rebuilds += 1;
                     if rebuilds > REBUILD_LIMIT {
@@ -123,13 +195,20 @@ impl<'w> Ctx<'w> {
             }
         };
         if let Some(cited) = cited {
-            self.record_cited(function, input.arguments, result, cited.take())?;
+            let cited = cited.borrow();
+            if !cited.theorems.as_slice().is_empty() {
+                self.record_cited(function, input.arguments, result, &cited)?;
+            }
         }
         if guards.is_empty() {
             // A guarded result is already in normal form.
-            return Ok(result);
+            return Ok((result, kind));
         }
-        self.guarded(result, guards.as_slice())
+        match self.guarded_marked(result, guards.as_slice())? {
+            (guarded, true) => Ok((guarded, Some(NodeKind::Guarded))),
+            // Every condition was the constant true: the bare value.
+            (bare, false) => Ok((bare, if bare == result { kind } else { None })),
+        }
     }
 
     /// Records a construction whose rule cited theorems: the arguments as
@@ -141,25 +220,23 @@ impl<'w> Ctx<'w> {
         function: FunctionId,
         given: &[Expr],
         output: Expr,
-        cited: Citations,
+        cited: &Citations,
     ) -> Result<(), Error> {
-        if cited.theorems.is_empty() {
-            return Ok(());
-        }
-        let mut arguments = Vec::with_capacity(given.len());
+        let mut arguments = Handles::with_capacity(given.len());
         for &argument in given {
             arguments.push(match self.view(argument)? {
                 NodeView::Guarded { value, .. } => value,
                 _ => argument,
             });
         }
-        self.record_construction(|| ConstructionStep {
+        let assumed = self.assumed_given();
+        self.record_construction(&ConstructionRecord {
             function,
-            arguments,
+            arguments: arguments.as_slice(),
             output,
-            conditions: cited.required,
-            assumed: self.assumed_given(),
-            theorems: cited.theorems,
+            conditions: cited.required.as_slice(),
+            assumed: &assumed,
+            theorems: cited.theorems.as_slice(),
         });
         Ok(())
     }
@@ -319,7 +396,7 @@ impl<'w> Ctx<'w> {
         descriptor: &'w FunctionDescriptor,
         arguments: Handles,
         input: &Input<'_>,
-        settle: bool,
+        settle: u8,
     ) -> Result<Expr, Error> {
         // Look the call up before building its node: an existing call costs
         // no allocation. The lookup of the input is reused when the
@@ -328,13 +405,13 @@ impl<'w> Ctx<'w> {
         let (hash, found) = match input.lookup {
             Some(lookup) if arguments.as_slice() == input.arguments => lookup,
             _ => {
-                let hash = self.call_hash(function, arguments.as_slice())?;
+                let hash = self.call_hash_from(input.prefix, arguments.as_slice())?;
                 (hash, store.find_call(function, arguments.as_slice(), hash))
             }
         };
         if let Some(index) = found {
-            if settle {
-                store.settle(index);
+            if settle != UNSETTLED {
+                store.settle(index, settle);
             }
             return Ok(self.workspace.handle(index));
         }
@@ -356,8 +433,8 @@ impl<'w> Ctx<'w> {
             }
             Ok(facts)
         })?;
-        if settle {
-            store.settle(e.index());
+        if settle != UNSETTLED {
+            store.settle(e.index(), settle);
         }
         Ok(e)
     }
@@ -467,11 +544,19 @@ struct Run {
 const MAX_EXTRA: usize = 4;
 const MIN_RUN: usize = 8;
 
+/// A settled call, or the input of a construction to run in full.
+enum Lookup<'a> {
+    Settled(Expr),
+    Input(Input<'a>),
+}
+
 /// The arguments `construct` was called with, and, when they were looked
 /// up, their call hash and the stored call found (reused when the final
 /// arguments are the same).
 struct Input<'a> {
     arguments: &'a [Expr],
+    /// The function's call-hash prefix.
+    prefix: u128,
     lookup: Option<(u128, Option<u32>)>,
 }
 

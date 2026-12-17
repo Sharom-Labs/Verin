@@ -16,7 +16,7 @@ fn rank(node: &Node) -> u8 {
     match node {
         Node::Integer(_) => 0,
         Node::Rational(_) => 1,
-        Node::Symbol(_) => 2,
+        Node::Symbol { .. } => 2,
         Node::Function(_) => 3,
         Node::Slot(_) => 4,
         Node::Lambda { .. } => 5,
@@ -38,7 +38,9 @@ pub(super) fn compare(ctx: &Ctx<'_>, a: Expr, b: Expr) -> Ordering {
             (Node::Integer(x), Node::Integer(y)) => x.cmp(y),
             // Numeric order: lowest terms make equal values equal nodes.
             (Node::Rational(x), Node::Rational(y)) => x.cmp(y),
-            (Node::Symbol(x), Node::Symbol(y)) => compare_symbols(ctx, *x, *y),
+            (Node::Symbol { id: x, order: p }, Node::Symbol { id: y, order: q }) => {
+                p.cmp(q).then_with(|| compare_symbols(ctx, *x, *y))
+            }
             (Node::Function(f), Node::Function(g)) => compare_functions(ctx, *f, *g),
             (Node::Slot(i), Node::Slot(j)) => i.cmp(j),
             (Node::Lambda { arity: m, body: p }, Node::Lambda { arity: n, body: q }) => {

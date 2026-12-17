@@ -6,7 +6,7 @@ mod arena;
 mod intern;
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU8, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
 use cedar_execution::EngineMemory;
@@ -21,12 +21,38 @@ use intern::{Entry, InternTable};
 pub(crate) struct NodeRecord {
     pub(crate) node: Node,
     pub(crate) facts: Facts,
-    pub(crate) hash: u128,
+    /// The content hash as two words: a `u128` field would align the whole
+    /// record to 16 bytes.
+    hash: [u64; 2],
     /// Set on a call once constructing its function with exactly its
     /// arguments is known to give this node back unchanged (see
-    /// `Ctx::construct`), so later constructions can return it at once.
-    pub(crate) settled: AtomicBool,
+    /// `Ctx::construct`), so later constructions can return it at once:
+    /// [`SETTLED`], or [`QUIET`] once that construction is also known to
+    /// cite no theorem (so recording can skip it too).
+    settled: AtomicU8,
 }
+
+impl NodeRecord {
+    pub(crate) fn new(node: Node, facts: Facts, hash: u128) -> NodeRecord {
+        NodeRecord {
+            node,
+            facts,
+            hash: [hash as u64, (hash >> 64) as u64],
+            settled: AtomicU8::new(UNSETTLED),
+        }
+    }
+
+    /// The content hash.
+    #[inline]
+    pub(crate) fn hash(&self) -> u128 {
+        u128::from(self.hash[0]) | (u128::from(self.hash[1]) << 64)
+    }
+}
+
+/// Settled levels of a stored call; each implies the ones before.
+pub(crate) const UNSETTLED: u8 = 0;
+pub(crate) const SETTLED: u8 = 1;
+pub(crate) const QUIET: u8 = 2;
 
 /// What identifies a symbol in a workspace.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -148,6 +174,19 @@ impl Store {
         })
     }
 
+    /// The index of the stored rational `value`, if any.
+    pub(crate) fn find_rational(
+        &self,
+        value: &cedar_arithmetic::Rational,
+        hash: u128,
+    ) -> Option<u32> {
+        self.intern.find(hash as u64, |index| {
+            self.nodes
+                .get(index)
+                .is_some_and(|r| matches!(&r.node, Node::Rational(stored) if **stored == *value))
+        })
+    }
+
     /// The node index of the integer `value`, if it is small and interned.
     #[inline]
     pub(crate) fn small_integer(&self, value: i64) -> Option<u32> {
@@ -178,20 +217,22 @@ impl Store {
         })
     }
 
-    /// Whether the stored call at `index` is settled.
+    /// Whether the stored call at `index` is settled at `level` or above.
     #[inline]
-    pub(crate) fn is_settled(&self, index: u32) -> bool {
+    pub(crate) fn is_settled(&self, index: u32, level: u8) -> bool {
         self.nodes
             .get(index)
-            .is_some_and(|record| record.settled.load(Ordering::Relaxed))
+            .is_some_and(|record| record.settled.load(Ordering::Relaxed) >= level)
     }
 
-    /// Marks a stored call as settled.
-    pub(crate) fn settle(&self, index: u32) {
+    /// Raises a stored call's settled level to at least `level`. (Racing
+    /// threads can only store levels that hold, so the order of their
+    /// stores does not matter.)
+    pub(crate) fn settle(&self, index: u32, level: u8) {
         if let Some(record) = self.nodes.get(index)
-            && !record.settled.load(Ordering::Relaxed)
+            && record.settled.load(Ordering::Relaxed) < level
         {
-            record.settled.store(true, Ordering::Relaxed);
+            record.settled.fetch_max(level, Ordering::Relaxed);
         }
     }
 
@@ -200,7 +241,7 @@ impl Store {
     pub(crate) fn insert_node(&self, record: NodeRecord) -> Result<u32, Error> {
         let entry = {
             let node = &record.node;
-            self.intern.entry(record.hash as u64, |index| {
+            self.intern.entry(record.hash[0], |index| {
                 self.nodes.get(index).is_some_and(|r| r.node == *node)
             })
         };

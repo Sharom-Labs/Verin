@@ -12,10 +12,20 @@ impl<'w> Ctx<'w> {
     /// sorted canonically and deduplicated. The constant `True` is dropped;
     /// the constant `False` raises `Undefined`.
     pub fn guarded(&self, value: Expr, conditions: &[Expr]) -> Result<Expr, Error> {
+        Ok(self.guarded_marked(value, conditions)?.0)
+    }
+
+    /// [`guarded`](Self::guarded), and whether the result is a guarded
+    /// node (no condition remained: the bare value).
+    pub(crate) fn guarded_marked(
+        &self,
+        value: Expr,
+        conditions: &[Expr],
+    ) -> Result<(Expr, bool), Error> {
         let mut all = Handles::with_capacity(conditions.len());
         let base = self.strip_guard(value, &mut all)?;
         if conditions.is_empty() && all.is_empty() {
-            return Ok(base);
+            return Ok((base, false));
         }
         for &condition in conditions {
             let condition = self.strip_guard(condition, &mut all)?;
@@ -53,25 +63,26 @@ impl<'w> Ctx<'w> {
         }
         all.truncate(unique);
         if all.is_empty() {
-            return Ok(base);
+            return Ok((base, false));
         }
         // Look the guarded value up before building its node.
         let hash = self.guarded_hash(base, all.as_slice())?;
         if let Some(index) = self.store().find_guarded(base, all.as_slice(), hash) {
-            return Ok(self.workspace.handle(index));
+            return Ok((self.workspace.handle(index), true));
         }
         let node = Node::Guarded {
             value: base,
             conditions: all.into_boxed_slice(),
         };
-        self.intern_new(node, hash, false, |ctx, node| {
+        let e = self.intern_new(node, hash, false, |ctx, node| {
             let Node::Guarded { value, conditions } = node else {
                 unreachable!()
             };
             let mut facts: Facts = ctx.record_of(*value)?.facts.clone();
             facts.bits.0 |= ctx.contained_bits(conditions.iter().copied())?;
             Ok(facts)
-        })
+        })?;
+        Ok((e, true))
     }
 
     /// Returns the value inside a guard (or `e` itself), adding the guard's

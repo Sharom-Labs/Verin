@@ -15,8 +15,8 @@ use cedar_execution::{Interrupt, Run};
 
 use crate::store::{NodeRecord, Store};
 use crate::{
-    BuiltinFunction, ConstructionStep, Error, Expr, FactSlotId, FunctionId, NodeView, OperationId,
-    PropertyKey, PropertyValue, Recorder, Registry, Settings, Step, Workspace,
+    BuiltinFunction, ConstructionRecord, Error, Expr, FactSlotId, FunctionId, NodeKind, NodeView,
+    OperationId, PropertyKey, PropertyValue, Recorder, Registry, Settings, Step, Workspace,
 };
 
 /// The handle every engine function receives.
@@ -102,7 +102,20 @@ impl<'w> Ctx<'w> {
         recorder: Arc<dyn Recorder>,
         body: impl FnOnce(&Ctx<'w>) -> R,
     ) -> R {
-        body(&self.nested(self.settings.clone(), Some(recorder), self.invocation))
+        // Hands the recorder this thread's buffered steps when the scope
+        // ends, even by a panic.
+        struct Flush<'r>(&'r dyn Recorder);
+        impl Drop for Flush<'_> {
+            fn drop(&mut self) {
+                self.0.flush();
+            }
+        }
+        let _flush = Flush(&*recorder);
+        body(&self.nested(
+            self.settings.clone(),
+            Some(recorder.clone()),
+            self.invocation,
+        ))
     }
 
     #[inline]
@@ -139,6 +152,13 @@ impl<'w> Ctx<'w> {
         Ok(self.record_of(e)?.node.view())
     }
 
+    /// The kind of `e`'s node (for a guarded value, `Guarded`), without
+    /// building a view.
+    #[inline]
+    pub fn node_kind(&self, e: Expr) -> Result<NodeKind, Error> {
+        Ok(self.record_of(e)?.node.kind())
+    }
+
     /// Canonical structural order: depends only on structure, never on
     /// creation order or thread scheduling. `Equal` exactly when `a == b`.
     ///
@@ -158,7 +178,7 @@ impl<'w> Ctx<'w> {
     /// equal its result's.
     #[inline]
     pub fn content_hash(&self, e: Expr) -> u128 {
-        self.record_or_panic(e).hash
+        self.record_or_panic(e).hash()
     }
 
     // Building calls.
@@ -221,9 +241,9 @@ impl<'w> Ctx<'w> {
 
     /// Records a construction step if recording is on; costs nothing
     /// otherwise. Called by construction for rules that cite theorems.
-    pub(crate) fn record_construction(&self, step: impl FnOnce() -> ConstructionStep) {
+    pub(crate) fn record_construction(&self, step: &ConstructionRecord<'_>) {
         if let (true, Some(recorder)) = (self.settings.recording, &self.recorder) {
-            recorder.record_construction(step());
+            recorder.record_construction(step);
         }
     }
 }

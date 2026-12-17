@@ -3,11 +3,12 @@
 //! become `InternalError`, and a Ctrl-C on the main thread becomes
 //! `Cancelled`.
 
+use std::cell::Ref;
 use std::sync::Arc;
 
 use cedar::{
-    CancelToken, Clock, Ctx, Error, ErrorKind, Expr, InterruptKind, Limits, Run, Settings,
-    Workspace,
+    CancelToken, Clock, Ctx, Error, ErrorKind, Expr, InterruptKind, Limits, NodeKind, Run,
+    Settings, Workspace,
 };
 use pyo3::exceptions::PyKeyboardInterrupt;
 use pyo3::prelude::*;
@@ -38,34 +39,81 @@ fn with_run<R>(
     workspace: &Arc<Workspace>,
     body: impl FnOnce(Arc<Settings>, &Run) -> R,
 ) -> R {
-    let main = state.main.get();
-    if settings.time_limit.is_some() {
-        let run = run_for(&settings, workspace, interrupts::token(main));
-        return body(settings, &run);
-    }
-    let cell = &state.run;
-    let matches = |cached: &CachedRun| {
-        Arc::ptr_eq(&cached.settings, &settings)
-            && std::ptr::eq(cached.workspace.as_ptr(), Arc::as_ptr(workspace))
+    let cached = match settings.time_limit {
+        None => cached_run(state, &settings, workspace),
+        Some(_) => None,
     };
-    let reusable = cell.borrow().as_ref().is_some_and(matches);
-    if !reusable && let Ok(mut cached) = cell.try_borrow_mut() {
+    let built;
+    let run = match &cached {
+        Some(run) => run,
+        None => {
+            built = run_for(&settings, workspace, interrupts::token(state.main.get()));
+            &built
+        }
+    };
+    body(settings, run)
+}
+
+/// This thread's cached run, if it was built from `settings` for
+/// `workspace` (rebuilt if not, unless a call further up is using it).
+#[inline]
+fn cached_run<'s>(
+    state: &'s ThreadState,
+    settings: &Arc<Settings>,
+    workspace: &Arc<Workspace>,
+) -> Option<Ref<'s, Run>> {
+    let matches = |cached: &Option<CachedRun>| {
+        cached.as_ref().is_some_and(|cached| {
+            Arc::ptr_eq(&cached.settings, settings)
+                && std::ptr::eq(cached.workspace.as_ptr(), Arc::as_ptr(workspace))
+        })
+    };
+    if let Ok(cached) = state.run.try_borrow()
+        && matches(&cached)
+    {
+        return Ref::filter_map(cached, |cached| cached.as_ref().map(|c| &c.run)).ok();
+    }
+    rebuild_run(state, settings, workspace);
+    let cached = state.run.try_borrow().ok()?;
+    if !matches(&cached) {
+        return None;
+    }
+    Ref::filter_map(cached, |cached| cached.as_ref().map(|c| &c.run)).ok()
+}
+
+#[cold]
+#[inline(never)]
+fn rebuild_run(state: &ThreadState, settings: &Arc<Settings>, workspace: &Arc<Workspace>) {
+    if let Ok(mut cached) = state.run.try_borrow_mut() {
         *cached = Some(CachedRun {
             settings: settings.clone(),
             workspace: Arc::downgrade(workspace),
-            run: run_for(&settings, workspace, interrupts::token(main)),
+            run: run_for(settings, workspace, interrupts::token(state.main.get())),
         });
-    }
-    match &*cell.borrow() {
-        Some(cached) if matches(cached) => body(settings, &cached.run),
-        _ => {
-            let run = run_for(&settings, workspace, interrupts::token(main));
-            body(settings, &run)
-        }
     }
 }
 
-type Outcome<R> = Result<Result<R, Error>, String>;
+/// Why an engine call failed: boxed, so a call's outcome stays a few words
+/// as it passes up through the boundary's layers (an inline `Error` made
+/// every layer move about 80 bytes).
+enum Failure {
+    Error(Error),
+    Panic(String),
+}
+
+type Outcome<R> = Result<R, Box<Failure>>;
+
+#[cold]
+#[inline(never)]
+fn failed(error: Error) -> Box<Failure> {
+    Box::new(Failure::Error(error))
+}
+
+#[cold]
+#[inline(never)]
+fn panicked(message: String) -> Box<Failure> {
+    Box::new(Failure::Panic(message))
+}
 
 /// The call itself, on this thread: a run for the settings, the body, and
 /// a panic caught as its message.
@@ -79,7 +127,10 @@ where
     F: for<'w> FnOnce(&Ctx<'w>) -> Result<R, Error>,
 {
     with_run(state, settings, workspace, |settings, run| {
-        panics::catch(state, || workspace.run(settings, run, body))
+        let caught = panics::catch(state, || {
+            workspace.run(settings, run, |ctx| body(ctx).map_err(failed))
+        });
+        caught.unwrap_or_else(|message| Err(panicked(message)))
     })
 }
 
@@ -119,9 +170,17 @@ where
 
 fn finish<R>(py: Python<'_>, outcome: Outcome<R>, workspace: &Arc<Workspace>) -> PyResult<R> {
     match outcome {
-        Ok(Ok(value)) => Ok(value),
-        Ok(Err(error)) => Err(failure(py, error, workspace)),
-        Err(message) => Err(errors::internal(py, message)),
+        Ok(value) => Ok(value),
+        Err(failure) => Err(raise(py, *failure, workspace)),
+    }
+}
+
+#[cold]
+#[inline(never)]
+fn raise(py: Python<'_>, failure: Failure, workspace: &Arc<Workspace>) -> PyErr {
+    match failure {
+        Failure::Error(error) => self::failure(py, error, workspace),
+        Failure::Panic(message) => errors::internal(py, message),
     }
 }
 
@@ -152,6 +211,22 @@ where
 {
     let described = run_attached(py, workspace, move |ctx| {
         classes::Described::of(ctx, body(ctx)?)
+    })?;
+    described.wrap(py, workspace.clone())
+}
+
+/// [`run_expression_attached`] for a body that constructs its result and
+/// so knows its node kind: no node read to choose the class.
+pub(crate) fn run_constructed_attached<F>(
+    py: Python<'_>,
+    workspace: &Arc<Workspace>,
+    body: F,
+) -> PyResult<Py<PyAny>>
+where
+    F: for<'w> FnOnce(&Ctx<'w>) -> Result<(Expr, NodeKind), Error>,
+{
+    let described = run_attached(py, workspace, move |ctx| {
+        classes::Described::with_kind(ctx, body(ctx)?)
     })?;
     described.wrap(py, workspace.clone())
 }

@@ -56,6 +56,48 @@ pub struct Step {
     pub certificate: Option<Certificate>,
 }
 
+/// A construction as the kernel reports it to a [`Recorder`](crate::Recorder):
+/// [`ConstructionStep`] borrowed from the construction in progress, so
+/// reporting one allocates nothing. A recorder keeps what it needs
+/// (see [`to_step`](Self::to_step)).
+#[derive(Clone, Copy, Debug)]
+pub struct ConstructionRecord<'a> {
+    pub function: FunctionId,
+    pub arguments: &'a [Expr],
+    pub output: Expr,
+    pub conditions: &'a [Expr],
+    pub assumed: &'a [(Expr, Facts)],
+    pub theorems: &'a [RuleTheorem],
+}
+
+impl ConstructionRecord<'_> {
+    /// The owned step.
+    pub fn to_step(&self) -> ConstructionStep {
+        ConstructionStep {
+            function: self.function,
+            arguments: self.arguments.to_vec(),
+            output: self.output,
+            conditions: self.conditions.to_vec(),
+            assumed: self.assumed.to_vec(),
+            theorems: self.theorems.to_vec(),
+        }
+    }
+}
+
+impl ConstructionStep {
+    /// The step as a recorder receives it (to replay a kept step).
+    pub fn as_record(&self) -> ConstructionRecord<'_> {
+        ConstructionRecord {
+            function: self.function,
+            arguments: &self.arguments,
+            output: self.output,
+            conditions: &self.conditions,
+            assumed: &self.assumed,
+            theorems: &self.theorems,
+        }
+    }
+}
+
 /// One recorded construction: a rule turned `function(arguments)` into
 /// `output`, citing `theorems`. Recorded only when the rule cited at least
 /// one theorem (see [`Construction::cite`](crate::Construction::cite)).

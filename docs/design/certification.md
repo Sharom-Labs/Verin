@@ -61,9 +61,11 @@ evaluation, and the level is `numerically_checked`.
 - Whether recording is on by default is decided by measuring its cost: on by
   default if full step recording costs only a few percent.
   Measured 2026-12-17 (`docs/measurements/2026-12-17-recording-cost.md`): full
-  recording costs +15.8% on a construction-heavy workload, so it is off by default
-  for now; remeasure after per-thread step buffers and keeping the settled-call
-  shortcut for steps that cite nothing.
+  recording cost +15.8% on a construction-heavy workload. After per-thread
+  step buffers, borrowed step capture, and keeping the settled-call shortcut
+  for calls that cite nothing (`docs/measurements/2026-12-17-speed-round-2.md`):
+  +7.7% over recording off on the same build (and 3.5% above what recording
+  off cost before the round). The default is still to be decided.
 
 ## Running Lean
 

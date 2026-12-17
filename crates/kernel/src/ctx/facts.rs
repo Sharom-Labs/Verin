@@ -1,5 +1,3 @@
-use std::sync::atomic::AtomicBool;
-
 use cedar_arithmetic::Integer;
 
 use crate::node::Node;
@@ -51,12 +49,7 @@ impl<'w> Ctx<'w> {
             }
             Ok(computed)
         })?;
-        let index = store.insert_node(NodeRecord {
-            node,
-            facts: computed,
-            hash,
-            settled: AtomicBool::new(false),
-        })?;
+        let index = store.insert_node(NodeRecord::new(node, computed, hash))?;
         Ok(self.workspace.handle(index))
     }
 
