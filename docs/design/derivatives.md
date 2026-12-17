@@ -25,9 +25,21 @@ for `b` without it, otherwise `b^w·(w′·log(b) + w·b′·b⁻¹)` (so `x^x` 
 `(log(x) + 1)·x^x`). Quotients are negative powers and `sqrt` is a power.
 `exp(u)′ = exp(u)·u′`, `log(u)′ = u⁻¹·u′`, `sin(u)′ = cos(u)·u′`,
 `cos(u)′ = -sin(u)·u′`, `tan(u)′ = (1 + tan(u)²)·u′`; `pi` and `E` are
-constants, `hold(u)′ = u′`. Cedar has no `abs`, `sign`, piecewise values,
-inverse trigonometric or hyperbolic functions yet; each needs a rule when it
-lands.
+constants, `hold(u)′ = u′`.
+
+The [complex parts](complex-part-rules.md): for `u` real by its facts,
+`|u|′ = sign(u)·u′` and `sign(u)′ = 0` (keeping `u`'s definedness). Along
+a variable that is real by its facts, `conjugate(u)′ = conjugate(u′)`,
+`real_part(u)′ = real_part(u′)`, `imaginary_part(u)′ = imaginary_part(u′)`,
+`phase(u)′ = imaginary_part(u′·u⁻¹)`, `|u|′ =
+real_part(conjugate(u)·u′)·|u|⁻¹`, and `sign(u)′ = (u′ -
+sign(u)·real_part(conjugate(sign u)·u′))·|u|⁻¹`. Along a complex variable
+they are not complex-differentiable (unless constant), so `derivative`
+raises `InvalidArgument` and suggests declaring the variable real. As for
+every rule, nothing is claimed where the derivative does not exist (`|u|`
+and `sign(u)` at `u = 0`; there the formula gives `sign(0)·u′ = 0`, the
+symmetric derivative). Cedar has no piecewise values, inverse trigonometric
+or hyperbolic functions yet; each needs a rule when it lands.
 
 ## Conditions
 
@@ -88,7 +100,11 @@ result is evaluated at the same point and compared exactly or by disjoint
 boxes, so a wrong rule, a missing chain factor, a lost Leibniz term, a wrong
 order, or a guard that is too strict (the result undefined where the
 derivative exists) raises `ClaimRefuted`. Points where the input is
-undefined or not differentiable by these recurrences are skipped. Level:
+undefined or not differentiable by these recurrences are skipped. Along a
+real variable the complex parts have jets too: `conjugate`, `real_part`,
+and `imaginary_part` act on each coefficient, `|u| = (u·conjugate u)^(1/2)`,
+`sign u = u·(u·conjugate u)^(-1/2)`, and `phase u = imaginary_part(log u)`;
+along a complex variable their jets are unknown and the point is skipped. Level:
 `numerically_checked` (sampling); certificate kinds `derivative`
 (`[expression, variable, order, result]`) and `jacobian`
 (`[matrix, tuple(variables...), result]`).

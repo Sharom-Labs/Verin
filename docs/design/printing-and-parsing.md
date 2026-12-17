@@ -89,7 +89,9 @@ from. The lexer reads every non-ASCII character only through that table.
   print as combining marks after the base, then primes, then the subscript;
   left scripts come first (`¹⁴₆C`). Registered `Reals`, `Complexes`,
   `Rationals`, `Integers`, `Naturals`, and `infinity` print as `ℝ`, `ℂ`, `ℚ`,
-  `ℤ`, `ℕ`, `∞`. `¬` always parenthesizes a non-atomic operand.
+  `ℤ`, `ℕ`, `∞`. `¬` always parenthesizes a non-atomic operand. The
+  magnitude prints `|x|`; a function whose name is words joined by an
+  underscore (`real_part`) prints as written rather than with a subscript.
 - **Code form:** relations are methods (`equal_to`, `not_equal_to`,
   `less_than`, `less_than_or_equal_to`, `greater_than`,
   `greater_than_or_equal_to`, `element_of`), `&`, `|`, `~` for and, or, not,
@@ -97,13 +99,15 @@ from. The lexer reads every non-ASCII character only through that table.
   value is a chain of `.assume(c)`, one per condition. An expression made only
   of numbers starts with `Integer(n)` so Python never computes it with ints.
   `x**Rational(1, 2)`, not `sqrt(x)` (the elementary-functions `Sqrt` is a
-  different function).
+  different function). The complex parts other than `abs(x)` are methods:
+  `x.conjugate()`, `x.real_part()`, `x.imaginary_part()`, `x.sign()`,
+  `x.phase()`.
 - **Parsing:** a bare name resolves to a registered function first (a
   constant such as `pi` is called, any other function is its value), then an
   existing symbol whatever its domain, then a new symbol. `name(...)` with no
   space is a call; a symbol called this way is applied. Guards need two
   spaces before their parenthesis, as printed. `a < b < c` is
-  `a < b ∧ b < c`. `==`, `=>`, `=<`, `&`, `|`, `~`, decimals, a power right
+  `a < b ∧ b < c`. `|x|` is the magnitude `abs(x)`. `==`, `=>`, `=<`, `&`, `|`, `~`, decimals, a power right
   after a root (`√x²`), and two values in a row raise with what to write.
   `hold=True` holds every number and name; generic canonical forms (sorting,
   flattening) still apply, so `y + x` held prints `x + y`.

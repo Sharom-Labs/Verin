@@ -197,6 +197,25 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   `matrix_at_points`. Questions: a dedicated `NoSolution` error kind (today `Undefined`)?
   Should `*` on matrices go through `Multiply` construction (a matrix hook) rather than a
   separate `matrix_multiply`? Per-pivot guards can be stricter than needed.
+- **Names from complex parts (proposed, unapproved, 2026-12-17; see
+  [complex-part rules](complex-part-rules.md)):** methods `conjugate`, `real_part`,
+  `imaginary_part`, `sign`, `phase` (approved: `magnitude` and `abs`). Reasons:
+  `conjugate` is the name in SymPy, NumPy (`np.conjugate`), and Python's own
+  `complex.conjugate()`; `real_part`/`imaginary_part` are full words, and the short
+  `real`/`imag` would read like the domain `Reals` or a property; `sign` is universal
+  (SymPy, NumPy, Mathematica `Sign`); `phase` rather than `argument` or `arg`, because
+  `e.arguments` already means a call's arguments and `cmath.phase` is Python's own
+  name for it. No generated `abs` free function (it would shadow Python's built-in
+  `abs`); Python's `abs(e)` reaches `magnitude` through `__abs__`. Printed forms:
+  `|x|` (one-line, parsed back), `conjugate(x)`, `real_part(x)`, `imaginary_part(x)`,
+  `sign(x)`, `phase(x)`; LaTeX `\left|x\right|`, `\overline{x}`, `\operatorname{Re}`,
+  `\operatorname{Im}`, `\operatorname{sgn}`, `\arg`; code form `abs(x)`,
+  `x.conjugate()` and so on. Semantics to confirm: `sign(0) = 0`, `phase(0)` raises
+  `Undefined`, `phase` in `(-π, π]`; `real_part`/`imaginary_part` distribute over sums
+  and `conjugate` is pushed inward through `+`, `·`, `exp`, `sin`, `cos`, `tan`, and
+  integer powers; `|t - s|` and `sign(t - s)` choose one sign of the sum (`|s - t|`).
+  Technical notes: `|x|²` and `x²` for real `x` stay two nodes; only `abs` has a
+  built-in function id (the other five are found by name).
 - **Registry coupling (found 2026-12-17):** `cedar_checking::register` attaches claims to
   operations by name, so any test registry with checking must also register every area checking
   knows (algebra's tests broke when linear algebra landed). Fixed the same day:

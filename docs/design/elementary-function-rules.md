@@ -6,7 +6,9 @@ constants `pi`, `E`, `I`, over finite complex scalars. Same standard of care
 as the [core rules](core-function-rules.md): every rule has a validity
 condition, a guard where definedness is lost, and a Lean theorem in
 `lean/Cedar/Rules/Elementary.lean`. See also [numbers](numbers.md) and
-[principles](principles.md).
+[principles](principles.md). The complex parts (`abs`, `conjugate`,
+`real_part`, `imaginary_part`, `sign`, `phase`) live in the same crate and
+have their own page: [complex-part rules](complex-part-rules.md).
 
 ## Meaning and definedness
 
