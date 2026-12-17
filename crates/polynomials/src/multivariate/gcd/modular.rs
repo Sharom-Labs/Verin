@@ -82,11 +82,11 @@ pub(crate) fn modular_gcd(
     let left_content = content(&left, run)?;
     let right_content = content(&right, run)?;
     let common_content = left_content.gcd_only(&right_content, run)?;
-    let left = divide_coefficients(&left, &left_content, run)?;
-    let right = divide_coefficients(&right, &right_content, run)?;
-    let left_lead = left[0].1.clone();
-    let right_lead = right[0].1.clone();
-    let gamma = left_lead.gcd_only(&right_lead, run)?;
+    let left = divide_coefficients(left, &left_content, run)?;
+    let right = divide_coefficients(right, &right_content, run)?;
+    let left_lead = &left[0].1;
+    let right_lead = &right[0].1;
+    let gamma = left_lead.gcd_only(right_lead, run)?;
     let gamma_degree = gamma.degree().unwrap_or(0);
     let left_bound = gamma_degree + degree(&left);
     let right_bound = gamma_degree + degree(&right);
@@ -159,23 +159,23 @@ fn finish(
 > {
     let [left_content, right_content, common_content, gamma] = contents;
     let gcd_content = content(&current.gcd, run)?;
-    let primitive = divide_coefficients(&current.gcd, &gcd_content, run)?;
+    let primitive = divide_coefficients(current.gcd, &gcd_content, run)?;
     // a' / pp(H) = cont(H) * A / gamma.
-    let left_part = match scale_and_divide(&current.left, &gcd_content, gamma, run) {
+    let left_part = match scale_and_divide(current.left, &gcd_content, gamma, run) {
         Ok(value) => value,
         Err(PolynomialError::NotDivisible) => return Ok(None),
         Err(other) => return Err(other),
     };
-    let right_part = match scale_and_divide(&current.right, &gcd_content, gamma, run) {
+    let right_part = match scale_and_divide(current.right, &gcd_content, gamma, run) {
         Ok(value) => value,
         Err(PolynomialError::NotDivisible) => return Ok(None),
         Err(other) => return Err(other),
     };
     let left_scale = left_content.divide_exact(common_content, run)?;
     let right_scale = right_content.divide_exact(common_content, run)?;
-    let gcd = multiply_coefficients(&primitive, common_content, run)?;
-    let left = multiply_coefficients(&left_part, &left_scale, run)?;
-    let right = multiply_coefficients(&right_part, &right_scale, run)?;
+    let gcd = multiply_coefficients(primitive, common_content, run)?;
+    let left = multiply_coefficients(left_part, &left_scale, run)?;
+    let right = multiply_coefficients(right_part, &right_scale, run)?;
     let gcd = from_recursive(&gcd, variable, count, common_content.modulus());
     let left = from_recursive(&left, variable, count, common_content.modulus());
     let right = from_recursive(&right, variable, count, common_content.modulus());
@@ -397,41 +397,39 @@ fn degree(polynomial: &[(Vec<u32>, ModularPolynomial)]) -> usize {
 }
 
 fn divide_coefficients(
-    polynomial: &Recursive,
+    mut polynomial: Recursive,
     divisor: &ModularPolynomial,
     run: &Run,
 ) -> Result<Recursive, PolynomialError> {
     if divisor.degree() == Some(0) && divisor.leading_coefficient() == 1 {
-        return Ok(polynomial.clone());
+        return Ok(polynomial);
     }
-    let mut result = Vec::with_capacity(polynomial.len());
-    for (key, coefficient) in polynomial {
-        result.push((key.clone(), coefficient.divide_exact(divisor, run)?));
+    for (_, coefficient) in &mut polynomial {
+        *coefficient = coefficient.divide_exact(divisor, run)?;
     }
-    Ok(result)
+    Ok(polynomial)
 }
 
 fn multiply_coefficients(
-    polynomial: &Recursive,
+    mut polynomial: Recursive,
     factor: &ModularPolynomial,
     run: &Run,
 ) -> Result<Recursive, PolynomialError> {
     if factor.degree() == Some(0) && factor.leading_coefficient() == 1 {
-        return Ok(polynomial.clone());
+        return Ok(polynomial);
     }
-    let mut result = Vec::with_capacity(polynomial.len());
-    for (key, coefficient) in polynomial {
-        result.push((key.clone(), coefficient.multiply(factor, run)?));
+    for (_, coefficient) in &mut polynomial {
+        *coefficient = coefficient.multiply(factor, run)?;
     }
-    Ok(result)
+    Ok(polynomial)
 }
 
 fn scale_and_divide(
-    polynomial: &Recursive,
+    polynomial: Recursive,
     factor: &ModularPolynomial,
     divisor: &ModularPolynomial,
     run: &Run,
 ) -> Result<Recursive, PolynomialError> {
     let scaled = multiply_coefficients(polynomial, factor, run)?;
-    divide_coefficients(&scaled, divisor, run)
+    divide_coefficients(scaled, divisor, run)
 }

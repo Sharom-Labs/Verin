@@ -17,9 +17,9 @@ impl Integer {
         }
         add_signed(
             self.is_negative(),
-            &self.magnitude(),
+            self.words(&mut [0]),
             other.is_negative(),
-            &other.magnitude(),
+            other.words(&mut [0]),
         )
     }
 
@@ -33,9 +33,9 @@ impl Integer {
         let other_negative = other.signum() > 0;
         add_signed(
             self.is_negative(),
-            &self.magnitude(),
+            self.words(&mut [0]),
             other_negative,
-            &other.magnitude(),
+            other.words(&mut [0]),
         )
     }
 
@@ -71,9 +71,10 @@ impl Integer {
         }
         let dividend_negative = self.is_negative();
         let divisor_negative = divisor.is_negative();
-        let divisor_magnitude = divisor.magnitude();
+        let mut word = [0];
+        let divisor_magnitude = divisor.words(&mut word);
         let (quotient_magnitude, remainder_magnitude) =
-            magnitude::divide(&self.magnitude(), &divisor_magnitude, Some(run))?;
+            magnitude::divide(self.words(&mut [0]), divisor_magnitude, Some(run))?;
         if dividend_negative == divisor_negative {
             return Ok((
                 Integer::from_sign_magnitude(false, quotient_magnitude),
@@ -89,7 +90,7 @@ impl Integer {
             ));
         }
         let quotient = magnitude::add_limb(&quotient_magnitude, 1);
-        let remainder = magnitude::subtract(&divisor_magnitude, &remainder_magnitude);
+        let remainder = magnitude::subtract(divisor_magnitude, &remainder_magnitude);
         Ok((
             Integer::from_sign_magnitude(true, quotient),
             Integer::from_sign_magnitude(divisor_negative, remainder),
@@ -107,7 +108,7 @@ impl Integer {
         {
             return Ok(Integer::from_i128(*left as i128 * *right as i128));
         }
-        let product = magnitude::multiply(&self.magnitude(), &other.magnitude(), run)?;
+        let product = magnitude::multiply(self.words(&mut [0]), other.words(&mut [0]), run)?;
         let negative = self.is_negative() != other.is_negative();
         Ok(Integer::from_sign_magnitude(negative, product))
     }
@@ -119,14 +120,20 @@ impl Integer {
         {
             return Ok(Integer::from_i128(*dividend as i128 / *divisor as i128));
         }
-        let (quotient, _) = magnitude::divide(&self.magnitude(), &divisor.magnitude(), Some(run))?;
+        let (quotient, _) =
+            magnitude::divide(self.words(&mut [0]), divisor.words(&mut [0]), Some(run))?;
         let negative = self.is_negative() != divisor.is_negative();
         Ok(Integer::from_sign_magnitude(negative, quotient))
     }
 }
 
 /// `(±left) + (±right)` from signs and magnitudes.
-fn add_signed(left_negative: bool, left: &[u64], right_negative: bool, right: &[u64]) -> Integer {
+pub(super) fn add_signed(
+    left_negative: bool,
+    left: &[u64],
+    right_negative: bool,
+    right: &[u64],
+) -> Integer {
     if left_negative == right_negative {
         return Integer::from_sign_magnitude(left_negative, magnitude::add(left, right));
     }

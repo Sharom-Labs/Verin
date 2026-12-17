@@ -24,9 +24,7 @@ pub(crate) fn multiply(
         (right, left)
     };
     if short.len() == 1 {
-        let mut result = copy_range(long, 0, long.len());
-        multiply_add_limb(&mut result, short[0], 0);
-        return Ok(result);
+        return Ok(multiply_limb(long, short[0]));
     }
     if short.len() < KARATSUBA_THRESHOLD {
         return schoolbook(long, short, run);
@@ -35,6 +33,27 @@ pub(crate) fn multiply(
         return unbalanced(long, short, run);
     }
     karatsuba(long, short, run)
+}
+
+/// One pass over a borrowed magnitude, with space for the final carry.
+pub(crate) fn multiply_limb(limbs: &[u64], factor: u64) -> Vec<u64> {
+    if factor == 0 {
+        return Vec::new();
+    }
+    let mut result = Vec::with_capacity(limbs.len() + 1);
+    let mut carry: u128 = 0;
+    let mut index = 0;
+    while index < limbs.len() {
+        let product = limbs[index] as u128 * factor as u128 + carry;
+        result.push(product as u64);
+        carry = product >> 64;
+        index += 1;
+    }
+    if carry != 0 {
+        result.push(carry as u64);
+    }
+    trim(&mut result);
+    result
 }
 
 /// Multiplies `limbs` by `factor` and adds `addend`, in place.

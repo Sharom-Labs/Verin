@@ -22,8 +22,8 @@ theorem signed_cancel (s t : Bool) (q b : Nat) :
   suffices arithmetic.Integer.divide_exact a b run ⦃ r => ∃ z, r = .Ok z ∧ valid z ∧ value z * value b = value a ⦄ by
     apply spec_mono this
     rintro _ ⟨z,rfl,hz,e⟩; exact ⟨z,rfl,hz,e,exact_size hz nz e⟩
-  have ax := unpack_size a ha sa
-  have bx := unpack_size b hb sb
+  have ax := words_size a ha sa
+  have bx := words_size b hb sb
   have negx := negative a ha
   have negy := negative b hb
   have div := unsigned_division a b nz sa sb run hr
@@ -39,9 +39,9 @@ theorem signed_cancel (s t : Bool) (q b : Nat) :
     exact ⟨z,rfl,hz,by change value z * y.val = x.val; rw [ez,hq,show u.val=x.val by scalar_tac,show v.val=y.val by scalar_tac,Int.tdiv_mul_cancel dvd]⟩
   all_goals
     apply spec_bind ax
-    rintro v ⟨nv,lv,ev⟩
+    rintro ⟨_,_⟩ ⟨v,rfl,nv,lv,ev⟩
     apply spec_bind bx
-    rintro w ⟨nw,lw,ew⟩
+    rintro ⟨_,_⟩ ⟨w,rfl,nw,lw,ew⟩
     apply spec_bind (div v w nv nw ev ew lv lw)
     rintro _ ⟨q,r,rfl,nq,_,lt,e⟩
     rw [← ev,← ew,← e] at dv

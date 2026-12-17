@@ -16,6 +16,7 @@ import all Cedar.Verified.Integer
 import all Cedar.Verified.Compare
 import all Cedar.Verified.Wide
 import all Cedar.Verified.Limbs
+import all Cedar.Verified.Borrow
 import all Cedar.Verified.Addition
 import all Cedar.Verified.Signed
 import all Cedar.Verified.Row
@@ -50,6 +51,7 @@ import all Cedar.Verified.LehmerLoop
 import all Cedar.Verified.Matrix
 import all Cedar.Verified.Normalize
 import all Cedar.Verified.Prefix
+import all Cedar.Verified.Shifted
 import all Cedar.Verified.Preview
 import all Cedar.Verified.Submul
 import all Cedar.Verified.Top
@@ -62,6 +64,7 @@ import all Cedar.Verified.RatProduct
 import all Cedar.Verified.RatSum
 import all Cedar.Verified.Rational
 import all Cedar.Verified.Reduce
+import all Cedar.Verified.Truncation
 import all Cedar.Verified.Unique
 import all Cedar.Verified.Poly.Accumulation
 import all Cedar.Verified.Poly.Bounds
