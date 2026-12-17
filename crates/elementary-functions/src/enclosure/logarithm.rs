@@ -11,7 +11,7 @@ use std::cmp::Ordering;
 use cedar_arithmetic::{ArithmeticError, Ball, Dyadic, Integer, Rounding};
 use cedar_execution::Run;
 
-use super::balls::{GUARD, exact, relative_bits, widen, zero};
+use super::balls::{GUARD, exact, relative_bits, widen};
 use super::constants::{log_term, logarithm_of_two};
 use super::fixed::{Result, bits, from_dyadic, power_of_two, quotient, to_ball};
 use super::limbs::{Magnitude, length_for};
@@ -19,7 +19,7 @@ use super::limbs::{Magnitude, length_for};
 /// The ball of `log` over a ball of positive reals; a ball reaching zero or
 /// below cannot be decided.
 pub(crate) fn logarithm(x: &Ball, precision: u64, run: &Run) -> Result<Ball> {
-    if !matches!(x.compare(&zero()), Some(Ordering::Greater)) {
+    if x.midpoint() <= x.radius() {
         return Err(ArithmeticError::NotDetermined);
     }
     if exact_one(x) {
@@ -60,7 +60,7 @@ fn twice_inverse_hyperbolic_tangent(z: &Integer, scale: u64, run: &Run) -> Resul
     // Every term z^(2j+1) / (2j+1) has the sign of z: sum magnitudes.
     let limbs = length_for(scale);
     let power = Magnitude::of(z, limbs)?;
-    let mut square = Magnitude::of(z, limbs)?;
+    let mut square = power.clone();
     let mut product = Vec::new();
     square.multiply_shift(&power, scale, &mut product)?;
     atanh_sum(power, &square, product, scale, terms, z.is_negative(), run)

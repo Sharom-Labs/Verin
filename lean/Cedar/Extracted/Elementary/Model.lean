@@ -1742,6 +1742,14 @@ def enclosure.fixed.quotient
       cedar_arithmetic.integer.Integer (core.convert.FromSame
       cedar_arithmetic.error.ArithmeticError) residual
 
+/-- [cedar_elementary_functions::enclosure::limbs::{impl core::clone::Clone for cedar_elementary_functions::enclosure::limbs::Magnitude}::clone]:
+    Source: 'crates/elementary-functions/src/enclosure/limbs.rs', lines 22:9-22:14
+    Visibility: public -/
+def enclosure.limbs.Magnitude.Insts.CoreCloneClone.clone
+  (self : enclosure.limbs.Magnitude) : Result enclosure.limbs.Magnitude := do
+  let v ← alloc.vec.CloneVec.clone core.clone.CloneU64 self.limbs
+  ok { limbs := v }
+
 /-- [cedar_elementary_functions::enclosure::logarithm::finish]:
     Source: 'crates/elementary-functions/src/enclosure/logarithm.rs', lines 144:0-162:1 -/
 def enclosure.logarithm.finish
@@ -1974,22 +1982,15 @@ def enclosure.logarithm.twice_inverse_hyperbolic_tangent
     let cf ← core.result.Result.Insts.CoreOpsTry.branch r
     match cf with
     | core.ops.control_flow.ControlFlow.Continue val =>
-      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r
+      let square ← enclosure.limbs.Magnitude.Insts.CoreCloneClone.clone val
+      let (r1, square1, product) ←
+        enclosure.limbs.Magnitude.multiply_shift square val scale
+          (alloc.vec.Vec.new Std.U64)
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
       match cf1 with
-      | core.ops.control_flow.ControlFlow.Continue val1 =>
-        let (r1, val2, product) ←
-          enclosure.limbs.Magnitude.multiply_shift val1 val scale
-            (alloc.vec.Vec.new Std.U64)
-        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r1
-        match cf2 with
-        | core.ops.control_flow.ControlFlow.Continue _ =>
-          let b1 ← cedar_arithmetic.integer.Integer.is_negative z
-          enclosure.logarithm.atanh_sum val val2 product scale terms b1 run
-        | core.ops.control_flow.ControlFlow.Break residual =>
-          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-            (cedar_arithmetic.integer.Integer × Std.U64)
-            (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
-            residual
+      | core.ops.control_flow.ControlFlow.Continue _ =>
+        let b1 ← cedar_arithmetic.integer.Integer.is_negative z
+        enclosure.logarithm.atanh_sum val square1 product scale terms b1 run
       | core.ops.control_flow.ControlFlow.Break residual =>
         core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
           (cedar_arithmetic.integer.Integer × Std.U64) (core.convert.FromSame
@@ -2083,27 +2084,24 @@ def enclosure.logarithm.logarithm
   Result (core.result.Result cedar_arithmetic.ball.Ball
     cedar_arithmetic.error.ArithmeticError)
   := do
-  let b ← enclosure.balls.zero
-  let o ← cedar_arithmetic.ball.Ball.compare x b
-  let b1 ←
-    match o with
-    | none => ok false
-    | some o1 =>
-      match o1 with
-      | Ordering.lt => ok false
-      | Ordering.eq => ok false
-      | Ordering.gt => ok true
-  if b1
+  let d ← cedar_arithmetic.ball.Ball.impl.midpoint x
+  let d1 ← cedar_arithmetic.ball.Ball.impl.radius x
+  let b ←
+    core.cmp.impls.PartialOrdShared.le
+      cedar_arithmetic.dyadic.Dyadic.Insts.CoreCmpPartialOrdDyadic d d1
+  if b
   then
-    let b2 ← enclosure.logarithm.exact_one x
-    if b2
+    ok (core.result.Result.Err
+      cedar_arithmetic.error.ArithmeticError.NotDetermined)
+  else
+    let b1 ← enclosure.logarithm.exact_one x
+    if b1
     then
-      let d ← cedar_arithmetic.dyadic.Dyadic.ZERO
-      let b3 ← enclosure.balls.exact d
-      ok (core.result.Result.Ok b3)
+      let d2 ← cedar_arithmetic.dyadic.Dyadic.ZERO
+      let b2 ← enclosure.balls.exact d2
+      ok (core.result.Result.Ok b2)
     else
-      let m ← cedar_arithmetic.ball.Ball.impl.midpoint x
-      let r ← enclosure.logarithm.point cached logScale m precision run
+      let r ← enclosure.logarithm.point cached logScale d precision run
       let cf ← core.result.Result.Insts.CoreOpsTry.branch r
       match cf with
       | core.ops.control_flow.ControlFlow.Continue val =>
@@ -2114,18 +2112,17 @@ def enclosure.logarithm.logarithm
         let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
         match cf1 with
         | core.ops.control_flow.ControlFlow.Continue val1 =>
-          let radius ← cedar_arithmetic.ball.Ball.impl.radius x
-          let b3 ← cedar_arithmetic.dyadic.Dyadic.is_zero radius
-          if b3
+          let b2 ← cedar_arithmetic.dyadic.Dyadic.is_zero d1
+          if b2
           then ok (core.result.Result.Ok val1)
           else
-            let r2 ← cedar_arithmetic.dyadic.Dyadic.subtract m radius
+            let r2 ← cedar_arithmetic.dyadic.Dyadic.subtract d d1
             let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
             match cf2 with
             | core.ops.control_flow.ControlFlow.Continue val2 =>
               let r3 ←
-                cedar_arithmetic.dyadic.rounded.Dyadic.divide_rounded radius
-                  val2 30#u64
+                cedar_arithmetic.dyadic.rounded.Dyadic.divide_rounded d1 val2
+                  30#u64
                   cedar_arithmetic.dyadic.rounding.Rounding.TowardPositiveInfinity
                   run
               let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
@@ -2149,9 +2146,6 @@ def enclosure.logarithm.logarithm
         core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
           cedar_arithmetic.ball.Ball (core.convert.FromSame
           cedar_arithmetic.error.ArithmeticError) residual
-  else
-    ok (core.result.Result.Err
-      cedar_arithmetic.error.ArithmeticError.NotDetermined)
 
 /-- [cedar_elementary_functions::enclosure::trigonometric::rotate]:
     Source: 'crates/elementary-functions/src/enclosure/trigonometric.rs', lines 167:0-174:1 -/
