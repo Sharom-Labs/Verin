@@ -7,6 +7,8 @@ publish = false
 
 [dependencies]
 cedar-api.workspace = true
+cedar-execution.workspace = true
+cedar-kernel.workspace = true
 cedar-core-functions.workspace = true
 cedar-checking.workspace = true
 cedar-rewriting.workspace = true
@@ -25,6 +27,9 @@ cedar-calculus.workspace = true
 cedar-simplification.workspace = true
 cedar-solving.workspace = true
 cedar-integration.workspace = true
+
+[dev-dependencies]
+cedar-test-support.workspace = true
 
 [lints]
 workspace = true

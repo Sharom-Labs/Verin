@@ -1,0 +1,26 @@
+use std::sync::Arc;
+
+use cedar::*;
+
+/// Runs `body` in a fresh workspace on the process registry, measured and
+/// leak-checked.
+pub fn with_ctx<R>(body: impl FnOnce(&Ctx<'_>) -> Result<R, Error>) -> R {
+    let test = cedar_test_support::start();
+    let workspace = Workspace::new(cedar::registry());
+    test.track_engine_memory(workspace.engine_memory());
+    let run = Run::unlimited();
+    let result = workspace
+        .run(Arc::new(Settings::default()), &run, body)
+        .unwrap();
+    drop(workspace);
+    test.finish();
+    result
+}
+
+pub fn symbol(ctx: &Ctx<'_>, name: &str) -> Result<Expr, Error> {
+    ctx.symbol(name, SymbolOptions::default())
+}
+
+pub fn integer(ctx: &Ctx<'_>, value: i64) -> Result<Expr, Error> {
+    ctx.integer(Integer::from_i64(value))
+}

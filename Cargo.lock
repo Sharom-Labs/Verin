@@ -13,7 +13,9 @@ dependencies = [
  "cedar-conditions",
  "cedar-core-functions",
  "cedar-elementary-functions",
+ "cedar-execution",
  "cedar-integration",
+ "cedar-kernel",
  "cedar-lean",
  "cedar-linear-algebra",
  "cedar-numeric",
@@ -24,6 +26,7 @@ dependencies = [
  "cedar-simplification",
  "cedar-solving",
  "cedar-storage",
+ "cedar-test-support",
  "cedar-units",
 ]
 

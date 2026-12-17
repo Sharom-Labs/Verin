@@ -1,0 +1,47 @@
+use std::sync::Arc;
+
+use cedar::*;
+
+#[test]
+fn the_registry_builds() {
+    let _test = cedar_test_support::start();
+    assert!(cedar::build_registry().is_ok());
+}
+
+#[test]
+fn the_registry_is_built_once() {
+    let _test = cedar_test_support::start();
+    assert!(Arc::ptr_eq(&cedar::registry(), &cedar::registry()));
+}
+
+#[test]
+fn every_declared_operation_resolves_to_its_own_implementation() {
+    let _test = cedar_test_support::start();
+    let registry = cedar::registry();
+    let declared = cedar::declared_operations();
+    let mut ids = Vec::new();
+    for name in &declared {
+        let id = registry
+            .operation(name)
+            .unwrap_or_else(|| panic!("`{name}` is declared but not implemented"));
+        assert_eq!(registry.operation_name(id), *name);
+        ids.push(id);
+    }
+    ids.sort();
+    ids.dedup();
+    assert_eq!(ids.len(), declared.len());
+}
+
+#[test]
+fn a_second_implementation_is_rejected() {
+    let _test = cedar_test_support::start();
+    fn other(_: &Ctx<'_>, _: &[Value]) -> Result<Value, Error> {
+        Ok(Value::Nothing)
+    }
+    let mut builder = RegistryBuilder::new();
+    builder.operation("simplify", other).unwrap();
+    assert_eq!(
+        builder.operation("simplify", other),
+        Err(RegistrationError::DuplicateOperation("simplify".into()))
+    );
+}
