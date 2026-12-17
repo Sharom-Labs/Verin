@@ -41,6 +41,13 @@ impl Polynomial {
         self.terms.is_empty()
     }
 
+    pub(crate) fn is_one(&self) -> bool {
+        self.terms.len() == 1
+            && self.terms.iter().all(|(exponents, value)| {
+                *value == Gaussian::ONE && exponents.iter().all(|&e| e == 0)
+            })
+    }
+
     pub(crate) fn is_constant(&self) -> bool {
         self.terms
             .keys()
@@ -121,8 +128,33 @@ impl Polynomial {
         exponent: u64,
         ctx: &cedar_kernel::Ctx<'_>,
     ) -> Result<Option<Polynomial>, Error> {
-        let mut result = Polynomial::constant(self.width, Gaussian::ONE);
-        for _ in 0..exponent {
+        if exponent == 0 || self.is_one() {
+            return Ok(Some(Polynomial::constant(self.width, Gaussian::ONE)));
+        }
+        if let Some((exponents, value)) = self.terms.iter().next()
+            && self.terms.len() == 1
+        {
+            // A monomial: no products of sums.
+            let mut power = Gaussian::ONE;
+            for _ in 0..exponent {
+                power = power.multiply(value, ctx.run())?;
+            }
+            let raised = exponents
+                .iter()
+                .map(|&e| u32::try_from(u64::from(e) * exponent).ok())
+                .collect::<Option<Vec<u32>>>();
+            let Some(raised) = raised else {
+                return Ok(None);
+            };
+            let mut terms = BTreeMap::new();
+            terms.insert(raised, power);
+            return Ok(Some(Polynomial {
+                width: self.width,
+                terms,
+            }));
+        }
+        let mut result = self.clone();
+        for _ in 1..exponent {
             match result.multiply(self, ctx)? {
                 Some(product) => result = product,
                 None => return Ok(None),
@@ -169,15 +201,12 @@ impl Polynomial {
                 break;
             }
             let shift: Vec<u32> = top.iter().zip(lead).map(|(t, l)| t - l).collect();
-            let factor = top_value.divide(lead_value, ctx.run())?;
-            quotient.terms.insert(shift.clone(), factor.clone());
-            let mut step = Polynomial::constant(self.width, Gaussian::ZERO);
+            let factor = top_value.divide(lead_value, ctx.run())?.negate();
             for (exponents, value) in &self.terms {
                 let shifted: Vec<u32> = exponents.iter().zip(&shift).map(|(x, y)| x + y).collect();
-                step.terms
-                    .insert(shifted, value.multiply(&factor, ctx.run())?.negate());
+                remainder.add_term(shifted, value.multiply(&factor, ctx.run())?, ctx)?;
             }
-            remainder = remainder.add(&step, ctx)?;
+            quotient.terms.insert(shift, factor.negate());
         }
         Ok(Some((quotient, remainder)))
     }

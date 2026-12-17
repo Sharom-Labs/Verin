@@ -127,8 +127,13 @@ fn check(
     }
     let mut results = elements.to_vec();
     if indices.len() > claimed.len() - 2 {
-        // The subresultant after the last element is zero.
-        results.push(ctx.integer(Integer::ZERO)?);
+        // The subresultant after the last element is zero (under the
+        // inputs' guards, like every element).
+        let zero = ctx.integer(Integer::ZERO)?;
+        results.push(match given.is_empty() {
+            true => zero,
+            false => ctx.guarded(zero, &given)?,
+        });
     }
     let mut roots = vec![a, b];
     roots.extend_from_slice(elements);

@@ -5,8 +5,12 @@
 //! at sample points, where every atom is evaluated and the expected values
 //! are computed from the coefficients' values.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
+
 use cedar_kernel::{Ctx, Error, ErrorKind, EvidenceLevel, Expr, NodeView, Truth};
 
+use super::super::evaluate::Evaluation;
 use super::super::gaussian::Gaussian;
 use super::super::sampling::{Outcome, Verdict, check_at_points};
 use super::arithmetic::Polynomial;
@@ -17,6 +21,8 @@ use super::split;
 pub(crate) struct InVariable {
     pub atoms: Atoms,
     pub variable: usize,
+    /// Readings already made, by expression.
+    read: RefCell<HashMap<Expr, Option<Polynomial>>>,
 }
 
 impl InVariable {
@@ -29,13 +35,20 @@ impl InVariable {
         let mut all = roots.to_vec();
         all.push(variable);
         let atoms = Atoms::of(ctx, &all)?;
-        Ok(atoms
-            .index_of(variable)
-            .map(|variable| InVariable { atoms, variable }))
+        Ok(atoms.index_of(variable).map(|variable| InVariable {
+            atoms,
+            variable,
+            read: RefCell::new(HashMap::new()),
+        }))
     }
 
     pub(crate) fn polynomial(&self, ctx: &Ctx<'_>, e: Expr) -> Result<Option<Polynomial>, Error> {
-        self.atoms.polynomial(ctx, e)
+        if let Some(known) = self.read.borrow().get(&e) {
+            return Ok(known.clone());
+        }
+        let polynomial = self.atoms.polynomial(ctx, e)?;
+        self.read.borrow_mut().insert(e, polynomial.clone());
+        Ok(polynomial)
     }
 
     pub(crate) fn degree(&self, p: &Polynomial) -> Option<usize> {
@@ -131,7 +144,7 @@ pub(crate) fn decide(
         let mut values = Vec::with_capacity(reading.width());
         for &atom in &reading.atoms.list {
             match evaluator.value(atom)? {
-                super::super::evaluate::Evaluation::Value(value) => values.push(value),
+                Evaluation::Value(value) => values.push(value),
                 _ => return Ok(Verdict::Skip),
             }
         }
@@ -143,9 +156,8 @@ pub(crate) fn decide(
         }
         for (&result, expected) in claim.results.iter().zip(&expected) {
             match evaluator.value(result)? {
-                super::super::evaluate::Evaluation::Value(value) if &value == expected => {}
-                super::super::evaluate::Evaluation::Value(_)
-                | super::super::evaluate::Evaluation::Undefined => return Ok(Verdict::Fails),
+                Evaluation::Value(value) if &value == expected => {}
+                Evaluation::Value(_) | Evaluation::Undefined => return Ok(Verdict::Fails),
                 _ => return Ok(Verdict::Skip),
             }
         }

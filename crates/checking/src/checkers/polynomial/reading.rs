@@ -146,6 +146,9 @@ impl Atoms {
         if !reading.nonzero.is_empty() || denominator.is_zero() {
             return Ok(None);
         }
+        if denominator == Gaussian::ONE {
+            return Ok(Some(reading.numerator));
+        }
         Ok(Some(
             reading
                 .numerator
@@ -218,6 +221,16 @@ fn integer_exponent(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<Option<i64>, Er
 }
 
 fn add(ctx: &Ctx<'_>, left: &Reading, right: &Reading) -> Result<Option<Reading>, Error> {
+    if left.denominator.is_one() && right.denominator.is_one() {
+        // Polynomials: no cross-multiplication.
+        let mut nonzero = left.nonzero.clone();
+        nonzero.extend(right.nonzero.iter().cloned());
+        return Ok(Some(Reading {
+            numerator: left.numerator.add(&right.numerator, ctx)?,
+            denominator: left.denominator.clone(),
+            nonzero,
+        }));
+    }
     let (Some(a), Some(b), Some(denominator)) = (
         left.numerator.multiply(&right.denominator, ctx)?,
         right.numerator.multiply(&left.denominator, ctx)?,
@@ -235,10 +248,16 @@ fn add(ctx: &Ctx<'_>, left: &Reading, right: &Reading) -> Result<Option<Reading>
 }
 
 fn multiply(ctx: &Ctx<'_>, left: &Reading, right: &Reading) -> Result<Option<Reading>, Error> {
-    let (Some(numerator), Some(denominator)) = (
-        left.numerator.multiply(&right.numerator, ctx)?,
-        left.denominator.multiply(&right.denominator, ctx)?,
-    ) else {
+    let denominator = if right.denominator.is_one() {
+        Some(left.denominator.clone())
+    } else if left.denominator.is_one() {
+        Some(right.denominator.clone())
+    } else {
+        left.denominator.multiply(&right.denominator, ctx)?
+    };
+    let (Some(numerator), Some(denominator)) =
+        (left.numerator.multiply(&right.numerator, ctx)?, denominator)
+    else {
         return Ok(None);
     };
     let mut nonzero = left.nonzero.clone();
