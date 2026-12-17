@@ -135,6 +135,11 @@ impl<'w> Parser<'_, 'w, '_> {
             items.push(self.implies()?);
             if self.peek().kind == Kind::Comma {
                 self.advance();
+                // A trailing comma: `(x,)` is a one-element tuple.
+                if self.peek().kind == close {
+                    self.advance();
+                    return Ok(items);
+                }
                 continue;
             }
             self.expect(close)?;

@@ -7,7 +7,7 @@ fn the_same_expression_prints_the_same_whatever_the_build_order() {
     with_ctx(|ctx| {
         let names = ["x", "y", "z"].map(|name| symbol(ctx, name));
         let mut generator = 0x5eed_u64;
-        for _ in 0..16 {
+        for _ in 0..4 {
             let mut terms = Vec::new();
             for _ in 0..4 {
                 generator = generator

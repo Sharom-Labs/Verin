@@ -83,6 +83,11 @@ fn guards_are_assume_calls() {
             code(ctx, e),
             "(x + y).assume(x.not_equal_to(0)).assume(y.not_equal_to(0))"
         );
+        let minus_five = ctx.guarded(integer(ctx, -5), &conditions[..1])?;
+        assert_eq!(
+            code(ctx, minus_five),
+            "Integer(-5).assume(y.not_equal_to(0))"
+        );
         let half = ctx.guarded(fraction(ctx, 1, 2), &conditions[..1])?;
         assert_eq!(code(ctx, half), "Rational(1, 2).assume(y.not_equal_to(0))");
         Ok(())

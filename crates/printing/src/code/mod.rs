@@ -94,8 +94,9 @@ impl<'w> Printer<'_, 'w> {
 
     fn level(&self, view: &NodeView<'w>) -> Result<u8, Error> {
         Ok(match view {
+            // `-5` is a unary minus, but `Integer(-5)` is a call.
             NodeView::Integer(_) => match number_sign(view) {
-                Some(true) => level::UNARY,
+                Some(true) if !self.wrap_integer => level::UNARY,
                 _ => level::PRIMARY,
             },
             NodeView::Call { function, .. } => match classify(*function) {

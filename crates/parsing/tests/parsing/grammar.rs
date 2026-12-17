@@ -1,0 +1,185 @@
+use cedar_kernel::*;
+
+use crate::support::*;
+
+#[test]
+fn arithmetic_with_ascii_and_unicode_operators() {
+    with_ctx(|ctx| {
+        let (x, y) = (symbol(ctx, "x"), symbol(ctx, "y"));
+        let two = integer(ctx, 2);
+        let square = power(ctx, x, two);
+        for text in ["x^2", "x**2", "x²"] {
+            assert_eq!(parse(ctx, text), square, "{text}");
+        }
+        let product = multiply(ctx, &[two, x, y]);
+        for text in ["2*x*y", "2·x·y", "2×x×y", "2⋅x*y"] {
+            assert_eq!(parse(ctx, text), product, "{text}");
+        }
+        let difference = add(ctx, &[x, negate(ctx, y)]);
+        assert_eq!(parse(ctx, "x - y"), difference);
+        assert_eq!(parse(ctx, "x − y"), difference);
+        assert_eq!(parse(ctx, "x/y"), divide(ctx, x, y));
+        assert_eq!(parse(ctx, "x ÷ y"), divide(ctx, x, y));
+        assert_eq!(parse(ctx, "1/2"), fraction(ctx, 1, 2));
+        assert_eq!(parse(ctx, "-7"), integer(ctx, -7));
+        assert_eq!(parse(ctx, "x⁻¹"), power(ctx, x, integer(ctx, -1)));
+        assert_eq!(
+            parse(ctx, "x⁽ʸ⁺¹⁾"),
+            power(ctx, x, add(ctx, &[y, integer(ctx, 1)]))
+        );
+        Ok(())
+    });
+}
+
+#[test]
+fn precedence_and_associativity() {
+    with_ctx(|ctx| {
+        let (x, y, z) = (symbol(ctx, "x"), symbol(ctx, "y"), symbol(ctx, "z"));
+        let two = integer(ctx, 2);
+        // Power binds tighter than a leading minus, and to the right.
+        assert_eq!(parse(ctx, "-x^2"), negate(ctx, power(ctx, x, two)));
+        assert_eq!(parse(ctx, "-2^2"), integer(ctx, -4));
+        assert_eq!(parse(ctx, "x^y^z"), power(ctx, x, power(ctx, y, z)));
+        assert_eq!(parse(ctx, "x^-y"), power(ctx, x, negate(ctx, y)));
+        assert_eq!(parse(ctx, "x/y/z"), divide(ctx, divide(ctx, x, y), z));
+        assert_eq!(
+            parse(ctx, "x + y·z"),
+            add(ctx, &[x, multiply(ctx, &[y, z])])
+        );
+        assert_eq!(
+            parse(ctx, "(x + y)·z"),
+            multiply(ctx, &[add(ctx, &[x, y]), z])
+        );
+        let root = power(ctx, add(ctx, &[x, integer(ctx, 1)]), fraction(ctx, 1, 2));
+        assert_eq!(parse(ctx, "√(x + 1)"), root);
+        assert_eq!(parse(ctx, "∛x"), power(ctx, x, fraction(ctx, 1, 3)));
+        Ok(())
+    });
+}
+
+#[test]
+fn equations_and_conditions() {
+    with_ctx(|ctx| {
+        let (x, y) = (symbol(ctx, "x"), symbol(ctx, "y"));
+        let one = integer(ctx, 1);
+        assert_eq!(
+            parse(ctx, "x = 1"),
+            call(ctx, BuiltinFunction::Equal, &[x, one])
+        );
+        let not_equal = call(ctx, BuiltinFunction::NotEqual, &[x, one]);
+        assert_eq!(parse(ctx, "x ≠ 1"), not_equal);
+        assert_eq!(parse(ctx, "x != 1"), not_equal);
+        let at_most = call(ctx, BuiltinFunction::LessOrEqual, &[x, one]);
+        assert_eq!(parse(ctx, "x ≤ 1"), at_most);
+        assert_eq!(parse(ctx, "x <= 1"), at_most);
+        let less = call(ctx, BuiltinFunction::Less, &[x, y]);
+        let chain = call(
+            ctx,
+            BuiltinFunction::And,
+            &[call(ctx, BuiltinFunction::Less, &[one, x]), less],
+        );
+        assert_eq!(parse(ctx, "1 < x < y"), chain);
+        let not = call(ctx, BuiltinFunction::Not, &[less]);
+        let implication = call(ctx, BuiltinFunction::Implies, &[not, at_most]);
+        assert_eq!(parse(ctx, "¬(x < y) ⇒ x ≤ 1"), implication);
+        let either = call(
+            ctx,
+            BuiltinFunction::Or,
+            &[less, call(ctx, BuiltinFunction::And, &[at_most, not_equal])],
+        );
+        assert_eq!(parse(ctx, "x < y ∨ x ≤ 1 ∧ x ≠ 1"), either);
+        Ok(())
+    });
+}
+
+#[test]
+fn guards_tuples_and_calls() {
+    with_ctx(|ctx| {
+        let (x, y) = (symbol(ctx, "x"), symbol(ctx, "y"));
+        let zero = integer(ctx, 0);
+        let condition = call(ctx, BuiltinFunction::NotEqual, &[x, zero]);
+        let guarded = ctx.guarded(integer(ctx, 1), &[condition])?;
+        assert_eq!(parse(ctx, "1  (x ≠ 0)"), guarded);
+        assert_eq!(
+            parse(ctx, "(x, y)"),
+            call(ctx, BuiltinFunction::Tuple, &[x, y])
+        );
+        assert_eq!(parse(ctx, "(x,)"), call(ctx, BuiltinFunction::Tuple, &[x]));
+        assert_eq!(parse(ctx, "()"), call(ctx, BuiltinFunction::Tuple, &[]));
+        assert_eq!(parse(ctx, "sin(x)"), call(ctx, BuiltinFunction::Sin, &[x]));
+        assert_eq!(parse(ctx, "f(x, y)"), named(ctx, "f", &[x, y]));
+        assert_eq!(parse(ctx, "f()"), named(ctx, "f", &[]));
+        assert_eq!(parse(ctx, "π"), named(ctx, "pi", &[]));
+        assert_eq!(
+            parse(ctx, "sin"),
+            ctx.function_value(BuiltinFunction::Sin.id())?
+        );
+        Ok(())
+    });
+}
+
+#[test]
+fn hold_keeps_the_text_as_written() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let held = parse_held(ctx, "x + x");
+        assert_eq!(held, add(ctx, &[hold(ctx, x), hold(ctx, x)]));
+        assert_eq!(line(ctx, held), "x + x");
+        let numbers = parse_held(ctx, "2·3 - 1");
+        assert_eq!(line(ctx, numbers), "2·3 - 1");
+        let quotient = parse_held(ctx, "x/x");
+        assert_eq!(line(ctx, quotient), "x/x");
+        assert_eq!(parse(ctx, "x + x"), multiply(ctx, &[integer(ctx, 2), x]));
+        Ok(())
+    });
+}
+
+#[test]
+fn implicit_multiplication_raises_and_says_what_to_write() {
+    with_ctx(|ctx| {
+        for (text, advice) in [
+            ("2x", "write 2*x"),
+            ("x y", "write x*y, or x(y) for a call"),
+            ("2 (x + 1)", "write * between the two factors"),
+            ("(x + 1)(x - 1)", "write * between the two factors"),
+            (
+                "sin (x)",
+                "write sin(...) with no space for a call, or sin*(...)",
+            ),
+        ] {
+            let error = parse_error(ctx, text);
+            assert!(
+                matches!(error.kind, ErrorKind::InvalidArgument { .. }),
+                "{text}"
+            );
+            assert!(
+                error.message.contains("implicit multiplication"),
+                "{text}: {}",
+                error.message
+            );
+            assert!(error.message.contains(advice), "{text}: {}", error.message);
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn ambiguous_and_unsupported_notation_raises() {
+    with_ctx(|ctx| {
+        for (text, advice) in [
+            ("x == 1", "write '=' for an equation"),
+            ("x => 1", "'⇒' for implies, or '>='"),
+            ("1.5", "write the exact fraction 15/10"),
+            ("√x²", "write √(x²) for the root of a power, or (√x)²"),
+            ("x & y", "'∧'"),
+            ("x +", "the text ended where a value was expected"),
+            ("(x", "expected ')'"),
+            ("x)", "expected the end of the text"),
+            ("x @ y", "the character '@' is not understood"),
+        ] {
+            let error = parse_error(ctx, text);
+            assert!(error.message.contains(advice), "{text}: {}", error.message);
+        }
+        Ok(())
+    });
+}
