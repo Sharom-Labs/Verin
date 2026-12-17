@@ -94,6 +94,7 @@ fn extended() -> Arc<Registry> {
         commutativity: Commutativity::Always,
         identity: Some(Identity::Integer(0)),
         holds_arguments: true,
+        keeps_argument_guards: false,
     };
     b.builtin_function(BuiltinFunction::Tuple, descriptor("tuple", holds, None))
         .unwrap();

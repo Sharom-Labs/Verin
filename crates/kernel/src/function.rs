@@ -81,6 +81,12 @@ pub struct FunctionProperties {
     /// Holds its arguments as given (no generic canonical form), as `Tuple`
     /// and `Hold` do.
     pub holds_arguments: bool,
+    /// Guards on arguments stay on them instead of floating up to the
+    /// result: the rule sees each guarded argument as given. Piecewise
+    /// values use it, so a branch's guards stay on that branch. Arguments
+    /// are then taken as given (no flattening or identity removal), so the
+    /// function should be neither associative nor have an identity.
+    pub keeps_argument_guards: bool,
 }
 
 impl Default for FunctionProperties {
@@ -90,12 +96,14 @@ impl Default for FunctionProperties {
             commutativity: Commutativity::Never,
             identity: None,
             holds_arguments: false,
+            keeps_argument_guards: false,
         }
     }
 }
 
 /// Construction rule: may keep the node, replace it, or raise. It receives
-/// arguments already in generic canonical form, with guards stripped.
+/// arguments already in generic canonical form, with guards stripped
+/// (unless the function [keeps them](FunctionProperties::keeps_argument_guards)).
 pub type ConstructRule = fn(&mut Construction<'_, '_>) -> Result<RuleOutcome, Error>;
 
 /// Computes build-time facts of a kept node from its arguments' facts.

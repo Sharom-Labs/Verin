@@ -51,7 +51,7 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
                     associative: true,
                     commutativity: Commutativity::AmongScalars,
                     identity: Some(Identity::Integer(if function == Add { 0 } else { 1 })),
-                    holds_arguments: false,
+                    ..FunctionProperties::default()
                 };
                 descriptor.construct = Some(if function == Add {
                     add::construct

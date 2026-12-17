@@ -266,6 +266,14 @@ impl<'w> Ctx<'w> {
         run: &mut Option<Run>,
     ) -> Result<Handles, Error> {
         *run = None;
+        if properties.keeps_argument_guards {
+            let mut kept = Handles::with_capacity(arguments.len());
+            for &argument in arguments {
+                self.record_of(argument)?;
+                kept.push(argument);
+            }
+            return Ok(kept);
+        }
         if properties.holds_arguments {
             let mut held = Handles::with_capacity(arguments.len());
             for &argument in arguments {
@@ -373,6 +381,14 @@ impl<'w> Ctx<'w> {
             }
         }
         Ok(())
+    }
+
+    fn keeps_argument_guards(&self, function: FunctionId) -> Result<bool, Error> {
+        Ok(self
+            .registered_entry(function)?
+            .descriptor
+            .properties
+            .keeps_argument_guards)
     }
 
     fn is_scalar(&self, e: Expr) -> Result<bool, Error> {
@@ -554,6 +570,12 @@ impl<'w> Ctx<'w> {
     pub fn apply(&self, head: Expr, arguments: &[Expr]) -> Result<Expr, Error> {
         let mut guards = Handles::with_capacity(0);
         let head = self.strip_guard(head, &mut guards)?;
+        if let NodeView::Function(function) = self.view(head)?
+            && self.keeps_argument_guards(function)?
+        {
+            let result = self.construct(function, arguments)?;
+            return self.guarded(result, guards.as_slice());
+        }
         let arguments = self.strip_guards(arguments, &mut guards)?;
         let result = match self.view(head)? {
             NodeView::Function(function) => self.construct(function, &arguments)?,
