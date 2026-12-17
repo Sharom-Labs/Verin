@@ -117,8 +117,16 @@ pub const OPERATIONS: &[Operation] = &[
         area: Area::Algebra,
         style: CallStyle::Function,
         parameters: &[
-            Parameter::required("expression", Type::Expression, "The dividend, a polynomial."),
-            Parameter::required("other", Type::Expression, "The divisor, a nonzero polynomial."),
+            Parameter::required(
+                "expression",
+                Type::Expression,
+                "The dividend, a polynomial.",
+            ),
+            Parameter::required(
+                "other",
+                Type::Expression,
+                "The divisor, a nonzero polynomial.",
+            ),
             VARIABLE,
         ],
         result: Type::Expression,
@@ -180,7 +188,11 @@ pub const OPERATIONS: &[Operation] = &[
         area: Area::Algebra,
         style: CallStyle::Method,
         parameters: &[
-            Parameter::required("expression", Type::Expression, "A polynomial of degree at least 1 in `variable`."),
+            Parameter::required(
+                "expression",
+                Type::Expression,
+                "A polynomial of degree at least 1 in `variable`.",
+            ),
             VARIABLE,
         ],
         result: Type::Expression,

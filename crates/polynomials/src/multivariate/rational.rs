@@ -311,10 +311,7 @@ impl MultivariateRationalPolynomial {
             if exponent > 0 {
                 let monomial = monomial.with_exponent(variable, exponent - 1);
                 let factor = Rational::from_integer(Integer::from_u64(exponent as u64));
-                terms.push((
-                    monomial,
-                    coefficient.multiply(&factor, run)?,
-                ));
+                terms.push((monomial, coefficient.multiply(&factor, run)?));
             }
             index += 1;
         }
