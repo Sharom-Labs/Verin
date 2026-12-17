@@ -62,12 +62,12 @@ impl Ball {
         if is_equal(direction) {
             return Ok(Ball::from_dyadic(midpoint));
         }
-        let error = Scaled::of(&midpoint)
+        let deviation = Scaled::of(&midpoint)
             .add(&Scaled::of(&exact).negate())
             .to_dyadic()?;
         Ok(Ball {
             midpoint,
-            radius: bounds::upper(&error.abs())?,
+            radius: bounds::upper(&deviation.abs())?,
         })
     }
 
@@ -83,9 +83,9 @@ impl Ball {
         if is_equal(direction) {
             return Ok(Ball::from_dyadic(midpoint));
         }
-        let error = midpoint.to_rational().subtract(value, run)?.abs();
+        let deviation = midpoint.to_rational().subtract(value, run)?.abs();
         let (radius, _) = Dyadic::from_rational(
-            &error,
+            &deviation,
             RADIUS_PRECISION,
             Rounding::TowardPositiveInfinity,
             run,

@@ -11,8 +11,9 @@ impl Ball {
         let (midpoint, direction) =
             self.midpoint
                 .add_rounded(&other.midpoint, precision, Rounding::Nearest)?;
-        let error = bounds::rounding_error(&midpoint, direction, precision)?;
-        let radius = bounds::add_upper(&bounds::add_upper(&self.radius, &other.radius)?, &error)?;
+        let deviation = bounds::rounding_error(&midpoint, direction, precision)?;
+        let radius =
+            bounds::add_upper(&bounds::add_upper(&self.radius, &other.radius)?, &deviation)?;
         Ok(Ball { midpoint, radius })
     }
 

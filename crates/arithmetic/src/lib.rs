@@ -15,12 +15,10 @@ mod float;
 mod integer;
 mod magnitude;
 mod rational;
-mod rounding;
 
 pub use ball::Ball;
-pub use dyadic::Dyadic;
+pub use dyadic::{Dyadic, Rounding};
 pub use error::ArithmeticError;
 pub use float::Float;
 pub use integer::{Integer, ParseIntegerError};
 pub use rational::Rational;
-pub use rounding::Rounding;

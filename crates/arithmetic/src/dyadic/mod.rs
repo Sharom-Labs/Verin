@@ -5,8 +5,10 @@
 //! are exact here; [`rounded`] has the correctly rounded operations.
 
 mod rounded;
+mod rounding;
 mod scaled;
 
+pub use rounding::Rounding;
 pub(crate) use scaled::Scaled;
 
 use std::cmp::Ordering;
@@ -14,7 +16,7 @@ use std::cmp::Ordering;
 use cedar_execution::Run;
 
 use crate::magnitude;
-use crate::{ArithmeticError, Integer, Rational, Rounding};
+use crate::{ArithmeticError, Integer, Rational};
 
 /// A dyadic rational `mantissa * 2^exponent`.
 ///

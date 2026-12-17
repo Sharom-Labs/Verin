@@ -15,11 +15,11 @@ pub const ROUNDINGS: [Rounding; 4] = [
 ];
 
 /// `2^exponent` as a rational.
-pub fn power_of_two(exponent: i64, run: &Run) -> Rational {
-    let magnitude = Integer::from_i64(2)
-        .power(exponent.unsigned_abs() as u32, run)
-        .unwrap();
-    let value = Rational::from_integer(magnitude);
+pub fn power_of_two(exponent: i64, _run: &Run) -> Rational {
+    let bits = exponent.unsigned_abs();
+    let mut limbs = vec![0u64; (bits / 64) as usize + 1];
+    limbs[(bits / 64) as usize] = 1 << (bits % 64);
+    let value = Rational::from_integer(Integer::from_sign_and_limbs(false, limbs));
     if exponent >= 0 {
         value
     } else {

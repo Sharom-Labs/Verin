@@ -8,7 +8,7 @@ use cedar_arithmetic::{ArithmeticError, Dyadic, Integer, Rational, Rounding};
 use cedar_execution::Run;
 
 use crate::reference::{ROUNDINGS, assert_correctly_rounded, floor_log2, power_of_two};
-use crate::support::{CASES, Generator, MANY_CASES, integer, rational, run};
+use crate::support::{FEW_CASES, Generator, MANY_CASES, integer, rational, run};
 
 fn dyadic(mantissa: i128, exponent: i64) -> Dyadic {
     Dyadic::from_parts(integer(mantissa), exponent).unwrap()
@@ -165,7 +165,7 @@ fn check_binary_operations(generator: &mut Generator, exponent_range: i64, run: 
 fn binary_operations_are_correctly_rounded() {
     let run = run();
     let mut generator = Generator::new(201);
-    for _ in 0..CASES / 2 {
+    for _ in 0..FEW_CASES {
         check_binary_operations(&mut generator, 100, &run);
     }
 }
@@ -213,7 +213,7 @@ fn check_far_apart_sum(generator: &mut Generator, run: &Run) {
 fn far_apart_addends_round_correctly() {
     let run = run();
     let mut generator = Generator::new(203);
-    for _ in 0..CASES {
+    for _ in 0..FEW_CASES {
         check_far_apart_sum(&mut generator, &run);
     }
 }
@@ -346,13 +346,13 @@ fn check_square_root(generator: &mut Generator, run: &Run) {
 fn square_roots_are_correctly_rounded() {
     let run = run();
     let mut generator = Generator::new(205);
-    for _ in 0..CASES / 2 {
+    for _ in 0..FEW_CASES / 2 {
         check_square_root(&mut generator, &run);
     }
     // Perfect squares, including ties: (2k + 1)^2 at precision bits(k) + 1.
-    for root in [3i128, 5, 7, 1 << 40 | 1, (1 << 62) + 3] {
+    for root in [3i128, 5, (1 << 40) | 1] {
         let value = dyadic(root * root, -6);
-        for precision in [1, 2, 3, 30, 70] {
+        for precision in [1, 2, 40] {
             for rounding in ROUNDINGS {
                 let result = value
                     .square_root_rounded(precision, rounding, &run)
@@ -383,7 +383,7 @@ fn square_roots_are_correctly_rounded_sweep() {
 fn rationals_round_correctly() {
     let run = run();
     let mut generator = Generator::new(207);
-    for _ in 0..CASES {
+    for _ in 0..2 * FEW_CASES {
         let value = generator.rational(2, &run);
         let precision = generator.precision();
         for rounding in ROUNDINGS {

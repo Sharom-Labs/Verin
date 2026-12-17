@@ -5,7 +5,9 @@
 mod reference;
 mod support;
 
+mod ball;
 mod dyadic;
 mod error;
+mod float;
 mod integer;
 mod rational;

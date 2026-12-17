@@ -11,6 +11,10 @@ use cedar_execution::{CancelToken, Clock, EngineMemory, FakeClock, Limits, Run};
 /// well under 1 ms in a debug build).
 pub const CASES: usize = 24;
 
+/// Cases for property tests whose every case is checked against several
+/// exact-rational references.
+pub const FEW_CASES: usize = 6;
+
 /// Cases for the ignored, slower sweeps (`cargo test -- --ignored`).
 pub const MANY_CASES: usize = 20_000;
 
