@@ -86,7 +86,7 @@ impl Rebuild<'_, '_> {
         if let Some(&done) = self.memo.get(&e) {
             return Ok(done);
         }
-        if self.memo.len() % 1024 == 0 {
+        if self.memo.len().is_multiple_of(1024) {
             self.ctx.check()?;
         }
         let ctx = self.ctx;

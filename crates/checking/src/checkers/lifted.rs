@@ -44,8 +44,7 @@ pub(crate) fn check_lifted_payload(
         return Ok(EvidenceLevel::Failed);
     }
     let mut values: HashMap<Expr, Expr> = HashMap::new();
-    for pair in definitions.chunks_exact(2) {
-        let [symbol, value] = [pair[0], pair[1]];
+    for &[symbol, value] in definitions.as_chunks::<2>().0 {
         let NodeView::Symbol(id) = ctx.view(symbol)? else {
             return Ok(EvidenceLevel::Failed);
         };

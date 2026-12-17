@@ -68,13 +68,13 @@ impl LiftedExpression {
     /// Reads the operation's list form; `None` if it is not one.
     pub fn from_list(list: &[Expr]) -> Option<LiftedExpression> {
         let (&expression, rest) = list.split_first()?;
-        if rest.len() % 2 != 0 {
+        let (pairs, []) = rest.as_chunks::<2>() else {
             return None;
-        }
+        };
         Some(LiftedExpression {
-            definitions: rest
-                .chunks_exact(2)
-                .map(|pair| (pair[0], pair[1]))
+            definitions: pairs
+                .iter()
+                .map(|&[symbol, value]| (symbol, value))
                 .collect(),
             expression,
         })

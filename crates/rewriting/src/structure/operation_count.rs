@@ -98,7 +98,7 @@ fn distinct(ctx: &Ctx<'_>, heads: Heads, root: Expr) -> Result<u64, Error> {
         if !seen.insert(e) {
             continue;
         }
-        if seen.len() % 1024 == 0 {
+        if seen.len().is_multiple_of(1024) {
             ctx.check()?;
         }
         let (count, children) = own(ctx, heads, e)?;
@@ -123,7 +123,7 @@ impl Counter<'_, '_> {
         if let Some(&count) = self.small.get(&e) {
             return Ok(count);
         }
-        if self.small.len() % 1024 == 0 {
+        if self.small.len().is_multiple_of(1024) {
             self.ctx.check()?;
         }
         let (mut total, children) = own(self.ctx, self.heads, e)?;

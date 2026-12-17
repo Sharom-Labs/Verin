@@ -68,7 +68,7 @@ impl Graph {
         if let Some(&id) = self.ids.get(&e) {
             return Ok(id);
         }
-        if self.nodes.len() % 1024 == 0 {
+        if self.nodes.len().is_multiple_of(1024) {
             ctx.check()?;
         }
         let (shape, liftable, first, rest): (Shape, bool, Option<Expr>, &[Expr]) =
