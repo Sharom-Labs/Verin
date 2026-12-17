@@ -49,8 +49,16 @@ fn multiples_of_pi_i() {
         assert_eq!(at(1, 2), i);
         assert_eq!(at(-1, 2), negate(ctx, i));
         assert_eq!(at(5, 2), i);
-        // Others reduce into (-π, π].
-        assert_eq!(at(7, 3), at(1, 3));
+        // Every rational multiple constructs a reduced power of -1.
+        let minus_one = |numerator, denominator| {
+            ctx.power(int(ctx, -1), fraction(ctx, numerator, denominator))
+                .unwrap()
+        };
+        assert_eq!(at(1, 3), minus_one(1, 3));
+        assert_eq!(at(7, 3), minus_one(1, 3));
+        assert_eq!(at(-1, 3), negate(ctx, minus_one(2, 3)));
+        assert_eq!(at(5, 4), negate(ctx, minus_one(1, 4)));
+        assert_eq!(at(-13, 6), negate(ctx, minus_one(5, 6)));
         Ok(())
     })
 }

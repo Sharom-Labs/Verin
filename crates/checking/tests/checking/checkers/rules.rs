@@ -97,6 +97,8 @@ fn every_elementary_rule_step_is_numerically_checked() {
             call(ctx, Exp, pi_i(-1, 2)?)?;
             call(ctx, Log, int(ctx, 1))?;
             call(ctx, Log, int(ctx, -1))?;
+            call(ctx, Log, i)?;
+            call(ctx, Log, ctx.multiply(int(ctx, -1), i)?)?;
             call(ctx, Log, constant(ctx, "E"))?;
             call(ctx, Log, call(ctx, Exp, r)?)?;
             call(ctx, Log, call(ctx, Exp, ctx.add(r, pi_i(3, 2)?)?)?)?;
@@ -130,11 +132,12 @@ fn every_elementary_rule_step_is_numerically_checked() {
                 "expPeriodic",
                 "expAntiperiodic",
                 "integerMultiply",
-                "expHalfPi",
-                "expNegativeHalfPi",
+                "expMinusOnePower",
                 "imaginaryUnit",
                 "logOne",
                 "logMinusOne",
+                "logMinusOnePower",
+                "logNegatedMinusOnePower",
                 "logE",
                 "logExpReal",
                 "logExpShift",

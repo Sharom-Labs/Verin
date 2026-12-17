@@ -55,7 +55,7 @@ fn rules_cite_known_theorems() {
             "Cedar.Rules.tanPeriodic",
             "Cedar.Rules.tanPiDivThree",
             "Cedar.Rules.sinAntiperiodic",
-            "Cedar.Rules.expHalfPi",
+            "Cedar.Rules.expMinusOnePower",
             "Cedar.Rules.imaginaryUnit",
         ] {
             assert!(

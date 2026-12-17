@@ -26,6 +26,25 @@ fn exact_values() {
         assert_eq!(log(ctx, int(ctx, 1))?, int(ctx, 0));
         assert_eq!(log(ctx, constant(ctx, "E"))?, int(ctx, 1));
         assert_eq!(log(ctx, int(ctx, -1))?, ctx.multiply(pi(ctx), i(ctx))?);
+        // Powers of -1 with exponent in (-1, 1]: log((-1)^f) = fπi.
+        let pi_i = |numerator, denominator| {
+            ctx.multiply(pi_times(ctx, numerator, denominator), i(ctx))
+                .unwrap()
+        };
+        let minus_one = |numerator, denominator| {
+            ctx.power(int(ctx, -1), fraction(ctx, numerator, denominator))
+                .unwrap()
+        };
+        assert_eq!(log(ctx, i(ctx))?, pi_i(1, 2));
+        assert_eq!(log(ctx, negate(ctx, i(ctx)))?, pi_i(-1, 2));
+        assert_eq!(log(ctx, minus_one(1, 3))?, pi_i(1, 3));
+        assert_eq!(log(ctx, minus_one(-1, 3))?, pi_i(-1, 3));
+        assert_eq!(log(ctx, minus_one(5, 6))?, pi_i(5, 6));
+        // Not with another coefficient: log(2I) is kept.
+        let twice = log(ctx, ctx.multiply(int(ctx, 2), i(ctx))?)?;
+        assert!(
+            matches!(ctx.view(twice)?, NodeView::Call { function, .. } if function == BuiltinFunction::Log.id())
+        );
         let two = log(ctx, int(ctx, 2))?;
         assert!(matches!(ctx.view(two)?, NodeView::Call { .. }));
         Ok(())
