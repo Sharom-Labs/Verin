@@ -55,6 +55,13 @@ impl Workspace {
         &self.memory
     }
 
+    /// The stable content hash of `e` (as [`Ctx::content_hash`]), without
+    /// entering a call scope: for bindings' hash functions. Raises for a
+    /// handle from another workspace or generation.
+    pub fn content_hash(&self, e: Expr) -> Result<u128, Error> {
+        Ok(self.record(e)?.hash)
+    }
+
     /// Runs `body` with a context for this workspace. This is the call scope
     /// every binding enters: `workspace.run(settings, run, |ctx| ...)`.
     pub fn run<R>(

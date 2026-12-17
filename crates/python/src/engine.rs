@@ -93,11 +93,34 @@ where
 {
     let settings = settings();
     let workspace = workspace();
-    let outcome = py.detach(move || {
-        with_run(settings, workspace, |settings, run| {
-            catch_unwind(AssertUnwindSafe(|| workspace.run(settings, run, body)))
-        })
-    });
+    let outcome = py.detach(move || enter(settings, workspace, body));
+    finish(py, outcome)
+}
+
+/// Like [`run`], but keeps the GIL: for the fixed operator fast paths,
+/// where releasing and retaking the GIL (about 600 instructions) would cost
+/// more than the construction itself. Other Python threads wait while the
+/// call runs, as they do for any operation in pure-Python libraries.
+pub(crate) fn run_attached<R, F>(py: Python<'_>, body: F) -> PyResult<R>
+where
+    F: for<'w> FnOnce(&Ctx<'w>) -> Result<R, Error>,
+{
+    let outcome = enter(settings(), workspace(), body);
+    finish(py, outcome)
+}
+
+type Outcome<R> = std::thread::Result<Result<R, Error>>;
+
+fn enter<R, F>(settings: Arc<Settings>, workspace: &Workspace, body: F) -> Outcome<R>
+where
+    F: for<'w> FnOnce(&Ctx<'w>) -> Result<R, Error>,
+{
+    with_run(settings, workspace, |settings, run| {
+        catch_unwind(AssertUnwindSafe(|| workspace.run(settings, run, body)))
+    })
+}
+
+fn finish<R>(py: Python<'_>, outcome: Outcome<R>) -> PyResult<R> {
     match outcome {
         Ok(Ok(value)) => Ok(value),
         Ok(Err(error)) => Err(errors::to_python(py, error)),
