@@ -82,7 +82,7 @@ theorem abs64 (x : I64) : magnitude.magnitude_of_i64 x ⦃ a => a.val = x.val.na
   · step; step; scalar_tac
 
 /-- The public gcd for signed inputs up to two words, including gcd(0,0). -/
-@[step] theorem gcd_spec (a b : Integer) (ha : valid a) (hb : valid b)
+@[step] theorem gcd_two_spec (a b : Integer) (ha : valid a) (hb : valid b)
     (sa : limbs a ≤ 2) (sb : limbs b ≤ 2) (run : cedar_execution.run.Run) :
     gcd.Integer.gcd a b run ⦃ correctGcd a b ⦄ := by
   have ax := unpack_size a ha (by scalar_tac)
@@ -118,7 +118,7 @@ theorem abs64 (x : I64) : magnitude.magnitude_of_i64 x ⦃ a => a.val = x.val.na
 
 example (run : cedar_execution.run.Run) : gcd.Integer.gcd big ⟨.Small (-6)#i64⟩ run
     ⦃ correctGcd big ⟨.Small (-6)#i64⟩ ⦄ :=
-  gcd_spec big ⟨.Small (-6)#i64⟩ big_valid trivial (by simp [limbs,big]) (by simp [limbs]) run
+  gcd_two_spec big ⟨.Small (-6)#i64⟩ big_valid trivial (by simp [limbs,big]) (by simp [limbs]) run
 
 example : gcd.binary_gcd 48#u128 18#u128 ⦃ z => z.val = 6 ⦄ := binary_spec _ _
 

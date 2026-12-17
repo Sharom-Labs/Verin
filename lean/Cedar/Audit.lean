@@ -34,6 +34,33 @@ import all Cedar.Verified.Binary
 import all Cedar.Verified.Gcd
 import all Cedar.Verified.Euclid
 import all Cedar.Verified.Examples
+import all Cedar.Verified.Capacity
+import all Cedar.Verified.CorrectDigit
+import all Cedar.Verified.Denormalize
+import all Cedar.Verified.Division
+import all Cedar.Verified.Estimate
+import all Cedar.Verified.GeneralGcd
+import all Cedar.Verified.Knuth
+import all Cedar.Verified.KnuthStep
+import all Cedar.Verified.Leading
+import all Cedar.Verified.Lehmer
+import all Cedar.Verified.LehmerLoop
+import all Cedar.Verified.Matrix
+import all Cedar.Verified.Normalize
+import all Cedar.Verified.Prefix
+import all Cedar.Verified.Preview
+import all Cedar.Verified.Submul
+import all Cedar.Verified.Top
+import all Cedar.Verified.Window
+import all Cedar.Verified.Cancellation
+import all Cedar.Verified.Exact
+import all Cedar.Verified.Predicates
+import all Cedar.Verified.RatOrder
+import all Cedar.Verified.RatProduct
+import all Cedar.Verified.RatSum
+import all Cedar.Verified.Rational
+import all Cedar.Verified.Reduce
+import all Cedar.Verified.Unique
 import all Cedar.Extracted.Arithmetic.Model
 import Lean.Util.CollectAxioms
 import Lean.Elab.Command
@@ -45,7 +72,7 @@ open Lean Elab Command
 
 run_cmd do
   let allowed := #[``propext, ``Classical.choice, ``Quot.sound]
-  -- The extracted multiplication definition transitively mentions Run.check
+  -- The extracted arithmetic definitions transitively mention Run.check
   -- and its interrupt types even when only the Small branch executes.
   let execution := #[`cedar_arithmetic.cedar_execution.run.Run,
     `cedar_arithmetic.cedar_execution.run.Run.check, `cedar_arithmetic.core.time.Duration]
