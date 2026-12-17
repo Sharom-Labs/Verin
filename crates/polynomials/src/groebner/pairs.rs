@@ -99,10 +99,10 @@ pub(crate) fn select(pairs: &mut Vec<Pair>, order: MonomialOrder) -> Option<Pair
             None => true,
             Some(current) => {
                 let (pair, other) = (&pairs[index], &pairs[current]);
-                match pair.sugar.cmp(&other.sugar) {
+                match compare(order, &pair.lcm, &other.lcm) {
                     Ordering::Less => true,
                     Ordering::Greater => false,
-                    Ordering::Equal => compare(order, &pair.lcm, &other.lcm) == Ordering::Less,
+                    Ordering::Equal => pair.sugar < other.sugar,
                 }
             }
         };

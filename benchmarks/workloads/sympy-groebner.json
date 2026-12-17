@@ -1,0 +1,293 @@
+{
+ "format": 1,
+ "description": "Gröbner bases from SymPy's library suite: sympy/polys/benchmarks/bench_groebnertools.py and the benchmark tests of sympy/polys/tests/test_groebnertools.py (BSD licensed).",
+ "workloads": [
+  {
+   "id": "sympy-bench:sympy.polys.benchmarks.bench_groebnertools:time_vertex_color_12_vertices_23_edges",
+   "title": "three-colorings of SymPy's 12-vertex graph with 23 edges, lexicographic",
+   "source": {
+    "kind": "sympy-library",
+    "revision": "sympy 1.14.0 (sympy/sympy 4e574a3010fc for the tests)",
+    "license": "BSD-3-Clause",
+    "redistributable": true,
+    "pointer": "sympy/polys/benchmarks/bench_groebnertools.py::time_vertex_color_12_vertices_23_edges"
+   },
+   "program": {
+    "language": "rust",
+    "function": "groebner::coloring_23_edges"
+   },
+   "translation": "groebner(F_1, R) over QQ in lex order, x1 > ... > x12. SymPy's test_benchmark_coloring states the expected basis; Cedar's matches it element for element. The inputs are parsed outside the measured region; the region is one groebner_basis call (reading the expressions as polynomials, the basis, and building the result). The result text joins the elements with '; '. Expected bases were checked against SymPy's stored answers (crates/polynomials/tests/polynomials/groebner/known.rs).",
+   "expected": {
+    "text": "x1 + x11 + x12; x2 - x11; x3 - x12; x4 - x12; x11 + x12 + x5; x6 - x11; x7 - x12; x11 + x12 + x8; x9 - x11; x10 + x11 + x12; x11·x12 + x11² + x12²; x12³ - 1"
+   },
+   "references": {
+    "symrs": {
+     "run": "symrs-3cf6e06-groebner-2026-12-17",
+     "instructions": 567922070
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:sympy.polys.benchmarks.bench_groebnertools:time_vertex_color_12_vertices_24_edges",
+   "title": "three-colorings of SymPy's 12-vertex graph with 24 edges (none exist), lexicographic",
+   "source": {
+    "kind": "sympy-library",
+    "revision": "sympy 1.14.0 (sympy/sympy 4e574a3010fc for the tests)",
+    "license": "BSD-3-Clause",
+    "redistributable": true,
+    "pointer": "sympy/polys/benchmarks/bench_groebnertools.py::time_vertex_color_12_vertices_24_edges"
+   },
+   "program": {
+    "language": "rust",
+    "function": "groebner::coloring_24_edges"
+   },
+   "translation": "groebner(F_2, R) over QQ in lex order; the basis is [1] (SymPy's test_benchmark_coloring). The inputs are parsed outside the measured region; the region is one groebner_basis call (reading the expressions as polynomials, the basis, and building the result). The result text joins the elements with '; '. Expected bases were checked against SymPy's stored answers (crates/polynomials/tests/polynomials/groebner/known.rs).",
+   "expected": {
+    "text": "1"
+   },
+   "references": {
+    "symrs": {
+     "run": "symrs-3cf6e06-groebner-2026-12-17",
+     "instructions": 570290438
+    }
+   }
+  },
+  {
+   "id": "sympy-test:polys/tests/test_groebnertools.py::test_benchmark_minpoly[lex]",
+   "title": "minimal polynomial of a primitive element by elimination, lexicographic",
+   "source": {
+    "kind": "sympy-library",
+    "revision": "sympy 1.14.0 (sympy/sympy 4e574a3010fc for the tests)",
+    "license": "BSD-3-Clause",
+    "redistributable": true,
+    "pointer": "sympy/polys/tests/test_groebnertools.py::_do_test_benchmark_minpoly"
+   },
+   "program": {
+    "language": "rust",
+    "function": "groebner::minimal_polynomial"
+   },
+   "translation": "groebner(F, R) over QQ in lex x > y > z. SymPy's basis is monic over QQ; Cedar returns the same elements scaled to primitive integer polynomials (checked in crates/polynomials tests, groebner::known). The inputs are parsed outside the measured region; the region is one groebner_basis call (reading the expressions as polynomials, the basis, and building the result). The result text joins the elements with '; '. Expected bases were checked against SymPy's stored answers (crates/polynomials/tests/polynomials/groebner/known.rs).",
+   "expected": {
+    "fnv1a64": "21b20081b4e59c02",
+    "length": 202,
+    "start": "155·z⁵ - 1065·z⁴ + 6062·z³ - 11061·z² + 2067·x + "
+   },
+   "references": {
+    "symrs": {
+     "run": "symrs-3cf6e06-groebner-2026-12-17",
+     "instructions": 15960369
+    }
+   }
+  },
+  {
+   "id": "sympy-test:polys/tests/test_groebnertools.py::test_benchmark_katsura_3[lex]",
+   "title": "Katsura 3, lexicographic",
+   "source": {
+    "kind": "sympy-library",
+    "revision": "sympy 1.14.0 (sympy/sympy 4e574a3010fc for the tests)",
+    "license": "BSD-3-Clause",
+    "redistributable": true,
+    "pointer": "sympy/polys/tests/test_groebnertools.py::_do_test_benchmark_katsura_3"
+   },
+   "program": {
+    "language": "rust",
+    "function": "groebner::katsura_3_lexicographic"
+   },
+   "translation": "The lex half of the test, over ZZ in SymPy (primitive integer elements, as in Cedar). The inputs are parsed outside the measured region; the region is one groebner_basis call (reading the expressions as polynomials, the basis, and building the result). The result text joins the elements with '; '. Expected bases were checked against SymPy's stored answers (crates/polynomials/tests/polynomials/groebner/known.rs).",
+   "expected": {
+    "text": "-420·x2³ + 158·x2² + 7·x0 + 8·x2 - 7; 210·x2³ - 79·x2² + 3·x2 + 7·x1; 84·x2⁴ - 40·x2³ + x2² + x2"
+   },
+   "references": {
+    "symrs": {
+     "run": "symrs-3cf6e06-groebner-2026-12-17",
+     "instructions": 1828523
+    }
+   }
+  },
+  {
+   "id": "sympy-test:polys/tests/test_groebnertools.py::test_benchmark_katsura_3[grlex]",
+   "title": "Katsura 3, graded lexicographic",
+   "source": {
+    "kind": "sympy-library",
+    "revision": "sympy 1.14.0 (sympy/sympy 4e574a3010fc for the tests)",
+    "license": "BSD-3-Clause",
+    "redistributable": true,
+    "pointer": "sympy/polys/tests/test_groebnertools.py::_do_test_benchmark_katsura_3"
+   },
+   "program": {
+    "language": "rust",
+    "function": "groebner::katsura_3_graded"
+   },
+   "translation": "The grlex half of the test; SymPy lists some elements with a negative leading coefficient, Cedar makes it positive. The inputs are parsed outside the measured region; the region is one groebner_basis call (reading the expressions as polynomials, the basis, and building the result). The result text joins the elements with '; '. Expected bases were checked against SymPy's stored answers (crates/polynomials/tests/polynomials/groebner/known.rs).",
+   "expected": {
+    "text": "210·x2³ - 79·x2² + 3·x2 + 7·x1; -3·x2² + 5·x1² + x2 - x1; 10·x1·x2 + 12·x2² - 4·x2 - x1; x0 + 2·x1 + 2·x2 - 1"
+   },
+   "references": {
+    "symrs": {
+     "run": "symrs-3cf6e06-groebner-2026-12-17",
+     "instructions": 2399568
+    }
+   }
+  },
+  {
+   "id": "sympy-test:polys/tests/test_groebnertools.py::test_benchmark_katsura_4[lex]",
+   "title": "Katsura 4, lexicographic",
+   "source": {
+    "kind": "sympy-library",
+    "revision": "sympy 1.14.0 (sympy/sympy 4e574a3010fc for the tests)",
+    "license": "BSD-3-Clause",
+    "redistributable": true,
+    "pointer": "sympy/polys/tests/test_groebnertools.py::_do_test_benchmark_katsura_4"
+   },
+   "program": {
+    "language": "rust",
+    "function": "groebner::katsura_4_lexicographic"
+   },
+   "translation": "The lex half of the test. The inputs are parsed outside the measured region; the region is one groebner_basis call (reading the expressions as polynomials, the basis, and building the result). The result text joins the elements with '; '. Expected bases were checked against SymPy's stored answers (crates/polynomials/tests/polynomials/groebner/known.rs).",
+   "expected": {
+    "fnv1a64": "d08811ea5eb92fa7",
+    "length": 552,
+    "start": "-159690237696·x3⁷ + 31246269696·x3⁶ + 27439610544·x3"
+   },
+   "references": {
+    "symrs": {
+     "run": "symrs-3cf6e06-groebner-2026-12-17",
+     "instructions": 30460175
+    }
+   }
+  },
+  {
+   "id": "sympy-test:polys/tests/test_groebnertools.py::test_benchmark_katsura_4[grlex]",
+   "title": "Katsura 4, graded lexicographic",
+   "source": {
+    "kind": "sympy-library",
+    "revision": "sympy 1.14.0 (sympy/sympy 4e574a3010fc for the tests)",
+    "license": "BSD-3-Clause",
+    "redistributable": true,
+    "pointer": "sympy/polys/tests/test_groebnertools.py::_do_test_benchmark_katsura_4"
+   },
+   "program": {
+    "language": "rust",
+    "function": "groebner::katsura_4_graded"
+   },
+   "translation": "The grlex half of the test; signs normalized as above. The inputs are parsed outside the measured region; the region is one groebner_basis call (reading the expressions as polynomials, the basis, and building the result). The result text joins the elements with '; '. Expected bases were checked against SymPy's stored answers (crates/polynomials/tests/polynomials/groebner/known.rs).",
+   "expected": {
+    "fnv1a64": "cfe0a781a599cb22",
+    "length": 593,
+    "start": "224532·x3⁴ - 91224·x3³ - 4662·x2² - 678·x3² + 4462"
+   },
+   "references": {
+    "symrs": {
+     "run": "symrs-3cf6e06-groebner-2026-12-17",
+     "instructions": 17031573
+    }
+   }
+  },
+  {
+   "id": "sympy-test:polys/tests/test_groebnertools.py::test_benchmark_czichowski[lex]",
+   "title": "Czichowski's example (large coefficients), lexicographic",
+   "source": {
+    "kind": "sympy-library",
+    "revision": "sympy 1.14.0 (sympy/sympy 4e574a3010fc for the tests)",
+    "license": "BSD-3-Clause",
+    "redistributable": true,
+    "pointer": "sympy/polys/tests/test_groebnertools.py::_do_test_benchmark_czichowski"
+   },
+   "program": {
+    "language": "rust",
+    "function": "groebner::czichowski_lexicographic"
+   },
+   "translation": "The lex half of the test. The inputs are parsed outside the measured region; the region is one groebner_basis call (reading the expressions as polynomials, the basis, and building the result). The result text joins the elements with '; '. Expected bases were checked against SymPy's stored answers (crates/polynomials/tests/polynomials/groebner/known.rs).",
+   "expected": {
+    "fnv1a64": "091d5fba71096e10",
+    "length": 1176,
+    "start": "-16042083559177676332558142221193655892546247441770951101922"
+   },
+   "references": {
+    "symrs": {
+     "run": "symrs-3cf6e06-groebner-2026-12-17",
+     "instructions": 1513252108
+    }
+   }
+  },
+  {
+   "id": "sympy-test:polys/tests/test_groebnertools.py::test_benchmark_czichowski[grlex]",
+   "title": "Czichowski's example (large coefficients), graded lexicographic",
+   "source": {
+    "kind": "sympy-library",
+    "revision": "sympy 1.14.0 (sympy/sympy 4e574a3010fc for the tests)",
+    "license": "BSD-3-Clause",
+    "redistributable": true,
+    "pointer": "sympy/polys/tests/test_groebnertools.py::_do_test_benchmark_czichowski"
+   },
+   "program": {
+    "language": "rust",
+    "function": "groebner::czichowski_graded"
+   },
+   "translation": "The grlex half of the test; SymPy lists the elements in another order, Cedar sorts by decreasing leading monomial. The inputs are parsed outside the measured region; the region is one groebner_basis call (reading the expressions as polynomials, the basis, and building the result). The result text joins the elements with '; '. Expected bases were checked against SymPy's stored answers (crates/polynomials/tests/polynomials/groebner/known.rs).",
+   "expected": {
+    "fnv1a64": "1ce0c7fc7fd0d2e8",
+    "length": 1991,
+    "start": "16996618586000601590732959134095643086442·x·t³ - 32936701"
+   },
+   "references": {
+    "symrs": {
+     "run": "symrs-3cf6e06-groebner-2026-12-17",
+     "instructions": 4421428268
+    }
+   }
+  },
+  {
+   "id": "sympy-test:polys/tests/test_groebnertools.py::test_benchmark_cyclic_4[lex]",
+   "title": "cyclic 4, lexicographic",
+   "source": {
+    "kind": "sympy-library",
+    "revision": "sympy 1.14.0 (sympy/sympy 4e574a3010fc for the tests)",
+    "license": "BSD-3-Clause",
+    "redistributable": true,
+    "pointer": "sympy/polys/tests/test_groebnertools.py::_do_test_benchmark_cyclic_4"
+   },
+   "program": {
+    "language": "rust",
+    "function": "groebner::cyclic_4_lexicographic"
+   },
+   "translation": "The lex half of the test. The inputs are parsed outside the measured region; the region is one groebner_basis call (reading the expressions as polynomials, the basis, and building the result). The result text joins the elements with '; '. Expected bases were checked against SymPy's stored answers (crates/polynomials/tests/polynomials/groebner/known.rs).",
+   "expected": {
+    "text": "3·d⁹ - 4·d⁵ - 3·d + 4·a; -3·d⁹ + 4·d⁵ + 4·b + 4·c + 7·d; 3·d¹⁰ - 4·d⁶ - 3·d² + 4·c²; -d⁹ + 4·c·d⁴ + 4·d⁵ + 4·c + 5·d; d¹² - d⁸ - d⁴ + 1"
+   },
+   "references": {
+    "symrs": {
+     "run": "symrs-3cf6e06-groebner-2026-12-17",
+     "instructions": 6387187
+    }
+   }
+  },
+  {
+   "id": "sympy-test:polys/tests/test_groebnertools.py::test_benchmark_cyclic_4[grlex]",
+   "title": "cyclic 4, graded lexicographic",
+   "source": {
+    "kind": "sympy-library",
+    "revision": "sympy 1.14.0 (sympy/sympy 4e574a3010fc for the tests)",
+    "license": "BSD-3-Clause",
+    "redistributable": true,
+    "pointer": "sympy/polys/tests/test_groebnertools.py::_do_test_benchmark_cyclic_4"
+   },
+   "program": {
+    "language": "rust",
+    "function": "groebner::cyclic_4_graded"
+   },
+   "translation": "The grlex half of the test; signs normalized as above. The inputs are parsed outside the measured region; the region is one groebner_basis call (reading the expressions as polynomials, the basis, and building the result). The result text joins the elements with '; '. Expected bases were checked against SymPy's stored answers (crates/polynomials/tests/polynomials/groebner/known.rs).",
+   "expected": {
+    "fnv1a64": "3a71efeff04c1a9e",
+    "length": 259,
+    "start": "d⁶ - 3·d² - c² + 3·b·c; -d⁵ + 3·c²·d³ - 4·d - "
+   },
+   "references": {
+    "symrs": {
+     "run": "symrs-3cf6e06-groebner-2026-12-17",
+     "instructions": 14783369
+    }
+   }
+  }
+ ]
+}
