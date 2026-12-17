@@ -6,6 +6,7 @@ use cedar_kernel::*;
 use crate::support::*;
 
 mod enclosures;
+mod polynomial;
 mod rules;
 
 pub(crate) fn is_refuted<T: std::fmt::Debug>(result: Result<T, Error>) -> bool {
