@@ -15,7 +15,7 @@ theorem wide_abs (x : I128) : magnitude.magnitude_of_i128 x
     step as ⟨d,hd⟩
     all_goals scalar_tac
 
-theorem wide_limbs (x : U128) (h : 2^63 ≤ x.val) : magnitude.from_u128 x
+theorem wide_limbs (x : U128) : magnitude.from_u128 x
     ⦃ v => normalized v.val ∧ mag v.val = x.val ⦄ := by
   unfold magnitude.from_u128
   dsimp only
@@ -31,7 +31,7 @@ theorem wide_limbs (x : U128) (h : 2^63 ≤ x.val) : magnitude.from_u128 x
     · step as ⟨w,hw⟩
       simp [hw,hv,normalized,mag,low]; scalar_tac
     · simp [hv,normalized,mag,low]; scalar_tac
-  · scalar_tac
+  · simp [alloc.vec.Vec.with_capacity,normalized,mag,low]; scalar_tac
 
 theorem pack (b : Bool) (v : alloc.vec.Vec U64) (hn : normalized v.val) :
     Integer.from_sign_magnitude b v ⦃ z => valid z ∧ value z =
@@ -67,13 +67,13 @@ theorem pack (b : Bool) (v : alloc.vec.Vec U64) (hn : normalized v.val) :
       (show 64 ≤ 64*(v.val.length-1) by omega)) (mag_lower hn (by omega))
     cases b <;> simp [valid,value,hn] <;> omega
 
-theorem pack_wide (x : I128) (h : 2^63 ≤ x.val.natAbs) :
+theorem pack_wide (x : I128) :
     (do let m ← magnitude.magnitude_of_i128 x
         let v ← magnitude.from_u128 m
         Integer.from_sign_magnitude (x < 0#i128) v) ⦃ z => valid z ∧ value z = x.val ⦄ := by
   apply spec_bind (wide_abs x)
   intro m hm
-  apply spec_bind (wide_limbs m (by omega))
+  apply spec_bind (wide_limbs m)
   rintro v ⟨hn,hv⟩
   apply spec_mono (pack _ v hn)
   rintro z ⟨hz,e⟩
@@ -94,8 +94,8 @@ theorem pack_wide (x : I128) (h : 2^63 ≤ x.val.natAbs) :
     · apply spec_bind (IScalar.cast_inBounds_spec .I64 x (by scalar_tac))
       intro y hy
       simp [Integer.small,valid,value,hy]
-    · exact pack_wide x (by scalar_tac)
-  · exact pack_wide x (by scalar_tac)
+    · exact pack_wide x
+  · exact pack_wide x
 
 
 open integer.arithmetic
