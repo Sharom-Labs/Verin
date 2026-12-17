@@ -249,11 +249,13 @@ reference (`multiply_schoolbook`) and are checked against it by property tests.
 The multivariate polynomial model covers canonical sparse terms, monomial
 comparison and arithmetic, and the integer and rational merge, sequential
 product, and ordered division routines. The executable `multiply_schoolbook`
-reference adds sorted rows; the packed sorting, heap, and chunked parallel
-products are compared with it in Rust tests rather than extracted. Internal
-modular search arithmetic and the exact-quotient heap used in GCD searches
-are outside these roots. The contracts in `Cedar.Verified.Poly.Multivariate`
-interpret sparse terms as Mathlib `MvPolynomial`s.
+reference adds sorted rows. Rust tests compare the native products, including
+packed chunked multiplication above the parallel threshold, with this reference.
+The packed sorting and heap paths remain native; separate tests compare them
+with the unpacked path. Internal modular search arithmetic and the
+exact-quotient heap used in GCD searches are outside these roots. The contracts
+in `Cedar.Verified.Poly.Multivariate` interpret sparse terms as Mathlib
+`MvPolynomial`s.
 
 The model links Cedar's integers, rationals, errors, and checkpoints to the
 existing arithmetic model. Its remaining library glue is definitional:
@@ -261,7 +263,9 @@ existing arithmetic model. Its remaining library glue is definitional:
 the present value, `slice::first` and `slice::from_ref` are list head and
 singleton, and `Vec::remove` and `Vec::default` erase an indexed element and
 construct an empty vector. These add no axioms. Runtime limits and clocks
-remain abstracted at the existing `Run`/`Run::check`/`Duration` boundary.
+remain abstracted: `Run` is the execution context, `Run::check` can interrupt
+arithmetic, and `Duration` is carried by the deadline error. These are existing
+opaque declarations in the arithmetic model, not new polynomial axioms.
 
 ## Tests (2026-12-16)
 
