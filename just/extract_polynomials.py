@@ -4,16 +4,10 @@
 # ///
 """Extract the dense cores and link their arithmetic and execution dependencies."""
 
-import argparse
-from pathlib import Path
 import re
-import subprocess
-from tempfile import TemporaryDirectory
 
-from machine_lock import machine_lock
+from extract_model import extract
 
-ROOT = Path(__file__).resolve().parents[1]
-OUTPUT = ROOT / "lean/Cedar/Extracted/Polynomials/Model.lean"
 # Only the dense arithmetic, not search, certificates or multivariate sorting.
 ROOTS = ("integer", "rational", "modular::arithmetic")
 EXCLUDED = ("integer::gcd", "integer::content", "integer::square_free", "rational::integer_form")
@@ -58,30 +52,12 @@ def link(text):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true")
-    args = parser.parse_args()
-    (ROOT / "target").mkdir(exist_ok=True)
-    with TemporaryDirectory(dir=ROOT / "target") as directory:
-        work = Path(directory)
-        llbc = work / "model.llbc"
-        subprocess.run([
-            "charon", "cargo", "--preset=aeneas",
-            *(f"--start-from=crate::univariate::{path}" for path in ROOTS),
-            *(f"--exclude=crate::univariate::{path}" for path in EXCLUDED),
-            "--include=cedar_number_theory::modular", "--dest-file", llbc,
-        ], cwd=ROOT / "crates/polynomials", check=True)
-        subprocess.run(["aeneas", "-backend", "lean", llbc, "-dest", work], check=True)
-        model = link((work / OUTPUT.name).read_text(encoding="utf-8"))
-    if args.check:
-        if not OUTPUT.exists() or OUTPUT.read_text(encoding="utf-8") != model:
-            raise SystemExit(f"Stale {OUTPUT}; run just extract-polynomials")
-    else:
-        OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-        OUTPUT.write_text(model, encoding="utf-8", newline="\n")
+    extract("extract-polynomials", (
+        *(f"--start-from=crate::univariate::{path}" for path in ROOTS),
+        *(f"--exclude=crate::univariate::{path}" for path in EXCLUDED),
+        "--include=cedar_number_theory::modular",
+    ), link, __doc__)
 
 
 if __name__ == "__main__":
-    # Aeneas takes a core for minutes: one extraction per machine at a time.
-    with machine_lock("extract"):
-        main()
+    main()

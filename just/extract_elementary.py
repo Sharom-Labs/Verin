@@ -4,16 +4,9 @@
 # ///
 """Extract the real and complex elementary kernels and cached constants and link to the arithmetic model."""
 
-import argparse
-from pathlib import Path
 import re
-import subprocess
-from tempfile import TemporaryDirectory
 
-from machine_lock import machine_lock
-
-ROOT = Path(__file__).resolve().parents[1]
-OUTPUT = ROOT / "lean/Cedar/Extracted/Elementary/Model.lean"
+from extract_model import extract
 
 
 def link(text):
@@ -98,67 +91,48 @@ def link(text):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true")
-    args = parser.parse_args()
-    (ROOT / "target").mkdir(exist_ok=True)
-    with TemporaryDirectory(dir=ROOT / "target") as directory:
-        work = Path(directory)
-        llbc = work / "model.llbc"
-        subprocess.run([
-            "charon", "cargo", "--preset=aeneas",
-            "--start-from=crate::enclosure::complex::constant_imaginary_unit",
-            "--start-from=crate::enclosure::exponential::exponential",
-            "--start-from=crate::enclosure::constants::compute_logarithm_of_two",
-            "--opaque=crate::enclosure::constants::logarithm_of_two",
-            "--opaque=crate::enclosure::exponential::parameters",
-            "--opaque=crate::enclosure::exponential::reduction_integer",
-            "--start-from=crate::enclosure::logarithm::logarithm",
-            "--start-from=crate::enclosure::trigonometric::sine_cosine",
-            "--start-from=crate::enclosure::constants::compute_pi",
-            "--opaque=crate::enclosure::logarithm::working_scale",
-            "--opaque=crate::enclosure::constants::pi",
-            "--opaque=crate::enclosure::trigonometric::parameters",
-            "--opaque=crate::enclosure::trigonometric::quadrant_integer",
-            "--start-from=crate::enclosure::complex::exp_box",
-            "--start-from=crate::enclosure::complex::log_box",
-            "--start-from=crate::enclosure::complex::compute_sine_and_cosine",
-            "--start-from=crate::enclosure::constants::compute_inverse_tangent_of_eighth",
-            "--opaque=crate::enclosure::constants::inverse_tangent_of_eighth",
-            "--opaque=crate::enclosure::inverse_tangent::working_scale",
-            "--start-from=crate::enclosure::parts::sign",
-            "--start-from=crate::enclosure::intervals::times_i",
-            "--start-from=crate::enclosure::intervals::times_minus_i",
-            "--start-from=crate::enclosure::hyperbolic::sinh_real",
-            "--start-from=crate::enclosure::hyperbolic::cosh_real",
-            "--start-from=crate::enclosure::hyperbolic::tanh_real",
-            "--start-from=crate::enclosure::inverse_hyperbolic::arsinh_real",
-            "--start-from=crate::enclosure::inverse_hyperbolic::arcosh_real",
-            "--start-from=crate::enclosure::inverse_hyperbolic_tangent::real_artanh",
-            "--start-from=crate::enclosure::inverse_hyperbolic_tangent::arctan_real",
-            "--start-from=crate::enclosure::inverse_trigonometric::real_argument",
-            "--start-from=crate::enclosure::point_angle::point_angle",
-            "--start-from=crate::enclosure::square_root::square_root",
-            "--start-from=crate::enclosure::inverse_hyperbolic::complex_arcosh",
-            "--start-from=crate::enclosure::inverse_hyperbolic_tangent::complex_artanh",
-            "--start-from=crate::enclosure::inverse_trigonometric::complex_arcsin",
-            "--start-from=crate::enclosure::inverse_trigonometric::complex_arccos",
-            "--start-from=crate::enclosure::hyperbolic::complex_sinh_cosh",
-            "--start-from=crate::enclosure::hyperbolic::complex_tanh",
-            "--start-from=crate::enclosure::inverse_hyperbolic::real_argument",
-            "--dest-file", llbc,
-        ], cwd=ROOT / "crates/elementary-functions", check=True)
-        subprocess.run(["aeneas", "-backend", "lean", llbc, "-dest", work], check=True)
-        model = link((work / OUTPUT.name).read_text(encoding="utf-8"))
-    if args.check:
-        if not OUTPUT.exists() or OUTPUT.read_text(encoding="utf-8") != model:
-            raise SystemExit(f"Stale {OUTPUT}; run just extract-elementary")
-    else:
-        OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-        OUTPUT.write_text(model, encoding="utf-8", newline="\n")
+    extract("extract-elementary", (
+        "--start-from=crate::enclosure::complex::constant_imaginary_unit",
+        "--start-from=crate::enclosure::exponential::exponential",
+        "--start-from=crate::enclosure::constants::compute_logarithm_of_two",
+        "--opaque=crate::enclosure::constants::logarithm_of_two",
+        "--opaque=crate::enclosure::exponential::parameters",
+        "--opaque=crate::enclosure::exponential::reduction_integer",
+        "--start-from=crate::enclosure::logarithm::logarithm",
+        "--start-from=crate::enclosure::trigonometric::sine_cosine",
+        "--start-from=crate::enclosure::constants::compute_pi",
+        "--opaque=crate::enclosure::logarithm::working_scale",
+        "--opaque=crate::enclosure::constants::pi",
+        "--opaque=crate::enclosure::trigonometric::parameters",
+        "--opaque=crate::enclosure::trigonometric::quadrant_integer",
+        "--start-from=crate::enclosure::complex::exp_box",
+        "--start-from=crate::enclosure::complex::log_box",
+        "--start-from=crate::enclosure::complex::compute_sine_and_cosine",
+        "--start-from=crate::enclosure::constants::compute_inverse_tangent_of_eighth",
+        "--opaque=crate::enclosure::constants::inverse_tangent_of_eighth",
+        "--opaque=crate::enclosure::inverse_tangent::working_scale",
+        "--start-from=crate::enclosure::parts::sign",
+        "--start-from=crate::enclosure::intervals::times_i",
+        "--start-from=crate::enclosure::intervals::times_minus_i",
+        "--start-from=crate::enclosure::hyperbolic::sinh_real",
+        "--start-from=crate::enclosure::hyperbolic::cosh_real",
+        "--start-from=crate::enclosure::hyperbolic::tanh_real",
+        "--start-from=crate::enclosure::inverse_hyperbolic::arsinh_real",
+        "--start-from=crate::enclosure::inverse_hyperbolic::arcosh_real",
+        "--start-from=crate::enclosure::inverse_hyperbolic_tangent::real_artanh",
+        "--start-from=crate::enclosure::inverse_hyperbolic_tangent::arctan_real",
+        "--start-from=crate::enclosure::inverse_trigonometric::real_argument",
+        "--start-from=crate::enclosure::point_angle::point_angle",
+        "--start-from=crate::enclosure::square_root::square_root",
+        "--start-from=crate::enclosure::inverse_hyperbolic::complex_arcosh",
+        "--start-from=crate::enclosure::inverse_hyperbolic_tangent::complex_artanh",
+        "--start-from=crate::enclosure::inverse_trigonometric::complex_arcsin",
+        "--start-from=crate::enclosure::inverse_trigonometric::complex_arccos",
+        "--start-from=crate::enclosure::hyperbolic::complex_sinh_cosh",
+        "--start-from=crate::enclosure::hyperbolic::complex_tanh",
+        "--start-from=crate::enclosure::inverse_hyperbolic::real_argument",
+    ), link, __doc__)
 
 
 if __name__ == "__main__":
-    # Aeneas takes a core for minutes: one extraction per machine at a time.
-    with machine_lock("extract"):
-        main()
+    main()
