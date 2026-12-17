@@ -1,3 +1,4 @@
+use crate::arguments::Arguments;
 use crate::node::Node;
 use crate::{
     BuiltinFunction, Commutativity, Construction, Ctx, Error, ErrorKind, Expr, FactBits, Facts,
@@ -71,6 +72,10 @@ impl<'w> Ctx<'w> {
                 }
             }
         };
+        if guards.is_empty() {
+            // A guarded result is already in normal form.
+            return Ok(result);
+        }
         self.guarded(result, &guards)
     }
 
@@ -85,9 +90,13 @@ impl<'w> Ctx<'w> {
         identity: Option<IdentityValue>,
         arguments: &[Expr],
         guards: &mut Vec<Expr>,
-    ) -> Result<Vec<Expr>, Error> {
+    ) -> Result<Arguments, Error> {
         if properties.holds_arguments {
-            return self.strip_guards(arguments, guards);
+            let mut held = Arguments::with_capacity(arguments.len());
+            for &argument in arguments {
+                held.push(self.strip_guard(argument, guards)?);
+            }
+            return Ok(held);
         }
         let flatten = properties.associative;
         let mut count = 0;
@@ -97,7 +106,7 @@ impl<'w> Ctx<'w> {
                 node => nested_len(function, flatten, node),
             };
         }
-        let mut flat = Vec::with_capacity(count);
+        let mut flat = Arguments::with_capacity(count);
         for &argument in arguments {
             let mut record = self.record_of(argument)?;
             let mut value = argument;
@@ -146,33 +155,35 @@ impl<'w> Ctx<'w> {
     fn order_arguments(
         &self,
         properties: &FunctionProperties,
-        arguments: &mut Vec<Expr>,
+        arguments: &mut Arguments,
     ) -> Result<(), Error> {
         match properties.commutativity {
             Commutativity::Never => {}
-            Commutativity::Always => self.sort(arguments),
+            Commutativity::Always => self.sort(arguments.as_mut_slice()),
             Commutativity::AmongScalars => {
                 // Scalars commute with everything, so they move to the front
                 // in canonical order; the others keep their relative order.
                 let mut all_scalar = true;
-                for &argument in arguments.iter() {
+                for &argument in arguments.as_slice() {
                     all_scalar &= self.is_scalar(argument)?;
                 }
                 if all_scalar {
-                    self.sort(arguments);
+                    self.sort(arguments.as_mut_slice());
                 } else {
-                    let mut scalars = Vec::with_capacity(arguments.len());
-                    let mut others = Vec::new();
-                    for &argument in arguments.iter() {
+                    let mut ordered = Arguments::with_capacity(arguments.len());
+                    for &argument in arguments.as_slice() {
                         if self.is_scalar(argument)? {
-                            scalars.push(argument);
-                        } else {
-                            others.push(argument);
+                            ordered.push(argument);
                         }
                     }
-                    self.sort(&mut scalars);
-                    scalars.append(&mut others);
-                    *arguments = scalars;
+                    let scalars = ordered.len();
+                    for &argument in arguments.as_slice() {
+                        if !self.is_scalar(argument)? {
+                            ordered.push(argument);
+                        }
+                    }
+                    self.sort(&mut ordered.as_mut_slice()[..scalars]);
+                    *arguments = ordered;
                 }
             }
         }
@@ -202,12 +213,12 @@ impl<'w> Ctx<'w> {
         &self,
         function: FunctionId,
         descriptor: &'w FunctionDescriptor,
-        arguments: Vec<Expr>,
+        arguments: Arguments,
     ) -> Result<Expr, Error> {
         // Look the call up before building its node: an existing call costs
         // no allocation.
-        let hash = self.call_hash(function, &arguments)?;
-        if let Some(index) = self.store().find_call(function, &arguments, hash) {
+        let hash = self.call_hash(function, arguments.as_slice())?;
+        if let Some(index) = self.store().find_call(function, arguments.as_slice(), hash) {
             return Ok(self.workspace.handle(index));
         }
         let node = Node::Call {

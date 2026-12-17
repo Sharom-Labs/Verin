@@ -1,3 +1,4 @@
+use crate::arguments::Arguments;
 use crate::{Ctx, Expr, FunctionId};
 
 /// What a construction rule sees: the context, the function, and the
@@ -5,7 +6,7 @@ use crate::{Ctx, Expr, FunctionId};
 pub struct Construction<'c, 'w> {
     pub(crate) ctx: &'c Ctx<'w>,
     pub(crate) function: FunctionId,
-    pub(crate) arguments: Vec<Expr>,
+    pub(crate) arguments: Arguments,
     pub(crate) guards: Vec<Expr>,
 }
 
@@ -19,7 +20,7 @@ impl<'c, 'w> Construction<'c, 'w> {
     }
 
     pub fn arguments(&self) -> &[Expr] {
-        &self.arguments
+        self.arguments.as_slice()
     }
 
     /// Records a condition the result needs to be defined, such as `x ≠ 0`

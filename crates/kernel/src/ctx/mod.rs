@@ -121,7 +121,7 @@ impl<'w> Ctx<'w> {
     fn record_or_panic(&self, e: Expr) -> &'w NodeRecord {
         match self.workspace.record(e) {
             Ok(record) => record,
-            Err(error) => panic!("invalid handle {e:?} passed to a structural query: {error}"),
+            Err(error) => invalid_handle(e, error),
         }
     }
 
@@ -212,4 +212,10 @@ impl<'w> Ctx<'w> {
             recorder.record(step());
         }
     }
+}
+
+#[cold]
+#[inline(never)]
+fn invalid_handle(e: Expr, error: Error) -> ! {
+    panic!("invalid handle {e:?} passed to a structural query: {error}")
 }
