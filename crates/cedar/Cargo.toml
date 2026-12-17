@@ -5,6 +5,20 @@ edition.workspace = true
 license.workspace = true
 publish = false
 
+# Tests live in tests/ (one binary per crate); no unit-test target.
+[lib]
+test = false
+
+# Examples are measurement programs run by hand: `cargo test` would
+# otherwise link each one against the whole engine on every edit.
+[[example]]
+name = "call_paths"
+test = false
+
+[[example]]
+name = "registry_build"
+test = false
+
 [dependencies]
 cedar-api.workspace = true
 cedar-execution.workspace = true
