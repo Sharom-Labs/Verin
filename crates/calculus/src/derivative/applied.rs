@@ -6,7 +6,7 @@
 use cedar_kernel::{Error, Expr};
 
 use super::{Differentiator, no_rule};
-use crate::derivative_of;
+use cedar_sets::derivative_of;
 
 impl Differentiator<'_, '_> {
     /// The derivative of `head(arguments)`, which mentions the variable.

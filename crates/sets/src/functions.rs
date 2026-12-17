@@ -52,7 +52,7 @@ fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Err
     Ok(RuleOutcome::Keep)
 }
 
-fn invalid(parameter: &str, message: impl Into<String>) -> Error {
+pub(crate) fn invalid(parameter: &str, message: impl Into<String>) -> Error {
     Error::new(
         ErrorKind::InvalidArgument {
             parameter: parameter.into(),

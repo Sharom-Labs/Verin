@@ -262,14 +262,14 @@ pub(crate) fn variable_argument(
         )
     };
     match ctx.view(e)? {
-        NodeView::Symbol(_) if crate::derivative_of::is_declared_function(ctx, e)? => {
+        NodeView::Symbol(_) if cedar_sets::derivative_of::is_declared_function(ctx, e)? => {
             Err(invalid(format!(
                 "{operation} differentiates with respect to values, and this is a function; differentiate with respect to a call of it, such as q(t)"
             )))
         }
         NodeView::Symbol(_) => Ok(e),
         NodeView::Apply { head, .. }
-            if crate::derivative_of::is_differentiable_head(ctx, head)? =>
+            if cedar_sets::derivative_of::is_differentiable_head(ctx, head)? =>
         {
             Ok(e)
         }

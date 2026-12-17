@@ -15,6 +15,9 @@
 //! that exists is finite, and real for a real-valued function (along a
 //! real argument a difference quotient of reals; along a complex one a
 //! real-valued holomorphic function is locally constant).
+//!
+//! It lives with the function spaces rather than with the derivative engine
+//! in `cedar-calculus`, which calls it only on its cold paths.
 
 use cedar_kernel::{
     Construction, Ctx, Decorations, Error, Expr, Facts, FunctionDescriptor, FunctionId,
@@ -23,9 +26,9 @@ use cedar_kernel::{
 };
 
 /// The function's registered name.
-pub(crate) const NAME: &str = "derivative_of";
+pub const NAME: &str = "derivative_of";
 
-/// The name of the sets crate's function spaces, `Functions(codomain, arity)`.
+/// The name of the function spaces, `Functions(codomain, arity)`.
 const FUNCTIONS: &str = "Functions";
 
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
@@ -41,20 +44,20 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
 }
 
 /// The registered identifier.
-pub(crate) fn id(ctx: &Ctx<'_>) -> Result<FunctionId, Error> {
+pub fn id(ctx: &Ctx<'_>) -> Result<FunctionId, Error> {
     ctx.registry()
         .function(NAME)
-        .ok_or_else(|| crate::invalid("expression", "derivative_of is not registered"))
+        .ok_or_else(|| crate::functions::invalid("expression", "derivative_of is not registered"))
 }
 
 /// `derivative_of(function, index)`.
-pub(crate) fn build(ctx: &Ctx<'_>, function: Expr, index: usize) -> Result<Expr, Error> {
+pub fn build(ctx: &Ctx<'_>, function: Expr, index: usize) -> Result<Expr, Error> {
     let index = ctx.integer(Integer::from_i64(index as i64))?;
     ctx.construct(id(ctx)?, &[function, index])
 }
 
 /// The function and index of a `derivative_of` call, or `None`.
-pub(crate) fn read(ctx: &Ctx<'_>, e: Expr) -> Result<Option<(Expr, usize)>, Error> {
+pub fn read(ctx: &Ctx<'_>, e: Expr) -> Result<Option<(Expr, usize)>, Error> {
     let NodeView::Call {
         function,
         arguments,
@@ -88,7 +91,7 @@ fn index_of(ctx: &Ctx<'_>, index: Expr) -> Result<Option<usize>, Error> {
 
 /// The codomain and arity (`None`: any) of a function value's declared
 /// space, or `None` if it has none.
-pub(crate) fn function_space(
+pub fn function_space(
     ctx: &Ctx<'_>,
     function: Expr,
 ) -> Result<Option<(Expr, Option<usize>)>, Error> {
@@ -116,7 +119,7 @@ pub(crate) fn function_space(
 }
 
 /// Whether `e` is a function value with a declared space (`Function("q")`).
-pub(crate) fn is_declared_function(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
+pub fn is_declared_function(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
     Ok(function_space(ctx, e)?.is_some())
 }
 
@@ -128,7 +131,7 @@ fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Err
         return Ok(RuleOutcome::Keep);
     };
     let Some(position) = index_of(ctx, index)? else {
-        return Err(crate::invalid(
+        return Err(crate::functions::invalid(
             "index",
             "derivative_of takes a function and the position of an argument, counted from 1",
         ));
@@ -136,7 +139,7 @@ fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Err
     if let Some((_, Some(arity))) = function_space(ctx, function)?
         && position > arity
     {
-        return Err(crate::invalid(
+        return Err(crate::functions::invalid(
             "index",
             format!("this function takes {arity} arguments, so there is no argument {position}"),
         ));
@@ -186,7 +189,7 @@ fn derived_facts(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<Facts, Error> {
     let space_function = ctx
         .registry()
         .function(FUNCTIONS)
-        .ok_or_else(|| crate::invalid("expression", "Functions is not registered"))?;
+        .ok_or_else(|| crate::functions::invalid("expression", "Functions is not registered"))?;
     let derived_set = ctx.construct(space_function, &[derived, space[1]])?;
     let mut facts = ctx.domain_facts(derived_set)?.unwrap_or_default();
     facts.domain.custom = Some(derived_set);
@@ -195,7 +198,7 @@ fn derived_facts(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<Facts, Error> {
 
 /// Whether `head` can be differentiated through: a symbol (an undefined
 /// function) or a `derivative_of` of one.
-pub(crate) fn is_differentiable_head(ctx: &Ctx<'_>, head: Expr) -> Result<bool, Error> {
+pub fn is_differentiable_head(ctx: &Ctx<'_>, head: Expr) -> Result<bool, Error> {
     let mut current = head;
     loop {
         match ctx.view(current)? {
