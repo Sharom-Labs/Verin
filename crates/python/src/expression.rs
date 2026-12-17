@@ -15,11 +15,20 @@ use crate::{engine, errors};
 #[pyclass(module = "cedar", name = "Expression", frozen)]
 pub(crate) struct Expression {
     pub(crate) handle: Expr,
+    /// Python's hash, folded from the content hash when the object is made
+    /// (a stored field, so `hash` costs no engine lookup).
+    hash: u64,
 }
 
 impl From<Expr> for Expression {
     fn from(handle: Expr) -> Expression {
-        Expression { handle }
+        // Every handle reaching Python comes from the current workspace; a
+        // foreign one would hash by its bits, consistent with `==`.
+        let hash = match engine::workspace().content_hash(handle) {
+            Ok(hash) => (hash as u64) ^ ((hash >> 64) as u64),
+            Err(_) => handle.to_bits(),
+        };
+        Expression { handle, hash }
     }
 }
 
@@ -62,7 +71,7 @@ impl Expression {
             return Ok(py.NotImplemented());
         };
         let own = self.handle;
-        let result = engine::run(py, move |ctx| {
+        let result = engine::run_attached(py, move |ctx| {
             let other = other.resolve(ctx)?;
             let (a, b) = if reflected {
                 (other, own)
@@ -170,7 +179,7 @@ impl Expression {
 
     fn __neg__(&self, py: Python<'_>) -> PyResult<Expression> {
         let e = self.handle;
-        engine::run(py, move |ctx| ctx.multiply(minus_one(ctx)?, e)).map(Expression::from)
+        engine::run_attached(py, move |ctx| ctx.multiply(minus_one(ctx)?, e)).map(Expression::from)
     }
 
     fn __pos__(slf: Py<Self>) -> Py<Self> {
@@ -192,13 +201,8 @@ impl Expression {
     }
 
     /// From the content hash: the same on every run for the same build.
-    fn __hash__(&self, py: Python<'_>) -> PyResult<u64> {
-        let e = self.handle;
-        let hash = engine::run(py, move |ctx| {
-            ctx.check_handle(e)?;
-            Ok(ctx.content_hash(e))
-        })?;
-        Ok((hash as u64) ^ ((hash >> 64) as u64))
+    fn __hash__(&self) -> u64 {
+        self.hash
     }
 
     /// The readable one-line form.

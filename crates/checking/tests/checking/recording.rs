@@ -80,12 +80,9 @@ fn a_trace_holds_only_the_steps_that_built_the_result() {
         });
         let (sum, _) = results?;
         let trace = constructions(&recording.trace(ctx, sum)?);
-        // x * x → x^(1 + 1), and 1 + 1 → 2 inside it; not y^1 → y.
-        assert_eq!(
-            cited(&trace),
-            vec!["Cedar.Rules.rationalAdd", "Cedar.Rules.squareFactor"]
-        );
-        assert_eq!(recording.len(), 3);
+        // x * x → x^2, not y^1 → y.
+        assert_eq!(cited(&trace), vec!["Cedar.Rules.squareFactor"]);
+        assert_eq!(recording.len(), 2);
         Ok(())
     });
 }
@@ -115,8 +112,8 @@ fn several_threads_record_into_one_recording() {
             });
         }
     });
-    // Per thread: x * x → x^(1 + 1), and 1 + 1 → 2.
-    assert_eq!(recording.len(), 4);
+    // One step per thread: x * x → x^2.
+    assert_eq!(recording.len(), 2);
     drop(workspace);
     test.finish();
 }

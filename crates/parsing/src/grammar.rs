@@ -436,16 +436,18 @@ impl<'w> Parser<'_, 'w, '_> {
                 let value = match digits.parse::<i64>() {
                     Ok(small) => Integer::from_i64(small),
                     Err(_) => {
-                        Integer::parse_decimal(digits, self.ctx.run()).map_err(|error| match error {
-                            cedar_kernel::ParseIntegerError::Interrupted(interrupt) => {
-                                Error::from(interrupt)
-                            }
-                            _ => self.source.error(
-                                token.start,
-                                token.end,
-                                "this number could not be read",
-                            ),
-                        })?
+                        Integer::parse_decimal(digits, self.ctx.run()).map_err(
+                            |error| match error {
+                                cedar_kernel::ParseIntegerError::Interrupted(interrupt) => {
+                                    Error::from(interrupt)
+                                }
+                                _ => self.source.error(
+                                    token.start,
+                                    token.end,
+                                    "this number could not be read",
+                                ),
+                            },
+                        )?
                     }
                 };
                 self.leaf(self.ctx.integer(value)?)

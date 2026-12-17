@@ -55,6 +55,13 @@ impl Workspace {
         &self.memory
     }
 
+    /// The stable content hash of `e` (as [`Ctx::content_hash`]), without
+    /// entering a call scope: for bindings' hash functions. Raises for a
+    /// handle from another workspace or generation.
+    pub fn content_hash(&self, e: Expr) -> Result<u128, Error> {
+        Ok(self.record(e)?.hash)
+    }
+
     /// Runs `body` with a context for this workspace. This is the call scope
     /// every binding enters: `workspace.run(settings, run, |ctx| ...)`.
     pub fn run<R>(
@@ -79,26 +86,37 @@ impl Workspace {
         &self.store
     }
 
+    #[inline]
     pub(crate) fn handle(&self, index: u32) -> Expr {
         Expr::new(self.id, self.generation, index)
     }
 
     /// The record behind a handle, after checking that the handle belongs to
     /// this workspace and generation.
+    #[inline]
     pub(crate) fn record(&self, e: Expr) -> Result<&NodeRecord, Error> {
         if e.workspace() != self.id {
-            return Err(Error::new(
-                ErrorKind::WorkspaceMismatch,
-                "this value belongs to another workspace; values from different workspaces cannot be combined",
-            ));
+            return Err(mismatch());
         }
         if e.generation() != self.generation {
             return Err(stale());
         }
-        self.store.node(e.index()).ok_or_else(stale)
+        match self.store.node(e.index()) {
+            Some(record) => Ok(record),
+            None => Err(stale()),
+        }
     }
 }
 
+#[cold]
+fn mismatch() -> Error {
+    Error::new(
+        ErrorKind::WorkspaceMismatch,
+        "this value belongs to another workspace; values from different workspaces cannot be combined",
+    )
+}
+
+#[cold]
 fn stale() -> Error {
     Error::new(
         ErrorKind::StaleHandle,

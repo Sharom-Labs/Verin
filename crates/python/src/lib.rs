@@ -6,7 +6,9 @@
 //!
 //! Every engine call goes through [`engine::run`]: it builds a `Run` from
 //! the calling thread's settings, releases the GIL, and maps errors and
-//! panics to the Python exception hierarchy.
+//! panics to the Python exception hierarchy. The operator fast paths use
+//! [`engine::run_attached`], the same without releasing the GIL, and
+//! `hash` reads the stored content hash without an engine call.
 
 mod constructors;
 mod conversion;

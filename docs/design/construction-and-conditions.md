@@ -7,6 +7,14 @@ when a node is constructed. Construction rules may read them cheaply:
 `sqrt(t**2)` is `t` for a positive `t`. There is no deduction engine at
 construction.
 
+**As built (2026-12-17): rules are functions of their arguments.** A
+construction rule's outcome may depend only on the function, the arguments'
+structure, and their facts (stored, or assumed in a scope); never on settings
+or other state. The kernel relies on it: once constructing `f(a, b)` returns
+the node `f(a, b)` unchanged with no condition required, the node is settled,
+and later constructions of exactly those arguments return it after one lookup
+(not inside an assumed-facts scope or while recording).
+
 ## Guards
 
 Construction may cancel, but keeps any lost definedness as a condition
