@@ -59,7 +59,8 @@ unknown `x,a`: a blanket `x ≠ 0` would lose the valid points `(0,1)` and `(0,0
 one cannot justify combining arbitrary exponents just by looking at their
 sum: `-1 + 2` is positive but the original product has a pole at zero.
 A rational coefficient remains separate from powers, e.g. `2 sqrt(2)`, so
-like terms still have matching keys.
+like terms still have matching keys. Powers of positive rationals in one product
+merge into the canonical radical form (see Powers).
 
 ## Powers
 
@@ -72,7 +73,9 @@ like terms still have matching keys.
 | `1^a → 1` | Exact one, even complex exponent | `D(a)` | `Cedar.Rules.baseOne` |
 | `r^n → rational` | Nonzero rational `r`, exact integer `n`, budget below; `(-1)^n` by parity | — | `Cedar.Rules.rationalPower`, `Cedar.Rules.evenMinusOne`, `Cedar.Rules.oddMinusOne` |
 | `(-1)^r → ±(-1)^f` | Nonintegral rational `r = n + f`, `n = ⌊r⌋`, `0 < f < 1`; `+` for even `n`, `-` for odd `n`; `n = 0` keeps. So `(-1)^(3/2) → -ⅈ`, `(-1)^(5/3) → -(-1)^(2/3)` | — | `Cedar.Rules.evenShiftMinusOne`, `Cedar.Rules.oddShiftMinusOne` |
-| `r^(p/q) → s^p` | Positive rational `r`, reduced `q>1`, numerator and denominator both perfect q-th powers; `s>0`, `s^q=r` | — | `Cedar.Rules.rationalRoot` |
+| `r^a → c ∏ m_f^f` | Positive rational `r`, nonintegral rational `a`; canonical radical form below. So `12^(1/2) → 2·3^(1/2)`, `4^(1/4) → 2^(1/2)`, `2^(3/2) → 2·2^(1/2)`, `2^(-1/2) → (1/2)·2^(1/2)`, `(2/3)^(1/2) → (1/3)·6^(1/2)`, `12^(1/3) → 2^(2/3)·3^(1/3)`, `(8/27)^(2/3) → 4/9` | — | `Cedar.Rules.positiveProductPower`, `Cedar.Rules.positiveInversePower`, `Cedar.Rules.positiveTower`, `Cedar.Rules.positiveIntegerPart` |
+| `∏ rᵢ^aᵢ → c ∏ m_f^f` in a product | Two or more factors that are powers of positive rationals with rational exponents, unless already pairwise coprime integer bases with distinct exponents. So `2^(1/2)·3^(1/2) → 6^(1/2)`, `6^(1/2)·2^(1/2) → 2·3^(1/2)`, `2^(1/2)·2^(1/3) → 2^(5/6)`; `2^(1/2)·3^(1/3)` stays | — | As above, `Cedar.Rules.mergePowers`, `Cedar.Rules.rationalMultiply` |
+| `(c ∏ rᵢ^aᵢ)^b → c' ∏ m_f^f` | Positive rational `c`, powers of positive rationals with rational `aᵢ`, nonintegral rational `b`: every factor is a positive real. So `(2·3^(1/2))^(1/2) → 2^(1/2)·3^(1/4)` | — | As above |
 | `(-r)^a → r^a (-1)^a` | Negative rational `-r`, nonintegral rational `a`; then `r^a` folds by the row above and `(-1)^a` reduces. So `(-4)^(1/2) → 2ⅈ`, `(-8)^(1/3) → 2(-1)^(1/3)`, `(-2)^(1/2) → √2·ⅈ`, `(-4)^(3/2) → -8ⅈ` | — | `Cedar.Rules.negativeBase` |
 | `y^a → (-y)^a (-1)^a` | `y` a nonpositive real by facts (not a number), nonintegral rational `a`; so `(-p)^(1/2) → √p·ⅈ` for `p ≥ 0` and `n^(1/3) → (-n)^(1/3)(-1)^(1/3)` for `n < 0` | — (`-1 ≠ 0`, so the domain is unchanged, also at `y = 0`) | `Cedar.Rules.negativeBase`, `Cedar.Rules.negativeBaseDomain` |
 | `((-1)^f)^b → (-1)^(f b)` | Rational `f` with `-1 < f ≤ 1`, any `b` (also symbolic or complex) | — | `Cedar.Rules.reducedMinusOneTower` |
@@ -122,15 +125,49 @@ to the result: `(-r)^a = -(r^a)` is false (`Cedar.MustFail.negativeBaseNotNegate
 the base must be nonpositive (`Cedar.MustFail.negativeBaseNeedsSign`), and
 powers still do not distribute over two negative factors
 (`Cedar.MustFail.negativeProductSplit`). A complex `x` keeps `(-x)^(1/2)`.
-Positive bases are not split further: `12^(1/2)` stays (no `2·3^(1/2)`), and
-`4^(1/4)` and `2^(1/2)` are two nodes for one value. Construction does not reduce
+Positive rational bases then take the canonical radical form below, so
+`(-12)^(1/2) → 2·3^(1/2)·ⅈ` and `(-2)^(1/2)·(-3)^(1/2) → -6^(1/2)`. Construction does not reduce
 cyclotomic relations: `(-1)^(2/3) - (-1)^(1/3) + 1` is zero but stays a sum;
 only `ⅈ` (`f = 1/2`) has a basis `{1, ⅈ}` free over the rationals.
 
+**Canonical radicals.** A product of a rational and rational powers of
+positive rationals has exactly one form `c ∏ m_f^f`: `c` rational, one factor per
+distinct exponent `0 < f < 1`, and integer bases `m_f > 1` that are squarefree
+and pairwise coprime. Per prime `p` the exponents add; the integer part joins
+`c` (`Cedar.Rules.positiveIntegerPart`), and the fraction in `[0, 1)` picks the
+base `p` joins (`Cedar.Rules.positiveProductPower`, `Cedar.Rules.positiveTower`;
+denominators by `Cedar.Rules.positiveInversePower`). This is SymPy's and
+Mathematica's `Sqrt[12] → 2 Sqrt[3]`, `4^(1/4) → Sqrt[2]`, `Sqrt[2] Sqrt[3] →
+Sqrt[6]`, `12^(1/3) → 2^(2/3) 3^(1/3)`. Denominators are rationalized as in SymPy
+(`1/√2 → √2/2`, `2^(-1/3) → 2^(2/3)/2`): Mathematica keeps `1/Sqrt[2]` and
+`Sqrt[2/3]`, but a rational base or a negative exponent would give a second form
+of the same value (`Sqrt[2/3] = Sqrt[6]/3`), and positive exponents keep the
+coefficient a plain rational for like-term collection (`√8 + √2 → 3√2`).
+Equal exponents merge (`√2·√3 → √6`, as in both systems): keeping them apart
+would need prime bases throughout (`√6 → √2·√3`), which neither system prints.
+Uniqueness is `Cedar.Rules.radicalUnique`: over distinct primes, `c ∏ p^(e_p)`
+with `c ≠ 0` and `0 ≤ e_p < 1` determines `c` and every `e_p`. The tempting wrong
+variants fail (`Cedar.MustFail.squareOutOfRoot`, `negativeRadicandFactor`,
+`rescaleNeedsPositiveBase`, `inverseNeedsPositiveBase`,
+`mergeNeedsPositiveBases`, and `squareRootProduct`): every step needs positive
+real bases and the positive root. Symbolic exponents keep their bases
+(`12^x` stays, and `2^x·2^(1/2)` merges by the same-base row).
+
+**Factorization budget.** The form is canonical when every numerator and
+denominator involved is fully factored. Numbers up to 64 bits always are
+(`factor_u64`). Larger ones are divided by the primes below 2^16 until what
+remains fits in 64 bits; otherwise the rest is reduced to a perfect-power root
+and kept as one atom, and atoms from different numbers are refined by greatest
+common divisors so all atoms are pairwise coprime. A remaining atom that hides a
+square of a prime above 2^16, like `(p q^2)^(1/2)` with `p q^2` beyond 64 bits and
+both primes beyond the trial bound, keeps the square inside: the value is exact,
+but `q (p)^(1/2)` built another way is a second node. A coefficient or integer
+part beyond the exact budget keeps the power (`2^(20001/2)` stays).
+
 **Budget:** apply the 10,000-bit limit separately to reduced numerator and
 denominator. Stop a coefficient
-fold on overflow. Exact roots use Newton's iteration from above
-(`cedar_number_theory::integer_root`) and check equality. For a largest component of bit length `k>1`, raising to
+fold on overflow. Roots come from the factorization above (perfect powers beyond
+64 bits by `cedar_number_theory::perfect_power`). For a largest component of bit length `k>1`, raising to
 absolute index `m` requires at least `m(k-1)+1` bits in that component. Bound
 `m` before computing and check the actual size before returning. Intermediate
 trial values may exceed the output limit; no huge exponent is blindly expanded.

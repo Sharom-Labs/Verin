@@ -222,8 +222,8 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   `discriminant`, `subresultant_sequence`, `degree`; checkers `pseudo_division`,
   `sylvester_determinants`, `degree_count`. `degree` with a repeated variable now raises
   `InvalidArgument` (it counted the variable twice; the checker caught it).
-- **Canonical powers (2026-12-17):** positive bases are not canonical: `12^(1/2)` stays (not
-  `2·3^(1/2)`), and `4^(1/4)` and `2^(1/2)` are two nodes for one value. Reduce perfect-power
-  bases and pull square factors out of roots? Also: `(c·z)^b = c^b·z^b` for `c > 0`; splitting
+- **Canonical powers (2026-12-17):** positive rational bases are now canonical (`12^(1/2) →
+  2·3^(1/2)`, `4^(1/4) → 2^(1/2)`, `√2·√3 → √6`, rationalized denominators; unique by
+  `Cedar.Rules.radicalUnique`, up to the factorization budget). Still open: `(c·z)^b = c^b·z^b` for `c > 0`; splitting
   `exp(z + qπi)`; `log(c·(-1)^f) = log c + fπi`; `log` of a negative rational; and
   `(-2)^x`. Relations between roots of unity (`(-1)^(2/3) - (-1)^(1/3) + 1 = 0`) are not reduced.
