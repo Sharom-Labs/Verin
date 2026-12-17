@@ -1,6 +1,7 @@
 # OpenSymbolicRules (OSR) and Rubi
 
-Proposed 2026-12-17 (nothing here is approved yet). Built on the `osr`
+Proposed 2026-12-17. The fractional-power direction is approved; the
+Cedar interpretation below is provisional. Built on the `osr`
 branch: the crate `cedar-osr` (reading OSR v1 files, the reference rewriter,
 the pinned Rubi rules) and `integrate(method="rubi")` in `cedar-integration`.
 
@@ -168,6 +169,48 @@ answer's guards then come from its own derivative (below).
 Rules whose terms use a symbol outside this table are not used (none in the
 pinned data).
 
+### Fractional powers (Cedar provisional extension, not part of OSR)
+
+The user approved extending Rubi locally on 2026-12-17. V1-E-005 is
+unchanged. In particular, a v1 proof on `defined_pattern` gives **no**
+information at a fractional binding. The OSR reader, reference strategy,
+verification records, profile order and pinned data are unchanged.
+
+| `arith1#power(u, p)` when `p` is not proved integral | Meaning | Required open region |
+|---|---|---|
+| ℝ | `Real.rpow u p` | `u > 0` |
+| ℂ | principal `Complex.cpow u p` | `u ∈ Complex.slitPlane`, i.e. `¬(u ∈ NonpositiveReals)` |
+
+This includes symbolic exponents. Over ℝ the match still needs real
+parameters. A negative base is **not** assigned Mathlib's totalized real
+value. A guard proved false refuses the match; an unknown guard travels
+with the answer. For example `∫ √(2+3x) dx` gives `2(2+3x)^(3/2)/9`
+where `2+3x > 0` over ℝ, or off the cut over ℂ. This is a local primitive,
+not a claim to cover the largest possible domain. In mixed reductions
+`Regular` allows a negative base only for an integer exponent. The proofs
+that shift powers require nonzero bases even for positive integral factors;
+complex formulas using `cpow_const` can require the slit for those factors
+too. A pure integer match keeps v1's guards and citation.
+
+The adapter `crates/integration/src/rubi/fractional.rs` pairs pinned ids
+and domains with theorems under `lean/Cedar/Rules/Rubi/`. No family-wide
+permission follows from proving one recurrence. `accept` requires a named
+Cedar proof for an extended instance; refuted records are excluded. For the
+complex logarithm recurrence only `p = 1` was proved: its residual is just
+the power, and the logarithm's argument must also avoid the cut. This is
+an independent proof of a specialization of an **unproved** complex record,
+not use of the refuted complex power-log formula. Conditional identities
+use `HasDerivAt` of each residual primitive at the substitution point.
+For example r83 changes coordinate to `c*x` without distributing a
+fractional power over a product. The identity scale is skipped.
+
+`Cedar.MustFail.Rubi` checks why a negative real base, zero for the
+inverse square root, and the two lips of the complex cut cannot simply be
+admitted. See the [proof queue](osr-proof-queue.md) for priorities and
+measurements. A citation identifies a rule proof; the **answer** still
+needs independent differentiation. No proof of matching, residual search,
+or whole-answer Lean replay is implied.
+
 ### Pattern variables, binders, and independence
 
 - The pattern is `int(λx. F)`; its bound variable `x` is the integration
@@ -236,9 +279,9 @@ because every match is an instance of the rule's theorem:
    the integrand node: the matcher can only miss matches, never accept a
    wrong one.
 2. **Checks per match:** independence; over ℝ every bound part provably real;
-   every exponent of a pattern power provably an integer (OSR reads powers
-   only with integer exponents, V1-E-005; `x^(1/2)` is not an instance of
-   `x^m`); every condition proved.
+   every exponent of a pattern power provably an integer for OSR v1, or
+   a separate Cedar proof under the extension above; every condition
+   decided or covered by the parameter split below.
 3. **Residual integrals are integrated** (V1-R-005c requires an engine to
    continue inside them before applying such a rule): first by Rubi, then by
    Cedar's algorithms; the antiderivative is evaluated at the residual's
@@ -291,8 +334,8 @@ as the algorithms (`DEEPEST_CASE`). Example: `∫ 1/√(a + b x + c x²)` needs
 generic answer.
 
 Sign conditions are not split: in the certified rules every `>` or `≥` bounds
-an exponent (`p > 0`, `m > 1`), which must already be an integer for the
-rule to match, and splitting a symbolic exponent's sign would not end.
+an exponent (`p > 0`, `m > 1`). Splitting a symbolic exponent’s sign
+would not end.
 
 ### Termination
 
@@ -313,7 +356,8 @@ proof; a budget hit means no answer by Rubi, never a wrong one.
   them false in that domain (most are Rubi's `log(x)` where only `log|x|` is a
   real antiderivative, or branch-cut failures over ℂ).
 - **Proved but not certified** over ℂ (381: a provisional symbol mapping such
-  as `arctan`) and **unproved** (1,468 over ℂ) are not used.
+  as `arctan`) and **unproved** (1,468 over ℂ) do not supply OSR citations. The
+  Cedar extension requires its own proof even for proved v1 records.
 - **Proposal for an opt-in** (not built; decision 6): one name for every
   rule-based method, such as `settings(rules="certified" | "proved" |
   "unrefuted")`. A step using a rule below `certified` would cite
@@ -469,13 +513,13 @@ with `E^u` read as `exp(u)`, by the first reason the search met):
 | Only uncertified (counterexampled) rules match | 2 |
 | Step budget or loop check | 1 |
 
-So 62% is the fragment (fractional and symbolic exponents), which only a
-later OSR release can open. Undecided `= 0` conditions (a rule's special
+So 62% was the integer restriction (fractional and symbolic exponents)
+before the Cedar extension. Undecided `= 0` conditions (a rule's special
 case, `b c − a d = 0`) are not split: the generic rule follows and covers
 them as its own guard. Sign conditions are not split either: in the
-certified rules `>` and `≥` only bound exponents, which are integers already.
+v1-certified rules `>` and `≥` only bound exponents.
 
-**SymPy items in `benchmarks/blocked.json`:** `test_issue_10847_slow` now
+**SymPy items before the extension:** `test_issue_10847_slow` now
 completes with `auto` (proved by differentiation) and is a workload
 (`transcendental::issue_10847`): 1,887× faster than symrs and 28,000×
 faster than SymPy in instructions. The 22 `rubi:*` items (Charlwood,
@@ -488,6 +532,14 @@ and the algorithms don't do it either. `∫ (d + e x)/√(quadratic)` and
 `∫ 1/(quadratic)^(5/2)` need fractional powers. The numeric
 `∫ 1/√(3x² + 2x + 1)` works.
 
+### After the Cedar extension
+
+See the [measured coverage and rankings](osr-proof-queue.md). In the
+symbolic inverse square root above, the `c = 0` branch now splits at
+`b = 0` and solves both branches. The zero-discriminant branch is still
+incomplete. SymPy `test_heurisch_issue_26930` now has a workload for its
+indefinite integral, checked by exact differentiation.
+
 ## As built (2026-12-17)
 
 - `crates/osr`: `term` (the fragment as data), `model` (rule sets, records),
@@ -499,7 +551,8 @@ and the algorithms don't do it either. `∫ (d + e x)/√(quadratic)` and
 - `crates/integration/src/rubi`: `pattern` (compiling OSR patterns for
   Cedar's forms), `matching` (AC matching with defaults, by continuation),
   `build` (OSR terms to Cedar expressions, conditions included), `region`
-  (the theorems' regions as guards), `cases` (splits on undecided `u ≠ 0`),
+  (the theorems' regions as guards), `fractional` (Cedar proof mapping),
+  `survey` (matching only, no evaluation of replacements), `cases` (splits on undecided `u ≠ 0`),
   `mod` (the engine, the rule prefilter, budgets, remembered
   sub-integrals, citations).
 - `cedar-rewriting` exports `decide_condition` (how `where=` is decided).

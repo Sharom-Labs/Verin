@@ -8,6 +8,11 @@ namespace Cedar.MustFail
 open Filter Topology Complex
 open scoped ComplexConjugate
 
+/-- A total real rpow at a negative base is not a square root of
+that base. No real convention can justify this substitution. -/
+theorem rubiNegativeBase : ((-1 : ℝ) ^ (1/2 : ℝ)) ^ 2 ≠ -1 := by
+  exact ne_of_gt (lt_of_lt_of_le (by norm_num : (-1:ℝ) < 0) (sq_nonneg _))
+
 /-- At exponent −1/2 the power primitive is twice a square root.
 Its square would have derivative zero at zero, but equals 4x on the right. -/
 theorem rubiZero (d : ℝ) : ¬ HasDerivAt (fun t : ℝ => t ^ (1/2:ℝ) / (1/2)) d 0 := by
