@@ -32,14 +32,16 @@ pub(crate) fn has_unplaced_error(output: &str, file: &str) -> bool {
 pub(crate) fn standard_axioms_only(output: &str, name: &str) -> bool {
     let report = format!("'{name}' depends on axioms: [");
     let none = format!("'{name}' does not depend on any axioms");
+    // Lean prints the report at the start of a line; claims may not print
+    // anything themselves (see `FORBIDDEN`).
     output.lines().any(|line| {
-        if line.contains(&none) {
+        if line.trim_end() == none {
             return true;
         }
-        let Some(start) = line.find(&report) else {
-            return false;
-        };
-        let Some(list) = line[start + report.len()..].strip_suffix(']') else {
+        let Some(list) = line
+            .strip_prefix(&report)
+            .and_then(|rest| rest.trim_end().strip_suffix(']'))
+        else {
             return false;
         };
         list.split(',')

@@ -29,7 +29,8 @@ pub enum Verdict {
 /// Words a claim may not contain. The text is generated, but nothing that
 /// could change what a theorem means or skip a check gets through:
 /// `sorry`, new axioms, opaque implementations, options, commands that end
-/// the file early, and declarations other than the one theorem.
+/// the file early, declarations other than the one theorem, and anything
+/// that prints (it could imitate Lean's axiom report).
 const FORBIDDEN: &[&str] = &[
     "sorry",
     "admit",
@@ -41,7 +42,6 @@ const FORBIDDEN: &[&str] = &[
     "partial",
     "opaque",
     "set_option",
-    "#exit",
     "import",
     "open",
     "namespace",
@@ -68,7 +68,12 @@ const FORBIDDEN: &[&str] = &[
     "debug",
     "run_tac",
     "run_cmd",
-    "#eval",
+    "#",
+    "trace",
+    "trace_state",
+    "dbg_trace",
+    "logInfo",
+    "println",
 ];
 
 impl LeanClaim {
