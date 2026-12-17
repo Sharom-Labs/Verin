@@ -1,11 +1,16 @@
-# Parallelism (proposed 2026-12-17)
+# Parallelism (2026-12-17; partly decided)
 
-How heavy operations use several cores. **Proposed, not approved**; the
-decisions for the user are listed in [open questions](open-questions.md#parallelism-2026-12-17-proposed).
-Built so far, on the `parallelism` branch: the multi-modular integer
-determinant, which runs its primes on `run.threads()` workers (see
-[the prototype](#prototype-the-multi-modular-determinant)). Nothing else
-changed: no new setting, no kernel change, no dependency.
+How heavy operations use several cores. Decided 2026-12-17: the default of
+2 threads (by the user, "for now"), and as technical choices the thread
+budget with the caller working too (no rayon), smallest-position-wins for
+searches, the `Run` as the one source of `threads`, and `just bench
+--threads N`. The rest is **proposed**; open items are in
+[open questions](open-questions.md#parallelism-2026-12-17-proposed).
+
+Built: the multi-modular integer determinant (the `parallelism` branch,
+see [the prototype](#prototype-the-multi-modular-determinant)); on
+`parallelism-2`, the thread budget, `first_in_order`, `Run::child`, errors
+of any type in `map_in_order`, and the default of 2.
 
 ## What is already decided
 
@@ -139,28 +144,37 @@ workers. To repeat on a quiet machine. The pool is proposed regardless of
 the outcome, for the budget (nesting) and for warm per-thread caches, not
 only for dispatch cost.
 
-**Proposed:**
+**Built (2026-12-17, `crates/execution/src/parallel/`):**
 
-- **One pool per process**, not per workspace: cores belong to the process,
-  and tests make a workspace per test. Started lazily by the first map that
-  passes its threshold with `threads > 1`, so programs that never go
-  parallel never start a thread. Threads park when idle. After a `fork()`
-  (Python's `multiprocessing`) the child sees a different process id and
-  starts a fresh pool.
+- **One thread budget per process** (`ThreadBudget::process()`): helper
+  threads beyond the callers' own, one fewer than the hardware threads the
+  system offers. Not per workspace: cores belong to the process, and tests
+  make a workspace per test. Tests that must see real concurrency use their
+  own `ThreadBudget::new(n)`.
 - **The calling thread works too.** A map with `t` threads asks for `t - 1`
-  helpers and runs tasks itself until none are left. It then waits only for
-  its own tasks.
-- **A budget, not work stealing.** The pool holds as many helper tokens as
-  threads it can run (the largest `threads` asked for, capped at the core
-  count). A map takes `min(t - 1, free tokens)` helpers and returns them when
-  its tasks are claimed. A nested map finding no free tokens runs on its own
-  thread, so nesting never oversubscribes and never deadlocks (the caller
-  always makes progress).
-- Load balance within a map is already handled: workers claim chunks of
-  about a quarter of their fair share from an atomic counter
-  (`parallel.rs:60`).
-- Panics in a task are caught on the worker and resumed on the caller, as
-  `thread::scope` does today.
+  helpers, runs tasks itself until none are left, then joins its helpers.
+- **A budget, not work stealing.** A map takes `min(t - 1, free helpers)`
+  and returns them when it ends (also by a panic). A nested map, or one from
+  another host thread, that finds none free runs on its own thread, so
+  nesting never oversubscribes and never deadlocks (the caller always makes
+  progress). Tested: nested maps under a budget of 3 never run more than 4
+  tasks at once.
+- Load balance within a map: workers claim chunks of about a quarter of
+  their fair share from an atomic counter.
+- Panics in a task propagate to the caller (`thread::scope`).
+
+**Helpers are scoped threads started per call, not persistent threads.**
+A persistent thread can only run a job that owns its data (`'static`), but
+a map's tasks borrow the caller's items, closure, `Run`, and (for worker
+contexts) `&Workspace`. Safe Rust lends a stack borrow to another thread
+only through `std::thread::scope`; a persistent pool running borrowed jobs
+needs `unsafe` lifetime erasure (what rayon and crossbeam do inside), and
+the workspace forbids `unsafe` outside the one audited test crate. Starting
+threads costs tens of microseconds (measured above, loaded), which the
+thresholds already absorb, and per-thread caches start cold in each call.
+**Open:** whether a persistent pool is worth one audited `unsafe` block
+(about 30 lines, specified Anneal-style); decide once quiet-machine
+measurements show what starting threads costs against real workloads.
 
 **Why not rayon.** Rayon would bring work stealing and a tuned pool, but a
 thread waiting in `join` runs *unrelated* stolen tasks on its own stack.
@@ -171,8 +185,8 @@ across calls (`algebraic-numbers/src/cache.rs:18`, a `RefCell` of `Rc`s;
 thread state (`python/src/thread.rs:32`). With the design above a thread
 only ever runs tasks of the map it is waiting for, exactly as it would
 sequentially. Rayon also adds an outside dependency to `execution`, which
-sits under everything. The pool needed is about 150 lines of `std`
-(`Mutex`, `Condvar`, atomics). Revisit if measurements show the simple pool
+sits under everything. The budget needed is about 100 lines of `std`
+(atomics and `thread::scope`). Revisit if measurements show the simple pool
 losing to rayon on real workloads.
 
 ## Grain and threshold
@@ -204,7 +218,11 @@ dispatch cost (so overhead stays under a tenth):
 The rules, each enforced in `Ctx::map_in_order` or by review:
 
 1. **Tasks depend only on the input.** The number of primes, the row
-   blocks, and the chunks never depend on `threads`. A computation that
+   blocks, and the chunks never depend on `threads`. (The polynomial product
+   chunks by the factors' sizes on any thread count.) A result that is
+   unique (a determinant, a product, a gcd up to its normalization) would
+   stay identical even if the work adapted to `threads`, but tasks still
+   follow the input, so that one-thread runs exercise the same code. A computation that
    adapts (Brown's gcd stops when the images stabilize) adapts in batches of
    a size chosen from the input, checking after each batch.
 2. **Each task runs in a context derived from its position** (invocation
@@ -257,9 +275,12 @@ Workers check the caller's `Run`, so:
 - **Which interrupt is reported:** the first by position, as now. Which
   tasks finished before a time limit is timing-dependent, as it is
   sequentially. For resuming, finished tasks' results are kept by position.
-- **Speculation** needs a per-map cancellation flag that workers check
-  alongside the user's: `Run` gains a child with its own flag (an
-  `execution` change, proposed with the pool).
+- **Speculation** (built): `Run::child()` gives a run with the same limits
+  that can also be stopped by its own token, without cancelling the
+  caller's. `first_in_order(run, items, |run, index, item| ...)` hands each
+  task such a child and stops every task after a position that decides the
+  search (a success, or an error before any success); a stopped task
+  reports `Cancelled`, and its result is discarded.
 
 ## Measurement
 
@@ -276,26 +297,29 @@ Workers check the caller's `Run`, so:
   efficiency (CPU time / wall time / N). The default stays `--threads 1`, so
   baselines and stored references are unchanged. Parallel rows have their
   own baselines, judged on instructions; wall time is shown only when quiet.
-- **Tests run on one thread** (`Run::unlimited()` and `Settings::default()`
-  already are). Parallel paths are tested in the slow tier with at most 4
-  threads, so lanes never oversubscribe. Per-thread allocation counts miss
+- **Tests run with the default, 2 threads** (decided 2026-12-17, see
+  [defaults](#defaults)); the regular tier stays below the thresholds, so
+  its instruction baselines and the 1 ms budget are unaffected. Parallel
+  paths are compared across 1, 2, and 4 threads in the slow tier. Per-thread allocation counts miss
   pool workers' allocations; parallel tests do not judge allocations.
 
 ## Defaults
 
-| Who | `threads` default | Why |
-|---|---|---|
-| Rust and C embedders | 1 (as built) | a library must not start threads its host did not ask for |
-| Python users | the performance cores (proposed) | interactive use on an otherwise idle machine; results are identical anyway |
-| tests, `just bench`, gates | 1, forced by the harness | instruction baselines and a shared machine |
+**Decided 2026-12-17 by the user:** "for now default to 2 simply so we can
+test parallelism while keeping things under control". The default is 2
+everywhere: Python, Rust, and C (`Settings::default()`), `Run::unlimited()`,
+the test runner, and `just bench` (`cedar_execution::DEFAULT_THREADS`). So
+every parallel site is exercised by the ordinary tests and benchmarks;
+regular-tier tests stay below the sites' thresholds and so run on one
+thread in practice. The property tests that compare 1, 2, and 4 threads
+stay in the slow tier.
 
-Efficiency cores are left out of the Python default: workers claim chunks
-as they go, so an efficiency core only takes fewer, but tasks are large (a
-whole prime's elimination), and the last one to finish on a slow core sets
-the wall time. Where the
-number of performance cores can't be read safely (it needs a `sysctl` on
-macOS), `available_parallelism()` is used. An environment variable
-`CEDAR_THREADS` (proposed) overrides it, so the harness and lanes force 1.
+Considered before the decision, for later: the performance cores for
+Python users (efficiency cores take fewer chunks, but a large task that
+lands on one finishes last and sets the wall time), 1 for Rust and C
+embedders (a library starting threads its host did not ask for), and an
+environment variable `CEDAR_THREADS` (still proposed) to override the
+default.
 
 ## Where it pays
 
@@ -310,13 +334,27 @@ change.
    determinant is built (prototype). Inverse and solve need the same
    structure (CRT plus rational reconstruction, with a fixed batch size).
    Single-thread, the method also beats Bareiss from size about 20.
-2. **Polynomial multiplication, so `expand`.** Large sparse products split
-   by rows of the smaller factor into fixed chunks, each a Johnson-heap or
-   sorted product, merged in chunk order by a fixed tree (or Monagan and
-   Pearce's parallel heap, which assigns output ranges). *Change:* a
-   parallel branch in `multivariate/product.rs` above about a million term
-   products; nothing in the kernel. Dense univariate products: Kronecker
-   substitution, then parallel blocks.
+   *Next:* solve, inverse (solve against the identity), and rank are
+   drafted (Garner CRT shared with the determinant; Cramer bound over
+   `[A|B]` rows; det·X modulo primes not dividing det; rank as the largest
+   modular rank once the primes' product exceeds the row-norm product) but
+   not landed: the size threshold against Gauss-Jordan is still to be
+   measured on instructions.
+2. **Polynomial multiplication, so `expand`.** *Built (parallelism-2):*
+   from `PARALLEL_MINIMUM_PRODUCTS` = 2^18 term products,
+   `multivariate/product.rs` splits the left factor's rows into chunks of
+   about 2^16 products (from the sizes alone, also on one thread), sorts
+   each chunk's products (`map_in_order`), and merges the partials by key
+   with a heap, equal keys in chunk order. On one thread this already beats
+   the single Johnson heap: Fateman's `f·(f+1)`, `f = (1+x+y+z)^20`, took
+   990M instead of 1,183M instructions and 223M instead of 643M cycles
+   (2026-12-17, load 55, so cycles not wall time; `parallel_expand`
+   example). Cost: partial products hold up to one copy of each chunk's
+   share of the result. Slow-tier property test: products identical on 1,
+   2, and 4 threads in both orders. Wall-time speedup pending a quiet
+   machine. Still open: Monagan and Pearce's parallel heap (output ranges,
+   no partial copies); dense univariate products by Kronecker substitution
+   then parallel blocks.
 3. **Multi-modular gcd and factoring.** Brown's gcd (`multivariate/gcd/brown.rs`)
    runs primes one at a time and stops when the images stabilize. Parallel:
    primes in input-sized batches, the stability test after each batch.
@@ -359,10 +397,10 @@ cores.
 | `kernel/src/ctx/mod.rs:27`, `:40` (`Ctx::new` is crate-private), `:77` (`nested` is private) | no way to make a task context carrying the recorder, invocation, and assumed scope | `Ctx::map_in_order` with forked task contexts (lands alone, as kernel changes do) |
 | `kernel/src/registry/mod.rs:56` (`Recorder`) | no task recordings | `task()` and `append()` |
 | `checking/src/recording/mod.rs:169`, `:201` | steps merge in hand-over order; steps of a pool thread wait in its buffer | implement `task`/`append`; task recordings flushed at the end of each task |
-| `execution/src/parallel.rs:17` | tasks may fail only with `Interrupt` | generic error type, first error by position |
-| `execution/src/parallel.rs:90` | spawns threads per call | the pool and its token budget |
-| `execution/src/run.rs:40` | no child `Run` with an extra flag | `Run` child for speculative searches |
-| `kernel/src/ctx/mod.rs:94` (`with_settings`) | a nested settings scope changes `Settings.threads` but not `Run::threads()`, so `threads` set inside an engine call has no effect; the bindings copy one into the other (`python/src/engine.rs:32`, `c/src/context.rs:94`) | make `Run::threads()` the single source, read at the boundary, or have `with_settings` derive a `Run` when limits or threads change |
+| ~~`execution/src/parallel.rs:17`~~ | tasks could fail only with `Interrupt` | done on `parallelism-2`: any `E: From<Interrupt>`, first error by position |
+| ~~`execution/src/parallel.rs:90`~~ | no limit on helper threads across nested maps | done on `parallelism-2`: the thread budget (helpers are still started per call; see [pool](#pool)) |
+| ~~`execution/src/run.rs:40`~~ | no child `Run` with an extra flag | done on `parallelism-2`: `Run::child` |
+| `kernel/src/ctx/mod.rs:94` (`with_settings`) | a nested settings scope changes `Settings.threads` but not `Run::threads()` | decided: the `Run` is the one source of `threads`, as of the limits, read when a binding enters a call (`python/src/engine.rs:32`, `c/src/context.rs:94`); documented on `Settings::threads`, nothing reads `Settings.threads` inside the engine |
 
 Not blockers, recorded so nobody rediscovers them:
 

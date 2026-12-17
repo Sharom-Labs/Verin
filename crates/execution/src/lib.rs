@@ -19,6 +19,6 @@ pub use clock::{Clock, FakeClock};
 pub use interrupt::{Interrupt, InterruptKind};
 pub use limits::Limits;
 pub use memory::EngineMemory;
-pub use parallel::map_in_order;
+pub use parallel::{ThreadBudget, first_in_order, map_in_order};
 pub use process_memory::process_resident_memory;
-pub use run::{CancelToken, Run};
+pub use run::{CancelToken, DEFAULT_THREADS, Run};

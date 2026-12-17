@@ -252,3 +252,63 @@ fn heap_merged_products_agree_with_unpacked_ones() {
         assert_eq!(a.multiply(&b, &run).unwrap(), unpacked_product(&a, &b));
     }
 }
+
+/// `(a + b·x₀ + c·x₁ + d·x₂)^power` in three variables, lexicographic.
+fn linear_power(coefficients: [i64; 4], power: u32) -> MultivariateIntegerPolynomial {
+    let one = Monomial::new(vec![0, 0, 0]);
+    let linear = MultivariateIntegerPolynomial::new(
+        3,
+        LEX,
+        vec![
+            (one, integer(coefficients[0])),
+            term(&[1, 0, 0], coefficients[1]),
+            term(&[0, 1, 0], coefficients[2]),
+            term(&[0, 0, 1], coefficients[3]),
+        ],
+    )
+    .unwrap();
+    let mut result = linear.clone();
+    for _ in 1..power {
+        result = result.multiply(&linear, &run_on(1)).unwrap();
+    }
+    result
+}
+
+fn run_on(threads: usize) -> cedar_execution::Run {
+    cedar_execution::Run::new(
+        cedar_execution::Limits::default(),
+        cedar_execution::Clock::system(),
+        cedar_execution::CancelToken::new(),
+        cedar_execution::EngineMemory::new(),
+        threads,
+    )
+}
+
+#[test]
+#[ignore = "slow: products above the parallel threshold on 1, 2, and 4 threads"]
+fn large_products_are_identical_on_any_number_of_threads() {
+    // 680 terms each: 462,400 term products, above the parallel threshold.
+    let p = linear_power([1, 2, -3, 1], 14);
+    let q = linear_power([1, -1, 1, 5], 14);
+    // The threshold is 2^18 term products (`multivariate/product.rs`).
+    assert!(p.terms().len() * q.terms().len() >= 1 << 18);
+    let one = p.multiply(&q, &run_on(1)).unwrap();
+    // The other order splits the other factor's rows.
+    assert_eq!(q.multiply(&p, &run_on(1)).unwrap(), one);
+    for threads in [2, 4] {
+        assert_eq!(
+            p.multiply(&q, &run_on(threads)).unwrap(),
+            one,
+            "{threads} threads"
+        );
+        assert_eq!(
+            q.multiply(&p, &run_on(threads)).unwrap(),
+            one,
+            "{threads} threads"
+        );
+    }
+    // A product that cancels to almost nothing: p · (-p) + p² = 0.
+    let square = p.multiply(&p, &run_on(4)).unwrap();
+    let negative = p.multiply(&p.negate(), &run_on(4)).unwrap();
+    assert!(square.add(&negative).unwrap().terms().is_empty());
+}

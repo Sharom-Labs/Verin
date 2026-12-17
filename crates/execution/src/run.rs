@@ -44,6 +44,7 @@ pub struct Run {
     engine_memory: EngineMemory,
     threads: usize,
     memory_sampler: MemorySampler,
+    stops: Vec<CancelToken>,
 }
 
 impl Run {
@@ -61,22 +62,21 @@ impl Run {
             engine_memory,
             threads: threads.max(1),
             memory_sampler: MemorySampler::new(),
+            stops: Vec::new(),
         }
     }
 
-    /// An unlimited run on the system clock, single-threaded.
+    /// An unlimited run on the system clock, with the default thread count
+    /// ([`DEFAULT_THREADS`]): for tests and tools that need no limits or
+    /// cancellation.
     pub fn unlimited() -> Run {
         Run::new(
             Limits::default(),
             Clock::system(),
             CancelToken::new(),
             EngineMemory::new(),
-            1,
+            DEFAULT_THREADS,
         )
-    }
-
-    pub fn limits(&self) -> &Limits {
-        &self.limits
     }
 
     pub fn clock(&self) -> &Clock {
@@ -93,7 +93,7 @@ impl Run {
 
     /// Returns an interrupt if the computation must stop now.
     pub fn check(&self) -> Result<(), Interrupt> {
-        if self.cancel.is_cancelled() {
+        if self.cancel.is_cancelled() || self.stopped() {
             return Err(Interrupt {
                 kind: InterruptKind::Cancelled,
             });
@@ -127,4 +127,35 @@ impl Run {
         }
         Ok(())
     }
+
+    pub fn limits(&self) -> &Limits {
+        &self.limits
+    }
+
+    /// A run with the same limits, clock, cancellation, memory accounting,
+    /// and threads that can also be stopped on its own, by the returned
+    /// token, without cancelling this one (a run a host builds has no such
+    /// tokens, and no allocation for them). For speculative work: a search
+    /// that runs later candidates while an earlier one may still succeed
+    /// stops them once it does. A stopped child reports `Cancelled`.
+    pub fn child(&self) -> (Run, CancelToken) {
+        let stop = CancelToken::new();
+        let mut child = self.clone();
+        child.stops.push(stop.clone());
+        (child, stop)
+    }
+
+    fn stopped(&self) -> bool {
+        self.stops.iter().any(CancelToken::is_cancelled)
+    }
 }
+
+/// The default number of threads for a computation: 2, decided 2026-12-17
+/// "for now", so parallel paths are exercised everywhere (tests,
+/// benchmarks, users) while the machine stays under control. Parallel work
+/// starts only above each site's cost threshold, and results never depend
+/// on the thread count (see docs/design/parallelism.md, "Defaults").
+///
+/// Kept below [`Run`]: the extracted Lean models cite `Run`'s and
+/// `Run::check`'s source lines, so code above them keeps its line count.
+pub const DEFAULT_THREADS: usize = 2;
