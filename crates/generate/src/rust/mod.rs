@@ -13,6 +13,7 @@ use crate::OutputFile;
 use crate::names::{area_trait, cache_static, choice_enum, identifier, options_struct};
 
 mod conversions;
+mod signatures;
 mod types;
 
 use conversions::{arguments, from_value, result_helpers};
@@ -97,6 +98,12 @@ fn module_file(areas: &[(Area, Vec<&Operation>)]) -> String {
         writeln!(out, "    {}::OPERATION_NAMES,", area.module_name()).unwrap();
     }
     out.push_str("];\n");
+    out.push_str("\n/// Each area's operation signatures, in area order.\n");
+    out.push_str("pub(crate) const OPERATION_SIGNATURES: &[&[crate::OperationSignature]] = &[\n");
+    for (area, _) in areas {
+        writeln!(out, "    {}::OPERATION_SIGNATURES,", area.module_name()).unwrap();
+    }
+    out.push_str("];\n");
     out
 }
 
@@ -113,6 +120,7 @@ fn area_file(area: Area, operations: &[&Operation]) -> String {
         .collect();
     out.push_str(&names.join(", "));
     out.push_str("];\n");
+    out.push_str(&signatures::table(operations));
 
     for operation in operations {
         writeln!(

@@ -19,3 +19,11 @@ pub(crate) const OPERATION_NAMES: &[&[&str]] = &[
     conditions::OPERATION_NAMES,
     simplification::OPERATION_NAMES,
 ];
+
+/// Each area's operation signatures, in area order.
+pub(crate) const OPERATION_SIGNATURES: &[&[crate::OperationSignature]] = &[
+    printing::OPERATION_SIGNATURES,
+    parsing::OPERATION_SIGNATURES,
+    conditions::OPERATION_SIGNATURES,
+    simplification::OPERATION_SIGNATURES,
+];

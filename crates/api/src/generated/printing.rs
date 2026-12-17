@@ -9,6 +9,11 @@ use crate::{OperationCache, into_text};
 /// The operations this area declares, for `RegistryBuilder::finish`.
 pub(crate) const OPERATION_NAMES: &[&str] = &["to_text"];
 
+/// The declared parameter types of this area's operations, for bindings.
+pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
+    crate::OperationSignature { name: "to_text", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Choice(&["pretty", "latex", "code"]))] },
+];
+
 static TO_TEXT: OperationCache = OperationCache::new("to_text");
 
 /// The choices for `to_text`'s `form`.

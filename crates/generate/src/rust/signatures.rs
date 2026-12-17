@@ -1,0 +1,51 @@
+//! Each area's table of declared parameter types, so a binding's generic
+//! entry point can convert arguments by type (a Python `int` is an Integer
+//! expression for an expression parameter, an exact integer for an
+//! `Integer` parameter).
+
+use std::fmt::Write as _;
+
+use cedar_declarations::{Operation, Type};
+
+pub(super) fn table(operations: &[&Operation]) -> String {
+    let mut out = String::from(
+        "\n/// The declared parameter types of this area's operations, for bindings.\n",
+    );
+    out.push_str("pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[\n");
+    for operation in operations {
+        let parameters: Vec<String> = operation
+            .parameters
+            .iter()
+            .map(|parameter| parameter_type(parameter.kind))
+            .collect();
+        writeln!(
+            out,
+            "    crate::OperationSignature {{ name: {:?}, parameters: &[{}] }},",
+            operation.name,
+            parameters.join(", ")
+        )
+        .unwrap();
+    }
+    out.push_str("];\n");
+    out
+}
+
+fn parameter_type(kind: Type) -> String {
+    let prefix = "crate::ParameterType::";
+    match kind {
+        Type::Expression => format!("{prefix}Expression"),
+        Type::Condition => format!("{prefix}Condition"),
+        Type::Bool => format!("{prefix}Bool"),
+        Type::Truth => format!("{prefix}Truth"),
+        Type::Integer => format!("{prefix}Integer"),
+        Type::Text => format!("{prefix}Text"),
+        Type::Certificate => format!("{prefix}Certificate"),
+        Type::Nothing => format!("{prefix}Nothing"),
+        Type::List(inner) => format!("{prefix}List(&{})", parameter_type(*inner)),
+        Type::Optional(inner) => format!("{prefix}Optional(&{})", parameter_type(*inner)),
+        Type::Choice(choices) => {
+            let quoted: Vec<String> = choices.iter().map(|choice| format!("{choice:?}")).collect();
+            format!("{prefix}Choice(&[{}])", quoted.join(", "))
+        }
+    }
+}

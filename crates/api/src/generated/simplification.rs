@@ -9,6 +9,11 @@ use crate::{Lazy, OperationCache, into_expression, lazy_call};
 /// The operations this area declares, for `RegistryBuilder::finish`.
 pub(crate) const OPERATION_NAMES: &[&str] = &["simplify"];
 
+/// The declared parameter types of this area's operations, for bindings.
+pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
+    crate::OperationSignature { name: "simplify", parameters: &[crate::ParameterType::Expression] },
+];
+
 static SIMPLIFY: OperationCache = OperationCache::new("simplify");
 
 /// Options for `simplify`.

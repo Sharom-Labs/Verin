@@ -9,6 +9,19 @@ use crate::{OperationCache, into_expression};
 /// The operations this area declares, for `RegistryBuilder::finish`.
 pub(crate) const OPERATION_NAMES: &[&str] = &["equal_to", "not_equal_to", "less_than", "less_than_or_equal_to", "greater_than", "greater_than_or_equal_to", "element_of", "implies", "assume"];
 
+/// The declared parameter types of this area's operations, for bindings.
+pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
+    crate::OperationSignature { name: "equal_to", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "not_equal_to", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "less_than", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "less_than_or_equal_to", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "greater_than", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "greater_than_or_equal_to", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "element_of", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "implies", parameters: &[crate::ParameterType::Condition, crate::ParameterType::Condition] },
+    crate::OperationSignature { name: "assume", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Condition] },
+];
+
 static EQUAL_TO: OperationCache = OperationCache::new("equal_to");
 
 static NOT_EQUAL_TO: OperationCache = OperationCache::new("not_equal_to");

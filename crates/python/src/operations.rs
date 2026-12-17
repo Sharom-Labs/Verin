@@ -1,5 +1,6 @@
 //! The one generic entry point the generated Python layer calls.
 
+use cedar::ParameterType;
 use pyo3::prelude::*;
 use pyo3::types::PyTuple;
 
@@ -60,7 +61,23 @@ pub(crate) fn call(
     result.into_python(py, &workspace)
 }
 
-/// What each of the first `count` parameters of `name` makes of an `int`.
-fn integer_parameters(_name: &str, count: usize) -> Vec<IntegerAs> {
-    vec![IntegerAs::Expression; count]
+/// What each of the first `count` parameters of `name` makes of an `int`,
+/// from its declared type. An unknown name raises later, in the engine.
+fn integer_parameters(name: &str, count: usize) -> Vec<IntegerAs> {
+    let declared =
+        cedar::operation_signature(name).map_or(&[][..], |signature| signature.parameters);
+    (0..count)
+        .map(|index| match declared.get(index) {
+            Some(kind) if takes_integer_values(*kind) => IntegerAs::Value,
+            _ => IntegerAs::Expression,
+        })
+        .collect()
+}
+
+fn takes_integer_values(kind: ParameterType) -> bool {
+    match kind {
+        ParameterType::Integer => true,
+        ParameterType::List(inner) | ParameterType::Optional(inner) => takes_integer_values(*inner),
+        _ => false,
+    }
 }
