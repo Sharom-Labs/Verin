@@ -6,6 +6,10 @@
 
 use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, Integer, NodeView, Rational};
 
+use super::Printer;
+use crate::operators::level;
+use crate::structure::is_negative_term;
+
 const TRUNCATED_SERIES: &str = "truncated_series";
 
 /// The series head's identifier, if registered.
@@ -114,4 +118,48 @@ pub(crate) fn parts(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<Option<Parts>, 
         variable: *x,
         approach,
     }))
+}
+
+impl Printer<'_, '_> {
+    /// `1 + x + x²/2 + O(x³)`, `√x + O(x^(3/2), x → 0⁺)`.
+    #[cold]
+    #[inline(never)]
+    pub(super) fn series(&mut self, parts: Parts) -> Result<(), Error> {
+        for (index, &term) in parts.terms.iter().enumerate() {
+            if index == 0 {
+                self.expression(term, level::SUM)?;
+                continue;
+            }
+            if is_negative_term(self.ctx, term, true)? {
+                let minus_one = self.ctx.integer(Integer::from_i64(-1))?;
+                let positive = self.ctx.multiply(minus_one, term)?;
+                self.out.push_str(" - ");
+                self.expression(positive, level::PRODUCT)?;
+            } else {
+                self.out.push_str(" + ");
+                self.expression(term, level::PRODUCT)?;
+            }
+        }
+        if !parts.terms.is_empty() {
+            self.out.push_str(" + ");
+        }
+        self.out.push_str("O(");
+        self.expression(parts.remainder, level::SUM)?;
+        if let Some((point, mark)) = parts.approach {
+            self.out.push_str(", ");
+            self.expression(parts.variable, level::SUM)?;
+            self.out.push_str(" → ");
+            match mark {
+                "∞" | "-∞" => self.out.push_str(mark),
+                "" => self.expression(point, level::SUM)?,
+                // The side mark reads as a superscript of the point.
+                _ => {
+                    self.expression(point, level::ATOM)?;
+                    self.out.push_str(mark);
+                }
+            }
+        }
+        self.out.push(')');
+        Ok(())
+    }
 }

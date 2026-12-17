@@ -1,6 +1,7 @@
 //! The one-line Unicode form: `x² + π·√2 + 1/2`, `1  (x ≠ 0)`.
 
 mod name;
+mod series;
 
 use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, NodeView};
 
@@ -227,9 +228,9 @@ impl<'w> Printer<'_, 'w> {
                 if arguments.len() >= 6
                     && *self
                         .series_head
-                        .get_or_insert_with(|| crate::series::head(self.ctx))
+                        .get_or_insert_with(|| series::head(self.ctx))
                         == Some(function)
-                    && let Some(parts) = crate::series::parts(self.ctx, arguments)?
+                    && let Some(parts) = series::parts(self.ctx, arguments)?
                 {
                     return self.series(parts);
                 }
@@ -283,48 +284,6 @@ impl<'w> Printer<'_, 'w> {
         self.out.push('|');
         self.expression(operand, level::SUM)?;
         self.out.push('|');
-        Ok(())
-    }
-
-    /// `1 + x + x²/2 + O(x³)`, `√x + O(x^(3/2), x → 0⁺)`.
-    #[cold]
-    #[inline(never)]
-    fn series(&mut self, parts: crate::series::Parts) -> Result<(), Error> {
-        for (index, &term) in parts.terms.iter().enumerate() {
-            if index == 0 {
-                self.expression(term, level::SUM)?;
-                continue;
-            }
-            if is_negative_term(self.ctx, term, true)? {
-                let minus_one = self.ctx.integer(cedar_kernel::Integer::from_i64(-1))?;
-                let positive = self.ctx.multiply(minus_one, term)?;
-                self.out.push_str(" - ");
-                self.expression(positive, level::PRODUCT)?;
-            } else {
-                self.out.push_str(" + ");
-                self.expression(term, level::PRODUCT)?;
-            }
-        }
-        if !parts.terms.is_empty() {
-            self.out.push_str(" + ");
-        }
-        self.out.push_str("O(");
-        self.expression(parts.remainder, level::SUM)?;
-        if let Some((point, mark)) = parts.approach {
-            self.out.push_str(", ");
-            self.expression(parts.variable, level::SUM)?;
-            self.out.push_str(" → ");
-            match mark {
-                "∞" | "-∞" => self.out.push_str(mark),
-                "" => self.expression(point, level::SUM)?,
-                // The side mark reads as a superscript of the point.
-                _ => {
-                    self.expression(point, level::ATOM)?;
-                    self.out.push_str(mark);
-                }
-            }
-        }
-        self.out.push(')');
         Ok(())
     }
 
