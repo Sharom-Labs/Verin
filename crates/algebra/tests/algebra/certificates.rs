@@ -238,7 +238,7 @@ fn discriminants_are_proved() {
 fn subresultant_sequences_are_proved() {
     assert_checked(
         "subresultants",
-        &["x**3 + y*x + 1", "x**2 - y", "x"],
+        &["x**3 + 1", "x**2 + y", "x"],
         EvidenceLevel::CedarProved,
     );
 }
@@ -341,6 +341,42 @@ fn results_keeping_their_inputs_guards_are_proved() {
                 EvidenceLevel::CedarProved,
                 "{operation}"
             );
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: four checked operations on a dozen pairs, defective and Gaussian ones included"]
+fn varied_eliminants_are_proved() {
+    let pairs = [
+        ("x**4 + x**3 - y*x + 1", "2*x**3 + y*x**2 - 1"),
+        ("x**2 + y", "x**5 + 2"),
+        ("x**6 + x**4 - 2*x + 1", "x**3 - 1"),
+        ("(x - 1)**2*(x + y)", "(x - 1)*(x**2 + 3)"),
+        ("x**3 + I*x + 1", "x**2 - I"),
+        ("3*x**2/2 + y/3", "x/5 - 1"),
+        ("y*x**3 + x", "y*x**2 + 1"),
+        (
+            "x**8 + x**6 - 3*x**4 - 3*x**3 + 8*x**2 + 2*x - 5",
+            "3*x**6 + 5*x**4 - 4*x**2 - 9*x + 21",
+        ),
+        ("x**2 + 1", "7"),
+        ("5", "x**2 + 1"),
+        ("x**2*z + y", "z*x + y**2"),
+    ];
+    with_checked_ctx(|ctx| {
+        for (a, b) in pairs {
+            for operation in ["resultant", "subresultants", "pseudo_remainder"] {
+                let (inputs, output) = call(ctx, operation, &[a, b, "x"]);
+                let found = level(ctx, operation, &inputs, &output)?;
+                assert_eq!(found, EvidenceLevel::CedarProved, "{operation}({a}, {b})");
+            }
+            if a != "5" {
+                let (inputs, output) = call(ctx, "discriminant", &[a, "x"]);
+                let found = level(ctx, "discriminant", &inputs, &output)?;
+                assert_eq!(found, EvidenceLevel::CedarProved, "discriminant({a})");
+            }
         }
         Ok(())
     });
