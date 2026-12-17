@@ -106,3 +106,56 @@ fn printing_and_parsing() {
         Ok(())
     })
 }
+
+#[test]
+fn latex_and_code_forms() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let form = |e: Expr, form: cedar_printing::Form| {
+            let mut out = String::new();
+            cedar_printing::write_text(ctx, e, form, &mut out).unwrap();
+            out
+        };
+        use cedar_printing::Form::{Code, Latex, OneLine};
+        let cases = [
+            (abs(ctx, x), "\\left|x\\right|", "abs(x)", "|x|"),
+            (
+                conjugate(ctx, x),
+                "\\overline{x}",
+                "x.conjugate()",
+                "conjugate(x)",
+            ),
+            (
+                apply(ctx, "real_part", x)?,
+                "\\operatorname{Re}\\left(x\\right)",
+                "x.real_part()",
+                "real_part(x)",
+            ),
+            (
+                apply(ctx, "imaginary_part", x)?,
+                "\\operatorname{Im}\\left(x\\right)",
+                "x.imaginary_part()",
+                "imaginary_part(x)",
+            ),
+            (
+                sign(ctx, x),
+                "\\operatorname{sgn}\\left(x\\right)",
+                "x.sign()",
+                "sign(x)",
+            ),
+            (
+                apply(ctx, "phase", x)?,
+                "\\arg\\left(x\\right)",
+                "x.phase()",
+                "phase(x)",
+            ),
+        ];
+        for (e, latex, code, one_line) in cases {
+            assert_eq!(form(e, Latex), latex);
+            assert_eq!(form(e, Code), code);
+            assert_eq!(form(e, OneLine), one_line);
+            assert_eq!(parse(ctx, one_line), e);
+        }
+        Ok(())
+    })
+}
