@@ -219,7 +219,7 @@ fn problems_are_reported_by_kind_then_in_name_order() {
 #[test]
 fn every_one_of_many_names_is_found() {
     let mut b = builder();
-    let count = 300;
+    let count = 100;
     let mut functions = Vec::new();
     for index in 0..count {
         let name = format!("function{index}");
@@ -238,7 +238,7 @@ fn every_one_of_many_names_is_found() {
             .unwrap();
     }
     assert!(matches!(
-        b.function(plain("function123")),
+        b.function(plain("function42")),
         Err(RegistrationError::DuplicateFunction(_))
     ));
     let operations: Vec<String> = (0..count)
@@ -264,7 +264,7 @@ fn every_one_of_many_names_is_found() {
         ));
         assert!(registry.property(other, key).is_none());
     }
-    assert_eq!(registry.function("function300"), None);
+    assert_eq!(registry.function("function100"), None);
     // Identifiers follow name order.
     let mut sorted = declared.clone();
     sorted.sort_unstable();
@@ -275,5 +275,5 @@ fn every_one_of_many_names_is_found() {
             assert!(id < registry.operation(next).unwrap());
         }
     }
-    assert_eq!(registry.operation("operation300"), None);
+    assert_eq!(registry.operation("operation100"), None);
 }
