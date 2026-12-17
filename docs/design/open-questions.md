@@ -379,3 +379,8 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   over `lift_repeated`'s definitions (the straight-line program), a numeric argument
   convention, and a design for the Python-facing function object.
 
+- **Algebraic numbers (approved direction 2026-12-17):** Cedar gets a first-class exact value
+  for "the k-th root of an integer polynomial p", certified by a proved isolating interval or
+  box (like SymPy's `CRootOf` and Mathematica's `Root`). The user will review the specifics
+  (radical preference by degree, root order and indexing, the name, arithmetic representation)
+  before they are final; see `docs/design/algebraic-numbers.md` once written.
