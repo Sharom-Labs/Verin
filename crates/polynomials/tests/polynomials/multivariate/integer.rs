@@ -296,8 +296,16 @@ fn large_products_are_identical_on_any_number_of_threads() {
     // The other order splits the other factor's rows.
     assert_eq!(q.multiply(&p, &run_on(1)).unwrap(), one);
     for threads in [2, 4] {
-        assert_eq!(p.multiply(&q, &run_on(threads)).unwrap(), one, "{threads} threads");
-        assert_eq!(q.multiply(&p, &run_on(threads)).unwrap(), one, "{threads} threads");
+        assert_eq!(
+            p.multiply(&q, &run_on(threads)).unwrap(),
+            one,
+            "{threads} threads"
+        );
+        assert_eq!(
+            q.multiply(&p, &run_on(threads)).unwrap(),
+            one,
+            "{threads} threads"
+        );
     }
     // A product that cancels to almost nothing: p · (-p) + p² = 0.
     let square = p.multiply(&p, &run_on(4)).unwrap();

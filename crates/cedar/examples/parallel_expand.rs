@@ -37,13 +37,15 @@ fn expand_once(power: u32, threads: usize) -> (Duration, u64, u64, usize, u64) {
         let e = ctx.parse(&text, ParseOptions::default()).unwrap();
         let before = process_counters();
         let start = Instant::now();
-        let expanded = ctx.force(ctx.expand(e, ExpandOptions::default()).unwrap()).unwrap();
+        let expanded = ctx
+            .force(ctx.expand(e, ExpandOptions::default()).unwrap())
+            .unwrap();
         let wall = start.elapsed();
         let after = process_counters();
         let shown = ctx.to_text(expanded, ToTextOptions::default()).unwrap();
-        let hash = shown
-            .bytes()
-            .fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3));
+        let hash = shown.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| {
+            (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3)
+        });
         (
             wall,
             after.instructions.unwrap_or(0) - before.instructions.unwrap_or(0),
@@ -77,7 +79,11 @@ fn main() {
             }
         }
         let (wall, instructions, cycles, length, hash) = best.expect("a repeat");
-        assert_eq!(*expected.get_or_insert((length, hash)), (length, hash), "{threads} threads");
+        assert_eq!(
+            *expected.get_or_insert((length, hash)),
+            (length, hash),
+            "{threads} threads"
+        );
         let base = *one_thread.get_or_insert(wall);
         println!(
             "{:<10} {:>10.1} {:>16} {:>16} {:>7.2}x",
