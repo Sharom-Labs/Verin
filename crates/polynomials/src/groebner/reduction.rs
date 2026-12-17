@@ -8,7 +8,7 @@ use super::coefficients::Coefficients;
 use super::sparse::{Sparse, combine, divides, mask, quotient_into, scaled};
 
 /// Integer reductions between two content removals.
-const STEPS_PER_CONTENT: usize = 8;
+const STEPS_PER_CONTENT: usize = 32;
 
 /// Reduction steps between two cancellation checks.
 const STEPS_PER_CHECK: usize = 64;
