@@ -54,12 +54,15 @@ pub fn canonical(
             continue;
         }
         let fraction = Rational::new(remainder, exponent.denominator().clone(), ctx.run())?;
-        match groups.iter_mut().find(|(group, _)| *group == fraction) {
-            Some((_, base)) => *base = base.multiply(&value, ctx.run())?,
-            None => groups.push((fraction, value)),
+        // Kept in increasing order of exponent.
+        let position = groups.partition_point(|(group, _)| *group < fraction);
+        match groups.get_mut(position) {
+            Some((group, base)) if *group == fraction => {
+                *base = base.multiply(&value, ctx.run())?
+            }
+            _ => groups.insert(position, (fraction, value)),
         }
     }
-    groups.sort_by(|left, right| left.0.cmp(&right.0));
     Ok(Some(Canonical {
         coefficient,
         powers: groups
