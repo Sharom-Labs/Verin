@@ -19,6 +19,7 @@ pub fn registry() -> Arc<Registry> {
             cedar_algebraic_numbers::register(&mut builder).unwrap();
             cedar_linear_algebra::register(&mut builder).unwrap();
             cedar_calculus::register(&mut builder).unwrap();
+            cedar_integration::register(&mut builder).unwrap();
             cedar_checking::register(&mut builder).unwrap();
             let operations = [
                 cedar_conditions::OPERATIONS,
@@ -28,6 +29,7 @@ pub fn registry() -> Arc<Registry> {
                 cedar_algebraic_numbers::OPERATIONS,
                 cedar_linear_algebra::OPERATIONS,
                 cedar_calculus::OPERATIONS,
+                cedar_integration::OPERATIONS,
                 cedar_elementary_functions::OPERATIONS,
             ]
             .concat();

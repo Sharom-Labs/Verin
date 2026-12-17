@@ -34,11 +34,7 @@ impl Expressible for RationalField<'_, '_> {
 }
 
 impl Expressible for ParameterField<'_, '_> {
-    fn expression(
-        &self,
-        builder: &Builder<'_, '_>,
-        a: &ParameterFraction,
-    ) -> Result<Expr, Error> {
+    fn expression(&self, builder: &Builder<'_, '_>, a: &ParameterFraction) -> Result<Expr, Error> {
         let numerator = parameter_polynomial(builder, &a.numerator)?;
         if self.is_one(&ParameterFraction {
             numerator: a.denominator.clone(),
@@ -71,9 +67,12 @@ pub(crate) fn parameter_polynomial(
             factors.push(if exponent == 1 {
                 parameter
             } else {
-                builder
-                    .ctx
-                    .power(parameter, builder.ctx.integer(Integer::from_i64(i64::from(exponent)))?)?
+                builder.ctx.power(
+                    parameter,
+                    builder
+                        .ctx
+                        .integer(Integer::from_i64(i64::from(exponent)))?,
+                )?
             });
         }
         terms.push(builder.multiply(&factors)?);

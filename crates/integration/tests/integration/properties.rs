@@ -1,0 +1,72 @@
+//! Property: for random rational functions, the derivative of the result
+//! is the integrand (the `integrate` checker raises `ClaimRefuted`
+//! otherwise; exact identities are `CedarProved`).
+use crate::support::*;
+use cedar::EvidenceLevel;
+
+struct Generator(u64);
+
+impl Generator {
+    fn next(&mut self) -> u64 {
+        self.0 = self
+            .0
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        self.0 >> 33
+    }
+
+    fn small(&mut self) -> i64 {
+        (self.next() % 7) as i64 - 3
+    }
+
+    fn polynomial(&mut self, degree: usize) -> String {
+        let terms: Vec<String> = (0..=degree)
+            .map(|power| format!("({})*x**{power}", self.small()))
+            .collect();
+        terms.join(" + ")
+    }
+
+    /// A product of linear and quadratic factors, some repeated.
+    fn denominator(&mut self) -> String {
+        let count = 1 + self.next() % 3;
+        let mut factors = Vec::new();
+        for _ in 0..count {
+            let factor = if self.next() % 2 == 0 {
+                format!("(x + ({}))", self.small())
+            } else {
+                format!("(x**2 + ({})*x + ({}))", self.small(), 1 + self.next() % 4)
+            };
+            let power = 1 + self.next() % 2;
+            factors.push(format!("{factor}**{power}"));
+        }
+        factors.join("*")
+    }
+
+    fn rational(&mut self) -> String {
+        let degree = (self.next() % 4) as usize;
+        format!("({})/({})", self.polynomial(degree), self.denominator())
+    }
+}
+
+fn check(seed: u64, count: usize, real: bool) {
+    let mut generator = Generator(seed);
+    let symbols: &[(&str, &str)] = if real { &[("x", "Reals")] } else { &[] };
+    for _ in 0..count {
+        let input = generator.rational();
+        let level = evidence(symbols, &input);
+        assert!(
+            matches!(
+                level,
+                EvidenceLevel::CedarProved | EvidenceLevel::NumericallyChecked
+            ),
+            "{input}: {level:?}"
+        );
+    }
+}
+
+#[test]
+#[ignore = "slow: seeded property sweep"]
+fn random_rational_functions_differentiate_back() {
+    check(0x5eed, 30, false);
+    check(0xbeef, 30, true);
+}

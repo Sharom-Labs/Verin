@@ -267,4 +267,3 @@ impl Integrator<'_, '_> {
         }
     }
 }
-

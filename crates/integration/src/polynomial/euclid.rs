@@ -90,7 +90,14 @@ pub(crate) fn extended_gcd<K: Field>(
     k: &K,
     a: &Polynomial<K::Element>,
     b: &Polynomial<K::Element>,
-) -> Result<(Polynomial<K::Element>, Polynomial<K::Element>, Polynomial<K::Element>), Error> {
+) -> Result<
+    (
+        Polynomial<K::Element>,
+        Polynomial<K::Element>,
+        Polynomial<K::Element>,
+    ),
+    Error,
+> {
     let (s, g) = half_extended_gcd(k, a, b)?;
     // t = (g - s a) / b, exact.
     let t = if b.is_zero() {

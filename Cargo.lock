@@ -126,6 +126,7 @@ dependencies = [
  "cedar-declarations",
  "cedar-elementary-functions",
  "cedar-execution",
+ "cedar-integration",
  "cedar-kernel",
  "cedar-linear-algebra",
  "cedar-polynomials",

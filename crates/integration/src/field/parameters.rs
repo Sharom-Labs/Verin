@@ -166,7 +166,11 @@ impl Field for ParameterField<'_, '_> {
         a.numerator.is_zero()
     }
 
-    fn add(&self, a: &ParameterFraction, b: &ParameterFraction) -> Result<ParameterFraction, Error> {
+    fn add(
+        &self,
+        a: &ParameterFraction,
+        b: &ParameterFraction,
+    ) -> Result<ParameterFraction, Error> {
         if a.numerator.is_zero() {
             return Ok(b.clone());
         }

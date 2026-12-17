@@ -50,7 +50,9 @@ impl Builder<'_, '_> {
         match factors {
             [] => self.integer(1),
             [only] => Ok(*only),
-            _ => self.ctx.construct_builtin(BuiltinFunction::Multiply, factors),
+            _ => self
+                .ctx
+                .construct_builtin(BuiltinFunction::Multiply, factors),
         }
     }
 
@@ -85,7 +87,8 @@ impl Builder<'_, '_> {
         } else {
             u
         };
-        self.ctx.construct_builtin(BuiltinFunction::Log, &[argument])
+        self.ctx
+            .construct_builtin(BuiltinFunction::Log, &[argument])
     }
 
     /// `Σ cᵢ atⁱ` for coefficient expressions `cᵢ`.

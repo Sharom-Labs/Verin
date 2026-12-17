@@ -61,7 +61,10 @@ impl<E: Clone + PartialEq + std::fmt::Debug> Polynomial<E> {
     }
 
     pub(crate) fn leading_coefficient<K: Field<Element = E>>(&self, k: &K) -> E {
-        self.coefficients.last().cloned().unwrap_or_else(|| k.zero())
+        self.coefficients
+            .last()
+            .cloned()
+            .unwrap_or_else(|| k.zero())
     }
 
     pub(crate) fn coefficient<K: Field<Element = E>>(&self, k: &K, power: usize) -> E {
@@ -80,11 +83,13 @@ pub(crate) fn add<K: Field>(
     let length = a.coefficients.len().max(b.coefficients.len());
     let mut result = Vec::with_capacity(length);
     for power in 0..length {
-        result.push(match (a.coefficients.get(power), b.coefficients.get(power)) {
-            (Some(x), Some(y)) => k.add(x, y)?,
-            (Some(x), None) | (None, Some(x)) => x.clone(),
-            (None, None) => k.zero(),
-        });
+        result.push(
+            match (a.coefficients.get(power), b.coefficients.get(power)) {
+                (Some(x), Some(y)) => k.add(x, y)?,
+                (Some(x), None) | (None, Some(x)) => x.clone(),
+                (None, None) => k.zero(),
+            },
+        );
     }
     Ok(Polynomial::new(k, result))
 }

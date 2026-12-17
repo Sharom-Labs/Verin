@@ -23,7 +23,12 @@ pub(crate) fn term<K: Expressible>(
 }
 
 /// The coefficients of `s` in `x`, each a polynomial in `t`.
-fn coefficient<K: Field>(k: &K, s: &Polynomial<Polynomial<K::Element>>, j: usize, power: usize) -> K::Element {
+fn coefficient<K: Field>(
+    k: &K,
+    s: &Polynomial<Polynomial<K::Element>>,
+    j: usize,
+    power: usize,
+) -> K::Element {
     s.coefficients()
         .get(j)
         .map(|c| c.coefficient(k, power))
@@ -56,7 +61,10 @@ struct Quadratic<E> {
     b: Polynomial<E>,
 }
 
-fn split<K: Field>(k: &K, term: &LogarithmTerm<K::Element>) -> Result<Quadratic<K::Element>, Error> {
+fn split<K: Field>(
+    k: &K,
+    term: &LogarithmTerm<K::Element>,
+) -> Result<Quadratic<K::Element>, Error> {
     let half = k.inverse(&k.integer(2)?)?;
     let u = k.negate(&k.multiply(&term.q.coefficient(k, 1), &half)?)?;
     let w_squared = k.subtract(&k.multiply(&u, &u)?, &term.q.coefficient(k, 0))?;
@@ -147,11 +155,19 @@ fn arctangents<K: Expressible>(
     let norm = polynomials::add(
         k,
         &polynomials::multiply(k, &parts.p, &parts.p)?,
-        &polynomials::scale(k, &polynomials::multiply(k, &parts.b, &parts.b)?, &v_squared)?,
+        &polynomials::scale(
+            k,
+            &polynomials::multiply(k, &parts.b, &parts.b)?,
+            &v_squared,
+        )?,
     )?;
-    let norm = polynomial(k, builder, &norm, x)?;
-    let u = k.expression(builder, &parts.u)?;
-    let logarithm = builder.multiply(&[u, builder.logarithm(norm, false)?])?;
+    let logarithm = if k.is_zero(&parts.u) {
+        builder.integer(0)?
+    } else {
+        let norm = polynomial(k, builder, &norm, x)?;
+        let u = k.expression(builder, &parts.u)?;
+        builder.multiply(&[u, builder.logarithm(norm, false)?])?
+    };
     let v = builder.square_root(k.expression(builder, &v_squared)?)?;
     let arctangent_sum = match arctangents_in_extension(k, builder, parts, &v_squared, v) {
         Ok(sum) => sum,
@@ -211,7 +227,10 @@ fn rational_polynomial<K: Expressible>(
     let coefficients = k
         .rational_coefficients(p)
         .ok_or_else(|| crate::internal("a rational polynomial was expected"))?;
-    Ok(Polynomial::new(&RationalField { ctx: k.ctx() }, coefficients))
+    Ok(Polynomial::new(
+        &RationalField { ctx: k.ctx() },
+        coefficients,
+    ))
 }
 
 /// Degree 3 or more: one term per root value `root(#1 ↦ q(#1), k)`, over
@@ -237,7 +256,10 @@ fn higher<K: Expressible>(
     let lambda = ctx.lambda(1, builder.polynomial_at(&body, slot)?)?;
     let mut terms = Vec::with_capacity(q.len() - 1);
     for index in 0..q.len() - 1 {
-        let alpha = ctx.construct(root, &[lambda, ctx.integer(Integer::from_i64(index as i64))?])?;
+        let alpha = ctx.construct(
+            root,
+            &[lambda, ctx.integer(Integer::from_i64(index as i64))?],
+        )?;
         let mut coefficients = Vec::with_capacity(term.s.coefficients().len());
         for c in term.s.coefficients() {
             let mut inner = Vec::with_capacity(c.coefficients().len());
@@ -257,4 +279,3 @@ fn higher<K: Expressible>(
     }
     builder.add(&terms).map(Some)
 }
-

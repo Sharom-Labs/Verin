@@ -47,7 +47,9 @@ fn collect(
         NodeView::Call {
             function,
             arguments,
-        } if function == BuiltinFunction::Add.id() || function == BuiltinFunction::Multiply.id() => {
+        } if function == BuiltinFunction::Add.id()
+            || function == BuiltinFunction::Multiply.id() =>
+        {
             let mut all = true;
             for &argument in arguments {
                 all &= collect(ctx, dependence, argument, found, seen)?;
@@ -57,7 +59,9 @@ fn collect(
         NodeView::Call {
             function,
             arguments: &[base, exponent],
-        } if function == BuiltinFunction::Power.id() && integer_exponent(ctx, exponent)?.is_some() => {
+        } if function == BuiltinFunction::Power.id()
+            && integer_exponent(ctx, exponent)?.is_some() =>
+        {
             collect(ctx, dependence, base, found, seen)?
         }
         _ if !dependence.mentions(ctx, e)? => {
@@ -124,9 +128,9 @@ impl Reader<'_, '_, '_> {
         k.check()?;
         let ctx = k.ctx;
         let result = match ctx.view(e)? {
-            NodeView::Integer(value) => self.constant(
-                k.rational(&cedar_kernel::Rational::from_integer(value.clone())),
-            ),
+            NodeView::Integer(value) => {
+                self.constant(k.rational(&cedar_kernel::Rational::from_integer(value.clone())))
+            }
             NodeView::Rational(value) => self.constant(k.rational(value)),
             _ if e == self.variable => Fraction {
                 numerator: Polynomial::monomial(k, k.one(), 1),
@@ -195,11 +199,7 @@ pub(crate) fn add(
     })
 }
 
-fn multiply(
-    k: &ParameterField<'_, '_>,
-    a: &Fraction,
-    b: &Fraction,
-) -> Result<Fraction, Error> {
+fn multiply(k: &ParameterField<'_, '_>, a: &Fraction, b: &Fraction) -> Result<Fraction, Error> {
     Ok(Fraction {
         numerator: polynomial::multiply(k, &a.numerator, &b.numerator)?,
         denominator: polynomial::multiply(k, &a.denominator, &b.denominator)?,

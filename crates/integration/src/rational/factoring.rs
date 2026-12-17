@@ -59,7 +59,9 @@ impl Factoring for ParameterField<'_, '_> {
         }
         let mut common = MultivariateIntegerPolynomial::constant(self.count, order, Integer::ONE);
         for denominator in &denominators {
-            common = common.multiply(denominator, run).map_err(polynomial_error)?;
+            common = common
+                .multiply(denominator, run)
+                .map_err(polynomial_error)?;
         }
         // Variable 0 is t, then the parameters.
         let mut terms = Vec::new();
@@ -67,7 +69,10 @@ impl Factoring for ParameterField<'_, '_> {
             let scale = common
                 .divide_exact(&c.denominator, run)
                 .map_err(polynomial_error)?;
-            let numerator = c.numerator.multiply(&scale, run).map_err(polynomial_error)?;
+            let numerator = c
+                .numerator
+                .multiply(&scale, run)
+                .map_err(polynomial_error)?;
             for (monomial, value) in numerator.terms() {
                 let mut exponents = vec![power as u32];
                 exponents.extend_from_slice(monomial.exponents());

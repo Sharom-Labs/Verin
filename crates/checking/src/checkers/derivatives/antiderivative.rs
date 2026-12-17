@@ -164,7 +164,11 @@ fn without_magnitudes(ctx: &Ctx<'_>, e: Expr, real: bool) -> Result<Option<Expr>
         } = ctx.view(arguments[0])?
         && inner == BuiltinFunction::Magnitude.id()
     {
-        let u_real = ctx.facts(u)?.domain.standard.contains(StandardDomain::REALS);
+        let u_real = ctx
+            .facts(u)?
+            .domain
+            .standard
+            .contains(StandardDomain::REALS);
         if !(real && u_real) {
             return Ok(None);
         }

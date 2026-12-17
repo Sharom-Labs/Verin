@@ -7,7 +7,7 @@
 //! otherwise branch is the unevaluated integral: the value is total and
 //! nothing in it is false.
 
-use cedar_kernel::{BuiltinFunction, Error, Expr, Integer, NodeView, Rational};
+use cedar_kernel::{BuiltinFunction, Error, ErrorKind, Expr, Integer, NodeView, Rational};
 use cedar_polynomials::MultivariateIntegerPolynomial as Polynomial;
 
 use crate::build::Builder;
@@ -47,7 +47,17 @@ pub(crate) fn split(
         };
         match solved {
             Some((parameter, value)) => {
-                let special = cedar_rewriting::substitute(ctx, integrand, &[(parameter, value)])?;
+                // Where the substitution is undefined, so is the integrand
+                // for every `x`: no branch is needed (the generic value is
+                // undefined there too).
+                let special =
+                    match cedar_rewriting::substitute(ctx, integrand, &[(parameter, value)]) {
+                        Ok(special) => special,
+                        Err(error) if matches!(error.kind, ErrorKind::Undefined { .. }) => {
+                            continue;
+                        }
+                        Err(error) => return Err(error),
+                    };
                 let value = integrator.integrate(special, depth + 1)?;
                 arguments.push(value);
                 arguments.push(ctx.construct_builtin(BuiltinFunction::Equal, &[expression, zero])?);
@@ -75,10 +85,7 @@ pub(crate) fn split(
 
 /// `c = 0` solved for a parameter symbol in which `c` is linear with an
 /// integer coefficient: `(parameter, value)`.
-fn solve_linear(
-    builder: &Builder<'_, '_>,
-    c: &Polynomial,
-) -> Result<Option<(Expr, Expr)>, Error> {
+fn solve_linear(builder: &Builder<'_, '_>, c: &Polynomial) -> Result<Option<(Expr, Expr)>, Error> {
     let ctx = builder.ctx;
     for (index, &parameter) in builder.parameters.iter().enumerate() {
         if !matches!(ctx.view(parameter)?, NodeView::Symbol(_)) {
@@ -98,7 +105,8 @@ fn solve_linear(
         let (true, Some(coefficient)) = (linear, coefficient) else {
             continue;
         };
-        let rest = Polynomial::new(c.variable_count(), c.order(), rest).map_err(polynomial_error)?;
+        let rest =
+            Polynomial::new(c.variable_count(), c.order(), rest).map_err(polynomial_error)?;
         let rest = crate::build::parameter_polynomial(builder, &rest)?;
         let scale = Rational::new(Integer::from_i64(-1), coefficient, ctx.run())?;
         let value = builder.multiply(&[builder.rational(&scale)?, rest])?;
