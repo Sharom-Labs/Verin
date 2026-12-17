@@ -10,6 +10,7 @@
 mod evaluate;
 mod gaussian;
 mod points;
+mod polynomial;
 mod sampling;
 
 use cedar_kernel::{
@@ -18,7 +19,8 @@ use cedar_kernel::{
 };
 
 use crate::certificate::{
-    REWRITE_CHAIN, claim, rewrite_chain, rewrite_chain_steps, step_conditions,
+    EXPANSION, FACTORIZATION, GCD_COFACTORS, REWRITE_CHAIN, claim, rewrite_chain,
+    rewrite_chain_steps, step_conditions,
 };
 use crate::theorems::is_known_theorem;
 use evaluate::{Evaluation, Evaluator};
@@ -26,12 +28,25 @@ use sampling::{Outcome, Verdict, check_at_points, refuted};
 
 /// Each certified operation and its checker, as the declarations name them.
 pub const CHECKERS: &[(&str, &str)] = &[
+    ("cancel", POLYNOMIAL_IDENTITY),
+    ("expand", POLYNOMIAL_IDENTITY),
+    ("factor", POLYNOMIAL_IDENTITY),
+    ("gcd", GCD_COFACTORS),
+    ("together", POLYNOMIAL_IDENTITY),
     ("assume", REWRITE_CHAIN),
     ("replace_matching", REWRITE_CHAIN),
     ("simplify", REWRITE_CHAIN),
 ];
 
+/// The checker of `expand`, `factor`, `cancel`, and `together`.
+pub const POLYNOMIAL_IDENTITY: &str = "polynomial_identity";
+
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
+    builder.checker("expand", polynomial::check_expand)?;
+    builder.checker("factor", polynomial::check_factor)?;
+    builder.checker("cancel", polynomial::check_cancel)?;
+    builder.checker("together", polynomial::check_together)?;
+    builder.checker("gcd", polynomial::check_gcd)?;
     builder.checker("simplify", check_simplify)?;
     builder.checker("assume", check_assume)?;
     builder.checker("replace_matching", check_replace_matching)
@@ -237,8 +252,22 @@ pub fn first_refuted(ctx: &Ctx<'_>, steps: &[ConstructionStep]) -> Result<Option
 /// Checks a certificate: its kind must be one this crate checks, every
 /// cited theorem must exist in Cedar's Lean library (otherwise `Failed`),
 /// every step must hold, and the level is the claim's.
+///
+/// `expansion` and `factorization` payloads are `[input, result]`, checked
+/// as an identity with equal domains; `gcd_cofactors` payloads are
+/// `[a, b, g, a / g, b / g]`, optionally with Bézout coefficients `[s, t]`.
 pub fn check_certificate(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<EvidenceLevel, Error> {
-    if Some(certificate.kind) != ctx.registry().certificate_kind(REWRITE_CHAIN) {
+    let kind = |name: &str| ctx.registry().certificate_kind(name) == Some(certificate.kind);
+    if kind(EXPANSION) || kind(FACTORIZATION) {
+        let &[input, result] = certificate.payload.as_slice() else {
+            return Ok(EvidenceLevel::Failed);
+        };
+        return polynomial::identity(ctx, input, result, || Ok(certificate.claim));
+    }
+    if kind(GCD_COFACTORS) {
+        return polynomial::check_gcd_payload(ctx, &certificate.payload);
+    }
+    if !kind(REWRITE_CHAIN) {
         return Ok(EvidenceLevel::Unsupported);
     }
     if !certificate

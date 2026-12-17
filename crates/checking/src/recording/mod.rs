@@ -260,7 +260,10 @@ impl Recorder for Recording {
             }
         });
         if let Some(step) = step {
-            self.shared.lock().entries.push(Entry::Operation(Box::new(step)));
+            self.shared
+                .lock()
+                .entries
+                .push(Entry::Operation(Box::new(step)));
         }
     }
 
