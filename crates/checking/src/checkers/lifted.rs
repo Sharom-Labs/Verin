@@ -3,9 +3,7 @@
 //! exactly. An exact, cheap check, written independently of the code that
 //! lifts (one memoized rebuild through construction).
 
-use std::collections::HashMap;
-
-use cedar_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, NodeView, Value};
+use cedar_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, IdMap, NodeView, Value};
 
 use super::polynomial::refuted_exactly;
 
@@ -43,7 +41,7 @@ pub(crate) fn check_lifted_payload(
     if definitions.len() % 2 != 0 {
         return Ok(EvidenceLevel::Failed);
     }
-    let mut values: HashMap<Expr, Expr> = HashMap::new();
+    let mut values: IdMap<Expr, Expr> = IdMap::default();
     for &[symbol, value] in definitions.as_chunks::<2>().0 {
         let NodeView::Symbol(id) = ctx.view(symbol)? else {
             return Ok(EvidenceLevel::Failed);
@@ -65,15 +63,15 @@ pub(crate) fn check_lifted_payload(
 }
 
 struct Back<'v> {
-    values: &'v HashMap<Expr, Expr>,
-    memo: HashMap<Expr, Expr>,
+    values: &'v IdMap<Expr, Expr>,
+    memo: IdMap<Expr, Expr>,
 }
 
 impl<'v> Back<'v> {
-    fn new(values: &'v HashMap<Expr, Expr>) -> Back<'v> {
+    fn new(values: &'v IdMap<Expr, Expr>) -> Back<'v> {
         Back {
             values,
-            memo: HashMap::new(),
+            memo: IdMap::default(),
         }
     }
 

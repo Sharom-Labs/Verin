@@ -6,9 +6,8 @@
 //! added to the graph. Every node always equals construction of its head
 //! over its children, which is what makes the result round-trip exactly.
 
-use cedar_kernel::{Ctx, Error, Expr, FunctionId, NodeView};
+use cedar_kernel::{Ctx, Error, Expr, FunctionId, IdMap, NodeView};
 
-use crate::structure::handles::HandleMap;
 use crate::structure::{Heads, Part, part};
 
 /// How a node is rebuilt from its children.
@@ -35,7 +34,7 @@ pub(super) struct Node {
 }
 
 pub(super) struct Graph {
-    pub ids: HandleMap<u32>,
+    pub ids: IdMap<Expr, u32>,
     pub nodes: Vec<Node>,
     /// One more than the largest index of a fresh symbol in the input, so
     /// new fresh symbols never print like an input one.
@@ -45,7 +44,7 @@ pub(super) struct Graph {
 impl Graph {
     pub fn of(ctx: &Ctx<'_>, heads: Heads, root: Expr) -> Result<(Graph, u32), Error> {
         let mut graph = Graph {
-            ids: HandleMap::default(),
+            ids: IdMap::default(),
             nodes: Vec::new(),
             fresh_start: 0,
         };

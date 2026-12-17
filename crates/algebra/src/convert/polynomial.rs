@@ -3,16 +3,14 @@
 //! integer (whose products then pack exponents and keep coefficients in
 //! machine words).
 
-use std::collections::HashMap;
 use std::rc::Rc;
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, NodeView, Rational};
+use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, IdMap, Integer, NodeView, Rational};
 use cedar_polynomials::{
     Monomial, MonomialOrder, MultivariateIntegerPolynomial as IntegerPolynomial,
     MultivariateRationalPolynomial as Polynomial,
 };
 
-use super::handles::HandleHasher;
 use super::{Exponent, Generators, Mode, exponent};
 use crate::error::{from_polynomial, internal};
 
@@ -65,7 +63,7 @@ fn read<P: Readable>(
     let mut reader = Reader {
         ctx,
         generators,
-        memo: HashMap::default(),
+        memo: IdMap::default(),
     };
     let mut shared = Vec::with_capacity(expressions.len());
     for &e in expressions {
@@ -158,7 +156,7 @@ struct Reader<'a, 'w, P> {
     ctx: &'a Ctx<'w>,
     generators: &'a Generators,
     /// Shared, so remembering a part costs no copy of its terms.
-    memo: HashMap<Expr, Rc<P>, HandleHasher>,
+    memo: IdMap<Expr, Rc<P>>,
 }
 
 impl<P: Readable> Reader<'_, '_, P> {

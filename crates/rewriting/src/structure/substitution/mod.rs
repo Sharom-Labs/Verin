@@ -8,11 +8,10 @@
 
 mod piecewise;
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, NodeView};
+use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, IdMap, IdSet, NodeView};
 
 use super::Heads;
 use super::free_symbols::collect;
-use super::handles::{HandleMap, HandleSet};
 
 /// `e` with every key of `replacements` replaced by its value, all at once
 /// (`{x: y, y: x}` swaps). Keys are symbols or calls of undefined
@@ -63,7 +62,7 @@ pub fn substitute_exact(
     e: Expr,
     replacements: &[(Expr, Expr)],
 ) -> Result<Expr, Error> {
-    let mut map = HandleMap::default();
+    let mut map = IdMap::default();
     for &(key, value) in replacements {
         if map.insert(key, value).is_some() {
             return Err(invalid(
@@ -78,7 +77,7 @@ pub fn substitute_exact(
         ctx,
         heads: Heads::of(ctx)?,
         map,
-        memo: HandleMap::default(),
+        memo: IdMap::default(),
     }
     .run(e)
 }
@@ -95,8 +94,8 @@ fn invalid(message: &str) -> Error {
 struct Rebuild<'c, 'w> {
     ctx: &'c Ctx<'w>,
     heads: Heads,
-    map: HandleMap<Expr>,
-    memo: HandleMap<Expr>,
+    map: IdMap<Expr, Expr>,
+    memo: IdMap<Expr, Expr>,
 }
 
 impl Rebuild<'_, '_> {
@@ -195,16 +194,16 @@ impl Rebuild<'_, '_> {
         let Some((&body, bound)) = arguments.split_last() else {
             return Ok(e);
         };
-        let bound: HandleSet = bound.iter().copied().collect();
-        let mut used = HandleSet::default();
+        let bound: IdSet<Expr> = bound.iter().copied().collect();
+        let mut used = IdSet::default();
         collect(ctx, self.heads, body, &mut used)?;
-        let mut inner = HandleMap::default();
+        let mut inner = IdMap::default();
         for (&key, &value) in &self.map {
             if bound.contains(&key) {
                 continue;
             }
             if may_occur(ctx, key, &used)? {
-                let mut free = HandleSet::default();
+                let mut free = IdSet::default();
                 collect(ctx, self.heads, value, &mut free)?;
                 if free.iter().any(|symbol| bound.contains(symbol)) {
                     return Err(invalid(
@@ -218,7 +217,7 @@ impl Rebuild<'_, '_> {
             ctx,
             heads: self.heads,
             map: inner,
-            memo: HandleMap::default(),
+            memo: IdMap::default(),
         };
         let new_body = rebuild.run(body)?;
         if new_body == body {
@@ -234,7 +233,7 @@ impl Rebuild<'_, '_> {
 
 /// Whether `key` may occur in `body`: a symbol key by the body's free
 /// symbols, any other key conservatively.
-fn may_occur(ctx: &Ctx<'_>, key: Expr, used: &HandleSet) -> Result<bool, Error> {
+fn may_occur(ctx: &Ctx<'_>, key: Expr, used: &IdSet<Expr>) -> Result<bool, Error> {
     Ok(match ctx.view(key)? {
         NodeView::Symbol(_) => used.contains(&key),
         _ => true,

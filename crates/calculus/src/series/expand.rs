@@ -8,14 +8,13 @@
 //! is found when the result falls short, and the caller retries with
 //! padding (see [`super::series_of`]).
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, FunctionId, NodeView};
+use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, FunctionId, IdMap, NodeView};
 
 use super::coefficient::{Arithmetic, Coefficient};
 use super::point::{Place, Point, Side};
 use super::recurrences;
 use super::truncated::{Bound, Series};
 use crate::derivative::dependence::Dependence;
-use crate::handles::HandleMap;
 
 /// How far past a bound a product or power probes for a leading term
 /// hidden by cancellation, in units of the bound's denominator.
@@ -26,7 +25,7 @@ pub(crate) struct Expander<'c, 'w> {
     pub(crate) arithmetic: Arithmetic<'c, 'w>,
     pub(crate) place: Place,
     dependence: Dependence,
-    memo: HandleMap<Expr, Series>,
+    memo: IdMap<Expr, Series>,
     /// Conditions the result needs (input guards, cut guards).
     pub(crate) guards: Vec<Expr>,
     /// Rule theorems the result relies on.
@@ -42,7 +41,7 @@ impl<'c, 'w> Expander<'c, 'w> {
             arithmetic: Arithmetic::new(ctx),
             place,
             dependence: Dependence::new(ctx, vec![place.variable])?,
-            memo: HandleMap::default(),
+            memo: IdMap::default(),
             guards: Vec::new(),
             cites: Vec::new(),
             log_basis: None,

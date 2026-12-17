@@ -1,9 +1,8 @@
 //! Finding the steps behind a result, by search.
 
-use std::collections::HashSet;
-
 use cedar_kernel::{
-    Certificate, ConstructionStep, Ctx, Error, ErrorKind, EvidenceLevel, Expr, NodeView, Value,
+    Certificate, ConstructionStep, Ctx, Error, ErrorKind, EvidenceLevel, Expr, IdSet, NodeView,
+    Value,
 };
 
 use super::{RecordedStep, Recording};
@@ -11,7 +10,7 @@ use crate::certificate::{claim, rewrite_chain};
 use crate::checkers::check_certificate;
 
 /// Adds `e` and everything below it to `found`.
-fn add_subterms(ctx: &Ctx<'_>, e: Expr, found: &mut HashSet<Expr>) -> Result<(), Error> {
+fn add_subterms(ctx: &Ctx<'_>, e: Expr, found: &mut IdSet<Expr>) -> Result<(), Error> {
     let mut pending = vec![e];
     while let Some(e) = pending.pop() {
         if !found.insert(e) {
@@ -34,7 +33,7 @@ fn add_subterms(ctx: &Ctx<'_>, e: Expr, found: &mut HashSet<Expr>) -> Result<(),
     Ok(())
 }
 
-fn add_value(ctx: &Ctx<'_>, value: &Value, found: &mut HashSet<Expr>) -> Result<(), Error> {
+fn add_value(ctx: &Ctx<'_>, value: &Value, found: &mut IdSet<Expr>) -> Result<(), Error> {
     match value {
         Value::Expr(e) => add_subterms(ctx, *e, found),
         Value::List(items) => items
@@ -44,7 +43,7 @@ fn add_value(ctx: &Ctx<'_>, value: &Value, found: &mut HashSet<Expr>) -> Result<
     }
 }
 
-fn mentions(value: &Value, found: &HashSet<Expr>) -> bool {
+fn mentions(value: &Value, found: &IdSet<Expr>) -> bool {
     match value {
         Value::Expr(e) => found.contains(e),
         Value::List(items) => items.iter().any(|item| mentions(item, found)),
@@ -116,7 +115,7 @@ fn trace_before(
     end: usize,
     result: Expr,
 ) -> Result<Vec<RecordedStep>, Error> {
-    let mut wanted = HashSet::new();
+    let mut wanted = IdSet::default();
     add_subterms(ctx, result, &mut wanted)?;
     let mut found = Vec::new();
     for step in steps[..end].iter().rev() {

@@ -1,19 +1,17 @@
 //! Which parts of an expression depend on the integration variable.
 
-use std::collections::HashMap;
-
-use cedar_kernel::{Ctx, Error, Expr, NodeView};
+use cedar_kernel::{Ctx, Error, Expr, IdMap, NodeView};
 
 pub(crate) struct Dependence {
     variable: Expr,
-    memo: HashMap<Expr, bool>,
+    memo: IdMap<Expr, bool>,
 }
 
 impl Dependence {
     pub(crate) fn new(variable: Expr) -> Self {
         Dependence {
             variable,
-            memo: HashMap::new(),
+            memo: IdMap::default(),
         }
     }
 

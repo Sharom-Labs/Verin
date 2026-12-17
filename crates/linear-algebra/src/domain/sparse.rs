@@ -3,18 +3,17 @@
 //! and results as the dense accumulator in [`super::polynomial`]; kept
 //! apart so the dense loops, the hot path, compile exactly as before.
 
-use std::collections::{BinaryHeap, HashMap};
+use std::collections::BinaryHeap;
 
 use cedar_execution::Run;
-use cedar_kernel::{Error, ErrorKind};
+use cedar_kernel::{Error, ErrorKind, IdMap};
 
 use super::gaussian::Gaussian;
-use super::key_hash::KeyHasher;
 use super::polynomial::{Layout, Polynomial, not_exact};
 
 #[derive(Default)]
 pub(crate) struct Sparse {
-    map: HashMap<u64, Gaussian, KeyHasher>,
+    map: IdMap<u64, Gaussian>,
     touched: Vec<u64>,
     heap: BinaryHeap<u64>,
 }
