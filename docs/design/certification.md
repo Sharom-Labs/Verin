@@ -101,7 +101,8 @@ stating the result's own claim, generated from its certificate
   exited 0 on a file holding the theorem, and `#print axioms` lists only
   `propext`, `Classical.choice`, and `Quot.sound` (as `Audit.lean`). Claims
   are refused before Lean if they contain `sorry`, `axiom`, `native_decide`,
-  options, or any declaration but the one theorem; symbol names that are not
+  options, commands (`#`), anything that prints, or any declaration but the
+  one theorem; symbol names that are not
   plain identifiers (or are keywords) become `cedar_symbol_N`.
 - **Batches:** all claims of one call go in one file and one Lean process
   (Lean and Mathlib load in seconds; a claim checks in milliseconds). If
