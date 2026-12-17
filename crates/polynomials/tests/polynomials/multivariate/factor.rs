@@ -1,0 +1,198 @@
+//! Factorization of multivariate integer polynomials.
+
+use cedar_polynomials::{
+    MonomialOrder, MultivariateIntegerFactorization, MultivariateIntegerPolynomial,
+    MultivariateIrreducibilityEvidence, PolynomialError,
+};
+
+use crate::support::{CASES, Generator, expired_run, integer, product, run, sparse};
+
+type Polynomial = MultivariateIntegerPolynomial;
+
+fn assert_factors(input: &Polynomial) -> MultivariateIntegerFactorization {
+    let factorization = input.factor(&run()).unwrap();
+    assert!(factorization.check(input, &run()).unwrap());
+    assert_eq!(factorization.evidence.len(), factorization.factors.len());
+    for (factor, _) in &factorization.factors {
+        assert!(!factor.leading_term().unwrap().1.is_negative());
+    }
+    factorization
+}
+
+fn factor_list(factorization: &MultivariateIntegerFactorization) -> Vec<(Polynomial, usize)> {
+    factorization.factors.clone()
+}
+
+#[test]
+fn difference_of_squares() {
+    let factorization = assert_factors(&sparse(2, "x^2 - y^2"));
+    assert_eq!(factorization.content, integer(1));
+    assert_eq!(
+        factor_list(&factorization),
+        vec![(sparse(2, "x - y"), 1), (sparse(2, "x + y"), 1)]
+    );
+}
+
+#[test]
+fn contents_signs_and_multiplicities() {
+    let input = product(&[
+        &sparse(3, "-2*y - 2"),
+        &sparse(3, "x + y"),
+        &sparse(3, "x + y"),
+        &sparse(3, "x^2 + y*z + 1"),
+    ]);
+    let factorization = assert_factors(&input);
+    assert_eq!(factorization.content, integer(-2));
+    assert_eq!(
+        factor_list(&factorization),
+        vec![
+            (sparse(3, "y + 1"), 1),
+            (sparse(3, "x + y"), 2),
+            (sparse(3, "x^2 + y*z + 1"), 1),
+        ]
+    );
+    assert!(matches!(
+        factorization.evidence[2],
+        MultivariateIrreducibilityEvidence::Linear { .. }
+            | MultivariateIrreducibilityEvidence::Evaluation { .. }
+    ));
+}
+
+#[test]
+fn irreducible_polynomials_stay_whole() {
+    let input = sparse(3, "x^3 + y^3 + z^3 + x*y*z + 1");
+    let factorization = assert_factors(&input);
+    assert_eq!(factor_list(&factorization), vec![(input, 1)]);
+    assert!(matches!(
+        factorization.evidence[0],
+        MultivariateIrreducibilityEvidence::Evaluation { .. }
+    ));
+}
+
+#[test]
+fn a_polynomial_leading_coefficient() {
+    let a = sparse(2, "y*x + 3");
+    let b = sparse(2, "y*x^2 - 2");
+    let factorization = assert_factors(&product(&[&a, &b]));
+    assert_eq!(factor_list(&factorization), vec![(a, 1), (b, 1)]);
+}
+
+#[test]
+#[ignore = "slow: three factors with polynomial leading coefficients"]
+fn non_monic_leading_coefficients() {
+    // Leading coefficients in x that are polynomials in y and z.
+    let a = sparse(3, "y*x^2 + z*x + 1");
+    let b = sparse(3, "z*x^3 + x^3 - y");
+    let c = sparse(3, "x*y*z + 2*x - 3");
+    let input = product(&[&a, &b, &c]);
+    let factorization = assert_factors(&input);
+    let mut expected = vec![(c, 1), (a, 1), (b, 1)];
+    expected.sort_by_key(|(p, _)| (p.total_degree(), p.terms().len()));
+    assert_eq!(factor_list(&factorization), expected);
+}
+
+#[test]
+fn constants_and_zero() {
+    let zero = Polynomial::zero(2, MonomialOrder::Lexicographic);
+    let factorization = assert_factors(&zero);
+    assert_eq!(factorization.content, integer(0));
+    assert!(factorization.factors.is_empty());
+    let seven = Polynomial::constant(2, MonomialOrder::Lexicographic, integer(-7));
+    assert_eq!(assert_factors(&seven).content, integer(-7));
+}
+
+#[test]
+fn univariate_factors_keep_their_evidence() {
+    let factorization = assert_factors(&sparse(2, "y^4 - 1"));
+    assert_eq!(factorization.factors.len(), 3);
+    assert!(matches!(
+        factorization.evidence[2],
+        MultivariateIrreducibilityEvidence::Univariate { variable: 1, .. }
+    ));
+}
+
+#[test]
+fn graded_order_is_kept() {
+    let order = MonomialOrder::GradedReverseLexicographic;
+    let input = sparse(2, "x^2 - y^2").with_order(order);
+    let factorization = assert_factors(&input);
+    assert_eq!(factorization.factors[0].0.order(), order);
+}
+
+#[test]
+fn checks_reject_wrong_records() {
+    let input = sparse(2, "x^2 - y^2");
+    let mut factorization = input.factor(&run()).unwrap();
+    factorization.factors[0].1 = 2;
+    assert!(!factorization.check(&input, &run()).unwrap());
+}
+
+#[test]
+fn cancellation_is_reported() {
+    let input = sparse(2, "x^2 - y^2");
+    assert!(matches!(
+        input.factor(&expired_run()),
+        Err(PolynomialError::Interrupted(_))
+    ));
+}
+
+#[test]
+fn powers_of_a_sum_minus_one() {
+    // (x + y)^3 - 1 = (s - 1)(s^2 + s + 1) with s = x + y.
+    let s = sparse(2, "x + y");
+    let input = product(&[&s, &s, &s]).subtract(&sparse(2, "1")).unwrap();
+    let factorization = assert_factors(&input);
+    assert_eq!(
+        factor_list(&factorization),
+        vec![
+            (sparse(2, "x + y - 1"), 1),
+            (sparse(2, "x^2 + 2*x*y + x + y^2 + y + 1"), 1)
+        ]
+    );
+}
+
+#[test]
+#[ignore = "slow: random bivariate products"]
+fn property_products_of_irreducibles_are_recovered() {
+    let mut generator = Generator::new(0xfac7);
+    for _ in 0..CASES / 4 {
+        let a = generator.sparse_polynomial(2, 3, 2);
+        let b = generator.sparse_polynomial(2, 3, 2);
+        let input = product(&[&a, &b]);
+        let factorization = assert_factors(&input);
+        // Every factor of a and of b divides some listed factor's power.
+        for part in [&a, &b] {
+            for (factor, _) in &part.factor(&run()).unwrap().factors {
+                assert!(
+                    factorization
+                        .factors
+                        .iter()
+                        .any(|(listed, _)| listed == factor)
+                );
+            }
+        }
+    }
+}
+
+#[test]
+#[ignore = "slow: a sweep of random trivariate products"]
+fn property_sweep() {
+    let mut generator = Generator::new(0x5eed);
+    for _ in 0..200 {
+        let a = generator.sparse_polynomial(3, 4, 3);
+        let b = generator.sparse_polynomial(3, 4, 3);
+        let c = generator.sparse_polynomial(3, 3, 2);
+        let input = product(&[&a, &b, &c]);
+        let factorization = assert_factors(&input);
+        for part in [&a, &b, &c] {
+            for (factor, _) in &part.factor(&run()).unwrap().factors {
+                assert!(
+                    factorization
+                        .factors
+                        .iter()
+                        .any(|(listed, _)| listed == factor)
+                );
+            }
+        }
+    }
+}

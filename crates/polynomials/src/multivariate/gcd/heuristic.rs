@@ -13,7 +13,7 @@
 use cedar_arithmetic::Integer;
 use cedar_execution::Run;
 
-use crate::multivariate::variables::{divide_coefficients, height, scale};
+use crate::multivariate::variables::{divide_coefficients, height, leading_coefficient, scale};
 use crate::{Monomial, MonomialOrder, MultivariateIntegerPolynomial, PolynomialError};
 
 /// Evaluation points tried per level.
@@ -44,6 +44,9 @@ pub(crate) fn heuristic_gcd(
     let left_scale = divide(&left_content, &content, run)?;
     let right_scale = divide(&right_content, &content, run)?;
     if level == 0 {
+        // Constants: the cofactors keep the signs.
+        let left_scale = divide(&leading_coefficient(a), &content, run)?;
+        let right_scale = divide(&leading_coefficient(b), &content, run)?;
         let gcd = MultivariateIntegerPolynomial::constant(count, a.order(), content);
         let left = MultivariateIntegerPolynomial::constant(count, a.order(), left_scale);
         let right = MultivariateIntegerPolynomial::constant(count, a.order(), right_scale);
@@ -52,8 +55,10 @@ pub(crate) fn heuristic_gcd(
     let a = divide_coefficients(a, &left_content, run)?;
     let b = divide_coefficients(b, &right_content, run)?;
     let variable = level - 1;
-    let smaller = height(&a).min(height(&b));
-    let mut point = smaller.add(&smaller).add(&Integer::from_i64(29));
+    // The theorem needs `xi > 1 + 2 min(|a|, |b|)`; reading the cofactors
+    // back needs `xi` above twice their coefficients, so start from the max.
+    let larger = height(&a).max(height(&b));
+    let mut point = larger.add(&larger).add(&Integer::from_i64(29));
     let mut attempt = 0;
     while attempt < ATTEMPTS {
         run.check()?;

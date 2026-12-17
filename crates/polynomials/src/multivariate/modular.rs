@@ -214,18 +214,6 @@ impl ModularMultivariate {
         ))
     }
 
-    /// `x_variable = point`, keeping the variable (with exponent zero).
-    pub(crate) fn evaluate(&self, variable: usize, point: u64) -> ModularMultivariate {
-        let mut terms = Vec::with_capacity(self.terms.len());
-        for (exponents, value) in &self.terms {
-            let power = self.modulus.power(point, exponents[variable] as u64);
-            let mut reduced = exponents.clone();
-            reduced[variable] = 0;
-            terms.push((reduced, self.modulus.multiply(*value, power)));
-        }
-        ModularMultivariate::from_terms(self.modulus, self.variable_count, terms)
-    }
-
     /// The coefficient of `x_variable^power`, with that exponent zeroed.
     pub(crate) fn coefficient_in(&self, variable: usize, power: u32) -> ModularMultivariate {
         let mut terms = Vec::new();
@@ -344,17 +332,6 @@ impl ModularMultivariate {
         }
         // Only when `variable` is the only one present is this order lex.
         ModularMultivariate::from_terms(polynomial.modulus(), variable_count, terms)
-    }
-
-    /// `self * polynomial(x_variable)`.
-    pub(crate) fn multiply_univariate(
-        &self,
-        polynomial: &ModularPolynomial,
-        variable: usize,
-        run: &Run,
-    ) -> Result<ModularMultivariate, PolynomialError> {
-        let other = ModularMultivariate::from_univariate(polynomial, self.variable_count, variable);
-        self.multiply(&other, run)
     }
 }
 

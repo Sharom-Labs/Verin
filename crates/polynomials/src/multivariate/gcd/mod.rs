@@ -11,7 +11,6 @@ mod brown;
 mod heuristic;
 pub(crate) mod modular;
 
-#[allow(unused_imports)]
 pub(crate) use brown::{FIRST_PRIME_CANDIDATE, combine, previous_prime};
 
 use cedar_arithmetic::Integer;
