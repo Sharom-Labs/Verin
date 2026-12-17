@@ -7,6 +7,52 @@ use cedar_execution::Run;
 use super::RationalPolynomial;
 use crate::{IntegerPolynomial, PolynomialError};
 
+/// The least common multiple of the denominators.
+fn common_denominator(coefficients: &[Rational], run: &Run) -> Result<Integer, PolynomialError> {
+    let mut common = Integer::ONE;
+    let mut index = 0;
+    while index < coefficients.len() {
+        common = least_common_multiple(&common, coefficients[index].denominator(), run)?;
+        index += 1;
+    }
+    Ok(common)
+}
+
+/// `lcm(left, right)` for positive values.
+fn least_common_multiple(
+    left: &Integer,
+    right: &Integer,
+    run: &Run,
+) -> Result<Integer, PolynomialError> {
+    let gcd = left.gcd(right, run)?;
+    let (factor, _) = right.divide_floor(&gcd, run)?;
+    Ok(left.multiply(&factor, run)?)
+}
+
+/// Each coefficient times `common`, a multiple of every denominator.
+fn clear_denominators(
+    coefficients: &[Rational],
+    common: &Integer,
+    run: &Run,
+) -> Result<Vec<Integer>, PolynomialError> {
+    let mut cleared = Vec::with_capacity(coefficients.len());
+    let mut index = 0;
+    while index < coefficients.len() {
+        cleared.push(cleared_numerator(&coefficients[index], common, run)?);
+        index += 1;
+    }
+    Ok(cleared)
+}
+
+fn cleared_numerator(
+    coefficient: &Rational,
+    common: &Integer,
+    run: &Run,
+) -> Result<Integer, PolynomialError> {
+    let (factor, _) = common.divide_floor(coefficient.denominator(), run)?;
+    Ok(coefficient.numerator().multiply(&factor, run)?)
+}
+
 impl RationalPolynomial {
     /// `(c, p)` with `self = c * p`, `c > 0` rational and `p` a primitive
     /// integer polynomial (sign kept in `p`). Zero gives `(0, 0)`.
@@ -17,25 +63,8 @@ impl RationalPolynomial {
         if self.is_zero() {
             return Ok((Rational::ZERO, IntegerPolynomial::zero()));
         }
-        // The least common multiple of the denominators clears them.
-        let mut common = Integer::ONE;
-        let mut index = 0;
-        while index < self.coefficients.len() {
-            let denominator = self.coefficients[index].denominator();
-            let gcd = common.gcd(denominator, run)?;
-            let (factor, _) = denominator.divide_floor(&gcd, run)?;
-            common = common.multiply(&factor, run)?;
-            index += 1;
-        }
-        let mut cleared = Vec::with_capacity(self.coefficients.len());
-        let mut index = 0;
-        while index < self.coefficients.len() {
-            let coefficient = &self.coefficients[index];
-            let (factor, _) = common.divide_floor(coefficient.denominator(), run)?;
-            cleared.push(coefficient.numerator().multiply(&factor, run)?);
-            index += 1;
-        }
-        let cleared = IntegerPolynomial::new(cleared);
+        let common = common_denominator(&self.coefficients, run)?;
+        let cleared = IntegerPolynomial::new(clear_denominators(&self.coefficients, &common, run)?);
         let content = cleared.content(run)?;
         let primitive = cleared.divide_coefficients(&content, run)?;
         Ok((Rational::new(content, common, run)?, primitive))

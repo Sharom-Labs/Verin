@@ -31,8 +31,10 @@ impl From<Interrupt> for PolynomialError {
 }
 
 impl From<ArithmeticError> for PolynomialError {
-    fn from(error: ArithmeticError) -> PolynomialError {
-        match error {
+    // Not named `error`: in the Lean translation that would shadow the
+    // module's namespace.
+    fn from(arithmetic_error: ArithmeticError) -> PolynomialError {
+        match arithmetic_error {
             ArithmeticError::Interrupted(interrupt) => PolynomialError::Interrupted(interrupt),
             // Polynomial code divides coefficients only by nonzero values;
             // anything else reaching here is a division by zero.

@@ -6,6 +6,20 @@ use cedar_execution::Run;
 use super::IntegerPolynomial;
 use crate::PolynomialError;
 
+/// One step of Yun's algorithm: the factor of the current multiplicity and
+/// the next `(remaining, difference)`. A helper so the caller's loop has
+/// one early exit, as Aeneas needs.
+fn yun_step(
+    remaining: &IntegerPolynomial,
+    difference: &IntegerPolynomial,
+    run: &Run,
+) -> Result<(IntegerPolynomial, IntegerPolynomial, IntegerPolynomial), PolynomialError> {
+    run.check()?;
+    let (factor, next_remaining, next_quotient) = remaining.gcd(difference, run)?;
+    let next_difference = next_quotient.subtract(&next_remaining.derivative(run)?);
+    Ok((factor, next_remaining, next_difference))
+}
+
 impl IntegerPolynomial {
     /// `(c, [(f_1, 1), (f_2, 2), ...])` with `self = c * Π f_i^i`, each
     /// `f_i` primitive with a positive leading coefficient, square-free,
@@ -36,12 +50,11 @@ impl IntegerPolynomial {
         let mut difference = quotient.subtract(&remaining.derivative(run)?);
         let mut multiplicity = 1;
         while remaining.degree().unwrap_or(0) > 0 {
-            run.check()?;
-            let (factor, next_remaining, next_quotient) = remaining.gcd(&difference, run)?;
+            let (factor, next_remaining, next_difference) = yun_step(&remaining, &difference, run)?;
             if factor.degree().unwrap_or(0) > 0 {
                 factors.push((factor, multiplicity));
             }
-            difference = next_quotient.subtract(&next_remaining.derivative(run)?);
+            difference = next_difference;
             remaining = next_remaining;
             multiplicity += 1;
         }

@@ -223,13 +223,10 @@ impl MultivariateIntegerPolynomial {
         ),
         PolynomialError,
     > {
+        self.check_divisors(divisors)?;
         let mut quotient_terms: Vec<Vec<(Monomial, Integer)>> = Vec::with_capacity(divisors.len());
         let mut index = 0;
         while index < divisors.len() {
-            self.check_ring(&divisors[index])?;
-            if divisors[index].is_zero() {
-                return Err(PolynomialError::DivisionByZero);
-            }
             quotient_terms.push(Vec::new());
             index += 1;
         }
@@ -338,6 +335,23 @@ impl MultivariateIntegerPolynomial {
             order: self.order,
             terms,
         }
+    }
+
+    /// Every divisor is nonzero and in this ring. A separate function: Aeneas
+    /// rejects two loops with early exits in one function.
+    fn check_divisors(
+        &self,
+        divisors: &[MultivariateIntegerPolynomial],
+    ) -> Result<(), PolynomialError> {
+        let mut index = 0;
+        while index < divisors.len() {
+            self.check_ring(&divisors[index])?;
+            if divisors[index].is_zero() {
+                return Err(PolynomialError::DivisionByZero);
+            }
+            index += 1;
+        }
+        Ok(())
     }
 
     fn check_ring(&self, other: &MultivariateIntegerPolynomial) -> Result<(), PolynomialError> {

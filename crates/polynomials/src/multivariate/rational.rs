@@ -228,13 +228,10 @@ impl MultivariateRationalPolynomial {
         ),
         PolynomialError,
     > {
+        self.check_divisors(divisors)?;
         let mut quotient_terms: Vec<Vec<(Monomial, Rational)>> = Vec::with_capacity(divisors.len());
         let mut index = 0;
         while index < divisors.len() {
-            self.check_ring(&divisors[index])?;
-            if divisors[index].is_zero() {
-                return Err(PolynomialError::DivisionByZero);
-            }
             quotient_terms.push(Vec::new());
             index += 1;
         }
@@ -334,6 +331,23 @@ impl MultivariateRationalPolynomial {
         }
     }
 
+    /// Every divisor is nonzero and in this ring. A separate function: Aeneas
+    /// rejects two loops with early exits in one function.
+    fn check_divisors(
+        &self,
+        divisors: &[MultivariateRationalPolynomial],
+    ) -> Result<(), PolynomialError> {
+        let mut index = 0;
+        while index < divisors.len() {
+            self.check_ring(&divisors[index])?;
+            if divisors[index].is_zero() {
+                return Err(PolynomialError::DivisionByZero);
+            }
+            index += 1;
+        }
+        Ok(())
+    }
+
     fn check_ring(&self, other: &MultivariateRationalPolynomial) -> Result<(), PolynomialError> {
         if self.variable_count == other.variable_count && self.order == other.order {
             Ok(())
@@ -425,6 +439,32 @@ fn normalize(
     Ok(result)
 }
 
+/// `left - right` when `subtract`, else `left + right`. A helper so the
+/// merge loop has one early exit, as Aeneas needs.
+fn combine(
+    left: &Rational,
+    right: &Rational,
+    subtract: bool,
+    run: &Run,
+) -> Result<Rational, Interrupt> {
+    if subtract {
+        left.subtract(right, run)
+    } else {
+        left.add(right, run)
+    }
+}
+
+/// Appends the term unless its coefficient is zero.
+fn push_nonzero(
+    result: &mut Vec<(Monomial, Rational)>,
+    monomial: &Monomial,
+    coefficient: Rational,
+) {
+    if !coefficient.is_zero() {
+        result.push((monomial.clone(), coefficient));
+    }
+}
+
 /// Merges two normalized term lists (`left - right` when `subtract`).
 fn merge(
     left: &[(Monomial, Rational)],
@@ -459,14 +499,8 @@ fn merge(
                 j += 1;
             }
             Ordering::Equal => {
-                let coefficient = if subtract {
-                    left[i].1.subtract(&right[j].1, run)?
-                } else {
-                    left[i].1.add(&right[j].1, run)?
-                };
-                if !coefficient.is_zero() {
-                    result.push((left[i].0.clone(), coefficient));
-                }
+                let coefficient = combine(&left[i].1, &right[j].1, subtract, run)?;
+                push_nonzero(&mut result, &left[i].0, coefficient);
                 i += 1;
                 j += 1;
             }
