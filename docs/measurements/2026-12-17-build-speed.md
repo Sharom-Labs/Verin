@@ -172,7 +172,7 @@ instruction baseline at once, so it lands with `just gate --merge BRANCH
 --restart-baselines`: the landing run's numbers replace the samples instead
 of taking two runs to win the median (`--baselines restart` in the runner).
 
-### Recommended, not done
+### Recommended (done or decided in section C)
 
 Expected savings are per edit, from the unit timings of a kernel edit on
 this branch with rustc 1.100.1 (46 units, 20.4 CPU-seconds, 10.7 s at 2
@@ -330,3 +330,97 @@ mean B/A 0.9987, median |ln(B/A)| 0.0041.
   modes of 136.3k and 138.1k.
 
 Nothing is slower.
+
+## C. Follow-up (branch `build-speed-2`)
+
+Same machine and toolchain (rustc 1.100.1), 2 jobs, load 34 to 81
+throughout (other lanes building). Each structural change was measured
+against the commit before it: an A/B pair run twice in alternating order,
+the same probe edit (a private function added to `lib.rs` of the kernel, and
+of calculus as a leaf area), `cargo test --workspace --no-run --tests`
+(what the test runner builds). Units are exact; wall-time ratios (after over
+before) carry the load's noise and are only indicative.
+
+| Change | kernel edit: units | ratio | calculus edit: units | ratio |
+|---|---:|---|---:|---|
+| (a) engine-free `cedar-benchmark-harness` apart from the programs | 43 → 40 | 0.78, 0.88 | 14 → 11 | 0.89, 0.99 |
+| (b) area tests build a registry of the areas they use, not `cedar` | 40 → 40 | 0.85, 1.18 | 11 → 9 | 0.78, 0.82 |
+| (c) `cedar-format` (formats, recorded steps, theorem list) out of `cedar-checking` | 40 → 41 | 0.93, 0.94 | 9 → 9 | 0.95, 1.01 |
+| (e) thin `cedar-c-library` builds the C shared library | 41 → 41 | 1.08, 0.96 | 9 → 9 | 0.93, 0.89 |
+
+- **(a)** The programs crate (`cedar-benchmarks`) has no test target any
+  more, so `cargo test --tests` does not build it at all on an engine edit;
+  the harness's tests (definitions, runner, measurement, comparison) link no
+  engine. That every workload has a program is checked by every `just bench`
+  run and, for the matching rule itself, by a test with synthetic ids.
+  `just bench --compare` overlays the harness crate too and still builds
+  commits from before the split.
+- **(b)** The tests of algebraic numbers, calculus, integration, linear
+  algebra, and solving build their registry from the areas they use
+  (`tests/<crate>/engine.rs`, the same pattern as the other areas' tests).
+  A calculus edit no longer rebuilds the algebraic-numbers and
+  linear-algebra test binaries, and none of these tests waits for `cedar`
+  (which waits for every area). No helper in `cedar-test-support`: it would
+  need the kernel, and then every test binary that does not (arithmetic,
+  test runner, harness) would rebuild on a kernel edit.
+- **(c)** Storage and the C bindings now depend on `cedar-format`, not on
+  `cedar-checking` (storage only in its tests); storage builds beside the
+  checkers. One unit more on a kernel edit (the small format crate), about
+  the same work.
+- **(e)** `cedar-c` is an rlib only; its unit fell from 1.22–1.51 s to
+  0.80–1.21 s (no shared-library link) on every edit that reaches it. The
+  slow-tier C program test now always runs `cargo build -p cedar-c-library`
+  (before, a library left from an older build was used as is) and finds the
+  target directory from `CARGO_TARGET_TMPDIR` (with Cargo's new build
+  directory layout it had looked in the wrong place).
+
+Altogether a calculus edit went from 14 units to 9, and a kernel edit from
+43 to 41.
+
+**(d) Splitting `cedar-checking`: not done.** At 2 jobs an edit's wall time
+is about its total unit time divided by two, so what matters is work, not
+the critical path. A kernel edit rebuilds checking whatever its shape. An
+edit inside checking rebuilds 15 units, 13.5 unit-seconds, of which the
+checking library is 1.9 s (14%); the other 11 are test binaries that link
+it, which a split does not remove (every area's tests use the checkers).
+Splitting would save at most about 1.4 unit-seconds, 0.7 s of wall time,
+on edits inside checking. Its modules also form one chain (matrices →
+polynomial → derivatives → limits → Lean scripts → recording), so the
+pieces would still build one after another.
+
+### Test profile
+
+`opt-level = 1` for kernel, core-functions, and polynomials is adopted
+(`Cargo.toml`, per section A's table). It moves every test's instruction
+baseline at once, so the landing should use `just gate --merge BRANCH
+--restart-baselines`: the landing run's numbers replace each test's samples
+(`--baselines restart` in the runner) instead of taking two runs to win the
+median.
+
+### Doc tests
+
+Two crates had examples in documentation comments that compile:
+declarations (run by nothing so far) and `cedar` (marked `ignore`). The
+cedar example is now a real one, and the gate runs `cargo test -q --doc
+--workspace` after the tests (4.6 s on a built tree, most of it rustdoc
+reading every library; under 1 s of it compiles and runs the two
+examples). Converting the examples to tests was the alternative; running
+them keeps the documentation itself honest for the same cost.
+
+### Gate safety
+
+`just gate --merge BRANCH` used to commit the merge onto `main` before the
+checks, so a failing gate left `main` broken. It now merges on a detached
+HEAD at `main`'s commit (no files change), runs the steps there, and only
+on a pass moves `main` with a compare-and-swap (`git update-ref` against
+the commit it started from) and reattaches HEAD; neither touches the
+working tree, so nothing rebuilds. On a failure or an interrupt the
+checkout returns to the untouched `main`, and the gate prints the gated
+merge's commit to reproduce it. A conflicted merge stops as before, left
+in place on the detached HEAD; `just gate` after resolving lands it the
+same way. While landing on `main` the test step passes `--baselines
+rolling` (HEAD is detached, so the runner's automatic mode would otherwise
+not update main's baselines). Checked in a scratch repository: pass,
+failing step, unknown branch, conflict then resolve, conflict then abort,
+and `main` moved during the gate.
+
