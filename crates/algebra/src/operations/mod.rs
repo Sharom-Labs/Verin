@@ -1,9 +1,12 @@
 //! The registered operations and the guard handling they share.
 
 pub(crate) mod cancel;
+pub(crate) mod degree;
 pub(crate) mod expand;
 pub(crate) mod factor;
+pub(crate) mod gaussian_gcd;
 pub(crate) mod gcd;
+pub(crate) mod resultant;
 pub(crate) mod together;
 
 use cedar_kernel::{Ctx, Error, Expr, NodeView, Value};

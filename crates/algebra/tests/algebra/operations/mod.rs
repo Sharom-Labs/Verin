@@ -1,7 +1,9 @@
 mod cancel;
+mod degree;
 mod expand;
 mod factor;
 mod gcd;
+mod resultant;
 mod together;
 
 use cedar_kernel::{Error, ErrorKind};

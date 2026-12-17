@@ -1,0 +1,2006 @@
+{
+  "format": 1,
+  "description": "SymPy's benchmark suite: benchmarks/polys.py (many generators, prem, and subresultants, all implementation variants)",
+  "workloads": [
+    {
+      "id": "sympy-bench:benchmarks.polys:TimePolyManyGens.time_create_poly[0]",
+      "title": "read one generator as a polynomial in 1 generators",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimePolyManyGens.time_create_poly[0]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "many_generators::degree_1"
+      },
+      "translation": "The original measures Poly(x, xs) for x = xs[n // 2] of n = 1 symbols. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials); the closest operation that reads an expression as a polynomial in given generators is degree(x, xs), which is measured instead.",
+      "expected": {
+        "text": "1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 261119,
+          "seconds": 8.1083e-05
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 72222,
+          "seconds": 2.4375e-05
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimePolyManyGens.time_create_poly[1]",
+      "title": "read one generator as a polynomial in 10 generators",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimePolyManyGens.time_create_poly[1]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "many_generators::degree_10"
+      },
+      "translation": "The original measures Poly(x, xs) for x = xs[n // 2] of n = 10 symbols. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials); the closest operation that reads an expression as a polynomial in given generators is degree(x, xs), which is measured instead.",
+      "expected": {
+        "text": "1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 412772,
+          "seconds": 0.000228917
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 205277,
+          "seconds": 0.002105
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimePolyManyGens.time_create_poly[2]",
+      "title": "read one generator as a polynomial in 100 generators",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimePolyManyGens.time_create_poly[2]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "many_generators::degree_100"
+      },
+      "translation": "The original measures Poly(x, xs) for x = xs[n // 2] of n = 100 symbols. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials); the closest operation that reads an expression as a polynomial in given generators is degree(x, xs), which is measured instead.",
+      "expected": {
+        "text": "1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 4322160,
+          "seconds": 0.000759167
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 299828,
+          "seconds": 3.7333e-05
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimePolyManyGens.time_create_poly[3]",
+      "title": "read one generator as a polynomial in 500 generators",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimePolyManyGens.time_create_poly[3]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "many_generators::degree_500"
+      },
+      "translation": "The original measures Poly(x, xs) for x = xs[n // 2] of n = 500 symbols. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials); the closest operation that reads an expression as a polynomial in given generators is degree(x, xs), which is measured instead.",
+      "expected": {
+        "text": "1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 80499177,
+          "seconds": 0.015137125
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 1938532,
+          "seconds": 0.000178875
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimePolyManyGens.time_is_linear[0]",
+      "title": "whether one generator is linear in 1 generators",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimePolyManyGens.time_is_linear[0]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "many_generators::is_linear_1"
+      },
+      "translation": "The original measures .is_linear of the Poly(x, xs) built in setup (n = 1). Cedar has no polynomial type; the program measures degree(x, xs) <= 1, which includes reading x as a polynomial (the original's setup).",
+      "expected": {
+        "text": "true"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 41376,
+          "seconds": 8e-06
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 662301,
+          "seconds": 0.001598625
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimePolyManyGens.time_is_linear[1]",
+      "title": "whether one generator is linear in 10 generators",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimePolyManyGens.time_is_linear[1]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "many_generators::is_linear_10"
+      },
+      "translation": "The original measures .is_linear of the Poly(x, xs) built in setup (n = 10). Cedar has no polynomial type; the program measures degree(x, xs) <= 1, which includes reading x as a polynomial (the original's setup).",
+      "expected": {
+        "text": "true"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 127914,
+          "seconds": 2.025e-05
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 85870,
+          "seconds": 2.0166e-05
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimePolyManyGens.time_is_linear[2]",
+      "title": "whether one generator is linear in 100 generators",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimePolyManyGens.time_is_linear[2]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "many_generators::is_linear_100"
+      },
+      "translation": "The original measures .is_linear of the Poly(x, xs) built in setup (n = 100). Cedar has no polynomial type; the program measures degree(x, xs) <= 1, which includes reading x as a polynomial (the original's setup).",
+      "expected": {
+        "text": "true"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 3376536,
+          "seconds": 0.000225333
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 277059,
+          "seconds": 6.5584e-05
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimePolyManyGens.time_is_linear[3]",
+      "title": "whether one generator is linear in 500 generators",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimePolyManyGens.time_is_linear[3]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "many_generators::is_linear_500"
+      },
+      "translation": "The original measures .is_linear of the Poly(x, xs) built in setup (n = 500). Cedar has no polynomial type; the program measures degree(x, xs) <= 1, which includes reading x as a polynomial (the original's setup).",
+      "expected": {
+        "text": "true"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 76316234,
+          "seconds": 0.004326959
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 1476300,
+          "seconds": 0.000201541
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimePREM_LinearDenseQuadraticGCD.time_op[0]",
+      "title": "pseudo-remainder of two LinearDenseQuadraticGCD polynomials in x, n = 1, expr variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimePREM_LinearDenseQuadraticGCD.time_op[0]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::pseudo_remainder_linear_dense_1"
+      },
+      "translation": "The expr variant of prem(f, g, x), mapped to Cedar's pseudo_remainder. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "expected": {
+        "text": "-8·x²·y1² - 4·x·y1³ - 4·y1·x³ - 24·y1·x² - 16·x·y1² - 8·x³ - 20·x·y1 - 16·x² - 8·x"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 6740507,
+          "seconds": 0.000663167
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 1068413,
+          "seconds": 0.000168042
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimePREM_LinearDenseQuadraticGCD.time_op[1]",
+      "title": "pseudo-remainder of two LinearDenseQuadraticGCD polynomials in x, n = 1, dense variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimePREM_LinearDenseQuadraticGCD.time_op[1]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::pseudo_remainder_linear_dense_1"
+      },
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of prem(f, g, x), mapped to Cedar's pseudo_remainder. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "expected": {
+        "text": "-8·x²·y1² - 4·x·y1³ - 4·y1·x³ - 24·y1·x² - 16·x·y1² - 8·x³ - 20·x·y1 - 16·x² - 8·x"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 308260,
+          "seconds": 5.4208e-05
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 421308,
+          "seconds": 5.8208e-05
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimePREM_LinearDenseQuadraticGCD.time_op[2]",
+      "title": "pseudo-remainder of two LinearDenseQuadraticGCD polynomials in x, n = 1, sparse variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimePREM_LinearDenseQuadraticGCD.time_op[2]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::pseudo_remainder_linear_dense_1"
+      },
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of prem(f, g, x), mapped to Cedar's pseudo_remainder. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "expected": {
+        "text": "-8·x²·y1² - 4·x·y1³ - 4·y1·x³ - 24·y1·x² - 16·x·y1² - 8·x³ - 20·x·y1 - 16·x² - 8·x"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 912347,
+          "seconds": 8.4709e-05
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 9494090,
+          "seconds": 0.008268666
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimePREM_LinearDenseQuadraticGCD.time_op[3]",
+      "title": "pseudo-remainder of two LinearDenseQuadraticGCD polynomials in x, n = 3, expr variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimePREM_LinearDenseQuadraticGCD.time_op[3]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::pseudo_remainder_linear_dense_3"
+      },
+      "translation": "The expr variant of prem(f, g, x), mapped to Cedar's pseudo_remainder. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "expected": {
+        "fnv1a64": "3f4e39b2cfbef5c2",
+        "length": 497,
+        "start": "-24·x·y1·y2·y3 - 16·y1·y2·x² - 16·y1·y3·x² - 16"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 31797236,
+          "seconds": 0.006434292
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 3058227,
+          "seconds": 0.001657708
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimePREM_LinearDenseQuadraticGCD.time_op[4]",
+      "title": "pseudo-remainder of two LinearDenseQuadraticGCD polynomials in x, n = 3, dense variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimePREM_LinearDenseQuadraticGCD.time_op[4]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::pseudo_remainder_linear_dense_3"
+      },
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of prem(f, g, x), mapped to Cedar's pseudo_remainder. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "expected": {
+        "fnv1a64": "3f4e39b2cfbef5c2",
+        "length": 497,
+        "start": "-24·x·y1·y2·y3 - 16·y1·y2·x² - 16·y1·y3·x² - 16"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 2264408,
+          "seconds": 0.000221458
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 2579969,
+          "seconds": 0.000230125
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimePREM_LinearDenseQuadraticGCD.time_op[5]",
+      "title": "pseudo-remainder of two LinearDenseQuadraticGCD polynomials in x, n = 3, sparse variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimePREM_LinearDenseQuadraticGCD.time_op[5]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::pseudo_remainder_linear_dense_3"
+      },
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of prem(f, g, x), mapped to Cedar's pseudo_remainder. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "expected": {
+        "fnv1a64": "3f4e39b2cfbef5c2",
+        "length": 497,
+        "start": "-24·x·y1·y2·y3 - 16·y1·y2·x² - 16·y1·y3·x² - 16"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 3534500,
+          "seconds": 0.000288875
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 21304978,
+          "seconds": 0.002043583
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimePREM_LinearDenseQuadraticGCD.time_op[6]",
+      "title": "pseudo-remainder of two LinearDenseQuadraticGCD polynomials in x, n = 5, expr variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimePREM_LinearDenseQuadraticGCD.time_op[6]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::pseudo_remainder_linear_dense_5"
+      },
+      "translation": "The expr variant of prem(f, g, x), mapped to Cedar's pseudo_remainder. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "expected": {
+        "fnv1a64": "cb87abeecd5d2d14",
+        "length": 1329,
+        "start": "-24·x·y1·y2·y3 - 24·x·y1·y2·y4 - 24·x·y1·y2·y5 -"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 102207457,
+          "seconds": 0.008039584
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 8283607,
+          "seconds": 0.00078075
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimePREM_LinearDenseQuadraticGCD.time_op[7]",
+      "title": "pseudo-remainder of two LinearDenseQuadraticGCD polynomials in x, n = 5, dense variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimePREM_LinearDenseQuadraticGCD.time_op[7]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::pseudo_remainder_linear_dense_5"
+      },
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of prem(f, g, x), mapped to Cedar's pseudo_remainder. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "expected": {
+        "fnv1a64": "cb87abeecd5d2d14",
+        "length": 1329,
+        "start": "-24·x·y1·y2·y3 - 24·x·y1·y2·y4 - 24·x·y1·y2·y5 -"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 9890331,
+          "seconds": 0.000779375
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 10700161,
+          "seconds": 0.000859958
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimePREM_LinearDenseQuadraticGCD.time_op[8]",
+      "title": "pseudo-remainder of two LinearDenseQuadraticGCD polynomials in x, n = 5, sparse variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimePREM_LinearDenseQuadraticGCD.time_op[8]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::pseudo_remainder_linear_dense_5"
+      },
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of prem(f, g, x), mapped to Cedar's pseudo_remainder. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "expected": {
+        "fnv1a64": "cb87abeecd5d2d14",
+        "length": 1329,
+        "start": "-24·x·y1·y2·y3 - 24·x·y1·y2·y4 - 24·x·y1·y2·y5 -"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 10233979,
+          "seconds": 0.001313584
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 63960717,
+          "seconds": 0.005356958
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimePREM_QuadraticNonMonicGCD.time_op[0]",
+      "title": "pseudo-remainder of two QuadraticNonMonicGCD polynomials in x, n = 1, expr variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimePREM_QuadraticNonMonicGCD.time_op[0]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::pseudo_remainder_quadratic_non_monic_1"
+      },
+      "translation": "The expr variant of prem(f, g, x), mapped to Cedar's pseudo_remainder. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "expected": {
+        "text": "-x²·y1⁸ - 4·x³·y1⁵ - x²·y1⁶ - 4·x²·y1⁴ - y1⁶ - 4·x·y1³ - y1⁴ - 4·y1²"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 3617014,
+          "seconds": 0.000769458
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 569700,
+          "seconds": 6.725e-05
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimePREM_QuadraticNonMonicGCD.time_op[1]",
+      "title": "pseudo-remainder of two QuadraticNonMonicGCD polynomials in x, n = 1, dense variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimePREM_QuadraticNonMonicGCD.time_op[1]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::pseudo_remainder_quadratic_non_monic_1"
+      },
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of prem(f, g, x), mapped to Cedar's pseudo_remainder. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "expected": {
+        "text": "-x²·y1⁸ - 4·x³·y1⁵ - x²·y1⁶ - 4·x²·y1⁴ - y1⁶ - 4·x·y1³ - y1⁴ - 4·y1²"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 424565,
+          "seconds": 8.6208e-05
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 317564,
+          "seconds": 5.075e-05
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimePREM_QuadraticNonMonicGCD.time_op[2]",
+      "title": "pseudo-remainder of two QuadraticNonMonicGCD polynomials in x, n = 1, sparse variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimePREM_QuadraticNonMonicGCD.time_op[2]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::pseudo_remainder_quadratic_non_monic_1"
+      },
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of prem(f, g, x), mapped to Cedar's pseudo_remainder. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "expected": {
+        "text": "-x²·y1⁸ - 4·x³·y1⁵ - x²·y1⁶ - 4·x²·y1⁴ - y1⁶ - 4·x·y1³ - y1⁴ - 4·y1²"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 505708,
+          "seconds": 5.8041e-05
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 3800672,
+          "seconds": 0.001508041
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimePREM_QuadraticNonMonicGCD.time_op[3]",
+      "title": "pseudo-remainder of two QuadraticNonMonicGCD polynomials in x, n = 3, expr variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimePREM_QuadraticNonMonicGCD.time_op[3]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::pseudo_remainder_quadratic_non_monic_3"
+      },
+      "translation": "The expr variant of prem(f, g, x), mapped to Cedar's pseudo_remainder. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "expected": {
+        "fnv1a64": "3e841c06dd8d5f9b",
+        "length": 752,
+        "start": "-x²·y1⁸ + x²·y1⁶·y2² + x²·y1⁶·y3² - 2·y2·x"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 16086702,
+          "seconds": 0.0015325
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 1447616,
+          "seconds": 0.000310542
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimePREM_QuadraticNonMonicGCD.time_op[4]",
+      "title": "pseudo-remainder of two QuadraticNonMonicGCD polynomials in x, n = 3, dense variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimePREM_QuadraticNonMonicGCD.time_op[4]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::pseudo_remainder_quadratic_non_monic_3"
+      },
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of prem(f, g, x), mapped to Cedar's pseudo_remainder. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "expected": {
+        "fnv1a64": "3e841c06dd8d5f9b",
+        "length": 752,
+        "start": "-x²·y1⁸ + x²·y1⁶·y2² + x²·y1⁶·y3² - 2·y2·x"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 2108702,
+          "seconds": 0.000213875
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 1415830,
+          "seconds": 0.000174791
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimePREM_QuadraticNonMonicGCD.time_op[5]",
+      "title": "pseudo-remainder of two QuadraticNonMonicGCD polynomials in x, n = 3, sparse variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimePREM_QuadraticNonMonicGCD.time_op[5]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::pseudo_remainder_quadratic_non_monic_3"
+      },
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of prem(f, g, x), mapped to Cedar's pseudo_remainder. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "expected": {
+        "fnv1a64": "3e841c06dd8d5f9b",
+        "length": 752,
+        "start": "-x²·y1⁸ + x²·y1⁶·y2² + x²·y1⁶·y3² - 2·y2·x"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 1968337,
+          "seconds": 0.000165625
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 12492719,
+          "seconds": 0.001266875
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimePREM_QuadraticNonMonicGCD.time_op[6]",
+      "title": "pseudo-remainder of two QuadraticNonMonicGCD polynomials in x, n = 5, expr variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimePREM_QuadraticNonMonicGCD.time_op[6]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::pseudo_remainder_quadratic_non_monic_5"
+      },
+      "translation": "The expr variant of prem(f, g, x), mapped to Cedar's pseudo_remainder. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "expected": {
+        "fnv1a64": "b162d739646eb187",
+        "length": 2549,
+        "start": "-x²·y1⁸ + x²·y1⁶·y2² + x²·y1⁶·y3² + x²·y1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 49482883,
+          "seconds": 0.004083416
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 4056027,
+          "seconds": 0.000829709
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimePREM_QuadraticNonMonicGCD.time_op[7]",
+      "title": "pseudo-remainder of two QuadraticNonMonicGCD polynomials in x, n = 5, dense variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimePREM_QuadraticNonMonicGCD.time_op[7]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::pseudo_remainder_quadratic_non_monic_5"
+      },
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of prem(f, g, x), mapped to Cedar's pseudo_remainder. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "expected": {
+        "fnv1a64": "b162d739646eb187",
+        "length": 2549,
+        "start": "-x²·y1⁸ + x²·y1⁶·y2² + x²·y1⁶·y3² + x²·y1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 6716742,
+          "seconds": 0.000599833
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 5348575,
+          "seconds": 0.000517042
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimePREM_QuadraticNonMonicGCD.time_op[8]",
+      "title": "pseudo-remainder of two QuadraticNonMonicGCD polynomials in x, n = 5, sparse variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimePREM_QuadraticNonMonicGCD.time_op[8]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::pseudo_remainder_quadratic_non_monic_5"
+      },
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of prem(f, g, x), mapped to Cedar's pseudo_remainder. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "expected": {
+        "fnv1a64": "b162d739646eb187",
+        "length": 2549,
+        "start": "-x²·y1⁸ + x²·y1⁶·y2² + x²·y1⁶·y3² + x²·y1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 5714569,
+          "seconds": 0.00044
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 36842011,
+          "seconds": 0.003129209
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_LinearDenseQuadraticGCD.time_op[0]",
+      "title": "subresultant sequence of two LinearDenseQuadraticGCD polynomials in x, n = 1, expr variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeSUBRESULTANTS_LinearDenseQuadraticGCD.time_op[0]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::subresultants_linear_dense_1"
+      },
+      "translation": "The expr variant of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "expected": {
+        "fnv1a64": "fa1c3df97edd1400",
+        "length": 629,
+        "start": "-2·x²·y1² + x⁴ + y1⁴ - 6·y1·x² - 2·x³ + 2·x·y"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 9258036,
+          "seconds": 0.000933125
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 1534462,
+          "seconds": 0.000177333
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_LinearDenseQuadraticGCD.time_op[1]",
+      "title": "subresultant sequence of two LinearDenseQuadraticGCD polynomials in x, n = 1, dense variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeSUBRESULTANTS_LinearDenseQuadraticGCD.time_op[1]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::subresultants_linear_dense_1"
+      },
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "expected": {
+        "fnv1a64": "fa1c3df97edd1400",
+        "length": 629,
+        "start": "-2·x²·y1² + x⁴ + y1⁴ - 6·y1·x² - 2·x³ + 2·x·y"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 1372173,
+          "seconds": 0.000171708
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 679202,
+          "seconds": 8.575e-05
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_LinearDenseQuadraticGCD.time_op[2]",
+      "title": "subresultant sequence of two LinearDenseQuadraticGCD polynomials in x, n = 1, sparse variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeSUBRESULTANTS_LinearDenseQuadraticGCD.time_op[2]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::subresultants_linear_dense_1"
+      },
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "expected": {
+        "fnv1a64": "fa1c3df97edd1400",
+        "length": 629,
+        "start": "-2·x²·y1² + x⁴ + y1⁴ - 6·y1·x² - 2·x³ + 2·x·y"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 5793932,
+          "seconds": 0.00049775
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 31129292,
+          "seconds": 0.006028875
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_LinearDenseQuadraticGCD.time_op[3]",
+      "title": "subresultant sequence of two LinearDenseQuadraticGCD polynomials in x, n = 2, expr variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeSUBRESULTANTS_LinearDenseQuadraticGCD.time_op[3]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::subresultants_linear_dense_2"
+      },
+      "translation": "The expr variant of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "expected": {
+        "fnv1a64": "1a135a8530db0c7f",
+        "length": 2070,
+        "start": "-4·y1·y2·x² - 2·x²·y1² - 2·x²·y2² + 4·y1·y2³ "
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 26842152,
+          "seconds": 0.003626625
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 3747819,
+          "seconds": 0.000359083
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_LinearDenseQuadraticGCD.time_op[4]",
+      "title": "subresultant sequence of two LinearDenseQuadraticGCD polynomials in x, n = 2, dense variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeSUBRESULTANTS_LinearDenseQuadraticGCD.time_op[4]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::subresultants_linear_dense_2"
+      },
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "expected": {
+        "fnv1a64": "1a135a8530db0c7f",
+        "length": 2070,
+        "start": "-4·y1·y2·x² - 2·x²·y1² - 2·x²·y2² + 4·y1·y2³ "
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 7678460,
+          "seconds": 0.000707583
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 2695389,
+          "seconds": 0.000267875
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_LinearDenseQuadraticGCD.time_op[5]",
+      "title": "subresultant sequence of two LinearDenseQuadraticGCD polynomials in x, n = 2, sparse variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeSUBRESULTANTS_LinearDenseQuadraticGCD.time_op[5]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::subresultants_linear_dense_2"
+      },
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "expected": {
+        "fnv1a64": "1a135a8530db0c7f",
+        "length": 2070,
+        "start": "-4·y1·y2·x² - 2·x²·y1² - 2·x²·y2² + 4·y1·y2³ "
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 20263122,
+          "seconds": 0.003185416
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 97414959,
+          "seconds": 0.012911208
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_LinearDenseQuadraticGCD.time_op[6]",
+      "title": "subresultant sequence of two LinearDenseQuadraticGCD polynomials in x, n = 3, expr variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeSUBRESULTANTS_LinearDenseQuadraticGCD.time_op[6]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::subresultants_linear_dense_3"
+      },
+      "translation": "The expr variant of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "expected": {
+        "fnv1a64": "ce17993353b24290",
+        "length": 5402,
+        "start": "-4·y1·y2·x² - 4·y1·y3·x² - 4·y2·y3·x² - 2·x²·"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 51173760,
+          "seconds": 0.004029875
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 9564880,
+          "seconds": 0.000958083
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_LinearDenseQuadraticGCD.time_op[7]",
+      "title": "subresultant sequence of two LinearDenseQuadraticGCD polynomials in x, n = 3, dense variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeSUBRESULTANTS_LinearDenseQuadraticGCD.time_op[7]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::subresultants_linear_dense_3"
+      },
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "expected": {
+        "fnv1a64": "ce17993353b24290",
+        "length": 5402,
+        "start": "-4·y1·y2·x² - 4·y1·y3·x² - 4·y2·y3·x² - 2·x²·"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 33107011,
+          "seconds": 0.002682167
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 10214593,
+          "seconds": 0.000791
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_LinearDenseQuadraticGCD.time_op[8]",
+      "title": "subresultant sequence of two LinearDenseQuadraticGCD polynomials in x, n = 3, sparse variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeSUBRESULTANTS_LinearDenseQuadraticGCD.time_op[8]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::subresultants_linear_dense_3"
+      },
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "expected": {
+        "fnv1a64": "ce17993353b24290",
+        "length": 5402,
+        "start": "-4·y1·y2·x² - 4·y1·y3·x² - 4·y2·y3·x² - 2·x²·"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 63955291,
+          "seconds": 0.005630625
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 290472459,
+          "seconds": 0.024228084
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_QuadraticNonMonicGCD.time_op[0]",
+      "title": "subresultant sequence of two QuadraticNonMonicGCD polynomials in x, n = 1, expr variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeSUBRESULTANTS_QuadraticNonMonicGCD.time_op[0]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::subresultants_quadratic_non_monic_1"
+      },
+      "translation": "The expr variant of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "expected": {
+        "fnv1a64": "d29a15ce7e6c6b62",
+        "length": 349,
+        "start": "-x²·y1⁴ + x⁴·y1² - x²·y1² - y1² + x² - 1; x⁴"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 5626868,
+          "seconds": 0.00114175
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 1101674,
+          "seconds": 0.000114
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_QuadraticNonMonicGCD.time_op[1]",
+      "title": "subresultant sequence of two QuadraticNonMonicGCD polynomials in x, n = 1, dense variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeSUBRESULTANTS_QuadraticNonMonicGCD.time_op[1]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::subresultants_quadratic_non_monic_1"
+      },
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "expected": {
+        "fnv1a64": "d29a15ce7e6c6b62",
+        "length": 349,
+        "start": "-x²·y1⁴ + x⁴·y1² - x²·y1² - y1² + x² - 1; x⁴"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 3683561,
+          "seconds": 0.000356167
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 680412,
+          "seconds": 9.2292e-05
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_QuadraticNonMonicGCD.time_op[2]",
+      "title": "subresultant sequence of two QuadraticNonMonicGCD polynomials in x, n = 1, sparse variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeSUBRESULTANTS_QuadraticNonMonicGCD.time_op[2]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::subresultants_quadratic_non_monic_1"
+      },
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "expected": {
+        "fnv1a64": "d29a15ce7e6c6b62",
+        "length": 349,
+        "start": "-x²·y1⁴ + x⁴·y1² - x²·y1² - y1² + x² - 1; x⁴"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 5703455,
+          "seconds": 0.000817459
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 31288603,
+          "seconds": 0.003297084
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_QuadraticNonMonicGCD.time_op[3]",
+      "title": "subresultant sequence of two QuadraticNonMonicGCD polynomials in x, n = 2, expr variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeSUBRESULTANTS_QuadraticNonMonicGCD.time_op[3]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::subresultants_quadratic_non_monic_2"
+      },
+      "translation": "The expr variant of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "expected": {
+        "fnv1a64": "b89022c3c81fda5a",
+        "length": 1356,
+        "start": "-x²·y1⁴ + x²·y1²·y2² + x⁴·y1² - x²·y1² - y1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 17933171,
+          "seconds": 0.001614292
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 4436016,
+          "seconds": 0.000477875
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_QuadraticNonMonicGCD.time_op[4]",
+      "title": "subresultant sequence of two QuadraticNonMonicGCD polynomials in x, n = 2, dense variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeSUBRESULTANTS_QuadraticNonMonicGCD.time_op[4]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::subresultants_quadratic_non_monic_2"
+      },
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "expected": {
+        "fnv1a64": "b89022c3c81fda5a",
+        "length": 1356,
+        "start": "-x²·y1⁴ + x²·y1²·y2² + x⁴·y1² - x²·y1² - y1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 24179471,
+          "seconds": 0.003327125
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 4130191,
+          "seconds": 0.000381125
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_QuadraticNonMonicGCD.time_op[5]",
+      "title": "subresultant sequence of two QuadraticNonMonicGCD polynomials in x, n = 2, sparse variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeSUBRESULTANTS_QuadraticNonMonicGCD.time_op[5]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::subresultants_quadratic_non_monic_2"
+      },
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "expected": {
+        "fnv1a64": "b89022c3c81fda5a",
+        "length": 1356,
+        "start": "-x²·y1⁴ + x²·y1²·y2² + x⁴·y1² - x²·y1² - y1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 47231773,
+          "seconds": 0.003462167
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 255434981,
+          "seconds": 0.041233667
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_QuadraticNonMonicGCD.time_op[6]",
+      "title": "subresultant sequence of two QuadraticNonMonicGCD polynomials in x, n = 3, expr variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeSUBRESULTANTS_QuadraticNonMonicGCD.time_op[6]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::subresultants_quadratic_non_monic_3"
+      },
+      "translation": "The expr variant of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "expected": {
+        "fnv1a64": "59aef98a9602e5f6",
+        "length": 3925,
+        "start": "-x²·y1⁴ + x²·y1²·y2² + x²·y1²·y3² + x⁴·y1²"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 93026810,
+          "seconds": 0.011750916
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 30122539,
+          "seconds": 0.002932458
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_QuadraticNonMonicGCD.time_op[7]",
+      "title": "subresultant sequence of two QuadraticNonMonicGCD polynomials in x, n = 3, dense variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeSUBRESULTANTS_QuadraticNonMonicGCD.time_op[7]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::subresultants_quadratic_non_monic_3"
+      },
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "expected": {
+        "fnv1a64": "59aef98a9602e5f6",
+        "length": 3925,
+        "start": "-x²·y1⁴ + x²·y1²·y2² + x²·y1²·y3² + x⁴·y1²"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 135509597,
+          "seconds": 0.0108445
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 25647345,
+          "seconds": 0.002114125
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_QuadraticNonMonicGCD.time_op[8]",
+      "title": "subresultant sequence of two QuadraticNonMonicGCD polynomials in x, n = 3, sparse variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeSUBRESULTANTS_QuadraticNonMonicGCD.time_op[8]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::subresultants_quadratic_non_monic_3"
+      },
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "expected": {
+        "fnv1a64": "59aef98a9602e5f6",
+        "length": 3925,
+        "start": "-x²·y1⁴ + x²·y1²·y2² + x²·y1²·y3² + x⁴·y1²"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 365324097,
+          "seconds": 0.033257791
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 2033092470,
+          "seconds": 0.2992525
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_SparseGCDHighDegree.time_op[0]",
+      "title": "subresultant sequence of two SparseGCDHighDegree polynomials in x, n = 1, expr variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeSUBRESULTANTS_SparseGCDHighDegree.time_op[0]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::subresultants_sparse_high_degree_1"
+      },
+      "translation": "The expr variant of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "expected": {
+        "text": "2·x²·y1² + x⁴ + y1⁴ - x² - y1² - 2; 2·x²·y1² + x⁴ + y1⁴ + 3·x² + 3·y1² + 2; 4·x² + 4·y1² + 4"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 3950096,
+          "seconds": 0.000775
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 685604,
+          "seconds": 0.000115542
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_SparseGCDHighDegree.time_op[1]",
+      "title": "subresultant sequence of two SparseGCDHighDegree polynomials in x, n = 1, dense variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeSUBRESULTANTS_SparseGCDHighDegree.time_op[1]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::subresultants_sparse_high_degree_1"
+      },
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "expected": {
+        "text": "2·x²·y1² + x⁴ + y1⁴ - x² - y1² - 2; 2·x²·y1² + x⁴ + y1⁴ + 3·x² + 3·y1² + 2; 4·x² + 4·y1² + 4"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 585072,
+          "seconds": 8.9125e-05
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 356541,
+          "seconds": 9.1458e-05
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_SparseGCDHighDegree.time_op[2]",
+      "title": "subresultant sequence of two SparseGCDHighDegree polynomials in x, n = 1, sparse variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeSUBRESULTANTS_SparseGCDHighDegree.time_op[2]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::subresultants_sparse_high_degree_1"
+      },
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "expected": {
+        "text": "2·x²·y1² + x⁴ + y1⁴ - x² - y1² - 2; 2·x²·y1² + x⁴ + y1⁴ + 3·x² + 3·y1² + 2; 4·x² + 4·y1² + 4"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 1446628,
+          "seconds": 0.000172666
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 9228231,
+          "seconds": 0.00236225
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_SparseGCDHighDegree.time_op[3]",
+      "title": "subresultant sequence of two SparseGCDHighDegree polynomials in x, n = 3, expr variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeSUBRESULTANTS_SparseGCDHighDegree.time_op[3]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::subresultants_sparse_high_degree_3"
+      },
+      "translation": "The expr variant of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "expected": {
+        "fnv1a64": "8407c3f35247d776",
+        "length": 396,
+        "start": "2·x⁴·y1⁴ + 2·x⁴·y2⁴ + 2·x⁴·y3⁴ + 2·y1⁴"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 8249951,
+          "seconds": 0.000752459
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 1180149,
+          "seconds": 0.0001275
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_SparseGCDHighDegree.time_op[4]",
+      "title": "subresultant sequence of two SparseGCDHighDegree polynomials in x, n = 3, dense variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeSUBRESULTANTS_SparseGCDHighDegree.time_op[4]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::subresultants_sparse_high_degree_3"
+      },
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "expected": {
+        "fnv1a64": "8407c3f35247d776",
+        "length": 396,
+        "start": "2·x⁴·y1⁴ + 2·x⁴·y2⁴ + 2·x⁴·y3⁴ + 2·y1⁴"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 4362053,
+          "seconds": 0.000430625
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 1786033,
+          "seconds": 0.000311459
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_SparseGCDHighDegree.time_op[5]",
+      "title": "subresultant sequence of two SparseGCDHighDegree polynomials in x, n = 3, sparse variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeSUBRESULTANTS_SparseGCDHighDegree.time_op[5]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::subresultants_sparse_high_degree_3"
+      },
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "expected": {
+        "fnv1a64": "8407c3f35247d776",
+        "length": 396,
+        "start": "2·x⁴·y1⁴ + 2·x⁴·y2⁴ + 2·x⁴·y3⁴ + 2·y1⁴"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 2553211,
+          "seconds": 0.000484542
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 15930075,
+          "seconds": 0.001716792
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_SparseGCDHighDegree.time_op[6]",
+      "title": "subresultant sequence of two SparseGCDHighDegree polynomials in x, n = 5, expr variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeSUBRESULTANTS_SparseGCDHighDegree.time_op[6]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::subresultants_sparse_high_degree_5"
+      },
+      "translation": "The expr variant of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "expected": {
+        "fnv1a64": "91f3a353493be0e9",
+        "length": 820,
+        "start": "2·x⁶·y1⁶ + 2·x⁶·y2⁶ + 2·x⁶·y3⁶ + 2·x⁶·"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 14872939,
+          "seconds": 0.002811
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 1977829,
+          "seconds": 0.000190125
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_SparseGCDHighDegree.time_op[7]",
+      "title": "subresultant sequence of two SparseGCDHighDegree polynomials in x, n = 5, dense variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeSUBRESULTANTS_SparseGCDHighDegree.time_op[7]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::subresultants_sparse_high_degree_5"
+      },
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "expected": {
+        "fnv1a64": "91f3a353493be0e9",
+        "length": 820,
+        "start": "2·x⁶·y1⁶ + 2·x⁶·y2⁶ + 2·x⁶·y3⁶ + 2·x⁶·"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 15740395,
+          "seconds": 0.0014255
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 6625653,
+          "seconds": 0.000565792
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_SparseGCDHighDegree.time_op[8]",
+      "title": "subresultant sequence of two SparseGCDHighDegree polynomials in x, n = 5, sparse variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeSUBRESULTANTS_SparseGCDHighDegree.time_op[8]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::subresultants_sparse_high_degree_5"
+      },
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "expected": {
+        "fnv1a64": "91f3a353493be0e9",
+        "length": 820,
+        "start": "2·x⁶·y1⁶ + 2·x⁶·y2⁶ + 2·x⁶·y3⁶ + 2·x⁶·"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 4177449,
+          "seconds": 0.000764708
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 26809255,
+          "seconds": 0.004027041
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_SparseNonMonicQuadratic.time_op[0]",
+      "title": "subresultant sequence of two SparseNonMonicQuadratic polynomials in x, n = 1, expr variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeSUBRESULTANTS_SparseNonMonicQuadratic.time_op[0]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::subresultants_sparse_non_monic_1"
+      },
+      "translation": "The expr variant of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "expected": {
+        "text": "x²·y1² + 2·x·y1 - 3; x²·y1² - 4·x·y1 + 3; -6·x·y1³ + 6·y1²"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 2603025,
+          "seconds": 0.000298625
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 527036,
+          "seconds": 5.675e-05
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_SparseNonMonicQuadratic.time_op[1]",
+      "title": "subresultant sequence of two SparseNonMonicQuadratic polynomials in x, n = 1, dense variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeSUBRESULTANTS_SparseNonMonicQuadratic.time_op[1]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::subresultants_sparse_non_monic_1"
+      },
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "expected": {
+        "text": "x²·y1² + 2·x·y1 - 3; x²·y1² - 4·x·y1 + 3; -6·x·y1³ + 6·y1²"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 640214,
+          "seconds": 9.1667e-05
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 283704,
+          "seconds": 7.3375e-05
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_SparseNonMonicQuadratic.time_op[2]",
+      "title": "subresultant sequence of two SparseNonMonicQuadratic polynomials in x, n = 1, sparse variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeSUBRESULTANTS_SparseNonMonicQuadratic.time_op[2]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::subresultants_sparse_non_monic_1"
+      },
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "expected": {
+        "text": "x²·y1² + 2·x·y1 - 3; x²·y1² - 4·x·y1 + 3; -6·x·y1³ + 6·y1²"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 955022,
+          "seconds": 0.000111292
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 6714143,
+          "seconds": 0.001774
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_SparseNonMonicQuadratic.time_op[3]",
+      "title": "subresultant sequence of two SparseNonMonicQuadratic polynomials in x, n = 3, expr variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeSUBRESULTANTS_SparseNonMonicQuadratic.time_op[3]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::subresultants_sparse_non_monic_3"
+      },
+      "translation": "The expr variant of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "expected": {
+        "text": "x²·y1²·y2²·y3² + 2·x·y1·y2·y3 - 3; x²·y1²·y2²·y3² - 4·x·y1·y2·y3 + 3; -6·x·y1³·y2³·y3³ + 6·y1²·y2²·y3²"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 3203816,
+          "seconds": 0.00036225
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 562079,
+          "seconds": 7.1125e-05
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_SparseNonMonicQuadratic.time_op[4]",
+      "title": "subresultant sequence of two SparseNonMonicQuadratic polynomials in x, n = 3, dense variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeSUBRESULTANTS_SparseNonMonicQuadratic.time_op[4]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::subresultants_sparse_non_monic_3"
+      },
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "expected": {
+        "text": "x²·y1²·y2²·y3² + 2·x·y1·y2·y3 - 3; x²·y1²·y2²·y3² - 4·x·y1·y2·y3 + 3; -6·x·y1³·y2³·y3³ + 6·y1²·y2²·y3²"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 3317790,
+          "seconds": 0.000622917
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 668672,
+          "seconds": 8.7625e-05
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_SparseNonMonicQuadratic.time_op[5]",
+      "title": "subresultant sequence of two SparseNonMonicQuadratic polynomials in x, n = 3, sparse variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeSUBRESULTANTS_SparseNonMonicQuadratic.time_op[5]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::subresultants_sparse_non_monic_3"
+      },
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "expected": {
+        "text": "x²·y1²·y2²·y3² + 2·x·y1·y2·y3 - 3; x²·y1²·y2²·y3² - 4·x·y1·y2·y3 + 3; -6·x·y1³·y2³·y3³ + 6·y1²·y2²·y3²"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 960441,
+          "seconds": 0.000111375
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 6848697,
+          "seconds": 0.00104875
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_SparseNonMonicQuadratic.time_op[6]",
+      "title": "subresultant sequence of two SparseNonMonicQuadratic polynomials in x, n = 5, expr variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeSUBRESULTANTS_SparseNonMonicQuadratic.time_op[6]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::subresultants_sparse_non_monic_5"
+      },
+      "translation": "The expr variant of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "expected": {
+        "fnv1a64": "10507eab7b74eec5",
+        "length": 201,
+        "start": "x²·y1²·y2²·y3²·y4²·y5² + 2·x·y1·y2·y3·y4·y5"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 3804456,
+          "seconds": 0.000428917
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 628471,
+          "seconds": 0.000213583
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_SparseNonMonicQuadratic.time_op[7]",
+      "title": "subresultant sequence of two SparseNonMonicQuadratic polynomials in x, n = 5, dense variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeSUBRESULTANTS_SparseNonMonicQuadratic.time_op[7]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::subresultants_sparse_non_monic_5"
+      },
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "expected": {
+        "fnv1a64": "10507eab7b74eec5",
+        "length": 201,
+        "start": "x²·y1²·y2²·y3²·y4²·y5² + 2·x·y1·y2·y3·y4·y5"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 7349971,
+          "seconds": 0.001440584
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 1889752,
+          "seconds": 0.000182875
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_SparseNonMonicQuadratic.time_op[8]",
+      "title": "subresultant sequence of two SparseNonMonicQuadratic polynomials in x, n = 5, sparse variant",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeSUBRESULTANTS_SparseNonMonicQuadratic.time_op[8]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "remainder_sequences::subresultants_sparse_non_monic_5"
+      },
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "expected": {
+        "fnv1a64": "10507eab7b74eec5",
+        "length": 201,
+        "start": "x²·y1²·y2²·y3²·y4²·y5² + 2·x·y1·y2·y3·y4·y5"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 972398,
+          "seconds": 0.0001145
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 7287521,
+          "seconds": 0.001831875
+        }
+      }
+    }
+  ]
+}

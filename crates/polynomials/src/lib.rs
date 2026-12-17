@@ -22,7 +22,8 @@ mod univariate;
 pub use error::PolynomialError;
 pub use factor::{IntegerFactorization, IrreducibilityEvidence, RationalFactorization};
 pub use multivariate::{
-    Monomial, MonomialOrder, MultivariateIntegerFactorization, MultivariateIntegerPolynomial,
-    MultivariateIrreducibilityEvidence, MultivariateRationalPolynomial,
+    Monomial, MonomialOrder, MultivariateGaussianPolynomial, MultivariateIntegerFactorization,
+    MultivariateIntegerPolynomial, MultivariateIrreducibilityEvidence,
+    MultivariateRationalPolynomial,
 };
 pub use univariate::{IntegerPolynomial, ModularPolynomial, RationalPolynomial};

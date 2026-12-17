@@ -32,6 +32,22 @@ class AlgebraMethods:
         """Returns this expression as one fraction over the least common denominator of its terms."""
         return _cedar.call("together", self)
 
+    def discriminant(self, variable: Expression) -> Expression:
+        """Returns the discriminant of a polynomial in `variable`, which vanishes exactly when it has a repeated factor.
+
+        Args:
+            variable: The main variable; other symbols are coefficients.
+        """
+        return _cedar.call("discriminant", self, variable)
+
+    def degree(self, variables: list[Expression]) -> int:
+        """Returns the total degree of a polynomial in `variables`.
+
+        Args:
+            variables: The variables to count; other symbols are coefficients.
+        """
+        return _cedar.call("degree", self, variables)
+
 
 EXPRESSION_METHODS = (AlgebraMethods,)
 
@@ -39,7 +55,7 @@ CONDITION_METHODS = ()
 
 
 def gcd(expression: Expression, other: Expression) -> Expression:
-    """Returns the greatest common divisor of two polynomials over the rationals.
+    """Returns the greatest common divisor of two polynomials over the rationals, or over the Gaussian rationals when either contains `I`.
 
     Args:
         expression: A polynomial.
@@ -47,4 +63,37 @@ def gcd(expression: Expression, other: Expression) -> Expression:
     """
     return _cedar.call("gcd", expression, other)
 
-__all__ = ["AlgebraMethods", "gcd"]
+
+def pseudo_remainder(expression: Expression, other: Expression, variable: Expression) -> Expression:
+    """Returns the pseudo-remainder of two polynomials in `variable`, the other symbols being coefficients.
+
+    Args:
+        expression: The dividend, a polynomial.
+        other: The divisor, a nonzero polynomial.
+        variable: The main variable; other symbols are coefficients.
+    """
+    return _cedar.call("pseudo_remainder", expression, other, variable)
+
+
+def subresultants(expression: Expression, other: Expression, variable: Expression) -> list[Expression]:
+    """Returns the subresultant polynomial remainder sequence of two polynomials in `variable`.
+
+    Args:
+        expression: A polynomial.
+        other: Another polynomial.
+        variable: The main variable; other symbols are coefficients.
+    """
+    return _cedar.call("subresultants", expression, other, variable)
+
+
+def resultant(expression: Expression, other: Expression, variable: Expression) -> Expression:
+    """Returns the resultant of two polynomials in `variable`, a polynomial in the other symbols that vanishes exactly when they have a common factor.
+
+    Args:
+        expression: A polynomial.
+        other: Another polynomial.
+        variable: The main variable; other symbols are coefficients.
+    """
+    return _cedar.call("resultant", expression, other, variable)
+
+__all__ = ["AlgebraMethods", "gcd", "pseudo_remainder", "subresultants", "resultant"]

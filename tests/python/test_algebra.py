@@ -60,3 +60,48 @@ def test_results_round_trip_through_repr(result):
     names = {"x": x, "y": y, "Integer": Integer, "Rational": Rational}
     assert eval(repr(result), names) == result
     assert isinstance(result, Expression)
+
+
+z = Symbol("z")
+
+
+def test_pseudo_remainder_is_a_free_function():
+    from cedar import pseudo_remainder
+
+    # 4 (x^2 + 1) = (2x - 1)(2x + 1) + 5.
+    assert str(pseudo_remainder(x**2 + 1, 2 * x + 1, x)) == "5"
+
+
+def test_resultant_eliminates_the_variable():
+    from cedar import resultant
+
+    assert resultant(x**2 - y, x - z, x) == (z**2 - y).expand()
+
+
+def test_subresultants_returns_a_list_starting_with_the_larger_degree():
+    from cedar import subresultants
+
+    sequence = subresultants(x - 1, x**2 + 1, x)
+    assert isinstance(sequence, list)
+    assert [str(e) for e in sequence] == ["x² + 1", "x - 1", "2"]
+
+
+def test_discriminant_is_a_method():
+    a, b, c = Symbol("a"), Symbol("b"), Symbol("c")
+    assert (a * x**2 + b * x + c).discriminant(x) == (b**2 - 4 * a * c).expand()
+
+
+def test_discriminant_of_a_constant_raises():
+    from cedar import InvalidArgument
+
+    with pytest.raises(InvalidArgument):
+        (y + 1).discriminant(x)
+
+
+def test_gcd_with_the_imaginary_unit():
+    i = Expression.parse("I")
+    assert gcd(x**2 + 1, x - i) == x - i
+
+
+def test_degree_counts_the_given_variables():
+    assert (x**2 * y + x * y**3 + z**5).degree([x, y]) == 4

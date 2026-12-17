@@ -6,6 +6,9 @@
 //! numerators over the lcm of the denominators. So `gcd(2x + 2, 4x + 4)` is
 //! `2x + 2`, `gcd(x/2, x/3)` is `x/6`, and `gcd(0, 0)` is `0`.
 //!
+//! With `I` in an argument the gcd is over the Gaussian rationals instead
+//! (see `gaussian_gcd`): `gcd(x**2 + 1, x - I)` is `x - I`.
+//!
 //! Negative powers (rational functions) raise `NotPolynomial`.
 
 use cedar_kernel::{Ctx, Error, Expr, Rational, Value};
@@ -13,7 +16,9 @@ use cedar_kernel::{Ctx, Error, Expr, Rational, Value};
 use super::{split_guards, with_guards};
 use crate::convert::{Generators, Mode, to_expression, to_polynomial};
 use crate::error::invalid_arguments;
-use crate::ring::{IntegerPolynomial, bezout, gcd, only_variable, primitive_form, to_rational};
+use crate::ring::{
+    IntegerPolynomial, bezout, gcd, imaginary_unit, only_variable, primitive_form, to_rational,
+};
 
 pub(crate) fn gcd_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     let [Value::Expr(left), Value::Expr(right)] = arguments else {
@@ -37,6 +42,9 @@ fn polynomial_gcd(
     right: Expr,
 ) -> Result<(Expr, Option<Vec<Expr>>), Error> {
     let generators = Generators::of(ctx, &[left, right], Mode::Strict)?;
+    if let Some(index) = imaginary_unit(ctx, &generators)? {
+        return super::gaussian_gcd::gaussian_gcd(ctx, &generators, index, left, right);
+    }
     let a = to_polynomial(ctx, &generators, left)?;
     let b = to_polynomial(ctx, &generators, right)?;
     let (a_content, a_primitive) = primitive_form(ctx, &a)?;

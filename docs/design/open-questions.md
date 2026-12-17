@@ -213,3 +213,8 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   alone" is a regression; the runner now judges tests without a measurement guard (322 of them)
   by the 1 ms budget only, because their wall times proved to be noise. Confirm, or ask for guards
   in every test? Instruction baselines are now the median of the latest 3 (memory: latest sample).
+- **Resultants (2026-12-17):** names `pseudo_remainder`, `subresultants` (returns a List),
+  `resultant`, `discriminant` (method; raises for constants where SymPy returns 0), `degree`
+  (total degree in listed variables), core `MultivariateGaussianPolynomial`. Benchmark mapping:
+  SymPy's `Poly(x, xs)` / `.is_linear` items map to `degree(...)` / `degree(...) <= 1` since
+  Cedar has no expression-level polynomial type — confirm. Checkers for these not built yet.
