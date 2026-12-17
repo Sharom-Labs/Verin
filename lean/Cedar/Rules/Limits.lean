@@ -84,3 +84,23 @@ theorem gruntzRewrite (h c G : ℝ) :
 theorem gruntzRewriteNeg (h c G : ℝ) :
     Real.exp h = Real.exp (h - c * G) * Real.exp (-G) ^ (-c) := by
   rw [← Real.exp_mul, neg_mul_neg, ← Real.exp_add]; congr 1; ring
+
+/-- Divide through by the denominator's highest power. The normalized
+polynomials P and Q are continuous at zero. Their values there are the
+leading coefficients (zero for a numerator of smaller degree). -/
+theorem limitRational {l : Filter ℝ} (inv : Tendsto (fun x => x⁻¹) l (𝓝 0))
+    (nz : ∀ᶠ x in l, x ≠ 0) (d : ℕ) (P Q : ℝ → ℝ) {p q : ℝ → ℝ} {r : ℝ}
+    (hp : ContinuousAt P 0) (hq : ContinuousAt Q 0) (hn : Q 0 ≠ 0)
+    (a : ∀ x : ℝ, x ≠ 0 → p x * (x⁻¹)^d = P x⁻¹)
+    (b : ∀ x : ℝ, x ≠ 0 → q x * (x⁻¹)^d = Q x⁻¹) (value : P 0 / Q 0 = r) :
+    (∀ᶠ x in l, q x ≠ 0) ∧ Tendsto (fun x => p x / q x) l (𝓝 r) := by
+  have B := hq.tendsto.comp inv
+  constructor
+  · filter_upwards [nz,B.eventually (eventually_ne_nhds hn)] with x hx h
+    exact fun e => h (by simp [← b x hx, e])
+  · rw [← value]
+    refine ((hp.tendsto.comp inv).div B hn).congr' ?_
+    filter_upwards [nz] with x hx
+    change P x⁻¹ / Q x⁻¹ = p x / q x
+    rw [← a x hx, ← b x hx]
+    exact mul_div_mul_right _ _ (pow_ne_zero _ (inv_ne_zero hx))
