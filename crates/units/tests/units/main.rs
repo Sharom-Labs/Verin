@@ -3,6 +3,7 @@
 mod support;
 
 mod catalogue;
+mod certify;
 mod checks;
 mod conversion;
 mod dimension;

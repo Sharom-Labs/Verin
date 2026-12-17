@@ -57,6 +57,7 @@ const REGISTRATIONS: &[Registration] = &[
     cedar_core_functions::register,
     cedar_elementary_functions::register,
     cedar_sets::register,
+    cedar_units::register,
     cedar_conditions::register,
     cedar_algebra::register,
     cedar_algebraic_numbers::register,

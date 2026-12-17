@@ -318,6 +318,7 @@ cedar_status cedar_declared_operation_parameter_default(size_t operation, size_t
 #include "cedar/rewriting.h"
 #include "cedar/printing.h"
 #include "cedar/parsing.h"
+#include "cedar/units.h"
 #include "cedar/algebra.h"
 #include "cedar/algebraic_numbers.h"
 #include "cedar/elementary_functions.h"

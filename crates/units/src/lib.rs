@@ -13,6 +13,7 @@
 
 mod atoms;
 mod catalogue;
+mod certify;
 pub mod checks;
 mod conversion;
 pub mod dimension;
@@ -38,7 +39,8 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
     checks::register(builder)?;
     atoms::register(builder)?;
     quantities::register(builder)?;
-    operations::register(builder)
+    operations::register(builder)?;
+    certify::register(builder)
 }
 
 /// The unit atom with this exact symbol (`"km"`, `"μs"`), raising with the
