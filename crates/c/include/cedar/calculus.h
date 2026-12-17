@@ -116,6 +116,27 @@ typedef struct cedar_coefficient_of_options {
 void cedar_coefficient_of_options_init(cedar_coefficient_of_options* options);
 cedar_status cedar_coefficient_of(cedar_context* ctx, cedar_expression series, cedar_expression power, const cedar_coefficient_of_options* options, cedar_expression* result);
 
+/*
+ * limit: Returns the limit of this expression as `variable` approaches `to`: a value, an infinity, a piecewise value when a parameter's sign decides it, `no_limit(...)` when the limit provably does not exist, or the unevaluated `limit(...)` when no method decides it.
+ *   expression (expression): The expression whose limit to take.
+ *   variable (expression): The symbol that moves; its domain matters: a real variable approaches along the reals, an integer one gives the limit of a sequence.
+ * Result (expression): an expression.
+ * Claim (limit): The result is the limit of `expression` as `variable` tends to `to` from `side` (through values where `expression` is defined; along the reals at `infinity` and `-infinity` and for one-sided limits; through a punctured neighborhood for "both" and a complex variable): a finite value, `infinity` or `-infinity` (the values tend to that infinity in the extended reals), or `complex_infinity` (the modulus tends to infinity, no direction claimed). `no_limit(expression, variable, to[, side], evidence)` states that the limit does not exist: `one_sided_limits(left, right)` gives two different one-sided limits, `oscillation_bounds(low, high)` that every value between the bounds is approached arbitrarily close to the point. A piecewise value holds branch by branch: each branch's value is the limit where its condition holds, and an otherwise branch `limit(...)` claims nothing. The unevaluated `limit(expression, variable, to[, side])` claims nothing. For an integer `variable`, the limit of the sequence; a function limit that does not exist is never reported for a sequence.
+ * Certificate: limit, checked by limit_leading_terms.
+ */
+typedef int32_t cedar_limit_side;
+#define CEDAR_LIMIT_SIDE_BOTH 1
+#define CEDAR_LIMIT_SIDE_LEFT 2
+#define CEDAR_LIMIT_SIDE_RIGHT 3
+typedef struct cedar_limit_options {
+    size_t size; /* sizeof(cedar_limit_options), set by cedar_limit_options_init */
+    cedar_expression to; /* The point approached: a value, `infinity`, or `-infinity`. Required. Default: absent. CEDAR_NO_EXPRESSION when absent. */
+    cedar_limit_side side; /* Which side to approach from: "both" (the two-sided limit: along the reals for a real variable, through a punctured neighborhood for a complex one), "left" (from below), or "right" (from above). Default: CEDAR_LIMIT_SIDE_BOTH. */
+} cedar_limit_options;
+void cedar_limit_options_init(cedar_limit_options* options);
+cedar_status cedar_limit(cedar_context* ctx, cedar_expression expression, cedar_expression variable, const cedar_limit_options* options, cedar_expression* result);
+cedar_status cedar_limit_lazy(cedar_context* ctx, cedar_expression expression, cedar_expression variable, const cedar_limit_options* options, cedar_expression* result);
+
 #ifdef __cplusplus
 }
 #endif

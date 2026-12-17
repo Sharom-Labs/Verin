@@ -1,0 +1,349 @@
+//! `limit`: the limit of an expression as a variable approaches a point,
+//! from one side or both, at finite points and at `±∞`.
+//!
+//! Methods, cheapest first ([`compute`]):
+//!
+//! 1. [`continuity`]: where the expression is continuous at a finite point
+//!    (read from its syntax with the branch-cut guards), its value there.
+//! 2. [`expansion`]: the leading term of a Taylor, Laurent, Puiseux, or
+//!    log-series expansion (rational and algebraic functions, poles, branch
+//!    points; at `±∞` in powers of `1/x`).
+//! 3. [`gruntz`]: Gruntz's algorithm for exp-log functions at `+∞`;
+//!    one-sided limits at a finite point `a` become limits at `+∞` by
+//!    `x = a ± 1/y`, and `-∞` by `x = -y`.
+//!
+//! The answer is a value (finite, `±∞`, `complex_infinity`), a piecewise
+//! value when a real parameter's sign decides it ([`operation`]), the
+//! value `no_limit(...)` when nonexistence is proved (one-sided limits that
+//! differ, or `sin`/`cos` of an argument tending to `±∞`), or the
+//! unevaluated `limit(...)` when no method decides it.
+
+pub(crate) mod continuity;
+pub(crate) mod expansion;
+pub(crate) mod gruntz;
+pub(crate) mod heads;
+pub(crate) mod operation;
+pub(crate) mod outcome;
+
+use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, NodeView};
+use cedar_rewriting::substitute_exact;
+
+use crate::derivative::dependence::Dependence;
+use crate::series::point::{Place, Point, Side};
+use outcome::{Evidence, Outcome, Stop, attempt, soften};
+
+/// One limit problem.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Problem {
+    pub(crate) variable: Expr,
+    pub(crate) point: Point,
+    pub(crate) side: Side,
+    /// The variable is real by its facts: two-sided means along the reals.
+    pub(crate) real_variable: bool,
+    /// The variable is an integer: the limit of a sequence.
+    pub(crate) sequence: bool,
+}
+
+/// What [`compute`] found: an outcome valid where `conditions` hold.
+#[derive(Clone, Debug)]
+pub(crate) struct Answer {
+    pub(crate) outcome: Outcome,
+    pub(crate) conditions: Vec<Expr>,
+    /// Rule theorems the steps cite.
+    pub(crate) cites: Vec<&'static str>,
+}
+
+impl Answer {
+    fn plain(outcome: Outcome) -> Answer {
+        Answer {
+            outcome,
+            conditions: Vec::new(),
+            cites: Vec::new(),
+        }
+    }
+}
+
+fn mentions(ctx: &Ctx<'_>, e: Expr, x: Expr) -> Result<bool, Error> {
+    Dependence::new(ctx, vec![x])?.mentions(ctx, e, 0)
+}
+
+/// The limit of `e` (without guards of its own) for `problem`.
+pub(crate) fn compute(ctx: &Ctx<'_>, e: Expr, problem: Problem) -> Result<Answer, Stop> {
+    let x = problem.variable;
+    if !mentions(ctx, e, x)? {
+        return Ok(Answer::plain(Outcome::Value(e)));
+    }
+    let answer = match problem.point {
+        Point::Finite(a) => {
+            if let Some((value, conditions)) =
+                continuity::continuous_value(ctx, e, x, a, problem.real_variable)?
+            {
+                return Ok(Answer {
+                    outcome: Outcome::Value(value),
+                    conditions,
+                    cites: vec!["Cedar.Rules.limitContinuous"],
+                });
+            }
+            match problem.side {
+                Side::Both => two_sided(ctx, e, problem, a)?,
+                side => one_sided(ctx, e, problem, a, side)?,
+            }
+        }
+        _ => at_infinity(ctx, e, problem)?,
+    };
+    if problem.sequence && matches!(answer.outcome, Outcome::NoLimit(_)) {
+        // The function has no limit, but its values at the integers may.
+        return Err(Stop::Undecided);
+    }
+    Ok(answer)
+}
+
+fn place(problem: Problem, point: Point, side: Side) -> Place {
+    Place {
+        variable: problem.variable,
+        point,
+        side,
+    }
+}
+
+fn from_expansion(
+    ctx: &Ctx<'_>,
+    e: Expr,
+    problem: Problem,
+    place: Place,
+) -> Result<Option<Answer>, Stop> {
+    Ok(
+        expansion::from_expansion(ctx, e, place, problem.real_variable)?.map(
+            |(outcome, guards)| Answer {
+                outcome,
+                conditions: guards,
+                cites: vec!["Cedar.Rules.limitLeadingTerm"],
+            },
+        ),
+    )
+}
+
+fn two_sided(ctx: &Ctx<'_>, e: Expr, problem: Problem, a: Expr) -> Result<Answer, Stop> {
+    let both = place(problem, Point::Finite(a), Side::Both);
+    if let Some(answer) = soften(from_expansion(ctx, e, problem, both))?.flatten() {
+        return Ok(answer);
+    }
+    let left = soften(one_sided(ctx, e, problem, a, Side::Left))?;
+    let right = soften(one_sided(ctx, e, problem, a, Side::Right))?;
+    let (Some(left), Some(right)) = (left, right) else {
+        return Err(Stop::Undecided);
+    };
+    let mut conditions = left.conditions.clone();
+    for c in &right.conditions {
+        if !conditions.contains(c) {
+            conditions.push(*c);
+        }
+    }
+    let mut cites = left.cites.clone();
+    cites.extend(
+        right
+            .cites
+            .iter()
+            .copied()
+            .filter(|c| !left.cites.contains(c)),
+    );
+    cites.push("Cedar.Rules.limitTwoSided");
+    let outcome = match (&left.outcome, &right.outcome) {
+        (Outcome::NoLimit(evidence), _) | (_, Outcome::NoLimit(evidence)) => {
+            Outcome::NoLimit(evidence.clone())
+        }
+        (l, r) if l == r && problem.real_variable => l.clone(),
+        (l, r) => {
+            if !differ(ctx, l, r)? {
+                return Err(Stop::Undecided);
+            }
+            let left = l.infinity_or_value(ctx)?.expect("not a no-limit");
+            let right = r.infinity_or_value(ctx)?.expect("not a no-limit");
+            Outcome::NoLimit(Evidence::OneSided { left, right })
+        }
+    };
+    Ok(Answer {
+        outcome,
+        conditions,
+        cites,
+    })
+}
+
+/// Whether two outcomes are provably different values.
+fn differ(ctx: &Ctx<'_>, a: &Outcome, b: &Outcome) -> Result<bool, Stop> {
+    Ok(match (a, b) {
+        (Outcome::Value(p), Outcome::Value(q)) => {
+            let minus_one = ctx.integer(Integer::from_i64(-1))?;
+            let difference = ctx.add(*p, ctx.multiply(minus_one, *q)?)?;
+            ctx.facts(difference)?
+                .bits
+                .contains(cedar_kernel::FactBits::NONZERO)
+                || matches!(ctx.view(difference)?, NodeView::Integer(n) if n.signum() != 0)
+                || matches!(ctx.view(difference)?, NodeView::Rational(q) if q.signum() != 0)
+        }
+        (Outcome::Value(_), _) | (_, Outcome::Value(_)) => true,
+        (p, q) => p != q,
+    })
+}
+
+fn one_sided(
+    ctx: &Ctx<'_>,
+    e: Expr,
+    problem: Problem,
+    a: Expr,
+    side: Side,
+) -> Result<Answer, Stop> {
+    if let Some(answer) = soften(from_expansion(
+        ctx,
+        e,
+        problem,
+        place(problem, Point::Finite(a), side),
+    ))?
+    .flatten()
+    {
+        return Ok(answer);
+    }
+    // x = a + 1/y from the right, a - 1/y from the left, y → +∞.
+    let y = gruntz::positive_symbol(ctx, 0)?;
+    let minus_one = ctx.integer(Integer::from_i64(-1))?;
+    let mut offset = ctx.power(y, minus_one)?;
+    if side == Side::Left {
+        offset = ctx.multiply(minus_one, offset)?;
+    }
+    let substituted = ctx.add(a, offset)?;
+    at_positive_infinity(ctx, e, problem.variable, substituted, y)
+}
+
+fn at_infinity(ctx: &Ctx<'_>, e: Expr, problem: Problem) -> Result<Answer, Stop> {
+    let side = Side::Right;
+    if let Some(answer) = soften(from_expansion(
+        ctx,
+        e,
+        problem,
+        place(problem, problem.point, side),
+    ))?
+    .flatten()
+    {
+        return Ok(answer);
+    }
+    let y = gruntz::positive_symbol(ctx, 0)?;
+    let substituted = match problem.point {
+        Point::NegativeInfinity => ctx.multiply(ctx.integer(Integer::from_i64(-1))?, y)?,
+        _ => y,
+    };
+    at_positive_infinity(ctx, e, problem.variable, substituted, y)
+}
+
+/// The limit of `e` with `x` replaced by `substituted`, as `y → +∞`.
+fn at_positive_infinity(
+    ctx: &Ctx<'_>,
+    e: Expr,
+    x: Expr,
+    substituted: Expr,
+    y: Expr,
+) -> Result<Answer, Stop> {
+    let Some(f) = attempt(substitute_exact(ctx, e, &[(x, substituted)]))? else {
+        return Err(Stop::Undecided);
+    };
+    let f = exponentials(ctx, f, y)?;
+    let omega = gruntz::positive_symbol(ctx, 1)?;
+    let mut method = gruntz::Gruntz::new(ctx, y, omega)?;
+    match method.limit(f) {
+        Ok(outcome) => {
+            let mut cites = method.cites;
+            cites.push("Cedar.Rules.limitGruntz");
+            Ok(Answer {
+                outcome,
+                conditions: Vec::new(),
+                cites,
+            })
+        }
+        Err(Stop::Undecided) => oscillation(&mut method, f),
+        Err(stop) => Err(stop),
+    }
+}
+
+/// `sin(u)` or `cos(u)` with `u → ±∞` along the reals takes every value in
+/// `[-1, 1]` arbitrarily far out (a continuous `u` passes every multiple
+/// of `π/2`), so it has no limit.
+fn oscillation(method: &mut gruntz::Gruntz<'_, '_>, f: Expr) -> Result<Answer, Stop> {
+    let ctx = method.ctx;
+    if let NodeView::Call {
+        function,
+        arguments: [u],
+    } = ctx.view(f)?
+        && (function == BuiltinFunction::Sin.id() || function == BuiltinFunction::Cos.id())
+        && outcome::is_real(ctx, *u)?
+        && matches!(
+            method.limit(*u)?,
+            Outcome::PositiveInfinity | Outcome::NegativeInfinity
+        )
+    {
+        let low = ctx.integer(Integer::from_i64(-1))?;
+        let high = ctx.integer(Integer::ONE)?;
+        return Ok(Answer {
+            outcome: Outcome::NoLimit(Evidence::Oscillation { low, high }),
+            conditions: Vec::new(),
+            cites: vec!["Cedar.Rules.limitOscillation"],
+        });
+    }
+    Err(Stop::Undecided)
+}
+
+/// Powers with `y` in the exponent, or with a base mentioning `y` and an
+/// exponent that is not a rational number, as `exp(w·log b)`: the form
+/// Gruntz's algorithm compares.
+fn exponentials(ctx: &Ctx<'_>, f: Expr, y: Expr) -> Result<Expr, Stop> {
+    let mut dependence = Dependence::new(ctx, vec![y])?;
+    let mut memo = crate::handles::HandleMap::default();
+    rewrite_powers(ctx, f, &mut dependence, &mut memo)
+}
+
+fn rewrite_powers(
+    ctx: &Ctx<'_>,
+    e: Expr,
+    dependence: &mut Dependence,
+    memo: &mut crate::handles::HandleMap<Expr, Expr>,
+) -> Result<Expr, Stop> {
+    if !dependence.mentions(ctx, e, 0)? {
+        return Ok(e);
+    }
+    if let Some(&known) = memo.get(&e) {
+        return Ok(known);
+    }
+    let result = match ctx.view(e)? {
+        NodeView::Call {
+            function,
+            arguments,
+        } => {
+            let arguments = arguments.to_vec();
+            let mut rebuilt = Vec::with_capacity(arguments.len());
+            for argument in &arguments {
+                rebuilt.push(rewrite_powers(ctx, *argument, dependence, memo)?);
+            }
+            if function == BuiltinFunction::Power.id() {
+                let rational_exponent = matches!(
+                    ctx.view(rebuilt[1])?,
+                    NodeView::Integer(_) | NodeView::Rational(_)
+                );
+                if !rational_exponent {
+                    let log = ctx.construct_builtin(BuiltinFunction::Log, &[rebuilt[0]])?;
+                    let product = ctx.multiply(rebuilt[1], log)?;
+                    ctx.construct_builtin(BuiltinFunction::Exp, &[product])?
+                } else if rebuilt == arguments {
+                    e
+                } else {
+                    ctx.power(rebuilt[0], rebuilt[1])?
+                }
+            } else if rebuilt == arguments {
+                e
+            } else {
+                ctx.construct(function, &rebuilt)?
+            }
+        }
+        NodeView::Guarded { .. } => return Err(Stop::Undecided),
+        _ => e,
+    };
+    memo.insert(e, result);
+    Ok(result)
+}

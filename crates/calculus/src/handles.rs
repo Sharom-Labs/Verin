@@ -2,11 +2,14 @@
 //! unique integer, so one multiply spreads it (the standard library's
 //! default hasher costs more than the lookup it serves).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::hash::{BuildHasher, Hasher};
 
 /// A map keyed by handles (or other small integers).
 pub(crate) type HandleMap<K, V> = HashMap<K, V, HandleHasher>;
+
+/// A set of handles.
+pub(crate) type HandleSet<K> = HashSet<K, HandleHasher>;
 
 /// Builds [`HandleHash`]es.
 #[derive(Clone, Copy, Default)]

@@ -64,6 +64,16 @@ class CalculusMethods:
         """
         return _cedar.call("coefficient_of", self, power)
 
+    def limit(self, variable: Expression, *, to: Expression | None = None, side: Literal["both", "left", "right"] = "both") -> Expression:
+        """Returns the limit of this expression as `variable` approaches `to`: a value, an infinity, a piecewise value when a parameter's sign decides it, `no_limit(...)` when the limit provably does not exist, or the unevaluated `limit(...)` when no method decides it.
+
+        Args:
+            variable: The symbol that moves; its domain matters: a real variable approaches along the reals, an integer one gives the limit of a sequence.
+            to: The point approached: a value, `infinity`, or `-infinity`. Required.
+            side: Which side to approach from: "both" (the two-sided limit: along the reals for a real variable, through a punctured neighborhood for a complex one), "left" (from below), or "right" (from above).
+        """
+        return _cedar.call("limit", self, variable, to, side)
+
 
 EXPRESSION_METHODS = (CalculusMethods,)
 

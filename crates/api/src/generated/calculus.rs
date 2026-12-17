@@ -7,10 +7,10 @@ use cedar_kernel::{Ctx, Error, Expr, Integer, Value};
 use crate::{Lazy, OperationCache, into_expression, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["derivative", "jacobian", "series_expansion", "without_big_o", "big_o", "up_to", "coefficient_of"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["derivative", "jacobian", "series_expansion", "without_big_o", "big_o", "up_to", "coefficient_of", "limit"];
 
 /// The operations whose calls may be answered from a result cache.
-pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["derivative", "jacobian", "series_expansion"];
+pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["derivative", "jacobian", "series_expansion", "limit"];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
@@ -21,6 +21,7 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "big_o", parameters: &[crate::ParameterType::Expression] },
     crate::OperationSignature { name: "up_to", parameters: &[crate::ParameterType::Expression] },
     crate::OperationSignature { name: "coefficient_of", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "limit", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Choice(&["both", "left", "right"])] },
 ];
 
 static DERIVATIVE: OperationCache = OperationCache::new("derivative");
@@ -36,6 +37,8 @@ static BIG_O: OperationCache = OperationCache::new("big_o");
 static UP_TO: OperationCache = OperationCache::new("up_to");
 
 static COEFFICIENT_OF: OperationCache = OperationCache::new("coefficient_of");
+
+static LIMIT: OperationCache = OperationCache::new("limit");
 
 /// Options for `derivative`.
 #[derive(Clone, Debug, PartialEq)]
@@ -152,6 +155,53 @@ impl Default for CoefficientOfOptions {
     }
 }
 
+/// The choices for `limit`'s `side`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum LimitSide {
+    Both,
+    Left,
+    Right,
+}
+
+impl LimitSide {
+    /// The exact name the engine receives.
+    pub fn name(self) -> &'static str {
+        match self {
+            LimitSide::Both => "both",
+            LimitSide::Left => "left",
+            LimitSide::Right => "right",
+        }
+    }
+
+    /// The choice with this exact name.
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "both" => Some(LimitSide::Both),
+            "left" => Some(LimitSide::Left),
+            "right" => Some(LimitSide::Right),
+            _ => None,
+        }
+    }
+}
+
+/// Options for `limit`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LimitOptions {
+    /// The point approached: a value, `infinity`, or `-infinity`. Required.
+    pub to: Option<Expr>,
+    /// Which side to approach from: "both" (the two-sided limit: along the reals for a real variable, through a punctured neighborhood for a complex one), "left" (from below), or "right" (from above).
+    pub side: LimitSide,
+}
+
+impl Default for LimitOptions {
+    fn default() -> LimitOptions {
+        LimitOptions {
+            to: None,
+            side: LimitSide::Both,
+        }
+    }
+}
+
 /// Operations owned by `cedar-calculus`, as methods on [`Ctx`].
 pub trait CalculusOperations {
     /// Returns the derivative of this expression with respect to `variable`, `order` times.
@@ -213,6 +263,15 @@ pub trait CalculusOperations {
     /// No claim: Reads part of a series value that `series_expansion` produced; the value's own claim covers it.
     /// No certificate: A structural reading: the series value's certificate covers it.
     fn coefficient_of(&self, series: Expr, power: Expr, options: CoefficientOfOptions) -> Result<Expr, Error>;
+
+    /// Returns the limit of this expression as `variable` approaches `to`: a value, an infinity, a piecewise value when a parameter's sign decides it, `no_limit(...)` when the limit provably does not exist, or the unevaluated `limit(...)` when no method decides it.
+    ///
+    /// - `expression`: The expression whose limit to take.
+    /// - `variable`: The symbol that moves; its domain matters: a real variable approaches along the reals, an integer one gives the limit of a sequence.
+    ///
+    /// Claim (`limit`): The result is the limit of `expression` as `variable` tends to `to` from `side` (through values where `expression` is defined; along the reals at `infinity` and `-infinity` and for one-sided limits; through a punctured neighborhood for "both" and a complex variable): a finite value, `infinity` or `-infinity` (the values tend to that infinity in the extended reals), or `complex_infinity` (the modulus tends to infinity, no direction claimed). `no_limit(expression, variable, to[, side], evidence)` states that the limit does not exist: `one_sided_limits(left, right)` gives two different one-sided limits, `oscillation_bounds(low, high)` that every value between the bounds is approached arbitrarily close to the point. A piecewise value holds branch by branch: each branch's value is the limit where its condition holds, and an otherwise branch `limit(...)` claims nothing. The unevaluated `limit(expression, variable, to[, side])` claims nothing. For an integer `variable`, the limit of the sequence; a function limit that does not exist is never reported for a sequence.
+    /// Certificate: `limit`, checked by `limit_leading_terms`.
+    fn limit(&self, expression: Expr, variable: Expr, options: LimitOptions) -> Result<Expr, Error>;
 }
 
 impl CalculusOperations for Ctx<'_> {
@@ -273,6 +332,17 @@ impl CalculusOperations for Ctx<'_> {
         ])?;
         into_expression("coefficient_of", result)
     }
+
+    fn limit(&self, expression: Expr, variable: Expr, options: LimitOptions) -> Result<Expr, Error> {
+        let LimitOptions { to, side } = options;
+        let result = self.call(LIMIT.resolve(self)?, &[
+            Value::Expr(expression),
+            Value::Expr(variable),
+            match to { Some(value) => Value::Expr(value), None => Value::Nothing },
+            Value::Text(side.name().to_owned()),
+        ])?;
+        into_expression("limit", result)
+    }
 }
 
 impl Lazy<'_, '_> {
@@ -309,6 +379,19 @@ impl Lazy<'_, '_> {
             Value::Expr(variable),
             match at { Some(value) => Value::Expr(value), None => Value::Nothing },
             match up_to { Some(value) => Value::Expr(value), None => Value::Nothing },
+            Value::Text(side.name().to_owned()),
+        ])
+    }
+
+    /// Like [`CalculusOperations::limit`], but returns a pending value that is computed when observed.
+    ///
+    /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
+    pub fn limit(&self, expression: Expr, variable: Expr, options: LimitOptions) -> Result<Expr, Error> {
+        let LimitOptions { to, side } = options;
+        lazy_call(self.ctx, &LIMIT, vec![
+            Value::Expr(expression),
+            Value::Expr(variable),
+            match to { Some(value) => Value::Expr(value), None => Value::Nothing },
             Value::Text(side.name().to_owned()),
         ])
     }

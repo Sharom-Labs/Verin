@@ -1,4 +1,4 @@
-//! Calculus: `derivative`, `jacobian`, and `series_expansion`; limits later.
+//! Calculus: `derivative`, `jacobian`, `series_expansion`, and `limit`.
 //!
 //! Differentiation is one memoized pass over the input DAG (see
 //! [`derivative`](crate)); results are canonical through ordinary
@@ -11,6 +11,7 @@ mod certificates;
 mod derivative;
 mod handles;
 mod jacobian;
+mod limit;
 mod matrices;
 mod series;
 
@@ -26,11 +27,15 @@ pub const OPERATIONS: &[&str] = &[
     "big_o",
     "up_to",
     "coefficient_of",
+    "limit",
 ];
 
 /// The head of a series value, `truncated_series(...)` (name proposed).
 pub const TRUNCATED_SERIES: &str = series::node::TRUNCATED_SERIES;
 pub const SERIES_FROM_PARTS: &str = series::reading::SERIES_FROM_PARTS;
+/// The heads of a limit's answer (names proposed): the unevaluated
+/// `limit(...)`, the proved nonexistence `no_limit(...)`, and its evidence.
+pub use limit::heads::{LIMIT, NO_LIMIT, ONE_SIDED_LIMITS, OSCILLATION_BOUNDS};
 
 /// Registers this area's operations (`derivative_of`, the head of a
 /// derivative of an undefined function, is registered by `cedar-sets`).
@@ -39,6 +44,8 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
     builder.operation("jacobian", jacobian::jacobian_operation)?;
     series::node::register(builder)?;
     series::reading::register(builder)?;
+    limit::heads::register(builder)?;
+    builder.operation("limit", limit::operation::limit_operation)?;
     builder.operation(
         "series_expansion",
         series::operations::series_expansion_operation,

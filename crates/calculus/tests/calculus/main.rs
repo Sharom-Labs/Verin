@@ -8,6 +8,7 @@ mod complex_parts;
 mod cuts;
 mod derivative;
 mod jacobian;
+mod limit;
 mod named;
 mod piecewise;
 mod properties;
