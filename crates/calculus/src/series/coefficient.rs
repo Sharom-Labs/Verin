@@ -41,12 +41,6 @@ impl Coefficient {
         matches!(self, Coefficient::Rational(q) if q.is_integer() && q.numerator().to_i64() == Some(1))
     }
 
-    pub(crate) fn rational(&self) -> Option<&Rational> {
-        match self {
-            Coefficient::Rational(q) => Some(q),
-            Coefficient::Expression(_) => None,
-        }
-    }
 }
 
 /// Coefficient arithmetic in one workspace.
