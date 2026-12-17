@@ -11,6 +11,10 @@ use super::names::Names;
 use super::properties::Properties;
 use super::{Checker, Implementation, PropertyKey, PropertyValue, RegistrationError};
 
+/// Room reserved by the first operation (and the first checker): past the
+/// growth steps that cost most per entry, for half a kilobyte.
+const FIRST_OPERATIONS: usize = 32;
+
 /// Collects every crate's contributions at startup.
 ///
 /// Each crate above the kernel exports
@@ -19,10 +23,6 @@ use super::{Checker, Implementation, PropertyKey, PropertyValue, RegistrationErr
 ///
 /// Every registration costs a hash and a probe, with no allocation beyond
 /// the tables' amortized growth; names are stored back to back.
-/// Room reserved by the first operation (and the first checker): past the
-/// growth steps that cost most per entry, for half a kilobyte.
-const FIRST_OPERATIONS: usize = 32;
-
 #[derive(Default)]
 pub struct RegistryBuilder {
     functions: Functions,
