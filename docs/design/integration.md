@@ -134,8 +134,9 @@ integral, never a wrong answer.
 **Methods.** `method="auto"` (default), `"power_rule"` (the power rule for each term only),
 `"hermite"` (the rational algorithm only), `"risch"` (differential towers including the
 rational base), and `"rubi"` (Rubi's rules that Lean certifies in the variable's domain, from
-OpenSymbolicRules; proposed, see [OpenSymbolicRules and Rubi](osr.md)). Any other string is an
-error that lists the methods.
+OpenSymbolicRules; proposed, see [OpenSymbolicRules and Rubi](osr.md)). `"auto"` runs the
+algorithms first, then Rubi on the terms they leave unevaluated, keeping only a complete Rubi
+answer. Any other string is an error that lists the methods.
 
 **Certification.** Recording stores an `antiderivative` certificate `[f, x, F]`. Its checker
 is the operation's `taylor_at_points` checker:

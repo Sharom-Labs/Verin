@@ -38,15 +38,14 @@ Each is one question; the recommendation comes first, then why.
    case splits and exact certificates; Rubi's certified subset is partial
    (most basic table rules such as `∫ exp`, `∫ cos` are absent from the
    proved set) and refuses undecided conditions. Measured on Rubi's own test
-   problems: see [coverage](#coverage). `auto` is unchanged on the branch.
-4. **Undecided conditions.** *Recommendation:* split the case, as
-   `integrate` does elsewhere: a condition over parameters that Cedar can
-   neither prove nor refute (`b ≠ 0` with `b` a real symbol) becomes a
-   piecewise answer whose other branch is integrated again under the negated
-   condition. *Why:* the approved integration design wants complete case
-   splits; Rubi itself assumes generic parameters, which is Mathematica's
-   unconditioned answer we rejected. As built, an undecided condition never
-   fires (V1-R-005), so `∫ (a + b x)⁵` stays unevaluated by Rubi.
+   problems: see [coverage](#coverage). Built on `osr-2` (the coordinator's
+   default until you decide): `auto` tries Rubi on the terms the algorithms
+   leave unevaluated and keeps only a complete answer.
+4. **Undecided conditions.** Settled by the approved complete case splits
+   and built on `osr-2`: an undecided `u ≠ 0` on the parameters splits the
+   integral (see [case splits](#case-splits-on-undecided-conditions)); `∫ (a +
+   b x)⁵` is `Piecewise((x·a⁵, b = 0), otherwise=(b·x + a)⁶/(6·b))`. Other
+   undecided conditions (signs, integrality, `or`) still refuse the rule.
 5. **Rubi's optional arguments (`a_.`).** *Recommendation:* keep what is
    built: a rule variable that sits directly in a sum may be absent (0), in a
    product absent (1), and an exponent absent (1). *Why:* any instantiation of
@@ -121,7 +120,12 @@ revision, generator), and the selection. `just osr-import CLONE` writes it
 (the import reads the JSON, checks it, writes the compact form, and reads it
 back to compare); `--check` fails when the clone's file and the data differ.
 The clone must be clean at the file; no network is used. The data is
-compiled into the binary (`include_str!`) and read once per process.
+compiled into the binary (`include_str!`). The build script indexes it
+(`crates/osr/build.rs`, `data/scan.rs`: each rule's byte range, the domains
+it is certified in, its pattern's symbols, whether a rule variable may hold
+`x`), and a rule is read and compiled only the first time an integrand could
+match it, so no process pays for the whole file (it was 40 ms in release to
+read it all; the index costs nothing at run time).
 
 ### Errata
 
@@ -256,11 +260,39 @@ because every match is an instance of the rule's theorem:
    #64), the one refutation in the first coverage run. Now the answer is
    `log|log x|  (x > 0, …)`.
 
+**Which rules are tried.** Before a rule is read, two tests on the index:
+the functions its pattern calls must all be called in the integrand, and,
+since every variable of every certified rule is free of `x` (all are
+constrained by `independent`), every function the integrand calls on an
+argument mentioning `x` must be one the pattern calls (a pattern variable
+could not absorb it). For `∫ exp(x²)` only rules calling `exp` alone are
+read.
+
 Budgets: depth 12, 2,000 rule applications per call, 4,096 candidate matches
 per rule and integrand; an integrand met again inside its own residual
 integrals is refused (Rubi has rules that rewrite into each other, such as
 the shifts between `cos` and `sin`). The answer gets the guards its
 derivative needs (`with_derivative_guards`, as every method).
+
+### Case splits on undecided conditions
+
+A condition `u ≠ 0` on the parameters (free of `x`) that Cedar can neither
+prove nor refute does not stop the rule. Its answer holds where `u ≠ 0`; the
+points where `u = 0` get their own branches, found by solving `u = 0` for a
+parameter `p` in which `u` is linear (`u = k·p + r`, read off the terms of
+`u`): the integrand with `p = -r/k` is integrated again (by Rubi, else the
+algorithms, else unevaluated). When `k` is not a number, the points where
+`k = 0` come first, the same way, so the substitution never divides by zero.
+Branches are tried in order, so each value holds wherever its condition
+does. A `u` linear in no parameter keeps the answer under `u ≠ 0` with the
+unevaluated integral as the otherwise branch. Depth: three nested splits,
+as the algorithms (`DEEPEST_CASE`). Example: `∫ 1/√(a + b x + c x²)` needs
+`b² − 4ac ≠ 0`, so the branches are `c = 0`, then `a = b²/(4c)`, then the
+generic answer.
+
+Sign conditions are not split: in the certified rules every `>` or `≥` bounds
+an exponent (`p > 0`, `m > 1`), which must already be an integer for the
+rule to match, and splitting a symbolic exponent's sign would not end.
 
 ### Termination
 
@@ -360,11 +392,13 @@ alone.
 - `method="rubi"` (built): linearity, then Rubi's certified rules; residual
   integrals by Rubi, then by the algorithms. Anything else stays
   unevaluated; no partial Rubi steps are kept.
-- `method="auto"` (unchanged on the branch; decision 3): proposed order is
-  the algorithms, then Rubi on what they leave unevaluated. Because Rubi runs
-  only where everything else failed, existing results and speeds do not
-  change. The opposite order (Rubi first, for its often simpler forms) would
-  change existing answers and certificates and lose case splits.
+- `method="auto"` (built on `osr-2`; decision 3): the algorithms, then Rubi
+  on the terms they leave unevaluated, keeping Rubi's answer only when it is
+  complete; its citations join the certificate. Rubi's own residual integrals
+  and case branches use the algorithms only (no recursion back into Rubi
+  through `auto`). Existing complete answers do not change. The opposite
+  order (Rubi first, for its often simpler forms) would change existing
+  answers and certificates and lose case splits.
 
 ## Conformance
 
@@ -430,11 +464,10 @@ cases (decision 4). The numeric `∫ 1/√(3x² + 2x + 1)` already works.
   `conformance`). Depends only on `serde_json` (already in the workspace).
 - `crates/integration/src/rubi`: `pattern` (compiling OSR patterns for
   Cedar's forms), `matching` (AC matching with defaults, by continuation),
-  `build` (OSR terms to Cedar expressions, conditions included), `mod` (the
-  engine, budgets, citations).
+  `build` (OSR terms to Cedar expressions, conditions included), `region`
+  (the theorems' regions as guards), `cases` (splits on undecided `u ≠ 0`),
+  `mod` (the engine, the rule prefilter, budgets, citations).
 - `cedar-rewriting` exports `decide_condition` (how `where=` is decided).
-- Not yet: Lean replay of OSR citations, case splits on undecided conditions,
-  the opt-in for uncertified rules, `auto` with Rubi, OSR's other rule sets
-  (Algebra, Trigonometry, Calculus, Logic) as Cedar `Rule`s for `simplify` and
-  `derivative`, and generating the compiled patterns at build time (the first
-  `method="rubi"` call in a process reads 3 MB and compiles 1,800 patterns).
+- Not yet: Lean replay of OSR citations, the opt-in for uncertified rules,
+  and OSR's other rule sets (Algebra, Trigonometry, Calculus, Logic) as Cedar
+  `Rule`s for `simplify` and `derivative`.
