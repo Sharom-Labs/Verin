@@ -24,6 +24,7 @@ Every page records decisions with the date they were approved. Anything marked
 | [Series expansions](series.md) | `series_expansion`: Taylor, Laurent, and Puiseux series with big-O remainders, branch cuts, the `taylor_coefficients` checker (as built on the `series` branch, names partly approved) |
 | [Limits](limits.md) | `limit`: continuity, leading terms of expansions, Gruntz's algorithm, parameter case splits, `no_limit(...)` values (as built on the `limits` branch; names proposed, one reversal) |
 | [Gröbner bases](groebner-bases.md) | `groebner_basis`, `reduce`, `is_in_ideal`, `is_zero_dimensional`: orders, algorithm, certificates, workloads (as built, names proposed) |
+| [Cedar against Mathematica](mathematica-comparison.md) | How speed is compared with Mathematica (instructions in the kernel, checked answers), the sweeps and workload translations, results and status |
 | [OpenSymbolicRules and Rubi](osr.md) | Loading OSR v1 rule files, the term mapping, the reference engine and conformance, Rubi integration by Lean-certified rules (`method="rubi"`), domains, certification, the Lean version problem (proposed, built on the `osr` branch) |
 | [Rewriting](rewriting.md) | `Rule`, `PatternVariable`, `replace_matching`, Python-backed functions |
 | [Certification](certification.md) | Evidence levels, checkers, recording, the Lean bridge |
