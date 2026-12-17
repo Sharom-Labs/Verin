@@ -207,7 +207,7 @@ impl Gruntz<'_, '_> {
 
     /// Whether `e` mentions `ω`.
     fn contains_omega(&self, e: Expr) -> Result<bool, Stop> {
-        let mut seen = crate::handles::HandleSet::default();
+        let mut seen = cedar_kernel::IdSet::default();
         let mut stack = vec![e];
         while let Some(node) = stack.pop() {
             if node == self.omega {
