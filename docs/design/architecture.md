@@ -238,6 +238,15 @@ Code in these targets is written in verifiable style from the first line:
 - A small fixed calibration workload runs at the start, end, and periodically
   on each worker, giving the current machine speed; time limits are judged
   against it.
-- Every run prints the slowest tests and the contention estimate. This needs
+- Each test also knows its typical memory: peak engine-accounted bytes (the
+  same accounting `memory_limit_engine` uses) and allocation count and bytes
+  from a counting allocator in test builds, per thread. Both are deterministic,
+  so contention cannot distort them: growth beyond a small tolerance is a
+  regression in that test. Regular-tier tests also have a memory ceiling.
+- Each test runs in its own workspace; when it ends, the workspace must return
+  every byte it accounted for, so leaks fail the test that caused them. The
+  whole run also compares process memory at start and end.
+- Every run prints the slowest tests, the largest memory users, and the
+  contention estimate. This needs
   our own test runner (a dev-only crate), since the standard harness records
   none of this.
