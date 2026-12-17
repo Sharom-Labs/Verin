@@ -4,6 +4,7 @@
 //! subclasses are in [`crate::classes`].
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use cedar::{
     BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, PrintingOperations, ToTextForm,
@@ -22,9 +23,20 @@ use crate::{engine, errors};
 pub(crate) struct Expression {
     pub(crate) handle: Expr,
     pub(crate) workspace: Arc<Workspace>,
-    /// Python's hash, folded from the content hash when the object is made
-    /// (a stored field, so `hash` costs no engine lookup).
-    pub(crate) hash: u64,
+    /// Python's hash, folded from the content hash on first use (0 until
+    /// then), so making an object costs no extra lookup and `hash` no
+    /// engine call.
+    hash: AtomicU64,
+}
+
+impl Expression {
+    pub(crate) fn new(handle: Expr, workspace: Arc<Workspace>) -> Expression {
+        Expression {
+            handle,
+            workspace,
+            hash: AtomicU64::new(0),
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -228,7 +240,19 @@ impl Expression {
 
     /// From the content hash: the same on every run for the same build.
     fn __hash__(&self) -> u64 {
-        self.hash
+        let stored = self.hash.load(Ordering::Relaxed);
+        if stored != 0 {
+            return stored;
+        }
+        // A handle that is not valid in its workspace (never expected)
+        // hashes by its bits, consistent with `==`. Zero means "not yet".
+        let hash = match self.workspace.content_hash(self.handle) {
+            Ok(hash) => (hash as u64) ^ ((hash >> 64) as u64),
+            Err(_) => self.handle.to_bits(),
+        }
+        .max(1);
+        self.hash.store(hash, Ordering::Relaxed);
+        hash
     }
 
     /// The readable one-line form.
