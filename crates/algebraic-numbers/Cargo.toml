@@ -1,0 +1,18 @@
+[package]
+name = "cedar-algebraic-numbers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+cedar-kernel.workspace = true
+cedar-polynomials.workspace = true
+
+[dev-dependencies]
+cedar.workspace = true
+cedar-checking.workspace = true
+cedar-test-support.workspace = true
+
+[lints]
+workspace = true

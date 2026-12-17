@@ -9,9 +9,11 @@ publish = false
 cedar-arithmetic.workspace = true
 cedar-execution.workspace = true
 cedar-kernel.workspace = true
+cedar-polynomials.workspace = true
 
 [dev-dependencies]
 cedar-algebra.workspace = true
+cedar-algebraic-numbers.workspace = true
 cedar-api.workspace = true
 cedar-calculus.workspace = true
 cedar-conditions.workspace = true

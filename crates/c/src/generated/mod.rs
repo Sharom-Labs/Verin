@@ -6,6 +6,7 @@ mod rewriting;
 mod printing;
 mod parsing;
 mod algebra;
+mod algebraic_numbers;
 mod elementary_functions;
 mod conditions;
 mod linear_algebra;
@@ -16,6 +17,7 @@ pub use rewriting::*;
 pub use printing::*;
 pub use parsing::*;
 pub use algebra::*;
+pub use algebraic_numbers::*;
 pub use elementary_functions::*;
 pub use conditions::*;
 pub use linear_algebra::*;
@@ -28,6 +30,7 @@ pub(crate) const OPERATIONS: &[&[crate::operations::OperationInfo]] = &[
     printing::OPERATIONS,
     parsing::OPERATIONS,
     algebra::OPERATIONS,
+    algebraic_numbers::OPERATIONS,
     elementary_functions::OPERATIONS,
     conditions::OPERATIONS,
     linear_algebra::OPERATIONS,
