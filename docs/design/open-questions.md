@@ -83,3 +83,9 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   (`sqrt(t**2).assume(t >= 0) + sqrt(t**2)` keeps the second root today)? Should a
   registered function and a symbol with the same name (`pi`) be an error? Sum print order
   (total degree, numbers last)?
+- **Provisional technical decisions to confirm (kernel speed, 2026-12-17):** construction
+  rules may depend only on the function, the arguments' structure, and their facts — never
+  on settings or other state (this lets an unchanged call be returned after one lookup;
+  written into construction-and-conditions.md). Python operator fast paths keep the GIL
+  (saves ~600 instructions per call; a very long single construction blocks other Python
+  threads; `call`, printing, and constructors still release it).
