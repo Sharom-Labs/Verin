@@ -151,7 +151,7 @@ impl Random {
 #[test]
 #[ignore = "slow: property test over random expansions"]
 fn random_series_read_back() {
-    let mut random = Random(0x5e71_e5);
+    let mut random = Random(0x005e_71e5);
     with_plain_ctx(|ctx| {
         let mut checked = 0;
         for _ in 0..200 {

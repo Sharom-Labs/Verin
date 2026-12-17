@@ -53,6 +53,15 @@ impl Coefficient {
         matches!(self, Coefficient::Rational(q) if q.is_integer() && q.numerator().to_i64() == Some(1))
     }
 
+    /// The coefficient of a term list in normal form.
+    fn of_terms(terms: Vec<(Monomial, Rational)>) -> Coefficient {
+        match terms.as_slice() {
+            [] => Coefficient::zero(),
+            [(monomial, q)] if monomial.is_empty() => Coefficient::Rational(q.clone()),
+            _ => Coefficient::Symbolic(Rc::new(Symbolic { terms })),
+        }
+    }
+
     pub(crate) fn is_symbolic(&self) -> bool {
         matches!(self, Coefficient::Symbolic(_))
     }
@@ -71,15 +80,7 @@ impl<'c, 'w> Arithmetic<'c, 'w> {
     /// A rational stays rational; anything else becomes a polynomial in
     /// its atoms.
     pub(crate) fn read(&self, e: Expr) -> Result<Coefficient, Error> {
-        Ok(self.from_terms(symbolic::read(self.ctx, e)?))
-    }
-
-    fn from_terms(&self, terms: Vec<(Monomial, Rational)>) -> Coefficient {
-        match terms.as_slice() {
-            [] => Coefficient::zero(),
-            [(monomial, q)] if monomial.is_empty() => Coefficient::Rational(q.clone()),
-            _ => Coefficient::Symbolic(Rc::new(Symbolic { terms })),
-        }
+        Ok(Coefficient::of_terms(symbolic::read(self.ctx, e)?))
     }
 
     fn terms<'a>(&self, c: &'a Coefficient) -> std::borrow::Cow<'a, [(Monomial, Rational)]> {
@@ -103,14 +104,18 @@ impl<'c, 'w> Arithmetic<'c, 'w> {
             }
             _ if a.is_zero() => Ok(b.clone()),
             _ if b.is_zero() => Ok(a.clone()),
-            _ => Ok(self.from_terms(symbolic::add(self.ctx, &self.terms(a), &self.terms(b))?)),
+            _ => Ok(Coefficient::of_terms(symbolic::add(
+                self.ctx,
+                &self.terms(a),
+                &self.terms(b),
+            )?)),
         }
     }
 
     pub(crate) fn negate(&self, a: &Coefficient) -> Result<Coefficient, Error> {
         match a {
             Coefficient::Rational(x) => Ok(Coefficient::Rational(x.negate())),
-            Coefficient::Symbolic(s) => Ok(self.from_terms(
+            Coefficient::Symbolic(s) => Ok(Coefficient::of_terms(
                 s.terms
                     .iter()
                     .map(|(m, c)| (m.clone(), c.negate()))
@@ -132,12 +137,12 @@ impl<'c, 'w> Arithmetic<'c, 'w> {
             _ if a.is_one() => Ok(b.clone()),
             _ if b.is_one() => Ok(a.clone()),
             (Coefficient::Rational(q), Coefficient::Symbolic(s))
-            | (Coefficient::Symbolic(s), Coefficient::Rational(q)) => {
-                Ok(self.from_terms(symbolic::scale(self.ctx, &s.terms, q)?))
-            }
-            (Coefficient::Symbolic(x), Coefficient::Symbolic(y)) => {
-                Ok(self.from_terms(symbolic::multiply(self.ctx, &x.terms, &y.terms)?))
-            }
+            | (Coefficient::Symbolic(s), Coefficient::Rational(q)) => Ok(Coefficient::of_terms(
+                symbolic::scale(self.ctx, &s.terms, q)?,
+            )),
+            (Coefficient::Symbolic(x), Coefficient::Symbolic(y)) => Ok(Coefficient::of_terms(
+                symbolic::multiply(self.ctx, &x.terms, &y.terms)?,
+            )),
         }
     }
 
@@ -197,7 +202,10 @@ impl<'c, 'w> Arithmetic<'c, 'w> {
             return Ok(Coefficient::Rational(rational));
         }
         symbolic_terms.extend(symbolic::constant(rational));
-        Ok(self.from_terms(symbolic::collect(self.ctx, symbolic_terms)?))
+        Ok(Coefficient::of_terms(symbolic::collect(
+            self.ctx,
+            symbolic_terms,
+        )?))
     }
 
     /// Whether `c` is real: by value, or by its facts.
