@@ -187,7 +187,7 @@ impl WorkspaceCache {
             }
             Err(_) => return,
         };
-        if store.write(key, &bytes).is_ok() {
+        if store.write(key, &bytes, &|| ctx.check().is_err()).is_ok() {
             self.disk.count_write();
             self.remember(key);
         }

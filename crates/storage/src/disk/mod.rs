@@ -91,8 +91,14 @@ impl DiskStore {
     }
 
     /// Writes an entry atomically. Entries larger than a quarter of the
-    /// cap are not kept.
-    pub(crate) fn write(&self, key: u128, bytes: &[u8]) -> Result<(), String> {
+    /// cap are not kept. A sweep this write starts polls `stop` (the
+    /// call's cancellation).
+    pub(crate) fn write(
+        &self,
+        key: u128,
+        bytes: &[u8],
+        stop: &dyn Fn() -> bool,
+    ) -> Result<(), String> {
         let length = bytes.len() as u64;
         if length > self.size_limit / 4 {
             return Err(format!(
@@ -120,7 +126,7 @@ impl DiskStore {
         let written = self.written.fetch_add(length, Ordering::Relaxed) + length;
         if written >= self.size_limit / 16 {
             self.written.store(0, Ordering::Relaxed);
-            self.sweep(&|| false);
+            self.sweep(stop);
         }
         Ok(())
     }

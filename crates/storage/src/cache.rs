@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use cedar_kernel::{Registry, Workspace};
+use cedar_kernel::{Ctx, Registry, Workspace};
 
 use crate::config::{CacheConfig, Refusal};
 use crate::disk::{DiskStore, SweepReport};
@@ -217,8 +217,8 @@ impl DiskCache {
 
     /// Stores entries from a save file that this build wrote; returns how
     /// many were stored. Entries from other builds are ignored.
-    pub(crate) fn import(&self, registry: &Registry, entries: &[&[u8]]) -> usize {
-        let Some((opened, identity)) = self.active(registry) else {
+    pub(crate) fn import(&self, ctx: &Ctx<'_>, entries: &[&[u8]]) -> usize {
+        let Some((opened, identity)) = self.active(ctx.registry()) else {
             return 0;
         };
         let Ok(store) = &opened.store else {
@@ -228,7 +228,10 @@ impl DiskCache {
             .iter()
             .filter(|bytes| {
                 verify(bytes).is_some_and(|entry| {
-                    entry.identity == identity && store.write(entry.key, bytes).is_ok()
+                    entry.identity == identity
+                        && store
+                            .write(entry.key, bytes, &|| ctx.check().is_err())
+                            .is_ok()
                 })
             })
             .count()

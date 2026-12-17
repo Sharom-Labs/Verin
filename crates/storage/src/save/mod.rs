@@ -134,7 +134,7 @@ pub fn save(
 pub fn load(ctx: &Ctx<'_>, bytes: &[u8]) -> Result<SavedWork, Error> {
     let contents = format::read(ctx, bytes)?;
     let imported = match workspace_cache(ctx) {
-        Some(cache) => cache.disk().import(ctx.registry(), &contents.cache_entries),
+        Some(cache) => cache.disk().import(ctx, &contents.cache_entries),
         None => 0,
     };
     Ok(SavedWork {
