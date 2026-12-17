@@ -21,8 +21,8 @@ open Lean Elab Command
 
 run_cmd do
   let allowed := #[``propext, ``Classical.choice, ``Quot.sound]
-  -- The model declares these externals. None are allowed as additional
-  -- proof dependencies: the specs below need only the standard axioms.
+  -- Only generated declarations (e.g. sizeOf for Interrupt) may rely on
+  -- these externals. The handwritten proofs get no extra allowances.
   let externals := #[
     `cedar_arithmetic.Shared0T.Insts.CoreFmtDisplay.fmt,
     `cedar_arithmetic.Str.Insts.CoreFmtDisplay.fmt,
@@ -47,6 +47,7 @@ run_cmd do
     `cedar_arithmetic.cedar_execution.interrupt.Interrupt.Insts.CoreFmtDisplay.fmt,
     `cedar_arithmetic.cedar_execution.run.Run,
     `cedar_arithmetic.cedar_execution.run.Run.check]
+  let mut generated : NameSet := {}
   let mut seen : Array Name := #[]
   let mut verified : Nat := 0
   let mut names : Array Name := #[]
@@ -58,14 +59,16 @@ run_cmd do
         unless mod == `Cedar.Extracted.Arithmetic.Model && externals.contains info.name do
           throwError "Cedar declares an unexpected axiom: {info.name}"
         seen := seen.push info.name
-      if info.isTheorem then names := names.push info.name
+      if info.isTheorem then
+        names := names.push info.name
+        if mod == `Cedar.Extracted.Arithmetic.Model then generated := generated.insert info.name
   unless seen.size == externals.size do throwError "Stale extraction external list"
   let mut rules : Nat := 0
   let mut counterexamples : Nat := 0
   for declName in names.qsort Name.lt do
     let dependencies ← collectAxioms declName
     for dependency in dependencies do
-      unless allowed.contains dependency do
+      unless allowed.contains dependency || (generated.contains declName && externals.contains dependency) do
         throwError "{declName} depends on forbidden axiom {dependency}"
     logInfo m!"{declName}: {dependencies}"
     if declName.getPrefix == `Cedar.Verified then verified := verified + 1
