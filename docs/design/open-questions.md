@@ -63,3 +63,23 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   `Ordering`); `ArithmeticError` variants `SquareRootOfNegative`, `ZeroPrecision`,
   `ExponentOutOfRange`, `NegativeRadius`, `NotDetermined`; `Integer::from_sign_and_limbs`,
   `magnitude_limbs`, `is_negative`; `ParseIntegerError::Malformed`/`Interrupted`.
+- **Names from printing and parsing (proposed, unapproved):** condition methods the code
+  form writes — `less_than`, `less_than_or_equal_to`, `greater_than`,
+  `greater_than_or_equal_to`, `element_of`, `implies`; `Condition.true`/`Condition.false`,
+  `Tuple(...)`, `hold(...)`, `Function("g", decorations=...)(x)`, `Lambda(arity, body)`,
+  `Slot(i)`; one-line notation `_1` (fresh symbols), `#1` (slots), `(#1 ↦ body)`; Rust
+  `write_text(ctx, e, Form, &mut String)`, `Form { OneLine, Pretty, Latex, Code }`,
+  `CHARACTERS`, `Character`, `Meaning`.
+- **Names from sets (proposed, unapproved):** `ExtendedReals`, `ExtendedComplexes`,
+  `PositiveReals`, `NonnegativeReals`, `NegativeReals`, `NonpositiveReals`,
+  `Interval(start, end, left_open, right_open)`; claim kind `restriction` for `assume`.
+- **Names from arithmetic (proposed, unapproved):** `Dyadic`, `Ball`, `Float`, `Rounding`
+  (`Nearest`, `TowardZero`, `TowardPositiveInfinity`, `TowardNegativeInfinity`).
+- **Python exceptions (proposed):** `StaleExpression`, `InvalidArgument`, `UnknownName`; base
+  classes `TimeLimitReached(TimeoutError)`, `MemoryLimitReached(MemoryError)`,
+  `NotFound(NotImplementedError)`, `UsageError(ValueError)`, `Undefined(ArithmeticError,
+  ValueError)`; strict `Integer(1) != 1`.
+- **Design questions:** should a guard on one operand reach the other operands
+  (`sqrt(t**2).assume(t >= 0) + sqrt(t**2)` keeps the second root today)? Should a
+  registered function and a symbol with the same name (`pi`) be an error? Sum print order
+  (total degree, numbers last)?
