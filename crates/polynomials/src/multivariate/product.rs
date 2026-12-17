@@ -53,7 +53,7 @@ fn sorted_products(
     packing: &Packing,
     run: &Run,
 ) -> Result<Vec<(Monomial, Integer)>, PolynomialError> {
-    let mut terms = Vec::with_capacity(left.len() + right.len());
+    let mut terms = Vec::with_capacity(left.len() * right.len());
     // Entries `(key, i, j)` for the product of `left[i]` and `right[j]`:
     // row `i + 1` enters when row `i` leaves column 0, so the heap holds at
     // most one entry per row.

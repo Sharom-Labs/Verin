@@ -159,7 +159,7 @@ impl Generators {
 fn mentions(ctx: &Ctx<'_>, e: Expr, targets: &[Expr]) -> Result<bool, Error> {
     use cedar_kernel::NodeView;
     let mut pending = vec![e];
-    let mut seen = std::collections::HashSet::new();
+    let mut seen: std::collections::HashSet<Expr, HandleHasher> = Default::default();
     while let Some(next) = pending.pop() {
         if !seen.insert(next) {
             continue;
