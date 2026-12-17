@@ -358,7 +358,7 @@ fn fractional_primitives_differentiate_on_the_cited_domain() {
         assert_eq!(level, EvidenceLevel::CedarProved, "{answer} {cites:?}");
         let name = format!("Cedar.Rules.Rubi.{proof}");
         assert!(
-            cites.contains(&name) && cedar_checking::theorems::is_known_theorem(&name),
+            cites.contains(&name) && cedar_format::theorems::is_known_theorem(&name),
             "{cites:?}"
         );
     }
