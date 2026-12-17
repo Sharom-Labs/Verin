@@ -3,8 +3,18 @@
 check:
     cargo check --workspace --all-targets
 
-test:
-    cargo test --workspace
+# Options pass through, e.g. `just test -p cedar-kernel` or `--workers 2`.
+# Regular tier: each test under 1 ms, judged against this machine's baselines.
+test *options:
+    cargo run --quiet --package cedar-test-runner -- {{options}}
+
+# Slow tier: tests marked `#[ignore = "slow"]` (or `"slow: why"`).
+test-slow *options:
+    cargo run --quiet --package cedar-test-runner -- --tier slow {{options}}
+
+# Tests of crates changed since the merge base with `base`, plus dependents.
+test-changed base="main" *options:
+    cargo run --quiet --package cedar-test-runner -- --changed {{base}} {{options}}
 
 fmt:
     cargo fmt --all

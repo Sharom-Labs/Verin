@@ -1,0 +1,212 @@
+//! Per-machine baselines: a rolling window of recent samples per test and
+//! metric, summarized by their median.
+//!
+//! Stored as JSON in the git common directory
+//! (`<git-common-dir>/cedar-test-baselines/<machine>.json`): never
+//! committed (numbers are machine-specific), shared by every worktree of the
+//! clone (lanes compare against the same main), and untouched by
+//! `cargo clean`.
+
+use std::collections::BTreeMap;
+
+use serde_json::{Map, Value, json};
+
+use crate::measurement::{Metric, Metrics};
+use crate::statistics::median;
+
+/// Samples kept per test and metric.
+pub const WINDOW: usize = 9;
+/// Calibration and edit-to-test samples kept.
+pub const HISTORY: usize = 20;
+
+/// How a run updates baselines.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UpdateMode {
+    /// Append every passing test's sample (runs on main).
+    Rolling,
+    /// Record only tests that have no baseline yet (runs on branches), so
+    /// a branch never moves main's numbers.
+    NewTestsOnly,
+    Never,
+}
+
+/// One test's recent samples, per metric.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TestBaseline {
+    samples: BTreeMap<&'static str, Vec<u64>>,
+}
+
+impl TestBaseline {
+    /// The median of each metric's samples.
+    pub fn summary(&self) -> Metrics {
+        let mut metrics = Metrics::default();
+        for metric in Metric::ALL {
+            metric.set(
+                &mut metrics,
+                self.samples.get(metric.name()).and_then(|s| median(s)),
+            );
+        }
+        metrics
+    }
+
+    /// Adds one sample of each known metric, keeping the last `WINDOW`.
+    pub fn push(&mut self, metrics: &Metrics) {
+        for metric in Metric::ALL {
+            if let Some(value) = metric.of(metrics) {
+                push_bounded(
+                    self.samples.entry(metric.name()).or_default(),
+                    value,
+                    WINDOW,
+                );
+            }
+        }
+    }
+
+    /// The samples recorded for `metric`, oldest first.
+    pub fn samples(&self, metric: Metric) -> &[u64] {
+        self.samples.get(metric.name()).map_or(&[], Vec::as_slice)
+    }
+}
+
+/// All baselines of one machine.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct BaselineStore {
+    pub machine: String,
+    pub tests: BTreeMap<String, TestBaseline>,
+    /// Best calibration time of each recent run, in nanoseconds.
+    pub calibration_nanoseconds: Vec<u64>,
+    /// Recent edit-to-test times per scope (for example `regular:all`).
+    pub edit_to_test_milliseconds: BTreeMap<String, Vec<u64>>,
+}
+
+impl BaselineStore {
+    pub fn new(machine: &str) -> BaselineStore {
+        BaselineStore {
+            machine: machine.to_string(),
+            ..BaselineStore::default()
+        }
+    }
+
+    /// The calibration time of a quiet machine: the fastest recent run.
+    pub fn calibration_reference(&self) -> Option<u64> {
+        self.calibration_nanoseconds.iter().copied().min()
+    }
+
+    pub fn summary(&self, test_id: &str) -> Option<Metrics> {
+        self.tests.get(test_id).map(TestBaseline::summary)
+    }
+
+    /// Records one run's passing tests.
+    pub fn update<'a>(
+        &mut self,
+        results: impl IntoIterator<Item = (&'a str, &'a Metrics)>,
+        mode: UpdateMode,
+    ) {
+        for (test_id, metrics) in results {
+            match mode {
+                UpdateMode::Never => return,
+                UpdateMode::NewTestsOnly if self.tests.contains_key(test_id) => continue,
+                _ => self
+                    .tests
+                    .entry(test_id.to_string())
+                    .or_default()
+                    .push(metrics),
+            }
+        }
+    }
+
+    /// Forgets tests of `packages` that are no longer listed (deleted or
+    /// renamed), so baselines do not accumulate forever.
+    pub fn forget_unlisted(
+        &mut self,
+        packages: &[String],
+        listed: &std::collections::BTreeSet<String>,
+    ) {
+        self.tests.retain(|id, _| {
+            let package = id.split('/').next().unwrap_or("");
+            !packages.iter().any(|p| p == package) || listed.contains(id)
+        });
+    }
+
+    pub fn record_calibration(&mut self, nanoseconds: u64) {
+        push_bounded(&mut self.calibration_nanoseconds, nanoseconds, HISTORY);
+    }
+
+    pub fn record_edit_to_test(&mut self, scope: &str, milliseconds: u64) {
+        push_bounded(
+            self.edit_to_test_milliseconds
+                .entry(scope.to_string())
+                .or_default(),
+            milliseconds,
+            HISTORY,
+        );
+    }
+
+    pub fn to_json(&self) -> Value {
+        let tests: Map<String, Value> = self
+            .tests
+            .iter()
+            .map(|(id, baseline)| {
+                let samples: Map<String, Value> = baseline
+                    .samples
+                    .iter()
+                    .map(|(metric, values)| (metric.to_string(), json!(values)))
+                    .collect();
+                (id.clone(), Value::Object(samples))
+            })
+            .collect();
+        json!({
+            "version": 1,
+            "machine": self.machine,
+            "calibration_nanoseconds": self.calibration_nanoseconds,
+            "edit_to_test_milliseconds": self.edit_to_test_milliseconds,
+            "tests": tests,
+        })
+    }
+
+    /// Reads a store; unknown metrics and malformed entries are dropped.
+    pub fn from_json(value: &Value) -> Option<BaselineStore> {
+        let numbers = |value: &Value| -> Vec<u64> {
+            value
+                .as_array()
+                .map(|items| items.iter().filter_map(Value::as_u64).collect())
+                .unwrap_or_default()
+        };
+        let mut store = BaselineStore::new(value.get("machine")?.as_str()?);
+        store.calibration_nanoseconds =
+            numbers(value.get("calibration_nanoseconds").unwrap_or(&Value::Null));
+        if let Some(scopes) = value
+            .get("edit_to_test_milliseconds")
+            .and_then(Value::as_object)
+        {
+            for (scope, history) in scopes {
+                store
+                    .edit_to_test_milliseconds
+                    .insert(scope.clone(), numbers(history));
+            }
+        }
+        for (id, samples) in value
+            .get("tests")
+            .and_then(Value::as_object)
+            .into_iter()
+            .flatten()
+        {
+            let mut baseline = TestBaseline::default();
+            for metric in Metric::ALL {
+                if let Some(values) = samples.get(metric.name()) {
+                    baseline.samples.insert(metric.name(), numbers(values));
+                }
+            }
+            store.tests.insert(id.clone(), baseline);
+        }
+        Some(store)
+    }
+}
+
+fn push_bounded(values: &mut Vec<u64>, value: u64, limit: usize) {
+    values.push(value);
+    if values.len() > limit {
+        let excess = values.len() - limit;
+        values.drain(..excess);
+    }
+}

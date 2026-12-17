@@ -37,9 +37,15 @@ cedar-sets = { path = "crates/sets" }
 cedar-simplification = { path = "crates/simplification" }
 cedar-solving = { path = "crates/solving" }
 cedar-storage = { path = "crates/storage" }
+cedar-test-counters = { path = "crates/test-counters" }
+cedar-test-runner = { path = "crates/test-runner" }
+cedar-test-support = { path = "crates/test-support" }
 cedar-units = { path = "crates/units" }
 cedar-webassembly = { path = "crates/webassembly" }
 
+# Every crate inherits these with `[lints] workspace = true`, except
+# `cedar-test-counters`: the single audited unsafe exception (dev-only; see
+# its Cargo.toml).
 [workspace.lints.rust]
 unsafe_code = "forbid"
 

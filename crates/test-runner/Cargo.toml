@@ -1,0 +1,17 @@
+[package]
+name = "cedar-test-runner"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Dev-only: Cedar's test runner (timing, baselines, contention, memory)."
+
+[dependencies]
+cedar-test-counters.workspace = true
+serde_json = "1"
+
+[dev-dependencies]
+cedar-test-support.workspace = true
+
+[lints]
+workspace = true
