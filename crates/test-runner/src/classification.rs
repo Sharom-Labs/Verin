@@ -11,6 +11,9 @@ pub struct Policy {
     pub budget_nanoseconds: u64,
     /// Repeats for a test over budget on its first run.
     pub repeats_over_budget: usize,
+    /// Reruns of a binary with an instruction regression; each test is
+    /// judged on its cheapest count.
+    pub confirmation_runs: usize,
     /// Relative instruction growth tolerated before it is a regression.
     pub instruction_tolerance: f64,
     /// Absolute instruction growth always tolerated (guard overhead, noise).
@@ -50,6 +53,7 @@ impl Default for Policy {
         Policy {
             budget_nanoseconds: 1_000_000,
             repeats_over_budget: 5,
+            confirmation_runs: 2,
             instruction_tolerance: 0.10,
             instruction_slack: 50_000,
             wall_tolerance: 0.5,
@@ -88,7 +92,10 @@ pub enum Finding {
     EngineLeak { bytes: u64 },
     /// More instructions than its baseline: a regression in this test.
     InstructionRegression { baseline: u64, current: u64 },
-    /// Slower than its baseline while its neighbors were not.
+    /// Slower than its baseline while its neighbors were not (tests with a
+    /// measurement guard only: an unmeasured test's wall time, read from the
+    /// harness's output as it reaches the runner, swings several times over
+    /// between runs of an unchanged tree, so only the budget judges it).
     LoneSlowdown { ratio: f64, neighbor_ratio: f64 },
     /// Slower than its baseline but explained by contention (instructions
     /// flat, or neighbors slowed alike). Never fails.
@@ -240,7 +247,9 @@ pub fn classify_test(
         findings.push(Finding::NewTest);
         return findings;
     };
-    findings.extend(classify_speed(current, baseline, neighbor_ratio, policy));
+    if observation.measured {
+        findings.extend(classify_speed(current, baseline, neighbor_ratio, policy));
+    }
     for metric in Metric::MEMORY {
         if let (Some(now), Some(before)) = (metric.of(current), metric.of(baseline)) {
             let slack = if metric == Metric::Allocations {

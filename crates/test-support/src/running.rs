@@ -1,15 +1,25 @@
 use std::cell::RefCell;
+use std::sync::Once;
 use std::time::Instant;
 
 use cedar_execution::EngineMemory;
 use cedar_test_counters::{
-    ThreadAllocations, process_counters, process_live_bytes, thread_allocations,
+    ThreadAllocations, load_executable_pages, process_counters, process_live_bytes,
+    thread_allocations,
 };
 
 use crate::Measurement;
 
 /// Starts measuring the current test. Call it first in the test body.
+///
+/// The first call in a process first loads every page of the executable, so
+/// the one-time page-in cost lands on no test (see
+/// [`cedar_test_counters::load_executable_pages`]).
 pub fn start() -> RunningTest {
+    static LOADED: Once = Once::new();
+    LOADED.call_once(|| {
+        load_executable_pages();
+    });
     ThreadAllocations::reset_peak();
     let allocations = thread_allocations();
     let instructions = process_counters().instructions;

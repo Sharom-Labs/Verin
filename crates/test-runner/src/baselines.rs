@@ -1,5 +1,6 @@
 //! Per-machine baselines: a rolling window of recent samples per test and
-//! metric, summarized by their median.
+//! metric, summarized per metric by how reproducible it is (see
+//! [`TestBaseline::summary`]).
 //!
 //! Stored as JSON in the git common directory
 //! (`<git-common-dir>/cedar-test-baselines/<machine>.json`): never
@@ -16,6 +17,8 @@ use crate::statistics::median;
 
 /// Samples kept per test and metric.
 pub const WINDOW: usize = 9;
+/// Instruction samples the baseline is the median of (the latest).
+pub const RECENT_INSTRUCTIONS: usize = 3;
 /// Calibration and edit-to-test samples kept.
 pub const HISTORY: usize = 20;
 
@@ -37,14 +40,26 @@ pub struct TestBaseline {
 }
 
 impl TestBaseline {
-    /// The median of each metric's samples.
+    /// What a run is compared against, per metric, from the samples:
+    ///
+    /// - memory metrics are exactly reproducible, so the latest sample: a
+    ///   change landed on main is the baseline from the next run on, instead
+    ///   of flagging in every lane until most of the window has caught up;
+    /// - instructions vary by a few percent (kernel work counted with the
+    ///   process), so the median of the latest [`RECENT_INSTRUCTIONS`];
+    /// - wall time is noisy, so the median of the whole window.
     pub fn summary(&self) -> Metrics {
         let mut metrics = Metrics::default();
         for metric in Metric::ALL {
-            metric.set(
-                &mut metrics,
-                self.samples.get(metric.name()).and_then(|s| median(s)),
-            );
+            let samples = self.samples(metric);
+            let value = if Metric::MEMORY.contains(&metric) {
+                samples.last().copied()
+            } else if metric == Metric::Instructions {
+                median(&samples[samples.len().saturating_sub(RECENT_INSTRUCTIONS)..])
+            } else {
+                median(samples)
+            };
+            metric.set(&mut metrics, value);
         }
         metrics
     }

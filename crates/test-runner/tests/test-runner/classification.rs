@@ -178,6 +178,23 @@ fn without_counters_a_lone_slowdown_is_a_regression() {
 }
 
 #[test]
+fn an_unmeasured_test_is_judged_by_the_budget_alone() {
+    let _test = start();
+    let policy = Policy::default();
+    let unmeasured = |wall| Observation {
+        measured: false,
+        ..observed(Tier::Regular, metrics(wall, None, 0))
+    };
+    let baseline = metrics(30_000, None, 0);
+    // Harness-reported wall times of unmeasured tests swing like this on an
+    // unchanged tree: no finding but the missing guard.
+    let findings = classify_test(&unmeasured(400_000), Some(&baseline), Some(1.0), &policy);
+    assert_eq!(kinds(&findings), ["unmeasured"]);
+    let findings = classify_test(&unmeasured(1_200_000), Some(&baseline), Some(1.0), &policy);
+    assert_eq!(kinds(&findings), ["over_budget", "unmeasured"]);
+}
+
+#[test]
 fn without_counters_a_shared_slowdown_is_contention() {
     let _test = start();
     let policy = Policy::default();

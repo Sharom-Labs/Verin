@@ -36,6 +36,33 @@ fn baselines_are_rolling_medians_of_recent_runs() {
 }
 
 #[test]
+fn a_change_landed_on_main_is_the_baseline_within_two_runs() {
+    let _test = start();
+    let mut store = BaselineStore::new("machine");
+    let run = |instructions, allocations| Metrics {
+        instructions: Some(instructions),
+        allocations: Some(allocations),
+        ..Metrics::default()
+    };
+    for instructions in [1_000_000, 1_020_000, 990_000, 1_010_000, 1_000_000] {
+        store.update([("p/t::a", &run(instructions, 500))], UpdateMode::Rolling);
+    }
+    // A merge makes the test cost more. Allocation counts reproduce
+    // exactly, so the next run already compares against the new count;
+    // instruction counts carry a few percent of noise, so one stray sample
+    // never becomes the baseline, but two do.
+    store.update([("p/t::a", &run(1_300_000, 560))], UpdateMode::Rolling);
+    let baseline = store.summary("p/t::a").unwrap();
+    assert_eq!(baseline.allocations, Some(560));
+    assert_eq!(baseline.instructions, Some(1_010_000));
+    store.update([("p/t::a", &run(1_310_000, 560))], UpdateMode::Rolling);
+    assert_eq!(
+        store.summary("p/t::a").unwrap().instructions,
+        Some(1_300_000)
+    );
+}
+
+#[test]
 fn branches_only_record_tests_without_baselines() {
     let _test = start();
     let mut store = BaselineStore::new("machine");

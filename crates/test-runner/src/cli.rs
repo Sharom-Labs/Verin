@@ -5,11 +5,11 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Instant;
 
-use crate::aggregation::{observe, raw_wall};
+use crate::aggregation::{observe, raw_wall, take_cheapest_instructions};
 use crate::baselines::UpdateMode;
 use crate::cargo::{self, TestBinary};
 use crate::classification::{
-    Policy, classify_test, contention_factor, edit_to_test_slide, estimate_contention,
+    Finding, Policy, classify_test, contention_factor, edit_to_test_slide, estimate_contention,
     neighbor_ratios, wall_ratio,
 };
 use crate::environment;
@@ -17,7 +17,7 @@ use crate::execution::{self, Job, RunContext};
 use crate::libtest::Outcome;
 use crate::measurement::{Metrics, TestKey, Tier};
 use crate::options::{Options, USAGE};
-use crate::report::{RunReport, bytes};
+use crate::report::{RunReport, TestReport, bytes};
 use crate::selection::{NoBehavioralDependents, PackageGraph, select};
 
 /// Entry point of the binary.
@@ -110,22 +110,22 @@ fn run(options: &Options) -> Result<bool, String> {
     let build_milliseconds = milliseconds(started);
 
     let listed = list_all(&binaries)?;
-    let mut jobs = Vec::new();
+    let ignored = options.tier != Tier::Regular;
+    let tier_names: Vec<Vec<String>> = (0..binaries.len())
+        .map(|binary| {
+            listed
+                .iter()
+                .filter(|test| test.binary == binary && test.tier == Some(options.tier))
+                .map(|test| test.key.name.clone())
+                .collect()
+        })
+        .collect();
+    let jobs: Vec<Job> = tier_names
+        .iter()
+        .enumerate()
+        .flat_map(|(binary, names)| execution::plan_jobs(binary, names, ignored))
+        .collect();
     let mut skipped = Vec::new();
-    for (binary, _) in binaries.iter().enumerate() {
-        let names: Vec<String> = listed
-            .iter()
-            .filter(|test| test.binary == binary && test.tier == Some(options.tier))
-            .map(|test| test.key.name.clone())
-            .collect();
-        for chunk in execution::chunks(&names) {
-            jobs.push(Job {
-                binary,
-                names: chunk,
-                ignored: options.tier != Tier::Regular,
-            });
-        }
-    }
     for test in listed
         .iter()
         .filter(|test| test.tier != Some(options.tier) && test.tier != Some(Tier::Regular))
@@ -191,11 +191,8 @@ fn run(options: &Options) -> Result<bool, String> {
     let repeats: Vec<Job> = over_budget
         .iter()
         .flat_map(|(binary, name)| {
-            (0..policy.repeats_over_budget).map(|_| Job {
-                binary: *binary,
-                names: vec![name.clone()],
-                ignored: false,
-            })
+            (0..policy.repeats_over_budget)
+                .map(|_| execution::solo_job(*binary, &tier_names[*binary], name, false))
         })
         .collect();
     // A crash later in the same process swallows the failure details of
@@ -207,7 +204,9 @@ fn run(options: &Options) -> Result<bool, String> {
         .map(|(binary, run)| Job {
             binary,
             names: vec![run.name.clone()],
-            ignored: options.tier != Tier::Regular,
+            ignored,
+            whole_binary: false,
+            warm_up: None,
         })
         .collect();
     let details: BTreeMap<(usize, String), String> =
@@ -236,7 +235,10 @@ fn run(options: &Options) -> Result<bool, String> {
     results.extend(repeated);
 
     let machine = environment::machine_key();
-    let baselines_path = environment::baselines_path(&target_directory, &machine);
+    let baselines_path = options
+        .baselines_file
+        .clone()
+        .unwrap_or_else(|| environment::baselines_path(&target_directory, &machine));
     let mut store = environment::load_baselines(&baselines_path, &machine);
     let run_calibration = results.iter().flat_map(|r| r.calibration_nanoseconds).min();
     let reference = [store.calibration_reference(), run_calibration]
@@ -280,10 +282,59 @@ fn run(options: &Options) -> Result<bool, String> {
     );
     policy.speed_fails = !contention.contended;
     let neighbors = neighbor_ratios(&ratios, &policy);
-    for (((test, _), baseline), neighbor) in tests.iter_mut().zip(&summaries).zip(neighbors) {
-        if test.outcome == Outcome::Passed || test.outcome == Outcome::Failed {
-            test.findings = classify_test(&test.observation, baseline.as_ref(), neighbor, &policy);
+    let classify_all = |tests: &mut Vec<(TestReport, usize)>| {
+        for (((test, _), baseline), neighbor) in tests.iter_mut().zip(&summaries).zip(&neighbors) {
+            if test.outcome == Outcome::Passed || test.outcome == Outcome::Failed {
+                test.findings =
+                    classify_test(&test.observation, baseline.as_ref(), *neighbor, &policy);
+            }
         }
+    };
+    classify_all(&mut tests);
+
+    // An instruction count includes kernel work that only adds (page faults
+    // under memory pressure, preemption, other threads of a multi-threaded
+    // test): before flagging, run the binaries of flagged tests again and
+    // judge each test's cheapest count.
+    let confirmations: Vec<Job> = tests
+        .iter()
+        .filter(|(test, _)| has_instruction_regression(test))
+        .filter_map(|(test, _)| {
+            let binary = binaries.iter().position(|binary| {
+                binary.package == test.key.package && binary.target == test.key.target
+            })?;
+            Some((binary, test.key.name.clone()))
+        })
+        .flat_map(|(binary, name)| match options.tier {
+            Tier::Regular => execution::plan_jobs(binary, &tier_names[binary], ignored),
+            Tier::Slow => vec![execution::solo_job(
+                binary,
+                &tier_names[binary],
+                &name,
+                ignored,
+            )],
+        })
+        .collect::<BTreeSet<Job>>()
+        .into_iter()
+        .flat_map(|job| std::iter::repeat_n(job, policy.confirmation_runs))
+        .collect();
+    let mut notes = Vec::new();
+    if !confirmations.is_empty() {
+        let flagged = |tests: &[(TestReport, usize)]| {
+            tests
+                .iter()
+                .filter(|(test, _)| has_instruction_regression(test))
+                .count()
+        };
+        let before = flagged(&tests);
+        let processes = confirmations.len();
+        let confirmed = execution::run_jobs(&binaries, confirmations, &context);
+        take_cheapest_instructions(&mut tests, &binaries, &confirmed);
+        classify_all(&mut tests);
+        notes.push(format!(
+            "{before} instruction increases rerun to confirm ({processes} processes): {} confirmed",
+            flagged(&tests)
+        ));
     }
 
     let mode =
@@ -315,7 +366,6 @@ fn run(options: &Options) -> Result<bool, String> {
         store.record_calibration(best);
     }
 
-    let mut notes = Vec::new();
     for result in &results {
         if let Some(growth) = result
             .process_growth_bytes
@@ -435,6 +485,12 @@ fn list_all(binaries: &[TestBinary]) -> Result<Vec<Listed>, String> {
         listed.extend(listing?);
     }
     Ok(listed)
+}
+
+fn has_instruction_regression(test: &TestReport) -> bool {
+    test.findings
+        .iter()
+        .any(|finding| matches!(finding, Finding::InstructionRegression { .. }))
 }
 
 fn milliseconds(since: Instant) -> u64 {

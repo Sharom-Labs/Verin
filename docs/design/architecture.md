@@ -283,14 +283,61 @@ reference (`multiply_schoolbook`) and are checked against it by property tests.
 into measurement with `cedar_test_support::start()`; `#[ignore = "slow: why"]`
 puts a test in the slow tier. Instruction counts and per-thread allocation
 counts work on Apple Silicon; Linux gets wall time until perf counters are added.
-Baselines are machine-specific and live in the shared git directory (rolling
-median of 9; only `main` moves them). One audited exception to the no-unsafe rule:
-the dev-only `test-counters` crate (counting allocator and one
-`proc_pid_rusage` call). Provisional defaults: regressions are flagged but do not
-fail until baselines settle (`--fail-on-regression` opts in); instruction
-tolerance 10% plus 50,000; 16 MiB ceiling for heap and engine memory; doc tests
-are not run (tests live in `tests/`). Edit-to-test for the whole workspace is
-0.5 s today.
+Baselines are machine-specific and live in the shared git directory (a window
+of 9 samples; only `main` moves them; `--baselines-file PATH` points a run at a
+copy for experiments). One audited exception to the no-unsafe rule: the
+dev-only `test-counters` crate (counting allocator, one `proc_pid_rusage`
+call, and reading the executable's pages). Provisional defaults: regressions
+are flagged but do not fail until baselines settle (`--fail-on-regression`
+opts in); instruction tolerance 10% plus 50,000; 16 MiB ceiling for heap and
+engine memory; doc tests are not run (tests live in `tests/`). Edit-to-test
+for the whole workspace is 0.5 s today.
+
+How instruction counts are kept trustworthy (2026-12-17, after false flags of
++10% to +130% in untouched tests). The count is the whole process's, kernel
+work included, so the runner controls what else lands in a test's region:
+
+- **The executable's pages are loaded before the first measured test.** The
+  first `start()` in a process reads every page of the executable. On macOS
+  the first process to run a freshly linked binary has each page checked
+  against the code signature in the kernel as it is first touched (about
+  100,000 instructions per 16 KiB page). Before this, the first test after
+  every build paid about 2 million extra instructions (printing's first test:
+  3.5 million on a fresh binary, 1.6 million on the next run), and baseline
+  windows mixed cold and warm samples.
+- **The regular tier runs one process per binary, without name filters**, so
+  every test runs after the same tests every time, and one-time costs (a test
+  support's lazily built registry: about 1.5 million instructions in algebra)
+  always land on the same test. Chunks of 64 moved them whenever tests were
+  added, and repeats, each a fresh process, always paid them. The slow tier
+  still needs name filters, so it runs in chunks, each warmed up by the test
+  just before it (run first, not reported). Repeats are warmed up the same way.
+- **Instructions and memory come from the first pass**, where every baseline
+  sample was taken. Repeats over budget only set wall time.
+- **A flagged instruction increase is rerun before it is reported.** The
+  binary runs twice more, and each test is judged on its cheapest count, since
+  kernel work (page faults under memory pressure, preemption, the threads of a
+  multi-threaded test) only ever adds. A real increase is deterministic and
+  stays. The run's notes say how many were rerun and how many held.
+- **Baselines summarize each metric by how reproducible it is**: the latest
+  sample for memory metrics (exactly reproducible), the median of the latest 3
+  for instructions (a few percent of noise), and the median of all 9 for wall
+  time. A median of 9 kept flagging a change landed on main, in every lane
+  that merged main, until five main runs had caught up (18 tests were in that
+  state on 2026-12-17).
+- **Unmeasured tests are judged by the budget alone.** Their wall time is read
+  from the harness's output as it reaches the runner, and it swings several
+  times over between runs of an unchanged tree (24 to 392 us for one test), so
+  they no longer get "slowed alone" findings. Add a guard to have a test
+  judged.
+
+Evidence (unchanged tree, every binary relinked between most runs, other
+lanes building): before, 6 runs after seeding flagged 6 to 53 tests each (1 to
+9 instruction increases of +12% to +76%, the rest "slowed alone" on unmeasured
+tests); after, 7 runs in a row flagged nothing, at calibration up to 1.9x
+(one increase was rerun and dropped). An injected loop of about 60,000
+instructions (+23%) in one kernel test was flagged in both of two runs, one of
+them 1.6x contended.
 
 ### Benchmarks as built (2026-12-17)
 

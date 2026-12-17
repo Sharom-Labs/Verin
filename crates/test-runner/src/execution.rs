@@ -1,7 +1,7 @@
 //! Running test binaries: listing, and running chunks of tests in worker
 //! processes with one test thread each, calibrating before and after.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -22,12 +22,22 @@ use crate::measurement::GuardRecord;
 pub const MEASUREMENTS_VARIABLE: &str = "CEDAR_TEST_MEASUREMENTS";
 
 /// Tests of one binary to run in one process.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Job {
     pub binary: usize,
     pub names: Vec<String>,
     /// Run ignored tests (`--ignored`).
     pub ignored: bool,
+    /// Run without name filters: `names` are every test the harness runs by
+    /// default (the regular tier). Each test then runs after the same tests
+    /// every time, so one-time process costs (a test support's lazily built
+    /// registry, first heap growth) always land on the same test, the first
+    /// to need them, and no command-line limit applies.
+    pub whole_binary: bool,
+    /// A test of the same binary and tier, sorting before `names`, run first
+    /// and not reported, so one-time process costs mostly land on it rather
+    /// than on the first of `names` (ignored with `whole_binary`).
+    pub warm_up: Option<String>,
 }
 
 /// One test's run inside a job.
@@ -53,6 +63,9 @@ pub struct JobResult {
     pub calibration_nanoseconds: [u64; 2],
     /// Tests that never ran because the process died first.
     pub unfinished: Vec<String>,
+    /// The warm-up for rerunning `unfinished`: the last test that finished
+    /// in this process (none if the process died before any finished).
+    pub retry_warm_up: Option<String>,
     /// Growth of the process's live heap from its first to last measured test.
     pub process_growth_bytes: Option<i64>,
 }
@@ -116,6 +129,56 @@ pub fn ignore_reasons(binary: &TestBinary, names: &[String]) -> BTreeMap<String,
     reasons
 }
 
+/// The jobs that run `names` (one binary's tests of one tier, in libtest's
+/// sorted order). The regular tier runs as one whole-binary job; ignored
+/// tiers need name filters (the harness's `--ignored` also runs disabled
+/// tests), so they run in command-line-sized chunks, each but the first
+/// warmed up by the test just before it.
+pub fn plan_jobs(binary: usize, names: &[String], ignored: bool) -> Vec<Job> {
+    if !ignored {
+        return if names.is_empty() {
+            Vec::new()
+        } else {
+            vec![Job {
+                binary,
+                names: names.to_vec(),
+                ignored,
+                whole_binary: true,
+                warm_up: None,
+            }]
+        };
+    }
+    let mut jobs = Vec::new();
+    let mut offset: usize = 0;
+    for chunk in chunks(names) {
+        let warm_up = offset.checked_sub(1).map(|before| names[before].clone());
+        offset += chunk.len();
+        jobs.push(Job {
+            binary,
+            names: chunk,
+            ignored,
+            whole_binary: false,
+            warm_up,
+        });
+    }
+    jobs
+}
+
+/// A job running `name` alone (one of `names`, as for [`plan_jobs`]),
+/// warmed up by the test before it, so it costs what it does in a chunk.
+pub fn solo_job(binary: usize, names: &[String], name: &str, ignored: bool) -> Job {
+    let position = names.iter().position(|other| other == name);
+    Job {
+        binary,
+        names: vec![name.to_string()],
+        ignored,
+        whole_binary: false,
+        warm_up: position
+            .and_then(|position| position.checked_sub(1))
+            .map(|before| names[before].clone()),
+    }
+}
+
 /// Splits names into command-line-sized chunks (also portable to Windows'
 /// command-line limit).
 pub fn chunks(names: &[String]) -> Vec<Vec<String>> {
@@ -161,11 +224,15 @@ pub fn run_jobs(binaries: &[TestBinary], jobs: Vec<Job>, context: &RunContext) -
             }
         });
         for (job, result) in finished.into_inner().expect("results") {
-            if !result.unfinished.is_empty() {
+            let mut warm_up = result.retry_warm_up.clone();
+            for names in chunks(&result.unfinished) {
+                let next_warm_up = names.last().cloned();
                 pending.push(Job {
                     binary: job.binary,
-                    names: result.unfinished.clone(),
+                    names,
                     ignored: job.ignored,
+                    whole_binary: false,
+                    warm_up: std::mem::replace(&mut warm_up, next_warm_up),
                 });
             }
             results.push(result);
@@ -186,8 +253,10 @@ fn run_job(binary: &TestBinary, job: &Job, group: usize, context: &RunContext) -
     if job.ignored {
         command.arg("--ignored");
     }
+    if !job.whole_binary {
+        command.args(&job.warm_up).args(&job.names);
+    }
     command
-        .args(&job.names)
         .current_dir(&binary.directory)
         .env(MEASUREMENTS_VARIABLE, &measurements)
         .env("CARGO_MANIFEST_DIR", &binary.directory)
@@ -286,8 +355,17 @@ fn run_job(binary: &TestBinary, job: &Job, group: usize, context: &RunContext) -
     let records = read_records(&measurements);
     let _ = std::fs::remove_file(&measurements);
     let output = parser.output().to_string();
+    let retry_warm_up = outcomes
+        .iter()
+        .rev()
+        .find(|(_, outcome)| !matches!(outcome, Outcome::Ignored { .. }))
+        .map(|(name, _)| name.clone());
+    // Only this job's tests: not the warm-up, nor (whole binary) the ignored
+    // tests the harness reports as skipped.
+    let wanted: BTreeSet<&str> = job.names.iter().map(String::as_str).collect();
     let mut runs: Vec<TestRun> = outcomes
         .into_iter()
+        .filter(|(name, _)| wanted.contains(name.as_str()))
         .map(|(name, outcome)| TestRun {
             failure_output: (outcome == Outcome::Failed)
                 .then(|| failure_output(&output, &name))
@@ -299,7 +377,14 @@ fn run_job(binary: &TestBinary, job: &Job, group: usize, context: &RunContext) -
         })
         .collect();
     let finished: Vec<&str> = runs.iter().map(|run| run.name.as_str()).collect();
-    let crashed = parser.running().map(str::to_string);
+    // A crashed warm-up is not this job's failure: its tests rerun without
+    // one (and the warm-up is reported by its own job).
+    let warm_up = job.warm_up.as_deref().filter(|_| !job.whole_binary);
+    let mut crashed = parser.running().map(str::to_string);
+    let warm_up_crashed = crashed.is_some() && crashed.as_deref() == warm_up;
+    if warm_up_crashed {
+        crashed = None;
+    }
     let mut unfinished: Vec<String> = job
         .names
         .iter()
@@ -311,7 +396,7 @@ fn run_job(binary: &TestBinary, job: &Job, group: usize, context: &RunContext) -
     let crash_output = stderr_text.trim().to_string();
     if let Some(name) = crashed {
         runs.push(crashed_run(name, &crash_output));
-    } else if !unfinished.is_empty() && runs.is_empty() {
+    } else if !unfinished.is_empty() && runs.is_empty() && !warm_up_crashed {
         // Nothing ran at all: report rather than retry forever.
         runs.extend(
             unfinished
@@ -335,6 +420,7 @@ fn run_job(binary: &TestBinary, job: &Job, group: usize, context: &RunContext) -
         runs,
         calibration_nanoseconds: [before, after],
         unfinished,
+        retry_warm_up,
         process_growth_bytes,
     }
 }

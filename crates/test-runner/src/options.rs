@@ -15,6 +15,8 @@ usage: cedar-test-runner [options]
   --workers N              test processes at once (default: all cores)
   --baselines MODE         auto (rolling on main, new tests elsewhere),
                            rolling, new, or never (default auto)
+  --baselines-file PATH    read and write baselines here instead of the shared
+                           file (for experiments that must not move it)
   --fail-on-regression     regressions fail the run, not only flag it
   --report PATH            JSON report (default target/test-runner/report.json)
   --timeout SECONDS        kill a test silent this long (default 60; slow 600)
@@ -29,6 +31,8 @@ pub struct Options {
     pub workers: Option<usize>,
     /// `None` means automatic (by branch).
     pub baselines: Option<UpdateMode>,
+    /// `None`: the machine's shared file in the git common directory.
+    pub baselines_file: Option<PathBuf>,
     pub fail_on_regression: bool,
     pub report: Option<PathBuf>,
     /// `None`: 60 s for the regular tier, 600 s for slower tiers.
@@ -43,6 +47,7 @@ impl Options {
             packages: Vec::new(),
             workers: None,
             baselines: None,
+            baselines_file: None,
             fail_on_regression: false,
             report: None,
             timeout_seconds: None,
@@ -84,6 +89,7 @@ impl Options {
                         other => return Err(format!("unknown baselines mode {other:?}")),
                     }
                 }
+                "--baselines-file" => options.baselines_file = Some(PathBuf::from(value()?)),
                 "--fail-on-regression" => options.fail_on_regression = true,
                 "--report" => options.report = Some(PathBuf::from(value()?)),
                 "--timeout" => {

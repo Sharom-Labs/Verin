@@ -68,3 +68,30 @@ fn bytes_held_before_tracking_are_not_leaks() {
     memory.release(8);
     assert_eq!(test.finish().engine_leaked_bytes, Some(0));
 }
+
+#[test]
+fn loaded_executable_pages_stay_loaded() {
+    let _test = start();
+    // `start` already loaded them once in this process; loading again must
+    // fault nothing in: about 150 instructions per 4 KiB in a debug build
+    // (with the counter reads), not the ~25,000 per 4 KiB that a first,
+    // signature-checked touch pays. The count is per
+    // process, so under plain `cargo test` other test threads add to it:
+    // the cheapest of several loads is the one to judge.
+    let pages = cedar_test_counters::load_executable_pages();
+    if cfg!(target_os = "macos") {
+        assert!(pages > 0);
+    }
+    let cheapest = (0..20)
+        .filter_map(|_| {
+            let before = cedar_test_counters::process_counters().instructions?;
+            assert_eq!(cedar_test_counters::load_executable_pages(), pages);
+            let after = cedar_test_counters::process_counters().instructions?;
+            Some(after - before)
+        })
+        .min();
+    if let Some(cheapest) = cheapest {
+        let per_page = cheapest / pages.max(1) as u64;
+        assert!(per_page < 1_000, "{per_page} instructions per loaded page");
+    }
+}
