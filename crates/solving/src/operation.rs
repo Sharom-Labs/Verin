@@ -183,9 +183,6 @@ impl Solver<'_, '_> {
         if rest.is_empty() {
             return value::always(ctx, self.everything(unknowns)?);
         }
-        if let Some(cases) = crate::blocks::solve(self, &rest, unknowns, depth)? {
-            return Ok(cases);
-        }
         self.solve_equations(&rest, unknowns, depth)
     }
 
@@ -311,6 +308,9 @@ impl Solver<'_, '_> {
         if linear && self.method.allows(Method::Gauss) {
             return linear::solve(self, forms, polynomials, unknowns, depth);
         }
+        if let Some(cases) = crate::blocks::solve(self, forms, unknowns, depth)? {
+            return Ok(cases);
+        }
         if unknowns.len() == 1 && self.method.allows(Method::Polynomial) {
             return univariate::solve(self, forms, polynomials, unknowns[0], depth);
         }
@@ -337,6 +337,9 @@ impl Solver<'_, '_> {
         unknowns: &[Expr],
         depth: u32,
     ) -> Result<Vec<Case>, Error> {
+        if let Some(cases) = crate::blocks::solve(self, forms, unknowns, depth)? {
+            return Ok(cases);
+        }
         if let Some(cases) = rational::solve(self, forms, unknowns, depth)? {
             return Ok(cases);
         }

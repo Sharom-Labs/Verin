@@ -2,14 +2,13 @@
 //! and their solutions combined (`x² + y² = 1 ∧ x + y = 2` and the same in
 //! `u, v` solve as two systems of two unknowns, not one of four). Every
 //! combination of the blocks' cases is a case; finite sets combine into
-//! the tuples of their product. Linear systems are left whole (elimination
-//! already treats them at once).
+//! the tuples of their product. Called only for systems that are not
+//! linear (elimination treats a linear system at once).
 
 use cedar_kernel::{Error, Expr};
 
 use crate::build;
 use crate::operation::Solver;
-use crate::polynomial;
 use crate::value::{self, Case};
 
 /// A block's unknowns (indices) and the members of its finite set.
@@ -39,19 +38,6 @@ pub(crate) fn solve(
     }
     let blocks = components(&mentioned, unknowns.len());
     if blocks.len() < 2 || blocks.iter().map(|(_, u)| u.len()).sum::<usize>() != unknowns.len() {
-        return Ok(None);
-    }
-    let mut linear = true;
-    for &form in forms {
-        match polynomial::read(ctx, form, unknowns)? {
-            Some(p) if p.total_degree() <= 1 => {}
-            _ => {
-                linear = false;
-                break;
-            }
-        }
-    }
-    if linear {
         return Ok(None);
     }
     // Each combination: its condition and, per block, its members.
