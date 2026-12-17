@@ -17,6 +17,7 @@ pub(crate) mod berkowitz;
 pub(crate) mod compute;
 pub(crate) mod elimination;
 mod gaussian;
+mod irreducible;
 pub(crate) mod lowest_terms;
 pub(crate) mod polynomial;
 mod read;

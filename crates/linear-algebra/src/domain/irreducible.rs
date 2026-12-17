@@ -1,0 +1,150 @@
+//! A cheap sufficient test for irreducibility, so a quotient whose
+//! denominator passes needs no gcd: its gcd with any numerator is 1 unless
+//! the denominator divides the numerator.
+//!
+//! A primitive polynomial `p = a·v + b` of degree 1 in some variable `v`,
+//! with `gcd(a, b) = 1`, is irreducible over the integers (a primitive
+//! polynomial of degree 1 over the unique factorization domain
+//! `ℤ[other variables]`). Coprimality of `a` and `b` is decided only in easy
+//! cases: one of them a monomial (its variables must not divide every term
+//! of the other; the integer parts are coprime because `p` is primitive),
+//! or one of them, after its content, itself passing this test and not
+//! dividing the other. Otherwise the test answers "not known".
+//!
+//! Determinants of matrices with many independent symbols are typically
+//! linear in each symbol, so the test settles them without a gcd.
+
+use cedar_execution::Run;
+use cedar_kernel::{Error, Integer};
+use cedar_polynomials::{Monomial, MultivariateIntegerPolynomial, PolynomialError};
+
+/// Nesting depth: each level removes one variable, and a few suffice for
+/// the polynomials met in practice.
+const DEPTH: usize = 6;
+
+/// Whether `p` (primitive, nonconstant) is certainly irreducible.
+pub(crate) fn is_irreducible(p: &MultivariateIntegerPolynomial, run: &Run) -> Result<bool, Error> {
+    irreducible(p, run, DEPTH)
+}
+
+fn irreducible(p: &MultivariateIntegerPolynomial, run: &Run, depth: usize) -> Result<bool, Error> {
+    if depth == 0 || p.total_degree().unwrap_or(0) == 0 {
+        return Ok(false);
+    }
+    for variable in 0..p.variable_count() {
+        if degree(p, variable) != 1 {
+            continue;
+        }
+        let (a, b) = split(p, variable)?;
+        if b.is_zero() {
+            // p = a·v: irreducible only if a is a unit.
+            return Ok(a.total_degree() == Some(0) && is_unit(&a));
+        }
+        if coprime(&a, &b, run, depth)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+fn is_unit(p: &MultivariateIntegerPolynomial) -> bool {
+    p.terms()
+        .first()
+        .is_some_and(|(_, value)| value.abs() == Integer::ONE)
+}
+
+/// Whether `gcd(a, b) = 1`, both nonzero and parts of a primitive
+/// polynomial (so their integer contents are coprime).
+fn coprime(
+    a: &MultivariateIntegerPolynomial,
+    b: &MultivariateIntegerPolynomial,
+    run: &Run,
+    depth: usize,
+) -> Result<bool, Error> {
+    for (single, other) in [(a, b), (b, a)] {
+        if let [(monomial, _)] = single.terms() {
+            return Ok(!shares_variable(monomial, other));
+        }
+    }
+    for (first, second) in [(a, b), (b, a)] {
+        let content = first.content(run)?;
+        let primitive = divide_content(first, &content, run)?;
+        if irreducible(&primitive, run, depth - 1)? {
+            return Ok(!divides(&primitive, second, run)?);
+        }
+    }
+    Ok(false)
+}
+
+/// Whether some variable of `monomial` divides every term of `other`.
+fn shares_variable(monomial: &Monomial, other: &MultivariateIntegerPolynomial) -> bool {
+    monomial
+        .exponents()
+        .iter()
+        .enumerate()
+        .any(|(variable, &exponent)| {
+            exponent > 0
+                && other
+                    .terms()
+                    .iter()
+                    .all(|(term, _)| term.exponents()[variable] > 0)
+        })
+}
+
+/// Whether `divisor` divides `dividend` exactly.
+pub(crate) fn divides(
+    divisor: &MultivariateIntegerPolynomial,
+    dividend: &MultivariateIntegerPolynomial,
+    run: &Run,
+) -> Result<bool, Error> {
+    match dividend.divide_exact(divisor, run) {
+        Ok(_) => Ok(true),
+        Err(PolynomialError::NotDivisible) => Ok(false),
+        Err(error) => Err(super::lowest_terms::from_polynomial(error)),
+    }
+}
+
+fn degree(p: &MultivariateIntegerPolynomial, variable: usize) -> u32 {
+    p.terms()
+        .iter()
+        .map(|(monomial, _)| monomial.exponents()[variable])
+        .max()
+        .unwrap_or(0)
+}
+
+/// `p = a·v + b` for a `p` of degree 1 in `v`: `(a, b)`.
+fn split(
+    p: &MultivariateIntegerPolynomial,
+    variable: usize,
+) -> Result<(MultivariateIntegerPolynomial, MultivariateIntegerPolynomial), Error> {
+    let (mut linear, mut rest) = (Vec::new(), Vec::new());
+    for (monomial, value) in p.terms() {
+        if monomial.exponents()[variable] == 1 {
+            linear.push((monomial.with_exponent(variable, 0), value.clone()));
+        } else {
+            rest.push((monomial.clone(), value.clone()));
+        }
+    }
+    let build = |terms| {
+        MultivariateIntegerPolynomial::new(p.variable_count(), p.order(), terms)
+            .map_err(super::lowest_terms::from_polynomial)
+    };
+    Ok((build(linear)?, build(rest)?))
+}
+
+fn divide_content(
+    p: &MultivariateIntegerPolynomial,
+    content: &Integer,
+    run: &Run,
+) -> Result<MultivariateIntegerPolynomial, Error> {
+    if *content == Integer::ONE {
+        return Ok(p.clone());
+    }
+    let mut terms = Vec::with_capacity(p.terms().len());
+    for (monomial, value) in p.terms() {
+        let (quotient, _) = value.divide_floor(content, run)?;
+        terms.push((monomial.clone(), quotient));
+    }
+    MultivariateIntegerPolynomial::new(p.variable_count(), p.order(), terms)
+        .map_err(super::lowest_terms::from_polynomial)
+}

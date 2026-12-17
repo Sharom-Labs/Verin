@@ -6,10 +6,12 @@
 //! degree any value of the computation can reach. Then the product of two
 //! monomials is the sum of their keys (no digit ever carries) and the
 //! lexicographic order is the order of the keys. Products and exact
-//! quotients accumulate in a dense array indexed by key ([`Arithmetic`]),
-//! so no sorting or hashing happens inside the loops.
+//! quotients accumulate by key ([`Arithmetic`]): in a dense array indexed by
+//! key when the key space is small, so no sorting or hashing happens inside
+//! the loops, else in a hash map (many variables, such as a matrix of
+//! distinct symbols).
 
-use std::collections::BinaryHeap;
+use std::collections::{BinaryHeap, HashMap};
 
 use cedar_execution::Run;
 use cedar_kernel::{Error, ErrorKind};
@@ -17,9 +19,13 @@ use cedar_kernel::{Error, ErrorKind};
 use super::gaussian::Gaussian;
 use super::wide::Wide;
 
-/// The largest key space the dense accumulator serves; larger domains use
-/// the expression path.
-pub(crate) const SPACE_LIMIT: u64 = 1 << 16;
+/// The largest key space the dense accumulator serves; larger ones
+/// accumulate in a hash map.
+const DENSE_LIMIT: u64 = 1 << 16;
+
+/// The largest key space at all (sums of two keys stay far from overflow);
+/// larger domains use the expression path.
+const SPACE_LIMIT: u64 = 1 << 48;
 
 /// How exponent vectors pack into keys.
 #[derive(Clone, Debug)]
@@ -31,7 +37,7 @@ pub(crate) struct Layout {
 
 impl Layout {
     /// The layout for these radices, or `None` if the key space is larger
-    /// than [`SPACE_LIMIT`].
+    /// than `SPACE_LIMIT`.
     pub(crate) fn new(radices: Vec<u64>) -> Option<Layout> {
         let mut strides = vec![0; radices.len()];
         let mut space: u64 = 1;
@@ -47,10 +53,6 @@ impl Layout {
             strides,
             space,
         })
-    }
-
-    pub(crate) fn space(&self) -> usize {
-        self.space as usize
     }
 
     /// The key of `exponent` in variable `variable` alone.
@@ -143,12 +145,24 @@ fn not_exact() -> Error {
     )
 }
 
-/// The dense accumulator and the layout it serves.
+/// Where accumulated coefficients live, by key.
+enum Slots {
+    /// Not allocated yet.
+    Empty,
+    /// Indexed by key, with a mark for each key in use.
+    Dense {
+        values: Vec<Gaussian>,
+        marked: Vec<bool>,
+    },
+    /// The keys in use.
+    Sparse(HashMap<u64, Gaussian>),
+}
+
+/// The accumulator and the layout it serves.
 pub(crate) struct Arithmetic<'r> {
     pub(crate) layout: Layout,
     pub(crate) run: &'r Run,
-    slots: Vec<Gaussian>,
-    marked: Vec<bool>,
+    slots: Slots,
     touched: Vec<u64>,
     heap: BinaryHeap<u64>,
 }
@@ -158,28 +172,65 @@ impl<'r> Arithmetic<'r> {
         Arithmetic {
             layout,
             run,
-            slots: Vec::new(),
-            marked: Vec::new(),
+            slots: Slots::Empty,
             touched: Vec::new(),
             heap: BinaryHeap::new(),
         }
     }
 
     fn ensure_slots(&mut self) {
-        if self.slots.is_empty() {
-            let space = self.layout.space();
-            self.slots = vec![Gaussian::ZERO; space];
-            self.marked = vec![false; space];
+        if matches!(self.slots, Slots::Empty) {
+            let space = self.layout.space;
+            self.slots = if space <= DENSE_LIMIT {
+                Slots::Dense {
+                    values: vec![Gaussian::ZERO; space as usize],
+                    marked: vec![false; space as usize],
+                }
+            } else {
+                Slots::Sparse(HashMap::new())
+            };
         }
     }
 
+    /// The coefficient at `key`, marked in use (and recorded as touched).
     fn slot(&mut self, key: u64) -> &mut Gaussian {
-        let index = key as usize;
-        if !self.marked[index] {
-            self.marked[index] = true;
-            self.touched.push(key);
+        match &mut self.slots {
+            Slots::Dense { values, marked } => {
+                let index = key as usize;
+                if !marked[index] {
+                    marked[index] = true;
+                    self.touched.push(key);
+                }
+                &mut values[index]
+            }
+            Slots::Sparse(map) => map.entry(key).or_insert_with(|| {
+                self.touched.push(key);
+                Gaussian::ZERO
+            }),
+            Slots::Empty => unreachable!("slots are allocated before use"),
         }
-        &mut self.slots[index]
+    }
+
+    /// Whether `key` is in use.
+    fn is_marked(&self, key: u64) -> bool {
+        match &self.slots {
+            Slots::Dense { marked, .. } => marked[key as usize],
+            Slots::Sparse(map) => map.contains_key(&key),
+            Slots::Empty => false,
+        }
+    }
+
+    /// Takes the coefficient at `key` out (zero if not in use); `key` is
+    /// then no longer in use.
+    fn remove(&mut self, key: u64) -> Gaussian {
+        match &mut self.slots {
+            Slots::Dense { values, marked } => {
+                marked[key as usize] = false;
+                std::mem::replace(&mut values[key as usize], Gaussian::ZERO)
+            }
+            Slots::Sparse(map) => map.remove(&key).unwrap_or(Gaussian::ZERO),
+            Slots::Empty => Gaussian::ZERO,
+        }
     }
 
     /// Adds `left · right` (negated if `negate`) to the accumulator.
@@ -211,9 +262,7 @@ impl<'r> Arithmetic<'r> {
         touched.sort_unstable_by_key(|&key| std::cmp::Reverse(key));
         let mut terms = Vec::with_capacity(touched.len());
         for &key in &touched {
-            let index = key as usize;
-            self.marked[index] = false;
-            let value = std::mem::replace(&mut self.slots[index], Gaussian::ZERO);
+            let value = self.remove(key);
             if !value.is_zero() {
                 terms.push((key, value));
             }
@@ -240,12 +289,10 @@ impl<'r> Arithmetic<'r> {
         let mut exact = true;
         let run = self.run;
         while let Some(key) = self.heap.pop() {
-            let index = key as usize;
-            if !self.marked[index] {
+            if !self.is_marked(key) {
                 continue;
             }
-            self.marked[index] = false;
-            let value = std::mem::replace(&mut self.slots[index], Gaussian::ZERO);
+            let value = self.remove(key);
             if value.is_zero() || !exact {
                 continue;
             }
@@ -260,15 +307,17 @@ impl<'r> Arithmetic<'r> {
             let shift = key - lead_key;
             for (divisor_key, divisor_value) in &divisor.terms[1..] {
                 let product = coefficient.multiply(divisor_value, run)?;
-                let target = (shift + divisor_key) as usize;
-                if !self.marked[target] {
-                    self.marked[target] = true;
-                    self.heap.push(target as u64);
+                let target = shift + divisor_key;
+                if !self.is_marked(target) {
+                    self.heap.push(target);
                 }
-                self.slots[target] = self.slots[target].subtract(&product);
+                let slot = self.slot(target);
+                *slot = slot.subtract(&product);
             }
             quotient.push((shift, coefficient));
         }
+        // Every key went through the heap and is no longer in use.
+        self.touched.clear();
         Ok(exact.then_some(Polynomial { terms: quotient }))
     }
 
@@ -299,7 +348,7 @@ impl<'r> Arithmetic<'r> {
         for (a, b) in left.iter().zip(right) {
             self.accumulate(a, b, false)?;
         }
-        if self.slots.is_empty() {
+        if matches!(self.slots, Slots::Empty) {
             return Ok(Polynomial::zero());
         }
         Ok(self.take())

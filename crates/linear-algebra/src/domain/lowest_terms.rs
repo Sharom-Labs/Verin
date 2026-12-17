@@ -13,15 +13,19 @@
 use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, Rational};
 use cedar_polynomials::{Monomial, MonomialOrder, MultivariateIntegerPolynomial, PolynomialError};
 
+use super::irreducible::{divides, is_irreducible};
 use super::polynomial::Polynomial;
 use super::{Domain, Wide, rational_expression};
 
 /// The generators in canonical order: each a domain variable or `ⅈ`.
 pub(crate) struct Ring {
     generators: Vec<(Expr, Option<usize>)>,
+    /// The last denominator tested for irreducibility, and the answer
+    /// (results of one elimination share their denominator).
+    irreducible: Option<(Polynomial, bool)>,
 }
 
-fn from_polynomial(error: PolynomialError) -> Error {
+pub(crate) fn from_polynomial(error: PolynomialError) -> Error {
     match error {
         PolynomialError::Interrupted(interrupt) => Error::from(interrupt),
         other => Error::new(
@@ -43,7 +47,10 @@ impl Domain<'_> {
             generators.push((unit, None));
         }
         generators.sort_by(|a, b| ctx.compare(a.0, b.0));
-        Ok(Ring { generators })
+        Ok(Ring {
+            generators,
+            irreducible: None,
+        })
     }
 
     /// `polynomial / content` over the ring.
@@ -90,13 +97,28 @@ impl Domain<'_> {
         if ring.is_none() {
             *ring = Some(self.ring(ctx)?);
         }
-        let ring = ring.as_ref().expect("set above");
+        let ring = ring.as_mut().expect("set above");
         let run = ctx.run();
         let top_content = self.arithmetic.content(numerator)?;
         let bottom_content = self.arithmetic.content(denominator)?;
         let top = self.to_ring(ring, numerator, &top_content)?;
         let bottom = self.to_ring(ring, denominator, &bottom_content)?;
-        let (_, mut top, mut bottom) = top.gcd(&bottom, run).map_err(from_polynomial)?;
+        let known = match &ring.irreducible {
+            Some((tested, answer)) if tested == denominator => *answer,
+            _ => {
+                let answer = is_irreducible(&bottom, run)?;
+                ring.irreducible = Some((denominator.clone(), answer));
+                answer
+            }
+        };
+        // An irreducible denominator shares no factor with the numerator
+        // unless it divides it.
+        let (mut top, mut bottom) = if known && !divides(&bottom, &top, run)? {
+            (top, bottom)
+        } else {
+            let (_, top, bottom) = top.gcd(&bottom, run).map_err(from_polynomial)?;
+            (top, bottom)
+        };
         if bottom
             .leading_term()
             .is_some_and(|(_, value)| value.is_negative())
