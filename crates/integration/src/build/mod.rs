@@ -96,6 +96,9 @@ impl Builder<'_, '_> {
     pub(crate) fn polynomial_at(&self, coefficients: &[Expr], at: Expr) -> Result<Expr, Error> {
         let mut terms = Vec::with_capacity(coefficients.len());
         for (power, &c) in coefficients.iter().enumerate() {
+            if c == self.integer(0)? {
+                continue;
+            }
             let term = match power {
                 0 => c,
                 1 => self.multiply(&[c, at])?,

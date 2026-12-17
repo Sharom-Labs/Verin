@@ -436,6 +436,9 @@ pub fn check_certificate(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<Evi
     if kind(derivatives::series::SERIES_EXPANSION) {
         return derivatives::series::check_series_payload(ctx, payload, certificate.claim);
     }
+    if kind(derivatives::obstruction::KIND) {
+        return derivatives::obstruction::check(ctx, certificate);
+    }
     if kind(derivatives::ANTIDERIVATIVE) {
         return derivatives::check_antiderivative_payload(ctx, payload, certificate.claim);
     }

@@ -1,0 +1,195 @@
+//! One transcendental monomial over Q(x). The only special irreducible
+//! factor is t itself in the exponential case. Split off its principal
+//! part before reducing the normal denominator.
+use super::*;
+use crate::build::Expressible;
+
+struct Tower<'a, 'c, 'w> {
+    k: &'a K<'c, 'w>,
+    b: Builder<'c, 'w>,
+    h: F,
+    exp: bool,
+}
+impl Tower<'_, '_, '_> {
+    fn derive(&self, v: &P) -> Result<P, Error> {
+        let k = self.k;
+        let mut d = p::map(k, k, v, |c| base::derive(k, c))?;
+        let dt = Polynomial::monomial(k, self.h.clone(), usize::from(self.exp));
+        d = p::add(k, &d, &p::multiply(k, &dt, &p::derivative(k, v)?)?)?;
+        Ok(d)
+    }
+
+    /// For a monic gcd s, Dlog(s) has polynomial part deg(s) h in
+    /// an exponential extension. Sum α deg(s) over roots via the trace.
+    fn normal(&self, a: &P, d: &P, out: &mut Vec<Expr>) -> Result<Option<F>, Error> {
+        let k = self.k;
+        let r = rational::hermite::differential(k, a, d, |v| self.derive(v))?;
+        let at = |p| build::polynomial(k, &self.b, p, self.b.variable);
+        if !r.numerator.is_zero() {
+            out.push(self.b.divide(at(&r.numerator)?, at(&r.denominator)?)?);
+        }
+        let (extra, proper) = p::divide_with_remainder(k, &r.remaining, &r.squarefree)?;
+        if extra.degree_or_zero() > 0 {
+            return Ok(None);
+        }
+        let mut c = extra.coefficient(k, 0);
+        if proper.is_zero() {
+            return Ok(Some(c));
+        }
+        let dd = self.derive(&r.squarefree)?;
+        for term in rational::logarithm::differential(k, &proper, &r.squarefree, &dd)? {
+            if k.rational_coefficients(&term.q).is_none() {
+                return Ok(None);
+            }
+            if self.exp {
+                let neg_trace = term.q.coefficient(k, term.q.degree_or_zero() - 1);
+                c = k.add(
+                    &c,
+                    &k.multiply(
+                        &self.h,
+                        &k.multiply(&neg_trace, &k.integer(term.s.degree_or_zero() as i64)?)?,
+                    )?,
+                )?;
+            }
+            let Some(log) = build::logarithms::term(k, &self.b, &term)? else {
+                return Ok(None);
+            };
+            out.push(log);
+        }
+        Ok(Some(c))
+    }
+
+    fn solve(&self, b: &Builder<'_, '_>, a: &P, d: &P) -> Result<Option<Expr>, Error> {
+        let k = self.k;
+        let (a, d) = rational::lowest_terms(k, a, d)?;
+        let (poly, rem) = p::divide_with_remainder(k, &a, &d)?;
+        let order = if self.exp {
+            d.coefficients().iter().take_while(|c| k.is_zero(c)).count()
+        } else {
+            0
+        };
+        let normal = P::new(k, d.coefficients()[order..].to_vec());
+        if normal.degree_or_zero() > 12 {
+            return Ok(None);
+        }
+        let special = P::monomial(k, k.one(), order);
+        let (principal, rest) = if order == 0 {
+            (P::zero(), rem)
+        } else {
+            let (inv, _) = p::half_extended_gcd(k, &normal, &special)?;
+            let principal = p::divide_with_remainder(k, &p::multiply(k, &rem, &inv)?, &special)?.1;
+            let rest = p::divide_with_remainder(
+                k,
+                &p::subtract(k, &rem, &p::multiply(k, &principal, &normal)?)?,
+                &special,
+            )?
+            .0;
+            (principal, rest)
+        };
+        let mut out = vec![];
+        let Some(extra) = self.normal(&rest, &normal, &mut out)? else {
+            return Ok(None);
+        };
+        let mut constant = k.add(&extra, &poly.coefficient(k, 0))?;
+        let t = self.b.variable;
+        if self.exp {
+            for (j, f) in principal
+                .coefficients()
+                .iter()
+                .enumerate()
+                .map(|(j, f)| (j as i64 - order as i64, f))
+                .chain(
+                    poly.coefficients()
+                        .iter()
+                        .enumerate()
+                        .skip(1)
+                        .map(|(j, f)| (j as i64, f)),
+                )
+            {
+                if k.is_zero(f) {
+                    continue;
+                }
+                let h = k.multiply(&self.h, &k.integer(j)?)?;
+                let Some(y) = base::exponential(k, &h, f)? else {
+                    return Ok(None);
+                };
+                out.push(
+                    b.multiply(&[k.expression(&self.b, &y)?, b.ctx.power(t, b.integer(j)?)?])?,
+                );
+            }
+        } else {
+            let mut y = vec![k.zero(); poly.degree_or_zero() + 2];
+            for j in (1..=poly.degree_or_zero()).rev() {
+                let n = k.integer((j + 1) as i64)?;
+                let f = k.subtract(
+                    &poly.coefficient(k, j),
+                    &k.multiply(&self.h, &k.multiply(&n, &y[j + 1])?)?,
+                )?;
+                let Some((v, c)) = base::limited(k, &self.h, &f)? else {
+                    return Ok(None);
+                };
+                y[j] = v;
+                y[j + 1] = k.add(&y[j + 1], &k.divide(&c, &n)?)?;
+            }
+            constant = k.subtract(&constant, &k.multiply(&self.h, &y[1])?)?;
+            out.push(build::polynomial(k, &self.b, &P::new(k, y), t)?);
+        }
+        let Some(lower) = base::integrate(b, &constant)? else {
+            return Ok(None);
+        };
+        out.push(lower);
+        b.add(&out).map(Some)
+    }
+}
+
+pub(super) fn integrate(
+    b: &Builder<'_, '_>,
+    e: Expr,
+    t: Expr,
+    u: Expr,
+    exp: bool,
+) -> Result<Option<Expr>, Error> {
+    let ctx = b.ctx;
+    let x = b.variable;
+    let mut dep = Dependence::new(t);
+    if !reading::parameters(ctx, &mut dep, e)?.is_some_and(|ps| ps.iter().all(|v| *v == x))
+        || !reading::parameters(ctx, &mut Dependence::new(x), u)?.is_some_and(|ps| ps.is_empty())
+    {
+        return Ok(None);
+    }
+    let k = &K::new(ctx, 1);
+    let arg = reading::read(k, &dep, &[x], u)?;
+    let u = k.divide(
+        &arg.numerator.coefficient(k, 0),
+        &arg.denominator.coefficient(k, 0),
+    )?;
+    let du = base::derive(k, &u)?;
+    // Structure test: a nonconstant rational has a nonzero logarithmic
+    // residue somewhere; no rational primitive has one. A nonconstant
+    // polynomial derivative cannot be a rational logarithmic derivative
+    // (even after multiplication by a nonzero integer), by infinity.
+    if k.is_zero(&du) || exp && du.denominator.total_degree() != Some(0) {
+        return Ok(None);
+    }
+    let h = if exp { du } else { k.divide(&du, &u)? };
+    let f = reading::read(k, &dep, &[x], e)?;
+    let real = b.real
+        && (exp
+            || ctx
+                .facts(t)?
+                .domain
+                .standard
+                .contains(cedar_kernel::StandardDomain::REALS));
+    let tower = Tower {
+        k,
+        b: Builder {
+            ctx,
+            variable: t,
+            parameters: vec![x],
+            real,
+        },
+        h,
+        exp,
+    };
+    tower.solve(b, &f.numerator, &f.denominator)
+}

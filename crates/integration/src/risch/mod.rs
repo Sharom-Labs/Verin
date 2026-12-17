@@ -1,0 +1,129 @@
+//! Differential towers. Keep the rational base case in the shared
+//! integrator; only admit an extension after a structure check. A failed
+//! recognition/reduction is *not* evidence of non-elementarity.
+mod base;
+pub(crate) use base::obstruction;
+mod tower;
+
+use crate::{
+    build::{self, Builder},
+    dependence::Dependence,
+    field::{Field, ParameterField as K, ParameterFraction as F},
+    operation::Integrator,
+    polynomial::{self as p, Polynomial},
+    rational, reading,
+};
+use cedar_kernel::{BuiltinFunction as B, Ctx, Error, Expr, Integer, NodeView, Value};
+type P = Polynomial<F>;
+
+fn args(ctx: &Ctx<'_>, e: Expr, head: B) -> Result<Vec<Expr>, Error> {
+    Ok(match ctx.view(e)? {
+        NodeView::Call {
+            function,
+            arguments,
+        } if function == head.id() => arguments.to_vec(),
+        _ => vec![e],
+    })
+}
+fn derivative(b: &Builder<'_, '_>, f: Expr) -> Result<Option<Expr>, Error> {
+    if b.ctx.operation("derivative").is_none() {
+        return Ok(None);
+    }
+    let Value::Expr(d) = b.ctx.call_named(
+        "derivative",
+        &[
+            Value::Expr(f),
+            Value::Expr(b.variable),
+            Value::Integer(Integer::ONE),
+        ],
+    )?
+    else {
+        return Ok(None);
+    };
+    Ok(Some(match b.ctx.view(d)? {
+        NodeView::Guarded { value, .. } => value,
+        _ => d,
+    }))
+}
+
+/// Recognize a logarithmic derivative before expanding dependent
+/// generators such as exp(kx) into powers of exp(x).
+fn logarithmic(b: &Builder<'_, '_>, e: Expr) -> Result<Option<Expr>, Error> {
+    let ctx = b.ctx;
+    let factors = args(ctx, e, B::Multiply)?;
+    let minus = b.integer(-1)?;
+    for (i, &f) in factors.iter().enumerate() {
+        if let NodeView::Call {
+            function,
+            arguments: &[d, n],
+        } = ctx.view(f)?
+            && function == B::Power.id()
+            && n == minus
+            && matches!(ctx.view(d)?, NodeView::Call { .. })
+        {
+            let mut rest = factors.clone();
+            rest.remove(i);
+            if let Some(v) = derivative(b, d)?
+                && v == b.multiply(&rest)?
+            {
+                let real = b.real
+                    && ctx
+                        .facts(d)?
+                        .domain
+                        .standard
+                        .contains(cedar_kernel::StandardDomain::REALS);
+                return b.logarithm(d, real).map(Some);
+            }
+        }
+    }
+    Ok(None)
+}
+
+fn collect(
+    ctx: &Ctx<'_>,
+    dep: &mut Dependence,
+    e: Expr,
+    heads: &mut Vec<(Expr, Expr, bool)>,
+) -> Result<(), Error> {
+    if !dep.mentions(ctx, e)? {
+        return Ok(());
+    }
+    if let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(e)?
+    {
+        if function == B::Exp.id() || function == B::Log.id() {
+            if !heads.iter().any(|h| h.0 == e) {
+                heads.push((e, arguments[0], function == B::Exp.id()));
+            }
+        } else if function == B::Add.id()
+            || function == B::Multiply.id()
+            || function == B::Power.id()
+        {
+            for &a in arguments {
+                collect(ctx, dep, a, heads)?;
+            }
+        }
+    }
+    Ok(())
+}
+fn solve(b: &Builder<'_, '_>, e: Expr) -> Result<Option<Expr>, Error> {
+    if let Some(answer) = logarithmic(b, e)? {
+        return Ok(Some(answer));
+    }
+    let mut dep = Dependence::new(b.variable);
+    let mut heads = vec![];
+    collect(b.ctx, &mut dep, e, &mut heads)?;
+    if let &[(t, u, exp)] = heads.as_slice() {
+        return tower::integrate(b, e, t, u, exp);
+    }
+    Ok(None)
+}
+pub(crate) fn integrate(i: &Integrator<'_, '_>, e: Expr) -> Result<Option<Expr>, Error> {
+    match solve(&i.builder(vec![])?, e) {
+        Ok(Some(answer)) => i.with_derivative_guards(answer).map(Some),
+        Err(error) if crate::field::is_not_a_field(&error) => Ok(None),
+        other => other,
+    }
+}

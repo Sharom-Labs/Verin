@@ -78,6 +78,7 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
         crate::checkers::derivatives::JACOBIAN,
         crate::checkers::derivatives::series::SERIES_EXPANSION,
         crate::checkers::derivatives::ANTIDERIVATIVE,
+        crate::checkers::derivatives::obstruction::KIND,
         crate::checkers::roots::ROOT_ISOLATION,
         crate::checkers::UNIT_CONVERSION,
         crate::checkers::roots::minimal::KIND,

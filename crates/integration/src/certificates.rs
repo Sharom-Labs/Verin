@@ -82,3 +82,32 @@ fn uses_log_abs(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
         _ => Ok(false),
     }
 }
+
+/// Additional evidence about the held integral, not a replacement for
+/// its ordinary derivative certificate. No Lean citation for Liouville.
+pub(crate) fn negative(
+    ctx: &Ctx<'_>,
+    inputs: &[Value],
+    result: Expr,
+    payload: Vec<Expr>,
+) -> Result<(), Error> {
+    if let (Some(operation), Some(kind)) = (
+        ctx.operation("integrate"),
+        ctx.registry().certificate_kind("not_elementary"),
+    ) {
+        let claim = ctx.construct_builtin(BuiltinFunction::Tuple, &payload[..2])?;
+        ctx.record(|| Step {
+            operation,
+            inputs: inputs.to_vec(),
+            output: Value::Expr(result),
+            rule: None,
+            certificate: Some(Certificate {
+                kind,
+                claim,
+                payload,
+                cites: vec![],
+            }),
+        });
+    }
+    Ok(())
+}

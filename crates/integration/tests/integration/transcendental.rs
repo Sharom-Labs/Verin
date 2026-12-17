@@ -1,0 +1,85 @@
+use crate::support::*;
+use cedar::*;
+use cedar_checking::{RecordedStep, check_certificate, record};
+
+fn certified(inputs: &[&str]) {
+    for &s in inputs {
+        with_plain_ctx(|ctx| {
+            let e = parse(ctx, s);
+            let f = integrate_with(ctx, e, "x", "risch")?;
+            assert!(
+                ctx.is_complete(f, IsCompleteOptions::default())?,
+                "{s}: {}",
+                text(ctx, f)
+            );
+            assert_eq!(f, integrate_with(ctx, e, "x", "auto")?, "{s}");
+            Ok(())
+        });
+        assert_eq!(
+            evidence(&[], s),
+            EvidenceLevel::CedarProved,
+            "{s}: {}",
+            integral(s)
+        );
+    }
+}
+#[test]
+#[ignore = "slow: differential tower reductions and certificate replay"]
+fn tower() {
+    certified(&[
+        "exp(x)",
+        "x*exp(x)",
+        "2*x*exp(x^2)",
+        "log(x)/x",
+        "log(x^2+1)",
+        "log(x)^3",
+        "1/(x*log(x))",
+        "exp(x)/(1+exp(x))",
+        "1/(1+exp(x))",
+        "exp(x)/(1+exp(x))^2",
+        "(x-1)*exp(x)/x^2",
+        "exp(x)^(-2)",
+        "(1+exp(x))/(x+exp(x))",
+        "1/(x*log(x)^2)",
+        "(1-exp(x))/(x+exp(x))^2 + 2*exp(x)/(x+exp(x))^2",
+    ]);
+}
+#[test]
+#[ignore = "slow: independent negative certificate replay, including tampering"]
+fn obstruction_is_not_a_search_failure() {
+    for (s, negative) in [
+        ("exp(-x^2)", true),
+        ("x^2*exp(x^2)", true),
+        ("exp(x)/x", true),
+        ("exp((x+1)^2)", true),
+        ("log(x)/(1+x)", false),
+        ("1/(x+exp(x))", false),
+        ("exp(sin(x))", false),
+    ] {
+        with_plain_ctx(|ctx| {
+            let e = parse(ctx, s);
+            let (res, rec) = record(ctx, |ctx| integrate_with(ctx, e, "x", "risch"));
+            assert!(!ctx.is_complete(res?, IsCompleteOptions::default())?, "{s}");
+            let mut seen = false;
+            for step in rec.steps() {
+                if let RecordedStep::Operation(op) = step
+                    && let Some(mut cert) = op.certificate
+                    && Some(cert.kind) == ctx.registry().certificate_kind("not_elementary")
+                {
+                    assert_eq!(
+                        check_certificate(ctx, &cert)?,
+                        EvidenceLevel::CedarProved,
+                        "{s}"
+                    );
+                    seen = true;
+                    cert.payload[0] = parse(ctx, "2*x*exp(x^2)");
+                    cert.claim =
+                        ctx.construct_builtin(BuiltinFunction::Tuple, &cert.payload[..2])?;
+                    assert_eq!(check_certificate(ctx, &cert)?, EvidenceLevel::Failed, "{s}");
+                }
+            }
+            assert_eq!(seen, negative, "{s}");
+            Ok(())
+        });
+    }
+}
