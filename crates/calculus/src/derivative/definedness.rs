@@ -62,6 +62,14 @@ impl Definedness {
         }
     }
 
+    /// Adds `x ≠ 0`, unless the facts prove it.
+    pub(crate) fn require_nonzero(&mut self, ctx: &Ctx<'_>, x: Expr) -> Result<(), Error> {
+        let mut found = Vec::new();
+        require_nonzero(ctx, x, &mut found)?;
+        self.add_conditions(&found);
+        Ok(())
+    }
+
     /// The requirements the results do not already state, to attach as
     /// guards.
     pub(crate) fn guards_for(

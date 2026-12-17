@@ -14,6 +14,7 @@
 
 mod applied;
 mod complex_parts;
+mod cuts;
 mod definedness;
 pub(crate) mod dependence;
 mod named;
@@ -41,6 +42,8 @@ pub(crate) struct Differentiator<'c, 'w> {
     named_functions: NamedFunctions,
     /// Only operation recording collects a deduplicated list of rule references.
     pub(crate) cites: Option<Vec<cedar_kernel::RuleTheorem>>,
+    /// `NonpositiveReals()`, once a cut needs it.
+    nonpositive_reals: Option<Expr>,
     zero: Expr,
     one: Expr,
 }
@@ -55,6 +58,7 @@ impl<'c, 'w> Differentiator<'c, 'w> {
             memo: HandleMap::default(),
             named_functions: NamedFunctions::default(),
             cites: ctx.recording().then(Vec::new),
+            nonpositive_reals: None,
             zero: ctx.integer(Integer::ZERO)?,
             one: ctx.integer(Integer::ONE)?,
         })

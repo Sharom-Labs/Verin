@@ -49,6 +49,36 @@ pub fn derivative(input: &str, variable: &str, order: i64) -> String {
     })
 }
 
+/// Declares each `(name, set)` symbol, so parsing reuses it.
+pub fn declare(ctx: &Ctx<'_>, symbols: &[(&str, &str)]) {
+    for &(name, set) in symbols {
+        let options = SymbolOptions {
+            domain: Some(parse(ctx, set)),
+            ..SymbolOptions::default()
+        };
+        ctx.symbol(name, options).unwrap();
+    }
+}
+
+/// [`derivative`] with the symbols `symbols` declared first.
+pub fn derivative_declared(
+    symbols: &[(&str, &str)],
+    input: &str,
+    variable: &str,
+    order: i64,
+) -> String {
+    with_ctx(|ctx| {
+        declare(ctx, symbols);
+        let e = parse(ctx, input);
+        Ok(text(ctx, derivative_of(ctx, e, variable, order)?))
+    })
+}
+
+/// [`derivative`] along the real variable `x`.
+pub fn real_derivative(input: &str, order: i64) -> String {
+    derivative_declared(&[("x", "Reals")], input, "x", order)
+}
+
 /// The error kind of differentiating `input`.
 pub fn derivative_error(input: &str, variable: &str) -> ErrorKind {
     with_ctx(|ctx| {

@@ -18,11 +18,13 @@
 //!
 //! Each `g` is undefined exactly where `f` is undefined or not
 //! differentiable off its cuts (`arcsin` at `±1`, `arctan` at `±i`), so
-//! those points are skipped. On a cut, the principal roots give the
-//! one-sided derivative from the side the principal value is continuous
-//! with, which is what the claim states there (as for `log`). `arctan2` is
-//! defined for real arguments only: a jet with a non-real coefficient is
-//! undefined (not differentiable) beyond its value.
+//! those points are skipped. On a cut the jet is undefined beyond its value
+//! unless the path cannot leave the cut (see [`super::cuts`]); the cut is
+//! where `1 - u²` (`arcsin`, `arccos`, `artanh`), `1 + u²` (`arctan`,
+//! `arsinh`), or `u - 1` (`arcosh`) lies on `(-∞, 0]`, and `y = 0, x ≤ 0`
+//! for `arctan2`. `arctan2` is defined for real arguments only: a jet with
+//! a non-real coefficient is undefined (not differentiable) beyond its
+//! value.
 //!
 //! The hyperbolic functions come from `exp`: `sinh = (e^u - e^-u)/2`,
 //! `cosh = (e^u + e^-u)/2`, `tanh = (e^u - e^-u)/(e^u + e^-u)`, so they need
@@ -36,7 +38,7 @@ use crate::checkers::evaluate::{Evaluation, Evaluator};
 
 /// A named elementary function with a jet.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Named {
+pub(crate) enum Named {
     Arcsin,
     Arccos,
     Arctan,
@@ -102,7 +104,7 @@ fn real(value: &Evaluation) -> Option<bool> {
 
 impl Taylor {
     /// The jet of `function(arguments)` (`second` is used by `arctan2`
-    /// only).
+    /// only); with `cut`, undefined beyond the value on the function's cut.
     pub(super) fn named(
         &self,
         evaluator: &mut Evaluator<'_, '_>,
@@ -110,19 +112,26 @@ impl Taylor {
         named: Named,
         first: &Jet,
         second: &Jet,
+        cut: bool,
     ) -> Result<Jet, Error> {
         let u = first;
         let minus_half = self.constant(rational(evaluator, -1, 2)?);
+        if cut && let Some(w) = self.cut_value(evaluator, named, &u[0])? {
+            let value = evaluator.apply(function, vec![u[0].clone()])?;
+            if let Some(on) = self.on_cut(&value, &w) {
+                return Ok(on);
+            }
+        }
         let g = match named {
             Named::Sinh | Named::Cosh | Named::Tanh => return self.hyperbolic(evaluator, named, u),
-            Named::Arctan2 => return self.arctan2(evaluator, function, first, second),
+            Named::Arctan2 => return self.arctan2(evaluator, function, first, second, cut),
             Named::Arcsin => {
                 let base = self.one_plus_square(evaluator, u, -1)?;
-                self.power(evaluator, &base, &minus_half)?
+                self.power(evaluator, &base, &minus_half, false)?
             }
             Named::Arccos => {
                 let base = self.one_plus_square(evaluator, u, -1)?;
-                let root = self.power(evaluator, &base, &minus_half)?;
+                let root = self.power(evaluator, &base, &minus_half, false)?;
                 self.scale(evaluator, &root, number(-1))?
             }
             Named::Arctan => {
@@ -131,13 +140,13 @@ impl Taylor {
             }
             Named::Arsinh => {
                 let base = self.one_plus_square(evaluator, u, 1)?;
-                self.power(evaluator, &base, &minus_half)?
+                self.power(evaluator, &base, &minus_half, false)?
             }
             Named::Arcosh => {
                 let above = self.shift(evaluator, u, 1)?;
                 let below = self.shift(evaluator, u, -1)?;
-                let above = self.power(evaluator, &above, &minus_half)?;
-                let below = self.power(evaluator, &below, &minus_half)?;
+                let above = self.power(evaluator, &above, &minus_half, false)?;
+                let below = self.power(evaluator, &below, &minus_half, false)?;
                 self.multiply(evaluator, &above, &below)?
             }
             Named::Artanh => {
@@ -151,14 +160,35 @@ impl Taylor {
         self.integrate(evaluator, value, &rate)
     }
 
+    /// The value whose membership in `(-∞, 0]` marks the cut of an inverse
+    /// function at `u`: `1 - u²` (`arcsin`, `arccos`, `artanh`), `1 + u²`
+    /// (`arctan`, `arsinh`), `u - 1` (`arcosh`).
+    fn cut_value(
+        &self,
+        evaluator: &mut Evaluator<'_, '_>,
+        named: Named,
+        u: &Evaluation,
+    ) -> Result<Option<Evaluation>, Error> {
+        let (sign, shift) = match named {
+            Named::Arcsin | Named::Arccos | Named::Artanh => (-1, 1),
+            Named::Arctan | Named::Arsinh => (1, 1),
+            Named::Arcosh => return Ok(Some(Self::sum(evaluator, vec![u.clone(), number(-1)])?)),
+            Named::Arctan2 | Named::Sinh | Named::Cosh | Named::Tanh => return Ok(None),
+        };
+        let square = Self::product(evaluator, vec![number(sign), u.clone(), u.clone()])?;
+        Ok(Some(Self::sum(evaluator, vec![number(shift), square])?))
+    }
+
     /// `arctan2(y, x)`: the value from the enclosure, the rest integrated
-    /// from `(x y′ - y x′) / (x² + y²)`.
+    /// from `(x y′ - y x′) / (x² + y²)`; with `cut`, undefined beyond the
+    /// value on the cut `y = 0, x ≤ 0`.
     fn arctan2(
         &self,
         evaluator: &mut Evaluator<'_, '_>,
         function: FunctionId,
         y: &Jet,
         x: &Jet,
+        cut: bool,
     ) -> Result<Jet, Error> {
         let mut realness = Some(true);
         for (k, coefficient) in y.iter().zip(x).flat_map(|(a, b)| [a, b]).enumerate() {
@@ -181,6 +211,9 @@ impl Taylor {
             let mut jet = self.filled(Evaluation::Undefined);
             jet[0] = value;
             return Ok(jet);
+        }
+        if cut && let Some(on) = self.on_point_angle_cut(&value, &y[0], &x[0]) {
+            return Ok(on);
         }
         let (y_rate, x_rate) = (self.rate(evaluator, y)?, self.rate(evaluator, x)?);
         let along_y = self.multiply(evaluator, x, &y_rate)?;

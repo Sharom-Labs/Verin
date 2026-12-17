@@ -14,13 +14,14 @@
 use std::collections::HashMap;
 
 use cedar_arithmetic::{Integer, Rational};
-use cedar_kernel::{BuiltinFunction, Error, Expr, FunctionId, NodeView, Truth};
+use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, NodeView, StandardDomain, Truth};
 
 use crate::checkers::evaluate::{Evaluation, Evaluator};
 use crate::checkers::gaussian::Gaussian;
 use crate::checkers::undefined::sample;
-use named::NamedFunctions;
+use named::{Named, NamedFunctions};
 
+mod cuts;
 mod named;
 
 use super::components::Component;
@@ -36,6 +37,8 @@ pub(crate) struct Taylor {
     real: bool,
     order: usize,
     memory: HashMap<Expr, Jet>,
+    /// Whether each node met depends on the variable (see [`cuts`]).
+    varying: HashMap<Expr, bool>,
     named: NamedFunctions,
 }
 
@@ -72,6 +75,7 @@ impl Taylor {
             real,
             order,
             memory: HashMap::new(),
+            varying: HashMap::new(),
             named: NamedFunctions::default(),
         }
     }
@@ -157,9 +161,12 @@ impl Taylor {
         for &argument in arguments {
             jets.push(self.jet(evaluator, argument)?);
         }
-        if jets.iter().all(|jet| jet[1..].iter().all(is_zero)) {
+        if jets.iter().all(|jet| jet[1..].iter().all(is_zero))
+            && !(self.has_cut(evaluator.ctx, function) && self.any_varies(evaluator.ctx, arguments)?)
+        {
             return Ok(self.constant(evaluator.value(e)?));
         }
+        let ctx = evaluator.ctx;
         let is = |b: BuiltinFunction| function == b.id();
         let mut jets = jets.into_iter();
         let mut next = || jets.next().unwrap_or_default();
@@ -179,7 +186,14 @@ impl Taylor {
         }
         if is(BuiltinFunction::Power) {
             let (base, exponent) = (next(), next());
-            return self.power(evaluator, &base, &exponent);
+            let integer_exponent = !self.varies(ctx, arguments[1])?
+                && ctx
+                    .facts(arguments[1])?
+                    .domain
+                    .standard
+                    .contains(StandardDomain::INTEGERS);
+            let cut = !integer_exponent && self.cut_matters(ctx, arguments[0])?;
+            return self.power(evaluator, &base, &exponent, cut);
         }
         if is(BuiltinFunction::Hold) {
             return Ok(next());
@@ -189,7 +203,8 @@ impl Taylor {
             return self.exp(evaluator, &argument);
         }
         if is(BuiltinFunction::Log) {
-            return self.log(evaluator, &argument);
+            let cut = self.cut_matters(ctx, arguments[0])?;
+            return self.log(evaluator, &argument, cut);
         }
         if is(BuiltinFunction::Sin) {
             return Ok(self.sine_cosine(evaluator, &argument)?.0);
@@ -202,14 +217,20 @@ impl Taylor {
             let reciprocal = self.reciprocal(evaluator, &cosine)?;
             return self.multiply(evaluator, &sine, &reciprocal);
         }
-        if let Some(named) = self.named.of(evaluator.ctx, function) {
+        if let Some(named) = self.named.of(ctx, function) {
             let second = next();
-            return self.named(evaluator, function, named, &argument, &second);
+            let cut = if named == Named::Arctan2 {
+                self.varies(ctx, arguments[0])?
+            } else {
+                self.cut_matters(ctx, arguments[0])?
+            };
+            return self.named(evaluator, function, named, &argument, &second, cut);
         }
         if self.real
-            && let Some(component) = Component::of(evaluator.ctx, function)
+            && let Some(component) = Component::of(ctx, function)
         {
-            return self.component(evaluator, component, &argument);
+            let cut = self.cut_matters(ctx, arguments[0])?;
+            return self.component(evaluator, component, &argument, cut);
         }
         Ok(self.filled(Evaluation::Unknown))
     }
@@ -272,8 +293,13 @@ impl Taylor {
         self.multiply(evaluator, a, b)
     }
 
-    pub(super) fn log_jet(&self, evaluator: &mut Evaluator<'_, '_>, u: &Jet) -> Result<Jet, Error> {
-        self.log(evaluator, u)
+    pub(super) fn log_jet(
+        &self,
+        evaluator: &mut Evaluator<'_, '_>,
+        u: &Jet,
+        cut: bool,
+    ) -> Result<Jet, Error> {
+        self.log(evaluator, u, cut)
     }
 
     pub(super) fn power_jet(
@@ -282,7 +308,27 @@ impl Taylor {
         base: &Jet,
         exponent: &Jet,
     ) -> Result<Jet, Error> {
-        self.power(evaluator, base, exponent)
+        self.power(evaluator, base, exponent, false)
+    }
+
+    /// Whether `function` has a branch cut (see [`cuts`]).
+    fn has_cut(&mut self, ctx: &Ctx<'_>, function: FunctionId) -> bool {
+        function == BuiltinFunction::Log.id()
+            || function == BuiltinFunction::Power.id()
+            || self
+                .named
+                .of(ctx, function)
+                .is_some_and(|named| !matches!(named, Named::Sinh | Named::Cosh | Named::Tanh))
+            || (self.real && Component::of(ctx, function) == Some(Component::Phase))
+    }
+
+    fn any_varies(&mut self, ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<bool, Error> {
+        for &argument in arguments {
+            if self.varies(ctx, argument)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     fn sum(evaluator: &mut Evaluator<'_, '_>, terms: Vec<Evaluation>) -> Result<Evaluation, Error> {
@@ -365,9 +411,13 @@ impl Taylor {
         Ok(jet)
     }
 
-    /// `l_0 = log(u_0)`, `l_k = (u_k - (1/k) Σ_{j=1..k-1} j l_j u_(k-j)) / u_0`.
-    fn log(&self, evaluator: &mut Evaluator<'_, '_>, u: &Jet) -> Result<Jet, Error> {
+    /// `l_0 = log(u_0)`, `l_k = (u_k - (1/k) Σ_{j=1..k-1} j l_j u_(k-j)) / u_0`;
+    /// with `cut`, undefined beyond the value on the cut.
+    fn log(&self, evaluator: &mut Evaluator<'_, '_>, u: &Jet, cut: bool) -> Result<Jet, Error> {
         let mut jet = vec![evaluator.apply(builtin(BuiltinFunction::Log), vec![u[0].clone()])?];
+        if cut && let Some(on) = self.on_cut(&jet[0], &u[0]) {
+            return Ok(on);
+        }
         let inverse = evaluator.apply(
             builtin(BuiltinFunction::Power),
             vec![u[0].clone(), number(-1)],
@@ -416,19 +466,31 @@ impl Taylor {
     }
 
     /// `b^w`: for a constant `w`, by repeated products when `w` is a small
-    /// integer and by `u p′ = w p u′` otherwise; else `exp(w log b)`.
+    /// integer and by `u p′ = w p u′` otherwise; else `exp(w log b)`. With
+    /// `cut` (the exponent is not an integer by its facts), undefined
+    /// beyond the value where `b` is on the cut of `log`.
     fn power(
         &self,
         evaluator: &mut Evaluator<'_, '_>,
         base: &Jet,
         exponent: &Jet,
+        cut: bool,
     ) -> Result<Jet, Error> {
         if !exponent[1..].iter().all(is_zero) {
-            let logarithm = self.log(evaluator, base)?;
+            let logarithm = self.log(evaluator, base, cut)?;
             let product = self.multiply(evaluator, exponent, &logarithm)?;
             return self.exp(evaluator, &product);
         }
         let w = exponent[0].clone();
+        if cut {
+            let value = evaluator.apply(
+                builtin(BuiltinFunction::Power),
+                vec![base[0].clone(), w.clone()],
+            )?;
+            if let Some(on) = self.on_cut(&value, &base[0]) {
+                return Ok(on);
+            }
+        }
         if let Evaluation::Value(exact) = &w
             && exact.is_real()
             && exact.real.is_integer()

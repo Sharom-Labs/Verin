@@ -24,13 +24,19 @@ fn quotients_are_negative_powers() {
 #[test]
 fn the_exponent_may_contain_the_variable() {
     assert_eq!(derivative("2**x", "x", 1), "log(2)·2^x");
-    assert_eq!(derivative("x**x", "x", 1), "(log(x) + 1)·x^x");
+    assert_eq!(
+        derivative("x**x", "x", 1),
+        "(log(x) + 1)·x^x  (¬(x ∈ NonpositiveReals))"
+    );
 }
 
 #[test]
 fn elementary_functions() {
     assert_eq!(derivative("exp(2*x)", "x", 1), "2·exp(2·x)");
-    assert_eq!(derivative("log(x)", "x", 1), "1/x");
+    assert_eq!(
+        derivative("log(x)", "x", 1),
+        "1/x  (¬(x ∈ NonpositiveReals))"
+    );
     assert_eq!(derivative("sin(x)", "x", 1), "cos(x)");
     assert_eq!(derivative("cos(x)", "x", 1), "-sin(x)");
     assert_eq!(derivative("tan(x)", "x", 1), "tan(x)² + 1");
@@ -40,7 +46,10 @@ fn elementary_functions() {
 #[test]
 fn chain_rule_through_compositions() {
     assert_eq!(derivative("sin(x**2)", "x", 1), "2·x·cos(x²)");
-    assert_eq!(derivative("sqrt(x)", "x", 1), "1/(2·√x)");
+    assert_eq!(
+        derivative("sqrt(x)", "x", 1),
+        "1/(2·√x)  (¬(x ∈ NonpositiveReals))"
+    );
 }
 
 #[test]

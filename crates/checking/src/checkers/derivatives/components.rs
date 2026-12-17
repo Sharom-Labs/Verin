@@ -2,7 +2,8 @@
 //! `t` real, the coefficients of `conjugate(u(a + t))`, `real_part`, and
 //! `imaginary_part` are those of `u` conjugated, or their real or
 //! imaginary parts; `abs u` is `(u·conjugate u)^(1/2)`, `sign u` is
-//! `u·(u·conjugate u)^(-1/2)`, and `phase u` is `imaginary_part(log u)`.
+//! `u·(u·conjugate u)^(-1/2)`, and `phase u` is `imaginary_part(log u)`
+//! (undefined beyond its value on the cut of `log`, unless `u` is real).
 //! Along a complex variable none of them is differentiable (unless
 //! constant), so their jets are unknown there and the point is skipped.
 
@@ -108,13 +109,14 @@ impl Taylor {
         evaluator: &mut Evaluator<'_, '_>,
         component: Component,
         u: &Jet,
+        cut: bool,
     ) -> Result<Jet, Error> {
         match component {
             Component::Conjugate => Ok(each(u, Map::Conjugate)),
             Component::RealPart => Ok(each(u, Map::Real)),
             Component::ImaginaryPart => Ok(each(u, Map::Imaginary)),
             Component::Phase => {
-                let logarithm = self.log_jet(evaluator, u)?;
+                let logarithm = self.log_jet(evaluator, u, cut)?;
                 Ok(each(&logarithm, Map::Imaginary))
             }
             Component::Magnitude | Component::Sign => {

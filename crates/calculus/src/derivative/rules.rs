@@ -12,7 +12,9 @@
 //! | `tan(u)` | `(1 + tan(u)^2) · u′` |
 //!
 //! Quotients are products with negative powers, `sqrt` is a power, and `E`
-//! and `pi` are constants, so no other rule is needed.
+//! and `pi` are constants, so no other rule is needed. `log(u)`, a power
+//! with a constant exponent that is not an integer, and a power with both
+//! parts varying hold off the cut of `log` only (see [`super::cuts`]).
 
 use cedar_kernel::{BuiltinFunction, Error, Expr, FunctionId, Integer};
 
@@ -67,6 +69,7 @@ impl Differentiator<'_, '_> {
                 self.definedness.add_term(ctx, e)?;
                 return Ok(self.zero);
             }
+            self.constant_exponent_cut(base, exponent)?;
             let lowered = ctx.add(exponent, self.integer(-1)?)?;
             let power = ctx.power(base, lowered)?;
             return self.multiply(&[exponent, power, base_derivative]);
@@ -83,6 +86,7 @@ impl Differentiator<'_, '_> {
         }
         let base_derivative = self.node(base)?;
         self.cite("Cedar.Rules.derivativePower");
+        self.off_cut(base, base)?;
         let reciprocal = ctx.power(base, self.integer(-1)?)?;
         let from_exponent = self.multiply(&[exponent_derivative, logarithm])?;
         let from_base = self.multiply(&[exponent, base_derivative, reciprocal])?;
@@ -103,6 +107,9 @@ impl Differentiator<'_, '_> {
             return Ok(self.zero);
         }
         let ctx = self.ctx;
+        if function == Elementary::Log {
+            self.off_cut(argument, argument)?;
+        }
         self.cite(match function {
             Elementary::Exp => "Cedar.Rules.derivativeExp",
             Elementary::Log => "Cedar.Rules.derivativeLog",

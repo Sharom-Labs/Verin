@@ -15,8 +15,9 @@
 //!
 //! As everywhere in `derivative`, nothing is claimed where the derivative
 //! does not exist: `abs` and `sign` at `u = 0` (the formula gives
-//! `sign(0) = 0` there, the symmetric derivative of `abs` on the reals),
-//! `phase` on the negative real axis. Otherwise (a complex variable and
+//! `sign(0) = 0` there, the symmetric derivative of `abs` on the reals);
+//! `phase` of an argument not known to be real holds off the negative real
+//! axis only, a guard (see [`super::cuts`]). Otherwise (a complex variable and
 //! an argument not known to be real) the input is not
 //! complex-differentiable and `derivative` raises `InvalidArgument`.
 
@@ -175,6 +176,7 @@ impl Differentiator<'_, '_> {
                 apply(ctx, component, inner)
             }
             Component::Phase => {
+                self.off_cut(argument, argument)?;
                 let reciprocal = ctx.power(argument, minus_one)?;
                 let quotient = self.multiply(&[inner, reciprocal])?;
                 apply(ctx, Component::ImaginaryPart, quotient)

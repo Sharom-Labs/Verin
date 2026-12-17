@@ -24,9 +24,19 @@ fn member(ctx: &Ctx<'_>, name: &str, domain: &str) -> Expr {
 
 #[test]
 fn inverse_trigonometric_functions() {
-    assert_eq!(derivative("arcsin(x)", "x", 1), "1/√(-x² + 1)");
-    assert_eq!(derivative("arccos(x)", "x", 1), "-1/√(-x² + 1)");
-    assert_eq!(derivative("arctan(x)", "x", 1), "1/(x² + 1)");
+    let off = "(¬(-x² + 1 ∈ NonpositiveReals))";
+    assert_eq!(
+        derivative("arcsin(x)", "x", 1),
+        format!("1/√(-x² + 1)  {off}")
+    );
+    assert_eq!(
+        derivative("arccos(x)", "x", 1),
+        format!("-1/√(-x² + 1)  {off}")
+    );
+    assert_eq!(
+        derivative("arctan(x)", "x", 1),
+        "1/(x² + 1)  (¬(x² + 1 ∈ NonpositiveReals))"
+    );
 }
 
 #[test]
@@ -39,20 +49,30 @@ fn hyperbolic_functions() {
 
 #[test]
 fn inverse_hyperbolic_functions() {
-    assert_eq!(derivative("arsinh(x)", "x", 1), "1/√(x² + 1)");
+    assert_eq!(
+        derivative("arsinh(x)", "x", 1),
+        "1/√(x² + 1)  (¬(x² + 1 ∈ NonpositiveReals))"
+    );
     // Two roots, not 1/√(x² - 1), which has the wrong sign where Re x < 0.
-    assert_eq!(derivative("arcosh(x)", "x", 1), "1/(√(x - 1)·√(x + 1))");
-    assert_eq!(derivative("artanh(x)", "x", 1), "1/(-x² + 1)");
+    assert_eq!(
+        derivative("arcosh(x)", "x", 1),
+        "1/(√(x - 1)·√(x + 1))  (¬(x - 1 ∈ NonpositiveReals))"
+    );
+    assert_eq!(
+        derivative("artanh(x)", "x", 1),
+        "1/(-x² + 1)  (¬(-x² + 1 ∈ NonpositiveReals))"
+    );
 }
 
 #[test]
 fn chain_factors() {
-    assert_eq!(derivative("arcsin(x**2)", "x", 1), "2·x/√(-x⁴ + 1)");
-    assert_eq!(derivative("arctan(3*x)", "x", 1), "3/(9·x² + 1)");
-    assert_eq!(derivative("cosh(x**2)", "x", 1), "2·x·sinh(x²)");
-    assert_eq!(derivative("tanh(2*x)", "x", 1), "2·(-tanh(2·x)² + 1)");
+    // Along a real x, the real arguments stay on the real line: no cut guard.
+    assert_eq!(real_derivative("arcsin(x**2)", 1), "2·x/√(-x⁴ + 1)");
+    assert_eq!(real_derivative("arctan(3*x)", 1), "3/(9·x² + 1)");
+    assert_eq!(real_derivative("cosh(x**2)", 1), "2·x·sinh(x²)");
+    assert_eq!(real_derivative("tanh(2*x)", 1), "2·(-tanh(2·x)² + 1)");
     assert_eq!(
-        derivative("arcosh(2*x)", "x", 1),
+        real_derivative("arcosh(2*x)", 1),
         "2/(√(2·x - 1)·√(2·x + 1))"
     );
 }
@@ -60,7 +80,11 @@ fn chain_factors() {
 #[test]
 fn arctan2_differentiates_in_either_argument() {
     assert_eq!(derivative("arctan2(y, x)", "x", 1), "-y/(x² + y²)");
-    assert_eq!(derivative("arctan2(y, x)", "y", 1), "x/(x² + y²)");
+    // Across the cut y = 0, x ≤ 0 the angle jumps by 2π.
+    assert_eq!(
+        derivative("arctan2(y, x)", "y", 1),
+        "x/(x² + y²)  (x > 0 ∨ y ≠ 0)"
+    );
     assert_eq!(derivative("arctan2(x**2, 3)", "x", 1), "6·x/(x⁴ + 9)");
     // Constant (π/4 or -3π/4) wherever it is defined.
     assert_eq!(derivative("arctan2(x, x)", "x", 1), "0  (x ≠ 0)");

@@ -15,8 +15,8 @@
 //!
 //! `arcosh` keeps two roots: `(u² - 1)^(-1/2)` differs in sign where
 //! `Re u < 0` (at `u = -2` the principal value of `arcosh` has derivative
-//! `-1/√3`). On a branch cut each formula gives the one-sided derivative
-//! from the side the principal value is continuous with, as `log` does.
+//! `-1/√3`). Each inverse function and `arctan2` holds off its cut only, a
+//! guard (see [`super::cuts`]).
 
 use cedar_kernel::{Error, Expr, Integer, Rational};
 
@@ -81,6 +81,15 @@ impl Differentiator<'_, '_> {
             self.definedness.add_term(ctx, e)?;
             return Ok(self.zero);
         }
+        let cut = match function {
+            Named::Arcsin | Named::Arccos | Named::Artanh => Some(one_plus_square(ctx, u, -1)?),
+            Named::Arctan | Named::Arsinh => Some(one_plus_square(ctx, u, 1)?),
+            Named::Arcosh => Some(ctx.add(u, minus_one)?),
+            _ => None,
+        };
+        if let Some(w) = cut {
+            self.off_cut(u, w)?;
+        }
         let mut factors = outer;
         factors.push(inner);
         self.multiply(&factors)
@@ -106,6 +115,11 @@ impl Differentiator<'_, '_> {
         let two = ctx.integer(Integer::from_i64(2))?;
         let squares = ctx.add(ctx.power(x, two)?, ctx.power(y, two)?)?;
         let numerator = self.add(&terms)?;
+        // A zero rate keeps the angle constant along the path, so the path
+        // stays on one ray and never meets the jump (`arctan2(x, x)`).
+        if numerator != self.zero {
+            self.arctan2_cut(y, x)?;
+        }
         self.multiply(&[numerator, self.reciprocal(squares)?])
     }
 }
