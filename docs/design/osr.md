@@ -15,7 +15,7 @@ OpenSymbolicRules"; this page says how.
 
 Each is one question; the recommendation comes first, then why.
 
-1. **The Lean version mismatch** (Cedar: Lean v4.36.0 and Mathlib `054b228`;
+1. **The Lean version mismatch** (Cedar: Lean v4.36.0 and Mathlib `fc4f59e`;
    OSR: Lean v4.35.0 and Mathlib `56a0058`). *Recommendation:* ask OSR's
    author (you, personally) whether OSR can follow Cedar's pin, or both follow
    Mathlib's tagged releases on a shared cadence. Until then, OSR citations
