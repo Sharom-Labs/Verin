@@ -20,7 +20,6 @@ cedar-conditions.workspace = true
 cedar-core-functions.workspace = true
 cedar-elementary-functions.workspace = true
 cedar-execution.workspace = true
-cedar-linear-algebra.workspace = true
 cedar-parsing.workspace = true
 cedar-printing.workspace = true
 cedar-rewriting.workspace = true

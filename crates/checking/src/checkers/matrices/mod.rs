@@ -21,8 +21,7 @@
 mod arithmetic;
 
 use cedar_kernel::{
-    BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, NodeView, RegistrationError, RegistryBuilder,
-    Truth, Value,
+    BuiltinFunction, Checker, Ctx, Error, EvidenceLevel, Expr, NodeView, Truth, Value,
 };
 
 use super::evaluate::{Evaluation, Evaluator};
@@ -33,16 +32,16 @@ use arithmetic::{PointMatrix, row_reduce};
 /// The checker's name, as the declarations spell it.
 pub const MATRIX_AT_POINTS: &str = "matrix_at_points";
 
-pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
-    builder.checker("determinant", check_determinant)?;
-    builder.checker("inverse", check_inverse)?;
-    builder.checker("linear_solve", check_linear_solve)?;
-    builder.checker("row_reduce", check_row_reduce)?;
-    builder.checker("rank", check_rank)?;
-    builder.checker("pivot_columns", check_pivot_columns)?;
-    builder.checker("null_space", check_null_space)?;
-    builder.checker("characteristic_polynomial", check_characteristic_polynomial)
-}
+pub(crate) const CHECKERS_BY_OPERATION: &[(&str, Checker)] = &[
+    ("determinant", check_determinant),
+    ("inverse", check_inverse),
+    ("linear_solve", check_linear_solve),
+    ("row_reduce", check_row_reduce),
+    ("rank", check_rank),
+    ("pivot_columns", check_pivot_columns),
+    ("null_space", check_null_space),
+    ("characteristic_polynomial", check_characteristic_polynomial),
+];
 
 /// The rows of an explicit matrix (guards split off first by the caller).
 fn rows<'w>(ctx: &Ctx<'w>, e: Expr) -> Result<Option<Vec<&'w [Expr]>>, Error> {
