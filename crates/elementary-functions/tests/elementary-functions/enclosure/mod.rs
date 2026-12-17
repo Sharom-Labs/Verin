@@ -287,3 +287,19 @@ fn malformed_calls_are_usage_errors() {
         Ok(())
     })
 }
+
+#[test]
+fn exponential_rejects_unrepresentable_top() {
+    with_ctx(|ctx| {
+        let huge = cedar_arithmetic::Dyadic::power_of_two(i64::MAX);
+        let argument = Region::real(cedar_arithmetic::Ball::from_dyadic(huge));
+        assert!(matches!(
+            enclose_named(ctx, "exp", &[argument]),
+            Err(Error {
+                kind: ErrorKind::PrecisionNotReached,
+                ..
+            })
+        ));
+        Ok(())
+    })
+}

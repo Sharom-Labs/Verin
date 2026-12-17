@@ -7,7 +7,7 @@ use crate::magnitude;
 
 impl Integer {
     /// `self * 2^bits`.
-    pub(crate) fn shift_left(&self, bits: u64) -> Integer {
+    pub fn shift_left(&self, bits: u64) -> Integer {
         if bits == 0 || self.is_zero() {
             return self.clone();
         }
@@ -18,7 +18,7 @@ impl Integer {
     }
 
     /// `self / 2^bits` rounded toward zero.
-    pub(crate) fn shift_right_toward_zero(&self, bits: u64) -> Integer {
+    pub fn shift_right_toward_zero(&self, bits: u64) -> Integer {
         if bits == 0 {
             return self.clone();
         }

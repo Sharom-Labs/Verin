@@ -239,7 +239,7 @@ impl Integer {
     }
 
     /// The magnitude as limbs.
-    pub(crate) fn magnitude(&self) -> Vec<u64> {
+    pub fn magnitude(&self) -> Vec<u64> {
         match &self.representation {
             Representation::Small(value) => {
                 let mut limbs = Vec::with_capacity(1);
