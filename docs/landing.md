@@ -26,6 +26,7 @@ Cheap checks first, so a stale file fails in seconds rather than after a build:
 | `fmt` | `cargo fmt --all --check` |
 | `lean-theorems` | `just lean-theorems --check` (known theorems and the audit's imports) |
 | `generate` | `just generate --check` |
+| `extract-cache-tests` | `uv run python -m unittest discover -s just/tests` |
 | `extract-arithmetic`, `extract-polynomials`, `extract-elementary` | `just extract-… --check` (Charon and Aeneas from `tools/bin` beside the clone) |
 | `clippy` | `cargo clippy -q --workspace --all-targets -- -D warnings` |
 | `test` | `just test --workers N` (regular tier; its report gives the build and run split) |
@@ -38,15 +39,28 @@ The gate stops at the first failing step and prints that step's output.
 Extractions run one at a time on the machine: each `just extract-*` (from
 the gate or not, in any worktree) holds `<git-common-dir>/cedar-extract.lock`
 while it runs, and waits with a note while another holds it, because Aeneas
-takes a core for minutes and the machine has few. A check is skipped when its inputs are byte for byte those of an
-earlier passing check: the extracted crate and every workspace crate it depends
-on (normal and build dependencies), `Cargo.toml`, `Cargo.lock`, any toolchain
-or Cargo configuration file, the script, the committed `Model.lean`, the
-charon, charon-driver, and aeneas binaries, `rustc -vV` of Charon's toolchain,
-and the compiler environment variables (`just/extract_cache.py`). If any of
-these cannot be read, the check runs. Passing fingerprints are kept in
-`<git-common-dir>/cedar-gate-history/extract-passed.json`. `--no-skip` runs
-every check.
+can take minutes. The gate has two ways to skip work after a passing extraction check:
+
+1. If the source fingerprint matches, skip both Charon and Aeneas. This covers
+   the extracted crate and its workspace dependencies (normal and build), Cargo
+   and toolchain configuration, the compiler environment, tools, extraction
+   scripts, and the exact committed model.
+2. Otherwise run Charon with the extraction's roots and exclusions. If the
+   resulting LLBC fingerprint matches, skip Aeneas and the comparison. The
+   fingerprint includes the LLBC, tool binaries, scripts, and exact model.
+   We remove embedded source-file contents on the supported Charon JSON format
+   and translate **that same** LLBC when the cache misses. This avoids a miss
+   just because an unrelated function in an embedded file changed. File names
+   and spans are retained: Aeneas emits them in Lean source comments. Unknown
+   formats and unreadable inputs run the full check.
+
+Only successful comparisons seed the LLBC cache. The gate reports separate
+Charon, Aeneas and link/compare timings for checks that run. Both caches share
+`<git-common-dir>/cedar-gate-history/extract-passed.json`. `--no-skip` bypasses
+both caches; a direct `just extract-… --check` also runs both tools. When adding
+an arithmetic proof, add its Rust root in `just/extract_arithmetic.py` if the
+proof needs a declaration not already reached, regenerate the model, and run
+`lake build` in `lean/`.
 
 ## The merge
 

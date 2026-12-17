@@ -115,6 +115,7 @@ def steps(
         ("fmt", ["cargo", "fmt", "--all", "--check"], ROOT),
         ("lean-theorems", [*uv, "just/lean_theorems.py", "--check"], ROOT),
         ("generate", ["cargo", "run", "-q", "-p", "cedar-generate", "--", "--check"], ROOT),
+        ("extract-cache-tests", [*uv, "python", "-m", "unittest", "discover", "-s", "just/tests"], ROOT),
         ("extract-arithmetic", [*uv, "just/extract_arithmetic.py", "--check"], ROOT),
         ("extract-polynomials", [*uv, "just/extract_polynomials.py", "--check"], ROOT),
         ("extract-elementary", [*uv, "just/extract_elementary.py", "--check"], ROOT),
@@ -406,38 +407,44 @@ def gate_steps(
     environ = environment(arguments.jobs)
     failed = None
     output = ""
-    fingerprints = None
+    common = common_directory()
     onto = landing["branch"] if landing else None
     for name, command, directory in steps(
         arguments.jobs, arguments.lean_build, report, onto, arguments.restart_baselines
     ):
         fingerprint = None
+        begun = time.perf_counter()
         if name in EXTRACTIONS and not arguments.no_skip:
-            begun = time.perf_counter()
-            fingerprints = fingerprints or Fingerprints(environ)
-            fingerprint = fingerprints.of(name)
-            if passed_before(common_directory(), name, fingerprint):
+            fingerprint = Fingerprints(environ).of(name)
+            if passed_before(common, name, fingerprint):
                 elapsed = time.perf_counter() - begun
                 print(f"  {name} ... skipped: inputs unchanged since a passing check ({seconds(elapsed)})")
                 recorded.append({"name": name, "seconds": round(elapsed, 2), "ok": True, "skipped": True})
                 continue
+        if fingerprint is not None:
+            command = [*command, "--gate-cache", str(common)]
         if name in EXTRACTIONS and held_elsewhere("extract"):
             print(f"  {name}: another extraction holds the machine lock; waiting for it")
         print(f"  {name} ...", end="", flush=True)
-        begun = time.perf_counter()
         result = subprocess.run(
             command, cwd=directory, env=environ, stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT, text=True, errors="replace",
         )
+        if result.returncode == 0 and fingerprint is not None:
+            if fingerprint == Fingerprints(environ).of(name):
+                # Unchanged while it ran: the inputs it checked are these.
+                record_pass(common, name, fingerprint)
         elapsed = time.perf_counter() - begun
-        print(f" {seconds(elapsed)}" + ("" if result.returncode == 0 else "  FAILED"), flush=True)
+        detail = ""
+        if name in EXTRACTIONS and result.returncode == 0:
+            timings = result.stdout.rstrip().splitlines()[-1:]
+            if timings and timings[0].startswith("Charon "):
+                detail = f" ({timings[0]})"
+        print(f" {seconds(elapsed)}{detail}" + ("" if result.returncode == 0 else "  FAILED"), flush=True)
         recorded.append({"name": name, "seconds": round(elapsed, 2), "ok": result.returncode == 0})
         if result.returncode != 0:
             failed, output = name, result.stdout
             break
-        if fingerprint is not None and fingerprint == fingerprints.of(name):
-            # Unchanged while it ran: the inputs it checked are these.
-            record_pass(common_directory(), name, fingerprint)
     gated = git("rev-parse", "HEAD")
     landed = failed is None and landing is not None and land(landing)
     gate = {

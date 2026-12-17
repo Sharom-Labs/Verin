@@ -2,27 +2,10 @@
 # requires-python = ">=3.11"
 # dependencies = []
 # ///
-"""Lets the merge gate skip an extraction check (`just extract-* --check`)
-whose inputs are byte for byte those of an earlier passing check.
+"""Fingerprints for the source and LLBC stages of a passing extraction.
 
-An extraction's output is a function of its inputs, so a check that passed
-on the same inputs passes again. The fingerprint of a check covers:
-
-- every file (tracked, or new and not ignored) in the extracted crate and in
-  each workspace crate it depends on, directly or not, through normal or
-  build dependencies (Charon builds the library only, so dev-dependencies
-  are not inputs);
-- the workspace's Cargo.toml and Cargo.lock, and any rust-toolchain or
-  .cargo/config file;
-- the extraction script and the committed Model.lean it is compared with;
-- the content of the charon, charon-driver, and aeneas binaries, and
-  `rustc -vV` of the toolchain Charon uses;
-- the environment variables that change how Rust code is compiled.
-
-Anything that cannot be fingerprinted (a missing tool, a failing command)
-means no fingerprint, and the check runs. Passing fingerprints are kept in
-`<git-common-dir>/cedar-gate-history/extract-passed.json`, shared by every
-worktree; each step keeps its most recent ones.
+Source hits skip both tools. LLBC hits skip only Aeneas and the comparison.
+Unreadable inputs never hit. Pass history is bounded and shared by worktrees.
 """
 
 import hashlib
@@ -33,7 +16,8 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-VERSION = b"extract-fingerprint-1"
+VERSION = b"extract-fingerprint-2"
+DRIVER_FILES = ("just/extract_model.py", "just/extract_cache.py")
 KEPT = 50  # passing fingerprints kept per step
 
 # Step name: (extracted package, script, committed output).
@@ -49,14 +33,24 @@ EXTRACTIONS = {
         "lean/Cedar/Extracted/Elementary/Model.lean",
     ),
 }
-CONFIGURATION = (
-    "Cargo.toml", "Cargo.lock", "rust-toolchain", "rust-toolchain.toml",
-    ".cargo/config", ".cargo/config.toml",
-)
+CONFIGURATION = ("Cargo.toml", "Cargo.lock", "rust-toolchain", "rust-toolchain.toml")
+CARGO_CONFIG = ("config", "config.toml")
 COMPILER_VARIABLES = (
-    "RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS", "CARGO_BUILD_RUSTFLAGS", "RUSTC",
-    "RUSTC_WRAPPER", "RUSTC_WORKSPACE_WRAPPER", "RUSTUP_TOOLCHAIN", "CARGO_BUILD_TARGET",
+    "PATH", "SDKROOT", "MACOSX_DEPLOYMENT_TARGET", "CC", "CXX", "AR", "CFLAGS", "CPPFLAGS",
+    "CXXFLAGS", "HOME", "OCAMLRUNPARAM", "CAMLRUNPARAM", "DYLD_LIBRARY_PATH", "LD_LIBRARY_PATH",
 )
+COMPILER_PREFIXES = ("CARGO_", "RUST", "CHARON_", "CC_", "CXX_", "AR_", "CFLAGS_")
+
+
+def _add_config(digest, name: bytes, file: Path) -> None:
+    try:
+        content = b"present\0" + file.read_bytes()
+    except FileNotFoundError:
+        # A broken symlink is not the same input as a nonexistent file.
+        if file.is_symlink():
+            raise
+        content = b"absent"
+    _add(digest, name, content)
 
 
 def _run(command: list[str], environment: dict[str, str], cwd: Path = ROOT) -> str:
@@ -90,10 +84,16 @@ class Fingerprints:
             rustc = Path(toolchain) / "bin" / ("rustc.exe" if os.name == "nt" else "rustc")
             _add(digest, b"rustc", _run([str(rustc), "-vV"], self.environment).encode())
             for name in CONFIGURATION:
-                file = ROOT / name
-                _add(digest, name.encode(), file.read_bytes() if file.is_file() else b"<absent>")
-            for name in COMPILER_VARIABLES:
-                _add(digest, name.encode(), self.environment.get(name, "<unset>").encode())
+                _add_config(digest, name.encode(), ROOT / name)
+            home = Path(self.environment.get("CARGO_HOME", Path.home() / ".cargo"))
+            if not home.is_absolute():
+                return None  # relative to the extracted package, not this process
+            for i, directory in enumerate((home, *(p / ".cargo" for p in (ROOT, *ROOT.parents)))):
+                for name in CARGO_CONFIG:
+                    _add_config(digest, f"cargo-config:{i}:{name}".encode(), directory / name)
+            for name, value in sorted(self.environment.items()):
+                if name in COMPILER_VARIABLES or name.startswith(COMPILER_PREFIXES):
+                    _add(digest, name.encode(), value.encode())
             return digest.digest()
         except (OSError, subprocess.CalledProcessError):
             return None
@@ -151,12 +151,74 @@ class Fingerprints:
             ).stdout
             digest = hashlib.sha256(self.shared)
             _add(digest, b"step", step.encode())
-            for name in sorted(set(listed.split(b"\0")) - {b""}) + [script.encode(), output.encode()]:
-                file = ROOT / name.decode()
-                _add(digest, name, file.read_bytes() if file.is_file() else b"<absent>")
+            for directory in (ROOT / "crates", ROOT / "crates" / package.removeprefix("cedar-")):
+                for name in CARGO_CONFIG:
+                    config = directory / ".cargo" / name
+                    _add_config(digest, str(config.relative_to(ROOT)).encode(), config)
+            for name in sorted(set(listed.split(b"\0")) - {b""}) + [name.encode() for name in (*DRIVER_FILES, script, output)]:
+                file = ROOT / os.fsdecode(name)
+                _add(digest, name, file.read_bytes())
             return digest.hexdigest()
         except (OSError, ValueError, subprocess.CalledProcessError):
             return None
+
+
+def normalize_llbc(llbc: Path) -> bool:
+    """Strip only embedded source-file contents, not names, spans or AST fields.
+
+    Known Charon JSON schema. Aeneas reads these contents only for diagnostics;
+    it does use file names and spans in the emitted Lean comments. Feed the
+    very same normalized file to Aeneas that is hashed here. On an unknown
+    format, leave the original alone and run without a stage-two key.
+    """
+    try:
+        data = json.loads(llbc.read_bytes())
+        if (not isinstance(data, dict) or data.get("charon_version") != "0.1.343"
+                or data.get("has_errors") is not False):
+            return False
+        files = data["translated"]["files"]
+        if not isinstance(files, list):
+            return False
+        for file in files:
+            if file is None:  # unoccupied file id
+                continue
+            if (not isinstance(file, dict) or set(file) != {"id", "name", "crate_name", "contents"}
+                    or not isinstance(file["contents"], (str, type(None)))):
+                return False
+            file["contents"] = None
+        encoded = json.dumps(data, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    except (KeyError, TypeError, ValueError, OSError):
+        return False
+    temporary = llbc.with_suffix(".normalized")
+    try:
+        temporary.write_bytes(encoded)
+        os.replace(temporary, llbc)
+    except OSError:
+        return False
+    return True
+
+
+def llbc_fingerprint(step: str, llbc: Path) -> str | None:
+    """Fingerprint the translation and the exact output it must match."""
+    try:
+        _, script, output = EXTRACTIONS[step]
+        aeneas, charon = (shutil.which(name) for name in ("aeneas", "charon"))
+        if aeneas is None or charon is None:
+            return None
+        charon = Path(charon).resolve()
+        driver = charon.with_name("charon-driver" + charon.suffix)
+        digest = hashlib.sha256(VERSION + b"/llbc")
+        _add(digest, b"step", step.encode())
+        _add(digest, b"llbc", llbc.read_bytes())
+        for tool in (Path(aeneas).resolve(), charon, driver):
+            _add(digest, tool.name.encode(), tool.read_bytes())
+        for name in ("OCAMLRUNPARAM", "CAMLRUNPARAM", "DYLD_LIBRARY_PATH", "LD_LIBRARY_PATH"):
+            _add(digest, name.encode(), os.environ.get(name, "").encode())
+        for name in (*DRIVER_FILES, script, output):
+            _add(digest, name.encode(), (ROOT / name).read_bytes())
+        return digest.hexdigest()
+    except OSError:
+        return None
 
 
 def _add(digest, name: bytes, content: bytes) -> None:
@@ -168,25 +230,36 @@ def _store(common: Path) -> Path:
     return common / "cedar-gate-history" / "extract-passed.json"
 
 
+def _read_passes(common: Path) -> dict:
+    try:
+        stored = json.loads(_store(common).read_text(encoding="utf-8"))
+        return stored if isinstance(stored, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
 def passed_before(common: Path, step: str, fingerprint: str | None) -> bool:
     if fingerprint is None:
         return False
-    try:
-        return fingerprint in json.loads(_store(common).read_text(encoding="utf-8")).get(step, [])
-    except (OSError, json.JSONDecodeError):
-        return False
+    entries = _read_passes(common).get(step)
+    return isinstance(entries, list) and fingerprint in entries
 
 
 def record_pass(common: Path, step: str, fingerprint: str) -> None:
-    """Adds a passing fingerprint; written atomically, last writer wins."""
+    """Best-effort publication, serialized across both cache stages."""
+    from machine_lock import machine_lock
+
     path = _store(common)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        stored = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        stored = {}
-    kept = [f for f in stored.get(step, []) if f != fingerprint] + [fingerprint]
-    stored[step] = kept[-KEPT:]
     temporary = path.with_suffix(f".json.{os.getpid()}")
-    temporary.write_text(json.dumps(stored, indent=1), encoding="utf-8")
-    os.replace(temporary, path)
+    try:
+        with machine_lock("extract-cache"):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            stored = _read_passes(common)
+            entries = stored.get(step)
+            entries = entries if isinstance(entries, list) else []
+            kept = [f for f in entries if f != fingerprint] + [fingerprint]
+            stored[step] = kept[-KEPT:]
+            temporary.write_text(json.dumps(stored, indent=1), encoding="utf-8")
+            os.replace(temporary, path)
+    except OSError:
+        pass  # An unavailable cache must never affect an extraction result.
