@@ -8,5 +8,6 @@ mod support;
 use cedar_test_support as _;
 
 mod factor;
+mod groebner;
 mod multivariate;
 mod univariate;

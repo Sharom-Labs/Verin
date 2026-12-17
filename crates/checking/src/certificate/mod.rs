@@ -79,6 +79,7 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
     ];
     for &name in ALGEBRA_KINDS
         .iter()
+        .chain(crate::checkers::polynomial_groebner_kinds())
         .chain(matrix_kinds)
         .chain(calculus_kinds.iter())
     {

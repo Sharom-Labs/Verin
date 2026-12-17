@@ -1,0 +1,266 @@
+//! The working representation of the Gröbner basis code: a polynomial as
+//! flat exponent rows and a coefficient vector, terms in decreasing
+//! monomial order.
+//!
+//! Each row is `[d, e_1, ..., e_n]` with `d` the total degree, so
+//! multiplying monomials adds rows entry by entry (degree included), and
+//! graded lexicographic order is plain slice order.
+
+use std::cmp::Ordering;
+
+use crate::{MonomialOrder, PolynomialError};
+
+use super::coefficients::Coefficients;
+
+/// Compares two rows `[d, e_1, ..., e_n]` in `order`.
+pub(crate) fn compare(order: MonomialOrder, left: &[u32], right: &[u32]) -> Ordering {
+    match order {
+        MonomialOrder::Lexicographic => left[1..].cmp(&right[1..]),
+        MonomialOrder::GradedLexicographic => left.cmp(right),
+        MonomialOrder::GradedReverseLexicographic => {
+            if left[0] != right[0] {
+                return left[0].cmp(&right[0]);
+            }
+            // From the last variable, the smaller exponent is the larger
+            // monomial.
+            let mut index = left.len();
+            while index > 1 {
+                index -= 1;
+                if left[index] != right[index] {
+                    return right[index].cmp(&left[index]);
+                }
+            }
+            Ordering::Equal
+        }
+    }
+}
+
+/// Whether the row `divisor` divides the row `row`.
+pub(crate) fn divides(divisor: &[u32], row: &[u32]) -> bool {
+    if divisor[0] > row[0] {
+        return false;
+    }
+    let mut index = 1;
+    while index < divisor.len() {
+        if divisor[index] > row[index] {
+            return false;
+        }
+        index += 1;
+    }
+    true
+}
+
+/// One bit per variable (modulo 64) whose exponent is positive: a row can
+/// divide another only if its mask is contained in the other's.
+pub(crate) fn mask(row: &[u32]) -> u64 {
+    let mut bits = 0u64;
+    let mut index = 1;
+    while index < row.len() {
+        if row[index] > 0 {
+            bits |= 1 << ((index - 1) % 64);
+        }
+        index += 1;
+    }
+    bits
+}
+
+/// `row / divisor` into `quotient` (the divisor divides the row).
+pub(crate) fn quotient_into(row: &[u32], divisor: &[u32], quotient: &mut Vec<u32>) {
+    quotient.clear();
+    let mut index = 0;
+    while index < row.len() {
+        quotient.push(row[index] - divisor[index]);
+        index += 1;
+    }
+}
+
+/// The least common multiple of two rows.
+pub(crate) fn least_common_multiple(left: &[u32], right: &[u32]) -> Vec<u32> {
+    let mut result = Vec::with_capacity(left.len());
+    result.push(0);
+    let mut degree = 0u32;
+    let mut index = 1;
+    while index < left.len() {
+        let exponent = left[index].max(right[index]);
+        degree += exponent;
+        result.push(exponent);
+        index += 1;
+    }
+    result[0] = degree;
+    result
+}
+
+/// Whether two rows share no variable.
+pub(crate) fn coprime(left: &[u32], right: &[u32]) -> bool {
+    let mut index = 1;
+    while index < left.len() {
+        if left[index] > 0 && right[index] > 0 {
+            return false;
+        }
+        index += 1;
+    }
+    true
+}
+
+/// `left * right` into `product`; exponents beyond `u32` are an error.
+fn product_into(left: &[u32], right: &[u32], product: &mut [u32]) -> Result<(), PolynomialError> {
+    let mut index = 0;
+    while index < left.len() {
+        match left[index].checked_add(right[index]) {
+            Some(sum) => product[index] = sum,
+            None => return Err(PolynomialError::ExponentOverflow),
+        }
+        index += 1;
+    }
+    Ok(())
+}
+
+/// A polynomial as rows of width `variables + 1` and coefficients, terms
+/// strictly decreasing, coefficients nonzero.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Sparse<V> {
+    pub width: usize,
+    pub exponents: Vec<u32>,
+    pub coefficients: Vec<V>,
+}
+
+impl<V: Clone> Sparse<V> {
+    pub fn zero(width: usize) -> Sparse<V> {
+        Sparse {
+            width,
+            exponents: Vec::new(),
+            coefficients: Vec::new(),
+        }
+    }
+
+    pub fn with_capacity(width: usize, terms: usize) -> Sparse<V> {
+        Sparse {
+            width,
+            exponents: Vec::with_capacity(terms * width),
+            coefficients: Vec::with_capacity(terms),
+        }
+    }
+
+    pub fn len(&self) -> usize {
+        self.coefficients.len()
+    }
+
+    pub fn is_zero(&self) -> bool {
+        self.coefficients.is_empty()
+    }
+
+    pub fn row(&self, index: usize) -> &[u32] {
+        &self.exponents[index * self.width..(index + 1) * self.width]
+    }
+
+    /// The leading row; the polynomial must be nonzero.
+    pub fn leading(&self) -> &[u32] {
+        self.row(0)
+    }
+
+    pub fn push(&mut self, row: &[u32], coefficient: V) {
+        self.exponents.extend_from_slice(row);
+        self.coefficients.push(coefficient);
+    }
+
+    /// Whether the only term is a constant.
+    pub fn is_constant(&self) -> bool {
+        self.len() == 1 && self.exponents[0] == 0
+    }
+
+    /// `monomial * self`.
+    pub fn shifted(&self, monomial: &[u32]) -> Result<Sparse<V>, PolynomialError> {
+        let mut result = Sparse::with_capacity(self.width, self.len());
+        let mut product = vec![0; self.width];
+        let mut index = 0;
+        while index < self.len() {
+            product_into(monomial, self.row(index), &mut product)?;
+            result.push(&product, self.coefficients[index].clone());
+            index += 1;
+        }
+        Ok(result)
+    }
+}
+
+/// `s * p - t * monomial * g`, where the terms of `p` before `start` are
+/// only scaled by `s` (none of `monomial * g` reaches them) and, when
+/// `cancels`, `p`'s term at `start` cancels `monomial * g`'s leading term.
+/// `s = None` means one.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn combine<R: Coefficients>(
+    ring: &R,
+    order: MonomialOrder,
+    s: Option<&R::Value>,
+    p: &Sparse<R::Value>,
+    start: usize,
+    cancels: bool,
+    t: &R::Value,
+    monomial: &[u32],
+    g: &Sparse<R::Value>,
+) -> Result<Sparse<R::Value>, PolynomialError> {
+    let width = p.width;
+    let mut result = Sparse::with_capacity(width, p.len() + g.len());
+    let mut index = 0;
+    while index < start {
+        let coefficient = ring.scale(s, &p.coefficients[index])?;
+        result.push(p.row(index), coefficient);
+        index += 1;
+    }
+    let (mut i, mut j) = if cancels { (start + 1, 1) } else { (start, 0) };
+    let mut product = vec![0; width];
+    if j < g.len() {
+        product_into(monomial, g.row(j), &mut product)?;
+    }
+    while i < p.len() || j < g.len() {
+        let comparison = if i == p.len() {
+            Ordering::Less
+        } else if j == g.len() {
+            Ordering::Greater
+        } else {
+            compare(order, p.row(i), &product)
+        };
+        match comparison {
+            Ordering::Greater => {
+                let coefficient = ring.scale(s, &p.coefficients[i])?;
+                result.push(p.row(i), coefficient);
+                i += 1;
+            }
+            Ordering::Less => {
+                let coefficient = ring.negated_product(t, &g.coefficients[j])?;
+                result.push(&product, coefficient);
+                j += 1;
+                if j < g.len() {
+                    product_into(monomial, g.row(j), &mut product)?;
+                }
+            }
+            Ordering::Equal => {
+                let coefficient =
+                    ring.scaled_difference(s, &p.coefficients[i], t, &g.coefficients[j])?;
+                if !ring.is_zero(&coefficient) {
+                    result.push(&product, coefficient);
+                }
+                i += 1;
+                j += 1;
+                if j < g.len() {
+                    product_into(monomial, g.row(j), &mut product)?;
+                }
+            }
+        }
+    }
+    Ok(result)
+}
+
+/// `p` with every coefficient multiplied by `factor`.
+pub(crate) fn scaled<R: Coefficients>(
+    ring: &R,
+    p: &Sparse<R::Value>,
+    factor: &R::Value,
+) -> Result<Sparse<R::Value>, PolynomialError> {
+    let mut result = p.clone();
+    let mut index = 0;
+    while index < result.coefficients.len() {
+        result.coefficients[index] = ring.scale(Some(factor), &p.coefficients[index])?;
+        index += 1;
+    }
+    Ok(result)
+}

@@ -4,13 +4,13 @@
 
 use cedar_kernel::{Ctx, Error, Expr, Integer, Value};
 
-use crate::{Lazy, OperationCache, into_expression, into_integer, into_list, lazy_call};
+use crate::{Lazy, OperationCache, into_bool, into_expression, into_integer, into_list, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["expand", "factor", "cancel", "together", "gcd", "pseudo_remainder", "subresultants", "resultant", "discriminant", "degree"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["expand", "factor", "cancel", "together", "gcd", "pseudo_remainder", "subresultants", "resultant", "discriminant", "degree", "groebner_basis", "reduce", "is_in_ideal", "is_zero_dimensional"];
 
 /// The operations whose calls may be answered from a result cache.
-pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["expand", "factor", "cancel", "together", "gcd", "pseudo_remainder", "subresultants", "resultant", "discriminant", "degree"];
+pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["expand", "factor", "cancel", "together", "gcd", "pseudo_remainder", "subresultants", "resultant", "discriminant", "degree", "groebner_basis", "reduce", "is_in_ideal", "is_zero_dimensional"];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
@@ -24,6 +24,10 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "resultant", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Expression] },
     crate::OperationSignature { name: "discriminant", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression] },
     crate::OperationSignature { name: "degree", parameters: &[crate::ParameterType::Expression, crate::ParameterType::List(&crate::ParameterType::Expression)] },
+    crate::OperationSignature { name: "groebner_basis", parameters: &[crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::Choice(&["lexicographic", "graded_lexicographic", "graded_reverse_lexicographic"]), crate::ParameterType::Optional(&crate::ParameterType::Integer)] },
+    crate::OperationSignature { name: "reduce", parameters: &[crate::ParameterType::Expression, crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::Choice(&["lexicographic", "graded_lexicographic", "graded_reverse_lexicographic"]), crate::ParameterType::Optional(&crate::ParameterType::Integer)] },
+    crate::OperationSignature { name: "is_in_ideal", parameters: &[crate::ParameterType::Expression, crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Integer)] },
+    crate::OperationSignature { name: "is_zero_dimensional", parameters: &[crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Integer)] },
 ];
 
 static EXPAND: OperationCache = OperationCache::new("expand");
@@ -45,6 +49,14 @@ static RESULTANT: OperationCache = OperationCache::new("resultant");
 static DISCRIMINANT: OperationCache = OperationCache::new("discriminant");
 
 static DEGREE: OperationCache = OperationCache::new("degree");
+
+static GROEBNER_BASIS: OperationCache = OperationCache::new("groebner_basis");
+
+static REDUCE: OperationCache = OperationCache::new("reduce");
+
+static IS_IN_IDEAL: OperationCache = OperationCache::new("is_in_ideal");
+
+static IS_ZERO_DIMENSIONAL: OperationCache = OperationCache::new("is_zero_dimensional");
 
 /// Options for `expand`.
 #[derive(Clone, Debug, PartialEq)]
@@ -146,6 +158,130 @@ impl Default for DegreeOptions {
     }
 }
 
+/// The choices for `groebner_basis`'s `order`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum GroebnerBasisOrder {
+    Lexicographic,
+    GradedLexicographic,
+    GradedReverseLexicographic,
+}
+
+impl GroebnerBasisOrder {
+    /// The exact name the engine receives.
+    pub fn name(self) -> &'static str {
+        match self {
+            GroebnerBasisOrder::Lexicographic => "lexicographic",
+            GroebnerBasisOrder::GradedLexicographic => "graded_lexicographic",
+            GroebnerBasisOrder::GradedReverseLexicographic => "graded_reverse_lexicographic",
+        }
+    }
+
+    /// The choice with this exact name.
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "lexicographic" => Some(GroebnerBasisOrder::Lexicographic),
+            "graded_lexicographic" => Some(GroebnerBasisOrder::GradedLexicographic),
+            "graded_reverse_lexicographic" => Some(GroebnerBasisOrder::GradedReverseLexicographic),
+            _ => None,
+        }
+    }
+}
+
+/// Options for `groebner_basis`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GroebnerBasisOptions {
+    /// The monomial order.
+    pub order: GroebnerBasisOrder,
+    /// Compute over the integers modulo this prime instead of the rationals.
+    pub modulus: Option<Integer>,
+}
+
+impl Default for GroebnerBasisOptions {
+    fn default() -> GroebnerBasisOptions {
+        GroebnerBasisOptions {
+            order: GroebnerBasisOrder::Lexicographic,
+            modulus: None,
+        }
+    }
+}
+
+/// The choices for `reduce`'s `order`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ReduceOrder {
+    Lexicographic,
+    GradedLexicographic,
+    GradedReverseLexicographic,
+}
+
+impl ReduceOrder {
+    /// The exact name the engine receives.
+    pub fn name(self) -> &'static str {
+        match self {
+            ReduceOrder::Lexicographic => "lexicographic",
+            ReduceOrder::GradedLexicographic => "graded_lexicographic",
+            ReduceOrder::GradedReverseLexicographic => "graded_reverse_lexicographic",
+        }
+    }
+
+    /// The choice with this exact name.
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "lexicographic" => Some(ReduceOrder::Lexicographic),
+            "graded_lexicographic" => Some(ReduceOrder::GradedLexicographic),
+            "graded_reverse_lexicographic" => Some(ReduceOrder::GradedReverseLexicographic),
+            _ => None,
+        }
+    }
+}
+
+/// Options for `reduce`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ReduceOptions {
+    /// The monomial order.
+    pub order: ReduceOrder,
+    /// Compute over the integers modulo this prime instead of the rationals.
+    pub modulus: Option<Integer>,
+}
+
+impl Default for ReduceOptions {
+    fn default() -> ReduceOptions {
+        ReduceOptions {
+            order: ReduceOrder::Lexicographic,
+            modulus: None,
+        }
+    }
+}
+
+/// Options for `is_in_ideal`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct IsInIdealOptions {
+    /// Compute over the integers modulo this prime instead of the rationals.
+    pub modulus: Option<Integer>,
+}
+
+impl Default for IsInIdealOptions {
+    fn default() -> IsInIdealOptions {
+        IsInIdealOptions {
+            modulus: None,
+        }
+    }
+}
+
+/// Options for `is_zero_dimensional`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct IsZeroDimensionalOptions {
+    /// Compute over the integers modulo this prime instead of the rationals.
+    pub modulus: Option<Integer>,
+}
+
+impl Default for IsZeroDimensionalOptions {
+    fn default() -> IsZeroDimensionalOptions {
+        IsZeroDimensionalOptions {
+            modulus: None,
+        }
+    }
+}
+
 /// Operations owned by `cedar-algebra`, as methods on [`Ctx`].
 pub trait AlgebraOperations {
     /// Returns this expression with products and nonnegative integer powers of sums multiplied out.
@@ -236,6 +372,44 @@ pub trait AlgebraOperations {
     /// Claim (`degree`): The result is the largest total degree in `variables` of a term of `expression` expanded as a polynomial, the other symbols being coefficients.
     /// Certificate: `degree`, checked by `degree_count`.
     fn degree(&self, expression: Expr, variables: &[Expr], options: DegreeOptions) -> Result<Integer, Error>;
+
+    /// Returns the reduced Gröbner basis of the ideal generated by polynomials in the given variables.
+    ///
+    /// - `polynomials`: The generators of the ideal, polynomials in `variables`.
+    /// - `variables`: Every symbol of the polynomials, the first the largest in lexicographic order.
+    ///
+    /// Claim (`groebner_basis`): The result is the reduced Gröbner basis of the ideal `polynomials` generate in `variables` under `order` (over the integers modulo `modulus` when given), sorted by decreasing leading monomial; over the rationals each element is scaled to a primitive integer polynomial with a positive leading coefficient, modulo a prime it is monic.
+    /// Certificate: `groebner_basis`, checked by `buchberger_criterion`.
+    fn groebner_basis(&self, polynomials: &[Expr], variables: &[Expr], options: GroebnerBasisOptions) -> Result<Vec<Expr>, Error>;
+
+    /// Returns the remainder of this polynomial on division by a list of polynomials, every term reduced.
+    ///
+    /// - `expression`: The polynomial to reduce.
+    /// - `polynomials`: The divisors, nonzero polynomials, used in this order.
+    /// - `variables`: Every symbol of the polynomials, the first the largest in lexicographic order.
+    ///
+    /// Claim (`polynomial_reduction`): `expression - result` is a combination of `polynomials` with polynomial quotients, and no term of the result is divisible by the leading monomial of any of `polynomials` under `order`; when `polynomials` is a Gröbner basis the result is the unique normal form.
+    /// Certificate: `polynomial_reduction`, checked by `buchberger_criterion`.
+    fn reduce(&self, expression: Expr, polynomials: &[Expr], variables: &[Expr], options: ReduceOptions) -> Result<Expr, Error>;
+
+    /// Returns whether this polynomial lies in the ideal generated by polynomials.
+    ///
+    /// - `expression`: The polynomial to test.
+    /// - `polynomials`: The generators of the ideal, polynomials in `variables`.
+    /// - `variables`: Every symbol of the polynomials, the first the largest in lexicographic order.
+    ///
+    /// Claim (`ideal_membership`): The result is whether `expression` is a combination of `polynomials` with polynomial coefficients in `variables` (over the integers modulo `modulus` when given).
+    /// Certificate: `ideal_membership`, checked by `buchberger_criterion`.
+    fn is_in_ideal(&self, expression: Expr, polynomials: &[Expr], variables: &[Expr], options: IsInIdealOptions) -> Result<bool, Error>;
+
+    /// Returns whether the ideal generated by polynomials has finitely many common zeros, and at least one.
+    ///
+    /// - `polynomials`: The generators of the ideal, polynomials in `variables`.
+    /// - `variables`: Every symbol of the polynomials, the first the largest in lexicographic order.
+    ///
+    /// Claim (`zero_dimensional`): The result is whether the polynomials have finitely many common zeros, and at least one, over an algebraic closure of the coefficients.
+    /// Certificate: `groebner_basis`, checked by `buchberger_criterion`.
+    fn is_zero_dimensional(&self, polynomials: &[Expr], variables: &[Expr], options: IsZeroDimensionalOptions) -> Result<bool, Error>;
 }
 
 impl AlgebraOperations for Ctx<'_> {
@@ -319,6 +493,50 @@ impl AlgebraOperations for Ctx<'_> {
         ])?;
         into_integer("degree", result)
     }
+
+    fn groebner_basis(&self, polynomials: &[Expr], variables: &[Expr], options: GroebnerBasisOptions) -> Result<Vec<Expr>, Error> {
+        let GroebnerBasisOptions { order, modulus } = options;
+        let result = self.call(GROEBNER_BASIS.resolve(self)?, &[
+            Value::List(polynomials.iter().map(|item| Value::Expr(*item)).collect()),
+            Value::List(variables.iter().map(|item| Value::Expr(*item)).collect()),
+            Value::Text(order.name().to_owned()),
+            match modulus { Some(value) => Value::Integer(value), None => Value::Nothing },
+        ])?;
+        into_list("groebner_basis", result)?.into_iter().map(|item| into_expression("groebner_basis", item)).collect()
+    }
+
+    fn reduce(&self, expression: Expr, polynomials: &[Expr], variables: &[Expr], options: ReduceOptions) -> Result<Expr, Error> {
+        let ReduceOptions { order, modulus } = options;
+        let result = self.call(REDUCE.resolve(self)?, &[
+            Value::Expr(expression),
+            Value::List(polynomials.iter().map(|item| Value::Expr(*item)).collect()),
+            Value::List(variables.iter().map(|item| Value::Expr(*item)).collect()),
+            Value::Text(order.name().to_owned()),
+            match modulus { Some(value) => Value::Integer(value), None => Value::Nothing },
+        ])?;
+        into_expression("reduce", result)
+    }
+
+    fn is_in_ideal(&self, expression: Expr, polynomials: &[Expr], variables: &[Expr], options: IsInIdealOptions) -> Result<bool, Error> {
+        let IsInIdealOptions { modulus } = options;
+        let result = self.call(IS_IN_IDEAL.resolve(self)?, &[
+            Value::Expr(expression),
+            Value::List(polynomials.iter().map(|item| Value::Expr(*item)).collect()),
+            Value::List(variables.iter().map(|item| Value::Expr(*item)).collect()),
+            match modulus { Some(value) => Value::Integer(value), None => Value::Nothing },
+        ])?;
+        into_bool("is_in_ideal", result)
+    }
+
+    fn is_zero_dimensional(&self, polynomials: &[Expr], variables: &[Expr], options: IsZeroDimensionalOptions) -> Result<bool, Error> {
+        let IsZeroDimensionalOptions { modulus } = options;
+        let result = self.call(IS_ZERO_DIMENSIONAL.resolve(self)?, &[
+            Value::List(polynomials.iter().map(|item| Value::Expr(*item)).collect()),
+            Value::List(variables.iter().map(|item| Value::Expr(*item)).collect()),
+            match modulus { Some(value) => Value::Integer(value), None => Value::Nothing },
+        ])?;
+        into_bool("is_zero_dimensional", result)
+    }
 }
 
 impl Lazy<'_, '_> {
@@ -397,6 +615,20 @@ impl Lazy<'_, '_> {
         lazy_call(self.ctx, &DISCRIMINANT, vec![
             Value::Expr(expression),
             Value::Expr(variable),
+        ])
+    }
+
+    /// Like [`AlgebraOperations::reduce`], but returns a pending value that is computed when observed.
+    ///
+    /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
+    pub fn reduce(&self, expression: Expr, polynomials: &[Expr], variables: &[Expr], options: ReduceOptions) -> Result<Expr, Error> {
+        let ReduceOptions { order, modulus } = options;
+        lazy_call(self.ctx, &REDUCE, vec![
+            Value::Expr(expression),
+            Value::List(polynomials.iter().map(|item| Value::Expr(*item)).collect()),
+            Value::List(variables.iter().map(|item| Value::Expr(*item)).collect()),
+            Value::Text(order.name().to_owned()),
+            match modulus { Some(value) => Value::Integer(value), None => Value::Nothing },
         ])
     }
 }
