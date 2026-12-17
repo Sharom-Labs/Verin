@@ -10,7 +10,7 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
     let (base, exponent) = (*base, *exponent);
     let source = ctx.facts(base)?;
     let index = ctx.facts(exponent)?;
-    if !facts::eligible(source) || !facts::eligible(index) {
+    if !facts::eligible(&source) || !facts::eligible(&index) {
         return Ok(RuleOutcome::Keep);
     }
     let value = exact::number(ctx, base)?;
@@ -57,7 +57,7 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
     else {
         return Ok(RuleOutcome::Keep);
     };
-    if function == BuiltinFunction::Multiply.id() && facts::integral(index) {
+    if function == BuiltinFunction::Multiply.id() && facts::integral(&index) {
         let mut factors = Vec::with_capacity(arguments.len());
         for &factor in arguments {
             factors.push(ctx.power(factor, exponent)?)
@@ -71,14 +71,14 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
         let first = ctx.facts(arguments[1])?;
         // An outer integer kills any turn of the logarithm. Otherwise
         // require a real inner logarithm times a real exponent (no wrap).
-        let no_wrap = facts::nonnegative(inner) && facts::real(first);
-        if !facts::integral(index) && !no_wrap {
+        let no_wrap = facts::nonnegative(inner) && facts::real(&first);
+        if !facts::integral(&index) && !no_wrap {
             return Ok(RuleOutcome::Keep);
         }
         if !facts::nonzero(inner) {
             if first.bits.contains(FactBits::NEGATIVE) {
                 guards::require_nonzero(construction, arguments[0])?;
-            } else if !first.bits.contains(FactBits::POSITIVE) || !facts::real(index) {
+            } else if !first.bits.contains(FactBits::POSITIVE) || !facts::real(&index) {
                 // At zero we only rely on the sign law for real exponents.
                 return Ok(RuleOutcome::Keep);
             }

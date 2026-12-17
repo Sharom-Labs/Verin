@@ -19,7 +19,11 @@
 //! - Construction ([`Ctx::construct`]) runs the generic canonical forms
 //!   (associative flattening, commutative sorting, identity removal), then the
 //!   function's registered rule, computes build-time facts, interns the node,
-//!   and floats guards up. Rules never see guards.
+//!   and floats guards up. Rules never see guards; facts implied by
+//!   conditions reach them only inside [`Ctx::with_assumed_facts`], the
+//!   scoped view `.assume` rebuilds under.
+//! - A symbol's declared domain is interpreted by the domain-facts hook
+//!   ([`RegistryBuilder::domain_facts`]) that the sets crate registers.
 //!
 //! Ordering and hashing depend only on structure, never on creation order, so
 //! results are identical on any number of threads.
@@ -53,8 +57,8 @@ pub use evidence::{
     Certificate, CertificateKindDescriptor, CertificateKindId, EvidenceLevel, RuleTheorem, Step,
 };
 pub use facts::{
-    DomainFact, FactBits, FactSlotDescriptor, FactSlotHook, FactSlotId, FactValue, Facts, Shape,
-    StandardDomain,
+    DomainFact, DomainFactsHook, FactBits, FactSlotDescriptor, FactSlotHook, FactSlotId, FactValue,
+    Facts, Shape, StandardDomain,
 };
 pub use function::{
     BuiltinFunction, Commutativity, ConstructRule, FactsRule, FunctionDescriptor, FunctionId,

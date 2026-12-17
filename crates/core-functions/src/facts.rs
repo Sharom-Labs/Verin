@@ -85,7 +85,7 @@ fn infer(ctx: &Ctx<'_>, function: FunctionId, arguments: &[Expr]) -> Result<Fact
     let mut zero = false;
     for &argument in arguments {
         let facts = ctx.facts(argument)?;
-        common &= domain(facts);
+        common &= domain(&facts);
         let bits = facts.bits;
         result.bits.0 |= bits.0 & MARKERS;
         zero |= bits.contains(FactBits::ZERO);
@@ -134,16 +134,16 @@ fn power(ctx: &Ctx<'_>, base: Expr, exponent: Expr) -> Result<(u16, u32), Error>
     let zero = source.bits.contains(FactBits::ZERO) && positive;
     let nonnull = nonzero(source.bits) || index.bits.contains(FactBits::NEGATIVE);
     let mut standard = COMPLEX;
-    let mut above = nonnegative(source.bits) && real(index);
+    let mut above = nonnegative(source.bits) && real(&index);
     let mut below = false;
-    if integral(index) {
-        standard = domain(source)
+    if integral(&index) {
+        standard = domain(&source)
             & if nonnegative(index.bits) {
                 NATURAL
             } else {
                 RATIONAL
             };
-        if real(source)
+        if real(&source)
             && let Some(value) = exact::number(ctx, exponent)?
         {
             if exact::even(ctx, value.numerator())? {
