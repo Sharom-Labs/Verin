@@ -37,9 +37,7 @@ theorem lehmer_finish (a b : View) (x y : Integer) (hx : valid x) (hy : valid y)
 theorem read_prefix {α : Type} {k : I128 → Result α} {post : Post α}
     (a : View) (s : U64) (small : mag a.val / 2^s.val < 2^63)
     (next : ∀ x : I128, x.val = (mag a.val / 2^s.val : Nat) → k x ⦃ post ⦄) :
-    (do let v ← magnitude.shift_right a s
-        let o ← magnitude.to_u128 v.deref
-        let t ← lift (core.option.Option.unwrap_or o 0#u128)
+    (do let t ← magnitude.shifted_word a s
         let x ← lift (UScalar.hcast .I128 t)
         k x) ⦃ post ⦄ := by
   have h := spec_bind (leading_prefix a s small) next

@@ -49,6 +49,7 @@ import all Cedar.Verified.LehmerLoop
 import all Cedar.Verified.Matrix
 import all Cedar.Verified.Normalize
 import all Cedar.Verified.Prefix
+import all Cedar.Verified.Shifted
 import all Cedar.Verified.Preview
 import all Cedar.Verified.Submul
 import all Cedar.Verified.Top

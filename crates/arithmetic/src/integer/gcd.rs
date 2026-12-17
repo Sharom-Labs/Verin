@@ -65,8 +65,8 @@ fn gcd_magnitudes(left: Vec<u64>, right: Vec<u64>, run: &Run) -> Result<Vec<u64>
 /// certain, in which case the caller takes a full division step.
 fn lehmer_step(larger: &[u64], smaller: &[u64]) -> Option<(Vec<u64>, Vec<u64>)> {
     let shift = magnitude::bit_length(larger) - 63;
-    let mut x = magnitude::to_u128(&magnitude::shift_right(larger, shift)).unwrap_or(0) as i128;
-    let mut y = magnitude::to_u128(&magnitude::shift_right(smaller, shift)).unwrap_or(0) as i128;
+    let mut x = magnitude::shifted_word(larger, shift) as i128;
+    let mut y = magnitude::shifted_word(smaller, shift) as i128;
     // The matrix [[a, b], [c, d]] maps (larger, smaller) to the current pair.
     let mut a: i128 = 1;
     let mut b: i128 = 0;

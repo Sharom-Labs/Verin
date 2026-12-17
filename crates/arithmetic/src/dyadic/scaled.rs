@@ -103,6 +103,7 @@ impl Scaled {
             self.exponent,
             sticky,
             length - precision,
+            precision,
             rounding,
         )
     }
@@ -117,10 +118,15 @@ pub(super) fn round_shorter(
     exponent: i128,
     sticky: bool,
     shift: u64,
+    precision: u64,
     rounding: Rounding,
 ) -> Result<(Dyadic, Ordering), ArithmeticError> {
     let negative = mantissa.is_negative();
-    let mut truncated = mantissa.shift_right_toward_zero(shift);
+    let mut truncated = if precision <= 63 {
+        mantissa.shift_right_small(shift)
+    } else {
+        mantissa.shift_right_toward_zero(shift)
+    };
     let half = mantissa.magnitude_bit(shift - 1);
     let rest = sticky || mantissa.magnitude_has_bits_below(shift - 1);
     let inexact = half || rest;

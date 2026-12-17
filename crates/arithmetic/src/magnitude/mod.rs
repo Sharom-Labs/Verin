@@ -197,6 +197,22 @@ pub(crate) fn shift_left(limbs: &[u64], bits: u64) -> Vec<u64> {
     result
 }
 
+/// Low word of the magnitude shifted right by `bits`. Lehmer prefixes
+/// and short rounded mantissas fit here without allocating a vector.
+pub(crate) fn shifted_word(limbs: &[u64], bits: u64) -> u64 {
+    let index = bits / 64;
+    if index >= limbs.len() as u64 {
+        return 0;
+    }
+    let index = index as usize;
+    let shift = (bits % 64) as u32;
+    let mut word = limbs[index] >> shift;
+    if shift != 0 && index + 1 < limbs.len() {
+        word |= limbs[index + 1] << (64 - shift);
+    }
+    word
+}
+
 /// The magnitude shifted right by `bits`, rounding toward zero.
 pub(crate) fn shift_right(limbs: &[u64], bits: u64) -> Vec<u64> {
     let limb_shift = bits / 64;

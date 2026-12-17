@@ -28,6 +28,16 @@ impl Integer {
         )
     }
 
+    /// Truncate toward zero when at most 63 magnitude bits remain.
+    pub(crate) fn shift_right_small(&self, bits: u64) -> Integer {
+        let word = magnitude::shifted_word(self.words(&mut [0]), bits) as i64;
+        if self.is_negative() {
+            Integer::small(-word)
+        } else {
+            Integer::small(word)
+        }
+    }
+
     /// Number of trailing zero bits; 0 for zero.
     pub(crate) fn trailing_zero_bits(&self) -> u64 {
         magnitude::trailing_zeros(self.words(&mut [0]))

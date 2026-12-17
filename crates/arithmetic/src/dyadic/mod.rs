@@ -144,6 +144,7 @@ impl Dyadic {
             self.exponent as i128,
             false,
             length - precision,
+            precision,
             rounding,
         )
     }

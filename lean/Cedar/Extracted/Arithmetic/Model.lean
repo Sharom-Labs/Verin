@@ -549,14 +549,14 @@ def integer.Integer.words
     ok (s, scratch)
 
 /-- [cedar_arithmetic::integer::bits::{cedar_arithmetic::integer::Integer}::magnitude_bit]:
-    Source: 'crates/arithmetic/src/integer/bits.rs', lines 37:4-39:5 -/
+    Source: 'crates/arithmetic/src/integer/bits.rs', lines 47:4-49:5 -/
 def integer.bits.Integer.magnitude_bit
   (self : integer.Integer) (position : Std.U64) : Result Bool := do
   let (s, _) ← integer.Integer.words self (Array.make 1#usize [ 0#u64 ])
   magnitude.bits.bit s position
 
 /-- [cedar_arithmetic::integer::bits::{cedar_arithmetic::integer::Integer}::is_odd]:
-    Source: 'crates/arithmetic/src/integer/bits.rs', lines 46:4-48:5 -/
+    Source: 'crates/arithmetic/src/integer/bits.rs', lines 56:4-58:5 -/
 def integer.bits.Integer.is_odd (self : integer.Integer) : Result Bool := do
   integer.bits.Integer.magnitude_bit self 0#u64
 
@@ -634,11 +634,52 @@ def magnitude.bits.any_bit_below
   magnitude.bits.any_bit_below_loop limbs position full_limbs 0#u64
 
 /-- [cedar_arithmetic::integer::bits::{cedar_arithmetic::integer::Integer}::magnitude_has_bits_below]:
-    Source: 'crates/arithmetic/src/integer/bits.rs', lines 42:4-44:5 -/
+    Source: 'crates/arithmetic/src/integer/bits.rs', lines 52:4-54:5 -/
 def integer.bits.Integer.magnitude_has_bits_below
   (self : integer.Integer) (position : Std.U64) : Result Bool := do
   let (s, _) ← integer.Integer.words self (Array.make 1#usize [ 0#u64 ])
   magnitude.bits.any_bit_below s position
+
+/-- [cedar_arithmetic::magnitude::shifted_word]:
+    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 202:0-214:1 -/
+def magnitude.shifted_word
+  (limbs : Slice Std.U64) (bits : Std.U64) : Result Std.U64 := do
+  let index ← bits / 64#u64
+  let i := Slice.len limbs
+  let i1 ← lift (UScalar.cast .U64 i)
+  if index >= i1
+  then ok 0#u64
+  else
+    let index1 ← lift (UScalar.cast .Usize index)
+    let i2 ← bits % 64#u64
+    let shift ← lift (UScalar.cast .U32 i2)
+    let i3 ← Slice.index_usize limbs index1
+    let word ← i3 >>> shift
+    if shift != 0#u32
+    then
+      let i4 ← index1 + 1#usize
+      let i5 := Slice.len limbs
+      if i4 < i5
+      then
+        let i6 ← Slice.index_usize limbs i4
+        let i7 ← 64#u32 - shift
+        let i8 ← i6 <<< i7
+        ok (word ||| i8)
+      else ok word
+    else ok word
+
+/-- [cedar_arithmetic::integer::bits::{cedar_arithmetic::integer::Integer}::shift_right_small]:
+    Source: 'crates/arithmetic/src/integer/bits.rs', lines 32:4-39:5 -/
+def integer.bits.Integer.shift_right_small
+  (self : integer.Integer) (bits : Std.U64) : Result integer.Integer := do
+  let (s, _) ← integer.Integer.words self (Array.make 1#usize [ 0#u64 ])
+  let i ← magnitude.shifted_word s bits
+  let word ← lift (UScalar.hcast .I64 i)
+  let b ← integer.Integer.is_negative self
+  if b
+  then let i1 ← -. word
+       integer.Integer.small i1
+  else integer.Integer.small word
 
 /-- [cedar_arithmetic::magnitude::trim]: loop body 0:
     Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 47:4-49:5 -/
@@ -679,7 +720,7 @@ def magnitude.trim
   else ok limbs
 
 /-- [cedar_arithmetic::magnitude::shift_right]: loop body 0:
-    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 210:4-217:5 -/
+    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 226:4-233:5 -/
 @[rust_loop_body]
 def magnitude.shift_right_loop.body
   (limbs : Slice Std.U64) (bit_shift : Std.U32)
@@ -712,7 +753,7 @@ def magnitude.shift_right_loop.body
   else ok (done result)
 
 /-- [cedar_arithmetic::magnitude::shift_right]: loop 0:
-    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 210:4-217:5 -/
+    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 226:4-233:5 -/
 @[rust_loop]
 def magnitude.shift_right_loop
   (limbs : Slice Std.U64) (bit_shift : Std.U32)
@@ -725,7 +766,7 @@ def magnitude.shift_right_loop
     (result, index)
 
 /-- [cedar_arithmetic::magnitude::shift_right]:
-    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 201:0-220:1 -/
+    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 217:0-236:1 -/
 def magnitude.shift_right
   (limbs : Slice Std.U64) (bits : Std.U64) :
   Result (alloc.vec.Vec Std.U64)
@@ -921,7 +962,7 @@ def integer.Integer.signum (self : integer.Integer) : Result Std.I32 := do
     else ok 1#i32
 
 /-- [cedar_arithmetic::magnitude::from_u128]:
-    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 223:0-233:1 -/
+    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 239:0-249:1 -/
 def magnitude.from_u128
   (value : Std.U128) : Result (alloc.vec.Vec Std.U64) := do
   let result := alloc.vec.Vec.with_capacity Std.U64 2#usize
@@ -1314,7 +1355,7 @@ def magnitude.bits.trailing_zeros
   magnitude.bits.trailing_zeros_loop limbs 0#usize
 
 /-- [cedar_arithmetic::integer::bits::{cedar_arithmetic::integer::Integer}::trailing_zero_bits]:
-    Source: 'crates/arithmetic/src/integer/bits.rs', lines 32:4-34:5 -/
+    Source: 'crates/arithmetic/src/integer/bits.rs', lines 42:4-44:5 -/
 def integer.bits.Integer.trailing_zero_bits
   (self : integer.Integer) : Result Std.U64 := do
   let (s, _) ← integer.Integer.words self (Array.make 1#usize [ 0#u64 ])
@@ -1336,7 +1377,7 @@ def dyadic.Dyadic.ZERO : Result dyadic.Dyadic := do
   ok { mantissa := i, exponent := 0#i64 }
 
 /-- [cedar_arithmetic::dyadic::{cedar_arithmetic::dyadic::Dyadic}::normalize]:
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 163:4-180:5 -/
+    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 164:4-181:5 -/
 def dyadic.Dyadic.normalize
   (mantissa : integer.Integer) (exponent : Std.I128) :
   Result (core.result.Result dyadic.Dyadic error.ArithmeticError)
@@ -1365,14 +1406,18 @@ def dyadic.Dyadic.normalize
         ok (core.result.Result.Ok { mantissa := i3, exponent := i4 })
 
 /-- [cedar_arithmetic::dyadic::scaled::round_shorter]:
-    Source: 'crates/arithmetic/src/dyadic/scaled.rs', lines 115:0-152:1 -/
+    Source: 'crates/arithmetic/src/dyadic/scaled.rs', lines 116:0-158:1 -/
 def dyadic.scaled.round_shorter
   (mantissa : integer.Integer) (exponent : Std.I128) (sticky : Bool)
-  (shift : Std.U64) (rounding : dyadic.rounding.Rounding) :
+  (shift : Std.U64) (precision : Std.U64) (rounding : dyadic.rounding.Rounding)
+  :
   Result (core.result.Result (dyadic.Dyadic × Ordering) error.ArithmeticError)
   := do
   let negative ← integer.Integer.is_negative mantissa
-  let truncated ← integer.bits.Integer.shift_right_toward_zero mantissa shift
+  let truncated ←
+    if precision <= 63#u64
+    then integer.bits.Integer.shift_right_small mantissa shift
+    else integer.bits.Integer.shift_right_toward_zero mantissa shift
   let i ← shift - 1#u64
   let half ← integer.bits.Integer.magnitude_bit mantissa i
   let inexact ←
@@ -1436,7 +1481,7 @@ structure dyadic.scaled.Scaled where
   exponent : Std.I128
 
 /-- [cedar_arithmetic::dyadic::scaled::{cedar_arithmetic::dyadic::scaled::Scaled}::round]:
-    Source: 'crates/arithmetic/src/dyadic/scaled.rs', lines 85:4-108:5 -/
+    Source: 'crates/arithmetic/src/dyadic/scaled.rs', lines 85:4-109:5 -/
 def dyadic.scaled.Scaled.round
   (self : dyadic.scaled.Scaled) (sticky : Bool) (precision : Std.U64)
   (rounding : dyadic.rounding.Rounding) :
@@ -1459,7 +1504,8 @@ def dyadic.scaled.Scaled.round
           error.ArithmeticError) residual
     else
       let i ← length - precision
-      dyadic.scaled.round_shorter self.mantissa self.exponent sticky i rounding
+      dyadic.scaled.round_shorter self.mantissa self.exponent sticky i
+        precision rounding
 
 /-- [cedar_arithmetic::magnitude::shift_left]: loop body 0:
     Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 174:4-177:5 -/
@@ -1666,7 +1712,7 @@ def dyadic.scaled.Scaled.of
   ok { mantissa := i1, exponent := i3 }
 
 /-- [cedar_arithmetic::dyadic::{cedar_arithmetic::dyadic::Dyadic}::top]:
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 158:4-160:5 -/
+    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 159:4-161:5 -/
 def dyadic.Dyadic.top (self : dyadic.Dyadic) : Result Std.I128 := do
   let i ← lift (IScalar.cast .I128 self.exponent)
   let i1 ← integer.Integer.bit_length self.mantissa
@@ -1683,7 +1729,7 @@ def dyadic.Dyadic.Insts.CoreCloneClone.clone
   ok { mantissa := i, exponent := i1 }
 
 /-- [cedar_arithmetic::dyadic::{cedar_arithmetic::dyadic::Dyadic}::round]:
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 130:4-149:5
+    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 130:4-150:5
     Visibility: public -/
 def dyadic.Dyadic.round
   (self : dyadic.Dyadic) (precision : Std.U64)
@@ -1701,7 +1747,7 @@ def dyadic.Dyadic.round
     else
       let i ← lift (IScalar.cast .I128 self.exponent)
       let i1 ← length - precision
-      dyadic.scaled.round_shorter self.mantissa i false i1 rounding
+      dyadic.scaled.round_shorter self.mantissa i false i1 precision rounding
 
 /-- [cedar_arithmetic::dyadic::{cedar_arithmetic::dyadic::Dyadic}::is_negative]:
     Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 77:4-79:5
@@ -3799,7 +3845,7 @@ def dyadic.rounded.Dyadic.divide_rounded
             error.ArithmeticError) residual
 
 /-- [cedar_arithmetic::dyadic::compare_magnitudes]:
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 221:0-248:1 -/
+    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 222:0-249:1 -/
 def dyadic.compare_magnitudes
   (left : dyadic.Dyadic) (right : dyadic.Dyadic) : Result Ordering := do
   let left_top ← dyadic.Dyadic.top left
@@ -3838,7 +3884,7 @@ def dyadic.compare_magnitudes
         magnitude.compare s s1
 
 /-- [cedar_arithmetic::dyadic::reverse]:
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 212:0-218:1 -/
+    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 213:0-219:1 -/
 def dyadic.reverse (ordering : Ordering) : Result Ordering := do
   match ordering with
   | Ordering.lt => ok Ordering.gt
@@ -3852,7 +3898,7 @@ def dyadic.Dyadic.signum (self : dyadic.Dyadic) : Result Std.I32 := do
   integer.Integer.signum self.mantissa
 
 /-- [cedar_arithmetic::dyadic::{impl core::cmp::Ord for cedar_arithmetic::dyadic::Dyadic}::cmp]:
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 187:4-202:5
+    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 188:4-203:5
     Visibility: public -/
 def dyadic.Dyadic.Insts.CoreCmpOrd.cmp
   (self : dyadic.Dyadic) (other : dyadic.Dyadic) : Result Ordering := do
@@ -3870,7 +3916,7 @@ def dyadic.Dyadic.Insts.CoreCmpOrd.cmp
       else dyadic.reverse by_magnitude
 
 /-- [cedar_arithmetic::dyadic::{impl core::cmp::PartialOrd<cedar_arithmetic::dyadic::Dyadic> for cedar_arithmetic::dyadic::Dyadic}::partial_cmp]:
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 206:4-208:5
+    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 207:4-209:5
     Visibility: public -/
 def dyadic.Dyadic.Insts.CoreCmpPartialOrdDyadic.partial_cmp
   (self : dyadic.Dyadic) (other : dyadic.Dyadic) :
@@ -3936,7 +3982,7 @@ def dyadic.Dyadic.Insts.CoreCmpPartialEqDyadic : core.cmp.PartialEq
 }
 
 /-- Trait implementation: [cedar_arithmetic::dyadic::{impl core::cmp::PartialOrd<cedar_arithmetic::dyadic::Dyadic> for cedar_arithmetic::dyadic::Dyadic}]
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 205:0-209:1 -/
+    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 206:0-210:1 -/
 @[reducible]
 impl_def dyadic.Dyadic.Insts.CoreCmpPartialOrdDyadic : core.cmp.PartialOrd
   dyadic.Dyadic dyadic.Dyadic := {
@@ -5407,7 +5453,7 @@ def magnitude.square_root.floor_square_root
     magnitude.square_root.floor_square_root_loop value run root
 
 /-- [cedar_arithmetic::integer::bits::{cedar_arithmetic::integer::Integer}::floor_square_root]:
-    Source: 'crates/arithmetic/src/integer/bits.rs', lines 51:4-54:5 -/
+    Source: 'crates/arithmetic/src/integer/bits.rs', lines 61:4-64:5 -/
 def integer.bits.Integer.floor_square_root
   (self : integer.Integer) (run : cedar_execution.run.Run) :
   Result (core.result.Result (integer.Integer × Bool)
@@ -6211,7 +6257,7 @@ def integer.gcd.binary_gcd
       odd1 <<< common_twos
 
 /-- [cedar_arithmetic::magnitude::to_u128]:
-    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 236:0-243:1 -/
+    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 252:0-259:1 -/
 def magnitude.to_u128 (limbs : Slice Std.U64) : Result (Option Std.U128) := do
   let i := Slice.len limbs
   match i.val with
@@ -6317,15 +6363,9 @@ def integer.gcd.lehmer_step
   := do
   let i ← magnitude.bit_length larger
   let shift ← i - 63#u64
-  let v ← magnitude.shift_right larger shift
-  let s := alloc.vec.Vec.deref v
-  let o ← magnitude.to_u128 s
-  let i1 ← lift (core.option.Option.unwrap_or o 0#u128)
+  let i1 ← magnitude.shifted_word larger shift
   let x ← lift (UScalar.hcast .I128 i1)
-  let v1 ← magnitude.shift_right smaller shift
-  let s1 := alloc.vec.Vec.deref v1
-  let o1 ← magnitude.to_u128 s1
-  let i2 ← lift (core.option.Option.unwrap_or o1 0#u128)
+  let i2 ← magnitude.shifted_word smaller shift
   let y ← lift (UScalar.hcast .I128 i2)
   let (a, b, c, d) ←
     integer.gcd.lehmer_step_loop x y 1#i128 0#i128 0#i128 1#i128
@@ -6336,10 +6376,10 @@ def integer.gcd.lehmer_step
     let second ← integer.gcd.combine larger c smaller d
     let first1 ← integer.Integer.into_magnitude first
     let second1 ← integer.Integer.into_magnitude second
-    let s2 := alloc.vec.Vec.deref first1
-    let s3 := alloc.vec.Vec.deref second1
-    let o2 ← magnitude.compare s2 s3
-    let b1 ← magnitude.is_less o2
+    let s := alloc.vec.Vec.deref first1
+    let s1 := alloc.vec.Vec.deref second1
+    let o ← magnitude.compare s s1
+    let b1 ← magnitude.is_less o
     if b1
     then ok (some (second1, first1))
     else ok (some (first1, second1))
@@ -6922,7 +6962,7 @@ def dyadic.scaled.Scaled.to_rational
       rational.Rational.from_reduced_parts mantissa denominator
 
 /-- [cedar_arithmetic::dyadic::{cedar_arithmetic::dyadic::Dyadic}::to_rational]:
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 152:4-154:5
+    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 153:4-155:5
     Visibility: public -/
 def dyadic.Dyadic.to_rational
   (self : dyadic.Dyadic) : Result rational.Rational := do
@@ -7258,7 +7298,7 @@ def dyadic.Dyadic.multiply
       residual
 
 /-- Trait implementation: [cedar_arithmetic::dyadic::{impl core::cmp::Ord for cedar_arithmetic::dyadic::Dyadic}]
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 183:0-203:1 -/
+    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 184:0-204:1 -/
 @[reducible]
 def dyadic.Dyadic.Insts.CoreCmpOrd : core.cmp.Ord dyadic.Dyadic := {
   eqInst := dyadic.Dyadic.Insts.CoreCmpEq
