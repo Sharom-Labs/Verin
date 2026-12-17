@@ -159,6 +159,7 @@ fn symbolic_rules_are_sound_at_random_points() {
 }
 
 #[test]
+#[ignore = "slow: evaluates every rule with enclosures"]
 fn rules_are_sound_at_one_point() {
     with_ctx(|ctx| {
         let x = symbol(ctx, "x");

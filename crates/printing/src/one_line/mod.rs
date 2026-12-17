@@ -49,7 +49,12 @@ fn is_imaginary_unit(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<bool, Error> {
     let (_, exponent) = resolve(ctx, *exponent, true)?;
     let half = matches!(exponent, NodeView::Rational(q)
         if small(q.numerator()) == Some(1) && small(q.denominator()) == Some(2));
-    Ok(half && is_minus_one(ctx, *base)?)
+    Ok(half && is_minus_one(ctx, *base)? && imaginary_unit_registered(ctx))
+}
+
+/// `ⅈ` reads back as `I` only where the area defining `I` is loaded.
+fn imaginary_unit_registered(ctx: &Ctx<'_>) -> bool {
+    ctx.registry().function("I").is_some()
 }
 
 impl<'w> Printer<'_, 'w> {
@@ -347,7 +352,10 @@ impl<'w> Printer<'_, 'w> {
                     (Some(-1), Some(q)) if negated => root_sign(q),
                     _ => None,
                 };
-                if root == Some('√') && is_minus_one(self.ctx, base)? {
+                if root == Some('√')
+                    && is_minus_one(self.ctx, base)?
+                    && imaginary_unit_registered(self.ctx)
+                {
                     // (-1)^(1/2) is the imaginary unit `I`.
                     self.out.push('ⅈ');
                 } else if let Some(sign) = root {

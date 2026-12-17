@@ -51,3 +51,8 @@ unsafe_code = "forbid"
 
 [profile.dev]
 debug = "line-tables-only"
+
+# Frozen foundation crates are rarely rebuilt, so dev and test builds compile them
+# optimized: every test that does big-number or ball arithmetic runs much faster.
+[profile.dev.package.cedar-arithmetic]
+opt-level = 2

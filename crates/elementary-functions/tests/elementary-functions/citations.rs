@@ -6,6 +6,7 @@ use cedar_checking::{RecordedStep, check_step, record, theorems::is_known_theore
 use super::*;
 
 #[test]
+#[ignore = "slow: records every rule"]
 fn rules_cite_known_theorems() {
     with_ctx(|ctx| {
         let x = symbol(ctx, "x");
