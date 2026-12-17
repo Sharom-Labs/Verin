@@ -22,7 +22,17 @@ fn gcd_is_polynomial_divisibility_and_bezout() {
     });
 }
 fn accepts(ctx: &Ctx<'_>, c: &Certificate) -> Result<(), Error> {
-    let result = lean_certify(ctx, std::slice::from_ref(c), &lean_project(), None)?;
+    let project = lean_project();
+    let start = std::time::Instant::now();
+    let result = lean_certify(ctx, std::slice::from_ref(c), &project, None)?;
+    eprintln!(
+        "uncached {:?}: {:?}",
+        ctx.registry()
+            .certificate_kind_descriptor(c.kind)
+            .unwrap()
+            .name,
+        start.elapsed()
+    );
     assert_eq!(
         result.levels,
         [EvidenceLevel::LeanCertified],
@@ -263,5 +273,21 @@ fn primitive_basis_and_positive_membership() {
             result.reasons
         );
         Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: runs Lean"]
+fn elimination_basis() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let y = symbol(ctx, "y");
+        let xy = ctx.multiply(x, y)?;
+        let f = ctx.add(xy, int(ctx, -1))?;
+        let g = ctx.add(ctx.power(y, int(ctx, 2))?, ctx.multiply(int(ctx, -1), x)?)?;
+        let c = operation(ctx, "groebner_basis", |ctx| {
+            ctx.groebner_basis(&[f, g], &[x, y], Default::default())
+        })?;
+        accepts(ctx, &c)
     });
 }

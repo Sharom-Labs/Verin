@@ -46,6 +46,10 @@ fn cases(ctx: &Ctx<'_>) -> Result<Vec<Certificate>, Error> {
     out.push(operation(ctx, "root_isolation", |ctx| {
         ctx.root_of(cubic, x, &Integer::ONE, Default::default())
     })?);
+    let phi = ctx.add(ctx.add(x2, ctx.multiply(int(ctx, -1), x)?)?, int(ctx, -1))?;
+    out.push(operation(ctx, "root_isolation", |ctx| {
+        ctx.all_roots(phi, x, Default::default())
+    })?);
     Ok(out)
 }
 #[test]
@@ -86,7 +90,7 @@ fn ordered_boxes_and_minimal_polynomials() {
             assert_eq!(l, lean_claim(ctx, c)?);
             assert_eq!(l.refusal(), None);
             let expected = match i {
-                0 => "realRootIsolationCertificate",
+                0 | 11 => "realRootIsolationCertificate",
                 1 => "Cedar.Replay.rectangle",
                 2 => "Cedar.Replay.tie",
                 3 | 9 => "minimalPolynomialCertificate",

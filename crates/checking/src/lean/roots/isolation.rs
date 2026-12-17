@@ -24,7 +24,13 @@ fn sturm(ctx: &Ctx<'_>, p: &P) -> Result<String, Error> {
         polys.join(", ")
     );
     for (i, t) in polys.iter().enumerate() {
-        writeln!(out,"have d{i} : {t}.degree = {} := by compute_degree!\nhave n{i} : {t} ≠ 0 := by intro z; rw [z,Polynomial.degree_zero] at d{i}; contradiction",chain[i].degree().unwrap()).unwrap();
+        writeln!(
+            out,
+            "have d{i} : {t}.degree = {} := by compute_degree!
+have n{i} : {t} ≠ 0 := by intro z; rw [z,Polynomial.degree_zero] at d{i}; contradiction",
+            chain[i].degree().unwrap()
+        )
+        .unwrap();
     }
     for (i, u) in quotients.iter().enumerate() {
         let j = i + 1;
@@ -205,11 +211,28 @@ fn real_nodes(ctx: &Ctx<'_>, p: &P, es: &[Entry], choice: i64) -> Result<LeanCla
             q(&e.area[0]),
             q(&e.area[1])
         ));
-        writeln!(proof,"obtain ⟨y{i},⟨box{i},z{i}⟩,_⟩ := fact{i}\nhave hi{i} : y{i} < {} := lt_of_le_of_ne box{i}.2 (by intro h; rw [h] at z{i}; norm_num at z{i})",q(&e.area[1])).unwrap();
+        writeln!(
+            proof,
+            "obtain ⟨y{i},⟨box{i},z{i}⟩,_⟩ := fact{i}
+have hi{i} : y{i} < {} := lt_of_le_of_ne box{i}.2 (by intro h; rw [h] at z{i}; norm_num at z{i})",
+            q(&e.area[1])
+        )
+        .unwrap();
     }
     let list = format!("[{}]", names.join(", "));
     let asc = format!("{list}.Pairwise (· < ·)");
-    writeln!(proof,"have asc : {asc} := by\n  simp only [Set.mem_Icc] at *\n  simp [List.pairwise_cons]; (repeat' apply And.intro) <;> linarith\nhave deg : {f}.natDegree = {list}.length := by simp only [List.length_cons,List.length_nil]; compute_degree!\nhave nz : {f} ≠ 0 := by intro h; rw [h] at deg; simp at deg\nhave complete := Cedar.Replay.complete nz deg asc (by intro u hu; simp only [List.mem_cons,List.not_mem_nil] at hu; rcases hu with {} | h; {})",vec!["rfl";es.len()].join(" | "),(0..es.len()).map(|i|format!("exact z{i}; ")).collect::<String>()+"contradiction").unwrap();
+    writeln!(proof,"have asc : {asc} := by
+  simp only [Set.mem_Icc] at *
+  simp [List.pairwise_cons]; (repeat' apply And.intro) <;> linarith
+have deg : {f}.natDegree = {list}.length := by simp only [List.length_cons,List.length_nil]; compute_degree!
+have nz : {f} ≠ 0 := by intro h; rw [h] at deg; simp at deg
+have complete := Cedar.Replay.complete nz deg asc (by
+  intro u hu
+  simp only [List.mem_cons,List.not_mem_nil] at hu
+  rcases hu with {} | h
+  {}contradiction)",
+        vec!["rfl";es.len()].join(" | "),
+        (0..es.len()).map(|i|format!("exact z{i}; ")).collect::<String>()).unwrap();
     let mut witnesses = names.clone();
     witnesses.extend((0..es.len()).map(|i| format!("box{i}")));
     if choice >= 0 {

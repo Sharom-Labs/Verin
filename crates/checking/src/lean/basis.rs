@@ -153,7 +153,22 @@ impl Script<'_, '_> {
                 format!("{label}{}", j + 1)
             };
             let (d, a) = &p.list[0];
-            writeln!(self.proof,"  have {label}{j} : Cedar.Theory.Groebner.ReducesToZero m G {} := by\n    have hp : Cedar.Replay.Head m {} {} {} := {}\n    exact Cedar.Replay.step (s := {}) hp hg{i} memg{i} (by rw [Finsupp.le_def]; intro k; fin_cases k <;> {NUM}) (by ext k; fin_cases k <;> {NUM}) (by dsimp only [g{i}]; {RING}) {next}",poly(p),poly(p),exponent(d),rat(&a.real),head(self.order,p),exponent(s)).unwrap();
+            writeln!(
+                self.proof,
+                "  have {label}{j} : Cedar.Theory.Groebner.ReducesToZero m G {} := by
+    have hp : Cedar.Replay.Head m {} {} {} := {}
+    exact Cedar.Replay.step (s := {}) hp hg{i} memg{i}
+      (by rw [Finsupp.le_def]; intro k; fin_cases k <;> {NUM})
+      (by ext k; fin_cases k <;> {NUM})
+      (by dsimp only [g{i}]; {RING}) {next}",
+                poly(p),
+                poly(p),
+                exponent(d),
+                rat(&a.real),
+                head(self.order, p),
+                exponent(s)
+            )
+            .unwrap();
         }
         if steps.is_empty() {
             writeln!(
@@ -197,19 +212,44 @@ impl Script<'_, '_> {
                         e.iter().zip(d).map(|(x, y)| y.saturating_sub(*x)).collect();
                     let label = format!("pair{i}_{j}_");
                     self.trace(&label, s.clone())?;
-                    writeln!(self.proof,"  have {label}eq : Cedar.Theory.Groebner.sPolynomial m g{i} g{j} = {} := by\n    rw [Cedar.Replay.pair (s := {}) (t := {}) hg{i} hg{j} (by ext k; fin_cases k <;> {NUM}) (by ext k; fin_cases k <;> {NUM})]\n    dsimp only [g{i},g{j}]; {RING}\n  rw [← {label}eq] at {label}0",poly(&s),exponent(&left),exponent(&right)).unwrap();
+                    writeln!(self.proof,"  have {label}eq : Cedar.Theory.Groebner.sPolynomial m g{i} g{j} = {} := by
+    rw [Cedar.Replay.pair (s := {}) (t := {}) hg{i} hg{j} (by ext k; fin_cases k <;> {NUM}) (by ext k; fin_cases k <;> {NUM})]
+    dsimp only [g{i},g{j}]; {RING}
+  rw [← {label}eq] at {label}0",poly(&s),exponent(&left),exponent(&right)).unwrap();
                 }
                 let (a, b, side) = if i < j { (i, j, "inl") } else { (j, i, "inr") };
                 pair.push(format!("(fun _ _ => Or.{side} pair{a}_{b}_0)"));
             }
             pairs.push(nested(pair));
             reduced.push(nested(red));
-            writeln!(self.proof,"  have co{i} : Cedar.Replay.Combo F g{i} := by\n    have t := {}\n    convert t using 1\n    dsimp only [{}]; {RING}",combo(row,"f"),self.unfold).unwrap();
+            writeln!(
+                self.proof,
+                "  have co{i} : Cedar.Replay.Combo F g{i} := by
+    have t := {}
+    convert t using 1
+    dsimp only [{}]; {RING}",
+                combo(row, "f"),
+                self.unfold
+            )
+            .unwrap();
         }
         let seq = |prefix: &str, suffix: &str, n: usize| {
             (0..n).map(|i| format!("{prefix}{i}{suffix}")).collect()
         };
-        writeln!(self.proof,"  have basis : Cedar.Rules.CheckedBasis m F G := by\n    refine ⟨{}, ?_, {}, {}, {}⟩\n    unfold Cedar.Theory.Groebner.Reduced\n    simp only [Finset.mem_coe]\n    exact {}",all("G",seq("hg",".nz",n)),all("F",seq("input","_0",inputs.len())),all("G",seq("co","",n)),all("G",pairs),all("G",reduced)).unwrap();
+        writeln!(
+            self.proof,
+            "  have basis : Cedar.Rules.CheckedBasis m F G := by
+    refine ⟨{}, ?_, {}, {}, {}⟩
+    unfold Cedar.Theory.Groebner.Reduced
+    simp only [Finset.mem_coe]
+    exact {}",
+            all("G", seq("hg", ".nz", n)),
+            all("F", seq("input", "_0", inputs.len())),
+            all("G", seq("co", "", n)),
+            all("G", pairs),
+            all("G", reduced)
+        )
+        .unwrap();
         Ok(())
     }
 }
@@ -386,13 +426,33 @@ pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<LeanClaim, Error> 
                 avoid(&r, &g.list[0].0)?
             ));
         }
-        writeln!(sc.proof,"  obtain ⟨q,hq⟩ := {}\n  have back : p = r + ∑ g ∈ G, q g * g := by\n    rw [← hq]; dsimp only [p,r,{}]; {RING}\n  have normal : {normal} := by\n    have h : ∀ g ∈ G, Cedar.Replay.Avoid (m.degree g) r := {}\n    exact fun a ha g hg => h g hg a ha",combo(&q,"g"),sc.unfold,all("G",cases)).unwrap();
+        writeln!(
+            sc.proof,
+            "  obtain ⟨q,hq⟩ := {}
+  have back : p = r + ∑ g ∈ G, q g * g := by
+    rw [← hq]; dsimp only [p,r,{}]; {RING}
+  have normal : {normal} := by
+    have h : ∀ g ∈ G, Cedar.Replay.Avoid (m.degree g) r := {}
+    exact fun a ha g hg => h g hg a ha",
+            combo(&q, "g"),
+            sc.unfold,
+            all("G", cases)
+        )
+        .unwrap();
         if rows.is_some() {
             statement.push_str("    (p ∈ Ideal.span (F : Set _) ↔ r = 0) ∧ ");
             sc.proof.push_str("  have iff_mem := Cedar.Rules.idealMembershipCertificate m basis p r q back normal\n");
             if let Some((d, a)) = r.leading() {
                 statement.push_str("p ∉ Ideal.span (F : Set _)");
-                writeln!(sc.proof,"  have hr : Cedar.Replay.Head m r {} {} := {}\n  exact ⟨iff_mem,fun h => hr.nz (iff_mem.mp h)⟩",exponent(d),rat(&a.real),head(order,&r)).unwrap();
+                writeln!(
+                    sc.proof,
+                    "  have hr : Cedar.Replay.Head m r {} {} := {}
+  exact ⟨iff_mem,fun h => hr.nz (iff_mem.mp h)⟩",
+                    exponent(d),
+                    rat(&a.real),
+                    head(order, &r)
+                )
+                .unwrap();
             } else {
                 statement.push_str("p ∈ Ideal.span (F : Set _)");
                 sc.proof.push_str("  exact ⟨iff_mem,iff_mem.mpr rfl⟩\n");
@@ -406,14 +466,19 @@ pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<LeanClaim, Error> 
             sc.proof.push_str("  exact ⟨⟨q,back⟩,normal⟩\n");
         }
     } else {
-        statement.push_str("    Ideal.span (F : Set _) = Ideal.span (G : Set _) ∧\n    Cedar.Theory.Groebner.IsGroebnerBasis m (G : Set _) (Ideal.span (F : Set _)) ∧\n    Cedar.Theory.Groebner.Reduced m (G : Set _) ∧ (∀ g ∈ G, g ≠ 0)");
+        statement.push_str(
+            "    Ideal.span (F : Set _) = Ideal.span (G : Set _) ∧
+    Cedar.Theory.Groebner.IsGroebnerBasis m (G : Set _) (Ideal.span (F : Set _)) ∧
+    Cedar.Theory.Groebner.Reduced m (G : Set _) ∧ (∀ g ∈ G, g ≠ 0)",
+        );
         sc.proof.push_str("  have h := Cedar.Rules.groebnerBasisCertificate m basis\n  exact ⟨h.1,h.2.1,basis.reduced,basis.nonzero⟩\n");
     }
     if !checks.is_empty() {
         statement = format!("{} ∧ ({statement})", presentation.join(" ∧ "));
-        let cut = after_heads;
-        sc.proof
-            .insert_str(cut, &format!("  refine ⟨{}, ?_⟩\n", checks.join(", ")));
+        sc.proof.insert_str(
+            after_heads,
+            &format!("  refine ⟨{}, ?_⟩\n", checks.join(", ")),
+        );
     }
     statement = statement.replace("Set _", &format!("Set ({ty})"));
     let mut proof = "  classical\n".to_string();

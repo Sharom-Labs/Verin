@@ -129,7 +129,10 @@ pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<LeanClaim, Error> 
     }
     let statement = format!("{}:\n    {stmt}", binders(ctx, &terms)?);
     let proof = format!(
-        "  try simp only [{POWERS}]\n  all_goals repeat' first | apply And.intro | intro\n  all_goals first | rfl | assumption | (norm_num; done) | ring1 | (field_simp; ring1) | (push_cast; field_simp; ring1) | grind\n"
+        "  try simp only [{POWERS}]
+  all_goals repeat' first | apply And.intro | intro
+  all_goals first | rfl | assumption | (norm_num; done) | ring1 | (field_simp; ring1) | (push_cast; field_simp; ring1) | grind
+"
     );
     Ok(LeanClaim {
         imports: imports(true, false),

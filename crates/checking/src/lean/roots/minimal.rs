@@ -73,9 +73,24 @@ pub(super) fn claim(ctx: &Ctx<'_>, p: &[Expr]) -> Result<LeanClaim, Error> {
                     ),
                 ));
             }
-            facts.push((format!("{z} = {w}"),format!("apply Cedar.Rules.toRootCertificate fact6 fact7 fact4.1 fact5\napply Cedar.Replay.quadraticUnique {a} {b} {c} _ {z} fact6 fact4.1\nrintro y ⟨l,r,d,u⟩ h\nhave hz := fact6\nsimp only [Set.mem_setOf_eq] at hz\nnorm_num [Complex.ext_iff] at h\nrcases hz with ⟨l',r',d',u'⟩\nnorm_num at l' r' d' u'\nlinarith")));
+            facts.push((
+                format!("{z} = {w}"),
+                format!(
+                    "apply Cedar.Rules.toRootCertificate fact6 fact7 fact4.1 fact5
+apply Cedar.Replay.quadraticUnique {a} {b} {c} _ {z} fact6 fact4.1
+rintro y ⟨l,r,d,u⟩ h
+have hz := fact6
+simp only [Set.mem_setOf_eq] at hz
+norm_num [Complex.ext_iff] at h
+rcases hz with ⟨l',r',d',u'⟩
+norm_num at l' r' d' u'
+linarith"
+                ),
+            ));
         } else {
-            facts.push((format!("{z} = {w}"),format!("refine Cedar.Rules.toRootCertificate (box := {{{z}}}) (Set.mem_singleton _) ?_ fact4.1 fact5 ?_\n· simp only [Set.mem_singleton_iff] <;> {EVAL}\n· exact ⟨_, ⟨Set.mem_singleton _,fact4.1⟩, fun _ h => Set.mem_singleton_iff.mp h.1⟩")));
+            facts.push((format!("{z} = {w}"),format!("refine Cedar.Rules.toRootCertificate (box := {{{z}}}) (Set.mem_singleton _) ?_ fact4.1 fact5 ?_
+· simp only [Set.mem_singleton_iff] <;> {EVAL}
+· exact ⟨_, ⟨Set.mem_singleton _,fact4.1⟩, fun _ h => Set.mem_singleton_iff.mp h.1⟩")));
         }
     }
     Ok(script(facts))
