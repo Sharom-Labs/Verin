@@ -169,11 +169,17 @@ instructions:
 - *With the printing gate* (flagged rows rerun): every printing row the same
   except one 3% row at 3% spread; `Add_thousands` 1.0000; dense add the
   same or faster.
-- `TimeMatrixGetItem` stays 1.037× (+4,800 instructions on 130,000, in
-  every run). It measures 25 cold `entry` calls. A probe of the same call
-  counts 5,219 instructions per call at 25,000 calls with the units slot and
-  5,219 without it: steady-state cost is unchanged, and the difference is a
-  one-time first-call cost of a registry with one more slot.
+- `TimeMatrixGetItem` showed 1.037× in the first runs and is the same
+  (1.0000 to 1.0135, two reruns) since; a probe of `entry` counts the same
+  first-call and steady-state instructions on main and on the branch.
+- *Against main after merging it (56c1dd9)*: geometric mean 0.9981, median
+  |ln(B/A)| 0.0030; 380 rows the same, one flagged:
+  `TimeExpand.time_expand_nothing_todo` (85k against 91k instructions). It
+  is a layout artifact, not work: its per-process counts are bimodal (about
+  85k or 91k, in both builds); the code that moves it (the sets crate's
+  plug-in fallback) never runs during the workload (traced: zero calls);
+  and main itself with one never-taken branch added to that function moves
+  the same row the same way (91.0k and 92.0k against 85.6k and 84.8k).
 
 No SymPy units workload is in `benchmarks/blocked.json` (its physics items
 are mechanics and second quantization), so none was unblocked and there is
