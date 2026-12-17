@@ -48,7 +48,7 @@ pub(crate) fn exponential(x: &Ball, precision: u64, run: &Run) -> Result<Ball> {
     widen(centre.to_ball()?, &spread)
 }
 
-fn exact_zero(x: &Ball) -> bool {
+pub(super) fn exact_zero(x: &Ball) -> bool {
     x.is_exact() && x.midpoint().is_zero()
 }
 
@@ -151,7 +151,7 @@ fn within_unit(n: u128, scale: u64) -> bool {
     scale >= 128 || n <= (1u128 << scale)
 }
 
-fn reduction_error(k: i64) -> u128 {
+pub(super) fn reduction_error(k: i64) -> u128 {
     let magnitude = if k < 0 {
         (-(k as i128)) as u128
     } else {
@@ -233,7 +233,7 @@ fn taylor(
     Ok((series, term, product))
 }
 
-fn check(run: &Run) -> Result<()> {
+pub(super) fn check(run: &Run) -> Result<()> {
     run.check()?;
     Ok(())
 }

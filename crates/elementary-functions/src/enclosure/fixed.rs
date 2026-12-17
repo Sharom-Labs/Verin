@@ -64,9 +64,15 @@ pub(crate) fn to_ball(value: Integer, error: u64, exponent: i64) -> Result<Ball>
 
 /// Sums error counts (in units), failing rather than wrapping.
 pub(crate) fn total(errors: &[u64]) -> Result<u64> {
-    errors.iter().try_fold(0u64, |sum, &error| {
-        sum.checked_add(error).ok_or(ArithmeticError::NotDetermined)
-    })
+    let mut i = 0;
+    let mut sum = 0u64;
+    while i < errors.len() {
+        sum = sum
+            .checked_add(errors[i])
+            .ok_or(ArithmeticError::NotDetermined)?;
+        i += 1;
+    }
+    Ok(sum)
 }
 
 /// `left · right` for error counts, failing rather than wrapping.

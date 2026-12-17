@@ -34,7 +34,8 @@ theorem floor_error (a b : Nat) (hb : 0 < b) : |((a/b:Nat):ℝ) - a/(b:ℝ)| ≤
   · rw [le_sub_iff_add_le',← le_sub_iff_add_le,div_le_iff₀ p]; linarith
   · linarith [(le_div_iff₀ p).mpr h]
 
-theorem term_step {a t w j : Nat} {u : ℝ} (hu : |u| ≤ 1/2)
+theorem term_step_general {a t w j : Nat} {u : ℝ} (hu : |u| ≤ 1)
+    (first : j = 0 → |u| ≤ 1/2 ∨ (a:ℝ) = 2^w)
     (prev : |(a:ℝ) - 2^w * (|u|^j / j.factorial)| ≤ 2) {b : Nat} {s : Nat}
     (e : (t:ℝ)/2^s = |u|) (eb : b = a*t/2^s/(j+1)) :
     |(b:ℝ) - 2^w * (|u|^(j+1) / (j+1).factorial)| ≤ 2 := by
@@ -49,5 +50,16 @@ theorem term_step {a t w j : Nat} {u : ℝ} (hu : |u| ≤ 1/2)
         conv => lhs; lhs; rw [← div_div, mul_div_assoc,e]
         field_simp]
   rw [abs_div,abs_mul,abs_abs,abs_of_pos p,div_le_iff₀ p]
-  nlinarith [mul_le_mul prev hu (abs_nonneg _) (by norm_num)]
+  by_cases z : j = 0
+  · rcases first z with small|exactTerm
+    · nlinarith [mul_le_mul prev small (abs_nonneg _) (by norm_num)]
+    · simp [z,exactTerm]
+  · have : (1:ℝ) ≤ j := by exact_mod_cast (show 1 ≤ j by omega)
+    nlinarith [mul_le_mul prev hu (abs_nonneg _) (by norm_num)]
+
+theorem term_step {a t w j : Nat} {u : ℝ} (hu : |u| ≤ 1/2)
+    (prev : |(a:ℝ) - 2^w * (|u|^j / j.factorial)| ≤ 2) {b : Nat} {s : Nat}
+    (e : (t:ℝ)/2^s = |u|) (eb : b = a*t/2^s/(j+1)) :
+    |(b:ℝ) - 2^w * (|u|^(j+1) / (j+1).factorial)| ≤ 2 := by
+  exact term_step_general (by linarith) (fun _ => .inl hu) prev e eb
 end Cedar.Verified.Exp

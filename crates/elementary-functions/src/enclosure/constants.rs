@@ -138,30 +138,55 @@ fn truncate(value: &Integer, error: u64, extra: u64) -> Result<Integer> {
 /// each floor loses less than one unit and the previous error shrinks by
 /// `k²`, so every `x_j` is within `1 / (1 - k^-2) < 2` units. Each term
 /// `⌊x_j / (2j+1)⌋` is then within `2 + 1 = 3` units.
-fn inverse_tangent_of_reciprocal(k: u64, scale: u64, run: &Run) -> Result<(Integer, u64)> {
-    // floor(log2 k) bits per factor of k: k^-(2n+1) <= 2^-(per_factor (2n+1)).
-    let per_factor = u64::from(63 - k.leading_zeros());
-    let terms = scale / (2 * per_factor) + 1;
+fn inverse_tangent_of_reciprocal(
+    k: u64,
+    quarter_bits: u64,
+    scale: u64,
+    run: &Run,
+) -> Result<(Integer, u64)> {
+    // 2^quarter_bits <= k^4. Take the smallest n with
+    // quarter_bits * (2*n+1) >= 4*scale, so k^(2*n+1) >= 2^scale.
+    let terms = (4 * scale + quarter_bits - 1) / (2 * quarter_bits);
     let limbs = length_for(scale);
     let mut power = Magnitude::of(&power_of_two(scale), limbs)?;
     power.divide(k);
-    let mut term = Magnitude::zero(limbs);
-    let mut sum = SignedSum::new(limbs);
-    for j in 0..terms {
-        run.check()?;
+    atan_sum(
+        k,
+        terms,
+        power,
+        Magnitude::zero(limbs),
+        SignedSum::new(limbs),
+        run,
+    )
+}
+
+fn atan_sum(
+    k: u64,
+    terms: u64,
+    mut power: Magnitude,
+    mut term: Magnitude,
+    mut sum: SignedSum,
+    run: &Run,
+) -> Result<(Integer, u64)> {
+    let mut j = 0;
+    while j < terms {
+        super::exponential::check(run)?;
         term.divide_from(&power, 2 * j + 1);
         sum.add(&term, j % 2 == 1)?;
         power.divide(k * k);
+        j += 1;
     }
     Ok((sum.to_integer(), 3 * terms + 1))
 }
 
 /// `π = 16 atan(1/5) - 4 atan(1/239)` (Machin) at `scale`, within two units.
 fn compute_pi(scale: u64, run: &Run) -> Result<Integer> {
-    let extra = guard(scale);
+    // At most 132 and 38 terms through 512 bits: the weighted error
+    // is at most 16*397 + 4*115 < 2^13. Keep the runtime check below.
+    let extra = if scale <= 512 { 13 } else { 32 };
     let working = scale + extra;
-    let (fifth, fifth_error) = inverse_tangent_of_reciprocal(5, working, run)?;
-    let (small, small_error) = inverse_tangent_of_reciprocal(239, working, run)?;
+    let (fifth, fifth_error) = inverse_tangent_of_reciprocal(5, 9, working, run)?;
+    let (small, small_error) = inverse_tangent_of_reciprocal(239, 31, working, run)?;
     let value = shift_left(&fifth, 4).subtract(&shift_left(&small, 2));
     truncate(&value, 16 * fifth_error + 4 * small_error, extra)
 }
@@ -193,7 +218,7 @@ fn compute_logarithm_of_two(scale: u64, run: &Run) -> Result<Integer> {
     truncate(&sum.to_integer(false), 3 * terms + 1, 32)
 }
 
-fn log_term(
+pub(super) fn log_term(
     sum: &mut Magnitude,
     term: &mut Magnitude,
     power: &Magnitude,
