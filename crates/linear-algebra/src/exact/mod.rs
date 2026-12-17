@@ -1,0 +1,14 @@
+//! The dense exact cores: no expressions, only numbers. Each is a
+//! verification candidate (see docs/design/architecture.md, "Verification-
+//! friendly code").
+//!
+//! - [`integer`]: fraction-free Bareiss determinant over the integers;
+//! - [`rational`]: Gauss-Jordan elimination over the rationals (reduced row
+//!   echelon form, transform, inverse, null space, determinant);
+//! - [`modular`]: elimination over `Z/pZ` (rank and determinant mod `p`);
+//! - [`berkowitz`]: the division-free characteristic polynomial.
+
+pub mod berkowitz;
+pub mod integer;
+pub mod modular;
+pub mod rational;

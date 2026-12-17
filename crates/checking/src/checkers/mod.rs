@@ -16,6 +16,7 @@ mod compare;
 mod enclosures;
 mod evaluate;
 mod gaussian;
+pub mod matrices;
 mod points;
 mod polynomial;
 mod sampling;
@@ -42,6 +43,14 @@ pub const CHECKERS: &[(&str, &str)] = &[
     ("factor", POLYNOMIAL_IDENTITY),
     ("gcd", GCD_COFACTORS),
     ("together", POLYNOMIAL_IDENTITY),
+    ("characteristic_polynomial", matrices::MATRIX_AT_POINTS),
+    ("determinant", matrices::MATRIX_AT_POINTS),
+    ("inverse", matrices::MATRIX_AT_POINTS),
+    ("linear_solve", matrices::MATRIX_AT_POINTS),
+    ("null_space", matrices::MATRIX_AT_POINTS),
+    ("pivot_columns", matrices::MATRIX_AT_POINTS),
+    ("rank", matrices::MATRIX_AT_POINTS),
+    ("row_reduce", matrices::MATRIX_AT_POINTS),
     ("assume", REWRITE_CHAIN),
     ("replace_matching", REWRITE_CHAIN),
     ("simplify", REWRITE_CHAIN),
@@ -58,7 +67,8 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
     builder.checker("gcd", polynomial::check_gcd)?;
     builder.checker("simplify", check_simplify)?;
     builder.checker("assume", check_assume)?;
-    builder.checker("replace_matching", check_replace_matching)
+    builder.checker("replace_matching", check_replace_matching)?;
+    matrices::register(builder)
 }
 
 fn split_guards<'w>(ctx: &Ctx<'w>, e: Expr) -> Result<(Expr, &'w [Expr]), Error> {
@@ -290,6 +300,14 @@ pub fn check_certificate(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<Evi
     }
     if kind(GCD_COFACTORS) {
         return polynomial::check_gcd_payload(ctx, &certificate.payload);
+    }
+    if let Some(name) = ctx
+        .registry()
+        .certificate_kind_descriptor(certificate.kind)
+        .map(|descriptor| descriptor.name.as_str())
+        && let Some(level) = matrices::check_matrix_certificate(ctx, name, &certificate.payload)
+    {
+        return level;
     }
     if !kind(REWRITE_CHAIN) {
         return Ok(EvidenceLevel::Unsupported);

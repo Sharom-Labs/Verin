@@ -41,7 +41,11 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
         name: REWRITE_CHAIN.into(),
         format_version: REWRITE_CHAIN_VERSION,
     })?;
-    for name in [EXPANSION, FACTORIZATION, GCD_COFACTORS] {
+    let matrix_kinds = crate::checkers::matrices::MATRIX_CERTIFICATE_KINDS;
+    for &name in [EXPANSION, FACTORIZATION, GCD_COFACTORS]
+        .iter()
+        .chain(matrix_kinds)
+    {
         builder.certificate_kind(CertificateKindDescriptor {
             name: name.into(),
             format_version: 1,

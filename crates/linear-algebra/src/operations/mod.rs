@@ -1,0 +1,122 @@
+//! The registered operations and the argument handling they share.
+
+pub(crate) mod arithmetic;
+pub(crate) mod characteristic;
+pub(crate) mod construction;
+pub(crate) mod determinant;
+pub(crate) mod inverse;
+pub(crate) mod reduction;
+pub(crate) mod solve;
+
+use cedar_kernel::{Ctx, Error, ErrorKind, Expr, Integer, NodeView, Rational, Value};
+
+use crate::exact::rational::RationalMatrix;
+use crate::matrix::{Dense, read_dense, split_guards};
+
+pub(crate) fn invalid(parameter: &str, message: impl Into<String>) -> Error {
+    Error::new(
+        ErrorKind::InvalidArgument {
+            parameter: parameter.into(),
+        },
+        message,
+    )
+}
+
+pub(crate) fn not_square(operation: &str, dense: &Dense) -> Error {
+    Error::new(
+        ErrorKind::ShapeMismatch,
+        format!(
+            "{operation} needs a square matrix, but this one is {} × {}",
+            dense.rows, dense.columns
+        ),
+    )
+}
+
+/// The expression argument at `index`.
+pub(crate) fn expression(
+    operation: &str,
+    arguments: &[Value],
+    index: usize,
+) -> Result<Expr, Error> {
+    match arguments.get(index) {
+        Some(Value::Expr(e)) => Ok(*e),
+        _ => Err(invalid(
+            "matrix",
+            format!("{operation} takes an expression as argument {}", index + 1),
+        )),
+    }
+}
+
+/// A nonnegative exact integer argument at `index`, as a size or index.
+pub(crate) fn size(arguments: &[Value], index: usize, parameter: &str) -> Result<usize, Error> {
+    match arguments.get(index) {
+        Some(Value::Integer(value)) => value
+            .to_i64()
+            .and_then(|value| usize::try_from(value).ok())
+            .filter(|&value| value <= u32::MAX as usize)
+            .ok_or_else(|| {
+                invalid(
+                    parameter,
+                    format!("{parameter} must be a nonnegative integer"),
+                )
+            }),
+        _ => Err(invalid(
+            parameter,
+            format!("{parameter} must be an integer"),
+        )),
+    }
+}
+
+/// The matrix argument at `index`: its explicit entries and its guards.
+pub(crate) fn matrix_argument(
+    ctx: &Ctx<'_>,
+    operation: &str,
+    arguments: &[Value],
+    index: usize,
+) -> Result<(Dense, Vec<Expr>), Error> {
+    let e = expression(operation, arguments, index)?;
+    let (value, guards) = split_guards(ctx, ctx.force(e)?)?;
+    Ok((read_dense(ctx, operation, value)?, guards))
+}
+
+/// The entries as rationals, if every entry is an integer or a rational.
+pub(crate) fn rational_matrix(
+    ctx: &Ctx<'_>,
+    dense: &Dense,
+) -> Result<Option<RationalMatrix>, Error> {
+    let mut entries = Vec::with_capacity(dense.entries.len());
+    for &entry in &dense.entries {
+        match ctx.view(entry)? {
+            NodeView::Integer(value) => entries.push(Rational::from_integer(value.clone())),
+            NodeView::Rational(value) => entries.push(value.clone()),
+            _ => return Ok(None),
+        }
+    }
+    Ok(Some(RationalMatrix {
+        rows: dense.rows,
+        columns: dense.columns,
+        entries,
+    }))
+}
+
+/// A rational as an expression.
+pub(crate) fn rational_expression(ctx: &Ctx<'_>, value: &Rational) -> Result<Expr, Error> {
+    if value.is_integer() {
+        ctx.integer(value.numerator().clone())
+    } else {
+        ctx.rational(value.clone())
+    }
+}
+
+/// The explicit matrix of a rational matrix.
+pub(crate) fn from_rational(ctx: &Ctx<'_>, matrix: &RationalMatrix) -> Result<Expr, Error> {
+    let mut entries = Vec::with_capacity(matrix.entries.len());
+    for value in &matrix.entries {
+        entries.push(rational_expression(ctx, value)?);
+    }
+    crate::matrix::build(ctx, matrix.rows, matrix.columns, &entries)
+}
+
+pub(crate) fn integer_value(value: usize) -> Value {
+    Value::Integer(Integer::from_i64(value as i64))
+}
