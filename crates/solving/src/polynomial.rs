@@ -69,14 +69,32 @@ pub(crate) fn read(ctx: &Ctx<'_>, e: Expr, unknowns: &[Expr]) -> Result<Option<P
         };
         return Ok(Some(Polynomial { terms }));
     }
+    // Already a sum of monomials with atomic coefficients (as most input
+    // is): read as it stands, without expanding.
+    if let Some(polynomial) = walk(ctx, e, unknowns, true)? {
+        return Ok(Some(polynomial));
+    }
     let expanded = build::expand(ctx, e)?;
     let expanded = match ctx.view(expanded)? {
         NodeView::Guarded { value, .. } => value,
         _ => expanded,
     };
-    let terms = match builtin_arguments(ctx, expanded, BuiltinFunction::Add)? {
+    walk(ctx, expanded, unknowns, false)
+}
+
+/// The terms of a sum read as monomials; `None` when a factor mentioning
+/// an unknown is not a power of one, or (when `atomic`) a coefficient's
+/// factor is not a number, a symbol, or a power of a symbol.
+fn walk(
+    ctx: &Ctx<'_>,
+    e: Expr,
+    unknowns: &[Expr],
+    atomic: bool,
+) -> Result<Option<Polynomial>, Error> {
+    let count = unknowns.len();
+    let terms = match builtin_arguments(ctx, e, BuiltinFunction::Add)? {
         Some(terms) => terms.to_vec(),
-        None => vec![expanded],
+        None => vec![e],
     };
     let mut result: Vec<(Vec<u32>, Vec<Expr>)> = Vec::new();
     for term in terms {
@@ -106,17 +124,19 @@ pub(crate) fn read(ctx: &Ctx<'_>, e: Expr, unknowns: &[Expr]) -> Result<Option<P
                     _ => return Ok(None),
                 }
             }
-            if mentions(ctx, factor, unknowns)? {
+            if mentions(ctx, factor, unknowns)? || (atomic && !is_atomic(ctx, factor)?) {
                 return Ok(None);
             }
             coefficient.push(factor);
         }
+        let product = match coefficient.as_slice() {
+            [] => build::integer(ctx, 1)?,
+            [factor] => *factor,
+            factors => build::multiply(ctx, factors)?,
+        };
         match result.iter_mut().find(|(e, _)| *e == exponents) {
-            Some((_, parts)) => parts.push(build::multiply(ctx, &coefficient)?),
-            None => {
-                let product = build::multiply(ctx, &coefficient)?;
-                result.push((exponents, vec![product]));
-            }
+            Some((_, parts)) => parts.push(product),
+            None => result.push((exponents, vec![product])),
         }
     }
     let mut polynomial = Polynomial { terms: Vec::new() };
@@ -131,6 +151,20 @@ pub(crate) fn read(ctx: &Ctx<'_>, e: Expr, unknowns: &[Expr]) -> Result<Option<P
         }
     }
     Ok(Some(polynomial))
+}
+
+/// A number, a symbol, or a symbol to an integer power.
+fn is_atomic(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
+    Ok(match ctx.view(e)? {
+        NodeView::Integer(_) | NodeView::Rational(_) | NodeView::Symbol(_) => true,
+        _ => match builtin_arguments(ctx, e, BuiltinFunction::Power)? {
+            Some(&[base, exponent]) => {
+                matches!(ctx.view(base)?, NodeView::Symbol(_))
+                    && matches!(ctx.view(exponent)?, NodeView::Integer(_))
+            }
+            _ => false,
+        },
+    })
 }
 
 /// The expression of a polynomial.

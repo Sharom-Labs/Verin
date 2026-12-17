@@ -183,6 +183,9 @@ impl Solver<'_, '_> {
         if rest.is_empty() {
             return value::always(ctx, self.everything(unknowns)?);
         }
+        if let Some(cases) = crate::blocks::solve(self, &rest, unknowns, depth)? {
+            return Ok(cases);
+        }
         self.solve_equations(&rest, unknowns, depth)
     }
 
@@ -395,7 +398,7 @@ pub(crate) fn parameters(
 ) -> Result<Vec<Expr>, Error> {
     let mut result = Vec::new();
     for &form in forms {
-        for symbol in cedar_rewriting::free_symbols(ctx, form)? {
+        for symbol in build::symbols(ctx, form)? {
             if !unknowns.contains(&symbol) && !result.contains(&symbol) {
                 result.push(symbol);
             }

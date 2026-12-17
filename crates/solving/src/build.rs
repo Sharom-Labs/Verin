@@ -212,8 +212,96 @@ pub(crate) fn mentions(ctx: &Ctx<'_>, e: Expr, symbols: &[Expr]) -> Result<bool,
     if symbols.is_empty() {
         return Ok(false);
     }
+    // Small expressions without binders are walked directly; anything
+    // else asks for its free symbols.
+    let mut budget = 64;
+    if let Some(found) = mentions_directly(ctx, e, symbols, &mut budget)? {
+        return Ok(found);
+    }
     let free = cedar_rewriting::free_symbols(ctx, e)?;
     Ok(free.iter().any(|symbol| symbols.contains(symbol)))
+}
+
+/// The free symbols of `e`: walked directly when small and without
+/// binders, else `free_symbols`.
+pub(crate) fn symbols(ctx: &Ctx<'_>, e: Expr) -> Result<Vec<Expr>, Error> {
+    let mut found = Vec::new();
+    let mut budget = 64;
+    if collect_directly(ctx, e, &mut found, &mut budget)? {
+        return Ok(found);
+    }
+    cedar_rewriting::free_symbols(ctx, e)
+}
+
+fn collect_directly(
+    ctx: &Ctx<'_>,
+    e: Expr,
+    found: &mut Vec<Expr>,
+    budget: &mut u32,
+) -> Result<bool, Error> {
+    if *budget == 0 {
+        return Ok(false);
+    }
+    *budget -= 1;
+    Ok(match ctx.view(e)? {
+        NodeView::Symbol(_) => {
+            if !found.contains(&e) {
+                found.push(e);
+            }
+            true
+        }
+        NodeView::Integer(_) | NodeView::Rational(_) => true,
+        NodeView::Call {
+            function,
+            arguments,
+        } if is_arithmetic(function) => {
+            for &argument in arguments {
+                if !collect_directly(ctx, argument, found, budget)? {
+                    return Ok(false);
+                }
+            }
+            true
+        }
+        _ => false,
+    })
+}
+
+fn is_arithmetic(function: cedar_kernel::FunctionId) -> bool {
+    function == BuiltinFunction::Add.id()
+        || function == BuiltinFunction::Multiply.id()
+        || function == BuiltinFunction::Power.id()
+        || function == BuiltinFunction::Equal.id()
+}
+
+/// `None` when the walk meets a binder or runs out of budget.
+fn mentions_directly(
+    ctx: &Ctx<'_>,
+    e: Expr,
+    symbols: &[Expr],
+    budget: &mut u32,
+) -> Result<Option<bool>, Error> {
+    if *budget == 0 {
+        return Ok(None);
+    }
+    *budget -= 1;
+    Ok(match ctx.view(e)? {
+        NodeView::Symbol(_) => Some(symbols.contains(&e)),
+        NodeView::Integer(_) | NodeView::Rational(_) => Some(false),
+        NodeView::Call {
+            function,
+            arguments,
+        } if is_arithmetic(function) => {
+            for &argument in arguments {
+                match mentions_directly(ctx, argument, symbols, budget)? {
+                    Some(true) => return Ok(Some(true)),
+                    Some(false) => {}
+                    None => return Ok(None),
+                }
+            }
+            Some(false)
+        }
+        _ => None,
+    })
 }
 
 /// `e` with `replacements` made, or `None` where the result is undefined.

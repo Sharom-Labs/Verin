@@ -1,0 +1,784 @@
+{
+ "format": 1,
+ "description": "SymPy's benchmark suite: the solve classes of benchmarks/solve.py (dense rational systems, with and without a symbol factor, sparse linear systems, a cubic fit, and a sparse polynomial system)",
+ "workloads": [
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeSolve01.time_solve[0]",
+   "title": "the cubic c_0 + c_1\u00b7x + c_2\u00b7x\u00b2 + c_3\u00b7x\u00b3 through two points with given values and slopes, solved for its coefficients (real symbols)",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeSolve01.time_solve[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "solving::cubic_fit"
+   },
+   "translation": "solve(eqs, *c): the equations are built in setup, as the original builds them in setup; Cedar solves the conjunction of the equations for c_0, \u2026, c_3 (method \"auto\") and returns every case.",
+   "expected": {
+    "fnv1a64": "31eb62b0db105b99",
+    "length": 1248,
+    "start": "solution((c\u2083\u00b7x0\u00b3 + c\u2082\u00b7x0\u00b2 + c\u2081\u00b7x0 + c\u2080 - y0\u2080 "
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 275490095,
+     "seconds": 0.037284167
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 35049868,
+     "seconds": 0.005383791
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeRationalSystem.time_solve[0]",
+   "title": "the dense 1 \u00d7 1 integer system of the suite matrix, solved",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeRationalSystem.time_solve[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "solving::rational_1"
+   },
+   "translation": "solve(eqs, xs): the equations Mn\u00b7(x, 1) = 0 are built in setup; Cedar's solve with method \"auto\".",
+   "expected": {
+    "text": "solution((43\u00b7x0 + 5 = 0,), (x0,), FiniteSet(-5/43))"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 13039933,
+     "seconds": 0.002972833
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 1528511,
+     "seconds": 0.00073275
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeRationalSystem.time_linsolve[0]",
+   "title": "the dense 1 \u00d7 1 integer system of the suite matrix, solved by elimination",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeRationalSystem.time_linsolve[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "solving::rational_gauss_1"
+   },
+   "translation": "linsolve(eqs, xs): Cedar's solve with method \"gauss\" (the equations built in setup).",
+   "expected": {
+    "text": "solution((43\u00b7x0 + 5 = 0,), (x0,), FiniteSet(-5/43))"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 588927,
+     "seconds": 0.000152667
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 1023890,
+     "seconds": 0.000857041
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeRationalSystem.time_solve[1]",
+   "title": "the dense 3 \u00d7 3 integer system of the suite matrix, solved",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeRationalSystem.time_solve[1]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "solving::rational_3"
+   },
+   "translation": "solve(eqs, xs): the equations Mn\u00b7(x, 1) = 0 are built in setup; Cedar's solve with method \"auto\".",
+   "expected": {
+    "text": "solution((5\u00b7x1 + 36\u00b7x2 + 43\u00b7x0 = 0, 4\u00b7x0 + 75\u00b7x2 + 94\u00b7x1 + 67 = 0, 52\u00b7x0 + 70\u00b7x1 + 97\u00b7x2 + 65 = 0), (x0, x1, x2), FiniteSet((14810/4499, 11558/4499, -19295/4499)))"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 28634396,
+     "seconds": 0.006401875
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 3137059,
+     "seconds": 0.000928209
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeRationalSystem.time_linsolve[1]",
+   "title": "the dense 3 \u00d7 3 integer system of the suite matrix, solved by elimination",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeRationalSystem.time_linsolve[1]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "solving::rational_gauss_3"
+   },
+   "translation": "linsolve(eqs, xs): Cedar's solve with method \"gauss\" (the equations built in setup).",
+   "expected": {
+    "text": "solution((5\u00b7x1 + 36\u00b7x2 + 43\u00b7x0 = 0, 4\u00b7x0 + 75\u00b7x2 + 94\u00b7x1 + 67 = 0, 52\u00b7x0 + 70\u00b7x1 + 97\u00b7x2 + 65 = 0), (x0, x1, x2), FiniteSet((14810/4499, 11558/4499, -19295/4499)))"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 1690153,
+     "seconds": 0.000465042
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 573982,
+     "seconds": 0.000234917
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeRationalSystem.time_solve[2]",
+   "title": "the dense 5 \u00d7 5 integer system of the suite matrix, solved",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeRationalSystem.time_solve[2]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "solving::rational_5"
+   },
+   "translation": "solve(eqs, xs): the equations Mn\u00b7(x, 1) = 0 are built in setup; Cedar's solve with method \"auto\".",
+   "expected": {
+    "fnv1a64": "f1c0d9ad7d3f8f84",
+    "length": 379,
+    "start": "solution((5\u00b7x1 + 36\u00b7x2 + 43\u00b7x0 + 92\u00b7x4 + 47 = 0, 4\u00b7x0 +"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 62793751,
+     "seconds": 0.013793
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 8362865,
+     "seconds": 0.001749416
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeRationalSystem.time_linsolve[2]",
+   "title": "the dense 5 \u00d7 5 integer system of the suite matrix, solved by elimination",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeRationalSystem.time_linsolve[2]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "solving::rational_gauss_5"
+   },
+   "translation": "linsolve(eqs, xs): Cedar's solve with method \"gauss\" (the equations built in setup).",
+   "expected": {
+    "fnv1a64": "f1c0d9ad7d3f8f84",
+    "length": 379,
+    "start": "solution((5\u00b7x1 + 36\u00b7x2 + 43\u00b7x0 + 92\u00b7x4 + 47 = 0, 4\u00b7x0 +"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 3557605,
+     "seconds": 0.000804125
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 890514,
+     "seconds": 0.000191834
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeRationalSystem.time_solve[3]",
+   "title": "the dense 10 \u00d7 10 integer system of the suite matrix, solved",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeRationalSystem.time_solve[3]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "solving::rational_10"
+   },
+   "translation": "solve(eqs, xs): the equations Mn\u00b7(x, 1) = 0 are built in setup; Cedar's solve with method \"auto\".",
+   "expected": {
+    "fnv1a64": "8120999e095d7d35",
+    "length": 1387,
+    "start": "solution((5\u00b7x1 + 12\u00b7x9 + 30\u00b7x8 + 36\u00b7x2 + 43\u00b7x0 + 47\u00b7x5"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 216996040,
+     "seconds": 0.04055925
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 43008492,
+     "seconds": 0.006495709
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeRationalSystem.time_linsolve[3]",
+   "title": "the dense 10 \u00d7 10 integer system of the suite matrix, solved by elimination",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeRationalSystem.time_linsolve[3]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "solving::rational_gauss_10"
+   },
+   "translation": "linsolve(eqs, xs): Cedar's solve with method \"gauss\" (the equations built in setup).",
+   "expected": {
+    "fnv1a64": "8120999e095d7d35",
+    "length": 1387,
+    "start": "solution((5\u00b7x1 + 12\u00b7x9 + 30\u00b7x8 + 36\u00b7x2 + 43\u00b7x0 + 47\u00b7x5"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 14709825,
+     "seconds": 0.0013995
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 3177681,
+     "seconds": 0.000730166
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeRationalSystemSymbol.time_solve[0]",
+   "title": "the dense 1 \u00d7 1 integer system with every equation times y, solved",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeRationalSystemSymbol.time_solve[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "solving::rational_symbol_1"
+   },
+   "translation": "solve(eqs, xs) with each equation times the symbol y; Cedar also gives the case y = 0 (every value solves), which SymPy drops.",
+   "expected": {
+    "text": "solution((y\u00b7(43\u00b7x0 + 5) = 0,), (x0,), Piecewise((FiniteSet(-5/43), y \u2260 0), (ImageSet(x0, x0), y = 0)))"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 27809256,
+     "seconds": 0.004376
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 970149,
+     "seconds": 0.000428625
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeRationalSystemSymbol.time_linsolve[0]",
+   "title": "the dense 1 \u00d7 1 integer system with every equation times y, solved by elimination",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeRationalSystemSymbol.time_linsolve[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "solving::rational_symbol_gauss_1"
+   },
+   "translation": "linsolve(eqs, xs) with each equation times y: Cedar's solve with method \"gauss\"; it also gives the case y = 0, which SymPy drops.",
+   "expected": {
+    "text": "solution((y\u00b7(43\u00b7x0 + 5) = 0,), (x0,), Piecewise((FiniteSet(-5/43), y \u2260 0), (ImageSet(x0, x0), y = 0)))"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 6660197,
+     "seconds": 0.002177084
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 735702,
+     "seconds": 0.00018325
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeRationalSystemSymbol.time_solve[1]",
+   "title": "the dense 3 \u00d7 3 integer system with every equation times y, solved",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeRationalSystemSymbol.time_solve[1]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "solving::rational_symbol_3"
+   },
+   "translation": "solve(eqs, xs) with each equation times the symbol y; Cedar also gives the case y = 0 (every value solves), which SymPy drops.",
+   "expected": {
+    "fnv1a64": "0db6a303a46bd81f",
+    "length": 254,
+    "start": "solution((y\u00b7(5\u00b7x1 + 36\u00b7x2 + 43\u00b7x0) = 0, y\u00b7(4\u00b7x0 + 75\u00b7"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 35681497,
+     "seconds": 0.006971
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 3513165,
+     "seconds": 0.000625375
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeRationalSystemSymbol.time_linsolve[1]",
+   "title": "the dense 3 \u00d7 3 integer system with every equation times y, solved by elimination",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeRationalSystemSymbol.time_linsolve[1]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "solving::rational_symbol_gauss_3"
+   },
+   "translation": "linsolve(eqs, xs) with each equation times y: Cedar's solve with method \"gauss\"; it also gives the case y = 0, which SymPy drops.",
+   "expected": {
+    "fnv1a64": "0db6a303a46bd81f",
+    "length": 254,
+    "start": "solution((y\u00b7(5\u00b7x1 + 36\u00b7x2 + 43\u00b7x0) = 0, y\u00b7(4\u00b7x0 + 75\u00b7"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 20457667,
+     "seconds": 0.002199875
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 2696239,
+     "seconds": 0.000664416
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeRationalSystemSymbol.time_solve[2]",
+   "title": "the dense 5 \u00d7 5 integer system with every equation times y, solved",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeRationalSystemSymbol.time_solve[2]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "solving::rational_symbol_5"
+   },
+   "translation": "solve(eqs, xs) with each equation times the symbol y; Cedar also gives the case y = 0 (every value solves), which SymPy drops.",
+   "expected": {
+    "fnv1a64": "cdc7579f890923d9",
+    "length": 487,
+    "start": "solution((y\u00b7(5\u00b7x1 + 36\u00b7x2 + 43\u00b7x0 + 92\u00b7x4 + 47) = 0, y"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 70923348,
+     "seconds": 0.009207541
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 8464190,
+     "seconds": 0.001017667
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeRationalSystemSymbol.time_linsolve[2]",
+   "title": "the dense 5 \u00d7 5 integer system with every equation times y, solved by elimination",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeRationalSystemSymbol.time_linsolve[2]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "solving::rational_symbol_gauss_5"
+   },
+   "translation": "linsolve(eqs, xs) with each equation times y: Cedar's solve with method \"gauss\"; it also gives the case y = 0, which SymPy drops.",
+   "expected": {
+    "fnv1a64": "cdc7579f890923d9",
+    "length": 487,
+    "start": "solution((y\u00b7(5\u00b7x1 + 36\u00b7x2 + 43\u00b7x0 + 92\u00b7x4 + 47) = 0, y"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 47228934,
+     "seconds": 0.004508291
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 6931139,
+     "seconds": 0.000677542
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeSparseSystem.time_solve[0]",
+   "title": "the sparse system x_i + y_i = 0, x_i \u2212 y_i + 1 = 0 for 10 pairs, solved",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeSparseSystem.time_solve[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "solving::sparse_10"
+   },
+   "translation": "solve(eqs, syms): Cedar's solve with method \"auto\" (the equations built in setup).",
+   "expected": {
+    "fnv1a64": "b8f50496779efe98",
+    "length": 515,
+    "start": "solution((x0 + y0 = 0, x0 - y0 + 1 = 0, x1 + y1 = 0, x1 - y1"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 78331942,
+     "seconds": 0.022881125
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 8472663,
+     "seconds": 0.001392584
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeSparseSystem.time_linsolve_eqs[0]",
+   "title": "the sparse system x_i + y_i = 0, x_i \u2212 y_i + 1 = 0 for 10 pairs, solved by elimination",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeSparseSystem.time_linsolve_eqs[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "solving::sparse_gauss_10"
+   },
+   "translation": "linsolve(eqs, syms): Cedar's solve with method \"gauss\".",
+   "expected": {
+    "fnv1a64": "b8f50496779efe98",
+    "length": 515,
+    "start": "solution((x0 + y0 = 0, x0 - y0 + 1 = 0, x1 + y1 = 0, x1 - y1"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 3569002,
+     "seconds": 0.000430417
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 815843,
+     "seconds": 0.000167375
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeSparseSystem.time_solve[1]",
+   "title": "the sparse system x_i + y_i = 0, x_i \u2212 y_i + 1 = 0 for 20 pairs, solved",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeSparseSystem.time_solve[1]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "solving::sparse_20"
+   },
+   "translation": "solve(eqs, syms): Cedar's solve with method \"auto\" (the equations built in setup).",
+   "expected": {
+    "fnv1a64": "354a4c58259d2392",
+    "length": 1065,
+    "start": "solution((x0 + y0 = 0, x0 - y0 + 1 = 0, x1 + y1 = 0, x1 - y1"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 151937240,
+     "seconds": 0.031872417
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 16632984,
+     "seconds": 0.001820667
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeSparseSystem.time_linsolve_eqs[1]",
+   "title": "the sparse system x_i + y_i = 0, x_i \u2212 y_i + 1 = 0 for 20 pairs, solved by elimination",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeSparseSystem.time_linsolve_eqs[1]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "solving::sparse_gauss_20"
+   },
+   "translation": "linsolve(eqs, syms): Cedar's solve with method \"gauss\".",
+   "expected": {
+    "fnv1a64": "354a4c58259d2392",
+    "length": 1065,
+    "start": "solution((x0 + y0 = 0, x0 - y0 + 1 = 0, x1 + y1 = 0, x1 - y1"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 6725960,
+     "seconds": 0.001321583
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 1471294,
+     "seconds": 0.001052
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeSparseSystem.time_solve[2]",
+   "title": "the sparse system x_i + y_i = 0, x_i \u2212 y_i + 1 = 0 for 30 pairs, solved",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeSparseSystem.time_solve[2]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "solving::sparse_30"
+   },
+   "translation": "solve(eqs, syms): Cedar's solve with method \"auto\" (the equations built in setup).",
+   "expected": {
+    "fnv1a64": "fe45c469d92fbe04",
+    "length": 1615,
+    "start": "solution((x0 + y0 = 0, x0 - y0 + 1 = 0, x1 + y1 = 0, x1 - y1"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 230115901,
+     "seconds": 0.031780292
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 24659720,
+     "seconds": 0.00257825
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeSparseSystem.time_linsolve_eqs[2]",
+   "title": "the sparse system x_i + y_i = 0, x_i \u2212 y_i + 1 = 0 for 30 pairs, solved by elimination",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeSparseSystem.time_linsolve_eqs[2]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "solving::sparse_gauss_30"
+   },
+   "translation": "linsolve(eqs, syms): Cedar's solve with method \"gauss\".",
+   "expected": {
+    "fnv1a64": "fe45c469d92fbe04",
+    "length": 1615,
+    "start": "solution((x0 + y0 = 0, x0 - y0 + 1 = 0, x1 + y1 = 0, x1 - y1"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 9888839,
+     "seconds": 0.001970208
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 1812226,
+     "seconds": 0.000271875
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeSolveSparsePolySystem.time_solve[0]",
+   "title": "the separable polynomial system x_i\u00b2 + y_i\u00b2 = 1, x_i + y_i = 2 for 1 pairs, solved",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeSolveSparsePolySystem.time_solve[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "solving::sparse_polynomial_1"
+   },
+   "translation": "solve(eqs, syms): Cedar's solve with method \"auto\"; the solutions are complex.",
+   "expected": {
+    "text": "solution((x0\u00b2 + y0\u00b2 - 1 = 0, x0 + y0 - 2 = 0), (x0, y0), FiniteSet((\u2148\u00b7\u221a2/2 + 1, -\u2148\u00b7\u221a2/2 + 1), (-\u2148\u00b7\u221a2/2 + 1, \u2148\u00b7\u221a2/2 + 1)))"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 543532866,
+     "seconds": 0.073105667
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 6657469,
+     "seconds": 0.001557542
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeSolveSparsePolySystem.time_solve[1]",
+   "title": "the separable polynomial system x_i\u00b2 + y_i\u00b2 = 1, x_i + y_i = 2 for 2 pairs, solved",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeSolveSparsePolySystem.time_solve[1]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "solving::sparse_polynomial_2"
+   },
+   "translation": "solve(eqs, syms): Cedar's solve with method \"auto\"; the solutions are complex.",
+   "expected": {
+    "fnv1a64": "b0a79d23424e993b",
+    "length": 403,
+    "start": "solution((x0\u00b2 + y0\u00b2 - 1 = 0, x0 + y0 - 2 = 0, x1\u00b2 + y1\u00b2 "
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 581688927,
+     "seconds": 0.086503292
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 11900111,
+     "seconds": 0.002279625
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeSolveSparsePolySystem.time_solve[2]",
+   "title": "the separable polynomial system x_i\u00b2 + y_i\u00b2 = 1, x_i + y_i = 2 for 3 pairs, solved",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeSolveSparsePolySystem.time_solve[2]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "solving::sparse_polynomial_3"
+   },
+   "translation": "solve(eqs, syms): Cedar's solve with method \"auto\"; the solutions are complex.",
+   "expected": {
+    "fnv1a64": "dcaa0fc8255f17b1",
+    "length": 1017,
+    "start": "solution((x0\u00b2 + y0\u00b2 - 1 = 0, x0 + y0 - 2 = 0, x1\u00b2 + y1\u00b2 "
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 623954052,
+     "seconds": 0.086622958
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 17312852,
+     "seconds": 0.003907125
+    }
+   }
+  }
+ ]
+}

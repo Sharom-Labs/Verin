@@ -15,6 +15,7 @@
 //! Gröbner bases, elimination by substitution, and inverse functions for
 //! one occurrence of `exp`, `log`, `sin`, `cos`, or `tan`.
 
+mod blocks;
 mod build;
 mod cases;
 mod certificates;
