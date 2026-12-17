@@ -147,3 +147,17 @@ fn property_sweep() {
         assert_eq!(unit.total_degree(), Some(0));
     }
 }
+
+/// Exponents with a common step are deflated first.
+#[test]
+fn powers_of_variables() {
+    let common = sparse(3, "x^6 + y^6 + z^6 + 1");
+    let a = product(&[&common, &sparse(3, "x^6 + y^6 + z^6 - 2")]);
+    let b = product(&[&common, &sparse(3, "x^6 + y^6 + z^6 + 2")]);
+    let (g, _, _) = assert_gcd(&a, &b);
+    assert_eq!(g, common);
+    let a = product(&[&sparse(2, "x^2 - y^4"), &sparse(2, "x^4 + y")]);
+    let b = product(&[&sparse(2, "x^2 + y^2"), &sparse(2, "x^2 - y^4")]);
+    let (g, _, _) = assert_gcd(&a, &b);
+    assert_eq!(g, sparse(2, "x^2 - y^4"));
+}

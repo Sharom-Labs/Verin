@@ -154,10 +154,81 @@ fn primitive_gcd(
     run: &Run,
 ) -> Result<Triple, PolynomialError> {
     let count = left.variable_count();
+    let steps = deflation(&[left, right]);
+    if steps.iter().any(|&step| step > 1) {
+        let left = deflate(left, &steps, false)?;
+        let right = deflate(right, &steps, false)?;
+        let (gcd, left, right) = primitive_gcd(&left, &right, run)?;
+        return Ok((
+            deflate(&gcd, &steps, true)?,
+            deflate(&left, &steps, true)?,
+            deflate(&right, &steps, true)?,
+        ));
+    }
     if let Some(result) = heuristic::heuristic_gcd(left, right, count, run)? {
         return Ok(result);
     }
     brown::brown_gcd(left, right, run)
+}
+
+/// For each variable, the gcd of its exponents in all the polynomials
+/// (1 when absent). A gcd of polynomials in `x^k` is one in `x^k`, so
+/// substituting `x^k -> x` first lowers every degree.
+fn deflation(polynomials: &[&MultivariateIntegerPolynomial]) -> Vec<u32> {
+    let mut steps = vec![0u32; polynomials[0].variable_count()];
+    for polynomial in polynomials {
+        for (monomial, _) in polynomial.terms() {
+            let mut index = 0;
+            while index < steps.len() {
+                let mut a = steps[index];
+                let mut b = monomial.exponents()[index];
+                while b != 0 {
+                    let rest = a % b;
+                    a = b;
+                    b = rest;
+                }
+                steps[index] = a;
+                index += 1;
+            }
+        }
+    }
+    let mut index = 0;
+    while index < steps.len() {
+        if steps[index] == 0 {
+            steps[index] = 1;
+        }
+        index += 1;
+    }
+    steps
+}
+
+/// Divides (or, with `inflate`, multiplies) every exponent by `steps`.
+fn deflate(
+    polynomial: &MultivariateIntegerPolynomial,
+    steps: &[u32],
+    inflate: bool,
+) -> Result<MultivariateIntegerPolynomial, PolynomialError> {
+    let mut terms = Vec::with_capacity(polynomial.terms().len());
+    for (monomial, coefficient) in polynomial.terms() {
+        let mut exponents = monomial.exponents().to_vec();
+        let mut index = 0;
+        while index < exponents.len() {
+            exponents[index] = if inflate {
+                exponents[index]
+                    .checked_mul(steps[index])
+                    .ok_or(PolynomialError::ExponentOverflow)?
+            } else {
+                exponents[index] / steps[index]
+            };
+            index += 1;
+        }
+        terms.push((Monomial::new(exponents), coefficient.clone()));
+    }
+    MultivariateIntegerPolynomial::new(
+        polynomial.variable_count(),
+        MonomialOrder::Lexicographic,
+        terms,
+    )
 }
 
 /// `polynomial`, in `x_index` only, as a dense polynomial.
