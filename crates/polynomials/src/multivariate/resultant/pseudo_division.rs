@@ -10,6 +10,19 @@ use cedar_execution::Run;
 use super::recursive::{Coefficients, degree, leading, power, scale, trim};
 use crate::{MultivariateIntegerPolynomial as Polynomial, PolynomialError};
 
+/// Every coefficient times `factor`, zeros kept (the length matters).
+fn scale_all(
+    coefficients: &[Polynomial],
+    factor: &Polynomial,
+    run: &Run,
+) -> Result<Coefficients, PolynomialError> {
+    let mut result = Vec::with_capacity(coefficients.len());
+    for coefficient in coefficients {
+        result.push(coefficient.multiply(factor, run)?);
+    }
+    Ok(result)
+}
+
 /// `(q, r)`; `q` only when `want_quotient` (otherwise empty). `divisor` is
 /// nonzero.
 pub(crate) fn pseudo_divide(
@@ -48,9 +61,10 @@ pub(crate) fn pseudo_divide(
             );
             quotient[shift] = quotient[shift].add(&top)?;
         }
-        remainder = scale(&remainder, lead, run)?;
-        // The top coefficient cancels exactly: c * top - top * c.
+        // The top coefficient cancels exactly (c * top - top * c), so it
+        // is dropped before scaling the rest.
         remainder.pop();
+        remainder = scale_all(&remainder, lead, run)?;
         let mut index = 0;
         while index < n {
             let product = top.multiply(&divisor[index], run)?;
