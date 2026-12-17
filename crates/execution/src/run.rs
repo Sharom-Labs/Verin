@@ -1,0 +1,101 @@
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use crate::{Clock, EngineMemory, Interrupt, InterruptKind, Limits};
+
+/// Lets a host cancel a computation from another thread.
+#[derive(Clone, Debug, Default)]
+pub struct CancelToken {
+    cancelled: Arc<AtomicBool>,
+}
+
+impl CancelToken {
+    pub fn new() -> CancelToken {
+        CancelToken::default()
+    }
+
+    pub fn cancel(&self) {
+        self.cancelled.store(true, Ordering::SeqCst);
+    }
+
+    pub fn is_cancelled(&self) -> bool {
+        self.cancelled.load(Ordering::SeqCst)
+    }
+}
+
+/// The execution context of one call: its limits, clock, cancellation token,
+/// and memory accounting.
+///
+/// Long loops call [`Run::check`] at regular points (each step boundary, and
+/// every few thousand iterations inside a step).
+#[derive(Clone, Debug)]
+pub struct Run {
+    limits: Limits,
+    clock: Clock,
+    cancel: CancelToken,
+    engine_memory: EngineMemory,
+    threads: usize,
+}
+
+impl Run {
+    pub fn new(
+        limits: Limits,
+        clock: Clock,
+        cancel: CancelToken,
+        engine_memory: EngineMemory,
+        threads: usize,
+    ) -> Run {
+        Run { limits, clock, cancel, engine_memory, threads: threads.max(1) }
+    }
+
+    /// An unlimited run on the system clock, single-threaded.
+    pub fn unlimited() -> Run {
+        Run::new(
+            Limits::default(),
+            Clock::system(),
+            CancelToken::new(),
+            EngineMemory::new(),
+            1,
+        )
+    }
+
+    pub fn limits(&self) -> &Limits {
+        &self.limits
+    }
+
+    pub fn clock(&self) -> &Clock {
+        &self.clock
+    }
+
+    pub fn engine_memory(&self) -> &EngineMemory {
+        &self.engine_memory
+    }
+
+    pub fn threads(&self) -> usize {
+        self.threads
+    }
+
+    /// Returns an interrupt if the computation must stop now.
+    pub fn check(&self) -> Result<(), Interrupt> {
+        if self.cancel.is_cancelled() {
+            return Err(Interrupt { kind: InterruptKind::Cancelled });
+        }
+        if let Some(limit) = self.limits.time_limit {
+            let elapsed = self.clock.elapsed();
+            if elapsed >= limit {
+                return Err(Interrupt { kind: InterruptKind::TimeLimit { limit, elapsed } });
+            }
+        }
+        if let Some(limit) = self.limits.memory_limit_engine {
+            let measured = self.engine_memory.current();
+            if measured > limit {
+                return Err(Interrupt {
+                    kind: InterruptKind::EngineMemoryLimit { limit, measured },
+                });
+            }
+        }
+        // Whole-process memory sampling is platform specific; implemented
+        // with the slice (see docs/design/settings-workspaces-cache.md).
+        Ok(())
+    }
+}

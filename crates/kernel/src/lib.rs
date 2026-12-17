@@ -1,1 +1,58 @@
-//! Nodes and the workspace store, construction and guards, fact slots, Ctx and its dispatch table, evidence levels, and the certificate record. Holds no mathematics.
+//! The kernel: nodes and the workspace store, construction and guards, fact
+//! slots, `Ctx` and its dispatch table, evidence levels, and the certificate
+//! record. It holds no mathematics.
+//!
+//! # How the pieces fit
+//!
+//! - A [`Workspace`] owns every interned node, the symbol table, and the
+//!   current generation. Values are [`Expr`] handles: plain 64-bit values
+//!   (workspace, generation, index) that are `Copy` and never freed one by
+//!   one. A handle from an older generation is rejected.
+//! - A [`Registry`] is built once at startup. Every crate above the kernel
+//!   contributes through a `register(&mut RegistryBuilder)` function:
+//!   functions and their construction rules, operations, fact slots,
+//!   function properties, certificate kinds, and checkers. Nothing above the
+//!   kernel is compiled against another area: calls go through [`Ctx::call`].
+//! - [`Ctx`] is the handle every engine function receives: the settings in
+//!   effect, the [`Run`](cedar_execution::Run) (limits, cancellation), the
+//!   recording hook, and access to the workspace.
+//! - Construction ([`Ctx::construct`]) runs the generic canonical forms
+//!   (associative flattening, commutative sorting, identity removal), then the
+//!   function's registered rule, computes build-time facts, interns the node,
+//!   and floats guards up. Rules never see guards.
+//!
+//! Ordering and hashing depend only on structure, never on creation order, so
+//! results are identical on any number of threads.
+
+mod ctx;
+mod decorations;
+mod error;
+mod evidence;
+mod facts;
+mod function;
+mod handle;
+mod node;
+mod pending;
+mod registry;
+mod settings;
+mod symbol;
+mod value;
+mod workspace;
+
+pub use ctx::{Construction, Ctx, RuleOutcome};
+pub use decorations::{Decorations, Mark};
+pub use error::{Error, ErrorKind};
+pub use evidence::{Certificate, CertificateKindDescriptor, CertificateKindId, EvidenceLevel, RuleTheorem, Step};
+pub use facts::{DomainFact, FactBits, FactSlotDescriptor, FactSlotHook, FactSlotId, FactValue, Facts, Shape, StandardDomain};
+pub use function::{BuiltinFunction, Commutativity, FactsRule, FunctionDescriptor, FunctionId, FunctionProperties, ConstructRule, Identity};
+pub use handle::{Expr, WorkspaceId};
+pub use node::NodeView;
+pub use pending::{PendingId, PendingSpec};
+pub use registry::{
+    Checker, Implementation, OperationId, PropertyKey, PropertyValue, Recorder, Registry,
+    RegistryBuilder, RegistrationError,
+};
+pub use settings::{Rounding, Settings};
+pub use symbol::{SymbolId, SymbolOptions};
+pub use value::{Truth, Value};
+pub use workspace::Workspace;

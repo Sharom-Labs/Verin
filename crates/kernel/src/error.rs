@@ -1,0 +1,65 @@
+use std::fmt;
+
+use cedar_execution::Interrupt;
+
+use crate::{Expr, PendingId};
+
+/// Every error Cedar raises. Mirrors the public hierarchy; each also maps to
+/// the matching Python built-in exception in the binding.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Error {
+    pub kind: ErrorKind,
+    /// What to do next: the closest valid spelling, the failed condition, the
+    /// limit and what was measured, or the install command.
+    pub message: String,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum ErrorKind {
+    // MathematicalError: the answer provably does not exist.
+    Undefined { condition: Option<Expr> },
+    NoLimit,
+    SingularMatrix,
+    NotDiagonalizable,
+    // NotFound: the engine could not find it; it may exist.
+    SolutionNotFound,
+    IntegralNotFound,
+    RewriteNotFound,
+    // LimitReached: a resource ran out; the computation can resume.
+    LimitReached { interrupt: Interrupt, resume: Option<PendingId> },
+    // EvidenceError: the answer cannot be vouched for as asked.
+    PrecisionNotReached,
+    InsufficientEvidence,
+    // UsageError: a mistake in how something was called.
+    NameConflict { name: String },
+    WorkspaceMismatch,
+    StaleHandle,
+    ShapeMismatch,
+    NotPolynomial,
+    InvalidArgument { parameter: String },
+    UnknownName { name: String, suggestions: Vec<String> },
+    // InternalError: a bug in Cedar.
+    ClaimRefuted { claim: Expr, counterexample: Option<Expr> },
+    Internal,
+}
+
+impl Error {
+    pub fn new(kind: ErrorKind, message: impl Into<String>) -> Error {
+        Error { kind, message: message.into() }
+    }
+}
+
+impl From<Interrupt> for Error {
+    fn from(interrupt: Interrupt) -> Error {
+        let message = interrupt.to_string();
+        Error { kind: ErrorKind::LimitReached { interrupt, resume: None }, message }
+    }
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+impl std::error::Error for Error {}

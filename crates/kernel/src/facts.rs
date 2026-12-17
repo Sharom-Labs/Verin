@@ -1,0 +1,94 @@
+use crate::{Ctx, Error, Expr, NodeView};
+
+/// The standard number sets, as a compact fact. Each flag means "provably a
+/// member"; several can hold at once (an integer is also rational).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct StandardDomain(pub u16);
+
+impl StandardDomain {
+    pub const NATURALS: u16 = 1 << 0;
+    pub const INTEGERS: u16 = 1 << 1;
+    pub const RATIONALS: u16 = 1 << 2;
+    pub const REALS: u16 = 1 << 3;
+    /// Finite complex numbers: every Symbol by default.
+    pub const COMPLEXES: u16 = 1 << 4;
+    /// Reals plus the two infinities (Lean's `EReal`).
+    pub const EXTENDED_REALS: u16 = 1 << 5;
+    /// Complex numbers plus complex infinity.
+    pub const EXTENDED_COMPLEXES: u16 = 1 << 6;
+
+    pub fn contains(self, flag: u16) -> bool {
+        self.0 & flag != 0
+    }
+}
+
+/// Simple facts computed once per node at construction.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct FactBits(pub u32);
+
+impl FactBits {
+    pub const POSITIVE: u32 = 1 << 0;
+    pub const NEGATIVE: u32 = 1 << 1;
+    pub const ZERO: u32 = 1 << 2;
+    pub const NONZERO: u32 = 1 << 3;
+    pub const NONNEGATIVE: u32 = 1 << 4;
+    pub const NONPOSITIVE: u32 = 1 << 5;
+    /// Commutes under multiplication (numbers and scalar symbols do,
+    /// matrices do not).
+    pub const SCALAR: u32 = 1 << 6;
+    /// Contains a pattern variable (operations on it are deferred).
+    pub const HAS_PATTERN_VARIABLE: u32 = 1 << 7;
+    /// Contains a pending (deferred) value.
+    pub const HAS_PENDING: u32 = 1 << 8;
+    /// Contains a `Hold`.
+    pub const HAS_HOLD: u32 = 1 << 9;
+
+    pub fn contains(self, flag: u32) -> bool {
+        self.0 & flag != 0
+    }
+}
+
+/// The shape of a matrix-valued expression; dimensions may be symbolic.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Shape(pub Vec<Expr>);
+
+/// What is known about the set a value belongs to.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+pub struct DomainFact {
+    /// Membership in standard number sets (for entries, if a matrix).
+    pub standard: StandardDomain,
+    /// `Some` for matrix- and vector-valued expressions.
+    pub shape: Option<Shape>,
+    /// A non-standard declared domain, such as `Interval(0, 1)`, as a set
+    /// expression. The kernel stores it; the sets crate interprets it.
+    pub custom: Option<Expr>,
+}
+
+/// Identifies a registered fact slot (dimension, ring, ...).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct FactSlotId(pub(crate) u16);
+
+/// A slot value. Its meaning belongs to the crate that registered the slot
+/// (for example an index into the units crate's dimension table).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct FactValue(pub u64);
+
+/// Computes a slot's value for a newly constructed node, or rejects the node
+/// (for example, adding a length to a time raises at construction).
+pub type FactSlotHook = fn(&Ctx<'_>, NodeView<'_>) -> Result<Option<FactValue>, Error>;
+
+#[derive(Clone, Debug)]
+pub struct FactSlotDescriptor {
+    /// Exact name, used by other crates to find the slot at runtime.
+    pub name: String,
+    pub hook: FactSlotHook,
+}
+
+/// All build-time facts of a node.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+pub struct Facts {
+    pub domain: DomainFact,
+    pub bits: FactBits,
+    /// Values of registered slots, sorted by slot.
+    pub slots: Vec<(FactSlotId, FactValue)>,
+}

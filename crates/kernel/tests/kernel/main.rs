@@ -1,0 +1,13 @@
+//! Kernel contract tests: public behavior only. One test binary; modules
+//! mirror the kernel's concepts. They use a small test registry with toy
+//! rules (real rules live in `cedar-core-functions`).
+
+mod support;
+
+mod construction;
+mod dispatch;
+mod generations;
+mod guards;
+mod identity;
+mod pending;
+mod symbols;

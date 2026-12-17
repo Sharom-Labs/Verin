@@ -1,0 +1,90 @@
+use std::sync::Arc;
+
+use cedar_arithmetic::Integer;
+use cedar_execution::Run;
+use cedar_kernel::*;
+
+/// Toy rule for Multiply: `a * a**-1` becomes `1` and requires `a ≠ 0`.
+fn toy_multiply(c: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
+    let ctx = c.ctx();
+    let args = c.arguments().to_vec();
+    if args.len() == 2 {
+        for (a, b) in [(args[0], args[1]), (args[1], args[0])] {
+            if let NodeView::Call { function, arguments } = ctx.view(b)? {
+                if function == BuiltinFunction::Power.id()
+                    && arguments[0] == a
+                    && arguments[1] == ctx.integer(Integer::from_i64(-1))?
+                {
+                    let zero = ctx.integer(Integer::ZERO)?;
+                    let condition = ctx.construct_builtin(BuiltinFunction::NotEqual, &[a, zero])?;
+                    c.require(condition);
+                    return Ok(RuleOutcome::Replace(ctx.integer(Integer::ONE)?));
+                }
+            }
+        }
+    }
+    Ok(RuleOutcome::Keep)
+}
+
+fn double(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    match args {
+        [Value::Expr(e)] => Ok(Value::Expr(ctx.add(*e, *e)?)),
+        _ => Err(Error::new(ErrorKind::InvalidArgument { parameter: "e".into() }, "expected one expression")),
+    }
+}
+
+/// Loops until interrupted, advancing a fake clock through the run.
+fn spin(ctx: &Ctx<'_>, _args: &[Value]) -> Result<Value, Error> {
+    loop {
+        ctx.check()?;
+        if let cedar_execution::Clock::Fake(clock) = ctx.run().clock() {
+            clock.advance(std::time::Duration::from_millis(100));
+        }
+    }
+}
+
+pub const DECLARED: &[&str] = &["test.double", "test.spin"];
+
+fn descriptor(name: &str, properties: FunctionProperties, construct: Option<ConstructRule>) -> FunctionDescriptor {
+    FunctionDescriptor { name: name.into(), decorations: Decorations::default(), arity: None, properties, construct, facts: None }
+}
+
+pub fn builder() -> RegistryBuilder {
+    let mut b = RegistryBuilder::new();
+    let ac = |identity| FunctionProperties {
+        associative: true,
+        commutativity: Commutativity::AmongScalars,
+        identity: Some(Identity::Integer(identity)),
+        holds_arguments: false,
+    };
+    b.builtin_function(BuiltinFunction::Add, descriptor("add", ac(0), None)).unwrap();
+    b.builtin_function(BuiltinFunction::Multiply, descriptor("multiply", ac(1), Some(toy_multiply))).unwrap();
+    b.builtin_function(BuiltinFunction::Power, descriptor("power", FunctionProperties::default(), None)).unwrap();
+    b.builtin_function(BuiltinFunction::NotEqual, descriptor("not_equal", FunctionProperties::default(), None)).unwrap();
+    b.operation("test.double", double).unwrap();
+    b.operation("test.spin", spin).unwrap();
+    b
+}
+
+pub fn registry() -> Arc<Registry> {
+    Arc::new(builder().finish(DECLARED).unwrap())
+}
+
+pub fn workspace() -> Workspace {
+    Workspace::new(registry())
+}
+
+/// Runs `body` in a fresh workspace with default settings and no limits.
+pub fn with_ctx<R>(body: impl FnOnce(&Ctx<'_>) -> Result<R, Error>) -> R {
+    let ws = workspace();
+    let run = Run::unlimited();
+    ws.run(Arc::new(Settings::default()), &run, body).unwrap()
+}
+
+pub fn int(ctx: &Ctx<'_>, v: i64) -> Expr {
+    ctx.integer(Integer::from_i64(v)).unwrap()
+}
+
+pub fn sym(ctx: &Ctx<'_>, name: &str) -> Expr {
+    ctx.symbol(name, SymbolOptions::default()).unwrap()
+}
