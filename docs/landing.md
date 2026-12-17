@@ -11,7 +11,7 @@ just gate --show [N]         # print the last N gates (default 10); run nothing
 ```
 
 Run it in the `main` worktree. Options: `--jobs N` (build jobs and test
-workers, default 3), `--no-skip` (run every extraction check), `--lean-build DIR` (also run `lake build` in the Lean
+workers, default 2, matching the machine's Cargo configuration), `--no-skip` (run every extraction check), `--lean-build DIR` (also run `lake build` in the Lean
 project at `DIR`; off by default, pass it when `lean/` changed).
 
 ## What the gate runs
@@ -31,9 +31,10 @@ Cheap checks first, so a stale file fails in seconds rather than after a build:
 
 The gate stops at the first failing step and prints that step's output.
 
-The three extraction checks run in parallel (their Charon builds share
-`target/` and take turns on Cargo's lock; Aeneas, the long part, runs
-alongside). A check is skipped when its inputs are byte for byte those of an
+Extractions run one at a time on the machine: each `just extract-*` (from
+the gate or not, in any worktree) holds `<git-common-dir>/cedar-extract.lock`
+while it runs, and waits with a note while another holds it, because Aeneas
+takes a core for minutes and the machine has few. A check is skipped when its inputs are byte for byte those of an
 earlier passing check: the extracted crate and every workspace crate it depends
 on (normal and build dependencies), `Cargo.toml`, `Cargo.lock`, any toolchain
 or Cargo configuration file, the script, the committed `Model.lean`, the

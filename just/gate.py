@@ -12,11 +12,12 @@ total with the recent median.
     gate.py --detail             also print the per-step table and recent gates
     gate.py --show [N]           print the last N gates (default 10); run nothing
     gate.py --lean-build DIR     also run `lake build` in DIR (off by default)
-    gate.py --jobs N             build jobs and test workers (default 3)
+    gate.py --jobs N             build jobs and test workers (default 2)
     gate.py --no-skip            run every extraction check, even unchanged ones
 
-The three extraction checks run in parallel, and one whose inputs are byte
-for byte those of an earlier passing check is skipped (see extract_cache.py).
+An extraction check whose inputs are byte for byte those of an earlier
+passing check is skipped (see extract_cache.py). Extractions run one at a
+time on the machine (see machine_lock.py).
 
 History: `<git-common-dir>/cedar-gate-history/<machine>.jsonl`, one JSON
 object per gate, beside the test runner's baselines: never committed
@@ -33,7 +34,6 @@ import statistics
 import subprocess
 import sys
 import time
-from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -264,21 +264,6 @@ def merge(branch: str) -> bool:
     return True
 
 
-def run_step(run: tuple, environ: dict[str, str], grouped: bool) -> tuple[float, int, str]:
-    name, command, directory, _ = run
-    if not grouped:
-        print(f"  {name} ...", end="", flush=True)
-    begun = time.perf_counter()
-    result = subprocess.run(
-        command, cwd=directory, env=environ, stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT, text=True, errors="replace",
-    )
-    elapsed = time.perf_counter() - begun
-    status = "" if result.returncode == 0 else "  FAILED"
-    print(f"    {name} {seconds(elapsed)}{status}" if grouped else f" {seconds(elapsed)}{status}", flush=True)
-    return elapsed, result.returncode, result.stdout
-
-
 def run_gate(arguments: argparse.Namespace) -> int:
     history = load_history()
     before = git("rev-parse", "HEAD")
@@ -295,45 +280,33 @@ def run_gate(arguments: argparse.Namespace) -> int:
     environ = environment(arguments.jobs)
     failed = None
     output = ""
-    listed = steps(arguments.jobs, arguments.lean_build, report)
     fingerprints = None
-    index = 0
-    while index < len(listed) and failed is None:
-        # Consecutive extraction checks form one group, run in parallel.
-        group = [listed[index]]
-        while (
-            group[0][0] in EXTRACTIONS
-            and index + len(group) < len(listed)
-            and listed[index + len(group)][0] in EXTRACTIONS
-        ):
-            group.append(listed[index + len(group)])
-        index += len(group)
-        runs = []
-        for name, command, directory in group:
-            fingerprint = None
-            if name in EXTRACTIONS and not arguments.no_skip:
-                begun = time.perf_counter()
-                fingerprints = fingerprints or Fingerprints(environ)
-                fingerprint = fingerprints.of(name)
-                if passed_before(common_directory(), name, fingerprint):
-                    elapsed = time.perf_counter() - begun
-                    print(f"  {name} ... skipped: inputs unchanged since a passing check ({seconds(elapsed)})")
-                    recorded.append(
-                        {"name": name, "seconds": round(elapsed, 2), "ok": True, "skipped": True}
-                    )
-                    continue
-            runs.append((name, command, directory, fingerprint))
-        if len(runs) > 1:
-            print(f"  {', '.join(run[0] for run in runs)} in parallel ...", flush=True)
-        with ThreadPoolExecutor(max_workers=max(1, len(runs))) as pool:
-            results = list(pool.map(lambda run: run_step(run, environ, len(runs) > 1), runs))
-        for (name, _, _, fingerprint), (elapsed, code, text) in zip(runs, results):
-            recorded.append({"name": name, "seconds": round(elapsed, 2), "ok": code == 0})
-            if code != 0 and failed is None:
-                failed, output = name, text
-            elif code == 0 and fingerprint is not None and fingerprint == fingerprints.of(name):
-                # Unchanged while it ran: the inputs it checked are these.
-                record_pass(common_directory(), name, fingerprint)
+    for name, command, directory in steps(arguments.jobs, arguments.lean_build, report):
+        fingerprint = None
+        if name in EXTRACTIONS and not arguments.no_skip:
+            begun = time.perf_counter()
+            fingerprints = fingerprints or Fingerprints(environ)
+            fingerprint = fingerprints.of(name)
+            if passed_before(common_directory(), name, fingerprint):
+                elapsed = time.perf_counter() - begun
+                print(f"  {name} ... skipped: inputs unchanged since a passing check ({seconds(elapsed)})")
+                recorded.append({"name": name, "seconds": round(elapsed, 2), "ok": True, "skipped": True})
+                continue
+        print(f"  {name} ...", end="", flush=True)
+        begun = time.perf_counter()
+        result = subprocess.run(
+            command, cwd=directory, env=environ, stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT, text=True, errors="replace",
+        )
+        elapsed = time.perf_counter() - begun
+        print(f" {seconds(elapsed)}" + ("" if result.returncode == 0 else "  FAILED"), flush=True)
+        recorded.append({"name": name, "seconds": round(elapsed, 2), "ok": result.returncode == 0})
+        if result.returncode != 0:
+            failed, output = name, result.stdout
+            break
+        if fingerprint is not None and fingerprint == fingerprints.of(name):
+            # Unchanged while it ran: the inputs it checked are these.
+            record_pass(common_directory(), name, fingerprint)
     gate = {
         "date": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "commit": git("rev-parse", "--short=10", "HEAD"),
@@ -379,7 +352,7 @@ def main() -> int:
         help="print the last N gates (default 10) and the latest's steps; run nothing",
     )
     parser.add_argument("--lean-build", metavar="DIR", type=Path, help="also `lake build` in DIR")
-    parser.add_argument("--jobs", type=int, default=3, help="build jobs and test workers")
+    parser.add_argument("--jobs", type=int, default=2, help="build jobs and test workers")
     parser.add_argument(
         "--no-skip", action="store_true", help="run extraction checks even when their inputs are unchanged"
     )
