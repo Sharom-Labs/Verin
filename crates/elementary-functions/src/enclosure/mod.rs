@@ -7,6 +7,7 @@ mod complex;
 mod constants;
 mod exponential;
 mod fixed;
+mod hooks;
 mod inverse_tangent;
 mod limbs;
 mod logarithm;
@@ -16,6 +17,9 @@ use cedar_arithmetic::{Ball, Dyadic, Integer};
 use cedar_kernel::{Ctx, Error, ErrorKind, Value};
 
 use complex::Complex;
+pub(crate) use hooks::{
+    arccos, arcosh, arcsin, arctan, arctan2, arsinh, artanh, cosh, sinh, tanh,
+};
 
 /// The largest working precision accepted, in bits.
 const MAXIMUM_PRECISION: u64 = 100_000;

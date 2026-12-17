@@ -1,11 +1,16 @@
 //! The elementary functions `exp`, `log`, `sin`, `cos`, `tan`, and `sqrt`,
-//! the constants `pi`, `E`, and `I`, their construction and facts rules, and
+//! the inverse trigonometric functions `arcsin`, `arccos`, `arctan`, and
+//! `arctan2`, the hyperbolic functions `sinh`, `cosh`, `tanh` and their
+//! inverses `arsinh`, `arcosh`, `artanh`, the reciprocal spellings `sec`,
+//! `csc`, `cot`, `sech`, `csch`, `coth` (which construct powers), the
+//! constants `pi`, `E`, and `I`, their construction and facts rules, and
 //! their guaranteed enclosures. See docs/design/elementary-function-rules.md.
 //!
 //! - `sqrt(t)` constructs `t^(1/2)` and `I` constructs `(-1)^(1/2)`, so the
 //!   core power rules (and the exact checker) treat them like any power.
 //! - `pi` and `E` are nullary functions: positive real constants.
-//! - `exp`, `log`, `sin`, `cos`, `tan`, `pi`, `E`, and `I` have the
+//! - `exp`, `log`, `sin`, `cos`, `tan`, the inverse trigonometric and
+//!   hyperbolic functions, `pi`, `E`, and `I` have the
 //!   per-function property [`ENCLOSURE`]: a guaranteed enclosure at a requested
 //!   precision. The checking crate reaches it through the registry only.
 
@@ -15,8 +20,14 @@ mod enclosure;
 mod exponential;
 mod facts;
 mod guards;
+mod hyperbolic;
+mod inverse;
 mod logarithm;
+mod named_facts;
+mod names;
+mod reciprocal;
 mod roots;
+mod special;
 mod trigonometric;
 
 use cedar_kernel::{
@@ -108,6 +119,93 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
     let unit = Some(constants::imaginary_unit as ConstructRule);
     let unit = builder.function(descriptor(constants::IMAGINARY_UNIT, 0, unit, None))?;
     builder.function_property(unit, key, PropertyValue::Native(enclosure::imaginary_unit))?;
+    register_named(builder, key)?;
+    for (name, construct) in reciprocal::RULES {
+        builder.function(descriptor(name, 1, Some(construct), None))?;
+    }
+    Ok(())
+}
+
+/// The inverse trigonometric and hyperbolic functions: named functions
+/// (identity by name, like `pi`), each with its own construction and facts
+/// rule and its enclosure.
+fn register_named(
+    builder: &mut RegistryBuilder,
+    key: cedar_kernel::PropertyKey,
+) -> Result<(), RegistrationError> {
+    use names::Named;
+    type Entry = (Named, ConstructRule, FactsRule, Implementation);
+    let entries: [Entry; 10] = [
+        (
+            Named::Arcsin,
+            |c| inverse::construct(c, Named::Arcsin),
+            |ctx, _, a| named_facts::compute(ctx, Named::Arcsin, a),
+            enclosure::arcsin,
+        ),
+        (
+            Named::Arccos,
+            |c| inverse::construct(c, Named::Arccos),
+            |ctx, _, a| named_facts::compute(ctx, Named::Arccos, a),
+            enclosure::arccos,
+        ),
+        (
+            Named::Arctan,
+            |c| inverse::construct(c, Named::Arctan),
+            |ctx, _, a| named_facts::compute(ctx, Named::Arctan, a),
+            enclosure::arctan,
+        ),
+        (
+            Named::Arctan2,
+            inverse::construct_arctan2,
+            |ctx, _, a| named_facts::compute(ctx, Named::Arctan2, a),
+            enclosure::arctan2,
+        ),
+        (
+            Named::Sinh,
+            |c| hyperbolic::construct(c, Named::Sinh),
+            |ctx, _, a| named_facts::compute(ctx, Named::Sinh, a),
+            enclosure::sinh,
+        ),
+        (
+            Named::Cosh,
+            |c| hyperbolic::construct(c, Named::Cosh),
+            |ctx, _, a| named_facts::compute(ctx, Named::Cosh, a),
+            enclosure::cosh,
+        ),
+        (
+            Named::Tanh,
+            |c| hyperbolic::construct(c, Named::Tanh),
+            |ctx, _, a| named_facts::compute(ctx, Named::Tanh, a),
+            enclosure::tanh,
+        ),
+        (
+            Named::Arsinh,
+            |c| inverse::construct(c, Named::Arsinh),
+            |ctx, _, a| named_facts::compute(ctx, Named::Arsinh, a),
+            enclosure::arsinh,
+        ),
+        (
+            Named::Arcosh,
+            |c| inverse::construct(c, Named::Arcosh),
+            |ctx, _, a| named_facts::compute(ctx, Named::Arcosh, a),
+            enclosure::arcosh,
+        ),
+        (
+            Named::Artanh,
+            |c| inverse::construct(c, Named::Artanh),
+            |ctx, _, a| named_facts::compute(ctx, Named::Artanh, a),
+            enclosure::artanh,
+        ),
+    ];
+    for (named, construct, facts, enclosure) in entries {
+        let id = builder.function(descriptor(
+            named.name(),
+            named.arity(),
+            Some(construct),
+            Some(facts),
+        ))?;
+        builder.function_property(id, key, PropertyValue::Native(enclosure))?;
+    }
     Ok(())
 }
 
