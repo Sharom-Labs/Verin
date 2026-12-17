@@ -9,6 +9,7 @@
 
 mod certificates;
 mod derivative;
+mod derivative_of;
 mod handles;
 mod jacobian;
 mod matrices;
@@ -19,8 +20,10 @@ use cedar_kernel::{Error, ErrorKind, RegistrationError, RegistryBuilder};
 /// crates (tests): pass them to `RegistryBuilder::finish`.
 pub const OPERATIONS: &[&str] = &["derivative", "jacobian"];
 
-/// Registers this area's operations.
+/// Registers this area's operations and `derivative_of`, the head of a
+/// derivative of an undefined function.
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
+    derivative_of::register(builder)?;
     builder.operation("derivative", derivative::derivative_operation)?;
     builder.operation("jacobian", jacobian::jacobian_operation)
 }

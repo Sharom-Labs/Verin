@@ -12,6 +12,7 @@
 //! dropping terms that do not mention the variable is added (see
 //! [`definedness`]).
 
+mod applied;
 mod complex_parts;
 mod definedness;
 pub(crate) mod dependence;
@@ -46,7 +47,7 @@ impl<'c, 'w> Differentiator<'c, 'w> {
     pub(crate) fn new(ctx: &'c Ctx<'w>, variables: Vec<Expr>) -> Result<Self, Error> {
         Ok(Differentiator {
             ctx,
-            dependence: Dependence::new(variables),
+            dependence: Dependence::new(ctx, variables)?,
             definedness: Definedness::default(),
             variable: 0,
             memo: HandleMap::default(),
@@ -80,9 +81,15 @@ impl<'c, 'w> Differentiator<'c, 'w> {
             return Ok(known);
         }
         self.ctx.check()?;
+        if e == self.dependence.variable(self.variable) {
+            // The variable itself: a symbol, or a call such as `q(t)` taken
+            // as an independent variable.
+            return Ok(self.one);
+        }
         let result = match self.ctx.view(e)? {
             // The only symbol that mentions the variable is the variable.
             NodeView::Symbol(_) => self.one,
+            NodeView::Apply { head, arguments } => self.application(e, head, arguments)?,
             NodeView::Call {
                 function,
                 arguments,
@@ -221,21 +228,38 @@ fn no_rule(ctx: &Ctx<'_>, e: Expr) -> Error {
     )
 }
 
-/// The symbol argument at `index`, or an error naming `parameter`.
-pub(crate) fn symbol_argument(
+/// A variable to differentiate with respect to: a symbol, or a call of an
+/// undefined function (`q(t)`, `q′(t)`), taken as an independent variable.
+/// A declared function itself (`q`) is not one.
+pub(crate) fn variable_argument(
     ctx: &Ctx<'_>,
     operation: &str,
     e: Expr,
     parameter: &str,
 ) -> Result<Expr, Error> {
-    match ctx.view(e)? {
-        NodeView::Symbol(_) => Ok(e),
-        _ => Err(Error::new(
+    let invalid = |message: String| {
+        Error::new(
             ErrorKind::InvalidArgument {
                 parameter: parameter.into(),
             },
-            format!("{operation} differentiates with respect to symbols, such as Symbol(\"x\")"),
-        )),
+            message,
+        )
+    };
+    match ctx.view(e)? {
+        NodeView::Symbol(_) if crate::derivative_of::is_declared_function(ctx, e)? => {
+            Err(invalid(format!(
+                "{operation} differentiates with respect to values, and this is a function; differentiate with respect to a call of it, such as q(t)"
+            )))
+        }
+        NodeView::Symbol(_) => Ok(e),
+        NodeView::Apply { head, .. }
+            if crate::derivative_of::is_differentiable_head(ctx, head)? =>
+        {
+            Ok(e)
+        }
+        _ => Err(invalid(format!(
+            "{operation} differentiates with respect to symbols, such as Symbol(\"x\"), or calls of undefined functions, such as q(t)"
+        ))),
     }
 }
 
@@ -249,10 +273,10 @@ pub(crate) fn derivative_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result
     else {
         return Err(crate::invalid(
             "expression",
-            "derivative takes an expression, a symbol, and an order",
+            "derivative takes an expression, a variable, and an order",
         ));
     };
-    let variable = symbol_argument(ctx, "derivative", *variable, "variable")?;
+    let variable = variable_argument(ctx, "derivative", *variable, "variable")?;
     let order = order
         .to_i64()
         .filter(|order| (0..=u32::MAX as i64).contains(order))

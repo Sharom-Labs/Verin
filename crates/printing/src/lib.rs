@@ -6,6 +6,7 @@
 //! pending values are forced.
 
 mod code;
+mod derivatives;
 mod form;
 mod latex;
 mod names;

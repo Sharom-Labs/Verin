@@ -108,7 +108,7 @@ impl<'w> Printer<'_, 'w> {
                 arguments,
             } => self.call(e, function, arguments)?,
             NodeView::Apply { head, arguments } => {
-                self.expression(head, level::ATOM)?;
+                self.head(head, arguments.len())?;
                 self.arguments(arguments)?;
             }
             NodeView::Guarded { value, conditions } => {
@@ -120,6 +120,31 @@ impl<'w> Printer<'_, 'w> {
             NodeView::Pending(_) => unreachable!("pending values are forced before printing"),
         }
         Ok(())
+    }
+
+    /// An applied head: `f'` or `\\partial_{1} f` for derivatives of a
+    /// function.
+    fn head(&mut self, head: Expr, arguments: usize) -> Result<(), Error> {
+        let Some(partials) = crate::derivatives::partials(self.ctx, head)? else {
+            return self.expression(head, level::ATOM);
+        };
+        if let Some(count) = partials.primes(arguments) {
+            self.expression(partials.base, level::ATOM)?;
+            if count <= 3 {
+                self.out.extend(std::iter::repeat_n('\'', count));
+            } else {
+                self.out.push_str("^{(");
+                write_unsigned(self.out, count as u64);
+                self.out.push_str(")}");
+            }
+            return Ok(());
+        }
+        for &position in &partials.positions {
+            self.out.push_str("\\partial_{");
+            write_unsigned(self.out, position);
+            self.out.push_str("} ");
+        }
+        self.expression(partials.base, level::ATOM)
     }
 
     fn call(&mut self, e: Expr, function: FunctionId, arguments: &'w [Expr]) -> Result<(), Error> {

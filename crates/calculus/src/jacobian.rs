@@ -9,14 +9,14 @@
 use cedar_kernel::{Ctx, Error, ErrorKind, Expr, Value};
 
 use crate::derivative::dependence::VARIABLES_PER_MASK;
-use crate::derivative::{Definedness, Differentiator, guard, strip, symbol_argument};
+use crate::derivative::{Definedness, Differentiator, guard, strip, variable_argument};
 use crate::matrices::{self, Dense};
 
 pub(crate) fn jacobian_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     let [Value::Expr(matrix), Value::List(variables)] = arguments else {
         return Err(crate::invalid(
             "matrix",
-            "jacobian takes a column or row vector and a list of symbols",
+            "jacobian takes a column or row vector and a list of variables",
         ));
     };
     let mut symbols = Vec::with_capacity(variables.len());
@@ -24,10 +24,10 @@ pub(crate) fn jacobian_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<V
         let Value::Expr(variable) = variable else {
             return Err(crate::invalid(
                 "variables",
-                "jacobian takes a list of symbols",
+                "jacobian takes a list of variables: symbols or calls such as q(t)",
             ));
         };
-        symbols.push(symbol_argument(ctx, "jacobian", *variable, "variables")?);
+        symbols.push(variable_argument(ctx, "jacobian", *variable, "variables")?);
     }
     let result = jacobian(ctx, *matrix, &symbols)?;
     if ctx.recording() {

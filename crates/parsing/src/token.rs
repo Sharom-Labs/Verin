@@ -36,6 +36,8 @@ pub(crate) enum Kind {
     Implies,
     /// `√`, `∛`, `∜`: the root index.
     Root(i64),
+    /// `∂₁`: a derivative along the argument at this position (from 1).
+    Partial(u64),
     Open,
     Close,
     Comma,

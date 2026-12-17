@@ -118,6 +118,10 @@ pub(crate) fn subscript(c: char) -> Option<char> {
     })
 }
 
+pub(crate) fn subscript_digit(d: u8) -> char {
+    char::from_u32(0x2080 + u32::from(d)).unwrap_or('₀')
+}
+
 pub(crate) fn superscript_digit(d: u8) -> char {
     match d {
         1 => '¹',

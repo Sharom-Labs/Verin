@@ -171,6 +171,19 @@ impl Lexer<'_> {
                 Operator::SquareRoot => Kind::Root(2),
                 Operator::CubeRoot => Kind::Root(3),
                 Operator::FourthRoot => Kind::Root(4),
+                Operator::Partial => {
+                    let digits = self.subscripts();
+                    match digits.parse::<u64>() {
+                        Ok(position) if position >= 1 => Kind::Partial(position),
+                        _ => {
+                            return Err(self.source.error(
+                                start,
+                                self.position,
+                                "'∂' needs the argument's position as a subscript, counted from 1: ∂₁f(x, y)",
+                            ));
+                        }
+                    }
+                }
             },
             Meaning::Name(name) => Kind::Reserved { character: c, name },
             Meaning::Superscript(first) => {

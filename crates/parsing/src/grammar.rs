@@ -430,6 +430,36 @@ impl<'w> Parser<'_, 'w, '_> {
         Ok(value)
     }
 
+    /// `∂ᵢ` then a function: another `∂ⱼ`, or the name of an existing
+    /// function (`∂₁∂₂f`).
+    fn partial(&mut self, position: u64, partial: &Token) -> Result<Expr, Error> {
+        let token = self.take();
+        let inner = match token.kind {
+            Kind::Partial(inner) => self.partial(inner, &token)?,
+            Kind::Name {
+                ref name,
+                ref decorations,
+            } => match self.ctx.existing_symbol(name, decorations) {
+                Some(function) => function,
+                None => {
+                    return Err(self.source.error(
+                        token.start,
+                        token.end,
+                        &format!("'{name}' is not defined in this workspace: declare it with Function(\"{name}\") first"),
+                    ));
+                }
+            },
+            _ => {
+                return Err(self.source.error(
+                    partial.start,
+                    token.end,
+                    "'∂ᵢ' must come right before the name of a function, as in ∂₁f(x, y)",
+                ));
+            }
+        };
+        resolve::derivative(self.ctx, inner, position)
+    }
+
     fn primary(&mut self) -> Result<Expr, Error> {
         let token = self.take();
         match token.kind {
@@ -526,6 +556,16 @@ impl<'w> Parser<'_, 'w, '_> {
                 let minus_one = self.ctx.integer(Integer::from_i64(-1))?;
                 let exponent = self.construct(BuiltinFunction::Power, &[index, minus_one])?;
                 self.construct(BuiltinFunction::Power, &[operand, exponent])
+            }
+            Kind::Partial(position) => {
+                let head = self.partial(position, &token)?;
+                let next = self.peek();
+                if next.kind == Kind::Open && next.spaces == 0 {
+                    self.advance();
+                    let arguments = self.list(Kind::Close)?;
+                    return self.ctx.apply(head, &arguments);
+                }
+                Ok(head)
             }
             Kind::Superscript(_) => Err(self.source.error(
                 token.start,

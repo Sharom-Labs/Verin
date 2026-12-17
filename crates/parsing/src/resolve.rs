@@ -71,6 +71,9 @@ pub(crate) fn call(
     if let Some(symbol) = ctx.existing_symbol(name, decorations) {
         return ctx.apply(symbol, arguments);
     }
+    if let Some(head) = primed(ctx, name, decorations, arguments.len())? {
+        return ctx.apply(head, arguments);
+    }
     let suggestions = ctx.registry().suggest_function(name);
     let hint = match suggestions.as_slice() {
         [] => String::new(),
@@ -95,4 +98,47 @@ pub(crate) fn call(
             &format!("there is no function named '{name}'{hint}"),
         ),
     ))
+}
+
+/// `f′` called with one argument, where no symbol is named `f′` but `f`
+/// exists: the derivative of `f`, `derivative_of(f, 1)`. With several
+/// primes, the longest existing name wins (`f′″` is `f′` differentiated
+/// twice when a symbol `f′` exists).
+fn primed(
+    ctx: &Ctx<'_>,
+    name: &str,
+    decorations: &Decorations,
+    arguments: usize,
+) -> Result<Option<Expr>, Error> {
+    if decorations.primes == 0 || arguments != 1 {
+        return Ok(None);
+    }
+    let mut base = decorations.clone();
+    for count in 1..=decorations.primes {
+        base.primes = decorations.primes - count;
+        if let Some(function) = ctx.existing_symbol(name, &base) {
+            let mut head = function;
+            for _ in 0..count {
+                head = derivative(ctx, head, 1)?;
+            }
+            return Ok(Some(head));
+        }
+    }
+    Ok(None)
+}
+
+/// `derivative_of(function, position)`, the head `∂ᵢf`, registered by the
+/// calculus area.
+pub(crate) fn derivative(ctx: &Ctx<'_>, function: Expr, position: u64) -> Result<Expr, Error> {
+    let Some(derivative_of) = ctx.registry().function("derivative_of") else {
+        return Err(Error::new(
+            ErrorKind::UnknownName {
+                name: "derivative_of".into(),
+                suggestions: Vec::new(),
+            },
+            "derivatives of functions need the calculus area, which is not loaded",
+        ));
+    };
+    let position = ctx.integer(cedar_kernel::Integer::from_i64(position as i64))?;
+    ctx.construct(derivative_of, &[function, position])
 }

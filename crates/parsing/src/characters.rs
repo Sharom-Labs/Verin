@@ -51,6 +51,9 @@ pub enum Operator {
     SquareRoot,
     CubeRoot,
     FourthRoot,
+    /// `∂₁f`: the derivative of a function along an argument (by position,
+    /// counted from 1, in the subscript).
+    Partial,
 }
 
 /// Sorted by character (a test checks this), for binary search.
@@ -984,6 +987,12 @@ pub const CHARACTERS: &[Character] = &[
         name: "rightwards double arrow",
         latex: "\\Rightarrow",
         meaning: Meaning::Operator(Operator::Implies),
+    },
+    Character {
+        character: '∂',
+        name: "partial differential",
+        latex: "\\partial",
+        meaning: Meaning::Operator(Operator::Partial),
     },
     Character {
         character: '∈',

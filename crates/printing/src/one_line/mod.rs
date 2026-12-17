@@ -4,7 +4,8 @@ mod name;
 
 use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, NodeView};
 
-use crate::names::superscript_digit;
+use crate::derivatives;
+use crate::names::{subscript_digit, superscript_digit};
 use crate::numbers::{small, write_fraction, write_integer, write_unsigned, write_unsigned_mapped};
 use crate::operators::{Operator, Relation, classify, level};
 use crate::structure::{
@@ -133,7 +134,7 @@ impl<'w> Printer<'_, 'w> {
                 arguments,
             } => self.call(e, function, arguments)?,
             NodeView::Apply { head, arguments } => {
-                self.expression(head, level::ATOM)?;
+                self.head(head, arguments.len())?;
                 self.arguments(arguments)?;
             }
             NodeView::Guarded { value, conditions } => {
@@ -146,6 +147,23 @@ impl<'w> Printer<'_, 'w> {
             NodeView::Pending(_) => unreachable!("pending values are forced before printing"),
         }
         Ok(())
+    }
+
+    /// An applied head: `f′` or `∂₁f` for derivatives of a function.
+    fn head(&mut self, head: Expr, arguments: usize) -> Result<(), Error> {
+        let Some(partials) = derivatives::partials(self.ctx, head)? else {
+            return self.expression(head, level::ATOM);
+        };
+        if let Some(count) = partials.primes(arguments) {
+            self.expression(partials.base, level::ATOM)?;
+            derivatives::write_primes(count, self.out);
+            return Ok(());
+        }
+        for &position in &partials.positions {
+            self.out.push('∂');
+            write_unsigned_mapped(self.out, position, subscript_digit);
+        }
+        self.expression(partials.base, level::ATOM)
     }
 
     fn call(&mut self, e: Expr, function: FunctionId, arguments: &'w [Expr]) -> Result<(), Error> {
