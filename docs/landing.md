@@ -11,7 +11,7 @@ just gate --show [N]         # print the last N gates (default 10); run nothing
 ```
 
 Run it in the `main` worktree. Options: `--jobs N` (build jobs and test
-workers, default 3), `--lean-build DIR` (also run `lake build` in the Lean
+workers, default 3), `--no-skip` (run every extraction check), `--lean-build DIR` (also run `lake build` in the Lean
 project at `DIR`; off by default, pass it when `lean/` changed).
 
 ## What the gate runs
@@ -30,6 +30,18 @@ Cheap checks first, so a stale file fails in seconds rather than after a build:
 | `lean-build` | `lake build` in `--lean-build DIR`, when given |
 
 The gate stops at the first failing step and prints that step's output.
+
+The three extraction checks run in parallel (their Charon builds share
+`target/` and take turns on Cargo's lock; Aeneas, the long part, runs
+alongside). A check is skipped when its inputs are byte for byte those of an
+earlier passing check: the extracted crate and every workspace crate it depends
+on (normal and build dependencies), `Cargo.toml`, `Cargo.lock`, any toolchain
+or Cargo configuration file, the script, the committed `Model.lean`, the
+charon, charon-driver, and aeneas binaries, `rustc -vV` of Charon's toolchain,
+and the compiler environment variables (`just/extract_cache.py`). If any of
+these cannot be read, the check runs. Passing fingerprints are kept in
+`<git-common-dir>/cedar-gate-history/extract-passed.json`. `--no-skip` runs
+every check.
 
 ## The merge
 
