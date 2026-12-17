@@ -9,12 +9,6 @@ publish = false
 [lib]
 test = false
 
-# Examples are measurement programs run by hand: `cargo test` would
-# otherwise link each one against the whole engine on every edit.
-[[example]]
-name = "enclosure_cost"
-test = false
-
 [dependencies]
 cedar-kernel.workspace = true
 cedar-arithmetic.workspace = true

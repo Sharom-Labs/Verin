@@ -14,12 +14,6 @@ name = "cedar_c"
 crate-type = ["cdylib", "rlib"]
 test = false
 
-# Examples are measurement programs run by hand: `cargo test` would
-# otherwise link each one against the whole engine on every edit.
-[[example]]
-name = "call_overhead"
-test = false
-
 [dependencies]
 cedar.workspace = true
 cedar-checking.workspace = true

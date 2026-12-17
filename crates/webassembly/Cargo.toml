@@ -5,11 +5,9 @@ edition.workspace = true
 license.workspace = true
 publish = false
 
-# Tests live in tests/ (one binary per crate); no unit-test target. No doc
-# examples either: `cargo test` would build the library only for them.
+# Tests live in tests/ (one binary per crate); no unit-test target.
 [lib]
 test = false
-doctest = false
 
 [dependencies]
 cedar.workspace = true

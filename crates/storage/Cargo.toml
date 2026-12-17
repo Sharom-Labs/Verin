@@ -9,12 +9,6 @@ publish = false
 [lib]
 test = false
 
-# Examples are measurement programs run by hand: `cargo test` would
-# otherwise link each one against the whole engine on every edit.
-[[example]]
-name = "cache_overhead"
-test = false
-
 [dependencies]
 cedar-checking.workspace = true
 cedar-execution.workspace = true

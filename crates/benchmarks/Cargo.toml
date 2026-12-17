@@ -19,12 +19,6 @@ test = false
 # contention logic rather than keeping a second copy. It does not link
 # `cedar-test-support`, whose counting allocator would add instructions to
 # every allocation the engine makes.
-# Examples are measurement programs run by hand: `cargo test` would
-# otherwise link each one against the whole engine on every edit.
-[[example]]
-name = "print_results"
-test = false
-
 [dependencies]
 cedar.workspace = true
 cedar-test-counters.workspace = true
