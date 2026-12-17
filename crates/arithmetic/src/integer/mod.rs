@@ -230,6 +230,14 @@ impl Integer {
         }
     }
 
+    /// Transfer the limb buffer of a temporary to the next arithmetic step.
+    fn into_magnitude(self) -> Vec<u64> {
+        match self.representation {
+            Representation::Small(value) => Integer::small(value).magnitude(),
+            Representation::Big { limbs, .. } => limbs,
+        }
+    }
+
     /// The magnitude as limbs.
     pub(crate) fn magnitude(&self) -> Vec<u64> {
         match &self.representation {

@@ -17,10 +17,8 @@ impl Integer {
                 magnitude::magnitude_of_i64(*left) as u128,
                 magnitude::magnitude_of_i64(*right) as u128,
             );
-            return Ok(Integer::from_sign_magnitude(
-                false,
-                magnitude::from_u128(value),
-            ));
+            // At most 2^63, including gcd(i64::MIN, 0).
+            return Ok(Integer::from_i128(value as i128));
         }
         let value = gcd_magnitudes(self.magnitude(), other.magnitude(), run)?;
         Ok(Integer::from_sign_magnitude(false, value))
@@ -103,8 +101,8 @@ fn lehmer_step(larger: &[u64], smaller: &[u64]) -> Option<(Vec<u64>, Vec<u64>)> 
     let second = combine(&larger_value, c, &smaller_value, d);
     // The matrix is unimodular, so the gcd is unchanged; Knuth's test makes
     // both results the true (non-negative) Euclid remainders.
-    let first = first.magnitude();
-    let second = second.magnitude();
+    let first = first.into_magnitude();
+    let second = second.into_magnitude();
     if magnitude::is_less(magnitude::compare(&first, &second)) {
         Some((second, first))
     } else {

@@ -75,12 +75,6 @@ theorem gcd_words (a b : Words) (na : normalized a.val) (nb : normalized b.val)
 def correctGcd (a b : Integer) (r : core.result.Result Integer cedar_execution.interrupt.Interrupt) :=
   ∃ z, r = .Ok z ∧ valid z ∧ value z = Int.gcd (value a) (value b)
 
-theorem abs64 (x : I64) : magnitude.magnitude_of_i64 x ⦃ a => a.val = x.val.natAbs ⦄ := by
-  unfold magnitude.magnitude_of_i64
-  split
-  · simp only [spec_ok]; scalar_tac
-  · step; step; scalar_tac
-
 /-- The public gcd for signed inputs up to two words, including gcd(0,0). -/
 @[step] theorem gcd_two_spec (a b : Integer) (ha : valid a) (hb : valid b)
     (sa : limbs a ≤ 2) (sb : limbs b ≤ 2) (run : cedar_execution.run.Run) :
@@ -96,13 +90,18 @@ theorem abs64 (x : I64) : magnitude.magnitude_of_i64 x ⦃ a => a.val = x.val.na
     step as ⟨n,hn⟩
     apply spec_bind (binary_spec m n)
     intro d hd
-    apply spec_bind (wide_limbs d)
-    rintro w ⟨nw,ew⟩
-    apply spec_bind (pack false w nw)
+    rw [show m.val = u.val by scalar_tac,show n.val = v.val by scalar_tac] at hd
+    have bound : d.val < 2^64 := by
+      rw [hd]; by_cases h : u.val = 0
+      · rw [h,Nat.gcd_zero_left]; scalar_tac
+      have := Nat.gcd_le_left v.val (Nat.pos_of_ne_zero h); scalar_tac
+    apply spec_bind (UScalar.hcast_inBounds_spec .I128 d (by scalar_tac))
+    intro k hk
+    apply spec_bind (from_i128_spec k)
     rintro z ⟨hz,ez⟩
     simp only [spec_ok]
     refine ⟨z,rfl,hz,?_⟩
-    rw [ez,ew,hd,show m.val = u.val by scalar_tac,show n.val = v.val by scalar_tac,hu,hv]; rfl
+    rw [ez,hk,hd,hu,hv]; rfl
   all_goals
     apply spec_bind ax
     rintro v ⟨nv,lv,ev⟩

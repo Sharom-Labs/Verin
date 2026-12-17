@@ -3744,7 +3744,7 @@ def dyadic.rounded.Dyadic.divide_rounded
             error.ArithmeticError) residual
 
 /-- [cedar_arithmetic::integer::{cedar_arithmetic::integer::Integer}::magnitude]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 234:4-245:5 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 242:4-253:5 -/
 def integer.Integer.magnitude
   (self : integer.Integer) : Result (alloc.vec.Vec Std.U64) := do
   match self.representation with
@@ -5775,7 +5775,7 @@ def ball.Ball.Insts.CoreCloneClone : core.clone.Clone ball.Ball := {
 }
 
 /-- [cedar_arithmetic::integer::{impl core::fmt::Debug for cedar_arithmetic::integer::Integer}::fmt]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 305:4-317:5
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 313:4-325:5
     Visibility: public -/
 def integer.Integer.Insts.CoreFmtDebug.fmt
   (self : integer.Integer) (f : core.fmt.Formatter) :
@@ -5822,7 +5822,7 @@ def integer.Integer.Insts.CoreFmtDebug.fmt
       core.fmt.Formatter.write_fmt f a2
 
 /-- Trait implementation: [cedar_arithmetic::integer::{impl core::fmt::Debug for cedar_arithmetic::integer::Integer}]
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 304:0-318:1 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 312:0-326:1 -/
 @[reducible]
 def integer.Integer.Insts.CoreFmtDebug : core.fmt.Debug integer.Integer := {
   fmt := integer.Integer.Insts.CoreFmtDebug.fmt
@@ -6110,7 +6110,7 @@ def rational.Rational.ZERO : Result rational.Rational := do
   ok { numerator := i, denominator := i1 }
 
 /-- [cedar_arithmetic::integer::gcd::trailing_zero_bits]:
-    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 158:0-165:1 -/
+    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 156:0-163:1 -/
 def integer.gcd.trailing_zero_bits (value : Std.U128) : Result Std.U32 := do
   let low ← lift (UScalar.cast .U64 value)
   if low != 0#u64
@@ -6122,7 +6122,7 @@ def integer.gcd.trailing_zero_bits (value : Std.U128) : Result Std.U32 := do
     64#u32 + i2
 
 /-- [cedar_arithmetic::integer::gcd::binary_gcd]: loop body 0:
-    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 143:4-155:5 -/
+    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 141:4-153:5 -/
 @[rust_loop_body]
 def integer.gcd.binary_gcd_loop.body
   (odd : Std.U128) (other : Std.U128) :
@@ -6143,7 +6143,7 @@ def integer.gcd.binary_gcd_loop.body
   else ok (cont (odd1, other2))
 
 /-- [cedar_arithmetic::integer::gcd::binary_gcd]: loop 0:
-    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 143:4-155:5 -/
+    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 141:4-153:5 -/
 @[rust_loop]
 def integer.gcd.binary_gcd_loop
   (odd : Std.U128) (other : Std.U128) : Result Std.U128 := do
@@ -6152,7 +6152,7 @@ def integer.gcd.binary_gcd_loop
     (odd, other)
 
 /-- [cedar_arithmetic::integer::gcd::binary_gcd]:
-    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 133:0-156:1 -/
+    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 131:0-154:1 -/
 def integer.gcd.binary_gcd
   (left : Std.U128) (right : Std.U128) : Result Std.U128 := do
   if left = 0#u128
@@ -6188,8 +6188,18 @@ def magnitude.to_u128 (limbs : Slice Std.U64) : Result (Option Std.U128) := do
     ok (some i6)
   | _ => ok none
 
+/-- [cedar_arithmetic::integer::{cedar_arithmetic::integer::Integer}::into_magnitude]:
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 234:4-239:5 -/
+def integer.Integer.into_magnitude
+  (self : integer.Integer) : Result (alloc.vec.Vec Std.U64) := do
+  match self.representation with
+  | integer.Representation.Small value =>
+    let i ← integer.Integer.small value
+    integer.Integer.magnitude i
+  | integer.Representation.Big _ limbs => ok limbs
+
 /-- [cedar_arithmetic::integer::gcd::multiply_small_factor]:
-    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 123:0-130:1 -/
+    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 121:0-128:1 -/
 def integer.gcd.multiply_small_factor
   (value : integer.Integer) (factor : Std.I128) : Result integer.Integer := do
   let i ← integer.Integer.from_i128 factor
@@ -6199,7 +6209,7 @@ def integer.gcd.multiply_small_factor
   | core.result.Result.Err _ => integer.Integer.ZERO
 
 /-- [cedar_arithmetic::integer::gcd::combine]:
-    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 116:0-120:1 -/
+    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 114:0-118:1 -/
 def integer.gcd.combine
   (left : integer.Integer) (left_factor : Std.I128) (right : integer.Integer)
   (right_factor : Std.I128) :
@@ -6210,7 +6220,7 @@ def integer.gcd.combine
   integer.arithmetic.Integer.add left_part right_part
 
 /-- [cedar_arithmetic::integer::gcd::lehmer_step]: loop body 0:
-    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 77:4-94:5 -/
+    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 75:4-92:5 -/
 @[rust_loop_body]
 def integer.gcd.lehmer_step_loop.body
   (x : Std.I128) (y : Std.I128) (a : Std.I128) (b : Std.I128) (c : Std.I128)
@@ -6248,7 +6258,7 @@ def integer.gcd.lehmer_step_loop.body
             ok (cont (y, next_y, c, d, next_c, next_d))
 
 /-- [cedar_arithmetic::integer::gcd::lehmer_step]: loop 0:
-    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 77:4-94:5 -/
+    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 75:4-92:5 -/
 @[rust_loop]
 def integer.gcd.lehmer_step_loop
   (x : Std.I128) (y : Std.I128) (a : Std.I128) (b : Std.I128) (c : Std.I128)
@@ -6261,7 +6271,7 @@ def integer.gcd.lehmer_step_loop
     (x, y, a, b, c, d)
 
 /-- [cedar_arithmetic::integer::gcd::lehmer_step]:
-    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 68:0-113:1 -/
+    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 66:0-111:1 -/
 def integer.gcd.lehmer_step
   (larger : Slice Std.U64) (smaller : Slice Std.U64) :
   Result (Option ((alloc.vec.Vec Std.U64) × (alloc.vec.Vec Std.U64)))
@@ -6291,8 +6301,8 @@ def integer.gcd.lehmer_step
     let smaller_value ← integer.Integer.from_sign_magnitude false v3
     let first ← integer.gcd.combine larger_value a smaller_value b
     let second ← integer.gcd.combine larger_value c smaller_value d
-    let first1 ← integer.Integer.magnitude first
-    let second1 ← integer.Integer.magnitude second
+    let first1 ← integer.Integer.into_magnitude first
+    let second1 ← integer.Integer.into_magnitude second
     let s2 := alloc.vec.Vec.deref first1
     let s3 := alloc.vec.Vec.deref second1
     let o2 ← magnitude.compare s2 s3
@@ -6302,7 +6312,7 @@ def integer.gcd.lehmer_step
     else ok (some (first1, second1))
 
 /-- [cedar_arithmetic::integer::gcd::gcd_magnitudes]: loop body 0:
-    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 36:4-62:5 -/
+    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 34:4-60:5 -/
 @[rust_loop_body]
 def integer.gcd.gcd_magnitudes_loop.body
   (run : cedar_execution.run.Run) (larger : alloc.vec.Vec Std.U64)
@@ -6372,7 +6382,7 @@ def integer.gcd.gcd_magnitudes_loop.body
         ok (done r1)
 
 /-- [cedar_arithmetic::integer::gcd::gcd_magnitudes]: loop 0:
-    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 36:4-62:5 -/
+    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 34:4-60:5 -/
 @[rust_loop]
 def integer.gcd.gcd_magnitudes_loop
   (run : cedar_execution.run.Run) (larger : alloc.vec.Vec Std.U64)
@@ -6386,7 +6396,7 @@ def integer.gcd.gcd_magnitudes_loop
     (larger, smaller)
 
 /-- [cedar_arithmetic::integer::gcd::gcd_magnitudes]:
-    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 30:0-63:1 -/
+    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 28:0-61:1 -/
 def integer.gcd.gcd_magnitudes
   (left : alloc.vec.Vec Std.U64) (right : alloc.vec.Vec Std.U64)
   (run : cedar_execution.run.Run) :
@@ -6403,7 +6413,7 @@ def integer.gcd.gcd_magnitudes
   integer.gcd.gcd_magnitudes_loop run larger smaller
 
 /-- [cedar_arithmetic::integer::gcd::{cedar_arithmetic::integer::Integer}::gcd]:
-    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 12:4-27:5
+    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 12:4-25:5
     Visibility: public -/
 def integer.gcd.Integer.gcd
   (self : integer.Integer) (other : integer.Integer)
@@ -6420,9 +6430,9 @@ def integer.gcd.Integer.gcd
       let i2 ← magnitude.magnitude_of_i64 right
       let i3 ← lift (UScalar.cast .U128 i2)
       let value ← integer.gcd.binary_gcd i1 i3
-      let v ← magnitude.from_u128 value
-      let i4 ← integer.Integer.from_sign_magnitude false v
-      ok (core.result.Result.Ok i4)
+      let i4 ← lift (UScalar.hcast .I128 value)
+      let i5 ← integer.Integer.from_i128 i4
+      ok (core.result.Result.Ok i5)
     | integer.Representation.Big _ _ =>
       let v ← integer.Integer.magnitude self
       let v1 ← integer.Integer.magnitude other
@@ -6965,7 +6975,7 @@ def ball.Ball.enclosure
   ok (r, r1)
 
 /-- [cedar_arithmetic::integer::{impl core::cmp::Ord for cedar_arithmetic::integer::Integer}::cmp]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 249:4-295:5
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 257:4-303:5
     Visibility: public -/
 def integer.Integer.Insts.CoreCmpOrd.cmp
   (self : integer.Integer) (other : integer.Integer) : Result Ordering := do
@@ -9139,7 +9149,7 @@ def integer.Integer.to_i128
             else ok none
 
 /-- [cedar_arithmetic::integer::{impl core::cmp::PartialOrd<cedar_arithmetic::integer::Integer> for cedar_arithmetic::integer::Integer}::partial_cmp]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 299:4-301:5
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 307:4-309:5
     Visibility: public -/
 def integer.Integer.Insts.CoreCmpPartialOrdInteger.partial_cmp
   (self : integer.Integer) (other : integer.Integer) :
@@ -9149,7 +9159,7 @@ def integer.Integer.Insts.CoreCmpPartialOrdInteger.partial_cmp
   ok (some o)
 
 /-- Trait implementation: [cedar_arithmetic::integer::{impl core::cmp::PartialOrd<cedar_arithmetic::integer::Integer> for cedar_arithmetic::integer::Integer}]
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 298:0-302:1 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 306:0-310:1 -/
 @[reducible]
 impl_def integer.Integer.Insts.CoreCmpPartialOrdInteger : core.cmp.PartialOrd
   integer.Integer integer.Integer := {
@@ -9160,7 +9170,7 @@ impl_def integer.Integer.Insts.CoreCmpPartialOrdInteger : core.cmp.PartialOrd
 }
 
 /-- Trait implementation: [cedar_arithmetic::integer::{impl core::cmp::Ord for cedar_arithmetic::integer::Integer}]
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 248:0-296:1 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 256:0-304:1 -/
 @[reducible]
 def integer.Integer.Insts.CoreCmpOrd : core.cmp.Ord integer.Integer := {
   eqInst := integer.Integer.Insts.CoreCmpEq
@@ -9169,7 +9179,7 @@ def integer.Integer.Insts.CoreCmpOrd : core.cmp.Ord integer.Integer := {
 }
 
 /-- [cedar_arithmetic::integer::{impl core::fmt::Display for cedar_arithmetic::integer::Integer}::fmt]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 321:4-323:5
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 329:4-331:5
     Visibility: public -/
 def integer.Integer.Insts.CoreFmtDisplay.fmt
   (self : integer.Integer) (f : core.fmt.Formatter) :
@@ -9180,7 +9190,7 @@ def integer.Integer.Insts.CoreFmtDisplay.fmt
   core.fmt.Formatter.write_str f s1
 
 /-- Trait implementation: [cedar_arithmetic::integer::{impl core::fmt::Display for cedar_arithmetic::integer::Integer}]
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 320:0-324:1 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 328:0-332:1 -/
 @[reducible]
 def integer.Integer.Insts.CoreFmtDisplay : core.fmt.Display integer.Integer
   := {

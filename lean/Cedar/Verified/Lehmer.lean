@@ -21,18 +21,18 @@ theorem lehmer_finish (a b : View) (x y : Integer) (hx : valid x) (hy : valid y)
     (cap : workspace a.val.length) (le : 0 ≤ value y ∧ value y ≤ value x)
     (sx : value x ≤ mag a.val) (sy : value y < mag b.val)
     (g : Int.gcd (value x) (value y) = Nat.gcd (mag a.val) (mag b.val)) :
-    (do let u ← Integer.magnitude x
-        let v ← Integer.magnitude y
+    (do let u ← Integer.into_magnitude x
+        let v ← Integer.into_magnitude y
         let o ← magnitude.compare u.deref v.deref
         let l ← magnitude.is_less o
         if l then ok (some (v,u)) else ok (some (u,v)))
       ⦃ p => ∃ u v, p = some (u,v) ∧ reduction (mag a.val) (mag b.val) u v ⦄ := by
   have size := cap.1
   have bound := mag_bound a.val
-  apply spec_bind (unpack x hx (has_room (Nat.lt_of_le_of_lt (limbs_le hx
+  apply spec_bind (move_words x hx (has_room (Nat.lt_of_le_of_lt (limbs_le hx
     (show (value x).natAbs < weight a.val.length by omega)) (by omega))))
   rintro u ⟨nu,_,eu⟩
-  apply spec_bind (unpack y hy (has_room (Nat.lt_of_le_of_lt (limbs_le hy
+  apply spec_bind (move_words y hy (has_room (Nat.lt_of_le_of_lt (limbs_le hy
     (show (value y).natAbs < weight a.val.length by omega)) (by omega))))
   rintro v ⟨nv,_,ev⟩
   apply spec_bind (magnitude_compare_spec u.deref v.deref
