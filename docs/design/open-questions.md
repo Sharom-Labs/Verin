@@ -176,3 +176,8 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   workloads join the harness (Cedar's Python layer), fast SymPy-suite tests come in as Cedar-only
   regression items, and allocation counts get an opt-in run? sympy_benchmarks has no license, so
   only pointers are stored.
+- **Enclosure speed follow-ups (2026-12-17):** `Ball` operations in cedar-arithmetic cost
+  10–50k instructions each (allocations in `Scaled::round`) and now dominate the checker's box
+  time — to fix after lane D's arithmetic proofs land (it touches the frozen crate). Should the
+  new fixed-point limb code (`elementary-functions/src/enclosure/limbs.rs`) move into
+  cedar-arithmetic and be verified?
