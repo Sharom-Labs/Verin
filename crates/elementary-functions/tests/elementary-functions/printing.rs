@@ -19,9 +19,21 @@ fn print_and_parse_back() {
             ("sinh(x)", "sinh(x)", "\\sinh\\left(x\\right)"),
             ("cosh(x)", "cosh(x)", "\\cosh\\left(x\\right)"),
             ("tanh(x)", "tanh(x)", "\\tanh\\left(x\\right)"),
-            ("arsinh(x)", "arsinh(x)", "\\operatorname{arsinh}\\left(x\\right)"),
-            ("arcosh(x)", "arcosh(x)", "\\operatorname{arcosh}\\left(x\\right)"),
-            ("artanh(x)", "artanh(x)", "\\operatorname{artanh}\\left(x\\right)"),
+            (
+                "arsinh(x)",
+                "arsinh(x)",
+                "\\operatorname{arsinh}\\left(x\\right)",
+            ),
+            (
+                "arcosh(x)",
+                "arcosh(x)",
+                "\\operatorname{arcosh}\\left(x\\right)",
+            ),
+            (
+                "artanh(x)",
+                "artanh(x)",
+                "\\operatorname{artanh}\\left(x\\right)",
+            ),
             (
                 "arctan2(y, x)",
                 "arctan2(y, x)",
