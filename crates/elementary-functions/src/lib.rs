@@ -5,8 +5,8 @@
 //! - `sqrt(t)` constructs `t^(1/2)` and `I` constructs `(-1)^(1/2)`, so the
 //!   core power rules (and the exact checker) treat them like any power.
 //! - `pi` and `E` are nullary functions: positive real constants.
-//! - `exp`, `log`, `sin`, `cos`, `tan`, `pi`, and `E` have the per-function
-//!   property [`ENCLOSURE`]: a guaranteed enclosure at a requested
+//! - `exp`, `log`, `sin`, `cos`, `tan`, `pi`, `E`, and `I` have the
+//!   per-function property [`ENCLOSURE`]: a guaranteed enclosure at a requested
 //!   precision. The checking crate reaches it through the registry only.
 
 mod angles;
@@ -103,9 +103,11 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
     builder.function_property(pi, key, PropertyValue::Native(enclosure::pi))?;
     let euler = builder.function(descriptor(constants::EULER, 0, None, facts))?;
     builder.function_property(euler, key, PropertyValue::Native(enclosure::euler))?;
-    // Never interned: it constructs `(-1)^(1/2)`.
+    // Never interned: it constructs `(-1)^(1/2)`. Its enclosure (the exact
+    // box `0 + 1i`) lets the checker confirm that construction.
     let unit = Some(constants::imaginary_unit as ConstructRule);
-    builder.function(descriptor(constants::IMAGINARY_UNIT, 0, unit, None))?;
+    let unit = builder.function(descriptor(constants::IMAGINARY_UNIT, 0, unit, None))?;
+    builder.function_property(unit, key, PropertyValue::Native(enclosure::imaginary_unit))?;
     Ok(())
 }
 

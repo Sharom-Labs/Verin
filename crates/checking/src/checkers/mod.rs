@@ -1,16 +1,24 @@
-//! Exact checkers: confirm a result independently of the code that
-//! produced it, by exact evaluation in complex rationals at sample points.
+//! Checkers: confirm a result independently of the code that produced it,
+//! by evaluation at sample points: exactly in complex rationals where
+//! possible, and as guaranteed complex boxes where not (functions with an
+//! `"enclosure"` registry property, irrational powers).
 //!
-//! Evidence levels: a claim with no symbols is decided by one exact
-//! evaluation (`CedarProved`); a structurally trivial claim (`e = e`) is
-//! `CedarProved`; otherwise agreeing exact sample points give
-//! `NumericallyChecked`, and too few exact points `Inconclusive`. A failing
-//! point raises `ClaimRefuted`: a bug in Cedar.
+//! Evidence levels: a structurally trivial claim (`e = e`) is
+//! `CedarProved`; a claim with no symbols decided by one exact evaluation
+//! is `CedarProved`, by boxes only `NumericallyChecked`; otherwise agreeing
+//! sample points (exact, or overlapping narrow boxes) give
+//! `NumericallyChecked`, and too few points `Inconclusive`. A failing point
+//! (unequal exact values, or disjoint boxes where both sides are defined)
+//! raises `ClaimRefuted`: a bug in Cedar.
 
+mod boxes;
+mod compare;
+mod enclosures;
 mod evaluate;
 mod gaussian;
 mod points;
 mod sampling;
+mod truth;
 
 use cedar_kernel::{
     BuiltinFunction, Certificate, ConstructionStep, Ctx, Error, EvidenceLevel, Expr, NodeView,
@@ -21,6 +29,7 @@ use crate::certificate::{
     REWRITE_CHAIN, claim, rewrite_chain, rewrite_chain_steps, step_conditions,
 };
 use crate::theorems::is_known_theorem;
+use compare::{Agreement, agreement};
 use evaluate::{Evaluation, Evaluator};
 use sampling::{Outcome, Verdict, check_at_points, refuted};
 
@@ -83,7 +92,8 @@ fn check_assume(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<Evide
         if holds == Truth::False {
             // The result carries the condition as a guard.
             return Ok(match evaluator.value(*result)? {
-                Evaluation::Value(_) => Verdict::Fails,
+                value if value.is_value() => Verdict::Fails,
+                Evaluation::Undecided => Verdict::Undecided,
                 _ => Verdict::Skip,
             });
         }
@@ -134,13 +144,33 @@ fn equation_at_point(
     if given != Truth::True {
         return Ok(Verdict::Skip);
     }
-    let Evaluation::Value(expected) = evaluator.value(left)? else {
-        return Ok(Verdict::Skip);
+    let expected = evaluator.value(left)?;
+    agrees(evaluator, &expected, right)
+}
+
+/// Where `expected` is defined, `actual` must be defined and equal to it.
+fn agrees(
+    evaluator: &mut Evaluator<'_, '_>,
+    expected: &Evaluation,
+    actual: Expr,
+) -> Result<Verdict, Error> {
+    match expected {
+        Evaluation::Undecided => return Ok(Verdict::Undecided),
+        value if !value.is_value() => return Ok(Verdict::Skip),
+        _ => {}
+    }
+    let actual = match evaluator.value(actual)? {
+        Evaluation::Undefined => return Ok(Verdict::Fails),
+        Evaluation::Undecided => return Ok(Verdict::Undecided),
+        Evaluation::Unknown => return Ok(Verdict::Skip),
+        value => value,
     };
-    Ok(match evaluator.value(right)? {
-        Evaluation::Value(actual) if actual == expected => Verdict::Holds,
-        Evaluation::Value(_) | Evaluation::Undefined => Verdict::Fails,
-        Evaluation::Unknown => Verdict::Skip,
+    let (precision, run) = (evaluator.precision(), evaluator.ctx.run());
+    Ok(match agreement(expected, &actual, precision, run)? {
+        Agreement::Equal => Verdict::Holds,
+        Agreement::Consistent => Verdict::HoldsApproximately,
+        Agreement::Different => Verdict::Fails,
+        Agreement::Undecided => Verdict::Undecided,
     })
 }
 
@@ -203,14 +233,8 @@ pub fn check_step(ctx: &Ctx<'_>, step: &ConstructionStep) -> Result<EvidenceLeve
         if evaluator.all(&conditions)? != Truth::True {
             return Ok(Verdict::Skip);
         }
-        let Evaluation::Value(expected) = evaluator.call(step.function, &step.arguments)? else {
-            return Ok(Verdict::Skip);
-        };
-        Ok(match evaluator.value(step.output)? {
-            Evaluation::Value(actual) if actual == expected => Verdict::Holds,
-            Evaluation::Value(_) | Evaluation::Undefined => Verdict::Fails,
-            Evaluation::Unknown => Verdict::Skip,
-        })
+        let expected = evaluator.call(step.function, &step.arguments)?;
+        agrees(evaluator, &expected, step.output)
     })?;
     let describe = || {
         let certificate = rewrite_chain(ctx, step.output, std::slice::from_ref(step))?;
