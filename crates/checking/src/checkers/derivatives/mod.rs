@@ -10,6 +10,7 @@
 //! but the derivative exists refutes it (a guard too strict).
 
 mod components;
+pub(crate) mod series;
 mod taylor;
 
 use cedar_kernel::{

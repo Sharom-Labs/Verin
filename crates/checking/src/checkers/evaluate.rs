@@ -74,6 +74,22 @@ impl<'c, 'w> Evaluator<'c, 'w> {
         }
     }
 
+    /// The sample point: a value for each symbol.
+    pub(crate) fn point(&self) -> &HashMap<SymbolId, Gaussian> {
+        self.point
+    }
+
+    /// The box precision, or `None` when only exact values are computed.
+    pub(crate) fn box_setting(&self) -> Option<u64> {
+        self.precision
+    }
+
+    /// Notes that a value needed boxes (for an inner evaluation at a point
+    /// derived from this one).
+    pub(crate) fn note_needed_boxes(&mut self) {
+        self.needed_boxes |= self.precision.is_none();
+    }
+
     /// The working precision of boxes, in bits.
     pub(crate) fn precision(&self) -> u64 {
         self.precision.unwrap_or(EXACT_ONLY)

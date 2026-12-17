@@ -27,6 +27,8 @@ pub(crate) struct Series {
     pub(crate) order: i64,
     /// The remainder's power of `|log t|`.
     pub(crate) logs: u32,
+    /// A bound on the power of `log t` in any coefficient.
+    pub(crate) coefficient_logs: u32,
 }
 
 /// A strict bound on exponents: a series meets it when its remainder's
@@ -88,6 +90,7 @@ impl Series {
             coefficients,
             order: EXACT,
             logs: 0,
+            coefficient_logs: 0,
         }
         .normalized()
     }
@@ -166,6 +169,7 @@ impl Series {
                 self.order * factor
             },
             logs: self.logs,
+            coefficient_logs: self.coefficient_logs,
         }
     }
 
@@ -233,6 +237,7 @@ impl Series {
             coefficients,
             order,
             logs: a.logs.max(b.logs),
+            coefficient_logs: a.coefficient_logs.max(b.coefficient_logs),
         }
         .normalized())
     }
@@ -269,7 +274,8 @@ impl Series {
     ) -> Result<Series, Error> {
         let (a, b) = Series::common(a, b);
         let q = a.denominator;
-        let logs = a.logs.max(b.logs);
+        let logs = (a.logs + b.coefficient_logs).max(b.logs + a.coefficient_logs);
+        let coefficient_logs = a.coefficient_logs + b.coefficient_logs;
         let (Some(va), Some(vb)) = (a.valuation(), b.valuation()) else {
             // One factor is a bare remainder (or exactly zero).
             let order = match (a.is_zero_exactly(), b.is_zero_exactly()) {
@@ -285,6 +291,7 @@ impl Series {
                 coefficients: Vec::new(),
                 order,
                 logs,
+                coefficient_logs,
             });
         };
         let order = sum_orders(a.order, vb).min(sum_orders(b.order, va));
@@ -312,7 +319,8 @@ impl Series {
             start,
             coefficients,
             order,
-            logs: a.logs + b.logs,
+            logs,
+            coefficient_logs,
         }
         .normalized())
     }

@@ -154,6 +154,7 @@ pub(crate) fn big_o_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Valu
         coefficients: Vec::new(),
         order: stored.series.order,
         logs: stored.series.logs,
+        coefficient_logs: 0,
     };
     Ok(Value::Expr(node::build(ctx, &stored.place, &series)?))
 }

@@ -202,7 +202,7 @@ impl Expander<'_, '_> {
         }
         if v != 0 {
             // A log t coefficient: the log degree bounds coefficients too.
-            result.logs = result.logs.max(1);
+            result.coefficient_logs = result.coefficient_logs.max(1);
         }
         Ok(result.to_bound(bound))
     }

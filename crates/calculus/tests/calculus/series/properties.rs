@@ -1,1 +1,133 @@
-//! Property tests.
+//! Properties: the series of a product is the product of the series, a
+//! composition's series is the composed series, and every Taylor claim is
+//! confirmed by the independent `taylor_coefficients` checker.
+
+use cedar::*;
+
+use super::series;
+use crate::support::{parse, with_ctx};
+
+fn checker(ctx: &Ctx<'_>, input: &str, up_to: &str, result: Expr) -> Result<EvidenceLevel, Error> {
+    let checkers = ctx
+        .registry()
+        .checkers(ctx.operation("series_expansion").unwrap());
+    assert_eq!(checkers.len(), 1);
+    let inputs = [
+        Value::Expr(parse(ctx, input)),
+        Value::Expr(parse(ctx, "x")),
+        Value::Expr(parse(ctx, "0")),
+        Value::Expr(parse(ctx, up_to)),
+        Value::Text("both".into()),
+    ];
+    checkers[0](ctx, &inputs, &Value::Expr(result))
+}
+
+fn product_of_terms(ctx: &Ctx<'_>, a: &str, b: &str, up_to: &str) -> Expr {
+    let f = series(ctx, a, "0", up_to, SeriesExpansionSide::Both).unwrap();
+    let g = series(ctx, b, "0", up_to, SeriesExpansionSide::Both).unwrap();
+    let f = ctx.without_big_o(f, WithoutBigOOptions::default()).unwrap();
+    let g = ctx.without_big_o(g, WithoutBigOOptions::default()).unwrap();
+    let product = ctx.multiply(f, g).unwrap();
+    let product = ctx.expand(product, ExpandOptions::default()).unwrap();
+    ctx.force(product).unwrap()
+}
+
+#[test]
+fn series_of_a_product_is_the_product_of_series() {
+    with_ctx(|ctx| {
+        for (a, b) in [
+            ("exp(x)", "sin(x)"),
+            ("cos(x)", "1/(1 - x)"),
+            ("sqrt(1 + x)", "log(1 + x)"),
+        ] {
+            let product = product_of_terms(ctx, a, b, "4");
+            let whole = series(
+                ctx,
+                &format!("({a})*({b})"),
+                "0",
+                "4",
+                SeriesExpansionSide::Both,
+            )?;
+            // The truncated product agrees with the product's series below
+            // the remainder: compare through the series of the product of
+            // the truncations.
+            let text = crate::support::text(ctx, product);
+            let again = series(ctx, &text, "0", "4", SeriesExpansionSide::Both)?;
+            assert_eq!(again, whole, "{a} times {b}");
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn composition_matches_the_composed_series() {
+    with_ctx(|ctx| {
+        // exp(sin(x)) through x⁴ equals exp applied to sin's series.
+        let direct = series(ctx, "exp(sin(x))", "0", "4", SeriesExpansionSide::Both)?;
+        let composed = series(ctx, "exp(x - x^3/6)", "0", "4", SeriesExpansionSide::Both)?;
+        assert_eq!(direct, composed);
+        Ok(())
+    });
+}
+
+#[test]
+fn taylor_claims_are_proved_without_parameters() {
+    with_ctx(|ctx| {
+        for (input, up_to) in [
+            ("1/(1 - x)", "5"),
+            ("(1 + x)^(1/3)", "3"),
+            ("(2 + x)/(1 + x^2)", "4"),
+        ] {
+            let s = series(ctx, input, "0", up_to, SeriesExpansionSide::Both)?;
+            assert_eq!(
+                checker(ctx, input, up_to, s)?,
+                EvidenceLevel::CedarProved,
+                "{input}"
+            );
+        }
+        // exp(0) comes from an enclosure: checked, not proved.
+        let s = series(ctx, "exp(x)", "0", "4", SeriesExpansionSide::Both)?;
+        assert_eq!(
+            checker(ctx, "exp(x)", "4", s)?,
+            EvidenceLevel::NumericallyChecked
+        );
+        Ok(())
+    });
+}
+
+#[test]
+fn a_wrong_coefficient_is_refuted() {
+    with_ctx(|ctx| {
+        let wrong = parse(ctx, "truncated_series(x, 0, 0, 0, 3, 0, 1, 1, 1/3)");
+        let result = checker(ctx, "exp(x)", "2", wrong);
+        assert!(matches!(
+            result,
+            Err(Error {
+                kind: ErrorKind::ClaimRefuted { .. },
+                ..
+            })
+        ));
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: boxes for transcendental values at sample points"]
+fn taylor_claims_with_parameters_are_checked_at_points() {
+    with_ctx(|ctx| {
+        for (input, up_to) in [
+            ("sin(x)", "5"),
+            ("exp(a*x)", "3"),
+            ("sin(x + b)", "3"),
+            ("log(1 + x)", "4"),
+        ] {
+            let s = series(ctx, input, "0", up_to, SeriesExpansionSide::Both)?;
+            let level = checker(ctx, input, up_to, s)?;
+            assert!(
+                level <= EvidenceLevel::NumericallyChecked,
+                "{input}: {level:?}"
+            );
+        }
+        Ok(())
+    });
+}

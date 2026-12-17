@@ -20,15 +20,17 @@ fn length(w: &Series, bound: Bound) -> usize {
     wanted.min(available).max(0) as usize
 }
 
-/// The remainder's log power after summing powers of `w` up to the
-/// length: each power multiplies the log degree.
-fn composed_logs(w: &Series, length: usize) -> u32 {
-    if w.logs == 0 {
-        return 0;
+/// The log powers `(remainder, coefficients)` after summing powers of
+/// `w` up to the length: each power multiplies the coefficients' log
+/// degree.
+fn composed_logs(w: &Series, length: usize) -> (u32, u32) {
+    if w.logs == 0 && w.coefficient_logs == 0 {
+        return (0, 0);
     }
     let valuation = w.valuation().unwrap_or(1).max(1);
     let powers = (length as i64 / valuation + 1) as u32;
-    w.logs.saturating_mul(powers)
+    let coefficients = w.coefficient_logs.saturating_mul(powers);
+    (w.logs.saturating_add(coefficients), coefficients)
 }
 
 fn finish(w: &Series, coefficients: Vec<Coefficient>, length: usize) -> Series {
@@ -37,12 +39,14 @@ fn finish(w: &Series, coefficients: Vec<Coefficient>, length: usize) -> Series {
     } else {
         length as i64
     };
+    let (logs, coefficient_logs) = composed_logs(w, length);
     Series {
         denominator: w.denominator,
         start: 0,
         coefficients,
         order,
-        logs: composed_logs(w, length),
+        logs,
+        coefficient_logs,
     }
     .normalized()
 }
@@ -204,22 +208,16 @@ pub(crate) fn power(
         start,
         coefficients: b,
         order,
-        logs: a.logs.saturating_mul(power_logs(exponent)),
+        logs: a
+            .logs
+            .saturating_add(a.coefficient_logs.saturating_mul(n as u32)),
+        coefficient_logs: a.coefficient_logs.saturating_mul(n as u32),
     }
     .normalized())
 }
 
 fn is_natural(c: &Coefficient) -> bool {
     matches!(c.rational(), Some(q) if q.is_integer() && q.signum() >= 0)
-}
-
-/// The log power of a power's remainder: `|p|` for an integer `p`, else
-/// one per term (bounded by the caller's length through `composed_logs`).
-fn power_logs(exponent: &Coefficient) -> u32 {
-    match exponent.rational().and_then(|q| q.numerator().to_i64()) {
-        Some(n) => n.unsigned_abs().min(u32::MAX as u64) as u32 + 1,
-        None => 1,
-    }
 }
 
 /// The reciprocal of a normalized `a` (leading coefficient `c₀`), to the
@@ -249,6 +247,7 @@ pub(crate) fn derivative(arithmetic: &Arithmetic<'_, '_>, a: &Series) -> Result<
         coefficients,
         order: if a.is_exact() { EXACT } else { a.order - q },
         logs: a.logs,
+        coefficient_logs: a.coefficient_logs,
     }
     .normalized())
 }
@@ -270,7 +269,7 @@ pub(crate) fn integral(
         a.order + q
     };
     let mut coefficients = vec![Coefficient::zero(); (end - start).max(0) as usize];
-    let mut logs = a.logs;
+    let mut coefficient_logs = a.coefficient_logs;
     let mut log_t = Some(log_t);
     for (i, c) in a.coefficients.iter().enumerate() {
         let index = a.start + i as i64;
@@ -282,7 +281,7 @@ pub(crate) fn integral(
             let log = (log_t.take().expect("one t^-1 term"))()?;
             coefficients[target] =
                 arithmetic.add(&coefficients[target], &arithmetic.multiply(c, &log)?)?;
-            logs += 1;
+            coefficient_logs = a.coefficient_logs + 1;
         } else {
             coefficients[target] = arithmetic.scale_rational(c, q, index + q)?;
         }
@@ -298,7 +297,8 @@ pub(crate) fn integral(
         start,
         coefficients,
         order: if a.is_exact() { EXACT } else { a.order + q },
-        logs,
+        logs: a.logs,
+        coefficient_logs,
     }
     .normalized())
 }

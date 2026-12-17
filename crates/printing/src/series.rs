@@ -1,0 +1,89 @@
+//! Series values, `truncated_series(x, a, side, start, order, logs, c₀, …)`
+//! (registered by `cedar-calculus`; see its `series::node`): the terms in
+//! the order they matter as the point is approached, ascending powers of
+//! `t` (`x - a`, `a - x` on the left, `1/x` at `∞`), then the remainder,
+//! `1 + x + x²/2 + O(x³)`.
+
+use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, Integer, NodeView, Rational};
+
+const TRUNCATED_SERIES: &str = "truncated_series";
+
+/// Whether `function` is the series head.
+pub(crate) fn is_series(ctx: &Ctx<'_>, function: FunctionId) -> bool {
+    ctx.registry().function(TRUNCATED_SERIES) == Some(function)
+}
+
+/// The parts of a series value to print.
+pub(crate) struct Parts {
+    /// `c·t^e` for each nonzero coefficient, ascending.
+    pub(crate) terms: Vec<Expr>,
+    /// `t^order·log(t)^logs`, the argument of `O(...)`.
+    pub(crate) remainder: Expr,
+    /// `x → a⁺` or `x → a⁻` for one-sided expansions, `x → ∞` at infinity.
+    pub(crate) approach: Option<(Expr, &'static str)>,
+}
+
+fn rational(ctx: &Ctx<'_>, e: Expr) -> Option<(i64, i64)> {
+    match ctx.view(e).ok()? {
+        NodeView::Integer(n) => Some((n.to_i64()?, 1)),
+        NodeView::Rational(q) => Some((q.numerator().to_i64()?, q.denominator().to_i64()?)),
+        _ => None,
+    }
+}
+
+/// The terms and remainder of a well-formed series value, or `None`.
+pub(crate) fn parts(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<Option<Parts>, Error> {
+    let [x, a, side, start, order, logs, coefficients @ ..] = arguments else {
+        return Ok(None);
+    };
+    let (Some(side), Some((sn, sd)), Some((on, od)), Some((logs, 1))) = (
+        rational(ctx, *side).filter(|s| s.1 == 1).map(|s| s.0),
+        rational(ctx, *start),
+        rational(ctx, *order),
+        rational(ctx, *logs),
+    ) else {
+        return Ok(None);
+    };
+    let minus_one = ctx.integer(Integer::from_i64(-1))?;
+    let basis = match side {
+        -1 => ctx.add(*a, ctx.multiply(minus_one, *x)?)?,
+        2 => ctx.power(*x, minus_one)?,
+        -2 => ctx.multiply(minus_one, ctx.power(*x, minus_one)?)?,
+        _ => ctx.add(*x, ctx.multiply(minus_one, *a)?)?,
+    };
+    let run = ctx.run();
+    let start = Rational::new(Integer::from_i64(sn), Integer::from_i64(sd), run)?;
+    let order = Rational::new(Integer::from_i64(on), Integer::from_i64(od), run)?;
+    let mut terms = Vec::with_capacity(coefficients.len());
+    if !coefficients.is_empty() {
+        let count = Rational::from_integer(Integer::from_i64(coefficients.len() as i64));
+        let step = order.subtract(&start, run)?.divide(&count, run)?;
+        let mut exponent = start;
+        for &c in coefficients {
+            let zero = matches!(ctx.view(c)?, NodeView::Integer(n) if n.is_zero());
+            if !zero {
+                let power = ctx.power(basis, ctx.rational(exponent.clone())?)?;
+                terms.push(ctx.multiply(c, power)?);
+            }
+            exponent = exponent.add(&step, run)?;
+        }
+    }
+    let mut remainder = ctx.power(basis, ctx.rational(order)?)?;
+    if logs > 0 {
+        let log = ctx.construct_builtin(BuiltinFunction::Log, &[basis])?;
+        let log_power = ctx.power(log, ctx.integer(Integer::from_i64(logs))?)?;
+        remainder = ctx.multiply(remainder, log_power)?;
+    }
+    let approach = match side {
+        1 => Some((*a, "⁺")),
+        -1 => Some((*a, "⁻")),
+        2 => Some((*a, "∞")),
+        -2 => Some((*a, "-∞")),
+        _ => None,
+    };
+    Ok(Some(Parts {
+        terms,
+        remainder,
+        approach,
+    }))
+}
