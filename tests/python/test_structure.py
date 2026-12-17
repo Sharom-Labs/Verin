@@ -1,0 +1,43 @@
+"""The structural operations from Python: the generated `free_symbols`,
+`operation_count`, `substitute`, `substitute_exact`, and `lift_repeated`
+methods. The behaviour is tested in Rust (crates/rewriting/tests)."""
+
+import pytest
+
+from cedar import Expression, InvalidArgument, Matrix, Symbol
+
+x = Symbol("x")
+y = Symbol("y")
+z = Symbol("z")
+
+
+def test_free_symbols_in_canonical_order():
+    assert (z * x + Expression.parse("sin(y)")).free_symbols() == [x, y, z]
+    assert Expression.parse("for_all(x, x + y = 0)").free_symbols() == [y]
+
+
+def test_operation_count_per_occurrence_or_unique():
+    e = Expression.parse("sin(x + y)*cos(x + y)")
+    assert e.operation_count() == 5
+    assert e.operation_count(unique=True) == 4
+    assert (x * y * z).operation_count() == 2
+
+
+def test_substitute_replaces_all_at_once():
+    assert (x + 2 * y).substitute({x: y, y: x}) == y + 2 * x
+    assert Matrix([[x], [x * y]]).substitute({x: 3}) == Matrix([[3], [3 * y]])
+
+
+def test_other_keys_need_substitute_exact():
+    with pytest.raises(InvalidArgument):
+        Expression.parse("sin(x + y)").substitute({x + y: z})
+    assert Expression.parse("sin(x + y)").substitute_exact({x + y: z}) == Expression.parse("sin(z)")
+
+
+def test_lift_repeated_returns_the_reduced_expression_then_definitions():
+    e = Expression.parse("(sin(x/y) + x/y - exp(y))*(x/y - exp(y))")
+    reduced, first, ratio, second, shared = e.lift_repeated()
+    assert ratio == x / y
+    assert str(shared) == f"{first} - exp(y)"
+    assert reduced.substitute({second: shared}).substitute({first: ratio}) == e
+    assert x.lift_repeated() == [x]
