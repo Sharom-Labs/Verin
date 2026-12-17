@@ -288,13 +288,12 @@ fn malformed_calls_are_usage_errors() {
     })
 }
 
-#[test]
-fn exponential_rejects_unrepresentable_top() {
+fn rejects_unrepresentable_top(name: &str) {
     with_ctx(|ctx| {
         let huge = cedar_arithmetic::Dyadic::power_of_two(i64::MAX);
         let argument = Region::real(cedar_arithmetic::Ball::from_dyadic(huge));
         assert!(matches!(
-            enclose_named(ctx, "exp", &[argument]),
+            enclose_named(ctx, name, &[argument]),
             Err(Error {
                 kind: ErrorKind::PrecisionNotReached,
                 ..
@@ -302,4 +301,24 @@ fn exponential_rejects_unrepresentable_top() {
         ));
         Ok(())
     })
+}
+
+#[test]
+fn exponential_rejects_unrepresentable_top() {
+    rejects_unrepresentable_top("exp");
+}
+
+#[test]
+fn logarithm_rejects_unrepresentable_top() {
+    rejects_unrepresentable_top("log");
+}
+
+#[test]
+fn sine_rejects_unrepresentable_top() {
+    rejects_unrepresentable_top("sin");
+}
+
+#[test]
+fn cosine_rejects_unrepresentable_top() {
+    rejects_unrepresentable_top("cos");
 }

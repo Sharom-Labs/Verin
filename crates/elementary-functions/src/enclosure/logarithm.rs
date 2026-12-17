@@ -11,7 +11,7 @@ use std::cmp::Ordering;
 use cedar_arithmetic::{ArithmeticError, Ball, Dyadic, Integer, Rounding};
 use cedar_execution::Run;
 
-use super::balls::{GUARD, exact, one, relative_bits, top, widen, zero};
+use super::balls::{GUARD, exact, one, relative_bits, widen, zero};
 use super::constants::{CONSTANT_ERROR, logarithm_of_two};
 use super::fixed::{Result, bits, from_dyadic, power_of_two, quotient, times, to_ball, total};
 use super::limbs::{Magnitude, length_for};
@@ -81,7 +81,10 @@ fn twice_inverse_hyperbolic_tangent(z: &Integer, scale: u64, run: &Run) -> Resul
 /// `2 atanh` has slope `2 / (1 - z²) < 2.1` there, so evaluating it at
 /// `Z 2^-w` instead adds 3 units. `k log 2` adds `3|k|`.
 fn point(m: &Dyadic, precision: u64, run: &Run) -> Result<(Integer, u64, u64)> {
-    let mut k = top(m);
+    let mut k = m
+        .exponent()
+        .checked_add(m.mantissa().bit_length() as i64)
+        .ok_or(ArithmeticError::NotDetermined)?;
     let mut y = m.multiply_by_power_of_two(-k)?;
     if y < Dyadic::from_parts(Integer::from_i64(3), -2)? {
         y = y.multiply_by_power_of_two(1)?;

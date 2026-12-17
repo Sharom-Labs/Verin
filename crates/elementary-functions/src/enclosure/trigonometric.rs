@@ -69,6 +69,9 @@ pub(crate) fn point(m: &Dyadic, precision: u64, run: &Run) -> Result<(Integer, I
     if m.is_zero() {
         return Ok((Integer::ZERO, Integer::ONE, 0, 0));
     }
+    if m.exponent() > 62 {
+        return Err(ArithmeticError::NotDetermined);
+    }
     let size = top(m);
     if size > 62 {
         return Err(ArithmeticError::NotDetermined);
