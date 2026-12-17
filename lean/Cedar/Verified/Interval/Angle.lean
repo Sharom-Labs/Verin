@@ -45,11 +45,13 @@ theorem below {z : ℂ} (h : z.re < 0) (b : z.im < 0) : z.arg = arctan (z.im/z.r
   linarith
 
 theorem angle {k e s run} (env : Atan.Environment k e s run) (hr : ready (some run))
-    {z : ℂ} {a b} (ha : FitsB z.re a) (hb : FitsB z.im b) (p : U64) (hp : p.val+24 ≤ 1048576) :
+    {z : ℂ} {a b} (aok : Holds z.re a) (bok : Holds z.im b) (p : U64) (hp : p.val+24 ≤ 1048576) :
     point_angle.point_angle k e s b a p run ⦃ success (Holds z.arg) ⦄ := by
   have lp : p.val ≤ limit := by rw [limit_eq]; omega
   obtain ⟨_,_,tr⟩ := env.pi
-  unfold point_angle.point_angle; take_ok (choose ha hb) with side hs
+  unfold point_angle.point_angle
+  take_ok (check_spec bok) with ub hb; take_ok (check_spec aok) with ua ha
+  take_ok (choose ha hb) with side hs
   cases side with
   | Right =>
     rw [Box.right hs]; take_ok (div_ball hb.toHolds ha.toHolds p lp run hr) with d hd

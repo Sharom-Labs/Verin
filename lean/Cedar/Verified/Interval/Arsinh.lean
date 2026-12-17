@@ -37,9 +37,10 @@ theorem arsinhPoint {c t run} (env : Log.Environment c t run) (hr : ready (some 
   · rename_i h; rw [abs_of_nonneg (le_of_not_gt h)] at hv; simp [hv]
 
 theorem arsinhReal {c t run} (env : Log.Environment c t run) (hr : ready (some run))
-    {x a} (ha : FitsB x a) (p : U64) (hp : p.val ≤ 1048576) :
+    {x a} (aok : Holds x a) (p : U64) (hp : p.val ≤ 1048576) :
     arsinh_real c t a p run ⦃ success (Holds (arsinh x)) ⦄ := by
   have := limit_eq; unfold arsinh_real
+  take_ok (check_spec aok) with ua ha
   take_ok (nearZero ha tinyArsinh p (by omega) hr) with v hv
   cases v
   case some b => simp [hv b rfl]

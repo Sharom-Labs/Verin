@@ -28,6 +28,12 @@ pub(super) fn check(x: &Ball) -> Result<()> {
     within(x.radius(), 4194304)
 }
 
+/// Near the origin the complex square root aligns *squares* of endpoints.
+pub(super) fn root_input(x: &Ball) -> Result<()> {
+    within(x.midpoint(), 3145728)?;
+    within(x.radius(), 3145728)
+}
+
 pub(super) fn hull(low: &Ball, high: &Ball) -> Result<Ball> {
     check(low)?;
     check(high)?;

@@ -46,6 +46,7 @@ pub(crate) fn arsinh(
 
 /// `arsinh` over a real ball.
 pub(crate) fn arsinh_real(x: &Ball, precision: u64, run: &Run) -> Result<Ball> {
+    super::intervals::check(x)?;
     if let Some(value) = odd_near_zero(x, precision, run)? {
         return Ok(value);
     }

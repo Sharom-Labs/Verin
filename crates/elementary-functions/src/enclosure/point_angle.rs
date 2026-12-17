@@ -21,6 +21,8 @@ use super::inverse_tangent::inverse_tangent;
 /// `arg(x + iy)` over the box; a box touching the origin or crossing the
 /// cut cannot be decided.
 pub(crate) fn point_angle(y: &Ball, x: &Ball, precision: u64, run: &Run) -> Result<Ball> {
+    super::intervals::check(y)?;
+    super::intervals::check(x)?;
     let axis = choose(y, x)?;
     match axis {
         Axis::Right => inverse_tangent(&y.divide(x, precision, run)?, precision, run),

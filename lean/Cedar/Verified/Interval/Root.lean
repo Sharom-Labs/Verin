@@ -10,16 +10,26 @@ open square_root
 theorem twiceBall {a x} (ha : Holds x a) : balls.scale a 1#i64 ⦃ success (Holds (x*2)) ⦄ := by
   simpa only [show unit (1#i64:I64).val = 2 by change unit 1 = _; simp [unit]] using scale ha 1#i64
 
+theorem rootInput {a x} (ha : Holds x a) : intervals.root_input a ⦃ success (fun _ => RootInput x a) ⦄ := by
+  simp only [intervals.root_input,ball.Ball.impl.midpoint,ball.Ball.impl.radius,bind_ok]
+  take_ok (within_spec ha.mid 3145728#i64 (by decide) (by decide)) with u hm
+  apply spec_mono (within_spec ha.rad.bd 3145728#i64 (by decide) (by decide)); intro r t v e
+  exact ⟨ha,hm,t v e⟩
+
 set_option maxHeartbeats 3000000 in
-theorem principalRoot {z : ℂ} {a : complex.Complex} {run} (ha : RootInput z.re a.real) (hb : RootInput z.im a.imaginary)
+theorem principalRoot {z : ℂ} {a : complex.Complex} {run} (h : box z a)
     (p : U64) (hp : p.val ≤ limit) (hr : ready (some run)) :
     square_root.square_root a p run ⦃ success (box (rootC z)) ⦄ := by
+  unfold square_root.square_root
+  take_ok (rootInput h.1) with ua ha; take_ok (rootInput h.2) with ub hb
   have re : FitsB z.re a.real := ha.mono (by decide) (by decide)
   have im : FitsB z.im a.imaginary := hb.mono (by decide) (by decide)
   have prod := rootProd z
-  unfold square_root.square_root intervals.is_real; apply spec_bind (zeroTest hb.toHolds); intro b eb; split
-  · have eq : z = (z.re : ℂ) := by exact Complex.ext rfl (eb (by assumption))
+  unfold intervals.is_real; apply spec_bind (zeroTest hb.toHolds); intro b eb; cases b
+  case true =>
+    have eq : z = (z.re : ℂ) := by exact Complex.ext rfl (eb rfl)
     exact eq.symm ▸ realRoot re p hp hr
+  rw [ite_eq_right (by decide)]
   take_ok (pos re) with right eq; split
   · take_ok (modulusSpec ha.toHolds hb.toHolds p hp hr) with m hm
     take_ok (add_ball hm ha.toHolds p hp) with y hy
