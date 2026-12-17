@@ -28,6 +28,7 @@ mod exponential;
 mod facts;
 mod guards;
 mod hyperbolic;
+mod infinite;
 mod inverse;
 mod logarithm;
 mod named_facts;

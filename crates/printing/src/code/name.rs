@@ -1,7 +1,9 @@
 //! Names in the code form: plain Python names where possible, otherwise
 //! `Symbol("x", decorations=Decorations(over="hat"))`.
 
-use cedar_kernel::{Ctx, Decorations, Error, ErrorKind, FunctionDescriptor, FunctionId, SymbolId};
+use cedar_kernel::{
+    BuiltinFunction, Ctx, Decorations, Error, ErrorKind, FunctionDescriptor, FunctionId, SymbolId,
+};
 
 use crate::names::mark_name;
 use crate::numbers::write_unsigned;
@@ -45,6 +47,10 @@ pub(super) fn descriptor<'w>(
 }
 
 pub(super) fn write_function(ctx: &Ctx<'_>, id: FunctionId, out: &mut String) -> Result<(), Error> {
+    if id == BuiltinFunction::NegativeInfinity.id() {
+        out.push_str("-infinity");
+        return Ok(());
+    }
     let descriptor = descriptor(ctx, id)?;
     write_constructor("Function", &descriptor.name, &descriptor.decorations, out);
     Ok(())

@@ -251,3 +251,32 @@ fn piecewise_text_is_checked() {
         Ok(())
     });
 }
+
+/// Infinities print as text the parser reads back to the same value, and
+/// the code-form names parse too.
+#[test]
+fn infinities_round_trip() {
+    with_ctx(|ctx| {
+        for text in [
+            "∞",
+            "-∞",
+            "complex_infinity",
+            "x + ∞",
+            "x - ∞",
+            "x·∞",
+            "x·(-∞)",
+            "√(-∞)",
+            "x^(-∞)",
+            "x^∞",
+        ] {
+            let e = parse(ctx, text);
+            assert_eq!(line(ctx, e), text);
+            assert_eq!(parse(ctx, &line(ctx, e)), e, "{text}");
+        }
+        assert_eq!(parse(ctx, "infinity"), parse(ctx, "∞"));
+        assert_eq!(parse(ctx, "-infinity"), parse(ctx, "-∞"));
+        assert_eq!(parse(ctx, "2 - ∞"), parse(ctx, "-∞"));
+        assert_eq!(parse(ctx, "1/∞"), integer(ctx, 0));
+        Ok(())
+    })
+}

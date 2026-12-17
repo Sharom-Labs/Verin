@@ -7,8 +7,10 @@ use cedar_kernel::{
     BuiltinFunction, Ctx, Error, Expr, FactBits, Facts, FunctionId, NodeView, StandardDomain,
 };
 
-pub(crate) const MARKERS: u32 =
-    FactBits::HAS_HOLD | FactBits::HAS_PATTERN_VARIABLE | FactBits::HAS_PENDING;
+pub(crate) const MARKERS: u32 = FactBits::HAS_HOLD
+    | FactBits::HAS_PATTERN_VARIABLE
+    | FactBits::HAS_PENDING
+    | FactBits::HAS_INFINITY;
 const FINITE: u16 = StandardDomain::NATURALS
     | StandardDomain::INTEGERS
     | StandardDomain::RATIONALS

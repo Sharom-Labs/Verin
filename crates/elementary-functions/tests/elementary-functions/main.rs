@@ -6,6 +6,7 @@ mod enclosure;
 mod exponential;
 mod facts;
 mod hyperbolic;
+mod infinities;
 mod inverse;
 mod logarithm;
 mod negative_bases;

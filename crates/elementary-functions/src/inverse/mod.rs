@@ -30,6 +30,13 @@ pub(crate) fn construct(
     let argument = *argument;
     let facts = ctx.facts(argument)?;
     if !eligible(&facts) {
+        if facts.bits.contains(cedar_kernel::FactBits::HAS_INFINITY) {
+            return crate::infinite::at_infinity(
+                construction,
+                crate::infinite::Function::Named(named),
+                argument,
+            );
+        }
         return Ok(RuleOutcome::Keep);
     }
     if facts.bits.contains(FactBits::ZERO) {
