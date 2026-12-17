@@ -120,7 +120,7 @@ pub fn program(id: &str) -> Option<Program> {
 /// `slow_benchmarks/matrices.py`: each class's `time_A` to `time_D`.
 fn matrices() -> Vec<(String, Program)> {
     use linear_algebra as l;
-    let classes: [(&str, [Program; 4]); 11] = [
+    let classes: [(&str, [Program; 4]); 16] = [
         (
             "TimeDetBerkowitz",
             [
@@ -190,6 +190,26 @@ fn matrices() -> Vec<(String, Program)> {
         ),
         (
             "TimeLUsolve",
+            [l::solve_a, l::solve_b, l::solve_c, l::solve_d],
+        ),
+        (
+            "TimeInvADJ",
+            [l::inverse_a, l::inverse_b, l::inverse_c, l::inverse_d],
+        ),
+        (
+            "TimeInvCH",
+            [l::inverse_a, l::inverse_b, l::inverse_c, l::inverse_d],
+        ),
+        (
+            "TimeInvLDL",
+            [l::inverse_a, l::inverse_b, l::inverse_c, l::inverse_d],
+        ),
+        (
+            "TimeCholeskySolve",
+            [l::solve_a, l::solve_b, l::solve_c, l::solve_d],
+        ),
+        (
+            "TimeLDLsolve",
             [l::solve_a, l::solve_b, l::solve_c, l::solve_d],
         ),
     ];
