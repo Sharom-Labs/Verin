@@ -46,6 +46,8 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
             if number.numerator().is_zero() {
                 let arguments = construction.arguments().to_vec();
                 return Ok(if guards::preserve(construction, &arguments)? {
+                    construction.cite("Cedar.Rules.zeroProduct");
+                    construction.cite("Cedar.Rules.eraseProduct");
                     RuleOutcome::Replace(argument)
                 } else {
                     RuleOutcome::Keep
@@ -68,6 +70,9 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
         }
         if exact::fits(&product) && numbers.iter().all(|(_, number)| exact::fits(number)) {
             changed = numbers.len() > 1;
+            if changed {
+                construction.cite("Cedar.Rules.rationalMultiply");
+            }
             if product != exact::integer(1) {
                 // Keep the rational coefficient separate even in 2 * sqrt(2).
                 result.push(exact::leaf(ctx, product)?);
@@ -123,12 +128,48 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
         // sum no longer witnesses the domain of a negative summand.
         if negative && !ctx.facts(sum)?.bits.contains(FactBits::NEGATIVE) {
             guards::require_nonzero(construction, base)?;
+            construction.cite("Cedar.Rules.retainedPole");
+        }
+        if construction.recording() {
+            cite_merge(construction, group, base, negative, sum)?;
         }
         result.push(ctx.power(base, sum)?);
         changed = true;
     }
     if result.is_empty() {
+        construction.cite("Cedar.Rules.emptyProduct");
         return Ok(RuleOutcome::Replace(one));
     }
     finish(result, changed)
+}
+
+/// Cites the theorems behind merging one group of factors with a common base.
+fn cite_merge(
+    construction: &Construction<'_, '_>,
+    group: &[Factor],
+    base: Expr,
+    negative: bool,
+    sum: Expr,
+) -> Result<(), Error> {
+    let ctx = construction.ctx();
+    if group.iter().all(|factor| factor.original == base) {
+        construction.cite("Cedar.Rules.squareFactor");
+        return Ok(());
+    }
+    if group.iter().any(|factor| factor.original == base) {
+        construction.cite("Cedar.Rules.mergeFactor");
+    }
+    if negative {
+        construction.cite("Cedar.Rules.negativeMergeDomain");
+    } else if !facts::nonzero(ctx.facts(base)?.bits) {
+        construction.cite("Cedar.Rules.mergePositive");
+        construction.cite("Cedar.Rules.positiveSum");
+        construction.cite("Cedar.Rules.mergeDomain");
+    }
+    construction.cite("Cedar.Rules.mergePowers");
+    construction.cite("Cedar.Rules.mergeList");
+    if ctx.facts(sum)?.bits.contains(FactBits::ZERO) {
+        construction.cite("Cedar.Rules.cancelInverse");
+    }
+    Ok(())
 }

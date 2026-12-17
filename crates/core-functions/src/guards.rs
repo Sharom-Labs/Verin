@@ -66,6 +66,12 @@ pub fn preserve(
             _ => return Ok(false),
         }
     }
+    if !requirements.is_empty() {
+        construction.cite("Cedar.Rules.nonpositiveDomain");
+    }
+    // D(t) composes the local domain steps over the erased trees.
+    construction.cite("Cedar.Rules.binaryDomain");
+    construction.cite("Cedar.Rules.powerDomain");
     for base in requirements {
         require_nonzero(construction, base)?;
     }

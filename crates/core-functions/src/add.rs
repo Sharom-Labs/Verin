@@ -76,6 +76,12 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
             continue;
         }
         changed = true;
+        construction.cite("Cedar.Rules.collectTerms");
+        construction.cite("Cedar.Rules.implicitCoefficient");
+        construction.cite("Cedar.Rules.rationalAdd");
+        if sum.numerator().is_zero() {
+            construction.cite("Cedar.Rules.eraseTerms");
+        }
         if !sum.numerator().is_zero() {
             factors.push(exact::leaf(ctx, sum)?);
             result.push(if factors.len() == 1 {
@@ -86,6 +92,7 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
         }
     }
     if result.is_empty() {
+        construction.cite("Cedar.Rules.emptySum");
         return Ok(RuleOutcome::Replace(ctx.integer(Integer::ZERO)?));
     }
     finish(result, changed)

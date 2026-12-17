@@ -16,12 +16,15 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
     let value = exact::number(ctx, base)?;
     let number = exact::number(ctx, exponent)?;
     if number.as_ref() == Some(&exact::integer(1)) {
+        construction.cite("Cedar.Rules.exponentOne");
         return Ok(RuleOutcome::Replace(base));
     }
     // The empty product is one even at zero. A pole inside an erased
     // argument still matters, e.g. (1/x)^0 requires x != 0.
     if index.bits.contains(FactBits::ZERO) {
         if guards::preserve(construction, &[base, exponent])? {
+            construction.cite("Cedar.Rules.exponentZero");
+            construction.cite("Cedar.Rules.zeroExponentValue");
             return Ok(RuleOutcome::Replace(ctx.integer(Integer::ONE)?));
         }
         return Ok(RuleOutcome::Keep);
@@ -33,20 +36,27 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
         if index.bits.contains(FactBits::POSITIVE)
             && guards::preserve(construction, &[base, exponent])?
         {
+            construction.cite("Cedar.Rules.baseZero");
+            construction.cite("Cedar.Rules.positiveDomain");
             return Ok(RuleOutcome::Replace(ctx.integer(Integer::ZERO)?));
         }
         return Ok(RuleOutcome::Keep);
     }
     if value.as_ref() == Some(&exact::integer(1)) {
         return Ok(if guards::preserve(construction, &[exponent])? {
+            construction.cite("Cedar.Rules.baseOne");
             RuleOutcome::Replace(base)
         } else {
             RuleOutcome::Keep
         });
     }
     if let (Some(value), Some(number)) = (value, number) {
+        let theorem = exact_power_theorem(&value, &number);
         return Ok(match exact::power(ctx, value, &number)? {
-            Some(result) => RuleOutcome::Replace(result),
+            Some(result) => {
+                construction.cite(theorem);
+                RuleOutcome::Replace(result)
+            }
             None => RuleOutcome::Keep,
         });
     }
@@ -62,6 +72,9 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
         for &factor in arguments {
             factors.push(ctx.power(factor, exponent)?)
         }
+        construction.cite("Cedar.Rules.distributePower");
+        construction.cite("Cedar.Rules.distributionDomain");
+        construction.cite("Cedar.Rules.integerDomain");
         return Ok(RuleOutcome::Replace(
             ctx.construct_builtin(BuiltinFunction::Multiply, &factors)?,
         ));
@@ -75,16 +88,54 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
         if !facts::integral(&index) && !no_wrap {
             return Ok(RuleOutcome::Keep);
         }
+        let integral = facts::integral(&index);
         if !facts::nonzero(inner) {
             if first.bits.contains(FactBits::NEGATIVE) {
                 guards::require_nonzero(construction, arguments[0])?;
+                construction.cite(if integral {
+                    "Cedar.Rules.integerTower"
+                } else {
+                    "Cedar.Rules.guardedRealTower"
+                });
+                construction.cite("Cedar.Rules.retainedPole");
             } else if !first.bits.contains(FactBits::POSITIVE) || !facts::real(&index) {
                 // At zero we only rely on the sign law for real exponents.
                 return Ok(RuleOutcome::Keep);
+            } else {
+                construction.cite(if integral {
+                    "Cedar.Rules.positiveIntegerTower"
+                } else {
+                    "Cedar.Rules.nonnegativeTower"
+                });
+                construction.cite("Cedar.Rules.towerDomain");
             }
+        } else {
+            construction.cite(if integral {
+                "Cedar.Rules.integerTower"
+            } else {
+                "Cedar.Rules.positiveTower"
+            });
         }
         let combined = ctx.multiply(arguments[1], exponent)?;
         return Ok(RuleOutcome::Replace(ctx.power(arguments[0], combined)?));
     }
     Ok(RuleOutcome::Keep)
+}
+
+/// The theorem behind folding `value^number` for exact numbers.
+fn exact_power_theorem(
+    value: &cedar_arithmetic::Rational,
+    number: &cedar_arithmetic::Rational,
+) -> &'static str {
+    if !number.is_integer() {
+        return "Cedar.Rules.rationalRoot";
+    }
+    if *value == exact::integer(-1) {
+        return match number.numerator().to_i64() {
+            Some(n) if n % 2 == 0 => "Cedar.Rules.evenMinusOne",
+            Some(_) => "Cedar.Rules.oddMinusOne",
+            None => "Cedar.Rules.rationalPower",
+        };
+    }
+    "Cedar.Rules.rationalPower"
 }
