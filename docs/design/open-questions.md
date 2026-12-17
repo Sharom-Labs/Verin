@@ -1092,3 +1092,33 @@ See [parallelism](parallelism.md). Built: only the multi-modular determinant
 8. *Where first:* multi-modular linear algebra (rank, inverse, solve after
    the determinant), then large polynomial products (`expand`), then Brown's
    gcd in batches. All three need no kernel change.
+
+## Simplify (2026-12-17)
+
+Built on the `simplify` branch; see [simplify](simplify.md). Decisions for
+the user, in priority order:
+
+1. **Default method name: `"auto"` or `"all"`?** symrs approved `"all"`
+   (2026-12-09); Cedar's later convention (integration, 2026-12-17) is
+   `method="auto"` by default. *Recommendation:* `"auto"`, with `method`
+   absent meaning the same, and no `"all"` (one name per concept). Built
+   that way. Separate question because it reverses an approved symrs name.
+2. **`rational` cancels with a guard.** symrs's `"rational"` refused to
+   cancel unless every denominator was known positive (no hole filling).
+   Cedar's construction keeps lost definedness as a guard (`x/x` is
+   `1  (x ≠ 0)`), so simplify cancels and keeps the hole: `(x² − 1)/(x − 1)`
+   gives `x + 1  (x ≠ 1)`. *Recommendation:* follow Cedar (built). Separate
+   question because it reverses an approved symrs behavior.
+3. **`method` and `method_exclude` types.** Declared as an optional list of
+   names (a single string also accepted by the engine); Rust
+   `Option<Vec<String>>`. *Recommendation:* keep; the declarations cannot
+   express "one name or a list" with a default yet.
+4. **New family `terms`** (collect terms with a common factor).
+   *Recommendation:* approve the name; symrs had no collecting method in
+   `simplify`.
+5. **Budget unit:** one method tried on one part (heavy methods more).
+   *Recommendation:* keep; time budgets (`timedelta`) wait for a duration
+   type in the declarations.
+6. **Rust names:** `cedar_simplification::{simplify_with_report, Options,
+   Strategy, Report, SimplifyStep, size}`, `Report.budget_exhausted`,
+   `Report.work`, `Report.budget`; theorem names `Cedar.Rules.simplify*`.
