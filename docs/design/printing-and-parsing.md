@@ -121,6 +121,12 @@ from. The lexer reads every non-ASCII character only through that table.
   existing `f` when no symbol is named `f′` (a declared name wins, and with
   several primes the longest existing name), and `∂ᵢ` before an existing
   function's name; `∂` without a subscript raises.
+- **Series (2026-12-17, proposed):** a series value prints its terms, most
+  significant first, then `O(...)`, with the approach after the remainder
+  when the remainder alone does not place the expansion
+  (`log(x) + x + O(x², x → 0⁺)`, `1 + 1/x + O(1/x², x → ∞)`); `O(...)` as a
+  whole term of the whole expression parses back to the series (`→` is in
+  the character table). See [series expansions](series.md).
 - **Not round-tripping (known):** holds (transparent in the one-line form),
   fresh symbols (`_1`), names that are not identifiers or that equal a
   registered function's name, application of a non-symbol head other than

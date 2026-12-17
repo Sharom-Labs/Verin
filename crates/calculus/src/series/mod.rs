@@ -5,7 +5,7 @@
 //! - [`truncated`]: the engine's value, dense coefficients of
 //!   `t^(k/q)` and a remainder `O(t^(order/q))`;
 //! - [`coefficient`]: exact rational coefficients on a fast path,
-//!   expressions otherwise;
+//!   polynomials in their atoms otherwise ([`symbolic`]);
 //! - [`recurrences`]: each function of a series in `O(n²)` coefficient
 //!   operations;
 //! - [`expand`], [`functions`]: from an expression to its series, one

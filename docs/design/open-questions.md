@@ -555,20 +555,33 @@ expansion raises replaces symrs's default `up_to=5`. To approve:
 6. *Checker* `taylor_coefficients`, claim and certificate kind
    `series_expansion`; Laurent, Puiseux, and log claims are `unsupported`
    until jets carry a valuation.
-7. *Coefficient form:* coefficients stay as construction builds them (not
-   expanded): `sin(2 + w)` gives `sin(2)`, `cos(2)` products, unexpanded.
-   SymPy expands them. Expand on output (costs time on every symbolic
-   series), or leave it to `expand`?
+7. *Coefficient form:* symbolic coefficients are kept as expanded,
+   collected polynomials in their atoms (`sin(2)`, `cos(2)`, parameters,
+   `log t`), as SymPy's ring series does; built this way because unexpanded
+   construction-built products grew with every term (43,515 printed
+   characters for the ten coefficients of `sin(a² - a/3 + 2)⁵·exp(a³ - a/2)`,
+   1,491 expanded) and cost more. Relations between atoms
+   (`sin(2)² + cos(2)² = 1`) are not used.
 8. *Arithmetic on series values* (`s + t`, `s * t`, approved) needs either a
    construction hook so `Add` and `Multiply` hand series arguments to the
    series engine (a per-argument check in the hot path) or binding-level
    operators on the `SeriesExpansion` class calling a series operation. The
    engine has the arithmetic; neither surface is built.
-9. *Not built:* `at=infinity` from the API (needs infinite values; the engine
-   supports it), `up_to=infinity` (lazy series, `.general_term`), parsing
-   `... + O(x³)` back (the one-line form does not round-trip yet),
-   `derivative` and `integral` of a series, composition of series values,
-   undefined functions (`f(x)` expanded through `derivative_of` heads),
+9. *Parsing the printed form* (built): `O(...)` is read as a remainder only
+   as one whole term of the whole expression and only when no function or
+   symbol is named `O`; the approach `x → a`, `x → a⁺`, `x → a⁻`, `x → ∞`,
+   `x → -∞` follows the remainder, and the printer writes it whenever the
+   remainder alone does not place the expansion (one-sided, `±∞`, a point
+   that is not a number, a remainder `1`). Names to approve: the internal
+   head `series_from_parts(terms, remainder[, variable, point, side])` the
+   parser builds for the calculus area, and `→` ("rightwards arrow",
+   `\to`) in the character table. Terms past the remainder are absorbed
+   (`x + x⁵ + O(x³)` reads as `x + O(x³)`), as in SymPy; or should that
+   raise?
+10. *Not built:* `at=infinity` from the API (needs infinite values; the
+   engine and parsing support it), `up_to=infinity` (lazy series,
+   `.general_term`), `derivative` and `integral` of a series, composition
+   of series values, undefined functions (`f(x)` expanded through `derivative_of` heads),
    `arctan`/`artanh` at their logarithmic branch points, exp-log
    (transseries) terms that limits at infinity need.
 
