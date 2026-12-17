@@ -11,9 +11,7 @@ use cedar_execution::Run;
 
 use super::balls::{GUARD, hull, one, top, widen};
 use super::constants::{CONSTANT_ERROR, logarithm_of_two};
-use super::fixed::{
-    Result, approximate, bits, from_dyadic, power_of_two, taylor_length, times, to_ball, total,
-};
+use super::fixed::{Result, approximate, bits, from_dyadic, power_of_two, taylor_length, to_ball};
 use super::limbs::{Magnitude, SignedSum, length_for};
 
 /// `exp m` as `(value ± error) · 2^exponent`.
@@ -25,7 +23,7 @@ pub(crate) struct Point {
 
 /// The ball of `exp` over the ball `x`.
 pub(crate) fn exponential(x: &Ball, precision: u64, run: &Run) -> Result<Ball> {
-    if x.is_exact() && x.midpoint().is_zero() {
+    if exact_zero(x) {
         return Ok(one());
     }
     let radius = x.radius();
@@ -48,6 +46,10 @@ pub(crate) fn exponential(x: &Ball, precision: u64, run: &Run) -> Result<Ball> {
     )?;
     let spread = largest.multiply(&growth, run)?;
     widen(centre.to_ball()?, &spread)
+}
+
+fn exact_zero(x: &Ball) -> bool {
+    x.is_exact() && x.midpoint().is_zero()
 }
 
 impl Point {
@@ -113,6 +115,63 @@ pub(crate) fn point(m: &Dyadic, precision: u64, run: &Run) -> Result<Point> {
             exponent: 0,
         });
     }
+    let (size, scale, s) = parameters(m, precision)?;
+    if scale > 1 << 24 || s > scale {
+        return Err(ArithmeticError::NotDetermined);
+    }
+    let scaled = from_dyadic(m, scale);
+    let logarithm = logarithm_of_two(scale, run)?;
+    let k = reduction_integer(m, size, &scaled, &logarithm, run)?;
+    let reduced = scaled.subtract(&logarithm.multiply(&Integer::from_i64(k), run)?);
+    if bits(&reduced) >= scale {
+        // |t'| < 1/2 failed: cannot happen for the k above.
+        return Err(ArithmeticError::NotDetermined);
+    }
+    // Check both obligations independently of how k was proposed. Even a
+    // poor approximation can only cause a refusal, never an unsound ball.
+    let perturbation = reduction_error(k);
+    if !within_unit(perturbation, scale) {
+        return Err(ArithmeticError::NotDetermined);
+    }
+    let (sum, relative) = evaluate(&reduced, scale, s, run)?;
+    finish(sum, relative, perturbation, k, scale)
+}
+
+fn within_unit(n: u128, scale: u64) -> bool {
+    scale >= 128 || n <= (1u128 << scale)
+}
+
+fn reduction_error(k: i64) -> u128 {
+    let magnitude = if k < 0 {
+        (-(k as i128)) as u128
+    } else {
+        k as u128
+    };
+    1 + CONSTANT_ERROR as u128 * magnitude
+}
+
+fn finish(sum: Integer, relative: u64, perturbation: u128, k: i64, scale: u64) -> Result<Point> {
+    let bound = 2 * relative as u128 + 4 * perturbation;
+    if bound > u64::MAX as u128 {
+        return Err(ArithmeticError::NotDetermined);
+    }
+    let exponent = k as i128 - scale as i128;
+    if exponent < i64::MIN as i128 {
+        return Err(ArithmeticError::ExponentOutOfRange);
+    }
+    Ok(Point {
+        value: sum,
+        error: bound as u64,
+        exponent: exponent as i64,
+    })
+}
+
+/// Cost and accuracy heuristic. Inclusion does not depend on its choices.
+fn parameters(m: &Dyadic, precision: u64) -> Result<(i64, u64, u64)> {
+    // Refuse before adding the mantissa length to a near-maximum exponent.
+    if m.exponent() > 62 {
+        return Err(ArithmeticError::NotDetermined);
+    }
     let size = top(m);
     if size > 62 {
         return Err(ArithmeticError::NotDetermined);
@@ -122,65 +181,88 @@ pub(crate) fn point(m: &Dyadic, precision: u64, run: &Run) -> Result<Point> {
     let halvings_guess = halvings(precision + GUARD);
     let scale = precision + GUARD + halvings_guess + k_bits;
     let s = halvings(scale);
-    let scaled = from_dyadic(m, scale);
-    let logarithm = logarithm_of_two(scale, run)?;
-    let k = reduction_integer(m, size, &scaled, &logarithm, run)?;
-    let reduced = scaled.subtract(&logarithm.multiply(&Integer::from_i64(k), run)?);
-    if bits(&reduced) >= scale {
-        // |t'| < 1/2 failed: cannot happen for the k above.
-        return Err(ArithmeticError::NotDetermined);
-    }
-    let perturbation = total(&[1, times(CONSTANT_ERROR, k.unsigned_abs())?])?;
-
-    // |u| < 2^-size_u with u = T 2^-(w+s).
-    let size_u = scale + s - bits(&reduced);
-    let terms = taylor_length(size_u, scale + 1) - 1;
-    let limbs = length_for(scale);
-    // Magnitudes |u|^j / j!, negative for odd j when u is.
-    let argument = Magnitude::of(&reduced, limbs)?;
-    let odd_negative = reduced.is_negative();
-    let mut term = Magnitude::of(&power_of_two(scale), limbs)?;
-    let mut series = SignedSum::new(limbs);
-    series.add(&term, false)?;
-    let mut product = Vec::new();
-    for j in 1..=terms {
-        run.check()?;
-        term.multiply_shift(&argument, scale + s, &mut product)?;
-        term.divide(j);
-        series.add(&term, odd_negative && j % 2 == 1)?;
-    }
-    // Positive: within 2N + 1 units of exp(u) > 0.6 · 2^w.
-    let mut sum = Magnitude::of(&series.to_integer(), limbs)?;
-    let mut relative = times(2, total(&[times(2, terms)?, 1])?)?;
-    for _ in 0..s {
-        run.check()?;
-        term.assign(&sum);
-        sum.multiply_shift(&term, scale, &mut product)?;
-        relative = total(&[times(2, relative)?, square_over(relative, scale), 2])?;
-    }
-    let sum = sum.to_integer(false);
-    let error = total(&[times(2, relative)?, times(4, perturbation)?])?;
-    let exponent = k
-        .checked_sub_unsigned(scale)
-        .ok_or(ArithmeticError::ExponentOutOfRange)?;
-    Ok(Point {
-        value: sum,
-        error,
-        exponent,
-    })
+    Ok((size, scale, s))
 }
 
-/// `⌈ε² / 2^scale⌉`, for `ε < 2^60` (larger error counts are refused
-/// earlier by [`total`] and [`times`] long before this matters).
-fn square_over(error: u64, scale: u64) -> u64 {
-    let square = u128::from(error) * u128::from(error);
-    if square == 0 {
-        0
-    } else if scale >= 128 {
-        1
-    } else {
-        ((square - 1) >> scale) as u64 + 1
+fn evaluate(reduced: &Integer, scale: u64, s: u64, run: &Run) -> Result<(Integer, u64)> {
+    let size_u = scale + s - bits(reduced);
+    let terms = taylor_length(size_u, scale + 1) - 1;
+    let limbs = length_for(scale);
+    let argument = Magnitude::of(reduced, limbs)?;
+    let term = Magnitude::of(&power_of_two(scale), limbs)?;
+    let mut series = SignedSum::new(limbs);
+    series.add(&term, false)?;
+    let product = Vec::new();
+    let negative = reduced.is_negative();
+    let (series, term, product) = taylor(
+        series,
+        term,
+        product,
+        &argument,
+        negative,
+        scale + s,
+        terms,
+        run,
+    )?;
+    let sum = Magnitude::of(&series.to_integer(), limbs)?;
+    square(sum, term, product, scale, s, 4 * terms + 2, run)
+}
+
+fn taylor(
+    mut series: SignedSum,
+    mut term: Magnitude,
+    mut product: Vec<u64>,
+    argument: &Magnitude,
+    negative: bool,
+    shift: u64,
+    terms: u64,
+    run: &Run,
+) -> Result<(SignedSum, Magnitude, Vec<u64>)> {
+    let mut j = 0;
+    while j < terms {
+        j += 1;
+        check(run)?;
+        term.multiply_shift(argument, shift, &mut product)?;
+        term.divide(j);
+        series.add(&term, negative && j % 2 == 1)?;
     }
+    Ok((series, term, product))
+}
+
+fn check(run: &Run) -> Result<()> {
+    run.check()?;
+    Ok(())
+}
+
+fn square(
+    mut sum: Magnitude,
+    mut copy: Magnitude,
+    mut product: Vec<u64>,
+    scale: u64,
+    mut remaining: u64,
+    mut relative: u64,
+    run: &Run,
+) -> Result<(Integer, u64)> {
+    while remaining > 0 {
+        check(run)?;
+        copy.assign(&sum);
+        sum.multiply_shift(&copy, scale, &mut product)?;
+        relative = next_error(relative, scale)?;
+        remaining -= 1;
+    }
+    Ok((sum.to_integer(false), relative))
+}
+
+/// One unit covers the quadratic term; refuse if it would not.
+fn next_error(relative: u64, scale: u64) -> Result<u64> {
+    let square = relative as u128 * relative as u128;
+    if !within_unit(square, scale) {
+        return Err(ArithmeticError::NotDetermined);
+    }
+    if relative > (u64::MAX - 3) / 2 {
+        return Err(ArithmeticError::NotDetermined);
+    }
+    Ok(2 * relative + 3)
 }
 
 /// `E = exp 1`.

@@ -81,13 +81,17 @@ pub(crate) fn times(left: u64, right: u64) -> Result<u64> {
 pub(crate) fn taylor_length(size: u64, target: u64) -> u64 {
     let mut length = 1u64;
     let mut factorial = 0u64;
-    loop {
-        if length * size + factorial >= target {
-            return length;
-        }
+    let mut log = 0;
+    let mut next = 2;
+    while length * size + factorial < target {
         length += 1;
-        factorial += u64::from(63 - length.leading_zeros());
+        if length == next {
+            log += 1;
+            next *= 2;
+        }
+        factorial += log;
     }
+    length
 }
 
 /// The dyadic as a double, for choosing reduction integers only (never for

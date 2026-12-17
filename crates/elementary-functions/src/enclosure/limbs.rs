@@ -108,8 +108,7 @@ impl Magnitude {
                 let mut carry = 0u128;
                 let mut j = 0;
                 while j < length {
-                    let current =
-                        other.limbs[j] as u128 * left + product[i + j] as u128 + carry;
+                    let current = other.limbs[j] as u128 * left + product[i + j] as u128 + carry;
                     product[i + j] = current as u64;
                     carry = current >> 64;
                     j += 1;
