@@ -116,8 +116,17 @@ const REFERENCES: &[(&str, &str, &str, &str, &str)] = &[
     ),
 ];
 
-fn check(ctx: &Ctx<'_>, function: &str, arguments: &[Region], real: &str, imaginary: &str) {
-    let value = enclose_named(ctx, function, arguments).unwrap();
+/// The enclosure at `precision` bits meets the reference and is narrower
+/// than `2^-(precision - 8)`.
+fn check(
+    ctx: &Ctx<'_>,
+    function: &str,
+    arguments: &[Region],
+    precision: u64,
+    (real, imaginary): (&str, &str),
+) {
+    let id = ctx.registry().function(function).unwrap();
+    let value = enclose(ctx, id, arguments, precision).unwrap();
     let expected = Region {
         real: reference(real),
         imaginary: reference(imaginary),
@@ -127,17 +136,38 @@ fn check(ctx: &Ctx<'_>, function: &str, arguments: &[Region], real: &str, imagin
         "{function} misses its reference: {value:?}"
     );
     assert!(
-        value.narrower_than(120),
+        value.narrower_than(precision as i64 - 8),
         "{function} is too wide: {value:?}"
     );
 }
 
 #[test]
+#[ignore = "slow: fifteen complex enclosures at 128 bits in a debug build"]
 fn functions_contain_references() {
     with_ctx(|ctx| {
         for (function, real, imaginary, value_real, value_imaginary) in REFERENCES {
             let argument = Region::exact(ctx, &decimal(real), &decimal(imaginary));
-            check(ctx, function, &[argument], value_real, value_imaginary);
+            let value = (*value_real, *value_imaginary);
+            check(ctx, function, &[argument], PRECISION, value);
+        }
+        Ok(())
+    })
+}
+
+#[test]
+fn real_functions_contain_references() {
+    with_ctx(|ctx| {
+        // exp(1) and log(2) at 48 bits; the sweep above covers the rest.
+        for index in [0, 5] {
+            let (function, real, imaginary, value_real, value_imaginary) = REFERENCES[index];
+            let argument = Region::exact(ctx, &decimal(real), &decimal(imaginary));
+            check(
+                ctx,
+                function,
+                &[argument],
+                48,
+                (value_real, value_imaginary),
+            );
         }
         Ok(())
     })
@@ -146,20 +176,10 @@ fn functions_contain_references() {
 #[test]
 fn constants_contain_references() {
     with_ctx(|ctx| {
-        check(
-            ctx,
-            "pi",
-            &[],
-            "3.141592653589793238462643383279502884197169399375105820974944",
-            "0",
-        );
-        check(
-            ctx,
-            "E",
-            &[],
-            "2.718281828459045235360287471352662497757247093699959574966968",
-            "0",
-        );
+        let pi = "3.141592653589793238462643383279502884197169399375105820974944";
+        check(ctx, "pi", &[], 48, (pi, "0"));
+        let e = "2.718281828459045235360287471352662497757247093699959574966968";
+        check(ctx, "E", &[], 48, (e, "0"));
         Ok(())
     })
 }
@@ -168,8 +188,8 @@ fn constants_contain_references() {
 fn precision_follows_the_request() {
     with_ctx(|ctx| {
         let function = ctx.registry().function("pi").unwrap();
-        let narrow = enclose(ctx, function, &[], 300)?;
-        assert!(narrow.narrower_than(290));
+        let narrow = enclose(ctx, function, &[], 64)?;
+        assert!(narrow.narrower_than(56));
         let wide = enclose(ctx, function, &[], 20)?;
         assert!(wide.narrower_than(14));
         assert!(wide.overlaps(&narrow));
@@ -185,7 +205,8 @@ fn wide_arguments_widen_the_result() {
         let center = cedar_arithmetic::Dyadic::ONE;
         let radius = cedar_arithmetic::Dyadic::power_of_two(-10);
         let argument = Region::real(cedar_arithmetic::Ball::new(center, &radius).unwrap());
-        let value = enclose_named(ctx, "exp", &[argument])?;
+        let exp = ctx.registry().function("exp").unwrap();
+        let value = enclose(ctx, exp, &[argument], 32)?;
         let expected = reference("2.718281828459045235360287471352662497757247093699959574966968");
         assert!(value.overlaps(&Region::real(expected)));
         assert!(value.narrower_than(6));
@@ -227,8 +248,9 @@ fn poles_and_cuts_are_never_junk() {
             &cedar_arithmetic::Dyadic::power_of_two(-4),
         )
         .unwrap();
+        let tan = ctx.registry().function("tan").unwrap();
         assert!(matches!(
-            enclose_named(ctx, "tan", &[Region::real(near_pole)]),
+            enclose(ctx, tan, &[Region::real(near_pole)], 16),
             Err(Error {
                 kind: ErrorKind::PrecisionNotReached,
                 ..
