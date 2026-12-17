@@ -81,14 +81,11 @@ impl<'c, 'w> Differentiator<'c, 'w> {
             return Ok(known);
         }
         self.ctx.check()?;
-        if e == self.dependence.variable(self.variable) {
-            // The variable itself: a symbol, or a call such as `q(t)` taken
-            // as an independent variable.
-            return Ok(self.one);
-        }
         let result = match self.ctx.view(e)? {
             // The only symbol that mentions the variable is the variable.
             NodeView::Symbol(_) => self.one,
+            // A call variable such as `q(t)`, an independent variable.
+            NodeView::Apply { .. } if e == self.dependence.variable(self.variable) => self.one,
             NodeView::Apply { head, arguments } => self.application(e, head, arguments)?,
             NodeView::Call {
                 function,
