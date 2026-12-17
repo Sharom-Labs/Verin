@@ -110,11 +110,11 @@ fn an_indexed_root_is_proved() {
 
 #[test]
 #[ignore = "slow: about 1.1 ms in debug builds"]
-fn equal_real_parts_of_different_pairs_are_inconclusive() {
+fn equal_real_parts_of_different_pairs_are_proved() {
     // ±ⅈ and ±2ⅈ: boxes cannot order ⅈ before -2ⅈ.
     assert_eq!(
         all_roots_level("(x^2 + 1)*(x^2 + 4)"),
-        EvidenceLevel::Inconclusive
+        EvidenceLevel::CedarProved
     );
 }
 
@@ -138,4 +138,14 @@ fn a_swapped_value_fails() {
         },
     );
     assert_eq!(level, EvidenceLevel::Failed);
+}
+
+#[test]
+#[ignore = "slow: four conjugate pairs sharing irrational real parts"]
+fn irrational_projections_are_proved() {
+    // ±√2 ± i and ±√2 ± i√2. The tie is between different quartics.
+    assert_eq!(
+        all_roots_level("x^8-2*x^6+25*x^4-32*x^2+144"),
+        EvidenceLevel::CedarProved
+    );
 }

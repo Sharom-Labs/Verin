@@ -19,6 +19,7 @@ use super::evaluate::{Evaluation, Evaluator};
 
 mod certificate;
 mod reading;
+mod ties;
 
 pub(crate) use certificate::check_isolation_payload;
 use reading::{lower, read_polynomial, upper};

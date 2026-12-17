@@ -84,6 +84,7 @@ pub const KNOWN_THEOREMS: &[&str] = &[
     "Cedar.Rules.conjugateMinusOnePower",
     "Cedar.Rules.conjugateMultiply",
     "Cedar.Rules.conjugateNonzero",
+    "Cedar.Rules.conjugatePairSum",
     "Cedar.Rules.conjugateReal",
     "Cedar.Rules.conjugateSin",
     "Cedar.Rules.conjugateTan",
@@ -174,6 +175,7 @@ pub const KNOWN_THEOREMS: &[&str] = &[
     "Cedar.Rules.dropTrue",
     "Cedar.Rules.emptyProduct",
     "Cedar.Rules.emptySum",
+    "Cedar.Rules.equalRealPartOrder",
     "Cedar.Rules.eraseProduct",
     "Cedar.Rules.eraseTerms",
     "Cedar.Rules.eulerPositive",
@@ -428,6 +430,7 @@ pub const KNOWN_THEOREMS: &[&str] = &[
 
 /// The Lean modules of the rule library, sorted.
 pub const RULE_MODULES: &[&str] = &[
+    "Cedar.Rules.AlgebraicNumbers",
     "Cedar.Rules.Arithmetic",
     "Cedar.Rules.Assumptions",
     "Cedar.Rules.ComplexParts",
