@@ -126,6 +126,7 @@ dependencies = [
  "cedar-parsing",
  "cedar-printing",
  "cedar-sets",
+ "cedar-test-counters",
  "cedar-test-support",
 ]
 

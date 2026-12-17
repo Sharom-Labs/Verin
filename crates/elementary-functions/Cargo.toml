@@ -20,3 +20,4 @@ cedar-printing.workspace = true
 cedar-parsing.workspace = true
 cedar-checking.workspace = true
 cedar-test-support.workspace = true
+cedar-test-counters.workspace = true
