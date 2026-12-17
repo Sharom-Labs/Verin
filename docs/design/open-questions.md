@@ -143,3 +143,9 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   function property `"enclosure"`. Questions: should `E**x` and `exp(x)` be one form?
   Should core drop calls of total functions (`0·sin(x)` → 0, `π·π⁻¹` → 1) via a "total"
   function property (changes the proved core table)?
+- **Storage (2026-12-17):** the approved design says SQLite; storage built one file per entry
+  (sharded folders, atomic rename, checksum, LRU by modification time; no dependency, no shared
+  index to lock or corrupt). Needs approval. Unstamped dev builds have no cache (the build
+  identity includes a source hash from `just/source_stamp.py`). Proposed names: `SaveReport`,
+  `SavedWork`, `CacheStatus`, `load(path, merge=True)`, `CEDAR_CACHE=on|off`,
+  `CEDAR_CACHE_DIRECTORY`, declaration field `cacheable`, 100 MB cap on cache entries in saves.

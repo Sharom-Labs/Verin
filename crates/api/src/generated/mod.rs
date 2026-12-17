@@ -25,6 +25,7 @@ pub(crate) const OPERATION_NAMES: &[&[&str]] = &[
 
 /// Each area's cacheable operation names, in area order.
 pub(crate) const CACHEABLE_OPERATIONS: &[&[&str]] = &[
+    rewriting::CACHEABLE_OPERATIONS,
     printing::CACHEABLE_OPERATIONS,
     parsing::CACHEABLE_OPERATIONS,
     conditions::CACHEABLE_OPERATIONS,

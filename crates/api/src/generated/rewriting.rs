@@ -9,6 +9,9 @@ use crate::{Lazy, OperationCache, into_expression, into_list, lazy_call};
 /// The operations this area declares, for `RegistryBuilder::finish`.
 pub(crate) const OPERATION_NAMES: &[&str] = &["pattern_variable", "pattern_variables", "rule", "as_equation", "replace_matching"];
 
+/// The operations whose calls may be answered from a result cache.
+pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
+
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "pattern_variable", parameters: &[crate::ParameterType::Text, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)] },

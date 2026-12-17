@@ -39,6 +39,7 @@ pub const OPERATIONS: &[Operation] = &[
         ],
         result: Type::Expression,
         lazy: LazyForm::No,
+        cacheable: false,
         claim: Claim::None { reason: NO_CLAIM },
         certificate: Certification::None {
             reason: NO_CERTIFICATE,
@@ -61,6 +62,7 @@ pub const OPERATIONS: &[Operation] = &[
         ],
         result: Type::List(&Type::Expression),
         lazy: LazyForm::No,
+        cacheable: false,
         claim: Claim::None { reason: NO_CLAIM },
         certificate: Certification::None {
             reason: NO_CERTIFICATE,
@@ -87,6 +89,7 @@ pub const OPERATIONS: &[Operation] = &[
         ],
         result: Type::Expression,
         lazy: LazyForm::No,
+        cacheable: false,
         claim: Claim::None {
             reason: "A rule states nothing by being built; `as_equation` says what it would mean.",
         },
@@ -106,6 +109,7 @@ pub const OPERATIONS: &[Operation] = &[
         )],
         result: Type::Condition,
         lazy: LazyForm::No,
+        cacheable: false,
         claim: Claim::None {
             reason: "It states what the rule would mean without asserting that it is true.",
         },
@@ -158,6 +162,7 @@ pub const OPERATIONS: &[Operation] = &[
         ],
         result: Type::Expression,
         lazy: LazyForm::Yes,
+        cacheable: false,
         claim: Claim::Kind {
             kind: "equivalence_given_rules",
             statement: "The result equals `expression` wherever `expression` is defined, given the equations of the rules in `rules`.",
