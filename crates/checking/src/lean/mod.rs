@@ -24,6 +24,7 @@
 //! Unsupported fragments yield `InvalidArgument`, not a weaker theorem.
 
 mod basis;
+mod limits;
 mod polynomial;
 mod replay;
 mod roots;
@@ -75,6 +76,9 @@ pub fn to_lean(ctx: &Ctx<'_>, certificate: &Certificate, name: &str) -> Result<S
 pub fn lean_claim(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<LeanClaim, Error> {
     let kind = |name: &str| ctx.registry().certificate_kind(name) == Some(certificate.kind);
     use crate::checkers::polynomial::groebner as gb;
+    if kind(crate::checkers::limits::LIMIT) {
+        return limits::claim(ctx, certificate);
+    }
     if kind(crate::checkers::solutions::SOLUTION_SET) {
         return solutions::claim(ctx, certificate);
     }
