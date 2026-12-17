@@ -106,3 +106,8 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   module constants such as `Reals` work inside `with Workspace():` — acceptable? `bool(c)`
   raises `UsageError` (a `ValueError`); a Python `bool` given to `&`/`|` raises the same
   with a pointer to `equal_to`.
+- **Number theory (from polynomials, 2026-12-17):** is `-7` prime? Lean's `Nat.Prime` says
+  the question doesn't arise; Mathlib's `Prime (-7 : ℤ)` is true; SymPy says False. Today
+  `primality(-7)` is `NotPrime`. Names proposed for number-theory and polynomials are in
+  their hand-in (Modulus, IntegerPolynomial, RationalPolynomial, ModularPolynomial,
+  Multivariate*Polynomial, Monomial, MonomialOrder, PrattCertificate, U64Factorization, ...).

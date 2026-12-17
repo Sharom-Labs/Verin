@@ -1,0 +1,180 @@
+//! Sparse multivariate polynomials over the integers.
+
+use std::cmp::Ordering;
+
+use cedar_arithmetic::Integer;
+use cedar_polynomials::{Monomial, MonomialOrder, MultivariateIntegerPolynomial, PolynomialError};
+
+use crate::support::{CASES, Generator, expired_run, hash_of, integer, run};
+
+const LEX: MonomialOrder = MonomialOrder::Lexicographic;
+
+fn term(exponents: &[u32], coefficient: i64) -> (Monomial, Integer) {
+    (Monomial::new(exponents.to_vec()), integer(coefficient))
+}
+
+#[test]
+fn normal_form_is_unique() {
+    let a = MultivariateIntegerPolynomial::new(
+        2,
+        LEX,
+        vec![
+            term(&[0, 1], 2),
+            term(&[1, 0], 1),
+            term(&[0, 1], -2),
+            term(&[2, 0], 0),
+        ],
+    )
+    .unwrap();
+    let b = MultivariateIntegerPolynomial::new(2, LEX, vec![term(&[1, 0], 1)]).unwrap();
+    assert_eq!(a, b);
+    assert_eq!(hash_of(&a), hash_of(&b));
+    assert_eq!(a.terms().len(), 1);
+    assert_eq!(
+        MultivariateIntegerPolynomial::new(2, LEX, vec![term(&[1], 1)]),
+        Err(PolynomialError::DifferentRings)
+    );
+    let mut generator = Generator::new(410);
+    for _ in 0..CASES {
+        let order = generator.order();
+        let p = generator.multivariate_integer(order, 6);
+        for pair in p.terms().windows(2) {
+            assert_eq!(pair[0].0.compare(&pair[1].0, order), Ordering::Greater);
+        }
+        assert!(p.terms().iter().all(|(_, c)| !c.is_zero()));
+        let mut reversed = p.terms().to_vec();
+        reversed.reverse();
+        assert_eq!(
+            MultivariateIntegerPolynomial::new(3, order, reversed).unwrap(),
+            p
+        );
+    }
+}
+
+#[test]
+fn ring_laws() {
+    let run = run();
+    let mut generator = Generator::new(411);
+    for _ in 0..CASES {
+        let order = generator.order();
+        let a = generator.multivariate_integer(order, 5);
+        let b = generator.multivariate_integer(order, 5);
+        let c = generator.multivariate_integer(order, 5);
+        assert_eq!(a.add(&b).unwrap(), b.add(&a).unwrap());
+        assert_eq!(a.subtract(&b).unwrap().add(&b).unwrap(), a);
+        assert!(a.add(&a.negate()).unwrap().is_zero());
+        let ab = a.multiply(&b, &run).unwrap();
+        assert_eq!(ab, b.multiply(&a, &run).unwrap());
+        assert_eq!(
+            ab.multiply(&c, &run).unwrap(),
+            a.multiply(&b.multiply(&c, &run).unwrap(), &run).unwrap()
+        );
+        assert_eq!(
+            a.multiply(&b.add(&c).unwrap(), &run).unwrap(),
+            ab.add(&a.multiply(&c, &run).unwrap()).unwrap()
+        );
+        let point: Vec<Integer> = (0..3)
+            .map(|_| integer(generator.below(7) as i64 - 3))
+            .collect();
+        assert_eq!(
+            ab.evaluate(&point, &run).unwrap(),
+            a.evaluate(&point, &run)
+                .unwrap()
+                .multiply(&b.evaluate(&point, &run).unwrap(), &run)
+                .unwrap()
+        );
+        let variable = generator.below(3) as usize;
+        let product_rule = a
+            .derivative(variable, &run)
+            .unwrap()
+            .multiply(&b, &run)
+            .unwrap()
+            .add(
+                &a.multiply(&b.derivative(variable, &run).unwrap(), &run)
+                    .unwrap(),
+            )
+            .unwrap();
+        assert_eq!(ab.derivative(variable, &run).unwrap(), product_rule);
+    }
+}
+
+#[test]
+fn exact_division_recovers_factors() {
+    let run = run();
+    let mut generator = Generator::new(412);
+    for _ in 0..CASES {
+        let order = generator.order();
+        let a = generator.multivariate_integer(order, 4);
+        let b = generator.multivariate_integer(order, 4);
+        if b.is_zero() {
+            continue;
+        }
+        let product = a.multiply(&b, &run).unwrap();
+        assert_eq!(product.divide_exact(&b, &run).unwrap(), a);
+    }
+    let x = MultivariateIntegerPolynomial::variable(2, LEX, 0).unwrap();
+    let y = MultivariateIntegerPolynomial::variable(2, LEX, 1).unwrap();
+    assert_eq!(x.divide_exact(&y, &run), Err(PolynomialError::NotDivisible));
+    let two_x = x.add(&x).unwrap();
+    assert_eq!(
+        x.divide_exact(&two_x, &run),
+        Err(PolynomialError::NotDivisible)
+    );
+    assert_eq!(
+        two_x.divide_exact(&x, &run).unwrap(),
+        MultivariateIntegerPolynomial::constant(2, LEX, integer(2))
+    );
+    let zero = MultivariateIntegerPolynomial::zero(2, LEX);
+    assert_eq!(
+        x.divide_exact(&zero, &run),
+        Err(PolynomialError::DivisionByZero)
+    );
+}
+
+#[test]
+fn division_by_a_list_keeps_the_identity() {
+    let run = run();
+    let mut generator = Generator::new(413);
+    for _ in 0..CASES {
+        let order = generator.order();
+        let f = generator.multivariate_integer(order, 6);
+        let divisors = vec![
+            generator.multivariate_integer(order, 3),
+            generator.multivariate_integer(order, 3),
+        ];
+        if divisors.iter().any(|d| d.is_zero()) {
+            continue;
+        }
+        let (quotients, remainder) = f.divide_by_list(&divisors, &run).unwrap();
+        let mut sum = remainder.clone();
+        for (quotient, divisor) in quotients.iter().zip(&divisors) {
+            sum = sum.add(&quotient.multiply(divisor, &run).unwrap()).unwrap();
+        }
+        assert_eq!(sum, f);
+    }
+}
+
+#[test]
+fn orders_degrees_content_and_rings() {
+    let run = run();
+    let p = MultivariateIntegerPolynomial::new(2, LEX, vec![term(&[0, 3], 6), term(&[1, 0], -4)])
+        .unwrap();
+    assert_eq!(p.leading_term().unwrap().0.exponents(), [1, 0]);
+    let graded = p.with_order(MonomialOrder::GradedReverseLexicographic);
+    assert_eq!(graded.leading_term().unwrap().0.exponents(), [0, 3]);
+    assert_eq!(graded.with_order(LEX), p);
+    assert_eq!(p.total_degree(), Some(3));
+    assert_eq!(p.content(&run).unwrap(), integer(2));
+    assert_eq!(
+        MultivariateIntegerPolynomial::zero(2, LEX).total_degree(),
+        None
+    );
+    assert_eq!(p.add(&graded), Err(PolynomialError::DifferentRings));
+    assert_eq!(
+        p.evaluate(&[integer(1)], &run),
+        Err(PolynomialError::DifferentRings)
+    );
+    assert_eq!(p.derivative(2, &run), Err(PolynomialError::DifferentRings));
+    assert_eq!(MultivariateIntegerPolynomial::variable(2, LEX, 2), None);
+    assert!(p.multiply(&p, &expired_run()).is_err());
+}
