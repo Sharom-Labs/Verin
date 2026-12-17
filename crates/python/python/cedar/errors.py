@@ -65,8 +65,9 @@ class MemoryLimitReached(LimitReached, MemoryError):
     pass
 
 
-class Cancelled(LimitReached):
-    pass
+class Cancelled(LimitReached, KeyboardInterrupt):
+    """The computation was cancelled, as by Ctrl-C; also a
+    ``KeyboardInterrupt``, so ``except KeyboardInterrupt:`` catches it."""
 
 
 class EvidenceError(CedarError, ArithmeticError):

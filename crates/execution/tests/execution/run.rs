@@ -1,4 +1,9 @@
-use cedar_execution::{InterruptKind, Limits, Run, process_resident_memory};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use cedar_execution::{
+    CancelToken, Clock, EngineMemory, InterruptKind, Limits, Run, process_resident_memory,
+};
 
 use crate::support::{fake_run, seconds};
 
@@ -45,6 +50,25 @@ fn cancellation_reaches_every_clone() {
     assert!(cancel.is_cancelled());
     assert_eq!(run.check().unwrap_err().kind, InterruptKind::Cancelled);
     assert_eq!(clone.check().unwrap_err().kind, InterruptKind::Cancelled);
+}
+
+#[test]
+fn a_token_from_a_shared_flag_follows_the_flag() {
+    let flag = Arc::new(AtomicBool::new(false));
+    let token = CancelToken::from_flag(flag.clone());
+    let run = Run::new(
+        Limits::default(),
+        Clock::system(),
+        token.clone(),
+        EngineMemory::new(),
+        1,
+    );
+    assert_eq!(run.check(), Ok(()));
+    flag.store(true, Ordering::SeqCst);
+    assert!(token.is_cancelled());
+    assert_eq!(run.check().unwrap_err().kind, InterruptKind::Cancelled);
+    flag.store(false, Ordering::SeqCst);
+    assert_eq!(run.check(), Ok(()));
 }
 
 #[test]

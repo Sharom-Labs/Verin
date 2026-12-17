@@ -218,6 +218,17 @@ Code in these targets is written in verifiable style from the first line:
 - one pinned Lean and Mathlib version, shared by code proofs and answer
   certificates.
 
+
+**Aeneas rules learned while building (2026-12-17):** no early exit (`?`, `return`,
+`break`, `continue`) from an inner loop — move inner loops into single-loop helpers;
+at most one loop with `?` per function, and don't mix error-converting and
+non-converting `?` in one loop (put `run.check()` inside the step helper); no local or
+parameter named like a module (`error`, `rounding`) — it shadows the Lean namespace;
+`Cow` deref counts as a nested borrow (`.into_owned()`); `Vec::pop`, `truncate`,
+`unsigned_abs`, `Ordering::reverse`/`is_lt`, and comparing `Ordering`s with `==` become
+opaque axioms — use `resize`, explicit matches, and plain arithmetic. Fast paths that
+are not themselves verified (Kronecker multiplication, Karatsuba) keep a verified
+reference (`multiply_schoolbook`) and are checked against it by property tests.
 ## Tests (2026-12-16)
 
 - Each crate's tests live in that crate, under `crates/<name>/tests/`, and use

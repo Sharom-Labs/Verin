@@ -1,0 +1,122 @@
+//! Greatest common divisors with cofactors.
+
+use cedar_arithmetic::Integer;
+use cedar_polynomials::IntegerPolynomial;
+
+use crate::support::{CASES, Generator, MANY_CASES, expired_run, polynomial, run};
+
+/// g divides both (the cofactors multiply back), has a positive leading
+/// coefficient, and the cofactors are coprime: that characterizes the gcd.
+fn check_gcd(a: &IntegerPolynomial, b: &IntegerPolynomial) -> IntegerPolynomial {
+    let run = run();
+    let (g, left, right) = a.gcd(b, &run).unwrap();
+    assert_eq!(g.multiply(&left, &run).unwrap(), *a);
+    assert_eq!(g.multiply(&right, &run).unwrap(), *b);
+    if a.is_zero() && b.is_zero() {
+        assert!(g.is_zero());
+        return g;
+    }
+    assert!(g.leading_coefficient().signum() > 0);
+    let (cofactor_gcd, _, _) = left.gcd(&right, &run).unwrap();
+    assert_eq!(cofactor_gcd, IntegerPolynomial::constant(Integer::ONE));
+    g
+}
+
+#[test]
+fn known_gcds() {
+    let run = run();
+    // gcd(x^2 - 1, x^2 + 2x + 1) = x + 1
+    let (g, left, right) = polynomial(&[-1, 0, 1])
+        .gcd(&polynomial(&[1, 2, 1]), &run)
+        .unwrap();
+    assert_eq!(g, polynomial(&[1, 1]));
+    assert_eq!(left, polynomial(&[-1, 1]));
+    assert_eq!(right, polynomial(&[1, 1]));
+    // Contents: gcd(6x + 6, 4x - 4) = 2.
+    assert_eq!(
+        polynomial(&[6, 6])
+            .gcd(&polynomial(&[-4, 4]), &run)
+            .unwrap()
+            .0,
+        polynomial(&[2])
+    );
+    // Signs: gcd(-x, 0) = x with cofactor -1.
+    let (g, left, right) = polynomial(&[0, -1])
+        .gcd(&IntegerPolynomial::zero(), &run)
+        .unwrap();
+    assert_eq!(
+        (g, left, right),
+        (
+            polynomial(&[0, 1]),
+            polynomial(&[-1]),
+            IntegerPolynomial::zero()
+        )
+    );
+    check_gcd(&IntegerPolynomial::zero(), &IntegerPolynomial::zero());
+    check_gcd(&polynomial(&[3]), &polynomial(&[0, 5]));
+}
+
+#[test]
+fn common_factors_are_found() {
+    let run = run();
+    let mut generator = Generator::new(140);
+    for _ in 0..CASES / 2 {
+        let degree = 1 + generator.below(3) as usize;
+        let common = generator.small_polynomial_of_degree(degree, 20);
+        let a = generator
+            .small_polynomial(5, 20)
+            .multiply(&common, &run)
+            .unwrap();
+        let b = generator
+            .small_polynomial(5, 20)
+            .multiply(&common, &run)
+            .unwrap();
+        let g = check_gcd(&a, &b);
+        if !a.is_zero() && !b.is_zero() {
+            assert!(g.divide_exact(&common, &run).is_ok(), "{a:?} {b:?} {g:?}");
+        }
+    }
+}
+
+#[test]
+fn large_coefficients_need_several_primes() {
+    let run = run();
+    let mut generator = Generator::new(141);
+    for _ in 0..2 {
+        let common = generator
+            .polynomial(4, 3)
+            .add(&polynomial(&[0, 0, 0, 0, 1]));
+        let a = generator.polynomial(4, 3).multiply(&common, &run).unwrap();
+        let b = generator.polynomial(4, 3).multiply(&common, &run).unwrap();
+        let g = check_gcd(&a, &b);
+        if !a.is_zero() && !b.is_zero() {
+            assert!(g.divide_exact(&common, &run).is_ok());
+        }
+    }
+}
+
+#[test]
+fn stops_when_the_run_expires() {
+    let a = polynomial(&[-1, 0, 1]);
+    let b = polynomial(&[1, 2, 1]);
+    assert!(a.gcd(&b, &expired_run()).is_err());
+}
+
+#[test]
+#[ignore = "slow: gcds of larger random products"]
+fn sweep_gcds() {
+    let run = run();
+    let mut generator = Generator::new(142);
+    for _ in 0..MANY_CASES / 10 {
+        let common = generator.polynomial(10, 2);
+        let a = generator.polynomial(12, 2).multiply(&common, &run).unwrap();
+        let b = generator.polynomial(12, 2).multiply(&common, &run).unwrap();
+        let g = check_gcd(&a, &b);
+        if !a.is_zero() && !b.is_zero() && !common.is_zero() {
+            assert!(
+                g.divide_exact(&common.primitive_part(&run).unwrap(), &run)
+                    .is_ok()
+            );
+        }
+    }
+}

@@ -89,3 +89,25 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   written into construction-and-conditions.md). Python operator fast paths keep the GIL
   (saves ~600 instructions per call; a very long single construction blocks other Python
   threads; `call`, printing, and constructors still release it).
+- **Names from the Python binding, round 2 (proposed, unapproved, 2026-12-17):** relation
+  methods `not_equal_to`, `less_than`, `less_than_or_equal_to`, `greater_than`,
+  `greater_than_or_equal_to`, `element_of`, `implies` (declared operations in
+  `cedar-conditions`; `<`, `<=`, `>`, `>=` build the same conditions); classes `Number`,
+  `Integer`, `Rational`, `Symbol`, `Function`, `FunctionCall`, `Condition`, `SetExpression`
+  as Python classes (from the approved tree); `Settings` (the class of `settings(...)`
+  values); `Interval(start, end, left_open=False, right_open=False)` with Python `bool`s or
+  `Condition.true`/`Condition.false`; `Cancelled` also a `KeyboardInterrupt`; Rust
+  `CancelToken::from_flag`, `cedar_api::operation_signature`, `OperationSignature`,
+  `ParameterType`.
+- **Binding design questions (2026-12-17):** sums, products, and powers are plain
+  `Expression`s, not `FunctionCall`s — right? A guarded value takes its value's class
+  (`x/x` is an `Integer`) — right? Symbol-free values (numbers, standard sets, condition
+  constants) are copied between workspaces instead of raising `WorkspaceMismatch`, so
+  module constants such as `Reals` work inside `with Workspace():` — acceptable? `bool(c)`
+  raises `UsageError` (a `ValueError`); a Python `bool` given to `&`/`|` raises the same
+  with a pointer to `equal_to`.
+- **Number theory (from polynomials, 2026-12-17):** is `-7` prime? Lean's `Nat.Prime` says
+  the question doesn't arise; Mathlib's `Prime (-7 : ℤ)` is true; SymPy says False. Today
+  `primality(-7)` is `NotPrime`. Names proposed for number-theory and polynomials are in
+  their hand-in (Modulus, IntegerPolynomial, RationalPolynomial, ModularPolynomial,
+  Multivariate*Polynomial, Monomial, MonomialOrder, PrattCertificate, U64Factorization, ...).

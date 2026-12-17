@@ -1,1 +1,26 @@
-//! Polynomials over the integers, rationals, finite fields, and number fields. Knows nothing about expressions.
+//! Polynomials over the integers, rationals, and integers modulo `m`.
+//! Knows nothing about expressions: areas convert to and from these types.
+//!
+//! The core (representation, add, multiply, divide) is an Aeneas
+//! verification target, written as plain monomorphic Rust with simple
+//! loops, no outside crates, and no `unsafe`; each coefficient ring has its
+//! own copy of the core loops rather than a generic one. Search algorithms
+//! (gcd, square-free decomposition, factorization) instead return data a
+//! checker can multiply back. A factorization product check does not prove
+//! irreducibility; see [`IrreducibilityEvidence`].
+//! Long computations take a [`Run`](cedar_execution::Run).
+//!
+//! Every type keeps a unique normal form, so derived equality and hashing
+//! are value equality and hashing.
+
+mod error;
+mod factor;
+mod multivariate;
+mod univariate;
+
+pub use error::PolynomialError;
+pub use factor::{IntegerFactorization, IrreducibilityEvidence, RationalFactorization};
+pub use multivariate::{
+    Monomial, MonomialOrder, MultivariateIntegerPolynomial, MultivariateRationalPolynomial,
+};
+pub use univariate::{IntegerPolynomial, ModularPolynomial, RationalPolynomial};

@@ -1,34 +1,51 @@
-//! Construction fast paths: `Symbol`, `Integer`, and `Rational`.
+//! Construction fast paths: `Symbol(...)` and `Integer(...)` (native
+//! constructors), `Rational(...)` (which can give an `Integer`, so its
+//! `__new__` is set from Python), and `_cedar.construct` for registered
+//! functions by exact name (the standard sets, `Interval`, `Condition.true`).
 
-use cedar::{Integer, SymbolOptions};
+use cedar::{Error, ErrorKind, Integer as ExactInteger, Rational as ExactRational, SymbolOptions};
 use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
+use pyo3::types::PyTuple;
+use pyo3::{IntoPyObjectExt, PyClassInitializer};
 
-use crate::conversion::python_integer;
+use crate::classes::{Integer, Number, Symbol};
+use crate::conversion::{Handle, Operand, operand, python_integer};
 use crate::expression::Expression;
-use crate::{decorations, engine};
+use crate::{decorations, engine, workspaces};
 
-/// `Symbol(name, decorations=None, domain=None)`: the symbol with this name
-/// and decorations in the workspace, created if new. The domain defaults to
-/// `Complexes`; redefining a name with another domain raises `NameConflict`.
-#[pyfunction(name = "Symbol", signature = (name, decorations=None, domain=None))]
-pub(crate) fn symbol(
-    py: Python<'_>,
-    name: &str,
-    decorations: Option<&Bound<'_, PyAny>>,
-    domain: Option<PyRef<'_, Expression>>,
-) -> PyResult<Expression> {
-    let options = SymbolOptions {
-        decorations: match decorations {
+#[pymethods]
+impl Symbol {
+    /// `Symbol(name, decorations=None, domain=None)`: the symbol with this
+    /// name and decorations in the current workspace, created if new. The
+    /// domain defaults to `Complexes`; redefining a name with another domain
+    /// raises `NameConflict`.
+    #[new]
+    #[pyo3(signature = (name, decorations=None, domain=None))]
+    fn new(
+        py: Python<'_>,
+        name: &str,
+        decorations: Option<&Bound<'_, PyAny>>,
+        domain: Option<PyRef<'_, Expression>>,
+    ) -> PyResult<PyClassInitializer<Symbol>> {
+        let workspace = workspaces::current(py)?;
+        let decorations = match decorations {
             Some(object) if !object.is_none() => decorations::from_python(object)?,
             _ => Default::default(),
-        },
-        domain: domain.map(|domain| domain.handle),
-    };
-    engine::run(py, move |ctx| ctx.symbol(name, options)).map(Expression::from)
+        };
+        let domain = domain.map(|domain| Handle::of(&domain, &workspace));
+        let handle = engine::run(py, &workspace, move |ctx| {
+            let options = SymbolOptions {
+                decorations,
+                domain: domain.map(|domain| domain.resolve(ctx)).transpose()?,
+            };
+            ctx.symbol(name, options)
+        })?;
+        Ok(PyClassInitializer::from(Expression::new(handle, workspace)).add_subclass(Symbol {}))
+    }
 }
 
-fn exact_integer(object: &Bound<'_, PyAny>, parameter: &str) -> PyResult<Integer> {
+fn exact_integer(object: &Bound<'_, PyAny>, parameter: &str) -> PyResult<ExactInteger> {
     python_integer(object)?.ok_or_else(|| {
         PyTypeError::new_err(format!(
             "{parameter} must be an int, not {}",
@@ -41,28 +58,107 @@ fn exact_integer(object: &Bound<'_, PyAny>, parameter: &str) -> PyResult<Integer
     })
 }
 
-/// `Integer(value)`: an exact integer expression from a Python `int`.
-#[pyfunction(name = "Integer")]
-pub(crate) fn integer(py: Python<'_>, value: &Bound<'_, PyAny>) -> PyResult<Expression> {
-    let value = exact_integer(value, "value")?;
-    engine::run(py, move |ctx| ctx.integer(value)).map(Expression::from)
+#[pymethods]
+impl Integer {
+    /// `Integer(value)`: an exact integer from a Python `int`.
+    #[new]
+    fn new(py: Python<'_>, value: &Bound<'_, PyAny>) -> PyResult<PyClassInitializer<Integer>> {
+        let value = exact_integer(value, "value")?;
+        let workspace = workspaces::current(py)?;
+        let handle = engine::run(py, &workspace, move |ctx| ctx.integer(value))?;
+        Ok(PyClassInitializer::from(Expression::new(handle, workspace))
+            .add_subclass(Number {})
+            .add_subclass(Integer {}))
+    }
 }
 
-/// `Rational(numerator, denominator)`: an exact rational, in lowest terms.
-/// A zero denominator raises `Undefined`.
-#[pyfunction(name = "Rational")]
+/// `Rational(numerator, denominator)`: an exact rational in lowest terms,
+/// an `Integer` when the denominator divides the numerator. A zero
+/// denominator raises `Undefined`. Reducing huge values can take a while;
+/// it respects every limit and Ctrl-C.
+#[pyfunction]
 pub(crate) fn rational(
     py: Python<'_>,
     numerator: &Bound<'_, PyAny>,
     denominator: &Bound<'_, PyAny>,
-) -> PyResult<Expression> {
+) -> PyResult<Py<PyAny>> {
     let numerator = exact_integer(numerator, "numerator")?;
     let denominator = exact_integer(denominator, "denominator")?;
-    engine::run(py, move |ctx| {
-        let numerator = ctx.integer(numerator)?;
-        let denominator = ctx.integer(denominator)?;
-        let reciprocal = ctx.power(denominator, ctx.integer(Integer::from_i64(-1))?)?;
-        ctx.multiply(numerator, reciprocal)
+    let workspace = workspaces::current(py)?;
+    engine::run_expression(py, &workspace, move |ctx| {
+        if denominator.is_zero() {
+            // Construction raises `Undefined` with the failed condition.
+            let numerator = ctx.integer(numerator)?;
+            let denominator = ctx.integer(denominator)?;
+            let reciprocal = ctx.power(denominator, ctx.integer(ExactInteger::from_i64(-1))?)?;
+            return ctx.multiply(numerator, reciprocal);
+        }
+        let value = ExactRational::new(numerator, denominator, ctx.run())?;
+        ctx.rational(value)
     })
-    .map(Expression::from)
+}
+
+/// `_cedar.construct(name, *arguments)`: the registered function `name`
+/// applied to expressions or Python ints, through construction. Private:
+/// the public names (`Reals`, `Interval`, ...) are built on it in Python.
+#[pyfunction(signature = (name, *arguments))]
+pub(crate) fn construct(
+    py: Python<'_>,
+    name: &str,
+    arguments: &Bound<'_, PyTuple>,
+) -> PyResult<Py<PyAny>> {
+    let workspace = match arguments.iter().find_map(|argument| {
+        argument
+            .cast::<Expression>()
+            .ok()
+            .map(|e| e.get().workspace.clone())
+    }) {
+        Some(workspace) => workspace,
+        None => workspaces::current(py)?,
+    };
+    let operands = arguments
+        .iter()
+        .map(|argument| {
+            operand(&argument, &workspace)?.ok_or_else(|| {
+                PyTypeError::new_err(format!(
+                    "{name} takes expressions and ints, not {}",
+                    argument
+                        .get_type()
+                        .name()
+                        .map(|name| name.to_string())
+                        .unwrap_or_default()
+                ))
+            })
+        })
+        .collect::<PyResult<Vec<Operand>>>()?;
+    let function = workspace.registry().function(name).ok_or_else(|| {
+        crate::errors::to_python(
+            py,
+            Error::new(
+                ErrorKind::UnknownName {
+                    name: name.to_owned(),
+                    suggestions: Vec::new(),
+                },
+                format!("there is no function named '{name}'"),
+            ),
+        )
+    })?;
+    engine::run_expression(py, &workspace, move |ctx| {
+        let arguments = operands
+            .into_iter()
+            .map(|operand| operand.resolve(ctx))
+            .collect::<Result<Vec<_>, _>>()?;
+        ctx.construct(function, &arguments)
+    })
+    .and_then(|value| value.into_py_any(py))
+}
+
+/// `_cedar._panic(message)`: panics inside an engine call, to test that a
+/// bug in Cedar surfaces as `InternalError` without printing to stderr.
+#[pyfunction]
+pub(crate) fn _panic(py: Python<'_>, message: String) -> PyResult<()> {
+    let workspace = workspaces::current(py)?;
+    engine::run(py, &workspace, move |_| -> Result<(), Error> {
+        panic!("{message}")
+    })
 }

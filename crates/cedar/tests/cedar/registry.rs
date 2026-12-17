@@ -45,3 +45,19 @@ fn a_second_implementation_is_rejected() {
         Err(RegistrationError::DuplicateOperation("simplify".into()))
     );
 }
+
+#[test]
+fn every_declared_operation_has_a_signature_for_bindings() {
+    let _test = cedar_test_support::start();
+    for name in cedar::declared_operations() {
+        let signature =
+            cedar::operation_signature(name).unwrap_or_else(|| panic!("`{name}` has no signature"));
+        assert_eq!(signature.name, name);
+    }
+    let assume = cedar::operation_signature("assume").unwrap();
+    assert_eq!(
+        assume.parameters,
+        &[ParameterType::Expression, ParameterType::Condition]
+    );
+    assert!(cedar::operation_signature("simplfy").is_none());
+}

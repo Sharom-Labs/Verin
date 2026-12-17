@@ -114,8 +114,21 @@ fn the_module_file_lists_areas_and_their_operation_names() {
     assert!(module.contains("mod simplification;"));
     assert!(module.contains("pub use simplification::*;"));
     assert!(module.contains("    simplification::OPERATION_NAMES,"));
-    assert!(
-        rust(&seed(), "conditions")
-            .contains("pub(crate) const OPERATION_NAMES: &[&str] = &[\"equal_to\", \"assume\"];")
-    );
+    let conditions = rust(&seed(), "conditions");
+    assert!(conditions.contains("pub(crate) const OPERATION_NAMES: &[&str] = &[\"equal_to\", "));
+    assert!(conditions.contains(", \"assume\"];"));
+}
+
+#[test]
+fn each_area_lists_its_parameter_types_for_bindings() {
+    let algebra = rust(&[&RICH], "algebra");
+    assert!(algebra.contains(
+        "crate::OperationSignature { name: \"sample.rich\", parameters: &[crate::ParameterType::Text, crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::Bool"
+    ));
+    let module = file(
+        &generate(&[&RICH]).unwrap(),
+        "crates/api/src/generated/mod.rs",
+    )
+    .to_owned();
+    assert!(module.contains("    algebra::OPERATION_SIGNATURES,"));
 }

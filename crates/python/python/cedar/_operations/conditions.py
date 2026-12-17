@@ -24,6 +24,54 @@ class ConditionsMethods:
         """
         return _cedar.call("equal_to", self, other)
 
+    def not_equal_to(self, other: Expression) -> Condition:
+        """Returns the condition that this expression does not equal `other`.
+
+        Args:
+            other: The right side.
+        """
+        return _cedar.call("not_equal_to", self, other)
+
+    def less_than(self, other: Expression) -> Condition:
+        """Returns the condition that this expression is less than `other`.
+
+        Args:
+            other: The right side.
+        """
+        return _cedar.call("less_than", self, other)
+
+    def less_than_or_equal_to(self, other: Expression) -> Condition:
+        """Returns the condition that this expression is less than or equal to `other`.
+
+        Args:
+            other: The right side.
+        """
+        return _cedar.call("less_than_or_equal_to", self, other)
+
+    def greater_than(self, other: Expression) -> Condition:
+        """Returns the condition that this expression is greater than `other`.
+
+        Args:
+            other: The right side.
+        """
+        return _cedar.call("greater_than", self, other)
+
+    def greater_than_or_equal_to(self, other: Expression) -> Condition:
+        """Returns the condition that this expression is greater than or equal to `other`.
+
+        Args:
+            other: The right side.
+        """
+        return _cedar.call("greater_than_or_equal_to", self, other)
+
+    def element_of(self, set: Expression) -> Condition:
+        """Returns the condition that this expression is an element of `set`.
+
+        Args:
+            set: The set, such as `Reals` or an `Interval`.
+        """
+        return _cedar.call("element_of", self, set)
+
     def assume(self, condition: Condition) -> Expression:
         """Returns this value restricted to where `condition` holds, with the rewrites the condition enables applied.
 
@@ -35,6 +83,21 @@ class ConditionsMethods:
 
 EXPRESSION_METHODS = (ConditionsMethods,)
 
-CONDITION_METHODS = ()
 
-__all__ = ["ConditionsMethods"]
+class ConditionsConditionMethods:
+    """`Condition` methods owned by `cedar-conditions`."""
+
+    __slots__ = ()
+
+    def implies(self, other: Condition) -> Condition:
+        """Returns the condition that this condition implies `other`.
+
+        Args:
+            other: The conclusion.
+        """
+        return _cedar.call("implies", self, other)
+
+
+CONDITION_METHODS = (ConditionsConditionMethods,)
+
+__all__ = ["ConditionsMethods", "ConditionsConditionMethods"]

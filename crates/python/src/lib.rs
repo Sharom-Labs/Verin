@@ -1,31 +1,53 @@
 //! The native Python extension `cedar._cedar`: one generic entry point
 //! ([`call`](operations::call)) plus a small fixed set of fast paths
-//! (operators, construction, printing). The rest of the Python API is the
-//! generated layer in `python/cedar/_operations/`, copied onto `Expression`
+//! (operators, comparisons, construction, printing), the class tree, and
+//! the settings and workspace scopes. The rest of the Python API is the
+//! generated layer in `python/cedar/_operations/`, copied onto the classes
 //! by `cedar/__init__.py`.
 //!
 //! Every engine call goes through [`engine::run`]: it builds a `Run` from
-//! the calling thread's settings, releases the GIL, and maps errors and
-//! panics to the Python exception hierarchy. The operator fast paths use
-//! [`engine::run_attached`], the same without releasing the GIL, and
-//! `hash` reads the stored content hash without an engine call.
+//! the settings in effect, releases the GIL, and maps errors, panics, and
+//! Ctrl-C to the Python exception hierarchy.
 
+mod classes;
+mod condition;
 mod constructors;
 mod conversion;
 mod decorations;
 mod engine;
 mod errors;
 mod expression;
+mod interrupts;
 mod operations;
+mod panics;
+mod scopes;
+mod settings;
+mod suggest;
+mod thread;
+mod workspaces;
 
 use pyo3::prelude::*;
 
 #[pymodule]
 fn _cedar(module: &Bound<'_, PyModule>) -> PyResult<()> {
+    panics::install();
     module.add_class::<expression::Expression>()?;
-    module.add_function(wrap_pyfunction!(constructors::symbol, module)?)?;
-    module.add_function(wrap_pyfunction!(constructors::integer, module)?)?;
+    module.add_class::<classes::Number>()?;
+    module.add_class::<classes::Integer>()?;
+    module.add_class::<classes::Rational>()?;
+    module.add_class::<classes::Symbol>()?;
+    module.add_class::<classes::Function>()?;
+    module.add_class::<classes::FunctionCall>()?;
+    module.add_class::<classes::Condition>()?;
+    module.add_class::<classes::SetExpression>()?;
+    module.add_class::<settings::PythonSettings>()?;
+    module.add_class::<workspaces::PythonWorkspace>()?;
     module.add_function(wrap_pyfunction!(constructors::rational, module)?)?;
+    module.add_function(wrap_pyfunction!(constructors::construct, module)?)?;
+    module.add_function(wrap_pyfunction!(constructors::_panic, module)?)?;
     module.add_function(wrap_pyfunction!(operations::call, module)?)?;
+    module.add_function(wrap_pyfunction!(settings::settings, module)?)?;
+    module.add_function(wrap_pyfunction!(interrupts::_mark_main_thread, module)?)?;
+    module.add_function(wrap_pyfunction!(interrupts::_interrupt, module)?)?;
     Ok(())
 }

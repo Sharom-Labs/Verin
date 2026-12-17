@@ -85,7 +85,7 @@ def test_other_python_values_are_not_operands():
     with pytest.raises(TypeError):
         x + True
     with pytest.raises(TypeError):
-        x < y
+        x < "1"
 
 
 def test_generated_methods_reach_the_engine():

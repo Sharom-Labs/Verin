@@ -18,6 +18,7 @@
 #[allow(clippy::derivable_impls, clippy::redundant_closure)]
 mod generated;
 
+use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
 use cedar_kernel::{
@@ -33,6 +34,45 @@ pub fn declared_operations() -> Vec<&'static str> {
         .iter()
         .flat_map(|names| names.iter().copied())
         .collect()
+}
+
+/// A parameter's declared type, as bindings see it (mirrors the
+/// declarations' `Type`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ParameterType {
+    Expression,
+    Condition,
+    Bool,
+    Truth,
+    Integer,
+    Text,
+    Certificate,
+    Nothing,
+    List(&'static ParameterType),
+    Optional(&'static ParameterType),
+    Choice(&'static [&'static str]),
+}
+
+/// An operation's name and its parameters' declared types, in order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct OperationSignature {
+    pub name: &'static str,
+    pub parameters: &'static [ParameterType],
+}
+
+/// The declared signature of the operation `name`, if it is declared.
+pub fn operation_signature(name: &str) -> Option<&'static OperationSignature> {
+    static BY_NAME: OnceLock<HashMap<&'static str, &'static OperationSignature>> = OnceLock::new();
+    BY_NAME
+        .get_or_init(|| {
+            generated::OPERATION_SIGNATURES
+                .iter()
+                .flat_map(|signatures| signatures.iter())
+                .map(|signature| (signature.name, signature))
+                .collect()
+        })
+        .get(name)
+        .copied()
 }
 
 /// The lazy forms: `ctx.lazy().simplify(e, options)` returns a pending

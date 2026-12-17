@@ -9,7 +9,7 @@ pub fn registry() -> Arc<Registry> {
     cedar_core_functions::register(&mut builder).unwrap();
     cedar_sets::register(&mut builder).unwrap();
     cedar_conditions::register(&mut builder).unwrap();
-    Arc::new(builder.finish(&["assume", "equal_to"]).unwrap())
+    Arc::new(builder.finish(cedar_conditions::OPERATIONS).unwrap())
 }
 
 /// Runs `body` in a fresh, measured workspace.
