@@ -135,27 +135,38 @@ compile dependency, and checks these rules' recorded steps with it (see
 and never exists as a node; its enclosure (the exact box `0 + 1i`) lets the
 checker confirm the `imaginaryUnit` step.
 
-Algorithms (simple and rigorous; speed later): a series evaluated in ball
-arithmetic on the input ball encloses its values on the whole ball, and the
-tail bound holds uniformly over it.
+Algorithms (rigorous; see `docs/measurements/2026-12-17-enclosure-speed.md`):
+each series is evaluated at the midpoint in fixed point (integers at a
+working scale `w`, every operation truncating once, so within one unit of
+`2^-w`), with the error counted in units next to each loop and turned into a
+ball only at the end. The argument's radius enters through a derivative bound:
+`exp(m)(r + r²)` for `exp` (`r ≤ 1/2`; wider balls take both ends), `r/(m - r)`
+for `log`, `r` for `sin`, `cos`, `atan`. `π`, `log 2`, and `atan(j/8)`
+(`j = 1..7`) are computed once per process at the highest scale asked for so
+far (at least 128 bits) and reused by truncation (within 3 units).
 
 | Function | Reduction | Series and tail bound |
 |---|---|---|
-| `exp x` (real) | `x = 2^s r`, `|r| < 2^-8`, then `s` squarings (`s` guard bits) | Taylor; `e^|r| |r|^(n+1)/(n+1)! < 2^(1 + (n+1) log₂|r|)` |
-| `log x` (real, `x > 0`) | `x = 2^k y`, `y ∈ [3/4, 3/2)`; `log 2 = 2 atanh(1/3)` | `2 atanh z`, `z = (y-1)/(y+1)`, `|z| ≤ 1/5`; tail `< 2|z|^(2n+1)` |
-| `sin x`, `cos x` (real) | `x = nπ/2 + r`, `n` from the midpoint, `π` to extra bits for large `x` | Taylor; Lagrange `|r|^K/K!`, then the quadrant |
-| `atan t` (for `arg`) | `atan t = 2 atan(t/(1 + √(1+t²)))` until `|t| < 2^-4` | alternating series; tail below the first omitted term |
+| `exp x` (real) | `x = k log 2 + t`, `|t| < 1/2`; `t/2^s`, `s ≈ √w/2`, then `s` squarings (relative error doubles plus 2 units each); exact `2^k` | Taylor; `2|u|^(N+1)/(N+1)!` for `|u| ≤ 1/2` |
+| `log x` (real, `x > 0`) | `x = 2^k y`, `y ∈ [3/4, 3/2)`; `k log 2` from the cache | `2 atanh z`, `z = (y-1)/(y+1)`, `|z| ≤ 1/5`; tail `< 2|z|^(2n+1)` |
+| `sin x`, `cos x` (real) | `x = nπ/2 + t`, `|t| < 1`, at `w + size + 3` bits, then truncated | one series of `t^k/k!` for both; Lagrange `|t|^K/K!`, then the quadrant |
+| `atan t` (for `arg`) | `atan t = π/2 - atan(1/t)` for `|t| > 1`; `atan x = atan(j/8) + atan v`, `j/8` nearest, `|v| ≤ 1/16` | alternating series; tail below the first omitted term |
 | `π` | Machin: `16 atan(1/5) - 4 atan(1/239)` | alternating; tail `< k^-(2n+1)` |
-| complex | `exp(a+bi) = e^a(cos b + i sin b)`; `sin`, `cos` through `cosh`, `sinh`; `tan = sin/cos`; `log z = log|z| + i arg z`, `arg` by quadrant from `atan`, continuous up to the cut from above | |
+| `log 2` | `2 atanh(1/3)` | tail `< 3^-(2n+1)` |
+| `atan(j/8)` | Euler's series at `j/8` (`j ≤ 3`) or `π/4 - atan((8-j)/(8+j))` | positive terms shrinking by `y = x²/(1+x²) ≤ 1/2`; tail `≤ 2y^n` |
+| complex | `exp(a+bi) = e^a(cos b + i sin b)`; `sin`, `cos` through `cosh`, `sinh` (`e^-b = 1/e^b`); `tan = sin/cos`; `log z = log|z| + i arg z`, `arg` by quadrant from `atan`, continuous up to the cut from above; combined with ball operations | |
 
-Accuracy: at precision `p` the radius is about `2^-p` relative for exact
-inputs (tests check width below `2^-(p-8)` against stored 60-digit mpmath
-references for `exp(1)`, `exp(-30)`, `sin(1)`, `cos(1)`, `tan(1)`, `log 2`,
-`log 10`, `sin(100)`, `exp(i)`, `sin(i)`, `cos(i)`, `log(-1)`, `log(±i)`,
-`log(-1+i)`, `π`, `E`). Inputs with a radius widen the result accordingly.
-`|x| ≥ 2^62` is refused (`PrecisionNotReached`). Cost in a debug build is
-about 50 µs per call at 64 bits, dominated by recomputing `π`; caching `π`
-and `log 2` per precision and binary splitting are the obvious next steps.
+Accuracy: at precision `p` real results are within about `2^-(p+15)` (relative
+for `exp`; absolute otherwise, with extra working bits near `log 1`, `sin 0`,
+`atan 0`), complex ones about `2^-p` (tests check width below `2^-(p-8)`
+against stored 60-digit mpmath references for `exp(1)`, `exp(-30)`, `sin(1)`,
+`cos(1)`, `tan(1)`, `log 2`, `log 10`, `sin(100)`, `exp(i)`, `sin(i)`,
+`cos(i)`, `log(-1)`, `log(±i)`, `log(-1+i)`, `π`, `E`; slow sweeps check
+random boxes against the previous ball-arithmetic code kept in the tests as
+an independent reference). Inputs with a radius widen the result
+accordingly. `|x| ≥ 2^62` is refused (`PrecisionNotReached`). Cost in a test
+build is about 5 to 10 µs per real call at 64 bits (15 to 25 µs complex); the
+latest `(sin z, cos z)` pair is reused per thread.
 
 ## Printing and parsing
 

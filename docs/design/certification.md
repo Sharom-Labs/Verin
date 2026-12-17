@@ -75,8 +75,9 @@ line), seeded by the claim's content.
 Every recorded step of the elementary-function rules checks at
 `numerically_checked` or better (slow test
 `checkers::rules::every_elementary_rule_step_is_numerically_checked`).
-Box checks cost about 0.5 ms per enclosure call in test builds, so their
-tests are in the slow tier.
+Enclosure calls cost about 5 to 25 µs in test builds (they were about
+0.5 ms); box tests within the 1 ms budget are in the regular tier, the rest
+(1 to 2 ms, mostly the checker's own box evaluation) in the slow tier.
 
 ## Where proofs come from
 
