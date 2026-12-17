@@ -394,3 +394,31 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   `integrate` falls back from a complete case split to a guarded generic answer. Mechanism to
   decide (proposal: the guard prints with the result; `describe()` names the missing cases and
   why).
+  before they are final; see [algebraic numbers](algebraic-numbers.md). To approve (each
+  proposed and built on the `algebraic-numbers` branch, 2026-12-17):
+  1. *Node:* `root(#1 ↦ p(#1), k)`, a call of the function `root` with the polynomial as an
+     anonymous function (Mathematica's form; no disguised free symbol as in SymPy's
+     `CRootOf(x**3 - x - 1, 0)`); `p` irreducible, primitive, positive leading coefficient;
+     equality is node identity; the isolating interval is derived data in a per-thread cache
+     keyed by the polynomial, not part of the node.
+  2. *Folding:* degree 1 → rational, degree 2 → quadratic formula in canonical radicals,
+     irreducible binomials `a xⁿ + b` → `|b/a|^(1/n)·(-1)^t`; degree ≥ 3 otherwise stays a root
+     value (no Cardano/Ferrari). Open: fold other radical products (cyclotomic factors, e.g.
+     `(-1)^(2/7)`), which today have two forms.
+  3. *Order and index:* real ascending, then real part, then |imaginary part|, negative
+     imaginary first (conjugates adjacent); index from 0 (SymPy, Cedar's `entry`), with
+     multiplicity.
+  4. *Arithmetic:* sums/products of roots stay expressions; explicit
+     `minimal_polynomial(expression, variable)` and `to_root(expression)` by resultants (not
+     built).
+  5. *Names:* function `root`; methods `root_of(variable, index)`, `all_roots(variable)`,
+     `real_roots(variable)`; certificate kind `root_isolation`; checker `root_counts`; registry
+     property `constant_enclosure`; crate `cedar-algebraic-numbers` and area `AlgebraicNumbers`
+     (a new crate beyond the approved 31; could merge into `algebra`); polynomial API
+     `IntegerPolynomial::{isolate_real_roots, isolate_roots, refine_real_root,
+     refine_complex_root, real_root_count, complex_root_count, sign_at}`, `compare_roots`,
+     `RealInterval`, `ComplexBox`, `RootIsolation`, `RootLocation`, `PolynomialError::Undecided`.
+  6. *Not done:* Newton refinement (bisection makes 64-bit complex enclosures slow), the exact
+     tie test for irrational equal real parts (raises `PrecisionNotReached` today),
+     `cedar_proved` certificates, Lean lemmas (Mathlib has `RuleOfSigns` and `Sturm.Sequence`),
+     comparisons through `ctx.decide`, parsing roots, eigenvalues (out of this stage).

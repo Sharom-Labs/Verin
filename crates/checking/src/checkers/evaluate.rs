@@ -246,7 +246,13 @@ impl<'c, 'w> Evaluator<'c, 'w> {
             NodeView::Call {
                 function,
                 arguments,
-            } => self.call(function, arguments)?,
+            } => match self.enclosures.constant_hook(function) {
+                Some(hook) => match self.box_precision() {
+                    Some(precision) => classify(self.enclosures.call_constant(hook, e, precision))?,
+                    None => Evaluation::Unknown,
+                },
+                None => self.call(function, arguments)?,
+            },
             NodeView::Guarded { value, conditions } => match self.all(conditions)? {
                 Truth::True => self.value(value)?,
                 Truth::False => Evaluation::Undefined,

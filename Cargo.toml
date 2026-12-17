@@ -9,6 +9,7 @@ license = "MIT OR Apache-2.0 OR BSD-3-Clause"
 
 [workspace.dependencies]
 cedar-algebra = { path = "crates/algebra" }
+cedar-algebraic-numbers = { path = "crates/algebraic-numbers" }
 cedar-api = { path = "crates/api" }
 cedar-arithmetic = { path = "crates/arithmetic" }
 cedar-c = { path = "crates/c" }
