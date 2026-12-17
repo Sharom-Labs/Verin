@@ -79,6 +79,68 @@ Enclosure calls cost about 5 to 25 µs in test builds (they were about
 0.5 ms); box tests within the 1 ms budget are in the regular tier, the rest
 (1 to 2 ms, mostly the checker's own box evaluation) in the slow tier.
 
+### As built: Lean replay (2026-12-17)
+
+Results of these kinds now reach `lean_certified`: Lean checks a theorem
+stating the result's own claim, generated from its certificate
+(`cedar_checking::lean`), run by `cedar-lean`.
+
+| Certificate | Operations | Lean statement | Proof |
+|---|---|---|---|
+| `expansion`, `factorization` | `expand`, `factor`, `together` | equal partial values: `(L ↔ R) ∧ (L₁ → … → left = right)`, or `left = right` when neither side can be undefined | `ring1`, `field_simp` (nonzero factors by `grind`) |
+| `gcd_cofactors` with an equation claim | `cancel` | the claim: where its guards hold and the left side is defined, the right side is defined and equal | the same |
+| `rewrite_chain` | `simplify`, `assume`, `replace_matching` | the claim, as above | the same, plus each step as a local lemma proved from the theorems it cites (a step Lean can't prove is left out) |
+
+- **Exact, no junk values.** Each side's definedness is spelled out: every
+  power `b^a` needs `Cedar.Rules.PowerDefined b a` (for a number `a < 0`:
+  `b ≠ 0`), every guard holds. Lean's `x⁻¹ = 0` at `0` never decides a claim.
+  Powers are Mathlib's principal `cpow`; the proof rewrites integer
+  exponents to monoid powers with Mathlib's unconditional lemmas. Symbols
+  are variables of `ℂ` with their domains' facts as hypotheses.
+- **Never claimed unless Lean said so:** `lean_certified` only when Lean
+  exited 0 on a file holding the theorem, and `#print axioms` lists only
+  `propext`, `Classical.choice`, and `Quot.sound` (as `Audit.lean`). Claims
+  are refused before Lean if they contain `sorry`, `axiom`, `native_decide`,
+  options, or any declaration but the one theorem; symbol names that are not
+  plain identifiers (or are keywords) become `cedar_symbol_N`.
+- **Batches:** all claims of one call go in one file and one Lean process
+  (Lean and Mathlib load in seconds; a claim checks in milliseconds). If
+  some fail, the others are checked again alone, so a failing neighbour
+  never decides acceptance.
+- **Cache:** verdicts in `lean-verdicts-v1/` under the disk cache's folder,
+  keyed by the theorem's full text and the Lean project's identity (Lean
+  commit, `lake-manifest.json`, the project's Cedar sources); the entry
+  holds the text, and a hit must match it. Only final verdicts are stored.
+- **When:** `Recording::certify` runs Lean only when the settings'
+  `minimum_evidence` is `lean_certified`; otherwise nothing changes (one
+  comparison). The Lean project is named by `CEDAR_LEAN_PROJECT` (proposed);
+  without it, `InsufficientEvidence` with the instructions. The Rust entry
+  point for many certificates at once is `lean_certify`.
+- **Measured** (loaded machine, 3 build jobs and lanes running): 11
+  certificates of the kinds above in one Lean run, 12.4 s cold (Lean and
+  Mathlib startup dominate); repeated, 4.3 ms for all 11 from the cache
+  (Cedar's own checks included).
+
+Not covered yet, and why:
+
+- `gcd` (claim `tuple(a, b, g)`): the statement belongs in `MvPolynomial`
+  (divisibility of polynomials, not of functions); the cofactors and the
+  Bézout pair would prove it by `ring`, but the term printer only writes
+  `ℂ` terms so far.
+- Matrices (`determinant`, `inverse`, `linear_solve`, ...): claims are
+  checked at points, and their certificates carry no symbolic identity yet.
+- Gröbner bases and root isolation: the certificate theorems exist
+  (`groebnerBasisCertificate`, `idealMembershipCertificate`,
+  `realRootIsolationCertificate`, `rectangleRootCount`, ...), but their data
+  must first be written as `MvPolynomial`/`Polynomial` terms with
+  `decide`/`norm_num` side conditions.
+- Functions other than `+`, `·`, and powers (`exp`, `log`, `sin`, ...): the
+  term printer refuses them; derivatives and antiderivatives with
+  transcendental functions stay `numerically_checked` (their Taylor jets
+  are not proofs).
+- `convert_units`: records no certificate; its claim would need the unit
+  catalogue's scales as hypotheses.
+
 ## Where proofs come from
 
 - **Algorithms with certificates:** each operation's declaration names its

@@ -31,6 +31,31 @@
   has `CEDAR_ABI_VERSION` 1 and size-prefixed options structs; see
   [the C API](c-api.md)).
 
+## Lean replay (2026-12-17, proposed)
+
+Built on the `lean-replay` branch; see [certification](certification.md#as-built-lean-replay-2026-12-17).
+To approve:
+
+1. *Environment variable* `CEDAR_LEAN_PROJECT`: the built Lean project to check claims in
+   (Cedar's `lean/` after `lake build`). The approved `lean.install(allow_internet=True)`
+   would set it up; until then, the variable.
+2. *Trigger:* `minimum_evidence="lean_certified"` makes `certify` run Lean (approved names,
+   new behaviour). Alternative: a `level=` argument on `.certify` (not proposed: it would
+   duplicate the setting).
+3. *Rust names:* `cedar_checking::lean::{lean_claim, lean_certify, LeanCertification}`,
+   `cedar_lean::{LeanClaim, LeanProject, VerdictCache, Verdict, Checked, check}`, the cache
+   folder `lean-verdicts-v1/`.
+4. *Statement form:* claims with guards are stated as `guards → left defined → right defined
+   ∧ left = right`; `expansion`/`factorization` payloads as equal partial values (`(L ↔ R) ∧
+   (L → left = right)`). Right?
+5. *Process:* one Lean process per batch (not yet the approved persistent process per
+   session); `lean --server` or a REPL would make a lone claim cost milliseconds instead of
+   seconds.
+
+Questions: should a Lean rejection of a claim Cedar proved (a tactic gap) be reported to the
+user, or only kept in the reasons? Should verdicts move into `cedar-storage`'s cache (today a
+separate folder, because `cedar-storage` depends on `cedar-checking`)?
+
 ## Piecewise values (2026-12-17)
 
 Built on the `piecewise` branch; see [piecewise values](piecewise.md). `Piecewise(...,
