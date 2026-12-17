@@ -30,11 +30,18 @@ pub(crate) fn solve(
     if !collect_kernels(ctx, form, unknown, &mut kernels)? {
         return Ok(None);
     }
-    let [kernel] = kernels.as_slice() else {
-        return Ok(None);
-    };
     let stand_in = ctx.fresh_symbol(STAND_IN, SymbolOptions::default())?;
-    let in_stand_in = cedar_rewriting::substitute_exact(ctx, form, &[(*kernel, stand_in)])?;
+    let (kernel, in_stand_in) = match kernels.as_slice() {
+        [kernel] => (
+            *kernel,
+            cedar_rewriting::substitute_exact(ctx, form, &[(*kernel, stand_in)])?,
+        ),
+        _ => match common_exponential(ctx, form, &kernels, stand_in)? {
+            Some(found) => found,
+            None => return Ok(None),
+        },
+    };
+    let kernel = &kernel;
     if mentions(ctx, in_stand_in, &[unknown])? {
         return Ok(None);
     }
@@ -83,6 +90,82 @@ pub(crate) fn solve(
         }
     }
     Ok(Some(cases))
+}
+
+/// Exponentials of integer multiples of one argument, `exp(kᵢ·u)`, as
+/// powers of a stand-in `t = exp(u)`: `(exp(u), form in t)`, the form
+/// multiplied by a power of `t` (never zero) when some `kᵢ` is negative.
+fn common_exponential(
+    ctx: &Ctx<'_>,
+    form: Expr,
+    kernels: &[Expr],
+    stand_in: Expr,
+) -> Result<Option<(Expr, Expr)>, Error> {
+    let mut arguments = Vec::with_capacity(kernels.len());
+    for &kernel in kernels {
+        match build::builtin_arguments(ctx, kernel, BuiltinFunction::Exp)? {
+            Some(&[argument]) => arguments.push(argument),
+            _ => return Ok(None),
+        }
+    }
+    let first = arguments[0];
+    let mut ratios = Vec::with_capacity(arguments.len());
+    for &argument in &arguments {
+        let ratio = build::operation(
+            ctx,
+            "cancel",
+            &[cedar_kernel::Value::Expr(build::divide(
+                ctx, argument, first,
+            )?)],
+        )?;
+        // `cancel` keeps the guard `u ≠ 0` of `u/u`; only the value counts.
+        let ratio = match ctx.view(ratio)? {
+            NodeView::Guarded { value, .. } => value,
+            _ => ratio,
+        };
+        let Some(ratio) = build::rational_value(ctx, ratio)? else {
+            return Ok(None);
+        };
+        let (Some(numerator), Some(denominator)) =
+            (ratio.numerator().to_i64(), ratio.denominator().to_i64())
+        else {
+            return Ok(None);
+        };
+        ratios.push((numerator, denominator));
+    }
+    let gcd = |mut a: i64, mut b: i64| {
+        a = a.abs();
+        b = b.abs();
+        while b != 0 {
+            (a, b) = (b, a % b);
+        }
+        a
+    };
+    let numerators = ratios.iter().fold(0, |g, &(n, _)| gcd(g, n));
+    let denominators = ratios.iter().fold(1, |l, &(_, d)| l / gcd(l, d) * d);
+    if numerators == 0 {
+        return Ok(None);
+    }
+    let scale = build::divide(
+        ctx,
+        build::integer(ctx, numerators)?,
+        build::integer(ctx, denominators)?,
+    )?;
+    let base = build::expand(ctx, build::multiply(ctx, &[first, scale])?)?;
+    let mut replacements = Vec::with_capacity(kernels.len());
+    let mut lowest = 0;
+    for (&kernel, &(n, d)) in kernels.iter().zip(&ratios) {
+        let power = n * (denominators / d) / numerators;
+        lowest = lowest.min(power);
+        replacements.push((kernel, ctx.power(stand_in, build::integer(ctx, power)?)?));
+    }
+    let mut in_stand_in = cedar_rewriting::substitute_exact(ctx, form, &replacements)?;
+    if lowest < 0 {
+        let lift = ctx.power(stand_in, build::integer(ctx, -lowest)?)?;
+        in_stand_in = build::expand(ctx, build::multiply(ctx, &[in_stand_in, lift])?)?;
+    }
+    let kernel = ctx.construct_builtin(BuiltinFunction::Exp, &[base])?;
+    Ok(Some((kernel, in_stand_in)))
 }
 
 /// Gathers the distinct calls mentioning `unknown` that are neither sums,

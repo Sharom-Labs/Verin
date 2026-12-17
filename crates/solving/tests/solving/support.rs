@@ -106,3 +106,36 @@ pub fn cases_text(ctx: &Ctx<'_>, solution: Expr) -> String {
     }
     out
 }
+
+/// The evidence the `solve` checker gives for `input` solved for
+/// `unknowns` (with `symbols` declared first).
+pub fn evidence(symbols: &[(&str, &str)], input: &str, unknowns: &str) -> EvidenceLevel {
+    with_plain_ctx(|ctx| {
+        declare(ctx, symbols);
+        let e = parse(ctx, input);
+        let list: Vec<Value> = unknowns
+            .split(',')
+            .filter(|u| !u.trim().is_empty())
+            .map(|u| Value::Expr(parse(ctx, u.trim())))
+            .collect();
+        let result = solve_with(ctx, input, unknowns, "auto")?;
+        let check = ctx.registry().checkers(ctx.operation("solve").unwrap())[0];
+        check(
+            ctx,
+            &[
+                Value::Expr(e),
+                Value::List(list),
+                Value::Text("auto".into()),
+            ],
+            &Value::Expr(result),
+        )
+    })
+}
+
+/// Whether `input` solved for `unknowns` is complete.
+pub fn complete(input: &str, unknowns: &str) -> bool {
+    with_ctx(|ctx| {
+        let result = solve_with(ctx, input, unknowns, "auto")?;
+        cedar_rewriting::is_complete(ctx, result)
+    })
+}
