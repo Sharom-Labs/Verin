@@ -43,6 +43,10 @@ pub(super) fn value(
         });
     }
     construction.cite(theorem(kind, index));
+    if matches!(index, 1..=3) {
+        // The table's √2 and √3 are Mathlib's real square roots.
+        construction.cite("Cedar.Rules.squareRootReal");
+    }
     // Table rows: sin as (coefficient, radicand) of coefficient·√radicand.
     let sine = [(0, 1, 1), (1, 2, 1), (1, 2, 2), (1, 2, 3), (1, 1, 1)];
     let tangent = [(0, 1, 1), (1, 3, 3), (1, 1, 1), (1, 1, 3)];
