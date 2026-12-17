@@ -6,6 +6,7 @@ use std::cell::{Cell, RefCell};
 use std::sync::{Arc, Weak};
 
 use cedar::{Run, Settings, Workspace};
+use pyo3::{Py, PyAny};
 
 /// The last run built on a thread and what it was built from.
 pub(crate) struct CachedRun {
@@ -19,6 +20,8 @@ pub(crate) struct CachedRun {
 pub(crate) struct ThreadState {
     /// Python's main thread: the one Ctrl-C interrupts.
     pub(crate) main: Cell<bool>,
+    /// One-shot sender used by the Python signal tests.
+    pub(crate) test_interrupt: Cell<Option<Py<PyAny>>>,
     /// Inside an engine call, where a panic becomes `InternalError`.
     pub(crate) inside_engine: Cell<bool>,
     /// The message of the last panic caught inside an engine call.
@@ -33,6 +36,7 @@ thread_local! {
     pub(crate) static STATE: ThreadState = const {
         ThreadState {
             main: Cell::new(false),
+            test_interrupt: Cell::new(None),
             inside_engine: Cell::new(false),
             panic_message: RefCell::new(None),
             run: RefCell::new(None),

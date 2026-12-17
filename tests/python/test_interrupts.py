@@ -5,12 +5,12 @@ import os
 import random
 import signal
 import sys
-import threading
 import time
+from contextlib import contextmanager
 
 import pytest
 
-from cedar import Cancelled, Rational
+from cedar import Cancelled, Rational, _cedar
 from cedar.errors import LimitReached
 
 
@@ -19,10 +19,13 @@ def slow_operands():
     return generator.getrandbits(2_000_000) | 1, generator.getrandbits(2_000_000) | 1
 
 
-def interrupt_after(seconds, interrupt):
-    timer = threading.Timer(seconds, interrupt)
-    timer.start()
-    return timer
+@contextmanager
+def interrupt_inside_engine(interrupt):
+    _cedar._set_test_interrupt(interrupt)
+    try:
+        yield
+    finally:
+        _cedar._set_test_interrupt(None)
 
 
 @pytest.mark.parametrize(
@@ -38,9 +41,8 @@ def interrupt_after(seconds, interrupt):
 )
 def test_ctrl_c_cancels_a_long_call_promptly(interrupt):
     numerator, denominator = slow_operands()
-    interrupt_after(0.05, interrupt)
-    started = time.perf_counter()
-    with pytest.raises(Cancelled) as raised:
+    with pytest.raises(Cancelled) as raised, interrupt_inside_engine(interrupt):
+        started = time.perf_counter()
         Rational(numerator, denominator)
     assert time.perf_counter() - started < 2
     error = raised.value
@@ -50,8 +52,7 @@ def test_ctrl_c_cancels_a_long_call_promptly(interrupt):
 
 def test_the_next_call_after_a_cancellation_runs_normally():
     numerator, denominator = slow_operands()
-    interrupt_after(0.05, _thread.interrupt_main)
-    with pytest.raises(KeyboardInterrupt):
+    with pytest.raises(Cancelled), interrupt_inside_engine(_thread.interrupt_main):
         Rational(numerator, denominator)
     assert Rational(2, 4) == Rational(1, 2)
     assert Rational(3, 9) == Rational(1, 3)

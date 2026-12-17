@@ -12,8 +12,10 @@
 
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Arc, LazyLock};
+use std::time::{Duration, Instant};
 
 use cedar::CancelToken;
+use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
 
 use crate::thread::STATE;
@@ -82,4 +84,40 @@ pub(crate) fn leave(main: bool) {
         }
         FLAG.store(false, Ordering::SeqCst);
     }
+}
+
+/// Test-only rendezvous: run a signal sender once the next released engine
+/// call on this thread is active. `None` clears an unused sender.
+#[pyfunction]
+pub(crate) fn _set_test_interrupt(sender: Option<Py<PyAny>>) -> PyResult<()> {
+    STATE.with(|state| {
+        if !state.main.get() {
+            return Err(PyRuntimeError::new_err(
+                "the interrupt test needs the main thread",
+            ));
+        }
+        state.test_interrupt.set(sender);
+        Ok(())
+    })
+}
+
+/// Called with the GIL released and CALL set to RUNNING. Only the other
+/// thread runs Python bytecode, so a pending SIGINT cannot escape into the
+/// calling test before the engine observes it. Leave delivery to the real
+/// signal watcher; the hook never sets the cancellation flag itself.
+#[cold]
+pub(crate) fn send_test_interrupt(sender: Py<PyAny>) -> PyResult<()> {
+    std::thread::spawn(move || Python::attach(|py| sender.call0(py).map(|_| ())))
+        .join()
+        .map_err(|_| PyRuntimeError::new_err("the interrupt test sender panicked"))??;
+    let deadline = Instant::now() + Duration::from_secs(2);
+    while !FLAG.load(Ordering::SeqCst) {
+        if Instant::now() >= deadline {
+            return Err(PyRuntimeError::new_err(
+                "the watcher did not deliver the test interrupt",
+            ));
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    Ok(())
 }
