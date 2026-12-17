@@ -16,7 +16,7 @@ fn dense(k: &RationalField<'_, '_>, p: &MultivariateIntegerPolynomial) -> Polyno
     }
     Polynomial::new(k, v)
 }
-fn parts(q: &RationalField<'_, '_>, f: &F) -> Result<Pair<Rational>, Error> {
+pub(super) fn parts(q: &RationalField<'_, '_>, f: &F) -> Result<Pair<Rational>, Error> {
     rational::lowest_terms(q, &dense(q, &f.numerator), &dense(q, &f.denominator))
 }
 fn lift(k: &K<'_, '_>, p: &Polynomial<Rational>) -> Result<F, Error> {
@@ -43,7 +43,7 @@ pub(super) fn derive(k: &K<'_, '_>, f: &F) -> Result<F, Error> {
 /// clears all poles of y. For y=b/d, solve d b' + (hd-d') b = a d.
 /// Every nonzero image has degree deg(hd)+deg(b); the nonzero remainder
 /// below deg(hd) is therefore an obstruction over *any* constant extension.
-fn reduce(
+pub(super) fn reduce(
     q: &RationalField<'_, '_>,
     h: &Polynomial<Rational>,
     a: &Polynomial<Rational>,
@@ -143,72 +143,6 @@ pub(super) fn exponential(k: &K<'_, '_>, h: &F, f: &F) -> Result<Option<F>, Erro
         return Ok(None);
     }
     k.divide(&lift(k, &b)?, &lift(k, &d)?).map(Some)
-}
-
-/// A standalone witness for a single exponential mode. Never infer a
-/// negative answer from failure to construct a primitive.
-pub(crate) fn obstruction(b: &Builder<'_, '_>, e: Expr) -> Result<Option<Vec<Expr>>, Error> {
-    let ctx = b.ctx;
-    let x = b.variable;
-    if !matches!(ctx.view(x)?, NodeView::Symbol(_)) {
-        return Ok(None);
-    }
-    let mut factors = args(ctx, e, B::Multiply)?;
-    let mut exponent = None;
-    for (j, &t) in factors.iter().enumerate() {
-        if let NodeView::Call {
-            function,
-            arguments: &[u],
-        } = ctx.view(t)?
-            && function == B::Exp.id()
-        {
-            exponent = Some((j, u));
-            break;
-        }
-    }
-    let Some((j, u)) = exponent else {
-        return Ok(None);
-    };
-    factors.remove(j);
-    let c = b.multiply(&factors)?;
-    let mut dep = Dependence::new(x);
-    for v in [u, c] {
-        if !reading::parameters(ctx, &mut dep, v)?.is_some_and(|ps| ps.is_empty()) {
-            return Ok(None);
-        }
-    }
-    let k = &K::new(ctx, 0);
-    let q = &RationalField { ctx };
-    let read = |v| {
-        let f = reading::read(k, &dep, &[], v)?;
-        let to_q = |p: &P| {
-            p::map(k, q, p, |c| {
-                k.as_rational(c)
-                    .ok_or_else(|| crate::internal("expected a rational coefficient"))
-            })
-        };
-        rational::lowest_terms(q, &to_q(&f.numerator)?, &to_q(&f.denominator)?)
-    };
-    let original = u;
-    let (u, den) = read(u)?;
-    if den.degree() != Some(0) || u.degree_or_zero() == 0 {
-        return Ok(None);
-    }
-    let (a, d) = read(c)?;
-    let (v, r) = reduce(q, &p::derivative(q, &u)?, &a, &d)?;
-    if r.is_zero() {
-        return Ok(None);
-    }
-    let mut payload = vec![e, x, original];
-    for p in [u, a, d, v] {
-        let cs = p
-            .coefficients()
-            .iter()
-            .map(|c| b.rational(c))
-            .collect::<Result<Vec<_>, _>>()?;
-        payload.push(ctx.construct_builtin(B::Tuple, &cs)?);
-    }
-    Ok(Some(payload))
 }
 
 /// Limited integration: f = Dv + c Du/u. The square-free proper part

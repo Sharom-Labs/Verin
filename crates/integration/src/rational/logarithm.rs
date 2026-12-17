@@ -30,7 +30,8 @@ pub(crate) fn terms<K: Factoring>(
         return Ok(Vec::new());
     }
     let d_derivative = polynomial::derivative(k, d)?;
-    differential(k, a, d, &d_derivative)
+    let r = k.without_conditions(|| resultant_in_t(k, a, d, &d_derivative))?;
+    differential(k, a, d, &d_derivative, k.irreducible_factors(&r)?)
 }
 
 /// The tower version uses Dd, including derivatives of the coefficients.
@@ -39,10 +40,10 @@ pub(crate) fn differential<K: Factoring>(
     a: &Polynomial<K::Element>,
     d: &Polynomial<K::Element>,
     d_derivative: &Polynomial<K::Element>,
+    factors: Vec<Polynomial<K::Element>>,
 ) -> Result<Vec<LogarithmTerm<K::Element>>, Error> {
-    let r = k.without_conditions(|| resultant_in_t(k, a, d, d_derivative))?;
     let mut terms = Vec::new();
-    for q in k.irreducible_factors(&r)? {
+    for q in factors {
         k.check()?;
         let extension = ExtensionField::new(k, &q)?;
         let e = &extension;
@@ -70,7 +71,7 @@ pub(crate) fn differential<K: Factoring>(
 }
 
 /// `res_x(d, a − t d')` as a polynomial in `t`, by interpolation.
-fn resultant_in_t<K: Field>(
+pub(crate) fn resultant_in_t<K: Field>(
     k: &K,
     a: &Polynomial<K::Element>,
     d: &Polynomial<K::Element>,

@@ -3,7 +3,8 @@
 //! recognition/reduction is *not* evidence of non-elementarity.
 mod base;
 mod change;
-pub(crate) use base::obstruction;
+mod negative;
+pub(crate) use negative::obstruction;
 mod modes;
 mod tower;
 mod trig;

@@ -52,8 +52,10 @@ fn obstruction_is_not_a_search_failure() {
         ("x^2*exp(x^2)", true),
         ("exp(x)/x", true),
         ("exp((x+1)^2)", true),
-        ("log(x)/(1+x)", false),
-        ("1/(x+exp(x))", false),
+        ("log(x)/(1+x)", true),
+        ("1/(x+exp(x))", true),
+        ("1/log(x)", true),
+        ("exp(sin(x^2))", false),
         ("exp(sin(x))", false),
     ] {
         with_plain_ctx(|ctx| {

@@ -37,10 +37,20 @@ impl Tower<'_, '_, '_> {
             return Ok(Some(c));
         }
         let dd = self.derive(&r.squarefree)?;
-        for term in rational::logarithm::differential(k, &proper, &r.squarefree, &dd)? {
-            if k.rational_coefficients(&term.q).is_none() {
-                return Ok(None);
-            }
+        // Test the monic resultant *before* factoring. Its roots are
+        // constant iff its coefficients are. Factor over Q, not Q(x).
+        use rational::Factoring;
+        let q = &crate::field::RationalField { ctx: k.ctx };
+        let resultant = rational::logarithm::resultant_in_t(k, &proper, &r.squarefree, &dd)
+            .and_then(|v| p::monic(k, &v))?;
+        let Some(cs) = k.rational_coefficients(&resultant) else {
+            return Ok(None);
+        };
+        let mut factors = vec![];
+        for factor in q.irreducible_factors(&Polynomial::new(q, cs))? {
+            factors.push(p::map(q, k, &factor, |c| Ok(k.rational(c)))?);
+        }
+        for term in rational::logarithm::differential(k, &proper, &r.squarefree, &dd, factors)? {
             if self.exp {
                 let neg_trace = term.q.coefficient(k, term.q.degree_or_zero() - 1);
                 c = k.add(
@@ -142,22 +152,27 @@ impl Tower<'_, '_, '_> {
     }
 }
 
-pub(super) fn integrate(
-    b: &Builder<'_, '_>,
+/// Shared structure test for positive construction and negative evidence.
+pub(super) struct Extension {
+    pub u: F,
+    pub du: F,
+    pub fraction: reading::Fraction,
+}
+pub(super) fn read(
+    k: &K<'_, '_>,
+    x: Expr,
     e: Expr,
     t: Expr,
     u: Expr,
-    exp: bool,
-) -> Result<Option<Expr>, Error> {
-    let ctx = b.ctx;
-    let x = b.variable;
+) -> Result<Option<Extension>, Error> {
+    let ctx = k.ctx;
     let mut dep = Dependence::new(t);
     if !reading::parameters(ctx, &mut dep, e)?.is_some_and(|ps| ps.iter().all(|v| *v == x))
         || !reading::parameters(ctx, &mut Dependence::new(x), u)?.is_some_and(|ps| ps.is_empty())
     {
         return Ok(None);
     }
-    let k = &K::new(ctx, 1);
+
     let u = if u == x {
         k.parameter(0)?
     } else {
@@ -175,8 +190,27 @@ pub(super) fn integrate(
     if k.is_zero(&du) {
         return Ok(None);
     }
+    let fraction = reading::read(k, &dep, &[x], e)?;
+    if fraction.denominator.is_zero() {
+        return Ok(None);
+    }
+    Ok(Some(Extension { u, du, fraction }))
+}
+
+pub(super) fn integrate(
+    b: &Builder<'_, '_>,
+    e: Expr,
+    t: Expr,
+    u: Expr,
+    exp: bool,
+) -> Result<Option<Expr>, Error> {
+    let ctx = b.ctx;
+    let x = b.variable;
+    let k = &K::new(ctx, 1);
+    let Some(Extension { u, du, fraction: f }) = read(k, x, e, t, u)? else {
+        return Ok(None);
+    };
     let h = if exp { du } else { k.divide(&du, &u)? };
-    let f = reading::read(k, &dep, &[x], e)?;
     let real = b.real
         && (exp
             || ctx
