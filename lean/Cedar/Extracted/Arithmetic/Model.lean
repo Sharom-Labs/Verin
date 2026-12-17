@@ -3763,7 +3763,7 @@ def integer.arithmetic.Integer.divide_floor
           error.ArithmeticError.Insts.CoreConvertFromInterrupt residual
 
 /-- [cedar_arithmetic::dyadic::rounded::divide_magnitudes]:
-    Source: 'crates/arithmetic/src/dyadic/rounded.rs', lines 187:0-218:1 -/
+    Source: 'crates/arithmetic/src/dyadic/rounded.rs', lines 190:0-226:1 -/
 def dyadic.rounded.divide_magnitudes
   (dividend : integer.Integer) (dividend_exponent : Std.I128)
   (divisor : integer.Integer) (divisor_exponent : Std.I128) (negative : Bool)
@@ -3781,25 +3781,30 @@ def dyadic.rounded.divide_magnitudes
   let shift ← if length < wanted
                 then wanted - length
                 else ok 0#i128
-  let i5 ← lift (IScalar.hcast .U64 shift)
-  let numerator ← integer.bits.Integer.shift_left dividend i5
-  let r ← integer.arithmetic.Integer.divide_floor numerator divisor run
-  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-  match cf with
-  | core.ops.control_flow.ControlFlow.Continue val =>
-    let (quotient, remainder) := val
-    let mantissa ←
-      if negative
-      then integer.Integer.negate quotient
-      else ok quotient
-    let i6 ← dividend_exponent - divisor_exponent
-    let i7 ← i6 - shift
-    let b ← integer.Integer.is_zero remainder
-    ok (core.result.Result.Ok ({ mantissa, exponent := i7 }, ¬ b))
-  | core.ops.control_flow.ControlFlow.Break residual =>
-    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-      (dyadic.scaled.Scaled × Bool) (core.convert.FromSame
-      error.ArithmeticError) residual
+  let i5 ← length + shift
+  let i6 ← lift (UScalar.hcast .I128 core.num.U64.MAX)
+  if i5 > i6
+  then ok (core.result.Result.Err error.ArithmeticError.ExponentOutOfRange)
+  else
+    let i7 ← lift (IScalar.hcast .U64 shift)
+    let numerator ← integer.bits.Integer.shift_left dividend i7
+    let r ← integer.arithmetic.Integer.divide_floor numerator divisor run
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let (quotient, remainder) := val
+      let mantissa ←
+        if negative
+        then integer.Integer.negate quotient
+        else ok quotient
+      let i8 ← dividend_exponent - divisor_exponent
+      let i9 ← i8 - shift
+      let b ← integer.Integer.is_zero remainder
+      ok (core.result.Result.Ok ({ mantissa, exponent := i9 }, ¬ b))
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (dyadic.scaled.Scaled × Bool) (core.convert.FromSame
+        error.ArithmeticError) residual
 
 /-- [cedar_arithmetic::dyadic::rounded::{cedar_arithmetic::dyadic::Dyadic}::divide_rounded]:
     Source: 'crates/arithmetic/src/dyadic/rounded.rs', lines 93:4-120:5
@@ -5473,7 +5478,7 @@ def integer.bits.Integer.floor_square_root
       cedar_execution.interrupt.Interrupt) residual
 
 /-- [cedar_arithmetic::dyadic::rounded::{cedar_arithmetic::dyadic::Dyadic}::square_root_rounded]:
-    Source: 'crates/arithmetic/src/dyadic/rounded.rs', lines 124:4-156:5
+    Source: 'crates/arithmetic/src/dyadic/rounded.rs', lines 124:4-159:5
     Visibility: public -/
 def dyadic.rounded.Dyadic.square_root_rounded
   (self : dyadic.Dyadic) (precision : Std.U64)
@@ -5518,23 +5523,28 @@ def dyadic.rounded.Dyadic.square_root_rounded
                let i7 ← i6 + 1#i128
                i7 / 2#i128
           else ok 0#i128
-        let i6 ← lift (IScalar.hcast .U64 scale)
-        let i7 ← 2#u64 * i6
-        let radicand2 ← integer.bits.Integer.shift_left radicand1 i7
-        let r ← integer.bits.Integer.floor_square_root radicand2 run
-        let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-        match cf with
-        | core.ops.control_flow.ControlFlow.Continue val =>
-          let (root, exact) := val
-          let i8 ← 2#i128 * scale
-          let i9 ← exponent1 - i8
-          let i10 ← i9 / 2#i128
-          dyadic.scaled.Scaled.round { mantissa := root, exponent := i10 } (¬
-            exact) precision rounding
-        | core.ops.control_flow.ControlFlow.Break residual =>
-          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-            (dyadic.Dyadic × Ordering)
-            error.ArithmeticError.Insts.CoreConvertFromInterrupt residual
+        let i6 ← 2#i128 * scale
+        let i7 ← length + i6
+        let i8 ← lift (UScalar.hcast .I128 core.num.U64.MAX)
+        if i7 > i8
+        then
+          ok (core.result.Result.Err error.ArithmeticError.ExponentOutOfRange)
+        else
+          let i9 ← lift (IScalar.hcast .U64 i6)
+          let radicand2 ← integer.bits.Integer.shift_left radicand1 i9
+          let r ← integer.bits.Integer.floor_square_root radicand2 run
+          let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+          match cf with
+          | core.ops.control_flow.ControlFlow.Continue val =>
+            let (root, exact) := val
+            let i10 ← exponent1 - i6
+            let i11 ← i10 / 2#i128
+            dyadic.scaled.Scaled.round { mantissa := root, exponent := i11 }
+              (¬ exact) precision rounding
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              (dyadic.Dyadic × Ordering)
+              error.ArithmeticError.Insts.CoreConvertFromInterrupt residual
 
 /-- [cedar_arithmetic::dyadic::{cedar_arithmetic::dyadic::Dyadic}::multiply_by_power_of_two]:
     Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 101:4-109:5
@@ -6894,7 +6904,7 @@ def rational.Rational.impl.numerator
   ok self.numerator
 
 /-- [cedar_arithmetic::dyadic::rounded::{cedar_arithmetic::dyadic::Dyadic}::from_rational]:
-    Source: 'crates/arithmetic/src/dyadic/rounded.rs', lines 159:4-181:5
+    Source: 'crates/arithmetic/src/dyadic/rounded.rs', lines 162:4-184:5
     Visibility: public -/
 def dyadic.rounded.Dyadic.from_rational
   (value : rational.Rational) (precision : Std.U64)

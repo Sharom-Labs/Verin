@@ -14,14 +14,15 @@ theorem merge_bits (x y z : U64) (s : Nat) (lt : s < 64) (hy : y.val < 2^s)
       ← Nat.shiftLeft_add_eq_or_of_lt hy,Nat.shiftLeft_eq]
 
 theorem left_bits (a : View) (s : U32) (p : 0 < s.val) (lt : s.val < 64)
-    (v : Words) (hv : v.val = []) (fit : a.val.length < Usize.max) :
-    shift_left_loop2 a s v 0#usize 0#u64 ⦃ r => r.1.val.length = a.val.length ∧
-      mag r.1.val + r.2.val * weight a.val.length = mag a.val * 2^s.val ⦄ := by
+    (v : Words) (off : Nat) (hv : mag v.val = 0) (lv : v.val.length = off)
+    (fit : off + a.val.length < Usize.max) :
+    shift_left_loop2 a s v 0#usize 0#u64 ⦃ r => r.1.val.length = off + a.val.length ∧
+      mag r.1.val + r.2.val * weight (off+a.val.length) = mag a.val * 2^s.val * weight off ⦄ := by
   have pow : 2^(64-s.val)*2^s.val = 2^64 := by rw [← pow_add,Nat.sub_add_cancel lt.le]
   unfold shift_left_loop2
   apply loop.spec_decr_nat (fun (_,i,_) => a.val.length-i.val) (fun (w,i,c) =>
-    i.val ≤ a.val.length ∧ w.val.length = i.val ∧ c.val < 2^s.val ∧
-    mag w.val + c.val * weight i.val = low a.val i.val * 2^s.val)
+    i.val ≤ a.val.length ∧ w.val.length = off+i.val ∧ c.val < 2^s.val ∧
+    mag w.val + c.val * weight (off+i.val) = low a.val i.val * 2^s.val * weight off)
   · rintro ⟨w,i,c⟩ ⟨hi,len,hc,e⟩
     simp only [shift_left_loop2.body]
     split
@@ -39,22 +40,23 @@ theorem left_bits (a : View) (s : U32) (p : 0 < s.val) (lt : s.val < 64)
         rw [hk,Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _),Nat.mul_comm,pow]; scalar_tac
       have digit : d.val + k.val * 2^64 = x.val * 2^s.val + c.val := by
         rw [de,hk,← pow,← Nat.mul_assoc,Nat.add_right_comm,← Nat.add_mul,Nat.mod_add_div']
-      refine ⟨by omega,by simp [hu,len,hj],bound,?_,by omega⟩
-      rw [hu,mag_push,len,hj,weight_add,low_succ _ _ inb,← hx]
-      change mag w.val + d.val * weight i.val + k.val * (weight i.val * 2^64) =
-        (low a.val i.val + x.val * weight i.val) * _
+      refine ⟨by omega,by simp [hu,len,hj,Nat.add_assoc],bound,?_,by omega⟩
+      rw [hu,mag_push,len,hj,← Nat.add_assoc,weight_add (off+i.val),low_succ _ _ inb,← hx]
+      change mag w.val + d.val * weight (off+i.val) + k.val * (weight (off+i.val) * 2^64) =
+        (low a.val i.val + x.val * weight i.val) * _ * _
       calc
-        _ = mag w.val + (d.val+k.val*2^64)*weight i.val := by ring
-        _ = _ := by rw [digit,Nat.add_mul (low _ _),← e]; ring
+        _ = mag w.val + (d.val+k.val*2^64)*weight (off+i.val) := by ring
+        _ = _ := by rw [digit,Nat.add_mul (low _ _),Nat.add_mul _ _ (weight off),← e,weight_add]; ring
     · have eq : i.val = a.val.length := by scalar_tac
-      simp only [spec_ok]; exact ⟨len.trans eq,by rwa [eq] at e⟩
-  · simp [hv,mag,low]
+      simp only [spec_ok]; rw [eq] at len e; exact ⟨len,e⟩
+  · simp [hv,lv,low]
 
-theorem left_copy (a : View) (v : Words) (hv : v.val = []) (fit : a.val.length < Usize.max) :
-    shift_left_loop1 a v 0#usize ⦃ w => w.val.length = a.val.length ∧ mag w.val = mag a.val ⦄ := by
+theorem left_copy (a : View) (v : Words) (off : Nat) (hv : mag v.val = 0) (lv : v.val.length = off)
+    (fit : off + a.val.length < Usize.max) :
+    shift_left_loop1 a v 0#usize ⦃ w => w.val.length = off + a.val.length ∧ mag w.val = mag a.val * weight off ⦄ := by
   unfold shift_left_loop1
   apply loop.spec_decr_nat (fun (_,i) => a.val.length-i.val) (fun (w,i) =>
-    i.val ≤ a.val.length ∧ w.val.length = i.val ∧ mag w.val = low a.val i.val)
+    i.val ≤ a.val.length ∧ w.val.length = off+i.val ∧ mag w.val = low a.val i.val * weight off)
   · rintro ⟨w,i⟩ ⟨hi,len,e⟩
     simp only [shift_left_loop1.body]
     split
@@ -62,11 +64,11 @@ theorem left_copy (a : View) (v : Words) (hv : v.val = []) (fit : a.val.length <
       step as ⟨x,hx⟩
       step as ⟨u,hu⟩
       step as ⟨j,hj⟩
-      refine ⟨by omega,by simp [hu,len,hj],?_,by omega⟩
-      rw [hu,mag_push,len,hj,low_succ _ _ inb,← hx,e]
+      refine ⟨by omega,by simp [hu,len,hj,Nat.add_assoc],?_,by omega⟩
+      rw [hu,mag_push,len,hj,low_succ _ _ inb,← hx,e ,Nat.mul_add,pow_add]; unfold weight; ring
     · have eq : i.val = a.val.length := by scalar_tac
-      simp only [spec_ok]; exact ⟨len.trans eq,by rwa [eq] at e⟩
-  · simp [hv,mag,low]
+      simp only [spec_ok]; rw [eq] at len e; exact ⟨len,e⟩
+  · simp [hv,lv,low]
 
 theorem normalize_left (a : View) (s : U64) (lt : s.val < 64) (fit : a.val.length < Usize.max) :
     shift_left a s ⦃ w => mag w.val = mag a.val * 2^s.val ∧
@@ -91,11 +93,11 @@ theorem normalize_left (a : View) (s : U64) (lt : s.val < 64) (fit : a.val.lengt
   intro v hv
   split
   · have zero : s.val = 0 := by scalar_tac
-    apply spec_mono (left_copy a v hv fit)
-    rintro w ⟨len,e⟩; simp [zero,e,len]
-  · apply spec_bind (left_bits a k (by scalar_tac) (by omega) v hv fit)
+    apply spec_mono (left_copy a v 0 (by simp [mag,hv,low]) (by simp [hv]) (by simpa using fit))
+    rintro w ⟨len,e⟩; simp [zero,e,len,weight]
+  · apply spec_bind (left_bits a k (by scalar_tac) (by omega) v 0 (by simp [mag,hv,low]) (by simp [hv]) (by simpa using fit))
     rintro ⟨w,c⟩ ⟨len,e⟩
-    simp only [ke] at len e
+    simp only [ke,Nat.zero_add,show weight 0 = 1 by rfl,mul_one] at len e
     simp
     split
     · rename_i zero; simp [zero] at e; simp [e,len]

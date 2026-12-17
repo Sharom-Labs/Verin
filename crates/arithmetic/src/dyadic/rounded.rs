@@ -146,7 +146,10 @@ impl Dyadic {
         if length < wanted {
             scale = (wanted - length + 1) / 2;
         }
-        radicand = radicand.shift_left(2 * scale as u64);
+        if length + 2 * scale > u64::MAX as i128 {
+            return Err(ArithmeticError::ExponentOutOfRange);
+        }
+        radicand = radicand.shift_left((2 * scale) as u64);
         let (root, exact) = radicand.floor_square_root(run)?;
         let scaled = Scaled {
             mantissa: root,
@@ -200,6 +203,11 @@ fn divide_magnitudes(
     let mut shift: i128 = 0;
     if length < wanted {
         shift = wanted - length;
+    }
+    // Both the shift and the resulting bit length must fit. Narrowing
+    // first can discard the entire high part and yield a false exact result.
+    if length + shift > u64::MAX as i128 {
+        return Err(ArithmeticError::ExponentOutOfRange);
     }
     let numerator = dividend.shift_left(shift as u64);
     let (quotient, remainder) = numerator.divide_floor(divisor, run)?;
