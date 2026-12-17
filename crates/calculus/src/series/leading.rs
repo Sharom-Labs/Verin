@@ -15,6 +15,9 @@ use super::expand::Expander;
 use super::point::Place;
 use super::truncated::Bound;
 
+/// How far past `t⁰` a probing call looks for a leading term.
+const PROBE_LIMIT: i64 = 64;
+
 /// `c·t^(numerator/denominator)`, `c = Σ c_k·(log t)^k`.
 #[derive(Clone, Debug)]
 pub(crate) struct LeadingTerm {
@@ -42,15 +45,36 @@ pub(crate) struct Found {
     pub(crate) cites: Vec<&'static str>,
 }
 
-/// The leading term of `expression` at `place`.
+/// The leading term of `expression` at `place`, or [`Leading::Vanishes`]
+/// when every coefficient through `t⁰` is zero.
 pub(crate) fn leading_term(ctx: &Ctx<'_>, expression: Expr, place: Place) -> Result<Found, Error> {
+    leading_term_beyond(ctx, expression, place, false, None)
+}
+
+/// [`leading_term`], looking past `t⁰` (up to [`PROBE_LIMIT`]) when
+/// `probe` is set, so a vanishing expression still gets its leading term;
+/// with `log_value`, an expression equal to `log t` along the path is used
+/// for it (so `log t` is a coefficient like any other).
+pub(crate) fn leading_term_beyond(
+    ctx: &Ctx<'_>,
+    expression: Expr,
+    place: Place,
+    probe: bool,
+    log_value: Option<Expr>,
+) -> Result<Found, Error> {
     let (value, mut guards) = match ctx.view(expression)? {
         NodeView::Guarded { value, conditions } => (value, conditions.to_vec()),
         _ => (expression, Vec::new()),
     };
     let mut padding = 0;
-    for _ in 0..super::RETRIES {
+    let attempts = if probe {
+        super::RETRIES + 7
+    } else {
+        super::RETRIES
+    };
+    for _ in 0..attempts {
         let mut expander = Expander::new(ctx, place)?;
+        expander.log_value = log_value;
         let series = expander.expand(value, Bound::new(padding, 1))?;
         let leading = if series.valuation().is_some() {
             let log_atom = place.log_basis(ctx)?;
@@ -60,7 +84,9 @@ pub(crate) fn leading_term(ctx: &Ctx<'_>, expression: Expr, place: Place) -> Res
                 denominator: series.denominator,
                 by_log_power: split_by_log(&expander, c, log_atom)?,
             }))
-        } else if series.is_zero_exactly() || series.order > 0 {
+        } else if series.is_zero_exactly()
+            || (series.order > 0 && !(probe && padding < PROBE_LIMIT))
+        {
             Some(Leading::Vanishes)
         } else {
             None

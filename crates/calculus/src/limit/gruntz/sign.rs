@@ -18,6 +18,14 @@ impl Gruntz<'_, '_> {
             return Ok(1);
         }
         let ctx = self.ctx;
+        if let NodeView::Guarded { value, conditions } = ctx.view(e)? {
+            for &condition in conditions {
+                if !crate::limit::operation::is_nonzero_guard(ctx, condition)? {
+                    return Err(Stop::Undecided);
+                }
+            }
+            return self.sign(value);
+        }
         if let NodeView::Call {
             function,
             arguments,

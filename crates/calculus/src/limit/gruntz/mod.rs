@@ -110,6 +110,18 @@ impl<'c, 'w> Gruntz<'c, 'w> {
         if let Some(known) = self.limits.get(&e) {
             return Ok(known.clone());
         }
+        if let NodeView::Guarded { value, conditions } = self.ctx.view(e)? {
+            // An exp-log function that is not identically zero has no zeros
+            // near `+∞` (Hardy's field), so `u ≠ 0` holds eventually; other
+            // guards are not read.
+            for &condition in conditions {
+                if !super::operation::is_nonzero_guard(self.ctx, condition)? {
+                    return Err(Stop::Undecided);
+                }
+            }
+            self.cite("Cedar.Rules.limitEventuallyNonzero");
+            return self.limit(value);
+        }
         self.ctx.check().map_err(Error::from)?;
         self.spent += 1;
         if self.depth >= DEPTH || self.spent >= BUDGET {
@@ -189,11 +201,19 @@ impl<'c, 'w> Gruntz<'c, 'w> {
             point: crate::series::point::Point::Finite(self.ctx.integer(Integer::ZERO)?),
             side: crate::series::point::Side::Right,
         };
-        let found = crate::series::leading::leading_term(self.ctx, f, place);
+        let found =
+            crate::series::leading::leading_term_beyond(self.ctx, f, place, true, Some(log_omega));
         let Some(found) = super::outcome::attempt(found)? else {
             return Err(Stop::Undecided);
         };
-        if !found.guards.is_empty() {
+        // `u ≠ 0` holds near `+∞` for an exp-log `u` not identically zero.
+        let mut guards = Vec::new();
+        for &guard in &found.guards {
+            if !super::operation::is_nonzero_guard(self.ctx, guard)? {
+                guards.push(guard);
+            }
+        }
+        if !guards.is_empty() {
             return Err(Stop::Undecided);
         }
         for cite in found.cites {

@@ -32,6 +32,9 @@ pub(crate) struct Expander<'c, 'w> {
     /// Rule theorems the result relies on.
     pub(crate) cites: Vec<&'static str>,
     log_basis: Option<Expr>,
+    /// An expression equal to `log t` along the path, used instead of the
+    /// atom `log t` (Gruntz: `log ω = G` for `ω = exp(G)`).
+    pub(crate) log_value: Option<Expr>,
     pub(crate) named: crate::derivative::named::NamedFunctions,
 }
 
@@ -46,6 +49,7 @@ impl<'c, 'w> Expander<'c, 'w> {
             guards: Vec::new(),
             cites: Vec::new(),
             log_basis: None,
+            log_value: None,
             named: Default::default(),
         })
     }
@@ -68,6 +72,9 @@ impl<'c, 'w> Expander<'c, 'w> {
 
     /// `log t` as a coefficient.
     pub(crate) fn log_basis(&mut self) -> Result<Coefficient, Error> {
+        if let Some(value) = self.log_value {
+            return self.arithmetic.read(value);
+        }
         let e = match self.log_basis {
             Some(e) => e,
             None => {

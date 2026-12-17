@@ -154,7 +154,7 @@ fn decide(
     crate::derivative::guard(ctx, answer, &kept)
 }
 
-fn is_nonzero_guard(ctx: &Ctx<'_>, guard: Expr) -> Result<bool, Error> {
+pub(crate) fn is_nonzero_guard(ctx: &Ctx<'_>, guard: Expr) -> Result<bool, Error> {
     Ok(matches!(
         ctx.view(guard)?,
         NodeView::Call { function, arguments: [_, zero] }

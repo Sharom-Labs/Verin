@@ -1,0 +1,73 @@
+//! The unevaluated limit: what no method decides, incomplete, printed and
+//! parsed back; invalid input raises.
+
+use cedar::*;
+
+use super::limit_in;
+use crate::support::{parse, text, with_ctx};
+
+#[test]
+fn an_undecided_limit_is_incomplete_and_round_trips() {
+    with_ctx(|ctx| {
+        // A complex rate: the case split covers real parameters only.
+        let result = limit_in(ctx, "exp(a*x)", "infinity", LimitSide::Both)?;
+        let printed = text(ctx, result);
+        assert_eq!(printed, "limit(exp(a·x), x, ∞)");
+        let right = limit_in(ctx, "(3**x + 5**x)**(1/x)", "0", LimitSide::Right)?;
+        assert_eq!(parse(ctx, &text(ctx, right)), right);
+        assert_eq!(parse(ctx, &printed), result);
+        assert!(!ctx.is_complete(result, IsCompleteOptions::default())?);
+        Ok(())
+    });
+}
+
+#[test]
+fn a_proved_nonexistence_is_complete_and_round_trips() {
+    with_ctx(|ctx| {
+        let result = limit_in(ctx, "sin(x)", "infinity", LimitSide::Both)?;
+        let printed = text(ctx, result);
+        assert_eq!(parse(ctx, &printed), result);
+        assert!(ctx.is_complete(result, IsCompleteOptions::default())?);
+        Ok(())
+    });
+}
+
+#[test]
+fn invalid_input_raises() {
+    with_ctx(|ctx| {
+        let e = parse(ctx, "x");
+        let x = parse(ctx, "x");
+        let missing = ctx.limit(e, x, LimitOptions::default());
+        assert!(matches!(
+            missing,
+            Err(Error {
+                kind: ErrorKind::InvalidArgument { .. },
+                ..
+            })
+        ));
+        let sided = limit_in(ctx, "x", "infinity", LimitSide::Left);
+        assert!(matches!(
+            sided,
+            Err(Error {
+                kind: ErrorKind::InvalidArgument { .. },
+                ..
+            })
+        ));
+        let not_symbol = ctx.limit(
+            e,
+            parse(ctx, "x + 1"),
+            LimitOptions {
+                to: Some(parse(ctx, "0")),
+                side: LimitSide::Both,
+            },
+        );
+        assert!(matches!(
+            not_symbol,
+            Err(Error {
+                kind: ErrorKind::InvalidArgument { .. },
+                ..
+            })
+        ));
+        Ok(())
+    });
+}
