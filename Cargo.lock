@@ -237,6 +237,7 @@ dependencies = [
  "cedar-kernel",
  "cedar-number-theory",
  "cedar-polynomials",
+ "cedar-test-counters",
  "cedar-test-support",
 ]
 
