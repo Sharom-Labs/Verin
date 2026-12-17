@@ -1,0 +1,39 @@
+{
+ "format": 1,
+ "description": "Algebraic-number tests from SymPy.",
+ "workloads": [
+  {
+   "id": "sympy-test:polys/numberfields/tests/test_minpoly.py::test_minpoly_issue_23677",
+   "title": "Minimal polynomial of a symmetric expression in two distinct roots of a cubic",
+   "source": {
+    "kind": "sympy-library",
+    "revision": "sympy 1.14.0",
+    "license": "BSD-3-Clause",
+    "redistributable": true,
+    "pointer": "sympy/polys/numberfields/tests/test_minpoly.py::test_minpoly_issue_23677"
+   },
+   "program": {
+    "language": "rust",
+    "function": "minimal::cubic_pair"
+   },
+   "translation": "The two indexed roots and input expression are built before timing. Measure minimal_polynomial, then check the result against the cubic stored in the SymPy test.",
+   "expected": {
+    "fnv1a64": "82071a7479c191a0",
+    "length": 210,
+    "start": "x³ + 59426520028417434406408556687919·x² + 11614754649665"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-corpus-2026-12-14",
+     "instructions": 108640207057,
+     "seconds": 19.541464916
+    },
+    "symrs": {
+     "run": "symrs-547ea04-slow-corpus-2026-12-14",
+     "instructions": 5162773888,
+     "seconds": 0.477784833
+    }
+   }
+  }
+ ]
+}

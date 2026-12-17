@@ -17,8 +17,7 @@
 //!    index, or a value whose guaranteed enclosure lies in the root's box
 //!    and that `q` sends to zero exactly (after `expand`).
 //!
-//! A tie of equal real parts between different conjugate pairs cannot be
-//! shown from boxes: such certificates are `inconclusive`.
+//! Overlapping projections are resolved by `ties`, not assumed equal.
 
 use std::collections::HashMap;
 
@@ -102,17 +101,39 @@ fn check(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Option<EvidenceLevel>, Error
     let Some(order) = read_order(ctx, order, &parsed)? else {
         return Ok(None);
     };
+    // Local indices must increase even across intervening factors.
+    let mut next = vec![0; parsed.len()];
+    for &(factor, index) in &order {
+        if next[factor] != index {
+            return Ok(None);
+        }
+        next[factor] += 1;
+    }
     for pair in order.windows(2) {
         let (first, second) = (&parsed[pair[0].0], &parsed[pair[1].0]);
         let first_box = &first.boxes[pair[0].1];
         let second_box = &second.boxes[pair[1].1];
-        match before(first_box, second_box) {
+        match before(first_box, second_box, pair[0].0 == pair[1].0) {
+            None if !is_real(first_box) && !is_real(second_box) => {
+                // Cross-pair transition: last (positive) member to first
+                // (negative) member, with strictly increasing magnitude.
+                if first_box.imaginary_lower <= Rational::ZERO
+                    || second_box.imaginary_upper >= Rational::ZERO
+                    || first_box.imaginary_upper > second_box.imaginary_upper.negate()
+                    || !super::ties::equal(
+                        ctx,
+                        &first.polynomial,
+                        first_box,
+                        &second.polynomial,
+                        second_box,
+                    )?
+                {
+                    return Ok(Some(EvidenceLevel::Inconclusive));
+                }
+            }
             Some(true) => {}
             Some(false) => return Ok(None),
             None => return Ok(Some(EvidenceLevel::Inconclusive)),
-        }
-        if pair[0].0 == pair[1].0 && pair[0].1 > pair[1].1 {
-            return Ok(None);
         }
     }
     // 4. The values.
@@ -310,7 +331,7 @@ fn one_root(
 /// `second` in root order, from the boxes alone (each holds one root and,
 /// unless a single point, no root on its boundary). `None`: the boxes do
 /// not show it either way.
-fn before(first: &RationalBox, second: &RationalBox) -> Option<bool> {
+fn before(first: &RationalBox, second: &RationalBox, same_factor: bool) -> Option<bool> {
     match (is_real(first), is_real(second)) {
         (true, false) => Some(true),
         (false, true) => Some(false),
@@ -333,7 +354,8 @@ fn before(first: &RationalBox, second: &RationalBox) -> Option<bool> {
                 return Some(false);
             }
             // A conjugate pair: equal real parts, negative imaginary first.
-            let conjugate = first.real_lower == second.real_lower
+            let conjugate = same_factor
+                && first.real_lower == second.real_lower
                 && first.real_upper == second.real_upper
                 && first.imaginary_lower == second.imaginary_upper.negate()
                 && first.imaginary_upper == second.imaginary_lower.negate();

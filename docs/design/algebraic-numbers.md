@@ -113,7 +113,13 @@ the bounded `N` of a root of unity in a field of degree `deg p`) and fold to
   counts of `G` decide. Unequal real parts then always separate, so
   comparisons no longer give up. Cost: the resultant has degree `n²`
   (`x⁸ + …` with ties at `±√2` takes ~140 ms in debug builds), paid only
-  when a tie survives eight rounds. Alternative: Mathematica-style exact
+  when a tie survives eight rounds. The algebraic-number layer now sorts
+  entire conjugate pairs together. Across small factors (degrees at most
+  eight) it first tries Newton refinement and the smaller unordered sums
+  described below, falling back to the polynomial comparator. The factored
+  degree-eight example including recording and replay took 30–40 ms in
+  local debug tests; the unfactored polynomial routine is unchanged.
+  Alternative: Mathematica-style exact
   arithmetic on real parts (rejected: needs the algebraic-number arithmetic
   this is a part of).
 - **Refinement by Newton's method (built):** from the box's center, Newton
@@ -159,16 +165,31 @@ Recommended: sums, products, and powers of root values **stay ordinary
 expressions** (`root(f, 0) + √2`), like sums of radicals today, and an
 explicit operation turns any algebraic expression into one root value:
 `minimal_polynomial(expression, variable)` and `to_root(expression)`
-(names proposed), by resultants (`Res_y(f(y), g(x − y))` for sums,
-`Res_y(f(y), yⁿ g(x/y))` for products, the reversed polynomial for
-inverses), factoring, and picking the factor whose isolation contains the
-value's enclosure. Reasons: the resultant degree is the product of the
+(names proposed, built), by quotient elimination, factoring and guaranteed
+isolation. The output polynomial is primitive with positive leading
+coefficient, e.g. `3x − 2` for `2/3`. `to_root` applies the usual rational,
+quadratic and binomial folds after identifying the conjugate. Reasons: the resultant degree is the product of the
 degrees, so automatic folding would make innocent sums cost degree-36
 factorizations and print as opaque roots of large polynomials; users of
 both SymPy and Mathematica expect `Root[...] + Sqrt[2]` to stay as written
 (`RootReduce`/`minimal_polynomial` are explicit there too). Alternative:
 fold eagerly within a degree budget (rejected for now: forms then depend
-on the budget). Not built.
+on the budget).
+
+For a sum or product the elimination computes the relation of `u + v` or
+`uv` in the quotient by the defining equations, rather than expanding
+`Res_y(f(y), g(x − y))` or `Res_y(f(y), yⁿ g(x/y))`. Adjoin generators
+by monic triangular equations over the rationals; a rational power `a^(m/n)`
+satisfies `tⁿ = aᵐ`. Reuse common subexpressions and divide out already
+adjoined distinct roots of the same canonical polynomial. For inverses,
+strip powers of `X` from a relation for the denominator and solve for its
+inverse; the enclosure must also establish definedness. The first linear
+dependence of successive powers gives an annihilator. Only one irreducible
+factor may remain possible on the input enclosure; similarly only one
+isolating box may meet it when choosing a conjugate. Neither step rounds
+to a nearest root. The dense quotient has a dimension limit of 1024,
+absolute power numerators are limited to 65536, and separation tries up
+to 6144 bits. Unsupported inputs or exhausted budgets raise, not guess.
 
 ## Certification (built)
 
@@ -187,17 +208,37 @@ on the budget). Not built.
   four rationals). `check_certificate` confirms exactly: `Π qᵐ = p`, each
   `q` square-free and the `q` pairwise coprime; one root per box (Sturm,
   an exact rational root, or a winding count of 1 off the real axis);
-  consecutive roots in strict root order from the boxes alone (separated
-  real ranges, or mirror-image conjugate boxes), so all `Σ deg q` roots are
+  consecutive roots in strict root order (separated real ranges,
+  mirror-image conjugate boxes or a proved tie), so all `Σ deg q` roots are
   present and distinct; each value is its root (a root node of that factor
   and index, or a value whose guaranteed box lies in the root's box and
   that `q` sends to exactly zero after `expand`). Level: `cedar_proved`.
   The producer refines consecutive boxes until their real ranges separate
   and gives conjugates mirror-image boxes (their intersection).
-- **Not yet proved:** ties of equal real parts between different conjugate
-  pairs (`±ⅈ`, `±2ⅈ`): boxes cannot order them, so the certificate is
-  `inconclusive`. Next: carry the line test (rational ties) and the
-  pair-sum resultant (irrational ties) in the payload.
+- **Equal projections:** on a cross-pair tie, check local indices, signs and
+  strict separation of imaginary magnitudes. Compute the polynomial of
+  unordered distinct-index sums by Newton sums (degree `n(n−1)/2`). A
+  nonreal root and its conjugate give a root at twice its real part.
+  Require one distinct real root of the product in the doubled hull by
+  Sturm, refining as necessary. No payload change. `conjugatePairSum`
+  and `equalRealPartOrder` in `Cedar.Rules.AlgebraicNumbers` justify the
+  projection and comparison given the sum, count and enclosure facts.
+- **`algebraic_value` (proposed):** payload `[input, variable or 0, result,
+  annihilator, factor, prime, lifted factors…]`, polynomials encoded as
+  lambdas except for the public result. Replay reduces the annihilator
+  by Horner in the quotient and excludes the complementary factor on a
+  guaranteed box after removing all powers of the proposed factor. Check
+  primitivity and sign, a square-free degree-preserving prime reduction,
+  Frobenius irreducibility of the modular factors and their lifted product.
+  A linear factor needs no lifts. Otherwise Hensel uniqueness forces each
+  possible divisor to come from a subset; center products scaled by the
+  leading coefficient above twice the coefficient bound and test exact
+  divisibility through half degree. Subset enumeration can be exponential.
+  For `to_root`, also prove the result is a root and count exactly one
+  root in a common rectangle. `minimalPolynomialCertificate` and
+  `toRootCertificate` prove the mathematical implications in Lean;
+  quotient arithmetic, modular witnesses, enclosure and count checks run
+  in Rust, not a verification of the implementation in Lean.
 - **Lean (built, `lean/Cedar/Rules/RootIsolation.lean`):**
   `signChangeRoot` (a sign change gives a root inside, by the intermediate
   value theorem), `descartesAtMostOne` (Mathlib's
@@ -231,8 +272,10 @@ on the budget). Not built.
 | `p.root_of(x, k)` | the root of `p` in `x` at index `k` |
 | `p.all_roots(x)` | every root with multiplicity, in root order |
 | `p.real_roots(x)` | the real roots with multiplicity, ascending |
+| `e.minimal_polynomial(x)` | primitive irreducible polynomial over the rationals |
+| `e.to_root()` | one canonical root of the minimal polynomial |
 
-They return rationals, canonical radicals, or root values. SymPy's names
+Root operations return rationals, canonical radicals, or root values. SymPy's names
 are `rootof`/`CRootOf`, `Poly.all_roots`, `Poly.real_roots`.
 
 ## Printing and parsing (built)

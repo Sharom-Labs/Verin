@@ -53,6 +53,33 @@ typedef struct cedar_real_roots_options {
 void cedar_real_roots_options_init(cedar_real_roots_options* options);
 cedar_status cedar_real_roots(cedar_context* ctx, cedar_expression polynomial, cedar_expression variable, const cedar_real_roots_options* options, cedar_value** result);
 
+/*
+ * minimal_polynomial: Returns the minimal polynomial over the rationals in primitive integer form (proposed name).
+ *   expression (expression): An algebraic constant built from rationals, root values, sums, products and rational powers.
+ *   variable (expression): The polynomial's variable, a symbol.
+ * Result (expression): an expression.
+ * Claim (algebraic_value): The primitive integer polynomial with positive leading coefficient irreducible over Q and vanishing at the expression.
+ * Certificate: algebraic_value, checked by algebraic_value.
+ */
+typedef struct cedar_minimal_polynomial_options {
+    size_t size; /* sizeof(cedar_minimal_polynomial_options), set by cedar_minimal_polynomial_options_init */
+} cedar_minimal_polynomial_options;
+void cedar_minimal_polynomial_options_init(cedar_minimal_polynomial_options* options);
+cedar_status cedar_minimal_polynomial(cedar_context* ctx, cedar_expression expression, cedar_expression variable, const cedar_minimal_polynomial_options* options, cedar_expression* result);
+
+/*
+ * to_root: Returns this algebraic value as a single root, folding rational, quadratic and binomial roots as for root_of (proposed name).
+ *   expression (expression): An algebraic constant built from rationals, root values, sums, products and rational powers.
+ * Result (expression): an expression.
+ * Claim (algebraic_value): The result represents the same algebraic number at the selected root of its minimal polynomial.
+ * Certificate: algebraic_value, checked by algebraic_value.
+ */
+typedef struct cedar_to_root_options {
+    size_t size; /* sizeof(cedar_to_root_options), set by cedar_to_root_options_init */
+} cedar_to_root_options;
+void cedar_to_root_options_init(cedar_to_root_options* options);
+cedar_status cedar_to_root(cedar_context* ctx, cedar_expression expression, const cedar_to_root_options* options, cedar_expression* result);
+
 #ifdef __cplusplus
 }
 #endif

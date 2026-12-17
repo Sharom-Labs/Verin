@@ -1,0 +1,309 @@
+//! Exact arithmetic for composing algebraic numbers. A monic triangular
+//! presentation has a power basis even if the quotient has zero divisors.
+//! Evaluating its generators at the actual values is a homomorphism. Thus
+//! zero remainder proves vanishing without assuming independent conjugates.
+use super::{
+    internal,
+    reading::{number, read_lambda},
+};
+use cedar_arithmetic::Rational as Q;
+use cedar_execution::Run;
+use cedar_kernel::{BuiltinFunction as B, Ctx, Error, ErrorKind, Expr, NodeView};
+use cedar_polynomials::{IntegerPolynomial as Poly, RationalPolynomial};
+use std::collections::HashMap;
+
+// Dense elimination is quadratic in space. Fail explicitly rather than
+// allocating a product of arbitrary user-supplied degrees.
+const MAX_DIMENSION: usize = 1024;
+type Vector = Vec<Q>;
+struct Level {
+    stride: usize,
+    // x^d = Σ relation[i] x^i, coefficients in the preceding quotient.
+    relation: Vec<Vector>,
+}
+
+fn unsupported() -> Error {
+    Error::new(
+        ErrorKind::InvalidArgument {
+            parameter: "expression".into(),
+        },
+        "expected a constant built from rationals, roots, sums, products and rational powers",
+    )
+}
+fn limit() -> Error {
+    Error::new(
+        ErrorKind::SolutionNotFound,
+        "algebraic composition exceeds the exact elimination budget",
+    )
+}
+
+fn accumulate(v: &mut Vector, w: &[Q], scale: &Q, run: &Run) -> Result<(), Error> {
+    if scale.is_zero() {
+        return Ok(());
+    }
+    if v.len() < w.len() {
+        v.resize(w.len(), Q::ZERO);
+    }
+    for (a, b) in v.iter_mut().zip(w) {
+        if !b.is_zero() {
+            *a = a.add(&b.multiply(scale, run)?, run)?;
+        }
+    }
+    while v.last().is_some_and(Q::is_zero) {
+        v.pop();
+    }
+    Ok(())
+}
+fn multiply(levels: &[Level], a: &[Q], b: &[Q], run: &Run) -> Result<Vector, Error> {
+    if a.len() <= 1 || b.len() <= 1 {
+        let (s, v) = if a.len() <= 1 { (a, b) } else { (b, a) };
+        let mut out = vec![];
+        if let Some(c) = s.first() {
+            accumulate(&mut out, v, c, run)?;
+        }
+        return Ok(out);
+    }
+    run.check()?;
+    let (level, rest) = levels.split_last().expect("nonconstant basis vector");
+    let d = level.relation.len();
+    let k = level.stride;
+    if a.len() <= k && b.len() <= k {
+        return multiply(rest, a, b, run);
+    }
+    let mut tmp = vec![Vector::new(); 2 * d - 1];
+    for (i, x) in a.chunks(k).enumerate() {
+        if x.iter().all(Q::is_zero) {
+            continue;
+        }
+        for (j, y) in b.chunks(k).enumerate() {
+            if y.iter().all(Q::is_zero) {
+                continue;
+            }
+            accumulate(&mut tmp[i + j], &multiply(rest, x, y, run)?, &Q::ONE, run)?;
+        }
+    }
+    for i in (d..tmp.len()).rev() {
+        let top = std::mem::take(&mut tmp[i]);
+        if top.is_empty() {
+            continue;
+        }
+        for (j, c) in level.relation.iter().enumerate() {
+            if !c.is_empty() {
+                accumulate(
+                    &mut tmp[i - d + j],
+                    &multiply(rest, &top, c, run)?,
+                    &Q::ONE,
+                    run,
+                )?;
+            }
+        }
+    }
+    let mut out = vec![];
+    for (i, x) in tmp.into_iter().take(d).enumerate() {
+        if !x.is_empty() {
+            out.resize(i * k, Q::ZERO);
+            out.extend(x);
+        }
+    }
+    Ok(out)
+}
+
+/// The first dependence of 1,v,v²,… is the square-free composed resultant
+/// when the quotient is reduced (repeated factors are harmless otherwise).
+fn dependence(levels: &[Level], v: &[Q], run: &Run) -> Result<Vector, Error> {
+    let mut pivots: HashMap<usize, (Vector, Vector)> = HashMap::new();
+    let mut power = vec![Q::ONE];
+    for i in 0..=MAX_DIMENSION {
+        run.check()?;
+        let mut row = power.clone();
+        let mut combination = vec![Q::ZERO; i + 1];
+        combination[i] = Q::ONE;
+        loop {
+            while row.last().is_some_and(Q::is_zero) {
+                row.pop();
+            }
+            let Some(last) = row.last() else {
+                return Ok(combination);
+            };
+            let j = row.len() - 1;
+            let Some((base, coeffs)) = pivots.get(&j) else {
+                pivots.insert(j, (row, combination));
+                break;
+            };
+            let scale = last.negate().divide(&base[j], run)?;
+            accumulate(&mut row, base, &scale, run)?;
+            accumulate(&mut combination, coeffs, &scale, run)?;
+        }
+        power = multiply(levels, &power, v, run)?;
+    }
+    Err(limit())
+}
+fn horner(levels: &[Level], v: &[Q], coefficients: &[Q], run: &Run) -> Result<Vector, Error> {
+    let mut result = vec![];
+    for c in coefficients.iter().rev() {
+        result = multiply(levels, &result, v, run)?;
+        accumulate(&mut result, std::slice::from_ref(c), &Q::ONE, run)?;
+    }
+    Ok(result)
+}
+
+#[derive(Default)]
+struct Tower {
+    levels: Vec<Level>,
+    values: HashMap<Expr, Vector>,
+    roots: HashMap<Expr, Vec<Vector>>,
+}
+impl Tower {
+    fn dimension(&self) -> usize {
+        self.levels
+            .last()
+            .map_or(1, |l| l.stride * l.relation.len())
+    }
+    fn adjoin(&mut self, mut relation: Vec<Vector>) -> Result<Vector, Error> {
+        if relation.len() == 1 {
+            return Ok(relation.remove(0));
+        }
+        let stride = self.dimension();
+        if relation.is_empty() || relation.len() > MAX_DIMENSION / stride {
+            return Err(limit());
+        }
+        self.levels.push(Level { stride, relation });
+        let mut x = vec![Q::ZERO; stride + 1];
+        x[stride] = Q::ONE;
+        Ok(x)
+    }
+    fn root(&mut self, ctx: &Ctx<'_>, lambda: Expr) -> Result<Vector, Error> {
+        let p = read_lambda(ctx, lambda)?.ok_or_else(unsupported)?;
+        let run = ctx.run();
+        let monic = RationalPolynomial::from_integer_polynomial(&p)
+            .make_monic(run)
+            .map_err(internal)?;
+        let mut c: Vec<_> = monic
+            .coefficients()
+            .iter()
+            .map(|a| vec![a.clone()])
+            .collect();
+        // Distinct canonical calls of the same lambda denote distinct roots.
+        // Divide out each already chosen linear factor by synthetic division.
+        for earlier in self.roots.get(&lambda).into_iter().flatten() {
+            if c.len() < 3 {
+                return Err(unsupported());
+            }
+            for j in (1..c.len() - 1).rev() {
+                let t = multiply(&self.levels, earlier, &c[j + 1], run)?;
+                accumulate(&mut c[j], &t, &Q::ONE, run)?;
+            }
+            c.remove(0);
+        }
+        c.pop();
+        for a in c.iter_mut().flatten() {
+            *a = a.negate();
+        }
+        let v = self.adjoin(c)?;
+        self.roots.entry(lambda).or_default().push(v.clone());
+        Ok(v)
+    }
+    fn power(&mut self, ctx: &Ctx<'_>, base: Expr, exponent: Expr) -> Result<Vector, Error> {
+        let run = ctx.run();
+        let e = number(ctx, exponent)?.ok_or_else(unsupported)?;
+        let n = e.numerator().to_i64().ok_or_else(limit)?;
+        let d = e.denominator().to_i64().ok_or_else(limit)? as usize;
+        let mut v = self.read(ctx, base)?;
+        let mut k = n.unsigned_abs();
+        if k > 65536 || d > MAX_DIMENSION / self.dimension() {
+            return Err(limit());
+        }
+        if n < 0 {
+            // If v is a zero divisor remove the power of X: the actual
+            // denominator is nonzero, checked separately by enclosure.
+            let p = dependence(&self.levels, &v, run)?;
+            let j = p.iter().position(|q| !q.is_zero()).ok_or_else(limit)?;
+            if j + 1 == p.len() {
+                return Err(Error::new(
+                    ErrorKind::Undefined { condition: None },
+                    "division by an algebraic zero",
+                ));
+            }
+            let mut b = horner(&self.levels, &v, &p[j + 1..], run)?;
+            let scale = p[j].negate().reciprocal()?;
+            for c in &mut b {
+                *c = c.multiply(&scale, run)?;
+            }
+            v = b;
+        }
+        let mut out = vec![Q::ONE];
+        while k > 0 {
+            if k & 1 != 0 {
+                out = multiply(&self.levels, &out, &v, run)?;
+            }
+            k >>= 1;
+            if k > 0 {
+                v = multiply(&self.levels, &v, &v, run)?;
+            }
+        }
+        if d == 1 {
+            return Ok(out);
+        }
+        let mut relation = vec![vec![]; d];
+        relation[0] = out;
+        self.adjoin(relation)
+    }
+    fn read(&mut self, ctx: &Ctx<'_>, e: Expr) -> Result<Vector, Error> {
+        ctx.check()?;
+        if let Some(v) = self.values.get(&e) {
+            return Ok(v.clone());
+        }
+        if let Some(c) = number(ctx, e)? {
+            return Ok(vec![c]);
+        }
+        let NodeView::Call {
+            function,
+            arguments,
+        } = ctx.view(e)?
+        else {
+            return Err(unsupported());
+        };
+        let v = if function == B::Add.id() || function == B::Multiply.id() {
+            let sum = function == B::Add.id();
+            let mut v = if sum { vec![] } else { vec![Q::ONE] };
+            for &term in arguments {
+                let t = self.read(ctx, term)?;
+                if sum {
+                    accumulate(&mut v, &t, &Q::ONE, ctx.run())?;
+                } else {
+                    v = multiply(&self.levels, &v, &t, ctx.run())?;
+                }
+            }
+            v
+        } else if function == B::Power.id() {
+            self.power(ctx, arguments[0], arguments[1])?
+        } else if Some(function) == ctx.registry().function("root") {
+            self.root(ctx, arguments[0])?
+        } else {
+            return Err(unsupported());
+        };
+        self.values.insert(e, v.clone());
+        Ok(v)
+    }
+}
+
+/// Find a polynomial relation. This is search, not the certificate check.
+pub fn annihilator(ctx: &Ctx<'_>, e: Expr) -> Result<Poly, Error> {
+    let mut t = Tower::default();
+    let v = t.read(ctx, e)?;
+    let coefficients = dependence(&t.levels, &v, ctx.run())?;
+    Ok(RationalPolynomial::new(coefficients)
+        .content_and_primitive_part(ctx.run())
+        .map_err(internal)?
+        .1)
+}
+
+/// Check an untrusted polynomial identity directly by Horner reduction.
+pub(super) fn vanishes(ctx: &Ctx<'_>, e: Expr, p: &Poly) -> Result<bool, Error> {
+    let mut t = Tower::default();
+    let v = t.read(ctx, e)?;
+    let q = RationalPolynomial::from_integer_polynomial(p);
+    Ok(horner(&t.levels, &v, q.coefficients(), ctx.run())?
+        .iter()
+        .all(Q::is_zero))
+}

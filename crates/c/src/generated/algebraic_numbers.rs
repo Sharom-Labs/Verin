@@ -42,6 +42,21 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         ],
         result: c"list[expression]",
     },
+    OperationInfo {
+        name: c"minimal_polynomial",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+            ParameterInfo { name: c"variable", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"to_root",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
 ];
 
 /// Options for `root_of`. Start from `cedar_root_of_options_init`.
@@ -207,6 +222,114 @@ pub unsafe extern "C" fn cedar_real_roots(
             let variable = Expr::from_bits(variable);
             let options = real_roots_options(ctx, options)?;
             Ok(ctx.real_roots(polynomial, variable, options)?.into_value())
+        })
+    }
+}
+
+/// Options for `minimal_polynomial`. Start from `cedar_minimal_polynomial_options_init`.
+#[repr(C)]
+pub struct cedar_minimal_polynomial_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `cedar_minimal_polynomial_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_minimal_polynomial_options_init(options: *mut cedar_minimal_polynomial_options) {
+    let defaults = cedar_minimal_polynomial_options {
+        size: size_of::<cedar_minimal_polynomial_options>(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `cedar_minimal_polynomial_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `cedar_minimal_polynomial_options` of at least its `size` bytes.
+unsafe fn minimal_polynomial_options(ctx: &Ctx<'_>, options: *const cedar_minimal_polynomial_options) -> Result<MinimalPolynomialOptions, Error> {
+    let _ = (ctx, options);
+    Ok(MinimalPolynomialOptions::default())
+}
+
+/// Returns the minimal polynomial over the rationals in primitive integer form (proposed name).
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_minimal_polynomial(
+    ctx: *const Context,
+    expression: u64,
+    variable: u64,
+    options: *const cedar_minimal_polynomial_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let variable = Expr::from_bits(variable);
+            let options = minimal_polynomial_options(ctx, options)?;
+            ctx.minimal_polynomial(expression, variable, options)
+        })
+    }
+}
+
+/// Options for `to_root`. Start from `cedar_to_root_options_init`.
+#[repr(C)]
+pub struct cedar_to_root_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `cedar_to_root_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_to_root_options_init(options: *mut cedar_to_root_options) {
+    let defaults = cedar_to_root_options {
+        size: size_of::<cedar_to_root_options>(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `cedar_to_root_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `cedar_to_root_options` of at least its `size` bytes.
+unsafe fn to_root_options(ctx: &Ctx<'_>, options: *const cedar_to_root_options) -> Result<ToRootOptions, Error> {
+    let _ = (ctx, options);
+    Ok(ToRootOptions::default())
+}
+
+/// Returns this algebraic value as a single root, folding rational, quadratic and binomial roots as for root_of (proposed name).
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_to_root(
+    ctx: *const Context,
+    expression: u64,
+    options: *const cedar_to_root_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let options = to_root_options(ctx, options)?;
+            ctx.to_root(expression, options)
         })
     }
 }
