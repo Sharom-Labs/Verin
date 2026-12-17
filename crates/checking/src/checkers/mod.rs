@@ -23,8 +23,8 @@ mod sampling;
 mod truth;
 
 use cedar_kernel::{
-    BuiltinFunction, Certificate, ConstructionStep, Ctx, Error, EvidenceLevel, Expr, NodeView,
-    RegistrationError, RegistryBuilder, Truth, Value,
+    BuiltinFunction, Certificate, Checker, ConstructionStep, Ctx, Error, EvidenceLevel, Expr,
+    NodeView, RegistrationError, RegistryBuilder, Truth, Value,
 };
 
 use crate::certificate::{
@@ -59,16 +59,35 @@ pub const CHECKERS: &[(&str, &str)] = &[
 /// The checker of `expand`, `factor`, `cancel`, and `together`.
 pub const POLYNOMIAL_IDENTITY: &str = "polynomial_identity";
 
+/// Each checked operation with its checker. Checkers are attached only to
+/// operations the registry implements, so registries without an area build.
+pub(crate) const CHECKERS_BY_OPERATION: &[(&str, Checker)] = &[
+    ("expand", polynomial::check_expand),
+    ("factor", polynomial::check_factor),
+    ("cancel", polynomial::check_cancel),
+    ("together", polynomial::check_together),
+    ("gcd", polynomial::check_gcd),
+    ("simplify", check_simplify),
+    ("assume", check_assume),
+    ("replace_matching", check_replace_matching),
+];
+
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
-    builder.checker("expand", polynomial::check_expand)?;
-    builder.checker("factor", polynomial::check_factor)?;
-    builder.checker("cancel", polynomial::check_cancel)?;
-    builder.checker("together", polynomial::check_together)?;
-    builder.checker("gcd", polynomial::check_gcd)?;
-    builder.checker("simplify", check_simplify)?;
-    builder.checker("assume", check_assume)?;
-    builder.checker("replace_matching", check_replace_matching)?;
-    matrices::register(builder)
+    for (operation, checker) in CHECKERS_BY_OPERATION
+        .iter()
+        .chain(matrices::CHECKERS_BY_OPERATION)
+    {
+        builder.checker_if_registered(operation, *checker);
+    }
+    Ok(())
+}
+
+/// Every operation this crate checks, for tests that the names are real.
+pub fn checked_operations() -> impl Iterator<Item = &'static str> {
+    CHECKERS_BY_OPERATION
+        .iter()
+        .chain(matrices::CHECKERS_BY_OPERATION)
+        .map(|(operation, _)| *operation)
 }
 
 fn split_guards<'w>(ctx: &Ctx<'w>, e: Expr) -> Result<(Expr, &'w [Expr]), Error> {
