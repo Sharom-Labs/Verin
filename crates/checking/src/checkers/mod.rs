@@ -43,6 +43,10 @@ use evaluate::{Evaluation, Evaluator};
 use sampling::{Outcome, Verdict, check_at_points, refuted};
 
 /// Each certified operation and its checker, as the declarations name them.
+/// The certificate kind and checker of `convert_units`: both sides read as
+/// exact monomials in coherent SI units.
+pub const UNIT_CONVERSION: &str = "unit_conversion";
+
 pub const CHECKERS: &[(&str, &str)] = &[
     ("cancel", POLYNOMIAL_IDENTITY),
     ("expand", POLYNOMIAL_IDENTITY),
@@ -84,6 +88,9 @@ pub const CHECKERS: &[(&str, &str)] = &[
     ("replace_matching", REWRITE_CHAIN),
     ("simplify", REWRITE_CHAIN),
     ("lift_repeated", lifted::SUBSTITUTE_BACK),
+    // Registered by cedar-units, which owns the catalogue's exact scales;
+    // see docs/design/units.md.
+    ("convert_units", UNIT_CONVERSION),
     ("root_of", roots::ROOT_COUNTS),
     ("all_roots", roots::ROOT_COUNTS),
     ("real_roots", roots::ROOT_COUNTS),

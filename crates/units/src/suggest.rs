@@ -5,6 +5,9 @@
 pub(crate) fn closest(name: &str, candidates: impl Iterator<Item = String>) -> Vec<String> {
     let mut scored: Vec<(usize, String)> = candidates
         .filter_map(|candidate| {
+            if candidate.chars().count().abs_diff(name.chars().count()) > 2 {
+                return None;
+            }
             let distance = if candidate.eq_ignore_ascii_case(name) {
                 0
             } else {
