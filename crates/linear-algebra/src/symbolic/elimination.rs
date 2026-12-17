@@ -8,9 +8,7 @@
 
 use cedar_kernel::{Ctx, Error, Expr};
 
-use super::{
-    cancel, divide, has_symbols, integer, is_number, is_zero, nonzero_condition, subtract,
-};
+use super::{cancel, divide, integer, is_number, is_zero, nonzero_condition, subtract};
 
 pub(crate) struct SymbolicReduction {
     pub(crate) rows: usize,
@@ -78,9 +76,7 @@ pub(crate) fn row_reduce(
         };
         work.swap_rows(row, found);
         let pivot = work.at(row, column);
-        if has_symbols(ctx, pivot)? {
-            work.guards.push(nonzero_condition(ctx, pivot)?);
-        }
+        work.guards.extend(nonzero_condition(ctx, pivot)?);
         for other in 0..columns {
             let value = if other == column {
                 integer(ctx, 1)?

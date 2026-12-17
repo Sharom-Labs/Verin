@@ -10,8 +10,9 @@ use super::{
 use crate::exact::modular::{ModularMatrix, reduce as modular_reduce};
 use crate::exact::rational::{Reduction, clear_denominators, null_space, row_reduce};
 use crate::matrix::{Dense, build, with_guards};
+use crate::symbolic::berkowitz::{characteristic_coefficients, determinant_from};
 use crate::symbolic::elimination::{SymbolicReduction, row_reduce as symbolic_row_reduce};
-use crate::symbolic::{integer, negate};
+use crate::symbolic::{integer, is_zero, negate, nonzero_condition};
 
 /// A prime below `2^63` for the modular rank bound (`2^61 − 1`).
 const RANK_PRIME: u64 = (1 << 61) - 1;
@@ -86,13 +87,43 @@ pub(crate) fn reduce(ctx: &Ctx<'_>, dense: &Dense, with_transform: bool) -> Resu
             let reduction = row_reduce(&matrix, with_transform, ctx.run())?;
             Reduced::Exact(reduction)
         }
-        None => Reduced::Symbolic(symbolic_row_reduce(
-            ctx,
-            dense.rows,
-            dense.columns,
-            &dense.entries,
-        )?),
+        None => match full_rank(ctx, dense)? {
+            Some(reduction) => Reduced::Symbolic(reduction),
+            None => Reduced::Symbolic(symbolic_row_reduce(
+                ctx,
+                dense.rows,
+                dense.columns,
+                &dense.entries,
+            )?),
+        },
     })
+}
+
+/// A square symbolic matrix whose determinant is not identically zero
+/// reduces to the identity exactly where the determinant is nonzero: one
+/// guard, instead of one per pivot of a general elimination.
+fn full_rank(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<SymbolicReduction>, Error> {
+    if !dense.is_square() || dense.rows == 0 {
+        return Ok(None);
+    }
+    let n = dense.rows;
+    let coefficients = characteristic_coefficients(ctx, n, &dense.entries)?;
+    let determinant = determinant_from(ctx, n, &coefficients)?;
+    if is_zero(ctx, determinant)? {
+        return Ok(None);
+    }
+    let (zero, one) = (integer(ctx, 0)?, integer(ctx, 1)?);
+    let mut reduced = vec![zero; n * n];
+    for index in 0..n {
+        reduced[index * n + index] = one;
+    }
+    Ok(Some(SymbolicReduction {
+        rows: n,
+        columns: n,
+        reduced,
+        pivots: (0..n).collect(),
+        guards: nonzero_condition(ctx, determinant)?.into_iter().collect(),
+    }))
 }
 
 pub(crate) fn row_reduce_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {

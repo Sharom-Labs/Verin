@@ -99,12 +99,19 @@ pub(crate) fn has_symbols(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
     Ok(found)
 }
 
-/// `value ≠ 0`, for a guard. For a fraction in lowest terms only the
-/// numerator is named: the denominator's zeros are already excluded by the
-/// guards that produced it.
-pub(crate) fn nonzero_condition(ctx: &Ctx<'_>, value: Expr) -> Result<Expr, Error> {
+/// `value ≠ 0`, for a guard on a value that is not identically zero, or
+/// `None` when that holds for every value of the symbols. For a fraction in
+/// lowest terms only the numerator's factors with symbols are named: the
+/// denominator's zeros are already excluded by the guards that produced
+/// it, and nonzero numbers never vanish.
+pub(crate) fn nonzero_condition(ctx: &Ctx<'_>, value: Expr) -> Result<Option<Expr>, Error> {
     let numerator = numerator(ctx, value)?;
-    ctx.construct_builtin(BuiltinFunction::NotEqual, &[numerator, integer(ctx, 0)?])
+    if !has_symbols(ctx, numerator)? {
+        return Ok(None);
+    }
+    let condition =
+        ctx.construct_builtin(BuiltinFunction::NotEqual, &[numerator, integer(ctx, 0)?])?;
+    Ok(Some(condition))
 }
 
 /// The factors of a product that are not negative integer powers.
@@ -118,7 +125,7 @@ fn numerator(ctx: &Ctx<'_>, value: Expr) -> Result<Expr, Error> {
     };
     let mut kept = Vec::with_capacity(factors.len());
     for &factor in factors {
-        if !is_reciprocal(ctx, factor)? {
+        if !is_reciprocal(ctx, factor)? && !is_number(ctx, factor)? {
             kept.push(factor);
         }
     }

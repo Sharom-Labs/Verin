@@ -15,7 +15,7 @@ use crate::matrix::{Dense, build, with_guards};
 use crate::symbolic::berkowitz::{
     cayley_hamilton_cofactor, characteristic_coefficients, determinant_from,
 };
-use crate::symbolic::{cancel, divide, has_symbols, is_zero, negate, nonzero_condition};
+use crate::symbolic::{cancel, divide, is_zero, negate, nonzero_condition};
 
 fn singular() -> Error {
     Error::new(
@@ -59,10 +59,6 @@ pub(crate) fn inverse_of(ctx: &Ctx<'_>, dense: &Dense) -> Result<(Expr, Vec<Expr
         let (value, _) = cancel(ctx, divide(ctx, entry, scale)?)?;
         entries.push(value);
     }
-    let guards = if has_symbols(ctx, determinant)? {
-        vec![nonzero_condition(ctx, determinant)?]
-    } else {
-        Vec::new()
-    };
+    let guards: Vec<Expr> = nonzero_condition(ctx, determinant)?.into_iter().collect();
     Ok((build(ctx, n, n, &entries)?, guards))
 }

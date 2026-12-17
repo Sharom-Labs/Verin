@@ -1,0 +1,1414 @@
+{
+ "format": 1,
+ "description": "SymPy's benchmark suite: slow_benchmarks/matrices.py, the operations cedar-linear-algebra runs",
+ "workloads": [
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeDetBerkowitz.time_A[0]",
+   "title": "determinant of the 6 \u00d7 6 matrix A",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeDetBerkowitz.time_A[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "linear_algebra::determinant_a"
+   },
+   "translation": "SymPy's method='berkowitz' is not an option in Cedar: determinant picks fraction-free Bareiss for numbers-only matrices and Berkowitz on expressions; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "0"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 362915002,
+     "seconds": 0.038514583
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 3683258,
+     "seconds": 0.000442792
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeDetBerkowitz.time_B[0]",
+   "title": "determinant of the 6 \u00d7 6 matrix B",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeDetBerkowitz.time_B[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "linear_algebra::determinant_b"
+   },
+   "translation": "SymPy's method='berkowitz' is not an option in Cedar: determinant picks fraction-free Bareiss for numbers-only matrices and Berkowitz on expressions; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "0"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 993217912,
+     "seconds": 0.100753541
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 6176830,
+     "seconds": 0.000636166
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeDetBerkowitz.time_C[0]",
+   "title": "determinant of the 6 \u00d7 6 matrix C",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeDetBerkowitz.time_C[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "linear_algebra::determinant_c"
+   },
+   "translation": "SymPy's method='berkowitz' is not an option in Cedar: determinant picks fraction-free Bareiss for numbers-only matrices and Berkowitz on expressions; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "0"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 17757759852,
+     "seconds": 1.91983775
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 8698730,
+     "seconds": 0.000980959
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeDetBerkowitz.time_D[0]",
+   "title": "determinant of the 6 \u00d7 6 matrix D",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeDetBerkowitz.time_D[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "linear_algebra::determinant_d"
+   },
+   "translation": "SymPy's method='berkowitz' is not an option in Cedar: determinant picks fraction-free Bareiss for numbers-only matrices and Berkowitz on expressions; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "fnv1a64": "a65ac2bc80c30c5e",
+    "length": 3911,
+    "start": "-107421842795\u00b7x\u00b2\u00b7y\u00b2\u00b7z\u00b2/268435456 - 1947728211\u00b7x\u00b7y\u2075"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 1441372984,
+     "seconds": 0.1839115
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 9169418,
+     "seconds": 0.000963083
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeDetBareiss.time_A[0]",
+   "title": "determinant of the 6 \u00d7 6 matrix A",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeDetBareiss.time_A[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "linear_algebra::determinant_a"
+   },
+   "translation": "SymPy's method='bareiss' is not an option in Cedar: determinant picks fraction-free Bareiss for numbers-only matrices and Berkowitz on expressions; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "0"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 22788919,
+     "seconds": 0.002650541
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 2348219,
+     "seconds": 0.000266375
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeDetBareiss.time_B[0]",
+   "title": "determinant of the 6 \u00d7 6 matrix B",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeDetBareiss.time_B[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "linear_algebra::determinant_b"
+   },
+   "translation": "SymPy's method='bareiss' is not an option in Cedar: determinant picks fraction-free Bareiss for numbers-only matrices and Berkowitz on expressions; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "0"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 102222677,
+     "seconds": 0.011156625
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 4072523,
+     "seconds": 0.000449083
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeDetBareiss.time_C[0]",
+   "title": "determinant of the 6 \u00d7 6 matrix C",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeDetBareiss.time_C[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "linear_algebra::determinant_c"
+   },
+   "translation": "SymPy's method='bareiss' is not an option in Cedar: determinant picks fraction-free Bareiss for numbers-only matrices and Berkowitz on expressions; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "0"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 378467064,
+     "seconds": 0.047891417
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 21124618,
+     "seconds": 0.003433959
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeDetBareiss.time_D[0]",
+   "title": "determinant of the 6 \u00d7 6 matrix D",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeDetBareiss.time_D[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "linear_algebra::determinant_d"
+   },
+   "translation": "SymPy's method='bareiss' is not an option in Cedar: determinant picks fraction-free Bareiss for numbers-only matrices and Berkowitz on expressions; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "fnv1a64": "a65ac2bc80c30c5e",
+    "length": 3911,
+    "start": "-107421842795\u00b7x\u00b2\u00b7y\u00b2\u00b7z\u00b2/268435456 - 1947728211\u00b7x\u00b7y\u2075"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-corpus-2026-12-14",
+     "instructions": 61075684569,
+     "seconds": 6.803328167
+    },
+    "symrs": {
+     "run": "symrs-547ea04-slow-corpus-2026-12-14",
+     "instructions": 2180348420,
+     "seconds": 0.192029666
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeDetLU.time_A[0]",
+   "title": "determinant of the 6 \u00d7 6 matrix A",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeDetLU.time_A[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "linear_algebra::determinant_a"
+   },
+   "translation": "SymPy's method='lu' is not an option in Cedar: determinant picks fraction-free Bareiss for numbers-only matrices and Berkowitz on expressions; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "0"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 67218880,
+     "seconds": 0.006298708
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 1638144,
+     "seconds": 0.000189625
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeDetLU.time_B[0]",
+   "title": "determinant of the 6 \u00d7 6 matrix B",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeDetLU.time_B[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "linear_algebra::determinant_b"
+   },
+   "translation": "SymPy's method='lu' is not an option in Cedar: determinant picks fraction-free Bareiss for numbers-only matrices and Berkowitz on expressions; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "0"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 278285134,
+     "seconds": 0.029429541
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 8395214,
+     "seconds": 0.00077075
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeDetLU.time_C[0]",
+   "title": "determinant of the 6 \u00d7 6 matrix C",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeDetLU.time_C[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "linear_algebra::determinant_c"
+   },
+   "translation": "SymPy's method='lu' is not an option in Cedar: determinant picks fraction-free Bareiss for numbers-only matrices and Berkowitz on expressions; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "0"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-corpus-2026-12-14",
+     "instructions": 68992160469,
+     "seconds": 8.341069708
+    },
+    "symrs": {
+     "run": "symrs-547ea04-slow-corpus-2026-12-14",
+     "instructions": 278909599,
+     "seconds": 0.027966875
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeDetLU.time_D[0]",
+   "title": "determinant of the 6 \u00d7 6 matrix D",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeDetLU.time_D[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "linear_algebra::determinant_d"
+   },
+   "translation": "SymPy's method='lu' is not an option in Cedar: determinant picks fraction-free Bareiss for numbers-only matrices and Berkowitz on expressions; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "fnv1a64": "a65ac2bc80c30c5e",
+    "length": 3911,
+    "start": "-107421842795\u00b7x\u00b2\u00b7y\u00b2\u00b7z\u00b2/268435456 - 1947728211\u00b7x\u00b7y\u2075"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 481425779,
+     "seconds": 0.091751083
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 14516816,
+     "seconds": 0.00131
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeCharPoly.time_A[0]",
+   "title": "characteristic polynomial of the 6 \u00d7 6 matrix A",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeCharPoly.time_A[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "linear_algebra::characteristic_polynomial_a"
+   },
+   "translation": "charpoly() in the variable lambda, returned as an expanded expression (SymPy returns a PurePoly). The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "-6\u00b7x\u00b7\u03bb\u2075 + \u03bb\u2076 - 6\u00b7\u03bb\u2075 + 36\u00b7x\u00b7\u03bb\u2074"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 29223302,
+     "seconds": 0.002935708
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 3214314,
+     "seconds": 0.000614334
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeCharPoly.time_B[0]",
+   "title": "characteristic polynomial of the 6 \u00d7 6 matrix B",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeCharPoly.time_B[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "linear_algebra::characteristic_polynomial_b"
+   },
+   "translation": "charpoly() in the variable lambda, returned as an expanded expression (SymPy returns a PurePoly). The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "-6\u00b7x\u00b7\u03bb\u2075 + \u03bb\u2076 - 135\u00b7\u03bb\u2075 - 840\u00b7\u03bb\u2074"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 41140028,
+     "seconds": 0.004131
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 5239888,
+     "seconds": 0.000559
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeCharPoly.time_C[0]",
+   "title": "characteristic polynomial of the 6 \u00d7 6 matrix C",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeCharPoly.time_C[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "linear_algebra::characteristic_polynomial_c"
+   },
+   "translation": "charpoly() in the variable lambda, returned as an expanded expression (SymPy returns a PurePoly). The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "fnv1a64": "105da04263e15bad",
+    "length": 213,
+    "start": "\u03bb\u2076 + 819\u00b7\u03bb\u2075/128 + 4107\u00b7\u2148\u00b7\u03bb\u2075/128 - 2050025\u00b7\u03bb"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 25402877,
+     "seconds": 0.004914084
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 3280194,
+     "seconds": 0.000640125
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeCharPoly.time_D[0]",
+   "title": "characteristic polynomial of the 6 \u00d7 6 matrix D",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeCharPoly.time_D[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "linear_algebra::characteristic_polynomial_d"
+   },
+   "translation": "charpoly() in the variable lambda, returned as an expanded expression (SymPy returns a PurePoly). The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "fnv1a64": "a7ee8c4551eab13f",
+    "length": 10168,
+    "start": "-2100558777\u00b7x\u00b7z\u00b7\u03bb\u00b2\u00b7y\u00b2/4194304 - 107421842795\u00b7x\u00b2\u00b7y"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 555222499,
+     "seconds": 0.060574666
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 45695425,
+     "seconds": 0.006038792
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeRREF.time_A[0]",
+   "title": "reduced row echelon form of the 6 \u00d7 6 matrix A",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeRREF.time_A[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "linear_algebra::row_reduce_a"
+   },
+   "translation": "rref() returns the form and the pivots: here row_reduce and pivot_columns, both measured; the result is the form, then the pivots. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "matrix((1, 0, 1, 0, 1, 0), (0, 1, 0, 1, 0, 1), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0))  (x \u2260 0, x + 1 \u2260 0); pivots 0, 1"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 754080149,
+     "seconds": 0.285975834
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 2643620,
+     "seconds": 0.000351542
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeRREF.time_B[0]",
+   "title": "reduced row echelon form of the 6 \u00d7 6 matrix B",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeRREF.time_B[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "linear_algebra::row_reduce_b"
+   },
+   "translation": "rref() returns the form and the pivots: here row_reduce and pivot_columns, both measured; the result is the form, then the pivots. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "matrix((1, 0, -1, -2, -3, -4), (0, 1, 2, 3, 4, 5), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0))  (x \u2260 0); pivots 0, 1"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 739457559,
+     "seconds": 0.156917791
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 4288684,
+     "seconds": 0.00363525
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeRREF.time_C[0]",
+   "title": "reduced row echelon form of the 6 \u00d7 6 matrix C",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeRREF.time_C[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "linear_algebra::row_reduce_c"
+   },
+   "translation": "rref() returns the form and the pivots: here row_reduce and pivot_columns, both measured; the result is the form, then the pivots. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "fnv1a64": "94db0bbd4b97f492",
+    "length": 969,
+    "start": "matrix((1, 0, 0, 0, (548667207508836\u00b7\u2148 - 152854502455091)"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 553677458,
+     "seconds": 0.0787005
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 31853246,
+     "seconds": 0.009802042
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeRREF.time_D[0]",
+   "title": "reduced row echelon form of the 6 \u00d7 6 matrix D",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeRREF.time_D[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "linear_algebra::row_reduce_d"
+   },
+   "translation": "rref() returns the form and the pivots: here row_reduce and pivot_columns, both measured; the result is the form, then the pivots. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "fnv1a64": "5096101b62338c4f",
+    "length": 4072,
+    "start": "matrix((1, 0, 0, 0, 0, 0), (0, 1, 0, 0, 0, 0), (0, 0, 1, 0, "
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-corpus-2026-12-14",
+     "seconds": 60.0,
+     "status": "timeout"
+    },
+    "symrs": {
+     "run": "symrs-547ea04-slow-corpus-2026-12-14",
+     "instructions": 221837258,
+     "seconds": 0.023625625
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeRank.time_A[0]",
+   "title": "rank of the 6 \u00d7 6 matrix A",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeRank.time_A[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "linear_algebra::rank_a"
+   },
+   "translation": "Symbolic entries: the rank over the field of rational functions, as SymPy computes it. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "2"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 722119497,
+     "seconds": 0.108482625
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 2112702,
+     "seconds": 0.000490875
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeRank.time_B[0]",
+   "title": "rank of the 6 \u00d7 6 matrix B",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeRank.time_B[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "linear_algebra::rank_b"
+   },
+   "translation": "Symbolic entries: the rank over the field of rational functions, as SymPy computes it. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "2"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 746221682,
+     "seconds": 0.103719583
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 3560195,
+     "seconds": 0.000424166
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeRank.time_C[0]",
+   "title": "rank of the 6 \u00d7 6 matrix C",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeRank.time_C[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "linear_algebra::rank_c"
+   },
+   "translation": "Symbolic entries: the rank over the field of rational functions, as SymPy computes it. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "4"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 350394939,
+     "seconds": 0.046254292
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 19495923,
+     "seconds": 0.0021495
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeRank.time_D[0]",
+   "title": "rank of the 6 \u00d7 6 matrix D",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeRank.time_D[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "linear_algebra::rank_d"
+   },
+   "translation": "Symbolic entries: the rank over the field of rational functions, as SymPy computes it. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "6"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-corpus-2026-12-14",
+     "instructions": 297247378325,
+     "seconds": 41.672282958
+    },
+    "symrs": {
+     "run": "symrs-547ea04-slow-corpus-2026-12-14",
+     "instructions": 221649579,
+     "seconds": 0.023549791
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeNullSpace.time_A[0]",
+   "title": "null space of the 6 \u00d7 6 matrix A",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeNullSpace.time_A[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "linear_algebra::null_space_a"
+   },
+   "translation": "The basis vectors as column matrices, separated by semicolons. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "fnv1a64": "05895388a2ab86d6",
+    "length": 274,
+    "start": "matrix((-1,), (0,), (1,), (0,), (0,), (0,))  (x \u2260 0, x + 1"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 741159749,
+     "seconds": 0.098786041
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 3098779,
+     "seconds": 0.001847458
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeNullSpace.time_B[0]",
+   "title": "null space of the 6 \u00d7 6 matrix B",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeNullSpace.time_B[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "linear_algebra::null_space_b"
+   },
+   "translation": "The basis vectors as column matrices, separated by semicolons. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "fnv1a64": "09126a5513d9c776",
+    "length": 222,
+    "start": "matrix((1,), (-2,), (1,), (0,), (0,), (0,))  (x \u2260 0); matr"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 736746087,
+     "seconds": 0.089391834
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 4389826,
+     "seconds": 0.000532292
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeNullSpace.time_C[0]",
+   "title": "null space of the 6 \u00d7 6 matrix C",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeNullSpace.time_C[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "linear_algebra::null_space_c"
+   },
+   "translation": "The basis vectors as column matrices, separated by semicolons. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "fnv1a64": "b99e7a652b84e491",
+    "length": 1163,
+    "start": "matrix((-(548667207508836\u00b7\u2148 - 152854502455091)/(4\u00b7(14351"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 572055226,
+     "seconds": 0.0843485
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 32358005,
+     "seconds": 0.004614458
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeNullSpace.time_D[0]",
+   "title": "null space of the 6 \u00d7 6 matrix D",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeNullSpace.time_D[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "linear_algebra::null_space_d"
+   },
+   "translation": "The basis vectors as column matrices, separated by semicolons. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": ""
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-corpus-2026-12-14",
+     "seconds": 60.0,
+     "status": "timeout"
+    },
+    "symrs": {
+     "run": "symrs-547ea04-slow-corpus-2026-12-14",
+     "instructions": 232991610,
+     "seconds": 0.034125125
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeInvGE.time_A[0]",
+   "title": "inverse of the 4 \u00d7 4 matrix AD",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeInvGE.time_A[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "linear_algebra::inverse_a"
+   },
+   "translation": "SymPy's method='GE' is not an option in Cedar: inverse uses Gauss-Jordan for numbers-only matrices and the Cayley-Hamilton adjugate otherwise; symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "fnv1a64": "a045a4b2e820dca4",
+    "length": 247,
+    "start": "matrix(((x + 1)/(4\u00b7x), (x - 1)/(4\u00b7x), 0, (-x + 1)/(4\u00b7x)),"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 1043664266,
+     "seconds": 0.102411083
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 21134490,
+     "seconds": 0.002495708
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeInvGE.time_B[0]",
+   "title": "inverse of the 4 \u00d7 4 matrix BD",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeInvGE.time_B[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "linear_algebra::inverse_b"
+   },
+   "translation": "SymPy's method='GE' is not an option in Cedar: inverse uses Gauss-Jordan for numbers-only matrices and the Cayley-Hamilton adjugate otherwise; symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "fnv1a64": "2e033d3595556b8d",
+    "length": 307,
+    "start": "matrix(((-x - 9)/8, (x + 1)/8, 0, (-x\u00b2 - 12\u00b7x - 11)/(8\u00b7(x"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 1014069447,
+     "seconds": 0.117264625
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 26574119,
+     "seconds": 0.003039209
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeInvGE.time_C[0]",
+   "title": "inverse of the 4 \u00d7 4 matrix CD",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeInvGE.time_C[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "linear_algebra::inverse_c"
+   },
+   "translation": "SymPy's method='GE' is not an option in Cedar: inverse uses Gauss-Jordan for numbers-only matrices and the Cayley-Hamilton adjugate otherwise; symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "fnv1a64": "8b06a5592dea7274",
+    "length": 728,
+    "start": "matrix((32\u00b7(-94304081\u00b7\u2148 + 2411449292)/(5181963469\u00b7\u2148 -"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 193272650,
+     "seconds": 0.021828625
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 7940194,
+     "seconds": 0.000890666
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeInvGE.time_D[0]",
+   "title": "inverse of the 4 \u00d7 4 matrix DD",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeInvGE.time_D[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "linear_algebra::inverse_d"
+   },
+   "translation": "SymPy's method='GE' is not an option in Cedar: inverse uses Gauss-Jordan for numbers-only matrices and the Cayley-Hamilton adjugate otherwise; symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "fnv1a64": "167646a67596be68",
+    "length": 1549,
+    "start": "matrix((16\u00b7(-1369\u00b7\u2148 - 177)/(-4410\u00b7z + 7252\u00b7z\u00b7\u2148 + 54"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 5080343173,
+     "seconds": 0.4697855
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 177542199,
+     "seconds": 0.017808791
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeInvLU.time_A[0]",
+   "title": "inverse of the 4 \u00d7 4 matrix AD",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeInvLU.time_A[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "linear_algebra::inverse_a"
+   },
+   "translation": "SymPy's method='LU' is not an option in Cedar: inverse uses Gauss-Jordan for numbers-only matrices and the Cayley-Hamilton adjugate otherwise; symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "fnv1a64": "a045a4b2e820dca4",
+    "length": 247,
+    "start": "matrix(((x + 1)/(4\u00b7x), (x - 1)/(4\u00b7x), 0, (-x + 1)/(4\u00b7x)),"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 713030259,
+     "seconds": 0.074244958
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 8118543,
+     "seconds": 0.001030583
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeInvLU.time_B[0]",
+   "title": "inverse of the 4 \u00d7 4 matrix BD",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeInvLU.time_B[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "linear_algebra::inverse_b"
+   },
+   "translation": "SymPy's method='LU' is not an option in Cedar: inverse uses Gauss-Jordan for numbers-only matrices and the Cayley-Hamilton adjugate otherwise; symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "fnv1a64": "2e033d3595556b8d",
+    "length": 307,
+    "start": "matrix(((-x - 9)/8, (x + 1)/8, 0, (-x\u00b2 - 12\u00b7x - 11)/(8\u00b7(x"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 710770992,
+     "seconds": 0.068109542
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 8290019,
+     "seconds": 0.001078833
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeInvLU.time_C[0]",
+   "title": "inverse of the 4 \u00d7 4 matrix CD",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeInvLU.time_C[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "linear_algebra::inverse_c"
+   },
+   "translation": "SymPy's method='LU' is not an option in Cedar: inverse uses Gauss-Jordan for numbers-only matrices and the Cayley-Hamilton adjugate otherwise; symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "fnv1a64": "8b06a5592dea7274",
+    "length": 728,
+    "start": "matrix((32\u00b7(-94304081\u00b7\u2148 + 2411449292)/(5181963469\u00b7\u2148 -"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 78616534,
+     "seconds": 0.00883875
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 2836183,
+     "seconds": 0.000434875
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeInvLU.time_D[0]",
+   "title": "inverse of the 4 \u00d7 4 matrix DD",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeInvLU.time_D[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "linear_algebra::inverse_d"
+   },
+   "translation": "SymPy's method='LU' is not an option in Cedar: inverse uses Gauss-Jordan for numbers-only matrices and the Cayley-Hamilton adjugate otherwise; symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "fnv1a64": "167646a67596be68",
+    "length": 1549,
+    "start": "matrix((16\u00b7(-1369\u00b7\u2148 - 177)/(-4410\u00b7z + 7252\u00b7z\u00b7\u2148 + 54"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 1174380137,
+     "seconds": 0.137467875
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 31225108,
+     "seconds": 0.003528209
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeGaussJordanSolve.time_A[0]",
+   "title": "solve the 4 \u00d7 4 matrix AD x = O4",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeGaussJordanSolve.time_A[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "linear_algebra::solve_a"
+   },
+   "translation": "gauss_jordan_solve(O4) returns the solution and its parameters; Cedar's linear_solve returns the solution (unique here, guarded by determinant != 0). The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "matrix(((x + 1)/(4\u00b7x),), ((x - 1)/(4\u00b7x),), ((x + 1)/(4\u00b7x),), (1/(x + 1),))  (4\u00b7x\u00b3 + 8\u00b7x\u00b2 + 4\u00b7x \u2260 0)"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 854205823,
+     "seconds": 0.1237935
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 11954558,
+     "seconds": 0.002278834
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeGaussJordanSolve.time_B[0]",
+   "title": "solve the 4 \u00d7 4 matrix BD x = O4",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeGaussJordanSolve.time_B[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "linear_algebra::solve_b"
+   },
+   "translation": "gauss_jordan_solve(O4) returns the solution and its parameters; Cedar's linear_solve returns the solution (unique here, guarded by determinant != 0). The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "matrix(((-x\u00b2 - 20\u00b7x - 227)/(8\u00b7(x + 27)),), ((x\u00b2 + 19\u00b7x + 216)/(8\u00b7(x + 27)),), ((-x\u00b3 - 36\u00b7x\u00b2 - 531\u00b7x - 3456)/(8\u00b7(x\u00b2 + 45\u00b7x + 486)),), (1/(x + 27),))  (-8\u00b7x\u00b2 - 360\u00b7x - 3888 \u2260 0)"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 837398901,
+     "seconds": 0.116763542
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 14775841,
+     "seconds": 0.003089833
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeGaussJordanSolve.time_C[0]",
+   "title": "solve the 4 \u00d7 4 matrix CD x = O4",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeGaussJordanSolve.time_C[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "linear_algebra::solve_c"
+   },
+   "translation": "gauss_jordan_solve(O4) returns the solution and its parameters; Cedar's linear_solve returns the solution (unique here, guarded by determinant != 0). The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "fnv1a64": "5bc8b9747f447c0a",
+    "length": 276,
+    "start": "matrix((32\u00b7(-944927899\u00b7\u2148 + 2066072285)/(5181963469\u00b7\u2148 "
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 129888563,
+     "seconds": 0.018393
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 5609369,
+     "seconds": 0.000770666
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeGaussJordanSolve.time_D[0]",
+   "title": "solve the 4 \u00d7 4 matrix DD x = O4",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeGaussJordanSolve.time_D[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "linear_algebra::solve_d"
+   },
+   "translation": "gauss_jordan_solve(O4) returns the solution and its parameters; Cedar's linear_solve returns the solution (unique here, guarded by determinant != 0). The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "fnv1a64": "ccff258e0170a75f",
+    "length": 1178,
+    "start": "matrix((16\u00b7(-1468937\u00b7x\u00b7\u2148 - 488733\u00b7x - 97380\u00b7y + 16013"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 3492037065,
+     "seconds": 0.397731583
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 118476902,
+     "seconds": 0.017274833
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeLUsolve.time_A[0]",
+   "title": "solve the 4 \u00d7 4 matrix AD x = O4",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeLUsolve.time_A[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "linear_algebra::solve_a"
+   },
+   "translation": "LUsolve(O4); Cedar's linear_solve returns the unique solution, guarded by determinant != 0. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "matrix(((x + 1)/(4\u00b7x),), ((x - 1)/(4\u00b7x),), ((x + 1)/(4\u00b7x),), (1/(x + 1),))  (4\u00b7x\u00b3 + 8\u00b7x\u00b2 + 4\u00b7x \u2260 0)"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 86054605,
+     "seconds": 0.008805583
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 2678479,
+     "seconds": 0.001099583
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeLUsolve.time_B[0]",
+   "title": "solve the 4 \u00d7 4 matrix BD x = O4",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeLUsolve.time_B[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "linear_algebra::solve_b"
+   },
+   "translation": "LUsolve(O4); Cedar's linear_solve returns the unique solution, guarded by determinant != 0. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "text": "matrix(((-x\u00b2 - 20\u00b7x - 227)/(8\u00b7(x + 27)),), ((x\u00b2 + 19\u00b7x + 216)/(8\u00b7(x + 27)),), ((-x\u00b3 - 36\u00b7x\u00b2 - 531\u00b7x - 3456)/(8\u00b7(x\u00b2 + 45\u00b7x + 486)),), (1/(x + 27),))  (-8\u00b7x\u00b2 - 360\u00b7x - 3888 \u2260 0)"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 103307986,
+     "seconds": 0.011348334
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 2572281,
+     "seconds": 0.000339166
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeLUsolve.time_C[0]",
+   "title": "solve the 4 \u00d7 4 matrix CD x = O4",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeLUsolve.time_C[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "linear_algebra::solve_c"
+   },
+   "translation": "LUsolve(O4); Cedar's linear_solve returns the unique solution, guarded by determinant != 0. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "fnv1a64": "5bc8b9747f447c0a",
+    "length": 276,
+    "start": "matrix((32\u00b7(-944927899\u00b7\u2148 + 2066072285)/(5181963469\u00b7\u2148 "
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 79283077,
+     "seconds": 0.010266625
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 2122454,
+     "seconds": 0.000402041
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.matrices:TimeLUsolve.time_D[0]",
+   "title": "solve the 4 \u00d7 4 matrix DD x = O4",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.matrices:TimeLUsolve.time_D[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "linear_algebra::solve_d"
+   },
+   "translation": "LUsolve(O4); Cedar's linear_solve returns the unique solution, guarded by determinant != 0. The matrix is built in setup, as the original builds it at import time.",
+   "expected": {
+    "fnv1a64": "ccff258e0170a75f",
+    "length": 1178,
+    "start": "matrix((16\u00b7(-1468937\u00b7x\u00b7\u2148 - 488733\u00b7x - 97380\u00b7y + 16013"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 128174596,
+     "seconds": 0.016089417
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 3656335,
+     "seconds": 0.00049025
+    }
+   }
+  }
+ ]
+}

@@ -34,10 +34,16 @@ fn full_rank_is_found_modulo_a_prime() {
 #[test]
 fn symbolic_reduction_is_guarded_by_its_pivots() {
     with_ctx(|ctx| {
+        // Square with a nonzero determinant: the identity, where it is nonzero.
         let s = matrix(ctx, &[&["a", "b"], &["c", "d"]]);
         assert_eq!(
             text(ctx, row_reduce(ctx, s)?),
-            "matrix((1, 0), (0, 1))  (a ≠ 0, -b·c + a·d ≠ 0)"
+            "matrix((1, 0), (0, 1))  (-b·c + a·d ≠ 0)"
+        );
+        let wide = matrix(ctx, &[&["a", "b", "1"]]);
+        assert_eq!(
+            text(ctx, row_reduce(ctx, wide)?),
+            "matrix((1, b/a, 1/a))  (a ≠ 0)"
         );
         Ok(())
     });

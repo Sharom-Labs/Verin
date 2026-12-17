@@ -19,9 +19,7 @@ use crate::matrix::{Dense, build, with_guards};
 use crate::symbolic::berkowitz::{
     cayley_hamilton_cofactor, characteristic_coefficients, determinant_from,
 };
-use crate::symbolic::{
-    cancel, divide, dot, has_symbols, integer, is_zero, negate, nonzero_condition, subtract,
-};
+use crate::symbolic::{cancel, divide, dot, integer, is_zero, negate, nonzero_condition, subtract};
 
 pub(crate) fn linear_solve_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     let (matrix, mut guards) = matrix_argument(ctx, "linear_solve", arguments, 0)?;
@@ -71,11 +69,7 @@ fn solve(ctx: &Ctx<'_>, matrix: &Dense, right: &Dense) -> Result<(Expr, Vec<Expr
                     entries.push(value);
                 }
             }
-            let guards = if has_symbols(ctx, determinant)? {
-                vec![nonzero_condition(ctx, determinant)?]
-            } else {
-                Vec::new()
-            };
+            let guards: Vec<Expr> = nonzero_condition(ctx, determinant)?.into_iter().collect();
             return Ok((build(ctx, n, width, &entries)?, guards));
         }
     }
