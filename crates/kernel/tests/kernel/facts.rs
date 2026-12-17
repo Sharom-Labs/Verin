@@ -120,8 +120,11 @@ fn registered_slots_are_computed_at_construction() {
         let slot = ctx.fact_slot("test.size").unwrap();
         let (x, y) = (sym(ctx, "x"), sym(ctx, "y"));
         let sum = ctx.add(ctx.multiply(x, y)?, int(ctx, 2))?;
-        // add(2, multiply(x, y)): 1 + 1 + (1 + 1 + 1).
-        assert_eq!(ctx.facts(sum)?.slots, vec![(slot, FactValue(5))]);
+        // add(2, multiply(x, y)): 1 + 0 + (1 + 1 + 1). Hooks run on symbols
+        // and above them, never on numbers.
+        assert_eq!(ctx.facts(sum)?.slots, vec![(slot, FactValue(4))]);
+        assert!(ctx.facts(sum)?.bits.contains(FactBits::HAS_SLOT_VALUE));
+        assert!(ctx.facts(int(ctx, 2))?.slots.is_empty());
         Ok(())
     });
 }
@@ -132,6 +135,10 @@ fn a_slot_hook_can_reject_a_node() {
         let forbidden = ctx.registry().function("forbidden").unwrap();
         let error = ctx.construct(forbidden, &[sym(ctx, "x")]).unwrap_err();
         assert!(matches!(error.kind, ErrorKind::ShapeMismatch));
+        // Nothing below carries a slot value, so the hooks don't run: work
+        // that never uses a plug-in's slot never pays for it.
+        let plain = ctx.construct(forbidden, &[int(ctx, 2)])?;
+        assert!(ctx.facts(plain)?.slots.is_empty());
         Ok(())
     });
 }

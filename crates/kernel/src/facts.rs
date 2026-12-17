@@ -42,6 +42,11 @@ impl FactBits {
     pub const HAS_PENDING: u32 = 1 << 8;
     /// Contains a `Hold`.
     pub const HAS_HOLD: u32 = 1 << 9;
+    /// Contains a node with a registered fact slot value (a unit, for
+    /// example). Registered slot hooks run only on nodes that have it or
+    /// that a facts rule gave a slot value, and on symbols, so work that
+    /// never uses a plug-in's slot never pays for its hook.
+    pub const HAS_SLOT_VALUE: u32 = 1 << 10;
 
     pub fn contains(self, flag: u32) -> bool {
         self.0 & flag != 0
@@ -75,6 +80,11 @@ pub struct FactValue(pub u64);
 
 /// Computes a slot's value for a newly constructed node, or rejects the node
 /// (for example, adding a length to a time raises at construction).
+///
+/// Called for symbols (whose declared domain may carry a slot value), and
+/// for any other node only when a child carries a slot value or the
+/// function's facts rule gave one: numbers, and nodes built only from
+/// nodes without slot values, never get one.
 pub type FactSlotHook = fn(&Ctx<'_>, NodeView<'_>) -> Result<Option<FactValue>, Error>;
 
 /// Interprets a declared symbol domain: the facts every member of `set`

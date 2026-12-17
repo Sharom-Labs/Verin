@@ -6,7 +6,10 @@ use crate::{Ctx, DomainFact, Error, Expr, FactBits, Facts, StandardDomain};
 
 /// Bits that say what a node contains; they propagate from children to
 /// parents whatever the function's facts rule says.
-const CONTAINS: u32 = FactBits::HAS_PATTERN_VARIABLE | FactBits::HAS_PENDING | FactBits::HAS_HOLD;
+const CONTAINS: u32 = FactBits::HAS_PATTERN_VARIABLE
+    | FactBits::HAS_PENDING
+    | FactBits::HAS_HOLD
+    | FactBits::HAS_SLOT_VALUE;
 
 const NUMBER_DOMAINS: u16 = StandardDomain::RATIONALS
     | StandardDomain::REALS
@@ -59,7 +62,7 @@ impl<'w> Ctx<'w> {
         let (computed, scalar_arguments) =
             self.unassumed(|ctx| -> Result<(Facts, bool), Error> {
                 let (mut computed, scalar_arguments) = facts(ctx, &node)?;
-                if slots {
+                if slots && needs_slot_hooks(&node, &computed) {
                     ctx.compute_fact_slots(&node, &mut computed)?;
                 }
                 Ok((computed, scalar_arguments))
@@ -82,6 +85,9 @@ impl<'w> Ctx<'w> {
             }
         }
         facts.slots.sort_by_key(|(id, _)| id.0);
+        if !facts.slots.is_empty() {
+            facts.bits.0 |= FactBits::HAS_SLOT_VALUE;
+        }
         Ok(())
     }
 
@@ -112,6 +118,15 @@ impl<'w> Ctx<'w> {
         }
         Ok(bits)
     }
+}
+
+/// Slot hooks run on symbols, and on other nodes only where a slot value
+/// can come from: a child that carries one, or the facts rule.
+#[inline]
+fn needs_slot_hooks(node: &Node, facts: &Facts) -> bool {
+    matches!(node, Node::Symbol { .. })
+        || facts.bits.contains(FactBits::HAS_SLOT_VALUE)
+        || !facts.slots.is_empty()
 }
 
 /// Facts of an integer: its sign, and membership in every number set that
