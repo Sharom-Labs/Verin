@@ -12,6 +12,13 @@ use cedar_declarations::{
 use crate::OutputFile;
 use crate::names::{area_trait, cache_static, choice_enum, identifier, options_struct};
 
+mod conversions;
+mod types;
+
+use conversions::{arguments, from_value, result_helpers};
+use types::{argument_type, choices, kernel_names, owned_type, result_type};
+pub use types::{generated_type_names, result_has_choice};
+
 pub const DIRECTORY: &str = "crates/api/src/generated";
 
 pub const HEADER: &str =
@@ -237,68 +244,6 @@ fn imports(operations: &[&Operation]) -> String {
     )
 }
 
-fn kernel_names(kind: Type, names: &mut BTreeSet<&'static str>) {
-    match kind {
-        Type::Expression | Type::Condition => {
-            names.insert("Expr");
-        }
-        Type::Truth => {
-            names.insert("Truth");
-        }
-        // Needs `cedar-kernel` to re-export `Integer` (an open question).
-        Type::Integer => {
-            names.insert("Integer");
-        }
-        Type::Certificate => {
-            names.insert("Certificate");
-        }
-        Type::List(inner) | Type::Optional(inner) => kernel_names(*inner, names),
-        Type::Bool | Type::Text | Type::Nothing | Type::Choice(_) => {}
-    }
-}
-
-fn result_helpers(kind: Type, names: &mut BTreeSet<&'static str>) {
-    match kind {
-        Type::Expression | Type::Condition => {
-            names.insert("into_expression");
-        }
-        Type::Bool => {
-            names.insert("into_bool");
-        }
-        Type::Truth => {
-            names.insert("into_truth");
-        }
-        Type::Integer => {
-            names.insert("into_integer");
-        }
-        Type::Text => {
-            names.insert("into_text");
-        }
-        Type::Certificate => {
-            names.insert("into_certificate");
-        }
-        Type::Nothing => {
-            names.insert("into_nothing");
-        }
-        Type::Choice(_) => unreachable!("choice results are rejected by validation"),
-        Type::List(inner) => {
-            names.insert("into_list");
-            result_helpers(*inner, names);
-        }
-        Type::Optional(inner) => result_helpers(*inner, names),
-    }
-}
-
-/// The choices of a choice-typed parameter, possibly inside a list or an
-/// optional.
-fn choices(kind: Type) -> Option<&'static [&'static str]> {
-    match kind {
-        Type::Choice(choices) => Some(choices),
-        Type::List(inner) | Type::Optional(inner) => choices(*inner),
-        _ => None,
-    }
-}
-
 fn choice_enum_definition(
     out: &mut String,
     operation: &Operation,
@@ -464,50 +409,6 @@ fn signature(operation: &Operation) -> String {
     )
 }
 
-/// The type of a required argument: small `Copy` values by value, the rest
-/// by reference.
-fn argument_type(operation: &Operation, parameter: &Parameter) -> String {
-    match parameter.kind {
-        Type::Text => "&str".to_owned(),
-        Type::List(inner) => format!("&[{}]", owned_type(operation, parameter, *inner)),
-        Type::Integer | Type::Certificate => {
-            format!("&{}", owned_type(operation, parameter, parameter.kind))
-        }
-        kind => owned_type(operation, parameter, kind),
-    }
-}
-
-fn owned_type(operation: &Operation, parameter: &Parameter, kind: Type) -> String {
-    match kind {
-        Type::Choice(_) => choice_enum(operation, parameter),
-        Type::List(inner) => format!("Vec<{}>", owned_type(operation, parameter, *inner)),
-        Type::Optional(inner) => format!("Option<{}>", owned_type(operation, parameter, *inner)),
-        other => plain_type(other).to_owned(),
-    }
-}
-
-fn result_type(kind: Type) -> String {
-    match kind {
-        Type::List(inner) => format!("Vec<{}>", result_type(*inner)),
-        Type::Optional(inner) => format!("Option<{}>", result_type(*inner)),
-        other => plain_type(other).to_owned(),
-    }
-}
-
-fn plain_type(kind: Type) -> &'static str {
-    match kind {
-        Type::Expression | Type::Condition => "Expr",
-        Type::Bool => "bool",
-        Type::Truth => "Truth",
-        Type::Integer => "Integer",
-        Type::Text => "String",
-        Type::Certificate => "Certificate",
-        Type::Nothing => "()",
-        Type::Choice(_) => unreachable!("choice results are rejected by validation"),
-        Type::List(_) | Type::Optional(_) => unreachable!("not a plain type"),
-    }
-}
-
 fn destructure_options(out: &mut String, operation: &Operation) {
     let fields: Vec<&str> = operation
         .options()
@@ -529,122 +430,4 @@ fn destructure_options(out: &mut String, operation: &Operation) {
         )
         .unwrap();
     }
-}
-
-/// Every parameter as a `Value`, in declaration order, as a bracketed list:
-/// on one line for a single argument, one per line otherwise.
-fn arguments(operation: &Operation) -> String {
-    let values: Vec<String> = operation
-        .parameters
-        .iter()
-        .map(|parameter| {
-            let place = match (parameter.default, parameter.kind) {
-                (Some(_), _) => Place::Owned,
-                (None, Type::Text | Type::List(_) | Type::Integer | Type::Certificate) => {
-                    Place::Reference
-                }
-                (None, _) => Place::Owned,
-            };
-            to_value(parameter.kind, parameter.name, place)
-        })
-        .collect();
-    match values.as_slice() {
-        [single] => format!("[{single}]"),
-        _ => {
-            let lines: Vec<String> = values
-                .iter()
-                .map(|value| format!("            {value},\n"))
-                .collect();
-            format!("[\n{}        ]", lines.concat())
-        }
-    }
-}
-
-#[derive(Clone, Copy)]
-enum Place {
-    /// The expression is a value of the owned type.
-    Owned,
-    /// The expression is a reference (`&str`, `&[T]`, or `&T`).
-    Reference,
-}
-
-fn to_value(kind: Type, expression: &str, place: Place) -> String {
-    let reference = matches!(place, Place::Reference);
-    match kind {
-        Type::Expression | Type::Condition => format!(
-            "Value::Expr({}{expression})",
-            if reference { "*" } else { "" }
-        ),
-        Type::Bool => format!(
-            "Value::Bool({}{expression})",
-            if reference { "*" } else { "" }
-        ),
-        Type::Truth => format!(
-            "Value::Truth({}{expression})",
-            if reference { "*" } else { "" }
-        ),
-        Type::Integer if reference => format!("Value::Integer({expression}.clone())"),
-        Type::Integer => format!("Value::Integer({expression})"),
-        Type::Text if reference => format!("Value::Text({expression}.to_owned())"),
-        Type::Text => format!("Value::Text({expression})"),
-        Type::Certificate if reference => {
-            format!("Value::Certificate(Box::new({expression}.clone()))")
-        }
-        Type::Certificate => format!("Value::Certificate(Box::new({expression}))"),
-        Type::Choice(_) => format!("Value::Text({expression}.name().to_owned())"),
-        Type::List(inner) if reference => format!(
-            "Value::List({expression}.iter().map(|item| {}).collect())",
-            to_value(*inner, "item", Place::Reference)
-        ),
-        Type::List(inner) => format!(
-            "Value::List({expression}.into_iter().map(|item| {}).collect())",
-            to_value(*inner, "item", Place::Owned)
-        ),
-        Type::Optional(inner) => format!(
-            "match {expression} {{ Some(value) => {}, None => Value::Nothing }}",
-            to_value(*inner, "value", place)
-        ),
-        Type::Nothing => unreachable!("`Nothing` is only a result type"),
-    }
-}
-
-/// An expression converting the `Value` in `expression` to the result type,
-/// as a `Result`.
-fn from_value(operation: &Operation, kind: Type, expression: &str) -> String {
-    let name = format!("{:?}", operation.name);
-    match kind {
-        Type::Expression | Type::Condition => format!("into_expression({name}, {expression})"),
-        Type::Bool => format!("into_bool({name}, {expression})"),
-        Type::Truth => format!("into_truth({name}, {expression})"),
-        Type::Integer => format!("into_integer({name}, {expression})"),
-        Type::Text => format!("into_text({name}, {expression})"),
-        Type::Certificate => format!("into_certificate({name}, {expression})"),
-        Type::Nothing => format!("into_nothing({name}, {expression})"),
-        Type::Choice(_) => unreachable!("choice results are rejected by validation"),
-        Type::List(inner) => format!(
-            "into_list({name}, {expression})?.into_iter().map(|item| {}).collect()",
-            from_value(operation, *inner, "item")
-        ),
-        Type::Optional(inner) => format!(
-            "match {expression} {{ Value::Nothing => Ok(None), value => {}.map(Some) }}",
-            from_value(operation, *inner, "value")
-        ),
-    }
-}
-
-/// Names of generated Rust types and methods, for collision checks.
-pub fn generated_type_names(operation: &Operation) -> Vec<String> {
-    let mut names = vec![options_struct(operation)];
-    for parameter in operation.parameters {
-        if choices(parameter.kind).is_some() {
-            names.push(choice_enum(operation, parameter));
-        }
-    }
-    names
-}
-
-/// Whether a result type contains a choice, which the Rust mapping does
-/// not support yet (the engine returns exact names as text instead).
-pub fn result_has_choice(kind: Type) -> bool {
-    choices(kind).is_some()
 }

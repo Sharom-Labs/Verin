@@ -1,0 +1,99 @@
+//! How declared types appear in Rust signatures.
+
+use std::collections::BTreeSet;
+
+use cedar_declarations::{Operation, Parameter, Type};
+
+use crate::names::{choice_enum, options_struct};
+
+/// The `cedar-kernel` types a signature with this type needs imported.
+pub(super) fn kernel_names(kind: Type, names: &mut BTreeSet<&'static str>) {
+    match kind {
+        Type::Expression | Type::Condition => {
+            names.insert("Expr");
+        }
+        Type::Truth => {
+            names.insert("Truth");
+        }
+        // Needs `cedar-kernel` to re-export `Integer` (an open question).
+        Type::Integer => {
+            names.insert("Integer");
+        }
+        Type::Certificate => {
+            names.insert("Certificate");
+        }
+        Type::List(inner) | Type::Optional(inner) => kernel_names(*inner, names),
+        Type::Bool | Type::Text | Type::Nothing | Type::Choice(_) => {}
+    }
+}
+
+/// The choices of a choice-typed parameter, possibly inside a list or an
+/// optional.
+pub(super) fn choices(kind: Type) -> Option<&'static [&'static str]> {
+    match kind {
+        Type::Choice(choices) => Some(choices),
+        Type::List(inner) | Type::Optional(inner) => choices(*inner),
+        _ => None,
+    }
+}
+
+/// The type of a required argument: small `Copy` values by value, the rest
+/// by reference.
+pub(super) fn argument_type(operation: &Operation, parameter: &Parameter) -> String {
+    match parameter.kind {
+        Type::Text => "&str".to_owned(),
+        Type::List(inner) => format!("&[{}]", owned_type(operation, parameter, *inner)),
+        Type::Integer | Type::Certificate => {
+            format!("&{}", owned_type(operation, parameter, parameter.kind))
+        }
+        kind => owned_type(operation, parameter, kind),
+    }
+}
+
+pub(super) fn owned_type(operation: &Operation, parameter: &Parameter, kind: Type) -> String {
+    match kind {
+        Type::Choice(_) => choice_enum(operation, parameter),
+        Type::List(inner) => format!("Vec<{}>", owned_type(operation, parameter, *inner)),
+        Type::Optional(inner) => format!("Option<{}>", owned_type(operation, parameter, *inner)),
+        other => plain_type(other).to_owned(),
+    }
+}
+
+pub(super) fn result_type(kind: Type) -> String {
+    match kind {
+        Type::List(inner) => format!("Vec<{}>", result_type(*inner)),
+        Type::Optional(inner) => format!("Option<{}>", result_type(*inner)),
+        other => plain_type(other).to_owned(),
+    }
+}
+
+pub(super) fn plain_type(kind: Type) -> &'static str {
+    match kind {
+        Type::Expression | Type::Condition => "Expr",
+        Type::Bool => "bool",
+        Type::Truth => "Truth",
+        Type::Integer => "Integer",
+        Type::Text => "String",
+        Type::Certificate => "Certificate",
+        Type::Nothing => "()",
+        Type::Choice(_) => unreachable!("choice results are rejected by validation"),
+        Type::List(_) | Type::Optional(_) => unreachable!("not a plain type"),
+    }
+}
+
+/// Names of generated Rust types and methods, for collision checks.
+pub fn generated_type_names(operation: &Operation) -> Vec<String> {
+    let mut names = vec![options_struct(operation)];
+    for parameter in operation.parameters {
+        if choices(parameter.kind).is_some() {
+            names.push(choice_enum(operation, parameter));
+        }
+    }
+    names
+}
+
+/// Whether a result type contains a choice, which the Rust mapping does
+/// not support yet (the engine returns exact names as text instead).
+pub fn result_has_choice(kind: Type) -> bool {
+    choices(kind).is_some()
+}
