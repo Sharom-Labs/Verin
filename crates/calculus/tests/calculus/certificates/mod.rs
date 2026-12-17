@@ -6,6 +6,7 @@ use cedar::*;
 use crate::support::*;
 
 mod applied;
+mod cuts;
 mod named;
 
 pub(crate) fn check_derivative(

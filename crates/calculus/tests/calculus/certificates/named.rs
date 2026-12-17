@@ -1,6 +1,6 @@
 //! The `taylor_at_points` checker on the named elementary functions: their
-//! derivatives are confirmed at sample points (on branch cuts too, as the
-//! one-sided derivative) and wrong rules refuted.
+//! derivatives are confirmed at sample points (off their branch cuts, or
+//! on them along a real path) and wrong rules refuted.
 
 use cedar::*;
 

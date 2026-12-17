@@ -14,7 +14,9 @@
 use std::collections::HashMap;
 
 use cedar_arithmetic::{Integer, Rational};
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, NodeView, StandardDomain, Truth};
+use cedar_kernel::{
+    BuiltinFunction, Ctx, Error, Expr, FunctionId, NodeView, StandardDomain, Truth,
+};
 
 use crate::checkers::evaluate::{Evaluation, Evaluator};
 use crate::checkers::gaussian::Gaussian;
@@ -162,7 +164,8 @@ impl Taylor {
             jets.push(self.jet(evaluator, argument)?);
         }
         if jets.iter().all(|jet| jet[1..].iter().all(is_zero))
-            && !(self.has_cut(evaluator.ctx, function) && self.any_varies(evaluator.ctx, arguments)?)
+            && !(self.has_cut(evaluator.ctx, function)
+                && self.any_varies(evaluator.ctx, arguments)?)
         {
             return Ok(self.constant(evaluator.value(e)?));
         }
