@@ -1,10 +1,6 @@
 //! The `taylor_at_points` checker on the named elementary functions: their
 //! derivatives are confirmed at sample points (on branch cuts too, as the
 //! one-sided derivative) and wrong rules refuted.
-//!
-//! Tests marked `needs enclosures` evaluate a named function's value (a
-//! claimed `cosh(x)`, or a jet's constant term inside a composition), which
-//! the placeholder enclosures refuse; they pass once the enclosures land.
 
 use cedar::*;
 
@@ -284,7 +280,6 @@ fn a_guard_too_strict_is_refuted() {
 }
 
 #[test]
-#[ignore = "needs enclosures: the named functions' enclosures are placeholders"]
 fn hyperbolic_rules_check() {
     computed_derivatives_check(&[
         "sinh(x)",
@@ -303,7 +298,6 @@ fn hyperbolic_rules_check() {
 }
 
 #[test]
-#[ignore = "needs enclosures: the named functions' enclosures are placeholders"]
 fn compositions_check() {
     // Each needs a named function's value: as a factor, inside another
     // function, or in the claimed result.
@@ -346,7 +340,6 @@ fn second_derivatives(inputs: &[&str]) {
 }
 
 #[test]
-#[ignore = "needs enclosures: the named functions' enclosures are placeholders"]
 fn wrong_hyperbolic_rules_in_named_form_are_refuted() {
     with_ctx(|ctx| {
         for (input, wrong) in [
