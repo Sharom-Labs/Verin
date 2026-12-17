@@ -10,9 +10,9 @@
 //!   systems, guarded by its symbolic pivots being nonzero.
 //!
 //! Only entries outside the entry domain (`crate::domain`) come here.
-//! Zero tests rely on `expand`, which reduces `I²` but (2026-12-17) leaves
-//! `I³` as `(-1)^(3/2)`; matrices whose entries are polynomials with `ⅈ`
-//! use the domain, where `ⅈ² = −1` is exact.
+//! Zero tests rely on `expand`, which reduces every power of `ⅈ` (core
+//! construction writes rational powers of -1 canonically); matrices whose
+//! entries are polynomials with `ⅈ` use the domain, where `ⅈ² = −1` is exact.
 
 pub(crate) mod berkowitz;
 pub(crate) mod elimination;

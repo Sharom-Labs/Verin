@@ -5,10 +5,9 @@
 //! their defining relations (residuals cancel to 0); quotients are written
 //! exactly as `cancel` writes the cofactor expansion's.
 //!
-//! The oracles expand after every product: `expand` leaves `I³` as
-//! `(-1)^(3/2)`, and `cancel` reads `I` as an indeterminate, so a residual
-//! with symbols and `I` in a denominator is first multiplied by the
-//! determinant (which every denominator divides).
+//! The oracles expand after every product. `cancel` reads `I` as an
+//! indeterminate, so a residual with symbols and `I` in a denominator is
+//! first multiplied by the determinant (which every denominator divides).
 
 use cedar::*;
 
@@ -125,35 +124,12 @@ fn cofactor_determinant(ctx: &Ctx<'_>, m: &[Vec<Expr>]) -> Result<Expr, Error> {
     Ok(total)
 }
 
-/// `e` expanded, with `I³` and `I⁵` (left as `(-1)^(3/2)` and
-/// `(-1)^(5/2)`) written `-I` and `I`.
 fn expand(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
-    let expanded = ctx.expand(e, ExpandOptions::default())?;
-    let rules = [
-        ctx.rule(
-            parse(ctx, "(-1)^(3/2)"),
-            parse(ctx, "-I"),
-            RuleOptions::default(),
-        )?,
-        ctx.rule(
-            parse(ctx, "(-1)^(5/2)"),
-            parse(ctx, "I"),
-            RuleOptions::default(),
-        )?,
-    ];
-    let replaced = ctx.replace_matching(expanded, &rules, ReplaceMatchingOptions::default())?;
-    if replaced == expanded {
-        return Ok(expanded);
-    }
-    ctx.expand(replaced, ExpandOptions::default())
+    ctx.expand(e, ExpandOptions::default())
 }
 
 fn cancel(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
-    let reduced = unguarded(ctx, ctx.cancel(e, CancelOptions::default())?)?;
-    if text(ctx, reduced).contains("(-1)^") {
-        return expand(ctx, reduced);
-    }
-    Ok(reduced)
+    unguarded(ctx, ctx.cancel(e, CancelOptions::default())?)
 }
 
 /// `a − b`, in lowest terms.
