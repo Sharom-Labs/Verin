@@ -1,0 +1,210 @@
+//! Patterns compiled for matching.
+
+use cedar_kernel::{
+    Commutativity, Ctx, Error, ErrorKind, Expr, FactBits, FunctionId, NodeView, StandardDomain,
+};
+
+use crate::functions::Functions;
+use crate::variable;
+
+/// A pattern, compiled from a rule's pattern side.
+#[derive(Clone, Debug)]
+pub(crate) enum Pattern {
+    /// A part without placeholders: matches only itself (one handle
+    /// comparison, since nodes are interned).
+    Literal(Expr),
+    /// Placeholder number `n` of its rule.
+    Variable(u32),
+    Call {
+        function: FunctionId,
+        arguments: Box<[Pattern]>,
+        kind: CallKind,
+    },
+    Apply {
+        head: Box<Pattern>,
+        arguments: Box<[Pattern]>,
+    },
+}
+
+/// How a call's arguments are matched.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum CallKind {
+    /// Argument by argument.
+    Ordered,
+    /// Commutative: any pairing of pattern and subject arguments.
+    Commutative,
+    /// Associative and commutative (`add`, `multiply`): a placeholder may
+    /// take several arguments, combined with the function.
+    AssociativeCommutative,
+}
+
+/// A placeholder's constraints, prepared for matching.
+#[derive(Clone, Debug)]
+pub(crate) struct Variable {
+    pub(crate) domain: DomainTest,
+    pub(crate) head: Option<FunctionId>,
+    pub(crate) default: Option<Expr>,
+}
+
+/// How a piece is proved to lie in a placeholder's domain.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum DomainTest {
+    Any,
+    /// A standard set, which the stored facts characterize exactly: the
+    /// piece must have one of the `standard` flags and, when `sign` is
+    /// nonzero, one of the `sign` bits.
+    Standard { standard: u16, sign: u32 },
+    /// Any other set: only pieces declared in exactly that set are proved
+    /// members.
+    Custom(Expr),
+}
+
+const NATURAL: u16 = StandardDomain::NATURALS;
+const INTEGER: u16 = NATURAL | StandardDomain::INTEGERS;
+const RATIONAL: u16 = INTEGER | StandardDomain::RATIONALS;
+const REAL: u16 = RATIONAL | StandardDomain::REALS;
+const COMPLEX: u16 = REAL | StandardDomain::COMPLEXES;
+const EXTENDED_REAL: u16 = REAL | StandardDomain::EXTENDED_REALS;
+const EXTENDED_COMPLEX: u16 =
+    COMPLEX | EXTENDED_REAL | StandardDomain::EXTENDED_COMPLEXES;
+const POSITIVE: u32 = FactBits::POSITIVE;
+const NONNEGATIVE: u32 = FactBits::POSITIVE | FactBits::NONNEGATIVE | FactBits::ZERO;
+const NEGATIVE: u32 = FactBits::NEGATIVE;
+const NONPOSITIVE: u32 = FactBits::NEGATIVE | FactBits::NONPOSITIVE | FactBits::ZERO;
+
+/// The standard sets: exact name, number-set flags (any one proves
+/// membership), sign bits (any one proves the sign; 0 means no sign).
+const STANDARD_SETS: &[(&str, u16, u32)] = &[
+    ("Naturals", NATURAL, 0),
+    ("Integers", INTEGER, 0),
+    ("Rationals", RATIONAL, 0),
+    ("Reals", REAL, 0),
+    ("Complexes", COMPLEX, 0),
+    ("ExtendedReals", EXTENDED_REAL, 0),
+    ("ExtendedComplexes", EXTENDED_COMPLEX, 0),
+    ("PositiveReals", REAL, POSITIVE),
+    ("NonnegativeReals", REAL, NONNEGATIVE),
+    ("NegativeReals", REAL, NEGATIVE),
+    ("NonpositiveReals", REAL, NONPOSITIVE),
+];
+
+/// How `set` is tested, for a placeholder domain or an `element` condition.
+pub(crate) fn domain_test(ctx: &Ctx<'_>, set: Expr) -> Result<DomainTest, Error> {
+    if let NodeView::Call {
+        function,
+        arguments: [],
+    } = ctx.view(set)?
+        && let Some(descriptor) = ctx.registry().function_descriptor(function)
+        && descriptor.decorations.is_empty()
+        && let Some(&(_, standard, sign)) = STANDARD_SETS
+            .iter()
+            .find(|(name, _, _)| *name == descriptor.name)
+    {
+        return Ok(DomainTest::Standard { standard, sign });
+    }
+    Ok(DomainTest::Custom(set))
+}
+
+impl DomainTest {
+    /// Whether `e` is provably in the set. Never `true` without proof.
+    pub(crate) fn admits(self, ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
+        Ok(match self {
+            DomainTest::Any => true,
+            DomainTest::Standard { standard, sign } => {
+                let facts = ctx.facts(e)?;
+                facts.domain.shape.is_none()
+                    && facts.domain.standard.0 & standard != 0
+                    && (sign == 0 || facts.bits.0 & sign != 0)
+            }
+            DomainTest::Custom(set) => ctx.facts(e)?.domain.custom == Some(set),
+        })
+    }
+}
+
+/// Compiles a rule's pattern side; `variables` gets one entry per
+/// placeholder number.
+pub(crate) fn compile(
+    ctx: &Ctx<'_>,
+    functions: Functions,
+    e: Expr,
+    variables: &mut [Option<Variable>],
+) -> Result<Pattern, Error> {
+    if !ctx.facts(e)?.bits.contains(FactBits::HAS_PATTERN_VARIABLE) {
+        return Ok(Pattern::Literal(e));
+    }
+    if let Some(placeholder) = variable::read(ctx, functions, e) {
+        let index = placeholder.slot(ctx).ok_or_else(unsupported)?;
+        let entry = variables.get_mut(index as usize).ok_or_else(unsupported)?;
+        if entry.is_none() {
+            let domain = match placeholder.domain {
+                Some(set) => domain_test(ctx, set)?,
+                None => DomainTest::Any,
+            };
+            let head = match placeholder.matches {
+                Some(matches) => match ctx.view(matches)? {
+                    NodeView::Function(function) => Some(function),
+                    _ => return Err(unsupported()),
+                },
+                None => None,
+            };
+            *entry = Some(Variable {
+                domain,
+                head,
+                default: placeholder.default,
+            });
+        }
+        return Ok(Pattern::Variable(index));
+    }
+    match ctx.view(e)? {
+        NodeView::Call {
+            function,
+            arguments,
+        } => {
+            let properties = ctx
+                .registry()
+                .function_descriptor(function)
+                .map(|d| d.properties)
+                .unwrap_or_default();
+            let kind = match (properties.commutativity, properties.associative) {
+                (Commutativity::Never, _) => CallKind::Ordered,
+                (_, true) => CallKind::AssociativeCommutative,
+                (_, false) => CallKind::Commutative,
+            };
+            let mut compiled = Vec::with_capacity(arguments.len());
+            for &argument in arguments {
+                compiled.push(compile(ctx, functions, argument, variables)?);
+            }
+            Ok(Pattern::Call {
+                function,
+                arguments: compiled.into_boxed_slice(),
+                kind,
+            })
+        }
+        NodeView::Apply { head, arguments } => {
+            let head = Box::new(compile(ctx, functions, head, variables)?);
+            let mut compiled = Vec::with_capacity(arguments.len());
+            for &argument in arguments {
+                compiled.push(compile(ctx, functions, argument, variables)?);
+            }
+            Ok(Pattern::Apply {
+                head,
+                arguments: compiled.into_boxed_slice(),
+            })
+        }
+        _ => Err(unsupported()),
+    }
+}
+
+fn unsupported() -> Error {
+    Error::new(
+        ErrorKind::InvalidArgument {
+            parameter: "pattern".into(),
+        },
+        "placeholders inside guards or lambdas are not supported in patterns yet",
+    )
+}
+
+/// Whether pattern argument `p` may be absent (a placeholder with a default).
+pub(crate) fn optional(p: &Pattern, variables: &[Variable]) -> bool {
+    matches!(p, Pattern::Variable(index) if variables[*index as usize].default.is_some())
+}
