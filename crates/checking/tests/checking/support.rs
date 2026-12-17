@@ -26,6 +26,7 @@ pub fn registry() -> Arc<Registry> {
                 cedar_algebra::OPERATIONS,
                 cedar_linear_algebra::OPERATIONS,
                 cedar_calculus::OPERATIONS,
+                cedar_elementary_functions::OPERATIONS,
             ]
             .concat();
             Arc::new(builder.finish(&operations).unwrap())

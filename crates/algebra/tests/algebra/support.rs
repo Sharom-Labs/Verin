@@ -21,6 +21,7 @@ fn build_registry() -> Arc<Registry> {
     cedar_algebra::register(&mut builder).unwrap();
     let mut operations = vec!["to_text", "parse"];
     operations.extend_from_slice(cedar_algebra::OPERATIONS);
+    operations.extend_from_slice(cedar_elementary_functions::OPERATIONS);
     Arc::new(builder.finish(&operations).unwrap())
 }
 
@@ -61,6 +62,7 @@ fn build_checked_registry() -> Arc<Registry> {
         cedar_algebra::OPERATIONS,
         cedar_conditions::OPERATIONS,
         cedar_rewriting::OPERATION_NAMES,
+        cedar_elementary_functions::OPERATIONS,
     ]
     .concat();
     Arc::new(builder.finish(&operations).unwrap())

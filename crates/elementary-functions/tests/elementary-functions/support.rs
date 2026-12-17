@@ -17,7 +17,17 @@ pub fn registry() -> Arc<Registry> {
             cedar_elementary_functions::register(&mut builder).unwrap();
             cedar_printing::register(&mut builder).unwrap();
             cedar_parsing::register(&mut builder).unwrap();
-            Arc::new(builder.finish(&["parse", "to_text"]).unwrap())
+            Arc::new(
+                builder
+                    .finish(
+                        &[
+                            &["parse", "to_text"],
+                            cedar_elementary_functions::OPERATIONS,
+                        ]
+                        .concat(),
+                    )
+                    .unwrap(),
+            )
         })
         .clone()
 }

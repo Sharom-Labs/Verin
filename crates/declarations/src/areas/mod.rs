@@ -4,6 +4,7 @@
 pub mod algebra;
 pub mod calculus;
 pub mod conditions;
+pub mod elementary_functions;
 pub mod linear_algebra;
 pub mod parsing;
 pub mod printing;

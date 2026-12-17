@@ -15,6 +15,7 @@
 //! primary  = integer | name [ "(" arguments ")" ] | "(" implies ")"
 //!          | "(" [ implies { "," implies } [","] ] ")"             tuple
 //!          | ("√" | "∛" | "∜") primary
+//!          | "|" sum "|"                                           magnitude, abs(sum)
 //! ```
 //!
 //! Guards need two spaces before their parenthesis, as printed: `1  (x ≠ 0)`.
@@ -490,6 +491,26 @@ impl<'w> Parser<'_, 'w, '_> {
                     [only] if !trailing_comma => Ok(*only),
                     _ => self.construct(BuiltinFunction::Tuple, &items),
                 }
+            }
+            Kind::Bar => {
+                let operand = self.sum()?;
+                if self.peek().kind != Kind::Bar {
+                    let next = self.peek().clone();
+                    return Err(self.source.error(
+                        token.start,
+                        next.end,
+                        "a magnitude |x| needs its closing '|'",
+                    ));
+                }
+                let close = self.take();
+                resolve::call(
+                    self.ctx,
+                    self.source,
+                    "abs",
+                    &Decorations::default(),
+                    &[operand],
+                    (token.start, close.end),
+                )
             }
             Kind::Root(index) => {
                 let operand = self.primary()?;

@@ -34,7 +34,11 @@ fn registry() -> Arc<Registry> {
     cedar_core_functions::register(&mut builder).unwrap();
     cedar_sets::register(&mut builder).unwrap();
     cedar_elementary_functions::register(&mut builder).unwrap();
-    Arc::new(builder.finish(&[]).unwrap())
+    Arc::new(
+        builder
+            .finish(cedar_elementary_functions::OPERATIONS)
+            .unwrap(),
+    )
 }
 
 fn ball(numerator: i64, denominator: i64, precision: u64) -> Ball {

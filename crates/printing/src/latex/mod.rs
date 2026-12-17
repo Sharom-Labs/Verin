@@ -168,6 +168,22 @@ impl<'w> Printer<'_, 'w> {
                 Ok(())
             }
             (Operator::Tuple, _) => self.arguments(arguments),
+            (Operator::Magnitude, [operand]) => {
+                self.out.push_str("\\left|");
+                self.expression(*operand, level::GUARD)?;
+                self.out.push_str("\\right|");
+                Ok(())
+            }
+            (_, [operand]) if let Some(command) = complex_part(self.ctx, function)? => {
+                if command == "\\overline" {
+                    self.out.push_str("\\overline{");
+                    self.expression(*operand, level::GUARD)?;
+                    self.out.push('}');
+                    return Ok(());
+                }
+                self.out.push_str(command);
+                self.arguments(arguments)
+            }
             _ if self.is_matrix(function)? => match self.rows(arguments)? {
                 Some(rows) => self.matrix(&rows),
                 None => self.named_call(function, arguments),
@@ -401,4 +417,22 @@ impl<'w> Printer<'_, 'w> {
         self.out.push('}');
         Ok(())
     }
+}
+
+/// The LaTeX of the complex-component functions other than `abs`:
+/// `\overline{z}`, `\operatorname{Re}(z)`, `\operatorname{Im}(z)`,
+/// `\operatorname{sgn}(z)`, `\arg(z)`.
+fn complex_part(ctx: &Ctx<'_>, function: FunctionId) -> Result<Option<&'static str>, Error> {
+    let descriptor = name::descriptor(ctx, function)?;
+    if !descriptor.decorations.is_empty() {
+        return Ok(None);
+    }
+    Ok(match descriptor.name.as_str() {
+        "conjugate" => Some("\\overline"),
+        "real_part" => Some("\\operatorname{Re}"),
+        "imaginary_part" => Some("\\operatorname{Im}"),
+        "sign" => Some("\\operatorname{sgn}"),
+        "phase" => Some("\\arg"),
+        _ => None,
+    })
 }

@@ -5,11 +5,14 @@
 //! - `sqrt(t)` constructs `t^(1/2)` and `I` constructs `(-1)^(1/2)`, so the
 //!   core power rules (and the exact checker) treat them like any power.
 //! - `pi` and `E` are nullary functions: positive real constants.
+//! - `abs`, `conjugate`, `real_part`, `imaginary_part`, `sign`, and `phase`
+//!   (in `complex_parts`): the complex-component functions.
 //! - `exp`, `log`, `sin`, `cos`, `tan`, `pi`, `E`, and `I` have the
 //!   per-function property [`ENCLOSURE`]: a guaranteed enclosure at a requested
 //!   precision. The checking crate reaches it through the registry only.
 
 mod angles;
+mod complex_parts;
 mod constants;
 mod enclosure;
 mod exponential;
@@ -42,6 +45,11 @@ use cedar_kernel::{
 /// are too wide to decide (they touch a pole or cross the branch cut of
 /// `log`), never a junk value.
 pub const ENCLOSURE: &str = "enclosure";
+
+/// The operations [`register`] adds (the complex-component builders), for
+/// registries built from a subset of crates (tests): pass them to
+/// `RegistryBuilder::finish`.
+pub const OPERATIONS: &[&str] = complex_parts::OPERATIONS;
 
 /// Registers the functions, constants, and their enclosures.
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
@@ -108,7 +116,7 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
     let unit = Some(constants::imaginary_unit as ConstructRule);
     let unit = builder.function(descriptor(constants::IMAGINARY_UNIT, 0, unit, None))?;
     builder.function_property(unit, key, PropertyValue::Native(enclosure::imaginary_unit))?;
-    Ok(())
+    complex_parts::register(builder, key)
 }
 
 fn descriptor(

@@ -135,11 +135,7 @@ impl Lexer<'_> {
                     "'&' is not math notation: write '∧' or and(a, b)",
                 ));
             }
-            '|' => return Err(self.source.error(
-                start,
-                start + 1,
-                "'|' is not math notation: write '∨' or or(a, b) for or, and magnitude(x) for |x|",
-            )),
+            '|' => Kind::Bar,
             '~' | '!' => {
                 return Err(self
                     .source

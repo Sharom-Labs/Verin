@@ -39,6 +39,8 @@ pub(crate) enum Kind {
     Open,
     Close,
     Comma,
+    /// `|`, around a magnitude: `|x|`.
+    Bar,
     End,
 }
 

@@ -185,6 +185,12 @@ impl<'w> Printer<'_, 'w> {
                 self.out.push_str(" ⇒ ");
                 self.expression(*right, level::IMPLIES)
             }
+            (Operator::Magnitude, [operand]) => {
+                self.out.push('|');
+                self.expression(*operand, level::SUM)?;
+                self.out.push('|');
+                Ok(())
+            }
             (Operator::Tuple, _) => {
                 self.out.push('(');
                 self.list(arguments)?;

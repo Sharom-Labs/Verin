@@ -17,6 +17,8 @@ pub(crate) enum Operator {
     Tuple,
     True,
     False,
+    /// `abs`: `|x|` in the one-line and LaTeX forms, `abs(x)` in code.
+    Magnitude,
     /// Printed as a call: `sin(x)`, `for_all(x, c)`.
     Other,
 }
@@ -32,7 +34,7 @@ pub(crate) enum Relation {
     Element,
 }
 
-const TABLE: [(BuiltinFunction, Operator); 18] = [
+const TABLE: [(BuiltinFunction, Operator); 19] = [
     (BuiltinFunction::Add, Operator::Add),
     (BuiltinFunction::Multiply, Operator::Multiply),
     (BuiltinFunction::Power, Operator::Power),
@@ -66,6 +68,7 @@ const TABLE: [(BuiltinFunction, Operator); 18] = [
     (BuiltinFunction::Tuple, Operator::Tuple),
     (BuiltinFunction::True, Operator::True),
     (BuiltinFunction::False, Operator::False),
+    (BuiltinFunction::Magnitude, Operator::Magnitude),
 ];
 
 pub(crate) fn classify(function: FunctionId) -> Operator {

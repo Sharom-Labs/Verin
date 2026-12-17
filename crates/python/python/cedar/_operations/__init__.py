@@ -9,6 +9,7 @@ from . import rewriting
 from . import printing
 from . import parsing
 from . import algebra
+from . import elementary_functions
 from . import conditions
 from . import linear_algebra
 from . import calculus
@@ -17,6 +18,7 @@ from .rewriting import *  # noqa: F403
 from .printing import *  # noqa: F403
 from .parsing import *  # noqa: F403
 from .algebra import *  # noqa: F403
+from .elementary_functions import *  # noqa: F403
 from .conditions import *  # noqa: F403
 from .linear_algebra import *  # noqa: F403
 from .calculus import *  # noqa: F403
@@ -27,6 +29,7 @@ EXPRESSION_METHODS = (
     *printing.EXPRESSION_METHODS,
     *parsing.EXPRESSION_METHODS,
     *algebra.EXPRESSION_METHODS,
+    *elementary_functions.EXPRESSION_METHODS,
     *conditions.EXPRESSION_METHODS,
     *linear_algebra.EXPRESSION_METHODS,
     *calculus.EXPRESSION_METHODS,
@@ -38,6 +41,7 @@ CONDITION_METHODS = (
     *printing.CONDITION_METHODS,
     *parsing.CONDITION_METHODS,
     *algebra.CONDITION_METHODS,
+    *elementary_functions.CONDITION_METHODS,
     *conditions.CONDITION_METHODS,
     *linear_algebra.CONDITION_METHODS,
     *calculus.CONDITION_METHODS,
