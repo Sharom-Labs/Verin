@@ -1,6 +1,9 @@
 //! Enclosures contain stored high-precision references (60 decimals, from
 //! mpmath 1.3 at 70 digits) and are narrow at the requested precision.
 
+mod reference;
+mod sweep;
+
 use super::*;
 
 /// (function, real argument, imaginary argument, real value, imaginary value).
