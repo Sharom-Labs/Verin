@@ -1,0 +1,92 @@
+use crate::{exact, facts, finish, guards};
+use cedar_arithmetic::{Integer, Rational};
+use cedar_kernel::{BuiltinFunction, Construction, Ctx, Error, Expr, NodeView, RuleOutcome};
+
+struct Term {
+    original: Expr,
+    coefficient: Rational,
+    factors: Vec<Expr>,
+}
+
+fn split(ctx: &Ctx<'_>, expression: Expr) -> Result<Option<Term>, Error> {
+    let mut term = Term {
+        original: expression,
+        coefficient: exact::integer(1),
+        factors: Vec::new(),
+    };
+    let factors = match ctx.view(expression)? {
+        NodeView::Call {
+            function,
+            arguments,
+        } if function == BuiltinFunction::Multiply.id() => arguments,
+        _ => std::slice::from_ref(&expression),
+    };
+    for &factor in factors {
+        if let Some(number) = exact::number(ctx, factor)? {
+            if !exact::fits(&number) || term.coefficient != exact::integer(1) {
+                return Ok(None);
+            }
+            term.coefficient = number;
+        } else {
+            term.factors.push(factor)
+        }
+    }
+    Ok(Some(term))
+}
+
+pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
+    let ctx = construction.ctx();
+    let mut terms = Vec::new();
+    let mut result = Vec::new();
+    for &argument in construction.arguments() {
+        if facts::eligible(ctx.facts(argument)?)
+            && let Some(term) = split(ctx, argument)?
+        {
+            terms.push(term)
+        } else {
+            result.push(argument)
+        }
+    }
+    // Sort only to group equal keys. Rebuild restores kernel order.
+    terms.sort_by(|left, right| {
+        left.factors
+            .iter()
+            .map(|factor| factor.to_bits())
+            .cmp(right.factors.iter().map(|factor| factor.to_bits()))
+    });
+    let mut changed = false;
+    for group in terms.chunk_by(|left, right| left.factors == right.factors) {
+        ctx.check()?;
+        if group.len() == 1 {
+            result.push(group[0].original);
+            continue;
+        }
+        let mut sum = group[0].coefficient.clone();
+        for term in &group[1..] {
+            sum = sum.add(&term.coefficient, ctx.run())?;
+            if !exact::fits(&sum) {
+                break;
+            }
+        }
+        let mut factors = group[0].factors.clone();
+        if !exact::fits(&sum)
+            || (sum.numerator().is_zero() && !guards::preserve(construction, &factors)?)
+        {
+            result.extend(group.iter().map(|term| term.original));
+            continue;
+        }
+        changed = true;
+        if !sum.numerator().is_zero() {
+            factors.push(exact::leaf(ctx, sum)?);
+            result.push(if factors.len() == 1 {
+                factors[0]
+            } else {
+                ctx.construct_builtin(BuiltinFunction::Multiply, &factors)?
+            });
+        }
+    }
+    if result.is_empty() {
+        return Ok(RuleOutcome::Replace(ctx.integer(Integer::ZERO)?));
+    }
+    finish(result, changed)
+}

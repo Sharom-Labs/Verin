@@ -1,0 +1,77 @@
+use crate::facts;
+use cedar_arithmetic::Integer;
+use cedar_kernel::{BuiltinFunction, Construction, Error, ErrorKind, Expr, FactBits, NodeView};
+use std::collections::HashSet;
+
+pub fn require_nonzero(construction: &mut Construction<'_, '_>, base: Expr) -> Result<(), Error> {
+    let ctx = construction.ctx();
+    let bits = ctx.facts(base)?.bits;
+    if facts::nonzero(bits) {
+        return Ok(());
+    }
+    let condition = ctx.construct_builtin(
+        BuiltinFunction::NotEqual,
+        &[base, ctx.integer(Integer::ZERO)?],
+    )?;
+    if bits.contains(FactBits::ZERO) {
+        return Err(Error::new(
+            ErrorKind::Undefined {
+                condition: Some(condition),
+            },
+            "zero cannot be raised to a nonpositive exponent",
+        ));
+    }
+    construction.require(condition);
+    Ok(())
+}
+
+/// Before dropping an entire subtree, recover domains implicit in its syntax.
+/// Stage requirements: an unknown domain vetoes the whole erasure, and must
+/// not leave a speculative guard behind. Visit shared subexpressions once.
+pub fn preserve(
+    construction: &mut Construction<'_, '_>,
+    expressions: &[Expr],
+) -> Result<bool, Error> {
+    let ctx = construction.ctx();
+    let mut pending = expressions.to_vec();
+    let mut seen = HashSet::new();
+    let mut requirements = Vec::new();
+    while let Some(expression) = pending.pop() {
+        if !seen.insert(expression) {
+            continue;
+        }
+        ctx.check()?;
+        match ctx.view(expression)? {
+            NodeView::Symbol(_) | NodeView::Integer(_) | NodeView::Rational(_) => {}
+            NodeView::Call {
+                function,
+                arguments,
+            } => {
+                if function == BuiltinFunction::Power.id() {
+                    let base = arguments[0];
+                    let exponent = ctx.facts(arguments[1])?.bits;
+                    if !facts::nonzero(ctx.facts(base)?.bits)
+                        && !exponent.contains(FactBits::POSITIVE)
+                    {
+                        if !exponent
+                            .contains(FactBits::NEGATIVE | FactBits::ZERO | FactBits::NONPOSITIVE)
+                        {
+                            return Ok(false);
+                        }
+                        requirements.push(base);
+                    }
+                } else if function != BuiltinFunction::Add.id()
+                    && function != BuiltinFunction::Multiply.id()
+                {
+                    return Ok(false);
+                }
+                pending.extend_from_slice(arguments);
+            }
+            _ => return Ok(false),
+        }
+    }
+    for base in requirements {
+        require_nonzero(construction, base)?;
+    }
+    Ok(true)
+}
