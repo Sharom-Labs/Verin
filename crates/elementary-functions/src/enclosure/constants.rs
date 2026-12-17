@@ -138,30 +138,53 @@ fn truncate(value: &Integer, error: u64, extra: u64) -> Result<Integer> {
 /// each floor loses less than one unit and the previous error shrinks by
 /// `k²`, so every `x_j` is within `1 / (1 - k^-2) < 2` units. Each term
 /// `⌊x_j / (2j+1)⌋` is then within `2 + 1 = 3` units.
-fn inverse_tangent_of_reciprocal(k: u64, scale: u64, run: &Run) -> Result<(Integer, u64)> {
+fn inverse_tangent_of_reciprocal(
+    k: u64,
+    per_factor: u64,
+    scale: u64,
+    run: &Run,
+) -> Result<(Integer, u64)> {
     // floor(log2 k) bits per factor of k: k^-(2n+1) <= 2^-(per_factor (2n+1)).
-    let per_factor = u64::from(63 - k.leading_zeros());
     let terms = scale / (2 * per_factor) + 1;
     let limbs = length_for(scale);
     let mut power = Magnitude::of(&power_of_two(scale), limbs)?;
     power.divide(k);
-    let mut term = Magnitude::zero(limbs);
-    let mut sum = SignedSum::new(limbs);
-    for j in 0..terms {
-        run.check()?;
+    atan_sum(
+        k,
+        terms,
+        power,
+        Magnitude::zero(limbs),
+        SignedSum::new(limbs),
+        run,
+    )
+}
+
+fn atan_sum(
+    k: u64,
+    terms: u64,
+    mut power: Magnitude,
+    mut term: Magnitude,
+    mut sum: SignedSum,
+    run: &Run,
+) -> Result<(Integer, u64)> {
+    let mut j = 0;
+    while j < terms {
+        super::exponential::check(run)?;
         term.divide_from(&power, 2 * j + 1);
         sum.add(&term, j % 2 == 1)?;
         power.divide(k * k);
+        j += 1;
     }
     Ok((sum.to_integer(), 3 * terms + 1))
 }
 
 /// `π = 16 atan(1/5) - 4 atan(1/239)` (Machin) at `scale`, within two units.
 fn compute_pi(scale: u64, run: &Run) -> Result<Integer> {
-    let extra = guard(scale);
+    // Covers both weighted sums through the cache workspace limit.
+    let extra = 32;
     let working = scale + extra;
-    let (fifth, fifth_error) = inverse_tangent_of_reciprocal(5, working, run)?;
-    let (small, small_error) = inverse_tangent_of_reciprocal(239, working, run)?;
+    let (fifth, fifth_error) = inverse_tangent_of_reciprocal(5, 2, working, run)?;
+    let (small, small_error) = inverse_tangent_of_reciprocal(239, 7, working, run)?;
     let value = shift_left(&fifth, 4).subtract(&shift_left(&small, 2));
     truncate(&value, 16 * fifth_error + 4 * small_error, extra)
 }
@@ -193,7 +216,7 @@ fn compute_logarithm_of_two(scale: u64, run: &Run) -> Result<Integer> {
     truncate(&sum.to_integer(false), 3 * terms + 1, 32)
 }
 
-fn log_term(
+pub(super) fn log_term(
     sum: &mut Magnitude,
     term: &mut Magnitude,
     power: &Magnitude,

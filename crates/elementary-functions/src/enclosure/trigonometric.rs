@@ -9,16 +9,15 @@ use cedar_arithmetic::{ArithmeticError, Ball, Dyadic, Integer};
 use cedar_execution::Run;
 
 use super::balls::{GUARD, exact, one, relative_bits, top, widen};
-use super::constants::{CONSTANT_ERROR, pi};
+use super::constants::pi;
 use super::fixed::{
-    Result, approximate, bits, from_dyadic, power_of_two, shift_right, taylor_length, times,
-    to_ball, total,
+    Result, approximate, bits, from_dyadic, power_of_two, shift_right, taylor_length, to_ball,
 };
 use super::limbs::{Magnitude, SignedSum, length_for};
 
 /// `(sin x, cos x)` over the ball `x`.
 pub(crate) fn sine_cosine(x: &Ball, precision: u64, run: &Run) -> Result<(Ball, Ball)> {
-    if x.is_exact() && x.midpoint().is_zero() {
+    if super::exponential::exact_zero(x) {
         return Ok((exact(Dyadic::ZERO), one()));
     }
     let (sine, cosine, error, scale) = point(x.midpoint(), precision, run)?;
@@ -77,8 +76,11 @@ pub(crate) fn point(m: &Dyadic, precision: u64, run: &Run) -> Result<(Integer, I
         return Err(ArithmeticError::NotDetermined);
     }
     // Near zero sin m ≈ m: extra bits keep it relatively accurate.
-    let scale = precision + GUARD + relative_bits(m, precision);
-    let fine = scale + size.max(0) as u64 + 3;
+    let (scale, extra) = parameters(m, size, precision);
+    if scale == 0 || scale > 1048576 || extra > 65 {
+        return Err(ArithmeticError::NotDetermined);
+    }
+    let fine = scale + extra;
     // π at scale w' - 1 is π/2 at scale w'.
     let half_pi = pi(fine - 1, run)?;
     let scaled = from_dyadic(m, fine);
@@ -89,38 +91,84 @@ pub(crate) fn point(m: &Dyadic, precision: u64, run: &Run) -> Result<(Integer, I
         // |t'| < 1 failed: cannot happen for the n above.
         return Err(ArithmeticError::NotDetermined);
     }
-    let fine_error = total(&[1, times(CONSTANT_ERROR, n.unsigned_abs())?])?;
-    let drop = (fine - scale) as u32;
-    let perturbation = total(&[fine_error.checked_shr(drop).unwrap_or(0), 2])?;
+    let perturbation = (super::exponential::reduction_error(n) >> extra) + 2;
+    let (sine, cosine, series_error) = evaluate(&reduced, scale, run)?;
+    let error = series_error as u128 + perturbation;
+    if error > u64::MAX as u128 {
+        return Err(ArithmeticError::NotDetermined);
+    }
+    let (sine, cosine) = rotate(sine, cosine, n);
+    Ok((sine, cosine, error as u64, scale))
+}
 
+fn parameters(m: &Dyadic, size: i64, precision: u64) -> (u64, u64) {
+    (
+        precision + GUARD + relative_bits(m, precision),
+        size.max(0) as u64 + 3,
+    )
+}
+
+fn evaluate(reduced: &Integer, scale: u64, run: &Run) -> Result<(Integer, Integer, u64)> {
     // |t'| < 2^-size_t.
-    let size_t = scale - bits(&reduced);
-    let length = taylor_length(size_t, scale).max(2);
+    let size_t = scale - bits(reduced);
+    let length = taylor_length(size_t, scale + 1);
     let limbs = length_for(scale);
     // Magnitudes |t'|^k / k!; the term of index k has the sign
     // (-1)^(k div 2) times the sign of t' for odd k.
-    let argument = Magnitude::of(&reduced, limbs)?;
+    let argument = Magnitude::of(reduced, limbs)?;
     let odd_negative = reduced.is_negative();
-    let mut term = Magnitude::of(&power_of_two(scale), limbs)?;
-    let mut sine = SignedSum::new(limbs);
+    let term = Magnitude::of(&power_of_two(scale), limbs)?;
+
     let mut cosine = SignedSum::new(limbs);
     cosine.add(&term, false)?;
+    series(&argument, term, cosine, odd_negative, scale, length, run)
+}
+
+fn series(
+    argument: &Magnitude,
+    mut term: Magnitude,
+    mut cosine: SignedSum,
+    odd_negative: bool,
+    scale: u64,
+    length: u64,
+    run: &Run,
+) -> Result<(Integer, Integer, u64)> {
+    let mut sine = SignedSum::new(length_for(scale));
     let mut product = Vec::new();
-    for k in 1..length {
-        run.check()?;
-        term.multiply_shift(&argument, scale, &mut product)?;
+    let mut k = 1;
+    while k < length {
+        super::exponential::check(run)?;
+        term.multiply_shift(argument, scale, &mut product)?;
         term.divide(k);
-        let negative = ((k / 2) % 2 == 1) != (odd_negative && k % 2 == 1);
-        let sum = if k % 2 == 1 { &mut sine } else { &mut cosine };
-        sum.add(&term, negative)?;
+        add_term(&mut sine, &mut cosine, &term, k, odd_negative)?;
+        k += 1;
     }
     let (sine, cosine) = (sine.to_integer(), cosine.to_integer());
-    let error = total(&[times(2, length / 2 + 1)?, 1, perturbation])?;
-    let (sine, cosine) = match n.rem_euclid(4) {
+    Ok((sine, cosine, 2 * (length / 2 + 1) + 1))
+}
+
+fn add_term(
+    sine: &mut SignedSum,
+    cosine: &mut SignedSum,
+    term: &Magnitude,
+    k: u64,
+    negative: bool,
+) -> Result<()> {
+    let flip = (k / 2) % 2 == 1;
+    if k % 2 == 1 {
+        sine.add(term, flip != negative)
+    } else {
+        cosine.add(term, flip)
+    }
+}
+
+// Aeneas supports signed remainder but not rem_euclid.
+#[allow(clippy::manual_rem_euclid)]
+fn rotate(sine: Integer, cosine: Integer, n: i64) -> (Integer, Integer) {
+    match (n % 4 + 4) % 4 {
         0 => (sine, cosine),
         1 => (cosine, sine.negate()),
         2 => (sine.negate(), cosine.negate()),
         _ => (cosine.negate(), sine),
-    };
-    Ok((sine, cosine, error, scale))
+    }
 }
