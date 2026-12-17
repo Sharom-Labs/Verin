@@ -8,9 +8,17 @@ mod constants;
 mod exponential;
 mod fixed;
 mod hooks;
+mod hyperbolic;
+mod intervals;
+mod inverse_hyperbolic;
+mod inverse_hyperbolic_tangent;
 mod inverse_tangent;
+mod inverse_trigonometric;
 mod limbs;
 mod logarithm;
+mod near_zero;
+mod point_angle;
+mod square_root;
 mod trigonometric;
 
 use cedar_arithmetic::{Ball, Dyadic, Integer};
