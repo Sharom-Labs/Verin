@@ -38,7 +38,7 @@ class CalculusMethods:
 
         Args:
             variable: The symbol to expand in.
-            at: The point to expand around (default 0).
+            at: The point to expand around (default 0), or `infinity` or `-infinity` for an asymptotic expansion along the reals in powers of `1/variable`.
             up_to: The highest power to keep, inclusive: an integer, or a rational for Puiseux terms. Required: an expansion with no order is unbounded and raises when evaluated.
             side: Which side of `at` the expansion holds on: "both" (a neighborhood; along the reals for a real variable), "right" (values above `at`, in powers of `x - at`), or "left" (values below `at`, in powers of `at - x`).
         """

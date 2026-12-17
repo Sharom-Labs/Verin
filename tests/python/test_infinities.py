@@ -1,0 +1,67 @@
+"""Infinite values from Python: the constants, their class, arithmetic at
+construction, printing and parsing, and expansions at infinity. The rules
+are tested in Rust (crates/core-functions/tests/core-functions/infinities.rs)."""
+
+import pytest
+
+from cedar import (
+    Expression,
+    InfiniteValue,
+    Integer,
+    Number,
+    Symbol,
+    Undefined,
+    complex_infinity,
+    infinity,
+)
+
+x = Symbol("x")
+
+
+def test_infinities_are_infinite_values_not_numbers():
+    for value in [infinity, -infinity, complex_infinity]:
+        assert isinstance(value, InfiniteValue)
+        assert not isinstance(value, Number)
+    assert str(infinity) == "∞"
+    assert str(-infinity) == "-∞"
+    assert str(complex_infinity) == "complex_infinity"
+
+
+def test_arithmetic_at_construction():
+    assert infinity + 1 == infinity
+    assert 2 * infinity == infinity
+    assert -3 * infinity == -infinity
+    assert 1 / infinity == Integer(0)
+    assert infinity**2 == infinity
+    assert (-infinity) ** 3 == -infinity
+    assert Integer(2) ** -infinity == Integer(0)
+    assert str(x * infinity) == "x·∞"
+    assert str(x - infinity) == "x - ∞"
+
+
+@pytest.mark.parametrize(
+    "build",
+    [
+        lambda: infinity - infinity,
+        lambda: 0 * infinity,
+        lambda: complex_infinity + complex_infinity,
+        lambda: Integer(1) ** infinity,
+    ],
+)
+def test_undetermined_forms_raise(build):
+    with pytest.raises(Undefined):
+        build()
+
+
+def test_parse_round_trip():
+    for value in [infinity, -infinity, complex_infinity, x - infinity]:
+        assert Expression.parse(str(value)) == value
+    assert Expression.parse("infinity") == infinity
+
+
+def test_series_expansion_at_infinity():
+    s = (x / (x + 1)).series_expansion(x, at=infinity, up_to=2)
+    assert str(s) == "1 - 1/x + 1/x² + O(1/x³, x → ∞)"
+    assert Expression.parse(str(s)) == s
+    s = (x / (x + 1)).series_expansion(x, at=-infinity, up_to=1)
+    assert str(s) == "1 - 1/x + O(1/x², x → -∞)"

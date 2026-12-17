@@ -15,6 +15,7 @@ from cedar._cedar import (
     Expression,
     Function,
     FunctionCall,
+    InfiniteValue,
     Integer,
     Matrix,
     Number,
@@ -73,6 +74,10 @@ Rational.__new__ = staticmethod(_rational)  # type: ignore[method-assign]
 Rational.__new__.__doc__ = _cedar.rational.__doc__
 
 Condition.true = _cedar.construct("true")  # type: ignore[attr-defined]
+infinity: InfiniteValue = _cedar.construct("infinity")
+"""`+∞`, the extended reals' top (Lean's `EReal` `⊤`); `-infinity` is `-∞`."""
+complex_infinity: InfiniteValue = _cedar.construct("complex_infinity")
+"""The one unsigned point at infinity of the extended complex plane."""
 Condition.false = _cedar.construct("false")  # type: ignore[attr-defined]
 
 from cedar import _storage  # noqa: E402
@@ -122,6 +127,7 @@ __all__ = [
     "Expression",
     "Function",
     "FunctionCall",
+    "InfiniteValue",
     "Integer",
     "Matrix",
     "Number",
@@ -131,7 +137,9 @@ __all__ = [
     "Settings",
     "Symbol",
     "Workspace",
+    "complex_infinity",
     "derivative_of",
+    "infinity",
     "settings",
     "units",
     *_FREE_FUNCTIONS,

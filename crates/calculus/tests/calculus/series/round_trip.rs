@@ -188,3 +188,19 @@ fn random_series_read_back() {
         Ok(())
     });
 }
+
+#[test]
+fn expansions_at_infinity_from_the_api() {
+    use SeriesExpansionSide::{Both, Left};
+    with_ctx(|ctx| {
+        let s = series(ctx, "x/(x + 1)", "∞", "2", Both)?;
+        assert_eq!(text(ctx, s), "1 - 1/x + 1/x² + O(1/x³, x → ∞)");
+        assert_round_trip(ctx, s);
+        let s = series(ctx, "x/(x + 1)", "-infinity", "1", Both)?;
+        assert_eq!(text(ctx, s), "1 - 1/x + O(1/x², x → -∞)");
+        assert_round_trip(ctx, s);
+        assert!(series(ctx, "1/x", "complex_infinity", "2", Both).is_err());
+        assert!(series(ctx, "1/x", "∞", "2", Left).is_err());
+        Ok(())
+    });
+}
