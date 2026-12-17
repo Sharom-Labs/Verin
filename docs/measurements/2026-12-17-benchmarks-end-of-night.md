@@ -16,5 +16,5 @@ references but not in Cedar's numbers, so their ratios flatter Cedar.
 
 Areas covered: core arithmetic (13), printing (12), expand and gcd (14 + 33 gcd variants),
 pseudo-remainders and subresultants (54), Gaussian gcd (9), many-generator polynomials (8),
-matrices (44). 743 − 95 − 44 corpus items remain blocked (see `benchmarks/blocked.json`).
+matrices (44). 648 corpus items remain blocked (see `benchmarks/blocked.json`).
 Full results: `<git-common-dir>/cedar-benchmark-results/Mac-macos-aarch64/2026-12-17T105915Z-f2e6c8fc3100.json`.
