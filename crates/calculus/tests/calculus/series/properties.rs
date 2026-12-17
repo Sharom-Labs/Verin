@@ -131,3 +131,34 @@ fn taylor_claims_with_parameters_are_checked_at_points() {
         Ok(())
     });
 }
+
+/// The Taylor expansions of the `test_rs_series` benchmark workloads
+/// (`benchmarks/workloads/sympy-ring-series.json`, with `a` renamed `x`
+/// and `x` renamed `y`): the checker confirms the stored results.
+#[test]
+#[ignore = "slow: boxes for transcendental values at sample points"]
+fn the_benchmark_expansions_are_confirmed_by_the_checker() {
+    with_ctx(|ctx| {
+        for (input, up_to) in [
+            ("x", "4"),
+            ("sin(x)", "4"),
+            ("sin(x) + cos(x)", "4"),
+            ("sin(x)*cos(x)", "4"),
+            ("(sin(x) - x)*(cos(x^2) + x^4/2)", "9"),
+            ("sin(x^2/2 + x/3) + cos(x/5)*sin(x/2)^3", "4"),
+            ("sin(y^2 + x)*(cos(y^3 - 1) - x - x^2)", "4"),
+            ("sin(x^2 - x/3 + 2)^5*exp(x^3 - x/2)", "9"),
+            ("sin(x + b + c)", "4"),
+            ("tan(sin(x^2 + 4) + b + c)", "5"),
+            ("sin(x)/7", "4"),
+        ] {
+            let s = series(ctx, input, "0", up_to, SeriesExpansionSide::Both)?;
+            let level = checker(ctx, input, up_to, s)?;
+            assert!(
+                level <= EvidenceLevel::NumericallyChecked,
+                "{input}: {level:?}"
+            );
+        }
+        Ok(())
+    });
+}

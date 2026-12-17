@@ -93,9 +93,17 @@ pub(crate) fn build(ctx: &Ctx<'_>, place: &Place, series: &Series) -> Result<Exp
         exponent(ctx, series.order, q)?,
         ctx.integer(Integer::from_i64(series.logs as i64))?,
     ];
-    for (i, c) in series.coefficients.iter().enumerate() {
-        if (series.start + i as i64) % reduced == 0 {
-            arguments.push(arithmetic.to_expr(c)?);
+    // Every grid point from `start` to just below `order`, zeros included:
+    // the count fixes the step.
+    if !series.coefficients.is_empty() {
+        let zero = ctx.integer(Integer::ZERO)?;
+        let mut index = 0;
+        while series.start + index < series.order {
+            arguments.push(match series.coefficients.get(index as usize) {
+                Some(c) => arithmetic.to_expr(c)?,
+                None => zero,
+            });
+            index += reduced;
         }
     }
     if series.coefficients.is_empty() {

@@ -1,21 +1,26 @@
 //! Coefficients of a truncated series: exact rationals on a fast path, and
-//! any other expression (symbolic parameters, `√2`, `sin(b)`, `log(x)` in
-//! a log-series) through ordinary construction.
+//! anything else (symbolic parameters, `√2`, `sin(b)`, `log(x)` in a
+//! log-series) as a polynomial in its atoms ([`super::symbolic`]).
 //!
-//! Rational arithmetic never touches the workspace, so series with
-//! rational coefficients (the common case: `exp`, `sin`, rational
-//! functions at rational points) cost a few hundred instructions per
-//! coefficient operation. A coefficient becomes an expression only when an
-//! operand is one.
+//! Neither touches the workspace for arithmetic, so series with rational
+//! coefficients (the common case: `exp`, `sin`, rational functions at
+//! rational points) cost a few hundred instructions per coefficient
+//! operation, and symbolic ones a few per monomial. Expressions are built
+//! only to read a coefficient's facts or to return it.
+
+use std::rc::Rc;
 
 use cedar_kernel::{
-    BuiltinFunction, Ctx, Error, Expr, FactBits, Integer, NodeView, Rational, StandardDomain,
+    BuiltinFunction, Ctx, Error, Expr, FactBits, Integer, Rational, StandardDomain,
 };
+
+use super::symbolic::{self, Monomial, Symbolic};
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Coefficient {
     Rational(Rational),
-    Expression(Expr),
+    /// Not a rational: a polynomial in atoms ([`super::symbolic`]).
+    Symbolic(Rc<Symbolic>),
 }
 
 impl Coefficient {
@@ -31,14 +36,25 @@ impl Coefficient {
         Coefficient::Rational(Rational::from_integer(Integer::from_i64(value)))
     }
 
-    /// Structurally zero (an expression coefficient is never zero here:
-    /// [`Arithmetic::normalize`] turns the expression `0` into a rational).
+    /// The atom `e` (`log(x)` in a log-series), unread.
+    pub(crate) fn atom(e: Expr) -> Coefficient {
+        Coefficient::Symbolic(Rc::new(Symbolic {
+            terms: vec![(vec![(e, 1)], Rational::ONE)],
+        }))
+    }
+
+    /// Exactly zero (a symbolic coefficient never is: its normal form has
+    /// a non-constant term).
     pub(crate) fn is_zero(&self) -> bool {
         matches!(self, Coefficient::Rational(q) if q.is_zero())
     }
 
     pub(crate) fn is_one(&self) -> bool {
         matches!(self, Coefficient::Rational(q) if q.is_integer() && q.numerator().to_i64() == Some(1))
+    }
+
+    pub(crate) fn is_symbolic(&self) -> bool {
+        matches!(self, Coefficient::Symbolic(_))
     }
 }
 
@@ -52,25 +68,32 @@ impl<'c, 'w> Arithmetic<'c, 'w> {
         Arithmetic { ctx }
     }
 
-    /// A rational stays rational; other numbers and expressions become
-    /// expression coefficients.
+    /// A rational stays rational; anything else becomes a polynomial in
+    /// its atoms.
     pub(crate) fn read(&self, e: Expr) -> Result<Coefficient, Error> {
-        Ok(match self.ctx.view(e)? {
-            NodeView::Integer(n) => Coefficient::Rational(Rational::from_integer(n.clone())),
-            NodeView::Rational(q) => Coefficient::Rational(q.clone()),
-            _ => Coefficient::Expression(e),
-        })
+        Ok(self.from_terms(symbolic::read(self.ctx, e)?))
+    }
+
+    fn from_terms(&self, terms: Vec<(Monomial, Rational)>) -> Coefficient {
+        match terms.as_slice() {
+            [] => Coefficient::zero(),
+            [(monomial, q)] if monomial.is_empty() => Coefficient::Rational(q.clone()),
+            _ => Coefficient::Symbolic(Rc::new(Symbolic { terms })),
+        }
+    }
+
+    fn terms<'a>(&self, c: &'a Coefficient) -> std::borrow::Cow<'a, [(Monomial, Rational)]> {
+        match c {
+            Coefficient::Rational(q) => std::borrow::Cow::Owned(symbolic::constant(q.clone())),
+            Coefficient::Symbolic(s) => std::borrow::Cow::Borrowed(&s.terms),
+        }
     }
 
     pub(crate) fn to_expr(&self, c: &Coefficient) -> Result<Expr, Error> {
         match c {
             Coefficient::Rational(q) => self.ctx.rational(q.clone()),
-            Coefficient::Expression(e) => Ok(*e),
+            Coefficient::Symbolic(s) => symbolic::to_expr(self.ctx, &s.terms),
         }
-    }
-
-    fn normalize(&self, e: Expr) -> Result<Coefficient, Error> {
-        self.read(e)
     }
 
     pub(crate) fn add(&self, a: &Coefficient, b: &Coefficient) -> Result<Coefficient, Error> {
@@ -80,17 +103,19 @@ impl<'c, 'w> Arithmetic<'c, 'w> {
             }
             _ if a.is_zero() => Ok(b.clone()),
             _ if b.is_zero() => Ok(a.clone()),
-            _ => self.normalize(self.ctx.add(self.to_expr(a)?, self.to_expr(b)?)?),
+            _ => Ok(self.from_terms(symbolic::add(self.ctx, &self.terms(a), &self.terms(b))?)),
         }
     }
 
     pub(crate) fn negate(&self, a: &Coefficient) -> Result<Coefficient, Error> {
         match a {
             Coefficient::Rational(x) => Ok(Coefficient::Rational(x.negate())),
-            Coefficient::Expression(e) => {
-                let minus_one = self.ctx.integer(Integer::from_i64(-1))?;
-                self.normalize(self.ctx.multiply(minus_one, *e)?)
-            }
+            Coefficient::Symbolic(s) => Ok(self.from_terms(
+                s.terms
+                    .iter()
+                    .map(|(m, c)| (m.clone(), c.negate()))
+                    .collect(),
+            )),
         }
     }
 
@@ -106,7 +131,13 @@ impl<'c, 'w> Arithmetic<'c, 'w> {
             _ if a.is_zero() || b.is_zero() => Ok(Coefficient::zero()),
             _ if a.is_one() => Ok(b.clone()),
             _ if b.is_one() => Ok(a.clone()),
-            _ => self.normalize(self.ctx.multiply(self.to_expr(a)?, self.to_expr(b)?)?),
+            (Coefficient::Rational(q), Coefficient::Symbolic(s))
+            | (Coefficient::Symbolic(s), Coefficient::Rational(q)) => {
+                Ok(self.from_terms(symbolic::scale(self.ctx, &s.terms, q)?))
+            }
+            (Coefficient::Symbolic(x), Coefficient::Symbolic(y)) => {
+                Ok(self.from_terms(symbolic::multiply(self.ctx, &x.terms, &y.terms)?))
+            }
         }
     }
 
@@ -123,10 +154,14 @@ impl<'c, 'w> Arithmetic<'c, 'w> {
             (Coefficient::Rational(x), Coefficient::Rational(y)) => {
                 Ok(Coefficient::Rational(x.divide(y, self.ctx.run())?))
             }
+            (_, Coefficient::Rational(y)) => {
+                let inverse = Rational::ONE.divide(y, self.ctx.run())?;
+                self.multiply(a, &Coefficient::Rational(inverse))
+            }
             _ => {
                 let minus_one = self.ctx.integer(Integer::from_i64(-1))?;
                 let inverse = self.ctx.power(self.to_expr(b)?, minus_one)?;
-                self.multiply(a, &self.normalize(inverse)?)
+                self.multiply(a, &self.read(inverse)?)
             }
         }
     }
@@ -148,39 +183,30 @@ impl<'c, 'w> Arithmetic<'c, 'w> {
         self.multiply(a, &Coefficient::Rational(factor))
     }
 
-    /// One sum of many terms: rationals are added directly, the rest in one
-    /// `Add` construction (cheaper than folding pairwise).
+    /// One sum of many terms, collected once.
     pub(crate) fn sum(&self, terms: Vec<Coefficient>) -> Result<Coefficient, Error> {
         let mut rational = Rational::from_integer(Integer::ZERO);
-        let mut symbolic = Vec::new();
+        let mut symbolic_terms = Vec::new();
         for term in terms {
             match term {
                 Coefficient::Rational(q) => rational = rational.add(&q, self.ctx.run())?,
-                Coefficient::Expression(e) => symbolic.push(e),
+                Coefficient::Symbolic(s) => symbolic_terms.extend(s.terms.iter().cloned()),
             }
         }
-        if symbolic.is_empty() {
+        if symbolic_terms.is_empty() {
             return Ok(Coefficient::Rational(rational));
         }
-        if !rational.is_zero() {
-            symbolic.push(self.ctx.rational(rational)?);
-        }
-        if symbolic.len() == 1 {
-            return self.normalize(symbolic[0]);
-        }
-        self.normalize(
-            self.ctx
-                .construct_builtin(BuiltinFunction::Add, &symbolic)?,
-        )
+        symbolic_terms.extend(symbolic::constant(rational));
+        Ok(self.from_terms(symbolic::collect(self.ctx, symbolic_terms)?))
     }
 
     /// Whether `c` is real: by value, or by its facts.
     pub(crate) fn is_real(&self, c: &Coefficient) -> Result<bool, Error> {
         Ok(match c {
             Coefficient::Rational(_) => true,
-            Coefficient::Expression(e) => self
+            Coefficient::Symbolic(_) => self
                 .ctx
-                .facts(*e)?
+                .facts(self.to_expr(c)?)?
                 .domain
                 .standard
                 .contains(StandardDomain::REALS),
@@ -191,7 +217,11 @@ impl<'c, 'w> Arithmetic<'c, 'w> {
     pub(crate) fn is_positive(&self, c: &Coefficient) -> Result<bool, Error> {
         Ok(match c {
             Coefficient::Rational(q) => q.signum() > 0,
-            Coefficient::Expression(e) => self.ctx.facts(*e)?.bits.contains(FactBits::POSITIVE),
+            Coefficient::Symbolic(_) => self
+                .ctx
+                .facts(self.to_expr(c)?)?
+                .bits
+                .contains(FactBits::POSITIVE),
         })
     }
 
@@ -208,7 +238,7 @@ impl<'c, 'w> Arithmetic<'c, 'w> {
         c: &Coefficient,
     ) -> Result<Coefficient, Error> {
         let argument = self.to_expr(c)?;
-        self.normalize(self.ctx.construct_builtin(function, &[argument])?)
+        self.read(self.ctx.construct_builtin(function, &[argument])?)
     }
 
     /// `c^p` (principal) by construction.
@@ -221,11 +251,11 @@ impl<'c, 'w> Arithmetic<'c, 'w> {
         }
         let base = self.to_expr(c)?;
         let exponent = self.to_expr(p)?;
-        self.normalize(self.ctx.power(base, exponent)?)
+        self.read(self.ctx.power(base, exponent)?)
     }
 
     /// The expression of `c`, wrapped.
     pub(crate) fn expression(&self, e: Expr) -> Result<Coefficient, Error> {
-        self.normalize(e)
+        self.read(e)
     }
 }

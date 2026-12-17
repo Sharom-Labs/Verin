@@ -24,6 +24,7 @@ pub(crate) mod node;
 pub(crate) mod operations;
 mod point;
 mod recurrences;
+mod symbolic;
 mod truncated;
 
 use cedar_kernel::{Ctx, Error, ErrorKind, Expr, NodeView};

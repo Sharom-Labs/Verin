@@ -76,7 +76,7 @@ impl<'c, 'w> Expander<'c, 'w> {
                 e
             }
         };
-        Ok(Coefficient::Expression(e))
+        Ok(Coefficient::atom(e))
     }
 
     /// The series of `e`, known beyond `bound` when the input allows.
@@ -135,7 +135,7 @@ impl<'c, 'w> Expander<'c, 'w> {
             Point::Finite(a) => {
                 let a = match self.arithmetic.read(a) {
                     Ok(a) => a,
-                    Err(_) => Coefficient::Expression(a),
+                    Err(_) => Coefficient::atom(a),
                 };
                 let slope = if self.place.side == Side::Left { -1 } else { 1 };
                 Series::exact(0, 1, vec![a, Coefficient::integer(slope)])
@@ -283,7 +283,7 @@ impl<'c, 'w> Expander<'c, 'w> {
                 let b = self.with_valuation(base, bound)?;
                 self.rational_power(b, &p, r, s, bound)
             }
-            Coefficient::Expression(_) => {
+            Coefficient::Symbolic(_) => {
                 let b = self.with_valuation(base, bound)?;
                 self.symbolic_power(b, &p, bound)
             }
@@ -320,6 +320,9 @@ impl<'c, 'w> Expander<'c, 'w> {
                 break;
             }
             b = refined;
+        }
+        if n >= 2 && b.coefficients.iter().any(Coefficient::is_symbolic) {
+            return recurrences::natural_power(&self.arithmetic, &b, n as u64, bound);
         }
         let c0 = b.coefficients[0].clone();
         let leading = self.arithmetic.power(&c0, &Coefficient::integer(n))?;

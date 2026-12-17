@@ -79,3 +79,22 @@ fn equal_expansions_are_the_same_node() {
         Ok(())
     });
 }
+
+#[test]
+fn a_series_with_trailing_zero_terms_reads_back() {
+    // The stored count of coefficients fixes the grid step: `x + O(x⁵)`
+    // must store the zeros of x², x³, and x⁴.
+    with_ctx(|ctx| {
+        for (input, up_to, expected, big_o) in [
+            ("x", "4", "x", "O(x⁵)"),
+            ("x^2 + 3", "6", "x^2 + 3", "O(x⁷)"),
+        ] {
+            let s = series(ctx, input, "0", up_to, SeriesExpansionSide::Both)?;
+            let terms = ctx.without_big_o(s, WithoutBigOOptions::default())?;
+            assert_eq!(terms, parse(ctx, expected), "{input}");
+            let remainder = ctx.big_o(s, BigOOptions::default())?;
+            assert_eq!(text(ctx, remainder), big_o, "{input}");
+        }
+        Ok(())
+    });
+}

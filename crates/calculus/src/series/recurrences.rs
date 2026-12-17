@@ -210,6 +210,37 @@ pub(crate) fn power(
     .normalized())
 }
 
+/// `a^n` for a natural `n ≥ 1` by repeated squaring: no division, so a
+/// symbolic leading coefficient (`sin(2)`) never appears in a denominator
+/// (Miller's recurrence divides by it). `a` is normalized and nonzero.
+pub(crate) fn natural_power(
+    arithmetic: &Arithmetic<'_, '_>,
+    a: &Series,
+    n: u64,
+    bound: Bound,
+) -> Result<Series, Error> {
+    let v = a.start;
+    let n_signed = i64::try_from(n).unwrap_or(i64::MAX);
+    let shift = v.saturating_mul(n_signed);
+    // The unit-valuation factor u = a·t^(-v), wanted below `relative`.
+    let relative = bound.units(a.denominator).saturating_sub(shift);
+    let unit = a.clone().shifted(-v).truncated(relative.max(0));
+    let mut result = Series::constant(Coefficient::one());
+    let mut square = unit;
+    let mut remaining = n;
+    while remaining > 0 {
+        arithmetic.ctx.check()?;
+        if remaining & 1 == 1 {
+            result = Series::multiply(arithmetic, &result, &square)?.truncated(relative.max(0));
+        }
+        remaining >>= 1;
+        if remaining > 0 {
+            square = Series::multiply(arithmetic, &square, &square)?.truncated(relative.max(0));
+        }
+    }
+    Ok(result.shifted(shift).normalized())
+}
+
 /// The reciprocal of a normalized `a` (leading coefficient `c₀`), to the
 /// bound: `b₀ = 1/c₀`, `b_k = -(1/c₀) Σ_{j=1..k} a_j b_{k-j}`.
 pub(crate) fn reciprocal(

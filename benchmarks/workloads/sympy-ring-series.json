@@ -1,0 +1,270 @@
+{
+ "format": 1,
+ "description": "Ring-series tests from SymPy: truncated Taylor and Puiseux series.",
+ "workloads": [
+  {
+   "id": "sympy-test:polys/tests/test_ring_series.py::test_rs_series",
+   "title": "The fifteen truncated series of SymPy's test_rs_series (Taylor, with parameters, and Puiseux)",
+   "source": {
+    "kind": "sympy-library",
+    "revision": "sympy 1.14.0",
+    "license": "BSD-3-Clause",
+    "redistributable": true,
+    "pointer": "sympy/polys/tests/test_ring_series.py::test_rs_series"
+   },
+   "program": {
+    "language": "rust",
+    "function": "series::ring_series_test"
+   },
+   "translation": "Each rs_series(p, a, n) of the test is series_expansion(p, a, up_to=...) followed by without_big_o (n is exclusive, up_to inclusive: n = 5 is up_to = 4; the Puiseux items, on a grid of fifteenths, use 29/15 for n = 2 and 14/15 for n = 1). Inputs are built in setup. The test also recomputes each expansion with SymPy's Expr.series to compare; Cedar computes each once, so the references (the whole test) include that second expansion. The four Puiseux results are checked against the expansions the test states; the Taylor ones were confirmed by Cedar's taylor_coefficients checker when the workload was written (the slow-tier test series::properties::the_benchmark_expansions_are_confirmed_by_the_checker in crates/calculus).",
+   "expected": {
+    "fnv1a64": "2f1b23b06419677c",
+    "length": 2566,
+    "start": "a; -a³/6 + a; a⁴/24 - a³/6 - a²/2 + a + 1; -2·a³/3 + "
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-corpus-2026-12-14",
+     "instructions": 38265362852,
+     "seconds": 6.433314875
+    },
+    "symrs": {
+     "run": "symrs-547ea04-slow-corpus-2026-12-14",
+     "instructions": 1230640737,
+     "seconds": 0.125007125
+    }
+   }
+  },
+  {
+   "id": "sympy-test:polys/tests/test_ring_series.py::test_rs_series[sin(a)*cos(a)]",
+   "title": "Series of sin(a)*cos(a) in a around 0 below a**5",
+   "source": {
+    "kind": "sympy-library",
+    "revision": "sympy 1.14.0",
+    "license": "BSD-3-Clause",
+    "redistributable": true,
+    "pointer": "sympy/polys/tests/test_ring_series.py::test_rs_series"
+   },
+   "program": {
+    "language": "rust",
+    "function": "series::sine_times_cosine"
+   },
+   "translation": "One expansion of the test: rs_series(sin(a)*cos(a), a, 5) is series_expansion(..., a, up_to=4) (SymPy's n is exclusive, up_to inclusive). The input is built in setup; the measured region is series_expansion. Confirmed by Cedar's taylor_coefficients checker (Taylor coefficients by automatic differentiation at sample points of the parameters) when the workload was written: the slow-tier test series::properties::the_benchmark_expansions_are_confirmed_by_the_checker in crates/calculus.",
+   "expected": {
+    "text": "a - 2·a³/3 + O(a⁵)"
+   },
+   "references": {
+    "symrs": {
+     "run": "symrs-3cf6e06-series-2026-12-17",
+     "instructions": 1563322
+    }
+   }
+  },
+  {
+   "id": "sympy-test:polys/tests/test_ring_series.py::test_rs_series[(sin(a) - a)*(cos(a**2) + a**4/2)]",
+   "title": "Series of (sin(a) - a)*(cos(a**2) + a**4/2) in a around 0 below a**10",
+   "source": {
+    "kind": "sympy-library",
+    "revision": "sympy 1.14.0",
+    "license": "BSD-3-Clause",
+    "redistributable": true,
+    "pointer": "sympy/polys/tests/test_ring_series.py::test_rs_series"
+   },
+   "program": {
+    "language": "rust",
+    "function": "series::sine_minus_identity_times_cosine"
+   },
+   "translation": "One expansion of the test: rs_series((sin(a) - a)*(cos(a**2) + a**4/2), a, 10) is series_expansion(..., a, up_to=9) (SymPy's n is exclusive, up_to inclusive). The input is built in setup; the measured region is series_expansion. Confirmed by Cedar's taylor_coefficients checker (Taylor coefficients by automatic differentiation at sample points of the parameters) when the workload was written: the slow-tier test series::properties::the_benchmark_expansions_are_confirmed_by_the_checker in crates/calculus.",
+   "expected": {
+    "text": "-a³/6 + a⁵/120 - a⁷/5040 + a⁹/362880 + O(a¹⁰)"
+   },
+   "references": {
+    "symrs": {
+     "run": "symrs-3cf6e06-series-2026-12-17",
+     "instructions": 1179468
+    }
+   }
+  },
+  {
+   "id": "sympy-test:polys/tests/test_ring_series.py::test_rs_series[sin(a**2/2 + a/3) + cos(a/5)*sin(a/2)**3]",
+   "title": "Series of sin(a**2/2 + a/3) + cos(a/5)*sin(a/2)**3 in a around 0 below a**5",
+   "source": {
+    "kind": "sympy-library",
+    "revision": "sympy 1.14.0",
+    "license": "BSD-3-Clause",
+    "redistributable": true,
+    "pointer": "sympy/polys/tests/test_ring_series.py::test_rs_series"
+   },
+   "program": {
+    "language": "rust",
+    "function": "series::sine_plus_cubed_sine"
+   },
+   "translation": "One expansion of the test: rs_series(sin(a**2/2 + a/3) + cos(a/5)*sin(a/2)**3, a, 5) is series_expansion(..., a, up_to=4) (SymPy's n is exclusive, up_to inclusive). The input is built in setup; the measured region is series_expansion. Confirmed by Cedar's taylor_coefficients checker (Taylor coefficients by automatic differentiation at sample points of the parameters) when the workload was written: the slow-tier test series::properties::the_benchmark_expansions_are_confirmed_by_the_checker in crates/calculus.",
+   "expected": {
+    "text": "a/3 + a²/2 + 77·a³/648 - a⁴/36 + O(a⁵)"
+   },
+   "references": {
+    "symrs": {
+     "run": "symrs-3cf6e06-series-2026-12-17",
+     "instructions": 1109106
+    }
+   }
+  },
+  {
+   "id": "sympy-test:polys/tests/test_ring_series.py::test_rs_series[sin(x**2 + a)*(cos(x**3 - 1) - a - a**2)]",
+   "title": "Series of sin(x**2 + a)*(cos(x**3 - 1) - a - a**2) in a around 0 below a**5",
+   "source": {
+    "kind": "sympy-library",
+    "revision": "sympy 1.14.0",
+    "license": "BSD-3-Clause",
+    "redistributable": true,
+    "pointer": "sympy/polys/tests/test_ring_series.py::test_rs_series"
+   },
+   "program": {
+    "language": "rust",
+    "function": "series::sine_with_parameter"
+   },
+   "translation": "One expansion of the test: rs_series(sin(x**2 + a)*(cos(x**3 - 1) - a - a**2), a, 5) is series_expansion(..., a, up_to=4) (SymPy's n is exclusive, up_to inclusive). The input is built in setup; the measured region is series_expansion. Confirmed by Cedar's taylor_coefficients checker (Taylor coefficients by automatic differentiation at sample points of the parameters) when the workload was written: the slow-tier test series::properties::the_benchmark_expansions_are_confirmed_by_the_checker in crates/calculus.",
+   "expected": {
+    "fnv1a64": "792ea1c36f23c7a6",
+    "length": 252,
+    "start": "cos(x³ - 1)·sin(x²) + a·(-sin(x²) + cos(x³ - 1)·cos(x"
+   },
+   "references": {
+    "symrs": {
+     "run": "symrs-3cf6e06-series-2026-12-17",
+     "instructions": 1808253
+    }
+   }
+  },
+  {
+   "id": "sympy-test:polys/tests/test_ring_series.py::test_rs_series[sin(a**2 - a/3 + 2)**5*exp(a**3 - a/2)]",
+   "title": "Series of sin(a**2 - a/3 + 2)**5*exp(a**3 - a/2) in a around 0 below a**10",
+   "source": {
+    "kind": "sympy-library",
+    "revision": "sympy 1.14.0",
+    "license": "BSD-3-Clause",
+    "redistributable": true,
+    "pointer": "sympy/polys/tests/test_ring_series.py::test_rs_series"
+   },
+   "program": {
+    "language": "rust",
+    "function": "series::fifth_power_of_sine_times_exponential"
+   },
+   "translation": "One expansion of the test: rs_series(sin(a**2 - a/3 + 2)**5*exp(a**3 - a/2), a, 10) is series_expansion(..., a, up_to=9) (SymPy's n is exclusive, up_to inclusive). The input is built in setup; the measured region is series_expansion. Confirmed by Cedar's taylor_coefficients checker (Taylor coefficients by automatic differentiation at sample points of the parameters) when the workload was written: the slow-tier test series::properties::the_benchmark_expansions_are_confirmed_by_the_checker in crates/calculus.",
+   "expected": {
+    "fnv1a64": "b23d1f727fa0b5ee",
+    "length": 1491,
+    "start": "sin(2)⁵ + a·(-5·cos(2)·sin(2)⁴/3 - sin(2)⁵/2) + (-1"
+   },
+   "references": {
+    "symrs": {
+     "run": "symrs-3cf6e06-series-2026-12-17",
+     "instructions": 8088116
+    }
+   }
+  },
+  {
+   "id": "sympy-test:polys/tests/test_ring_series.py::test_rs_series[sin(a + b + c)]",
+   "title": "Series of sin(a + b + c) in a around 0 below a**5",
+   "source": {
+    "kind": "sympy-library",
+    "revision": "sympy 1.14.0",
+    "license": "BSD-3-Clause",
+    "redistributable": true,
+    "pointer": "sympy/polys/tests/test_ring_series.py::test_rs_series"
+   },
+   "program": {
+    "language": "rust",
+    "function": "series::sine_of_three_symbols"
+   },
+   "translation": "One expansion of the test: rs_series(sin(a + b + c), a, 5) is series_expansion(..., a, up_to=4) (SymPy's n is exclusive, up_to inclusive). The input is built in setup; the measured region is series_expansion. Confirmed by Cedar's taylor_coefficients checker (Taylor coefficients by automatic differentiation at sample points of the parameters) when the workload was written: the slow-tier test series::properties::the_benchmark_expansions_are_confirmed_by_the_checker in crates/calculus.",
+   "expected": {
+    "text": "sin(b + c) + a·cos(b + c) - a²·sin(b + c)/2 - cos(b + c)·a³/6 + a⁴·sin(b + c)/24 + O(a⁵)"
+   },
+   "references": {
+    "symrs": {
+     "run": "symrs-3cf6e06-series-2026-12-17",
+     "instructions": 1267441
+    }
+   }
+  },
+  {
+   "id": "sympy-test:polys/tests/test_ring_series.py::test_rs_series[tan(sin(a**2 + 4) + b + c)]",
+   "title": "Series of tan(sin(a**2 + 4) + b + c) in a around 0 below a**6",
+   "source": {
+    "kind": "sympy-library",
+    "revision": "sympy 1.14.0",
+    "license": "BSD-3-Clause",
+    "redistributable": true,
+    "pointer": "sympy/polys/tests/test_ring_series.py::test_rs_series"
+   },
+   "program": {
+    "language": "rust",
+    "function": "series::tangent_of_sine"
+   },
+   "translation": "One expansion of the test: rs_series(tan(sin(a**2 + 4) + b + c), a, 6) is series_expansion(..., a, up_to=5) (SymPy's n is exclusive, up_to inclusive). The input is built in setup; the measured region is series_expansion. Confirmed by Cedar's taylor_coefficients checker (Taylor coefficients by automatic differentiation at sample points of the parameters) when the workload was written: the slow-tier test series::properties::the_benchmark_expansions_are_confirmed_by_the_checker in crates/calculus.",
+   "expected": {
+    "fnv1a64": "5080daf4f2aabb53",
+    "length": 335,
+    "start": "sin(b + c + sin(4))/cos(b + c + sin(4)) + (cos(4) + cos(4)·"
+   },
+   "references": {
+    "symrs": {
+     "run": "symrs-3cf6e06-series-2026-12-17",
+     "instructions": 5929364
+    }
+   }
+  },
+  {
+   "id": "sympy-test:polys/tests/test_ring_series.py::test_rs_series[tan(a**(2/5) + a**(2/3) + a)]",
+   "title": "Series of tan(a**(2/5) + a**(2/3) + a) in a around 0 below a**2",
+   "source": {
+    "kind": "sympy-library",
+    "revision": "sympy 1.14.0",
+    "license": "BSD-3-Clause",
+    "redistributable": true,
+    "pointer": "sympy/polys/tests/test_ring_series.py::test_rs_series"
+   },
+   "program": {
+    "language": "rust",
+    "function": "series::tangent_of_puiseux_sum"
+   },
+   "translation": "One expansion of the test: rs_series(tan(a**(2/5) + a**(2/3) + a), a, 2) is series_expansion(..., a, up_to=29/15) (SymPy's n is exclusive, up_to inclusive). The input is built in setup; the measured region is series_expansion. The SymPy test states the expansion explicitly; the program's result has exactly those terms.",
+   "expected": {
+    "text": "a^(2/5) + a^(2/3) + a + a^(6/5)/3 + a^(22/15) + a^(26/15) + a^(9/5) + O(a²)"
+   },
+   "references": {
+    "symrs": {
+     "run": "symrs-3cf6e06-series-2026-12-17",
+     "instructions": 3045033
+    }
+   }
+  },
+  {
+   "id": "sympy-test:polys/tests/test_ring_series.py::test_rs_series[cos(a**(2/5) + a**(2/3) + a)]",
+   "title": "Series of cos(a**(2/5) + a**(2/3) + a) in a around 0 below a**2",
+   "source": {
+    "kind": "sympy-library",
+    "revision": "sympy 1.14.0",
+    "license": "BSD-3-Clause",
+    "redistributable": true,
+    "pointer": "sympy/polys/tests/test_ring_series.py::test_rs_series"
+   },
+   "program": {
+    "language": "rust",
+    "function": "series::cosine_of_puiseux_sum"
+   },
+   "translation": "One expansion of the test: rs_series(cos(a**(2/5) + a**(2/3) + a), a, 2) is series_expansion(..., a, up_to=29/15) (SymPy's n is exclusive, up_to inclusive). The input is built in setup; the measured region is series_expansion. The SymPy test states the expansion explicitly; the program's result has exactly those terms.",
+   "expected": {
+    "text": "1 - a^(4/5)/2 - a^(16/15) - a^(4/3)/2 - a^(7/5) + a^(8/5)/24 - a^(5/3) + a^(28/15)/6 + O(a²)"
+   },
+   "references": {
+    "symrs": {
+     "run": "symrs-3cf6e06-series-2026-12-17",
+     "instructions": 695957
+    }
+   }
+  }
+ ]
+}

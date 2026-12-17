@@ -21,6 +21,7 @@ mod printing;
 mod pydy;
 mod remainder_sequences;
 mod repeated;
+mod series;
 
 use cedar::*;
 
@@ -178,6 +179,7 @@ pub fn programs() -> Vec<(String, Program)> {
     all.extend(calculus_programs());
     all.extend(groebner::programs());
     all.extend(integration_programs());
+    all.extend(series::programs());
     all.push((
         "sympy-test:polys/numberfields/tests/test_minpoly.py::test_minpoly_issue_23677".into(),
         minimal::cubic_pair,

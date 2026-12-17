@@ -88,7 +88,10 @@ fn symbolic_coefficients() {
     with_ctx(|ctx| {
         assert_terms(ctx, "exp(a*x)", "2", "1 + a*x + a^2*x^2/2");
         assert_terms(ctx, "sin(x + b)", "2", "sin(b) + cos(b)*x - sin(b)*x^2/2");
-        assert_terms(ctx, "1/(a + x)", "1", "1/a - x/a^2");
+        // Defined only where a ≠ 0 (at a = 0 the expansion is 1/x), and
+        // the result says so.
+        let terms = super::terms(ctx, "1/(a + x)", "1");
+        assert_eq!(crate::support::text(ctx, terms), "-x/a² + 1/a  (a ≠ 0)");
         Ok(())
     });
 }

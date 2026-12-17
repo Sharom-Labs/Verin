@@ -85,9 +85,7 @@ impl Expander<'_, '_> {
             ));
         }
         let u0 = u.at(0);
-        if let Coefficient::Expression(e) = &u0
-            && self.mentions(*e)?
-        {
+        if u0.is_symbolic() && self.mentions(self.arithmetic.to_expr(&u0)?)? {
             return Err(crate::invalid(
                 "expression",
                 format!(
@@ -280,7 +278,7 @@ impl Expander<'_, '_> {
         let ctx = self.ctx;
         let place = self.place;
         let result = recurrences::integral(&self.arithmetic, &integrand, constant, || {
-            Ok(Coefficient::Expression(place.log_basis(ctx)?))
+            Ok(Coefficient::atom(place.log_basis(ctx)?))
         })?;
         Ok(result.truncated_to(bound))
     }
