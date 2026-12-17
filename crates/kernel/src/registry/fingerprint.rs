@@ -17,7 +17,8 @@ impl Registry {
     pub fn fingerprint(&self) -> u128 {
         let mut hasher = ContentHasher::new(tag::REGISTRY);
         hasher.length(self.operations.len());
-        for (name, entry) in self.operation_names.iter().zip(&self.operations) {
+        for (number, entry) in self.operation_numbers.iter().zip(&self.operations) {
+            let name = self.operation_names.get(*number);
             hasher.text(name);
             hasher.byte(u8::from(entry.cacheable));
         }

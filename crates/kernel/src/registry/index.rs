@@ -12,8 +12,9 @@ use crate::hash::mix64;
 /// Never a position: marks a free slot.
 const EMPTY: u32 = u32::MAX;
 
-/// The smallest table allocated, in slots.
-const MINIMUM_SLOTS: usize = 16;
+/// The smallest table allocated, in slots (half a kilobyte): enough for
+/// small registries without growing.
+const MINIMUM_SLOTS: usize = 64;
 
 /// Eight bytes: the high half of the entry's hash (its tag) and its
 /// position. The tag chooses where probing starts, so growing needs nothing
@@ -42,14 +43,6 @@ pub(crate) struct HashIndex {
 }
 
 impl HashIndex {
-    /// An index that holds `entries` without growing.
-    pub(crate) fn with_capacity(entries: usize) -> HashIndex {
-        HashIndex {
-            slots: vec![FREE; slot_count(entries)],
-            len: 0,
-        }
-    }
-
     /// The position of the entry with this hash for which `matches` holds.
     pub(crate) fn find(&self, hash: u64, matches: impl Fn(u32) -> bool) -> Option<u32> {
         let mask = self.slots.len().wrapping_sub(1);

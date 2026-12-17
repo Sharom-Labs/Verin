@@ -4,6 +4,11 @@
 
 use super::index::{HashIndex, text_hash};
 
+/// Room reserved by the first name: past the handful of growth steps that
+/// cost most per name, for under a kilobyte.
+const FIRST_NAMES: usize = 32;
+const TYPICAL_NAME_BYTES: usize = 16;
+
 #[derive(Default)]
 pub(crate) struct Names {
     text: String,
@@ -13,22 +18,8 @@ pub(crate) struct Names {
 }
 
 impl Names {
-    /// Room for `count` names of `bytes` bytes in total without growing.
-    pub(crate) fn with_capacity(count: usize, bytes: usize) -> Names {
-        Names {
-            text: String::with_capacity(bytes),
-            ends: Vec::with_capacity(count),
-            index: HashIndex::with_capacity(count),
-        }
-    }
-
     pub(crate) fn len(&self) -> usize {
         self.ends.len()
-    }
-
-    /// Total bytes of all names.
-    pub(crate) fn bytes(&self) -> usize {
-        self.text.len()
     }
 
     /// Panics if `number` is not below [`len`](Self::len).
@@ -59,12 +50,11 @@ impl Names {
         }
     }
 
-    /// Adds a name known to be new.
-    pub(crate) fn push_new(&mut self, name: &str) -> u32 {
-        self.push(text_hash(name), name)
-    }
-
     fn push(&mut self, hash: u64, name: &str) -> u32 {
+        if self.ends.capacity() == 0 {
+            self.ends.reserve(FIRST_NAMES);
+            self.text.reserve(FIRST_NAMES * TYPICAL_NAME_BYTES);
+        }
         let number = self.ends.len() as u32;
         self.text.push_str(name);
         self.ends.push(self.text.len() as u32);

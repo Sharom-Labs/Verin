@@ -116,9 +116,13 @@ pub struct Registry {
     /// Process-unique; see [`Registry::id`].
     id: u64,
     functions: Functions,
-    /// Numbered by operation identifier: sorted by name, so identifiers do
-    /// not depend on registration order.
+    /// In registration order. Identifiers follow name order instead, so
+    /// they do not depend on registration order.
     operation_names: Names,
+    /// Each operation's name number, by identifier.
+    operation_numbers: Vec<u32>,
+    /// Each name number's operation identifier (the inverse).
+    operation_ids: Vec<u32>,
     operations: Vec<OperationEntry>,
     /// Every operation's checkers, grouped by operation identifier.
     checkers: Vec<Checker>,
@@ -159,12 +163,14 @@ impl Registry {
     }
 
     pub fn operation(&self, name: &str) -> Option<OperationId> {
-        self.operation_names.find(name).map(OperationId)
+        let number = self.operation_names.find(name)?;
+        Some(OperationId(self.operation_ids[number as usize]))
     }
 
     /// Panics if `id` came from another registry.
     pub fn operation_name(&self, id: OperationId) -> &str {
-        self.operation_names.get(id.0)
+        self.operation_names
+            .get(self.operation_numbers[id.0 as usize])
     }
 
     pub(crate) fn operation_entry(&self, id: OperationId) -> Option<&OperationEntry> {

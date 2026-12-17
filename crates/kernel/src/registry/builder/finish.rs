@@ -62,24 +62,27 @@ impl RegistryBuilder {
             rank[*number as usize] = position as u32;
         }
         let (checkers, ranges) = grouped_checkers(checkers, &early, &rank);
-        let mut sorted_names = Names::with_capacity(order.len(), operation_names.bytes());
-        let mut entries = Vec::with_capacity(order.len());
-        for (number, checkers) in order.into_iter().zip(ranges) {
-            sorted_names.push_new(operation_names.get(number));
-            let OperationRecord {
-                implementation,
-                cacheable,
-            } = operations[number as usize];
-            entries.push(OperationEntry {
-                implementation,
-                checkers,
-                cacheable,
-            });
-        }
+        let entries = order
+            .iter()
+            .zip(ranges)
+            .map(|(number, checkers)| {
+                let OperationRecord {
+                    implementation,
+                    cacheable,
+                } = operations[*number as usize];
+                OperationEntry {
+                    implementation,
+                    checkers,
+                    cacheable,
+                }
+            })
+            .collect();
         Ok(Registry {
             id: NEXT_REGISTRY_ID.fetch_add(1, Ordering::Relaxed),
             functions,
-            operation_names: sorted_names,
+            operation_names,
+            operation_numbers: order,
+            operation_ids: rank,
             operations: entries,
             checkers,
             fact_slots,

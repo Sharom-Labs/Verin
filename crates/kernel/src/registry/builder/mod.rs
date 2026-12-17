@@ -19,6 +19,10 @@ use super::{Checker, Implementation, PropertyKey, PropertyValue, RegistrationErr
 ///
 /// Every registration costs a hash and a probe, with no allocation beyond
 /// the tables' amortized growth; names are stored back to back.
+/// Room reserved by the first operation (and the first checker): past the
+/// growth steps that cost most per entry, for half a kilobyte.
+const FIRST_OPERATIONS: usize = 32;
+
 #[derive(Default)]
 pub struct RegistryBuilder {
     functions: Functions,
@@ -94,6 +98,9 @@ impl RegistryBuilder {
         if !added {
             return Err(RegistrationError::DuplicateOperation(name.to_string()));
         }
+        if self.operations.capacity() == 0 {
+            self.operations.reserve(FIRST_OPERATIONS);
+        }
         self.operations.push(OperationRecord {
             implementation,
             cacheable: false,
@@ -102,6 +109,9 @@ impl RegistryBuilder {
     }
 
     fn mention(&mut self, operation: &str) -> Mention {
+        if self.checkers.capacity() == 0 {
+            self.checkers.reserve(FIRST_OPERATIONS);
+        }
         match self.operation_names.find(operation) {
             Some(number) => Mention::Implemented(number),
             None => Mention::Early(self.early_names.insert(operation).0),
