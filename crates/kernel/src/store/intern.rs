@@ -80,10 +80,14 @@ impl InternTable {
     /// until the caller stores the node and records its index.
     pub(crate) fn entry(&self, key: u64, matches: impl Fn(u32) -> bool) -> Entry<'_> {
         let shard = self.shard(key);
-        match shard.get(&key).and_then(|bucket| find_in(bucket, &matches)) {
-            Some(found) => Entry::Found(found),
-            None => Entry::Vacant(VacantEntry { shard, key }),
-        }
+        let shared = match shard.get(&key) {
+            None => false,
+            Some(bucket) => match find_in(bucket, &matches) {
+                Some(found) => return Entry::Found(found),
+                None => true,
+            },
+        };
+        Entry::Vacant(VacantEntry { shard, key, shared })
     }
 }
 
@@ -95,10 +99,16 @@ pub(crate) enum Entry<'t> {
 pub(crate) struct VacantEntry<'t> {
     shard: RwLockWriteGuard<'t, Shard>,
     key: u64,
+    /// Other nodes are stored under the same key (almost never).
+    shared: bool,
 }
 
 impl VacantEntry<'_> {
     pub(crate) fn insert(mut self, index: u32) {
+        if !self.shared {
+            self.shard.insert(self.key, Bucket::One(index));
+            return;
+        }
         match self.shard.get_mut(&self.key) {
             None => {
                 self.shard.insert(self.key, Bucket::One(index));

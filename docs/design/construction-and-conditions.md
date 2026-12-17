@@ -13,7 +13,10 @@ structure, and their facts (stored, or assumed in a scope); never on settings
 or other state. The kernel relies on it: once constructing `f(a, b)` returns
 the node `f(a, b)` unchanged with no condition required, the node is settled,
 and later constructions of exactly those arguments return it after one lookup
-(not inside an assumed-facts scope or while recording).
+(not inside an assumed-facts scope). While recording, only calls whose
+construction is also known to cite no theorem are skipped this way (a
+skipped construction records no step); the first recorded construction of a
+settled call runs in full and finds out.
 
 ## Guards
 

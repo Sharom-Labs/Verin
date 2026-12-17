@@ -275,8 +275,8 @@ struct Constructions(std::sync::Mutex<Vec<ConstructionStep>>);
 impl Recorder for Constructions {
     fn record(&self, _step: Step) {}
 
-    fn record_construction(&self, step: ConstructionStep) {
-        self.0.lock().unwrap().push(step);
+    fn record_construction(&self, step: &ConstructionRecord<'_>) {
+        self.0.lock().unwrap().push(step.to_step());
     }
 }
 

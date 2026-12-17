@@ -1,9 +1,9 @@
 use cedar_arithmetic::{Integer, Rational};
 
 use super::facts::{integer_facts, rational_facts};
-use super::hashing::internal;
+use super::hashing::{internal, rational_hash};
 use crate::hash::symbol_hash;
-use crate::node::Node;
+use crate::node::{Node, SymbolOrder};
 use crate::store::{SymbolKey, SymbolRecord};
 use crate::{
     Ctx, Decorations, Error, ErrorKind, Expr, FactBits, Facts, FreshOrigin, FunctionId,
@@ -33,7 +33,14 @@ impl<'w> Ctx<'w> {
         if value.is_integer() {
             return self.integer(value.numerator().clone());
         }
-        self.intern(Node::Rational(value), true, |_, node| match node {
+        // Looked up before boxing, so an existing rational costs no
+        // allocation.
+        let hash = rational_hash(&value);
+        if let Some(index) = self.store().find_rational(&value, hash) {
+            return Ok(self.workspace.handle(index));
+        }
+        let node = Node::Rational(Box::new(value));
+        self.intern_new(node, hash, true, |_, node| match node {
             Node::Rational(value) => Ok(rational_facts(value.numerator())),
             _ => unreachable!(),
         })
@@ -78,7 +85,7 @@ impl<'w> Ctx<'w> {
         label: &str,
     ) -> Result<Expr, Error> {
         let domain_hash = match domain {
-            Some(domain) => Some(self.record_of(domain)?.hash),
+            Some(domain) => Some(self.record_of(domain)?.hash()),
             None => None,
         };
         let store = self.store();
@@ -91,16 +98,17 @@ impl<'w> Ctx<'w> {
                 // while the node is built; a racing definition of the same
                 // key is resolved by `publish_symbol`.
                 let hash = symbol_hash(&key, domain_hash);
+                let order = SymbolOrder::of(&key);
                 let id = store.push_symbol(SymbolRecord {
                     key: key.clone(),
                     domain,
                     hash,
                 })?;
-                let expr = self.intern(Node::Symbol(id), true, |_, _| Ok(facts))?;
+                let expr = self.intern(Node::Symbol { id, order }, true, |_, _| Ok(facts))?;
                 store.publish_symbol(key, expr)
             }
         };
-        let Node::Symbol(id) = self.record_of(existing)?.node else {
+        let Node::Symbol { id, .. } = self.record_of(existing)?.node else {
             return Err(internal("symbol table entry is not a symbol"));
         };
         let record = store.symbol(id).ok_or_else(|| internal("unknown symbol"))?;
@@ -175,7 +183,15 @@ impl<'w> Ctx<'w> {
         &self,
         function: FunctionId,
     ) -> Result<&'w crate::FunctionDescriptor, Error> {
-        self.registry().function_descriptor(function).ok_or_else(|| {
+        Ok(&self.registered_entry(function)?.descriptor)
+    }
+
+    #[inline]
+    pub(crate) fn registered_entry(
+        &self,
+        function: FunctionId,
+    ) -> Result<&'w crate::registry::FunctionEntry, Error> {
+        self.registry().function_entry(function).ok_or_else(|| {
             Error::new(
                 ErrorKind::Internal,
                 format!("function #{} is not registered; the crate that owns it must be linked and registered", function.0),

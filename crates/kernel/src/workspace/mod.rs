@@ -61,7 +61,7 @@ impl Workspace {
     /// entering a call scope: for bindings' hash functions. Raises for a
     /// handle from another workspace or generation.
     pub fn content_hash(&self, e: Expr) -> Result<u128, Error> {
-        Ok(self.record(e)?.hash)
+        Ok(self.record(e)?.hash())
     }
 
     /// Attaches the result cache that calls to cacheable operations consult
@@ -83,6 +83,7 @@ impl Workspace {
 
     /// Runs `body` with a context for this workspace. This is the call scope
     /// every binding enters: `workspace.run(settings, run, |ctx| ...)`.
+    #[inline]
     pub fn run<R>(
         &self,
         settings: Arc<Settings>,

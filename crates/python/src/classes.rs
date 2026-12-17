@@ -20,7 +20,7 @@
 
 use std::sync::{Arc, OnceLock};
 
-use cedar::{BuiltinFunction, Ctx, Error, Expr, FunctionId, NodeView, Workspace};
+use cedar::{BuiltinFunction, Ctx, Error, Expr, FunctionId, NodeKind, NodeView, Workspace};
 use pyo3::PyClassInitializer;
 use pyo3::prelude::*;
 
@@ -85,6 +85,18 @@ impl Described {
         })
     }
 
+    /// For a handle whose node kind is known (construction returns it).
+    #[inline]
+    pub(crate) fn with_kind(
+        ctx: &Ctx<'_>,
+        (handle, node): (Expr, NodeKind),
+    ) -> Result<Described, Error> {
+        Ok(Described {
+            handle,
+            kind: class_of(ctx, handle, node)?,
+        })
+    }
+
     pub(crate) fn wrap(self, py: Python<'_>, workspace: Arc<Workspace>) -> PyResult<Py<PyAny>> {
         wrap(py, workspace, self.handle, self.kind)
     }
@@ -122,21 +134,32 @@ fn any<T>(object: PyResult<Py<T>>) -> PyResult<Py<PyAny>> {
 
 /// The class a value belongs in. Cheap: one node read for most values.
 #[inline]
-pub(crate) fn kind_of(ctx: &Ctx<'_>, mut e: Expr) -> Result<Kind, Error> {
-    loop {
-        return Ok(match ctx.view(e)? {
-            NodeView::Call { function, .. } => call_kind(function),
-            NodeView::Integer(_) => Kind::Integer,
-            NodeView::Rational(_) => Kind::Rational,
-            NodeView::Symbol(_) => Kind::Symbol,
-            NodeView::Function(_) | NodeView::Lambda { .. } => Kind::Function,
-            NodeView::Apply { .. } => Kind::FunctionCall,
-            NodeView::Guarded { value, .. } => {
-                e = value;
-                continue;
-            }
-            NodeView::Slot(_) | NodeView::Pending(_) => Kind::Expression,
-        });
+pub(crate) fn kind_of(ctx: &Ctx<'_>, e: Expr) -> Result<Kind, Error> {
+    class_of(ctx, e, ctx.node_kind(e)?)
+}
+
+/// The class of `e`, whose node is of kind `node`.
+#[inline]
+fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
+    Ok(match node {
+        NodeKind::Call(function) => call_kind(function),
+        NodeKind::Integer => Kind::Integer,
+        NodeKind::Rational => Kind::Rational,
+        NodeKind::Symbol => Kind::Symbol,
+        NodeKind::Function | NodeKind::Lambda => Kind::Function,
+        NodeKind::Apply => Kind::FunctionCall,
+        NodeKind::Guarded => return guarded_kind(ctx, e),
+        NodeKind::Slot | NodeKind::Pending => Kind::Expression,
+    })
+}
+
+/// A guarded value takes the class of the value it guards.
+#[cold]
+#[inline(never)]
+fn guarded_kind(ctx: &Ctx<'_>, e: Expr) -> Result<Kind, Error> {
+    match ctx.view(e)? {
+        NodeView::Guarded { value, .. } => kind_of(ctx, value),
+        _ => Ok(Kind::Expression),
     }
 }
 

@@ -149,3 +149,7 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   identity includes a source hash from `just/source_stamp.py`). Proposed names: `SaveReport`,
   `SavedWork`, `CacheStatus`, `load(path, merge=True)`, `CEDAR_CACHE=on|off`,
   `CEDAR_CACHE_DIRECTORY`, declaration field `cacheable`, 100 MB cap on cache entries in saves.
+- **Speed round 2 (2026-12-17):** proposed names `NodeKind`, `Ctx::node_kind`,
+  `Ctx::construct_with_kind`, `ConstructionRecord`, `Recorder::flush`. Recording now costs
+  +7.7% (was +15.8%): is that low enough to be on by default (certification.md says "a few
+  percent")?

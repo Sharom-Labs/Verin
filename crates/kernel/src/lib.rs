@@ -57,8 +57,8 @@ pub use ctx::Ctx;
 pub use decorations::{Decorations, Mark};
 pub use error::{Error, ErrorKind};
 pub use evidence::{
-    Certificate, CertificateKindDescriptor, CertificateKindId, ConstructionStep, EvidenceLevel,
-    RuleTheorem, Step,
+    Certificate, CertificateKindDescriptor, CertificateKindId, ConstructionRecord,
+    ConstructionStep, EvidenceLevel, RuleTheorem, Step,
 };
 pub use facts::{
     DomainFact, DomainFactsHook, FactBits, FactSlotDescriptor, FactSlotHook, FactSlotId, FactValue,
@@ -69,7 +69,7 @@ pub use function::{
     FunctionProperties, Identity,
 };
 pub use handle::{Expr, WorkspaceId};
-pub use node::NodeView;
+pub use node::{NodeKind, NodeView};
 pub use pending::{PendingId, PendingSpec};
 pub use registry::{
     Checker, FormulaHook, Implementation, OperationId, PropertyKey, PropertyValue, Recorder,

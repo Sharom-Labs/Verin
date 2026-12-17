@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 
 use cedar_checking::RecordedStep;
 use cedar_kernel::{
-    Compute, ConstructionStep, Ctx, Error, ErrorKind, OperationId, Recorder, ResultCache, Step,
+    Compute, ConstructionRecord, Ctx, Error, ErrorKind, OperationId, Recorder, ResultCache, Step,
     Value,
 };
 
@@ -198,7 +198,7 @@ fn replay(recorder: &dyn Recorder, steps: Vec<RecordedStep>) {
     for step in steps {
         match step {
             RecordedStep::Operation(step) => recorder.record(step),
-            RecordedStep::Construction(step) => recorder.record_construction(step),
+            RecordedStep::Construction(step) => recorder.record_construction(&step.as_record()),
         }
     }
 }
@@ -216,8 +216,12 @@ impl Recorder for Collector {
         self.forward.record(step);
     }
 
-    fn record_construction(&self, step: ConstructionStep) {
-        lock(&self.steps).push(RecordedStep::Construction(step.clone()));
+    fn record_construction(&self, step: &ConstructionRecord<'_>) {
+        lock(&self.steps).push(RecordedStep::Construction(step.to_step()));
         self.forward.record_construction(step);
+    }
+
+    fn flush(&self) {
+        self.forward.flush();
     }
 }
