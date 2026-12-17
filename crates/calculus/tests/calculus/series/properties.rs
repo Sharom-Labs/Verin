@@ -32,31 +32,39 @@ fn product_of_terms(ctx: &Ctx<'_>, a: &str, b: &str, up_to: &str) -> Expr {
     ctx.force(product).unwrap()
 }
 
-#[test]
-fn series_of_a_product_is_the_product_of_series() {
+/// The truncated product agrees with the product's series below the
+/// remainder: compared through the series of the product of the
+/// truncations.
+fn assert_product_rule(a: &str, b: &str) {
     with_ctx(|ctx| {
-        for (a, b) in [
-            ("exp(x)", "sin(x)"),
-            ("cos(x)", "1/(1 - x)"),
-            ("sqrt(1 + x)", "log(1 + x)"),
-        ] {
-            let product = product_of_terms(ctx, a, b, "4");
-            let whole = series(
-                ctx,
-                &format!("({a})*({b})"),
-                "0",
-                "4",
-                SeriesExpansionSide::Both,
-            )?;
-            // The truncated product agrees with the product's series below
-            // the remainder: compare through the series of the product of
-            // the truncations.
-            let text = crate::support::text(ctx, product);
-            let again = series(ctx, &text, "0", "4", SeriesExpansionSide::Both)?;
-            assert_eq!(again, whole, "{a} times {b}");
-        }
+        let product = product_of_terms(ctx, a, b, "4");
+        let whole = series(
+            ctx,
+            &format!("({a})*({b})"),
+            "0",
+            "4",
+            SeriesExpansionSide::Both,
+        )?;
+        let text = crate::support::text(ctx, product);
+        let again = series(ctx, &text, "0", "4", SeriesExpansionSide::Both)?;
+        assert_eq!(again, whole, "{a} times {b}");
         Ok(())
     });
+}
+
+#[test]
+fn series_of_a_product_is_the_product_of_series() {
+    assert_product_rule("exp(x)", "sin(x)");
+}
+
+#[test]
+fn series_of_a_product_with_a_pole_factor_is_the_product_of_series() {
+    assert_product_rule("cos(x)", "1/(1 - x)");
+}
+
+#[test]
+fn series_of_a_product_with_a_branch_factor_is_the_product_of_series() {
+    assert_product_rule("sqrt(1 + x)", "log(1 + x)");
 }
 
 #[test]

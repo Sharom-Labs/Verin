@@ -32,7 +32,8 @@ and from Cedar's [evaluation and laziness](evaluation-and-laziness.md) and
   `"left"` (in powers of `a - x`, `x < a`). The left side is written in
   `a - x` so its fractional powers are of a positive number.
 - `at=infinity` is built in the engine (`x = 1/t`, `x = -1/t`) but not reachable
-  from the API: Cedar has no infinite values yet.
+  from `series_expansion`: Cedar has no infinite values yet. Parsing reaches
+  it (`1 + 1/x + O(1/x², x → ∞)`).
 
 ## The value
 
@@ -52,17 +53,42 @@ needs a hook in the hot path of every sum.
 
 **Printing** (one-line form, approved order: most significant first as the
 point is approached): `1 + x + x²/2 + x³/6 + O(x⁴)`,
-`ℯ + ℯ·(x - 1) + O((x - 1)²)`, `log(x) + x - x²/2 + O(x³, x → 0⁺)`. One-sided
-expansions name their approach after the remainder. The code and LaTeX
-forms print the head as a call for now.
+`ℯ + ℯ·(x - 1) + O((x - 1)²)`, `log(x) + x - x²/2 + O(x³, x → 0⁺)`. The
+approach follows the remainder whenever the remainder alone does not place
+the expansion: one-sided (`x → 0⁺`, `x → 1⁻`), at `±∞` (`O(1/x², x → ∞)`), a
+point that is not a number (`O((x - b)³, x → b)`), or a remainder `O(1)`.
+The code and LaTeX forms print the head as a call for now.
+
+**Parsing** reads the printed form back (`Expression.parse(str(s)) == s`, a
+tested property over random expansions at several points and sides).
+`O(...)` is a remainder only as one whole term of the whole expression (not
+inside a call, a product, or parentheses; it raises there) and only when no
+function or symbol is named `O`. Without an approach, the remainder must be
+`(x - a)^k` (times a power of `log(x - a)`) for one symbol and a number `a`.
+The parser hands the terms, the remainder, and the approach to the calculus
+area as the internal head `series_from_parts` (name proposed), whose
+construction expands the terms through the remainder's order: terms past
+the remainder are absorbed (`x + x⁵ + O(x³)` is `x + O(x³)`), so the result
+is the same canonical value an expansion gives (`x + O(x³)` parses to the
+expansion of `sin(x)` through `x²`). `→` is in the character table.
 
 ## The engine
 
 - **Coefficients** are exact rationals on a fast path (no workspace work at
-  all) and expressions otherwise (parameters, `√2`, `sin(b)`, `log t`), built
-  by construction, so they are canonical and keep their own definedness: a
-  symbolic leading coefficient divided by is a negative power (`1/a`), so the
+  all) and otherwise sparse polynomials over the rationals in their atoms
+  (parameters, `√2`, `sin(2)`, `log t`; `series/symbolic.rs`), kept
+  expanded and collected, so a coefficient's size is its number of distinct
+  monomials, not the history of the arithmetic that made it (with
+  construction-built products, the ten coefficients of
+  `sin(a² - a/3 + 2)⁵·exp(a³ - a/2)` printed as 43,515 characters; as
+  polynomials, 1,491). Expressions are built only to read a coefficient's
+  facts or to return it. A symbolic divisor becomes the atom `c⁻¹` built by
+  construction, which keeps its definedness (`1/a` carries `a ≠ 0`), so the
   result is undefined exactly where the expansion's form changes.
+- **Natural powers** of a series with symbolic coefficients are computed by
+  repeated squaring (no division); Miller's recurrence, which divides by the
+  leading coefficient, is kept for rational coefficients and for other
+  exponents.
 - **Recurrences:** every function is one `O(n²)` pass over coefficients from
   a linear differential equation: Miller's recurrence for powers (integer,
   rational, and symbolic exponents; reciprocals are the power `-1`),

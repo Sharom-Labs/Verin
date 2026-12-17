@@ -17,47 +17,58 @@ fn assert_round_trip(ctx: &Ctx<'_>, s: Expr) {
     assert_eq!(again, s, "{printed}");
 }
 
-#[test]
-fn two_sided_series_read_back() {
+fn assert_expansions_read_back(cases: &[(&str, &str, &str, SeriesExpansionSide)]) {
     with_ctx(|ctx| {
-        for (input, at, up_to) in [
-            ("exp(x)", "0", "4"),
-            ("1/(1 - x)", "1/2", "3"),
-            ("log(x)", "1", "3"),
-            ("sin(x)/x^3", "0", "2"),
-            ("sin(a*x + b)", "0", "2"),
-            ("x", "0", "-1"),
-        ] {
-            assert_round_trip(
-                ctx,
-                series(ctx, input, at, up_to, SeriesExpansionSide::Both)?,
-            );
+        for &(input, at, up_to, side) in cases {
+            assert_round_trip(ctx, series(ctx, input, at, up_to, side)?);
         }
         Ok(())
     });
 }
 
 #[test]
-fn one_sided_and_symbolic_points_read_back() {
-    with_ctx(|ctx| {
-        for (input, at, up_to, side) in [
-            ("sqrt(x)*(1 + x)", "0", "3/2", SeriesExpansionSide::Right),
-            ("log(1 + x)", "0", "2", SeriesExpansionSide::Left),
-            ("log(x) + x", "0", "2", SeriesExpansionSide::Right),
-            ("sqrt(1 - x)", "1", "3/2", SeriesExpansionSide::Left),
-            ("exp(x)", "b", "2", SeriesExpansionSide::Both),
-            ("1/(a + x)", "0", "1", SeriesExpansionSide::Both),
-            (
-                "tan(x^(2/5) + x^(2/3) + x)",
-                "0",
-                "29/15",
-                SeriesExpansionSide::Right,
-            ),
-        ] {
-            assert_round_trip(ctx, series(ctx, input, at, up_to, side)?);
-        }
-        Ok(())
-    });
+fn taylor_series_read_back() {
+    use SeriesExpansionSide::Both;
+    assert_expansions_read_back(&[
+        ("exp(x)", "0", "4", Both),
+        ("1/(1 - x)", "1/2", "3", Both),
+        ("log(x)", "1", "3", Both),
+    ]);
+}
+
+#[test]
+fn laurent_series_and_parameters_read_back() {
+    use SeriesExpansionSide::Both;
+    assert_expansions_read_back(&[
+        ("sin(x)/x^3", "0", "2", Both),
+        ("sin(a*x + b)", "0", "2", Both),
+        ("x", "0", "-1", Both),
+    ]);
+}
+
+#[test]
+fn one_sided_series_read_back() {
+    use SeriesExpansionSide::{Left, Right};
+    assert_expansions_read_back(&[
+        ("sqrt(x)*(1 + x)", "0", "3/2", Right),
+        ("log(1 + x)", "0", "2", Left),
+        ("sqrt(1 - x)", "1", "3/2", Left),
+    ]);
+}
+
+#[test]
+fn log_and_puiseux_series_read_back() {
+    use SeriesExpansionSide::Right;
+    assert_expansions_read_back(&[
+        ("log(x) + x", "0", "2", Right),
+        ("tan(x^(2/5) + x^(2/3) + x)", "0", "29/15", Right),
+    ]);
+}
+
+#[test]
+fn symbolic_points_and_guarded_series_read_back() {
+    use SeriesExpansionSide::Both;
+    assert_expansions_read_back(&[("exp(x)", "b", "2", Both), ("1/(a + x)", "0", "1", Both)]);
 }
 
 #[test]
