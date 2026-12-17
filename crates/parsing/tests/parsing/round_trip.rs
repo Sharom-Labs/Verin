@@ -123,3 +123,57 @@ fn printed_examples_round_trip() {
         Ok(())
     });
 }
+
+/// Symbols, integers, sums, products, and integer powers: the part of the
+/// code form that is also math text (`**`, `*`, `/`), so the parser can
+/// check it without Python.
+fn random_polynomial(ctx: &Ctx<'_>, generator: &mut Generator, depth: u32) -> Expr {
+    let symbols = ["x", "y", "alpha", "x_1"];
+    match if depth == 0 {
+        generator.below(2)
+    } else {
+        generator.below(5)
+    } {
+        0 => symbol(ctx, symbols[generator.below(symbols.len() as u64) as usize]),
+        1 => integer(ctx, generator.small()),
+        choice @ (2 | 3) => {
+            let count = generator.below(3) + 2;
+            let items: Vec<Expr> = (0..count)
+                .map(|_| random_polynomial(ctx, generator, depth - 1))
+                .collect();
+            if choice == 2 {
+                add(ctx, &items)
+            } else {
+                multiply(ctx, &items)
+            }
+        }
+        _ => {
+            let base = random_polynomial(ctx, generator, depth - 1);
+            let exponent = integer(ctx, generator.small());
+            ctx.power(base, exponent).unwrap_or(base)
+        }
+    }
+}
+
+#[test]
+fn code_form_reads_back_where_it_is_math_text() {
+    with_ctx(|ctx| {
+        let mut generator = Generator(0xc0de);
+        for _ in 0..24 {
+            let e = random_polynomial(ctx, &mut generator, 3);
+            let text =
+                match ctx.call_named("to_text", &[Value::Expr(e), Value::Text("code".into())])? {
+                    Value::Text(text) => text,
+                    other => panic!("{other:?}"),
+                };
+            // Numbers alone are `Integer(...)` and `Rational(...)` calls, and
+            // guards are `.assume`: Python only.
+            if text.contains("Integer(") || text.contains("Rational(") || text.contains(".assume(")
+            {
+                continue;
+            }
+            assert_eq!(parse(ctx, &text), e, "{text:?}");
+        }
+        Ok(())
+    });
+}
