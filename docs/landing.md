@@ -57,10 +57,11 @@ machine-specific, so they are never committed; every worktree shares it; and
 
 The summary line compares the total with the median of the last 9 passing gates
 with the same steps, and prints `ROSE` with the step that rose most when the
-total is more than 25% above that median:
+total is more than 25% above that median. The first gate, on a heavily loaded
+machine (load average 25):
 
 ```
-gate passed on f738f03c5d (main) merging series in 1 m 42 s: recent median 1 m 38 s (+4%, 7 gates); slowest test 52.1 s (test build 31.0 s, edit-to-test 52.1 s)
+gate passed on ed46bf13bf (merge-tooling) in 16 m 14 s: first recorded gate of these steps; slowest extract-arithmetic 6 m 34 s (test build 26.5 s, edit-to-test 30.8 s)
 ```
 
 ## Shared lists
