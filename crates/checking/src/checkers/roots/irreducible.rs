@@ -1,0 +1,135 @@
+//! Independent irreducibility certificates over Q. A prime and lifted
+//! monic factors, not a claim about the factorizer's search. Check the
+//! modular product, square-freeness and each Frobenius test, then rule
+//! out every possible proper integral divisor up to half degree.
+use super::internal;
+use cedar_arithmetic::Integer;
+use cedar_execution::Run;
+use cedar_kernel::{Ctx, Error};
+use cedar_number_theory::{Modulus, is_prime_u64};
+use cedar_polynomials::{IntegerPolynomial as Poly, ModularPolynomial as Mod, PolynomialError};
+
+/// If f=gh over Z and a=lc(f)>0 then a*g/lc(g) is integral. Each
+/// coefficient is at most 2^deg(g) M(f) ≤ 2^deg(g) ||f||₁ in magnitude
+/// (Mahler measure). Use a modulus strictly larger than twice this.
+pub fn modulus(f: &Poly, p: u64, run: &Run) -> Result<Integer, Error> {
+    let mut m = Integer::from_u64(p);
+    let bound = f
+        .coefficients()
+        .iter()
+        .fold(Integer::ZERO, |s, a| s.add(&a.abs()))
+        .shift_left(1 + f.degree().unwrap_or(0) as u64 / 2);
+    let prime = m.clone();
+    while m <= bound {
+        m = m.multiply(&prime, run)?;
+    }
+    Ok(m)
+}
+
+pub fn centered(f: &Poly, m: &Integer, run: &Run) -> Result<Poly, Error> {
+    let mut c = Vec::new();
+    for x in f.coefficients() {
+        let r = x.divide_floor(m, run)?.1;
+        c.push(if r.shift_left(1) > *m {
+            r.subtract(m)
+        } else {
+            r
+        });
+    }
+    Ok(Poly::new(c))
+}
+
+/// No factor of degree i ≤ n/2: any such irreducible factor divides
+/// X^(p^i)−X. Work modulo f at every step.
+fn frobenius(f: &Mod, run: &Run) -> Result<bool, PolynomialError> {
+    let x = Mod::variable(f.modulus());
+    let mut power = x.clone();
+    for _ in 0..f.degree().unwrap_or(0) / 2 {
+        let mut a = power;
+        let mut k = f.modulus().value();
+        power = Mod::constant(f.modulus(), 1);
+        while k > 0 {
+            if k & 1 != 0 {
+                power = power.multiply(&a, run)?.divide_with_remainder(f, run)?.1;
+            }
+            k >>= 1;
+            if k > 0 {
+                a = a.multiply(&a, run)?.divide_with_remainder(f, run)?.1;
+            }
+        }
+        if f.gcd(&power.subtract(&x)?, run)?.0.degree() != Some(0) {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+fn excludes(
+    f: &Poly,
+    parts: &[Poly],
+    product: &Poly,
+    m: &Integer,
+    run: &Run,
+) -> Result<bool, Error> {
+    for (i, part) in parts.iter().enumerate() {
+        run.check()?;
+        if product.degree().unwrap() + part.degree().unwrap() > f.degree().unwrap() / 2 {
+            continue;
+        }
+        let candidate = centered(&product.multiply(part, run)?, m, run)?;
+        if f.pseudo_divide(&candidate, run)
+            .map_err(internal)?
+            .1
+            .is_zero()
+            || !excludes(f, &parts[i + 1..], &candidate, m, run)?
+        {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+pub(super) fn check(ctx: &Ctx<'_>, f: &Poly, p: u64, parts: &[Poly]) -> Result<bool, Error> {
+    let run = ctx.run();
+    let n = f.degree().unwrap_or(0);
+    if n == 0 || f.leading_coefficient().is_negative() || f.content(run)? != Integer::ONE {
+        return Ok(false);
+    }
+    if n == 1 {
+        return Ok(p == 0 && parts.is_empty());
+    }
+    if !is_prime_u64(p)
+        || parts.is_empty()
+        || parts
+            .iter()
+            .any(|g| g.degree().unwrap_or(0) == 0 || g.leading_coefficient() != Integer::ONE)
+        || parts.iter().map(|g| g.degree().unwrap()).sum::<usize>() != n
+    {
+        return Ok(false);
+    }
+    let field = Modulus::new(p).unwrap();
+    let image = Mod::from_integer_polynomial(f, field);
+    if image.degree() != Some(n)
+        || image
+            .gcd(&image.derivative(), run)
+            .map_err(internal)?
+            .0
+            .degree()
+            != Some(0)
+    {
+        return Ok(false);
+    }
+    let m = modulus(f, p, run)?;
+    let a = Poly::constant(f.leading_coefficient());
+    let mut product = a.clone();
+    for g in parts {
+        if !frobenius(&Mod::from_integer_polynomial(g, field), run).map_err(internal)? {
+            return Ok(false);
+        }
+        product = centered(&product.multiply(g, run)?, &m, run)?;
+    }
+    if product != *f {
+        return Ok(false);
+    }
+    excludes(f, parts, &a, &m, run)
+}

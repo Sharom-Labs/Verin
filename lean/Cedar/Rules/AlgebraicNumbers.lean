@@ -27,4 +27,22 @@ theorem equalRealPartOrder {s t : ℂ[X]} {z w : ℂ} {l r : ℝ}
   unfold IsRoot at left right
   have e := one.unique ⟨a,by rw [IsRoot.def,eval_mul,left,zero_mul]⟩ ⟨b,by rw [IsRoot.def,eval_mul,right,mul_zero]⟩
   exact ⟨by linarith,u.trans_le v⟩
-end Cedar.Rules
+
+/-- Horner reduction proves an annihilator. Excluding its cofactor on a
+box enclosing the value selects an irreducible factor, even for dependent
+radicals. The primitive integer answer is monicized over Q for `minpoly`. -/
+theorem minimalPolynomialCertificate {z : ℂ} {box : Set ℂ} {p q r : ℚ[X]} {m : ℕ}
+    (inside : z ∈ box) (zero : aeval z p = 0) (factors : p = q^m*r)
+    (excluded : ∀ y ∈ box, aeval y r ≠ 0) (irreducible : Irreducible q) :
+    aeval z q = 0 ∧ q * C q.leadingCoeff⁻¹ = minpoly ℚ z := by
+  rw [factors,map_mul,map_pow] at zero
+  have h : aeval z q = 0 := by
+    by_contra ne; exact mul_ne_zero (pow_ne_zero _ ne) (excluded z inside) zero
+  exact ⟨h,minpoly.eq_of_irreducible irreducible h⟩
+
+/-- An overlap alone proves nothing. Both candidate values must be
+exact roots and the common isolating region must contain only one. -/
+theorem toRootCertificate {z w : ℂ} {box : Set ℂ} {q : ℚ[X]}
+    (hz : z ∈ box) (hw : w ∈ box) (a : aeval z q = 0) (b : aeval w q = 0)
+    (unique : ∃! y : ℂ, y ∈ box ∧ aeval y q = 0) : z = w :=
+  unique.unique ⟨hz,a⟩ ⟨hw,b⟩

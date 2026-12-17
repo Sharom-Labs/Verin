@@ -12,6 +12,12 @@ const VARIABLE: Parameter = Parameter::required(
 );
 const ROOTS_CLAIM: &str = "The result lists every root of `polynomial` in `variable` (with multiplicity), in root order: real roots ascending, then the others by real part, then by the size of the imaginary part, negative imaginary part first. Each is a rational, a canonical radical, or `root(#1 ↦ p(#1), k)` for an irreducible factor `p`.";
 
+const ALGEBRAIC: Parameter = Parameter::required(
+    "expression",
+    Type::Expression,
+    "An algebraic constant built from rationals, root values, sums, products and rational powers.",
+);
+
 pub const OPERATIONS: &[Operation] = &[
     Operation {
         name: "root_of",
@@ -74,5 +80,41 @@ pub const OPERATIONS: &[Operation] = &[
             checker: "root_counts",
         },
         documentation: "Returns the real roots of this polynomial, with multiplicity, ascending.",
+    },
+    Operation {
+        name: "minimal_polynomial",
+        area: Area::AlgebraicNumbers,
+        style: CallStyle::Method,
+        parameters: &[ALGEBRAIC, VARIABLE],
+        result: Type::Expression,
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::Kind {
+            kind: "algebraic_value",
+            statement: "The primitive integer polynomial with positive leading coefficient irreducible over Q and vanishing at the expression.",
+        },
+        certificate: Certification::Kind {
+            kind: "algebraic_value",
+            checker: "algebraic_value",
+        },
+        documentation: "Returns the minimal polynomial over the rationals in primitive integer form (proposed name).",
+    },
+    Operation {
+        name: "to_root",
+        area: Area::AlgebraicNumbers,
+        style: CallStyle::Method,
+        parameters: &[ALGEBRAIC],
+        result: Type::Expression,
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::Kind {
+            kind: "algebraic_value",
+            statement: "The result represents the same algebraic number at the selected root of its minimal polynomial.",
+        },
+        certificate: Certification::Kind {
+            kind: "algebraic_value",
+            checker: "algebraic_value",
+        },
+        documentation: "Returns this algebraic value as a single root, folding rational, quadratic and binomial roots as for root_of (proposed name).",
     },
 ];

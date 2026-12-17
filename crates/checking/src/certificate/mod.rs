@@ -77,6 +77,7 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
         crate::checkers::derivatives::DERIVATIVE,
         crate::checkers::derivatives::JACOBIAN,
         crate::checkers::roots::ROOT_ISOLATION,
+        crate::checkers::roots::minimal::KIND,
     ];
     for &name in ALGEBRA_KINDS
         .iter()

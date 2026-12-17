@@ -21,6 +21,8 @@ mod certificates;
 mod enclosure;
 mod facts;
 mod function;
+mod lift;
+mod minimal;
 mod operations;
 mod order;
 mod radicals;
@@ -40,11 +42,19 @@ pub const CONSTANT_ENCLOSURE: &str = "constant_enclosure";
 
 /// The operations [`register`] adds, for registries built from a subset of
 /// crates (tests): pass them to `RegistryBuilder::finish`.
-pub const OPERATIONS: &[&str] = &["root_of", "all_roots", "real_roots"];
+pub const OPERATIONS: &[&str] = &[
+    "root_of",
+    "all_roots",
+    "real_roots",
+    "minimal_polynomial",
+    "to_root",
+];
 
 /// Registers the `root` function, its enclosure, and the operations.
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     function::register(builder)?;
+    builder.operation("minimal_polynomial", minimal::polynomial)?;
+    builder.operation("to_root", minimal::to_root)?;
     builder.operation("root_of", operations::root_of_operation)?;
     builder.operation("all_roots", operations::all_roots_operation)?;
     builder.operation("real_roots", operations::real_roots_operation)

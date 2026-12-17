@@ -41,6 +41,18 @@ class AlgebraicNumbersMethods:
         """
         return _cedar.call("real_roots", self, variable)
 
+    def minimal_polynomial(self, variable: Expression) -> Expression:
+        """Returns the minimal polynomial over the rationals in primitive integer form (proposed name).
+
+        Args:
+            variable: The polynomial's variable, a symbol.
+        """
+        return _cedar.call("minimal_polynomial", self, variable)
+
+    def to_root(self) -> Expression:
+        """Returns this algebraic value as a single root, folding rational, quadratic and binomial roots as for root_of (proposed name)."""
+        return _cedar.call("to_root", self)
+
 
 EXPRESSION_METHODS = (AlgebraicNumbersMethods,)
 

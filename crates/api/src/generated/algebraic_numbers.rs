@@ -7,7 +7,7 @@ use cedar_kernel::{Ctx, Error, Expr, Integer, Value};
 use crate::{OperationCache, into_expression, into_list};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["root_of", "all_roots", "real_roots"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["root_of", "all_roots", "real_roots", "minimal_polynomial", "to_root"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["all_roots", "real_roots"];
@@ -17,6 +17,8 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "root_of", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Integer] },
     crate::OperationSignature { name: "all_roots", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression] },
     crate::OperationSignature { name: "real_roots", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "minimal_polynomial", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "to_root", parameters: &[crate::ParameterType::Expression] },
 ];
 
 static ROOT_OF: OperationCache = OperationCache::new("root_of");
@@ -24,6 +26,10 @@ static ROOT_OF: OperationCache = OperationCache::new("root_of");
 static ALL_ROOTS: OperationCache = OperationCache::new("all_roots");
 
 static REAL_ROOTS: OperationCache = OperationCache::new("real_roots");
+
+static MINIMAL_POLYNOMIAL: OperationCache = OperationCache::new("minimal_polynomial");
+
+static TO_ROOT: OperationCache = OperationCache::new("to_root");
 
 /// Options for `root_of`.
 #[derive(Clone, Debug, PartialEq)]
@@ -52,6 +58,26 @@ pub struct RealRootsOptions {}
 impl Default for RealRootsOptions {
     fn default() -> RealRootsOptions {
         RealRootsOptions {}
+    }
+}
+
+/// Options for `minimal_polynomial`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MinimalPolynomialOptions {}
+
+impl Default for MinimalPolynomialOptions {
+    fn default() -> MinimalPolynomialOptions {
+        MinimalPolynomialOptions {}
+    }
+}
+
+/// Options for `to_root`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ToRootOptions {}
+
+impl Default for ToRootOptions {
+    fn default() -> ToRootOptions {
+        ToRootOptions {}
     }
 }
 
@@ -84,6 +110,23 @@ pub trait AlgebraicNumbersOperations {
     /// Claim (`root_isolation`): The result lists the real roots of `polynomial` in `variable`, with multiplicity, ascending.
     /// Certificate: `root_isolation`, checked by `root_counts`.
     fn real_roots(&self, polynomial: Expr, variable: Expr, options: RealRootsOptions) -> Result<Vec<Expr>, Error>;
+
+    /// Returns the minimal polynomial over the rationals in primitive integer form (proposed name).
+    ///
+    /// - `expression`: An algebraic constant built from rationals, root values, sums, products and rational powers.
+    /// - `variable`: The polynomial's variable, a symbol.
+    ///
+    /// Claim (`algebraic_value`): The primitive integer polynomial with positive leading coefficient irreducible over Q and vanishing at the expression.
+    /// Certificate: `algebraic_value`, checked by `algebraic_value`.
+    fn minimal_polynomial(&self, expression: Expr, variable: Expr, options: MinimalPolynomialOptions) -> Result<Expr, Error>;
+
+    /// Returns this algebraic value as a single root, folding rational, quadratic and binomial roots as for root_of (proposed name).
+    ///
+    /// - `expression`: An algebraic constant built from rationals, root values, sums, products and rational powers.
+    ///
+    /// Claim (`algebraic_value`): The result represents the same algebraic number at the selected root of its minimal polynomial.
+    /// Certificate: `algebraic_value`, checked by `algebraic_value`.
+    fn to_root(&self, expression: Expr, options: ToRootOptions) -> Result<Expr, Error>;
 }
 
 impl AlgebraicNumbersOperations for Ctx<'_> {
@@ -113,5 +156,20 @@ impl AlgebraicNumbersOperations for Ctx<'_> {
             Value::Expr(variable),
         ])?;
         into_list("real_roots", result)?.into_iter().map(|item| into_expression("real_roots", item)).collect()
+    }
+
+    fn minimal_polynomial(&self, expression: Expr, variable: Expr, options: MinimalPolynomialOptions) -> Result<Expr, Error> {
+        let MinimalPolynomialOptions {} = options;
+        let result = self.call(MINIMAL_POLYNOMIAL.resolve(self)?, &[
+            Value::Expr(expression),
+            Value::Expr(variable),
+        ])?;
+        into_expression("minimal_polynomial", result)
+    }
+
+    fn to_root(&self, expression: Expr, options: ToRootOptions) -> Result<Expr, Error> {
+        let ToRootOptions {} = options;
+        let result = self.call(TO_ROOT.resolve(self)?, &[Value::Expr(expression)])?;
+        into_expression("to_root", result)
     }
 }

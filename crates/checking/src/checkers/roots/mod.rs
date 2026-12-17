@@ -18,6 +18,9 @@ use cedar_polynomials::{ComplexBox as RationalBox, IntegerPolynomial};
 use super::evaluate::{Evaluation, Evaluator};
 
 mod certificate;
+pub mod irreducible;
+pub mod minimal;
+pub mod quotient;
 mod reading;
 mod ties;
 
