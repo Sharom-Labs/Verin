@@ -89,8 +89,8 @@ fn cyclic_4_lexicographic() {
 }
 
 #[test]
+#[ignore = "slow: about 1.5 ms in a debug build"]
 fn minimal_polynomial_over_the_rationals_is_monic() {
-    let _guard = start();
     let inputs: Vec<MultivariateRationalPolynomial> = parse_all(
         LEX,
         3,

@@ -47,14 +47,25 @@ fn certificate_level(
     })
 }
 
+fn assert_basis_proved(order: &str) {
+    let level = certificate_level("groebner_basis", |ctx| {
+        groebner_arguments(ctx, "x*y - 2*y, 2*y**2 - x**2", "x, y", order)
+    });
+    assert_eq!(level, EvidenceLevel::CedarProved, "{order}");
+}
+
 #[test]
-fn recorded_bases_are_proved_with_their_cofactors() {
-    for order in ["lexicographic", "graded_reverse_lexicographic"] {
-        let level = certificate_level("groebner_basis", |ctx| {
-            groebner_arguments(ctx, "x*y - 2*y, 2*y**2 - x**2", "x, y", order)
-        });
-        assert_eq!(level, EvidenceLevel::CedarProved, "{order}");
-    }
+fn recorded_lexicographic_bases_are_proved_with_their_cofactors() {
+    assert_basis_proved("lexicographic");
+}
+
+#[test]
+fn recorded_graded_bases_are_proved_with_their_cofactors() {
+    assert_basis_proved("graded_reverse_lexicographic");
+}
+
+#[test]
+fn recorded_bases_of_rational_inputs_are_proved() {
     let level = certificate_level("groebner_basis", |ctx| {
         groebner_arguments(ctx, "x/2 + y, x*y - 1", "x, y", "lexicographic")
     });
@@ -62,7 +73,7 @@ fn recorded_bases_are_proved_with_their_cofactors() {
 }
 
 #[test]
-fn recorded_reductions_membership_and_dimension_are_proved() {
+fn recorded_reductions_are_proved() {
     let reduce = certificate_level("reduce", |ctx| {
         vec![
             Value::Expr(parse(ctx, "x**2*y + x*y**2 + y**2")),
@@ -73,17 +84,32 @@ fn recorded_reductions_membership_and_dimension_are_proved() {
         ]
     });
     assert_eq!(reduce, EvidenceLevel::CedarProved);
-    for e in ["2*y**2 - 1", "y**2 - 1"] {
-        let membership = certificate_level("is_in_ideal", |ctx| {
-            vec![
-                Value::Expr(parse(ctx, e)),
-                list(ctx, "x**2 + y**2 - 1, x - y"),
-                list(ctx, "x, y"),
-                Value::Nothing,
-            ]
-        });
-        assert_eq!(membership, EvidenceLevel::CedarProved, "{e}");
-    }
+}
+
+fn assert_membership_proved(e: &str) {
+    let membership = certificate_level("is_in_ideal", |ctx| {
+        vec![
+            Value::Expr(parse(ctx, e)),
+            list(ctx, "x**2 + y**2 - 1, x - y"),
+            list(ctx, "x, y"),
+            Value::Nothing,
+        ]
+    });
+    assert_eq!(membership, EvidenceLevel::CedarProved, "{e}");
+}
+
+#[test]
+fn recorded_membership_is_proved() {
+    assert_membership_proved("2*y**2 - 1");
+}
+
+#[test]
+fn recorded_non_membership_is_proved() {
+    assert_membership_proved("y**2 - 1");
+}
+
+#[test]
+fn recorded_dimension_is_proved() {
     let dimension = certificate_level("is_zero_dimensional", |ctx| {
         vec![
             list(ctx, "x**2 + y**2 - 1, x*y - 2"),
@@ -114,19 +140,36 @@ fn refuted(result: Result<EvidenceLevel, Error>) -> bool {
     )
 }
 
+const F: &str = "x*y - 2*y, 2*y**2 - x**2";
+
 #[test]
-fn the_operation_checker_confirms_what_it_can_and_refutes_wrong_bases() {
+fn the_operation_checker_confirms_what_it_can() {
     with_checked_ctx(|ctx| {
-        let f = "x*y - 2*y, 2*y**2 - x**2";
         // The right basis: both criteria hold, but without cofactors
         // `⟨G⟩ ⊆ ⟨F⟩` is not shown.
         let right = "x**2 - 2*y**2, x*y - 2*y, y**3 - 2*y";
-        assert_eq!(checked(ctx, f, right)?, EvidenceLevel::Inconclusive);
+        assert_eq!(checked(ctx, F, right)?, EvidenceLevel::Inconclusive);
+        Ok(())
+    });
+}
+
+#[test]
+fn bases_missing_an_element_or_a_pair_are_refuted() {
+    with_checked_ctx(|ctx| {
+        let f = F;
         // A missing element: an input does not reduce to zero.
         assert!(refuted(checked(ctx, f, "x**2 - 2*y**2, y**3 - 2*y")));
         // Contains both inputs but is no Gröbner basis: S(x^2 - 2y^2,
         // xy - 2y) = 2xy - 2y^3 reduces to 4y - 2y^3, which does not reduce.
         assert!(refuted(checked(ctx, f, "x**2 - 2*y**2, x*y - 2*y")));
+        Ok(())
+    });
+}
+
+#[test]
+fn unreduced_unnormalized_or_unsorted_bases_are_refuted() {
+    with_checked_ctx(|ctx| {
+        let f = F;
         // Not reduced: x*y^3 is divisible by the leading monomial x*y.
         assert!(refuted(checked(
             ctx,
@@ -184,6 +227,26 @@ fn wrong_cofactors_are_refuted() {
             EvidenceLevel::CedarProved
         );
         assert!(refuted(check_certificate(ctx, &certificate(&wrong)?)));
+        Ok(())
+    });
+}
+
+#[test]
+fn remainders_are_divided_again_and_wrong_ones_refuted() {
+    with_checked_ctx(|ctx| {
+        let inputs = vec![
+            Value::Expr(parse(ctx, "x**2*y + x*y**2 + y**2")),
+            list(ctx, "x*y - 1, y**2 - 1"),
+            list(ctx, "x, y"),
+            Value::Text("lexicographic".into()),
+            Value::Nothing,
+        ];
+        let output = ctx.call_named("reduce", &inputs)?;
+        let checker = ctx.registry().checkers(ctx.operation("reduce").unwrap())[0];
+        assert_eq!(checker(ctx, &inputs, &output)?, EvidenceLevel::CedarProved);
+        let wrong = Value::Expr(parse(ctx, "x + y + 2"));
+        let verdict = checker(ctx, &inputs, &wrong);
+        assert!(refuted(verdict.clone()), "{verdict:?}");
         Ok(())
     });
 }

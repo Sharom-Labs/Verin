@@ -103,6 +103,15 @@ pub(crate) const CHECKERS_BY_OPERATION: &[(&str, Checker)] = &[
     ("subresultants", polynomial::check_subresultants),
     ("degree", polynomial::check_degree),
     ("groebner_basis", polynomial::groebner::check_groebner_basis),
+    ("reduce", polynomial::groebner::check_reduce),
+    (
+        "is_in_ideal",
+        polynomial::groebner::check_through_certificate,
+    ),
+    (
+        "is_zero_dimensional",
+        polynomial::groebner::check_through_certificate,
+    ),
     ("simplify", check_simplify),
     ("assume", check_assume),
     ("replace_matching", check_replace_matching),

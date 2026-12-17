@@ -538,3 +538,91 @@ pub(crate) fn check_membership_payload(
     check_division(ctx, reader.order, &f, &basis, &quotients, &r, &describe)?;
     Ok(level(found))
 }
+
+/// The expressions of a list value.
+fn list_expressions(value: &Value) -> Option<Vec<Expr>> {
+    let Value::List(items) = value else {
+        return None;
+    };
+    items
+        .iter()
+        .map(|item| match item {
+            Value::Expr(e) => Some(*e),
+            _ => None,
+        })
+        .collect()
+}
+
+/// `reduce(expression, polynomials, variables, order, modulus) = result`:
+/// the division algorithm (terms in decreasing order, each by the first
+/// divisor whose leading monomial divides it) is deterministic, so the
+/// checker divides again with its own arithmetic and compares.
+pub(crate) fn check_reduce(
+    ctx: &Ctx<'_>,
+    inputs: &[Value],
+    output: &Value,
+) -> Result<EvidenceLevel, Error> {
+    let (
+        [
+            Value::Expr(expression),
+            polynomials,
+            variables,
+            Value::Text(order),
+            Value::Nothing,
+        ],
+        Value::Expr(result),
+    ) = (inputs, output)
+    else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
+    let order = match order.as_str() {
+        "lexicographic" => Order::Lexicographic,
+        "graded_lexicographic" => Order::GradedLexicographic,
+        "graded_reverse_lexicographic" => Order::GradedReverseLexicographic,
+        _ => return Ok(EvidenceLevel::Unsupported),
+    };
+    let (Some(polynomials), Some(variables)) =
+        (list_expressions(polynomials), list_expressions(variables))
+    else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
+    let mut roots = vec![*expression, *result];
+    roots.extend_from_slice(&polynomials);
+    let Some(reader) = Reader::new(ctx, &roots, &variables, order)? else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
+    let (Some(f), Some(r), Some(divisors)) = (
+        reader.read(ctx, *expression)?,
+        reader.read(ctx, *result)?,
+        reader.read_all(ctx, &polynomials)?,
+    ) else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
+    if divisors.iter().any(Terms::is_zero) {
+        return Ok(EvidenceLevel::Unsupported);
+    }
+    match remainder(&f, &divisors, order, ctx)? {
+        None => Ok(EvidenceLevel::Inconclusive),
+        Some(expected) if expected == r => Ok(EvidenceLevel::CedarProved),
+        Some(_) => {
+            let tuple = |items: &[Expr]| ctx.construct_builtin(BuiltinFunction::Tuple, items);
+            let claim = tuple(&[
+                *expression,
+                tuple(&polynomials)?,
+                tuple(&variables)?,
+                *result,
+            ])?;
+            Err(refuted_exactly(claim, "a remainder"))
+        }
+    }
+}
+
+/// `is_in_ideal` and `is_zero_dimensional` rest on a Gröbner basis the
+/// result does not carry: only their recorded certificates check.
+pub(crate) fn check_through_certificate(
+    _: &Ctx<'_>,
+    _: &[Value],
+    _: &Value,
+) -> Result<EvidenceLevel, Error> {
+    Ok(EvidenceLevel::Inconclusive)
+}
