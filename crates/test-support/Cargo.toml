@@ -1,0 +1,14 @@
+[package]
+name = "cedar-test-support"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Dev-only: per-test measurement and leak checks, linked by test binaries."
+
+[dependencies]
+cedar-execution.workspace = true
+cedar-test-counters.workspace = true
+
+[lints]
+workspace = true

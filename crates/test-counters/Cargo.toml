@@ -1,0 +1,24 @@
+[package]
+name = "cedar-test-counters"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Dev-only: the single audited unsafe exception (counting allocator, hardware counters)."
+
+[dependencies]
+
+# THE ONE AUDITED EXCEPTION to the workspace's `unsafe_code = "forbid"`.
+#
+# This crate does not inherit `[workspace.lints]`, because a `GlobalAlloc`
+# implementation and the operating-system counter calls cannot be written
+# without `unsafe`. It is linked only by test binaries and the test runner,
+# never by the engine. Every unsafe block carries a `SAFETY:` comment (enforced
+# below). Keep it tiny: anything that can be safe lives in `cedar-test-support`.
+[lints.rust]
+unsafe_op_in_unsafe_fn = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+multiple_unsafe_ops_per_block = "deny"
