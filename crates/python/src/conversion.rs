@@ -41,10 +41,20 @@ pub(crate) fn python_integer(object: &Bound<'_, PyAny>) -> PyResult<Option<Integ
     if let Ok(small) = object.extract::<i64>() {
         return Ok(Some(Integer::from_i64(small)));
     }
-    let digits = object.str()?;
-    let value = Integer::parse_decimal(digits.to_str()?)
-        .map_err(|_| PyTypeError::new_err("an int that does not print as decimal digits"))?;
-    Ok(Some(value))
+    // Larger ints go through their bytes: linear time, no decimal parse.
+    let negative = object.lt(0)?;
+    let magnitude = object.call_method0("__abs__")?;
+    let bits: u64 = magnitude.call_method0("bit_length")?.extract()?;
+    let length = bits.div_ceil(8);
+    let bytes = magnitude.call_method1("to_bytes", (length, "little"))?;
+    let bytes: &[u8] = bytes.extract()?;
+    let mut limbs = Vec::with_capacity(bytes.len().div_ceil(8));
+    for chunk in bytes.chunks(8) {
+        let mut word = [0u8; 8];
+        word[..chunk.len()].copy_from_slice(chunk);
+        limbs.push(u64::from_le_bytes(word));
+    }
+    Ok(Some(Integer::from_sign_and_limbs(negative, limbs)))
 }
 
 /// An argument of the generic entry point, converted from Python without
