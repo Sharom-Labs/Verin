@@ -6,8 +6,8 @@
 use std::sync::Arc;
 
 use cedar::{
-    CancelToken, Clock, Ctx, Error, ErrorKind, Expr, InterruptKind, Limits, Run, Settings,
-    Workspace,
+    CancelToken, Clock, Ctx, Error, ErrorKind, Expr, InterruptKind, Limits, NodeKind, Run,
+    Settings, Workspace,
 };
 use pyo3::exceptions::PyKeyboardInterrupt;
 use pyo3::prelude::*;
@@ -152,6 +152,22 @@ where
 {
     let described = run_attached(py, workspace, move |ctx| {
         classes::Described::of(ctx, body(ctx)?)
+    })?;
+    described.wrap(py, workspace.clone())
+}
+
+/// [`run_expression_attached`] for a body that constructs its result and
+/// so knows its node kind: no node read to choose the class.
+pub(crate) fn run_constructed_attached<F>(
+    py: Python<'_>,
+    workspace: &Arc<Workspace>,
+    body: F,
+) -> PyResult<Py<PyAny>>
+where
+    F: for<'w> FnOnce(&Ctx<'w>) -> Result<(Expr, NodeKind), Error>,
+{
+    let described = run_attached(py, workspace, move |ctx| {
+        classes::Described::with_kind(ctx, body(ctx)?)
     })?;
     described.wrap(py, workspace.clone())
 }

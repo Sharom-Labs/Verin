@@ -52,8 +52,14 @@ fn variable(py: Python<'_>, scope: Scope) -> PyResult<&Bound<'_, PyAny>> {
     .map(|variable| variable.bind(py))
 }
 
+/// Whether any scope has been entered in this process yet.
+#[inline]
+pub(crate) fn used() -> bool {
+    USED.load(Ordering::Relaxed)
+}
+
 fn top(py: Python<'_>, scope: Scope) -> PyResult<Option<Bound<'_, ScopeNode>>> {
-    if !USED.load(Ordering::Relaxed) {
+    if !used() {
         return Ok(None);
     }
     let value = variable(py, scope)?.call_method0("get")?;

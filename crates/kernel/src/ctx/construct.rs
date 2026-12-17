@@ -3,8 +3,8 @@ use crate::handles::Handles;
 use crate::node::Node;
 use crate::{
     BuiltinFunction, Commutativity, Construction, ConstructionStep, Ctx, Error, ErrorKind, Expr,
-    FactBits, Facts, FunctionDescriptor, FunctionId, FunctionProperties, Identity, NodeView,
-    RuleOutcome,
+    FactBits, Facts, FunctionDescriptor, FunctionId, FunctionProperties, Identity, NodeKind,
+    NodeView, RuleOutcome,
 };
 
 /// A rule that keeps asking to rebuild is a bug: stop after this many.
@@ -24,21 +24,70 @@ impl<'w> Ctx<'w> {
     /// while recording, construction always runs in full.
     pub fn construct(&self, function: FunctionId, arguments: &[Expr]) -> Result<Expr, Error> {
         let descriptor = self.registered(function)?;
-        let reuse = self.assumed.is_none() && !self.settings.recording;
+        let input = match self.settled(function, arguments)? {
+            Lookup::Settled(e) => return Ok(e),
+            Lookup::Input(input) => input,
+        };
+        Ok(self.construct_in_full(function, descriptor, input)?.0)
+    }
+
+    /// [`construct`](Self::construct), also returning the result's
+    /// [`NodeKind`]. When the result is a call of `function` (as it is
+    /// whenever the rule keeps the call) the kind is known without reading
+    /// the node, so a binding can choose the class of a new value for free.
+    pub fn construct_with_kind(
+        &self,
+        function: FunctionId,
+        arguments: &[Expr],
+    ) -> Result<(Expr, NodeKind), Error> {
+        let descriptor = self.registered(function)?;
+        let input = match self.settled(function, arguments)? {
+            Lookup::Settled(e) => return Ok((e, NodeKind::Call(function))),
+            Lookup::Input(input) => input,
+        };
+        match self.construct_in_full(function, descriptor, input)? {
+            (e, Some(kind)) => Ok((e, kind)),
+            (e, None) => Ok((e, self.node_kind(e)?)),
+        }
+    }
+
+    /// The settled call `function(arguments)`, if there is one; otherwise
+    /// the input with its lookup, for the full construction to reuse.
+    #[inline]
+    fn settled<'a>(
+        &self,
+        function: FunctionId,
+        arguments: &'a [Expr],
+    ) -> Result<Lookup<'a>, Error> {
         let mut input = Input {
             arguments,
             lookup: None,
         };
-        if reuse {
+        if self.assumed.is_none() && !self.settings.recording {
             let hash = self.call_hash(function, arguments)?;
             let found = self.store().find_call(function, arguments, hash);
             if let Some(index) = found
                 && self.store().is_settled(index)
             {
-                return Ok(self.workspace.handle(index));
+                return Ok(Lookup::Settled(self.workspace.handle(index)));
             }
             input.lookup = Some((hash, found));
         }
+        Ok(Lookup::Input(input))
+    }
+
+    /// The construction itself, after the settled-call lookup, with the
+    /// result's kind when it is known without reading the node. Inlined
+    /// into both callers: a call boundary here costs every construction.
+    #[inline(always)]
+    fn construct_in_full(
+        &self,
+        function: FunctionId,
+        descriptor: &'w FunctionDescriptor,
+        input: Input<'_>,
+    ) -> Result<(Expr, Option<NodeKind>), Error> {
+        let reuse = input.lookup.is_some();
+        let arguments = input.arguments;
         let properties = descriptor.properties;
         let mut guards = Handles::with_capacity(0);
         // An integer identity is recognized by its node, so it is only
@@ -71,20 +120,21 @@ impl<'w> Ctx<'w> {
             None
         };
         let mut rebuilds = 0;
-        let result = loop {
+        let (result, kind) = loop {
             check_arity(descriptor, arguments.len())?;
             if !properties.holds_arguments {
                 self.order_arguments(&properties, &mut arguments, run)?;
                 if let Some(identity) = identity {
                     match arguments.as_slice() {
-                        [] => break self.identity_value(identity)?,
-                        [only] => break *only,
+                        [] => break (self.identity_value(identity)?, None),
+                        [only] => break (*only, None),
                         _ => {}
                     }
                 }
             }
             let Some(rule) = descriptor.construct else {
-                break self.intern_call(function, descriptor, arguments, &input, reuse)?;
+                let e = self.intern_call(function, descriptor, arguments, &input, reuse)?;
+                break (e, Some(NodeKind::Call(function)));
             };
             let mut construction = Construction {
                 ctx: self,
@@ -103,9 +153,10 @@ impl<'w> Ctx<'w> {
             match outcome {
                 RuleOutcome::Keep => {
                     let arguments = construction.arguments;
-                    break self.intern_call(function, descriptor, arguments, &input, settle)?;
+                    let e = self.intern_call(function, descriptor, arguments, &input, settle)?;
+                    break (e, Some(NodeKind::Call(function)));
                 }
-                RuleOutcome::Replace(e) => break e,
+                RuleOutcome::Replace(e) => break (e, None),
                 RuleOutcome::Rebuild(new) => {
                     rebuilds += 1;
                     if rebuilds > REBUILD_LIMIT {
@@ -127,9 +178,13 @@ impl<'w> Ctx<'w> {
         }
         if guards.is_empty() {
             // A guarded result is already in normal form.
-            return Ok(result);
+            return Ok((result, kind));
         }
-        self.guarded(result, guards.as_slice())
+        match self.guarded_marked(result, guards.as_slice())? {
+            (guarded, true) => Ok((guarded, Some(NodeKind::Guarded))),
+            // Every condition was the constant true: the bare value.
+            (bare, false) => Ok((bare, if bare == result { kind } else { None })),
+        }
     }
 
     /// Records a construction whose rule cited theorems: the arguments as
@@ -466,6 +521,12 @@ struct Run {
 /// least `MIN_RUN`; otherwise sorting is as cheap.
 const MAX_EXTRA: usize = 4;
 const MIN_RUN: usize = 8;
+
+/// A settled call, or the input of a construction to run in full.
+enum Lookup<'a> {
+    Settled(Expr),
+    Input(Input<'a>),
+}
 
 /// The arguments `construct` was called with, and, when they were looked
 /// up, their call hash and the stored call found (reused when the final

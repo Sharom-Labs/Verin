@@ -19,7 +19,11 @@ pub(crate) fn defaults() -> &'static Arc<Settings> {
 }
 
 /// The settings in effect for the calling thread or async task.
+#[inline]
 pub(crate) fn current(py: Python<'_>) -> PyResult<Arc<Settings>> {
+    if !scopes::used() {
+        return Ok(defaults().clone());
+    }
     Ok(scopes::settings(py)?.unwrap_or_else(|| defaults().clone()))
 }
 

@@ -15,8 +15,8 @@ use cedar_execution::{Interrupt, Run};
 
 use crate::store::{NodeRecord, Store};
 use crate::{
-    BuiltinFunction, ConstructionStep, Error, Expr, FactSlotId, FunctionId, NodeView, OperationId,
-    PropertyKey, PropertyValue, Recorder, Registry, Settings, Step, Workspace,
+    BuiltinFunction, ConstructionStep, Error, Expr, FactSlotId, FunctionId, NodeKind, NodeView,
+    OperationId, PropertyKey, PropertyValue, Recorder, Registry, Settings, Step, Workspace,
 };
 
 /// The handle every engine function receives.
@@ -137,6 +137,13 @@ impl<'w> Ctx<'w> {
     #[inline]
     pub fn view(&self, e: Expr) -> Result<NodeView<'w>, Error> {
         Ok(self.record_of(e)?.node.view())
+    }
+
+    /// The kind of `e`'s node (for a guarded value, `Guarded`), without
+    /// building a view.
+    #[inline]
+    pub fn node_kind(&self, e: Expr) -> Result<NodeKind, Error> {
+        Ok(self.record_of(e)?.node.kind())
     }
 
     /// Canonical structural order: depends only on structure, never on

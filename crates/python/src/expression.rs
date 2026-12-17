@@ -7,8 +7,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use cedar::{
-    BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, PrintingOperations, ToTextForm,
-    ToTextOptions, Workspace,
+    BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, NodeKind, PrintingOperations,
+    ToTextForm, ToTextOptions, Workspace,
 };
 use pyo3::IntoPyObjectExt;
 use pyo3::basic::CompareOp;
@@ -52,16 +52,28 @@ fn minus_one(ctx: &Ctx<'_>) -> Result<Expr, Error> {
     ctx.integer(Integer::from_i64(-1))
 }
 
+/// Constructs a call of a builtin, with the result's node kind.
+#[inline]
+fn build(
+    ctx: &Ctx<'_>,
+    function: BuiltinFunction,
+    a: Expr,
+    b: Expr,
+) -> Result<(Expr, NodeKind), Error> {
+    ctx.construct_with_kind(function.id(), &[a, b])
+}
+
 impl Arithmetic {
     /// Subtraction is adding the product with -1; division is multiplying
     /// by the power -1.
-    fn apply(self, ctx: &Ctx<'_>, a: Expr, b: Expr) -> Result<Expr, Error> {
+    fn apply(self, ctx: &Ctx<'_>, a: Expr, b: Expr) -> Result<(Expr, NodeKind), Error> {
+        use BuiltinFunction::{Add, Multiply, Power};
         match self {
-            Arithmetic::Add => ctx.add(a, b),
-            Arithmetic::Subtract => ctx.add(a, ctx.multiply(minus_one(ctx)?, b)?),
-            Arithmetic::Multiply => ctx.multiply(a, b),
-            Arithmetic::Divide => ctx.multiply(a, ctx.power(b, minus_one(ctx)?)?),
-            Arithmetic::Power => ctx.power(a, b),
+            Arithmetic::Add => build(ctx, Add, a, b),
+            Arithmetic::Subtract => build(ctx, Add, a, ctx.multiply(minus_one(ctx)?, b)?),
+            Arithmetic::Multiply => build(ctx, Multiply, a, b),
+            Arithmetic::Divide => build(ctx, Multiply, a, ctx.power(b, minus_one(ctx)?)?),
+            Arithmetic::Power => build(ctx, Power, a, b),
         }
     }
 }
@@ -78,7 +90,7 @@ impl Expression {
             return Ok(py.NotImplemented());
         };
         let own = self.handle;
-        engine::run_expression_attached(py, &self.workspace, move |ctx| {
+        engine::run_constructed_attached(py, &self.workspace, move |ctx| {
             let other = other.resolve(ctx)?;
             let (a, b) = if reflected {
                 (other, own)
@@ -100,9 +112,9 @@ impl Expression {
             return Ok(py.NotImplemented());
         };
         let own = self.handle;
-        engine::run_expression_attached(py, &self.workspace, move |ctx| {
+        engine::run_constructed_attached(py, &self.workspace, move |ctx| {
             let other = other.resolve(ctx)?;
-            ctx.construct_builtin(relation, &[own, other])
+            build(ctx, relation, own, other)
         })
     }
 
@@ -204,8 +216,8 @@ impl Expression {
 
     fn __neg__(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
         let e = self.handle;
-        engine::run_expression_attached(py, &self.workspace, move |ctx| {
-            ctx.multiply(minus_one(ctx)?, e)
+        engine::run_constructed_attached(py, &self.workspace, move |ctx| {
+            build(ctx, BuiltinFunction::Multiply, minus_one(ctx)?, e)
         })
     }
 

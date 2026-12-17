@@ -67,7 +67,7 @@ pub use function::{
     FunctionProperties, Identity,
 };
 pub use handle::{Expr, WorkspaceId};
-pub use node::NodeView;
+pub use node::{NodeKind, NodeView};
 pub use pending::{PendingId, PendingSpec};
 pub use registry::{
     Checker, FormulaHook, Implementation, OperationId, PropertyKey, PropertyValue, Recorder,

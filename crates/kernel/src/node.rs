@@ -40,6 +40,25 @@ pub enum NodeView<'w> {
     Pending(PendingId),
 }
 
+/// What kind of node a handle refers to, without its contents: the variant
+/// [`NodeView`] would report, and for a call its function. Cheaper than a
+/// view where only the kind matters (a binding choosing a class for a
+/// value), and returned with the handle by
+/// [`Ctx::construct_with_kind`](crate::Ctx::construct_with_kind).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum NodeKind {
+    Integer,
+    Rational,
+    Symbol,
+    Function,
+    Slot,
+    Lambda,
+    Call(FunctionId),
+    Apply,
+    Guarded,
+    Pending,
+}
+
 /// A stored node. Children are handles in the same workspace, which are
 /// canonical, so derived equality is structural equality.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -69,6 +88,22 @@ pub(crate) enum Node {
 }
 
 impl Node {
+    #[inline]
+    pub(crate) fn kind(&self) -> NodeKind {
+        match self {
+            Node::Integer(_) => NodeKind::Integer,
+            Node::Rational(_) => NodeKind::Rational,
+            Node::Symbol(_) => NodeKind::Symbol,
+            Node::Function(_) => NodeKind::Function,
+            Node::Slot(_) => NodeKind::Slot,
+            Node::Lambda { .. } => NodeKind::Lambda,
+            Node::Call { function, .. } => NodeKind::Call(*function),
+            Node::Apply { .. } => NodeKind::Apply,
+            Node::Guarded { .. } => NodeKind::Guarded,
+            Node::Pending(_) => NodeKind::Pending,
+        }
+    }
+
     pub(crate) fn view(&self) -> NodeView<'_> {
         match self {
             Node::Integer(value) => NodeView::Integer(value),
