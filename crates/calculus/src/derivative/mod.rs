@@ -183,7 +183,9 @@ impl<'c, 'w> Differentiator<'c, 'w> {
         match factors {
             [] => Ok(self.one),
             [only] => Ok(*only),
-            _ => self.ctx.construct_builtin(BuiltinFunction::Multiply, factors),
+            _ => self
+                .ctx
+                .construct_builtin(BuiltinFunction::Multiply, factors),
         }
     }
 }
@@ -229,7 +231,12 @@ pub(crate) fn symbol_argument(
 
 /// `derivative(expression, variable, order)`.
 pub(crate) fn derivative_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    let [Value::Expr(expression), Value::Expr(variable), Value::Integer(order)] = arguments else {
+    let [
+        Value::Expr(expression),
+        Value::Expr(variable),
+        Value::Integer(order),
+    ] = arguments
+    else {
         return Err(crate::invalid(
             "expression",
             "derivative takes an expression, a symbol, and an order",
@@ -242,7 +249,14 @@ pub(crate) fn derivative_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result
         .ok_or_else(|| crate::invalid("order", "the order must be a nonnegative integer"))?;
     let result = derivative(ctx, *expression, variable, order as u32)?;
     if ctx.recording() {
-        crate::certificates::record_derivative(ctx, arguments, *expression, variable, order, result)?;
+        crate::certificates::record_derivative(
+            ctx,
+            arguments,
+            *expression,
+            variable,
+            order,
+            result,
+        )?;
     }
     Ok(Value::Expr(result))
 }

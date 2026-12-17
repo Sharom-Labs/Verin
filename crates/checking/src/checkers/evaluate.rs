@@ -128,13 +128,13 @@ impl<'c, 'w> Evaluator<'c, 'w> {
         function: FunctionId,
         values: Vec<Evaluation>,
     ) -> Result<Evaluation, Error> {
-        if values.iter().any(|value| *value == Evaluation::Undefined) {
+        if values.contains(&Evaluation::Undefined) {
             return Ok(Evaluation::Undefined);
         }
-        if values.iter().any(|value| *value == Evaluation::Unknown) {
+        if values.contains(&Evaluation::Unknown) {
             return Ok(Evaluation::Unknown);
         }
-        if values.iter().any(|value| *value == Evaluation::Undecided) {
+        if values.contains(&Evaluation::Undecided) {
             return Ok(Evaluation::Undecided);
         }
         let builtin = |b: BuiltinFunction| function == b.id();

@@ -6,9 +6,7 @@
 //! - `derivative`: `[expression, variable, order, result]`;
 //! - `jacobian`: `[matrix, tuple(variables...), result]`.
 
-use cedar_kernel::{
-    BuiltinFunction, Certificate, Ctx, Error, Expr, Integer, Step, Value,
-};
+use cedar_kernel::{BuiltinFunction, Certificate, Ctx, Error, Expr, Integer, Step, Value};
 
 pub(crate) fn record_derivative(
     ctx: &Ctx<'_>,

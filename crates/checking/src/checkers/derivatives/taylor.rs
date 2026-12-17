@@ -71,7 +71,10 @@ impl Taylor {
         let jet = self.jet(evaluator, e)?;
         let mut factorial = number(1);
         for k in 2..=self.order {
-            factorial = evaluator.apply(builtin(BuiltinFunction::Multiply), vec![factorial, number(k as i64)])?;
+            factorial = evaluator.apply(
+                builtin(BuiltinFunction::Multiply),
+                vec![factorial, number(k as i64)],
+            )?;
         }
         evaluator.apply(
             builtin(BuiltinFunction::Multiply),
@@ -209,7 +212,10 @@ impl Taylor {
         for k in 0..=self.order {
             let mut terms = Vec::with_capacity(k + 1);
             for j in 0..=k {
-                terms.push(Self::product(evaluator, vec![a[j].clone(), b[k - j].clone()])?);
+                terms.push(Self::product(
+                    evaluator,
+                    vec![a[j].clone(), b[k - j].clone()],
+                )?);
             }
             jet.push(Self::sum(evaluator, terms)?);
         }
@@ -226,10 +232,16 @@ impl Taylor {
         for k in 1..=self.order {
             let mut terms = Vec::with_capacity(k);
             for j in 1..=k {
-                terms.push(Self::product(evaluator, vec![a[j].clone(), jet[k - j].clone()])?);
+                terms.push(Self::product(
+                    evaluator,
+                    vec![a[j].clone(), jet[k - j].clone()],
+                )?);
             }
             let total = Self::sum(evaluator, terms)?;
-            jet.push(Self::product(evaluator, vec![number(-1), first.clone(), total])?);
+            jet.push(Self::product(
+                evaluator,
+                vec![number(-1), first.clone(), total],
+            )?);
         }
         Ok(jet)
     }
@@ -342,8 +354,10 @@ impl Taylor {
             builtin(BuiltinFunction::Power),
             vec![base[0].clone(), number(-1)],
         )?;
-        let mut jet =
-            vec![evaluator.apply(builtin(BuiltinFunction::Power), vec![base[0].clone(), w.clone()])?];
+        let mut jet = vec![evaluator.apply(
+            builtin(BuiltinFunction::Power),
+            vec![base[0].clone(), w.clone()],
+        )?];
         for k in 1..=self.order {
             let mut terms = Vec::with_capacity(k);
             for j in 1..=k {

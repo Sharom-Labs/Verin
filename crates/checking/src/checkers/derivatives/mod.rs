@@ -42,12 +42,21 @@ pub(crate) fn check_derivative(
     inputs: &[Value],
     output: &Value,
 ) -> Result<EvidenceLevel, Error> {
-    let ([Value::Expr(expression), Value::Expr(variable), Value::Integer(order)], Value::Expr(result)) =
-        (inputs, output)
+    let (
+        [
+            Value::Expr(expression),
+            Value::Expr(variable),
+            Value::Integer(order),
+        ],
+        Value::Expr(result),
+    ) = (inputs, output)
     else {
         return Ok(EvidenceLevel::Unsupported);
     };
-    let Some(order) = order.to_i64().filter(|order| (0..=LARGEST_ORDER).contains(order)) else {
+    let Some(order) = order
+        .to_i64()
+        .filter(|order| (0..=LARGEST_ORDER).contains(order))
+    else {
         return Ok(EvidenceLevel::Unsupported);
     };
     check_derivative_claim(ctx, *expression, *variable, order as usize, *result, || {

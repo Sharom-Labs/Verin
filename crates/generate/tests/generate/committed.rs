@@ -1,6 +1,5 @@
 use cedar_generate::{Mode, default_root, generate, synchronize};
 
-
 /// The same check as `just generate --check`, so `cargo test` catches a
 /// forgotten regeneration too.
 #[test]
