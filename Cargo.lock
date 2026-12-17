@@ -120,6 +120,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "cedar-c-library"
+version = "0.0.0"
+dependencies = [
+ "cedar-c",
+]
+
+[[package]]
 name = "cedar-calculus"
 version = "0.0.0"
 dependencies = [

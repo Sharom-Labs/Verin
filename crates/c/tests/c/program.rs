@@ -5,11 +5,13 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// The directory holding the built library: the test binary is in its
-/// `deps` folder.
-fn library_directory() -> PathBuf {
-    let executable = std::env::current_exe().unwrap();
-    executable.parent().unwrap().parent().unwrap().to_path_buf()
+/// The target directory: Cargo's scratch directory for integration tests
+/// is its `tmp` folder.
+fn target_directory() -> PathBuf {
+    Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .parent()
+        .unwrap()
+        .to_path_buf()
 }
 
 fn library_name() -> &'static str {
@@ -34,18 +36,17 @@ fn a_c_program_uses_the_api_end_to_end() {
         return;
     }
     let crate_root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let libraries = library_directory();
-    if !libraries.join(library_name()).exists() {
-        // `cargo test` builds only the rlib; build the shared library into
-        // the same target directory (the test binary's profile is debug).
-        let target = libraries.parent().unwrap();
-        let built = Command::new(env!("CARGO"))
-            .args(["build", "--quiet", "--package", "cedar-c"])
-            .env("CARGO_TARGET_DIR", target)
-            .status()
-            .unwrap();
-        assert!(built.success(), "could not build the cedar-c library");
-    }
+    // The tests build only the rlib; build the shared library (its own
+    // crate) into the same target directory and profile (debug), every
+    // time, so a library left from an older build is never the one tested.
+    let target = target_directory();
+    let libraries = target.join("debug");
+    let built = Command::new(env!("CARGO"))
+        .args(["build", "--quiet", "--package", "cedar-c-library"])
+        .env("CARGO_TARGET_DIR", &target)
+        .status()
+        .unwrap();
+    assert!(built.success(), "could not build the cedar-c library");
     assert!(
         libraries.join(library_name()).exists(),
         "the library is not built at {}",
