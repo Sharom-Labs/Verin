@@ -136,15 +136,17 @@ impl Domain<'_> {
             return Ok(Some((top, bottom)));
         }
         let rest = rest.clone();
-        Ok(Some(match self.arithmetic.divide_exact(&top, &rest)? {
-            Some(quotient) => {
-                let bottom = self
-                    .arithmetic
-                    .divide_exact(&bottom, &rest)?
-                    .ok_or_else(not_exact)?;
-                (quotient, bottom)
-            }
-            None => (top, bottom),
-        }))
+        Ok(Some(
+            match self.arithmetic.divide_if_exact(&top, &rest)? {
+                Some(quotient) => {
+                    let bottom = self
+                        .arithmetic
+                        .divide_exact(&bottom, &rest)?
+                        .ok_or_else(not_exact)?;
+                    (quotient, bottom)
+                }
+                None => (top, bottom),
+            },
+        ))
     }
 }

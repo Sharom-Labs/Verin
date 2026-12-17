@@ -9,11 +9,12 @@ use cedar_execution::Run;
 use cedar_kernel::{Error, ErrorKind};
 
 use super::gaussian::Gaussian;
+use super::key_hash::KeyHasher;
 use super::polynomial::{Layout, Polynomial, not_exact};
 
 #[derive(Default)]
 pub(crate) struct Sparse {
-    map: HashMap<u64, Gaussian>,
+    map: HashMap<u64, Gaussian, KeyHasher>,
     touched: Vec<u64>,
     heap: BinaryHeap<u64>,
 }
@@ -66,6 +67,7 @@ impl Sparse {
         &mut self,
         divisor: &Polynomial,
         layout: &Layout,
+        limit: Option<u64>,
         run: &Run,
     ) -> Result<Option<Polynomial>, Error> {
         if divisor.is_one() {
@@ -87,7 +89,9 @@ impl Sparse {
             if value.is_zero() || !exact {
                 continue;
             }
-            if !layout.divides(*lead_key, key) {
+            if !layout.divides(*lead_key, key)
+                || limit.is_some_and(|limit| !layout.divides(key - lead_key, limit))
+            {
                 exact = false;
                 continue;
             }
@@ -138,13 +142,14 @@ impl Sparse {
         dividend: &Polynomial,
         divisor: &Polynomial,
         layout: &Layout,
+        limit: Option<u64>,
         run: &Run,
     ) -> Result<Option<Polynomial>, Error> {
         for (key, value) in &dividend.terms {
             self.map.insert(*key, value.clone());
             self.touched.push(*key);
         }
-        self.take_divided(divisor, layout, run)
+        self.take_divided(divisor, layout, limit, run)
     }
 
     pub(crate) fn cross(
@@ -156,7 +161,7 @@ impl Sparse {
     ) -> Result<Polynomial, Error> {
         self.accumulate(a, b, false, run)?;
         self.accumulate(c, d, true, run)?;
-        self.take_divided(divisor, layout, run)?
+        self.take_divided(divisor, layout, None, run)?
             .ok_or_else(not_exact)
     }
 }

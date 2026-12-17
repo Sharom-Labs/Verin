@@ -25,6 +25,7 @@ pub(crate) mod echelon;
 pub(crate) mod elimination;
 mod gaussian;
 mod irreducible;
+mod key_hash;
 pub(crate) mod lowest_terms;
 mod modular_power;
 pub(crate) mod nilpotent;

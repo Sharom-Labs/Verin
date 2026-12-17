@@ -20,9 +20,10 @@ use super::gaussian::Gaussian;
 use super::sparse::Sparse;
 use super::wide::Wide;
 
-/// The largest key space at all (sums of two keys stay far from
-/// overflow); larger domains use the expression path.
-pub(crate) const SPACE_LIMIT: u64 = 1 << 48;
+/// The largest key space at all (a sum of two keys, the most any
+/// operation forms, stays below `2^63`); larger domains use the expression
+/// path.
+pub(crate) const SPACE_LIMIT: u64 = 1 << 62;
 
 /// The largest key space the dense accumulator serves; larger ones use the
 /// hash map.
@@ -241,8 +242,14 @@ impl<'r> Arithmetic<'r> {
     }
 
     /// The accumulated polynomial divided by `divisor`, if that is exact;
-    /// the accumulator is left empty either way.
-    fn take_divided(&mut self, divisor: &Polynomial) -> Result<Option<Polynomial>, Error> {
+    /// the accumulator is left empty either way. With a `limit`, a
+    /// quotient term beyond it (in some variable's exponent) means the
+    /// division is not exact.
+    fn take_divided(
+        &mut self,
+        divisor: &Polynomial,
+        limit: Option<u64>,
+    ) -> Result<Option<Polynomial>, Error> {
         if divisor.is_one() {
             return Ok(Some(self.take()));
         }
@@ -266,7 +273,9 @@ impl<'r> Arithmetic<'r> {
             if value.is_zero() || !exact {
                 continue;
             }
-            if !self.layout.divides(*lead_key, key) {
+            if !self.layout.divides(*lead_key, key)
+                || limit.is_some_and(|limit| !self.layout.divides(key - lead_key, limit))
+            {
                 exact = false;
                 continue;
             }
@@ -347,14 +356,53 @@ impl<'r> Arithmetic<'r> {
             }
             return Ok(Some(Polynomial { terms }));
         }
+        self.divide_within(dividend, divisor, None)
+    }
+
+    /// `dividend / divisor` if exact, for divisions that may well not be:
+    /// quotient terms are kept within the degrees an exact quotient has
+    /// (`deg dividend − deg divisor` in each variable), so no exponent
+    /// ever exceeds its radix and the key arithmetic stays exact.
+    pub(crate) fn divide_if_exact(
+        &mut self,
+        dividend: &Polynomial,
+        divisor: &Polynomial,
+    ) -> Result<Option<Polynomial>, Error> {
+        if divisor.is_one() || dividend.is_zero() || divisor.constant_value().is_some() {
+            return self.divide_exact(dividend, divisor);
+        }
+        let layout = &self.layout;
+        let mut limit = 0;
+        for variable in 0..layout.variables() {
+            let degree = |p: &Polynomial| {
+                p.terms
+                    .iter()
+                    .map(|(key, _)| layout.exponent(*key, variable))
+                    .max()
+                    .unwrap_or(0)
+            };
+            let Some(room) = degree(dividend).checked_sub(degree(divisor)) else {
+                return Ok(None);
+            };
+            limit += layout.power_key(variable, room);
+        }
+        self.divide_within(dividend, divisor, Some(limit))
+    }
+
+    fn divide_within(
+        &mut self,
+        dividend: &Polynomial,
+        divisor: &Polynomial,
+        limit: Option<u64>,
+    ) -> Result<Option<Polynomial>, Error> {
         if let Some(sparse) = &mut self.sparse {
-            return sparse.divide_exact(dividend, divisor, &self.layout, self.run);
+            return sparse.divide_exact(dividend, divisor, &self.layout, limit, self.run);
         }
         self.ensure_slots();
         for (key, value) in &dividend.terms {
             *self.slot(*key) = value.clone();
         }
-        self.take_divided(divisor)
+        self.take_divided(divisor, limit)
     }
 
     /// `(a·b − c·d) / divisor`, which must divide exactly (a Bareiss step).
@@ -371,7 +419,7 @@ impl<'r> Arithmetic<'r> {
         }
         self.accumulate(a, b, false)?;
         self.accumulate(c, d, true)?;
-        self.take_divided(divisor)?.ok_or_else(not_exact)
+        self.take_divided(divisor, None)?.ok_or_else(not_exact)
     }
 
     /// The integer content (gcd of every coefficient part), positive.
