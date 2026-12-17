@@ -25,7 +25,10 @@ fn the_generic_entry_matches_the_typed_function() {
     let e = session.parse("(x + 1)^2");
     unsafe {
         let mut typed = 0;
-        assert_eq!(cedar_expand(session.ctx, e, std::ptr::null(), &mut typed), OK);
+        assert_eq!(
+            cedar_expand(session.ctx, e, std::ptr::null(), &mut typed),
+            OK
+        );
         let argument = cedar_value_new_expression(e);
         let (status, result) = call(&session, "expand", &[argument]);
         assert_eq!(status, OK, "{}", session.message());
@@ -73,7 +76,11 @@ fn wrong_names_counts_and_types_are_usage_errors() {
         assert!(result.is_null());
         assert_eq!(session.kind(), 507);
         assert_eq!(
-            borrowed(cedar_error_suggestion(session.error(), 0, std::ptr::null_mut())),
+            borrowed(cedar_error_suggestion(
+                session.error(),
+                0,
+                std::ptr::null_mut()
+            )),
             "simplify"
         );
         let (status, _) = call(&session, "simplify", &[argument, argument]);
@@ -83,12 +90,20 @@ fn wrong_names_counts_and_types_are_usage_errors() {
         let text = cedar_value_new_bool(true);
         let (status, _) = call(&session, "simplify", &[text]);
         assert_eq!(status, USAGE_ERROR);
-        assert!(session.message().contains("expression"), "{}", session.message());
+        assert!(
+            session.message().contains("expression"),
+            "{}",
+            session.message()
+        );
         let mut form = std::ptr::null_mut();
         cedar_value_new_text(c"latx".as_ptr(), NUL_TERMINATED, &mut form);
         let (status, _) = call(&session, "to_text", &[argument, form]);
         assert_eq!(status, USAGE_ERROR);
-        assert!(session.message().contains("'latex'"), "{}", session.message());
+        assert!(
+            session.message().contains("'latex'"),
+            "{}",
+            session.message()
+        );
         for value in [argument, text, form] {
             cedar_value_free(value);
         }
@@ -106,7 +121,9 @@ fn every_declared_operation_is_described() {
         assert_eq!(&found, name);
         assert_eq!(length, name.len());
     }
-    assert!(unsafe { cedar_declared_operation_name(declared.len(), std::ptr::null_mut()) }.is_null());
+    assert!(
+        unsafe { cedar_declared_operation_name(declared.len(), std::ptr::null_mut()) }.is_null()
+    );
 }
 
 #[test]
@@ -121,21 +138,38 @@ fn parameters_have_names_types_and_defaults() {
     unsafe {
         assert_eq!(cedar_declared_operation_parameter_count(index), 2);
         assert_eq!(
-            borrowed(cedar_declared_operation_parameter_name(index, 1, std::ptr::null_mut())),
+            borrowed(cedar_declared_operation_parameter_name(
+                index,
+                1,
+                std::ptr::null_mut()
+            )),
             "form"
         );
         assert_eq!(
-            borrowed(cedar_declared_operation_parameter_type(index, 1, std::ptr::null_mut())),
+            borrowed(cedar_declared_operation_parameter_type(
+                index,
+                1,
+                std::ptr::null_mut()
+            )),
             "optional[choice[pretty, latex, code]]"
         );
         assert_eq!(
-            borrowed(cedar_declared_operation_result_type(index, std::ptr::null_mut())),
+            borrowed(cedar_declared_operation_result_type(
+                index,
+                std::ptr::null_mut()
+            )),
             "text"
         );
         let mut default = std::ptr::null_mut();
-        assert_eq!(cedar_declared_operation_parameter_default(index, 0, &mut default), OK);
+        assert_eq!(
+            cedar_declared_operation_parameter_default(index, 0, &mut default),
+            OK
+        );
         assert!(default.is_null(), "a required parameter has no default");
-        assert_eq!(cedar_declared_operation_parameter_default(index, 1, &mut default), OK);
+        assert_eq!(
+            cedar_declared_operation_parameter_default(index, 1, &mut default),
+            OK
+        );
         assert_eq!(cedar_value_kind(default), 8);
         cedar_value_free(default);
         assert_eq!(

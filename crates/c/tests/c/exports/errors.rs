@@ -24,7 +24,12 @@ fn the_error_lasts_until_the_next_call() {
     let session = Session::new();
     let mut result = 0;
     unsafe {
-        cedar_divide(session.ctx, session.integer(1), session.integer(0), &mut result);
+        cedar_divide(
+            session.ctx,
+            session.integer(1),
+            session.integer(0),
+            &mut result,
+        );
         assert_eq!(cedar_error_category(session.error()), MATHEMATICAL_ERROR);
         let mut length = 0;
         let message = cedar_error_message(session.error(), &mut length);

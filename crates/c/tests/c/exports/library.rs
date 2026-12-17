@@ -8,7 +8,10 @@ fn versions_and_status_names() {
     assert_eq!(cedar_abi_version(), 1);
     assert_eq!(borrowed(cedar_version()), env!("CARGO_PKG_VERSION"));
     assert_eq!(borrowed(cedar_status_name(OK)), "Ok");
-    assert_eq!(borrowed(cedar_status_name(MATHEMATICAL_ERROR)), "MathematicalError");
+    assert_eq!(
+        borrowed(cedar_status_name(MATHEMATICAL_ERROR)),
+        "MathematicalError"
+    );
     assert_eq!(borrowed(cedar_status_name(INTERNAL_ERROR)), "InternalError");
     assert!(cedar_status_name(7).is_null());
 }

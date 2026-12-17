@@ -9,7 +9,9 @@ use crate::support::{Session, borrowed};
 fn a_panic_in_the_engine_becomes_an_internal_error() {
     let _test = cedar_test_support::start();
     let context = Context::new(Arc::new(Workspace::new(cedar::registry())));
-    let status = call(Some(&context), |_| -> Result<(), Error> { panic!("deliberate") });
+    let status = call(Some(&context), |_| -> Result<(), Error> {
+        panic!("deliberate")
+    });
     assert_eq!(status, INTERNAL_ERROR);
     let error = context.error();
     assert_eq!(unsafe { cedar_error_kind(error) }, 600);
@@ -79,7 +81,10 @@ fn a_tiny_time_limit_is_reached_and_removing_it_works_again() {
         assert_eq!(session.kind(), 301);
         assert_eq!(result, 0);
         assert_eq!(cedar_context_set_time_limit(session.ctx, 0.0), OK);
-        assert_eq!(cedar_expand(session.ctx, x, std::ptr::null(), &mut result), OK);
+        assert_eq!(
+            cedar_expand(session.ctx, x, std::ptr::null(), &mut result),
+            OK
+        );
         assert_eq!(result, x);
         assert_eq!(cedar_context_set_time_limit(session.ctx, -1.0), USAGE_ERROR);
     }

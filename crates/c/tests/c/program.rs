@@ -40,7 +40,8 @@ fn a_c_program_uses_the_api_end_to_end() {
         "the library is not built at {}",
         libraries.display()
     );
-    let output_directory = std::env::temp_dir().join(format!("cedar-c-program-{}", std::process::id()));
+    let output_directory =
+        std::env::temp_dir().join(format!("cedar-c-program-{}", std::process::id()));
     std::fs::create_dir_all(&output_directory).unwrap();
     let program = output_directory.join("program");
     let compiled = Command::new("cc")
@@ -61,7 +62,10 @@ fn a_c_program_uses_the_api_end_to_end() {
         "compiling failed:\n{}",
         String::from_utf8_lossy(&compiled.stderr)
     );
-    let ran = Command::new(&program).env("CEDAR_CACHE", "off").output().unwrap();
+    let ran = Command::new(&program)
+        .env("CEDAR_CACHE", "off")
+        .output()
+        .unwrap();
     std::fs::remove_dir_all(&output_directory).ok();
     assert!(
         ran.status.success() && String::from_utf8_lossy(&ran.stdout).trim() == "ok",

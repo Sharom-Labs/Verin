@@ -19,15 +19,24 @@ fn options_start_from_their_init_function() {
         let mut options = options.assume_init();
         assert_eq!(options.order, 1);
         options.order = 2;
-        assert_eq!(cedar_derivative(session.ctx, e, x, &options, &mut result), OK);
+        assert_eq!(
+            cedar_derivative(session.ctx, e, x, &options, &mut result),
+            OK
+        );
         assert_eq!(result, session.parse("6*x"));
         // NULL options are the defaults.
-        assert_eq!(cedar_derivative(session.ctx, e, x, std::ptr::null(), &mut result), OK);
+        assert_eq!(
+            cedar_derivative(session.ctx, e, x, std::ptr::null(), &mut result),
+            OK
+        );
         assert_eq!(result, session.parse("3*x^2"));
         // A program built against an older header passes a shorter struct:
         // the fields it lacks keep their defaults.
         options.size = size_of::<usize>();
-        assert_eq!(cedar_derivative(session.ctx, e, x, &options, &mut result), OK);
+        assert_eq!(
+            cedar_derivative(session.ctx, e, x, &options, &mut result),
+            OK
+        );
         assert_eq!(result, session.parse("3*x^2"));
     }
 }
@@ -44,7 +53,10 @@ fn choices_are_numbered_constants() {
         let mut options = options.assume_init();
         assert_eq!(options.form, 0, "absent");
         options.form = 2; // CEDAR_TO_TEXT_FORM_LATEX
-        assert_eq!(cedar_to_text(session.ctx, e, &options, &mut text, &mut length), OK);
+        assert_eq!(
+            cedar_to_text(session.ctx, e, &options, &mut text, &mut length),
+            OK
+        );
         assert_eq!(take_text(text, length), "x^{2}");
         options.form = 9;
         assert_eq!(
@@ -52,7 +64,11 @@ fn choices_are_numbered_constants() {
             USAGE_ERROR
         );
         assert!(text.is_null());
-        assert!(session.message().contains("CEDAR_TO_TEXT_FORM_"), "{}", session.message());
+        assert!(
+            session.message().contains("CEDAR_TO_TEXT_FORM_"),
+            "{}",
+            session.message()
+        );
     }
 }
 
@@ -77,14 +93,26 @@ fn integer_arguments_and_results() {
     let m = session.parse("matrix((1, 2), (3, 4))");
     let mut result = 0;
     unsafe {
-        assert_eq!(cedar_entry(session.ctx, m, 1, 0, std::ptr::null(), &mut result), OK);
+        assert_eq!(
+            cedar_entry(session.ctx, m, 1, 0, std::ptr::null(), &mut result),
+            OK
+        );
         assert_eq!(result, session.integer(3));
         let p = session.parse("x^5 + x");
         let x = cedar_value_new_expression(session.symbol("x"));
         let mut variables = std::ptr::null_mut();
         cedar_value_new_list(&x.cast_const(), 1, &mut variables);
-        assert_eq!(cedar_degree(session.ctx, p, variables, std::ptr::null(), &mut result), OK, "{}", session.message());
-        assert_eq!(result, session.integer(5), "an integer result is an integer expression");
+        assert_eq!(
+            cedar_degree(session.ctx, p, variables, std::ptr::null(), &mut result),
+            OK,
+            "{}",
+            session.message()
+        );
+        assert_eq!(
+            result,
+            session.integer(5),
+            "an integer result is an integer expression"
+        );
         cedar_value_free(x);
         cedar_value_free(variables);
     }
@@ -96,7 +124,10 @@ fn list_results_and_mapping_arguments_are_values() {
     let e = session.parse("x + y");
     unsafe {
         let mut symbols = std::ptr::null_mut();
-        assert_eq!(cedar_free_symbols(session.ctx, e, std::ptr::null(), &mut symbols), OK);
+        assert_eq!(
+            cedar_free_symbols(session.ctx, e, std::ptr::null(), &mut symbols),
+            OK
+        );
         assert_eq!(cedar_value_list_length(symbols), 2);
         cedar_value_free(symbols);
 
@@ -116,7 +147,13 @@ fn list_results_and_mapping_arguments_are_values() {
         );
         assert_eq!(result, session.parse("y + 2"));
         assert_eq!(
-            cedar_substitute(session.ctx, e, std::ptr::null(), std::ptr::null(), &mut result),
+            cedar_substitute(
+                session.ctx,
+                e,
+                std::ptr::null(),
+                std::ptr::null(),
+                &mut result
+            ),
             USAGE_ERROR
         );
         for value in [from, to, pair, mapping] {

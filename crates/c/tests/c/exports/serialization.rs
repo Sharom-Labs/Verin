@@ -41,7 +41,10 @@ fn values_round_trip_through_bytes_into_another_workspace() {
             second.message()
         );
         let mut copied = 0;
-        assert_eq!(cedar_value_expression(cedar_value_list_item(read, 0), &mut copied), OK);
+        assert_eq!(
+            cedar_value_expression(cedar_value_list_item(read, 0), &mut copied),
+            OK
+        );
         assert_eq!(second.text(copied), first.text(e));
         // The same value gives the same bytes, in either workspace.
         assert_eq!(serialize(&second, read), bytes);

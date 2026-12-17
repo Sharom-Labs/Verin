@@ -5,9 +5,9 @@
 //! the operation descriptions the generic `cedar_operation_call` reads.
 //!
 //! Outputs: the Rust in `crates/c/src/generated/` (one file per area, like
-//! the Rust API and the Python layer), and the single header
-//! `crates/c/include/cedar.h`, whose first part is the hand-written core in
-//! `core.h` beside this file.
+//! the Rust API and the Python layer), and the header
+//! `crates/c/include/cedar.h` (the hand-written core in `core.h` beside this
+//! file, then an include of each area's `cedar/<area>.h`).
 
 mod header;
 mod names;
@@ -30,6 +30,12 @@ pub fn outputs(areas: &[(Area, Vec<&Operation>)]) -> Vec<OutputFile> {
         path: header::PATH.to_owned(),
         contents: header::header(areas),
     });
+    for (area, operations) in areas {
+        files.push(OutputFile {
+            path: format!("{}/{}.h", header::AREA_DIRECTORY, area.module_name()),
+            contents: header::area_header(*area, operations),
+        });
+    }
     files
 }
 

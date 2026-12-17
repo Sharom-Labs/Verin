@@ -18,7 +18,10 @@ fn values_hold_each_kind_and_read_back() {
             OK
         );
         let mut text = std::ptr::null_mut();
-        assert_eq!(cedar_value_new_text(c"héllo".as_ptr(), NUL_TERMINATED, &mut text), OK);
+        assert_eq!(
+            cedar_value_new_text(c"héllo".as_ptr(), NUL_TERMINATED, &mut text),
+            OK
+        );
 
         assert_eq!(cedar_value_kind(flag), 2);
         assert_eq!(cedar_value_kind(truth), 3);
@@ -54,7 +57,10 @@ fn values_hold_each_kind_and_read_back() {
         assert!(cedar_value_list_item(list, 3).is_null());
         let with_null = [flag as *const _, std::ptr::null()];
         let mut failed = std::ptr::null_mut();
-        assert_eq!(cedar_value_new_list(with_null.as_ptr(), 2, &mut failed), USAGE_ERROR);
+        assert_eq!(
+            cedar_value_new_list(with_null.as_ptr(), 2, &mut failed),
+            USAGE_ERROR
+        );
 
         for value in [flag, truth, small, nothing, big, text, list] {
             cedar_value_free(value);

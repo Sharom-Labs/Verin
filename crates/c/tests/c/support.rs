@@ -67,7 +67,8 @@ impl Session {
     pub fn text(&self, e: u64) -> String {
         let mut text = std::ptr::null_mut();
         let mut length = 0;
-        let status = unsafe { cedar_to_text(self.ctx, e, std::ptr::null(), &mut text, &mut length) };
+        let status =
+            unsafe { cedar_to_text(self.ctx, e, std::ptr::null(), &mut text, &mut length) };
         assert_eq!(status, OK, "{}", self.message());
         take_text(text, length)
     }
@@ -111,5 +112,8 @@ pub fn borrowed(pointer: *const c_char) -> String {
     if pointer.is_null() {
         return String::new();
     }
-    unsafe { CStr::from_ptr(pointer) }.to_str().unwrap().to_owned()
+    unsafe { CStr::from_ptr(pointer) }
+        .to_str()
+        .unwrap()
+        .to_owned()
 }
