@@ -31,6 +31,7 @@ usage: cedar-test-runner [options]
                            rolling, new, or never (default auto)
   --fail-on-regression     regressions fail the run, not only flag it
   --report PATH            JSON report (default target/test-runner/report.json)
+  --timeout SECONDS        kill a test silent this long (default 60; slow 600)
 ";
 
 /// Parsed command-line options.
@@ -44,6 +45,8 @@ pub struct Options {
     pub baselines: Option<UpdateMode>,
     pub fail_on_regression: bool,
     pub report: Option<PathBuf>,
+    /// `None`: 60 s for the regular tier, 600 s for slower tiers.
+    pub timeout_seconds: Option<u64>,
 }
 
 impl Options {
@@ -56,6 +59,7 @@ impl Options {
             baselines: None,
             fail_on_regression: false,
             report: None,
+            timeout_seconds: None,
         };
         let mut arguments = arguments.into_iter();
         while let Some(argument) = arguments.next() {
@@ -96,6 +100,13 @@ impl Options {
                 }
                 "--fail-on-regression" => options.fail_on_regression = true,
                 "--report" => options.report = Some(PathBuf::from(value()?)),
+                "--timeout" => {
+                    let text = value()?;
+                    let seconds = text
+                        .parse()
+                        .map_err(|_| format!("--timeout expects seconds, not {text:?}"))?;
+                    options.timeout_seconds = Some(seconds);
+                }
                 "--help" | "-h" => return Err(String::new()),
                 other => return Err(format!("unknown option {other:?}")),
             }
@@ -243,6 +254,16 @@ fn run(options: &Options) -> Result<bool, String> {
         library_directories,
         workers,
         calibration_runs: 3,
+        timeout: std::time::Duration::from_secs(
+            options
+                .timeout_seconds
+                .unwrap_or(if options.tier == Tier::Regular {
+                    60
+                } else {
+                    600
+                })
+                .max(1),
+        ),
     };
 
     let mut policy = Policy {

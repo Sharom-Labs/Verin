@@ -5,9 +5,12 @@ use std::collections::{BTreeMap, VecDeque};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::Arc;
 use std::sync::Mutex;
+use std::sync::atomic::AtomicBool;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::Instant;
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
 
 use crate::calibration;
 use crate::cargo::TestBinary;
@@ -62,6 +65,8 @@ pub struct RunContext {
     pub library_directories: Vec<PathBuf>,
     pub workers: usize,
     pub calibration_runs: usize,
+    /// A test running longer than this is killed and reported as crashed.
+    pub timeout: Duration,
 }
 
 /// Lists a binary's tests: all of them, and the ignored ones.
@@ -200,12 +205,34 @@ fn run_job(binary: &TestBinary, job: &Job, group: usize, context: &RunContext) -
     let stderr_text = match command.spawn() {
         Ok(mut child) => {
             let mut stderr = child.stderr.take().expect("piped");
+            let mut stdout = child.stdout.take().expect("piped");
+            let child = Arc::new(Mutex::new(child));
+            let timed_out = Arc::new(AtomicBool::new(false));
+            let (progress, watched) = mpsc::channel::<()>();
+            let watchdog = {
+                let (child, timed_out, timeout) =
+                    (Arc::clone(&child), Arc::clone(&timed_out), context.timeout);
+                // Any finished test resets the clock; silence past the
+                // timeout kills the process.
+                std::thread::spawn(move || {
+                    loop {
+                        match watched.recv_timeout(timeout) {
+                            Ok(()) => continue,
+                            Err(mpsc::RecvTimeoutError::Disconnected) => break,
+                            Err(mpsc::RecvTimeoutError::Timeout) => {
+                                timed_out.store(true, Ordering::Relaxed);
+                                let _ = child.lock().expect("child").kill();
+                                break;
+                            }
+                        }
+                    }
+                })
+            };
             let stderr_reader = std::thread::spawn(move || {
                 let mut text = String::new();
                 let _ = stderr.read_to_string(&mut text);
                 text
             });
-            let mut stdout = child.stdout.take().expect("piped");
             let mut buffer = [0_u8; 8192];
             let mut last_event = started;
             let mut starts: BTreeMap<String, Instant> = BTreeMap::new();
@@ -228,14 +255,25 @@ fn run_job(binary: &TestBinary, job: &Job, group: usize, context: &RunContext) -
                             walls.insert(name.clone(), nanoseconds(at - began));
                             outcomes.push((name, outcome));
                             last_event = at;
+                            let _ = progress.send(());
                         }
                     }
                 }
             }
-            let status = child
+            drop(progress);
+            let _ = watchdog.join();
+            let mut status = child
+                .lock()
+                .expect("child")
                 .wait()
                 .map(|status| status.to_string())
                 .unwrap_or_default();
+            if timed_out.load(Ordering::Relaxed) {
+                status = format!(
+                    "killed after {} s without progress",
+                    context.timeout.as_secs()
+                );
+            }
             let stderr = stderr_reader.join().unwrap_or_default();
             format!(
                 "{}\nthe test process ended ({status}) before finishing this test",
