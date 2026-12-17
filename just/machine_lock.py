@@ -75,3 +75,15 @@ def machine_lock(name: str):
             yield
         finally:
             _release(file)
+
+
+def held_elsewhere(name: str) -> bool:
+    """Whether another process holds the lock now (a snapshot, for notes)."""
+    path = _lock_path(name)
+    if not path.exists():
+        return False
+    with open(path, "a+") as file:
+        if _try(file):
+            _release(file)
+            return False
+        return True

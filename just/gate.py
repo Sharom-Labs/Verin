@@ -38,6 +38,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from extract_cache import EXTRACTIONS, Fingerprints, passed_before, record_pass
+from machine_lock import held_elsewhere
 
 ROOT = Path(__file__).resolve().parent.parent
 RECENT = 9  # gates the trend's median is over
@@ -292,6 +293,8 @@ def run_gate(arguments: argparse.Namespace) -> int:
                 print(f"  {name} ... skipped: inputs unchanged since a passing check ({seconds(elapsed)})")
                 recorded.append({"name": name, "seconds": round(elapsed, 2), "ok": True, "skipped": True})
                 continue
+        if name in EXTRACTIONS and held_elsewhere("extract"):
+            print(f"  {name}: another extraction holds the machine lock; waiting for it")
         print(f"  {name} ...", end="", flush=True)
         begun = time.perf_counter()
         result = subprocess.run(
