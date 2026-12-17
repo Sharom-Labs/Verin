@@ -1,1 +1,69 @@
-//! Versioned binary formats.
+//! Versioned binary formats: certificates (`CERT`) and recorded steps
+//! (`STEP`). See docs/design/formats.md for the rules every Cedar format
+//! follows; the layouts are documented in the modules that write them.
+//!
+//! Every format starts with the same 16-byte header: the 8-byte Cedar
+//! magic, a 4-byte ASCII tag naming the format, and the format version as a
+//! little-endian `u32`. Readers reject other magics, tags, and versions with
+//! an error naming what they found.
+
+mod certificate;
+mod expressions;
+mod primitives;
+mod steps;
+
+use cedar_kernel::{Error, ErrorKind};
+
+pub use certificate::{read_certificate, write_certificate};
+pub use steps::{read_steps, write_steps};
+
+/// The first bytes of every Cedar binary format. The high first byte and
+/// the CR LF catch text-mode transfers, as in PNG.
+pub const MAGIC: [u8; 8] = [0x89, b'C', b'E', b'D', b'A', b'R', b'\r', b'\n'];
+
+/// Tag and version of the certificate format.
+pub const CERTIFICATE_TAG: [u8; 4] = *b"CERT";
+pub const CERTIFICATE_VERSION: u32 = 1;
+
+/// Tag and version of the recorded-steps format.
+pub const STEPS_TAG: [u8; 4] = *b"STEP";
+pub const STEPS_VERSION: u32 = 1;
+
+pub(crate) fn header(tag: [u8; 4], version: u32) -> Vec<u8> {
+    let mut bytes = MAGIC.to_vec();
+    bytes.extend_from_slice(&tag);
+    bytes.extend_from_slice(&version.to_le_bytes());
+    bytes
+}
+
+pub(crate) fn invalid(message: impl Into<String>) -> Error {
+    Error::new(
+        ErrorKind::InvalidArgument {
+            parameter: "bytes".into(),
+        },
+        message,
+    )
+}
+
+/// Checks the header and returns the body.
+pub(crate) fn body(bytes: &[u8], tag: [u8; 4], version: u32) -> Result<&[u8], Error> {
+    let name = String::from_utf8_lossy(&tag).into_owned();
+    if bytes.len() < 16 || bytes[..8] != MAGIC {
+        return Err(invalid(format!(
+            "these bytes are not a Cedar format (expected the Cedar magic, then '{name}')"
+        )));
+    }
+    if bytes[8..12] != tag {
+        return Err(invalid(format!(
+            "these bytes are the Cedar format '{}', not '{name}'",
+            String::from_utf8_lossy(&bytes[8..12])
+        )));
+    }
+    let found = u32::from_le_bytes([bytes[12], bytes[13], bytes[14], bytes[15]]);
+    if found != version {
+        return Err(invalid(format!(
+            "these bytes are version {found} of the Cedar format '{name}'; this build reads version {version}"
+        )));
+    }
+    Ok(&bytes[16..])
+}

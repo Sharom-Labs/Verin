@@ -4,5 +4,6 @@ mod support;
 
 mod certificate;
 mod checkers;
+mod format;
 mod recording;
 mod theorems;
