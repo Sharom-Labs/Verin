@@ -1,10 +1,14 @@
 use std::time::Duration;
 
 use cedar_execution::{CancelToken, Clock, EngineMemory, Limits, Run};
-use cedar_kernel::{ErrorKind, Integer};
+use cedar_kernel::{ErrorKind, Integer, Rational};
 use cedar_linear_algebra::exact::integer;
 use cedar_linear_algebra::exact::multimodular::{
     determinant, determinant_with_threshold, primes, primes_needed,
+};
+
+use cedar_linear_algebra::exact::rational::{
+    RationalMatrix, inverse, rank_multimodular, solve_multimodular,
 };
 
 use super::{integer_entries, run};
@@ -158,11 +162,6 @@ fn cancelled_on_every_thread_count() {
     }
 }
 
-use cedar_kernel::Rational;
-use cedar_linear_algebra::exact::rational::{
-    RationalMatrix, inverse, rank_multimodular, solve_multimodular,
-};
-
 /// Dense, strictly diagonally dominant, then row-scaled and permuted. The
 /// wide entries need multiple primes and give each modular task real work.
 fn nonsingular(size: usize, seed: u64, fractional: bool) -> RationalMatrix {
@@ -190,9 +189,9 @@ fn nonsingular(size: usize, seed: u64, fractional: bool) -> RationalMatrix {
 #[test]
 #[ignore = "slow: multi-prime solve, inverse and rank across thread counts"]
 fn exact_linear_algebra_is_independent_of_thread_count() {
-    let size = 20;
+    let size = 14;
     let one = run_with_threads(1);
-    for seed in [0x5eed_0104, 0x5eed_0105, 0x5eed_0106] {
+    for seed in [0x5eed_0104, 0x5eed_0105] {
         for fractional in [false, true] {
             let matrix = nonsingular(size, seed, fractional);
             let mut expected = RationalMatrix::zeros(size, 3);

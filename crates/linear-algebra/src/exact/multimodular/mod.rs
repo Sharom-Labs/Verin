@@ -26,9 +26,8 @@ pub use solve::solve;
 
 use garner::Garner;
 
-/// The first candidate prime: `2^63 - 1`, so sums of two residues never
-/// overflow.
-const FIRST_PRIME_CANDIDATE: u64 = (1 << 63) - 1;
+/// The largest prime below `2^63`, so sums of two residues never overflow.
+const LARGEST_PRIME: u64 = 9_223_372_036_854_775_783;
 
 /// Every prime used is above `2^62`, so `k` primes multiply to more than
 /// `2^(62 k)`.
@@ -67,12 +66,34 @@ fn bound_bits(row: &[Integer], run: &Run) -> Result<u64, Error> {
 
 /// The `count` largest primes below `2^63`, largest first.
 pub fn primes(count: usize) -> Vec<u64> {
-    (FIRST_PRIME_CANDIDATE / 2..=FIRST_PRIME_CANDIDATE)
-        .rev()
-        .step_by(2)
+    prime_candidates()
         .filter(|&candidate| is_prime_u64(candidate))
         .take(count)
         .collect()
+}
+
+fn prime_candidates() -> impl Iterator<Item = u64> {
+    ((1 << PRIME_BITS)..=LARGEST_PRIME).rev().step_by(2)
+}
+
+/// Select primes in decreasing order, allowing a caller to omit bad primes.
+fn select_primes(
+    count: usize,
+    keep: impl Fn(u64) -> bool,
+    run: &Run,
+) -> Result<Vec<u64>, Interrupt> {
+    let mut primes = Vec::with_capacity(count);
+    for candidate in prime_candidates() {
+        if primes.len() == count {
+            break;
+        }
+        run.check()?;
+        if is_prime_u64(candidate) && keep(candidate) {
+            primes.push(candidate);
+        }
+    }
+    assert_eq!(primes.len(), count, "enough primes above 2^62");
+    Ok(primes)
 }
 
 /// The determinant of the `size × size` integer matrix `entries`
@@ -91,7 +112,7 @@ pub fn determinant_with_threshold(
     run: &Run,
     minimum_multiplications: u64,
 ) -> Result<Integer, Error> {
-    let primes = primes(primes_needed(size, entries, run)?);
+    let primes = select_primes(primes_needed(size, entries, run)?, |_| true, run)?;
     let task = |_: usize, prime: &u64| determinant_modulo(size, entries, *prime, run);
     let work = (primes.len() as u64).saturating_mul((size as u64).pow(3) / 3);
     let residues = if run.threads() == 1 || work < minimum_multiplications {

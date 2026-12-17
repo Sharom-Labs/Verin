@@ -8,10 +8,10 @@
 
 use cedar_execution::{Interrupt, Run, map_in_order};
 use cedar_kernel::{Error, Integer};
-use cedar_number_theory::{Modulus, is_prime_u64, remainder_u64};
+use cedar_number_theory::{Modulus, remainder_u64};
 
 use super::garner::Garner;
-use super::{FIRST_PRIME_CANDIDATE, PRIME_BITS, bound_bits, determinant};
+use super::{PRIME_BITS, bound_bits, determinant, select_primes};
 use crate::exact::modular::ModularMatrix;
 
 /// Below this estimated number of row updates (primes · size² · (size +
@@ -43,7 +43,7 @@ pub fn solve(
     }
     // Product of the primes > 2 · bound.
     let count = (bits + 1).div_ceil(PRIME_BITS).max(1) as usize;
-    let primes = primes_not_dividing(&determinant, count, run)?;
+    let primes = select_primes(count, |prime| remainder_u64(&determinant, prime) != 0, run)?;
     let task =
         |_: usize, &prime: &u64| solve_modulo(size, width, augmented, &determinant, prime, run);
     let work = (primes.len() as u64)
@@ -59,26 +59,10 @@ pub fn solve(
         map_in_order(run, &primes, task)?
     };
     let garner = Garner::new(&primes, run)?;
-    let mut numerators = Vec::with_capacity(size * width);
-    for entry in 0..size * width {
-        numerators.push(garner.reconstruct(|index| images[index][entry], run)?);
-    }
+    let numerators = (0..size * width)
+        .map(|entry| garner.reconstruct(|index| images[index][entry], run))
+        .collect::<Result<Vec<_>, _>>()?;
     Ok(Some((numerators, determinant)))
-}
-
-/// The `count` largest primes below `2^63` that do not divide `value`,
-/// largest first.
-fn primes_not_dividing(value: &Integer, count: usize, run: &Run) -> Result<Vec<u64>, Interrupt> {
-    let mut found = Vec::with_capacity(count);
-    let mut candidate = FIRST_PRIME_CANDIDATE;
-    while found.len() < count {
-        run.check()?;
-        if is_prime_u64(candidate) && remainder_u64(value, candidate) != 0 {
-            found.push(candidate);
-        }
-        candidate -= 2;
-    }
-    Ok(found)
 }
 
 /// One task: `det(A) · X mod p` (row-major, `size × width`) by Gauss-Jordan

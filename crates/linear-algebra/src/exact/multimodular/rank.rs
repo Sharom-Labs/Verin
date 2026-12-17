@@ -10,7 +10,7 @@ use cedar_execution::{Interrupt, Run, map_in_order};
 use cedar_kernel::{Error, Integer};
 use cedar_number_theory::Modulus;
 
-use super::{PRIME_BITS, bound_bits, primes};
+use super::{LARGEST_PRIME, PRIME_BITS, bound_bits, select_primes};
 use crate::exact::modular::{self, ModularMatrix};
 
 /// Below this estimated number of row updates (primes · rows · columns ·
@@ -31,8 +31,7 @@ pub fn rank(rows: usize, columns: usize, entries: &[Integer], run: &Run) -> Resu
         modular::rank(matrix, &modulus, run)
     };
     // Try a full rank proof before computing any bounds.
-    let first_prime = super::FIRST_PRIME_CANDIDATE - 24; // largest prime below 2^63
-    let first = task(0, &first_prime)?;
+    let first = task(0, &LARGEST_PRIME)?;
     if first == full {
         return Ok(first);
     }
@@ -49,8 +48,7 @@ pub fn rank(rows: usize, columns: usize, entries: &[Integer], run: &Run) -> Resu
     if first == nonzero_rows || count == 1 {
         return Ok(first);
     }
-    let primes = primes(count);
-    let rest = &primes[1..];
+    let rest = select_primes(count - 1, |prime| prime != LARGEST_PRIME, run)?;
     let work = (rest.len() as u64)
         .saturating_mul((rows * columns) as u64)
         .saturating_mul(full as u64);
@@ -61,7 +59,7 @@ pub fn rank(rows: usize, columns: usize, entries: &[Integer], run: &Run) -> Resu
         }
         ranks
     } else {
-        map_in_order(run, rest, task)?
+        map_in_order(run, &rest, task)?
     };
     Ok(ranks.into_iter().fold(first, usize::max))
 }

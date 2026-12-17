@@ -54,15 +54,18 @@ pub(crate) fn linear_solve_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Resu
 }
 
 fn solve(ctx: &Ctx<'_>, matrix: &Dense, right: &Dense) -> Result<(Expr, Vec<Expr>), Error> {
-    if matrix.is_square()
-        && matrix.rows >= crate::exact::rational::MULTIMODULAR_SOLVE_MINIMUM_SIZE
-        && let Some(a) = rational_matrix(ctx, matrix)?
-        && let Some(b) = rational_matrix(ctx, right)?
-        && let Some(solution) = crate::exact::rational::solve_multimodular(&a, &b, ctx.run())?
-    {
-        return Ok((from_rational(ctx, &solution)?, Vec::new()));
+    if !matrix.is_square() {
+        return augmented(ctx, matrix, right);
     }
-    if matrix.is_square() && rational_matrix(ctx, matrix)?.is_none() {
+    if let Some(matrix) = rational_matrix(ctx, matrix)? {
+        if matrix.rows >= crate::exact::rational::MULTIMODULAR_SOLVE_MINIMUM_SIZE
+            && let Some(right) = rational_matrix(ctx, right)?
+            && let Some(solution) =
+                crate::exact::rational::solve_multimodular(&matrix, &right, ctx.run())?
+        {
+            return Ok((from_rational(ctx, &solution)?, Vec::new()));
+        }
+    } else {
         let n = matrix.rows;
         match crate::domain::compute::solve_square(ctx, matrix, &right.entries, right.columns)? {
             Square::Solved((entries, guards)) => {
