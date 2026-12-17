@@ -13,51 +13,74 @@
 
 ## Crates (approved 2026-12-16)
 
-The first stage has 29 crates, each named `cedar-<name>` (names only need to
+The first stage has 31 crates, each named `cedar-<name>` (names only need to
 be clear and unambiguous). From the bottom:
 
 | Layer | Crates |
 |---|---|
-| No expressions at all | `execution`, `arithmetic`, `polynomials` (optional FLINT backend: deferred) |
-| Kernel | `kernel`, including `Ctx` and its operation dispatch table |
-| Base | `core-functions`, `evidence` |
-| Libraries and services | `rewriting`, `printing`, `parsing`, `storage`, `lean` |
+| No expressions at all | `execution`, `arithmetic` (integers, rationals, core ball and `Float` operations), `number-theory`, `polynomials` (optional FLINT backend: deferred) |
+| Kernel | `kernel`: also `Ctx`, the operation dispatch table, constructors for built-in functions, evidence levels, and the certificate record |
+| Base | `core-functions`, registered into the kernel's construction table |
+| Libraries and services | `rewriting`, `printing`, `parsing`, `storage`, `lean`, `checking` |
 | Plug-ins | `units` |
 | Areas | `sets`, `numeric`, `algebra`, `elementary-functions`, `conditions`, `linear-algebra`, `calculus`, `simplification`, `solving`, `integration` |
-| Public API | `cedar` |
+| Public API | `cedar-api` (generated typed methods), `cedar` (tiny: links the areas) |
 | Build time | `declarations`, `generate` |
-| Bindings | `python`, `c`, `webassembly`, `hints`; later `sympy`; the Lean package (not Rust) |
+| Bindings | `python` plus the generated Python layer, `c`, `webassembly`, `hints`; later `sympy`; the Lean package (not Rust) |
 
-**Rules that keep it fast to build at millions of lines:**
+**Rules that keep it fast to build at millions of lines.** We can always
+couple more tightly later, one call at a time; loosening is the expensive
+direction.
 
 - **Areas call each other through `ctx`, never directly.** Each area registers
   its operations at startup; `ctx.decide(...)`, `ctx.simplify(...)`, and the
-  rest dispatch to them. An area compiles only against the base, the kernel,
-  `polynomials`, and `rewriting`, so editing it rebuilds only that area, `cedar`,
-  and the bindings. Areas may call each other in both directions.
-- Hot small operations (add, multiply) stay direct calls. Making any other path
-  direct after measuring is a local change.
-- **Declarations are a build-time input only.** `generate` reads `declarations`
-  and writes committed source, one file per area, rewriting only files whose
-  content changed. No runtime crate depends on `declarations`.
-- At startup, `cedar` checks that every declared operation has exactly one
-  registered implementation, so a missing registration fails in any test run.
-- **The kernel and base are frozen after the bones:** they are the only crates
-  whose edits rebuild everything.
-- **The top stays thin:** `cedar` and the bindings hold generated glue and the
-  registry. Development builds link the engine dynamically.
+  rest dispatch to them. Areas compile only against the kernel, `polynomials`,
+  `number-theory`, and `rewriting`. Areas may call each other in both
+  directions.
+- **Even add, multiply, and power go through the kernel.** The kernel owns the
+  constructors (fixed identifiers, jump table); `core-functions` registers the
+  rules, so nothing else compiles against it. Approved pending paired
+  instruction-count measurements; if indirect construction costs measurably,
+  core arithmetic moves into the kernel (the approved fallback).
+- **Churning code lives above the foundation:** number theory has its own
+  crate, each function's guaranteed-precision algorithms live in the area that
+  owns the function, and the recorder, checkers, and certificate formats live
+  in `checking`, called through `ctx`.
+- **The top costs the same at 100 operations or 10,000.** `cedar-api` holds the
+  generated typed methods, one file per area, calling through the dispatch
+  table, so it depends only on the kernel. `cedar` only links the areas, runs
+  their registrations, and checks that each declared operation has exactly one
+  implementation. The Python layer (methods, signatures, type hints,
+  docstrings) is generated Python over one native entry point; operators,
+  construction, and printing are a small fixed set of native fast paths. The
+  generic call path is measured against direct glue on real workloads; calls
+  where it is measurably slower join the fixed set.
+- **Declarations are a build-time input only.** `generate` reads
+  `declarations` and writes committed source, rewriting only files whose
+  content changed.
+- **The foundation is frozen after the bones.** `execution`, `arithmetic`, and
+  `kernel` rebuild nearly everything when edited. The kernel's interface is
+  designed first, kept narrow and opaque, and each change to it lands alone.
+- **Tests follow behavior, not compilation.** Through `ctx`, a change can alter
+  another crate's results without rebuilding it, so the gate selects tests
+  from compile-time dependents and `ctx` callers (found in the source).
 - Monomorphic code (also the Aeneas rule) compiles once in its own crate. Few
   procedural macros, no code generation in `build.rs`, no feature-flag
   combinations. Large rule bases are data, compiled by a step cached on their
   content hash, never generated Rust.
 - Math is tested in Rust, per crate; the Python suite tests only the binding
-  surface, so a math change never builds a wheel. Gates run the changed crates
-  and what depends on them.
+  surface. Development builds link the engine dynamically.
 - A crate splits by concept when its incremental build or test time crosses a
   budget. Every landing records the time from editing a leaf crate to its test
   result, and the build's critical path.
 - Lanes work in separate area crates and share one build cache across
   worktrees.
+
+**Certificates (proposed):** a certificate is not an Expression. It is a
+small generic record in the kernel: a registered kind, the claim it supports,
+its mathematical payload as expressions, and the rule theorems it cites. Kinds
+and their formats are registered by `checking`, so adding or changing a
+format rebuilds only `checking` and the top.
 
 ## One public Rust API (approved 2026-12-15)
 
