@@ -20,9 +20,10 @@ structure Sum (a b z : Scaled) : Prop where
   eq : scaledValue z = scaledValue a + scaledValue b
   align : value a.mantissa ≠ 0 → value b.mantissa ≠ 0 →
     z.exponent.val = min a.exponent.val b.exponent.val
+  source : z.exponent = a.exponent ∨ z.exponent = b.exponent
 
 theorem Sum.flip {a b z} (h : Sum a b z) : Sum b a z :=
-  ⟨h.good,h.cap,h.safe,by rw [h.eq,add_comm],fun hb ha => by rw [h.align ha hb,min_comm]⟩
+  ⟨h.good,h.cap,h.safe,by rw [h.eq,add_comm],(fun hb ha => by rw [h.align ha hb,min_comm]),h.source.symm⟩
 
 def widen (a : D) : Scaled := ⟨a.mantissa,IScalar.cast .I128 a.exponent⟩
 
@@ -52,7 +53,7 @@ theorem shift_size {x y : Integer} {k : Nat} (hy : valid y) (e : value y = value
 theorem aligned {a b : Scaled} (ha : Light a) (hb : Light b) (k : Nat) (hk : k ≤ 8*limit)
     (e : b.exponent.val = a.exponent.val+k) (z : Integer) (hz : valid z)
     (ez : value z = value a.mantissa + value b.mantissa * 2^k) : Sum a b ⟨z,a.exponent⟩ := by
-  refine ⟨hz,?_,by have := ha.upper; simp only; omega,?_,by intros; simp only; omega⟩
+  refine ⟨hz,?_,by have := ha.upper; simp only; omega,?_,by intros; simp only; omega,.inl rfl⟩
   · have la := ha.small; have lb := hb.small
     have bound : limbs z ≤ 9*limit+1 := by
       apply limbs_le hz
@@ -74,10 +75,10 @@ theorem scaled_add (a b : Scaled) (ha : Light a) (hb : Light b) (near : close a 
   simp only [Scaled.add,zero_eq _ ha.good,zero_eq _ hb.good,bind_ok,scaled_clone,decide_eq_true_eq]
   split
   · rename_i z; simp only [spec_ok]
-    exact ⟨hb.good,hb.cap,by have := hb.upper; omega,by simp [scaledValue,z],by intros; contradiction⟩
+    exact ⟨hb.good,hb.cap,by have := hb.upper; omega,by simp [scaledValue,z],by intros; contradiction,.inr rfl⟩
   split
   · rename_i z; simp only [spec_ok]
-    exact ⟨ha.good,ha.cap,by have := ha.upper; omega,by simp [scaledValue,z],by intros; contradiction⟩
+    exact ⟨ha.good,ha.cap,by have := ha.upper; omega,by simp [scaledValue,z],by intros; contradiction,.inl rfl⟩
   split
   · rename_i eq
     apply spec_bind (integer_add_spec _ _ ha.good hb.good (has_room (by omega)) (has_room (by omega)))

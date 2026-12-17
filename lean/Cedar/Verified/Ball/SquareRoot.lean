@@ -15,10 +15,10 @@ theorem add_or_zero (a b : Scaled) (ha : Light a) (hb : Light b)
   simp only [Scaled.add,zero_eq _ ha.good,zero_eq _ hb.good,bind_ok,scaled_clone,decide_eq_true_eq]
   split
   · rename_i z; simp only [spec_ok]
-    exact ⟨hb.good,hb.cap,by have := hb.upper; omega,by simp [scaledValue,z],by intros; contradiction⟩
+    exact ⟨hb.good,hb.cap,by have := hb.upper; omega,by simp [scaledValue,z],by intros; contradiction,.inr rfl⟩
   · have z : value b.mantissa = 0 := by tauto
     rw [ite_eq_left z]; simp only [spec_ok]
-    exact ⟨ha.good,ha.cap,by have := ha.upper; omega,by simp [scaledValue,z],by intros; contradiction⟩
+    exact ⟨ha.good,ha.cap,by have := ha.upper; omega,by simp [scaledValue,z],by intros; contradiction,.inl rfl⟩
 
 set_option maxHeartbeats 1900000 in
 theorem sqrt_ball {a x} (h : Holds x a) (safe : endpointBudget a) (p : U64) (hp : p.val ≤ limit)
