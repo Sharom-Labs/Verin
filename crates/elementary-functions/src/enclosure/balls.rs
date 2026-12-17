@@ -64,8 +64,9 @@ pub(crate) fn hull(low: &Ball, high: &Ball) -> Result<Ball> {
 pub(crate) fn relative_bits(d: &Dyadic, precision: u64) -> u64 {
     let size = top(d);
     if d.is_zero() || size >= 0 {
-        0
-    } else {
-        size.unsigned_abs().min(2 * precision + 64)
+        return 0;
     }
+    let cap = 2 * precision + 64;
+    let bits = (-size) as u64;
+    if bits < cap { bits } else { cap }
 }

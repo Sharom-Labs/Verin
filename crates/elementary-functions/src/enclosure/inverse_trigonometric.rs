@@ -22,12 +22,12 @@ use cedar_arithmetic::{Ball, Dyadic};
 use cedar_execution::Run;
 use cedar_kernel::Error;
 
-use super::balls::{GUARD, exact, hull, one, relative_bits, scale};
+use super::balls::{GUARD, exact, one, relative_bits, scale};
 use super::complex::Complex;
 use super::constants::pi_ball;
 use super::intervals::{
-    Result, clamp_nonnegative, is_real, lower, magnitude, product_down, root, root_down, settle,
-    spread_over, upper,
+    Result, clamp_nonnegative, hull, is_real, lower, magnitude, product_down, root, root_down,
+    settle, spread_over, upper,
 };
 use super::inverse_hyperbolic::{arcosh_real, arsinh_real};
 use super::inverse_tangent::inverse_tangent;

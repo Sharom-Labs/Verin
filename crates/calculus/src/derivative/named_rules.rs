@@ -43,6 +43,18 @@ impl Differentiator<'_, '_> {
         arguments: &[Expr],
     ) -> Result<Expr, Error> {
         let ctx = self.ctx;
+        self.cite(match function {
+            Named::Arcsin => "Cedar.Rules.derivativeArcsin",
+            Named::Arccos => "Cedar.Rules.derivativeArccos",
+            Named::Arctan => "Cedar.Rules.derivativeArctan",
+            Named::Arctan2 => "Cedar.Rules.derivativeArctan2",
+            Named::Sinh => "Cedar.Rules.derivativeSinh",
+            Named::Cosh => "Cedar.Rules.derivativeCosh",
+            Named::Tanh => "Cedar.Rules.derivativeTanh",
+            Named::Arsinh => "Cedar.Rules.derivativeArsinh",
+            Named::Arcosh => "Cedar.Rules.derivativeArcosh",
+            Named::Artanh => "Cedar.Rules.derivativeArtanh",
+        });
         let u = arguments[0];
         let minus_one = ctx.integer(Integer::from_i64(-1))?;
         // The factors of `f′(u)`.

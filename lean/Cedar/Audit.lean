@@ -1,5 +1,61 @@
 module
 
+import all Cedar.MustFail.Derivatives
+import all Cedar.Rules.Derivatives
+import all Cedar.Rules.ComponentDerivatives
+import all Cedar.Rules.InverseDerivatives
+import all Cedar.Verified.Atan.Alternating
+import all Cedar.Verified.Atan.Cache
+import all Cedar.Verified.Atan.Difference
+import all Cedar.Verified.Atan.Divide
+import all Cedar.Verified.Atan.Eighth
+import all Cedar.Verified.Atan.Euler
+import all Cedar.Verified.Atan.Evaluate
+import all Cedar.Verified.Atan.Inclusion
+import all Cedar.Verified.Atan.Point
+import all Cedar.Verified.Atan.Reciprocal
+import all Cedar.Verified.Atan.Recurrence
+import all Cedar.Verified.Atan.Reduction
+import all Cedar.Verified.Atan.Series
+import all Cedar.Verified.Atan.Small
+import all Cedar.Verified.Atan.Sum
+import all Cedar.Verified.Interval.Angle
+import all Cedar.Verified.Interval.Arcosh
+import all Cedar.Verified.Interval.Arcs
+import all Cedar.Verified.Interval.Arsinh
+import all Cedar.Verified.Interval.Artanh
+import all Cedar.Verified.Interval.ArtanhCuts
+import all Cedar.Verified.Interval.ArtanhPoint
+import all Cedar.Verified.Interval.ArtanhRange
+import all Cedar.Verified.Interval.Bounds
+import all Cedar.Verified.Interval.Circular
+import all Cedar.Verified.Interval.Compare
+import all Cedar.Verified.Interval.ComplexAtanh
+import all Cedar.Verified.Interval.Cuts
+import all Cedar.Verified.Interval.Directed
+import all Cedar.Verified.Interval.Examples
+import all Cedar.Verified.Interval.FarTanh
+import all Cedar.Verified.Interval.Formulas
+import all Cedar.Verified.Interval.HyperBox
+import all Cedar.Verified.Interval.Hyperbolic
+import all Cedar.Verified.Interval.Inverse
+import all Cedar.Verified.Interval.Kahan
+import all Cedar.Verified.Interval.Near
+import all Cedar.Verified.Interval.Origin
+import all Cedar.Verified.Interval.Parts
+import all Cedar.Verified.Interval.Principal
+import all Cedar.Verified.Interval.Radial
+import all Cedar.Verified.Interval.RealAtan
+import all Cedar.Verified.Interval.RealCuts
+import all Cedar.Verified.Interval.Root
+import all Cedar.Verified.Interval.Rotation
+import all Cedar.Verified.Interval.Saturated
+import all Cedar.Verified.Interval.Sech
+import all Cedar.Verified.Interval.Tanh
+import all Cedar.Verified.Interval.TanhBox
+import all Cedar.Verified.Interval.Tiny
+import all Cedar.Verified.Interval.Twice
+import all Cedar.Verified.Interval.Window
 import all Cedar.MustFail
 import all Cedar.MustFail.Elementary
 import all Cedar.MustFail.ComplexParts
@@ -247,6 +303,8 @@ run_cmd do
   let mut generated : NameSet := {}
   let mut seen : Array Name := #[]
   let mut polynomials : Nat := 0
+  let mut atanCount : Nat := 0
+  let mut intervalCount : Nat := 0
   let mut boxCount : Nat := 0
   let mut logCount : Nat := 0
   let mut trigCount : Nat := 0
@@ -279,6 +337,8 @@ run_cmd do
           (generated.contains declName && externals.contains dependency) do
         throwError "{declName} depends on forbidden axiom {dependency}"
     unless generated.contains declName do logInfo m!"{declName}: {dependencies}"
+    if declName.getPrefix == `Cedar.Verified.Atan then atanCount := atanCount + 1
+    if declName.getPrefix == `Cedar.Verified.Interval then intervalCount := intervalCount + 1
     if declName.getPrefix == `Cedar.Verified.Box then boxCount := boxCount + 1
     if declName.getPrefix == `Cedar.Verified.Log then logCount := logCount + 1
     if declName.getPrefix == `Cedar.Verified.Trig then trigCount := trigCount + 1
@@ -289,5 +349,5 @@ run_cmd do
     if declName.getPrefix == `Cedar.Verified then verified := verified + 1
     if declName.getPrefix == `Cedar.Rules then rules := rules + 1
     if declName.getPrefix == `Cedar.MustFail then counterexamples := counterexamples + 1
-  if boxCount == 0 || logCount == 0 || trigCount == 0 || expCount == 0 || balls == 0 || theory == 0 || polynomials == 0 || verified == 0 || rules == 0 || counterexamples == 0 then throwError "Incomplete Cedar audit imports"
-  logInfo m!"Checked {boxCount} complex box theorems, {logCount} logarithm theorems, {trigCount} trigonometric theorems, {expCount} exponential theorems, {balls} enclosure theorems, {theory} theory theorems, {verified} arithmetic theorems, {polynomials} polynomial theorems, {rules} rules and {counterexamples} counterexamples"
+  if atanCount == 0 || intervalCount == 0 || boxCount == 0 || logCount == 0 || trigCount == 0 || expCount == 0 || balls == 0 || theory == 0 || polynomials == 0 || verified == 0 || rules == 0 || counterexamples == 0 then throwError "Incomplete Cedar audit imports"
+  logInfo m!"Checked {atanCount} atan theorems, {intervalCount} interval theorems, {boxCount} complex box theorems, {logCount} logarithm theorems, {trigCount} trigonometric theorems, {expCount} exponential theorems, {balls} enclosure theorems, {theory} theory theorems, {verified} arithmetic theorems, {polynomials} polynomial theorems, {rules} rules and {counterexamples} counterexamples"

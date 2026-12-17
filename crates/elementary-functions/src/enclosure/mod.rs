@@ -17,6 +17,7 @@ mod inverse_trigonometric;
 mod limbs;
 mod logarithm;
 mod near_zero;
+pub(crate) mod parts;
 mod point_angle;
 mod square_root;
 mod trigonometric;

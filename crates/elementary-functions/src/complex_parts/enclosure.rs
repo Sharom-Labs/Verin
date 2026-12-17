@@ -91,30 +91,12 @@ fn not_reached() -> Error {
     )
 }
 
-/// `[0, upper]` for a ball whose lower end may dip below zero although
-/// every value it stands for is nonnegative.
-fn clamp_nonnegative(x: Ball) -> Result<Ball, Error> {
-    let lower = x.midpoint().subtract(x.radius())?;
-    if !lower.is_negative() {
-        return Ok(x);
-    }
-    let half = x.midpoint().add(x.radius())?.multiply_by_power_of_two(-1)?;
-    Ok(Ball::new(half.clone(), &half)?)
-}
-
-/// `|z|` at `bits` bits (plus guard bits for the squares).
-fn magnitude_ball(ctx: &Ctx<'_>, z: &Complex, bits: u64) -> Result<Ball, Error> {
-    let run = ctx.run();
-    let working = bits + 8;
-    let real = z.real.multiply(&z.real, working, run)?;
-    let imaginary = z.imaginary.multiply(&z.imaginary, working, run)?;
-    let square = clamp_nonnegative(real.add(&imaginary, working)?)?;
-    Ok(square.square_root(bits, run)?)
-}
-
 pub(crate) fn magnitude(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     let (bits, z) = decode(arguments)?;
-    Ok(encode(&magnitude_ball(ctx, &z, bits)?, &zero()))
+    Ok(encode(
+        &crate::enclosure::parts::magnitude(&z.real, &z.imaginary, bits, ctx.run())?,
+        &zero(),
+    ))
 }
 
 pub(crate) fn conjugate(_ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
@@ -141,14 +123,7 @@ pub(crate) fn sign(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     if z.real.contains_zero() && z.imaginary.contains_zero() {
         return Err(not_reached());
     }
-    let run = ctx.run();
-    let working = bits + 8;
-    let magnitude = magnitude_ball(ctx, &z, working)?;
-    if magnitude.contains_zero() {
-        return Err(not_reached());
-    }
-    let real = z.real.divide(&magnitude, bits, run)?;
-    let imaginary = z.imaginary.divide(&magnitude, bits, run)?;
+    let (real, imaginary) = crate::enclosure::parts::sign(&z.real, &z.imaginary, bits, ctx.run())?;
     Ok(encode(&real, &imaginary))
 }
 

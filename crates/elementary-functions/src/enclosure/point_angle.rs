@@ -21,32 +21,55 @@ use super::inverse_tangent::inverse_tangent;
 /// `arg(x + iy)` over the box; a box touching the origin or crossing the
 /// cut cannot be decided.
 pub(crate) fn point_angle(y: &Ball, x: &Ball, precision: u64, run: &Run) -> Result<Ball> {
+    super::intervals::check(y)?;
+    super::intervals::check(x)?;
+    let axis = choose(y, x)?;
+    match axis {
+        Axis::Right => inverse_tangent(&y.divide(x, precision, run)?, precision, run),
+        Axis::Above => {
+            let angle = inverse_tangent(&y.divide(x, precision, run)?, precision, run)?;
+            pi_ball(precision, run)?.add(&angle, precision)
+        }
+        Axis::Below => {
+            let angle = inverse_tangent(&y.divide(x, precision, run)?, precision, run)?;
+            angle.subtract(&pi_ball(precision, run)?, precision)
+        }
+        Axis::Vertical(up) => {
+            let half_pi = scale(&pi_ball(precision, run)?, -1)?;
+            let angle = inverse_tangent(&x.divide(y, precision, run)?, precision, run)?;
+            let quarter = if up { half_pi } else { half_pi.negate() };
+            quarter.subtract(&angle, precision)
+        }
+    }
+}
+
+enum Axis {
+    Right,
+    Above,
+    Below,
+    Vertical(bool),
+}
+
+fn choose(y: &Ball, x: &Ball) -> Result<Axis> {
     let x_wins = x.midpoint().abs() >= y.midpoint().abs();
-    let y_positive = positive(y)?;
-    let y_negative = negative(y)?;
-    let y_signed = y_positive || y_negative;
-    if positive(x)? && (x_wins || !y_signed) {
-        return inverse_tangent(&y.divide(x, precision, run)?, precision, run);
+    let up = positive(y)?;
+    let down = negative(y)?;
+    if !x_wins && (up || down) {
+        return Ok(Axis::Vertical(up));
+    }
+    if positive(x)? {
+        return Ok(Axis::Right);
     }
     if negative(x)? {
-        if nonnegative(y)? && (x_wins || !y_positive) {
-            let angle = inverse_tangent(&y.divide(x, precision, run)?, precision, run)?;
-            return pi_ball(precision, run)?.add(&angle, precision);
+        if nonnegative(y)? {
+            return Ok(Axis::Above);
         }
-        if y_negative && x_wins {
-            let angle = inverse_tangent(&y.divide(x, precision, run)?, precision, run)?;
-            return angle.subtract(&pi_ball(precision, run)?, precision);
+        if down {
+            return Ok(Axis::Below);
         }
     }
-    if y_signed {
-        let half_pi = scale(&pi_ball(precision, run)?, -1)?;
-        let angle = inverse_tangent(&x.divide(y, precision, run)?, precision, run)?;
-        let quarter = if y_positive {
-            half_pi
-        } else {
-            half_pi.negate()
-        };
-        return quarter.subtract(&angle, precision);
+    if up || down {
+        return Ok(Axis::Vertical(up));
     }
     Err(cedar_arithmetic::ArithmeticError::NotDetermined)
 }

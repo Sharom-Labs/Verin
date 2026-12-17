@@ -62,9 +62,25 @@ symmetric derivative).
 
 ## Conditions
 
-The claim: wherever the input is differentiable `order` times in the
-variable (complex-differentiable; along the reals for a real variable), the
-result equals that derivative. Where the derivative does not exist (on the
+The chain rules apply where the differentiated subexpressions have the
+required derivatives (complex derivatives, or along the reals for a real
+variable). At each order the selected branches must be continuous along
+the actual path. In particular `b^w` with varying exponent uses the
+principal `log b` even though that logarithm is not an input node. A
+nonzero base alone does not ensure this continuity. The symbolic guards
+track definedness, not these local analytic conditions.
+
+For example, take real `t` and `b(t) = exp(i(t² − π))`. Then `b(0) = −1`
+and `b′(0) = 0`. For small nonzero `t`, `log b(t) = i(t² − π)`, so
+`b(t)^t` has derivative `−iπ` at zero. The symbolic formula uses
+`log(−1) = +iπ` instead. Even differentiability of the final expression
+does not justify that substitution. See
+[`derivativePowerAcrossCut`](../../lean/Cedar/MustFail/Derivatives.lean)
+and the [local hypotheses](../../lean/Cedar/Rules/Derivatives.lean).
+Certificate citations describe the rules used, not a proof that the
+hypotheses hold for a particular expression.
+
+Where the derivative does not exist (on the
 branch cut of `log` or a non-integer power, at a zero of a root's argument)
 nothing is claimed; the formula's value there is the one-sided derivative
 every CAS gives (`log(x)′ = 1/x` on the negative reals). The same holds on

@@ -37,7 +37,7 @@ theorem transform (y : D) (hy : Bounded y) (lo : 3/4 ≤ real y) (hi : real y �
   unfold logarithm.transform fixed.quotient fixed.shift_left
   apply spec_bind (pow_two w (by omega)); rintro u ⟨hu,ru,eu⟩
   have su := bits_le hu (n := w.val+1) (by rw [eu,Int.natAbs_pow]; exact Nat.pow_lt_pow_right (by decide) (by omega))
-  apply spec_bind (from_dyadic y hy w hw he); intro m hm
+  apply spec_bind (from_dyadic y hy w hw (by omega)); intro m hm
   have sm := hm.small; have rm := has_room (x := m) (by omega)
   apply spec_bind (integer_subtract_spec m u hm.good hu rm ru); rintro a ⟨ha,ea⟩
   apply spec_bind (integer_add_spec m u hm.good hu rm ru); rintro b ⟨hb,eb⟩
