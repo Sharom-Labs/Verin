@@ -3,8 +3,8 @@
 //! restricted to the rules Lean certifies in the variable's domain.
 //!
 //! - **Which rules.** A real variable uses the rules certified over ℝ; a
-//!   complex one those certified over ℂ. Refuted and unproved rules are
-//!   never used (docs/design/osr.md).
+//!   complex one those certified over ℂ. A Cedar proof can cover a
+//!   specialization not proved by OSR; refuted rules are never used.
 //! - **When a rule applies.** Its pattern matches the integrand modulo
 //!   associativity and commutativity and the match rebuilds to the
 //!   integrand exactly; each rule variable bound to a part is free of the
