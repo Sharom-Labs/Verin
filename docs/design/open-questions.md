@@ -185,3 +185,6 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   factor, square_free_decomposition, content_in}`, `MultivariateIntegerFactorization`,
   `MultivariateIrreducibilityEvidence::{Univariate, Linear, Evaluation}`. Zippel sparse gcd for
   inputs dense in many variables (Brown blows up there) — schedule it?
+- **Long sums (2026-12-17):** kernel extension names `RuleOutcome::Canonical`,
+  `Construction::added_to_settled`, `Ctx::kind_range`. Products, merging two long sums, and
+  incremental hash/facts are not done yet.
