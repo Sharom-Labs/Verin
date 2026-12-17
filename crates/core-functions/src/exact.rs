@@ -3,6 +3,7 @@ use cedar_kernel::{Ctx, Error, Expr, NodeView};
 
 pub const LIMIT: u64 = 10_000;
 
+#[inline]
 pub fn number(ctx: &Ctx<'_>, expression: Expr) -> Result<Option<Rational>, Error> {
     Ok(match ctx.view(expression)? {
         NodeView::Integer(value) => Some(Rational::from_integer(value.clone())),
@@ -13,6 +14,7 @@ pub fn number(ctx: &Ctx<'_>, expression: Expr) -> Result<Option<Rational>, Error
 
 /// For a number node: whether it fits (as [`fits`]) and whether it is 1.
 /// `None` for anything else. Clones nothing.
+#[inline]
 pub fn number_shape(ctx: &Ctx<'_>, expression: Expr) -> Result<Option<(bool, bool)>, Error> {
     Ok(match ctx.view(expression)? {
         NodeView::Integer(value) => Some((value.bit_length() <= LIMIT, *value == Integer::ONE)),
@@ -56,6 +58,7 @@ pub fn leaf(ctx: &Ctx<'_>, value: Rational) -> Result<Expr, Error> {
     }
 }
 
+#[inline]
 fn size(value: &Rational) -> u64 {
     value
         .numerator()
@@ -63,6 +66,7 @@ fn size(value: &Rational) -> u64 {
         .max(value.denominator().bit_length())
 }
 
+#[inline]
 pub fn fits(value: &Rational) -> bool {
     size(value) <= LIMIT
 }

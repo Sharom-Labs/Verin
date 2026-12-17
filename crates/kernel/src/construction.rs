@@ -13,8 +13,9 @@ pub struct Construction<'c, 'w> {
     /// `Some` only while recording (see [`Self::cite`]): one word, nothing
     /// to initialize or drop otherwise.
     pub(crate) cited: Option<&'c Cited>,
-    /// See [`Self::added_to_settled`].
-    pub(crate) added: Option<Added>,
+    /// See [`Self::added_to_settled`]: a reference, so that a construction
+    /// without one costs one word.
+    pub(crate) added: Option<&'c Added>,
 }
 
 /// The most arguments [`Construction::added_to_settled`] reports.
@@ -115,9 +116,7 @@ impl<'c, 'w> Construction<'c, 'w> {
     /// arguments the kernel sorts (commuting, all scalars when only scalars
     /// commute), never inside an assumed-facts scope.
     pub fn added_to_settled(&self) -> Option<&[usize]> {
-        self.added
-            .as_ref()
-            .map(|added| &added.positions[..added.len])
+        self.added.map(|added| &added.positions[..added.len])
     }
 
     /// Records a condition the result needs to be defined, such as `x ≠ 0`

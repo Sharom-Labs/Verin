@@ -46,6 +46,7 @@ impl<'w> Term<'w> {
 /// Splits a summand into coefficient and factors; `None` when it has two
 /// numeric factors or one too large to combine. (A stored product holds at
 /// most one number, never 1, so one coefficient slot suffices.)
+#[inline]
 fn split<'w>(ctx: &Ctx<'w>, expression: Expr) -> Result<Option<Term<'w>>, Error> {
     let mut term = Term {
         original: expression,
@@ -214,6 +215,7 @@ enum Collected {
 }
 
 /// Collects a group of terms with equal factors, given in argument order.
+#[inline]
 fn collect(
     construction: &mut Construction<'_, '_>,
     group: &[Term<'_>],
