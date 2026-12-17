@@ -1,0 +1,290 @@
+//! The entry domain: matrices whose entries are polynomials in their
+//! symbols with Gaussian rational coefficients (numbers, `ⅈ`, symbols,
+//! sums, products, natural powers) are read once into polynomials over the
+//! Gaussian integers, computed on there with no expression built inside
+//! the loops, and written back once.
+//!
+//! - [`read`]: entries into the domain (anything else stays on the
+//!   expression path in `symbolic`);
+//! - [`polynomial`]: the polynomials and their dense accumulator;
+//! - [`elimination`]: fraction-free Gauss-Jordan (Bareiss) elimination;
+//! - [`berkowitz`]: the division-free characteristic polynomial.
+//!
+//! Every value is exact and every zero test decides: `ⅈ² = −1` is part of
+//! the coefficient arithmetic, and symbols are independent indeterminates.
+
+pub(crate) mod berkowitz;
+pub(crate) mod compute;
+pub(crate) mod elimination;
+mod gaussian;
+pub(crate) mod polynomial;
+mod read;
+mod wide;
+
+use cedar_execution::Run;
+use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, Rational};
+
+pub(crate) use gaussian::Gaussian;
+use polynomial::{Arithmetic, Layout, Polynomial};
+use read::{Reader, Terms, denominator, lcm_of};
+pub(crate) use wide::Wide;
+
+/// The domain of one computation: its variables, the `ⅈ` expression if the
+/// entries use it, and the arithmetic.
+pub(crate) struct Domain<'r> {
+    pub(crate) variables: Vec<Expr>,
+    imaginary: Option<Expr>,
+    pub(crate) arithmetic: Arithmetic<'r>,
+}
+
+/// A matrix read into the domain, before denominators are cleared.
+pub(crate) struct ReadMatrix<'r> {
+    pub(crate) domain: Domain<'r>,
+    pub(crate) rows: usize,
+    pub(crate) columns: usize,
+    terms: Vec<Terms>,
+}
+
+/// Reads `entries` (`rows × columns`, row-major), or `None` if some entry
+/// is not in the domain or the degrees are too large for it.
+pub(crate) fn read_matrix<'r>(
+    ctx: &Ctx<'r>,
+    rows: usize,
+    columns: usize,
+    entries: &[Expr],
+) -> Result<Option<ReadMatrix<'r>>, Error> {
+    let mut reader = Reader {
+        ctx,
+        variables: Vec::new(),
+        imaginary: None,
+    };
+    let mut terms = Vec::with_capacity(entries.len());
+    for &entry in entries {
+        match reader.read(entry)? {
+            Some(read) => terms.push(read),
+            None => return Ok(None),
+        }
+    }
+    // Every minor has degree at most `rows` times the largest entry degree
+    // in each variable; a product of two minors at most twice that.
+    let count = reader.variables.len();
+    let mut largest = vec![0u64; count];
+    for entry in &terms {
+        for exponents in entry.keys() {
+            for (index, &exponent) in exponents.iter().enumerate() {
+                largest[index] = largest[index].max(u64::from(exponent));
+            }
+        }
+    }
+    let height = rows.max(1) as u64;
+    let mut radices = Vec::with_capacity(count);
+    for degree in largest {
+        let Some(radix) = degree
+            .checked_mul(2 * height)
+            .and_then(|bound| bound.checked_add(1))
+        else {
+            return Ok(None);
+        };
+        radices.push(radix);
+    }
+    let Some(layout) = Layout::new(radices) else {
+        return Ok(None);
+    };
+    Ok(Some(ReadMatrix {
+        domain: Domain {
+            variables: reader.variables,
+            imaginary: reader.imaginary,
+            arithmetic: Arithmetic::new(layout, ctx.run()),
+        },
+        rows,
+        columns,
+        terms,
+    }))
+}
+
+impl<'r> ReadMatrix<'r> {
+    /// Each row multiplied by the least common multiple of its
+    /// denominators: the integer entries and the multipliers.
+    pub(crate) fn by_rows(
+        self,
+        ctx: &Ctx<'_>,
+    ) -> Result<(Domain<'r>, Vec<Polynomial>, Vec<Integer>), Error> {
+        let mut multipliers = Vec::with_capacity(self.rows);
+        for row in 0..self.rows {
+            let mut lcm = Integer::ONE;
+            for entry in &self.terms[row * self.columns..(row + 1) * self.columns] {
+                lcm = lcm_of(&lcm, &denominator(entry, ctx)?, ctx)?;
+            }
+            multipliers.push(lcm);
+        }
+        let mut entries = Vec::with_capacity(self.terms.len());
+        for (index, entry) in self.terms.iter().enumerate() {
+            let multiplier = &multipliers[index / self.columns.max(1)];
+            entries.push(self.domain.polynomial(entry, multiplier, ctx.run())?);
+        }
+        Ok((self.domain, entries, multipliers))
+    }
+
+    /// Every entry multiplied by the least common multiple `d` of all
+    /// denominators: the integer entries and `d`.
+    pub(crate) fn whole(
+        self,
+        ctx: &Ctx<'_>,
+    ) -> Result<(Domain<'r>, Vec<Polynomial>, Integer), Error> {
+        let mut lcm = Integer::ONE;
+        for entry in &self.terms {
+            lcm = lcm_of(&lcm, &denominator(entry, ctx)?, ctx)?;
+        }
+        let mut entries = Vec::with_capacity(self.terms.len());
+        for entry in &self.terms {
+            entries.push(self.domain.polynomial(entry, &lcm, ctx.run())?);
+        }
+        Ok((self.domain, entries, lcm))
+    }
+}
+
+impl Domain<'_> {
+    /// `terms · multiplier`, whose coefficients are then integers.
+    fn polynomial(
+        &self,
+        terms: &Terms,
+        multiplier: &Integer,
+        run: &Run,
+    ) -> Result<Polynomial, Error> {
+        let layout = &self.arithmetic.layout;
+        let mut result = Vec::with_capacity(terms.len());
+        for (exponents, (re, im)) in terms {
+            let mut key = 0;
+            for (variable, &exponent) in exponents.iter().enumerate() {
+                key += layout.power_key(variable, u64::from(exponent));
+            }
+            result.push((
+                key,
+                Gaussian {
+                    re: Wide::from_integer(&scaled(re, multiplier, run)?),
+                    im: Wide::from_integer(&scaled(im, multiplier, run)?),
+                },
+            ));
+        }
+        result.sort_unstable_by(|a, b| b.0.cmp(&a.0));
+        Ok(Polynomial { terms: result })
+    }
+
+    /// `polynomial / denominator` as an expanded expression.
+    pub(crate) fn expression(
+        &self,
+        ctx: &Ctx<'_>,
+        polynomial: &Polynomial,
+        denominator: &Integer,
+    ) -> Result<Expr, Error> {
+        let mut parts = Vec::with_capacity(polynomial.terms.len());
+        self.push_terms(ctx, polynomial, denominator, None, &mut parts)?;
+        combine(ctx, BuiltinFunction::Add, &parts, 0)
+    }
+
+    /// Pushes the terms of `polynomial / denominator`, each times `extra`.
+    pub(crate) fn push_terms(
+        &self,
+        ctx: &Ctx<'_>,
+        polynomial: &Polynomial,
+        denominator: &Integer,
+        extra: Option<Expr>,
+        parts: &mut Vec<Expr>,
+    ) -> Result<(), Error> {
+        for (key, value) in &polynomial.terms {
+            ctx.check()?;
+            for (part, imaginary) in [(&value.re, false), (&value.im, true)] {
+                if part.is_zero() {
+                    continue;
+                }
+                let coefficient = Rational::new(part.to_integer(), denominator.clone(), ctx.run())?;
+                parts.push(self.term(ctx, *key, coefficient, imaginary, extra)?);
+            }
+        }
+        Ok(())
+    }
+
+    /// `re + im·ⅈ`.
+    pub(crate) fn number(&self, ctx: &Ctx<'_>, re: Rational, im: Rational) -> Result<Expr, Error> {
+        let mut parts = Vec::with_capacity(2);
+        if !re.is_zero() {
+            parts.push(rational_expression(ctx, re)?);
+        }
+        if !im.is_zero() {
+            parts.push(self.term(ctx, 0, im, true, None)?);
+        }
+        combine(ctx, BuiltinFunction::Add, &parts, 0)
+    }
+
+    /// `coefficient · ⅈ? · monomial(key)`.
+    fn term(
+        &self,
+        ctx: &Ctx<'_>,
+        key: u64,
+        coefficient: Rational,
+        imaginary: bool,
+        extra: Option<Expr>,
+    ) -> Result<Expr, Error> {
+        let layout = &self.arithmetic.layout;
+        let mut factors = Vec::with_capacity(self.variables.len() + 2);
+        if coefficient != Rational::ONE {
+            factors.push(rational_expression(ctx, coefficient)?);
+        }
+        if imaginary {
+            factors.push(self.imaginary_unit(ctx)?);
+        }
+        for (variable, &symbol) in self.variables.iter().enumerate() {
+            match layout.exponent(key, variable) {
+                0 => {}
+                1 => factors.push(symbol),
+                exponent => factors
+                    .push(ctx.power(symbol, ctx.integer(Integer::from_i64(exponent as i64))?)?),
+            }
+        }
+        factors.extend(extra);
+        combine(ctx, BuiltinFunction::Multiply, &factors, 1)
+    }
+
+    fn imaginary_unit(&self, ctx: &Ctx<'_>) -> Result<Expr, Error> {
+        match self.imaginary {
+            Some(unit) => Ok(unit),
+            None => ctx.power(
+                ctx.integer(Integer::from_i64(-1))?,
+                ctx.rational(Rational::new(
+                    Integer::ONE,
+                    Integer::from_i64(2),
+                    ctx.run(),
+                )?)?,
+            ),
+        }
+    }
+}
+
+fn scaled(value: &Rational, multiplier: &Integer, run: &Run) -> Result<Integer, Error> {
+    if value.is_zero() {
+        return Ok(Integer::ZERO);
+    }
+    let (factor, _) = multiplier.divide_floor(value.denominator(), run)?;
+    Ok(value.numerator().multiply(&factor, run)?)
+}
+
+pub(crate) fn rational_expression(ctx: &Ctx<'_>, value: Rational) -> Result<Expr, Error> {
+    if value.is_integer() {
+        ctx.integer(value.numerator().clone())
+    } else {
+        ctx.rational(value)
+    }
+}
+
+fn combine(
+    ctx: &Ctx<'_>,
+    function: BuiltinFunction,
+    parts: &[Expr],
+    empty: i64,
+) -> Result<Expr, Error> {
+    match parts {
+        [] => ctx.integer(Integer::from_i64(empty)),
+        [only] => Ok(*only),
+        _ => ctx.construct_builtin(function, parts),
+    }
+}

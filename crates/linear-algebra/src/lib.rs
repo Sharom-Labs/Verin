@@ -8,6 +8,7 @@
 //! calling `expand` and `cancel` through `ctx` (see `symbolic`).
 
 mod certificates;
+mod domain;
 pub mod exact;
 mod matrix;
 mod operations;

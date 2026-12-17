@@ -87,15 +87,23 @@ pub(crate) fn reduce(ctx: &Ctx<'_>, dense: &Dense, with_transform: bool) -> Resu
             let reduction = row_reduce(&matrix, with_transform, ctx.run())?;
             Reduced::Exact(reduction)
         }
-        None => match full_rank(ctx, dense)? {
+        None => match crate::domain::compute::row_reduce(ctx, dense)? {
             Some(reduction) => Reduced::Symbolic(reduction),
-            None => Reduced::Symbolic(symbolic_row_reduce(
-                ctx,
-                dense.rows,
-                dense.columns,
-                &dense.entries,
-            )?),
+            None => fallback(ctx, dense)?,
         },
+    })
+}
+
+/// The expression path, for entries outside the entry domain.
+fn fallback(ctx: &Ctx<'_>, dense: &Dense) -> Result<Reduced, Error> {
+    Ok(match full_rank(ctx, dense)? {
+        Some(reduction) => Reduced::Symbolic(reduction),
+        None => Reduced::Symbolic(symbolic_row_reduce(
+            ctx,
+            dense.rows,
+            dense.columns,
+            &dense.entries,
+        )?),
     })
 }
 

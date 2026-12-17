@@ -55,6 +55,13 @@ pub(crate) fn linear_solve_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Resu
 fn solve(ctx: &Ctx<'_>, matrix: &Dense, right: &Dense) -> Result<(Expr, Vec<Expr>), Error> {
     if matrix.is_square() && rational_matrix(ctx, matrix)?.is_none() {
         let n = matrix.rows;
+        match crate::domain::compute::solve_square(ctx, matrix, &right.entries, right.columns)? {
+            Some(Some((entries, guards))) => {
+                return Ok((build(ctx, n, right.columns, &entries)?, guards));
+            }
+            Some(None) => return augmented(ctx, matrix, right),
+            None => {}
+        }
         let coefficients = characteristic_coefficients(ctx, n, &matrix.entries)?;
         let determinant = determinant_from(ctx, n, &coefficients)?;
         if !is_zero(ctx, determinant)? {
