@@ -21,5 +21,6 @@ Every page records decisions with the date they were approved. Anything marked
 | [Certification](certification.md) | Evidence levels, checkers, recording, the Lean bridge |
 | [Formats](formats.md) | Versioned binary formats: header, determinism, the expression table (proposed) |
 | [Errors](errors.md) | The error hierarchy |
+| [The C API](c-api.md) | Handles, workspaces and contexts, errors, strings, generated typed functions, the generic entry point (proposed) |
 | [Scope](scope.md) | What the first stage (the "bones") includes, and what waits |
 | [Open questions](open-questions.md) | What is still to be designed |

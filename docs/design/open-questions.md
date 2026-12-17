@@ -27,7 +27,9 @@
   users.
 - What counts as a "fast" check: measured once the engine exists.
 - Evidence in depth: the levels may still change.
-- C ABI stability: the rule exists, but nothing is promised yet.
+- C ABI stability: the rule exists, but nothing is promised yet (the C API
+  has `CEDAR_ABI_VERSION` 1 and size-prefixed options structs; see
+  [the C API](c-api.md)).
 
 ## Storage (2026-12-17)
 
@@ -384,3 +386,76 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   box (like SymPy's `CRootOf` and Mathematica's `Root`). The user will review the specifics
   (radical preference by degree, root order and indexing, the name, arithmetic representation)
   before they are final; see `docs/design/algebraic-numbers.md` once written.
+
+## C API (2026-12-17)
+
+Built in `crates/c`, described in [the C API](c-api.md). Everything below needs
+approval.
+
+- **A context object** (`cedar_context`, closed with `cedar_context_free`):
+  the approved design says only workspaces and stepped lazy computations need
+  closing; a C function cannot take the Rust call-scope closure, so the
+  context is that scope made explicit (settings, cancellation, last error). OK?
+- **Options structs start with `size_t size`** (set by `cedar_<name>_options_init`),
+  and Cedar reads only the fields it covers, so adding an option never breaks a
+  published signature; NULL options are all defaults. The brief asked for a
+  struct-free ABI, the approved design for options structs with init
+  functions: this keeps the structs and makes them extensible. Alternative:
+  opaque options objects with setters (struct-free, but one more object to
+  free per call site).
+- **Integer arguments are `int64_t`, integer results integer expressions**
+  (exact at any size). Alternatives: integer expressions both ways (uniform,
+  but `entry(m, 0, 1)` needs two extra calls in C), or `int64_t` both ways
+  (results would need an overflow error).
+- **Choices are `int32_t` constants numbered from 1, 0 meaning absent**
+  (`CEDAR_TO_TEXT_FORM_LATEX`, `CEDAR_TO_TEXT_FORM_ABSENT`).
+- **Error object owned by the context,** valid until its next call; statuses are
+  the six categories (`CEDAR_OK` 0, `CEDAR_MATHEMATICAL_ERROR` 1 ...
+  `CEDAR_INTERNAL_ERROR` 6); kinds numbered `category * 100 + n`
+  (`CEDAR_ERROR_UNDEFINED` 101, `CEDAR_ERROR_STALE_EXPRESSION` 503 (Python's
+  name for the kernel's `StaleHandle`), `CEDAR_ERROR_INTERNAL_ERROR` 600, ...).
+- **Strings:** pointer and byte length in (`CEDAR_NUL_TERMINATED` = `SIZE_MAX`
+  for C literals); owned, NUL-terminated, length-out results freed with
+  `cedar_text_free`; bytes with `cedar_bytes_free`.
+- **`cedar_value`** (owned values for lists, mappings, certificates, optionals,
+  and the generic entry point), kinds `CEDAR_VALUE_EXPRESSION` 1 ...
+  `CEDAR_VALUE_NOTHING` 8; constructors `cedar_value_new_*`, readers
+  `cedar_value_<kind>`, `cedar_value_list_length`, `cedar_value_list_item`
+  (borrowed), `cedar_value_free`.
+- **Names:** `cedar_workspace_new`/`_free`, `cedar_context_new`/`_free`/`_error`/
+  `_cancel`/`_set_time_limit`/`_set_memory_limit`/`_set_memory_limit_engine`
+  (0 removes a limit; seconds as `double`), `cedar_use_cache`,
+  `cedar_symbol` with `cedar_symbol_options` (`domain`), `cedar_integer`,
+  `cedar_integer_from_text`, `cedar_rational`, `cedar_integer_to_int64`,
+  `cedar_add`, `cedar_subtract`, `cedar_multiply`, `cedar_divide`,
+  `cedar_power`, `cedar_negate`, `cedar_construct` (a function by name),
+  `cedar_error_category`/`_kind`/`_kind_name`/`_message`/`_name`/`_parameter`/
+  `_suggestion_count`/`_suggestion`/`_condition`/`_claim`/`_counterexample`,
+  `cedar_live_objects`, `cedar_abi_version`, `cedar_version`,
+  `cedar_status_name`, `CEDAR_NO_EXPRESSION`, `cedar_truth` with `CEDAR_FALSE`,
+  `CEDAR_TRUE`, `CEDAR_UNKNOWN`.
+- **Generated names:** `cedar_<name>`, `cedar_<name>_lazy`,
+  `cedar_<name>_options`, `cedar_<name>_options_init`, `cedar_<name>_<parameter>`
+  for choice types; reserved C/C++ words get `_value` (`default_value`);
+  `result` and `result_length` for outputs.
+- **The generic entry point and descriptions:** `cedar_operation_call`
+  (approved name) fills trailing defaults and checks types;
+  `cedar_declared_operation_count`/`_name`/`_result_type`/`_parameter_count`/
+  `_parameter_name`/`_parameter_type`/`_parameter_default`, with type
+  spellings `list[expression]`, `mapping[a, b]`, `optional[...]`,
+  `choice[a, b]`. (`cedar_operation_count` was taken: `operation_count` is a
+  declared operation.)
+- **The `VALU` format** (version 1) for `cedar_value_serialize` and
+  `cedar_value_deserialize`.
+- **Headers:** `cedar.h` plus one generated `cedar/<area>.h` per area (the brief
+  said one header; this keeps "adding an operation rewrites only its area"
+  true for C too). Programs include only `cedar.h`.
+- **Disk cache:** a C workspace attaches the process cache, as in Python. Should
+  C default to off instead (hosts may not expect files written)?
+- **Shared arithmetic:** subtract, divide, and negate are defined in each binding
+  (Python's `expression.rs`, C's `exports/expressions.rs`). Move them into the
+  public Rust API (`ctx.subtract`, `ctx.divide`, `ctx.negate`) so there is one
+  definition?
+- **Not built:** workspace restart, stepping lazy computations, settings beyond
+  limits, `.resume` after a limit, reading expression structure, decorations,
+  `.assume`, steps and certificates, saving and loading, cache status.
