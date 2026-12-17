@@ -18,6 +18,18 @@ construction is also known to cite no theorem are skipped this way (a
 skipped construction records no step); the first recorded construction of a
 settled call runs in full and finds out.
 
+**As built (2026-12-17): adding to a settled call.** When a construction's
+arguments are one settled call's arguments with at most four others merged
+in (`s + t` for a long sum `s`), the kernel tells the rule where the others
+went (`Construction::added_to_settled`), and a rule may answer with final
+arguments it would keep (`RuleOutcome::Canonical`) instead of asking for a
+rebuild. The Add rule uses both: because the settled sum's terms are already
+kept, only the groups the added terms join can change, so it collects just
+those, with the full rule's code and order, and its result, guards, and
+recorded step are the full rule's. Not inside an assumed-facts scope, and
+only when the arguments are fully sorted. Measurements and the equivalence
+argument: `docs/measurements/2026-12-17-long-sums.md`.
+
 ## Guards
 
 Construction may cancel, but keeps any lost definedness as a condition
