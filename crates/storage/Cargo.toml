@@ -13,6 +13,7 @@ cedar-kernel.workspace = true
 [dev-dependencies]
 cedar-core-functions.workspace = true
 cedar-sets.workspace = true
+cedar-test-counters.workspace = true
 cedar-test-support.workspace = true
 
 [lints]

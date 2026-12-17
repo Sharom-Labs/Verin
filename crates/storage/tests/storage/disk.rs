@@ -193,3 +193,25 @@ fn concurrent_writers_never_give_a_wrong_answer() {
         caches[1].statistics()
     );
 }
+
+#[test]
+#[ignore = "slow: temporary directory"]
+fn entries_from_other_processes_are_found_after_the_listing_refreshes() {
+    let directory = TemporaryDirectory::new();
+    let clock = FakeClock::new();
+    // Ours never writes (its minimum work is an hour); theirs always does.
+    let ours = DiskCache::new(CacheConfig {
+        minimum_work: Duration::from_secs(3600),
+        ..config(directory.path(), &clock)
+    });
+    let theirs = cache(directory.path(), &clock);
+    // Our first lookup lists the shard, without the entry.
+    assert!(recomputed(&ours, &clock));
+    assert!(recomputed(&theirs, &clock));
+    // Our listing is young: their entry is not seen yet (a miss, never a
+    // wrong answer).
+    clock.advance(Duration::from_secs(5));
+    assert!(recomputed(&ours, &clock));
+    clock.advance(Duration::from_secs(6));
+    assert!(!recomputed(&ours, &clock));
+}

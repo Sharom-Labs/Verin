@@ -18,9 +18,13 @@
 //!   that much per writing process. Temporary files older than an hour (a
 //!   crashed writer's) are deleted by sweeps.
 //!
+//! - **Misses are nearly free:** an in-memory listing of each shard (see
+//!   `filter.rs`) answers most misses without touching the file system.
+//!
 //! Nothing is synced to disk explicitly: after a power loss an entry may be
 //! missing or damaged, and either is only a miss.
 
+mod filter;
 mod layout;
 mod sweep;
 
@@ -40,6 +44,7 @@ pub(crate) struct DiskStore {
     clock: WallClock,
     /// Bytes this process wrote since its last sweep.
     written: AtomicU64,
+    filter: filter::Filter,
 }
 
 /// Makes temporary names unique within the process (with the process
@@ -58,6 +63,7 @@ impl DiskStore {
             size_limit,
             clock,
             written: AtomicU64::new(0),
+            filter: filter::Filter::new(),
         };
         let counter = TEMPORARY_COUNTER.fetch_add(1, Ordering::Relaxed);
         let probe = layout::temporary_path(&store.root, 0, counter);
@@ -78,6 +84,9 @@ impl DiskStore {
 
     /// The entry's bytes, or `None` if there is none (or it cannot be read).
     pub(crate) fn read(&self, key: u128) -> Option<Vec<u8>> {
+        if !self.filter.may_contain(&self.root, key, self.clock.now()) {
+            return None;
+        }
         fs::read(layout::entry_path(&self.root, key)).ok()
     }
 
@@ -107,6 +116,7 @@ impl DiskStore {
             let _ = fs::remove_file(&temporary);
             return Err(format!("cannot write a cache entry: {error}"));
         }
+        self.filter.insert(key);
         let written = self.written.fetch_add(length, Ordering::Relaxed) + length;
         if written >= self.size_limit / 16 {
             self.written.store(0, Ordering::Relaxed);
@@ -133,6 +143,7 @@ impl DiskStore {
 
     /// Deletes an entry (damaged, or found at the wrong name). Best effort.
     pub(crate) fn remove(&self, key: u128) {
+        self.filter.remove(key);
         let _ = fs::remove_file(layout::entry_path(&self.root, key));
     }
 

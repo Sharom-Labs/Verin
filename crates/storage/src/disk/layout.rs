@@ -46,3 +46,15 @@ pub(crate) fn is_shard_name(name: &str) -> bool {
             .bytes()
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
+
+/// The key an entry file's stem names (32 lowercase hex digits).
+pub(crate) fn parse_entry_name(stem: &str) -> Option<u128> {
+    if stem.len() != 32
+        || !stem
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+    {
+        return None;
+    }
+    u128::from_str_radix(stem, 16).ok()
+}
