@@ -33,7 +33,7 @@ mod raw;
 mod status;
 mod values;
 
-pub use context::{Context, WorkspaceHandle};
+pub use context::{Context, WorkspaceHandle, call};
 pub use errors::ErrorRecord;
 pub use exports::*;
 pub use generated::*;
