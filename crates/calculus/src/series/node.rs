@@ -182,7 +182,7 @@ pub(crate) fn read(ctx: &Ctx<'_>, e: Expr) -> Result<Option<Stored>, Error> {
                 dense.push(Coefficient::zero());
             }
         }
-        dense.push(arithmetic.from_expr(c)?);
+        dense.push(arithmetic.read(c)?);
     }
     let start = start_numerator * (lcm_q / start_denominator);
     let order = order_numerator * (lcm_q / order_denominator);

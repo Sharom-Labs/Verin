@@ -162,7 +162,7 @@ impl Expander<'_, '_> {
         }
         let shifted = bound.minus(a.valuation().unwrap_or(a.order), a.denominator);
         let inverse = recurrences::reciprocal(&self.arithmetic, b, shifted)?;
-        Ok(Series::multiply(&self.arithmetic, a, &inverse)?.to_bound(bound))
+        Ok(Series::multiply(&self.arithmetic, a, &inverse)?.truncated_to(bound))
     }
 
     /// `log(u)` for the expression `u`.
@@ -204,7 +204,7 @@ impl Expander<'_, '_> {
             // A log t coefficient: the log degree bounds coefficients too.
             result.coefficient_logs = result.coefficient_logs.max(1);
         }
-        Ok(result.to_bound(bound))
+        Ok(result.truncated_to(bound))
     }
 
     /// `f(u) = f(u₀) + ∫ f′(u)·u′ dt` for the inverse functions.
@@ -282,7 +282,7 @@ impl Expander<'_, '_> {
         let result = recurrences::integral(&self.arithmetic, &integrand, constant, || {
             Ok(Coefficient::Expression(place.log_basis(ctx)?))
         })?;
-        Ok(result.to_bound(bound))
+        Ok(result.truncated_to(bound))
     }
 
     /// `b^(r/s)` of a series (not an expression): probes nothing.

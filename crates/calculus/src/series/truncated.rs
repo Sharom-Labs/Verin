@@ -195,7 +195,7 @@ impl Series {
     }
 
     /// The series truncated to just meet `bound`, if it is beyond it.
-    pub(crate) fn to_bound(self, bound: Bound) -> Series {
+    pub(crate) fn truncated_to(self, bound: Bound) -> Series {
         let units = bound.units(self.denominator);
         self.truncated(units)
     }

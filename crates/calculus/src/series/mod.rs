@@ -56,7 +56,7 @@ pub(crate) fn series_of(
         let mut expander = Expander::new(ctx, place)?;
         let series = expander.expand(value, bound.plus_integer(padding))?;
         if series.meets(bound) {
-            let series = series.to_bound(bound);
+            let series = series.truncated_to(bound);
             let mut guards = std::mem::take(&mut input_guards);
             for guard in expander.guards {
                 if !guards.contains(&guard) {

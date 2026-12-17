@@ -89,12 +89,12 @@ impl<'c, 'w> Expander<'c, 'w> {
             for condition in conditions {
                 self.guard(condition);
             }
-            return Ok(Series::constant(self.arithmetic.from_expr(value)?));
+            return Ok(Series::constant(self.arithmetic.read(value)?));
         }
         if let Some(known) = self.memo.get(&e)
             && known.meets(bound)
         {
-            return Ok(known.clone().to_bound(bound));
+            return Ok(known.clone().truncated_to(bound));
         }
         self.ctx.check()?;
         let result = self.node(e, bound)?;
@@ -133,7 +133,7 @@ impl<'c, 'w> Expander<'c, 'w> {
     fn variable(&self) -> Series {
         match self.place.point {
             Point::Finite(a) => {
-                let a = match self.arithmetic.from_expr(a) {
+                let a = match self.arithmetic.read(a) {
                     Ok(a) => a,
                     Err(_) => Coefficient::Expression(a),
                 };
@@ -220,7 +220,7 @@ impl<'c, 'w> Expander<'c, 'w> {
         for factor in &series {
             total = Series::multiply(&self.arithmetic, &total, factor)?;
         }
-        Ok(total.to_bound(bound))
+        Ok(total.truncated_to(bound))
     }
 
     /// The series of `e` with a known leading term: when every coefficient
@@ -254,7 +254,7 @@ impl<'c, 'w> Expander<'c, 'w> {
             let product = Series::multiply(&self.arithmetic, &w, &logarithm)?;
             return self.exponential(product, bound);
         }
-        let p = self.arithmetic.from_expr(exponent)?;
+        let p = self.arithmetic.read(exponent)?;
         match &p {
             Coefficient::Rational(q) if q.is_integer() => {
                 let n = q.numerator().to_i64().ok_or_else(|| {

@@ -61,7 +61,7 @@ impl<'c, 'w> Arithmetic<'c, 'w> {
 
     /// A rational stays rational; other numbers and expressions become
     /// expression coefficients.
-    pub(crate) fn from_expr(&self, e: Expr) -> Result<Coefficient, Error> {
+    pub(crate) fn read(&self, e: Expr) -> Result<Coefficient, Error> {
         Ok(match self.ctx.view(e)? {
             NodeView::Integer(n) => Coefficient::Rational(Rational::from_integer(n.clone())),
             NodeView::Rational(q) => Coefficient::Rational(q.clone()),
@@ -77,7 +77,7 @@ impl<'c, 'w> Arithmetic<'c, 'w> {
     }
 
     fn normalize(&self, e: Expr) -> Result<Coefficient, Error> {
-        self.from_expr(e)
+        self.read(e)
     }
 
     pub(crate) fn add(&self, a: &Coefficient, b: &Coefficient) -> Result<Coefficient, Error> {
