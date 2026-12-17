@@ -56,14 +56,6 @@ impl Differentiator<'_, '_> {
         let base_varies = self.mentions(base)?;
         let exponent_varies = self.mentions(exponent)?;
         if !exponent_varies {
-            if self.cites.is_some() {
-                self.cite(match ctx.view(exponent)? {
-                    cedar_kernel::NodeView::Integer(n) if !n.is_negative() => {
-                        "Cedar.Rules.derivativeNaturalPower"
-                    }
-                    _ => "Cedar.Rules.derivativeConstantExponent",
-                });
-            }
             let base_derivative = self.node(base)?;
             if base_derivative == self.zero {
                 self.definedness.add_term(ctx, e)?;
@@ -85,11 +77,9 @@ impl Differentiator<'_, '_> {
             return self.multiply(&[e, logarithm, exponent_derivative]);
         }
         let base_derivative = self.node(base)?;
-        // The guard (or a positive base) is the slit-plane hypothesis; a
-        // real path has no theorem of that form yet.
         let cut = self.off_cut(base, base)?;
         self.cite(match cut {
-            super::cuts::Cut::RealPath => "Cedar.Rules.derivativePower",
+            super::cuts::Cut::RealPath => "Cedar.Rules.derivativePowerRealPath",
             _ => "Cedar.Rules.derivativePowerSlitPlane",
         });
         let reciprocal = ctx.power(base, self.integer(-1)?)?;
@@ -112,12 +102,12 @@ impl Differentiator<'_, '_> {
             return Ok(self.zero);
         }
         let ctx = self.ctx;
-        if function == Elementary::Log {
-            self.off_cut(argument, argument)?;
-        }
+        let real_log = function == Elementary::Log
+            && self.off_cut(argument, argument)? == super::cuts::Cut::RealPath;
         self.cite(match function {
             Elementary::Exp => "Cedar.Rules.derivativeExp",
-            Elementary::Log => "Cedar.Rules.derivativeLog",
+            Elementary::Log if real_log => "Cedar.Rules.derivativeLogRealPath",
+            Elementary::Log => "Cedar.Rules.derivativeLogSlitPlane",
             Elementary::Sin => "Cedar.Rules.derivativeSin",
             Elementary::Cos => "Cedar.Rules.derivativeCos",
             Elementary::Tan => "Cedar.Rules.derivativeTan",

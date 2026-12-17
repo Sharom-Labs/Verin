@@ -43,6 +43,14 @@ theorem expLogUnguarded : ¬ ∀ x : ℂ, exp (log x) = x := by
   rw [Complex.log_zero, Complex.exp_zero] at bad
   exact one_ne_zero bad
 
+/-- `log` is not total: no function `f : ℂ → ℂ` gives its values, so it
+    must not carry the `total` property, and dropping `log x` (from
+    `log x ^ 0` or `0 * log x`) needs `x ≠ 0`; `applicationDomain` does not
+    apply to it. -/
+theorem logNotTotal : ¬ ∃ f : ℂ → ℂ, ∀ x, logValue x = some (f x) := by
+  rintro ⟨f, hf⟩
+  exact (logDomain 0).mp (by simp [hf 0]) rfl
+
 /-- Mathlib's `tan (π/2) = 0` is junk: Cedar's `tan` is undefined there. -/
 theorem tanPoleNotZero : tanValue ((1/2 : ℚ) * pi) ≠ some 0 := by
   rw [tanPole]; simp
@@ -141,6 +149,7 @@ example := minusOnePeriodNotOne
 example := logExpUnrestricted
 example := logSquare
 example := expLogUnguarded
+example := logNotTotal
 example := tanPoleNotZero
 example := expNotAlwaysPositive
 example := sinNotAlwaysReal

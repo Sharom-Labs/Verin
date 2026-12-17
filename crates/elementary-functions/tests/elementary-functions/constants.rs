@@ -20,11 +20,13 @@ fn pi_and_e_are_positive_reals() {
             assert!(facts.bits.contains(FactBits::POSITIVE));
             assert!(facts.bits.contains(FactBits::NONZERO));
         }
-        // So core arithmetic may merge their powers (π² · π⁻¹ = π). It
-        // keeps π⁰ for now: its erasure check vetoes every foreign call.
+        // So core arithmetic may merge their powers (π² · π⁻¹ = π), and,
+        // as constants are total, cancel them: π · π⁻¹ = 1.
         let pi = pi(ctx);
         let square = ctx.power(pi, int(ctx, 2))?;
-        assert_eq!(ctx.multiply(square, ctx.power(pi, int(ctx, -1))?)?, pi);
+        let inverse = ctx.power(pi, int(ctx, -1))?;
+        assert_eq!(ctx.multiply(square, inverse)?, pi);
+        assert_eq!(ctx.multiply(pi, inverse)?, int(ctx, 1));
         Ok(())
     })
 }

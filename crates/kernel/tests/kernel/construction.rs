@@ -44,6 +44,17 @@ fn symbols_are_scalar_complex_by_default() {
     });
 }
 
+#[test]
+fn slots_are_scalar_complex_like_symbols() {
+    with_ctx(|ctx| {
+        let (x, slot) = (sym(ctx, "x"), ctx.slot(0)?);
+        assert_eq!(*ctx.facts(slot)?, *ctx.facts(x)?);
+        // So scalars sort around them, as around symbols.
+        assert_eq!(ctx.multiply(slot, x)?, ctx.multiply(x, slot)?);
+        Ok(())
+    });
+}
+
 /// Drops a leading zero argument by asking to rebuild.
 fn drop_leading_zero(c: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
     let zero = c.ctx().integer(cedar_arithmetic::Integer::ZERO)?;

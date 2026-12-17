@@ -15,6 +15,9 @@
 //!   hyperbolic functions, `pi`, `E`, and `I` have the
 //!   per-function property [`ENCLOSURE`]: a guaranteed enclosure at a requested
 //!   precision. The checking crate reaches it through the registry only.
+//! - The functions defined everywhere (`exp`, `sin`, `cos`, `sinh`, `cosh`,
+//!   `arcsin`, `arccos`, `arsinh`, `arcosh`, `pi`, `E`, and the complex
+//!   components but `phase`) have the per-function property [`TOTAL`].
 
 mod angles;
 mod complex_parts;
@@ -59,6 +62,13 @@ use cedar_kernel::{
 /// `log`), never a junk value.
 pub const ENCLOSURE: &str = "enclosure";
 
+/// The per-function property `Flag(true)` of a total function: a call is
+/// a finite complex value wherever its arguments are defined. The core
+/// functions' erasure check reads it (core's `TOTAL`, the same name), so
+/// `exp(x)·exp(x)^-1` is `1` and `0·sin(x)` is `0`; `log`, `tan`, and the
+/// other functions with poles don't have it.
+pub const TOTAL: &str = "total";
+
 /// The operations [`register`] adds (the complex-component builders), for
 /// registries built from a subset of crates (tests): pass them to
 /// `RegistryBuilder::finish`.
@@ -67,6 +77,7 @@ pub const OPERATIONS: &[&str] = complex_parts::OPERATIONS;
 /// Registers the functions, constants, and their enclosures.
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     let key = builder.property_key(ENCLOSURE);
+    let total = builder.property_key(TOTAL);
     type Entry = (
         BuiltinFunction,
         &'static str,
@@ -118,22 +129,30 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
         if let Some(hook) = enclosure {
             builder.function_property(id, key, PropertyValue::Native(hook))?;
         }
+        if matches!(
+            function,
+            BuiltinFunction::Exp | BuiltinFunction::Sin | BuiltinFunction::Cos
+        ) {
+            builder.function_property(id, total, PropertyValue::Flag(true))?;
+        }
     }
     let facts = Some(constants::facts as FactsRule);
     let pi = builder.function(descriptor(constants::PI, 0, None, facts))?;
     builder.function_property(pi, key, PropertyValue::Native(enclosure::pi))?;
+    builder.function_property(pi, total, PropertyValue::Flag(true))?;
     let euler = builder.function(descriptor(constants::EULER, 0, None, facts))?;
     builder.function_property(euler, key, PropertyValue::Native(enclosure::euler))?;
+    builder.function_property(euler, total, PropertyValue::Flag(true))?;
     // Never interned: it constructs `(-1)^(1/2)`. Its enclosure (the exact
     // box `0 + 1i`) lets the checker confirm that construction.
     let unit = Some(constants::imaginary_unit as ConstructRule);
     let unit = builder.function(descriptor(constants::IMAGINARY_UNIT, 0, unit, None))?;
     builder.function_property(unit, key, PropertyValue::Native(enclosure::imaginary_unit))?;
-    register_named(builder, key)?;
+    register_named(builder, key, total)?;
     for (name, construct) in reciprocal::RULES {
         builder.function(descriptor(name, 1, Some(construct), None))?;
     }
-    complex_parts::register(builder, key)
+    complex_parts::register(builder, key, total)
 }
 
 /// The inverse trigonometric and hyperbolic functions: named functions
@@ -142,6 +161,7 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
 fn register_named(
     builder: &mut RegistryBuilder,
     key: cedar_kernel::PropertyKey,
+    total: cedar_kernel::PropertyKey,
 ) -> Result<(), RegistrationError> {
     use names::Named;
     type Entry = (Named, ConstructRule, FactsRule, Implementation);
@@ -215,6 +235,9 @@ fn register_named(
             Some(facts),
         ))?;
         builder.function_property(id, key, PropertyValue::Native(enclosure))?;
+        if named.is_total() {
+            builder.function_property(id, total, PropertyValue::Flag(true))?;
+        }
     }
     Ok(())
 }

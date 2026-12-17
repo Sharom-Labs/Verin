@@ -76,7 +76,7 @@ private lemma halfPowerSquare (w : ℂ) : (w ^ (1/2 : ℂ)) ^ 2 = w := by
   rw [one_div]; exact Complex.cpow_ofNat_inv_pow w 2
 
 /-- The principal square root lies in the closed right half-plane. -/
-private lemma halfPowerRe (w : ℂ) : 0 ≤ (w ^ (1/2 : ℂ)).re := by
+lemma halfPowerRe (w : ℂ) : 0 ≤ (w ^ (1/2 : ℂ)).re := by
   by_cases hw : w = 0
   · subst hw; rw [Complex.zero_cpow (by norm_num)]; simp
   · rw [Complex.cpow_def_of_ne_zero hw, Complex.exp_re]

@@ -6,6 +6,7 @@ use cedar::*;
 use crate::support::*;
 
 mod applied;
+mod citations;
 mod cuts;
 mod named;
 
@@ -195,7 +196,7 @@ fn certificates_cite_the_rules_used_across_terms_and_columns() {
         for (steps, rules) in [
             (
                 derivative.steps(),
-                &["Sum", "Product", "Sin", "PowerSlitPlane", "Arcsin"][..],
+                &["Sum", "Product", "Sin", "PowerSlitPlane", "ArcsinOffCut"][..],
             ),
             (jac.steps(), &["Exp", "Tanh"][..]),
         ] {

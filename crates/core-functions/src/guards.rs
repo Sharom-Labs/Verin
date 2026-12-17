@@ -2,7 +2,8 @@ use crate::buffer::Buffer;
 use crate::facts;
 use cedar_arithmetic::Integer;
 use cedar_kernel::{
-    BuiltinFunction, Construction, Error, ErrorKind, Expr, FactBits, NodeView, StandardDomain,
+    BuiltinFunction, Construction, Ctx, Error, ErrorKind, Expr, FactBits, FunctionId, NodeView,
+    PropertyKey, PropertyValue, StandardDomain,
 };
 use std::collections::HashSet;
 
@@ -44,12 +45,13 @@ pub fn preserve(
     let mut seen = HashSet::new();
     let mut requirements = Vec::new();
     let mut applications = false;
+    let mut total_key = None;
     while let Some(expression) = pending.pop() {
         let view = ctx.view(expression)?;
         // Leaves need no visit record: they add nothing.
         if matches!(
             view,
-            NodeView::Symbol(_) | NodeView::Integer(_) | NodeView::Rational(_)
+            NodeView::Symbol(_) | NodeView::Slot(_) | NodeView::Integer(_) | NodeView::Rational(_)
         ) {
             continue;
         }
@@ -58,7 +60,10 @@ pub fn preserve(
         }
         ctx.check()?;
         match view {
-            NodeView::Symbol(_) | NodeView::Integer(_) | NodeView::Rational(_) => {}
+            NodeView::Symbol(_)
+            | NodeView::Slot(_)
+            | NodeView::Integer(_)
+            | NodeView::Rational(_) => {}
             NodeView::Call {
                 function,
                 arguments,
@@ -75,7 +80,18 @@ pub fn preserve(
                 } else if function != BuiltinFunction::Add.id()
                     && function != BuiltinFunction::Multiply.id()
                 {
-                    return Ok(false);
+                    // A total function's call, as a declared function's
+                    // below: defined wherever its arguments are.
+                    if !total(ctx, function, &mut total_key)
+                        || !ctx
+                            .facts(expression)?
+                            .domain
+                            .standard
+                            .contains(StandardDomain::COMPLEXES)
+                    {
+                        return Ok(false);
+                    }
+                    applications = true;
                 }
                 pending.extend_from_slice(arguments);
             }
@@ -108,4 +124,11 @@ pub fn preserve(
         require_nonzero(construction, base)?;
     }
     Ok(true)
+}
+
+/// Whether `function` carries the [`TOTAL`](crate::TOTAL) property. The
+/// key is looked up by name once per walk, on the first call that asks.
+fn total(ctx: &Ctx<'_>, function: FunctionId, key: &mut Option<Option<PropertyKey>>) -> bool {
+    let key = *key.get_or_insert_with(|| ctx.registry().property_key(crate::TOTAL));
+    key.is_some_and(|key| matches!(ctx.property(function, key), Some(PropertyValue::Flag(true))))
 }

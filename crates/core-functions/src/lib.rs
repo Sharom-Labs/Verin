@@ -13,6 +13,14 @@ use cedar_kernel::{
     FunctionProperties, Identity, RegistrationError, RegistryBuilder, RuleOutcome,
 };
 
+/// The per-function property (`PropertyValue::Flag(true)`) of a total
+/// function: a call is a finite complex value wherever its arguments are
+/// defined, as `f : ℂ → ℂ` in Lean (`exp`, `sin`, `pi`; not `log` or
+/// `tan`). The crate that owns the function sets it; the erasure check
+/// `D(t)` reads it, so dropping `exp(x)` from `0·exp(x)` or `exp(x)⁰`
+/// needs nothing beyond `x`'s own definedness.
+pub const TOTAL: &str = "total";
+
 /// Install the scalar arithmetic rules and the unevaluated condition vocabulary.
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     use BuiltinFunction::*;

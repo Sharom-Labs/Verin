@@ -109,6 +109,7 @@ pub(crate) fn build(ctx: &Ctx<'_>, part: Component, argument: Expr) -> Result<Ex
 pub(crate) fn register(
     builder: &mut RegistryBuilder,
     key: PropertyKey,
+    total: PropertyKey,
 ) -> Result<(), RegistrationError> {
     let facts = Some(facts::compute as FactsRule);
     let (construct, hook) = Component::Magnitude.rules();
@@ -117,10 +118,14 @@ pub(crate) fn register(
         crate::descriptor(Component::Magnitude.name(), 1, Some(construct), facts),
     )?;
     builder.function_property(id, key, PropertyValue::Native(hook))?;
+    builder.function_property(id, total, PropertyValue::Flag(true))?;
     for part in Component::NAMED {
         let (construct, hook) = part.rules();
         let id = builder.function(crate::descriptor(part.name(), 1, Some(construct), facts))?;
         builder.function_property(id, key, PropertyValue::Native(hook))?;
+        if part != Component::Phase {
+            builder.function_property(id, total, PropertyValue::Flag(true))?;
+        }
     }
     operations::register(builder)
 }

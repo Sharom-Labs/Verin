@@ -48,6 +48,21 @@ impl Named {
         }
     }
 
+    /// Defined everywhere on ℂ (see docs/design/elementary-function-rules.md):
+    /// all but `arctan` (`z ≠ ±i`), `arctan2` (real, not both zero), `tanh`
+    /// (`cosh z ≠ 0`), and `artanh` (`z ≠ ±1`).
+    pub(crate) fn is_total(self) -> bool {
+        matches!(
+            self,
+            Named::Arcsin
+                | Named::Arccos
+                | Named::Sinh
+                | Named::Cosh
+                | Named::Arsinh
+                | Named::Arcosh
+        )
+    }
+
     pub(crate) fn arity(self) -> u32 {
         if self == Named::Arctan2 { 2 } else { 1 }
     }

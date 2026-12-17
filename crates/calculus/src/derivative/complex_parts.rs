@@ -145,13 +145,16 @@ impl Differentiator<'_, '_> {
         if !is_real(ctx, self.dependence.variable(self.variable))? {
             return Err(not_differentiable(component));
         }
+        let real_phase = component == Component::Phase
+            && self.off_cut(argument, argument)? == super::cuts::Cut::RealPath;
         self.cite(match component {
             Component::Magnitude => "Cedar.Rules.derivativeAbs",
             Component::Sign => "Cedar.Rules.derivativeSign",
             Component::Conjugate => "Cedar.Rules.derivativeConjugate",
             Component::RealPart => "Cedar.Rules.derivativeRealPart",
             Component::ImaginaryPart => "Cedar.Rules.derivativeImaginaryPart",
-            Component::Phase => "Cedar.Rules.derivativePhase",
+            Component::Phase if real_phase => "Cedar.Rules.derivativePhaseRealPath",
+            Component::Phase => "Cedar.Rules.derivativePhaseSlitPlane",
         });
         let minus_one = ctx.integer(Integer::from_i64(-1))?;
         match component {
@@ -176,7 +179,6 @@ impl Differentiator<'_, '_> {
                 apply(ctx, component, inner)
             }
             Component::Phase => {
-                self.off_cut(argument, argument)?;
                 let reciprocal = ctx.power(argument, minus_one)?;
                 let quotient = self.multiply(&[inner, reciprocal])?;
                 apply(ctx, Component::ImaginaryPart, quotient)
