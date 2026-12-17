@@ -218,5 +218,26 @@ Code in these targets is written in verifiable style from the first line:
 - A top-level `tests/` holds only what tests the whole system: the Python
   suite, cross-binding reachability, the corpus, and end-to-end checks. A
   top-level test crate depending on everything would rebuild on every change.
-- Property tests run in their own tier. Every regularly run test stays under
-  1 ms.
+- Property tests run in their own tier.
+
+### Test timing (approved 2026-12-17)
+
+- Every regularly run test stays under 1 ms, enforced by the runner: a
+  regular-tier test whose median over a few repeats exceeds 1 ms fails unless
+  it is moved to a slower tier. Only tests over budget on the first run are
+  repeated.
+- Each test knows its typical cost: wall time on this machine, and hardware
+  instruction count where the platform exposes counters. Baselines are
+  recorded automatically (new tests on their first runs) and updated as a
+  rolling median on main, so intentional changes are absorbed.
+- The runner tells contention from regression: if time rose but instructions
+  did not, or many unrelated tests slowed by a similar factor at once, the run
+  is reported as contended (with the estimated slowdown) and nothing fails for
+  speed. If a test's instructions rose, or it slowed alone, it is a
+  regression in that test.
+- A small fixed calibration workload runs at the start, end, and periodically
+  on each worker, giving the current machine speed; time limits are judged
+  against it.
+- Every run prints the slowest tests and the contention estimate. This needs
+  our own test runner (a dev-only crate), since the standard harness records
+  none of this.
