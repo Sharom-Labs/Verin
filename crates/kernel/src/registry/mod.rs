@@ -178,6 +178,19 @@ impl Registry {
         self.certificate_kinds.get(id.0 as usize)
     }
 
+    /// Exact function names close to `name`, for "did you mean" messages.
+    pub fn suggest_function(&self, name: &str) -> Vec<String> {
+        let mut names: Vec<&str> = self
+            .function_index
+            .keys()
+            .map(|(name, _)| name.as_str())
+            .collect();
+        // The index is a hash map: sort so suggestions never depend on its order.
+        names.sort_unstable();
+        names.dedup();
+        suggest::suggestions(name, names.into_iter())
+    }
+
     /// Exact names that are close to `name`, for "did you mean" messages.
     pub fn suggest_operation(&self, name: &str) -> Vec<String> {
         suggest::suggestions(
