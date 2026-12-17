@@ -174,22 +174,34 @@ Beyond these, the series theorems themselves would be needed for
 
 ## Speed
 
-Instructions for one expansion (`just/measure_series.py`, retired
-instructions around the call, median of 3 fresh processes; Cedar through its
-Python binding from a **development** build, symrs through its own
-interpreter), the expansions of SymPy's `test_rs_series`:
+`just bench` workloads `sympy-test:polys/tests/test_ring_series.py::test_rs_series`
+(`benchmarks/workloads/sympy-ring-series.json`, programs in
+`crates/benchmarks/src/programs/series.rs`): the whole test (its fifteen
+expansions, each then cut to its polynomial) and nine single expansions.
+Retired instructions of the expansion only, release build, measurement floor
+subtracted. Expected results are stored once: the Taylor ones confirmed by
+the `taylor_coefficients` checker (slow-tier test
+`series::properties::the_benchmark_expansions_are_confirmed_by_the_checker`),
+the Puiseux ones checked by the programs against the expansions the SymPy
+test states. The symrs references for single expansions
+(`just/measure_series.py`, run `symrs-3cf6e06-series-2026-12-17`) are the
+cheaper of symrs's `series(e, a, 0, n)` and `rs_series(e, a, n)` (always
+`rs_series`); the whole test's references are the slow-corpus run's.
 
 | Workload | Cedar | symrs | Cedar vs symrs |
 |---|---:|---:|---|
-| `sin(a)*cos(a)`, n=5 | 492,720 | 11,253,825 | 23× faster |
-| `(sin(a) - a)*(cos(a**2) + a**4/2)`, n=10 | 960,613 | 27,193,303 | 28× faster |
-| `sin(a**2/2 + a/3) + cos(a/5)*sin(a/2)**3`, n=5 | 871,005 | 40,523,545 | 47× faster |
-| `sin(x**2 + a)*(cos(x**3 - 1) - a - a**2)`, n=5 | 1,553,144 | 51,581,356 | 33× faster |
-| `sin(a**2 - a/3 + 2)**5*exp(a**3 - a/2)`, n=10 | 14,137,289 | 2,695,241,412 | 191× faster |
-| `sin(a + b + c)`, n=5 | 826,851 | 21,431,602 | 26× faster |
-| `tan(sin(a**2 + 4) + b + c)`, n=6 | 3,069,256 | 84,206,174 | 27× faster |
-| `tan(a**(2/5) + a**(2/3) + a)`, n=2 | 2,217,369 | 19,441,106 | 9× faster |
-| `exp(x)`, n=30 | 1,032,465 | 69,590,150 | 67× faster |
-| `1/sin(x)`, n=12 | 887,772 | 35,718,452 | 40× faster |
+| whole test (15 expansions) | 8,239,352 | 1,230,640,737 | 149× faster (SymPy: 4,644× faster) |
+| `sin(a)*cos(a)`, n=5 | 65,607 | 1,380,631 | 21× faster |
+| `(sin(a) - a)*(cos(a**2) + a**4/2)`, n=10 | 172,463 | 996,777 | 5.8× faster |
+| `sin(a**2/2 + a/3) + cos(a/5)*sin(a/2)**3`, n=5 | 188,762 | 926,415 | 4.9× faster |
+| `sin(x**2 + a)*(cos(x**3 - 1) - a - a**2)`, n=5 | 239,515 | 1,625,562 | 6.8× faster |
+| `sin(a**2 - a/3 + 2)**5*exp(a**3 - a/2)`, n=10 | 4,321,608 | 7,905,425 | 1.8× faster |
+| `sin(a + b + c)`, n=5 | 108,895 | 1,084,750 | 10× faster |
+| `tan(sin(a**2 + 4) + b + c)`, n=6 | 493,317 | 5,746,673 | 12× faster |
+| `tan(a**(2/5) + a**(2/3) + a)`, n=2 | 474,795 | 2,862,342 | 6.0× faster |
+| `cos(a**(2/5) + a**(2/3) + a)`, n=2 | 302,316 | 513,266 | 1.7× faster |
 
-Not yet: these as `just bench` workloads with stored expected results.
+The whole test's symrs reference also includes the test's second expansion
+of each item by `Expr.series` (much slower than `rs_series`), so its ratio
+overstates the per-expansion gap; the single expansions are the fair
+comparison.
