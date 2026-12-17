@@ -76,6 +76,10 @@ direction.
 - Lanes work in separate area crates and share one build cache across
   worktrees.
 
+**As built (2026-12-17):** `storage` depends on `kernel`, `execution`, and
+`checking` (for the shared format header and value encoding); the kernel
+reaches it only through the `ResultCache` hook a host attaches to a workspace.
+
 **Certificates (approved 2026-12-16):** a certificate is not an Expression. It is a
 small generic record in the kernel: a registered kind, the claim it supports,
 its mathematical payload as expressions, and the rule theorems it cites. Kinds

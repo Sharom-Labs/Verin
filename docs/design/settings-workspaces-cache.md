@@ -69,6 +69,61 @@ Python's own handler still runs. Operator fast paths keep the GIL and see Ctrl-C
   compile time instead of cached.
 - Every benchmark and timing harness runs with the cache off.
 
+**As built (storage, 2026-12-17; proposed where it departs from the above):**
+
+- **Hook.** `Ctx::call` consults a result cache only for operations declared
+  `cacheable` (a new declaration field; `simplify` is the only one so far), and
+  never inside `.assume` scopes, whose results depend on assumed facts no key
+  covers. The kernel holds the hook (`ResultCache`, attached once per workspace
+  with `Workspace::attach_result_cache`); `cedar-storage` implements it, so the
+  kernel never compiles against storage. Cost with no cache: +4 instructions per
+  `ctx.call` (882 → 886, paired, release build); a cacheable operation without a
+  cache attached, +10; with the cache attached but turned off, about +140; a
+  miss with the cache on, about 2,000 instructions (0.2 µs); a hit about 35 µs,
+  mostly system calls (`crates/storage/examples/cache_overhead.rs`).
+- **Keys** are the kernel's `ctx.cache_key` (operation name, the arguments'
+  content hashes, `Settings::result_key`) hashed with the engine build identity.
+  A hit is also checked against the stored operation name and arguments, so even
+  a key collision is a miss, never a wrong answer.
+- **Build identity:** a hash of the entry format version, the engine version,
+  the source stamp (`CEDAR_SOURCE_STAMP`, compiled in: a hash of every tracked
+  file under `crates/`, `lean/`, `Cargo.toml`, and `Cargo.lock`, computed by
+  `just/source_stamp.py`), the registry's fingerprint (declared operations,
+  functions, certificate kinds, fact slots, properties), and the Lean theorem
+  list. Identical sources give identical identities on every machine; any edit
+  gives a new one. **A build without a stamp has no cache** (`cache_status()`
+  says so), because an edited development build could otherwise serve answers
+  from the code before the edit. `just test-python` builds are stamped; release
+  wheels must be.
+- **Store: files, not SQLite** (proposed). One file per entry,
+  `entries-v1/<first key byte>/<key>.entry`, written to a temporary file and
+  renamed into place. No dependency (SQLite would add a C build to a crate
+  every binding links), no shared index to corrupt or lock, atomic under
+  concurrent processes, and a crash leaves at most a damaged file, which its
+  checksum turns into a miss. Least-recently-used eviction by file
+  modification time (set from the cache's clock on write and hit) down to nine
+  tenths of the cap, swept by each process after it writes a sixteenth of the
+  cap. Per-shard directory listings kept in memory answer most misses without
+  the file system (refreshed after ten seconds, so other processes' new
+  entries are found soon after).
+- **Stored:** finished results of at least `minimum_work` (default one second on
+  the run's clock), with their steps when recorded. Inside a recording, an
+  entry without steps is recomputed and rewritten with them; a hit replays the
+  stored steps into the recording. Not stored: errors (negative results are not
+  built yet), results holding fresh symbols or pending values (the formats
+  cannot hold them yet), and calls with pending arguments. Checkpoints of long
+  computations are not built yet.
+- **Controls:** `use_cache(False)` and `use_cache(True)` (which re-reads the
+  environment) for the whole process; `CEDAR_CACHE=off` (any value other than
+  `on` or `off` is refused, and the refusal is the status); `CEDAR_CACHE_DIRECTORY`
+  replaces the platform folder. The environment's `off` wins over
+  `use_cache(True)`, so a benchmark harness stays uncached whatever a notebook
+  says. `just test-python` and `just measure-python` run with `CEDAR_CACHE=off`;
+  Rust tests attach no cache unless they test it, in a temporary folder.
+- **Status:** `cache_status()` returns a `CacheStatus` (`state`: `"active"`,
+  `"off"`, or `"unavailable"`; `directory`; `reason`; and this process's
+  `hits`, `misses`, and `writes`).
+
 ## Saving and loading
 
 The cache makes everyday persistence automatic: rerunning a notebook is
@@ -90,3 +145,22 @@ instant. Explicit saving is for moving, sharing, and archiving work.
   `F, eq = load(path).unpack("F", "eq")`.
 - The format is data only, so opening a file never runs code. `pickle` uses
   the same format.
+
+**As built (2026-12-17; names marked proposed need approval):** the `WORK`
+format ([formats](formats.md)). `ws.save(path, *, include_cache=True, **labels)`
+and `save(...)` (the current workspace) find Cedar variables in the calling
+scope (names not starting with `_`; values that are Cedar expressions or
+lists, tuples, and dictionaries holding at least one, with ints, strings,
+booleans, and `None` beside them) and return a `SaveReport` (proposed) with
+`captured`, `skipped` (name: reason, such as "contains a float" or "belongs to
+another workspace"), and the cache entries carried and left out. Explicit
+labels raise instead of skipping. Pending values are computed first. The file
+is written to a temporary name and renamed. The symbol registry saved is the
+symbols the values use (with name, decorations, and domain). Cache entries
+the workspace wrote or answered from go along up to 100 MB (proposed);
+loading stores those written by the same build in the local cache and ignores
+the rest. `load(path, *, merge=False)` returns `SavedWork` (proposed), a
+read-only `Mapping` with `names`, `unpack`, `engine_version`, `date` (UTC),
+`cache_entries`, and `cache_entries_imported`; `merge=True` (proposed) loads
+into the current workspace and raises `NameConflict` on a symbol defined
+differently there. `pickle` support is not built yet.
