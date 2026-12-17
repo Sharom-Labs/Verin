@@ -81,6 +81,7 @@ dependencies = [
 name = "cedar-checking"
 version = "0.0.0"
 dependencies = [
+ "cedar-algebra",
  "cedar-api",
  "cedar-arithmetic",
  "cedar-conditions",
