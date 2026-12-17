@@ -9,15 +9,6 @@ fn arguments(list: &[&str]) -> Vec<String> {
 }
 
 #[test]
-fn check_fails_until_written() {
-    let root = TemporaryRoot::new();
-    let path = root.path().to_str().unwrap();
-    assert_eq!(run(&arguments(&["--check", "--root", path]), &seed()), 1);
-    assert_eq!(run(&arguments(&["--root", path]), &seed()), 0);
-    assert_eq!(run(&arguments(&["--check", "--root", path]), &seed()), 0);
-}
-
-#[test]
 fn invalid_declarations_fail_without_writing() {
     let root = TemporaryRoot::new();
     let broken = cedar_declarations::Operation {

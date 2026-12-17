@@ -1,11 +1,22 @@
 use std::fs;
 
-use cedar_generate::{Mode, OutputFile, generate, synchronize};
+use cedar_generate::{Mode, OutputFile, synchronize};
 
 use crate::support::*;
 
+/// Two small files, one in each generated directory: synchronizing does not
+/// depend on what the files say, and fewer files keep these tests fast.
 fn seed_files() -> Vec<OutputFile> {
-    generate(&seed()).unwrap()
+    vec![
+        OutputFile {
+            path: "crates/api/src/generated/mod.rs".to_owned(),
+            contents: "// one\n".to_owned(),
+        },
+        OutputFile {
+            path: "crates/python/python/cedar/_operations/__init__.py".to_owned(),
+            contents: "# two\n".to_owned(),
+        },
+    ]
 }
 
 #[test]
