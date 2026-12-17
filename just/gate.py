@@ -256,9 +256,9 @@ def landing_path() -> Path:
     return Path(git("rev-parse", "--path-format=absolute", "--git-dir")) / "cedar-gate-landing.json"
 
 
-def pending_landing() -> dict | None:
-    """The landing a conflicted `--merge` left, if HEAD is still detached on
-    top of where it started; a stale note (the merge was undone) is removed."""
+def pending_landing(*, after_merge: bool = False) -> dict | None:
+    """A landing still detached on top of where it started. Without a fresh
+    merge worker, a note with unchanged HEAD means the user undid the merge."""
     path = landing_path()
     if not path.exists():
         return None
@@ -269,7 +269,7 @@ def pending_landing() -> dict | None:
     above = subprocess.run(
         ["git", "merge-base", "--is-ancestor", landing["before"], "HEAD"], cwd=ROOT
     ).returncode == 0
-    if detached and above and git("rev-parse", "HEAD") != landing["before"]:
+    if detached and above and (after_merge or git("rev-parse", "HEAD") != landing["before"]):
         return landing
     path.unlink()
     return None
@@ -366,7 +366,7 @@ def run_gate(arguments: argparse.Namespace) -> int:
     history = load_history()
     started = time.perf_counter()
     recorded: list[dict] = []
-    landing = pending_landing()
+    landing = pending_landing(after_merge=arguments.after_merge is not None)
     if arguments.after_merge is not None:
         if not landing or landing["merged"] != arguments.merge or merging():
             print("cannot resume without a committed pending merge", file=sys.stderr)

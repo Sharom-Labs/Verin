@@ -32,12 +32,7 @@ class MergeGate(unittest.TestCase):
         self.git(root, "add", "readme.txt")
         self.git(root, "commit", "-qm", "Base documentation")
 
-        gate = subprocess.run(
-            ["uv", "run", "--quiet", "just/gate.py", "--merge", "candidate"],
-            cwd=root, capture_output=True, text=True,
-            env={**os.environ, "UV_OFFLINE": "1", "PYTHONDONTWRITEBYTECODE": "1"},
-        )
-        self.assertEqual(gate.returncode, 0, gate.stdout + gate.stderr)
+        self.gate(root)
         self.assertEqual(self.git(root, "branch", "--show-current"), "base")
         self.assertEqual(self.git(root, "rev-parse", "HEAD^2"), candidate)
         logs = list((root / ".git" / "cedar-gate-history").glob("*.jsonl"))
@@ -45,6 +40,21 @@ class MergeGate(unittest.TestCase):
         run = json.loads(logs[0].read_text(encoding="utf-8"))
         self.assertEqual([step["name"] for step in run["steps"]], ["merge", "new-check"])
         self.assertTrue(run["landed"])
+
+        # An already-merged candidate still runs the checks and leaves the
+        # base checked out, even though the merge did not advance HEAD.
+        landed = self.git(root, "rev-parse", "HEAD")
+        self.gate(root)
+        self.assertEqual(self.git(root, "branch", "--show-current"), "base")
+        self.assertEqual(self.git(root, "rev-parse", "HEAD"), landed)
+
+    def gate(self, root):
+        gate = subprocess.run(
+            ["uv", "run", "--quiet", "just/gate.py", "--merge", "candidate"],
+            cwd=root, capture_output=True, text=True,
+            env={**os.environ, "UV_OFFLINE": "1", "PYTHONDONTWRITEBYTECODE": "1"},
+        )
+        self.assertEqual(gate.returncode, 0, gate.stdout + gate.stderr)
 
     @staticmethod
     def git(root, *args):
