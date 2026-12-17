@@ -25,7 +25,6 @@ fn integer(ctx: &Ctx<'_>, value: i64) -> Expr {
 }
 fn fraction(ctx: &Ctx<'_>, top: i64, bottom: i64) -> Expr {
     let value = Rational::new(Integer::from_i64(top), Integer::from_i64(bottom), ctx.run())
-        .unwrap()
         .unwrap();
     if value.is_integer() {
         ctx.integer(value.numerator().clone()).unwrap()

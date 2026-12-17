@@ -176,12 +176,13 @@ impl<'w> Ctx<'w> {
         Ok(hasher.finish())
     }
 
-    /// The content key of a pending value: the call and every captured
-    /// setting (a pending value keeps its settings for life).
+    /// The content key of a pending value: the call and the captured settings
+    /// that can change its result (a pending value keeps its settings for
+    /// life; limits come from the run that forces it).
     pub(crate) fn pending_key(&self, spec: &PendingSpec) -> Result<u128, Error> {
         let mut hasher = ContentHasher::new(tag::PENDING_SPEC);
         self.hash_call(&mut hasher, spec.operation, &spec.arguments)?;
-        hasher.settings(&spec.settings);
+        hasher.result_settings(&spec.settings);
         Ok(hasher.finish())
     }
 }

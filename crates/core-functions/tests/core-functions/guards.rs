@@ -13,7 +13,6 @@ fn guarded(ctx: &Ctx<'_>, expression: Expr, expected: Expr, base: Expr) {
 }
 
 #[test]
-#[ignore = "needs kernel"]
 fn cancelling_negative_exponents_preserves_the_pole() {
     with_context(|ctx| {
         let x = symbol(ctx, "x");
@@ -46,7 +45,6 @@ fn cancelling_negative_exponents_preserves_the_pole() {
 }
 
 #[test]
-#[ignore = "needs kernel"]
 fn dropping_subtrees_keeps_nested_domains() {
     with_context(|ctx| {
         let x = symbol(ctx, "x");

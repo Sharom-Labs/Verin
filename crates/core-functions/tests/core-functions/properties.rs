@@ -9,7 +9,6 @@ impl Generator {
 }
 
 #[test]
-#[ignore = "needs kernel"]
 fn order_grouping_and_reconstruction() {
     with_context(|ctx| {
         let mut generator = Generator(0xceda);
@@ -75,7 +74,6 @@ fn evaluate(ctx: &Ctx<'_>, expression: Expr, x: Expr, point: &Rational) -> Optio
             at(arguments[0])
                 .power(exponent.numerator().to_i64().unwrap(), run)
                 .unwrap()
-                .unwrap()
         }
         NodeView::Call {
             function,
@@ -98,7 +96,6 @@ fn evaluate(ctx: &Ctx<'_>, expression: Expr, x: Expr, point: &Rational) -> Optio
 }
 
 #[test]
-#[ignore = "needs kernel"]
 fn exact_values_and_guard_domain_survive_cancellation() {
     with_context(|ctx| {
         let mut generator = Generator(0xdecaf);
@@ -125,13 +122,12 @@ fn exact_values_and_guard_domain_survive_cancellation() {
                 ),
                 Integer::from_i64(generator.next(9) + 1),
                 run,
-            )?
-            .unwrap();
+            )?;
             let mut original = Rational::from_integer(Integer::ONE);
             for _ in 0..numerator {
                 original = original.multiply(&point, run)?;
             }
-            let reciprocal = point.reciprocal(run)?.unwrap();
+            let reciprocal = point.reciprocal()?;
             for _ in 0..denominator {
                 original = original.multiply(&reciprocal, run)?;
             }

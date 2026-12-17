@@ -137,32 +137,13 @@ impl ContentHasher {
         self.byte(decorations.primes);
     }
 
-    pub(crate) fn settings(&mut self, settings: &Settings) {
-        self.u32(settings.precision_bits);
-        self.byte(settings.rounding as u8);
-        match settings.time_limit {
-            None => self.byte(0),
-            Some(limit) => {
-                self.byte(1);
-                self.u64(limit.as_secs());
-                self.u32(limit.subsec_nanos());
-            }
-        }
-        for limit in [settings.memory_limit, settings.memory_limit_engine] {
-            match limit {
-                None => self.byte(0),
-                Some(bytes) => {
-                    self.byte(1);
-                    self.u64(bytes);
-                }
-            }
-        }
-        self.u64(settings.threads as u64);
-        self.byte(u8::from(settings.recording));
-        match settings.minimum_evidence {
-            None => self.byte(0),
-            Some(level) => self.byte(1 + level as u8),
-        }
+    /// Hashes the settings that can change a result (see
+    /// `Settings::result_key`). Limits, threads, and recording never change a
+    /// result, so values differing only in those share one identity.
+    pub(crate) fn result_settings(&mut self, settings: &Settings) {
+        let (precision_bits, rounding) = settings.result_key();
+        self.u32(precision_bits);
+        self.byte(rounding as u8);
     }
 
     pub(crate) fn finish(self) -> u128 {
