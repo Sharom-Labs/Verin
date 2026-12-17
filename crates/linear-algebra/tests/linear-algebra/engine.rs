@@ -6,7 +6,7 @@
 use std::sync::{Arc, OnceLock};
 
 pub use cedar_api::*;
-pub use cedar_execution::Run;
+pub use cedar_execution::{CancelToken, Clock, Limits, Run};
 pub use cedar_kernel::*;
 
 type Registration = fn(&mut RegistryBuilder) -> Result<(), RegistrationError>;

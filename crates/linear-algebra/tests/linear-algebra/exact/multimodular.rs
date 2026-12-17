@@ -1,6 +1,7 @@
 use std::time::Duration;
 
-use cedar::{CancelToken, Clock, EngineMemory, ErrorKind, Integer, Limits, Run};
+use cedar_execution::{CancelToken, Clock, EngineMemory, Limits, Run};
+use cedar_kernel::{ErrorKind, Integer};
 use cedar_linear_algebra::exact::integer;
 use cedar_linear_algebra::exact::multimodular::{
     determinant, determinant_with_threshold, primes, primes_needed,
