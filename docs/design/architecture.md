@@ -331,10 +331,13 @@ work included, so the runner controls what else lands in a test's region:
   they no longer get "slowed alone" findings. Add a guard to have a test
   judged.
 
-Evidence: on an unchanged tree, with every binary relinked between runs on a
-loaded machine (calibration up to 2x), 7 runs in a row gave no flags; before,
-the same check flagged 1 to 29 tests per run. An injected loop of about 62,000
-instructions (+24.5%) in one kernel test was flagged on a 2x-contended run.
+Evidence (unchanged tree, every binary relinked between most runs, other
+lanes building): before, 6 runs after seeding flagged 6 to 53 tests each (1 to
+9 instruction increases of +12% to +76%, the rest "slowed alone" on unmeasured
+tests); after, 7 runs in a row flagged nothing, at calibration up to 1.9x
+(one increase was rerun and dropped). An injected loop of about 60,000
+instructions (+23%) in one kernel test was flagged in both of two runs, one of
+them 1.6x contended.
 
 ### Benchmarks as built (2026-12-17)
 
