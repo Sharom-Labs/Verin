@@ -243,6 +243,13 @@ impl<'w> Printer<'_, 'w> {
                 self.out.push_str("Tuple");
                 self.arguments(arguments)
             }
+            (Operator::Other, [operand]) if let Some(method) = method_name(self.ctx, function)? => {
+                self.receiver(*operand)?;
+                self.out.push('.');
+                self.out.push_str(method);
+                self.out.push_str("()");
+                Ok(())
+            }
             (Operator::Hold, _) => {
                 self.out.push_str("hold");
                 self.arguments(arguments)
@@ -388,4 +395,19 @@ impl<'w> Printer<'_, 'w> {
         }
         Ok(())
     }
+}
+
+/// The complex-component functions other than `abs` (which Python's
+/// built-in `abs` reaches) print as the Python methods that build them:
+/// `z.conjugate()`, `z.real_part()`.
+fn method_name(ctx: &Ctx<'_>, function: FunctionId) -> Result<Option<&'static str>, Error> {
+    let descriptor = name::descriptor(ctx, function)?;
+    if !descriptor.decorations.is_empty() {
+        return Ok(None);
+    }
+    Ok(
+        ["conjugate", "real_part", "imaginary_part", "sign", "phase"]
+            .into_iter()
+            .find(|method| *method == descriptor.name.as_str()),
+    )
 }

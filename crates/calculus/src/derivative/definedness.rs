@@ -5,7 +5,7 @@
 //! it cancels (`x/x` is `1  (x ≠ 0)`).
 //!
 //! The requirements read off a term's syntax: `b ≠ 0` for a power with a
-//! negative exponent, `u ≠ 0` for `log(u)`, `cos(u) ≠ 0` for `tan(u)`, and
+//! negative exponent, `u ≠ 0` for `log(u)` and `phase(u)`, `cos(u) ≠ 0` for `tan(u)`, and
 //! the guards of guarded parts; omitted where the facts prove them. A power
 //! whose exponent's sign is unknown adds nothing (`0^w` is defined for
 //! some `w`), so such a result may be defined at a few points where the
@@ -103,7 +103,10 @@ fn collect(
             if exponent.contains(FactBits::NEGATIVE) {
                 require_nonzero(ctx, arguments[0], found)?;
             }
-        } else if function == BuiltinFunction::Log.id() {
+        } else if function == BuiltinFunction::Log.id()
+            || super::complex_parts::Component::of(ctx, function)
+                == Some(super::complex_parts::Component::Phase)
+        {
             require_nonzero(ctx, arguments[0], found)?;
         } else if function == BuiltinFunction::Tan.id() {
             let cosine = ctx.construct_builtin(BuiltinFunction::Cos, arguments)?;

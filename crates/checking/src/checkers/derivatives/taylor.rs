@@ -18,11 +18,16 @@ use cedar_kernel::{BuiltinFunction, Error, Expr, FunctionId, NodeView, SymbolId,
 use crate::checkers::evaluate::{Evaluation, Evaluator};
 use crate::checkers::gaussian::Gaussian;
 
+use super::components::Component;
+
 pub(crate) type Jet = Vec<Evaluation>;
 
 /// Jets of the nodes of one expression along one variable, to one order.
 pub(crate) struct Taylor {
     variable: SymbolId,
+    /// Whether the variable is real, so non-holomorphic functions (the
+    /// complex components) have jets along it.
+    real: bool,
     order: usize,
     memory: HashMap<Expr, Jet>,
 }
@@ -54,9 +59,10 @@ fn builtin(b: BuiltinFunction) -> FunctionId {
 }
 
 impl Taylor {
-    pub(crate) fn new(variable: SymbolId, order: usize) -> Taylor {
+    pub(crate) fn new(variable: SymbolId, order: usize, real: bool) -> Taylor {
         Taylor {
             variable,
+            real,
             order,
             memory: HashMap::new(),
         }
@@ -181,7 +187,38 @@ impl Taylor {
             let reciprocal = self.reciprocal(evaluator, &cosine)?;
             return self.multiply(evaluator, &sine, &reciprocal);
         }
+        if self.real
+            && let Some(component) = Component::of(evaluator.ctx, function)
+        {
+            return self.component(evaluator, component, &argument);
+        }
         Ok(self.filled(Evaluation::Unknown))
+    }
+
+    pub(super) fn constant_jet(&self, value: Evaluation) -> Jet {
+        self.constant(value)
+    }
+
+    pub(super) fn multiply_jets(
+        &self,
+        evaluator: &mut Evaluator<'_, '_>,
+        a: &Jet,
+        b: &Jet,
+    ) -> Result<Jet, Error> {
+        self.multiply(evaluator, a, b)
+    }
+
+    pub(super) fn log_jet(&self, evaluator: &mut Evaluator<'_, '_>, u: &Jet) -> Result<Jet, Error> {
+        self.log(evaluator, u)
+    }
+
+    pub(super) fn power_jet(
+        &self,
+        evaluator: &mut Evaluator<'_, '_>,
+        base: &Jet,
+        exponent: &Jet,
+    ) -> Result<Jet, Error> {
+        self.power(evaluator, base, exponent)
     }
 
     fn sum(evaluator: &mut Evaluator<'_, '_>, terms: Vec<Evaluation>) -> Result<Evaluation, Error> {

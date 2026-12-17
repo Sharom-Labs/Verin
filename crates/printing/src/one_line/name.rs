@@ -36,6 +36,16 @@ pub(super) fn write_function(ctx: &Ctx<'_>, id: FunctionId, out: &mut String) ->
         out.push(character);
         return Ok(());
     }
+    // A function named by words joined with an underscore (`real_part`)
+    // prints as written; `f_1` still prints `f₁`.
+    if descriptor.decorations.is_empty()
+        && let Some((_, rest)) = descriptor.name.split_once('_')
+        && rest.chars().count() > 1
+        && rest.chars().all(char::is_alphabetic)
+    {
+        out.push_str(&descriptor.name);
+        return Ok(());
+    }
     write_name(&descriptor.name, &descriptor.decorations, out);
     Ok(())
 }

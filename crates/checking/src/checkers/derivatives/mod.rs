@@ -9,9 +9,12 @@
 //! evaluable, say nothing; a point where the claimed result is undefined
 //! but the derivative exists refutes it (a guard too strict).
 
+mod components;
 mod taylor;
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, NodeView, Value};
+use cedar_kernel::{
+    BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, NodeView, StandardDomain, Value,
+};
 
 use super::evaluate::Evaluator;
 use super::matrices::rows;
@@ -259,7 +262,13 @@ fn at_point(evaluator: &mut Evaluator<'_, '_>, claim: &Claim) -> Result<Verdict,
     let NodeView::Symbol(variable) = evaluator.ctx.view(claim.variable)? else {
         return Ok(Verdict::Skip);
     };
-    let mut taylor = Taylor::new(variable, claim.order);
+    let real = evaluator
+        .ctx
+        .facts(claim.variable)?
+        .domain
+        .standard
+        .contains(StandardDomain::REALS);
+    let mut taylor = Taylor::new(variable, claim.order, real);
     let expected = taylor.derivative(evaluator, claim.expression)?;
     agrees(evaluator, &expected, claim.result)
 }

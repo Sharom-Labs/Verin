@@ -27,6 +27,11 @@ impl Dependence {
     }
 
     /// Whether `e` mentions variable `index`.
+    /// The variable at `index`.
+    pub(crate) fn variable(&self, index: usize) -> Expr {
+        self.variables[index]
+    }
+
     pub(crate) fn mentions(&mut self, ctx: &Ctx<'_>, e: Expr, index: usize) -> Result<bool, Error> {
         Ok(self.mask(ctx, e)? & (1 << index) != 0)
     }
