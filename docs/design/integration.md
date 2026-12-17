@@ -68,5 +68,5 @@ recording and `describe()` ([certification](certification.md)); nothing new is n
 Formulas that hold only off a branch cut carry that condition as a guard, in `derivative` and
 `integrate` alike, because formal certification requires it (Mathlib's
 `Complex.hasDerivAt_log` holds only on the slit plane). Facts drop the guard when they prove
-it (`x > 0`; real `x` takes `log(|x|)`). `derivative` currently returns the unguarded formula
-with a claim that excludes the cuts; it moves to guards next.
+it (`x > 0`; real `x` takes `log(|x|)`). `derivative` carries them as built 2026-12-17 (see
+[derivatives](derivatives.md#branch-cuts-as-built-2026-12-17)).
