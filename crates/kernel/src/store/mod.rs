@@ -6,7 +6,7 @@ mod arena;
 mod intern;
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
 use cedar_execution::EngineMemory;
@@ -22,6 +22,10 @@ pub(crate) struct NodeRecord {
     pub(crate) node: Node,
     pub(crate) facts: Facts,
     pub(crate) hash: u128,
+    /// Set on a call once constructing its function with exactly its
+    /// arguments is known to give this node back unchanged (see
+    /// `Ctx::construct`), so later constructions can return it at once.
+    pub(crate) settled: AtomicBool,
 }
 
 /// What identifies a symbol in a workspace.
@@ -133,6 +137,27 @@ impl Store {
                 _ => false,
             })
         })
+    }
+
+    /// The stored call `function(arguments)` if it is settled.
+    pub(crate) fn find_settled_call(
+        &self,
+        function: crate::FunctionId,
+        arguments: &[Expr],
+        hash: u128,
+    ) -> Option<u32> {
+        let index = self.find_call(function, arguments, hash)?;
+        let record = self.nodes.get(index)?;
+        record.settled.load(Ordering::Relaxed).then_some(index)
+    }
+
+    /// Marks a stored call as settled.
+    pub(crate) fn settle(&self, index: u32) {
+        if let Some(record) = self.nodes.get(index)
+            && !record.settled.load(Ordering::Relaxed)
+        {
+            record.settled.store(true, Ordering::Relaxed);
+        }
     }
 
     /// Stores `record` unless an equal node is already stored; either way

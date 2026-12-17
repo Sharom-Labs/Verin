@@ -1,3 +1,5 @@
+use std::sync::atomic::AtomicBool;
+
 use cedar_arithmetic::Integer;
 
 use crate::node::Node;
@@ -53,6 +55,7 @@ impl<'w> Ctx<'w> {
             node,
             facts: computed,
             hash,
+            settled: AtomicBool::new(false),
         })?;
         Ok(self.workspace.handle(index))
     }

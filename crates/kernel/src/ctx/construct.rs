@@ -12,8 +12,29 @@ impl<'w> Ctx<'w> {
     /// Builds `function(arguments)`: generic canonical form, then the
     /// function's registered rule, then facts and fact slots, then interning,
     /// then guards floated up from the arguments.
+    ///
+    /// Construction is a function of the function, the arguments' structure,
+    /// and their facts (stored, or assumed in a scope): rules must not read
+    /// settings or other state. So once constructing `f(a, b)` is known to
+    /// give the node `f(a, b)` back unchanged (the rule kept it and required
+    /// nothing), the node is *settled* and later constructions of exactly
+    /// those arguments return it at once. Inside an assumed-facts scope, and
+    /// while recording, construction always runs in full.
     pub fn construct(&self, function: FunctionId, arguments: &[Expr]) -> Result<Expr, Error> {
         let descriptor = self.registered(function)?;
+        let reuse = self.assumed.is_none() && !self.settings.recording;
+        let mut input_hash = None;
+        if reuse {
+            let hash = self.call_hash(function, arguments)?;
+            if let Some(index) = self.store().find_settled_call(function, arguments, hash) {
+                return Ok(self.workspace.handle(index));
+            }
+            input_hash = Some(hash);
+        }
+        let input = Input {
+            arguments,
+            hash: input_hash,
+        };
         let properties = descriptor.properties;
         let mut guards = Vec::new();
         // An integer identity is recognized by its node, so it is only
@@ -42,7 +63,7 @@ impl<'w> Ctx<'w> {
                 }
             }
             let Some(rule) = descriptor.construct else {
-                break self.intern_call(function, descriptor, arguments)?;
+                break self.intern_call(function, descriptor, arguments, &input, reuse)?;
             };
             let mut construction = Construction {
                 ctx: self,
@@ -51,10 +72,12 @@ impl<'w> Ctx<'w> {
                 guards: Vec::new(),
             };
             let outcome = rule(&mut construction)?;
+            let settle = reuse && construction.guards.is_empty();
             guards.append(&mut construction.guards);
             match outcome {
                 RuleOutcome::Keep => {
-                    break self.intern_call(function, descriptor, construction.arguments)?;
+                    let arguments = construction.arguments;
+                    break self.intern_call(function, descriptor, arguments, &input, settle)?;
                 }
                 RuleOutcome::Replace(e) => break e,
                 RuleOutcome::Rebuild(new) => {
@@ -214,18 +237,28 @@ impl<'w> Ctx<'w> {
         function: FunctionId,
         descriptor: &'w FunctionDescriptor,
         arguments: Arguments,
+        input: &Input<'_>,
+        settle: bool,
     ) -> Result<Expr, Error> {
+        let hash = match input.hash {
+            Some(hash) if arguments.as_slice() == input.arguments => hash,
+            _ => self.call_hash(function, arguments.as_slice())?,
+        };
         // Look the call up before building its node: an existing call costs
         // no allocation.
-        let hash = self.call_hash(function, arguments.as_slice())?;
-        if let Some(index) = self.store().find_call(function, arguments.as_slice(), hash) {
+        let store = self.store();
+        let found = store.find_call(function, arguments.as_slice(), hash);
+        if let Some(index) = found {
+            if settle {
+                store.settle(index);
+            }
             return Ok(self.workspace.handle(index));
         }
         let node = Node::Call {
             function,
             arguments: arguments.into_boxed_slice(),
         };
-        self.intern_new(node, hash, true, |ctx, node| {
+        let e = self.intern_new(node, hash, true, |ctx, node| {
             let Node::Call { arguments, .. } = node else {
                 unreachable!()
             };
@@ -238,7 +271,11 @@ impl<'w> Ctx<'w> {
                 facts.bits.0 |= FactBits::HAS_HOLD;
             }
             Ok(facts)
-        })
+        })?;
+        if settle {
+            store.settle(e.index());
+        }
+        Ok(e)
     }
 
     /// Applies a head to arguments. A function value constructs a call; a
@@ -332,6 +369,13 @@ impl<'w> Ctx<'w> {
             _ => Ok(e),
         }
     }
+}
+
+/// The arguments `construct` was called with, and their call hash when it
+/// was computed (reused when the final arguments are the same).
+struct Input<'a> {
+    arguments: &'a [Expr],
+    hash: Option<u128>,
 }
 
 /// A function's identity element: an integer is recognized by its node

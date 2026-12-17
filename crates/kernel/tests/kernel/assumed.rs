@@ -112,3 +112,18 @@ fn nested_scopes_join_their_facts() {
         Ok(())
     });
 }
+
+#[test]
+fn a_call_kept_outside_a_scope_is_rebuilt_inside_it() {
+    with_registry(registry(), |ctx| {
+        let t = sym(ctx, "t");
+        // Kept twice outside any scope (the second time reuses the node)...
+        let kept = call(ctx, "unwrap", t)?;
+        assert_eq!(call(ctx, "unwrap", t)?, kept);
+        assert_ne!(kept, t);
+        // ...yet the rule still runs inside a scope that assumes the fact.
+        let inside = ctx.with_assumed_facts(&[(t, nonnegative())], |ctx| call(ctx, "unwrap", t))?;
+        assert_eq!(inside, t);
+        Ok(())
+    });
+}
