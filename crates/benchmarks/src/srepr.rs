@@ -20,11 +20,23 @@ pub type Applied<'a> = &'a dyn Fn(&Ctx<'_>, &str, &[Expr]) -> Result<Expr, Strin
 
 /// Reads `source` (one `srepr` item).
 pub fn read(ctx: &Ctx<'_>, source: &str, applied: Applied<'_>) -> Result<Item, String> {
+    read_in(ctx, source, applied, None)
+}
+
+/// Reads `source` with every `Symbol('…')` in `domain` (SymPy's
+/// `Symbol('x', real=True)` for `Reals`).
+pub fn read_in(
+    ctx: &Ctx<'_>,
+    source: &str,
+    applied: Applied<'_>,
+    domain: Option<Expr>,
+) -> Result<Item, String> {
     let mut reader = Reader {
         ctx,
         bytes: source.as_bytes(),
         at: 0,
         applied,
+        domain,
     };
     let item = reader.item()?;
     reader.blank();
@@ -47,6 +59,7 @@ struct Reader<'c, 'w, 's, 'a> {
     bytes: &'s [u8],
     at: usize,
     applied: Applied<'a>,
+    domain: Option<Expr>,
 }
 
 fn error(error: Error) -> String {
@@ -154,9 +167,13 @@ impl Reader<'_, '_, '_, '_> {
         let expressions =
             || -> Result<Vec<Expr>, String> { arguments.iter().map(expression).collect() };
         let e = match (name, arguments.as_slice()) {
-            ("Symbol", [Item::Text(symbol)]) => ctx
-                .symbol(symbol, SymbolOptions::default())
-                .map_err(error)?,
+            ("Symbol", [Item::Text(symbol)]) => {
+                let options = SymbolOptions {
+                    domain: self.domain,
+                    ..SymbolOptions::default()
+                };
+                ctx.symbol(symbol, options).map_err(error)?
+            }
             ("Integer", [Item::Integer(value)]) => ctx.integer(value.clone()).map_err(error)?,
             ("Rational", [Item::Integer(numerator), Item::Integer(denominator)]) => {
                 let value = Rational::new(numerator.clone(), denominator.clone(), ctx.run())

@@ -221,6 +221,14 @@ impl Expression {
         })
     }
 
+    /// Python's `abs(e)`: the magnitude `|e|` (the operation `magnitude`).
+    fn __abs__(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        let e = self.handle;
+        engine::run_constructed_attached(py, &self.workspace, move |ctx| {
+            ctx.construct_with_kind(BuiltinFunction::Magnitude.id(), &[e])
+        })
+    }
+
     fn __pos__(slf: Py<Self>) -> Py<Self> {
         slf
     }
