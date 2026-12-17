@@ -49,6 +49,9 @@ pub fn register_stand_ins(builder: &mut RegistryBuilder) {
         .function(function("pi", Some(0), Decorations::default()))
         .unwrap();
     builder
+        .function(function("Reals", Some(0), Decorations::default()))
+        .unwrap();
+    builder
         .function(function("f", None, Decorations::default()))
         .unwrap();
     let hat = Decorations {

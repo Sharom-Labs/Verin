@@ -4,7 +4,8 @@
 use cedar_kernel::{Ctx, Decorations, Error, ErrorKind, FunctionId, SymbolId};
 
 use crate::names::{
-    combining_above, combining_below, greek_letter, split_subscript, subscript, superscript,
+    combining_above, combining_below, greek_letter, split_subscript, standard_character, subscript,
+    superscript,
 };
 use crate::numbers::write_unsigned;
 
@@ -29,6 +30,12 @@ pub(super) fn write_function(ctx: &Ctx<'_>, id: FunctionId, out: &mut String) ->
             "a node names a function that is not registered; please report this bug",
         )
     })?;
+    if descriptor.decorations.is_empty()
+        && let Some((character, _)) = standard_character(&descriptor.name)
+    {
+        out.push(character);
+        return Ok(());
+    }
     write_name(&descriptor.name, &descriptor.decorations, out);
     Ok(())
 }

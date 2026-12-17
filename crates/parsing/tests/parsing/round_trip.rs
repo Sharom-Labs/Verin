@@ -116,6 +116,8 @@ fn printed_examples_round_trip() {
             "¹⁴₆C + x̂′₁",
             "(-2)^x",
             "1/x^(3/2)",
+            "x ∈ ℝ",
+            "x_alpha + xᵢⱼ",
         ] {
             let e = parse(ctx, text);
             assert_eq!(line(ctx, e), text);
@@ -174,6 +176,20 @@ fn code_form_reads_back_where_it_is_math_text() {
             }
             assert_eq!(parse(ctx, &text), e, "{text:?}");
         }
+        Ok(())
+    });
+}
+
+#[test]
+fn pending_values_are_forced_when_printed() {
+    with_ctx(|ctx| {
+        let pending = ctx.pending(PendingSpec {
+            operation: ctx.operation("parse").unwrap(),
+            arguments: vec![Value::Text("x + 1".into()), Value::Bool(false)],
+            settings: ctx.settings().clone(),
+            facts: Facts::default(),
+        })?;
+        assert_eq!(line(ctx, pending), "x + 1");
         Ok(())
     });
 }

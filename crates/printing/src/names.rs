@@ -73,6 +73,20 @@ pub(crate) fn greek_latex(name: &str) -> Option<&'static str> {
     greek(name).map(|entry| entry.2)
 }
 
+/// The character standing for a registered set or value: `ℝ` for `Reals`.
+/// The parser's character table reads the same characters back.
+pub(crate) fn standard_character(name: &str) -> Option<(char, &'static str)> {
+    Some(match name {
+        "Reals" => ('ℝ', "\\mathbb{R}"),
+        "Complexes" => ('ℂ', "\\mathbb{C}"),
+        "Rationals" => ('ℚ', "\\mathbb{Q}"),
+        "Integers" => ('ℤ', "\\mathbb{Z}"),
+        "Naturals" => ('ℕ', "\\mathbb{N}"),
+        "infinity" => ('∞', "\\infty"),
+        _ => return None,
+    })
+}
+
 pub(crate) fn subscript(c: char) -> Option<char> {
     Some(match c {
         '0'..='9' => char::from_u32(0x2080 + (c as u32 - '0' as u32))?,
@@ -200,10 +214,12 @@ pub(crate) fn mark_name(mark: Mark) -> &'static str {
 /// subscript form: `x_1` is (`x`, `1`).
 pub(crate) fn split_subscript(name: &str) -> (&str, Option<&str>) {
     match name.split_once('_') {
+        // A Greek name stays spelled out (`x_alpha`), never `xₐₗₚₕₐ`.
         Some((base, sub))
             if !base.is_empty()
                 && !sub.is_empty()
-                && sub.chars().all(|c| subscript(c).is_some()) =>
+                && sub.chars().all(|c| subscript(c).is_some())
+                && greek(sub).is_none() =>
         {
             (base, Some(sub))
         }

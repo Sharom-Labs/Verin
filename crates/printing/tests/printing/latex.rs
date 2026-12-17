@@ -66,6 +66,9 @@ fn names_decorations_and_guards() {
             latex(ctx, divide(ctx, x, x)),
             "1 \\quad \\left(x \\neq 0\\right)"
         );
+        let reals = named(ctx, "Reals", &[]);
+        let element = call(ctx, BuiltinFunction::Element, &[x, reals]);
+        assert_eq!(latex(ctx, element), "x \\in \\mathbb{R}");
         Ok(())
     });
 }

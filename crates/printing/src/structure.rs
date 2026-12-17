@@ -122,17 +122,23 @@ pub(crate) fn split_product<'w>(
         }
     }
     let start = scratch.factors.len();
+    let mut reciprocals = 0;
     for &factor in rest {
         let (_, view) = resolve(ctx, factor, transparent)?;
-        if !is_reciprocal(ctx, &view, transparent)? {
+        if is_reciprocal(ctx, &view, transparent)? {
+            reciprocals += 1;
+        } else {
             scratch.factors.push(factor);
         }
     }
     let middle = scratch.factors.len();
-    for &factor in rest {
-        let (_, view) = resolve(ctx, factor, transparent)?;
-        if is_reciprocal(ctx, &view, transparent)? {
-            scratch.factors.push(factor);
+    // A second pass only when there is a denominator.
+    if reciprocals > 0 {
+        for &factor in rest {
+            let (_, view) = resolve(ctx, factor, transparent)?;
+            if is_reciprocal(ctx, &view, transparent)? {
+                scratch.factors.push(factor);
+            }
         }
     }
     product.numerator = start..middle;

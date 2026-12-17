@@ -115,6 +115,7 @@ fn names_greek_letters_and_subscripts() {
         assert_eq!(line(ctx, symbol(ctx, "x_1_2")), "x_1_2");
         assert_eq!(line(ctx, symbol(ctx, "x_N")), "x_N");
         assert_eq!(line(ctx, symbol(ctx, "alphabet")), "alphabet");
+        assert_eq!(line(ctx, symbol(ctx, "x_alpha")), "x_alpha");
         assert_eq!(line(ctx, pi(ctx)), "π");
         Ok(())
     });
@@ -186,6 +187,11 @@ fn relations_and_logic() {
         assert_eq!(line(ctx, nested), "(x < 1 ∧ y ≥ 2 ∨ ¬(x + 1 = y)) ∧ x < 1");
         let implies = call(ctx, BuiltinFunction::Implies, &[less, at_least]);
         assert_eq!(line(ctx, implies), "x < 1 ⇒ y ≥ 2");
+        let reals = named(ctx, "Reals", &[]);
+        assert_eq!(
+            line(ctx, call(ctx, BuiltinFunction::Element, &[x, reals])),
+            "x ∈ ℝ"
+        );
         let truth = call(ctx, BuiltinFunction::True, &[]);
         assert_eq!(line(ctx, truth), "true");
         Ok(())

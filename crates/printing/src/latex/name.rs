@@ -4,7 +4,7 @@ use cedar_kernel::{
     Ctx, Decorations, Error, ErrorKind, FunctionDescriptor, FunctionId, Mark, SymbolId,
 };
 
-use crate::names::greek_latex;
+use crate::names::{greek_latex, standard_character};
 use crate::numbers::write_unsigned;
 
 /// Functions LaTeX has operator commands for.
@@ -38,6 +38,12 @@ pub(super) fn descriptor<'w>(
 
 pub(super) fn write_function(ctx: &Ctx<'_>, id: FunctionId, out: &mut String) -> Result<(), Error> {
     let descriptor = descriptor(ctx, id)?;
+    if descriptor.decorations.is_empty()
+        && let Some((_, latex)) = standard_character(&descriptor.name)
+    {
+        out.push_str(latex);
+        return Ok(());
+    }
     write_name(&descriptor.name, &descriptor.decorations, true, out);
     Ok(())
 }
