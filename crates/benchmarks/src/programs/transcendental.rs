@@ -114,7 +114,10 @@ pub fn nested(session: &Session<'_, '_>) -> Result<String, Error> {
 pub fn issue_10847(session: &Session<'_, '_>) -> Result<String, Error> {
     run(
         session,
-        &["(4*x^4 + 4*x^3 + 16*x^2 + 12*x + 8)/(x^6 + 2*x^5 + 3*x^4 + 4*x^3 + 3*x^2 + 2*x + 1)".into()],
+        &[
+            "(4*x^4 + 4*x^3 + 16*x^2 + 12*x + 8)/(x^6 + 2*x^5 + 3*x^4 + 4*x^3 + 3*x^2 + 2*x + 1)"
+                .into(),
+        ],
         IntegrateMethod::Auto,
     )
 }

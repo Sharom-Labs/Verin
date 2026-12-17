@@ -175,6 +175,10 @@ fn rules(domain: Domain) -> &'static [Slot] {
     })
 }
 
+/// An integral already searched for: the answer with what it cites, or
+/// `None` for a refusal.
+type Remembered = Option<(Expr, Vec<Citation>)>;
+
 /// A theorem an applied rule cites: the OSR rule id and its Lean theorem.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Citation {
@@ -194,7 +198,7 @@ pub(crate) struct Rubi<'i, 'c, 'w> {
     splits: Cell<u32>,
     /// Integrals already found (with their citations) or refused, by
     /// integrand and case depth.
-    memo: RefCell<HashMap<(Expr, u32), Option<(Expr, Vec<Citation>)>>>,
+    memo: RefCell<HashMap<(Expr, u32), Remembered>>,
     /// How many searches a budget or the loop check cut short.
     cutoffs: Cell<u32>,
 }
