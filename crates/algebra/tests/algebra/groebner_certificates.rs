@@ -43,6 +43,19 @@ fn certificate_level(
             })
             .collect();
         assert_eq!(certificates.len(), 1, "{operation}");
+        let cites = &certificates[0].cites;
+        for t in cites {
+            assert!(cedar_checking::theorems::is_known_theorem(&t.0));
+        }
+        let cited = |name: &str| cites.iter().any(|t| t.0 == name);
+        if operation != "reduce" {
+            assert!(cited("Cedar.Rules.groebnerBasisCertificate"));
+            assert!(cited("Cedar.Rules.buchbergerCriterion"));
+        }
+        assert_eq!(
+            cited("Cedar.Rules.idealMembershipCertificate"),
+            operation == "is_in_ideal"
+        );
         check_certificate(ctx, &certificates[0])
     })
 }

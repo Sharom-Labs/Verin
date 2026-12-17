@@ -20,7 +20,7 @@
 //! root it stands for.
 
 use cedar_kernel::{
-    BuiltinFunction, Certificate, Ctx, Error, Expr, Integer, Rational, Step, Value,
+    BuiltinFunction, Certificate, Ctx, Error, Expr, Integer, Rational, RuleTheorem, Step, Value,
 };
 use std::collections::HashMap;
 
@@ -54,7 +54,7 @@ pub(crate) fn record(
     ) else {
         return Ok(());
     };
-    let payload = payload(ctx, output, polynomial, selection)?;
+    let (payload, cites) = payload(ctx, output, polynomial, selection)?;
     let claim = ctx.construct_builtin(BuiltinFunction::Tuple, &payload)?;
     ctx.record(|| Step {
         operation,
@@ -65,7 +65,7 @@ pub(crate) fn record(
             kind,
             claim,
             payload,
-            cites: Vec::new(),
+            cites,
         }),
     });
     Ok(())
@@ -76,7 +76,7 @@ fn payload(
     output: &Value,
     polynomial: &IntegerPolynomial,
     selection: Selection,
-) -> Result<Vec<Expr>, Error> {
+) -> Result<(Vec<Expr>, Vec<RuleTheorem>), Error> {
     let small = |value: i64| ctx.integer(Integer::from_i64(value));
     let selection = match selection {
         Selection::All => small(-1)?,
@@ -103,7 +103,14 @@ fn payload(
         .iter()
         .map(|(factor, _)| vec![None; factor.degree().unwrap_or(0)])
         .collect();
+    // The checker validates every factor box, not just the selection.
+    let mut real = false;
+    let mut complex = false;
     for (factor, index, location) in &order.distinct {
+        match location {
+            RootLocation::Real(_) => real = true,
+            RootLocation::Complex(_) => complex = true,
+        }
         let pair = [small(*factor as i64)?, small(*index as i64)?];
         entries.push(ctx.construct_builtin(BuiltinFunction::Tuple, &pair)?);
         boxes[*factor][*index] = Some(encode(ctx, location)?);
@@ -119,7 +126,20 @@ fn payload(
         parts.extend(boxes.into_iter().flatten());
         payload.push(ctx.construct_builtin(BuiltinFunction::Tuple, &parts)?);
     }
-    Ok(payload)
+    let mut cites = Vec::new();
+    if complex {
+        cites.push(RuleTheorem(
+            "Cedar.Rules.complexRootIsolationCertificate".into(),
+        ));
+        cites.push(RuleTheorem("Cedar.Rules.rectangleRootCount".into()));
+    }
+    if real {
+        cites.push(RuleTheorem(
+            "Cedar.Rules.realRootIsolationCertificate".into(),
+        ));
+        cites.push(RuleTheorem("Cedar.Rules.sturmVariations".into()));
+    }
+    Ok((payload, cites))
 }
 
 /// Boxes from which the checker can read the order: consecutive roots

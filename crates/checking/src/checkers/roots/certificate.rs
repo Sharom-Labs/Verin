@@ -271,6 +271,9 @@ fn is_point(area: &RationalBox) -> bool {
 
 /// Whether the box holds exactly one root of the square-free `polynomial`;
 /// `None` when a count is undefined (a root on the boundary).
+/// The two box implications are Cedar.Rules.realRootIsolationCertificate
+/// and Cedar.Rules.complexRootIsolationCertificate. The other payload checks
+/// (factorization, order and value identification) remain independent.
 fn one_root(
     polynomial: &IntegerPolynomial,
     area: &RationalBox,

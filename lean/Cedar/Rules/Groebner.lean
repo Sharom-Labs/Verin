@@ -40,8 +40,12 @@ theorem groebnerBasisCertificate (h : CheckedBasis m F G) :
   intro i; by_contra! n; exact c ⟨i,n⟩
 
 theorem idealMembershipCertificate (h : CheckedBasis m F G) (p r : P)
-    (div : p-r ∈ Ideal.span (G : Set P)) (normal : ∀ a ∈ r.support, ∀ g ∈ G, ¬ m.degree g ≤ a) :
+    (q : P → P) (multiplyBack : p = r + ∑ g ∈ G, q g * g)
+    (normal : ∀ a ∈ r.support, ∀ g ∈ G, ¬ m.degree g ≤ a) :
     p ∈ Ideal.span (F : Set P) ↔ r = 0 := by
+  have div : p-r ∈ Ideal.span (G : Set P) := by
+    rw [multiplyBack,add_sub_cancel_left]
+    exact Ideal.sum_mem _ fun a ha => Ideal.mul_mem_left _ _ (Ideal.subset_span ha)
   have b := (groebnerBasisCertificate m h).2
   constructor
   · exact fun hp => remainder_eq_zero_of_mem m b hp div normal
