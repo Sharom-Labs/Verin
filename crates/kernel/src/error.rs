@@ -87,9 +87,28 @@ impl From<ArithmeticError> for Error {
             ArithmeticError::DivisionByZero => {
                 Error::new(ErrorKind::Undefined { condition: None }, "division by zero")
             }
+            ArithmeticError::SquareRootOfNegative => {
+                Error::new(ErrorKind::Undefined { condition: None }, error.to_string())
+            }
+            ArithmeticError::ZeroPrecision => invalid_argument("precision", &error),
+            ArithmeticError::ExponentOutOfRange => invalid_argument("exponent", &error),
+            ArithmeticError::NegativeRadius => invalid_argument("radius", &error),
+            // A ball too wide to decide: more precision is the remedy.
+            ArithmeticError::NotDetermined => {
+                Error::new(ErrorKind::PrecisionNotReached, error.to_string())
+            }
             ArithmeticError::Interrupted(interrupt) => Error::from(interrupt),
         }
     }
+}
+
+fn invalid_argument(parameter: &str, error: &ArithmeticError) -> Error {
+    Error::new(
+        ErrorKind::InvalidArgument {
+            parameter: parameter.to_string(),
+        },
+        error.to_string(),
+    )
 }
 
 impl fmt::Display for Error {

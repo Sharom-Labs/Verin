@@ -71,7 +71,12 @@ impl Ball {
         if exponent == 0 {
             return Ok(Ball::from_dyadic(Dyadic::ONE));
         }
-        let magnitude = exponent.unsigned_abs();
+        // Through i128, so i64::MIN works (and Aeneas models every step).
+        let magnitude = if exponent >= 0 {
+            exponent as u64
+        } else {
+            (-(exponent as i128)) as u64
+        };
         let mut bit = 63;
         while (magnitude >> bit) & 1 == 0 {
             bit -= 1;
