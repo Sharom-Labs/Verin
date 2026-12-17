@@ -310,3 +310,82 @@ pub(super) fn verify(ctx: &Ctx<'_>, expression: Expr, s: &Expansion) -> Check<bo
     }
     Ok(!wrong)
 }
+
+/// All terms of the first nonzero *formal* coefficient, sorted by log
+/// degree. A symbolic coefficient can vanish after specialization. The
+/// caller must establish nonvanishing before reading a pole or its sign.
+#[derive(Debug)]
+pub struct Leading {
+    pub exponent: Q,
+    pub by_log_power: Vec<(u32, Expr)>,
+}
+
+/// Independently check the leading expansion in the coordinate of the
+/// series certificate (side -1, 0, +1; use 0 at either infinity).
+/// `log_value` specializes the coefficient polynomial only. The caller
+/// must prove log(t) = log_value and justify any subsequent varying-
+/// parameter limit; this is NOT a uniform asymptotic in the parameters.
+/// None means insufficient precision, an unproved guard, or unsupported
+/// syntax. Never interpret it as a zero coefficient.
+pub fn exact_leading(
+    ctx: &Ctx<'_>,
+    expression: Expr,
+    x: Expr,
+    at: Expr,
+    side: i64,
+    log_value: Option<Expr>,
+) -> Result<Option<Leading>, Error> {
+    optional(leading(ctx, expression, x, at, side, log_value))
+}
+
+fn leading(
+    ctx: &Ctx<'_>,
+    expression: Expr,
+    x: Expr,
+    at: Expr,
+    side: i64,
+    log_value: Option<Expr>,
+) -> Check<Leading> {
+    use std::collections::BTreeMap;
+    let path = Path::read(ctx, x, at, side)?;
+    let mut reader = Reader {
+        ctx,
+        path: &path,
+        cap: int(6),
+        remaining: 4096,
+    };
+    let j = reader.read(expression, false, 0)?;
+    let exponent = j.terms.keys().next().ok_or(Unsupported)?.power.clone();
+    let mut terms = BTreeMap::new();
+    if let Some(value) = log_value {
+        // Only polynomial substitutions independent of the local variable.
+        if super::mentions(ctx, value, x)? {
+            return Err(Unsupported);
+        }
+        reader.read(value, true, 0)?;
+    }
+    for (k, c) in j.terms.iter().take_while(|(k, _)| k.power == exponent) {
+        if !c.is_real() {
+            return Err(Unsupported);
+        }
+        let mut v = ctx.rational(c.real.clone())?;
+        for &p in &k.parameters {
+            v = ctx.multiply(v, Expr::from_bits(p))?;
+        }
+        let mut degree = k.log;
+        if let Some(value) = log_value
+            && degree != 0
+        {
+            v = ctx.multiply(v, ctx.power(value, ctx.rational(int(degree.into()))?)?)?;
+            degree = 0;
+        }
+        if let Some(prev) = terms.remove(&degree) {
+            v = ctx.add(prev, v)?;
+        }
+        terms.insert(degree, v);
+    }
+    Ok(Leading {
+        exponent,
+        by_log_power: terms.into_iter().collect(),
+    })
+}

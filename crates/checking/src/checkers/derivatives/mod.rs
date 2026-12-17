@@ -12,7 +12,7 @@
 pub(crate) mod antiderivative;
 mod components;
 pub(crate) mod obstruction;
-pub(crate) mod series;
+pub mod series;
 mod taylor;
 
 pub use antiderivative::ANTIDERIVATIVE;

@@ -20,6 +20,7 @@
 mod exact;
 mod jet;
 pub(crate) use exact::expansion;
+pub use exact::{Leading, exact_leading};
 
 use std::collections::HashMap;
 

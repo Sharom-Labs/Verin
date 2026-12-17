@@ -215,3 +215,22 @@ fn a_missing_log_at_the_remainder_order_is_refuted() {
         Ok(())
     });
 }
+
+#[test]
+fn a_gruntz_log_override_specializes_the_leading_coefficient() {
+    use cedar_checking::checkers::derivatives::series::exact_leading;
+    with_ctx(|ctx| {
+        let lead = exact_leading(
+            ctx,
+            parse(ctx, "x^(1/2)*(log(x)^2+a)"),
+            parse(ctx, "x"),
+            parse(ctx, "0"),
+            1,
+            Some(parse(ctx, "-y")),
+        )?
+        .unwrap();
+        assert_eq!(ctx.rational(lead.exponent)?, parse(ctx, "1/2"));
+        assert_eq!(lead.by_log_power, [(0, parse(ctx, "y^2+a"))]);
+        Ok(())
+    });
+}
