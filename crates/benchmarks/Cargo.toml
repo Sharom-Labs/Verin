@@ -1,0 +1,20 @@
+[package]
+name = "cedar-benchmarks"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Dev-only: the real-workload benchmark harness (`just bench`)."
+
+# The harness reuses the test runner's counting, statistics, baselines, and
+# contention logic rather than keeping a second copy. It does not link
+# `cedar-test-support`, whose counting allocator would add instructions to
+# every allocation the engine makes.
+[dependencies]
+cedar.workspace = true
+cedar-test-counters.workspace = true
+cedar-test-runner.workspace = true
+serde_json = "1"
+
+[lints]
+workspace = true

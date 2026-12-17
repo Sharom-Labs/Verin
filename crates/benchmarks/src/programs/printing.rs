@@ -1,0 +1,76 @@
+//! SymPy's benchmark suite, `benchmarks/printing.py`: one-line text
+//! (`str`) and LaTeX of deep and wide expressions.
+
+use cedar::*;
+
+use super::{integer, symbol};
+use crate::session::Session;
+
+/// `log(log(...log(x)))`, `depth` times, built in setup.
+fn nested_logarithm(ctx: &Ctx<'_>, depth: usize) -> Result<Expr, Error> {
+    let log = ctx.function_value(BuiltinFunction::Log.id())?;
+    let mut expression = symbol(ctx, "x")?;
+    for _ in 0..depth {
+        expression = ctx.apply(log, &[expression])?;
+    }
+    Ok(expression)
+}
+
+/// `((x + y)**n).expand()`, built in setup term by term from the binomial
+/// coefficients: the same canonical sum, without needing `expand`.
+fn expanded_binomial(ctx: &Ctx<'_>, n: i64) -> Result<Expr, Error> {
+    let x = symbol(ctx, "x")?;
+    let y = symbol(ctx, "y")?;
+    let mut coefficient = Integer::from_i64(1);
+    let mut terms = Vec::with_capacity(n as usize + 1);
+    for k in 0..=n {
+        let x_power = ctx.power(x, integer(ctx, k)?)?;
+        let y_power = ctx.power(y, integer(ctx, n - k)?)?;
+        let factors = [ctx.integer(coefficient.clone())?, x_power, y_power];
+        terms.push(ctx.construct_builtin(BuiltinFunction::Multiply, &factors)?);
+        // C(n, k + 1) = C(n, k) * (n - k) / (k + 1), exact at every step.
+        let product = coefficient
+            .multiply(&Integer::from_i64(n - k), ctx.run())
+            .map_err(setup_error)?;
+        coefficient = product
+            .divide_floor(&Integer::from_i64(k + 1), ctx.run())
+            .map_err(setup_error)?
+            .0;
+    }
+    ctx.construct_builtin(BuiltinFunction::Add, &terms)
+}
+
+fn setup_error(error: impl std::fmt::Debug) -> Error {
+    Error::new(ErrorKind::Internal, format!("benchmark setup: {error:?}"))
+}
+
+fn print(session: &Session<'_, '_>, expression: Expr, form: Option<ToTextForm>) -> Result<String, Error> {
+    let ctx = session.ctx();
+    session.measure(|| ctx.to_text(expression, ToTextOptions { form }))
+}
+
+macro_rules! printing_programs {
+    ($($name:ident: $build:ident($size:expr), $form:expr;)*) => {
+        $(
+            pub fn $name(session: &Session<'_, '_>) -> Result<String, Error> {
+                let expression = $build(session.ctx(), $size)?;
+                print(session, expression, $form)
+            }
+        )*
+    };
+}
+
+printing_programs! {
+    nested_logarithm_text_10: nested_logarithm(10), None;
+    nested_logarithm_text_50: nested_logarithm(50), None;
+    nested_logarithm_text_100: nested_logarithm(100), None;
+    nested_logarithm_latex_10: nested_logarithm(10), Some(ToTextForm::Latex);
+    nested_logarithm_latex_50: nested_logarithm(50), Some(ToTextForm::Latex);
+    nested_logarithm_latex_100: nested_logarithm(100), Some(ToTextForm::Latex);
+    binomial_text_10: expanded_binomial(10), None;
+    binomial_text_50: expanded_binomial(50), None;
+    binomial_text_500: expanded_binomial(500), None;
+    binomial_latex_10: expanded_binomial(10), Some(ToTextForm::Latex);
+    binomial_latex_50: expanded_binomial(50), Some(ToTextForm::Latex);
+    binomial_latex_500: expanded_binomial(500), Some(ToTextForm::Latex);
+}

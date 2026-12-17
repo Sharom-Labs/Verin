@@ -4,6 +4,10 @@ pub struct ProcessCounters {
     /// Retired instructions, where hardware counters are readable without
     /// privileges (macOS on Apple Silicon). `None` elsewhere.
     pub instructions: Option<u64>,
+    /// CPU cycles, where readable alongside instructions; instructions per
+    /// cycle well below a workload's usual value means the core was shared
+    /// or slowed (an efficiency core, preemption).
+    pub cycles: Option<u64>,
     /// Physical memory footprint in bytes, where available.
     pub footprint_bytes: Option<u64>,
 }
@@ -78,6 +82,7 @@ mod platform {
         ProcessCounters {
             // Intel Macs report zero instructions.
             instructions: (info.instructions != 0).then_some(info.instructions),
+            cycles: (info.cycles != 0).then_some(info.cycles),
             footprint_bytes: Some(info.physical_footprint),
         }
     }

@@ -1,0 +1,61 @@
+//! The `cedar-benchmarks` command.
+
+use std::process::ExitCode;
+
+use serde_json::json;
+
+use crate::definitions::Expected;
+use crate::options::{Options, USAGE};
+use crate::{child, programs, runner, session};
+
+pub fn main() -> ExitCode {
+    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    match arguments.first().map(String::as_str) {
+        // Internal: `child REPEATS ID...`, started by the runner.
+        Some("child") => {
+            let repeats = arguments.get(1).and_then(|n| n.parse().ok()).unwrap_or(1);
+            match child::run(&arguments[2.min(arguments.len())..], repeats) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(message) => {
+                    eprintln!("cedar-benchmarks child: {message}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+        // `expected [TEXT]`: each program's result and the `expected` entry
+        // to store once the result has been verified independently.
+        Some("expected") => {
+            for (id, program) in programs::programs() {
+                if arguments.get(1).is_some_and(|text| !id.contains(text.as_str())) {
+                    continue;
+                }
+                let entry = match session::execute(program) {
+                    Ok(execution) => Expected::of(&execution.result).to_json(),
+                    Err(error) => json!({ "error": error }),
+                };
+                println!("{}", json!({ "id": id, "expected": entry }));
+            }
+            ExitCode::SUCCESS
+        }
+        _ => {
+            let options = match Options::parse(arguments) {
+                Ok(options) => options,
+                Err(message) => {
+                    if !message.is_empty() {
+                        eprintln!("cedar-benchmarks: {message}\n");
+                    }
+                    eprint!("{USAGE}");
+                    return ExitCode::from(2);
+                }
+            };
+            match runner::run(&options) {
+                Ok(false) => ExitCode::SUCCESS,
+                Ok(true) => ExitCode::FAILURE,
+                Err(message) => {
+                    eprintln!("cedar-benchmarks: {message}");
+                    ExitCode::from(2)
+                }
+            }
+        }
+    }
+}
