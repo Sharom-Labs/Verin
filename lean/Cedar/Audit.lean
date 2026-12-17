@@ -82,6 +82,7 @@ import all Cedar.Verified.Poly.PowerIndex
 import all Cedar.Verified.Poly.Product
 import all Cedar.Verified.Poly.Pseudo
 import all Cedar.Verified.Poly.RationalSum
+import all Cedar.Verified.Poly.Reject
 import all Cedar.Verified.Poly.Residue
 import all Cedar.Verified.Poly.Row
 import all Cedar.Verified.Poly.Stage
