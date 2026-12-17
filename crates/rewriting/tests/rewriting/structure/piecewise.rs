@@ -184,7 +184,7 @@ fn arithmetic_with_piecewise_values_agrees_pointwise() {
         let mut generator = Generator(0xa11);
         let x = symbol(ctx, "x");
         let mut compared = 0;
-        let mut random_piecewise = |generator: &mut Generator| -> Result<Expr, Error> {
+        let random_piecewise = |generator: &mut Generator| -> Result<Expr, Error> {
             let mut arguments = Vec::new();
             for _ in 0..generator.below(3) + 1 {
                 let k = int(ctx, generator.below(7) as i64 - 3);
