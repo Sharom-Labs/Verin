@@ -65,6 +65,37 @@
    }
   },
   {
+   "id": "sympy-test:integrals/tests/test_heurisch.py::test_heurisch_issue_26930",
+   "title": "A fractional power times a logarithm: x^(4/3) log(x)",
+   "source": {
+    "kind": "sympy-library",
+    "revision": "sympy 1.14.0",
+    "license": "BSD-3-Clause",
+    "redistributable": true,
+    "pointer": "sympy/integrals/tests/test_heurisch.py::test_heurisch_issue_26930"
+   },
+   "program": {
+    "language": "rust",
+    "function": "transcendental::issue_26930"
+   },
+   "translation": "The indefinite integrate assertion of test_heurisch_issue_26930, with the default complex variable. Measure auto integration only. Require a complete result and exact differentiation outside timing. Source references time the entire test, including heurisch and the definite integral from 0 to 1, not just this assertion.",
+   "expected": {
+    "text": "1 complete, exact derivative"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-corpus-2026-12-14",
+     "instructions": 54282685298,
+     "seconds": 6.364882625
+    },
+    "symrs": {
+     "run": "symrs-547ea04-slow-corpus-2026-12-14",
+     "instructions": 977188029,
+     "seconds": 0.092705541
+    }
+   }
+  },
+  {
    "id": "sympy-bench:benchmarks.integrate:TimeIntegrationRisch01.time_doit[0]",
    "title": "x^1 exp(x) (auto)",
    "source": {

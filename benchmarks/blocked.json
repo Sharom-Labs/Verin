@@ -4670,27 +4670,6 @@
    }
   },
   {
-   "id": "sympy-test:integrals/tests/test_heurisch.py::test_heurisch_issue_26930",
-   "source": "sympy-tests",
-   "pointer": "sympy/integrals/tests/test_heurisch.py::test_heurisch_issue_26930",
-   "redistributable": true,
-   "blocked_on": [
-    "integration"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-corpus-2026-12-14",
-     "instructions": 54282685298,
-     "seconds": 6.364882625
-    },
-    "symrs": {
-     "run": "symrs-547ea04-slow-corpus-2026-12-14",
-     "instructions": 977188029,
-     "seconds": 0.092705541
-    }
-   }
-  },
-  {
    "id": "sympy-test:simplify/tests/test_hyperexpand.py::test_prudnikov_6",
    "source": "sympy-tests",
    "pointer": "sympy/simplify/tests/test_hyperexpand.py::test_prudnikov_6",
