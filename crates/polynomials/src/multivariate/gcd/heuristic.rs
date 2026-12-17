@@ -5,8 +5,9 @@
 //!
 //! With primitive inputs and `xi > 1 + 2 min(|a|, |b|)`, a recovered `G`
 //! that divides both is their gcd (their theorem 7.7). Here the recovered
-//! cofactors must multiply back (`G * A = a`, `G * B = b`), which proves
-//! division and makes `G` primitive. A few `xi` are tried; then the caller
+//! integer content of `G` (a spurious factor of the integer gcd) moves to
+//! the cofactors, which must then multiply back (`G * A = a`,
+//! `G * B = b`), proving division. A few `xi` are tried; then the caller
 //! falls back to Brown's algorithm. Fast when the inputs are sparse or
 //! small, since the work is a few big-integer evaluations.
 
@@ -74,9 +75,13 @@ pub(crate) fn heuristic_gcd(
             else {
                 return Ok(None);
             };
+            // The integer gcd of the images may carry a spurious integer
+            // factor: drop it from the gcd and give it to the cofactors.
             let gcd = interpolate(&gcd, variable, &point, run)?;
-            let left = interpolate(&left, variable, &point, run)?;
-            let right = interpolate(&right, variable, &point, run)?;
+            let spurious = gcd.content(run)?;
+            let gcd = divide_coefficients(&gcd, &spurious, run)?;
+            let left = interpolate(&scale(&left, &spurious, run)?, variable, &point, run)?;
+            let right = interpolate(&scale(&right, &spurious, run)?, variable, &point, run)?;
             if gcd.multiply(&left, run)? == a && gcd.multiply(&right, run)? == b {
                 return Ok(Some((
                     scale(&gcd, &content, run)?,

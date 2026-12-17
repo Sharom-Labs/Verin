@@ -161,3 +161,11 @@ fn powers_of_variables() {
     let (g, _, _) = assert_gcd(&a, &b);
     assert_eq!(g, sparse(2, "x^2 - y^4"));
 }
+
+#[test]
+fn spurious_integer_factors_of_the_images() {
+    let d = sparse(2, "x*y - 1");
+    let a = product(&[&d, &sparse(2, "x*y + 3")]);
+    let b = product(&[&d, &sparse(2, "x*y - 3")]);
+    assert_gcd(&a, &b);
+}
