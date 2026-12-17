@@ -22,6 +22,15 @@ fn arithmetic_with_ascii_and_unicode_operators() {
         assert_eq!(parse(ctx, "x ÷ y"), divide(ctx, x, y));
         assert_eq!(parse(ctx, "1/2"), fraction(ctx, 1, 2));
         assert_eq!(parse(ctx, "-7"), integer(ctx, -7));
+        let big = Integer::parse_decimal("123456789012345678901234567890").unwrap();
+        assert_eq!(
+            parse(ctx, "123456789012345678901234567890"),
+            ctx.integer(big.clone())?
+        );
+        assert_eq!(
+            parse(ctx, "-123456789012345678901234567890"),
+            ctx.integer(big.negate())?
+        );
         assert_eq!(parse(ctx, "x⁻¹"), power(ctx, x, integer(ctx, -1)));
         assert_eq!(
             parse(ctx, "x⁽ʸ⁺¹⁾"),
