@@ -89,6 +89,9 @@ fn every_checked_operation_keeps_its_checker_in_the_full_registry() {
         let id = registry
             .operation(name)
             .unwrap_or_else(|| panic!("checking names `{name}`, which no area implements"));
-        assert!(!registry.checkers(id).is_empty(), "`{name}` lost its checker");
+        assert!(
+            !registry.checkers(id).is_empty(),
+            "`{name}` lost its checker"
+        );
     }
 }
