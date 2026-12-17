@@ -1,0 +1,399 @@
+{
+  "format": 1,
+  "description": "SymPy's benchmark suite: benchmarks/core/arit.py",
+  "workloads": [
+    {
+      "id": "sympy-bench:benchmarks.core.arit:Time_Arit.time_neg[0]",
+      "title": "-x",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.core.arit:Time_Arit.time_neg[0]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "core_arithmetic::negate"
+      },
+      "expected": {
+        "text": "-x"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 34225,
+          "seconds": 1.5166e-05
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 36320,
+          "seconds": 8.916e-06
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.core.arit:Time_Arit.time_Add_x1[0]",
+      "title": "x + 1",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.core.arit:Time_Arit.time_Add_x1[0]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "core_arithmetic::add_symbol_one"
+      },
+      "expected": {
+        "text": "x + 1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 110511,
+          "seconds": 5.1542e-05
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 48026,
+          "seconds": 1.7167e-05
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.core.arit:Time_Arit.time_Add_1x[0]",
+      "title": "1 + x",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.core.arit:Time_Arit.time_Add_1x[0]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "core_arithmetic::add_one_symbol"
+      },
+      "expected": {
+        "text": "x + 1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 120952,
+          "seconds": 9.0709e-05
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 41066,
+          "seconds": 2.7333e-05
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.core.arit:Time_Arit.time_Add_xy[0]",
+      "title": "x + y",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.core.arit:Time_Arit.time_Add_xy[0]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "core_arithmetic::add_two_symbols"
+      },
+      "expected": {
+        "text": "x + y"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 32653,
+          "seconds": 6.083e-06
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 35635,
+          "seconds": 8e-06
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.core.arit:Time_Arit.time_Add_xyz[0]",
+      "title": "Add of x, y, z",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.core.arit:Time_Arit.time_Add_xyz[0]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "core_arithmetic::add_three_symbols"
+      },
+      "expected": {
+        "text": "x + y + z"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 166344,
+          "seconds": 0.00169425
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 45097,
+          "seconds": 9.167e-06
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.core.arit:Time_Arit.time_Add_thousands[0]",
+      "title": "a 5,000-term sum plus one of its terms",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.core.arit:Time_Arit.time_Add_thousands[0]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "core_arithmetic::add_to_five_thousand_terms"
+      },
+      "expected": {
+        "fnv1a64": "ffc56e088ef230ab",
+        "length": 38890,
+        "start": "a1 + a10 + a100 + a1000 + a1001 + a1002 + a1003 + a1004 + a1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 101717407,
+          "seconds": 0.010319958
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 6079859,
+          "seconds": 0.000605833
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.core.arit:Time_Arit.time_Mul_xy[0]",
+      "title": "x*y",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.core.arit:Time_Arit.time_Mul_xy[0]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "core_arithmetic::multiply_two_symbols"
+      },
+      "expected": {
+        "text": "x·y"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 186282,
+          "seconds": 6.45e-05
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 37861,
+          "seconds": 6.25e-06
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.core.arit:Time_Arit.time_Mul_xyz[0]",
+      "title": "Mul of x, y, z",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.core.arit:Time_Arit.time_Mul_xyz[0]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "core_arithmetic::multiply_three_symbols"
+      },
+      "expected": {
+        "text": "x·y·z"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 225703,
+          "seconds": 6.35e-05
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 49171,
+          "seconds": 1.25e-05
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.core.arit:Time_Arit.time_Div_xy[0]",
+      "title": "x/y",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.core.arit:Time_Arit.time_Div_xy[0]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "core_arithmetic::divide_symbols"
+      },
+      "expected": {
+        "text": "x/y"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 619628,
+          "seconds": 0.000257
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 44589,
+          "seconds": 3.7708e-05
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.core.arit:Time_Arit.time_Div_2y[0]",
+      "title": "2/y",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.core.arit:Time_Arit.time_Div_2y[0]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "core_arithmetic::divide_two_by_symbol"
+      },
+      "expected": {
+        "text": "2/y"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 586887,
+          "seconds": 0.000126667
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 51645,
+          "seconds": 3.8625e-05
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.core.arit:Time_Arit.time_pow2[0]",
+      "title": "x**2",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.core.arit:Time_Arit.time_pow2[0]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "core_arithmetic::power_two"
+      },
+      "expected": {
+        "text": "x²"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 110241,
+          "seconds": 6.8708e-05
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 42499,
+          "seconds": 1.275e-05
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.core.arit:Time_Arit.time_pow100[0]",
+      "title": "x**100",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.core.arit:Time_Arit.time_pow100[0]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "core_arithmetic::power_hundred"
+      },
+      "expected": {
+        "text": "x¹⁰⁰"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 75963,
+          "seconds": 4.9584e-05
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 85441,
+          "seconds": 2.8625e-05
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.core.arit:Time_assumption.time_ncpow[0]",
+      "title": "two structural comparisons of power products",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.core.arit:Time_assumption.time_ncpow[0]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "core_arithmetic::power_products_compare"
+      },
+      "translation": "SymPy's x and y here are the module's commutative symbols; Python == and != compare canonical forms, which in Cedar is handle equality. Result: the first comparison (!=) is false, the second (==) true.",
+      "expected": {
+        "text": "false true"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 1958096,
+          "seconds": 0.000686125
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 169076,
+          "seconds": 9.3833e-05
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "format": 1,
+  "runs": {
+    "sympy-1.14.0-slow-review-2026-12-13": {
+      "system": "sympy",
+      "version": "1.14.0 (CPython 3.14.3)",
+      "date": "2026-12-13",
+      "floor": {
+        "instructions": 25425,
+        "item": "sympy-bench:benchmarks.baseline:TimeBaseline.time_noop[0]"
+      },
+      "quiet": false,
+      "description": "symrs slow_review bench phase (just/slow_review/_bench_worker.py): one call of the benchmark method after its setup, in a fresh process, retired instructions read around the call (imports excluded). Machine shared with other work; seconds are screening wall time. sympy_benchmarks at 3a6f8897c083. Every number includes the harness floor (the no-op item), which the comparison subtracts."
+    },
+    "symrs-cee6b93-slow-review-2026-12-13": {
+      "system": "symrs",
+      "version": "abacas 0.1.0 wheel (SymPy dialect, install_as_sympy)",
+      "commit": "cee6b93cd511419a7481b24c48c46159764f03eb",
+      "date": "2026-12-13",
+      "floor": {
+        "instructions": 31302,
+        "item": "sympy-bench:benchmarks.baseline:TimeBaseline.time_noop[0]"
+      },
+      "quiet": false,
+      "description": "Same run and harness as the SymPy numbers. The harness did not record the engine commit: the wheel was built in lane B's worktree, which had main at cee6b93cd511 checked out then (from its reflog)."
+    },
+    "sympy-1.14.0-slow-corpus-2026-12-14": {
+      "system": "sympy",
+      "version": "1.14.0 (CPython 3.14.3)",
+      "date": "2026-12-14",
+      "quiet": false,
+      "description": "symrs slow-corpus histogram (maintainer-scratch/slow-corpus-histogram/results.json, 274 items): retired instructions of CAS work only, 60 s limit."
+    },
+    "symrs-547ea04-slow-corpus-2026-12-14": {
+      "system": "symrs",
+      "commit": "547ea0490c4c95f08f6fb7960cff7de6e8ba0e17",
+      "date": "2026-12-14",
+      "quiet": false,
+      "description": "Same corpus run as the SymPy numbers (engine_main_commit 547ea04)."
+    }
+  }
+}

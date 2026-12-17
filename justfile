@@ -16,6 +16,12 @@ test-slow *options:
 test-changed base="main" *options:
     cargo run --quiet --package cedar-test-runner -- --changed {{base}} {{options}}
 
+# Real-workload benchmarks (release; instructions, wall time when quiet), judged
+# against this machine's baselines and stored symrs/SymPy numbers.
+# `--compare COMMIT` runs a paired A/B; `--only TEXT` selects workloads.
+bench *options:
+    cargo run --release --quiet --package cedar-benchmarks -- {{options}}
+
 fmt:
     cargo fmt --all
 
