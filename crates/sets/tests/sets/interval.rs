@@ -79,3 +79,26 @@ fn end_flags_must_be_true_or_false() {
         Ok(())
     });
 }
+
+#[test]
+fn infinite_ends_bound_nothing() {
+    with_ctx(|ctx| {
+        let infinity = ctx.construct_builtin(BuiltinFunction::Infinity, &[])?;
+        let negative = ctx.construct_builtin(BuiltinFunction::NegativeInfinity, &[])?;
+        let zero = int(ctx, 0);
+        // (0, ∞) is the positive reals.
+        let open = member(ctx, "p", interval(ctx, zero, infinity, true, true)?)?;
+        assert!(has(ctx, open, FactBits::POSITIVE));
+        assert!(in_set(ctx, open, StandardDomain::REALS));
+        // (-∞, ∞) is the reals, with no sign.
+        let all = member(ctx, "r", interval(ctx, negative, infinity, true, true)?)?;
+        assert!(in_set(ctx, all, StandardDomain::REALS));
+        assert!(!has(ctx, all, FactBits::NONNEGATIVE | FactBits::NONPOSITIVE));
+        // [0, ∞] holds ∞ itself: an extended real, not a real.
+        let closed = member(ctx, "e", interval(ctx, zero, infinity, false, false)?)?;
+        assert!(in_set(ctx, closed, StandardDomain::EXTENDED_REALS));
+        assert!(!in_set(ctx, closed, StandardDomain::REALS));
+        assert!(has(ctx, closed, FactBits::NONNEGATIVE));
+        Ok(())
+    });
+}
