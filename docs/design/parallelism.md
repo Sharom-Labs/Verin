@@ -30,7 +30,7 @@ These constrain everything below and are not reopened:
 
 1. **Two levels.** Most of the win is in *numeric cores* (modular images,
    polynomial products, elimination), which take only a `&Run` and never
-   touch expressions. They parallelise today with `map_in_order`, with no
+   touch expressions. They parallelize today with `map_in_order`, with no
    kernel change. *Expression-level* parallelism (integration term by term,
    simplification candidates, checking claims) needs worker contexts, which
    need one kernel change and one recording change.
@@ -64,11 +64,11 @@ worker contexts.
 
 ## Worker contexts
 
-`Ctx` is already `Send + Sync` (tested: `contexts_can_be_shared_with_workers` in
-`crates/linear-algebra/tests/linear-algebra/operations/determinant.rs`, to
-move to the kernel's tests with the kernel change): it holds the workspace, an `Arc` of
-the settings, the `Run`, an `Arc<dyn Recorder>`, the invocation key, and the
-assumed-facts scope, all shareable. What is missing is a way to give each
+`Ctx` is already `Send + Sync` (tested by `contexts_can_be_shared_with_workers`
+in `crates/linear-algebra/tests/linear-algebra/operations/determinant.rs`,
+to move to the kernel's tests with the kernel change): it holds the
+workspace, an `Arc` of the settings, the `Run`, an `Arc<dyn Recorder>`, the
+invocation key, and the assumed-facts scope, all shareable. What is missing is a way to give each
 task its *own* context with the right pieces.
 
 **Proposed kernel API** (Rust only, names proposed):
@@ -107,7 +107,8 @@ fn append(&self, task: &dyn Recorder);        // its steps, at the end of this o
 ```
 
 `Ctx::map_in_order` gives each task `recorder.task()` and, after the map,
-calls `append` for each task in input order (only up to the first failing
+calls `append` for each task in input order (a recorder appends only task
+recordings it made, so `Recording` finds its own type through `Any`) (only up to the first failing
 position, as below). `Recording` implements both with its existing
 `Buffer::append`. Recording off costs nothing: no task recordings are made.
 
@@ -121,7 +122,7 @@ generic over the error type (`E: From<Interrupt>`) in `execution`.
 
 **Python.** Workers never hold or need the GIL, with one exception: a
 `Function.from_python` reached from a worker takes the GIL for that call,
-which is correct (the caller released it) but serialises; sites that may
+which is correct (the caller released it) but serializes; sites that may
 call Python code can tell from the registry and stay sequential. Python
 operator fast paths keep the GIL, so they must never start a parallel map;
 they are single constructions, always below every threshold.
@@ -183,7 +184,7 @@ dispatch cost (so overhead stays under a tenth):
 | Site | Estimate |
 |---|---|
 | multi-modular determinant | primes · n³ / 3 row updates (built: `PARALLEL_MINIMUM_MULTIPLICATIONS = 2^15`, about 1 to 2 ms) |
-| polynomial product | term products `|a| · |b|`, times the coefficient size in limbs |
+| polynomial product | term products (the two factors' term counts multiplied), times the coefficient size in limbs |
 | modular gcd | primes in a batch · the image cost (terms · degree) |
 | elimination by row blocks | rows below the pivot · row length · entry cost, per pivot step (a barrier per step, so a higher bar) |
 | expression-level maps | the arguments' node counts; only clearly large inputs |
@@ -204,7 +205,7 @@ The rules, each enforced in `Ctx::map_in_order` or by review:
 
 1. **Tasks depend only on the input.** The number of primes, the row
    blocks, and the chunks never depend on `threads`. A computation that
-   adapts (Brown's gcd stops when the images stabilise) adapts in batches of
+   adapts (Brown's gcd stops when the images stabilize) adapts in batches of
    a size chosen from the input, checking after each batch.
 2. **Each task runs in a context derived from its position** (invocation
    key, task recording), also when run sequentially.
@@ -288,8 +289,10 @@ Workers check the caller's `Run`, so:
 | Python users | the performance cores (proposed) | interactive use on an otherwise idle machine; results are identical anyway |
 | tests, `just bench`, gates | 1, forced by the harness | instruction baselines and a shared machine |
 
-Efficiency cores are left out of the Python default because equal chunks
-finish late on them and the slowest task sets the wall time. Where the
+Efficiency cores are left out of the Python default: workers claim chunks
+as they go, so an efficiency core only takes fewer, but tasks are large (a
+whole prime's elimination), and the last one to finish on a slow core sets
+the wall time. Where the
 number of performance cores can't be read safely (it needs a `sysctl` on
 macOS), `available_parallelism()` is used. An environment variable
 `CEDAR_THREADS` (proposed) overrides it, so the harness and lanes force 1.
@@ -315,7 +318,7 @@ change.
    products; nothing in the kernel. Dense univariate products: Kronecker
    substitution, then parallel blocks.
 3. **Multi-modular gcd and factoring.** Brown's gcd (`multivariate/gcd/brown.rs`)
-   runs primes one at a time and stops when the images stabilise. Parallel:
+   runs primes one at a time and stops when the images stabilize. Parallel:
    primes in input-sized batches, the stability test after each batch.
    Inside one prime the evaluation points are also independent
    (`gcd/modular.rs`). Factoring: modular images in parallel; Hensel lifting
@@ -374,7 +377,7 @@ Not blockers, recorded so nobody rediscovers them:
   `checking/src/checkers/polynomial/variable.rs:24`,
   `algebra/src/convert/polynomial.rs:159` (an `Rc` memo),
   `calculus/src/series/coefficient.rs:23` (`Rc`). Each is per call; a site
-  that parallelises one of these areas gives each task its own.
+  that parallelizes one of these areas gives each task its own.
 - Handle-keyed `IdMap`s and `IdSet`s iterated for output (rule 4 under
   determinism).
 
