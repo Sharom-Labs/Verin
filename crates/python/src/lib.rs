@@ -23,6 +23,7 @@ mod panics;
 mod scopes;
 mod settings;
 mod suggest;
+mod thread;
 mod workspaces;
 
 use pyo3::prelude::*;

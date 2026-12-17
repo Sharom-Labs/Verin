@@ -3,14 +3,10 @@
 //! Panics outside engine calls go to the previous hook as before.
 
 use std::any::Any;
-use std::cell::{Cell, RefCell};
 use std::panic::{self, AssertUnwindSafe, PanicHookInfo};
 use std::sync::Once;
 
-thread_local! {
-    static INSIDE: Cell<bool> = const { Cell::new(false) };
-    static MESSAGE: RefCell<Option<String>> = const { RefCell::new(None) };
-}
+use crate::thread::{STATE, ThreadState};
 
 /// Installs the hook once per process.
 pub(crate) fn install() {
@@ -18,9 +14,17 @@ pub(crate) fn install() {
     INSTALLED.call_once(|| {
         let previous = panic::take_hook();
         panic::set_hook(Box::new(move |info| {
-            if INSIDE.with(Cell::get) {
-                MESSAGE.with(|message| *message.borrow_mut() = Some(describe(info)));
-            } else {
+            let kept = STATE
+                .try_with(|state| {
+                    if state.inside_engine.get() {
+                        *state.panic_message.borrow_mut() = Some(describe(info));
+                        true
+                    } else {
+                        false
+                    }
+                })
+                .unwrap_or(false);
+            if !kept {
                 previous(info);
             }
         }));
@@ -44,13 +48,15 @@ fn payload_text(payload: &(dyn Any + Send)) -> String {
 }
 
 /// Runs `body`, catching a panic as its message (with its location).
-pub(crate) fn catch<R>(body: impl FnOnce() -> R) -> Result<R, String> {
-    let outer = INSIDE.with(|inside| inside.replace(true));
+pub(crate) fn catch<R>(state: &ThreadState, body: impl FnOnce() -> R) -> Result<R, String> {
+    let outer = state.inside_engine.replace(true);
     let outcome = panic::catch_unwind(AssertUnwindSafe(body));
-    INSIDE.with(|inside| inside.set(outer));
+    state.inside_engine.set(outer);
     outcome.map_err(|payload| {
-        MESSAGE
-            .with(|message| message.borrow_mut().take())
+        state
+            .panic_message
+            .borrow_mut()
+            .take()
             .unwrap_or_else(|| payload_text(payload.as_ref()))
     })
 }
