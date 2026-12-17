@@ -13,7 +13,7 @@
   "linear-algebra": "matrices: arithmetic, determinants, rref, eigenvalues, decompositions, solving (cedar-linear-algebra)",
   "number-theory-operations": "number theory reachable through the API (factorint, residues, primitive roots, ecm, binomial mod); the cedar-number-theory crate has kernels but no declared operations",
   "numeric": "floats and evalf, numeric root finding (cedar-numeric)",
-  "elementary-functions": "elementary functions not on main yet (abs, atan2, inverse and hyperbolic functions)",
+  "elementary-functions": "elementary functions not on main yet (abs; arctan2 and the inverse trigonometric and hyperbolic functions landed on elementary-2 2026-12-17)",
   "special-functions": "special functions and hypergeometric machinery (gamma, Bessel, Meijer G, hyperexpand)",
   "decision-queries": "is_integer, is_finite, ask/Q queries and refine",
   "noncommutative": "noncommutative symbols",
@@ -5725,7 +5725,7 @@
    "pointer": "sympy_benchmarks benchmarks.core.expand:TimeExpand.time_expand_log[0]",
    "redistributable": false,
    "blocked_on": [
-    "elementary-functions"
+    "algebra-options"
    ],
    "references": {
     "sympy": {
@@ -5738,7 +5738,8 @@
      "instructions": 990280,
      "seconds": 0.00021025
     }
-   }
+   },
+   "note": "Needs expand to split logarithms (SymPy's default log=True): log(t**2) = 2*log(t) and log(t**2/4) = 2*log(t) - 2*log(2) for positive t. The rules are sound under positivity, but Cedar's expand is declared as multiplying out only, with the polynomial_identity checker, which cannot check log identities; a log-expanding expand needs its own claim and a checker step citing the Lean rules."
   },
   {
    "id": "sympy-bench:benchmarks.core.expand:TimeExpand.time_expand_modulus[0]",
