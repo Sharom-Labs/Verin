@@ -1,5 +1,5 @@
 module
-import Cedar.Verified.Euclid
+import Cedar.Verified.Unique
 
 open Aeneas Std Result WP cedar_arithmetic integer magnitude.multiplication
 namespace Cedar.Verified
@@ -45,5 +45,42 @@ example : arithmetic.Integer.multiply_checked threeWords ⟨.Small 0#i64⟩ none
     ⦃ correctProduct threeWords ⟨.Small 0#i64⟩ ⦄ :=
   fullMultiplication threeWords ⟨.Small 0#i64⟩ none (by simp [threeWords,valid,normalized,mag,low])
     trivial rfl (by simp [threeWords,limbs]; scalar_tac)
+
+-- With B = 2^64, D = B^3/2 + 1 and A = B^3, the D3 prefix
+-- test accepts 2, although A = 2*D - 2. D6 has to restore one D.
+private def dividend : Words := .from [0#u64,0#u64,0#u64,1#u64] (by simp; scalar_tac)
+private def divisor : Words := .from [1#u64,0#u64,9223372036854775808#u64] (by simp; scalar_tac)
+
+example : magnitude.division.divide_loop0_loop0 dividend 3#usize 9223372036854775808#u128
+    0#u128 0#usize 2#u128 0#u128 ⦃ q => q.val = 2 ⦄ := by
+  unfold magnitude.division.divide_loop0_loop0
+  rw [loop.eq_1]
+  simp [magnitude.division.divide_loop0_loop0.body,base_eq]
+  step as ⟨m,hm⟩
+  step as ⟨b,hb⟩
+  step as ⟨j,hj⟩
+  step as ⟨k,hk⟩
+  step as ⟨x,hx⟩
+  · simp [dividend]; scalar_tac
+  step as ⟨y,hy⟩
+  step as ⟨z,hz⟩
+  simp [show m.val = 0 by scalar_tac]
+
+example : magnitude.division.divide dividend.deref divisor.deref none ⦃ out =>
+    ∃ q r, out = .Ok (q,r) ∧ mag q.val = 1 ∧ mag r.val = 2^191-1 ⦄ := by
+  apply spec_mono (divide_vec dividend divisor (by simp [dividend,normalized])
+    (by simp [divisor,normalized]) (by simp [divisor,mag,low])
+    (by simp [dividend]; scalar_tac) (by simp [divisor]; scalar_tac) none rfl)
+  rintro _ ⟨q,r,rfl,_,_,lt,e⟩
+  simp [dividend,divisor,mag,low] at lt e
+  exact ⟨q,r,rfl,by unfold mag; omega,by unfold mag; omega⟩
+
+-- The two endpoint quotients 18/7 and 17/8 agree; the full inputs have
+-- nonzero discarded tails, 175 = 17*10+5 and 73 = 7*10+3.
+example : gcd.lehmer_step_loop 17#i128 7#i128 1#i128 0#i128 0#i128 1#i128 ⦃ p =>
+    Int.gcd (Lehmer.row 175 73 p.1.val p.2.1.val) (Lehmer.row 175 73 p.2.2.1.val p.2.2.2.val) = 1 ⦄ := by
+  apply spec_mono (Lehmer.matrix_loop 175 73 10 5 3 17#i128 7#i128 (by constructor <;> omega)
+    (by scalar_tac) (by scalar_tac) (by scalar_tac) (by scalar_tac))
+  rintro p ⟨_,_,h⟩; rw [h.gcd]; decide
 
 end Cedar.Verified
