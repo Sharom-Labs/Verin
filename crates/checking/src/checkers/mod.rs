@@ -28,8 +28,9 @@ use cedar_kernel::{
 };
 
 use crate::certificate::{
-    EXPANSION, FACTORIZATION, GCD_COFACTORS, REWRITE_CHAIN, claim, rewrite_chain,
-    rewrite_chain_steps, step_conditions,
+    DEGREE, DISCRIMINANT, EXPANSION, FACTORIZATION, GCD_COFACTORS, PSEUDO_DIVISION, RESULTANT,
+    REWRITE_CHAIN, SUBRESULTANT_SEQUENCE, claim, rewrite_chain, rewrite_chain_steps,
+    step_conditions,
 };
 use crate::theorems::is_known_theorem;
 use compare::{Agreement, agreement};
@@ -43,6 +44,11 @@ pub const CHECKERS: &[(&str, &str)] = &[
     ("factor", POLYNOMIAL_IDENTITY),
     ("gcd", GCD_COFACTORS),
     ("together", POLYNOMIAL_IDENTITY),
+    ("pseudo_remainder", PSEUDO_DIVISION),
+    ("resultant", SYLVESTER_DETERMINANTS),
+    ("discriminant", SYLVESTER_DETERMINANTS),
+    ("subresultants", SYLVESTER_DETERMINANTS),
+    ("degree", DEGREE_COUNT),
     ("characteristic_polynomial", matrices::MATRIX_AT_POINTS),
     ("determinant", matrices::MATRIX_AT_POINTS),
     ("inverse", matrices::MATRIX_AT_POINTS),
@@ -58,6 +64,10 @@ pub const CHECKERS: &[(&str, &str)] = &[
 
 /// The checker of `expand`, `factor`, `cancel`, and `together`.
 pub const POLYNOMIAL_IDENTITY: &str = "polynomial_identity";
+/// The checker of `resultant`, `discriminant`, and `subresultants`.
+pub const SYLVESTER_DETERMINANTS: &str = "sylvester_determinants";
+/// The checker of `degree`.
+pub const DEGREE_COUNT: &str = "degree_count";
 
 /// Each checked operation with its checker. Checkers are attached only to
 /// operations the registry implements, so registries without an area build.
@@ -67,6 +77,11 @@ pub(crate) const CHECKERS_BY_OPERATION: &[(&str, Checker)] = &[
     ("cancel", polynomial::check_cancel),
     ("together", polynomial::check_together),
     ("gcd", polynomial::check_gcd),
+    ("pseudo_remainder", polynomial::check_pseudo_remainder),
+    ("resultant", polynomial::check_resultant),
+    ("discriminant", polynomial::check_discriminant),
+    ("subresultants", polynomial::check_subresultants),
+    ("degree", polynomial::check_degree),
     ("simplify", check_simplify),
     ("assume", check_assume),
     ("replace_matching", check_replace_matching),
@@ -309,6 +324,8 @@ pub fn first_refuted(ctx: &Ctx<'_>, steps: &[ConstructionStep]) -> Result<Option
 /// `expansion` and `factorization` payloads are `[input, result]`, checked
 /// as an identity with equal domains; `gcd_cofactors` payloads are
 /// `[a, b, g, a / g, b / g]`, optionally with Bézout coefficients `[s, t]`.
+/// The other algebra kinds' payloads are listed with their names in
+/// `certificate`.
 pub fn check_certificate(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<EvidenceLevel, Error> {
     let kind = |name: &str| ctx.registry().certificate_kind(name) == Some(certificate.kind);
     if kind(EXPANSION) || kind(FACTORIZATION) {
@@ -317,8 +334,24 @@ pub fn check_certificate(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<Evi
         };
         return polynomial::identity(ctx, input, result, || Ok(certificate.claim));
     }
+    let payload = certificate.payload.as_slice();
     if kind(GCD_COFACTORS) {
-        return polynomial::check_gcd_payload(ctx, &certificate.payload);
+        return polynomial::check_gcd_payload(ctx, payload);
+    }
+    if kind(PSEUDO_DIVISION) {
+        return polynomial::check_pseudo_division_payload(ctx, payload);
+    }
+    if kind(RESULTANT) {
+        return polynomial::check_resultant_payload(ctx, payload);
+    }
+    if kind(DISCRIMINANT) {
+        return polynomial::check_discriminant_payload(ctx, payload);
+    }
+    if kind(SUBRESULTANT_SEQUENCE) {
+        return polynomial::check_subresultant_payload(ctx, payload);
+    }
+    if kind(DEGREE) {
+        return polynomial::check_degree_payload(ctx, payload);
     }
     if let Some(name) = ctx
         .registry()

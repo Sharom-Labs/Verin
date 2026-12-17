@@ -1,12 +1,14 @@
 //! Reading expressions as ratios of reference polynomials over the
-//! rationals. Everything but numbers, sums, products, and integer powers is
-//! an opaque atom, keyed by its canonical handle.
+//! Gaussian rationals. Everything but numbers, `I` (`(-1)^(1/2)`), sums,
+//! products, and integer powers is an opaque atom, keyed by its canonical
+//! handle.
 
 use std::collections::{HashMap, HashSet};
 
 use cedar_arithmetic::Rational;
 use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView};
 
+use super::super::gaussian::Gaussian;
 use super::arithmetic::Polynomial;
 
 /// The atoms of some expressions, in first-seen order.
@@ -47,7 +49,9 @@ impl Atoms {
                     if function == BuiltinFunction::Power.id()
                         && integer_exponent(ctx, arguments)?.is_none()
                     {
-                        atoms.insert(e);
+                        if !is_imaginary_unit(ctx, arguments)? {
+                            atoms.insert(e);
+                        }
                     } else if function == BuiltinFunction::Power.id() {
                         pending.push(arguments[0]);
                     } else {
@@ -71,7 +75,7 @@ impl Atoms {
     /// has an atom these atoms lack.
     pub(crate) fn read(&self, ctx: &Ctx<'_>, e: Expr) -> Result<Option<Reading>, Error> {
         let width = self.list.len();
-        let one = || Polynomial::constant(width, Rational::ONE);
+        let one = || Polynomial::constant(width, Gaussian::ONE);
         let whole = |numerator| Reading {
             numerator,
             denominator: one(),
@@ -80,9 +84,12 @@ impl Atoms {
         Ok(match ctx.view(e)? {
             NodeView::Integer(value) => Some(whole(Polynomial::constant(
                 width,
-                Rational::from_integer(value.clone()),
+                Gaussian::real(Rational::from_integer(value.clone())),
             ))),
-            NodeView::Rational(value) => Some(whole(Polynomial::constant(width, value.clone()))),
+            NodeView::Rational(value) => Some(whole(Polynomial::constant(
+                width,
+                Gaussian::real(value.clone()),
+            ))),
             NodeView::Call {
                 function,
                 arguments,
@@ -90,6 +97,9 @@ impl Atoms {
                 if function == BuiltinFunction::Power.id() {
                     match integer_exponent(ctx, arguments)? {
                         Some(power) => self.read_power(ctx, arguments[0], power)?,
+                        None if is_imaginary_unit(ctx, arguments)? => {
+                            Some(whole(Polynomial::constant(width, Gaussian::UNIT)))
+                        }
                         None => self.atom(e).map(whole),
                     }
                 } else {
@@ -97,9 +107,9 @@ impl Atoms {
                     let mut total = Some(whole(Polynomial::constant(
                         width,
                         if adding {
-                            Rational::ZERO
+                            Gaussian::ZERO
                         } else {
-                            Rational::ONE
+                            Gaussian::ONE
                         },
                     )));
                     for &argument in arguments {
@@ -117,6 +127,30 @@ impl Atoms {
             }
             _ => self.atom(e).map(whole),
         })
+    }
+
+    /// The index of atom `e`, if it is one.
+    pub(crate) fn index_of(&self, e: Expr) -> Option<usize> {
+        self.index.get(&e).copied()
+    }
+
+    /// `e` as a polynomial (a constant denominator, nothing inverted), or
+    /// `None`.
+    pub(crate) fn polynomial(&self, ctx: &Ctx<'_>, e: Expr) -> Result<Option<Polynomial>, Error> {
+        let Some(reading) = self.read(ctx, e)? else {
+            return Ok(None);
+        };
+        let Some(denominator) = reading.denominator.constant_value() else {
+            return Ok(None);
+        };
+        if !reading.nonzero.is_empty() || denominator.is_zero() {
+            return Ok(None);
+        }
+        Ok(Some(
+            reading
+                .numerator
+                .scale(&denominator.reciprocal(ctx.run())?, ctx)?,
+        ))
     }
 
     fn atom(&self, e: Expr) -> Option<Polynomial> {
@@ -158,6 +192,17 @@ fn is_arithmetic(function: cedar_kernel::FunctionId) -> bool {
     function == BuiltinFunction::Add.id()
         || function == BuiltinFunction::Multiply.id()
         || function == BuiltinFunction::Power.id()
+}
+
+/// Whether the power's arguments are `(-1, 1/2)`: the imaginary unit.
+fn is_imaginary_unit(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<bool, Error> {
+    let [base, exponent] = arguments else {
+        return Ok(false);
+    };
+    let minus_one = matches!(ctx.view(*base)?, NodeView::Integer(n) if n.to_i64() == Some(-1));
+    Ok(minus_one
+        && matches!(ctx.view(*exponent)?, NodeView::Rational(q)
+            if q.numerator().to_i64() == Some(1) && q.denominator().to_i64() == Some(2)))
 }
 
 fn integer_exponent(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<Option<i64>, Error> {

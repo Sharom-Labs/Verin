@@ -3,6 +3,7 @@
 use cedar_kernel::{Ctx, Error, ErrorKind, Expr, Rational, Value};
 
 use super::{Reading, power};
+use crate::certificates::record;
 use crate::error::{from_polynomial, invalid_arguments};
 use crate::operations::with_guards;
 
@@ -27,7 +28,19 @@ pub(crate) fn resultant_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<
         }
         _ => Rational::ONE,
     };
-    finish(ctx, &reading, &scale, &resultant)
+    let output = finish(ctx, &reading, &scale, &resultant)?;
+    if ctx.recording() {
+        let payload = vec![*a, *b, *variable, output];
+        record(
+            ctx,
+            "resultant",
+            &[*a, *b, *variable],
+            output,
+            "resultant",
+            payload,
+        )?;
+    }
+    Ok(Value::Expr(output))
 }
 
 /// `disc(a)`: for `a = c A` of degree `m >= 1`,
@@ -54,7 +67,19 @@ pub(crate) fn discriminant_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Resu
         })?;
     let m = reading.degree(polynomial).unwrap_or(1);
     let scale = power(ctx, content, 2 * m - 2)?;
-    finish(ctx, &reading, &scale, &discriminant)
+    let output = finish(ctx, &reading, &scale, &discriminant)?;
+    if ctx.recording() {
+        let payload = vec![*a, *variable, output];
+        record(
+            ctx,
+            "discriminant",
+            &[*a, *variable],
+            output,
+            "discriminant",
+            payload,
+        )?;
+    }
+    Ok(Value::Expr(output))
 }
 
 fn finish(
@@ -62,7 +87,7 @@ fn finish(
     reading: &Reading,
     scale: &Rational,
     polynomial: &cedar_polynomials::MultivariateIntegerPolynomial,
-) -> Result<Value, Error> {
+) -> Result<Expr, Error> {
     let result: Expr = reading.expression(ctx, scale, polynomial)?;
-    Ok(Value::Expr(with_guards(ctx, result, &reading.guards)?))
+    with_guards(ctx, result, &reading.guards)
 }

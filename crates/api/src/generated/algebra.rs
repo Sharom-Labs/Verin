@@ -196,7 +196,7 @@ pub trait AlgebraOperations {
     /// - `variable`: The main variable; other symbols are coefficients.
     ///
     /// Claim (`pseudo_remainder`): For degrees `m >= n` in `variable`, `lc(other)**(m - n + 1) * expression = q * other + result` for a polynomial `q`, with the result of degree below `n`; for `m < n` the result is `expression`.
-    /// No certificate: The polynomial-identity checker does not take an existential quotient yet; the core's identity is property-tested.
+    /// Certificate: `pseudo_division`, checked by `pseudo_division`.
     fn pseudo_remainder(&self, expression: Expr, other: Expr, variable: Expr, options: PseudoRemainderOptions) -> Result<Expr, Error>;
 
     /// Returns the subresultant polynomial remainder sequence of two polynomials in `variable`.
@@ -206,7 +206,7 @@ pub trait AlgebraOperations {
     /// - `variable`: The main variable; other symbols are coefficients.
     ///
     /// Claim (`subresultant_sequence`): The result is `[f, g, ...]` with `f` the argument of larger degree in `variable` (`expression` on a tie), followed by the determinantal subresultants `S_(d - 1)(f, g)`, `d` the degree of the element before, up to the last nonzero one.
-    /// No certificate: A Sylvester-determinant checker at sample points is planned; the core is property-tested against Sylvester determinants.
+    /// Certificate: `subresultant_sequence`, checked by `sylvester_determinants`.
     fn subresultants(&self, expression: Expr, other: Expr, variable: Expr, options: SubresultantsOptions) -> Result<Vec<Expr>, Error>;
 
     /// Returns the resultant of two polynomials in `variable`, a polynomial in the other symbols that vanishes exactly when they have a common factor.
@@ -216,7 +216,7 @@ pub trait AlgebraOperations {
     /// - `variable`: The main variable; other symbols are coefficients.
     ///
     /// Claim (`resultant`): The result is the determinant of the Sylvester matrix of `expression` and `other` in `variable`, `expression`'s rows first; zero when either is zero.
-    /// No certificate: A Sylvester-determinant checker at sample points is planned; the core is property-tested against Sylvester determinants.
+    /// Certificate: `resultant`, checked by `sylvester_determinants`.
     fn resultant(&self, expression: Expr, other: Expr, variable: Expr, options: ResultantOptions) -> Result<Expr, Error>;
 
     /// Returns the discriminant of a polynomial in `variable`, which vanishes exactly when it has a repeated factor.
@@ -225,7 +225,7 @@ pub trait AlgebraOperations {
     /// - `variable`: The main variable; other symbols are coefficients.
     ///
     /// Claim (`discriminant`): For degree `m >= 1` in `variable`, the result is `(-1)**(m (m - 1) / 2) * resultant(expression, d expression / d variable) / lc(expression)`.
-    /// No certificate: A Sylvester-determinant checker at sample points is planned; the core is property-tested against Sylvester determinants.
+    /// Certificate: `discriminant`, checked by `sylvester_determinants`.
     fn discriminant(&self, expression: Expr, variable: Expr, options: DiscriminantOptions) -> Result<Expr, Error>;
 
     /// Returns the total degree of a polynomial in `variables`.
@@ -234,7 +234,7 @@ pub trait AlgebraOperations {
     /// - `variables`: The variables to count; other symbols are coefficients.
     ///
     /// Claim (`degree`): The result is the largest total degree in `variables` of a term of `expression` expanded as a polynomial, the other symbols being coefficients.
-    /// No certificate: Reading the expanded polynomial is the whole computation; a checker would repeat it.
+    /// Certificate: `degree`, checked by `degree_count`.
     fn degree(&self, expression: Expr, variables: &[Expr], options: DegreeOptions) -> Result<Integer, Error>;
 }
 

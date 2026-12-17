@@ -1,0 +1,214 @@
+//! The `pseudo_remainder` checker and the `pseudo_division` certificate.
+//!
+//! For degrees `m >= n` in the main variable, `prem(a, b)` is the unique
+//! `r` of degree below `n` with `lc(b)^(m - n + 1) a = q b + r` for some
+//! polynomial `q` (unique because `lc(b)` is not a zero divisor); for
+//! `m < n` it is `a`. A certificate carrying `q` is checked by multiplying
+//! out (`CedarProved`); without one, the reference recomputes `r` by
+//! `m - n + 1` fraction-free reduction steps, exactly or at sample points.
+
+use cedar_kernel::{Ctx, Error, EvidenceLevel, Expr, Value};
+
+use super::super::gaussian::Gaussian;
+use super::arithmetic::Polynomial;
+use super::split;
+use super::variable::{Expected, InVariable, decide, refuted_exactly};
+
+/// `pseudo_remainder(a, b, variable) = r`.
+pub(crate) fn check_pseudo_remainder(
+    ctx: &Ctx<'_>,
+    inputs: &[Value],
+    output: &Value,
+) -> Result<EvidenceLevel, Error> {
+    let ([Value::Expr(a), Value::Expr(b), Value::Expr(variable)], Value::Expr(r)) =
+        (inputs, output)
+    else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
+    let claim = || super::tuple_claim(ctx, inputs, output);
+    check(ctx, *a, *b, *variable, *r, None, claim)
+}
+
+/// A `pseudo_division` payload: `[a, b, variable, r, q]`.
+pub(crate) fn check_pseudo_division_payload(
+    ctx: &Ctx<'_>,
+    payload: &[Expr],
+) -> Result<EvidenceLevel, Error> {
+    let &[a, b, variable, r, q] = payload else {
+        return Ok(EvidenceLevel::Failed);
+    };
+    let claim = || ctx.construct_builtin(cedar_kernel::BuiltinFunction::Tuple, payload);
+    check(ctx, a, b, variable, r, Some(q), claim)
+}
+
+fn check(
+    ctx: &Ctx<'_>,
+    a: Expr,
+    b: Expr,
+    variable: Expr,
+    r: Expr,
+    q: Option<Expr>,
+    claim: impl FnOnce() -> Result<Expr, Error>,
+) -> Result<EvidenceLevel, Error> {
+    let (a_value, mut given) = split(ctx, a)?;
+    let (b_value, b_guards) = split(ctx, b)?;
+    given.extend(b_guards);
+    let (r_value, _) = split(ctx, r)?;
+    let mut roots = vec![a_value, b_value, r_value];
+    roots.extend(q);
+    let Some(reading) = InVariable::new(ctx, &roots, variable)? else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
+    let (Some(pa), Some(pb)) = (
+        reading.polynomial(ctx, a_value)?,
+        reading.polynomial(ctx, b_value)?,
+    ) else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
+    let Some(n) = reading.degree(&pb) else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
+    let (a_coefficients, b_coefficients) = (reading.coefficients(&pa), reading.coefficients(&pb));
+    let m = reading.degree(&pa);
+    if let (Some(q), Some(m)) = (q, m)
+        && m >= n
+    {
+        match by_quotient(ctx, &reading, &pa, &pb, r_value, q, m - n + 1)? {
+            Some(true) => return Ok(EvidenceLevel::CedarProved),
+            Some(false) => return Err(refuted_exactly(claim()?, "a pseudo-division")),
+            None => {}
+        }
+    }
+    let exact = match m {
+        Some(m) if m >= n => {
+            remainder(ctx, &a_coefficients, &b_coefficients, &Polynomial::is_zero)?
+                .map(|coefficients| reading.join(&coefficients, ctx))
+                .transpose()?
+        }
+        _ => Some(pa.clone()),
+    };
+    let claimed = Expected {
+        reading: &reading,
+        results: vec![r],
+        given,
+        roots: vec![a, b, r],
+    };
+    let x = reading.variable;
+    decide(
+        ctx,
+        &claimed,
+        exact.map(|p| vec![p]),
+        |values| {
+            let at = |coefficients: &[Polynomial]| -> Result<Vec<Gaussian>, Error> {
+                coefficients
+                    .iter()
+                    .map(|c| c.evaluate(values, ctx))
+                    .collect()
+            };
+            let (a_values, b_values) = (at(&a_coefficients)?, at(&b_coefficients)?);
+            let coefficients = match m {
+                Some(m) if m >= n => {
+                    let Some(r) = remainder(ctx, &a_values, &b_values, &Gaussian::is_zero)? else {
+                        return Ok(None);
+                    };
+                    r
+                }
+                _ => a_values,
+            };
+            let run = ctx.run();
+            let mut value = Gaussian::ZERO;
+            for coefficient in coefficients.iter().rev() {
+                value = value.multiply(&values[x], run)?.add(coefficient, run)?;
+            }
+            Ok(Some(vec![value]))
+        },
+        claim,
+        "a pseudo-remainder",
+    )
+}
+
+/// `lc(b)^e a = q b + r` and `deg r < deg b`, exactly; `None` when too
+/// large or `r` is not a polynomial.
+fn by_quotient(
+    ctx: &Ctx<'_>,
+    reading: &InVariable,
+    a: &Polynomial,
+    b: &Polynomial,
+    r: Expr,
+    q: Expr,
+    exponent: usize,
+) -> Result<Option<bool>, Error> {
+    let (Some(pr), Some(pq)) = (reading.polynomial(ctx, r)?, reading.polynomial(ctx, q)?) else {
+        return Ok(None);
+    };
+    let n = reading.degree(b).unwrap_or(0);
+    if reading.degree(&pr).is_some_and(|degree| degree >= n) {
+        return Ok(Some(false));
+    }
+    let lead = reading.coefficients(b).pop().unwrap_or_else(|| b.clone());
+    let (Some(scale), Some(product)) = (lead.power(exponent as u64, ctx)?, pq.multiply(b, ctx)?)
+    else {
+        return Ok(None);
+    };
+    let Some(left) = scale.multiply(a, ctx)? else {
+        return Ok(None);
+    };
+    Ok(Some(left == product.add(&pr, ctx)?))
+}
+
+/// What pseudo-division needs of a coefficient ring.
+pub(crate) trait Coefficient: Clone {
+    fn times(&self, other: &Self, ctx: &Ctx<'_>) -> Result<Option<Self>, Error>;
+    fn minus(&self, other: &Self, ctx: &Ctx<'_>) -> Result<Self, Error>;
+}
+
+impl Coefficient for Polynomial {
+    fn times(&self, other: &Self, ctx: &Ctx<'_>) -> Result<Option<Self>, Error> {
+        self.multiply(other, ctx)
+    }
+    fn minus(&self, other: &Self, ctx: &Ctx<'_>) -> Result<Self, Error> {
+        self.add(&other.negate(), ctx)
+    }
+}
+
+impl Coefficient for Gaussian {
+    fn times(&self, other: &Self, ctx: &Ctx<'_>) -> Result<Option<Self>, Error> {
+        self.multiply(other, ctx.run()).map(Some)
+    }
+    fn minus(&self, other: &Self, ctx: &Ctx<'_>) -> Result<Self, Error> {
+        self.subtract(other, ctx.run())
+    }
+}
+
+/// The pseudo-remainder's coefficients for `a` of degree `m >= n` and `b`
+/// of degree `n` (coefficients lowest first, formal degrees: the leading
+/// ones may vanish at a point): `m - n + 1` steps
+/// `r <- lc(b) r - r_k x^(k-n) b`, `k = m, ..., n`. `None` when too large.
+pub(crate) fn remainder<T: Coefficient>(
+    ctx: &Ctx<'_>,
+    a: &[T],
+    b: &[T],
+    is_zero: &dyn Fn(&T) -> bool,
+) -> Result<Option<Vec<T>>, Error> {
+    let n = b.len() - 1;
+    let lead = &b[n];
+    let mut r = a.to_vec();
+    for k in (n..a.len()).rev() {
+        ctx.check()?;
+        let top = r[k].clone();
+        for (index, entry) in r.iter_mut().enumerate().take(k + 1) {
+            let Some(mut next) = entry.times(lead, ctx)? else {
+                return Ok(None);
+            };
+            if index >= k - n && !is_zero(&top) {
+                let Some(removed) = top.times(&b[index - (k - n)], ctx)? else {
+                    return Ok(None);
+                };
+                next = next.minus(&removed, ctx)?;
+            }
+            *entry = next;
+        }
+        r.truncate(k);
+    }
+    Ok(Some(r))
+}

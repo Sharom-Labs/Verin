@@ -18,7 +18,7 @@
 //! `NumericallyChecked`. Entries that evaluate only to boxes (`I`, `pi`)
 //! skip the point for now.
 
-mod arithmetic;
+pub(crate) mod arithmetic;
 
 use cedar_kernel::{
     BuiltinFunction, Checker, Ctx, Error, EvidenceLevel, Expr, NodeView, Truth, Value,

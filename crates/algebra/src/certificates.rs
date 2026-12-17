@@ -14,12 +14,9 @@ pub(crate) fn record(
     kind: &str,
     payload: Vec<Expr>,
 ) -> Result<(), Error> {
-    let (Some(operation), Some(kind)) = (
-        ctx.operation(operation),
-        ctx.registry().certificate_kind(kind),
-    ) else {
+    if ctx.operation(operation).is_none() || ctx.registry().certificate_kind(kind).is_none() {
         return Ok(());
-    };
+    }
     let claim = match inputs {
         [input] => ctx.construct_builtin(BuiltinFunction::Equal, &[*input, output])?,
         _ => {
@@ -28,10 +25,39 @@ pub(crate) fn record(
             ctx.construct_builtin(BuiltinFunction::Tuple, &items)?
         }
     };
+    let inputs: Vec<Value> = inputs.iter().map(|&e| Value::Expr(e)).collect();
+    record_step(
+        ctx,
+        operation,
+        inputs,
+        Value::Expr(output),
+        claim,
+        kind,
+        payload,
+    )
+}
+
+/// Records `operation(inputs) = output` with a certificate of `kind`
+/// stating `claim` with `payload`, for outputs that are not expressions.
+pub(crate) fn record_step(
+    ctx: &Ctx<'_>,
+    operation: &str,
+    inputs: Vec<Value>,
+    output: Value,
+    claim: Expr,
+    kind: &str,
+    payload: Vec<Expr>,
+) -> Result<(), Error> {
+    let (Some(operation), Some(kind)) = (
+        ctx.operation(operation),
+        ctx.registry().certificate_kind(kind),
+    ) else {
+        return Ok(());
+    };
     ctx.record(|| Step {
         operation,
-        inputs: inputs.iter().map(|&e| Value::Expr(e)).collect(),
-        output: Value::Expr(output),
+        inputs,
+        output,
         rule: None,
         certificate: Some(Certificate {
             kind,

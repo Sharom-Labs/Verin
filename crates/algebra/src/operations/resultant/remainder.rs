@@ -3,6 +3,7 @@
 use cedar_kernel::{Ctx, Error, ErrorKind, Expr, Value};
 
 use super::{Reading, power};
+use crate::certificates::record;
 use crate::error::{from_polynomial, invalid_arguments};
 use crate::operations::with_guards;
 
@@ -34,18 +35,46 @@ pub(crate) fn pseudo_remainder_operation(
             "pseudo_remainder by zero is undefined: the divisor is identically zero",
         ));
     };
+    let mut quotient = None;
     let (scale, remainder) = match reading.degree(left) {
         Some(m) if m >= n => {
-            let remainder = left
-                .pseudo_remainder(right, reading.variable(), ctx.run())
-                .map_err(from_polynomial)?;
+            let remainder = if ctx.recording() {
+                // While recording, the quotient too: for the certificate,
+                // `q = c_a c_b**(m - n) Q`.
+                let (q, remainder) = left
+                    .pseudo_divide(right, reading.variable(), ctx.run())
+                    .map_err(from_polynomial)?;
+                let q_scale =
+                    left_content.multiply(&power(ctx, right_content, m - n)?, ctx.run())?;
+                quotient = Some(reading.expression(ctx, &q_scale, &q)?);
+                remainder
+            } else {
+                left.pseudo_remainder(right, reading.variable(), ctx.run())
+                    .map_err(from_polynomial)?
+            };
             let scale = left_content.multiply(&power(ctx, right_content, m - n + 1)?, ctx.run())?;
             (scale, remainder)
         }
         _ => (left_content.clone(), left.clone()),
     };
     let result = reading.expression(ctx, &scale, &remainder)?;
-    Ok(Value::Expr(with_guards(ctx, result, &reading.guards)?))
+    let output = with_guards(ctx, result, &reading.guards)?;
+    if ctx.recording() {
+        let quotient = match quotient {
+            Some(quotient) => quotient,
+            None => ctx.integer(cedar_kernel::Integer::ZERO)?,
+        };
+        let payload = vec![a, b, variable, output, quotient];
+        record(
+            ctx,
+            "pseudo_remainder",
+            &[a, b, variable],
+            output,
+            "pseudo_division",
+            payload,
+        )?;
+    }
+    Ok(Value::Expr(output))
 }
 
 /// The subresultant sequence `[f, g, S_k, ...]`: for `f = c_f F` and
@@ -94,6 +123,35 @@ pub(crate) fn subresultants_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Res
         }
         let expression = crate::convert::to_expression(ctx, reading.generators(), &rational)?;
         items.push(Value::Expr(with_guards(ctx, expression, &reading.guards)?));
+    }
+    if ctx.recording() {
+        let mut payload = vec![a, b, variable];
+        let mut elements = Vec::with_capacity(items.len());
+        for item in &items {
+            if let Value::Expr(e) = item {
+                elements.push(*e);
+            }
+        }
+        payload.extend_from_slice(&elements);
+        let claim = ctx.construct_builtin(
+            cedar_kernel::BuiltinFunction::Tuple,
+            &[
+                a,
+                b,
+                variable,
+                ctx.construct_builtin(cedar_kernel::BuiltinFunction::Tuple, &elements)?,
+            ],
+        )?;
+        let inputs = vec![Value::Expr(a), Value::Expr(b), Value::Expr(variable)];
+        crate::certificates::record_step(
+            ctx,
+            "subresultants",
+            inputs,
+            Value::List(items.clone()),
+            claim,
+            "subresultant_sequence",
+            payload,
+        )?;
     }
     Ok(Value::List(items))
 }

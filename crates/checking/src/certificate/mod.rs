@@ -35,6 +35,31 @@ pub const FACTORIZATION: &str = "factorization";
 /// A gcd and its cofactors: payload `[a, b, g, a / g, b / g]`, optionally
 /// followed by Bézout coefficients `[s, t]` with `s*a + t*b = g` (version 1).
 pub const GCD_COFACTORS: &str = "gcd_cofactors";
+/// A pseudo-division: payload `[a, b, variable, remainder, quotient]` with
+/// `lc(b)^(m - n + 1) a = quotient b + remainder` (version 1).
+pub const PSEUDO_DIVISION: &str = "pseudo_division";
+/// A resultant: payload `[a, b, variable, resultant]` (version 1).
+pub const RESULTANT: &str = "resultant";
+/// A discriminant: payload `[f, variable, discriminant]` (version 1).
+pub const DISCRIMINANT: &str = "discriminant";
+/// A subresultant sequence: payload `[a, b, variable, elements...]`
+/// (version 1).
+pub const SUBRESULTANT_SEQUENCE: &str = "subresultant_sequence";
+/// A total degree: payload `[expression, tuple(variables...), degree]`
+/// (version 1).
+pub const DEGREE: &str = "degree";
+
+/// The algebra's certificate kinds other than `rewrite_chain`.
+const ALGEBRA_KINDS: &[&str] = &[
+    EXPANSION,
+    FACTORIZATION,
+    GCD_COFACTORS,
+    PSEUDO_DIVISION,
+    RESULTANT,
+    DISCRIMINANT,
+    SUBRESULTANT_SEQUENCE,
+    DEGREE,
+];
 
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     builder.certificate_kind(CertificateKindDescriptor {
@@ -42,10 +67,7 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
         format_version: REWRITE_CHAIN_VERSION,
     })?;
     let matrix_kinds = crate::checkers::matrices::MATRIX_CERTIFICATE_KINDS;
-    for &name in [EXPANSION, FACTORIZATION, GCD_COFACTORS]
-        .iter()
-        .chain(matrix_kinds)
-    {
+    for &name in ALGEBRA_KINDS.iter().chain(matrix_kinds) {
         builder.certificate_kind(CertificateKindDescriptor {
             name: name.into(),
             format_version: 1,
