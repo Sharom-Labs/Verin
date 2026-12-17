@@ -1,6 +1,9 @@
+mod minus_one;
+mod negative;
+
 use crate::{exact, facts, guards};
 use cedar_arithmetic::{Integer, Rational};
-use cedar_kernel::{BuiltinFunction, Construction, Error, Expr, FactBits, NodeView, RuleOutcome};
+use cedar_kernel::{BuiltinFunction, Construction, Error, FactBits, NodeView, RuleOutcome};
 
 pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
     let ctx = construction.ctx();
@@ -50,14 +53,20 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
             RuleOutcome::Keep
         });
     }
-    if let (Some(value), Some(number)) = (value, number) {
-        if value == exact::integer(-1) && !number.is_integer() {
-            return minus_one_power(construction, base, &number);
+    if let (Some(value), Some(number)) = (value, number.as_ref()) {
+        if !number.is_integer() {
+            if value == exact::integer(-1) {
+                return minus_one::reduce(construction, base, number);
+            }
+            if value.numerator().signum() < 0 {
+                let magnitude = exact::leaf(ctx, value.negate())?;
+                return negative::split(construction, base, magnitude, exponent);
+            }
         }
         let theorem = construction
             .recording()
-            .then(|| exact_power_theorem(&value, &number));
-        return Ok(match exact::power(ctx, value, &number)? {
+            .then(|| exact_power_theorem(&value, number));
+        return Ok(match exact::power(ctx, value, number)? {
             Some(result) => {
                 if let Some(theorem) = theorem {
                     construction.cite(theorem);
@@ -66,6 +75,16 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
             }
             None => RuleOutcome::Keep,
         });
+    }
+    if number.as_ref().is_some_and(|number| !number.is_integer())
+        && facts::real(&source)
+        && facts::nonpositive(source.bits)
+    {
+        let magnitude = ctx.multiply(ctx.integer(Integer::from_i64(-1))?, base)?;
+        return negative::split(construction, base, magnitude, exponent);
+    }
+    if let Some(outcome) = minus_one::tower(construction, base, exponent)? {
+        return Ok(outcome);
     }
     let NodeView::Call {
         function,
@@ -127,34 +146,6 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
         return Ok(RuleOutcome::Replace(ctx.power(arguments[0], combined)?));
     }
     Ok(RuleOutcome::Keep)
-}
-
-/// `(-1)^r` for a nonintegral rational `r = n + f`, `n = floor(r)`, `0 < f < 1`:
-/// the principal value is `exp(iπr)`, so `(-1)^r = (-1)^n (-1)^f`. The
-/// canonical form is `(-1)^f` for even `n` and `-(-1)^f` for odd `n`; `f`
-/// lies in `(0, 1)`, so `I = (-1)^(1/2)` and `-I = -(-1)^(1/2)`. Distinct
-/// canonical forms have distinct values (`Cedar.Rules.minusOneCanonical`).
-fn minus_one_power(
-    construction: &mut Construction<'_, '_>,
-    base: Expr,
-    number: &Rational,
-) -> Result<RuleOutcome, Error> {
-    let ctx = construction.ctx();
-    let (whole, remainder) = number
-        .numerator()
-        .divide_floor(number.denominator(), ctx.run())?;
-    if whole.is_zero() {
-        return Ok(RuleOutcome::Keep);
-    }
-    let fraction = Rational::new(remainder, number.denominator().clone(), ctx.run())?;
-    let power = ctx.power(base, ctx.rational(fraction)?)?;
-    Ok(RuleOutcome::Replace(if exact::even(ctx, &whole)? {
-        construction.cite("Cedar.Rules.evenShiftMinusOne");
-        power
-    } else {
-        construction.cite("Cedar.Rules.oddShiftMinusOne");
-        ctx.multiply(base, power)?
-    }))
 }
 
 /// The theorem behind folding `value^number` for exact numbers.

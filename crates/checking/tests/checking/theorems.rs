@@ -42,17 +42,24 @@ fn the_known_theorems_are_exactly_the_lean_rule_library() {
 
 #[test]
 fn every_theorem_core_functions_cite_exists() {
-    let directory = repository().join("crates/core-functions/src");
+    let mut pending = vec![repository().join("crates/core-functions/src")];
     let mut cited = 0;
-    for entry in std::fs::read_dir(directory).unwrap() {
-        let text = std::fs::read_to_string(entry.unwrap().path()).unwrap();
-        for piece in text.split('"').skip(1).step_by(2) {
-            if piece.starts_with("Cedar.Rules.") {
-                assert!(
-                    is_known_theorem(piece),
-                    "{piece} is not in the Lean library"
-                );
-                cited += 1;
+    while let Some(directory) = pending.pop() {
+        for entry in std::fs::read_dir(directory).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                pending.push(path);
+                continue;
+            }
+            let text = std::fs::read_to_string(path).unwrap();
+            for piece in text.split('"').skip(1).step_by(2) {
+                if piece.starts_with("Cedar.Rules.") {
+                    assert!(
+                        is_known_theorem(piece),
+                        "{piece} is not in the Lean library"
+                    );
+                    cited += 1;
+                }
             }
         }
     }

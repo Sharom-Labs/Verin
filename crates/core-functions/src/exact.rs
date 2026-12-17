@@ -1,5 +1,6 @@
 use cedar_arithmetic::{Integer, Rational};
 use cedar_kernel::{Ctx, Error, Expr, NodeView};
+use cedar_number_theory::NumberTheoryError;
 
 pub const LIMIT: u64 = 10_000;
 
@@ -72,7 +73,7 @@ pub fn fits(value: &Rational) -> bool {
 }
 
 // Only exact real roots of positive rationals can simplify a nonintegral
-// principal complex power to a rational. Bound trial powers by twice LIMIT.
+// principal complex power to a rational.
 fn root(ctx: &Ctx<'_>, value: &Integer, degree: u32) -> Result<Option<Integer>, Error> {
     if *value == Integer::ONE {
         return Ok(Some(Integer::ONE));
@@ -80,17 +81,14 @@ fn root(ctx: &Ctx<'_>, value: &Integer, degree: u32) -> Result<Option<Integer>, 
     if u64::from(degree) >= value.bit_length() {
         return Ok(None);
     }
-    let bits = value.bit_length().div_ceil(u64::from(degree));
-    let mut result = Integer::ZERO;
-    for _ in 0..bits {
-        ctx.check()?;
-        result = result.add(&result);
-        let trial = result.add(&Integer::ONE);
-        if trial.power(degree, ctx.run())? <= *value {
-            result = trial;
-        }
+    match cedar_number_theory::integer_root(value, degree, ctx.run()) {
+        Ok((root, exact)) => Ok(exact.then_some(root)),
+        Err(NumberTheoryError::Interrupted(interrupt)) => Err(interrupt.into()),
+        Err(_) => Err(Error::new(
+            cedar_kernel::ErrorKind::Internal,
+            "root of a nonpositive integer",
+        )),
     }
-    Ok((result.power(degree, ctx.run())? == *value).then_some(result))
 }
 
 /// Base and exponent are both nonzero.

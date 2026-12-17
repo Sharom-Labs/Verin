@@ -121,17 +121,10 @@ theorem expPeriodic (z : ℂ) (k : ℤ) : exp (z + k * (2 * pi * I)) = exp z := 
 
 theorem expAntiperiodic (z : ℂ) : exp (z + pi * I) = -exp z := Complex.exp_add_pi_mul_I z
 
-theorem expHalfPi : exp ((1/2 : ℚ) * pi * I) = I := by
-  rw [show ((1/2 : ℚ) : ℂ) * pi * I = (pi / 2 : ℝ) * I by push_cast; ring,
-    Complex.exp_mul_I, ← Complex.ofReal_cos, ← Complex.ofReal_sin, Real.cos_pi_div_two,
-    Real.sin_pi_div_two]
-  simp
-
-theorem expNegativeHalfPi : exp ((-1/2 : ℚ) * pi * I) = -I := by
-  rw [show ((-1/2 : ℚ) : ℂ) * pi * I = (-(pi / 2) : ℝ) * I by push_cast; ring,
-    Complex.exp_mul_I, ← Complex.ofReal_cos, ← Complex.ofReal_sin, Real.cos_neg, Real.sin_neg,
-    Real.cos_pi_div_two, Real.sin_pi_div_two]
-  simp
+/-- `exp (qπi) = (-1)^q` for every `q`, since `log (-1) = πi`. -/
+theorem expMinusOnePower (q : ℂ) : exp (q * pi * I) = (-1 : ℂ) ^ q := by
+  rw [Complex.cpow_def_of_ne_zero (by norm_num), Complex.log_neg_one]
+  ring_nf
 
 theorem expNonzero (z : ℂ) : exp z ≠ 0 := Complex.exp_ne_zero z
 
@@ -161,6 +154,20 @@ theorem logExpShift (x : ℝ) (q : ℚ) (hlow : -1 < q) (hhigh : q ≤ 1) :
   · have : (q : ℝ) * pi ≤ 1 * pi := by
       exact mul_le_mul_of_nonneg_right (by exact_mod_cast hhigh) Real.pi_pos.le
     simpa using this
+
+/-- `(-1)^f = exp (πif)` with `πf` inside the principal strip. -/
+theorem logMinusOnePower (f : ℝ) (hlow : -1 < f) (hhigh : f ≤ 1) :
+    log ((-1 : ℂ) ^ (f : ℂ)) = f * pi * I := by
+  have h := Complex.log_exp (x := (pi : ℂ) * I * f)
+    (by simp; nlinarith [Real.pi_pos]) (by simp; nlinarith [Real.pi_pos])
+  rw [Complex.cpow_def_of_ne_zero (by norm_num), Complex.log_neg_one, h]
+  ring
+
+theorem logNegatedMinusOnePower (f : ℝ) (hlow : 0 < f) (hhigh : f ≤ 2) :
+    log (-(-1 : ℂ) ^ (f : ℂ)) = (f - 1) * pi * I := by
+  rw [negatedMinusOne, logMinusOnePower (f - 1) (by linarith) (by linarith)]
+  push_cast
+  ring
 
 theorem logReal (x : ℝ) (hx : 0 < x) : log x = ((Real.log x : ℝ) : ℂ) :=
   (Complex.ofReal_log hx.le).symm
@@ -305,8 +312,7 @@ example := expOne
 example := expLog 1 one_ne_zero
 example := expPeriodic 0 1
 example := expAntiperiodic 0
-example := expHalfPi
-example := expNegativeHalfPi
+example := expMinusOnePower (1/3)
 example := expNonzero 0
 example := expPositive 0
 example := logOne
@@ -314,6 +320,8 @@ example := logE
 example := logMinusOne
 example := logExpReal 0
 example := logExpShift 0 1 (by norm_num) le_rfl
+example := logMinusOnePower (1/2) (by norm_num) (by norm_num)
+example := logNegatedMinusOnePower (1/2) (by norm_num) (by norm_num)
 example := logReal 1 one_pos
 example := logPositive 2 one_lt_two
 example := logNegative (1/2) (by norm_num) (by norm_num)

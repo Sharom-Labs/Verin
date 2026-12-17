@@ -19,7 +19,7 @@ pub fn nonnegative(bits: FactBits) -> bool {
     bits.contains(FactBits::NONNEGATIVE | FactBits::POSITIVE | FactBits::ZERO)
 }
 #[inline]
-fn nonpositive(bits: FactBits) -> bool {
+pub fn nonpositive(bits: FactBits) -> bool {
     bits.contains(FactBits::NONPOSITIVE | FactBits::NEGATIVE | FactBits::ZERO)
 }
 

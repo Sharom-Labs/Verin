@@ -4,6 +4,7 @@ mod enclosure;
 mod exponential;
 mod facts;
 mod logarithm;
+mod negative_bases;
 mod properties;
 mod roots;
 mod support;

@@ -132,6 +132,61 @@ fn powers_of_minus_one_are_checked_and_the_wrong_period_refuted() {
 }
 
 #[test]
+fn negative_bases_are_checked_and_the_negated_root_refuted() {
+    with_ctx(|ctx| {
+        let minus_one = int(ctx, -1);
+        let (result, recording) = cedar_checking::record(ctx, |ctx| -> Result<(), Error> {
+            for (base, top, bottom) in [(-4, 1, 2), (-8, 1, 3), (-2, 1, 2), (-4, 3, 2)] {
+                ctx.power(int(ctx, base), fraction(ctx, top, bottom))?;
+            }
+            let third = ctx.power(minus_one, fraction(ctx, 1, 3))?;
+            ctx.power(third, fraction(ctx, 1, 2))?;
+            let i = ctx.power(minus_one, fraction(ctx, 1, 2))?;
+            ctx.power(ctx.multiply(minus_one, i)?, fraction(ctx, 1, 2))?;
+            Ok(())
+        });
+        result?;
+        let mut cited = Vec::new();
+        for step in recording.steps() {
+            let cedar_checking::RecordedStep::Construction(step) = step else {
+                continue;
+            };
+            let level = check_step(ctx, &step)?;
+            assert!(
+                matches!(
+                    level,
+                    EvidenceLevel::NumericallyChecked | EvidenceLevel::CedarProved
+                ),
+                "{level:?}"
+            );
+            cited.extend(step.theorems.iter().map(|t| t.0.to_string()));
+        }
+        for name in [
+            "Cedar.Rules.negativeBase",
+            "Cedar.Rules.reducedMinusOneTower",
+            "Cedar.Rules.negatedMinusOneTower",
+        ] {
+            assert!(cited.iter().any(|c| c == name), "{name} not cited");
+        }
+        // The sign does not come out of the root: (-4)^(1/2) is 2I, not -2.
+        let wrong = power_step(
+            vec![int(ctx, -4), fraction(ctx, 1, 2)],
+            int(ctx, -2),
+            Vec::new(),
+        );
+        assert!(is_refuted(check_step(ctx, &wrong)));
+        // The principal cube root of -8 is not the real one.
+        let real = power_step(
+            vec![int(ctx, -8), fraction(ctx, 1, 3)],
+            int(ctx, -2),
+            Vec::new(),
+        );
+        assert!(is_refuted(check_step(ctx, &real)));
+        Ok(())
+    });
+}
+
+#[test]
 fn steps_hold_only_where_their_conditions_do() {
     with_ctx(|ctx| {
         let x = symbol(ctx, "x");
