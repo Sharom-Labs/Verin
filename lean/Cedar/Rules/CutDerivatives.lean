@@ -21,13 +21,13 @@ private lemma logGuard {w v : ℂ} (prod : w*v = 1)
       (Complex.normSq_nonneg _))).not_ge hr
   · simp [bad.2] at hi
 
-private lemma rootLogGuard (z w : ℂ) (e : w = 1+z^2) : z+w^(1/2:ℂ) ∈ slitPlane := by
+lemma rootLogGuard (z w : ℂ) (e : w = 1+z^2) : z+w^(1/2:ℂ) ∈ slitPlane := by
   apply logGuard (v := -z+w^(1/2:ℂ))
   · linear_combination squareRootSquared w + e
   · left; rw [Complex.add_re,Complex.add_re,Complex.add_re,Complex.neg_re]; linarith [halfPowerRe w]
 
 /-- The same two rays control the two logs and the single radical. -/
-private lemma rays {z : ℂ} (h : z.im ≠ 0 ∨ -1 < z.re ∧ z.re < 1) :
+lemma rays {z : ℂ} (h : z.im ≠ 0 ∨ -1 < z.re ∧ z.re < 1) :
     1+z ∈ slitPlane ∧ 1-z ∈ slitPlane ∧ 1-z^2 ∈ slitPlane := by
   simp only [mem_slitPlane_iff, sq, Complex.sub_re, Complex.sub_im, Complex.add_re,
     Complex.add_im, Complex.one_re, Complex.one_im, Complex.mul_re, Complex.mul_im, zero_add,
@@ -39,7 +39,7 @@ private lemma rays {z : ℂ} (h : z.im ≠ 0 ∨ -1 < z.re ∧ z.re < 1) :
     · right; rw [mul_comm z.im,← two_mul]; exact mul_ne_zero two_ne_zero (mul_ne_zero e h)
   · exact ⟨.inl (by linarith),.inl (by linarith),.inl (by nlinarith [sq_nonneg z.im])⟩
 
-private lemma rotated {z : ℂ} (h : z.re ≠ 0 ∨ -1 < z.im ∧ z.im < 1) :
+lemma rotated {z : ℂ} (h : z.re ≠ 0 ∨ -1 < z.im ∧ z.im < 1) :
     1+I*z ∈ slitPlane ∧ 1-I*z ∈ slitPlane ∧ 1+z^2 ∈ slitPlane := by
   rw [show 1+z^2 = 1-(I*z)^2 by rw [mul_pow,Complex.I_sq]; ring]
   apply rays; rw [Complex.I_mul_re,Complex.I_mul_im]; grind
