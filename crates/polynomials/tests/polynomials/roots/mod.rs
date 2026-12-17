@@ -200,3 +200,21 @@ fn high_precision_refinement_keeps_one_root() {
 fn power_of_two(bits: u64) -> Rational {
     Rational::from_integer(cedar_arithmetic::Integer::ONE.shift_left(bits))
 }
+
+#[test]
+#[ignore = "slow: the exact tie test takes a degree-64 resultant (about 140 ms in debug)"]
+fn irrational_equal_real_parts_are_decided_exactly() {
+    let _guard = cedar_test_support::start();
+    // Roots ±√2 ± ⅈ and ±√2 ± ⅈ√2: pairs share the irrational real parts ±√2.
+    let p = polynomial(&[144, 0, -32, 0, 25, 0, -2, 0, 1]);
+    let isolation = isolate(&p);
+    assert_isolation(&p, &isolation);
+    // Within each real part, |imaginary part| 1 before √2.
+    for group in isolation.complex.chunks(4) {
+        assert!(group[1].imaginary_upper <= group[3].imaginary_lower);
+        assert!(
+            group[1].real_lower < group[3].real_upper && group[3].real_lower < group[1].real_upper
+        );
+    }
+    assert!(isolation.complex[3].real_upper <= isolation.complex[4].real_lower);
+}

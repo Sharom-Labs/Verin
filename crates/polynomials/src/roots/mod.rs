@@ -29,6 +29,7 @@ mod newton;
 mod order;
 mod real;
 mod sturm;
+mod ties;
 
 use cedar_arithmetic::Rational;
 
