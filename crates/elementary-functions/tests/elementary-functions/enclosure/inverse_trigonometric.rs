@@ -150,18 +150,38 @@ const ARCCOS: &[Row] = &[
     ),
 ];
 
+/// Real points inside and on both cuts, near `1`, and `2i`.
 #[test]
-fn arcsin_contains_references() {
+fn arcsin_real_points() {
     with_ctx(|ctx| {
-        check_all(ctx, ARCSIN, 64);
+        check_some(ctx, ARCSIN, &[0, 1, 2, 3, 8, 9, 10], 64);
         Ok(())
     })
 }
 
+/// One point in each quadrant.
 #[test]
-fn arccos_contains_references() {
+fn arcsin_quadrants() {
     with_ctx(|ctx| {
-        check_all(ctx, ARCCOS, 64);
+        check_some(ctx, ARCSIN, &[4, 5, 6, 7], 64);
+        Ok(())
+    })
+}
+
+/// Real points inside, near `1`, and on both cuts.
+#[test]
+fn arccos_real_points() {
+    with_ctx(|ctx| {
+        check_some(ctx, ARCCOS, &[0, 1, 2, 3, 4], 64);
+        Ok(())
+    })
+}
+
+/// One point in each quadrant.
+#[test]
+fn arccos_quadrants() {
+    with_ctx(|ctx| {
+        check_some(ctx, ARCCOS, &[5, 6, 7, 8], 64);
         Ok(())
     })
 }

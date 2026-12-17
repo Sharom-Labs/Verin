@@ -150,18 +150,47 @@ const ARCOSH: &[Row] = &[
     ),
 ];
 
+/// Real points and points on the imaginary axis, on both cuts.
 #[test]
-fn arsinh_contains_references() {
+fn arsinh_axis_points() {
     with_ctx(|ctx| {
-        check_all(ctx, ARSINH, 64);
+        check_some(ctx, ARSINH, &[0, 1, 2, 3, 4], 64);
         Ok(())
     })
 }
 
+/// One point in each quadrant.
 #[test]
-fn arcosh_contains_references() {
+fn arsinh_quadrants() {
     with_ctx(|ctx| {
-        check_all(ctx, ARCOSH, 64);
+        check_some(ctx, ARSINH, &[5, 6, 7, 8], 64);
+        Ok(())
+    })
+}
+
+/// Real points above `1`, on the cut, and near `1`.
+#[test]
+fn arcosh_real_points() {
+    with_ctx(|ctx| {
+        check_some(ctx, ARCOSH, &[0, 1, 2, 3, 6], 64);
+        Ok(())
+    })
+}
+
+/// Points on the imaginary axis and in the first quadrant.
+#[test]
+fn arcosh_imaginary_axis() {
+    with_ctx(|ctx| {
+        check_some(ctx, ARCOSH, &[4, 5, 7], 64);
+        Ok(())
+    })
+}
+
+/// Points in the other quadrants.
+#[test]
+fn arcosh_quadrants() {
+    with_ctx(|ctx| {
+        check_some(ctx, ARCOSH, &[8, 9, 10], 64);
         Ok(())
     })
 }

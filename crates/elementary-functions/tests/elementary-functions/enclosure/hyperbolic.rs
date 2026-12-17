@@ -107,10 +107,29 @@ const ROWS: &[Row] = &[
     ),
 ];
 
+/// Real points, small and large.
 #[test]
-fn hyperbolic_functions_contain_references() {
+fn hyperbolic_real_points() {
     with_ctx(|ctx| {
-        check_all(ctx, ROWS, 64);
+        check_some(ctx, ROWS, &[0, 1, 2, 5, 6, 9, 10], 64);
+        Ok(())
+    })
+}
+
+/// Complex points in two quadrants.
+#[test]
+fn sinh_and_cosh_complex_points() {
+    with_ctx(|ctx| {
+        check_some(ctx, ROWS, &[3, 4, 7, 8], 64);
+        Ok(())
+    })
+}
+
+/// Complex points, `i` included.
+#[test]
+fn tanh_complex_points() {
+    with_ctx(|ctx| {
+        check_some(ctx, ROWS, &[11, 12, 13], 64);
         Ok(())
     })
 }

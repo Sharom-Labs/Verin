@@ -110,9 +110,10 @@ pub fn check(ctx: &Ctx<'_>, row: &Row, precision: u64) {
     }
 }
 
-pub fn check_all(ctx: &Ctx<'_>, rows: &[Row], precision: u64) {
-    for row in rows {
-        check(ctx, row, precision);
+/// [`check`] for the rows at `indices`.
+pub fn check_some(ctx: &Ctx<'_>, rows: &[Row], indices: &[usize], precision: u64) {
+    for &index in indices {
+        check(ctx, &rows[index], precision);
     }
 }
 

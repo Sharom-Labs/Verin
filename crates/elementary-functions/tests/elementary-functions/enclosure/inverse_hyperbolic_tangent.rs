@@ -129,18 +129,38 @@ const ARCTAN: &[Row] = &[
     ),
 ];
 
+/// Real points inside and on both cuts.
 #[test]
-fn artanh_contains_references() {
+fn artanh_real_points() {
     with_ctx(|ctx| {
-        check_all(ctx, ARTANH, 64);
+        check_some(ctx, ARTANH, &[0, 1, 2, 3], 64);
         Ok(())
     })
 }
 
+/// One point in each quadrant.
 #[test]
-fn arctan_contains_references() {
+fn artanh_quadrants() {
     with_ctx(|ctx| {
-        check_all(ctx, ARCTAN, 64);
+        check_some(ctx, ARTANH, &[4, 5, 6, 7], 64);
+        Ok(())
+    })
+}
+
+/// Real points and points on the imaginary axis, on both cuts.
+#[test]
+fn arctan_axis_points() {
+    with_ctx(|ctx| {
+        check_some(ctx, ARCTAN, &[0, 1, 2, 3, 4], 64);
+        Ok(())
+    })
+}
+
+/// One point in each quadrant, and a large one.
+#[test]
+fn arctan_quadrants() {
+    with_ctx(|ctx| {
+        check_some(ctx, ARCTAN, &[5, 6, 7, 8], 64);
         Ok(())
     })
 }
