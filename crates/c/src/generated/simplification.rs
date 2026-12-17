@@ -21,6 +21,10 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         name: c"simplify",
         parameters: &[
             ParameterInfo { name: c"expression", kind: c"expression", default: None },
+            ParameterInfo { name: c"method", kind: c"optional[list[text]]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"method_exclude", kind: c"optional[list[text]]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"strategy", kind: c"choice[passes, search]", default: Some(DefaultValue::Text("passes")) },
+            ParameterInfo { name: c"budget", kind: c"optional[integer]", default: Some(DefaultValue::Nothing) },
         ],
         result: c"expression",
     },
@@ -31,6 +35,14 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
 pub struct cedar_simplify_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    /// The methods to use: family names (`"rational"`, `"terms"`, `"powers"`, `"logs"`, `"trig"`) select every method of the family, dotted names (`"trig.matching"`) one. Absent, or `"auto"`, selects every built-in method. Order and overlap do not matter.
+    pub method: *const Value,
+    /// Methods to remove from the selection, named as in `method`; the exclusion wins.
+    pub method_exclude: *const Value,
+    /// `"passes"` repeats cheap passes until nothing shrinks (idempotent); `"search"` then also tries rewrites that first make the expression larger, keeping the best few forms, within the budget.
+    pub strategy: i32,
+    /// Work units to spend (one per method tried on one part); absent, a budget that grows with the size of the input. When it runs out, the smallest form found so far is returned.
+    pub budget: *const Value,
 }
 
 /// Fills `options` with the declared defaults.
@@ -42,6 +54,10 @@ pub struct cedar_simplify_options {
 pub unsafe extern "C" fn cedar_simplify_options_init(options: *mut cedar_simplify_options) {
     let defaults = cedar_simplify_options {
         size: size_of::<cedar_simplify_options>(),
+        method: std::ptr::null(),
+        method_exclude: std::ptr::null(),
+        strategy: 1,
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -53,8 +69,26 @@ pub unsafe extern "C" fn cedar_simplify_options_init(options: *mut cedar_simplif
 ///
 /// `options` is null or an initialized `cedar_simplify_options` of at least its `size` bytes.
 unsafe fn simplify_options(ctx: &Ctx<'_>, options: *const cedar_simplify_options) -> Result<SimplifyOptions, Error> {
-    let _ = (ctx, options);
-    Ok(SimplifyOptions::default())
+    let mut chosen = SimplifyOptions::default();
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(cedar_simplify_options, method)) { chosen.method = optional_from::<Vec<String>>(ctx, raw::object(pointer), "method")?; }
+        if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(cedar_simplify_options, method_exclude)) { chosen.method_exclude = optional_from::<Vec<String>>(ctx, raw::object(pointer), "method_exclude")?; }
+        if let Some(number) = raw::field::<_, i32>(options, size, offset_of!(cedar_simplify_options, strategy)) { chosen.strategy = required(simplify_strategy(number, "strategy")?, "strategy")?; }
+        if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(cedar_simplify_options, budget)) { chosen.budget = optional_from::<Integer>(ctx, raw::object(pointer), "budget")?; }
+    }
+    Ok(chosen)
+}
+
+/// `cedar_simplify_strategy` as a choice of `simplify`'s `strategy` (0: absent).
+fn simplify_strategy(number: i32, parameter: &str) -> Result<Option<SimplifyStrategy>, Error> {
+    match number {
+        0 => Ok(None),
+        1 => Ok(Some(SimplifyStrategy::Passes)),
+        2 => Ok(Some(SimplifyStrategy::Search)),
+        other => Err(raw::invalid(parameter, format!("`{parameter}` is {other}, not one of the CEDAR_SIMPLIFY_STRATEGY_* constants"))),
+    }
 }
 
 /// Returns a simpler expression equal to this one.

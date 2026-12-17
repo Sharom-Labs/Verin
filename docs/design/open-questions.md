@@ -1088,6 +1088,51 @@ Still open, most important first:
 3. *Kernel change (lands alone):* `Ctx::map_in_order(items, |task, index, item| ...)`
    (proposed Rust name) with task contexts forked from the caller, and the
    `Recorder` trait's `task()` and `append()` (proposed names) so steps merge
+   in input order. Recommended before any expression-level parallel site.
+5. *"First success" searches:* the smallest position wins (what the
+   sequential loop returns), later candidates run speculatively and are
+   cancelled. Recommended; "fastest wins" breaks the approved rule.
+6. *`just bench --threads N`* (proposed flag): wall time, CPU time,
+   instructions, cycles, and parallel efficiency per workload; the default
+   stays 1. CPU time needs `cedar-test-counters` to expose user and system
+   time (it reads them already).
+7. *`settings(threads=...)` inside an engine call:* today a nested scope
+   changes `Settings.threads` but not `Run::threads()`. Make the `Run` the
+   one source (read at the binding boundary), or derive a `Run` in
+   `with_settings`. Recommended: the first.
+8. *Where first:* multi-modular linear algebra (rank, inverse, solve after
+   the determinant), then large polynomial products (`expand`), then Brown's
+   gcd in batches. All three need no kernel change.
+
+## Simplify (2026-12-17)
+
+Built on the `simplify` branch; see [simplify](simplify.md). Decisions for
+the user, in priority order:
+
+1. **Default method name: `"auto"` or `"all"`?** symrs approved `"all"`
+   (2026-12-09); Cedar's later convention (integration, 2026-12-17) is
+   `method="auto"` by default. *Recommendation:* `"auto"`, with `method`
+   absent meaning the same, and no `"all"` (one name per concept). Built
+   that way. Separate question because it reverses an approved symrs name.
+2. **`rational` cancels with a guard.** symrs's `"rational"` refused to
+   cancel unless every denominator was known positive (no hole filling).
+   Cedar's construction keeps lost definedness as a guard (`x/x` is
+   `1  (x ≠ 0)`), so simplify cancels and keeps the hole: `(x² − 1)/(x − 1)`
+   gives `x + 1  (x ≠ 1)`. *Recommendation:* follow Cedar (built). Separate
+   question because it reverses an approved symrs behavior.
+3. **`method` and `method_exclude` types.** Declared as an optional list of
+   names (a single string also accepted by the engine); Rust
+   `Option<Vec<String>>`. *Recommendation:* keep; the declarations cannot
+   express "one name or a list" with a default yet.
+4. **New family `terms`** (collect terms with a common factor).
+   *Recommendation:* approve the name; symrs had no collecting method in
+   `simplify`.
+5. **Budget unit:** one method tried on one part (heavy methods more).
+   *Recommendation:* keep; time budgets (`timedelta`) wait for a duration
+   type in the declarations.
+6. **Rust names:** `cedar_simplification::{simplify_with_report, Options,
+   Strategy, Report, SimplifyStep, size}`, `Report.budget_exhausted`,
+   `Report.work`, `Report.budget`; theorem names `Cedar.Rules.simplify*`.
    in input order. Needed before any expression-level parallel site.
 4. *Rust names (proposed):* `ThreadBudget` (`process`, `new`, `limit`,
    `available`, `map_in_order`, `first_in_order`), `first_in_order`,

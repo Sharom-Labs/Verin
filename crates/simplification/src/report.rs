@@ -1,0 +1,99 @@
+//! What a call did: its steps, whether the budget ran out, and the
+//! `rewrite_chain` certificate recorded while recording is on.
+
+use cedar_kernel::{
+    BuiltinFunction, Certificate, Ctx, Error, Expr, Integer, NodeView, RuleTheorem, Step, Value,
+};
+
+/// One accepted rewrite: `method` turned the part `subject` into `output`
+/// (each occurrence), citing `theorems`, under `conditions` the facts
+/// proved.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SimplifyStep {
+    pub method: &'static str,
+    pub subject: Expr,
+    pub output: Expr,
+    pub theorems: Vec<RuleTheorem>,
+    pub conditions: Vec<Expr>,
+}
+
+/// The report of one call.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Report {
+    /// Accepted steps, in order. Replaying them from the input (each
+    /// subject replaced by its output, parents rebuilt by construction)
+    /// gives the result.
+    pub steps: Vec<SimplifyStep>,
+    /// Whether the budget ran out (the result is then the smallest form
+    /// found so far).
+    pub budget_exhausted: bool,
+    /// Work units spent, and the budget.
+    pub work: u64,
+    pub budget: u64,
+}
+
+/// Records the call's `rewrite_chain` certificate (kind and payload owned
+/// by `cedar-checking`; payload format version 1: one
+/// `tuple(function, tuple(arguments), output, tuple(conditions),
+/// tuple(theorem indices))` per step).
+pub(crate) fn record(
+    ctx: &Ctx<'_>,
+    inputs: &[Value],
+    expression: Expr,
+    result: Expr,
+    steps: &[SimplifyStep],
+) -> Result<(), Error> {
+    let (Some(operation), Some(kind)) = (
+        ctx.operation("simplify"),
+        ctx.registry().certificate_kind("rewrite_chain"),
+    ) else {
+        return Ok(());
+    };
+    let mut cites: Vec<RuleTheorem> = steps
+        .iter()
+        .flat_map(|step| step.theorems.iter().cloned())
+        .collect();
+    cites.sort();
+    cites.dedup();
+    let tuple = |items: &[Expr]| ctx.construct_builtin(BuiltinFunction::Tuple, items);
+    let mut payload = Vec::with_capacity(steps.len());
+    for step in steps {
+        let subject = match ctx.view(step.subject)? {
+            NodeView::Guarded { value, .. } => value,
+            _ => step.subject,
+        };
+        let NodeView::Call {
+            function,
+            arguments,
+        } = ctx.view(subject)?
+        else {
+            continue;
+        };
+        let mut indices = Vec::with_capacity(step.theorems.len());
+        for theorem in &step.theorems {
+            let index = cites.binary_search(theorem).unwrap_or_default();
+            indices.push(ctx.integer(Integer::from_i64(index as i64))?);
+        }
+        payload.push(tuple(&[
+            ctx.function_value(function)?,
+            tuple(arguments)?,
+            step.output,
+            tuple(&step.conditions)?,
+            tuple(&indices)?,
+        ])?);
+    }
+    let claim = ctx.construct_builtin(BuiltinFunction::Equal, &[expression, result])?;
+    ctx.record(|| Step {
+        operation,
+        inputs: inputs.to_vec(),
+        output: Value::Expr(result),
+        rule: None,
+        certificate: Some(Certificate {
+            kind,
+            claim,
+            payload,
+            cites,
+        }),
+    });
+    Ok(())
+}

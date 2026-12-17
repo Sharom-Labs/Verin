@@ -1,25 +1,43 @@
-//! The simplify framework.
+//! The simplify framework (see `docs/design/simplify.md`).
 //!
-//! NOTE (slice placeholder): `simplify` returns its input unchanged. The
-//! claim ("the result equals the input wherever the input is defined, and
-//! keeps its conditions") holds trivially. It exists so the registry can
-//! finish with every declared operation implemented; the real framework
-//! replaces the body of [`simplify`], not its registration.
+//! - [`options`]: the selection of methods, the strategy, and the budget.
+//! - [`methods`]: the registry of methods by family and dotted name; each
+//!   method proposes local rewrites of one part, citing the theorems that
+//!   prove them.
+//! - [`measure`]: the size measure "simpler" means.
+//! - [`engine`]: the passes (bottom-up sweeps until nothing shrinks) and the
+//!   bounded search, with the budget's work units.
+//! - [`report`]: the steps taken and whether the budget ran out, and their
+//!   recording as a `rewrite_chain` certificate.
 
-use cedar_kernel::{Ctx, Error, ErrorKind, RegistrationError, RegistryBuilder, Value};
+mod engine;
+mod measure;
+pub mod methods;
+mod operation;
+pub mod options;
+mod report;
+mod rewrite;
+
+use cedar_kernel::{Error, ErrorKind, RegistrationError, RegistryBuilder};
+
+pub use engine::simplify_with_report;
+pub use measure::size;
+pub use options::{Options, Strategy};
+pub use report::{Report, SimplifyStep};
+
+/// The operations [`register`] adds, for registries built from a subset of
+/// crates (tests): pass them to `RegistryBuilder::finish`.
+pub const OPERATIONS: &[&str] = &["simplify"];
 
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
-    builder.operation("simplify", simplify)
+    builder.operation("simplify", operation::simplify_operation)
 }
 
-fn simplify(_ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    match arguments {
-        [Value::Expr(expression)] => Ok(Value::Expr(*expression)),
-        _ => Err(Error::new(
-            ErrorKind::InvalidArgument {
-                parameter: "expression".into(),
-            },
-            "simplify takes one expression",
-        )),
-    }
+pub(crate) fn invalid(parameter: &str, message: impl Into<String>) -> Error {
+    Error::new(
+        ErrorKind::InvalidArgument {
+            parameter: parameter.into(),
+        },
+        message,
+    )
 }

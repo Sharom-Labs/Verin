@@ -148,13 +148,18 @@ fn split_guards<'w>(ctx: &Ctx<'w>, e: Expr) -> Result<(Expr, &'w [Expr]), Error>
 
 /// `simplify(expression) = result`: equal wherever `expression` is defined.
 fn check_simplify(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<EvidenceLevel, Error> {
-    let [Value::Expr(expression)] = inputs else {
+    let [Value::Expr(expression), ..] = inputs else {
         return Ok(EvidenceLevel::Unsupported);
     };
     let Value::Expr(result) = output else {
         return Ok(EvidenceLevel::Unsupported);
     };
     if expression == result {
+        return Ok(EvidenceLevel::CedarProved);
+    }
+    // Exactly, when both sides read as the same rational function of the
+    // same atoms with the same domain (rational normalization, collecting).
+    if polynomial::exact_identity(ctx, *expression, *result)? {
         return Ok(EvidenceLevel::CedarProved);
     }
     let roots = [*expression, *result];
@@ -384,6 +389,25 @@ pub fn check_certificate(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<Evi
     }
     for step in rewrite_chain_steps(ctx, certificate)? {
         check_step(ctx, &step)?;
+    }
+    // An equation proved exactly (both sides the same rational function
+    // of the same atoms, with the same domain; the claim's guards are the
+    // result's, floated up).
+    let (statement, guards) = split_guards(ctx, certificate.claim)?;
+    if let NodeView::Call {
+        function,
+        arguments: &[left, right],
+    } = ctx.view(statement)?
+        && function == BuiltinFunction::Equal.id()
+    {
+        let right = if guards.is_empty() {
+            right
+        } else {
+            ctx.guarded(right, guards)?
+        };
+        if polynomial::exact_identity(ctx, left, right)? {
+            return Ok(EvidenceLevel::CedarProved);
+        }
     }
     check_claim(ctx, certificate.claim)
 }

@@ -1,0 +1,78 @@
+module
+
+public import Cedar.Rules.Hyperbolic
+public import Mathlib.Analysis.SpecialFunctions.Pow.Complex
+
+/-! Rules `simplify` cites (see `docs/design/simplify.md`). Each holds for
+    every complex value of its variables, or under the hypotheses stated
+    (facts the engine proved before applying it). Orientation is the
+    engine's: the left side is the part rewritten. Powers with exponent 2
+    are monoid powers; the replay rewrites Cedar's `x ^ (2 : ℂ)` to them
+    first. `tan` is Cedar's `tanValue` (undefined where `cos` vanishes);
+    `sin u * (cos u)⁻¹` is defined exactly there too. -/
+
+public section
+namespace Cedar.Rules
+open Complex (exp log sin cos sinh cosh I)
+
+/- trig.matching -/
+
+theorem simplifySinSquare (u : ℂ) : sin u ^ 2 = 1 - cos u ^ 2 := by
+  rw [← Complex.sin_sq_add_cos_sq u]; ring
+
+theorem simplifyCosSquare (u : ℂ) : cos u ^ 2 = 1 - sin u ^ 2 := by
+  rw [← Complex.sin_sq_add_cos_sq u]; ring
+
+theorem simplifySinSquareHalf (u : ℂ) : sin u ^ 2 = 1 / 2 - cos (2 * u) / 2 := by
+  rw [Complex.cos_two_mul, ← Complex.sin_sq_add_cos_sq u]; ring
+
+theorem simplifyCosSquareHalf (u : ℂ) : cos u ^ 2 = 1 / 2 + cos (2 * u) / 2 := by
+  rw [Complex.cos_two_mul]; ring
+
+theorem simplifySinhSquare (u : ℂ) : sinh u ^ 2 = cosh u ^ 2 - 1 := by
+  rw [← Complex.cosh_sq_sub_sinh_sq u]; ring
+
+theorem simplifyCoshSquare (u : ℂ) : cosh u ^ 2 = 1 + sinh u ^ 2 := by
+  rw [← Complex.cosh_sq_sub_sinh_sq u]; ring
+
+theorem simplifySinCos (u : ℂ) : sin u * cos u = sin (2 * u) / 2 := by
+  rw [Complex.sin_two_mul]; ring
+
+theorem simplifySinhCosh (u : ℂ) : sinh u * cosh u = sinh (2 * u) / 2 := by
+  rw [Complex.sinh_two_mul]; ring
+
+theorem simplifyTan (u : ℂ) (h : cos u ≠ 0) : tanValue u = some (sin u * (cos u)⁻¹) := by
+  rw [tanAt u h, div_eq_mul_inv]
+
+/- powers.combine, powers.denest -/
+
+theorem simplifyExpAdd (a b : ℂ) : exp a * exp b = exp (a + b) := (Complex.exp_add a b).symm
+
+theorem simplifyMultiplyPower (x y : ℝ) (hx : 0 ≤ x) (hy : 0 ≤ y) (a : ℂ) :
+    (x : ℂ) ^ a * (y : ℂ) ^ a = ((x * y : ℝ) : ℂ) ^ a := by
+  rw [Complex.ofReal_mul, Complex.mul_cpow_ofReal_nonneg hx hy]
+
+theorem simplifyPowerPower (x : ℝ) (hx : 0 < x) (a : ℝ) (b : ℂ) :
+    ((x : ℂ) ^ (a : ℂ)) ^ b = (x : ℂ) ^ ((a : ℂ) * b) := by
+  rw [Complex.cpow_mul]
+  · simp [← Complex.ofReal_log hx.le]
+    exact Real.pi_pos
+  · simp [← Complex.ofReal_log hx.le, Real.pi_pos.le]
+
+theorem simplifySquareRootSquare (x : ℝ) : ((x : ℂ) ^ 2) ^ (1 / 2 : ℂ) = ((|x| : ℝ) : ℂ) := by
+  rw [← Complex.ofReal_pow, ← sq_abs, Complex.ofReal_pow]
+  rw [← Complex.cpow_natCast, ← Complex.cpow_mul]
+  · norm_num
+  · simp [← Complex.ofReal_log (abs_nonneg x)]; exact Real.pi_pos
+  · simp [← Complex.ofReal_log (abs_nonneg x), Real.pi_pos.le]
+
+/- logs -/
+
+theorem simplifyLogAddPositive (x : ℝ) (hx : 0 < x) (y : ℂ) (hy : y ≠ 0) :
+    log x + log y = log ((x : ℂ) * y) := by
+  rw [Complex.log_ofReal_mul hx hy, Complex.ofReal_log hx.le]
+
+theorem simplifyExpLog (x c : ℂ) (hx : x ≠ 0) : exp (c * log x) = x ^ c := by
+  rw [Complex.cpow_def_of_ne_zero hx, mul_comm]
+
+end Cedar.Rules

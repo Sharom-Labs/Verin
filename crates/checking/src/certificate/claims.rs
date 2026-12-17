@@ -19,10 +19,13 @@ pub fn claim(
         |left: Expr, right: Expr| ctx.construct_builtin(BuiltinFunction::Equal, &[left, right]);
     match (operation, inputs, output) {
         (
-            "simplify" | "expand" | "factor" | "cancel" | "together",
+            "expand" | "factor" | "cancel" | "together",
             [Value::Expr(expression)],
             Value::Expr(result),
-        ) => equal(*expression, *result),
+        )
+        | ("simplify", [Value::Expr(expression), ..], Value::Expr(result)) => {
+            equal(*expression, *result)
+        }
         ("assume", [Value::Expr(expression), Value::Expr(condition)], Value::Expr(result)) => {
             let equation = equal(*expression, *result)?;
             ctx.construct_builtin(BuiltinFunction::Implies, &[*condition, equation])

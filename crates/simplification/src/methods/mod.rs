@@ -1,0 +1,128 @@
+//! The method registry. Each method looks at one part (a call) and may
+//! propose a [`Rewrite`]; the engine keeps a proposal only when it is
+//! strictly smaller by the size measure. Later algorithms plug in by adding
+//! a module and a line to [`METHODS`].
+//!
+//! Names follow the approved symrs page where one exists (`trig.matching`,
+//! `powers.combine`, `powers.denest`, `logs`, `rational`); `terms` is a
+//! proposal.
+
+mod logs;
+mod powers;
+mod rational;
+mod terms;
+mod trig;
+
+use cedar_kernel::{Ctx, Error, Expr, FunctionId};
+
+use crate::measure::Measure;
+use crate::rewrite::Rewrite;
+
+/// One method: its exact name, its family, and what it does.
+pub struct Method {
+    /// The dotted name (`trig.matching`), or the family's name for a family
+    /// with one method (`logs`).
+    pub name: &'static str,
+    pub family: &'static str,
+    pub description: &'static str,
+    /// Proposes a rewrite of a part. `root` is true when the part is not
+    /// directly inside a sum, product, or power (the root of an arithmetic
+    /// tree), where the whole-tree algorithms run.
+    pub(crate) run: fn(&mut Tools<'_, '_>, Expr, bool) -> Result<Option<Rewrite>, Error>,
+    /// Work units one try costs, beyond the first, per 16 operations of
+    /// the part (heavy algorithms: `cancel`, `factor`).
+    pub(crate) heavy: bool,
+}
+
+/// The families, in the order their methods run.
+pub const FAMILIES: &[&str] = &["trig", "powers", "logs", "rational", "terms"];
+
+/// Every built-in method, in the order they run (the order of a selection
+/// never matters).
+pub static METHODS: &[Method] = &[
+    Method {
+        name: "trig.matching",
+        family: "trig",
+        description: "Pythagorean identities (also hyperbolic), power reduction to double angles, sin·cos to a double angle, sin/cos to tan.",
+        run: trig::matching,
+        heavy: false,
+    },
+    Method {
+        name: "powers.combine",
+        family: "powers",
+        description: "exp(a)·exp(b) to exp(a + b); x^a·y^a to (x·y)^a for nonnegative real x and y.",
+        run: powers::combine,
+        heavy: false,
+    },
+    Method {
+        name: "powers.denest",
+        family: "powers",
+        description: "(x^a)^b to x^(a·b) for positive real x and real a; sqrt(x²) to |x| for real x.",
+        run: powers::denest,
+        heavy: false,
+    },
+    Method {
+        name: "logs",
+        family: "logs",
+        description: "c·log(a) + c·log(b) to c·log(a·b) when a is positive; exp(c·log(x)) to x^c.",
+        run: logs::logs,
+        heavy: false,
+    },
+    Method {
+        name: "rational",
+        family: "rational",
+        description: "Rational normalization of a whole arithmetic tree: cancel common factors (keeping holes as guards), or factor a polynomial.",
+        run: rational::rational,
+        heavy: true,
+    },
+    Method {
+        name: "terms",
+        family: "terms",
+        description: "Collect terms with a common factor: a·x + b·x to (a + b)·x.",
+        run: terms::collect,
+        heavy: false,
+    },
+];
+
+/// What methods read: the context, the measure (to compare candidates),
+/// and functions that are not kernel built-ins.
+pub(crate) struct Tools<'c, 'w> {
+    pub(crate) ctx: &'c Ctx<'w>,
+    pub(crate) measure: Measure,
+    pub(crate) sinh: Option<FunctionId>,
+    pub(crate) cosh: Option<FunctionId>,
+}
+
+impl<'c, 'w> Tools<'c, 'w> {
+    pub(crate) fn new(ctx: &'c Ctx<'w>) -> Tools<'c, 'w> {
+        let registry = ctx.registry();
+        Tools {
+            ctx,
+            measure: Measure::new(ctx),
+            sinh: registry.function("sinh"),
+            cosh: registry.function("cosh"),
+        }
+    }
+
+    pub(crate) fn size(&mut self, e: Expr) -> Result<u64, Error> {
+        self.measure.size(self.ctx, e)
+    }
+
+    /// The smallest of `candidates` (the first on ties), if it is strictly
+    /// smaller than `than`.
+    pub(crate) fn best(
+        &mut self,
+        than: Expr,
+        candidates: Vec<Rewrite>,
+    ) -> Result<Option<Rewrite>, Error> {
+        let limit = self.size(than)?;
+        let mut best: Option<(u64, Rewrite)> = None;
+        for candidate in candidates {
+            let size = self.size(candidate.output)?;
+            if size < limit && best.as_ref().is_none_or(|(s, _)| size < *s) {
+                best = Some((size, candidate));
+            }
+        }
+        Ok(best.map(|(_, rewrite)| rewrite))
+    }
+}
