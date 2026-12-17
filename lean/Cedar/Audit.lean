@@ -2,9 +2,11 @@ module
 
 import all Cedar.MustFail
 import all Cedar.MustFail.Elementary
+import all Cedar.MustFail.Radicals
 import all Cedar.Rules.Arithmetic
 import all Cedar.Rules.Domains
 import all Cedar.Rules.Powers
+import all Cedar.Rules.Radicals
 import all Cedar.Rules.Products
 import all Cedar.Rules.Membership
 import all Cedar.Rules.Facts

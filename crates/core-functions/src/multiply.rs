@@ -68,7 +68,10 @@ fn may_change(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<bool, Error> {
                 {
                     keys[count] = arguments[0].to_bits();
                     count += 1;
-                    radicals += usize::from(positive_number(ctx, arguments[0])?);
+                    radicals += usize::from(
+                        positive_number(ctx, arguments[0])?
+                            && matches!(ctx.view(arguments[1])?, NodeView::Rational(_)),
+                    );
                 }
             }
         }
