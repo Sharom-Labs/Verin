@@ -123,7 +123,6 @@ impl Known {
                 (StandardDomain::RATIONALS, RATIONAL),
                 (StandardDomain::REALS, REAL),
                 (StandardDomain::COMPLEXES, COMPLEX),
-                (StandardDomain::EXTENDED_REALS, EXTENDED_COMPLEX),
             ] {
                 if standard & member != 0 {
                     standard |= implied;

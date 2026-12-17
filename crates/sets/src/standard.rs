@@ -8,7 +8,8 @@ use cedar_kernel::{
 };
 
 const EXTENDED_COMPLEX: u16 = StandardDomain::EXTENDED_COMPLEXES;
-const EXTENDED_REAL: u16 = EXTENDED_COMPLEX | StandardDomain::EXTENDED_REALS;
+// ExtendedComplexes adds complex infinity, not the two signed infinities.
+const EXTENDED_REAL: u16 = StandardDomain::EXTENDED_REALS;
 const COMPLEX: u16 = EXTENDED_COMPLEX | StandardDomain::COMPLEXES;
 pub(crate) const REAL: u16 = COMPLEX | EXTENDED_REAL | StandardDomain::REALS;
 const RATIONAL: u16 = REAL | StandardDomain::RATIONALS;
