@@ -426,3 +426,61 @@ pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<LeanClaim, Error> 
         proof,
     })
 }
+
+/// Disjoint leading monomials prove coprimality even for a proper ideal
+/// such as (x,y), where a Bézout combination giving 1 is impossible.
+pub(super) fn cofactors(
+    ctx: &Ctx<'_>,
+    vars: &[Expr],
+    payload: &[Expr],
+) -> Result<LeanClaim, Error> {
+    let order = Order::Lexicographic;
+    let n = vars.len();
+    let reader =
+        Reader::new(ctx, payload, vars, order)?.ok_or_else(|| unsupported("gcd generators"))?;
+    let mut ps = vec![];
+    for &e in payload {
+        ps.push(
+            reader
+                .read(ctx, e)?
+                .ok_or_else(|| unsupported("non-polynomial cofactor"))?,
+        );
+    }
+    let (u, v) = (&ps[3], &ps[4]);
+    let (Some((d, a)), Some((e, b))) = (u.leading(), v.leading()) else {
+        return Err(unsupported("zero cofactor"));
+    };
+    if !coprime(d, e) {
+        return Err(unsupported(
+            "no Bézout witness and overlapping cofactor heads",
+        ));
+    }
+    let printed = ps
+        .iter()
+        .map(|p| format!("({} : MvPolynomial (Fin {n}) ℚ)", poly(p)))
+        .collect::<Vec<_>>();
+    let [x, y, g, left, right] = printed.as_slice() else {
+        unreachable!()
+    };
+    let proof = format!(
+        "  have l : {x} = {g} * {left} := by {RING}
+  have r : {y} = {g} * {right} := by {RING}
+  have u : Cedar.Replay.Head MonomialOrder.lex {left} {} {} := {}
+  have v : Cedar.Replay.Head MonomialOrder.lex {right} {} {} := {}
+  have prime := Cedar.Replay.relativelyPrime u v (by intro i; fin_cases i <;> {NUM})
+  refine ⟨⟨_, l⟩, ⟨_, r⟩, ?_⟩
+  rw [l,r]
+  exact Cedar.Replay.greatest prime {g}\n",
+        exponent(d),
+        rat(&a.real),
+        head(order, u),
+        exponent(e),
+        rat(&b.real),
+        head(order, v)
+    );
+    Ok(LeanClaim {
+        imports: vec!["Cedar.Replay.Basis".into()],
+        statement: format!(":\n    {g} ∣ {x} ∧ {g} ∣ {y} ∧ ∀ k, k ∣ {x} → k ∣ {y} → k ∣ {g}"),
+        proof,
+    })
+}

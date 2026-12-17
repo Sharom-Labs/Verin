@@ -1,5 +1,6 @@
 module
 public import Cedar.Replay.Order
+public import Mathlib.RingTheory.Polynomial.UniqueFactorization
 public import Mathlib.Algebra.MvPolynomial.Funext
 public import Mathlib.Data.Rat.Denumerable
 public import Mathlib.Data.Finsupp.MonomialOrder.DegLex
@@ -70,4 +71,31 @@ theorem pair {s t : (Fin n →₀ ℕ)} (hp : Head m p d a) (hg : Head m g e b)
     (l : (d ⊔ e) - d = s) (r : (d ⊔ e) - e = t) :
     Theory.Groebner.sPolynomial m p g = monomial s a⁻¹ * p - monomial t b⁻¹ * g := by
   rw [Theory.Groebner.sPolynomial,hp.deg,hg.deg,hp.lc,hg.lc,l,r]
+/-- Multivariate cofactors need not admit a Bézout identity. A common
+factor has a head dividing both heads, so disjoint heads suffice. -/
+theorem relativelyPrime (hp : Head m p d a) (hg : Head m g e b)
+    (disjoint : ∀ i, d i = 0 ∨ e i = 0) : IsRelPrime p g := by
+  intro h hd he
+  obtain ⟨u,rfl⟩ := hd
+  obtain ⟨v,rfl⟩ := he
+  have ⟨nh,nu⟩ := mul_ne_zero_iff.mp hp.nz
+  have nv := (mul_ne_zero_iff.mp hg.nz).2
+  have z : m.degree h = 0 := by
+    ext i
+    specialize disjoint i
+    rw [← hp.deg,← hg.deg,degree_mul nh nu,degree_mul nh nv] at disjoint
+    simp only [Finsupp.add_apply,Finsupp.zero_apply] at *
+    omega
+  have unit := (isUnit_iff_ne_zero.mpr (m.leadingCoeff_ne_zero_iff.mpr nh)).map
+    (C : ℚ →+* MvPolynomial (Fin n) ℚ)
+  rwa [← degree_eq_zero_iff.mp z] at unit
+
+theorem greatest (h : IsRelPrime p g) (t : MvPolynomial (Fin n) ℚ) :
+    ∀ k, k ∣ t*p → k ∣ t*g → k ∣ t := by
+  intro k a b
+  obtain ⟨u,v,⟨w,rfl⟩,dv,rfl⟩ := exists_dvd_and_dvd_of_dvd_mul a
+  by_cases z : u = 0
+  · simp [z]
+  rw [mul_assoc,mul_dvd_mul_iff_left z] at b
+  exact mul_dvd_mul_left u ((h.of_dvd_left dv).dvd_of_dvd_mul_right b)
 end Cedar.Replay

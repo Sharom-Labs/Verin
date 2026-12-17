@@ -85,7 +85,7 @@ pub(super) fn gcd(ctx: &Ctx<'_>, c: &Certificate) -> Result<LeanClaim, Error> {
     }
     if p.len() == 5 {
         let Some((i, inv)) = inverse else {
-            return Err(unsupported("no Bézout witness or unit cofactor"));
+            return super::basis::cofactors(ctx, &atoms.list, p);
         };
         for j in 3..5 {
             terms.push(if i == j { inv.clone() } else { "0".into() });

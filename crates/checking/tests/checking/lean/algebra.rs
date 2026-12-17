@@ -216,3 +216,18 @@ fn solution_replay() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: runs Lean"]
+fn gcd_without_bezout() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let y = symbol(ctx, "y");
+        let z = symbol(ctx, "z");
+        let c = operation(ctx, "gcd_cofactors", |ctx| {
+            ctx.gcd(ctx.multiply(x, y)?, ctx.multiply(x, z)?, Default::default())
+        })?;
+        deterministic(ctx, &c, "∀ k, k ∣")?;
+        accepts(ctx, &c)
+    });
+}
