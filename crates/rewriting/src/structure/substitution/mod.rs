@@ -6,7 +6,9 @@
 //! construction, so the cost is one visit per distinct node plus one
 //! construction per changed node.
 
-use cedar_kernel::{Ctx, Error, ErrorKind, Expr, NodeView};
+mod piecewise;
+
+use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, NodeView};
 
 use super::Heads;
 use super::free_symbols::collect;
@@ -95,6 +97,10 @@ impl Rebuild<'_, '_> {
                 function,
                 arguments,
             } if self.heads.is_binder(function) => self.binder(e, function, arguments)?,
+            NodeView::Call {
+                function,
+                arguments,
+            } if function == BuiltinFunction::Piecewise.id() => self.piecewise(e, arguments)?,
             NodeView::Call {
                 function,
                 arguments,

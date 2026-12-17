@@ -1,0 +1,152 @@
+use cedar_kernel::*;
+use cedar_rewriting::substitute;
+
+use super::divide;
+use crate::support::*;
+
+fn truth(ctx: &Ctx<'_>) -> Expr {
+    ctx.construct_builtin(BuiltinFunction::True, &[]).unwrap()
+}
+fn piecewise(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<Expr, Error> {
+    ctx.construct_builtin(BuiltinFunction::Piecewise, arguments)
+}
+
+#[test]
+fn a_decided_condition_selects_its_branch_without_building_the_others() {
+    with_ctx(|ctx| {
+        let (x, zero) = (symbol(ctx, "x"), int(ctx, 0));
+        let inverse = divide(ctx, int(ctx, 1), x);
+        let nonzero = relation(ctx, BuiltinFunction::NotEqual, x, zero);
+        let e = piecewise(ctx, &[inverse, nonzero, int(ctx, 5), truth(ctx)])?;
+        assert_eq!(substitute(ctx, e, &[(x, zero)])?, int(ctx, 5));
+        assert_eq!(
+            substitute(ctx, e, &[(x, int(ctx, 2))])?,
+            divide(ctx, int(ctx, 1), int(ctx, 2))
+        );
+        Ok(())
+    });
+}
+
+#[test]
+fn an_undefined_value_leaves_its_inputs_without_a_branch() {
+    with_ctx(|ctx| {
+        let (x, y, zero) = (symbol(ctx, "x"), symbol(ctx, "y"), int(ctx, 0));
+        let inverse = divide(ctx, int(ctx, 1), x);
+        let positive = relation(ctx, BuiltinFunction::Greater, y, zero);
+        let e = piecewise(ctx, &[inverse, positive, zero, truth(ctx)])?;
+        let not_positive = ctx.construct_builtin(BuiltinFunction::Not, &[positive])?;
+        assert_eq!(
+            substitute(ctx, e, &[(x, zero)])?,
+            piecewise(ctx, &[zero, not_positive])?
+        );
+        // An undefined first condition: every input reaches it.
+        let condition = relation(ctx, BuiltinFunction::Greater, inverse, zero);
+        let e = piecewise(ctx, &[int(ctx, 1), condition, int(ctx, 2), truth(ctx)])?;
+        let error = substitute(ctx, e, &[(x, zero)]).unwrap_err();
+        assert!(matches!(error.kind, ErrorKind::Undefined { .. }));
+        // No branch chosen anywhere: undefined.
+        let e = piecewise(ctx, &[y, positive])?;
+        let error = substitute(ctx, e, &[(y, int(ctx, -1))]).unwrap_err();
+        assert!(matches!(error.kind, ErrorKind::Undefined { .. }));
+        Ok(())
+    });
+}
+
+struct Generator(u64);
+impl Generator {
+    fn below(&mut self, bound: u64) -> u64 {
+        self.0 = self
+            .0
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        (self.0 >> 33) % bound
+    }
+}
+
+/// Decides a relation between exact numbers, independently of
+/// construction.
+fn decide(ctx: &Ctx<'_>, condition: Expr) -> Option<bool> {
+    let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(condition).ok()?
+    else {
+        return None;
+    };
+    if function == BuiltinFunction::True.id() {
+        return Some(true);
+    }
+    let number = |e: Expr| match ctx.view(e).ok()? {
+        NodeView::Integer(value) => Some(Rational::from_integer(value.clone())),
+        NodeView::Rational(value) => Some(value.clone()),
+        _ => None,
+    };
+    let (left, right) = (number(arguments[0])?, number(arguments[1])?);
+    let is = |b: BuiltinFunction| function == b.id();
+    Some(if is(BuiltinFunction::Greater) {
+        left > right
+    } else if is(BuiltinFunction::Equal) {
+        left == right
+    } else {
+        left != right
+    })
+}
+
+#[test]
+#[ignore = "slow: seeded property sweep"]
+fn branch_selection_under_substitution_agrees_with_the_chosen_branch() {
+    with_ctx(|ctx| {
+        let mut generator = Generator(0x5eed);
+        let x = symbol(ctx, "x");
+        let relations = [
+            BuiltinFunction::Greater,
+            BuiltinFunction::Equal,
+            BuiltinFunction::NotEqual,
+        ];
+        let mut compared = 0;
+        for _ in 0..300 {
+            let mut arguments = Vec::new();
+            for _ in 0..generator.below(4) + 1 {
+                let k = int(ctx, generator.below(5) as i64 - 2);
+                let value = match generator.below(3) {
+                    0 => k,
+                    1 => divide(ctx, int(ctx, 1), add(ctx, &[x, k])),
+                    _ => multiply(ctx, &[k, x]),
+                };
+                let relation_kind = relations[generator.below(3) as usize];
+                let bound = int(ctx, generator.below(5) as i64 - 2);
+                arguments.extend([value, relation(ctx, relation_kind, x, bound)]);
+            }
+            if generator.below(2) == 0 {
+                arguments.extend([int(ctx, 7), truth(ctx)]);
+            }
+            let Ok(e) = piecewise(ctx, &arguments) else {
+                continue;
+            };
+            for point in -3..=3 {
+                let value = int(ctx, point);
+                // The first branch whose condition holds at the point.
+                let mut expected = None;
+                for pair in arguments.chunks_exact(2) {
+                    let condition = substitute(ctx, pair[1], &[(x, value)])?;
+                    if decide(ctx, condition).unwrap() {
+                        expected = Some(substitute(ctx, pair[0], &[(x, value)]));
+                        break;
+                    }
+                }
+                let actual = substitute(ctx, e, &[(x, value)]);
+                match expected {
+                    Some(Ok(expected)) => assert_eq!(actual?, expected),
+                    // Undefined value, or no branch: undefined.
+                    _ => assert!(matches!(
+                        actual.unwrap_err().kind,
+                        ErrorKind::Undefined { .. }
+                    )),
+                }
+                compared += 1;
+            }
+        }
+        assert!(compared > 1000);
+        Ok(())
+    });
+}
