@@ -181,6 +181,7 @@ impl<'w> Ctx<'w> {
 
     /// The content key of an operation call: its name and its arguments'
     /// structure. Also checks every handle among the arguments.
+    #[inline(always)]
     pub(crate) fn invocation_key(
         &self,
         operation: OperationId,

@@ -1,6 +1,6 @@
 use super::hashing::internal;
 use crate::registry::OperationEntry;
-use crate::{Ctx, Error, ErrorKind, OperationId, Step, Value};
+use crate::{Ctx, Error, ErrorKind, OperationId, ResultCache, Step, Value};
 
 impl<'w> Ctx<'w> {
     /// Calls an operation through the dispatch table. This is how areas call
@@ -17,20 +17,46 @@ impl<'w> Ctx<'w> {
             .registry()
             .operation_entry(operation)
             .ok_or_else(|| internal("unknown operation"))?;
-        // Results inside `.assume` depend on the assumed facts, which no key
-        // covers: those calls are never cached.
         if entry.cacheable
-            && self.assumed.is_none()
             && let Some(cache) = self.workspace.result_cache()
         {
-            return cache.call(self, operation, arguments, &mut |ctx| {
-                ctx.run_operation(entry, operation, arguments)
-            });
+            return self.call_through_cache(cache.as_ref(), entry, operation, arguments);
         }
-        self.run_operation(entry, operation, arguments)
+        let invocation = self.invocation_key(operation, arguments)?;
+        let inner = self.nested(self.settings.clone(), self.recorder.clone(), invocation);
+        let output = (entry.implementation)(&inner, arguments)?;
+        self.record(|| Step {
+            operation,
+            inputs: arguments.to_vec(),
+            output: output.clone(),
+            rule: None,
+            certificate: None,
+        });
+        Ok(output)
     }
 
-    #[inline]
+    /// Calls a cacheable operation through the workspace's result cache.
+    /// Kept out of line so other calls pay only the flag test.
+    #[cold]
+    #[inline(never)]
+    fn call_through_cache(
+        &self,
+        cache: &dyn ResultCache,
+        entry: &OperationEntry,
+        operation: OperationId,
+        arguments: &[Value],
+    ) -> Result<Value, Error> {
+        // Results inside `.assume` depend on the assumed facts, which no key
+        // covers: those calls are never cached.
+        if self.assumed.is_some() {
+            return self.run_operation(entry, operation, arguments);
+        }
+        cache.call(self, operation, arguments, &mut |ctx| {
+            ctx.run_operation(entry, operation, arguments)
+        })
+    }
+
+    /// The uncached body of [`call`](Self::call), for the cache to run.
     fn run_operation(
         &self,
         entry: &OperationEntry,
