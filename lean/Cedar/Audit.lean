@@ -18,6 +18,12 @@ import all Cedar.Verified.Addition
 import all Cedar.Verified.Signed
 import all Cedar.Verified.Row
 import all Cedar.Verified.Schoolbook
+import all Cedar.Verified.Range
+import all Cedar.Verified.Single
+import all Cedar.Verified.Accumulate
+import all Cedar.Verified.Pieces
+import all Cedar.Verified.Karatsuba
+import all Cedar.Verified.Dispatch
 import all Cedar.Verified.Multiply
 import all Cedar.Extracted.Arithmetic.Model
 import Lean.Util.CollectAxioms
