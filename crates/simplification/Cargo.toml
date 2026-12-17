@@ -1,0 +1,12 @@
+[package]
+name = "cedar-simplification"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+cedar-kernel.workspace = true
+cedar-rewriting.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,11 @@
+[package]
+name = "cedar-generate"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+cedar-declarations.workspace = true
+
+[lints]
+workspace = true

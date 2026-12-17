@@ -206,3 +206,17 @@ Code in these targets is written in verifiable style from the first line:
 - safe Rust; `unsafe` only with measured justification, specified Anneal-style;
 - one pinned Lean and Mathlib version, shared by code proofs and answer
   certificates.
+
+## Tests (2026-12-16)
+
+- Each crate's tests live in that crate, under `crates/<name>/tests/`, and use
+  only its public interface (tests are contracts on public behavior; internals
+  are free to change).
+- One test binary per crate: a single entry file whose modules mirror the
+  crate's `src/` tree. Many small test binaries make linking the slowest part
+  of a test run.
+- A top-level `tests/` holds only what tests the whole system: the Python
+  suite, cross-binding reachability, the corpus, and end-to-end checks. A
+  top-level test crate depending on everything would rebuild on every change.
+- Property tests run in their own tier. Every regularly run test stays under
+  1 ms.

@@ -1,0 +1,11 @@
+[package]
+name = "cedar-api"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+cedar-kernel.workspace = true
+
+[lints]
+workspace = true

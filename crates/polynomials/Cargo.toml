@@ -1,0 +1,13 @@
+[package]
+name = "cedar-polynomials"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+cedar-arithmetic.workspace = true
+cedar-number-theory.workspace = true
+cedar-execution.workspace = true
+
+[lints]
+workspace = true

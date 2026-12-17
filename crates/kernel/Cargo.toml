@@ -1,0 +1,12 @@
+[package]
+name = "cedar-kernel"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+cedar-arithmetic.workspace = true
+cedar-execution.workspace = true
+
+[lints]
+workspace = true

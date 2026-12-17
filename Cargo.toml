@@ -1,0 +1,46 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+
+[workspace.dependencies]
+cedar-algebra = { path = "crates/algebra" }
+cedar-api = { path = "crates/api" }
+cedar-arithmetic = { path = "crates/arithmetic" }
+cedar-c = { path = "crates/c" }
+cedar-calculus = { path = "crates/calculus" }
+cedar = { path = "crates/cedar" }
+cedar-checking = { path = "crates/checking" }
+cedar-conditions = { path = "crates/conditions" }
+cedar-core-functions = { path = "crates/core-functions" }
+cedar-declarations = { path = "crates/declarations" }
+cedar-elementary-functions = { path = "crates/elementary-functions" }
+cedar-execution = { path = "crates/execution" }
+cedar-generate = { path = "crates/generate" }
+cedar-hints = { path = "crates/hints" }
+cedar-integration = { path = "crates/integration" }
+cedar-kernel = { path = "crates/kernel" }
+cedar-lean = { path = "crates/lean" }
+cedar-linear-algebra = { path = "crates/linear-algebra" }
+cedar-number-theory = { path = "crates/number-theory" }
+cedar-numeric = { path = "crates/numeric" }
+cedar-parsing = { path = "crates/parsing" }
+cedar-polynomials = { path = "crates/polynomials" }
+cedar-printing = { path = "crates/printing" }
+cedar-python = { path = "crates/python" }
+cedar-rewriting = { path = "crates/rewriting" }
+cedar-sets = { path = "crates/sets" }
+cedar-simplification = { path = "crates/simplification" }
+cedar-solving = { path = "crates/solving" }
+cedar-storage = { path = "crates/storage" }
+cedar-units = { path = "crates/units" }
+cedar-webassembly = { path = "crates/webassembly" }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[profile.dev]
+debug = "line-tables-only"

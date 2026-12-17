@@ -1,0 +1,11 @@
+[package]
+name = "cedar-arithmetic"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+cedar-execution.workspace = true
+
+[lints]
+workspace = true

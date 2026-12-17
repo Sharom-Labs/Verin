@@ -1,0 +1,29 @@
+[package]
+name = "cedar"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+cedar-api.workspace = true
+cedar-core-functions.workspace = true
+cedar-checking.workspace = true
+cedar-rewriting.workspace = true
+cedar-printing.workspace = true
+cedar-parsing.workspace = true
+cedar-storage.workspace = true
+cedar-lean.workspace = true
+cedar-units.workspace = true
+cedar-sets.workspace = true
+cedar-numeric.workspace = true
+cedar-algebra.workspace = true
+cedar-elementary-functions.workspace = true
+cedar-conditions.workspace = true
+cedar-linear-algebra.workspace = true
+cedar-calculus.workspace = true
+cedar-simplification.workspace = true
+cedar-solving.workspace = true
+cedar-integration.workspace = true
+
+[lints]
+workspace = true

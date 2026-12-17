@@ -1,0 +1,12 @@
+[package]
+name = "cedar-elementary-functions"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+cedar-kernel.workspace = true
+cedar-arithmetic.workspace = true
+
+[lints]
+workspace = true

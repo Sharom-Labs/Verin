@@ -1,0 +1,12 @@
+[package]
+name = "cedar-storage"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+cedar-kernel.workspace = true
+cedar-execution.workspace = true
+
+[lints]
+workspace = true
