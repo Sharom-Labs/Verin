@@ -17,6 +17,7 @@ pub(crate) mod berkowitz;
 pub(crate) mod compute;
 pub(crate) mod elimination;
 mod gaussian;
+pub(crate) mod lowest_terms;
 pub(crate) mod polynomial;
 mod read;
 mod wide;
@@ -45,6 +46,15 @@ pub(crate) struct ReadMatrix<'r> {
     terms: Vec<Terms>,
 }
 
+/// Which values a computation reaches, for the degree bounds of its keys.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Reach {
+    /// Minors and products of two minors (elimination).
+    Minors,
+    /// Products of up to `rows` entries (Berkowitz).
+    Products,
+}
+
 /// Reads `entries` (`rows × columns`, row-major), or `None` if some entry
 /// is not in the domain or the degrees are too large for it.
 pub(crate) fn read_matrix<'r>(
@@ -52,6 +62,7 @@ pub(crate) fn read_matrix<'r>(
     rows: usize,
     columns: usize,
     entries: &[Expr],
+    reach: Reach,
 ) -> Result<Option<ReadMatrix<'r>>, Error> {
     let mut reader = Reader {
         ctx,
@@ -65,24 +76,10 @@ pub(crate) fn read_matrix<'r>(
             None => return Ok(None),
         }
     }
-    // Every minor has degree at most `rows` times the largest entry degree
-    // in each variable; a product of two minors at most twice that.
     let count = reader.variables.len();
-    let mut largest = vec![0u64; count];
-    for entry in &terms {
-        for exponents in entry.keys() {
-            for (index, &exponent) in exponents.iter().enumerate() {
-                largest[index] = largest[index].max(u64::from(exponent));
-            }
-        }
-    }
-    let height = rows.max(1) as u64;
     let mut radices = Vec::with_capacity(count);
-    for degree in largest {
-        let Some(radix) = degree
-            .checked_mul(2 * height)
-            .and_then(|bound| bound.checked_add(1))
-        else {
+    for variable in 0..count {
+        let Some(radix) = radix(&terms, rows, columns, variable, reach) else {
             return Ok(None);
         };
         radices.push(radix);
@@ -100,6 +97,55 @@ pub(crate) fn read_matrix<'r>(
         columns,
         terms,
     }))
+}
+
+/// The degree of `variable` in an entry.
+fn degree(entry: &Terms, variable: usize) -> u64 {
+    entry
+        .keys()
+        .map(|exponents| u64::from(exponents.get(variable).copied().unwrap_or(0)))
+        .max()
+        .unwrap_or(0)
+}
+
+/// One more than the largest degree of `variable` the computation reaches.
+/// A minor takes each row and each column at most once, so its degree is
+/// at most the sum of the rows' (or the columns') largest degrees; a
+/// Bareiss step multiplies two minors before dividing. Berkowitz's values
+/// are sums of products of at most `rows` entries.
+fn radix(
+    terms: &[Terms],
+    rows: usize,
+    columns: usize,
+    variable: usize,
+    reach: Reach,
+) -> Option<u64> {
+    let at = |row: usize, column: usize| degree(&terms[row * columns + column], variable);
+    let bound = match reach {
+        Reach::Minors => {
+            let by_rows: u64 = (0..rows)
+                .map(|row| {
+                    (0..columns)
+                        .map(|column| at(row, column))
+                        .max()
+                        .unwrap_or(0)
+                })
+                .sum();
+            let by_columns: u64 = (0..columns)
+                .map(|column| (0..rows).map(|row| at(row, column)).max().unwrap_or(0))
+                .sum();
+            by_rows.min(by_columns).checked_mul(2)?
+        }
+        Reach::Products => {
+            let largest = terms
+                .iter()
+                .map(|entry| degree(entry, variable))
+                .max()
+                .unwrap_or(0);
+            largest.checked_mul(rows as u64)?
+        }
+    };
+    bound.checked_add(1)
 }
 
 impl<'r> ReadMatrix<'r> {
@@ -166,7 +212,7 @@ impl Domain<'_> {
                 },
             ));
         }
-        result.sort_unstable_by(|a, b| b.0.cmp(&a.0));
+        result.sort_unstable_by_key(|term| std::cmp::Reverse(term.0));
         Ok(Polynomial { terms: result })
     }
 

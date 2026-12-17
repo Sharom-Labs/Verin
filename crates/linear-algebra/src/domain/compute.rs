@@ -4,17 +4,18 @@
 //! expression path.
 //!
 //! Results are written back once: polynomials expanded, numbers in
-//! `ℚ(ⅈ)` as `a + b·ⅈ`, and other quotients put in lowest terms by
-//! `cancel` (through `ctx`), as on the expression path.
+//! `ℚ(ⅈ)` as `a + b·ⅈ`, and other quotients in lowest terms exactly as
+//! `cancel` writes them (see `lowest_terms`).
 
 use cedar_kernel::{Ctx, Error, ErrorKind, Expr, Integer, NodeView, Rational};
 
 use super::elimination::{Elimination, eliminate, is_constant_multiple};
+use super::lowest_terms::Ring;
 use super::polynomial::Polynomial;
-use super::{Domain, Gaussian, berkowitz, read_matrix};
+use super::{Domain, Gaussian, Reach, berkowitz, read_matrix};
 use crate::matrix::Dense;
 use crate::symbolic::elimination::SymbolicReduction;
-use crate::symbolic::{cancel, divide, nonzero_condition};
+use crate::symbolic::nonzero_condition;
 
 fn product(ctx: &Ctx<'_>, values: &[Integer]) -> Result<Integer, Error> {
     let mut total = Integer::ONE;
@@ -26,7 +27,14 @@ fn product(ctx: &Ctx<'_>, values: &[Integer]) -> Result<Integer, Error> {
 
 /// The determinant of a square matrix, expanded.
 pub(crate) fn determinant(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Expr>, Error> {
-    let Some(read) = read_matrix(ctx, dense.rows, dense.columns, &dense.entries)? else {
+    let Some(read) = read_matrix(
+        ctx,
+        dense.rows,
+        dense.columns,
+        &dense.entries,
+        Reach::Minors,
+    )?
+    else {
         return Ok(None);
     };
     let (mut domain, entries, multipliers) = read.by_rows(ctx)?;
@@ -70,7 +78,14 @@ pub(crate) fn characteristic_polynomial(
     if !matches!(ctx.view(variable)?, NodeView::Symbol(_)) {
         return Ok(None);
     }
-    let Some(read) = read_matrix(ctx, dense.rows, dense.columns, &dense.entries)? else {
+    let Some(read) = read_matrix(
+        ctx,
+        dense.rows,
+        dense.columns,
+        &dense.entries,
+        Reach::Products,
+    )?
+    else {
         return Ok(None);
     };
     if read.domain.variables.contains(&variable) {
@@ -106,7 +121,7 @@ fn quotient(
     domain: &mut Domain<'_>,
     numerator: &Polynomial,
     denominator: &Polynomial,
-    denominator_expression: &mut Option<Expr>,
+    ring: &mut Option<Ring>,
 ) -> Result<Expr, Error> {
     if numerator.is_zero() {
         return ctx.integer(Integer::ZERO);
@@ -119,17 +134,7 @@ fn quotient(
     {
         return number_quotient(ctx, domain, &value, &Gaussian::ONE);
     }
-    let bottom = match denominator_expression {
-        Some(expression) => *expression,
-        None => {
-            let expression = domain.expression(ctx, denominator, &Integer::ONE)?;
-            *denominator_expression = Some(expression);
-            expression
-        }
-    };
-    let top = domain.expression(ctx, numerator, &Integer::ONE)?;
-    let (value, _) = cancel(ctx, divide(ctx, top, bottom)?)?;
-    Ok(value)
+    domain.lowest_terms(ctx, ring, numerator, denominator)
 }
 
 /// `top / bottom` for Gaussian integers, `bottom` nonzero.
@@ -150,7 +155,14 @@ fn number_quotient(
 /// Row reduction over rational functions in the entries' symbols (or over
 /// `ℚ(ⅈ)`), guarded by its symbolic pivots, as `symbolic::elimination`.
 pub(crate) fn row_reduce(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<SymbolicReduction>, Error> {
-    let Some(read) = read_matrix(ctx, dense.rows, dense.columns, &dense.entries)? else {
+    let Some(read) = read_matrix(
+        ctx,
+        dense.rows,
+        dense.columns,
+        &dense.entries,
+        Reach::Minors,
+    )?
+    else {
         return Ok(None);
     };
     let (rows, columns) = (dense.rows, dense.columns);
@@ -194,7 +206,7 @@ pub(crate) fn row_reduce(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Symbolic
     let last = elimination.last_pivot();
     let zero = ctx.integer(Integer::ZERO)?;
     let mut reduced = vec![zero; rows * columns];
-    let mut bottom = None;
+    let mut ring = None;
     for (row, &pivot) in elimination.pivots.iter().enumerate() {
         for column in 0..columns {
             reduced[row * columns + column] = if column == pivot {
@@ -203,7 +215,7 @@ pub(crate) fn row_reduce(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Symbolic
                 zero
             } else {
                 let entry = elimination.at(row, column).clone();
-                quotient(ctx, &mut domain, &entry, &last, &mut bottom)?
+                quotient(ctx, &mut domain, &entry, &last, &mut ring)?
             };
         }
     }
@@ -228,11 +240,10 @@ fn pivot_guards(
         return Ok(guards);
     }
     let mut previous = Polynomial::one();
+    let mut ring = None;
     for pivot in &elimination.pivot_values {
         if !is_constant_multiple(&mut domain.arithmetic, pivot, &previous)? {
-            let top = domain.expression(ctx, pivot, &Integer::ONE)?;
-            let bottom = domain.expression(ctx, &previous, &Integer::ONE)?;
-            let (value, _) = cancel(ctx, divide(ctx, top, bottom)?)?;
+            let value = domain.lowest_terms(ctx, &mut ring, pivot, &previous)?;
             guards.extend(nonzero_condition(ctx, value)?);
         }
         previous = pivot.clone();
@@ -247,14 +258,25 @@ fn singular() -> Error {
     )
 }
 
+/// Entries (row-major) and the guards they need.
+pub(crate) type Guarded = (Vec<Expr>, Vec<Expr>);
+
+/// What a square solve in the domain found.
+pub(crate) enum Square {
+    /// Some entry is outside the domain.
+    Outside,
+    Singular,
+    Solved(Guarded),
+}
+
 /// `M⁻¹ · B` for a square `M` (`n × n`) and `B` (`n × width`, row-major),
-/// with the guard `det M ≠ 0`; `Some(None)` when `M` is singular.
+/// with the guard `det M ≠ 0`.
 pub(crate) fn solve_square(
     ctx: &Ctx<'_>,
     matrix: &Dense,
     right: &[Expr],
     width: usize,
-) -> Result<Option<Option<(Vec<Expr>, Vec<Expr>)>>, Error> {
+) -> Result<Square, Error> {
     let n = matrix.rows;
     let total = n + width;
     let mut joined = Vec::with_capacity(n * total);
@@ -262,35 +284,32 @@ pub(crate) fn solve_square(
         joined.extend((0..n).map(|column| matrix.entry(row, column)));
         joined.extend_from_slice(&right[row * width..(row + 1) * width]);
     }
-    let Some(read) = read_matrix(ctx, n, total, &joined)? else {
-        return Ok(None);
+    let Some(read) = read_matrix(ctx, n, total, &joined, Reach::Minors)? else {
+        return Ok(Square::Outside);
     };
     let (mut domain, entries, multipliers) = read.by_rows(ctx)?;
     let elimination = eliminate(&mut domain.arithmetic, n, total, entries, n, true)?;
     if elimination.pivots.len() < n {
-        return Ok(Some(None));
+        return Ok(Square::Singular);
     }
     // The left block is now D·I, so the solution is the right block over D.
     let last = elimination.last_pivot();
-    let mut bottom = None;
+    let mut ring = None;
     let mut solution = Vec::with_capacity(n * width);
     for row in 0..n {
         for column in 0..width {
             let entry = elimination.at(row, n + column).clone();
-            solution.push(quotient(ctx, &mut domain, &entry, &last, &mut bottom)?);
+            solution.push(quotient(ctx, &mut domain, &entry, &last, &mut ring)?);
         }
     }
     let determinant = determinant_expression(ctx, &domain, &elimination, &multipliers)?;
     let guards = nonzero_condition(ctx, determinant)?.into_iter().collect();
-    Ok(Some(Some((solution, guards))))
+    Ok(Square::Solved((solution, guards)))
 }
 
 /// The inverse of a square matrix and its guard, or `None` outside the
 /// domain; a singular matrix raises `SingularMatrix`.
-pub(crate) fn inverse(
-    ctx: &Ctx<'_>,
-    dense: &Dense,
-) -> Result<Option<(Vec<Expr>, Vec<Expr>)>, Error> {
+pub(crate) fn inverse(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Guarded>, Error> {
     let n = dense.rows;
     let (zero, one) = (ctx.integer(Integer::ZERO)?, ctx.integer(Integer::ONE)?);
     let mut identity = vec![zero; n * n];
@@ -298,8 +317,8 @@ pub(crate) fn inverse(
         identity[index * n + index] = one;
     }
     match solve_square(ctx, dense, &identity, n)? {
-        None => Ok(None),
-        Some(None) => Err(singular()),
-        Some(Some(result)) => Ok(Some(result)),
+        Square::Outside => Ok(None),
+        Square::Singular => Err(singular()),
+        Square::Solved(result) => Ok(Some(result)),
     }
 }

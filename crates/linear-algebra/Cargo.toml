@@ -9,6 +9,7 @@ publish = false
 cedar-execution.workspace = true
 cedar-kernel.workspace = true
 cedar-number-theory.workspace = true
+cedar-polynomials.workspace = true
 
 [dev-dependencies]
 cedar.workspace = true

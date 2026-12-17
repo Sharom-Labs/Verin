@@ -8,7 +8,7 @@ use cedar_kernel::{Error, Integer};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Wide {
     Small(i128),
-    Big(Integer),
+    Big(Box<Integer>),
 }
 
 impl Wide {
@@ -18,21 +18,21 @@ impl Wide {
     pub(crate) fn from_integer(value: &Integer) -> Wide {
         match value.to_i128() {
             Some(small) => Wide::Small(small),
-            None => Wide::Big(value.clone()),
+            None => Wide::Big(Box::new(value.clone())),
         }
     }
 
     fn from_big(value: Integer) -> Wide {
         match value.to_i128() {
             Some(small) => Wide::Small(small),
-            None => Wide::Big(value),
+            None => Wide::Big(Box::new(value)),
         }
     }
 
     pub(crate) fn to_integer(&self) -> Integer {
         match self {
             Wide::Small(value) => Integer::from_i128(*value),
-            Wide::Big(value) => value.clone(),
+            Wide::Big(value) => (**value).clone(),
         }
     }
 

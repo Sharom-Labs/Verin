@@ -49,10 +49,6 @@ impl Layout {
         })
     }
 
-    pub(crate) fn variable_count(&self) -> usize {
-        self.radices.len()
-    }
-
     pub(crate) fn space(&self) -> usize {
         self.space as usize
     }
@@ -123,48 +119,6 @@ impl Polynomial {
                 .map(|(key, value)| (*key, value.negate()))
                 .collect(),
         }
-    }
-
-    pub(crate) fn add(&self, other: &Polynomial) -> Polynomial {
-        self.merge(other, false)
-    }
-
-    pub(crate) fn subtract(&self, other: &Polynomial) -> Polynomial {
-        self.merge(other, true)
-    }
-
-    fn merge(&self, other: &Polynomial, subtract: bool) -> Polynomial {
-        let (left, right) = (&self.terms, &other.terms);
-        let mut terms = Vec::with_capacity(left.len() + right.len());
-        let (mut i, mut j) = (0, 0);
-        while i < left.len() || j < right.len() {
-            let take_left = j == right.len() || (i < left.len() && left[i].0 > right[j].0);
-            let take_right = i == left.len() || (j < right.len() && right[j].0 > left[i].0);
-            if take_left {
-                terms.push(left[i].clone());
-                i += 1;
-            } else if take_right {
-                let value = if subtract {
-                    right[j].1.negate()
-                } else {
-                    right[j].1.clone()
-                };
-                terms.push((right[j].0, value));
-                j += 1;
-            } else {
-                let value = if subtract {
-                    left[i].1.subtract(&right[j].1)
-                } else {
-                    left[i].1.add(&right[j].1)
-                };
-                if !value.is_zero() {
-                    terms.push((left[i].0, value));
-                }
-                i += 1;
-                j += 1;
-            }
-        }
-        Polynomial { terms }
     }
 
     /// `self · value · monomial(key)`.
@@ -254,7 +208,7 @@ impl<'r> Arithmetic<'r> {
     /// The accumulated polynomial; the accumulator is left empty.
     fn take(&mut self) -> Polynomial {
         let mut touched = std::mem::take(&mut self.touched);
-        touched.sort_unstable_by(|a, b| b.cmp(a));
+        touched.sort_unstable_by_key(|&key| std::cmp::Reverse(key));
         let mut terms = Vec::with_capacity(touched.len());
         for &key in &touched {
             let index = key as usize;

@@ -15,6 +15,7 @@ use cedar_kernel::{Ctx, Error, ErrorKind, Expr, Value};
 
 use super::reduction::{Reduced, reduce};
 use super::{matrix_argument, rational_matrix};
+use crate::domain::compute::Square;
 use crate::matrix::{Dense, build, with_guards};
 use crate::symbolic::berkowitz::{
     cayley_hamilton_cofactor, characteristic_coefficients, determinant_from,
@@ -56,11 +57,11 @@ fn solve(ctx: &Ctx<'_>, matrix: &Dense, right: &Dense) -> Result<(Expr, Vec<Expr
     if matrix.is_square() && rational_matrix(ctx, matrix)?.is_none() {
         let n = matrix.rows;
         match crate::domain::compute::solve_square(ctx, matrix, &right.entries, right.columns)? {
-            Some(Some((entries, guards))) => {
+            Square::Solved((entries, guards)) => {
                 return Ok((build(ctx, n, right.columns, &entries)?, guards));
             }
-            Some(None) => return augmented(ctx, matrix, right),
-            None => {}
+            Square::Singular => return augmented(ctx, matrix, right),
+            Square::Outside => {}
         }
         let coefficients = characteristic_coefficients(ctx, n, &matrix.entries)?;
         let determinant = determinant_from(ctx, n, &coefficients)?;

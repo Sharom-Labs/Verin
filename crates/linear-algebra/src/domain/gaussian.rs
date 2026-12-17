@@ -22,10 +22,6 @@ impl Gaussian {
         im: Wide::ZERO,
     };
 
-    pub(crate) fn real(re: Wide) -> Gaussian {
-        Gaussian { re, im: Wide::ZERO }
-    }
-
     pub(crate) fn is_zero(&self) -> bool {
         self.re.is_zero() && self.im.is_zero()
     }
