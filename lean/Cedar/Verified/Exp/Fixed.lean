@@ -21,7 +21,7 @@ structure ScaledInt (x : ℝ) (w : Nat) (m : Integer) : Prop where
   close : |(value m:ℝ) - x*2^w| ≤ 1
 
 theorem from_dyadic (m : D) (h : Bounded m) (w : U64) (hw : w.val ≤ limit)
-    (he : m.exponent.val ≤ 62) : fixed.from_dyadic m w ⦃ ScaledInt (real m) w.val ⦄ := by
+    (he : m.exponent.val ≤ 1048576) : fixed.from_dyadic m w ⦃ ScaledInt (real m) w.val ⦄ := by
   have lim := limit_eq; have sp := space; have sm := h.size
   simp only [fixed.from_dyadic,dyadic.Dyadic.impl.exponent,dyadic.Dyadic.impl.mantissa,bind_ok,
     fixed.shift_left,fixed.shift_right]
