@@ -50,6 +50,8 @@ pub enum Operator {
     Implies,
     /// `↦`, between a lambda's slots and its body.
     MapsTo,
+    /// `→`, in a series' remainder: `O(x², x → 0⁺)`.
+    Approaches,
     SquareRoot,
     CubeRoot,
     FourthRoot,
@@ -983,6 +985,12 @@ pub const CHARACTERS: &[Character] = &[
         name: "double-struck italic small i",
         latex: "i",
         meaning: Meaning::Name("I"),
+    },
+    Character {
+        character: '→',
+        name: "rightwards arrow",
+        latex: "\\to",
+        meaning: Meaning::Operator(Operator::Approaches),
     },
     Character {
         character: '↦',

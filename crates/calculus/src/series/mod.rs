@@ -14,6 +14,7 @@
 //!   are;
 //! - [`point`]: the expansion variable `t → 0` for each point and side;
 //! - [`node`]: the result as the expression `truncated_series(...)`;
+//! - [`reading`]: the value back from its printed parts;
 //! - [`operations`]: the declared operations.
 
 mod branches;
@@ -23,6 +24,7 @@ mod functions;
 pub(crate) mod node;
 pub(crate) mod operations;
 mod point;
+pub(crate) mod reading;
 mod recurrences;
 mod symbolic;
 mod truncated;

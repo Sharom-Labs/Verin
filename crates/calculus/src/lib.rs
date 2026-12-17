@@ -30,6 +30,7 @@ pub const OPERATIONS: &[&str] = &[
 
 /// The head of a series value, `truncated_series(...)` (name proposed).
 pub const TRUNCATED_SERIES: &str = series::node::TRUNCATED_SERIES;
+pub const SERIES_FROM_PARTS: &str = series::reading::SERIES_FROM_PARTS;
 
 /// Registers this area's operations (`derivative_of`, the head of a
 /// derivative of an undefined function, is registered by `cedar-sets`).
@@ -37,6 +38,7 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
     builder.operation("derivative", derivative::derivative_operation)?;
     builder.operation("jacobian", jacobian::jacobian_operation)?;
     series::node::register(builder)?;
+    series::reading::register(builder)?;
     builder.operation(
         "series_expansion",
         series::operations::series_expansion_operation,

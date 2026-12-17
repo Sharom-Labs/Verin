@@ -19,7 +19,11 @@ pub(crate) struct Parts {
     pub(crate) terms: Vec<Expr>,
     /// `t^order·log(t)^logs`, the argument of `O(...)`.
     pub(crate) remainder: Expr,
-    /// `x → a⁺` or `x → a⁻` for one-sided expansions, `x → ∞` at infinity.
+    /// The variable, for the approach.
+    pub(crate) variable: Expr,
+    /// `x → a⁺` or `x → a⁻` for one-sided expansions, `x → ∞` at infinity,
+    /// and `x → a` (mark `""`) when the remainder alone does not say where
+    /// the expansion is: a point that is not a number, or a remainder `1`.
     pub(crate) approach: Option<(Expr, &'static str)>,
 }
 
@@ -29,6 +33,28 @@ fn rational(ctx: &Ctx<'_>, e: Expr) -> Option<(i64, i64)> {
         NodeView::Rational(q) => Some((q.numerator().to_i64()?, q.denominator().to_i64()?)),
         _ => None,
     }
+}
+
+/// `t^e`. At `±∞` (`t = ±1/x`) an integer power is written `±x^(-e)`
+/// directly: `(1/x)^e` would carry the condition `x ≠ 0` that construction
+/// gives powers of `1/x`, which holds on the path anyway.
+fn basis_power(
+    ctx: &Ctx<'_>,
+    x: Expr,
+    side: i64,
+    basis: Expr,
+    e: &Rational,
+) -> Result<Expr, Error> {
+    if (side == 2 || side == -2) && e.is_integer() {
+        let power = ctx.power(x, ctx.rational(e.negate())?)?;
+        let odd = e.numerator().to_i64().is_some_and(|n| n % 2 != 0);
+        return if side == -2 && odd {
+            ctx.multiply(ctx.integer(Integer::from_i64(-1))?, power)
+        } else {
+            Ok(power)
+        };
+    }
+    ctx.power(basis, ctx.rational(e.clone())?)
 }
 
 /// The terms and remainder of a well-formed series value, or `None`.
@@ -62,13 +88,13 @@ pub(crate) fn parts(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<Option<Parts>, 
         for &c in coefficients {
             let zero = matches!(ctx.view(c)?, NodeView::Integer(n) if n.is_zero());
             if !zero {
-                let power = ctx.power(basis, ctx.rational(exponent.clone())?)?;
+                let power = basis_power(ctx, *x, side, basis, &exponent)?;
                 terms.push(ctx.multiply(c, power)?);
             }
             exponent = exponent.add(&step, run)?;
         }
     }
-    let mut remainder = ctx.power(basis, ctx.rational(order)?)?;
+    let mut remainder = basis_power(ctx, *x, side, basis, &order)?;
     if logs > 0 {
         let log = ctx.construct_builtin(BuiltinFunction::Log, &[basis])?;
         let log_power = ctx.power(log, ctx.integer(Integer::from_i64(logs))?)?;
@@ -79,11 +105,13 @@ pub(crate) fn parts(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<Option<Parts>, 
         -1 => Some((*a, "⁻")),
         2 => Some((*a, "∞")),
         -2 => Some((*a, "-∞")),
+        _ if rational(ctx, *a).is_none() || (on == 0 && logs == 0) => Some((*a, "")),
         _ => None,
     };
     Ok(Some(Parts {
         terms,
         remainder,
+        variable: *x,
         approach,
     }))
 }

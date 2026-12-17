@@ -311,12 +311,17 @@ impl<'w> Printer<'_, 'w> {
         self.out.push_str("O(");
         self.expression(parts.remainder, level::SUM)?;
         if let Some((point, mark)) = parts.approach {
-            self.out.push_str(", x → ");
-            if mark == "∞" || mark == "-∞" {
-                self.out.push_str(mark);
-            } else {
-                self.expression(point, level::SUM)?;
-                self.out.push_str(mark);
+            self.out.push_str(", ");
+            self.expression(parts.variable, level::SUM)?;
+            self.out.push_str(" → ");
+            match mark {
+                "∞" | "-∞" => self.out.push_str(mark),
+                "" => self.expression(point, level::SUM)?,
+                // The side mark reads as a superscript of the point.
+                _ => {
+                    self.expression(point, level::ATOM)?;
+                    self.out.push_str(mark);
+                }
             }
         }
         self.out.push(')');

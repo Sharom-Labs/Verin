@@ -170,6 +170,7 @@ impl Lexer<'_> {
                 Operator::Not => Kind::Not,
                 Operator::Implies => Kind::Implies,
                 Operator::MapsTo => Kind::MapsTo,
+                Operator::Approaches => Kind::Approaches,
                 Operator::SquareRoot => Kind::Root(2),
                 Operator::CubeRoot => Kind::Root(3),
                 Operator::FourthRoot => Kind::Root(4),

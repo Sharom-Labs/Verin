@@ -21,6 +21,9 @@
 //! ```
 //!
 //! Guards need two spaces before their parenthesis, as printed: `1  (x ≠ 0)`.
+//! A series' remainder `O(...)` is read by [`big_o`].
+
+mod big_o;
 
 use std::collections::HashMap;
 
@@ -41,6 +44,9 @@ pub(crate) fn parse(ctx: &Ctx<'_>, text: &str, hold: bool) -> Result<Expr, Error
         position: 0,
         hold,
         names: HashMap::new(),
+        nesting: 0,
+        side_marks: false,
+        big_o: None,
     };
     parser.top()
 }
@@ -54,6 +60,14 @@ struct Parser<'c, 'w, 's> {
     hold: bool,
     /// Undecorated names resolved so far.
     names: HashMap<String, Expr>,
+    /// Lists and magnitudes around the current position: a series'
+    /// remainder is read only outside them.
+    nesting: usize,
+    /// Leave a superscript `⁺` or `⁻` after a value unread (a series'
+    /// approach, `x → 0⁺`).
+    side_marks: bool,
+    /// A series' remainder read in the current sum.
+    big_o: Option<big_o::BigO>,
 }
 
 fn relation(kind: &Kind) -> Option<BuiltinFunction> {
@@ -203,6 +217,13 @@ impl<'w> Parser<'_, 'w, '_> {
     }
 
     fn list(&mut self, close: Kind) -> Result<Vec<Expr>, Error> {
+        self.nesting += 1;
+        let items = self.list_items(close);
+        self.nesting -= 1;
+        items
+    }
+
+    fn list_items(&mut self, close: Kind) -> Result<Vec<Expr>, Error> {
         let mut items = Vec::new();
         if self.peek().kind == close {
             self.advance();
@@ -415,25 +436,51 @@ impl<'w> Parser<'_, 'w, '_> {
     }
 
     fn sum(&mut self) -> Result<Expr, Error> {
-        let mut terms = vec![self.product()?];
+        let mut remainder = None;
+        let mut terms = vec![self.term(&mut remainder, 0, false)?];
         loop {
             match self.peek().kind {
                 Kind::Plus => {
                     self.advance();
-                    terms.push(self.product()?);
+                    let index = terms.len();
+                    terms.push(self.term(&mut remainder, index, false)?);
                 }
                 Kind::Minus => {
                     self.advance();
-                    let term = self.product()?;
+                    let index = terms.len();
+                    let term = self.term(&mut remainder, index, true)?;
                     terms.push(self.negate(term)?);
                 }
                 _ => break,
             }
         }
+        if let Some(index) = remainder {
+            return self.series(terms, index);
+        }
         match terms.as_slice() {
             [only] => Ok(*only),
             _ => self.construct(BuiltinFunction::Add, &terms),
         }
+    }
+
+    /// One term of a sum; `remainder` becomes its index when the term is a
+    /// series' remainder `O(...)` and nothing else.
+    fn term(
+        &mut self,
+        remainder: &mut Option<usize>,
+        index: usize,
+        negated: bool,
+    ) -> Result<Expr, Error> {
+        let before = self.position;
+        let read_before = self.big_o.is_some();
+        let term = self.product()?;
+        if !read_before && let Some(big_o) = &self.big_o {
+            if big_o.start != before || big_o.end != self.position || negated {
+                return Err(self.misplaced(big_o));
+            }
+            *remainder = Some(index);
+        }
+        Ok(term)
     }
 
     fn product(&mut self) -> Result<Expr, Error> {
@@ -512,7 +559,10 @@ impl<'w> Parser<'_, 'w, '_> {
 
     fn postfix(&mut self) -> Result<Expr, Error> {
         let mut value = self.primary()?;
-        while let Kind::Superscript(_) = self.peek().kind {
+        while let Kind::Superscript(text) = &self.peek().kind {
+            if self.side_marks && (text == "+" || text == "-") {
+                break;
+            }
             let token = self.take();
             let Kind::Superscript(text) = &token.kind else {
                 unreachable!("peeked a superscript")
@@ -546,6 +596,9 @@ impl<'w> Parser<'_, 'w, '_> {
             position: 0,
             hold: self.hold,
             names: HashMap::new(),
+            nesting: 1,
+            side_marks: false,
+            big_o: None,
         };
         let value = parser.sum()?;
         parser.expect(Kind::End)?;
@@ -611,9 +664,13 @@ impl<'w> Parser<'_, 'w, '_> {
             } => {
                 let next = self.peek();
                 if next.kind == Kind::Open && next.spaces == 0 {
+                    let name_position = self.position - 1;
                     self.advance();
                     if name == "Piecewise" && decorations.is_empty() {
                         return self.piecewise(token.start);
+                    }
+                    if self.is_big_o(name, decorations) {
+                        return self.big_o(name_position);
                     }
                     let arguments = self.list(Kind::Close)?;
                     let end = self.tokens[self.position - 1].end;
@@ -652,7 +709,10 @@ impl<'w> Parser<'_, 'w, '_> {
                 }
             }
             Kind::Bar => {
-                let operand = self.sum()?;
+                self.nesting += 1;
+                let operand = self.sum();
+                self.nesting -= 1;
+                let operand = operand?;
                 if self.peek().kind != Kind::Bar {
                     let next = self.peek().clone();
                     return Err(self.source.error(
