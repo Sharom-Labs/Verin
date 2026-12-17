@@ -13,6 +13,10 @@
 //! `CedarProved`; without them the two inclusions cannot both be shown, so
 //! the level is `Inconclusive`. Any failing step refutes the claim.
 //!
+//! `Cedar.Rules.groebnerBasisCertificate` proves the basis implication of
+//! these checks, including the skipped pairs; `idealMembershipCertificate`
+//! also uses the multiply-back and normality tests from `check_division`.
+//!
 //! Only claims over the rationals are checked so far (`modulus` 0); claims
 //! modulo a prime are `Unsupported`.
 

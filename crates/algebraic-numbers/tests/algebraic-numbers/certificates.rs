@@ -27,6 +27,33 @@ fn certificate_level(
             .collect();
         assert_eq!(certificates.len(), 1);
         let mut certificate = certificates.remove(0);
+        // The payload includes all boxes even for an indexed or real-only result.
+        let mut real = false;
+        let mut complex = false;
+        for &factor in &certificate.payload[4..] {
+            let NodeView::Call { arguments, .. } = ctx.view(factor)? else {
+                panic!("expected factor tuple")
+            };
+            for &area in &arguments[2..] {
+                let NodeView::Call { arguments, .. } = ctx.view(area)? else {
+                    panic!("expected box tuple")
+                };
+                match arguments.len() {
+                    2 => real = true,
+                    4 => complex = true,
+                    _ => panic!("invalid box"),
+                }
+            }
+        }
+        for t in &certificate.cites {
+            assert!(cedar_checking::theorems::is_known_theorem(&t.0));
+        }
+        let cited = |name: &str| certificate.cites.iter().any(|t| t.0 == name);
+        assert_eq!(cited("Cedar.Rules.realRootIsolationCertificate"), real);
+        assert_eq!(
+            cited("Cedar.Rules.complexRootIsolationCertificate"),
+            complex
+        );
         tamper(ctx, &mut certificate.payload)?;
         check_certificate(ctx, &certificate)
     })

@@ -100,4 +100,12 @@ theorem derivativeConstantBase (c : ℂ) (h : HasDerivAt u du x) (nz : c ≠ 0) 
 /-- Integer powers require no logarithm, including at zero. -/
 theorem derivativeNaturalPower (h : HasDerivAt u du x) (n : ℕ) :
     HasDerivAt (fun t => u t ^ n) ((n:ℂ)*u x^(n-1)*du) x := (hasDerivAt_pow n (u x)).comp x h
+
+/-- The checkable varying-power guard. Membership at the point suffices:
+continuity of the base keeps it in the open slit plane nearby. -/
+theorem derivativePowerSlitPlane (h : HasDerivAt u du x) (k : HasDerivAt v dv x)
+    (guard : u x ∈ Complex.slitPlane) :
+    HasDerivAt (fun t => u t ^ v t)
+      (u x ^ v x * (dv * Complex.log (u x) + v x * du * (u x)⁻¹)) x :=
+  derivativePower h k (Complex.slitPlane_ne_zero guard) (h.continuousAt.clog guard)
 end Cedar.Rules

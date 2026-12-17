@@ -71,6 +71,10 @@ the actual path. In particular `b^w` with varying exponent uses the
 principal `log b` even though that logarithm is not an input node. A
 nonzero base alone does not ensure this continuity. The symbolic guards
 track definedness, not these local analytic conditions.
+`Cedar.Rules.derivativePowerSlitPlane` supplies a sufficient checkable
+hypothesis for a varying power: the base has positive real part or nonzero
+imaginary part at the point. Continuity of the base then keeps it off the
+logarithm cut in a neighborhood.
 
 For example, take real `t` and `b(t) = exp(i(t² − π))`. Then `b(0) = −1`
 and `b′(0) = 0`. For small nonzero `t`, `log b(t) = i(t² − π)`, so
