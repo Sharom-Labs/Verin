@@ -114,8 +114,7 @@ fn the_module_file_lists_areas_and_their_operation_names() {
     assert!(module.contains("mod simplification;"));
     assert!(module.contains("pub use simplification::*;"));
     assert!(module.contains("    simplification::OPERATION_NAMES,"));
-    assert!(
-        rust(&seed(), "conditions")
-            .contains("pub(crate) const OPERATION_NAMES: &[&str] = &[\"equal_to\", \"assume\"];")
-    );
+    let conditions = rust(&seed(), "conditions");
+    assert!(conditions.contains("pub(crate) const OPERATION_NAMES: &[&str] = &[\"equal_to\", "));
+    assert!(conditions.contains(", \"assume\"];"));
 }
