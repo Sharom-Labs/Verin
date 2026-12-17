@@ -14,7 +14,11 @@ pub fn registry() -> Arc<Registry> {
             cedar_conditions::register(&mut builder).unwrap();
             cedar_simplification::register(&mut builder).unwrap();
             cedar_checking::register(&mut builder).unwrap();
-            Arc::new(builder.finish(&["assume", "equal_to", "simplify"]).unwrap())
+            Arc::new(
+                builder
+                    .finish(&[cedar_conditions::OPERATIONS, &["simplify"]].concat())
+                    .unwrap(),
+            )
         })
         .clone()
 }
