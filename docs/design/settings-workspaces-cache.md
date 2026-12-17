@@ -33,6 +33,18 @@ definitions, and the current generation.
   Combining values from two workspaces raises `WorkspaceMismatch`.
 - The workspace owns the disk cache.
 
+**As built in Python (2026-12-17):** `settings(...)` returns an immutable `Settings`
+value; entering it merges the named settings into the enclosing ones. Scopes (settings and
+workspaces) are stacks in `contextvars`, so each thread and asyncio task has its own; until
+the first scope is entered anywhere, calls skip the lookup. Every Python value holds its
+workspace (and keeps it alive), and each call runs in its operands' workspace; the current
+workspace only matters for values made from nothing (`Symbol`, `Integer`, parsing).
+Symbol-free values are copied between workspaces, so `Symbol("t", domain=PositiveReals)`
+works inside `with Workspace():`; symbols from another workspace raise `WorkspaceMismatch`.
+Ctrl-C: a watcher thread reads Python's signal wakeup descriptor and cancels the main
+thread's released engine call, which raises `Cancelled` (also a `KeyboardInterrupt`);
+Python's own handler still runs. Operator fast paths keep the GIL and see Ctrl-C on return.
+
 ## The disk cache
 
 - **On by default,** in the platform cache folder (`~/Library/Caches/cedar`,
