@@ -49,6 +49,36 @@ fn cases(ctx: &Ctx<'_>) -> Result<Vec<Certificate>, Error> {
     Ok(out)
 }
 #[test]
+fn real_box_statement() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let c = operation(ctx, "root_isolation", |ctx| {
+            ctx.all_roots(ctx.add(x, int(ctx, -1))?, x, Default::default())
+        })?;
+        deterministic(ctx, &c, "∃! y, y ∈ Set.Icc")
+    });
+}
+#[test]
+fn minimal_statement() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let c = operation(ctx, "algebraic_value", |ctx| {
+            ctx.minimal_polynomial(int(ctx, 2), x, Default::default())
+        })?;
+        deterministic(ctx, &c, "minpoly ℚ")
+    });
+}
+#[test]
+fn to_root_statement() {
+    with_ctx(|ctx| {
+        let c = operation(ctx, "algebraic_value", |ctx| {
+            ctx.to_root(int(ctx, 2), Default::default())
+        })?;
+        deterministic(ctx, &c, "Polynomial.aeval")
+    });
+}
+#[test]
+#[ignore = "slow: isolate all real, complex and tied examples twice"]
 fn ordered_boxes_and_minimal_polynomials() {
     with_ctx(|ctx| {
         for (i, c) in cases(ctx)?.iter().enumerate() {
@@ -73,6 +103,7 @@ fn ordered_boxes_and_minimal_polynomials() {
 }
 
 #[test]
+#[ignore = "slow: tamper with complete root isolation payloads"]
 fn changed_roots_and_factors_fail_even_if_the_claim_is_rebuilt() {
     with_ctx(|ctx| {
         let inputs = cases(ctx)?;

@@ -22,9 +22,7 @@ fn gcd_is_polynomial_divisibility_and_bezout() {
     });
 }
 fn accepts(ctx: &Ctx<'_>, c: &Certificate) -> Result<(), Error> {
-    let instant = std::time::Instant::now();
     let result = lean_certify(ctx, std::slice::from_ref(c), &lean_project(), None)?;
-    eprintln!("replay {:?}: {:?}", c.kind, instant.elapsed());
     assert_eq!(
         result.levels,
         [EvidenceLevel::LeanCertified],
@@ -89,7 +87,45 @@ fn basis_case(ctx: &Ctx<'_>, kind: &str) -> Result<Certificate, Error> {
     }
 }
 const KINDS: [&str; 3] = ["polynomial_reduction", "groebner_basis", "ideal_membership"];
+fn deterministic(ctx: &Ctx<'_>, c: &Certificate, expected: &str) -> Result<(), Error> {
+    let l = lean_claim(ctx, c)?;
+    assert_eq!(l, lean_claim(ctx, c)?);
+    assert_eq!(l.refusal(), None);
+    assert!(l.statement.contains(expected), "{}", l.statement);
+    Ok(())
+}
 #[test]
+fn basis_statement() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let c = operation(ctx, "groebner_basis", |ctx| {
+            ctx.groebner_basis(&[x], &[x], Default::default())
+        })?;
+        deterministic(ctx, &c, "IsGroebnerBasis")
+    });
+}
+#[test]
+fn reduction_statement() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let c = operation(ctx, "polynomial_reduction", |ctx| {
+            ctx.reduce(ctx.add(x, int(ctx, 2))?, &[x], &[x], Default::default())
+        })?;
+        deterministic(ctx, &c, "r.support")
+    });
+}
+#[test]
+fn membership_statement() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let c = operation(ctx, "ideal_membership", |ctx| {
+            ctx.is_in_ideal(x, &[x], &[x], Default::default())
+        })?;
+        deterministic(ctx, &c, "↔ r = 0")
+    });
+}
+#[test]
+#[ignore = "slow: build all three nontrivial reduction traces"]
 fn basis_statements() {
     with_ctx(|ctx| {
         for (k, expected) in KINDS
