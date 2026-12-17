@@ -47,3 +47,57 @@ fn constants_are_found_by_exact_name_only() {
         Ok(())
     })
 }
+
+#[test]
+fn constants_print_and_parse() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let three_plus_four_i = ctx.add(int(ctx, 3), ctx.multiply(int(ctx, 4), i(ctx))?)?;
+        for (e, text) in [
+            (pi(ctx), "π"),
+            (constant(ctx, "E"), "ℯ"),
+            (i(ctx), "ⅈ"),
+            (three_plus_four_i, "4·ⅈ + 3"),
+            (ctx.power(constant(ctx, "E"), x)?, "ℯ^x"),
+            (ctx.power(i(ctx), int(ctx, -1))?, "1/ⅈ"),
+            (sqrt(ctx, x), "√x"),
+            (pi_times(ctx, 1, 7), "π/7"),
+        ] {
+            assert_eq!(line(ctx, e), text);
+            assert_eq!(parse(ctx, text), e, "{text}");
+        }
+        // The names parse too, so `3 + 4*I` is exact.
+        assert_eq!(parse(ctx, "3 + 4*I"), parse(ctx, "4·ⅈ + 3"));
+        assert_eq!(parse(ctx, "pi"), pi(ctx));
+        assert_eq!(parse(ctx, "E"), constant(ctx, "E"));
+        assert_eq!(parse(ctx, "sqrt(x)"), sqrt(ctx, x));
+        // `e` and `i` stay ordinary symbols.
+        assert_eq!(parse(ctx, "e"), symbol(ctx, "e"));
+        Ok(())
+    })
+}
+
+#[test]
+fn functions_print_and_parse() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        for function in [
+            BuiltinFunction::Exp,
+            BuiltinFunction::Log,
+            BuiltinFunction::Sin,
+            BuiltinFunction::Cos,
+            BuiltinFunction::Tan,
+        ] {
+            let e = call(ctx, function, x)?;
+            let text = line(ctx, e);
+            assert_eq!(parse(ctx, &text), e, "{text}");
+        }
+        let e = ctx.add(
+            call(ctx, BuiltinFunction::Sin, x)?,
+            call(ctx, BuiltinFunction::Cos, pi_times(ctx, 2, 5))?,
+        )?;
+        assert_eq!(line(ctx, e), "cos(2·π/5) + sin(x)");
+        assert_eq!(parse(ctx, &line(ctx, e)), e);
+        Ok(())
+    })
+}

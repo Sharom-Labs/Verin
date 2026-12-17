@@ -73,7 +73,8 @@ pub(crate) fn greek_latex(name: &str) -> Option<&'static str> {
     greek(name).map(|entry| entry.2)
 }
 
-/// The character standing for a registered set or value: `ℝ` for `Reals`.
+/// The character standing for a registered set or value: `ℝ` for `Reals`,
+/// `ℯ` for `E`.
 /// The parser's character table reads the same characters back.
 pub(crate) fn standard_character(name: &str) -> Option<(char, &'static str)> {
     Some(match name {
@@ -83,6 +84,7 @@ pub(crate) fn standard_character(name: &str) -> Option<(char, &'static str)> {
         "Integers" => ('ℤ', "\\mathbb{Z}"),
         "Naturals" => ('ℕ', "\\mathbb{N}"),
         "infinity" => ('∞', "\\infty"),
+        "E" => ('ℯ', "e"),
         _ => return None,
     })
 }
