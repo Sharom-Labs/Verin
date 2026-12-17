@@ -40,3 +40,10 @@
 
 Decided as technical (no user-facing change): `0**a = 0` for `Re(a) > 0`; the 10,000-bit
 exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t**(1/2)`.
+- **Names from the declarations pipeline (proposed, unapproved):** `to_text(form)` as
+  the Rust/C/Python operation behind `str`, `print`, and `to_latex`; Rust traits
+  `<Area>Operations` (e.g. `SimplificationOperations`), `<Operation>Options`
+  (e.g. `ToTextOptions`), `<Operation><Parameter>` enums (e.g. `ToTextForm` with
+  `Pretty`, `Latex`, `Code`), `LazyCalls`/`Lazy` for `ctx.lazy()`,
+  `declared_operations()`; `equal_to(other)` for the second parameter; claim kind
+  `equivalence` and certificate kind `rewrite_chain` for `simplify`.
