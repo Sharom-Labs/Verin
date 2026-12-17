@@ -44,6 +44,7 @@ pub(crate) struct HashIndex {
 
 impl HashIndex {
     /// The position of the entry with this hash for which `matches` holds.
+    #[inline]
     pub(crate) fn find(&self, hash: u64, matches: impl Fn(u32) -> bool) -> Option<u32> {
         let mask = self.slots.len().wrapping_sub(1);
         let tag = tag(hash);
@@ -102,6 +103,7 @@ fn place(slots: &mut [Slot], slot: Slot) {
 }
 
 /// The hash of a name: its bytes eight at a time, then mixed.
+#[inline]
 pub(crate) fn text_hash(text: &str) -> u64 {
     const MULTIPLIER: u64 = 0x9e37_79b9_7f4a_7c15;
     let bytes = text.as_bytes();
@@ -112,10 +114,28 @@ pub(crate) fn text_hash(text: &str) -> u64 {
             .wrapping_mul(MULTIPLIER)
             .rotate_left(23);
     }
-    let mut last = [0u8; 8];
-    last[..rest.len()].copy_from_slice(rest);
-    state = (state ^ u64::from_le_bytes(last)).wrapping_mul(MULTIPLIER);
+    state = (state ^ last_bytes(rest)).wrapping_mul(MULTIPLIER);
     mix64(state)
+}
+
+/// Up to seven bytes, little-endian, read in at most three steps (four,
+/// two, and one bytes) rather than copied into a buffer.
+#[inline]
+fn last_bytes(rest: &[u8]) -> u64 {
+    let mut word = 0u64;
+    let mut read = 0;
+    if let [a, b, c, d, ..] = rest {
+        word = u64::from(u32::from_le_bytes([*a, *b, *c, *d]));
+        read = 4;
+    }
+    if let [a, b, ..] = rest[read..] {
+        word |= u64::from(u16::from_le_bytes([a, b])) << (8 * read);
+        read += 2;
+    }
+    if let [a, ..] = rest[read..] {
+        word |= u64::from(a) << (8 * read);
+    }
+    word
 }
 
 /// The hash of a pair of small identifiers.

@@ -1,6 +1,7 @@
 //! Instructions and allocations of building the registry, per area and per
 //! phase (each area's `register`, marking cacheable operations, `finish`),
-//! plus the first workspace and the first expression after it.
+//! plus the first workspace and the first expression after it; the marginal
+//! cost of one more function or operation; and lookups by name.
 //!
 //! Run with `cargo run --release -p cedar --example registry_build` (or
 //! without `--release` for the cost the debug-built test runner sees). Needs
@@ -101,6 +102,102 @@ fn build_once() -> Vec<(String, Cost)> {
     rows
 }
 
+/// Extra functions and operations registered on top of the full registry.
+const EXTRA: usize = 1024;
+
+/// Instructions per extra function, per extra operation (registration and
+/// `finish`), median over rounds; names are made outside the measurement.
+fn marginal_costs() -> (u64, u64, u64) {
+    let names: Vec<String> = (0..EXTRA).map(|index| format!("extra_{index}")).collect();
+    let declared = cedar::declared_operations();
+    let mut with_extra = declared.clone();
+    with_extra.extend(names.iter().map(String::as_str));
+    let mut rows = Vec::new();
+    for _ in 0..ROUNDS {
+        let mut builder = RegistryBuilder::new();
+        for (_, register) in AREAS {
+            register(&mut builder).unwrap();
+        }
+        let descriptors: Vec<FunctionDescriptor> = names
+            .iter()
+            .map(|name| FunctionDescriptor {
+                name: name.clone(),
+                decorations: Decorations::default(),
+                arity: Some(1),
+                properties: FunctionProperties::default(),
+                construct: None,
+                facts: None,
+            })
+            .collect();
+        let (_, functions) = measure(|| {
+            for descriptor in descriptors {
+                builder.function(descriptor).unwrap();
+            }
+        });
+        let mut plain = RegistryBuilder::new();
+        for (_, register) in AREAS {
+            register(&mut plain).unwrap();
+        }
+        let (_, operations) = measure(|| {
+            for name in &names {
+                builder.operation(name, |_, _| Ok(Value::Nothing)).unwrap();
+            }
+        });
+        let (registry, extra_finish) = measure(|| builder.finish(&with_extra).unwrap());
+        drop(registry);
+        let (registry, plain_finish) = measure(|| plain.finish(&declared).unwrap());
+        drop(registry);
+        rows.push((
+            functions.instructions / EXTRA as u64,
+            operations.instructions / EXTRA as u64,
+            extra_finish
+                .instructions
+                .saturating_sub(plain_finish.instructions)
+                / EXTRA as u64,
+        ));
+    }
+    let column = |field: fn(&(u64, u64, u64)) -> u64| {
+        let mut values: Vec<u64> = rows.iter().map(field).collect();
+        median(&mut values)
+    };
+    (column(|r| r.0), column(|r| r.1), column(|r| r.2))
+}
+
+/// Instructions per lookup by name of a few functions and of every
+/// operation, median over rounds.
+fn lookup_costs(registry: &Registry) -> (f64, f64) {
+    // Names looked up at runtime (some absent, as printing's check for `I`).
+    let functions = [
+        "add", "power", "sin", "log", "pi", "I", "matrix", "Reals", "arctan2", "re",
+    ];
+    let operations = cedar::declared_operations();
+    const REPEATS: usize = 200;
+    let mut function_rows = Vec::new();
+    let mut operation_rows = Vec::new();
+    for _ in 0..ROUNDS {
+        let (_, cost) = measure(|| {
+            for _ in 0..REPEATS {
+                for name in &functions {
+                    black_box(registry.function(black_box(name)));
+                }
+            }
+        });
+        function_rows.push(cost.instructions);
+        let (_, cost) = measure(|| {
+            for _ in 0..REPEATS {
+                for name in &operations {
+                    black_box(registry.operation(black_box(name)));
+                }
+            }
+        });
+        operation_rows.push(cost.instructions);
+    }
+    (
+        median(&mut function_rows) as f64 / (REPEATS * functions.len()) as f64,
+        median(&mut operation_rows) as f64 / (REPEATS * operations.len()) as f64,
+    )
+}
+
 fn median(values: &mut [u64]) -> u64 {
     values.sort_unstable();
     values[values.len() / 2]
@@ -184,4 +281,13 @@ fn main() {
         );
     }
     println!("process start to first expression: {process} instructions");
+    println!();
+    let (function, operation, finish) = marginal_costs();
+    println!(
+        "marginal instructions: {function} per function, {operation} per operation registered, {finish} per operation in finish"
+    );
+    let (function, operation) = lookup_costs(&registry);
+    println!(
+        "lookup instructions: {function:.1} per function name, {operation:.1} per operation name"
+    );
 }
