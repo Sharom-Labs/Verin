@@ -17,11 +17,9 @@ mod facts;
 mod implied;
 mod rebuild;
 
-use std::collections::HashSet;
-
 use cedar_kernel::{
-    BuiltinFunction, Ctx, Error, ErrorKind, Expr, NodeView, RegistrationError, RegistryBuilder,
-    Value,
+    BuiltinFunction, Ctx, Error, ErrorKind, Expr, IdSet, NodeView, RegistrationError,
+    RegistryBuilder, Value,
 };
 
 use facts::Known;
@@ -100,7 +98,7 @@ fn assume(ctx: &Ctx<'_>, expression: Expr, condition: Expr) -> Result<Expr, Erro
     let rebuilt = if assumed.is_empty() {
         value
     } else {
-        let keys: HashSet<Expr> = assumed.iter().map(|(key, _)| *key).collect();
+        let keys: IdSet<Expr> = assumed.iter().map(|(key, _)| *key).collect();
         let entries: Vec<_> = assumed
             .iter()
             .map(|(key, known)| (*key, known.to_facts()))
@@ -197,7 +195,7 @@ fn defined(
     facts: &dyn Fn(Expr) -> Result<Known, Error>,
 ) -> Result<bool, Error> {
     let mut pending = operands.to_vec();
-    let mut seen = HashSet::new();
+    let mut seen = IdSet::default();
     while let Some(e) = pending.pop() {
         if !seen.insert(e) {
             continue;

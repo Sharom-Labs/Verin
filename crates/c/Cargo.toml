@@ -6,16 +6,17 @@ license.workspace = true
 publish = false
 description = "The C API: hand-written core plus functions generated from the declarations (include/cedar.h)."
 
+# Tests live in tests/ (one binary per crate); no unit-test target.
 [lib]
 name = "cedar_c"
 # `cdylib` is the library C programs link; `rlib` lets Rust tests call the
 # same functions directly.
 crate-type = ["cdylib", "rlib"]
+test = false
 
 [dependencies]
 cedar.workspace = true
 cedar-checking.workspace = true
-cedar-hints.workspace = true
 cedar-storage.workspace = true
 
 [dev-dependencies]

@@ -5,6 +5,10 @@ edition.workspace = true
 license.workspace = true
 publish = false
 
+# Tests live in tests/ (one binary per crate); no unit-test target.
+[lib]
+test = false
+
 [dependencies]
 cedar-api.workspace = true
 cedar-execution.workspace = true
@@ -14,11 +18,9 @@ cedar-checking.workspace = true
 cedar-rewriting.workspace = true
 cedar-printing.workspace = true
 cedar-parsing.workspace = true
-cedar-storage.workspace = true
 cedar-lean.workspace = true
 cedar-units.workspace = true
 cedar-sets.workspace = true
-cedar-numeric.workspace = true
 cedar-algebra.workspace = true
 cedar-algebraic-numbers.workspace = true
 cedar-elementary-functions.workspace = true

@@ -2,10 +2,9 @@ use crate::buffer::Buffer;
 use crate::facts;
 use cedar_arithmetic::Integer;
 use cedar_kernel::{
-    BuiltinFunction, Construction, Ctx, Error, ErrorKind, Expr, FactBits, FunctionId, NodeView,
-    PropertyKey, PropertyValue, StandardDomain,
+    BuiltinFunction, Construction, Ctx, Error, ErrorKind, Expr, FactBits, FunctionId, IdSet,
+    NodeView, PropertyKey, PropertyValue, StandardDomain,
 };
-use std::collections::HashSet;
 
 pub fn require_nonzero(construction: &mut Construction<'_, '_>, base: Expr) -> Result<(), Error> {
     let ctx = construction.ctx();
@@ -42,9 +41,10 @@ pub fn preserve(
     };
     let mut pending: Buffer<Expr, 16> = Buffer::new(first);
     pending.extend_from_slice(expressions);
-    let mut seen = HashSet::new();
+    let mut seen = IdSet::default();
     let mut requirements = Vec::new();
     let mut applications = false;
+    let mut logarithms = false;
     let mut total_key = None;
     while let Some(expression) = pending.pop() {
         let view = ctx.view(expression)?;
@@ -77,6 +77,12 @@ pub fn preserve(
                         }
                         requirements.push(base);
                     }
+                } else if function == BuiltinFunction::Log.id()
+                    && facts::nonzero(ctx.facts(arguments[0])?.bits)
+                {
+                    // The principal logarithm is defined wherever its
+                    // argument is nonzero: `log(3)^0` is `1`.
+                    logarithms = true;
                 } else if function != BuiltinFunction::Add.id()
                     && function != BuiltinFunction::Multiply.id()
                 {
@@ -116,6 +122,9 @@ pub fn preserve(
     }
     if applications {
         construction.cite("Cedar.Rules.applicationDomain");
+    }
+    if logarithms {
+        construction.cite("Cedar.Rules.logDomain");
     }
     // D(t) composes the local domain steps over the erased trees.
     construction.cite("Cedar.Rules.binaryDomain");

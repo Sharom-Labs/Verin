@@ -2,6 +2,7 @@
 //! unevaluated form.
 
 mod cases;
+mod certificates;
 mod gruntz;
 mod nonexistence;
 mod properties;

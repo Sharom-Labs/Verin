@@ -142,7 +142,10 @@ pub(crate) fn constant_sign(ctx: &Ctx<'_>, c: Expr) -> Result<i8, Stop> {
     if real && matches!(ctx.view(c)?, NodeView::Symbol(_)) {
         return Err(Stop::NeedsSign(c));
     }
-    Err(Stop::Undecided)
+    match super::enclosure::enclosed_sign(ctx, c)? {
+        Some(sign) => Ok(sign),
+        None => Err(Stop::Undecided),
+    }
 }
 
 /// Whether a constant is real by its facts.

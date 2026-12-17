@@ -262,10 +262,24 @@ fn scale_integer_row(
     Ok(())
 }
 
+/// From this size on, integer determinants are computed modulo many primes
+/// (in parallel when the run has threads) instead of by Bareiss
+/// elimination. Measured 2026-12-17 (`parallel_determinant` in
+/// `crates/cedar/examples`): the multi-modular method takes fewer
+/// instructions and cycles from size 20 to 24 on, for single-digit and
+/// 64-bit entries alike, and below that more cycles (its 128-bit
+/// remainders run at a lower IPC).
+pub const MULTIMODULAR_MINIMUM_SIZE: usize = 24;
+
 /// The determinant of a square rational matrix: rows cleared of
-/// denominators, then fraction-free elimination over the integers.
+/// denominators, then fraction-free elimination over the integers (the
+/// multi-modular method for large matrices).
 pub fn determinant(matrix: &RationalMatrix, run: &Run) -> Result<Rational, Error> {
     let (integers, scale) = clear_denominators(matrix, run)?;
-    let integer = super::integer::determinant(matrix.rows, integers, run)?;
+    let integer = if matrix.rows >= MULTIMODULAR_MINIMUM_SIZE {
+        super::multimodular::determinant(matrix.rows, &integers, run)?
+    } else {
+        super::integer::determinant(matrix.rows, integers, run)?
+    };
     Ok(Rational::new(integer, scale, run)?)
 }

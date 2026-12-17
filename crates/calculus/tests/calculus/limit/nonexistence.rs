@@ -29,6 +29,16 @@ fn oscillation_at_infinity() {
 }
 
 #[test]
+fn oscillation_with_an_exp_log_phase() {
+    // The phase must be continuous on a tail as well as unbounded (an
+    // exp-log phase is): sin(2π·floor(x)) would be 0 at every step.
+    assert_eq!(
+        limit("sin(x*log(x))", "infinity"),
+        "no_limit(sin(x·log(x)), x, ∞, oscillation_bounds(-1, 1))"
+    );
+}
+
+#[test]
 fn a_sequence_is_never_reported_without_a_limit() {
     // sin(n) at integers: the function's oscillation proves nothing about
     // the sequence, so the answer stays unevaluated.

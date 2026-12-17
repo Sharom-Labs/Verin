@@ -12,7 +12,7 @@
 //! related to each other such as `√x` and `x`), the checker samples exact
 //! points instead (`NumericallyChecked`, or `ClaimRefuted`).
 
-mod arithmetic;
+pub(crate) mod arithmetic;
 mod degree;
 mod gcd;
 pub(crate) mod groebner;

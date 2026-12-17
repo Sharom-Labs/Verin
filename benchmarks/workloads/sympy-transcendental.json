@@ -34,6 +34,37 @@
    }
   },
   {
+   "id": "sympy-test:integrals/tests/test_manual.py::test_issue_10847_slow",
+   "title": "A rational function over (x + 1)²(x² + 1)²",
+   "source": {
+    "kind": "sympy-library",
+    "revision": "sympy 1.14.0",
+    "license": "BSD-3-Clause",
+    "redistributable": true,
+    "pointer": "sympy/integrals/tests/test_manual.py::test_issue_10847_slow"
+   },
+   "program": {
+    "language": "rust",
+    "function": "transcendental::issue_10847"
+   },
+   "translation": "manualintegrate((4*x**4 + 4*x**3 + 16*x**2 + 12*x + 8)/(x**6 + 2*x**5 + 3*x**4 + 4*x**3 + 3*x**2 + 2*x + 1), x) as integrate with method auto; SymPy's assertion compares with 2*x/(x**2 + 1) + 3*atan(x) - 1/(x**2 + 1) - 3/(x + 1). Build the integrand in setup; measure only the integration; reject a held integral and check the derivative exactly against the input outside timing.",
+   "expected": {
+    "text": "1 complete, exact derivative"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-corpus-2026-12-14",
+     "instructions": 62256413763,
+     "seconds": 10.36193575
+    },
+    "symrs": {
+     "run": "symrs-547ea04-slow-corpus-2026-12-14",
+     "instructions": 4153904746,
+     "seconds": 0.406542583
+    }
+   }
+  },
+  {
    "id": "sympy-bench:benchmarks.integrate:TimeIntegrationRisch01.time_doit[0]",
    "title": "x^1 exp(x) (auto)",
    "source": {

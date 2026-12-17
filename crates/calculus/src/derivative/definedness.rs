@@ -18,20 +18,20 @@
 //! repeated as a guard.
 
 use cedar_kernel::{
-    BuiltinFunction, Ctx, Error, Expr, FactBits, FunctionId, Integer, NodeView, StandardDomain,
+    BuiltinFunction, Ctx, Error, Expr, FactBits, FunctionId, IdMap, Integer, NodeView,
+    StandardDomain,
 };
 
 use super::named::{Named, NamedFunctions, one_plus_square};
-use crate::handles::HandleMap;
 
 /// Requirements collected over one call: each node is read once.
 #[derive(Default)]
 pub(crate) struct Definedness {
     /// Visited nodes (the value is unused).
-    visited: HandleMap<Expr, ()>,
+    visited: IdMap<Expr, ()>,
     /// The requirements found, in the order found, without repeats.
     requirements: Vec<Expr>,
-    seen: HandleMap<Expr, ()>,
+    seen: IdMap<Expr, ()>,
     named: NamedFunctions,
 }
 
@@ -81,7 +81,7 @@ impl Definedness {
             return Ok(Vec::new());
         }
         let mut stated = Vec::new();
-        let mut visited = HandleMap::default();
+        let mut visited = IdMap::default();
         let mut walk = Walk {
             visited: &mut visited,
             named: &mut self.named,
@@ -90,7 +90,7 @@ impl Definedness {
         for &result in results {
             walk.collect(ctx, result)?;
         }
-        let stated: HandleMap<Expr, ()> = stated.into_iter().map(|c| (c, ())).collect();
+        let stated: IdMap<Expr, ()> = stated.into_iter().map(|c| (c, ())).collect();
         Ok(self
             .requirements
             .into_iter()
@@ -101,7 +101,7 @@ impl Definedness {
 
 /// One walk over nodes, appending requirements to `found`.
 struct Walk<'a> {
-    visited: &'a mut HandleMap<Expr, ()>,
+    visited: &'a mut IdMap<Expr, ()>,
     named: &'a mut NamedFunctions,
     found: &'a mut Vec<Expr>,
 }

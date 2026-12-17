@@ -19,15 +19,15 @@
 //! Every recursion is bounded ([`DEPTH`], [`BUDGET`]); running out is
 //! "undecided", never an answer.
 
+mod generalized;
 mod mrv;
 mod rewrite;
 mod sign;
 
-use cedar_kernel::{Ctx, Error, Expr, Integer, NodeView, SymbolOptions};
+use cedar_kernel::{Ctx, Error, Expr, IdMap, Integer, NodeView, SymbolOptions};
 
-use super::outcome::{Outcome, Stop};
+use super::outcome::{Outcome, Stop, constant_sign};
 use crate::derivative::dependence::Dependence;
-use crate::handles::HandleMap;
 use crate::series::leading::Leading;
 
 /// Nested limit computations deeper than this are undecided.
@@ -53,7 +53,7 @@ pub(crate) struct Gruntz<'c, 'w> {
     /// the expansion it is made for).
     omega: Expr,
     dependence: Dependence,
-    limits: HandleMap<Expr, Outcome>,
+    limits: IdMap<Expr, Outcome>,
     depth: u32,
     spent: u32,
     /// Rule theorems the steps rely on.
@@ -85,7 +85,7 @@ impl<'c, 'w> Gruntz<'c, 'w> {
             y,
             omega,
             dependence: Dependence::new(ctx, vec![y])?,
-            limits: HandleMap::default(),
+            limits: IdMap::default(),
             depth: 0,
             spent: 0,
             cites: Vec::new(),
@@ -204,7 +204,22 @@ impl<'c, 'w> Gruntz<'c, 'w> {
         let found =
             crate::series::leading::leading_term_beyond(self.ctx, f, place, true, Some(log_omega));
         let Some(found) = super::outcome::attempt(found)? else {
-            return Err(Stop::Undecided);
+            // Exponents the series engine can't hold (not rational).
+            return match self.generalized(f, log_omega)? {
+                Some(term) => {
+                    let sign = match constant_sign(self.ctx, term.exponent) {
+                        Ok(sign) => sign,
+                        Err(Stop::Error(error)) => return Err(Stop::Error(error)),
+                        Err(_) => return Err(Stop::Undecided),
+                    };
+                    self.cite("Cedar.Rules.limitGeneralizedLeadingTerm");
+                    Ok(Lead::Term {
+                        coefficient: term.coefficient,
+                        numerator: i64::from(sign),
+                    })
+                }
+                None => Err(Stop::Undecided),
+            };
         };
         // `u ≠ 0` holds near `+∞` for an exp-log `u` not identically zero.
         let mut guards = Vec::new();

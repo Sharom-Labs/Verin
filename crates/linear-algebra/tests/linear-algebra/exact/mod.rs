@@ -1,6 +1,7 @@
 mod berkowitz;
 mod integer;
 mod modular;
+mod multimodular;
 mod rational;
 
 use cedar::{Integer, Rational, Run};

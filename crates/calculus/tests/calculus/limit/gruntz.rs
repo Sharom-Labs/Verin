@@ -13,8 +13,7 @@ fn nested_exponentials_cancel_to_a_constant() {
     );
 }
 
-/// Thesis items Cedar decides, with the stated values (8.5, 8.12, and 8.14
-/// need exponents that are not rational, or a sign Cedar cannot read yet).
+/// The other thesis items, with the stated values.
 const THESIS: &[(&str, &str, &str)] = &[
     (
         "8.2",
@@ -48,7 +47,13 @@ const THESIS: &[(&str, &str, &str)] = &[
         "(exp(x*exp(-x)/(exp(-x) + exp(-2*x**2/(x + 1)))) - exp(x))/x",
         "-exp(2)",
     ),
+    ("8.12", "(3**x + 5**x)**(1/x)", "5"),
     ("8.13", "x/log(x**(log(x**(log(2)/log(x)))))", "∞"),
+    (
+        "8.14",
+        "exp(exp(2*log(x**5 + x)*log(log(x)))) / exp(exp(10*log(x)*log(log(x))))",
+        "∞",
+    ),
     (
         "8.15",
         "exp(exp(5/2*x**(-5/7) + 21/8*x**(6/11) + 2*x**(-8) + 54/17*x**(49/45)))**8 / log(log(-log(4/3*x**(-5/14))))**(7/6)",
@@ -78,7 +83,7 @@ const THESIS: &[(&str, &str, &str)] = &[
 ];
 
 #[test]
-#[ignore = "slow: sixteen nested Gruntz limits, about 20 ms"]
+#[ignore = "slow: eighteen nested Gruntz limits, about 25 ms"]
 fn the_thesis_evaluation_examples() {
     for (item, input, expected) in THESIS {
         assert_eq!(limit(input, "infinity"), *expected, "item {item}");
@@ -86,10 +91,22 @@ fn the_thesis_evaluation_examples() {
 }
 
 #[test]
-fn items_with_irrational_exponents_stay_unevaluated() {
-    // 8.12: (3^x + 5^x)^(1/x) → 5 needs ω^(log 5/log 3) in the expansion.
-    assert_eq!(
-        limit("(3**x + 5**x)**(1/x)", "infinity"),
-        "limit((3^x + 5^x)^(1/x), x, ∞)"
-    );
+fn exponents_that_are_not_rational() {
+    // 2^x = ω^(log 2/log 3) against ω^-1 = 3^x.
+    assert_eq!(limit("(2**x + 3**x)/3**x", "infinity"), "1");
+}
+
+#[test]
+#[ignore = "slow: about 1.5 ms"]
+fn thesis_item_with_two_exponential_bases() {
+    // 8.12: 3^x = ω^(log 3/log 5) against ω^-1 = 5^x.
+    assert_eq!(limit("(3**x + 5**x)**(1/x)", "infinity"), "5");
+    assert_eq!(limit("exp(x*log(3))", "infinity"), "∞");
+}
+
+#[test]
+fn signs_of_constants_from_enclosures() {
+    // log 3 - 1 > 0 and log 2 - 1 < 0 decide the direction.
+    assert_eq!(limit("exp(x*(log(3) - 1))", "infinity"), "∞");
+    assert_eq!(limit("exp(x*(log(2) - 1))", "infinity"), "0");
 }

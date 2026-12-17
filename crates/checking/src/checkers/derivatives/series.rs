@@ -9,10 +9,8 @@ mod jet;
 pub use exact::{Leading, exact_leading};
 pub(crate) use exact::{Path, expansion, log_scalar};
 
-use std::collections::HashMap;
-
 use cedar_kernel::{
-    Ctx, Error, EvidenceLevel, Expr, Integer, NodeView, StandardDomain, Truth, Value,
+    Ctx, Error, EvidenceLevel, Expr, IdMap, Integer, NodeView, StandardDomain, Truth, Value,
 };
 
 use super::super::Checks;
@@ -236,7 +234,7 @@ fn check_claim(
         let Evaluation::Value(at) = evaluator.value(claim.point)? else {
             return Ok(Verdict::Skip);
         };
-        let mut point: HashMap<_, _> = evaluator.point().clone();
+        let mut point: IdMap<_, _> = evaluator.point().clone();
         point.insert(variable_id, at);
         let mut inner = Evaluator::new(ctx, &point, evaluator.box_setting(), evaluator.seed);
         let mut taylor = Taylor::new(claim.variable, order, real);

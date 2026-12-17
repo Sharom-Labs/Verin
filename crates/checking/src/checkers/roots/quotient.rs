@@ -8,9 +8,8 @@ use super::{
 };
 use cedar_arithmetic::Rational as Q;
 use cedar_execution::Run;
-use cedar_kernel::{BuiltinFunction as B, Ctx, Error, ErrorKind, Expr, NodeView};
+use cedar_kernel::{BuiltinFunction as B, Ctx, Error, ErrorKind, Expr, IdMap, NodeView};
 use cedar_polynomials::{IntegerPolynomial as Poly, RationalPolynomial};
-use std::collections::HashMap;
 
 // Dense elimination is quadratic in space. Fail explicitly rather than
 // allocating a product of arbitrary user-supplied degrees.
@@ -111,7 +110,7 @@ fn multiply(levels: &[Level], a: &[Q], b: &[Q], run: &Run) -> Result<Vector, Err
 /// The first dependence of 1,v,v²,… is the square-free composed resultant
 /// when the quotient is reduced (repeated factors are harmless otherwise).
 fn dependence(levels: &[Level], v: &[Q], run: &Run) -> Result<Vector, Error> {
-    let mut pivots: HashMap<usize, (Vector, Vector)> = HashMap::new();
+    let mut pivots: IdMap<usize, (Vector, Vector)> = IdMap::default();
     let mut power = vec![Q::ONE];
     for i in 0..=MAX_DIMENSION {
         run.check()?;
@@ -150,8 +149,8 @@ fn horner(levels: &[Level], v: &[Q], coefficients: &[Q], run: &Run) -> Result<Ve
 #[derive(Default)]
 struct Tower {
     levels: Vec<Level>,
-    values: HashMap<Expr, Vector>,
-    roots: HashMap<Expr, Vec<Vector>>,
+    values: IdMap<Expr, Vector>,
+    roots: IdMap<Expr, Vec<Vector>>,
 }
 impl Tower {
     fn dimension(&self) -> usize {

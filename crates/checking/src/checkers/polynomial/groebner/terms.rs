@@ -4,9 +4,8 @@
 //! `cedar-polynomials`, so a bug has to exist in both to slip through.
 
 use std::cmp::Ordering;
-use std::collections::HashMap;
 
-use cedar_kernel::{Ctx, Error};
+use cedar_kernel::{Ctx, Error, IdMap};
 
 use super::super::super::gaussian::Gaussian;
 
@@ -72,7 +71,7 @@ impl Terms {
         order: Order,
         ctx: &Ctx<'_>,
     ) -> Result<Terms, Error> {
-        let mut sums: HashMap<Vec<u32>, Gaussian> = HashMap::new();
+        let mut sums: IdMap<Vec<u32>, Gaussian> = IdMap::default();
         for (monomial, value) in terms {
             let sum = match sums.remove(&monomial) {
                 Some(old) => old.add(&value, ctx.run())?,

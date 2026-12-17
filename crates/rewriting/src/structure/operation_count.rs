@@ -15,10 +15,9 @@
 //! cost after lifting every repeated part. Both take one visit per
 //! distinct node.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, NodeView};
+use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, IdMap, IdSet, Integer, NodeView};
 
 use super::Heads;
-use super::handles::{HandleMap, HandleSet};
 
 /// The number of operations in `e`, per occurrence, or per distinct node
 /// when `unique`.
@@ -30,8 +29,8 @@ pub fn operation_count(ctx: &Ctx<'_>, e: Expr, unique: bool) -> Result<Integer, 
     let mut counter = Counter {
         ctx,
         heads,
-        small: HandleMap::default(),
-        large: HandleMap::default(),
+        small: IdMap::default(),
+        large: IdMap::default(),
         overflowed: false,
     };
     let small = counter.small(e)?;
@@ -91,7 +90,7 @@ impl Children<'_> {
 }
 
 fn distinct(ctx: &Ctx<'_>, heads: Heads, root: Expr) -> Result<u64, Error> {
-    let mut seen = HandleSet::default();
+    let mut seen = IdSet::default();
     let mut stack = vec![root];
     let mut total = 0u64;
     while let Some(e) = stack.pop() {
@@ -111,8 +110,8 @@ fn distinct(ctx: &Ctx<'_>, heads: Heads, root: Expr) -> Result<u64, Error> {
 struct Counter<'c, 'w> {
     ctx: &'c Ctx<'w>,
     heads: Heads,
-    small: HandleMap<u64>,
-    large: HandleMap<Integer>,
+    small: IdMap<Expr, u64>,
+    large: IdMap<Expr, Integer>,
     overflowed: bool,
 }
 

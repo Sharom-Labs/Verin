@@ -22,9 +22,8 @@ mod named_rules;
 mod piecewise;
 mod rules;
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, NodeView, Value};
+use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, IdMap, Integer, NodeView, Value};
 
-use crate::handles::HandleMap;
 pub(crate) use definedness::Definedness;
 use dependence::Dependence;
 use named::NamedFunctions;
@@ -38,7 +37,7 @@ pub(crate) struct Differentiator<'c, 'w> {
     pub(crate) definedness: Definedness,
     /// The variable of the memo below.
     variable: usize,
-    memo: HandleMap<Expr, Expr>,
+    memo: IdMap<Expr, Expr>,
     /// The named elementary functions met so far.
     named_functions: NamedFunctions,
     /// Only operation recording collects a deduplicated list of rule references.
@@ -56,7 +55,7 @@ impl<'c, 'w> Differentiator<'c, 'w> {
             dependence: Dependence::new(ctx, variables)?,
             definedness: Definedness::default(),
             variable: 0,
-            memo: HandleMap::default(),
+            memo: IdMap::default(),
             named_functions: NamedFunctions::default(),
             cites: ctx.recording().then(Vec::new),
             nonpositive_reals: None,

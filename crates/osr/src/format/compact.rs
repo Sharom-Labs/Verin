@@ -295,23 +295,9 @@ pub fn read_ruleset(text: &str) -> Result<(RuleSet, BTreeMap<String, String>), F
     let mut current: Option<Rule> = None;
     for (n, line) in lines {
         let (key, value) = line.split_once(' ').unwrap_or((line, ""));
-        let term =
-            |value: &str| read_term(value).map_err(|e| FormatError::at(&at(n), e.to_string()));
         let Some(rule) = current.as_mut() else {
             match key {
-                "rule" => {
-                    current = Some(Rule {
-                        id: value.into(),
-                        legacy_id: None,
-                        priority: 0,
-                        variables: Vec::new(),
-                        independent: Vec::new(),
-                        pattern: Term::Integer(0),
-                        replacement: Term::Integer(0),
-                        conditions: Vec::new(),
-                        verification: Vec::new(),
-                    })
-                }
+                "rule" => current = Some(new_rule(value)),
                 "profile" => {
                     let mut words = value.split(' ');
                     let name = words.next().unwrap_or_default().to_string();
@@ -331,62 +317,104 @@ pub fn read_ruleset(text: &str) -> Result<(RuleSet, BTreeMap<String, String>), F
             continue;
         };
         match key {
-            "priority" => {
-                rule.priority = value
-                    .parse()
-                    .map_err(|_| FormatError::at(&at(n), "an integer priority expected"))?
-            }
-            "legacy" => rule.legacy_id = Some(value.into()),
-            "variables" => {
-                rule.variables = value
-                    .split(' ')
-                    .filter(|v| !v.is_empty())
-                    .map(|v| match term(v)? {
-                        Term::Variable(name) => Ok(name),
-                        _ => Err(FormatError::at(&at(n), "variables are $names")),
-                    })
-                    .collect::<Result<_, _>>()?
-            }
-            "independent" => {
-                let (variable, of) = value
-                    .split_once(' ')
-                    .ok_or_else(|| FormatError::at(&at(n), "\"$v $x\" expected"))?;
-                let (Term::Variable(variable), Term::Variable(of)) = (term(variable)?, term(of)?)
-                else {
-                    return Err(FormatError::at(&at(n), "\"$v $x\" expected"));
-                };
-                rule.independent.push(Independence { variable, of });
-            }
-            "pattern" => rule.pattern = term(value)?,
-            "replacement" => rule.replacement = term(value)?,
-            "condition" => rule.conditions.push(term(value)?),
-            "record" => {
-                let words: Vec<&str> = value.split(' ').collect();
-                let [domain, status, certified, theorem] = words.as_slice() else {
-                    return Err(FormatError::at(
-                        &at(n),
-                        "\"domain status certified theorem\" expected",
-                    ));
-                };
-                rule.verification.push(Verification {
-                    domain: Domain::parse(domain)
-                        .ok_or_else(|| FormatError::at(&at(n), "unknown domain"))?,
-                    status: Status::parse(status)
-                        .ok_or_else(|| FormatError::at(&at(n), "unknown status"))?,
-                    certified: *certified == "certified",
-                    theorem: (*theorem != "-").then(|| theorem.to_string()),
-                });
-            }
             "end" => {
                 let rule = current.take().expect("a rule is open");
                 index_of.insert(rule.id.clone(), rules.rules.len());
                 rules.rules.push(rule);
             }
-            _ => return Err(FormatError::at(&at(n), format!("unknown key {key:?}"))),
+            _ => rule_field(rule, key, value, n)?,
         }
     }
     if current.is_some() {
         return Err(FormatError::at("end of file", "a rule is not closed"));
     }
     Ok((rules, header))
+}
+
+fn new_rule(id: &str) -> Rule {
+    Rule {
+        id: id.into(),
+        legacy_id: None,
+        priority: 0,
+        variables: Vec::new(),
+        independent: Vec::new(),
+        pattern: Term::Integer(0),
+        replacement: Term::Integer(0),
+        conditions: Vec::new(),
+        verification: Vec::new(),
+    }
+}
+
+/// One rule, `rule ID` through `end` (a block of a compact file), read on
+/// its own: what lets [`crate::data`] read rules only when they are used.
+pub fn read_rule(block: &str) -> Result<Rule, FormatError> {
+    let mut lines = block.lines().enumerate();
+    let mut rule = match lines.next() {
+        Some((_, line)) if line.starts_with("rule ") => new_rule(&line[5..]),
+        _ => return Err(FormatError::at("line 1", "\"rule ID\" expected")),
+    };
+    for (n, line) in lines {
+        let (key, value) = line.split_once(' ').unwrap_or((line, ""));
+        if key == "end" {
+            return Ok(rule);
+        }
+        rule_field(&mut rule, key, value, n)?;
+    }
+    Err(FormatError::at("end of block", "a rule is not closed"))
+}
+
+/// One `key value` line inside a rule.
+fn rule_field(rule: &mut Rule, key: &str, value: &str, n: usize) -> Result<(), FormatError> {
+    let at = |n: usize| format!("line {}", n + 1);
+    let term = |value: &str| read_term(value).map_err(|e| FormatError::at(&at(n), e.to_string()));
+    match key {
+        "priority" => {
+            rule.priority = value
+                .parse()
+                .map_err(|_| FormatError::at(&at(n), "an integer priority expected"))?
+        }
+        "legacy" => rule.legacy_id = Some(value.into()),
+        "variables" => {
+            rule.variables = value
+                .split(' ')
+                .filter(|v| !v.is_empty())
+                .map(|v| match term(v)? {
+                    Term::Variable(name) => Ok(name),
+                    _ => Err(FormatError::at(&at(n), "variables are $names")),
+                })
+                .collect::<Result<_, _>>()?
+        }
+        "independent" => {
+            let (variable, of) = value
+                .split_once(' ')
+                .ok_or_else(|| FormatError::at(&at(n), "\"$v $x\" expected"))?;
+            let (Term::Variable(variable), Term::Variable(of)) = (term(variable)?, term(of)?)
+            else {
+                return Err(FormatError::at(&at(n), "\"$v $x\" expected"));
+            };
+            rule.independent.push(Independence { variable, of });
+        }
+        "pattern" => rule.pattern = term(value)?,
+        "replacement" => rule.replacement = term(value)?,
+        "condition" => rule.conditions.push(term(value)?),
+        "record" => {
+            let words: Vec<&str> = value.split(' ').collect();
+            let [domain, status, certified, theorem] = words.as_slice() else {
+                return Err(FormatError::at(
+                    &at(n),
+                    "\"domain status certified theorem\" expected",
+                ));
+            };
+            rule.verification.push(Verification {
+                domain: Domain::parse(domain)
+                    .ok_or_else(|| FormatError::at(&at(n), "unknown domain"))?,
+                status: Status::parse(status)
+                    .ok_or_else(|| FormatError::at(&at(n), "unknown status"))?,
+                certified: *certified == "certified",
+                theorem: (*theorem != "-").then(|| theorem.to_string()),
+            });
+        }
+        _ => return Err(FormatError::at(&at(n), format!("unknown key {key:?}"))),
+    }
+    Ok(())
 }

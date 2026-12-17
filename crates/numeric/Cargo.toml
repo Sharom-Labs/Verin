@@ -5,9 +5,11 @@ edition.workspace = true
 license.workspace = true
 publish = false
 
+# Tests live in tests/ (one binary per crate); no unit-test target.
+[lib]
+test = false
+
 [dependencies]
-cedar-kernel.workspace = true
-cedar-arithmetic.workspace = true
 
 [lints]
 workspace = true

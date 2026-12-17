@@ -109,10 +109,24 @@ pub fn nested(session: &Session<'_, '_>) -> Result<String, Error> {
     )
 }
 
+/// SymPy 1.14.0 test_issue_10847_slow (BSD-3-Clause): a rational function
+/// whose denominator is `(x + 1)²(x² + 1)²`.
+pub fn issue_10847(session: &Session<'_, '_>) -> Result<String, Error> {
+    run(
+        session,
+        &[
+            "(4*x^4 + 4*x^3 + 16*x^2 + 12*x + 8)/(x^6 + 2*x^5 + 3*x^4 + 4*x^3 + 3*x^2 + 2*x + 1)"
+                .into(),
+        ],
+        IntegrateMethod::Auto,
+    )
+}
+
 /// Every program, by workload id.
 pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
     vec![
         ("sympy-test:integrals/tests/test_manual.py::test_issue_9858".into(), nested),
+        ("sympy-test:integrals/tests/test_manual.py::test_issue_10847_slow".into(), issue_10847),
         ("sympy-bench:benchmarks.integrate:TimeIntegrationRisch01.time_doit[0]".into(), risch::<1, 1, false>),
         ("sympy-bench:benchmarks.integrate:TimeIntegrationRisch01.time_doit[1]".into(), risch::<1, 10, false>),
         ("sympy-bench:benchmarks.integrate:TimeIntegrationRisch01.time_doit[2]".into(), risch::<1, 100, false>),

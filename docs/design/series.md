@@ -115,6 +115,21 @@ expansion of `sin(x)` through `x²`). `→` is in the character table.
 - **Log-series:** `log t` is a coefficient (`x^x = 1 + x·log(x) +
   x²·log(x)²/2 + O(x³·log(x)⁴)`). The remainder's log power and a bound on the
   coefficients' log degree are tracked separately and conservatively.
+- **Leading terms for limits** (`series/leading.rs`, added with
+  [limits](limits.md)): `leading_term(ctx, e, place)` returns the first
+  term `c·t^e` whose coefficient is not zero, with `c` split by powers of
+  `log t` (`by_log_power`), the guards the expansion needed, and its
+  citations; or `Vanishes` (no nonzero term up to the bound). Since every
+  computed coefficient is exact, the first nonzero one is the true leading
+  term even when cancellation stops an expansion short; only an expansion
+  with no nonzero coefficient through `t⁰` is retried with padding.
+  `leading_term_beyond(…, probe, log_value)` serves Gruntz: `probe` keeps
+  asking further (up to `t⁶⁴`) for a function that does not vanish but whose
+  first terms do, and `log_value` replaces the log basis `log t` by a given
+  coefficient. With `log ω = G` known (`ω = exp(G)`), `log ω` is then an
+  ordinary coefficient, so `exp(c·log ω + …)` expands instead of failing on
+  a log term at `t⁰` (thesis items 8.9, 8.10, 8.20). The expander field is
+  `log_value`; the inverse functions' integrals read it too.
 
 ## Branch cuts and branch points
 

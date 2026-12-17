@@ -124,6 +124,33 @@ pub(crate) fn function_name(cd: &str, name: &str) -> Option<FunctionName> {
     })
 }
 
+/// Every Cedar function a pattern can call, for sets of them as bits.
+pub(crate) const FUNCTIONS: [FunctionName; 15] = [
+    "log", "exp", "sin", "cos", "tan", "arcsin", "arccos", "arctan", "sinh", "cosh", "tanh",
+    "arsinh", "arcosh", "artanh", "abs",
+];
+
+/// The bit of `f` in a set of [`FUNCTIONS`].
+fn bit(f: FunctionName) -> u32 {
+    let index = FUNCTIONS
+        .iter()
+        .position(|g| *g == f)
+        .expect("every function a pattern calls is listed");
+    1 << index
+}
+
+/// The Cedar functions a pattern symbol `cd#name` compiles to calls of, as
+/// bits of [`FUNCTIONS`].
+pub(crate) fn call_bits(cd: &str, name: &str) -> u32 {
+    if let Some(f) = function_name(cd, name) {
+        bit(f)
+    } else if let Some((numerator, denominator)) = spelling(cd, name) {
+        numerator.map_or(0, bit) | bit(denominator)
+    } else {
+        0
+    }
+}
+
 /// Reciprocal spellings: `sec u = (cos u)^-1`; `cot u = cos u · (sin u)^-1`
 /// (numerator, denominator; Cedar's construction writes them so).
 fn spelling(cd: &str, name: &str) -> Option<(Option<FunctionName>, FunctionName)> {
@@ -253,27 +280,19 @@ fn power(base: Pattern, exponent: Pattern) -> Option<Pattern> {
                 Box::new(exponent),
             ),
         },
+        // (u^e)^k = u^(e·k) for integers e and k: a symbolic k must be an
+        // integer for the rule to apply (V1-E-005), so `sec(u)^n` matches
+        // Cedar's `cos(u)^(-n)`.
+        (Pattern::Power(inner, inner_exponent), None) if matches!(*inner_exponent, Pattern::Number(e) if e.denominator == 1) =>
+        {
+            let Pattern::Number(e) = *inner_exponent else {
+                unreachable!()
+            };
+            Pattern::Power(
+                inner,
+                Box::new(product(vec![Pattern::Number(e), exponent])?),
+            )
+        }
         (base, _) => Pattern::Power(Box::new(base), Box::new(exponent)),
     })
-}
-
-/// The functions a pattern needs the integrand to call (Cedar names):
-/// a cheap test before matching.
-pub(crate) fn needed_functions(pattern: &Pattern, out: &mut Vec<FunctionName>) {
-    match pattern {
-        Pattern::Call(f, arguments) => {
-            if !out.contains(f) {
-                out.push(f);
-            }
-            arguments.iter().for_each(|a| needed_functions(a, out));
-        }
-        Pattern::Power(base, exponent) => {
-            needed_functions(base, out);
-            needed_functions(exponent, out);
-        }
-        Pattern::Sum(_, parts) | Pattern::Product(_, parts) => {
-            parts.iter().for_each(|p| needed_functions(p, out))
-        }
-        _ => {}
-    }
 }

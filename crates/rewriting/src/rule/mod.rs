@@ -3,9 +3,7 @@
 mod canonical;
 mod equation;
 
-use std::collections::HashMap;
-
-use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, NodeView};
+use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, IdHasher, IdMap, NodeView};
 
 pub use equation::as_equation;
 
@@ -30,7 +28,7 @@ pub fn rule(
         Some(condition) => condition,
         None => ctx.construct_builtin(BuiltinFunction::True, &[])?,
     };
-    let bound = collect(ctx, functions, pattern, &mut HashMap::new())?;
+    let bound = collect(ctx, functions, pattern, &mut IdMap::default())?;
     let mut others = bound.clone();
     for side in [becomes, condition] {
         collect(ctx, functions, side, &mut others)?;
@@ -70,8 +68,8 @@ fn collect(
     ctx: &Ctx<'_>,
     functions: Functions,
     e: Expr,
-    found: &mut HashMap<Expr, Placeholder>,
-) -> Result<HashMap<Expr, Placeholder>, Error> {
+    found: &mut IdMap<Expr, Placeholder>,
+) -> Result<IdMap<Expr, Placeholder>, Error> {
     for node in placeholders(ctx, functions, e)? {
         let Some(placeholder) = variable::read(ctx, functions, node) else {
             continue;
@@ -107,11 +105,11 @@ fn collect(
 fn build(
     ctx: &Ctx<'_>,
     functions: Functions,
-    bound: &HashMap<Expr, Placeholder>,
+    bound: &IdMap<Expr, Placeholder>,
     order: &[Expr],
     sides: [Expr; 3],
 ) -> Result<Expr, Error> {
-    let mut renamed = HashMap::with_capacity(order.len());
+    let mut renamed = IdMap::with_capacity_and_hasher(order.len(), IdHasher);
     for (index, name) in order.iter().enumerate() {
         let placeholder = bound[name];
         let slot = ctx.slot(index as u32)?;

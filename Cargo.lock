@@ -19,14 +19,12 @@ dependencies = [
  "cedar-kernel",
  "cedar-lean",
  "cedar-linear-algebra",
- "cedar-numeric",
  "cedar-parsing",
  "cedar-printing",
  "cedar-rewriting",
  "cedar-sets",
  "cedar-simplification",
  "cedar-solving",
- "cedar-storage",
  "cedar-test-counters",
  "cedar-test-support",
  "cedar-units",
@@ -96,7 +94,6 @@ version = "0.0.0"
 dependencies = [
  "cedar",
  "cedar-checking",
- "cedar-hints",
  "cedar-storage",
  "cedar-test-counters",
  "cedar-test-support",
@@ -107,6 +104,7 @@ name = "cedar-calculus"
 version = "0.0.0"
 dependencies = [
  "cedar",
+ "cedar-arithmetic",
  "cedar-checking",
  "cedar-kernel",
  "cedar-rewriting",
@@ -151,7 +149,6 @@ dependencies = [
  "cedar-core-functions",
  "cedar-execution",
  "cedar-kernel",
- "cedar-polynomials",
  "cedar-sets",
  "cedar-test-support",
 ]
@@ -227,7 +224,6 @@ dependencies = [
 name = "cedar-lean"
 version = "0.0.0"
 dependencies = [
- "cedar-kernel",
  "cedar-test-support",
 ]
 
@@ -256,10 +252,6 @@ dependencies = [
 [[package]]
 name = "cedar-numeric"
 version = "0.0.0"
-dependencies = [
- "cedar-arithmetic",
- "cedar-kernel",
-]
 
 [[package]]
 name = "cedar-osr"
@@ -306,7 +298,6 @@ name = "cedar-python"
 version = "0.0.0"
 dependencies = [
  "cedar",
- "cedar-hints",
  "cedar-storage",
  "pyo3",
 ]
@@ -338,7 +329,6 @@ name = "cedar-simplification"
 version = "0.0.0"
 dependencies = [
  "cedar-kernel",
- "cedar-rewriting",
 ]
 
 [[package]]
@@ -405,10 +395,6 @@ dependencies = [
 [[package]]
 name = "cedar-webassembly"
 version = "0.0.0"
-dependencies = [
- "cedar",
- "cedar-hints",
-]
 
 [[package]]
 name = "heck"

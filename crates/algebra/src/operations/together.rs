@@ -6,9 +6,7 @@
 //! Definedness is kept: when a denominator moves into a numerator, as in
 //! `1/(1/(x + 1) + 1)`, its factors become guards (`x + 1 ≠ 0`).
 
-use std::collections::HashMap;
-
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, NodeView, Value};
+use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, IdMap, Integer, NodeView, Value};
 
 use super::guarded_operation;
 use crate::convert::{Exponent, exponent, product, sum};
@@ -17,7 +15,7 @@ pub(crate) fn together_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<V
     guarded_operation(ctx, "together", "expansion", arguments, |value| {
         let form = Together {
             ctx,
-            memo: HashMap::new(),
+            memo: IdMap::default(),
         }
         .form(value)?;
         let mut denominator = Vec::with_capacity(form.factors.len() + 1);
@@ -47,7 +45,7 @@ struct Form {
 
 struct Together<'a, 'w> {
     ctx: &'a Ctx<'w>,
-    memo: HashMap<Expr, Form>,
+    memo: IdMap<Expr, Form>,
 }
 
 impl Together<'_, '_> {
