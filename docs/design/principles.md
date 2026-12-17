@@ -22,6 +22,10 @@ moves behind an opt-in.
 - **No junk values, ever.** Lean defines `x/0 = 0` for convenience; Cedar never
   does. Undefined values raise or carry a guard, and certificates prove
   definedness.
+- **Where it is a real convention, follow Lean unless there is a good reason not
+  to** (approved 2026-12-17). Example: `0**0 = 1`, the empty product, as in
+  Mathlib, so `x**0 = 1` needs no guard. A junk totalization (such as `x/0 = 0`
+  or `0**a = 0` for `Re(a) ≤ 0`) is always a good reason not to.
 - A symbol is a value in its domain (in Lean: a variable plus a membership
   hypothesis), never a separate numeric type.
 - Names stay full words; the mapping to Lean names lives in the translation

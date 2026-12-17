@@ -36,9 +36,7 @@
 
 ## Needs the user (from core-function rules, 2026-12-17)
 
-- **`0**0`.** Provisionally undefined, so `x**0` becomes `1` with the guard `x ≠ 0`.
-  The alternative is `0**0 = 1` (the empty product, as in Mathlib), which makes `x**0 = 1`
-  unconditional. Recommendation: `1`.
+- ~~`0**0`~~ Decided 2026-12-17: `0**0 = 1`, following Lean (see principles).
 
 Decided as technical (no user-facing change): `0**a = 0` for `Re(a) > 0`; the 10,000-bit
 exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t**(1/2)`.
