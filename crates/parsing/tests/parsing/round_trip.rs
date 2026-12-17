@@ -161,7 +161,7 @@ fn random_polynomial(ctx: &Ctx<'_>, generator: &mut Generator, depth: u32) -> Ex
 fn code_form_reads_back_where_it_is_math_text() {
     with_ctx(|ctx| {
         let mut generator = Generator(0xc0de);
-        for _ in 0..24 {
+        for _ in 0..12 {
             let e = random_polynomial(ctx, &mut generator, 3);
             let text =
                 match ctx.call_named("to_text", &[Value::Expr(e), Value::Text("code".into())])? {

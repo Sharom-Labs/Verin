@@ -19,20 +19,38 @@ fn the_table_is_sorted_and_every_entry_is_found() {
     assert_eq!(character('a'), None);
 }
 
-#[test]
-fn every_letter_and_reserved_character_parses() {
+fn greek_letters_parse_as_their_names(capitals: bool) {
     with_ctx(|ctx| {
         for entry in CHARACTERS {
-            match entry.meaning {
-                // `π` is the registered constant `pi` here.
-                Meaning::Letter(name) if ctx.registry().function(name).is_none() => {
-                    assert_eq!(parse(ctx, &entry.character.to_string()), symbol(ctx, name));
-                }
-                Meaning::Subscript(c) => {
-                    let text = format!("x{}", entry.character);
-                    assert_eq!(parse(ctx, &text), symbol(ctx, &format!("x_{c}")));
-                }
-                _ => {}
+            // `π` is the registered constant `pi` here.
+            if let Meaning::Letter(name) = entry.meaning
+                && entry.character.is_uppercase() == capitals
+                && ctx.registry().function(name).is_none()
+            {
+                assert_eq!(parse(ctx, &entry.character.to_string()), symbol(ctx, name));
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn every_small_greek_letter_parses_as_its_name() {
+    greek_letters_parse_as_their_names(false);
+}
+
+#[test]
+fn every_capital_greek_letter_parses_as_its_name() {
+    greek_letters_parse_as_their_names(true);
+}
+
+#[test]
+fn every_subscript_parses_into_the_name() {
+    with_ctx(|ctx| {
+        for entry in CHARACTERS {
+            if let Meaning::Subscript(c) = entry.meaning {
+                let text = format!("x{}", entry.character);
+                assert_eq!(parse(ctx, &text), symbol(ctx, &format!("x_{c}")));
             }
         }
         Ok(())
