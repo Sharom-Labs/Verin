@@ -46,9 +46,10 @@ constants, `hold(u)′ = u′`. The named elementary functions:
 `sec`, `csc`, `cot`, `sech`, `csch`, and `coth` construct powers and
 products of these, so they need no rule. The named functions are
 recognized by name once per function met in a call, not per node. [Piecewise
-values](piecewise.md#derivatives) differentiate branch by branch, with a boundary caveat
-(proposed); a branch's cut guards stay on that branch, like its other
-requirements.
+values](piecewise.md#derivatives) differentiate branch by branch, with each branch's cut guards kept on that branch. `derivativePiecewise`
+requires the earlier conditions to be defined and false and the selected
+condition defined and true throughout a neighborhood, with the selected
+value defined there and differentiable at the point.
 
 The [complex parts](complex-part-rules.md): for `u` real by its facts,
 `|u|′ = sign(u)·u′` and `sign(u)′ = 0` (keeping `u`'s definedness). Along
@@ -111,40 +112,47 @@ guard is `¬(w ∈ NonpositiveReals)`, which is Mathlib's `w ∈ slitPlane`
 the open slit plane nearby, so the branch is continuous along any path
 (`ContinuousAt.clog`):
 
-| Rule | Guard | Lean theorem cited | Its branch hypothesis |
-|---|---|---|---|
-| `log(u)` | `¬(u ∈ NonpositiveReals)` | `derivativeLog` | `ContinuousAt (log ∘ u)` |
-| `u^c`, `c` not an integer by its facts (`sqrt`) | `¬(u ∈ NonpositiveReals)`; `u ≠ 0` on a real path | `derivativeConstantExponent` | `ContinuousAt (log ∘ u)`, `u ≠ 0` |
-| `u^v`, both varying | `¬(u ∈ NonpositiveReals)` | `derivativePowerSlitPlane` (guarded or `u` positive); `derivativePower` on a real path | `u x ∈ slitPlane`, exactly the guard; `ContinuousAt (log ∘ u)` |
-| `c^v`, constant base | none | `derivativeConstantBase` | none (`c ≠ 0`, stated by `log(c)`) |
-| `u^n`, `n` an integer by its facts | none | `derivativeNaturalPower` (`n ≥ 0`); `derivativeConstantExponent` otherwise | none for `n ≥ 0`; see below |
-| `arcsin(u)`, `arccos(u)` | `¬(1 - u² ∈ NonpositiveReals)` | `derivativeArcsin`, `derivativeArccos` | `ContinuousAt (arcsin ∘ u)` |
-| `artanh(u)` | `¬(1 - u² ∈ NonpositiveReals)` | `derivativeArtanh` | `ContinuousAt (artanh ∘ u)` |
-| `arctan(u)`, `arsinh(u)` | `¬(1 + u² ∈ NonpositiveReals)` | `derivativeArctan`, `derivativeArsinh` | `ContinuousAt (f ∘ u)` |
-| `arcosh(u)` | `¬(u - 1 ∈ NonpositiveReals)` | `derivativeArcosh` | `ContinuousAt (arcosh ∘ u)` |
-| `phase(u)` (real variable) | `¬(u ∈ NonpositiveReals)` | `derivativePhase` | `ContinuousAt (arg ∘ u)` |
-| `arctan2(y, x)` | `x > 0 ∨ y ≠ 0` (`mem_slitPlane_iff` for `x + iy`) | `derivativeArctan2` | `ContinuousAt (arg ∘ (x, y))` |
-| `exp`, `sin`, `cos`, `tan`, `sinh`, `cosh`, `tanh`, `abs`, `sign`, `conjugate`, `real_part`, `imaginary_part` | none | | none |
+The table gives the cited names in `Cedar.Rules`. The middle column applies
+both to a recorded guard and to a guard discharged by positivity of `w`.
+The last column applies when, instead, the variable and argument are real
+by their facts: `u` must stay real **on a neighborhood**, not just have a
+real value at the point. For powers this requirement is on the base alone.
 
-Each `w` is exactly the cut: `1 - u² ∈ (-∞, 0]` iff `u` is real with
-`|u| ≥ 1`, `1 + u² ∈ (-∞, 0]` iff `u = iy` with `|y| ≥ 1`, `u - 1 ∈ (-∞,
-0]` iff `u ≤ 1`, and it is also the cut of the formula's own root, so the
-guard implies the formula's nonzero conditions. The guard is dropped:
+| Rule | `w` and theorem off the cut | Real-path alternative and remaining domain |
+|---|---|---|
+| `log(u)` | `u`: `derivativeLogSlitPlane` | `derivativeLogRealPath`, `u ≠ 0` |
+| `sqrt(u)` | `u`: `derivativeSqrtSlitPlane` | `derivativeConstantExponentRealPath`, `u ≠ 0` |
+| other `u^c`, `c` not known integral | `u`: `derivativeConstantExponentSlitPlane` | `derivativeConstantExponentRealPath`, `u ≠ 0` |
+| `u^v`, both varying | `u`: `derivativePowerSlitPlane` | `derivativePowerRealPath`, `u ≠ 0` |
+| `arcsin(u)` | `1 − u²`: `derivativeArcsinOffCut` | `derivativeArcsinRealPath`, `1 − u² ≠ 0` |
+| `arccos(u)` | `1 − u²`: `derivativeArccosOffCut` | `derivativeArccosRealPath`, `1 − u² ≠ 0` |
+| `artanh(u)` | `1 − u²`: `derivativeArtanhOffCut` | `derivativeArtanhRealPath`, `1 − u² ≠ 0` |
+| `arctan(u)` | `1 + u²`: `derivativeArctanOffCut` | same: real arguments are off the cut |
+| `arsinh(u)` | `1 + u²`: `derivativeArsinhOffCut` | same: real arguments are off the cut |
+| `arcosh(u)` | `u − 1`: `derivativeArcoshOffCut` | `derivativeArcoshRealPath`, `u + 1 ≠ 0` and `u − 1 ≠ 0` |
+| `phase(u)` (real parameter) | `u`: `derivativePhaseSlitPlane` | `derivativePhaseRealPath`, `u ≠ 0` |
+| `arctan2(y, x)` | `x + iy`: `derivativeArctan2OffCut` | see below |
 
-- when the facts prove `w` positive (`x > 0` for `log(x)`, `x²+1` for
-  `arctan(x)` with real `x`), or, for `arctan2`, `x` positive or `y`
-  nonzero;
-- along a real variable when the argument is real by its facts: the path
-  stays on the real line, where each function is continuous wherever its
-  formula is defined (the principal value on a cut is the limit from one
-  side, and the path cannot leave the cut there without passing a zero of
-  a root). `log(x)′ = 1/x` along the reals needs no guard; `x^(3/2)` keeps
-  `x ≠ 0`, as `derivativeConstantExponent` requires (the result does not
-  state it);
-- for `arctan2(y, x)` when `y` does not depend on the variable (the path
-  never crosses `y = 0`; on the cut itself the angle is constant), and when
-  the rate `x·y′ - y·x′` is zero (`arctan2(x, x)`: the path stays on one
-  ray).
+[Guard equivalences](../../lean/Cedar/Theory/DerivativeGuards.lean) prove
+that each `w` gives exactly the open domain above. The [real-path
+rules](../../lean/Cedar/Rules/PathDerivatives.lean) use continuity of log
+from the closed upper half-plane. For `arcosh` the two roots of real
+arguments lie in the closed first quadrant, so their product has
+nonnegative imaginary part. Remaining nonzero conditions may already be
+stated by a reciprocal or a log; `x^(3/2)` on a real path explicitly keeps
+`x ≠ 0` because the derivative expression does not state it.
+
+For `arctan2(y, x)` the real paths require `x² + y² ≠ 0`. The ordinary
+cut guard is `x > 0 ∨ y ≠ 0`, omitted if the facts prove either side.
+`derivativeArctan2FixedY` applies when `y` is independent of the variable.
+`derivativeArctan2ZeroRate` applies when `x·y′ − y·x′` simplifies to zero:
+the derivatives and this identity must hold throughout a neighborhood,
+not just at one point. Near the negative axis `y/x` then stays constant.
+
+A fixed base uses `derivativeConstantBase` with `c ≠ 0`. Nonnegative
+integer literals use `derivativeNaturalPower`; negative ones use
+`derivativeIntegerPower` (`u ≠ 0`, no cut). An integer parameter whose
+sign is unknown cites both cases. Neither requires continuity of log.
 
 `(x**x).derivative(x)` is `(log(x) + 1)·x^x  (¬(x ∈ NonpositiveReals))` for a
 complex `x` and `(log(x) + 1)·x^x` for a real or positive one; lane D's
@@ -156,19 +164,6 @@ its facts gets the guard even where its value is an integer (`x^y` at
 `y = 2`); `phase(t·z)` keeps the guard though its derivative is `0`. Guards
 read the argument's syntax and facts only; there is no deduction at
 construction.
-
-**Lean.** The rules' theorems take `ContinuousAt (f ∘ u) x`; the guard
-implies it through Mathlib's slit-plane continuity, and a real path implies
-it through continuity of the function on the reals. Neither bridge is a
-theorem yet, so certificates still cite the theorems above by name, except
-the varying power: `derivativePowerSlitPlane` (hypothesis `u x ∈
-slitPlane`, exactly the guard) is cited when the guard is attached or the
-base is positive. The same form is needed for `log`, constant exponents, the inverse functions,
-`phase`, and `arctan2` (`derivative…SlitPlane`), and a real-path form for
-each (`u` real near `x`, `u x ≠ 0` or the function's nonzero conditions).
-Negative integer exponents cite `derivativeConstantExponent`, whose branch
-hypothesis fails on the negative reals for a complex path: they need a
-`zpow` theorem without one (`derivativeIntegerPower`).
 
 Where the derivative does not exist and no guard says so (a zero of a
 root's argument, `abs` and `sign` at `0`), nothing is claimed.
@@ -295,12 +290,16 @@ is checked by the jet of `F` against `f`, never by the symbolic
   `q1′(t)`, higher orders nest (`q1″(t)`), and nested partials are kept in
   one order (inner positions never exceed outer ones), since mixed
   partials commute under the appropriate smoothness hypothesis.
-  In [Lean](../../lean/Cedar/Rules/FunctionDerivatives.lean),
-  `derivativeApplication` assumes Fréchet differentiability at the tuple
-  and a derivative for each argument. `derivativeCoordinate` identifies
-  the partial with varying just that coordinate. `derivativeMixed` uses
-  C² for two partials and `derivativePartialsPerm` uses Cᵏ to reorder
-  k nested partials. Totality alone supplies none of these hypotheses. `∂ᵢf` lies in `f`'s function space with
+  The [cited rules](../../lean/Cedar/Rules/FunctionDerivatives.lean) are
+  conditional: `derivativeApplication` assumes joint Fréchet differentiability
+  of the declared function (or derivative head) at the argument tuple over
+  the relevant field, and a derivative for each argument. `derivativeCoordinate`
+  identifies each partial with varying that coordinate alone. When inserting
+  an index reorders k nested partials, `derivativePartialsPerm` assumes Cᵏ
+  of the original function there (C² for two). **These are assumptions of
+  the certificate, not facts Cedar infers from the declaration.** Totality,
+  codomain facts and successful Taylor samples do not establish them.
+  `∂ᵢf` lies in `f`'s function space with
   codomain `Reals` if `f`'s values are real and `Complexes` otherwise.
 - **Differentiating with respect to a call** (`e.derivative(q1(t))`,
   `jacobian(v, [q1(t), ...])`): the call is an independent variable, as if

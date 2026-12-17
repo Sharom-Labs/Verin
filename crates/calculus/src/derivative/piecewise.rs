@@ -16,6 +16,7 @@ use super::{Definedness, Differentiator, guard, strip};
 
 impl Differentiator<'_, '_> {
     pub(super) fn piecewise(&mut self, arguments: &[Expr]) -> Result<Expr, Error> {
+        self.cite("Cedar.Rules.derivativePiecewise");
         let mut branches = Vec::with_capacity(arguments.len());
         for pair in arguments.as_chunks::<2>().0.iter() {
             branches.push(self.branch(pair[0])?);
