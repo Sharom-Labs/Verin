@@ -120,3 +120,36 @@ fn a_number_is_not_a_condition() {
         Ok(())
     });
 }
+
+#[test]
+fn proved_comparison_keeps_the_guards_of_its_arguments() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let zero = int(ctx, 0);
+        // x/x > 0 reduces to 1 > 0 only off the pole.
+        let positive = relation(ctx, BuiltinFunction::Greater, quotient(ctx, x)?, zero);
+        let condition = relation(ctx, BuiltinFunction::NotEqual, x, zero);
+        assert_eq!(parts(ctx, assume(ctx, x, positive)?), (x, vec![condition]));
+        Ok(())
+    });
+}
+
+#[test]
+fn a_reciprocal_is_nonzero_only_where_defined() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let zero = int(ctx, 0);
+        let reciprocal = ctx.power(x, int(ctx, -1))?;
+        let condition = relation(ctx, BuiltinFunction::NotEqual, reciprocal, zero);
+        let first = assume(ctx, zero, condition)?;
+        assert_eq!(parts(ctx, first), (zero, vec![condition]));
+        // An unrelated new guard cannot discharge the old domain obligation.
+        let positive = relation(ctx, BuiltinFunction::Greater, symbol(ctx, "y"), zero);
+        assert!(
+            parts(ctx, assume(ctx, first, positive)?)
+                .1
+                .contains(&condition)
+        );
+        Ok(())
+    });
+}

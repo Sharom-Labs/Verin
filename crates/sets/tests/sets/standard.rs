@@ -64,6 +64,8 @@ fn extended_reals_may_be_infinite() {
         assert!(in_set(ctx, x, StandardDomain::EXTENDED_REALS));
         assert!(!in_set(ctx, x, StandardDomain::REALS));
         assert!(!in_set(ctx, x, StandardDomain::COMPLEXES));
+        // Neither signed real infinity is the single complex infinity.
+        assert!(!in_set(ctx, x, StandardDomain::EXTENDED_COMPLEXES));
         // A possibly infinite value is not erased: 0*x stays.
         let zero = int(ctx, 0);
         assert_ne!(ctx.multiply(zero, x)?, zero);

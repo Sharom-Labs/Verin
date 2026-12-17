@@ -1,4 +1,4 @@
 module
 
-public import Cedar.Rules.Facts
+public import Cedar.Rules.Assumptions
 import Cedar.Audit
