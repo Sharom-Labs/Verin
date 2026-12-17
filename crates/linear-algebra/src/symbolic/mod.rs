@@ -9,8 +9,10 @@
 //!   reduction, rank, null spaces, and solves of singular or non-square
 //!   systems, guarded by its symbolic pivots being nonzero.
 //!
-//! Zero tests are exact: `expand` reduces powers of `I`, so an expanded
-//! polynomial is zero only if it is the number 0.
+//! Only entries outside the entry domain (`crate::domain`) come here.
+//! Zero tests rely on `expand`, which reduces `I²` but (2026-12-17) leaves
+//! `I³` as `(-1)^(3/2)`; matrices whose entries are polynomials with `ⅈ`
+//! use the domain, where `ⅈ² = −1` is exact.
 
 pub(crate) mod berkowitz;
 pub(crate) mod elimination;

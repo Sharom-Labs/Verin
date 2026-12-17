@@ -4,8 +4,12 @@
 //! dense exact cores they run on.
 //!
 //! Numbers-only matrices (integer and rational entries) run on the exact
-//! cores in [`exact`]; matrices with symbolic entries run on expressions,
-//! calling `expand` and `cancel` through `ctx` (see `symbolic`).
+//! cores in [`exact`]. Entries that are polynomials in their symbols with
+//! Gaussian rational coefficients (`ⅈ` included) are read once into the
+//! entry domain (`domain`: fraction-free elimination and Berkowitz on
+//! polynomials over the Gaussian integers) and written back once. Other
+//! entries (functions, roots, negative powers) run on expressions, calling
+//! `expand` and `cancel` through `ctx` (see `symbolic`).
 
 mod certificates;
 mod domain;
