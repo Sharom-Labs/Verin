@@ -1,0 +1,109 @@
+//! `log` of positive reals: `m = 2^k y` with `y` in `[3/4, 3/2)`, then
+//! `log y = 2 atanh z` with `z = (y - 1)/(y + 1)`, `|z| <= 1/5`, summed in
+//! fixed point, plus `k log 2` from the cached constant.
+//!
+//! The series is evaluated at the midpoint; the radius `r` of the argument
+//! enters at the end through `|log x - log m| <= r / (m - r)` (the
+//! derivative `1/ξ` is largest at the lower end).
+
+use std::cmp::Ordering;
+
+use cedar_arithmetic::{ArithmeticError, Ball, Dyadic, Integer, Rounding};
+use cedar_execution::Run;
+
+use super::balls::{GUARD, exact, one, relative_bits, top, widen, zero};
+use super::constants::{CONSTANT_ERROR, logarithm_of_two};
+use super::fixed::{Result, bits, from_dyadic, power_of_two, quotient, times, to_ball, total};
+use super::limbs::{Magnitude, length_for};
+
+/// The ball of `log` over a ball of positive reals; a ball reaching zero or
+/// below cannot be decided.
+pub(crate) fn logarithm(x: &Ball, precision: u64, run: &Run) -> Result<Ball> {
+    if x.compare(&zero()) != Some(Ordering::Greater) {
+        return Err(ArithmeticError::NotDetermined);
+    }
+    if *x == one() {
+        return Ok(exact(Dyadic::ZERO));
+    }
+    let m = x.midpoint();
+    let (value, error, scale) = point(m, precision, run)?;
+    let centre = to_ball(value, error, -(scale as i64))?;
+    let radius = x.radius();
+    if radius.is_zero() {
+        return Ok(centre);
+    }
+    // Positive: the ball lies above zero.
+    let lowest = m.subtract(radius)?;
+    let (spread, _) = radius.divide_rounded(&lowest, 30, Rounding::TowardPositiveInfinity, run)?;
+    widen(centre, &spread)
+}
+
+/// `atanh` at the exact point `Z 2^-scale` (`|Z| 2^-scale < 1/4`), times
+/// two, and its error bound in units.
+///
+/// `Z2 = ⌊Z² / 2^w⌋` is within one unit of `z²`; the powers `P_0 = Z`,
+/// `P_(j+1) = ⌊P_j Z2 / 2^w⌋` are within `e_(j+1) <= z² e_j + |z|^(2j+1) +
+/// 1 <= e_j / 16 + 2`, so within 3 units, and the terms `⌊P_j / (2j+1)⌋`
+/// within 4. The tail `Σ_(j>=n) |z|^(2j+1)/(2j+1) <= |z|^(2n+1) / (1 - z²)
+/// <= 2 |z|^(2n+1)` is below one unit when `|z| < 2^-σ` and `σ (2n+1) >=
+/// w + 1`. So `atanh` is within `4n + 1` units, twice it within `8n + 2`.
+fn twice_inverse_hyperbolic_tangent(z: &Integer, scale: u64, run: &Run) -> Result<(Integer, u64)> {
+    if z.is_zero() {
+        return Ok((Integer::ZERO, 0));
+    }
+    let size = scale - bits(z);
+    let terms = (scale + 1).div_ceil(size) / 2;
+    // Every term z^(2j+1) / (2j+1) has the sign of z: sum magnitudes.
+    let limbs = length_for(scale);
+    let mut power = Magnitude::of(z, limbs)?;
+    let mut square = power.clone();
+    let mut product = Vec::new();
+    square.multiply_shift(&power, scale, &mut product)?;
+    let mut term = Magnitude::zero(limbs);
+    let mut magnitude = Magnitude::zero(limbs);
+    for j in 0..terms {
+        run.check()?;
+        term.divide_from(&power, 2 * j + 1);
+        magnitude.add(&term)?;
+        power.multiply_shift(&square, scale, &mut product)?;
+    }
+    let sum = magnitude.to_integer(z.is_negative());
+    Ok((sum.add(&sum), total(&[times(8, terms)?, 2])?))
+}
+
+/// `log m` for a dyadic `m > 0`, as `(value, error, scale)`: within `error`
+/// units of `2^-scale`.
+///
+/// With `Y` the reduced `y` truncated (within one unit), the exact point
+/// `y' = Y 2^-w >= 3/4 - 2^-w > 0.7` has `|log y - log y'| <= 1/0.7 < 2`
+/// units. `Z = ⌊(Y - 2^w) 2^w / (Y + 2^w)⌋` is within one unit of
+/// `z' = (y' - 1)/(y' + 1)`, `|z'| <= 1/5`, and `log y' = 2 atanh z'`;
+/// `2 atanh` has slope `2 / (1 - z²) < 2.1` there, so evaluating it at
+/// `Z 2^-w` instead adds 3 units. `k log 2` adds `3|k|`.
+fn point(m: &Dyadic, precision: u64, run: &Run) -> Result<(Integer, u64, u64)> {
+    let mut k = top(m);
+    let mut y = m.multiply_by_power_of_two(-k)?;
+    if y < Dyadic::from_parts(Integer::from_i64(3), -2)? {
+        y = y.multiply_by_power_of_two(1)?;
+        k -= 1;
+    }
+    // Near 1, log y ≈ y - 1: extra bits keep the result relatively accurate.
+    let extra = if k == 0 {
+        relative_bits(&y.subtract(&Dyadic::ONE)?, precision)
+    } else {
+        0
+    };
+    let k_bits = u64::from(64 - k.unsigned_abs().leading_zeros());
+    let scale = precision + GUARD + k_bits + extra;
+    let unit = power_of_two(scale);
+    let reduced = from_dyadic(&y, scale);
+    let z = quotient(&reduced.subtract(&unit), &reduced.add(&unit), scale, run)?;
+    let (mut value, series_error) = twice_inverse_hyperbolic_tangent(&z, scale, run)?;
+    let mut error = total(&[series_error, 2, 3])?;
+    if k != 0 {
+        let logarithm = logarithm_of_two(scale, run)?;
+        value = value.add(&logarithm.multiply(&Integer::from_i64(k), run)?);
+        error = total(&[error, times(CONSTANT_ERROR, k.unsigned_abs())?])?;
+    }
+    Ok((value, error, scale))
+}

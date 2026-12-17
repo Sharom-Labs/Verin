@@ -1,6 +1,9 @@
 //! Enclosures contain stored high-precision references (60 decimals, from
 //! mpmath 1.3 at 70 digits) and are narrow at the requested precision.
 
+mod reference;
+mod sweep;
+
 use super::*;
 
 /// (function, real argument, imaginary argument, real value, imaginary value).
@@ -142,7 +145,7 @@ fn check(
 }
 
 #[test]
-#[ignore = "slow: fifteen complex enclosures at 128 bits in a debug build"]
+#[ignore = "slow: fifteen complex enclosures at 128 bits, about 1 ms in test builds"]
 fn functions_contain_references() {
     with_ctx(|ctx| {
         for (function, real, imaginary, value_real, value_imaginary) in REFERENCES {

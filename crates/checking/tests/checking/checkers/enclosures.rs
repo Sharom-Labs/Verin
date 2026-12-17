@@ -58,7 +58,7 @@ fn a_wrong_constant_claim_is_refuted() {
 }
 
 #[test]
-#[ignore = "slow: enclosure hooks cost about 0.5 ms a call in test builds"]
+#[ignore = "slow: 1 to 2 ms of box evaluation in test builds"]
 fn identities_hold_at_overlapping_boxes() {
     with_ctx(|ctx| {
         let x = symbol(ctx, "x");
@@ -73,7 +73,6 @@ fn identities_hold_at_overlapping_boxes() {
 }
 
 #[test]
-#[ignore = "slow: enclosure hooks cost about 0.5 ms a call in test builds"]
 fn wrong_identities_are_refuted_with_a_counterexample() {
     with_ctx(|ctx| {
         let x = symbol(ctx, "x");
@@ -106,7 +105,7 @@ fn wrong_identities_are_refuted_with_a_counterexample() {
 }
 
 #[test]
-#[ignore = "slow: enclosure hooks cost about 0.5 ms a call in test builds"]
+#[ignore = "slow: 1 to 2 ms of box evaluation in test builds"]
 fn the_logarithm_of_a_product_is_refuted_off_the_positive_reals() {
     with_ctx(|ctx| {
         let (x, y) = (symbol(ctx, "x"), symbol(ctx, "y"));
@@ -125,7 +124,6 @@ fn the_logarithm_of_a_product_is_refuted_off_the_positive_reals() {
 }
 
 #[test]
-#[ignore = "slow: enclosure hooks cost about 0.5 ms a call in test builds"]
 fn symbol_free_claims_decided_by_boxes_are_only_numerically_checked() {
     with_ctx(|ctx| {
         let one = int(ctx, 1);
@@ -148,7 +146,7 @@ fn symbol_free_claims_decided_by_boxes_are_only_numerically_checked() {
 }
 
 #[test]
-#[ignore = "slow: enclosure hooks cost about 0.5 ms a call in test builds"]
+#[ignore = "slow: 1 to 2 ms of box evaluation in test builds"]
 fn irrational_powers_are_principal_boxes() {
     with_ctx(|ctx| {
         // 2^(1/2) · 3^(1/2) = 6^(1/2) for these positive bases.
@@ -170,7 +168,7 @@ fn irrational_powers_are_principal_boxes() {
 }
 
 #[test]
-#[ignore = "slow: enclosure hooks cost about 0.5 ms a call in test builds"]
+#[ignore = "slow: 1 to 2 ms of box evaluation in test builds"]
 fn guards_are_decided_by_boxes() {
     with_ctx(|ctx| {
         let x = member(ctx, "x", "Reals");

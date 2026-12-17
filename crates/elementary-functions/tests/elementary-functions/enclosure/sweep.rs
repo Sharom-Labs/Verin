@@ -1,0 +1,355 @@
+//! Seeded sweeps: every enclosure must contain the independent reference
+//! (the previous ball-arithmetic code, see [`super::reference`]) evaluated
+//! 64 bits more precisely at the argument's centre and corners, and the
+//! same sweep must catch a deliberately too narrow radius.
+
+use cedar_arithmetic::{Ball, Dyadic, Integer};
+use cedar_execution::Run;
+
+use super::reference;
+use crate::*;
+
+/// SplitMix64, seeded, so every run checks the same points.
+struct Random(u64);
+
+impl Random {
+    fn next(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        z ^ (z >> 31)
+    }
+
+    fn between(&mut self, low: i64, high: i64) -> i64 {
+        low + (self.next() % (high - low + 1) as u64) as i64
+    }
+
+    /// A dyadic with a 62-bit mantissa and `2^(size-1) <= |d| < 2^size`.
+    fn dyadic(&mut self, size: i64, positive: bool) -> Dyadic {
+        let mantissa = (self.next() >> 2) | (1 << 61);
+        let negative = !positive && self.next().is_multiple_of(2);
+        let mantissa = Integer::from_i64(if negative {
+            -(mantissa as i64)
+        } else {
+            mantissa as i64
+        });
+        Dyadic::from_parts(mantissa, size - 62).unwrap()
+    }
+
+    /// A radius: zero, about the precision, or wide (up to one).
+    fn radius(&mut self, precision: u64) -> Dyadic {
+        match self.next() % 3 {
+            0 => Dyadic::ZERO,
+            1 => Dyadic::power_of_two(-(precision as i64) - self.between(0, 10)),
+            _ => Dyadic::power_of_two(-self.between(0, 12)),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Function {
+    Exp,
+    Log,
+    Sin,
+    Cos,
+    Tan,
+}
+
+impl Function {
+    fn name(self) -> &'static str {
+        match self {
+            Function::Exp => "exp",
+            Function::Log => "log",
+            Function::Sin => "sin",
+            Function::Cos => "cos",
+            Function::Tan => "tan",
+        }
+    }
+}
+
+/// The reference value at an exact point, at `precision` bits.
+fn expected(function: Function, point: &Region, precision: u64) -> Option<Region> {
+    let run = Run::unlimited();
+    let (a, b) = (&point.real, &point.imaginary);
+    let real = b.is_exact() && b.midpoint().is_zero();
+    let product = |x: &Ball, y: &Ball| x.multiply(y, precision, &run).ok();
+    let value = match function {
+        Function::Exp => {
+            let magnitude = reference::exponential(a, precision, &run).ok()?;
+            let (sine, cosine) = reference::sine_cosine(b, precision, &run).ok()?;
+            Region {
+                real: product(&magnitude, &cosine)?,
+                imaginary: product(&magnitude, &sine)?,
+            }
+        }
+        Function::Sin | Function::Cos | Function::Tan => {
+            let (sine, cosine) = reference::sine_cosine(a, precision, &run).ok()?;
+            let up = reference::exponential(b, precision, &run).ok()?;
+            let down = reference::exponential(&b.negate(), precision, &run).ok()?;
+            let cosh = reference::scale(&up.add(&down, precision).ok()?, -1).ok()?;
+            let sinh = reference::scale(&up.subtract(&down, precision).ok()?, -1).ok()?;
+            match function {
+                Function::Sin => Region {
+                    real: product(&sine, &cosh)?,
+                    imaginary: product(&cosine, &sinh)?,
+                },
+                Function::Cos => Region {
+                    real: product(&cosine, &cosh)?,
+                    imaginary: product(&sine, &sinh)?.negate(),
+                },
+                _ if real => Region::real(sine.divide(&cosine, precision, &run).ok()?),
+                _ => return None,
+            }
+        }
+        Function::Log => {
+            let norm = product(a, a)?.add(&product(b, b)?, precision).ok()?;
+            let modulus = reference::scale(&reference::logarithm(&norm, precision, &run).ok()?, -1);
+            Region {
+                real: modulus.ok()?,
+                imaginary: argument(a, b, precision)?,
+            }
+        }
+    };
+    Some(value)
+}
+
+/// `arg(a + bi)` off the negative real axis, from the reference `atan`.
+fn argument(a: &Ball, b: &Ball, precision: u64) -> Option<Ball> {
+    let run = Run::unlimited();
+    let zero = Ball::from_dyadic(Dyadic::ZERO);
+    let atan = |t: Ball| reference::inverse_tangent(&t, precision, &run).ok();
+    let half_pi = reference::scale(&reference::pi(precision, &run).ok()?, -1).ok()?;
+    match (a.compare(&zero), b.compare(&zero)) {
+        (Some(std::cmp::Ordering::Greater), _) => atan(b.divide(a, precision, &run).ok()?),
+        (_, Some(std::cmp::Ordering::Greater)) => half_pi
+            .subtract(&atan(a.divide(b, precision, &run).ok()?)?, precision)
+            .ok(),
+        (_, Some(std::cmp::Ordering::Less)) => half_pi
+            .negate()
+            .subtract(&atan(a.divide(b, precision, &run).ok()?)?, precision)
+            .ok(),
+        _ => None,
+    }
+}
+
+/// Whether every point of `inner` lies in `outer`.
+fn contains(outer: &Region, inner: &Region) -> bool {
+    let within = |outer: &Ball, inner: &Ball| {
+        let (outer_lower, outer_upper) = outer.enclosure();
+        let (inner_lower, inner_upper) = inner.enclosure();
+        outer_lower <= inner_lower && inner_upper <= outer_upper
+    };
+    within(&outer.real, &inner.real) && within(&outer.imaginary, &inner.imaginary)
+}
+
+/// Whether the boxes share no point.
+fn disjoint(left: &Region, right: &Region) -> bool {
+    let apart = |left: &Ball, right: &Ball| {
+        let (left_lower, left_upper) = left.enclosure();
+        let (right_lower, right_upper) = right.enclosure();
+        left_upper < right_lower || right_upper < left_lower
+    };
+    apart(&left.real, &right.real) || apart(&left.imaginary, &right.imaginary)
+}
+
+/// Where the function's value at an exact point lies relative to `value`.
+enum Verdict {
+    /// Inside: a reference box lies wholly inside `value`.
+    Inside,
+    /// Outside: a reference box is disjoint from `value`, so the value
+    /// misses it for certain.
+    Outside(Region),
+    /// Even a reference 448 bits more precise straddles an edge.
+    Undecided(Region),
+}
+
+/// Refines the reference until it decides, or `None` where the reference
+/// itself has no value (a pole, a cut).
+fn judge(value: &Region, function: Function, point: &Region, precision: u64) -> Option<Verdict> {
+    let mut last = None;
+    for extra in [64, 192, 320, 448] {
+        let reference = expected(function, point, precision + extra)?;
+        if contains(value, &reference) {
+            return Some(Verdict::Inside);
+        }
+        if disjoint(value, &reference) {
+            return Some(Verdict::Outside(reference));
+        }
+        last = Some(reference);
+    }
+    last.map(Verdict::Undecided)
+}
+
+/// The centre and the corners of a box, as exact points.
+fn samples(region: &Region) -> Vec<Region> {
+    let ends = |ball: &Ball| {
+        let mut ends = vec![ball.midpoint().clone()];
+        if !ball.is_exact() {
+            ends.push(ball.midpoint().subtract(ball.radius()).unwrap());
+            ends.push(ball.midpoint().add(ball.radius()).unwrap());
+        }
+        ends
+    };
+    let mut points = Vec::new();
+    for real in ends(&region.real) {
+        for imaginary in ends(&region.imaginary) {
+            points.push(Region {
+                real: Ball::from_dyadic(real.clone()),
+                imaginary: Ball::from_dyadic(imaginary),
+            });
+        }
+    }
+    points
+}
+
+/// A random argument box for `function`: real or complex, at a size where
+/// the function is interesting (log: positive reals, and near 1).
+fn argument_box(random: &mut Random, function: Function, precision: u64) -> Region {
+    let complex = !matches!(function, Function::Tan) && random.next().is_multiple_of(3);
+    let size = |random: &mut Random| match function {
+        Function::Exp => random.between(-30, 6),
+        Function::Log => random.between(-30, 30),
+        _ => random.between(-30, 8),
+    };
+    let ball = |random: &mut Random, midpoint: Dyadic| {
+        Ball::new(midpoint, &random.radius(precision)).unwrap()
+    };
+    if complex {
+        let real = {
+            let size = random.between(-10, 4);
+            random.dyadic(size, false)
+        };
+        let imaginary = {
+            let size = random.between(-10, 4);
+            random.dyadic(size, false)
+        };
+        return Region {
+            real: ball(random, real),
+            imaginary: ball(random, imaginary),
+        };
+    }
+    let midpoint = if matches!(function, Function::Log) && random.next().is_multiple_of(4) {
+        // 1 ± a little.
+        let offset = {
+            let size = random.between(-60, -1);
+            random.dyadic(size, false)
+        };
+        Dyadic::ONE.add(&offset).unwrap()
+    } else {
+        let positive = matches!(function, Function::Log);
+        let size = size(random);
+        random.dyadic(size, positive)
+    };
+    Region::real(ball(random, midpoint))
+}
+
+/// The points checked, the certain misses of `transform(enclosure)` (the
+/// value at some sample lies outside), and the undecided ones.
+struct Outcome {
+    checked: usize,
+    outside: Vec<String>,
+    undecided: Vec<String>,
+}
+
+fn sweep(seed: u64, points: usize, transform: impl Fn(Region) -> Region) -> Outcome {
+    let mut random = Random(seed);
+    let mut outcome = Outcome {
+        checked: 0,
+        outside: Vec::new(),
+        undecided: Vec::new(),
+    };
+    with_ctx(|ctx| {
+        let functions = [
+            Function::Exp,
+            Function::Log,
+            Function::Sin,
+            Function::Cos,
+            Function::Tan,
+        ];
+        for precision in [16u64, 53, 64, 128, 200] {
+            for function in functions {
+                let id = ctx.registry().function(function.name()).unwrap();
+                for _ in 0..points {
+                    let argument = argument_box(&mut random, function, precision);
+                    let Ok(value) = enclose(ctx, id, std::slice::from_ref(&argument), precision)
+                    else {
+                        continue;
+                    };
+                    let value = transform(value);
+                    let mut any = false;
+                    for sample in samples(&argument) {
+                        let Some(verdict) = judge(&value, function, &sample, precision) else {
+                            continue;
+                        };
+                        any = true;
+                        let describe = |reference: &Region| {
+                            format!(
+                                "{} at {precision} bits: {argument:?} gave {value:?}, \
+                                 reference at {sample:?} is {reference:?}",
+                                function.name()
+                            )
+                        };
+                        match verdict {
+                            Verdict::Inside => continue,
+                            Verdict::Outside(reference) => {
+                                outcome.outside.push(describe(&reference))
+                            }
+                            Verdict::Undecided(reference) => {
+                                outcome.undecided.push(describe(&reference))
+                            }
+                        }
+                        break;
+                    }
+                    if any {
+                        outcome.checked += 1;
+                    }
+                }
+            }
+        }
+        Ok(())
+    });
+    outcome
+}
+
+#[test]
+#[ignore = "slow: hundreds of reference enclosures in plain ball arithmetic"]
+fn enclosures_contain_the_reference_at_random_points() {
+    let outcome = sweep(0x5eed_0001, 24, |value| value);
+    assert!(
+        outcome.checked > 400,
+        "only {} points checked",
+        outcome.checked
+    );
+    let misses = [outcome.outside, outcome.undecided].concat();
+    assert!(
+        misses.is_empty(),
+        "{} misses, first: {}",
+        misses.len(),
+        misses[0]
+    );
+}
+
+#[test]
+#[ignore = "slow: hundreds of reference enclosures in plain ball arithmetic"]
+fn a_too_narrow_radius_is_caught() {
+    // The same sweep with every radius shrunk by 2^20: most enclosures must
+    // now miss the value for certain (a reference box disjoint from them).
+    let shrink = |region: Region| {
+        let narrow = |ball: Ball| {
+            let radius = ball.radius().multiply_by_power_of_two(-20).unwrap();
+            Ball::new(ball.midpoint().clone(), &radius).unwrap()
+        };
+        Region {
+            real: narrow(region.real),
+            imaginary: narrow(region.imaginary),
+        }
+    };
+    let outcome = sweep(0x5eed_0002, 8, shrink);
+    assert!(
+        outcome.outside.len() * 4 > outcome.checked * 3,
+        "only {} of {} too narrow enclosures were caught",
+        outcome.outside.len(),
+        outcome.checked
+    );
+}

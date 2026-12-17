@@ -2,23 +2,25 @@
 //! them, from the real enclosures. A box with an exact zero imaginary part
 //! is real and takes the real path, so real results stay tight.
 
+use std::cell::RefCell;
 use std::cmp::Ordering;
 
-use cedar_arithmetic::{ArithmeticError, Ball, Dyadic};
+use cedar_arithmetic::{ArithmeticError, Ball};
 use cedar_execution::Run;
 use cedar_kernel::{Error, ErrorKind};
 
-use super::series::{exact, exponential, inverse_tangent, logarithm, one, pi, scale, sine_cosine};
+use super::balls::{one, scale, zero};
+use super::constants::pi_ball as pi;
+use super::exponential::{euler, exponential};
+use super::inverse_tangent::inverse_tangent;
+use super::logarithm::logarithm;
+use super::trigonometric::sine_cosine;
 
 /// Every `a + b i` with `a` in `real` and `b` in `imaginary`.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Complex {
     pub(crate) real: Ball,
     pub(crate) imaginary: Ball,
-}
-
-fn zero() -> Ball {
-    exact(Dyadic::ZERO)
 }
 
 impl Complex {
@@ -46,19 +48,49 @@ pub(crate) fn exp(z: &Complex, precision: u64, run: &Run) -> Result<Complex, Err
     })
 }
 
-/// `(cosh b, sinh b)`.
+/// `(cosh b, sinh b)`, with `e^-b = 1 / e^b`.
 fn hyperbolic(b: &Ball, precision: u64, run: &Run) -> Result<(Ball, Ball), ArithmeticError> {
     let up = exponential(b, precision, run)?;
-    let down = exponential(&b.negate(), precision, run)?;
+    let down = one().divide(&up, precision + 8, run)?;
     Ok((
         scale(&up.add(&down, precision)?, -1)?,
         scale(&up.subtract(&down, precision)?, -1)?,
     ))
 }
 
+/// A box, a precision, and its `(sin, cos)`.
+type SineCosine = (Complex, u64, Complex, Complex);
+
+thread_local! {
+    /// The latest `(sin z, cos z)` of this thread: callers ask for `sin z`
+    /// and `cos z` (or `tan z`) of the same box in turn, and each needs both.
+    static LATEST_SINE_COSINE: RefCell<Option<SineCosine>> = const { RefCell::new(None) };
+}
+
+/// `(sin z, cos z)`, reusing this thread's latest result for the same box
+/// and precision (a pure function, so the reuse is exact).
+pub(crate) fn sine_and_cosine(
+    z: &Complex,
+    precision: u64,
+    run: &Run,
+) -> Result<(Complex, Complex), Error> {
+    let latest = LATEST_SINE_COSINE.with_borrow(|latest| match latest {
+        Some((box_, bits, sine, cosine)) if bits == &precision && box_ == z => {
+            Some((sine.clone(), cosine.clone()))
+        }
+        _ => None,
+    });
+    if let Some(result) = latest {
+        return Ok(result);
+    }
+    let (sine, cosine) = compute_sine_and_cosine(z, precision, run)?;
+    LATEST_SINE_COSINE.set(Some((z.clone(), precision, sine.clone(), cosine.clone())));
+    Ok((sine, cosine))
+}
+
 /// `(sin z, cos z)`: `sin(a + bi) = sin a cosh b + i cos a sinh b`,
 /// `cos(a + bi) = cos a cosh b - i sin a sinh b`.
-pub(crate) fn sine_and_cosine(
+fn compute_sine_and_cosine(
     z: &Complex,
     precision: u64,
     run: &Run,
@@ -196,5 +228,5 @@ pub(crate) fn constant_imaginary_unit(_precision: u64, _run: &Run) -> Result<Com
 }
 
 pub(crate) fn constant_euler(precision: u64, run: &Run) -> Result<Complex, Error> {
-    Ok(Complex::real(exponential(&one(), precision, run)?))
+    Ok(Complex::real(euler(precision, run)?))
 }

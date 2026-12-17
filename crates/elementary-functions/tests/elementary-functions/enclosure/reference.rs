@@ -1,11 +1,7 @@
-//! Real enclosures: argument reduction, then a Taylor (or `atanh`) series
-//! evaluated in ball arithmetic, plus a rigorous bound on the omitted tail.
-//!
-//! Evaluating a polynomial in ball arithmetic on a ball encloses its values
-//! at every point of the ball; the tail bounds hold uniformly over the ball
-//! (they use an upper bound of `|x|`). So every result encloses the
-//! function's values at every point of the input ball. Simple, not fast:
-//! no caching of `π` or `log 2`, no binary splitting.
+//! An independent reference: the previous enclosure code, plain ball
+//! arithmetic per term (slow, simple, and reviewed), kept here to check the
+//! fixed-point enclosures against. Real functions only; complex ones are
+//! built from these with the textbook formulas in the sweep.
 
 use cedar_arithmetic::{ArithmeticError, Ball, Dyadic, Integer};
 use cedar_execution::Run;
@@ -15,20 +11,20 @@ type Result<T> = std::result::Result<T, ArithmeticError>;
 /// Extra working bits on top of the requested precision.
 const GUARD: u64 = 24;
 
-pub(crate) fn exact(value: Dyadic) -> Ball {
+pub fn exact(value: Dyadic) -> Ball {
     Ball::from_dyadic(value)
 }
 
-pub(crate) fn one() -> Ball {
+pub fn one() -> Ball {
     exact(Dyadic::ONE)
 }
 
-pub(crate) fn integer(value: i64) -> Ball {
+pub fn integer(value: i64) -> Ball {
     exact(Dyadic::from_integer(&Integer::from_i64(value)))
 }
 
 /// `x · 2^shift`, exactly.
-pub(crate) fn scale(x: &Ball, shift: i64) -> Result<Ball> {
+pub fn scale(x: &Ball, shift: i64) -> Result<Ball> {
     Ball::new(
         x.midpoint().multiply_by_power_of_two(shift)?,
         &x.radius().multiply_by_power_of_two(shift)?,
@@ -65,7 +61,7 @@ fn bits(value: i64) -> u64 {
 
 /// `exp x`: `x = 2^s r` with `|r| < 2^-8`, Taylor series for `exp r`, then
 /// `s` squarings (each doubles the relative error, so `s` guard bits).
-pub(crate) fn exponential(x: &Ball, precision: u64, run: &Run) -> Result<Ball> {
+pub fn exponential(x: &Ball, precision: u64, run: &Run) -> Result<Ball> {
     if x.is_exact() && x.midpoint().is_zero() {
         return Ok(one());
     }
@@ -125,7 +121,7 @@ fn logarithm_of_two(precision: u64, run: &Run) -> Result<Ball> {
 
 /// `log x` for a ball of positive reals: `x = 2^k y` with `y` in
 /// `[3/4, 3/2)`, then `log y = 2 atanh((y - 1)/(y + 1))` (so `|z| <= 1/5`).
-pub(crate) fn logarithm(x: &Ball, precision: u64, run: &Run) -> Result<Ball> {
+pub fn logarithm(x: &Ball, precision: u64, run: &Run) -> Result<Ball> {
     if x.compare(&Ball::from_dyadic(Dyadic::ZERO)) != Some(std::cmp::Ordering::Greater) {
         return Err(ArithmeticError::NotDetermined);
     }
@@ -172,7 +168,7 @@ fn inverse_tangent_of_reciprocal(k: i64, precision: u64, run: &Run) -> Result<Ba
 }
 
 /// `π = 16 atan(1/5) - 4 atan(1/239)` (Machin).
-pub(crate) fn pi(precision: u64, run: &Run) -> Result<Ball> {
+pub fn pi(precision: u64, run: &Run) -> Result<Ball> {
     let working = precision + GUARD;
     let fifth = inverse_tangent_of_reciprocal(5, working, run)?;
     let small = inverse_tangent_of_reciprocal(239, working, run)?;
@@ -181,7 +177,12 @@ pub(crate) fn pi(precision: u64, run: &Run) -> Result<Ball> {
 
 /// `atan t`: halve the angle with `atan t = 2 atan(t / (1 + √(1 + t²)))`
 /// until `|t| < 2^-4`, then the alternating series (tail below `|t|^(2n+1)`).
-pub(crate) fn inverse_tangent(t: &Ball, precision: u64, run: &Run) -> Result<Ball> {
+pub fn inverse_tangent(t: &Ball, precision: u64, run: &Run) -> Result<Ball> {
+    // (Added for the sweep: the series below would give zero a radius of
+    // 2^(-3 · 2^40), whose exact endpoints cannot be written out.)
+    if t.is_exact() && t.midpoint().is_zero() {
+        return Ok(exact(Dyadic::ZERO));
+    }
     let working = precision + GUARD;
     let mut reduced = t.clone();
     let mut doublings = 0;
@@ -222,7 +223,7 @@ fn nearest(value: &Dyadic, run: &Run) -> Result<Integer> {
 /// `(sin x, cos x)`: `x = n π/2 + r` with `n` the nearest integer to the
 /// midpoint over `π/2`, then Taylor series for `sin r`, `cos r` with the
 /// Lagrange bound `|r|^K / K!`, then the quadrant `n mod 4`.
-pub(crate) fn sine_cosine(x: &Ball, precision: u64, run: &Run) -> Result<(Ball, Ball)> {
+pub fn sine_cosine(x: &Ball, precision: u64, run: &Run) -> Result<(Ball, Ball)> {
     if x.is_exact() && x.midpoint().is_zero() {
         return Ok((exact(Dyadic::ZERO), one()));
     }
