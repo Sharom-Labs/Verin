@@ -117,6 +117,15 @@ fn wrong_claims_are_refuted() {
 }
 
 #[test]
+fn guarded_inputs_are_unsupported() {
+    // sqrt(x)^2 is x where x ∈ ... : a guard the jets would not read.
+    assert_eq!(
+        verdict(&[], "x*x**(-1)", "0", LimitSide::Both, Some("1")),
+        Ok(EvidenceLevel::Unsupported)
+    );
+}
+
+#[test]
 fn other_methods_are_unsupported() {
     assert_eq!(
         verdict(&[], "x*log(x)", "0", LimitSide::Right, None),

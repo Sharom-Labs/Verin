@@ -162,6 +162,12 @@ fn check(
     if found.iter().any(|&(id, _)| id != variable_id) || !symbols(ctx, &[claimed])?.is_empty() {
         return Ok(EvidenceLevel::Unsupported);
     }
+    // A guard on the input (a domain, a denominator, a cut condition)
+    // restricts where it is defined; the jets don't read guards, so the
+    // check keeps them by declining.
+    if has_guards(ctx, expression)? {
+        return Ok(EvidenceLevel::Unsupported);
+    }
     let real_variable = ctx
         .facts(variable)?
         .domain
@@ -190,6 +196,25 @@ pub(super) fn refuted(claim: Expr) -> Error {
         },
         "internal error: the checker refuted a limit by its leading terms; please report this bug",
     )
+}
+
+/// Whether `e` has a guarded node anywhere.
+fn has_guards(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
+    let mut stack = vec![e];
+    let mut seen = std::collections::HashSet::new();
+    while let Some(node) = stack.pop() {
+        if !seen.insert(node) {
+            continue;
+        }
+        match ctx.view(node)? {
+            NodeView::Guarded { .. } => return Ok(true),
+            NodeView::Call { arguments, .. } | NodeView::Apply { arguments, .. } => {
+                stack.extend_from_slice(arguments)
+            }
+            _ => {}
+        }
+    }
+    Ok(false)
 }
 
 /// `1` for `∞`, `-1` for `-∞`, `None` for anything else.

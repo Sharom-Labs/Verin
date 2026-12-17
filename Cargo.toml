@@ -12,7 +12,6 @@ cedar-algebra = { path = "crates/algebra" }
 cedar-algebraic-numbers = { path = "crates/algebraic-numbers" }
 cedar-api = { path = "crates/api" }
 cedar-arithmetic = { path = "crates/arithmetic" }
-cedar-c = { path = "crates/c" }
 cedar-calculus = { path = "crates/calculus" }
 cedar = { path = "crates/cedar" }
 cedar-checking = { path = "crates/checking" }
@@ -21,19 +20,15 @@ cedar-core-functions = { path = "crates/core-functions" }
 cedar-declarations = { path = "crates/declarations" }
 cedar-elementary-functions = { path = "crates/elementary-functions" }
 cedar-execution = { path = "crates/execution" }
-cedar-generate = { path = "crates/generate" }
-cedar-hints = { path = "crates/hints" }
 cedar-integration = { path = "crates/integration" }
 cedar-kernel = { path = "crates/kernel" }
 cedar-lean = { path = "crates/lean" }
 cedar-linear-algebra = { path = "crates/linear-algebra" }
 cedar-number-theory = { path = "crates/number-theory" }
-cedar-numeric = { path = "crates/numeric" }
 cedar-osr = { path = "crates/osr" }
 cedar-parsing = { path = "crates/parsing" }
 cedar-polynomials = { path = "crates/polynomials" }
 cedar-printing = { path = "crates/printing" }
-cedar-python = { path = "crates/python" }
 cedar-rewriting = { path = "crates/rewriting" }
 cedar-sets = { path = "crates/sets" }
 cedar-simplification = { path = "crates/simplification" }
@@ -43,7 +38,6 @@ cedar-test-counters = { path = "crates/test-counters" }
 cedar-test-runner = { path = "crates/test-runner" }
 cedar-test-support = { path = "crates/test-support" }
 cedar-units = { path = "crates/units" }
-cedar-webassembly = { path = "crates/webassembly" }
 
 # Every crate inherits these with `[lints] workspace = true`, except
 # `cedar-test-counters`: the single audited unsafe exception (dev-only; see

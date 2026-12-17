@@ -192,6 +192,7 @@ covers inputs without parameters and results without guards:
 | at a finite point: continuity, removable singularities, poles (`jets.rs`) | the input read as `N/D` (factors with negative integer exponents form `D`); Taylor jets of `N` and `D` at the point (forward-mode, the `taylor_coefficients` jets), along the reals for a real variable or one side, complex otherwise; the valuations (first coefficients not exactly zero; a nonzero one may be a box excluding zero) give `0`, `n_m/d_n`, or a pole whose order and sign give `±∞`, `complex_infinity`, or `no_limit(…, one_sided_limits(…))`. Continuity is `D = 1`. Taylor's theorem holds because the jets are defined only where each factor is analytic | `cedar_proved` when the value is exact (or an infinity, or a nonexistence), `numerically_checked` when the value agrees as boxes (`log(x)` at `2`) |
 | rational function at `±∞` (`rational.rs`) | numerator and denominator as polynomials over the Gaussian rationals; degrees and leading coefficients, exactly | `cedar_proved` |
 | Gruntz, oscillation, log-series and Puiseux leading terms (`x·log x`, `x^x` at `0⁺`, `exp(−1/x)`) | jets are undefined at branch points and essential singularities | `unsupported` |
+| `no_limit` by oscillation | (engine) the sub-limit `u → ±∞` and continuity of `u` on a tail (an exp-log `u`) | `unsupported` in the checker |
 
 A disagreement refutes the claim (`ClaimRefuted`). Tests: the engine's
 answers are confirmed, and wrong values, directions, and infinities are
@@ -216,17 +217,41 @@ proof: at most `numerically_checked`, and never used to decide.
 **Lean.** The existing series rules apply to the expansions the limit reads
 (`Cedar.Rules.seriesRealPath`, `seriesSlitPlane`, `seriesSplitPositive`,
 `seriesSplitNearPositiveAxis`, `seriesPowerAsExponential`; see
-[series](series.md#certification)). Missing theorems for lane D (cited by
-name in the steps, none proved yet):
+[series](series.md#certification)). The limit rules in `lean/Cedar/Rules/` prove the following
+implications; citing one does not prove its hypotheses.
 
-- `Cedar.Rules.limitContinuous`: `ContinuousAt f a → Tendsto f (𝓝[≠] a) (𝓝 (f a))`, with continuity from the slit-plane guards (`ContinuousAt.clog`, `continuousAt_cpow`);
-- `Cedar.Rules.limitLeadingTerm`: `f =O[𝓝[>] 0] … ` with `f - c·t^e·(log t)^k = o(t^e·(log t)^k)` gives the limit (`e > 0`: `0`; `e = 0`, `k = 0`: `c`; otherwise `atTop`/`atBot` by the sign) — stated with `Asymptotics.IsLittleO` and `Filter.Tendsto`, over `EReal` for the infinite cases;
-- `Cedar.Rules.limitTwoSided`: equal one-sided limits give the two-sided one (`nhdsWithin_sup` on `Iio`/`Ioi`), different ones refute it;
-- `Cedar.Rules.limitOscillation`: `Tendsto u atTop atTop → ¬ ∃ L, Tendsto (sin ∘ u) atTop (𝓝 L)`;
-- `Cedar.Rules.limitGruntz` and `Cedar.Rules.gruntzRewrite`: the rewrite identity (exact) and the comparability-class lemma that `exp(h - c·G)` is of lower class (Hardy fields: not in Mathlib; a large proof);
-- `Cedar.Rules.limitEventuallyNonzero`: an exp-log function not identically zero is eventually nonzero (Hardy field property);
-- `Cedar.Rules.limitGeneralizedLeadingTerm`: the leading-term calculus with real exponents (`c·ω^e·(1 + O(ω^δ))` closed under products, sums with distinct least exponents, `exp` of a bounded argument, and `log`), stated with `Asymptotics.IsEquivalent` along `𝓝[>] 0`;
-- `Cedar.Rules.limitCases`: the case split is exhaustive for a real parameter (`lt_trichotomy`).
+- `Limits.lean`: `limitContinuous` and `limitContinuousWithin` restrict
+  continuity to punctured or one-sided approaches. `limitSlitPlane`,
+  `limitRealPath`, `limitCut` and `limitNegativeRealLog` handle log and
+  powers. The negative real axis belongs to the upper lip; the lower lip
+  requires a strictly negative imaginary part. `limitContinuousQuotient`
+  proves nearby definedness from the nonzero guard at the point.
+- `LimitLeading.lean`: `limitLeadingTerm` assumes the difference from
+  `c·t^e·(log t)^k` is little-o of the monomial as `t → 0⁺`. A positive
+  exponent gives zero and `e = k = 0` gives `c`. Otherwise a nonzero
+  coefficient gives `atTop` or `atBot` according to `c·(−1)^k`.
+  `limitAtInfinity` transports the result via `t = ±1/x`.
+  `limitVanishes` covers a positive-order Big O tail; `limitComplexInfinity`
+  takes a monomial diverging in norm and proves divergence in norm.
+- `limitTwoSided` glues the real sides, including for extended-real targets.
+  `limitDifferentSides` refutes convergence; `limitComplexRestriction`
+  lets a real path refute a complex limit, not establish one.
+  `limitCases` eliminates the three real sign branches.
+- `LimitOscillation.lean`: `limitOscillationBounds` and `limitOscillation`
+  require continuity on a tail **as well as** divergence to either infinity.
+  The sub-limit alone is insufficient:
+  `2π⌊x⌋` skips whole periods (see `Cedar/MustFail/Limits.lean`).
+- `gruntzRewrite` uses the implementation's `ω = exp(G)` and exponent `c`;
+  `gruntzRewriteNeg` uses `ω = exp(−G)` and exponent `−c`. The Hardy-field
+  comparability and eventual-nonzero steps (`limitGruntz`,
+  `limitEventuallyNonzero`) remain future work.
+
+`crates/checking/src/lean/limits.rs` independently replays finite rational
+answers at either real infinity for univariate rational functions with no
+extra denominator guards. `limitRational` checks the reversed-polynomial
+identities, eventual nonvanishing and the quotient at zero. For example,
+`(x+1)/(2x+3)` tends to `1/2`. This does not need the series checker.
+- `limitGeneralizedLeadingTerm` (cited by the generalized leading terms of `limit/gruntz/generalized.rs`, real exponents of `ω`) is not proved yet: the calculus `c·ω^e·(1 + O(ω^δ))` closed under products, sums with distinct least exponents, `exp` of a bounded argument, and `log`, stated with `Asymptotics.IsEquivalent` along `𝓝[>] 0`.
 
 ## Speed
 

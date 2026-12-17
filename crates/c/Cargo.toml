@@ -15,7 +15,6 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 cedar.workspace = true
 cedar-checking.workspace = true
-cedar-hints.workspace = true
 cedar-storage.workspace = true
 
 [dev-dependencies]

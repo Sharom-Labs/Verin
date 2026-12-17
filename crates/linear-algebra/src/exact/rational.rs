@@ -46,15 +46,9 @@ impl RationalMatrix {
     /// `self · other`; the caller checks that the shapes fit.
     pub fn multiply(&self, other: &RationalMatrix, run: &Run) -> Result<RationalMatrix, Error> {
         let mut product = RationalMatrix::zeros(self.rows, other.columns);
-        for index in 0..self.rows * other.columns {
-            let value = dot(
-                self,
-                index / other.columns,
-                other,
-                index % other.columns,
-                run,
-            )?;
-            product.entries[index] = value;
+        let columns = other.columns;
+        for (index, entry) in product.entries.iter_mut().enumerate() {
+            *entry = dot(self, index / columns, other, index % columns, run)?;
         }
         Ok(product)
     }

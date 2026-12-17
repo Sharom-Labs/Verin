@@ -158,6 +158,10 @@ fn two_sided(ctx: &Ctx<'_>, e: Expr, problem: Problem, a: Expr) -> Result<Answer
             if !differ(ctx, l, r)? {
                 return Err(Stop::Undecided);
             }
+            cites.push("Cedar.Rules.limitDifferentSides");
+            if !problem.real_variable {
+                cites.push("Cedar.Rules.limitComplexRestriction");
+            }
             let left = l.infinity_or_value(ctx)?.expect("not a no-limit");
             let right = r.infinity_or_value(ctx)?.expect("not a no-limit");
             Outcome::NoLimit(Evidence::OneSided { left, right })
@@ -275,6 +279,7 @@ fn oscillation(method: &mut gruntz::Gruntz<'_, '_>, f: Expr) -> Result<Answer, S
     } = ctx.view(f)?
         && (function == BuiltinFunction::Sin.id() || function == BuiltinFunction::Cos.id())
         && outcome::is_real(ctx, *u)?
+        && exp_log(ctx, *u)?
         && matches!(
             method.limit(*u)?,
             Outcome::PositiveInfinity | Outcome::NegativeInfinity
@@ -285,10 +290,48 @@ fn oscillation(method: &mut gruntz::Gruntz<'_, '_>, f: Expr) -> Result<Answer, S
         return Ok(Answer {
             outcome: Outcome::NoLimit(Evidence::Oscillation { low, high }),
             conditions: Vec::new(),
-            cites: vec!["Cedar.Rules.limitOscillation"],
+            cites: vec![
+                "Cedar.Rules.limitOscillation",
+                "Cedar.Rules.limitOscillationBounds",
+            ],
         });
     }
     Err(Stop::Undecided)
+}
+
+/// Whether `u` is built from the variable and constants by sums, products,
+/// powers, `exp`, `log`, and `sqrt` only: an exp-log function, continuous
+/// on a tail wherever it is real and unbounded (Hardy's field). Divergence
+/// alone does not make `sin(u)` oscillate: `sin(2π·floor(x))` is `0` on
+/// every integer step (`Cedar.Rules.limitOscillation` needs continuity).
+fn exp_log(ctx: &Ctx<'_>, u: Expr) -> Result<bool, Error> {
+    let mut stack = vec![u];
+    while let Some(node) = stack.pop() {
+        match ctx.view(node)? {
+            NodeView::Integer(_) | NodeView::Rational(_) | NodeView::Symbol(_) => {}
+            NodeView::Call {
+                function,
+                arguments,
+            } => {
+                let allowed = [
+                    BuiltinFunction::Add,
+                    BuiltinFunction::Multiply,
+                    BuiltinFunction::Power,
+                    BuiltinFunction::Exp,
+                    BuiltinFunction::Log,
+                    BuiltinFunction::Sqrt,
+                ];
+                // A call without arguments is a constant (π, ℯ).
+                if !arguments.is_empty() && !allowed.iter().any(|b| function == b.id()) {
+                    return Ok(false);
+                }
+                stack.extend_from_slice(arguments);
+            }
+            NodeView::Guarded { value, .. } => stack.push(value),
+            _ => return Ok(false),
+        }
+    }
+    Ok(true)
 }
 
 /// Powers with `y` in the exponent, or with a base mentioning `y` and an
