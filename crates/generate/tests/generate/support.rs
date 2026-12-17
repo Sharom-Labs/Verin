@@ -95,8 +95,19 @@ pub const DEFERRED: Operation = Operation {
     documentation: "Returns an equivalent condition, later.",
 };
 
+/// A small, fixed set of real declarations: the four first areas. Tests
+/// that generate from it stay fast however many areas the engine grows;
+/// `committed_output_matches_the_declarations` covers every declaration.
 pub fn seed() -> Vec<&'static Operation> {
     operations()
+        .into_iter()
+        .filter(|operation| {
+            matches!(
+                operation.area,
+                Area::Printing | Area::Parsing | Area::Simplification | Area::Conditions
+            )
+        })
+        .collect()
 }
 
 /// The contents of the generated file at `path`.

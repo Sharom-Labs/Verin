@@ -227,3 +227,7 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   bases and pull square factors out of roots? Also: `(c·z)^b = c^b·z^b` for `c > 0`; splitting
   `exp(z + qπi)`; `log(c·(-1)^f) = log c + fπi`; `log` of a negative rational; and
   `(-2)^x`. Relations between roots of unity (`(-1)^(2/3) - (-1)^(1/3) + 1 = 0`) are not reduced.
+- **Kernel trust for canonical terms (2026-12-17):** after polynomial reading, about 54% of
+  SUBRES_LinearDense[1] is building results (interning products, facts, integer nodes, intern
+  table growth in fresh workspaces). A kernel entry point for areas to submit terms they vouch are
+  canonical would cut it — a decision about what the kernel trusts (debug builds could verify).

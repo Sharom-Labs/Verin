@@ -52,7 +52,6 @@ fn choices_become_enums_with_their_exact_names() {
 }
 
 #[test]
-#[ignore = "slow: generates every declared operation"]
 fn lazy_forms_are_methods_on_lazy() {
     let simplification = rust(&seed(), "simplification");
     assert!(simplification.contains("impl Lazy<'_, '_> {"));
@@ -106,7 +105,6 @@ fn list_results_convert_each_item() {
 }
 
 #[test]
-#[ignore = "slow: generates every declared operation"]
 fn the_module_file_lists_areas_and_their_operation_names() {
     let module = file(
         &generate(&seed()).unwrap(),
