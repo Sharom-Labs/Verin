@@ -82,6 +82,7 @@ impl<'w> Ctx<'w> {
                 arguments: input,
                 output: result,
                 conditions: guards[floated..].to_vec(),
+                assumed: self.assumed_given(),
                 theorems: cited
                     .into_iter()
                     .map(|name| RuleTheorem(name.into()))

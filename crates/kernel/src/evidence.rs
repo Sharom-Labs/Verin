@@ -1,4 +1,4 @@
-use crate::{Expr, FunctionId, OperationId, Value};
+use crate::{Expr, Facts, FunctionId, OperationId, Value};
 
 /// How strongly a result is vouched for, strongest first.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -62,7 +62,7 @@ pub struct Step {
 /// The input is kept as the function and its arguments as given (guards
 /// stripped), never as a node: an input such as `x * x` is not canonical, so
 /// it is never interned. `function(arguments) = output` holds wherever the
-/// input is defined and `conditions` hold.
+/// input is defined, `conditions` hold, and the `assumed` facts hold.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ConstructionStep {
     pub function: FunctionId,
@@ -70,5 +70,10 @@ pub struct ConstructionStep {
     pub output: Expr,
     /// Conditions the rule required (`x ≠ 0` for `x * x^-1 → 1`).
     pub conditions: Vec<Expr>,
+    /// Facts the rule saw only because it ran inside
+    /// [`Ctx::with_assumed_facts`](crate::Ctx::with_assumed_facts) (as
+    /// `.assume` rebuilds), in canonical order of the expressions; empty
+    /// outside such a scope.
+    pub assumed: Vec<(Expr, Facts)>,
     pub theorems: Vec<RuleTheorem>,
 }

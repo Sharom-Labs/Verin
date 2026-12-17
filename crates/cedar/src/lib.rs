@@ -57,4 +57,5 @@ const REGISTRATIONS: &[Registration] = &[
     cedar_simplification::register,
     cedar_printing::register,
     cedar_parsing::register,
+    cedar_checking::register,
 ];

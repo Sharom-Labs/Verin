@@ -76,8 +76,10 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
             continue;
         }
         changed = true;
-        construction.cite("Cedar.Rules.collectTerms");
-        construction.cite("Cedar.Rules.implicitCoefficient");
+        if !factors.is_empty() {
+            construction.cite("Cedar.Rules.collectTerms");
+            construction.cite("Cedar.Rules.implicitCoefficient");
+        }
         construction.cite("Cedar.Rules.rationalAdd");
         if sum.numerator().is_zero() {
             construction.cite("Cedar.Rules.eraseTerms");

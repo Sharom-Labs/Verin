@@ -33,3 +33,7 @@ test-python *options:
 # Count instructions per call on each Python call path (release build; macOS)
 measure-python:
     uv run just/python.py measure
+
+# Write the list of known Lean rule theorems the checkers accept (--check: fail if out of date)
+lean-theorems *arguments:
+    uv run just/lean_theorems.py {{arguments}}

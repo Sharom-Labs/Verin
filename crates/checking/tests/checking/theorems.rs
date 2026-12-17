@@ -1,0 +1,67 @@
+use std::collections::BTreeSet;
+use std::path::Path;
+
+use cedar_checking::theorems::{KNOWN_THEOREMS, is_known_theorem};
+
+fn repository() -> &'static Path {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap()
+}
+
+/// `Cedar.Rules.<name>` for each line starting `theorem <name>`.
+fn theorems_in(text: &str) -> impl Iterator<Item = String> + '_ {
+    text.lines().filter_map(|line| {
+        let name = line.strip_prefix("theorem ")?;
+        let end = name
+            .find(|c: char| !(c.is_alphanumeric() || c == '_' || c == '\''))
+            .unwrap_or(name.len());
+        Some(format!("Cedar.Rules.{}", &name[..end]))
+    })
+}
+
+#[test]
+fn the_known_theorems_are_exactly_the_lean_rule_library() {
+    let mut library = BTreeSet::new();
+    let directory = repository().join("lean/Cedar/Rules");
+    for entry in std::fs::read_dir(directory).unwrap() {
+        let path = entry.unwrap().path();
+        if path
+            .extension()
+            .is_some_and(|extension| extension == "lean")
+        {
+            library.extend(theorems_in(&std::fs::read_to_string(path).unwrap()));
+        }
+    }
+    let known: Vec<String> = KNOWN_THEOREMS.iter().map(|name| name.to_string()).collect();
+    let library: Vec<String> = library.into_iter().collect();
+    assert_eq!(known, library, "run `just lean-theorems`");
+}
+
+#[test]
+fn every_theorem_core_functions_cite_exists() {
+    let directory = repository().join("crates/core-functions/src");
+    let mut cited = 0;
+    for entry in std::fs::read_dir(directory).unwrap() {
+        let text = std::fs::read_to_string(entry.unwrap().path()).unwrap();
+        for piece in text.split('"').skip(1).step_by(2) {
+            if piece.starts_with("Cedar.Rules.") {
+                assert!(
+                    is_known_theorem(piece),
+                    "{piece} is not in the Lean library"
+                );
+                cited += 1;
+            }
+        }
+    }
+    assert!(cited > 20);
+}
+
+#[test]
+fn unknown_names_are_not_theorems() {
+    assert!(is_known_theorem("Cedar.Rules.exponentOne"));
+    assert!(!is_known_theorem("Cedar.Rules.exponentOn"));
+    assert!(!is_known_theorem("exponentOne"));
+}

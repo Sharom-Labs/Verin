@@ -218,6 +218,7 @@ fn rules_that_cite_theorems_are_recorded_as_one_step_per_construction() {
         assert_eq!(step.arguments, vec![zero, zero, x]);
         assert_eq!(step.output, result);
         assert!(step.conditions.is_empty());
+        assert!(step.assumed.is_empty());
         let dropped = RuleTheorem("Test.dropZero".into());
         assert_eq!(step.theorems, vec![dropped.clone(), dropped]);
         Ok(())
