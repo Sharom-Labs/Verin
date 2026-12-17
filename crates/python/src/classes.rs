@@ -12,7 +12,8 @@
 //! ├── FunctionCall
 //! ├── Condition
 //! ├── SetExpression
-//! └── Matrix
+//! ├── Matrix
+//! └── Solution
 //! ```
 //!
 //! Sums, products, and powers stay plain `Expression`s. A guarded value
@@ -39,6 +40,7 @@ pub(crate) enum Kind {
     Condition,
     SetExpression,
     Matrix,
+    Solution,
 }
 
 /// Every number.
@@ -77,6 +79,11 @@ pub(crate) struct SetExpression {}
 /// from Python). `*` is the matrix product.
 #[pyclass(module = "cedar", name = "Matrix", extends = Expression, frozen)]
 pub(crate) struct Matrix {}
+
+/// Everything `solve` returns: cases covering every parameter value, each
+/// a set of solutions (its accessors are set from Python).
+#[pyclass(module = "cedar", name = "Solution", extends = Expression, frozen)]
+pub(crate) struct Solution {}
 
 /// A result handle with its class, decided inside the engine call.
 pub(crate) struct Described {
@@ -133,6 +140,7 @@ pub(crate) fn wrap(
         Kind::Condition => any(Py::new(py, base.add_subclass(Condition {}))),
         Kind::SetExpression => any(Py::new(py, base.add_subclass(SetExpression {}))),
         Kind::Matrix => any(Py::new(py, base.add_subclass(Matrix {}))),
+        Kind::Solution => any(Py::new(py, base.add_subclass(Solution {}))),
     }
 }
 
@@ -226,6 +234,9 @@ const SETS: &[&str] = &[
     "NegativeReals",
     "NonpositiveReals",
     "Interval",
+    "FiniteSet",
+    "Union",
+    "ImageSet",
 ];
 
 fn set_functions() -> &'static [FunctionId] {
@@ -236,6 +247,11 @@ fn set_functions() -> &'static [FunctionId] {
             .filter_map(|name| registry.function(name))
             .collect()
     })
+}
+
+fn solution_function() -> Option<FunctionId> {
+    static ID: OnceLock<Option<FunctionId>> = OnceLock::new();
+    *ID.get_or_init(|| cedar::registry().function("solution"))
 }
 
 fn matrix_function() -> Option<FunctionId> {
@@ -256,6 +272,8 @@ fn call_kind(function: FunctionId) -> Kind {
         Kind::SetExpression
     } else if Some(function) == matrix_function() {
         Kind::Matrix
+    } else if Some(function) == solution_function() {
+        Kind::Solution
     } else if Some(function) == derivative_head() {
         // `derivative_of(f, 1)` is a function value: `f′`.
         Kind::Function

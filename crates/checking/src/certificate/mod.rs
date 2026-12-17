@@ -82,6 +82,7 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
         crate::checkers::roots::ROOT_ISOLATION,
         crate::checkers::UNIT_CONVERSION,
         crate::checkers::roots::minimal::KIND,
+        crate::checkers::solutions::SOLUTION_SET,
     ];
     for &name in ALGEBRA_KINDS
         .iter()

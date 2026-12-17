@@ -2,13 +2,15 @@
 //!
 //! So far: the standard number sets as nullary functions, real intervals,
 //! function spaces (the domains of declared undefined functions) and
-//! `derivative_of`, the head of their partial derivatives, the
+//! `derivative_of`, the head of their partial derivatives, the sets of
+//! solutions (`FiniteSet`, `Union`, `ImageSet`), the
 //! domain-facts hook that turns a symbol's declared domain into build-time
 //! facts, and the application-facts hook that gives `f(t)` the facts of
 //! `f`'s codomain.
 
 pub mod derivative_of;
 mod domain;
+pub mod finite;
 pub use domain::MEMBER_FACTS_FROM;
 mod functions;
 mod interval;
@@ -24,6 +26,7 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
     interval::register(builder)?;
     functions::register(builder)?;
     derivative_of::register(builder)?;
+    finite::register(builder)?;
     builder.domain_facts(domain::facts)?;
     builder.application_facts(functions::application_facts)
 }

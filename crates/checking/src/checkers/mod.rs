@@ -24,6 +24,7 @@ mod points;
 mod polynomial;
 pub mod roots;
 mod sampling;
+pub mod solutions;
 mod truth;
 mod undefined;
 
@@ -97,6 +98,7 @@ pub const CHECKERS: &[(&str, &str)] = &[
     ("to_root", roots::minimal::KIND),
     ("all_roots", roots::ROOT_COUNTS),
     ("real_roots", roots::ROOT_COUNTS),
+    ("solve", solutions::SUBSTITUTE_SOLUTIONS),
 ];
 
 /// The checker of `expand`, `factor`, `cancel`, and `together`.
@@ -142,6 +144,7 @@ pub(crate) const CHECKERS_BY_OPERATION: &[(&str, Checker)] = &[
     ("to_root", roots::minimal::operation),
     ("all_roots", roots::check_roots),
     ("real_roots", roots::check_roots),
+    ("solve", solutions::check_solve),
 ];
 
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
@@ -447,6 +450,9 @@ pub fn check_certificate(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<Evi
     }
     if kind(roots::ROOT_ISOLATION) {
         return roots::check_isolation_payload(ctx, payload);
+    }
+    if kind(solutions::SOLUTION_SET) {
+        return solutions::check_payload(ctx, payload);
     }
     if let Some(name) = ctx
         .registry()

@@ -16,6 +16,7 @@ from . import conditions
 from . import linear_algebra
 from . import calculus
 from . import simplification
+from . import solving
 from . import integration
 from .rewriting import *  # noqa: F403
 from .printing import *  # noqa: F403
@@ -28,6 +29,7 @@ from .conditions import *  # noqa: F403
 from .linear_algebra import *  # noqa: F403
 from .calculus import *  # noqa: F403
 from .simplification import *  # noqa: F403
+from .solving import *  # noqa: F403
 from .integration import *  # noqa: F403
 
 EXPRESSION_METHODS = (
@@ -42,6 +44,7 @@ EXPRESSION_METHODS = (
     *linear_algebra.EXPRESSION_METHODS,
     *calculus.EXPRESSION_METHODS,
     *simplification.EXPRESSION_METHODS,
+    *solving.EXPRESSION_METHODS,
     *integration.EXPRESSION_METHODS,
 )
 
@@ -57,5 +60,6 @@ CONDITION_METHODS = (
     *linear_algebra.CONDITION_METHODS,
     *calculus.CONDITION_METHODS,
     *simplification.CONDITION_METHODS,
+    *solving.CONDITION_METHODS,
     *integration.CONDITION_METHODS,
 )

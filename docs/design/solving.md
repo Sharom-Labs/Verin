@@ -1,0 +1,174 @@
+# Solving
+
+As built on the `solve` branch, 2026-12-17. The approved parts come from the symrs
+`Solution` and `Case` pages and the user's decision of 2026-12-17 (no `SolutionNotFound`,
+no `partial_result`: an unsolved region is a case holding the unevaluated `solve(...)`).
+Everything marked **proposed** needs approval; the names are listed in
+[open questions](open-questions.md#solve-as-built-2026-12-17).
+
+## The value
+
+`solve(equations, unknowns, method="auto")` returns one value, a `Solution`, whatever the
+input. In the engine it is a node (**proposed** head `solution`):
+
+```
+solution(tuple(equations…), tuple(unknowns…), cases)
+```
+
+- `equations` are the input equations, as given.
+- `unknowns` are the symbols solved for, in the caller's order. Every member of a set is a
+  value (one unknown) or a tuple in this order.
+- `cases` is a set, when one case holds for every parameter value, or a piecewise value of
+  sets, `Piecewise((set₁, condition₁), (set₂, condition₂), …)`, whose conditions on the
+  parameters cover every value without overlap. The generic case comes first
+  (`a ≠ 0: {1/a}`, then `a = 0: {}`), as in the approved example.
+
+The sets are (heads **proposed** except `FiniteSet`, which is in the approved type tree):
+
+| Set | Meaning |
+|---|---|
+| `FiniteSet(v₁, …)` | Finitely many solutions, in a fixed order; `FiniteSet()` is the proved empty answer ("no solution" is not a failure). |
+| `ImageSet(element, s₁, …)` | `element` for every value of the symbols `sᵢ` in their declared domains: a family. A symbol that is an unknown is a free unknown (`x + y = 1` gives `ImageSet((-y + 1, y), y)`); any other is introduced by the solver (`sin(x) = 0` gives `ImageSet(_0·π, _0)` with `_0 ∈ ℤ`). |
+| `Union(set₁, …)` | Several parts: finite sets merge into one, empty sets drop. |
+| `solve(equations, unknowns)` | **Proposed:** the unevaluated `solve`, standing for the solutions no method found in that region. |
+
+Definedness conditions on the parameters alone (`y ≠ 0` for `(x + 1)/y = 0`) are guards
+on the whole value, not cases: `FiniteSet(-1)  [y ≠ 0]`.
+
+### Why this representation
+
+- One node with the input inside keeps every accessor a structural read and lets the
+  checker re-derive the claim from the value alone.
+- Cases reuse `Piecewise` (ordered, conditions decided by the same machinery,
+  `is_complete` already reads its branches) instead of a new case node.
+- Sets are expressions, so a solution set composes with everything else (printing,
+  substitution, storage, the C API) with no new value kinds.
+- Considered and not built: a `Case` node per case (duplicates `Piecewise`); a Python-side
+  `Solution` object holding Rust data (the C API could not reach it); `ConditionSet`
+  (an implicit relation is not needed until ODEs; the unevaluated `solve(...)` covers the
+  unsolved part).
+
+### Unsolved regions (approved 2026-12-17)
+
+A region no method handles holds the unevaluated `solve(...)` under its case's condition.
+Nothing raises: `x - cos(x)` gives `solve((x - cos(x) = 0,), (x,))`, `x·cos(x) - x²` gives
+`Union(FiniteSet(0), solve((x - cos(x) = 0,), (x,)))`, and `is_complete` is false. Invalid
+input still raises `InvalidArgument`: an inequality (not solved yet), a disjunction, an
+unknown that is not a symbol, missing unknowns with several symbols, a misspelled method
+(with a suggestion).
+
+## Methods
+
+`method=` picks how, never what. A method that does not apply leaves the equations
+unsolved (**proposed**; the symrs page says it raises, which predates the 2026-12-17
+decision).
+
+| Method | Status | What it does |
+|---|---|---|
+| `"auto"` | approved | Picks per equation shape, as below. |
+| `"gauss"` | approved | Gauss–Jordan elimination of the augmented matrix. All-number coefficients: exact elimination here, fraction-free (Bareiss updates on every other row, one division per entry at the end) for dense rows, sparse rational rows otherwise. Symbolic coefficients: the linear-algebra area's `row_reduce`, whose pivot guards `p ≠ 0` become the case split. Columns with number coefficients are ordered first so their pivots need no case (`a·x + b - 3·x - 5` for `a, b` leaves `a` free, as approved). |
+| `"groebner"` | approved | A lexicographic Gröbner basis: a constant means no solution; not zero-dimensional means unsolved (positive-dimensional families are not built yet); otherwise triangular back-substitution from the last unknown's polynomial, with shape position (`xᵢ = −rᵢ(xₙ)/αᵢ`) read directly. |
+| `"polynomial"` | **proposed** | One polynomial in one unknown: rational coefficients through `all_roots` (`real_roots` for a real unknown), so rational roots, binomial radicals, and `root(…)` values; symbolic coefficients through the leading-coefficient cascade (degree 1 by division, degree 2 by the quadratic formula with discriminant cases, higher left unsolved). |
+| `"inverse"` | **proposed** | One function of the unknown (`exp`, `log`, `sin`, `cos`, `tan`, and exponentials `exp(kᵢ·u)` as powers of `exp(u)`): solve the polynomial in a stand-in, then invert with every branch (`exp(x) = a` is `log(a) + 2πin`, `n ∈ ℤ`, for complex `x` and `a ≠ 0`; `log(a)` where `a > 0` for real `x`; `sin`/`cos` give two families, with the special values `0, ±1` as one). |
+| `"lu"`, `"resultant"` | approved, not built | Leave the equations unsolved. |
+| `"separable"` | approved (ODEs) | Not applicable until differential equations. |
+
+What `"auto"` does, in order: equations without unknowns become conditions (decided ones
+drop or empty the answer); equations sharing no unknowns are solved apart and combined
+(finite products, every combination of cases) unless the system is linear; linear systems
+go to `"gauss"`; one polynomial in one unknown to `"polynomial"`; polynomial systems
+eliminate an unknown that appears linearly with a number coefficient (substitute, solve
+the rest, back-substitute), else go to `"groebner"` when there are no parameters; fractions
+solve their numerators and drop members where a denominator vanishes (denominators of
+parameters alone become definedness guards); products solve each factor (a member is kept
+only where the whole product is defined); one function of the unknown goes to `"inverse"`.
+Anything else is unsolved.
+
+Symbolic special cases (a pivot or leading coefficient that may vanish) are solved again
+with the parameter substituted, to depth 3, when the factor is linear in a parameter with
+a number coefficient (`a = 1` in `a·x + y = 1 ∧ x + y = 2`); otherwise the special case is
+unsolved. A substitution that makes an equation undefined gives an empty case.
+
+### Domains
+
+Solutions follow each unknown's declared domain (default `Complexes`). A real unknown gets
+the real roots of a rational polynomial directly, the quadratic formula's discriminant
+cases (`> 0`, `= 0`, `< 0`) for real coefficients, and `log` only for a positive value.
+Other domains keep the members the facts decide; one undecided member splits the case into
+`v ∈ D` and its negation; a family whose membership is undecided is unsolved.
+
+## Accessors
+
+Operations (all **proposed** names, Rust and C through the declarations; Python wraps them
+as the approved accessors):
+
+| Python (approved) | Engine operation | Returns |
+|---|---|---|
+| `sol.cases` | `solution_cases` | `[[condition, the case alone as a Solution], …]`; Python builds `Case` objects |
+| sequence (`len`, `iter`, `[i]`, unpacking) | `solution_values` | The finite solutions, each the unknowns' values; raises for an infinite answer, cases, or an unsolved part |
+| `sol.solution` | `solution_values` | The one solution (a value, or a dict); raises with the actual count |
+| `sol.solution_set` | `solution_set` | The set, or the piecewise value of sets |
+| `sol.general_solution` | `solution_general` | The one family (a value, or a dict of the solved unknowns) |
+| `sol.free_unknowns` | `solution_free_unknowns` | Unknowns an `ImageSet` ranges over |
+| `sol.introduced_symbols` | `solution_introduced_symbols` | The solver's symbols an `ImageSet` ranges over |
+| `sol.is_finite` | `solution_is_finite` | `True`, `False`, or `None` (unknown: part unsolved) |
+| `sol.is_complete` | `is_complete` (existing) | No part is the unevaluated `solve(...)` |
+| `sol.definedness` | `solution_definedness` | The guards, as one condition (`true` when none) |
+| `sol.when(c)` | `when` | The cases compatible with `c`: refuted ones drop, proved ones take `c` as their condition, others join it |
+
+`Case` has the same accessors (on its one-case solution) plus `.condition`. Python's
+`Expression.solve(*unknowns, method=...)` takes the unknowns positionally, as approved.
+Not built: `explicit()` (no implicit answers yet), `domain=`, `given=`, `over=`, `form=`,
+`modulus=`, `for_all=`, `algebraic=`, `method_exclude=`, `partial=` (no longer needed),
+and `SolutionShapeError` (the shape errors are `InvalidArgument` until it exists).
+
+## Certification
+
+Certificate kind `solution_set` (**proposed**), checker `substitute_solutions`
+(**proposed**), payload `[equations, tuple(unknowns), result]`. For every listed solution
+(each member of a finite set, the element of a family for every value of its symbols) and
+every equation, read again from the input:
+
+| Residual after substitution | Evidence |
+|---|---|
+| exactly zero after `expand` or `cancel` | `CedarProved` |
+| its numerator lies in the ideal of the case condition's equations (`is_in_ideal`) | `CedarProved` |
+| zero at sample points where the case condition holds | `NumericallyChecked` |
+| undefined, or nonzero at a point | `ClaimRefuted` |
+
+Completeness is the method's claim. The checker proves it in one shape: one polynomial
+with rational coefficients in one complex unknown answered by one finite set must list
+`deg p − deg gcd(p, p′)` values (its distinct roots); fewer raises `ClaimRefuted`. Which
+methods prove completeness by construction:
+
+| Method | Complete because |
+|---|---|
+| `"gauss"` | Elimination is equivalence; pivots that may vanish are cases. |
+| `"polynomial"` (rational) | `all_roots`/`real_roots` return every root (degree count, checked). |
+| `"polynomial"` (symbolic) | The cascade covers every leading-coefficient case; the quadratic formula's cases cover the discriminant. |
+| `"groebner"` | The lex basis has the same solutions; every root of the last polynomial is extended. |
+| `"inverse"` | Every branch of the inverse, with the integer families. |
+| fractions, products, blocks | Each part complete; members are dropped only where the equation is undefined. |
+
+The `solve` workloads below are all `CedarProved` by this checker. Lean replay of
+`solution_set` certificates is not built.
+
+## Workloads
+
+SymPy's `benchmarks/solve.py` solve classes, unblocked (24 workloads in
+`benchmarks/workloads/sympy-benchmarks-solving.json`). `linsolve` is `method="gauss"`.
+Expected results were verified by the checker (`CedarProved`), never recomputed by SymPy.
+Cedar also gives the `y = 0` case of `TimeRationalSystemSymbol`, which SymPy drops.
+Not unblocked: `TimeSolveLinSys189x49` (a ring-level API), `TimeSparseSystem`'s matrix
+forms (`linear_eq_to_matrix`, `linsolve` of a matrix), and the solver test-suite and
+Stack Overflow items (inequalities, radicals, Lambert W, and more).
+
+## Not built
+
+- Inequalities, disjunctions, and systems with `≠`.
+- Positive-dimensional polynomial systems (families from the Gröbner basis) and coupled
+  systems whose triangular back-substitution meets an irrational root outside shape
+  position.
+- Radical equations (`unrad`), Lambert W, modular and Diophantine equations.
+- Cubic and quartic formulas (`form=`); `root(…)` covers them.
+- The approved `lu`, `resultant`, and `separable` methods.

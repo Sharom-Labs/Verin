@@ -1,0 +1,318 @@
+//! Building and reading the expressions `solve` works with: arithmetic
+//! through `ctx`, conditions, sets, and calls of other areas' operations.
+
+use cedar_kernel::{
+    BuiltinFunction, Ctx, Error, Expr, FunctionId, Integer, NodeView, Rational, Truth, Value,
+};
+
+pub(crate) fn function(ctx: &Ctx<'_>, name: &str) -> Result<FunctionId, Error> {
+    ctx.registry()
+        .function(name)
+        .ok_or_else(|| crate::internal(&format!("the function {name} is not registered")))
+}
+
+pub(crate) fn call(ctx: &Ctx<'_>, name: &str, arguments: &[Expr]) -> Result<Expr, Error> {
+    ctx.construct(function(ctx, name)?, arguments)
+}
+
+pub(crate) fn is_call(ctx: &Ctx<'_>, e: Expr, name: &str) -> Result<bool, Error> {
+    Ok(match ctx.view(e)? {
+        NodeView::Call { function, .. } => ctx
+            .registry()
+            .function_descriptor(function)
+            .is_some_and(|descriptor| descriptor.name == name),
+        _ => false,
+    })
+}
+
+pub(crate) fn is_builtin(ctx: &Ctx<'_>, e: Expr, builtin: BuiltinFunction) -> Result<bool, Error> {
+    Ok(matches!(ctx.view(e)?, NodeView::Call { function, .. } if function == builtin.id()))
+}
+
+/// The arguments of `e` when it is a call of `builtin`.
+pub(crate) fn builtin_arguments<'w>(
+    ctx: &Ctx<'w>,
+    e: Expr,
+    builtin: BuiltinFunction,
+) -> Result<Option<&'w [Expr]>, Error> {
+    Ok(match ctx.view(e)? {
+        NodeView::Call {
+            function,
+            arguments,
+        } if function == builtin.id() => Some(arguments),
+        _ => None,
+    })
+}
+
+pub(crate) fn integer(ctx: &Ctx<'_>, value: i64) -> Result<Expr, Error> {
+    ctx.integer(Integer::from_i64(value))
+}
+
+pub(crate) fn rational_value(ctx: &Ctx<'_>, e: Expr) -> Result<Option<Rational>, Error> {
+    Ok(match ctx.view(e)? {
+        NodeView::Integer(value) => Some(Rational::from_integer(value.clone())),
+        NodeView::Rational(value) => Some(value.clone()),
+        _ => None,
+    })
+}
+
+pub(crate) fn is_zero(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
+    Ok(matches!(ctx.view(e)?, NodeView::Integer(value) if value.is_zero()))
+}
+
+pub(crate) fn add(ctx: &Ctx<'_>, terms: &[Expr]) -> Result<Expr, Error> {
+    ctx.construct_builtin(BuiltinFunction::Add, terms)
+}
+
+pub(crate) fn multiply(ctx: &Ctx<'_>, factors: &[Expr]) -> Result<Expr, Error> {
+    ctx.construct_builtin(BuiltinFunction::Multiply, factors)
+}
+
+pub(crate) fn negate(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
+    multiply(ctx, &[integer(ctx, -1)?, e])
+}
+
+pub(crate) fn subtract(ctx: &Ctx<'_>, a: Expr, b: Expr) -> Result<Expr, Error> {
+    add(ctx, &[a, negate(ctx, b)?])
+}
+
+pub(crate) fn divide(ctx: &Ctx<'_>, a: Expr, b: Expr) -> Result<Expr, Error> {
+    let inverse = ctx.power(b, integer(ctx, -1)?)?;
+    multiply(ctx, &[a, inverse])
+}
+
+pub(crate) fn tuple(ctx: &Ctx<'_>, items: &[Expr]) -> Result<Expr, Error> {
+    ctx.construct_builtin(BuiltinFunction::Tuple, items)
+}
+
+pub(crate) fn equal(ctx: &Ctx<'_>, a: Expr, b: Expr) -> Result<Expr, Error> {
+    ctx.construct_builtin(BuiltinFunction::Equal, &[a, b])
+}
+
+pub(crate) fn not_equal(ctx: &Ctx<'_>, a: Expr, b: Expr) -> Result<Expr, Error> {
+    ctx.construct_builtin(BuiltinFunction::NotEqual, &[a, b])
+}
+
+pub(crate) fn truth(ctx: &Ctx<'_>, value: bool) -> Result<Expr, Error> {
+    let constant = if value {
+        BuiltinFunction::True
+    } else {
+        BuiltinFunction::False
+    };
+    ctx.construct_builtin(constant, &[])
+}
+
+/// Calls another area's operation that returns an expression.
+pub(crate) fn operation(ctx: &Ctx<'_>, name: &str, arguments: &[Value]) -> Result<Expr, Error> {
+    match ctx.call_named(name, arguments)? {
+        Value::Expr(e) => ctx.force(e),
+        _ => Err(crate::internal(&format!(
+            "{name} did not return an expression"
+        ))),
+    }
+}
+
+/// Calls another area's operation that returns a list of expressions.
+pub(crate) fn operation_list(
+    ctx: &Ctx<'_>,
+    name: &str,
+    arguments: &[Value],
+) -> Result<Vec<Expr>, Error> {
+    match ctx.call_named(name, arguments)? {
+        Value::List(items) => items
+            .into_iter()
+            .map(|item| match item {
+                Value::Expr(e) => ctx.force(e),
+                _ => Err(crate::internal(&format!(
+                    "{name} returned a non-expression"
+                ))),
+            })
+            .collect(),
+        _ => Err(crate::internal(&format!("{name} did not return a list"))),
+    }
+}
+
+pub(crate) fn expand(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
+    operation(ctx, "expand", &[Value::Expr(e)])
+}
+
+/// A value computed from roots, in its simplest exact form: expanded, or
+/// where `expand` cannot read it (a `root(...)` value inside), one
+/// canonical algebraic number (`to_root`), or as built.
+pub(crate) fn simplify_value(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
+    match expand(ctx, e) {
+        Ok(value) => return Ok(value),
+        Err(error) if matches!(error.kind, cedar_kernel::ErrorKind::NotPolynomial) => {}
+        Err(error) => return Err(error),
+    }
+    match operation(ctx, "to_root", &[Value::Expr(e)]) {
+        Ok(value) => Ok(value),
+        Err(error) if matches!(error.kind, cedar_kernel::ErrorKind::LimitReached { .. }) => {
+            Err(error)
+        }
+        // Outside what `to_root` reads, or past its budget: as built.
+        Err(_) => Ok(e),
+    }
+}
+
+/// Decides `condition` from build-time facts alone (the rules piecewise
+/// values use for their branches): `True` and `False` are proofs.
+pub(crate) fn decide(ctx: &Ctx<'_>, condition: Expr) -> Result<Truth, Error> {
+    if is_builtin(ctx, condition, BuiltinFunction::True)? {
+        return Ok(Truth::True);
+    }
+    if is_builtin(ctx, condition, BuiltinFunction::False)? {
+        return Ok(Truth::False);
+    }
+    let one = integer(ctx, 1)?;
+    let zero = integer(ctx, 0)?;
+    let probe = ctx.construct_builtin(
+        BuiltinFunction::Piecewise,
+        &[one, condition, zero, truth(ctx, true)?],
+    )?;
+    Ok(if probe == one {
+        Truth::True
+    } else if probe == zero {
+        Truth::False
+    } else {
+        Truth::Unknown
+    })
+}
+
+/// The conjunction of `parts`, dropping parts the facts prove; `None` when
+/// a part is proved false.
+pub(crate) fn conjunction(ctx: &Ctx<'_>, parts: &[Expr]) -> Result<Option<Expr>, Error> {
+    let mut kept = Vec::new();
+    for &part in parts {
+        let conjuncts = match builtin_arguments(ctx, part, BuiltinFunction::And)? {
+            Some(arguments) => arguments.to_vec(),
+            None => vec![part],
+        };
+        for conjunct in conjuncts {
+            match decide(ctx, conjunct)? {
+                Truth::True => {}
+                Truth::False => return Ok(None),
+                Truth::Unknown => {
+                    if !kept.contains(&conjunct) {
+                        kept.push(conjunct);
+                    }
+                }
+            }
+        }
+    }
+    Ok(Some(match kept.len() {
+        0 => truth(ctx, true)?,
+        1 => kept[0],
+        _ => ctx.construct_builtin(BuiltinFunction::And, &kept)?,
+    }))
+}
+
+/// Whether `e` mentions any of `symbols`.
+pub(crate) fn mentions(ctx: &Ctx<'_>, e: Expr, symbols: &[Expr]) -> Result<bool, Error> {
+    if symbols.is_empty() {
+        return Ok(false);
+    }
+    // Small expressions without binders are walked directly; anything
+    // else asks for its free symbols.
+    let mut budget = 64;
+    if let Some(found) = mentions_directly(ctx, e, symbols, &mut budget)? {
+        return Ok(found);
+    }
+    let free = cedar_rewriting::free_symbols(ctx, e)?;
+    Ok(free.iter().any(|symbol| symbols.contains(symbol)))
+}
+
+/// The free symbols of `e`: walked directly when small and without
+/// binders, else `free_symbols`.
+pub(crate) fn symbols(ctx: &Ctx<'_>, e: Expr) -> Result<Vec<Expr>, Error> {
+    let mut found = Vec::new();
+    let mut budget = 64;
+    if collect_directly(ctx, e, &mut found, &mut budget)? {
+        return Ok(found);
+    }
+    cedar_rewriting::free_symbols(ctx, e)
+}
+
+fn collect_directly(
+    ctx: &Ctx<'_>,
+    e: Expr,
+    found: &mut Vec<Expr>,
+    budget: &mut u32,
+) -> Result<bool, Error> {
+    if *budget == 0 {
+        return Ok(false);
+    }
+    *budget -= 1;
+    Ok(match ctx.view(e)? {
+        NodeView::Symbol(_) => {
+            if !found.contains(&e) {
+                found.push(e);
+            }
+            true
+        }
+        NodeView::Integer(_) | NodeView::Rational(_) => true,
+        NodeView::Call {
+            function,
+            arguments,
+        } if is_arithmetic(function) => {
+            for &argument in arguments {
+                if !collect_directly(ctx, argument, found, budget)? {
+                    return Ok(false);
+                }
+            }
+            true
+        }
+        _ => false,
+    })
+}
+
+fn is_arithmetic(function: cedar_kernel::FunctionId) -> bool {
+    function == BuiltinFunction::Add.id()
+        || function == BuiltinFunction::Multiply.id()
+        || function == BuiltinFunction::Power.id()
+        || function == BuiltinFunction::Equal.id()
+}
+
+/// `None` when the walk meets a binder or runs out of budget.
+fn mentions_directly(
+    ctx: &Ctx<'_>,
+    e: Expr,
+    symbols: &[Expr],
+    budget: &mut u32,
+) -> Result<Option<bool>, Error> {
+    if *budget == 0 {
+        return Ok(None);
+    }
+    *budget -= 1;
+    Ok(match ctx.view(e)? {
+        NodeView::Symbol(_) => Some(symbols.contains(&e)),
+        NodeView::Integer(_) | NodeView::Rational(_) => Some(false),
+        NodeView::Call {
+            function,
+            arguments,
+        } if is_arithmetic(function) => {
+            for &argument in arguments {
+                match mentions_directly(ctx, argument, symbols, budget)? {
+                    Some(true) => return Ok(Some(true)),
+                    Some(false) => {}
+                    None => return Ok(None),
+                }
+            }
+            Some(false)
+        }
+        _ => None,
+    })
+}
+
+/// `e` with `replacements` made, or `None` where the result is undefined.
+pub(crate) fn substitute(
+    ctx: &Ctx<'_>,
+    e: Expr,
+    replacements: &[(Expr, Expr)],
+) -> Result<Option<Expr>, Error> {
+    match cedar_rewriting::substitute(ctx, e, replacements) {
+        Ok(value) => Ok(Some(value)),
+        Err(error) if matches!(error.kind, cedar_kernel::ErrorKind::Undefined { .. }) => Ok(None),
+        Err(error) => Err(error),
+    }
+}

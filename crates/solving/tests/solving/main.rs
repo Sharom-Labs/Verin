@@ -1,0 +1,17 @@
+//! Solving contract tests: public behavior only.
+
+mod support;
+
+mod blocks;
+mod cases;
+mod certificates;
+mod domains;
+mod groebner;
+mod inverse;
+mod linear;
+mod methods;
+mod properties;
+mod rational;
+mod univariate;
+mod unsolved;
+mod when;
