@@ -347,3 +347,4 @@ fn limit_replay_checks_the_leading_quotient() {
         Ok(())
     });
 }
+mod series;

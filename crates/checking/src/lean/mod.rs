@@ -81,7 +81,7 @@ pub fn lean_claim(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<LeanClaim,
         return series::claim(ctx, certificate);
     }
     if kind(crate::checkers::limits::LIMIT) {
-        return limits::claim(ctx, certificate);
+        return limits::claim(ctx, certificate).or_else(|_| series::limit(ctx, certificate));
     }
     if kind(crate::checkers::solutions::SOLUTION_SET) {
         return solutions::claim(ctx, certificate);

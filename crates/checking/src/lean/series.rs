@@ -12,6 +12,7 @@ use cedar_kernel::{
 use cedar_lean::LeanClaim;
 
 mod leading;
+pub(super) use leading::limit;
 fn int(n: i64) -> Q {
     Q::from_integer(Integer::from_i64(n))
 }

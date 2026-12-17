@@ -53,34 +53,6 @@ theorem seriesFinite {c : ℂ} {r : ℝ} (ht : Tendsto t l (𝓝[≠] 0)) (hr : 
     simpa [Real.zero_rpow hr.ne'] using (m.mono_right nhdsWithin_le_nhds).rpow_const (Or.inr hr.le)
   exact tendsto_iff_norm_sub_tendsto_zero.mpr (h.norm_left.trans_tendsto (by simpa using s))
 
-/-- Pass a certified complex error estimate to limitLeadingTerm, retaining
-an explicit equality with the real path. A strictly higher power matters. -/
-theorem seriesLeading {f : ℝ → ℝ} {c e r : ℝ} {k : ℕ} (gap : e < r)
-    (real : ∀ᶠ x : ℝ in 𝓝[>] 0, F x = ↑(f x - c * x ^ e * Real.log x ^ k))
-    (h : (fun x : ℝ => F x) =O[𝓝[>] 0] (fun x => ‖(x:ℂ)‖ ^ r * ‖log x‖ ^ (0:ℕ))) :
-    (fun x => f x - c * x ^ e * Real.log x ^ k) =o[𝓝[>] 0]
-      (fun x => x ^ e * Real.log x ^ k) := by
-  have hr : (fun x => f x - c * x ^ e * Real.log x ^ k) =O[𝓝[>] 0] (fun x => x ^ r) := by
-    apply IsBigO.of_norm_left
-    refine h.norm_left.congr' ?_ ?_
-    · filter_upwards [real] with x hx; rw [hx, norm_real]
-    · filter_upwards [self_mem_nhdsWithin] with x hx
-      simp [abs_of_pos (show 0 < x from hx)]
-  have small : (fun x : ℝ => x ^ r) =o[𝓝[>] 0] (fun x => x ^ e) := by
-    apply isLittleO_of_tendsto'
-    · filter_upwards [self_mem_nhdsWithin] with x hx using fun h0 =>
-        ((Real.rpow_pos_of_pos (show 0 < x from hx) e).ne' h0).elim
-    have pos := sub_pos.mpr gap
-    have s : Tendsto (fun x : ℝ => x ^ (r-e)) (𝓝[>] 0) (𝓝 0) := by
-      have i : Tendsto (fun x : ℝ => x) (𝓝[>] 0) (𝓝 0) := tendsto_id.mono_left nhdsWithin_le_nhds
-      simpa [Real.zero_rpow pos.ne'] using i.rpow_const (Or.inr pos.le)
-    refine s.congr' ?_
-    filter_upwards [self_mem_nhdsWithin] with x hx using Real.rpow_sub hx _ _
-  refine (hr.trans_isLittleO small).trans_isBigO (IsBigO.of_bound 1 ?_)
-  filter_upwards [Real.tendsto_log_nhdsGT_zero.eventually (eventually_le_atBot (-1))] with x hx
-  rw [one_mul,norm_mul,norm_pow,Real.norm_eq_abs (Real.log x)]
-  exact le_mul_of_one_le_right (norm_nonneg _) (one_le_pow₀ (by linarith [neg_le_abs (Real.log x)]))
-
 /-- The coordinate t is the displacement, its negative on a left path,
 or the signed reciprocal at infinity. -/
 @[expose] def SeriesError (F : ℂ → ℂ) (r : ℝ) (k : ℕ) :=
@@ -109,3 +81,33 @@ theorem seriesWeakenLog {r : ℝ} (k : ℕ) (h : SeriesError F r 0) : SeriesErro
     exact le_trans (by rw [log_re]; change Real.log ‖t‖ ≤ -1 at ht; linarith) (abs_re_le_norm (log t))
   rw [pow_zero,mul_one,one_mul,norm_mul,Real.norm_of_nonneg (by positivity : 0 ≤ ‖log t‖^k)]
   exact le_mul_of_one_le_right (norm_nonneg _) (one_le_pow₀ large)
+
+/-- Pass a certified complex error estimate to limitLeadingTerm, retaining
+an explicit equality with the real path. A strictly higher power matters. -/
+theorem seriesLeading {f : ℝ → ℝ} {c e r : ℝ} {k : ℕ} (gap : e < r)
+    (real : ∀ᶠ x : ℝ in 𝓝[>] 0, F x = ↑(f x - c * x ^ e * Real.log x ^ k))
+    (bound : SeriesError F r 0) :
+    (fun x => f x - c * x ^ e * Real.log x ^ k) =o[𝓝[>] 0]
+      (fun x => x ^ e * Real.log x ^ k) := by
+  have h := seriesRestrict bound
+  unfold SeriesRight at h
+  have hr : (fun x => f x - c * x ^ e * Real.log x ^ k) =O[𝓝[>] 0] (fun x => x ^ r) := by
+    apply IsBigO.of_norm_left
+    refine h.norm_left.congr' ?_ ?_
+    · filter_upwards [real] with x hx; rw [hx, norm_real]
+    · filter_upwards [self_mem_nhdsWithin] with x hx
+      simp [abs_of_pos (show 0 < x from hx)]
+  have small : (fun x : ℝ => x ^ r) =o[𝓝[>] 0] (fun x => x ^ e) := by
+    apply isLittleO_of_tendsto'
+    · filter_upwards [self_mem_nhdsWithin] with x hx using fun h0 =>
+        ((Real.rpow_pos_of_pos (show 0 < x from hx) e).ne' h0).elim
+    have pos := sub_pos.mpr gap
+    have s : Tendsto (fun x : ℝ => x ^ (r-e)) (𝓝[>] 0) (𝓝 0) := by
+      have i : Tendsto (fun x : ℝ => x) (𝓝[>] 0) (𝓝 0) := tendsto_id.mono_left nhdsWithin_le_nhds
+      simpa [Real.zero_rpow pos.ne'] using i.rpow_const (Or.inr pos.le)
+    refine s.congr' ?_
+    filter_upwards [self_mem_nhdsWithin] with x hx using Real.rpow_sub hx _ _
+  refine (hr.trans_isLittleO small).trans_isBigO (IsBigO.of_bound 1 ?_)
+  filter_upwards [Real.tendsto_log_nhdsGT_zero.eventually (eventually_le_atBot (-1))] with x hx
+  rw [one_mul,norm_mul,norm_pow,Real.norm_eq_abs (Real.log x)]
+  exact le_mul_of_one_le_right (norm_nonneg _) (one_le_pow₀ (by linarith [neg_le_abs (Real.log x)]))
