@@ -363,3 +363,46 @@ fn fractional_primitives_differentiate_on_the_cited_domain() {
         );
     }
 }
+
+#[test]
+#[ignore = "slow: loads the pinned Rubi rules"]
+fn mixed_powers_keep_each_base_and_parameter_case() {
+    for (input, proof, guards) in [
+        ("x*sqrt(2+x^2)", "rubi1132r3Nondeg_real", &["x ≠ 0"][..]),
+        (
+            "x^2*(1+x^2)^(-5/2)",
+            "rubi1132r6Nondeg_real",
+            &["x ≠ 0"][..],
+        ),
+        (
+            "(1+x)^(-1/2)*(1+2*x)^(-3/2)",
+            "linLinPow_real",
+            &["x + 1 > 0", "2·x + 1 > 0"][..],
+        ),
+        ("x^a", "power_real", &["a = -1", "log(|x|)", "x > 0"][..]),
+    ] {
+        let (answer, level, cites) = certified(REAL, input);
+        assert!(guards.iter().all(|g| answer.contains(g)), "{answer}");
+        assert!(
+            matches!(
+                level,
+                EvidenceLevel::CedarProved | EvidenceLevel::NumericallyChecked
+            ),
+            "{level:?} {answer}"
+        );
+        assert!(
+            cites.contains(&format!("Cedar.Rules.Rubi.{proof}")),
+            "{answer} {cites:?}"
+        );
+    }
+}
+
+#[test]
+#[ignore = "slow: loads the pinned Rubi rules"]
+fn an_integer_recurrence_does_not_certify_a_fractional_match() {
+    // Only p=1 of the complex log recurrence was proved. The p=2
+    // instance cannot borrow that citation even though p itself is integral.
+    let (answer, _, cites) = certified(&[], "x^(4/3)*log(x)^2");
+    assert!(answer.starts_with("integral("), "{answer} {cites:?}");
+    assert!(!cites.iter().any(|c| c.starts_with("Cedar.Rules.Rubi.")));
+}
