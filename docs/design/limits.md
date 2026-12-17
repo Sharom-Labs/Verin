@@ -209,8 +209,30 @@ take about 20 ms together in a test build (slow-tier test
 yet: `sympy-test:series/tests/test_gruntz.py::test_gruntz_evaluation`
 needs all nineteen items (8.5, 8.12, 8.14 are not decided), and the other
 blocked limit items (`test_issue_10801`, `test_issue_16722`) need
-`binomial` and `gamma` asymptotics. See the hand-in for the A/B against
-main.
+`binomial` and `gamma` asymptotics.
+
+Wall time per item, 2026-12-17, on a loaded machine (not a benchmark: no
+instruction counts). Cedar: a release test build, with a fresh workspace
+and parsing included. symrs: `gruntz(e, x, oo)` on built expressions, median
+of five. symrs agrees with every stated value.
+
+| Thesis item | Cedar | symrs | Cedar is |
+|---|---:|---:|---|
+| 8.2 | 927 µs | 11,643 µs | 13× faster |
+| 8.3 | 651 µs | 24,866 µs | 38× faster |
+| 8.6 | 587 µs | 45,366 µs | 77× faster |
+| 8.7 | 229 µs | 16,677 µs | 73× faster |
+| 8.8 | 179 µs | 12,215 µs | 68× faster |
+| 8.9 | 351 µs | 76,385 µs | 218× faster |
+| 8.10 | 477 µs | 17,653 µs | 37× faster |
+| 8.11 | 472 µs | 48,317 µs | 102× faster |
+| 8.13 | 197 µs | 1,420 µs | 7× faster |
+| 8.15 | 2,396 µs | 44,011 µs | 18× faster |
+| 8.16 | 270 µs | 21,920 µs | 81× faster |
+| 8.17 | 179 µs | 10,976 µs | 61× faster |
+| 8.19 | 98 µs | 41,080 µs | 421× faster |
+| 8.20 | 377 µs | 190,335 µs | 506× faster |
+| another | 185 µs | 7,716 µs | 42× faster |
 
 ## Relation to SymPy
 
