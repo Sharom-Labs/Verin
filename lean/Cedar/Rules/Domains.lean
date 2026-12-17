@@ -8,9 +8,9 @@ public import Cedar.Rules.Arithmetic
 public section
 namespace Cedar.Rules
 
-def PowerDefined (x a : ℂ) : Prop := x ≠ 0 ∨ a = 0 ∨ 0 < a.re
+@[expose] def PowerDefined (x a : ℂ) : Prop := x ≠ 0 ∨ a = 0 ∨ 0 < a.re
 
-noncomputable def powerValue (x a : ℂ) : Option ℂ := by
+@[expose] noncomputable def powerValue (x a : ℂ) : Option ℂ := by
   classical
   exact if PowerDefined x a then some (x ^ a) else none
 
