@@ -13,10 +13,12 @@
 //! are value equality and hashing.
 
 mod error;
+mod factor;
 mod multivariate;
 mod univariate;
 
 pub use error::PolynomialError;
+pub use factor::{IntegerFactorization, IrreducibilityEvidence, RationalFactorization};
 pub use multivariate::{
     Monomial, MonomialOrder, MultivariateIntegerPolynomial, MultivariateRationalPolynomial,
 };
