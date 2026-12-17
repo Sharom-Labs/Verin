@@ -16,6 +16,7 @@
 mod error;
 mod factor;
 mod multivariate;
+mod primes;
 mod univariate;
 
 pub use error::PolynomialError;

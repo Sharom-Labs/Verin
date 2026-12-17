@@ -6,14 +6,11 @@
 
 use cedar_arithmetic::Integer;
 use cedar_execution::Run;
-use cedar_number_theory::{Modulus, is_prime_u64, remainder_u64};
+use cedar_number_theory::{Modulus, remainder_u64};
 
 use super::IntegerPolynomial;
+use crate::primes::{FIRST_PRIME_CANDIDATE, previous_prime};
 use crate::{ModularPolynomial, PolynomialError};
-
-/// The search for gcd primes starts just below 2^63, so sums of two
-/// residues never overflow.
-const FIRST_PRIME_CANDIDATE: u64 = (1 << 63) - 1;
 
 impl IntegerPolynomial {
     /// `(g, self / g, other / g)` with `g` the greatest common divisor,
@@ -198,14 +195,4 @@ fn combine(
         index += 1;
     }
     Ok(IntegerPolynomial::new(coefficients))
-}
-
-/// The largest prime at most `candidate`, moving `candidate` below it.
-fn previous_prime(candidate: &mut u64) -> u64 {
-    while !is_prime_u64(*candidate) {
-        *candidate -= 1;
-    }
-    let prime = *candidate;
-    *candidate -= 1;
-    prime
 }

@@ -21,9 +21,10 @@ use cedar_number_theory::{Modulus, remainder_u64};
 
 use super::hensel::{Lifting, lift};
 use super::leading::{LeadingFactors, distribute, leading_factors, values};
-use crate::multivariate::gcd::{FIRST_PRIME_CANDIDATE, combine, previous_prime};
+use crate::multivariate::gcd::combine;
 use crate::multivariate::square_free::coefficients_in;
 use crate::multivariate::variables::{degrees, divide_coefficients, scale};
+use crate::primes::{FIRST_PRIME_CANDIDATE, previous_prime};
 use crate::{
     IntegerPolynomial, IrreducibilityEvidence, ModularPolynomial, MultivariateIntegerPolynomial,
     PolynomialError,

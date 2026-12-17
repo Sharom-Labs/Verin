@@ -11,15 +11,13 @@ use std::cmp::Ordering;
 
 use cedar_arithmetic::Integer;
 use cedar_execution::Run;
-use cedar_number_theory::{Modulus, is_prime_u64, remainder_u64};
+use cedar_number_theory::{Modulus, remainder_u64};
 
 use super::modular::modular_gcd;
 use crate::multivariate::modular::{ModularMultivariate, compare_lexicographic};
 use crate::multivariate::variables::{divide_coefficients, leading_coefficient, scale};
+use crate::primes::{FIRST_PRIME_CANDIDATE, previous_prime};
 use crate::{Monomial, MonomialOrder, MultivariateIntegerPolynomial, PolynomialError};
-
-/// The search for primes starts just below 2^63.
-pub(crate) const FIRST_PRIME_CANDIDATE: u64 = (1 << 63) - 1;
 
 type Triple = (
     MultivariateIntegerPolynomial,
@@ -226,14 +224,4 @@ pub(crate) fn combine(
         }
     }
     MultivariateIntegerPolynomial::new(image.variable_count(), MonomialOrder::Lexicographic, terms)
-}
-
-/// The largest prime at most `candidate`, moving `candidate` below it.
-pub(crate) fn previous_prime(candidate: &mut u64) -> u64 {
-    while !is_prime_u64(*candidate) {
-        *candidate -= 1;
-    }
-    let prime = *candidate;
-    *candidate -= 1;
-    prime
 }
