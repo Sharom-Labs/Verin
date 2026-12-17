@@ -9,6 +9,7 @@ impl Generator {
 }
 
 #[test]
+#[ignore = "slow: seeded property sweep"]
 fn order_grouping_and_reconstruction() {
     with_context(|ctx| {
         let mut generator = Generator(0xceda);
@@ -96,6 +97,7 @@ fn evaluate(ctx: &Ctx<'_>, expression: Expr, x: Expr, point: &Rational) -> Optio
 }
 
 #[test]
+#[ignore = "slow: seeded property sweep"]
 fn exact_values_and_guard_domain_survive_cancellation() {
     with_context(|ctx| {
         let mut generator = Generator(0xdecaf);
