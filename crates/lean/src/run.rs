@@ -1,0 +1,246 @@
+//! Checking claims: one Lean process per batch, many theorems per file
+//! (Lean and Mathlib take seconds to load; a theorem usually takes
+//! milliseconds).
+//!
+//! A claim is accepted only from a run in which Lean exited 0. When some
+//! claims of a batch fail, the others are checked again on their own in a
+//! second file, so a failing neighbour never lends or costs acceptance.
+
+use std::collections::HashMap;
+use std::io::Read;
+use std::path::Path;
+use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, Instant};
+
+use crate::cache::VerdictCache;
+use crate::claims::{LeanClaim, Verdict};
+use crate::hash::{Hasher, hex};
+use crate::output::{error_lines, has_unplaced_error, messages_in, standard_axioms_only};
+use crate::project::LeanProject;
+use crate::LeanError;
+
+/// The longest one Lean run may take.
+const TIME_LIMIT: Duration = Duration::from_secs(900);
+
+/// The namespace of generated theorems.
+const NAMESPACE: &str = "CedarCertificate";
+
+/// The verdicts of a [`check`], with what it cost.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Checked {
+    /// One verdict per claim, in order.
+    pub verdicts: Vec<Verdict>,
+    /// Claims answered from the cache.
+    pub cached: usize,
+    /// Lean processes started.
+    pub lean_runs: usize,
+}
+
+/// Checks `claims` in `project`, answering what it can from `cache` and
+/// storing the new definitive verdicts there.
+pub fn check(
+    project: &LeanProject,
+    claims: &[LeanClaim],
+    cache: Option<&VerdictCache>,
+) -> Result<Checked, LeanError> {
+    let mut verdicts: Vec<Option<Verdict>> = vec![None; claims.len()];
+    let mut cached = 0;
+    // Distinct claims still to check, each with the positions asking for it.
+    let mut pending: Vec<(&LeanClaim, Vec<usize>)> = Vec::new();
+    let mut seen: HashMap<&LeanClaim, usize> = HashMap::new();
+    for (index, claim) in claims.iter().enumerate() {
+        if let Some(reason) = claim.refusal() {
+            verdicts[index] = Some(Verdict::Rejected(reason));
+        } else if let Some(verdict) = cache.and_then(|cache| cache.get(&project.identity, claim)) {
+            verdicts[index] = Some(verdict);
+            cached += 1;
+        } else if let Some(&slot) = seen.get(claim) {
+            pending[slot].1.push(index);
+        } else {
+            seen.insert(claim, pending.len());
+            pending.push((claim, vec![index]));
+        }
+    }
+    let mut lean_runs = 0;
+    if !pending.is_empty() {
+        let batch: Vec<&LeanClaim> = pending.iter().map(|(claim, _)| *claim).collect();
+        let (first, definitive) = run_batch(project, &batch)?;
+        lean_runs += 1;
+        // Each verdict with whether it is final (and goes in the cache):
+        // acceptance only from a clean run; a rejection inside the claim
+        // always.
+        let mut results: Vec<(Verdict, bool)> = first
+            .into_iter()
+            .map(|verdict| {
+                let store = definitive || verdict != Verdict::Accepted;
+                (verdict, store)
+            })
+            .collect();
+        // A failed run: check the claims that passed in it again, alone.
+        let retry: Vec<usize> = if definitive {
+            Vec::new()
+        } else {
+            (0..batch.len())
+                .filter(|&i| results[i].0 == Verdict::Accepted)
+                .collect()
+        };
+        if !retry.is_empty() {
+            let again: Vec<&LeanClaim> = retry.iter().map(|&i| batch[i]).collect();
+            let (second, clean) = run_batch(project, &again)?;
+            lean_runs += 1;
+            for (&i, verdict) in retry.iter().zip(second) {
+                results[i] = if clean {
+                    (verdict, true)
+                } else {
+                    let reason = "Lean did not accept the file holding it".to_string();
+                    (Verdict::Rejected(reason), false)
+                };
+            }
+        }
+        for ((claim, positions), (verdict, store)) in pending.iter().zip(results) {
+            if store && let Some(cache) = cache {
+                cache.put(&project.identity, claim, &verdict);
+            }
+            for &position in positions {
+                verdicts[position] = Some(verdict.clone());
+            }
+        }
+    }
+    Ok(Checked {
+        verdicts: verdicts
+            .into_iter()
+            .map(|verdict| verdict.unwrap_or(Verdict::Rejected(String::new())))
+            .collect(),
+        cached,
+        lean_runs,
+    })
+}
+
+/// The theorem name of a claim: from its content, so a file's text is a
+/// function of its claims.
+fn theorem_name(claim: &LeanClaim) -> String {
+    let mut hasher = Hasher::new();
+    hasher.text(&claim.statement);
+    hasher.text(&claim.proof);
+    format!("claim_{}", &hex(hasher.finish())[..16])
+}
+
+/// Runs Lean once on `claims`. Each verdict is `Accepted` only if no error
+/// fell inside the claim and its axioms are standard; the flag says the
+/// run was clean (Lean exited 0 with nothing unexplained), so `Accepted`
+/// verdicts are final.
+fn run_batch(project: &LeanProject, claims: &[&LeanClaim]) -> Result<(Vec<Verdict>, bool), LeanError> {
+    let mut imports: Vec<&str> = claims
+        .iter()
+        .flat_map(|claim| claim.imports.iter().map(String::as_str))
+        .collect();
+    imports.sort_unstable();
+    imports.dedup();
+    let mut text = String::from("-- Generated by Cedar: certificate claims to check. Do not edit.\n");
+    for module in &imports {
+        text.push_str(&format!("import {module}\n"));
+    }
+    text.push_str(&format!("\nopen scoped ComplexOrder\n\nnamespace {NAMESPACE}\n"));
+    let mut ranges = Vec::new();
+    let mut names = Vec::new();
+    for claim in claims {
+        let name = theorem_name(claim);
+        text.push('\n');
+        let first = text.lines().count() + 1;
+        text.push_str(&format!("theorem {name} {} := by\n{}", claim.statement, claim.proof));
+        if !claim.proof.ends_with('\n') {
+            text.push('\n');
+        }
+        text.push_str(&format!("#print axioms {NAMESPACE}.{name}\n"));
+        ranges.push((first, text.lines().count()));
+        names.push(format!("{NAMESPACE}.{name}"));
+    }
+    text.push_str(&format!("\nend {NAMESPACE}\n"));
+
+    let file = scratch_file();
+    std::fs::write(&file, &text)
+        .map_err(|error| LeanError(format!("could not write {}: {error}", file.display())))?;
+    let result = run_lean(project, &file);
+    let _ = std::fs::remove_file(&file);
+    let (success, output) = result?;
+    let file_name = file.to_string_lossy();
+    if has_unplaced_error(&output, &file_name) {
+        return Err(LeanError(format!("Lean failed:\n{output}")));
+    }
+    let errors = error_lines(&output, &file_name);
+    if errors.iter().any(|&line| !ranges.iter().any(|&(a, b)| (a..=b).contains(&line))) {
+        return Err(LeanError(format!(
+            "Lean reported an error outside the claims (imports or setup):\n{output}"
+        )));
+    }
+    let verdicts: Vec<Verdict> = ranges
+        .iter()
+        .zip(&names)
+        .map(|(&(first, last), name)| {
+            if errors.iter().any(|line| (first..=last).contains(line)) {
+                Verdict::Rejected(messages_in(&output, &file_name, first, last))
+            } else if !standard_axioms_only(&output, name) {
+                Verdict::Rejected(format!("'{name}' does not use only the standard axioms"))
+            } else {
+                Verdict::Accepted
+            }
+        })
+        .collect();
+    Ok((verdicts, success && errors.is_empty()))
+}
+
+fn scratch_file() -> std::path::PathBuf {
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.subsec_nanos());
+    std::env::temp_dir().join(format!(
+        "cedar-lean-{}-{nanos}-{}.lean",
+        std::process::id(),
+        COUNTER.fetch_add(1, Ordering::Relaxed)
+    ))
+}
+
+/// Runs `lean file`; whether it exited 0, and its output.
+fn run_lean(project: &LeanProject, file: &Path) -> Result<(bool, String), LeanError> {
+    let mut child = Command::new(&project.lean)
+        .arg(file)
+        .env("LEAN_PATH", &project.lean_path)
+        .current_dir(&project.root)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|error| LeanError(format!("could not start Lean: {error}")))?;
+    let reader = |pipe: Option<Box<dyn Read + Send>>| {
+        std::thread::spawn(move || {
+            let mut bytes = Vec::new();
+            if let Some(mut pipe) = pipe {
+                let _ = pipe.read_to_end(&mut bytes);
+            }
+            bytes
+        })
+    };
+    let stdout = reader(child.stdout.take().map(|p| Box::new(p) as Box<dyn Read + Send>));
+    let stderr = reader(child.stderr.take().map(|p| Box::new(p) as Box<dyn Read + Send>));
+    let start = Instant::now();
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status,
+            Ok(None) if start.elapsed() > TIME_LIMIT => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(LeanError(format!(
+                    "Lean took longer than {} seconds",
+                    TIME_LIMIT.as_secs()
+                )));
+            }
+            Ok(None) => std::thread::sleep(Duration::from_millis(5)),
+            Err(error) => return Err(LeanError(format!("waiting for Lean failed: {error}"))),
+        }
+    };
+    let mut output = String::from_utf8_lossy(&stdout.join().unwrap_or_default()).into_owned();
+    output.push_str(&String::from_utf8_lossy(&stderr.join().unwrap_or_default()));
+    Ok((status.success(), output))
+}
