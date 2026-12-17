@@ -2,7 +2,7 @@
 //! (or checked at boxes), wrong claims are refuted, and methods it can't
 //! follow are unsupported.
 
-use cedar::*;
+use crate::engine::*;
 
 use super::limit_in;
 use crate::support::{declare, parse, with_ctx};

@@ -2,7 +2,7 @@
 //! rule through `derivative_of` heads and derivatives with respect to calls
 //! are checked, and wrong rules refuted.
 
-use cedar::*;
+use crate::engine::*;
 
 use super::{check_derivative, check_derivative_expr, refuted};
 use crate::support::*;

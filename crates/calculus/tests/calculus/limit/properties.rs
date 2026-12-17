@@ -3,7 +3,7 @@
 //! the limits; one-sided limits onto a cut along the reals are the
 //! principal value there.
 
-use cedar::*;
+use crate::engine::*;
 
 use super::limit_in;
 use crate::support::{parse, text, with_plain_ctx};

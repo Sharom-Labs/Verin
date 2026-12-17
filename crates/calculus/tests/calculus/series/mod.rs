@@ -6,7 +6,7 @@ mod properties;
 mod round_trip;
 mod values;
 
-use cedar::*;
+use crate::engine::*;
 
 use crate::support::parse;
 

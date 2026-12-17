@@ -3,7 +3,7 @@
 //! on the real line, so cut guards check, a guard where the real path is
 //! continuous is too strict, and wrong values on a real cut are refuted.
 
-use cedar::*;
+use crate::engine::*;
 
 use super::{check_derivative_expr, refuted};
 use crate::support::*;

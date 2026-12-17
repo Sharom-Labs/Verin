@@ -1,7 +1,7 @@
 //! `method=`: each method changes how, never what; one that does not
 //! apply leaves the equations unsolved; an unknown name raises.
+use crate::engine::*;
 use crate::support::*;
-use cedar::*;
 
 fn with_method(input: &str, unknowns: &str, method: &str) -> String {
     with_ctx(|ctx| {

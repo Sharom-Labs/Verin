@@ -1,7 +1,7 @@
 //! Branch-cut guards: rules that hold only off a cut say so, and facts
 //! drop the guard where they prove it.
 
-use cedar::*;
+use crate::engine::*;
 
 use crate::support::*;
 

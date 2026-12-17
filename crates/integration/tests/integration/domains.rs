@@ -54,7 +54,7 @@ fn rioboo_avoids_spurious_jumps() {
 #[test]
 #[ignore = "slow: algebraic residue pairs"]
 fn higher_real_residues() {
-    use cedar::*;
+    use crate::engine::*;
     use cedar_checking::{RecordedStep, check_certificate, record};
     with_plain_ctx(|ctx| {
         declare(ctx, &[("x", "Reals")]);

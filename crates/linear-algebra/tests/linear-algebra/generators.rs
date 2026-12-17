@@ -5,7 +5,7 @@
 //! also when the determinant has a monomial factor (a mass or a length
 //! common to a column, as in PyDy's pendulum).
 
-use cedar::*;
+use crate::engine::*;
 
 use crate::support::*;
 

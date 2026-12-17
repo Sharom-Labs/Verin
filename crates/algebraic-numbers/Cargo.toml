@@ -16,7 +16,17 @@ cedar-checking.workspace = true
 cedar-number-theory.workspace = true
 
 [dev-dependencies]
-cedar.workspace = true
+cedar-algebra.workspace = true
+cedar-api.workspace = true
+cedar-conditions.workspace = true
+cedar-core-functions.workspace = true
+cedar-elementary-functions.workspace = true
+cedar-execution.workspace = true
+cedar-parsing.workspace = true
+cedar-printing.workspace = true
+cedar-rewriting.workspace = true
+cedar-sets.workspace = true
+cedar-simplification.workspace = true
 cedar-test-support.workspace = true
 
 [lints]

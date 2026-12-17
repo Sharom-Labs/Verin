@@ -2,7 +2,7 @@
 //! logarithms exactly; two-sided ones only where that holds near the point;
 //! a cut met at the point raises or carries a guard.
 
-use cedar::*;
+use crate::engine::*;
 
 use super::series;
 use crate::support::{parse, text, with_ctx};

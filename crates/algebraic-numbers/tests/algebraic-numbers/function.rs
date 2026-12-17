@@ -1,6 +1,6 @@
 //! The `root` function: facts and enclosures.
 
-use cedar::*;
+use crate::engine::*;
 
 use crate::support::*;
 

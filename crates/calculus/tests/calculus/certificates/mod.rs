@@ -1,7 +1,7 @@
 //! The `taylor_at_points` checker: true derivatives are confirmed at sample
 //! points, wrong ones refuted.
 
-use cedar::*;
+use crate::engine::*;
 
 use crate::support::*;
 

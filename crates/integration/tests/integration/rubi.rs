@@ -2,8 +2,8 @@
 //! Every test here loads the pinned rules once per process (tens of
 //! milliseconds in test builds), so all are in the slow tier.
 
+use crate::engine::*;
 use crate::support::*;
-use cedar::*;
 use cedar_checking::{RecordedStep, record};
 
 const REAL: &[(&str, &str)] = &[("x", "Reals"), ("a", "Reals"), ("b", "Reals")];
@@ -187,7 +187,7 @@ fn coverage_on_rubi_problems() {
             EngineMemory::new(),
             1,
         );
-        let workspace = Workspace::new(cedar::registry());
+        let workspace = Workspace::new(crate::engine::registry());
         let outcome = workspace.run(std::sync::Arc::new(Settings::default()), &run, |ctx| {
             let mut declared = vec![("x", "Reals")];
             declared.extend(

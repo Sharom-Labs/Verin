@@ -1,8 +1,8 @@
 //! Property: for random rational functions, the derivative of the result
 //! is the integrand (the `integrate` checker raises `ClaimRefuted`
 //! otherwise; exact identities are `CedarProved`).
+use crate::engine::EvidenceLevel;
 use crate::support::*;
-use cedar::EvidenceLevel;
 
 struct Generator(u64);
 
@@ -77,7 +77,7 @@ fn random_rational_functions_differentiate_back() {
 #[test]
 #[ignore = "slow: generated differential tower reductions"]
 fn elementary_tower_derivatives_are_recovered() {
-    use cedar::*;
+    use crate::engine::*;
     let mut g = Generator(8127);
     for t in ["exp(x^2+x)", "log(x^2+1)"] {
         for _ in 0..5 {

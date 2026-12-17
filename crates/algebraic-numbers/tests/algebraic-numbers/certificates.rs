@@ -1,6 +1,6 @@
 //! Recorded `root_isolation` certificates check exactly.
 
-use cedar::*;
+use crate::engine::*;
 use cedar_checking::{RecordedStep, check_certificate, record};
 
 use crate::support::*;

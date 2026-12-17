@@ -1,5 +1,5 @@
+use crate::engine::ErrorKind;
 use crate::support::*;
-use cedar::ErrorKind;
 
 #[test]
 fn powers_of_the_variable() {

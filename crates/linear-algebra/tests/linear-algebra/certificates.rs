@@ -1,6 +1,6 @@
 //! The `matrix_at_points` checkers and the linear-algebra certificate kinds.
 
-use cedar::*;
+use crate::engine::*;
 
 use crate::support::*;
 

@@ -1,5 +1,6 @@
 //! Linear-algebra contract tests: public behavior only. Modules mirror `src/`.
 
+mod engine;
 mod support;
 
 mod certificates;

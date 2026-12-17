@@ -1,6 +1,6 @@
 //! Limits proved not to exist: a value carrying the evidence.
 
-use cedar::*;
+use crate::engine::*;
 
 use super::{limit, limit_declared, real_limit};
 

@@ -1,5 +1,5 @@
+use crate::engine::*;
 use crate::support::*;
-use cedar::*;
 use cedar_checking::{RecordedStep, check_certificate, record};
 
 fn certified(ctx: &Ctx<'_>, e: Expr, root: bool) -> Result<(Expr, Certificate), Error> {

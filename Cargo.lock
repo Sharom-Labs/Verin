@@ -55,11 +55,21 @@ dependencies = [
 name = "cedar-algebraic-numbers"
 version = "0.0.0"
 dependencies = [
- "cedar",
+ "cedar-algebra",
+ "cedar-api",
  "cedar-checking",
+ "cedar-conditions",
+ "cedar-core-functions",
+ "cedar-elementary-functions",
+ "cedar-execution",
  "cedar-kernel",
  "cedar-number-theory",
+ "cedar-parsing",
  "cedar-polynomials",
+ "cedar-printing",
+ "cedar-rewriting",
+ "cedar-sets",
+ "cedar-simplification",
  "cedar-test-support",
 ]
 
@@ -111,12 +121,21 @@ dependencies = [
 name = "cedar-calculus"
 version = "0.0.0"
 dependencies = [
- "cedar",
+ "cedar-algebra",
+ "cedar-api",
  "cedar-arithmetic",
  "cedar-checking",
+ "cedar-conditions",
+ "cedar-core-functions",
+ "cedar-elementary-functions",
+ "cedar-execution",
  "cedar-kernel",
+ "cedar-linear-algebra",
+ "cedar-parsing",
+ "cedar-printing",
  "cedar-rewriting",
  "cedar-sets",
+ "cedar-simplification",
  "cedar-test-support",
 ]
 
@@ -210,12 +229,23 @@ version = "0.0.0"
 name = "cedar-integration"
 version = "0.0.0"
 dependencies = [
- "cedar",
+ "cedar-algebra",
+ "cedar-algebraic-numbers",
+ "cedar-api",
+ "cedar-calculus",
  "cedar-checking",
+ "cedar-conditions",
+ "cedar-core-functions",
+ "cedar-elementary-functions",
+ "cedar-execution",
  "cedar-kernel",
  "cedar-osr",
+ "cedar-parsing",
  "cedar-polynomials",
+ "cedar-printing",
  "cedar-rewriting",
+ "cedar-sets",
+ "cedar-simplification",
  "cedar-test-support",
 ]
 
@@ -239,12 +269,21 @@ dependencies = [
 name = "cedar-linear-algebra"
 version = "0.0.0"
 dependencies = [
- "cedar",
+ "cedar-algebra",
+ "cedar-api",
  "cedar-checking",
+ "cedar-conditions",
+ "cedar-core-functions",
+ "cedar-elementary-functions",
  "cedar-execution",
  "cedar-kernel",
  "cedar-number-theory",
+ "cedar-parsing",
  "cedar-polynomials",
+ "cedar-printing",
+ "cedar-rewriting",
+ "cedar-sets",
+ "cedar-simplification",
  "cedar-test-support",
 ]
 
@@ -343,11 +382,23 @@ dependencies = [
 name = "cedar-solving"
 version = "0.0.0"
 dependencies = [
- "cedar",
+ "cedar-algebra",
+ "cedar-algebraic-numbers",
+ "cedar-api",
+ "cedar-calculus",
  "cedar-checking",
+ "cedar-conditions",
+ "cedar-core-functions",
+ "cedar-elementary-functions",
+ "cedar-execution",
  "cedar-kernel",
+ "cedar-linear-algebra",
+ "cedar-parsing",
  "cedar-polynomials",
+ "cedar-printing",
  "cedar-rewriting",
+ "cedar-sets",
+ "cedar-simplification",
  "cedar-test-support",
 ]
 
