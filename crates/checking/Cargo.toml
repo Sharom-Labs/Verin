@@ -6,7 +6,19 @@ license.workspace = true
 publish = false
 
 [dependencies]
+cedar-arithmetic.workspace = true
+cedar-execution.workspace = true
 cedar-kernel.workspace = true
+
+[dev-dependencies]
+cedar-api.workspace = true
+cedar-conditions.workspace = true
+cedar-core-functions.workspace = true
+cedar-declarations.workspace = true
+cedar-sets.workspace = true
+cedar-simplification.workspace = true
+cedar-test-counters.workspace = true
+cedar-test-support.workspace = true
 
 [lints]
 workspace = true

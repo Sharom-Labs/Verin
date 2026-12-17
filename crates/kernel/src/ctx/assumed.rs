@@ -66,6 +66,21 @@ impl<'w> Ctx<'w> {
         body(&inner)
     }
 
+    /// The facts given to the innermost scope, in canonical order of their
+    /// expressions; empty outside a scope. For recording only.
+    pub(crate) fn assumed_given(&self) -> Vec<(Expr, Facts)> {
+        let Some(scope) = &self.assumed else {
+            return Vec::new();
+        };
+        let mut given: Vec<(Expr, Facts)> = scope
+            .given
+            .iter()
+            .map(|(e, facts)| (*e, facts.clone()))
+            .collect();
+        given.sort_by(|a, b| self.compare(a.0, b.0));
+        given
+    }
+
     /// Runs `body` with no assumed facts: for everything that is stored.
     pub(crate) fn unassumed<R>(&self, body: impl FnOnce(&Ctx<'w>) -> R) -> R {
         if self.assumed.is_none() {

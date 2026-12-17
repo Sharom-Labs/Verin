@@ -1,0 +1,225 @@
+//! Exact checkers: confirm a result independently of the code that
+//! produced it, by exact evaluation in complex rationals at sample points.
+//!
+//! Evidence levels: a claim with no symbols is decided by one exact
+//! evaluation (`CedarProved`); a structurally trivial claim (`e = e`) is
+//! `CedarProved`; otherwise agreeing exact sample points give
+//! `NumericallyChecked`, and too few exact points `Inconclusive`. A failing
+//! point raises `ClaimRefuted`: a bug in Cedar.
+
+mod evaluate;
+mod gaussian;
+mod points;
+mod sampling;
+
+use cedar_kernel::{
+    BuiltinFunction, Certificate, ConstructionStep, Ctx, Error, EvidenceLevel, Expr, NodeView,
+    RegistrationError, RegistryBuilder, Truth, Value,
+};
+
+use crate::certificate::{
+    REWRITE_CHAIN, claim, rewrite_chain, rewrite_chain_steps, step_conditions,
+};
+use crate::theorems::is_known_theorem;
+use evaluate::{Evaluation, Evaluator};
+use sampling::{Outcome, Verdict, check_at_points, refuted};
+
+/// Each certified operation and its checker, as the declarations name them.
+pub const CHECKERS: &[(&str, &str)] = &[("assume", REWRITE_CHAIN), ("simplify", REWRITE_CHAIN)];
+
+pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
+    builder.checker("simplify", check_simplify)?;
+    builder.checker("assume", check_assume)
+}
+
+fn split_guards<'w>(ctx: &Ctx<'w>, e: Expr) -> Result<(Expr, &'w [Expr]), Error> {
+    Ok(match ctx.view(e)? {
+        NodeView::Guarded { value, conditions } => (value, conditions),
+        _ => (e, &[]),
+    })
+}
+
+/// `simplify(expression) = result`: equal wherever `expression` is defined.
+fn check_simplify(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<EvidenceLevel, Error> {
+    let [Value::Expr(expression)] = inputs else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
+    let Value::Expr(result) = output else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
+    if expression == result {
+        return Ok(EvidenceLevel::CedarProved);
+    }
+    let roots = [*expression, *result];
+    let outcome = check_at_points(ctx, &roots, |evaluator| {
+        equation_at_point(evaluator, Truth::True, *expression, *result)
+    })?;
+    finish(
+        ctx,
+        outcome,
+        &roots,
+        || claim(ctx, "simplify", inputs, output),
+        "a simplification",
+    )
+}
+
+/// `assume(expression, condition) = result`: equal where `expression` is
+/// defined and `condition` holds, and undefined where `condition` fails.
+fn check_assume(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<EvidenceLevel, Error> {
+    let [Value::Expr(expression), Value::Expr(condition)] = inputs else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
+    let Value::Expr(result) = output else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
+    let roots = [*expression, *condition, *result];
+    let outcome = check_at_points(ctx, &roots, |evaluator| {
+        let holds = evaluator.truth(*condition)?;
+        if holds == Truth::False {
+            // The result carries the condition as a guard.
+            return Ok(match evaluator.value(*result)? {
+                Evaluation::Value(_) => Verdict::Fails,
+                _ => Verdict::Skip,
+            });
+        }
+        equation_at_point(evaluator, holds, *expression, *result)
+    })?;
+    finish(
+        ctx,
+        outcome,
+        &roots,
+        || claim(ctx, "assume", inputs, output),
+        "an assumption",
+    )
+}
+
+/// Where `left` is defined (and `given` is true), `right` must be defined
+/// and equal to it.
+fn equation_at_point(
+    evaluator: &mut Evaluator<'_, '_>,
+    given: Truth,
+    left: Expr,
+    right: Expr,
+) -> Result<Verdict, Error> {
+    if given != Truth::True {
+        return Ok(Verdict::Skip);
+    }
+    let Evaluation::Value(expected) = evaluator.value(left)? else {
+        return Ok(Verdict::Skip);
+    };
+    Ok(match evaluator.value(right)? {
+        Evaluation::Value(actual) if actual == expected => Verdict::Holds,
+        Evaluation::Value(_) | Evaluation::Undefined => Verdict::Fails,
+        Evaluation::Unknown => Verdict::Skip,
+    })
+}
+
+fn finish(
+    ctx: &Ctx<'_>,
+    outcome: Outcome,
+    roots: &[Expr],
+    claim: impl FnOnce() -> Result<Expr, Error>,
+    what: &str,
+) -> Result<EvidenceLevel, Error> {
+    match outcome {
+        Outcome::Level(level) => Ok(level),
+        Outcome::Refuted(point) => Err(refuted(ctx, claim()?, &point, roots, what)?),
+    }
+}
+
+/// Checks a claim (a condition, as certificates state them) where its
+/// guards hold. `implies(given, body)` is checked where `given` holds.
+pub fn check_claim(ctx: &Ctx<'_>, claim: Expr) -> Result<EvidenceLevel, Error> {
+    let (statement, guards) = split_guards(ctx, claim)?;
+    let (given, equation) = match ctx.view(statement)? {
+        NodeView::Call {
+            function,
+            arguments: &[given, body],
+        } if function == BuiltinFunction::Implies.id() => (Some(given), body),
+        _ => (None, statement),
+    };
+    let NodeView::Call {
+        function,
+        arguments: &[left, right],
+    } = ctx.view(equation)?
+    else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
+    if function != BuiltinFunction::Equal.id() {
+        return Ok(EvidenceLevel::Unsupported);
+    }
+    if left == right {
+        return Ok(EvidenceLevel::CedarProved);
+    }
+    let roots = [claim];
+    let outcome = check_at_points(ctx, &roots, |evaluator| {
+        let mut holds = evaluator.all(guards)?;
+        if let (Truth::True, Some(given)) = (holds, given) {
+            holds = evaluator.truth(given)?;
+        }
+        equation_at_point(evaluator, holds, left, right)
+    })?;
+    finish(ctx, outcome, &roots, || Ok(claim), "a certificate's claim")
+}
+
+/// Checks one construction step: `function(arguments) = output` wherever
+/// the input is defined and the step's conditions hold.
+pub fn check_step(ctx: &Ctx<'_>, step: &ConstructionStep) -> Result<EvidenceLevel, Error> {
+    let conditions = step_conditions(ctx, step)?;
+    let mut roots = step.arguments.clone();
+    roots.push(step.output);
+    roots.extend_from_slice(&conditions);
+    let outcome = check_at_points(ctx, &roots, |evaluator| {
+        if evaluator.all(&conditions)? != Truth::True {
+            return Ok(Verdict::Skip);
+        }
+        let Evaluation::Value(expected) = evaluator.call(step.function, &step.arguments)? else {
+            return Ok(Verdict::Skip);
+        };
+        Ok(match evaluator.value(step.output)? {
+            Evaluation::Value(actual) if actual == expected => Verdict::Holds,
+            Evaluation::Value(_) | Evaluation::Undefined => Verdict::Fails,
+            Evaluation::Unknown => Verdict::Skip,
+        })
+    })?;
+    let describe = || {
+        let certificate = rewrite_chain(ctx, step.output, std::slice::from_ref(step))?;
+        Ok(certificate.payload[0])
+    };
+    finish(ctx, outcome, &roots, describe, "a construction step")
+}
+
+/// The index of the first step the checker refutes, if any.
+pub fn first_refuted(ctx: &Ctx<'_>, steps: &[ConstructionStep]) -> Result<Option<usize>, Error> {
+    for (index, step) in steps.iter().enumerate() {
+        match check_step(ctx, step) {
+            Ok(_) => {}
+            Err(Error {
+                kind: cedar_kernel::ErrorKind::ClaimRefuted { .. },
+                ..
+            }) => return Ok(Some(index)),
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(None)
+}
+
+/// Checks a certificate: its kind must be one this crate checks, every
+/// cited theorem must exist in Cedar's Lean library (otherwise `Failed`),
+/// every step must hold, and the level is the claim's.
+pub fn check_certificate(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<EvidenceLevel, Error> {
+    if Some(certificate.kind) != ctx.registry().certificate_kind(REWRITE_CHAIN) {
+        return Ok(EvidenceLevel::Unsupported);
+    }
+    if !certificate
+        .cites
+        .iter()
+        .all(|theorem| is_known_theorem(&theorem.0))
+    {
+        return Ok(EvidenceLevel::Failed);
+    }
+    for step in rewrite_chain_steps(ctx, certificate)? {
+        check_step(ctx, &step)?;
+    }
+    check_claim(ctx, certificate.claim)
+}

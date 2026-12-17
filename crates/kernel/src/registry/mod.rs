@@ -4,9 +4,9 @@ mod suggest;
 use std::collections::HashMap;
 
 use crate::{
-    CertificateKindDescriptor, CertificateKindId, Ctx, Decorations, DomainFactsHook, Error,
-    EvidenceLevel, Expr, FactSlotDescriptor, FactSlotId, FunctionDescriptor, FunctionId, Step,
-    Value,
+    CertificateKindDescriptor, CertificateKindId, ConstructionStep, Ctx, Decorations,
+    DomainFactsHook, Error, EvidenceLevel, Expr, FactSlotDescriptor, FactSlotId,
+    FunctionDescriptor, FunctionId, Step, Value,
 };
 
 pub use builder::RegistryBuilder;
@@ -46,6 +46,12 @@ pub enum PropertyValue {
 /// `cedar-checking`; recording never changes an answer.
 pub trait Recorder: Send + Sync {
     fn record(&self, step: Step);
+
+    /// Receives a construction whose rule cited theorems. The default
+    /// ignores it, for recorders that keep operation steps only.
+    fn record_construction(&self, step: ConstructionStep) {
+        let _ = step;
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -1,5 +1,5 @@
 use crate::handles::Handles;
-use crate::{Ctx, Expr, FunctionId};
+use crate::{Ctx, Expr, FunctionId, RuleTheorem};
 
 /// What a construction rule sees: the context, the function, and the
 /// arguments in generic canonical form with guards stripped.
@@ -8,6 +8,20 @@ pub struct Construction<'c, 'w> {
     pub(crate) function: FunctionId,
     pub(crate) arguments: Handles,
     pub(crate) guards: Handles,
+    /// `Some` only while recording (see [`Self::cite`]): one word, nothing
+    /// to initialize or drop otherwise.
+    pub(crate) cited: Option<&'c Cited>,
+}
+
+/// What one construction's rules cited and required, while recording.
+/// Behind a cell so a rule can cite while it borrows its arguments.
+pub(crate) type Cited = std::cell::RefCell<Citations>;
+
+#[derive(Default)]
+pub(crate) struct Citations {
+    pub(crate) theorems: Vec<RuleTheorem>,
+    /// Conditions the rules required, in order.
+    pub(crate) required: Vec<Expr>,
 }
 
 impl<'c, 'w> Construction<'c, 'w> {
@@ -28,6 +42,23 @@ impl<'c, 'w> Construction<'c, 'w> {
     pub fn require(&mut self, condition: Expr) {
         self.guards.push(condition);
     }
+
+    /// Reports that this rule's decision relies on a theorem of Cedar's Lean
+    /// library, by full name (`Cedar.Rules.exponentOne`). When recording is
+    /// on, the construction is recorded as one step citing every theorem its
+    /// rule cited; otherwise this is a single branch and nothing is kept.
+    #[inline]
+    pub fn cite(&self, theorem: &'static str) {
+        if let Some(cited) = self.cited {
+            push_citation(cited, theorem);
+        }
+    }
+
+    /// Whether [`cite`](Self::cite) keeps citations, for rules that would do
+    /// extra work only to describe a step.
+    pub fn recording(&self) -> bool {
+        self.cited.is_some()
+    }
 }
 
 /// A construction rule's decision.
@@ -39,4 +70,12 @@ pub enum RuleOutcome {
     Replace(Expr),
     /// Same function, new arguments: canonical form and the rule run again.
     Rebuild(Vec<Expr>),
+}
+
+/// Out of line, so a citation costs rules one branch and no code size.
+#[cold]
+#[inline(never)]
+fn push_citation(cited: &Cited, theorem: &'static str) {
+    let theorem = RuleTheorem(std::borrow::Cow::Borrowed(theorem));
+    cited.borrow_mut().theorems.push(theorem);
 }

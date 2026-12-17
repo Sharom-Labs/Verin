@@ -1,0 +1,141 @@
+//! Finding the steps behind a result, by search.
+
+use std::collections::HashSet;
+
+use cedar_kernel::{
+    Certificate, ConstructionStep, Ctx, Error, ErrorKind, EvidenceLevel, Expr, NodeView, Value,
+};
+
+use super::{RecordedStep, Recording};
+use crate::certificate::{claim, rewrite_chain};
+use crate::checkers::check_certificate;
+
+/// Adds `e` and everything below it to `found`.
+fn add_subterms(ctx: &Ctx<'_>, e: Expr, found: &mut HashSet<Expr>) -> Result<(), Error> {
+    let mut pending = vec![e];
+    while let Some(e) = pending.pop() {
+        if !found.insert(e) {
+            continue;
+        }
+        match ctx.view(e)? {
+            NodeView::Call { arguments, .. } => pending.extend_from_slice(arguments),
+            NodeView::Apply { head, arguments } => {
+                pending.push(head);
+                pending.extend_from_slice(arguments);
+            }
+            NodeView::Guarded { value, conditions } => {
+                pending.push(value);
+                pending.extend_from_slice(conditions);
+            }
+            NodeView::Lambda { body, .. } => pending.push(body),
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+fn add_value(ctx: &Ctx<'_>, value: &Value, found: &mut HashSet<Expr>) -> Result<(), Error> {
+    match value {
+        Value::Expr(e) => add_subterms(ctx, *e, found),
+        Value::List(items) => items
+            .iter()
+            .try_for_each(|item| add_value(ctx, item, found)),
+        _ => Ok(()),
+    }
+}
+
+fn mentions(value: &Value, found: &HashSet<Expr>) -> bool {
+    match value {
+        Value::Expr(e) => found.contains(e),
+        Value::List(items) => items.iter().any(|item| mentions(item, found)),
+        _ => false,
+    }
+}
+
+impl Recording {
+    /// The steps that built `result`, in recorded order, found by search
+    /// backward from it: a step belongs if its output is part of `result`
+    /// or of an input of a step that belongs.
+    pub fn trace(&self, ctx: &Ctx<'_>, result: Expr) -> Result<Vec<RecordedStep>, Error> {
+        let steps = self.steps();
+        trace_before(ctx, &steps, steps.len(), result)
+    }
+
+    /// A `rewrite_chain` certificate for the last recorded operation call
+    /// that returned `result`: its claim, and the construction steps in the
+    /// call's trace.
+    pub fn certificate(&self, ctx: &Ctx<'_>, result: Expr) -> Result<Certificate, Error> {
+        let steps = self.steps();
+        let output = Value::Expr(result);
+        let Some((index, call)) =
+            steps
+                .iter()
+                .enumerate()
+                .rev()
+                .find_map(|(index, step)| match step {
+                    RecordedStep::Operation(call) if call.output == output => Some((index, call)),
+                    _ => None,
+                })
+        else {
+            return Err(Error::new(
+                ErrorKind::InvalidArgument {
+                    parameter: "result".into(),
+                },
+                "no recorded operation call returned this value; was recording on?",
+            ));
+        };
+        let operation = ctx.registry().operation_name(call.operation);
+        let claim = claim(ctx, operation, &call.inputs, &call.output)?;
+        let constructions: Vec<ConstructionStep> = trace_before(ctx, &steps, index, result)?
+            .into_iter()
+            .filter_map(|step| match step {
+                RecordedStep::Construction(step) => Some(step),
+                RecordedStep::Operation(_) => None,
+            })
+            .collect();
+        rewrite_chain(ctx, claim, &constructions)
+    }
+
+    /// The certificate for `result` (see [`certificate`](Self::certificate))
+    /// and the evidence level its check reached.
+    pub fn certify(
+        &self,
+        ctx: &Ctx<'_>,
+        result: Expr,
+    ) -> Result<(Certificate, EvidenceLevel), Error> {
+        let certificate = self.certificate(ctx, result)?;
+        let level = check_certificate(ctx, &certificate)?;
+        Ok((certificate, level))
+    }
+}
+
+/// The trace of `result` among `steps[..end]`.
+fn trace_before(
+    ctx: &Ctx<'_>,
+    steps: &[RecordedStep],
+    end: usize,
+    result: Expr,
+) -> Result<Vec<RecordedStep>, Error> {
+    let mut wanted = HashSet::new();
+    add_subterms(ctx, result, &mut wanted)?;
+    let mut found = Vec::new();
+    for step in steps[..end].iter().rev() {
+        match step {
+            RecordedStep::Construction(construction) if wanted.contains(&construction.output) => {
+                for &argument in &construction.arguments {
+                    add_subterms(ctx, argument, &mut wanted)?;
+                }
+                found.push(step.clone());
+            }
+            RecordedStep::Operation(call) if mentions(&call.output, &wanted) => {
+                for input in &call.inputs {
+                    add_value(ctx, input, &mut wanted)?;
+                }
+                found.push(step.clone());
+            }
+            _ => {}
+        }
+    }
+    found.reverse();
+    Ok(found)
+}

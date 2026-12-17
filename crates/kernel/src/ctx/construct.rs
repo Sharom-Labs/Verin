@@ -1,8 +1,10 @@
+use crate::construction::{Citations, Cited};
 use crate::handles::Handles;
 use crate::node::Node;
 use crate::{
-    BuiltinFunction, Commutativity, Construction, Ctx, Error, ErrorKind, Expr, FactBits, Facts,
-    FunctionDescriptor, FunctionId, FunctionProperties, Identity, NodeView, RuleOutcome,
+    BuiltinFunction, Commutativity, Construction, ConstructionStep, Ctx, Error, ErrorKind, Expr,
+    FactBits, Facts, FunctionDescriptor, FunctionId, FunctionProperties, Identity, NodeView,
+    RuleOutcome,
 };
 
 /// A rule that keeps asking to rebuild is a bug: stop after this many.
@@ -59,6 +61,15 @@ impl<'w> Ctx<'w> {
             &mut guards,
             &mut run,
         )?;
+        // Recording only (never while reusing settled calls): the theorems
+        // rules cite and the conditions they require.
+        let cited_cell: Cited;
+        let cited = if !reuse && self.recording() {
+            cited_cell = Cited::default();
+            Some(&cited_cell)
+        } else {
+            None
+        };
         let mut rebuilds = 0;
         let result = loop {
             check_arity(descriptor, arguments.len())?;
@@ -80,8 +91,13 @@ impl<'w> Ctx<'w> {
                 function,
                 arguments,
                 guards: Handles::with_capacity(0),
+                cited,
             };
             let outcome = rule(&mut construction)?;
+            if let Some(cited) = cited {
+                let required = construction.guards.as_slice();
+                cited.borrow_mut().required.extend_from_slice(required);
+            }
             let settle = reuse && construction.guards.is_empty();
             guards.extend_from_slice(construction.guards.as_slice());
             match outcome {
@@ -106,11 +122,46 @@ impl<'w> Ctx<'w> {
                 }
             }
         };
+        if let Some(cited) = cited {
+            self.record_cited(function, input.arguments, result, cited.take())?;
+        }
         if guards.is_empty() {
             // A guarded result is already in normal form.
             return Ok(result);
         }
         self.guarded(result, guards.as_slice())
+    }
+
+    /// Records a construction whose rule cited theorems: the arguments as
+    /// given (guards stripped), the result, and what the rule required.
+    #[cold]
+    #[inline(never)]
+    fn record_cited(
+        &self,
+        function: FunctionId,
+        given: &[Expr],
+        output: Expr,
+        cited: Citations,
+    ) -> Result<(), Error> {
+        if cited.theorems.is_empty() {
+            return Ok(());
+        }
+        let mut arguments = Vec::with_capacity(given.len());
+        for &argument in given {
+            arguments.push(match self.view(argument)? {
+                NodeView::Guarded { value, .. } => value,
+                _ => argument,
+            });
+        }
+        self.record_construction(|| ConstructionStep {
+            function,
+            arguments,
+            output,
+            conditions: cited.required,
+            assumed: self.assumed_given(),
+            theorems: cited.theorems,
+        });
+        Ok(())
     }
 
     /// The arguments with guards stripped (their conditions go to `guards`)
@@ -244,13 +295,12 @@ impl<'w> Ctx<'w> {
         let others = &mut others[..extra];
         self.sort(others);
         arguments.copy_within(start..start + len, 0);
-        let mut filled = len;
-        for &other in others.iter() {
+        for (index, &other) in others.iter().enumerate() {
+            let filled = len + index;
             let at = arguments[..filled]
                 .partition_point(|&e| self.compare(e, other) != std::cmp::Ordering::Greater);
             arguments.copy_within(at..filled, at + 1);
             arguments[at] = other;
-            filled += 1;
         }
     }
 

@@ -73,7 +73,17 @@ dependencies = [
 name = "cedar-checking"
 version = "0.0.0"
 dependencies = [
+ "cedar-api",
+ "cedar-arithmetic",
+ "cedar-conditions",
+ "cedar-core-functions",
+ "cedar-declarations",
+ "cedar-execution",
  "cedar-kernel",
+ "cedar-sets",
+ "cedar-simplification",
+ "cedar-test-counters",
+ "cedar-test-support",
 ]
 
 [[package]]

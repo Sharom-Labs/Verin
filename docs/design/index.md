@@ -16,6 +16,7 @@ Every page records decisions with the date they were approved. Anything marked
 | [Core function rules](core-function-rules.md) | Add, multiply, power: each rule, its validity condition, guard, and Lean theorem (`lean/Cedar/Rules`) |
 | [Rewriting](rewriting.md) | `Rule`, `PatternVariable`, `replace_matching`, Python-backed functions |
 | [Certification](certification.md) | Evidence levels, checkers, recording, the Lean bridge |
+| [Formats](formats.md) | Versioned binary formats: header, determinism, the expression table (proposed) |
 | [Errors](errors.md) | The error hierarchy |
 | [Scope](scope.md) | What the first stage (the "bones") includes, and what waits |
 | [Open questions](open-questions.md) | What is still to be designed |

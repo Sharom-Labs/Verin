@@ -15,8 +15,8 @@ use cedar_execution::{Interrupt, Run};
 
 use crate::store::{NodeRecord, Store};
 use crate::{
-    BuiltinFunction, Error, Expr, FactSlotId, FunctionId, NodeView, OperationId, PropertyKey,
-    PropertyValue, Recorder, Registry, Settings, Step, Workspace,
+    BuiltinFunction, ConstructionStep, Error, Expr, FactSlotId, FunctionId, NodeView, OperationId,
+    PropertyKey, PropertyValue, Recorder, Registry, Settings, Step, Workspace,
 };
 
 /// The handle every engine function receives.
@@ -210,6 +210,14 @@ impl<'w> Ctx<'w> {
     pub fn record(&self, step: impl FnOnce() -> Step) {
         if let (true, Some(recorder)) = (self.settings.recording, &self.recorder) {
             recorder.record(step());
+        }
+    }
+
+    /// Records a construction step if recording is on; costs nothing
+    /// otherwise. Called by construction for rules that cite theorems.
+    pub(crate) fn record_construction(&self, step: impl FnOnce() -> ConstructionStep) {
+        if let (true, Some(recorder)) = (self.settings.recording, &self.recorder) {
+            recorder.record_construction(step());
         }
     }
 }

@@ -1,0 +1,144 @@
+//! The `rewrite_chain` certificate kind: the steps a result was built by,
+//! each an instance of a cited Lean theorem.
+//!
+//! Payload layout (format version 1), one expression per step:
+//! `tuple(function, tuple(arguments...), output, tuple(conditions...),
+//! tuple(theorem indices...))`, where `function` is the function as a
+//! value, the indices point into the certificate's `cites` (sorted, without
+//! duplicates), and the step's input `function(arguments)` is never built:
+//! it need not be canonical. Facts a step assumed (inside `.assume`) are
+//! written as conditions (`x ∈ Reals`, `x ≥ 0`). Guards on `output` float up to the step's
+//! tuple; reading a step returns them as conditions.
+
+mod assumed;
+mod claims;
+
+pub(crate) use assumed::step_conditions;
+
+use cedar_arithmetic::Integer;
+use cedar_kernel::{
+    BuiltinFunction, Certificate, CertificateKindDescriptor, ConstructionStep, Ctx, Error,
+    ErrorKind, Expr, NodeView, RegistrationError, RegistryBuilder, RuleTheorem,
+};
+
+pub use claims::claim;
+
+/// The kind's exact name, as the declarations spell it.
+pub const REWRITE_CHAIN: &str = "rewrite_chain";
+/// The version of the payload layout above.
+pub const REWRITE_CHAIN_VERSION: u32 = 1;
+
+pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
+    builder.certificate_kind(CertificateKindDescriptor {
+        name: REWRITE_CHAIN.into(),
+        format_version: REWRITE_CHAIN_VERSION,
+    })?;
+    Ok(())
+}
+
+fn malformed(what: &str) -> Error {
+    Error::new(
+        ErrorKind::InvalidArgument {
+            parameter: "certificate".into(),
+        },
+        format!("this is not a valid rewrite_chain certificate: {what}"),
+    )
+}
+
+/// Builds a `rewrite_chain` certificate for `claim` from construction steps.
+pub fn rewrite_chain(
+    ctx: &Ctx<'_>,
+    claim: Expr,
+    steps: &[ConstructionStep],
+) -> Result<Certificate, Error> {
+    let kind = ctx
+        .registry()
+        .certificate_kind(REWRITE_CHAIN)
+        .ok_or_else(|| Error::new(ErrorKind::Internal, "rewrite_chain is not registered"))?;
+    let mut cites: Vec<RuleTheorem> = steps
+        .iter()
+        .flat_map(|step| step.theorems.iter().cloned())
+        .collect();
+    cites.sort();
+    cites.dedup();
+    let tuple = |items: &[Expr]| ctx.construct_builtin(BuiltinFunction::Tuple, items);
+    let mut payload = Vec::with_capacity(steps.len());
+    for step in steps {
+        let mut indices = Vec::with_capacity(step.theorems.len());
+        for theorem in &step.theorems {
+            let index = cites.binary_search(theorem).unwrap_or_default();
+            indices.push(ctx.integer(Integer::from_i64(index as i64))?);
+        }
+        payload.push(tuple(&[
+            ctx.function_value(step.function)?,
+            tuple(&step.arguments)?,
+            step.output,
+            tuple(&step_conditions(ctx, step)?)?,
+            tuple(&indices)?,
+        ])?);
+    }
+    Ok(Certificate {
+        kind,
+        claim,
+        payload,
+        cites,
+    })
+}
+
+/// Reads the steps back out of a `rewrite_chain` certificate.
+pub fn rewrite_chain_steps(
+    ctx: &Ctx<'_>,
+    certificate: &Certificate,
+) -> Result<Vec<ConstructionStep>, Error> {
+    if Some(certificate.kind) != ctx.registry().certificate_kind(REWRITE_CHAIN) {
+        return Err(malformed("it is of another kind"));
+    }
+    certificate
+        .payload
+        .iter()
+        .map(|&entry| read_step(ctx, entry, &certificate.cites))
+        .collect()
+}
+
+fn tuple_items<'w>(ctx: &Ctx<'w>, e: Expr) -> Result<&'w [Expr], Error> {
+    match ctx.view(e)? {
+        NodeView::Call {
+            function,
+            arguments,
+        } if function == BuiltinFunction::Tuple.id() => Ok(arguments),
+        _ => Err(malformed("a step is not a tuple")),
+    }
+}
+
+fn read_step(ctx: &Ctx<'_>, entry: Expr, cites: &[RuleTheorem]) -> Result<ConstructionStep, Error> {
+    let (entry, mut conditions) = match ctx.view(entry)? {
+        NodeView::Guarded { value, conditions } => (value, conditions.to_vec()),
+        _ => (entry, Vec::new()),
+    };
+    let [function, arguments, output, own_conditions, indices] = tuple_items(ctx, entry)? else {
+        return Err(malformed("a step does not have five parts"));
+    };
+    let NodeView::Function(function) = ctx.view(*function)? else {
+        return Err(malformed("a step's first part is not a function"));
+    };
+    conditions.extend_from_slice(tuple_items(ctx, *own_conditions)?);
+    let mut theorems = Vec::new();
+    for &index in tuple_items(ctx, *indices)? {
+        let NodeView::Integer(index) = ctx.view(index)? else {
+            return Err(malformed("a theorem index is not an integer"));
+        };
+        let theorem = index
+            .to_i64()
+            .and_then(|index| cites.get(usize::try_from(index).ok()?))
+            .ok_or_else(|| malformed("a theorem index is out of range"))?;
+        theorems.push(theorem.clone());
+    }
+    Ok(ConstructionStep {
+        function,
+        arguments: tuple_items(ctx, *arguments)?.to_vec(),
+        output: *output,
+        conditions,
+        assumed: Vec::new(),
+        theorems,
+    })
+}
