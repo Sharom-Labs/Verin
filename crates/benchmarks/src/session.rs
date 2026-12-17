@@ -3,10 +3,10 @@
 
 use std::cell::Cell;
 use std::hint::black_box;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
-use cedar::{Ctx, EngineMemory, Error, Run, Settings, Workspace};
+use cedar::{CancelToken, Clock, Ctx, EngineMemory, Error, Limits, Run, Settings, Workspace};
 use cedar_benchmark_harness::measurement::Sample;
 use cedar_test_counters::process_counters;
 
@@ -43,11 +43,36 @@ impl<'a, 'w> Session<'a, 'w> {
         self.sample.set(Some(Sample {
             instructions: difference(before.instructions, after.instructions),
             cycles: difference(before.cycles, after.cycles),
+            cpu_nanoseconds: difference(before.cpu_ticks, after.cpu_ticks)
+                .and_then(cpu_nanoseconds),
             wall_nanoseconds: u64::try_from(wall.as_nanos()).unwrap_or(u64::MAX),
             engine_peak_bytes: self.memory.peak().saturating_sub(bytes_before),
         }));
         result
     }
+}
+
+/// Darwin's `proc_pid_rusage` CPU times are absolute ticks (24 MHz on Apple
+/// Silicon), not nanoseconds. Read the timebase once, outside the measured
+/// interval, without adding another OS FFI call to the audited counter crate.
+fn cpu_nanoseconds(ticks: u64) -> Option<u64> {
+    static FREQUENCY: OnceLock<Option<u64>> = OnceLock::new();
+    let frequency = (*FREQUENCY.get_or_init(|| {
+        let output = std::process::Command::new("/usr/sbin/sysctl")
+            .args(["-n", "hw.tbfrequency"])
+            .output()
+            .ok()?;
+        if !output.status.success() {
+            return None;
+        }
+        std::str::from_utf8(&output.stdout)
+            .ok()?
+            .trim()
+            .parse::<u64>()
+            .ok()
+            .filter(|&hz| hz > 0)
+    }))?;
+    u64::try_from(u128::from(ticks) * 1_000_000_000 / u128::from(frequency)).ok()
 }
 
 /// A workload program: sets up, measures one region with
@@ -65,10 +90,24 @@ pub struct Execution {
 /// nothing interned by an earlier run makes this one cheaper. No result
 /// cache is attached: benchmarks always run uncached.
 pub fn execute(program: Program) -> Result<Execution, String> {
+    execute_with_threads(program, Settings::default().threads)
+}
+
+pub fn execute_with_threads(program: Program, threads: usize) -> Result<Execution, String> {
     let workspace = Workspace::new(cedar::registry());
-    let run = Run::unlimited();
     let memory = workspace.engine_memory().clone();
-    let outcome = workspace.run(Arc::new(Settings::default()), &run, |ctx| {
+    let run = Run::new(
+        Limits::default(),
+        Clock::system(),
+        CancelToken::new(),
+        memory.clone(),
+        threads,
+    );
+    let settings = Settings {
+        threads,
+        ..Settings::default()
+    };
+    let outcome = workspace.run(Arc::new(settings), &run, |ctx| {
         let session = Session {
             ctx,
             memory: &memory,

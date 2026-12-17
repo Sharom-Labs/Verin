@@ -1,6 +1,6 @@
-//! Multi-modular determinant over the integers: the determinant modulo
-//! enough 63-bit primes to exceed twice Hadamard's bound, combined by the
-//! Chinese remainder theorem.
+//! Multi-modular determinant, linear solve and rank over the integers.
+//! Determinants and Cramer numerators are reconstructed by the Chinese
+//! remainder theorem once the prime product exceeds twice their bound.
 //!
 //! Each prime's elimination is independent of the others, so the primes run
 //! in parallel (`map_in_order`, up to `run.threads()` workers). The primes
@@ -13,13 +13,21 @@
 
 use cedar_execution::{Interrupt, Run, map_in_order};
 use cedar_kernel::{Error, Integer};
-use cedar_number_theory::{Modulus, is_prime_u64, remainder_u64};
+use cedar_number_theory::{Modulus, is_prime_u64};
 
 use super::modular::ModularMatrix;
 
-/// The first candidate prime: `2^63 - 1`, so sums of two residues never
-/// overflow.
-const FIRST_PRIME_CANDIDATE: u64 = (1 << 63) - 1;
+mod garner;
+mod rank;
+mod solve;
+
+pub use rank::rank;
+pub use solve::solve;
+
+use garner::Garner;
+
+/// The largest prime below `2^63`, so sums of two residues never overflow.
+const LARGEST_PRIME: u64 = 9_223_372_036_854_775_783;
 
 /// Every prime used is above `2^62`, so `k` primes multiply to more than
 /// `2^(62 k)`.
@@ -38,17 +46,17 @@ pub const PARALLEL_MINIMUM_MULTIPLICATIONS: u64 = 1 << 15;
 /// exceeds twice Hadamard's bound `∏ ‖row‖₂`, so the symmetric residue is
 /// the determinant.
 pub fn primes_needed(size: usize, entries: &[Integer], run: &Run) -> Result<usize, Error> {
-    let mut bound_bits: u64 = 0;
+    let mut bits: u64 = 0;
     for row in 0..size {
-        bound_bits += row_bound_bits(&entries[row * size..(row + 1) * size], run)?;
+        bits += bound_bits(&entries[row * size..(row + 1) * size], run)?;
     }
     // Product > 2 · bound needs 62 k ≥ bound_bits + 1.
-    Ok((bound_bits + 1).div_ceil(PRIME_BITS).max(1) as usize)
+    Ok((bits + 1).div_ceil(PRIME_BITS).max(1) as usize)
 }
 
 /// `b` with `‖row‖₂ < 2^b`: half the bit length of the sum of squares,
 /// rounded up.
-fn row_bound_bits(row: &[Integer], run: &Run) -> Result<u64, Error> {
+fn bound_bits(row: &[Integer], run: &Run) -> Result<u64, Error> {
     let mut squares = Integer::ZERO;
     for entry in row {
         squares = squares.add(&entry.multiply(entry, run)?);
@@ -58,15 +66,34 @@ fn row_bound_bits(row: &[Integer], run: &Run) -> Result<u64, Error> {
 
 /// The `count` largest primes below `2^63`, largest first.
 pub fn primes(count: usize) -> Vec<u64> {
-    let mut found = Vec::with_capacity(count);
-    let mut candidate = FIRST_PRIME_CANDIDATE;
-    while found.len() < count {
-        if is_prime_u64(candidate) {
-            found.push(candidate);
+    prime_candidates()
+        .filter(|&candidate| is_prime_u64(candidate))
+        .take(count)
+        .collect()
+}
+
+fn prime_candidates() -> impl Iterator<Item = u64> {
+    ((1 << PRIME_BITS)..=LARGEST_PRIME).rev().step_by(2)
+}
+
+/// Select primes in decreasing order, allowing a caller to omit bad primes.
+fn select_primes(
+    count: usize,
+    keep: impl Fn(u64) -> bool,
+    run: &Run,
+) -> Result<Vec<u64>, Interrupt> {
+    let mut primes = Vec::with_capacity(count);
+    for candidate in prime_candidates() {
+        if primes.len() == count {
+            break;
         }
-        candidate -= 2;
+        run.check()?;
+        if is_prime_u64(candidate) && keep(candidate) {
+            primes.push(candidate);
+        }
     }
-    found
+    assert_eq!(primes.len(), count, "enough primes above 2^62");
+    Ok(primes)
 }
 
 /// The determinant of the `size × size` integer matrix `entries`
@@ -85,15 +112,16 @@ pub fn determinant_with_threshold(
     run: &Run,
     minimum_multiplications: u64,
 ) -> Result<Integer, Error> {
-    let primes = primes(primes_needed(size, entries, run)?);
+    let primes = select_primes(primes_needed(size, entries, run)?, |_| true, run)?;
     let task = |_: usize, prime: &u64| determinant_modulo(size, entries, *prime, run);
     let work = (primes.len() as u64).saturating_mul((size as u64).pow(3) / 3);
-    let residues = if work < minimum_multiplications {
+    let residues = if run.threads() == 1 || work < minimum_multiplications {
         sequentially(&primes, task)?
     } else {
         map_in_order(run, &primes, task)?
     };
-    combine(&residues, &primes, run)
+    let garner = Garner::new(&primes, run)?;
+    Ok(garner.reconstruct(|index| residues[index], run)?)
 }
 
 fn sequentially(
@@ -182,28 +210,4 @@ fn subtract_row(
         let value = modulus.subtract(matrix.entries[row * size + column], term);
         matrix.entries[row * size + column] = value;
     }
-}
-
-/// The integer in `(-M/2, M/2]` with the given residues, `M` the product of
-/// the primes; residues are added in prime order (Garner's mixed-radix
-/// form, one prime at a time).
-fn combine(residues: &[u64], primes: &[u64], run: &Run) -> Result<Integer, Error> {
-    let mut value = Integer::ZERO;
-    let mut product = Integer::ONE;
-    for (residue, prime) in residues.iter().zip(primes) {
-        run.check()?;
-        let modulus = Modulus::new(*prime).expect("a prime is a modulus");
-        // value + product · t ≡ residue (mod prime).
-        let current = remainder_u64(&value, *prime);
-        let scale = remainder_u64(&product, *prime);
-        let inverse = modulus.inverse(scale).expect("distinct primes are coprime");
-        let step = modulus.multiply(modulus.subtract(*residue, current), inverse);
-        value = value.add(&product.multiply(&Integer::from_u64(step), run)?);
-        product = product.multiply(&Integer::from_u64(*prime), run)?;
-    }
-    // Symmetric range: subtract the product when value > product / 2.
-    if value.shift_left(1) > product {
-        value = value.subtract(&product);
-    }
-    Ok(value)
 }

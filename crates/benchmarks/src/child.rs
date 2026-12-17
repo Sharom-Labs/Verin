@@ -12,6 +12,15 @@ use crate::session;
 /// unmeasured warm-up run, plus the empty program for the measurement
 /// floor, and prints the JSON lines. No ids means every program.
 pub fn run(ids: &[String], repeats: usize) -> Result<(), String> {
+    let threads = match std::env::var("CEDAR_BENCH_THREADS") {
+        Ok(value) => value
+            .parse::<usize>()
+            .ok()
+            .filter(|&value| value > 0)
+            .ok_or("CEDAR_BENCH_THREADS must be a positive whole number")?,
+        Err(std::env::VarError::NotPresent) => cedar::Settings::default().threads,
+        Err(_) => return Err("CEDAR_BENCH_THREADS is not valid UTF-8".into()),
+    };
     let every: Vec<String>;
     let ids = if ids.is_empty() {
         every = programs::programs().into_iter().map(|(id, _)| id).collect();
@@ -20,9 +29,12 @@ pub fn run(ids: &[String], repeats: usize) -> Result<(), String> {
         ids
     };
     let floor: Vec<Value> = (0..repeats.max(1) * 3)
-        .map(|_| session::execute(session::empty).map(|execution| sample_json(&execution.sample)))
+        .map(|_| {
+            session::execute_with_threads(session::empty, threads)
+                .map(|execution| sample_json(&execution.sample))
+        })
         .collect::<Result<_, _>>()?;
-    println!("{}", json!({"floor": floor}));
+    println!("{}", json!({"floor": floor, "threads": threads}));
     for id in ids {
         let Some(program) = programs::program(id) else {
             println!(
@@ -35,7 +47,7 @@ pub fn run(ids: &[String], repeats: usize) -> Result<(), String> {
         let mut result = None;
         let mut error = None;
         for repeat in 0..=repeats {
-            match session::execute(program) {
+            match session::execute_with_threads(program, threads) {
                 Ok(execution) => {
                     if repeat > 0 {
                         samples.push(sample_json(&execution.sample));

@@ -56,6 +56,41 @@ pub(crate) fn git(root: &Path, arguments: &[&str]) -> Option<String> {
         .then(|| String::from_utf8_lossy(&output.stdout).trim().to_string())
 }
 
+/// Wall time is only useful below a one-minute load of four and without
+/// a gate. If either observation cannot be made, withhold it.
+pub(crate) fn machine_quiet() -> bool {
+    fn output(program: &str, arguments: &[&str]) -> Option<String> {
+        let output = Command::new(program)
+            .args(arguments)
+            .env("LC_ALL", "C")
+            .output()
+            .ok()?;
+        if output.status.success() {
+            String::from_utf8(output.stdout).ok()
+        } else {
+            None
+        }
+    }
+    let load = output("uptime", &[]).and_then(|text| {
+        // macOS: "load averages: 1.00 ..."; Linux: "load average: 1.00, ...".
+        text.rsplit_once(':')?
+            .1
+            .split_whitespace()
+            .next()?
+            .trim_end_matches(',')
+            .parse::<f64>()
+            .ok()
+    });
+    load.is_some_and(|load| load < 4.0)
+        && output("ps", &["-ax", "-o", "command="]).is_some_and(|processes| {
+            !processes.lines().any(|process| {
+                process
+                    .split_whitespace()
+                    .any(|word| word == "gate.py" || word.ends_with("/gate.py"))
+            })
+        })
+}
+
 /// Where per-machine benchmark data lives: beside the test runner's
 /// baselines in the git common directory (shared by every worktree, never
 /// committed).
@@ -180,7 +215,7 @@ pub fn civil_date(days: u64) -> (i64, u64, u64) {
 /// Runs the plain benchmark (no comparison). Returns whether it failed.
 /// `programs` are the ids of the workload programs in this build (the
 /// current executable, which the runner starts as its children).
-pub fn run(options: &Options, programs: &[String]) -> Result<bool, String> {
+pub fn run(options: &Options, programs: &[String], default_threads: usize) -> Result<bool, String> {
     let root = repository_root();
     let definitions = definitions::load(&root)?;
     check_programs(&definitions, programs)?;
@@ -196,19 +231,26 @@ pub fn run(options: &Options, programs: &[String]) -> Result<bool, String> {
     if selected.is_empty() {
         return Ok(true);
     }
+    let threads = options.threads.unwrap_or(default_threads);
     if let Some(commit) = &options.compare {
-        return crate::compare::run(options, &root, &selected, commit);
+        return crate::compare::run(options, &root, &selected, commit, threads);
     }
     let ids: Vec<String> = selected.iter().map(|w| w.id.clone()).collect();
 
     let machine = environment::machine_key();
-    let baselines_path =
-        machine_directory(&root, "cedar-benchmark-baselines").join(format!("{machine}.json"));
+    let filename = if threads == default_threads {
+        format!("{machine}.json")
+    } else {
+        format!("{machine}-threads-{threads}.json")
+    };
+    let baselines_path = machine_directory(&root, "cedar-benchmark-baselines").join(filename);
     let mut store = environment::load_baselines(&baselines_path, &machine);
 
     let executable = std::env::current_exe().map_err(|error| error.to_string())?;
+    let quiet_before = machine_quiet();
     let calibration_before = calibrate();
     let mut runs: Vec<ChildRun> = Vec::new();
+    let mut quiet = quiet_before;
     for round in 0..options.rounds() {
         eprintln!(
             "cedar-benchmarks: process {} of {} ({} workloads, {} runs each)",
@@ -217,7 +259,13 @@ pub fn run(options: &Options, programs: &[String]) -> Result<bool, String> {
             ids.len(),
             options.repeats
         );
-        runs.push(measurement::run_child(&executable, &ids, options.repeats)?);
+        runs.push(measurement::run_child(
+            &executable,
+            &ids,
+            options.repeats,
+            options.threads,
+        )?);
+        quiet = quiet && machine_quiet();
     }
     let calibration_after = calibrate();
     let calibration_reference = store
@@ -228,6 +276,7 @@ pub fn run(options: &Options, programs: &[String]) -> Result<bool, String> {
         contention_factor(&[calibration_after], calibration_reference),
     ];
 
+    let quiet = quiet && machine_quiet();
     let mut policy = policy();
     let mut reports: Vec<WorkloadReport<'_>> = Vec::new();
     for workload in &selected {
@@ -257,6 +306,7 @@ pub fn run(options: &Options, programs: &[String]) -> Result<bool, String> {
             wall_nanoseconds: report
                 .aggregate
                 .wall_nanoseconds
+                .filter(|_| quiet)
                 .map(|wall| cedar_test_runner::classification::calibrate(wall, contention_now)),
             instructions: report.aggregate.instructions,
             engine_peak_bytes: report.aggregate.engine_peak_bytes,
@@ -274,7 +324,13 @@ pub fn run(options: &Options, programs: &[String]) -> Result<bool, String> {
         })
         .collect();
     let known_ratios: Vec<f64> = ratios.iter().filter_map(|&(_, ratio)| ratio).collect();
-    let contention: ContentionEstimate = estimate_contention(&factors, &known_ratios, &policy);
+    let mut contention: ContentionEstimate = estimate_contention(&factors, &known_ratios, &policy);
+    contention.contended |= !quiet;
+    // Alternate thread budgets have their own instruction baselines;
+    // a different schedule is not a wall-time regression.
+    if threads != default_threads {
+        policy.speed_fails = false;
+    }
     if contention.contended {
         policy.speed_fails = false;
     }
@@ -331,6 +387,7 @@ pub fn run(options: &Options, programs: &[String]) -> Result<bool, String> {
         &machine,
         options,
         mode,
+        threads,
     );
     let results_directory = machine_directory(&root, "cedar-benchmark-results").join(&machine);
     std::fs::create_dir_all(&results_directory).map_err(|error| error.to_string())?;
@@ -341,7 +398,10 @@ pub fn run(options: &Options, programs: &[String]) -> Result<bool, String> {
         std::fs::write(path, &text).map_err(|error| error.to_string())?;
     }
 
-    print!("{}", table(&definitions, &reports, &contention, &policy));
+    print!(
+        "{}",
+        table(&definitions, &reports, &contention, &policy, threads)
+    );
     println!(
         "\ncommit {}{}; {} processes x {} runs; machine {}; result {}",
         &commit[..commit.len().min(12)],
@@ -360,18 +420,21 @@ pub fn table(
     reports: &[WorkloadReport<'_>],
     contention: &ContentionEstimate,
     policy: &Policy,
+    threads: usize,
 ) -> String {
     use std::fmt::Write;
     let quiet = !contention.contended;
-    let mut out = String::new();
+    let mut out = format!("threads per workload: {threads}\n");
     let _ = writeln!(
         out,
-        "{:<44} {:>12} {:>6} {:>5} {:>10} {:>8} {:>13} {:>8} {:>13} {:>8}  status",
+        "{:<44} {:>12} {:>6} {:>5} {:>10} {:>10} {:>8} {:>8} {:>13} {:>8} {:>13} {:>8}  status",
         "workload",
         "instructions",
         "spread",
         "IPC",
         "wall",
+        "CPU",
+        "eff.",
         "vs base",
         "symrs",
         "÷symrs",
@@ -396,7 +459,7 @@ pub fn table(
         };
         let _ = writeln!(
             out,
-            "{:<44} {:>12} {:>6} {:>5} {:>10} {:>8} {:>13} {:>8} {:>13} {:>8}  {}",
+            "{:<44} {:>12} {:>6} {:>5} {:>10} {:>10} {:>8} {:>8} {:>13} {:>8} {:>13} {:>8}  {}",
             short(&report.workload.id),
             optional_thousands(aggregate.instructions),
             aggregate
@@ -412,6 +475,16 @@ pub fn table(
                 (true, Some(wall)) => cedar_test_runner::report::duration(wall),
                 _ => "busy".to_string(),
             },
+            aggregate
+                .cpu_nanoseconds
+                .map_or("–".to_string(), cedar_test_runner::report::duration),
+            aggregate
+                .parallel_efficiency(threads)
+                .filter(|_| quiet)
+                .map_or("–".to_string(), |efficiency| format!(
+                    "{:.1}%",
+                    100.0 * efficiency
+                )),
             ratio_text(aggregate.instructions, report.baseline_instructions),
             optional_thousands(symrs),
             ratio_text(aggregate.instructions, symrs),
@@ -451,6 +524,7 @@ fn result_json(
     machine: &str,
     options: &Options,
     mode: UpdateMode,
+    threads: usize,
 ) -> Value {
     let policy = policy();
     let workloads: Vec<Value> = reports
@@ -477,6 +551,8 @@ fn result_json(
                 "instructions": aggregate.instructions,
                 "process_instructions": aggregate.process_instructions,
                 "cycles": aggregate.cycles,
+                "cpu_nanoseconds": aggregate.cpu_nanoseconds,
+                "parallel_efficiency": aggregate.parallel_efficiency(threads).filter(|_| !contention.contended),
                 "wall_nanoseconds": if contention.contended { None } else { aggregate.wall_nanoseconds },
                 "engine_peak_bytes": aggregate.engine_peak_bytes,
                 "samples": aggregate.samples,
@@ -500,6 +576,7 @@ fn result_json(
         "machine": machine,
         "profile": "release",
         "cache": "off",
+        "threads": threads,
         "processes": options.rounds(),
         "runs_per_process": options.repeats,
         "baselines": format!("{mode:?}"),

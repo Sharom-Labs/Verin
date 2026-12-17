@@ -14,6 +14,7 @@ pub struct Sample {
     /// platform exposes them (macOS on Apple Silicon today).
     pub instructions: Option<u64>,
     pub cycles: Option<u64>,
+    pub cpu_nanoseconds: Option<u64>,
     pub wall_nanoseconds: u64,
     /// Engine-accounted bytes: the peak during the region above the level
     /// at its start (deterministic).
@@ -33,6 +34,7 @@ pub struct ChildWorkload {
 pub struct ChildRun {
     /// Empty regions: the measurement floor of this process.
     pub floor: Vec<Sample>,
+    pub threads: Option<usize>,
     pub workloads: BTreeMap<String, ChildWorkload>,
 }
 
@@ -41,6 +43,7 @@ pub fn sample_json(sample: &Sample) -> Value {
     json!({
         "instructions": sample.instructions,
         "cycles": sample.cycles,
+        "cpu_nanoseconds": sample.cpu_nanoseconds,
         "wall_nanoseconds": sample.wall_nanoseconds,
         "engine_peak_bytes": sample.engine_peak_bytes,
     })
@@ -51,6 +54,7 @@ fn sample(value: &Value) -> Sample {
     Sample {
         instructions: number("instructions"),
         cycles: number("cycles"),
+        cpu_nanoseconds: number("cpu_nanoseconds"),
         wall_nanoseconds: number("wall_nanoseconds").unwrap_or(0),
         engine_peak_bytes: number("engine_peak_bytes").unwrap_or(0),
     }
@@ -71,6 +75,10 @@ pub fn parse_child_output(output: &str) -> Result<ChildRun, String> {
             .map_err(|error| format!("unreadable child output {line:?}: {error}"))?;
         if let Some(floor) = value.get("floor") {
             run.floor = samples(Some(floor));
+            run.threads = value
+                .get("threads")
+                .and_then(Value::as_u64)
+                .and_then(|n| usize::try_from(n).ok());
             continue;
         }
         let id = value
@@ -96,8 +104,19 @@ pub fn parse_child_output(output: &str) -> Result<ChildRun, String> {
 }
 
 /// Runs `executable child` on `ids` with the disk cache off.
-pub fn run_child(executable: &Path, ids: &[String], repeats: usize) -> Result<ChildRun, String> {
-    let output = Command::new(executable)
+pub fn run_child(
+    executable: &Path,
+    ids: &[String],
+    repeats: usize,
+    threads: Option<usize>,
+) -> Result<ChildRun, String> {
+    let mut command = Command::new(executable);
+    if let Some(threads) = threads {
+        command.env("CEDAR_BENCH_THREADS", threads.to_string());
+    } else {
+        command.env_remove("CEDAR_BENCH_THREADS");
+    }
+    let output = command
         .arg("child")
         .arg(repeats.to_string())
         .args(ids)
@@ -112,7 +131,11 @@ pub fn run_child(executable: &Path, ids: &[String], repeats: usize) -> Result<Ch
             String::from_utf8_lossy(&output.stderr)
         ));
     }
-    parse_child_output(&String::from_utf8_lossy(&output.stdout))
+    let run = parse_child_output(&String::from_utf8_lossy(&output.stdout))?;
+    if threads.is_some() && run.threads != threads {
+        return Err(format!("{} did not honor --threads", executable.display()));
+    }
+    Ok(run)
 }
 
 /// One workload's measurements over every process of one build.
@@ -123,6 +146,7 @@ pub struct Aggregate {
     /// The median of each process (floor subtracted).
     pub process_instructions: Vec<u64>,
     pub cycles: Option<u64>,
+    pub cpu_nanoseconds: Option<u64>,
     /// Median raw wall time, floor subtracted (uncalibrated).
     pub wall_nanoseconds: Option<u64>,
     pub engine_peak_bytes: Option<u64>,
@@ -134,6 +158,13 @@ pub struct Aggregate {
 }
 
 impl Aggregate {
+    /// CPU time / wall time / configured thread budget. This may exceed
+    /// one on very small regions due to counter granularity.
+    pub fn parallel_efficiency(&self, threads: usize) -> Option<f64> {
+        let wall = self.wall_nanoseconds.filter(|&wall| wall > 0)?;
+        Some(self.cpu_nanoseconds? as f64 / wall as f64 / threads as f64)
+    }
+
     /// Relative spread of the per-process medians: (max - min) / median.
     pub fn process_spread(&self) -> Option<f64> {
         let middle = median(&self.process_instructions)?;
@@ -159,6 +190,7 @@ pub fn aggregate(id: &str, runs: &[ChildRun]) -> Aggregate {
     let mut all = Aggregate::default();
     let (mut instructions, mut cycles, mut walls, mut engine) =
         (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    let mut cpu = Vec::new();
     for run in runs {
         let Some(workload) = run.workloads.get(id) else {
             all.error
@@ -178,6 +210,7 @@ pub fn aggregate(id: &str, runs: &[ChildRun]) -> Aggregate {
         }
         let floor_instructions = floor_of(&run.floor, |s| s.instructions);
         let floor_cycles = floor_of(&run.floor, |s| s.cycles);
+        let floor_cpu = floor_of(&run.floor, |s| s.cpu_nanoseconds);
         let floor_wall = floor_of(&run.floor, |s| Some(s.wall_nanoseconds));
         let mut process = Vec::new();
         for sample in &workload.samples {
@@ -189,6 +222,9 @@ pub fn aggregate(id: &str, runs: &[ChildRun]) -> Aggregate {
             if let Some(count) = sample.cycles {
                 cycles.push(count.saturating_sub(floor_cycles));
             }
+            if let Some(time) = sample.cpu_nanoseconds {
+                cpu.push(time.saturating_sub(floor_cpu));
+            }
             walls.push(sample.wall_nanoseconds.saturating_sub(floor_wall));
             engine.push(sample.engine_peak_bytes);
             all.samples += 1;
@@ -199,6 +235,7 @@ pub fn aggregate(id: &str, runs: &[ChildRun]) -> Aggregate {
     }
     all.instructions = median(&instructions);
     all.cycles = median(&cycles);
+    all.cpu_nanoseconds = median(&cpu);
     all.wall_nanoseconds = median(&walls);
     all.engine_peak_bytes = median(&engine);
     all

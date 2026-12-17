@@ -19,7 +19,7 @@ These constrain everything below and are not reopened:
 - One `ctx` per thread; workspaces are shared safely; **results are
   identical for any number of threads** ([architecture](architecture.md#rust-and-c-surface-approved-2026-12-16)).
 - `threads` is a setting ([settings](settings-workspaces-cache.md#settings));
-  `Settings::default()` has `threads: 1`, and `Run::threads()` carries it into
+  `Settings::default()` has `threads: 2`, and `Run::threads()` carries it into
   the engine. `result_key` excludes it: threads never change a result, so the
   disk cache ignores them.
 - A C context is used by one thread at a time; cancellation is the one call
@@ -51,9 +51,9 @@ These constrain everything below and are not reopened:
 5. **Limits and cancellation are shared**: workers check the caller's `Run`.
 6. **Measurement**: instructions sum over threads (CPU work, judged as
    today); wall time and parallel efficiency are reported only from quiet
-   runs. Tests and benchmarks run on one thread unless they say otherwise.
-7. **Defaults**: Rust and C keep `1`; Python defaults to the performance
-   cores (proposed); tests, benchmarks, and gates force `1`.
+   runs. Tests and benchmarks use the same default as the engine.
+7. **Defaults**: Rust, C, Python, tests, and benchmarks use `2` unless
+   configured otherwise.
 
 ## Two levels
 
@@ -290,13 +290,13 @@ Workers check the caller's `Run`, so:
   +0.03% to +2.5% for the determinant at 2 and 4 threads).
 - **Wall time** shows the speedup and is recorded only on a quiet machine
   (1-minute load below 4, no gate running), never during gates.
-- **`just bench --threads N`** (proposed): runs the workloads with
-  `threads = N` and reports, per workload, threads, wall time, CPU time
-  (user plus system, from the same `proc_pid_rusage` call; the counter crate
-  reads it but does not expose it yet), instructions, cycles, and parallel
-  efficiency (CPU time / wall time / N). The default stays `--threads 1`, so
-  baselines and stored references are unchanged. Parallel rows have their
-  own baselines, judged on instructions; wall time is shown only when quiet.
+- **`just bench --threads N`** runs each workload with that thread budget
+  (default: 2). It reports instructions, cycles (via IPC and in JSON),
+  and process CPU time (user plus system) where the platform exposes it.
+  On quiet runs it also reports wall time and parallel efficiency
+  (CPU time / wall time / N). Non-default thread counts use separate
+  local baselines; stored external references are unchanged.
+  `just bench --compare main --threads N` uses the same budget on both sides.
 - **Tests run with the default, 2 threads** (decided 2026-12-17, see
   [defaults](#defaults)); the regular tier stays below the thresholds, so
   its instruction baselines and the 1 ms budget are unaffected. Parallel
@@ -334,12 +334,12 @@ change.
    determinant is built (prototype). Inverse and solve need the same
    structure (CRT plus rational reconstruction, with a fixed batch size).
    Single-thread, the method also beats Bareiss from size about 20.
-   *Next:* solve, inverse (solve against the identity), and rank are
-   drafted (Garner CRT shared with the determinant; Cramer bound over
-   `[A|B]` rows; det·X modulo primes not dividing det; rank as the largest
-   modular rank once the primes' product exceeds the row-norm product) but
-   not landed: the size threshold against Gauss-Jordan is still to be
-   measured on instructions.
+   Solve and inverse (solve against the identity) use Garner CRT shared
+   with determinant, reconstructing `det(A)·X` with a Cramer bound over
+   `[A|B]`. Rank uses the largest modular rank once the primes' product
+   exceeds the row-norm product; a full modular rank decides immediately.
+   `just bench-linear-algebra` measures the dense crossover on instructions.
+
 2. **Polynomial multiplication, so `expand`.** *Built (parallelism-2):*
    from `PARALLEL_MINIMUM_PRODUCTS` = 2^18 term products,
    `multivariate/product.rs` splits the left factor's rows into chunks of

@@ -1,10 +1,14 @@
 use std::time::Duration;
 
 use cedar_execution::{CancelToken, Clock, EngineMemory, Limits, Run};
-use cedar_kernel::{ErrorKind, Integer};
+use cedar_kernel::{ErrorKind, Integer, Rational};
 use cedar_linear_algebra::exact::integer;
 use cedar_linear_algebra::exact::multimodular::{
     determinant, determinant_with_threshold, primes, primes_needed,
+};
+
+use cedar_linear_algebra::exact::rational::{
+    RationalMatrix, inverse, rank_multimodular, solve_multimodular,
 };
 
 use super::{integer_entries, run};
@@ -155,5 +159,117 @@ fn cancelled_on_every_thread_count() {
             matches!(error.kind, ErrorKind::LimitReached { .. }),
             "{threads} threads: {error}"
         );
+    }
+}
+
+/// Dense, strictly diagonally dominant, then row-scaled and permuted. The
+/// wide entries need multiple primes and give each modular task real work.
+fn nonsingular(size: usize, seed: u64, fractional: bool) -> RationalMatrix {
+    let run = run();
+    let mut random = Random(seed);
+    let mut matrix = RationalMatrix::zeros(size, size);
+    let diagonal = Integer::ONE.shift_left(131);
+    for row in 0..size {
+        let denominator = Integer::from_u64(if fractional { 2 + row as u64 % 7 } else { 1 });
+        for column in 0..size {
+            let mut number = random.integer(2);
+            if row == column {
+                number = number.add(&diagonal);
+            }
+            matrix.set(
+                (row + 1) % size,
+                column,
+                Rational::new(number, denominator.clone(), &run).unwrap(),
+            );
+        }
+    }
+    matrix
+}
+
+#[test]
+#[ignore = "slow: multi-prime solve, inverse and rank across thread counts"]
+fn exact_linear_algebra_is_independent_of_thread_count() {
+    let size = 14;
+    let one = run_with_threads(1);
+    for seed in [0x5eed_0104, 0x5eed_0105] {
+        for fractional in [false, true] {
+            let matrix = nonsingular(size, seed, fractional);
+            let mut expected = RationalMatrix::zeros(size, 3);
+            let mut random = Random(seed + 1);
+            for entry in &mut expected.entries {
+                *entry = Rational::new(random.integer(1), Integer::from_u64(3), &one).unwrap();
+            }
+            let right = matrix.multiply(&expected, &one).unwrap();
+            let identity = RationalMatrix::identity(size);
+            let reference_inverse = inverse(&matrix, &one).unwrap().unwrap();
+            assert_eq!(matrix.multiply(&reference_inverse, &one).unwrap(), identity);
+
+            // Two duplicate rows, independent of all remaining rows since
+            // the original matrix is nonsingular.
+            let mut deficient = matrix.clone();
+            for row in [size - 2, size - 1] {
+                for column in 0..size {
+                    deficient.set(row, column, matrix.get(0, column).clone());
+                }
+            }
+            for threads in [1, 2, 4] {
+                let run = run_with_threads(threads);
+                assert_eq!(
+                    solve_multimodular(&matrix, &right, &run).unwrap(),
+                    Some(expected.clone())
+                );
+                assert_eq!(
+                    inverse(&matrix, &run).unwrap().as_ref(),
+                    Some(&reference_inverse)
+                );
+                assert_eq!(rank_multimodular(&matrix, &run).unwrap(), size);
+                assert_eq!(rank_multimodular(&deficient, &run).unwrap(), size - 2);
+                assert_eq!(inverse(&deficient, &run).unwrap(), None);
+                assert_eq!(solve_multimodular(&deficient, &right, &run).unwrap(), None);
+            }
+        }
+    }
+}
+
+#[test]
+fn primes_dividing_a_pivot_minor_do_not_decide_rank_or_solve() {
+    let _test = cedar_test_support::start();
+    let run = run_with_threads(1);
+    let first_prime = Integer::from_u64(9_223_372_036_854_775_783);
+    let mut matrix = RationalMatrix::identity(2);
+    matrix.set(0, 0, Rational::from_integer(first_prime.negate()));
+    let expected = RationalMatrix::identity(2);
+    assert_eq!(rank_multimodular(&matrix, &run).unwrap(), 2);
+    assert_eq!(
+        solve_multimodular(&matrix, &matrix, &run).unwrap(),
+        Some(expected)
+    );
+}
+
+#[test]
+#[ignore = "slow: cancellation across thread counts"]
+fn solve_inverse_and_rank_observe_cancellation() {
+    let matrix = nonsingular(20, 0x5eed_0107, true);
+    let right = RationalMatrix::identity(20);
+    for threads in [1, 2, 4] {
+        let cancel = CancelToken::new();
+        let run = Run::new(
+            Limits::default(),
+            Clock::system(),
+            cancel.clone(),
+            EngineMemory::new(),
+            threads,
+        );
+        cancel.cancel();
+        for error in [
+            solve_multimodular(&matrix, &right, &run).unwrap_err(),
+            inverse(&matrix, &run).unwrap_err(),
+            rank_multimodular(&matrix, &run).unwrap_err(),
+        ] {
+            assert!(
+                matches!(error.kind, ErrorKind::LimitReached { .. }),
+                "{threads} threads: {error}"
+            );
+        }
     }
 }

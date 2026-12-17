@@ -6,8 +6,8 @@
 //! - [`rational`]: Gauss-Jordan elimination over the rationals (reduced row
 //!   echelon form, transform, inverse, null space, determinant);
 //! - [`modular`]: elimination over `Z/pZ` (rank and determinant mod `p`);
-//! - [`multimodular`]: the integer determinant from many primes, in
-//!   parallel;
+//! - [`multimodular`]: integer determinant, rank and solve from many primes,
+//!   in parallel;
 //! - [`berkowitz`]: the division-free characteristic polynomial.
 
 pub mod berkowitz;

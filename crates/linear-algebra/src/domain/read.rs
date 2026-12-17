@@ -99,8 +99,14 @@ impl Reader<'_, '_> {
     }
 
     fn read_sum(&mut self, arguments: &[Expr]) -> Result<Option<Terms>, Error> {
-        let mut total = Terms::new();
-        for &argument in arguments {
+        // Keep the first term map rather than copying it into an empty sum.
+        let Some((&first, rest)) = arguments.split_first() else {
+            return Ok(Some(Terms::new()));
+        };
+        let Some(mut total) = self.read(first)? else {
+            return Ok(None);
+        };
+        for &argument in rest {
             let Some(terms) = self.read(argument)? else {
                 return Ok(None);
             };
@@ -110,8 +116,14 @@ impl Reader<'_, '_> {
     }
 
     fn read_product(&mut self, arguments: &[Expr]) -> Result<Option<Terms>, Error> {
-        let mut total = constant(Rational::ONE, Rational::ZERO);
-        for &argument in arguments {
+        // Keep the first factor rather than multiplying it by a fresh 1.
+        let Some((&first, rest)) = arguments.split_first() else {
+            return Ok(Some(constant(Rational::ONE, Rational::ZERO)));
+        };
+        let Some(mut total) = self.read(first)? else {
+            return Ok(None);
+        };
+        for &argument in rest {
             let Some(terms) = self.read(argument)? else {
                 return Ok(None);
             };

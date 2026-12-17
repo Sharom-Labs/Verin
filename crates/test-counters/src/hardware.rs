@@ -8,6 +8,8 @@ pub struct ProcessCounters {
     /// cycle well below a workload's usual value means the core was shared
     /// or slowed (an efficiency core, preemption).
     pub cycles: Option<u64>,
+    /// User plus system CPU time across all threads, in Mach absolute ticks.
+    pub cpu_ticks: Option<u64>,
     /// Physical memory footprint in bytes, where available.
     pub footprint_bytes: Option<u64>,
 }
@@ -84,6 +86,7 @@ mod platform {
             instructions: (info.instructions != 0).then_some(info.instructions),
             cycles: (info.cycles != 0).then_some(info.cycles),
             footprint_bytes: Some(info.physical_footprint),
+            cpu_ticks: Some(info.user_time.saturating_add(info.system_time)),
         }
     }
 }
