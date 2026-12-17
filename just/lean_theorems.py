@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = []
 # ///
-"""Writes crates/checking/src/theorems/known.rs: the sorted full names of
+"""Writes crates/format/src/theorems/known.rs: the sorted full names of
 every theorem in lean/Cedar/Rules/*.lean (namespace Cedar.Rules), and the
 rule modules. Also writes the import block of lean/Cedar/Audit.lean: every
 module under lean/Cedar, sorted, so the audit covers each new module and
@@ -22,7 +22,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 RULES = ROOT / "lean" / "Cedar" / "Rules"
-OUTPUT = ROOT / "crates" / "checking" / "src" / "theorems" / "known.rs"
+OUTPUT = ROOT / "crates" / "format" / "src" / "theorems" / "known.rs"
 AUDIT = ROOT / "lean" / "Cedar" / "Audit.lean"
 AUDIT_IMPORT = "import all "
 CONFLICT_MARKERS = ("<<<<<<< ", "||||||| ", "=======", ">>>>>>> ")

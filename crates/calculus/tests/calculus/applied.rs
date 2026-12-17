@@ -1,7 +1,7 @@
 //! Derivatives through undefined functions: the chain rule with
 //! `derivative_of` heads, and derivatives with respect to calls.
 
-use cedar::*;
+use crate::engine::*;
 
 use crate::support::*;
 

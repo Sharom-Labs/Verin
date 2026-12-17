@@ -1,7 +1,14 @@
 //! Versioned binary formats: certificates (`CERT`) and recorded steps
 //! (`STEP`), plus the shared header and value encoding that formats in
-//! other crates build on ([`ValueWriter`], [`ValueReader`]). See docs/design/formats.md for the rules every Cedar format
-//! follows; the layouts are documented in the modules that write them.
+//! other crates build on ([`ValueWriter`], [`ValueReader`]). See
+//! docs/design/formats.md for the rules every Cedar format follows; the
+//! layouts are documented in the modules that write them. Also what the
+//! formats hold beyond the kernel's types: [`RecordedStep`] and the names of
+//! the [`theorems`] a certificate may cite.
+//!
+//! Its own crate, apart from `cedar-checking`, so that storage and the C
+//! bindings, which only read and write these formats, build without waiting
+//! for the checkers.
 //!
 //! Every format starts with the same 16-byte header: the 8-byte Cedar
 //! magic, a 4-byte ASCII tag naming the format, and the format version as a
@@ -12,13 +19,24 @@ mod certificate;
 mod expressions;
 mod primitives;
 mod steps;
+pub mod theorems;
 mod values;
 
-use cedar_kernel::{Error, ErrorKind};
+use cedar_kernel::{ConstructionStep, Error, ErrorKind, Step};
 
 pub use certificate::{read_certificate, write_certificate};
 pub use steps::{read_steps, write_steps};
 pub use values::{ValueReader, ValueWriter};
+
+/// One recorded step, in the order it finished: inner steps (the
+/// constructions an operation performed) come before the operation's own.
+#[derive(Clone, Debug, PartialEq)]
+pub enum RecordedStep {
+    /// A dispatched operation call.
+    Operation(Step),
+    /// A construction whose rule cited theorems.
+    Construction(ConstructionStep),
+}
 
 /// The first bytes of every Cedar binary format. The high first byte and
 /// the CR LF catch text-mode transfers, as in PNG.

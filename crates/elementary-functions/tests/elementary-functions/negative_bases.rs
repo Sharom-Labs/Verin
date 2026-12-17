@@ -3,7 +3,8 @@
 //! guaranteed boxes), and equal values built by different routes are the
 //! same node.
 
-use cedar_checking::{RecordedStep, check_step, record, theorems::is_known_theorem};
+use cedar_checking::{RecordedStep, check_step, record};
+use cedar_format::theorems::is_known_theorem;
 
 use super::*;
 

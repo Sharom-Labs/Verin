@@ -5,9 +5,20 @@ use std::path::Path;
 use std::process::Command;
 
 use cedar_test_runner::statistics::median;
-use serde_json::Value;
+use serde_json::{Value, json};
 
-use crate::session::Sample;
+/// What one measured region cost.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Sample {
+    /// Retired instructions of the process across the region, where the
+    /// platform exposes them (macOS on Apple Silicon today).
+    pub instructions: Option<u64>,
+    pub cycles: Option<u64>,
+    pub wall_nanoseconds: u64,
+    /// Engine-accounted bytes: the peak during the region above the level
+    /// at its start (deterministic).
+    pub engine_peak_bytes: u64,
+}
 
 /// One workload as measured by one child process.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -23,6 +34,16 @@ pub struct ChildRun {
     /// Empty regions: the measurement floor of this process.
     pub floor: Vec<Sample>,
     pub workloads: BTreeMap<String, ChildWorkload>,
+}
+
+/// One sample as a child prints it (read back by [`parse_child_output`]).
+pub fn sample_json(sample: &Sample) -> Value {
+    json!({
+        "instructions": sample.instructions,
+        "cycles": sample.cycles,
+        "wall_nanoseconds": sample.wall_nanoseconds,
+        "engine_peak_bytes": sample.engine_peak_bytes,
+    })
 }
 
 fn sample(value: &Value) -> Sample {

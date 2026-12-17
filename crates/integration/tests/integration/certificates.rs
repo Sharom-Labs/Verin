@@ -1,5 +1,5 @@
+use crate::engine::EvidenceLevel;
 use crate::support::*;
-use cedar::EvidenceLevel;
 
 #[test]
 fn a_polynomial_answer_is_proved_exactly() {
@@ -52,7 +52,7 @@ fn other_answers_are_checked_at_points() {
 #[test]
 #[ignore = "slow: record integration and differentiation together"]
 fn integral_citations_follow_the_answer() {
-    use cedar::*;
+    use crate::engine::*;
     use cedar_checking::{RecordedStep, record};
     with_plain_ctx(|ctx| {
         declare(ctx, &[("x", "Reals")]);
@@ -85,7 +85,7 @@ fn integral_citations_follow_the_answer() {
             assert_eq!(cited("Cedar.Rules.antiderivativeLogAbs"), abs);
             assert_eq!(cited("Cedar.Rules.derivativeIntegral"), held);
             for n in names {
-                assert!(cedar_checking::theorems::is_known_theorem(&n));
+                assert!(cedar_format::theorems::is_known_theorem(&n));
             }
         }
         Ok(())

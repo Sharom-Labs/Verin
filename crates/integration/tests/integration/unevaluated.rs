@@ -1,5 +1,5 @@
+use crate::engine::*;
 use crate::support::*;
-use cedar::*;
 
 #[test]
 fn outside_every_method_the_integral_is_unevaluated() {

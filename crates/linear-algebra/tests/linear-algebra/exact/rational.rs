@@ -1,4 +1,4 @@
-use cedar::Rational;
+use crate::engine::Rational;
 use cedar_linear_algebra::exact::rational::{
     RationalMatrix, determinant, inverse, null_space, row_reduce,
 };

@@ -6,7 +6,7 @@
 //!    it (see `hash.rs`);
 //! 2. the entry's key (16 bytes, little-endian);
 //! 3. the build identity that wrote it (16 bytes, little-endian);
-//! 4. a value body (`cedar_checking::format::ValueWriter`): the expression
+//! 4. a value body (`cedar_format::ValueWriter`): the expression
 //!    table, then the operation's exact name, the argument count and the
 //!    arguments, the result, and the steps (0, or 1, the step count, and
 //!    the steps as in `STEP`).
@@ -15,8 +15,8 @@
 //! itself, not only its key. A file whose checksum, key, identity, or body
 //! does not check out is a miss.
 
-use cedar_checking::RecordedStep;
-use cedar_checking::format::{ValueReader, ValueWriter, body, header};
+use cedar_format::RecordedStep;
+use cedar_format::{ValueReader, ValueWriter, body, header};
 use cedar_kernel::{Ctx, Error, OperationId, Value};
 
 use crate::hash::checksum;

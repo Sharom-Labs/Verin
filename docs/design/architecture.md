@@ -21,7 +21,7 @@ be clear and unambiguous). From the bottom:
 | No expressions at all | `execution`, `arithmetic` (integers, rationals, core ball and `Float` operations), `number-theory`, `polynomials` (optional FLINT backend: deferred) |
 | Kernel | `kernel`: also `Ctx`, the operation dispatch table, constructors for built-in functions, evidence levels, and the certificate record |
 | Base | `core-functions`, registered into the kernel's construction table |
-| Libraries and services | `rewriting`, `printing`, `parsing`, `storage`, `lean`, `checking` |
+| Libraries and services | `rewriting`, `printing`, `parsing`, `format` (the binary formats), `storage`, `lean`, `checking` |
 | Plug-ins | `units` |
 | Areas | `sets`, `numeric`, `algebra`, `elementary-functions`, `conditions`, `linear-algebra`, `calculus`, `simplification`, `solving`, `integration` |
 | Public API | `cedar-api` (generated typed methods), `cedar` (tiny: links the areas) |
@@ -86,14 +86,15 @@ registry fingerprint. Nothing else in the kernel changed: declared functions
 are symbols.
 
 **As built (2026-12-17):** `storage` depends on `kernel`, `execution`, and
-`checking` (for the shared format header and value encoding); the kernel
+`format` (the shared format header and value encoding, split out of
+`checking` so storage builds beside the checkers); the kernel
 reaches it only through the `ResultCache` hook a host attaches to a workspace.
 
 **Certificates (approved 2026-12-16):** a certificate is not an Expression. It is a
 small generic record in the kernel: a registered kind, the claim it supports,
 its mathematical payload as expressions, and the rule theorems it cites. Kinds
-and their formats are registered by `checking`, so adding or changing a
-format rebuilds only `checking` and the top.
+are registered by `checking` and their formats written by `format`, so
+adding or changing a format rebuilds only those and the top.
 
 ## One public Rust API (approved 2026-12-15)
 
@@ -369,7 +370,10 @@ paired A/B, an A/A noise floor, references never rerun, disk cache off).
   shows what to add). Non-redistributable sources are referenced by pointer
   only; programs are our own code.
 - **Programs are Rust** against the `cedar` crate (`crates/benchmarks/src/programs/`),
-  keyed by the same id; the runner and a test check one program per definition.
+  keyed by the same id; every run checks one program per definition. The
+  rest of the harness (definitions, runner, measurement, comparison) is the
+  engine-free `cedar-benchmark-harness`, so an engine edit rebuilds only the
+  programs and the command, not the harness or its tests.
   Rust was chosen over Python as the primary language so the count is the
   engine's work with no binding in it, and so the harness can reuse the test
   runner's code; the format's `program.language` leaves room for Python

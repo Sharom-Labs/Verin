@@ -1,7 +1,7 @@
 //! The unevaluated limit: what no method decides, incomplete, printed and
 //! parsed back; invalid input raises.
 
-use cedar::*;
+use crate::engine::*;
 
 use super::limit_in;
 use crate::support::{parse, text, with_ctx};

@@ -1,6 +1,6 @@
 //! `when`: the cases compatible with a condition.
+use crate::engine::*;
 use crate::support::*;
-use cedar::*;
 
 fn when(input: &str, condition: &str) -> String {
     with_ctx(|ctx| {

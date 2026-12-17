@@ -1,7 +1,7 @@
 //! The `taylor_at_points` checker: true derivatives are confirmed at sample
 //! points, wrong ones refuted.
 
-use cedar::*;
+use crate::engine::*;
 
 use crate::support::*;
 
@@ -208,7 +208,7 @@ fn certificates_cite_the_rules_used_across_terms_and_columns() {
                 })
                 .unwrap();
             for cite in &certificate.cites {
-                assert!(cedar_checking::theorems::is_known_theorem(&cite.0));
+                assert!(cedar_format::theorems::is_known_theorem(&cite.0));
             }
             for rule in rules {
                 let name = format!("Cedar.Rules.derivative{rule}");

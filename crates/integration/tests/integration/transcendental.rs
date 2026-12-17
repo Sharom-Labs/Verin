@@ -1,5 +1,5 @@
+use crate::engine::*;
 use crate::support::*;
-use cedar::*;
 use cedar_checking::{RecordedStep, check_certificate, record};
 
 fn certified(inputs: &[&str]) {

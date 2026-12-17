@@ -1,11 +1,11 @@
 use std::sync::Arc;
 
-use cedar_checking::format::{
+use cedar_checking::{RecordedStep, record, rewrite_chain};
+use cedar_execution::Run;
+use cedar_format::{
     CERTIFICATE_TAG, CERTIFICATE_VERSION, MAGIC, ValueReader, ValueWriter, body, header,
     read_certificate, read_steps, write_certificate, write_steps,
 };
-use cedar_checking::{RecordedStep, record, rewrite_chain};
-use cedar_execution::Run;
 use cedar_kernel::*;
 
 use crate::support::*;

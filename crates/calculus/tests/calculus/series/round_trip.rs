@@ -2,7 +2,7 @@
 //! `Expression.parse(str(s)) == s` for every point and side, and the
 //! remainder `O(...)` is read only where it is printed.
 
-use cedar::*;
+use crate::engine::*;
 
 use super::series;
 use crate::support::{parse, text, with_ctx, with_plain_ctx};

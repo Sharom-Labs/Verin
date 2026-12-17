@@ -63,6 +63,18 @@ fn a_change_landed_on_main_is_the_baseline_within_two_runs() {
 }
 
 #[test]
+fn a_restart_makes_one_run_the_whole_baseline() {
+    let _test = start();
+    let mut store = BaselineStore::new("machine");
+    for nanoseconds in [100, 110, 105] {
+        store.update([("p/t::a", &wall(nanoseconds))], UpdateMode::Rolling);
+    }
+    store.update([("p/t::a", &wall(60))], UpdateMode::Restart);
+    assert_eq!(store.tests["p/t::a"].samples(Metric::WallNanoseconds), [60]);
+    assert_eq!(store.summary("p/t::a").unwrap().wall_nanoseconds, Some(60));
+}
+
+#[test]
 fn branches_only_record_tests_without_baselines() {
     let _test = start();
     let mut store = BaselineStore::new("machine");

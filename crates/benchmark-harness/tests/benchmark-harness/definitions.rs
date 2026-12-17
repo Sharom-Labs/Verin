@@ -1,15 +1,16 @@
 use std::collections::BTreeMap;
 
-use cedar_benchmarks::definitions::{self, Blocked, Definitions, Expected, fnv1a64_hash};
-use cedar_benchmarks::runner::{check_programs, reference_net, repository_root};
+use cedar_benchmark_harness::definitions::{self, Blocked, Definitions, Expected, fnv1a64_hash};
+use cedar_benchmark_harness::runner::{check_programs, reference_net, repository_root};
 
 #[test]
 #[ignore = "slow: parses every file under benchmarks/ (about 10 ms)"]
-fn the_repository_definitions_load_and_match_the_programs() {
+fn the_repository_definitions_load() {
+    // That each has a program is checked by every `just bench` run (the
+    // programs link the engine; this crate does not).
     let _test = cedar_test_support::start();
     let definitions = definitions::load(&repository_root()).unwrap();
     assert!(!definitions.workloads.is_empty());
-    check_programs(&definitions).unwrap();
     for workload in &definitions.workloads {
         assert!(
             !workload.references.is_empty(),
@@ -24,6 +25,32 @@ fn the_repository_definitions_load_and_match_the_programs() {
             assert_eq!(reference_net(&definitions, workload, system), expected);
         }
     }
+}
+
+#[test]
+fn definitions_and_programs_must_match_one_to_one() {
+    let _test = cedar_test_support::start();
+    let workload = |id: &str| {
+        definitions::parse_workload(&serde_json::json!({
+            "id": id,
+            "title": "x + y",
+            "source": {"kind": "test", "pointer": "here", "license": "MIT", "redistributable": true},
+            "program": {"language": "rust", "function": "f"},
+            "expected": {"text": "x + y"},
+        }), std::path::Path::new("test.json")).unwrap()
+    };
+    let definitions = Definitions {
+        workloads: vec![workload("a"), workload("b")],
+        ..Definitions::default()
+    };
+    let ids = |ids: &[&str]| ids.iter().map(|id| id.to_string()).collect::<Vec<_>>();
+    check_programs(&definitions, &ids(&["b", "a"])).unwrap();
+    let missing = check_programs(&definitions, &ids(&["a"])).unwrap_err();
+    assert!(missing.contains("without a program"), "{missing}");
+    let extra = check_programs(&definitions, &ids(&["a", "b", "c"])).unwrap_err();
+    assert!(extra.contains("without a definition"), "{extra}");
+    let twice = check_programs(&definitions, &ids(&["a", "b", "a"])).unwrap_err();
+    assert!(twice.contains("twice"), "{twice}");
 }
 
 #[test]

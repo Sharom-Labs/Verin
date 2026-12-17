@@ -11,7 +11,7 @@
 //!
 //! Formats: `CACH` (one cache entry, `src/entry.rs`) and `WORK` (a save
 //! file, `src/save/format.rs`), both on the shared header and value
-//! encoding of `cedar_checking::format`.
+//! encoding of `cedar_format`.
 
 mod cache;
 mod clock;

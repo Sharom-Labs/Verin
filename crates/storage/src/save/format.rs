@@ -1,7 +1,7 @@
 //! The save file format, tag `WORK`, version 1.
 //!
 //! After the 16-byte header, a value body
-//! (`cedar_checking::format::ValueWriter`): the expression table (which
+//! (`cedar_format::ValueWriter`): the expression table (which
 //! holds every symbol the values use, by name, decorations, and domain),
 //! then
 //!
@@ -16,7 +16,7 @@
 //! and value items). Apart from the date, the same items always encode to
 //! the same bytes.
 
-use cedar_checking::format::{ValueReader, ValueWriter, body, header};
+use cedar_format::{ValueReader, ValueWriter, body, header};
 use cedar_kernel::{Ctx, Error};
 
 use super::SavedItem;

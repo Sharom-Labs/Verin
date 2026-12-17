@@ -2,14 +2,18 @@
 //! public Rust API (the kernel's types, the execution types a host needs to
 //! build a [`Run`], and the generated typed methods from `cedar-api`).
 //!
-//! ```ignore
+//! ```
+//! use std::sync::Arc;
+//!
 //! use cedar::*;
+//!
 //! let workspace = Workspace::new(cedar::registry());
 //! let run = Run::unlimited();
 //! workspace.run(Arc::new(Settings::default()), &run, |ctx| {
 //!     let x = ctx.symbol("x", SymbolOptions::default())?;
 //!     ctx.simplify(x, SimplifyOptions::default())
 //! })?;
+//! # Ok::<(), Error>(())
 //! ```
 
 use std::sync::{Arc, OnceLock};

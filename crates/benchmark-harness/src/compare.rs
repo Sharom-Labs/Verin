@@ -3,7 +3,8 @@
 //!
 //! COMMIT's tree is exported (`git archive`) under
 //! `target/benchmarks/compare/`, and this checkout's harness crates
-//! (`benchmarks`, `test-counters`, `test-runner`) are copied over it, so
+//! (`benchmarks`, `benchmark-harness`, `test-counters`, `test-runner`) are
+//! copied over it, so
 //! both builds run the same programs and the same measurement code; only
 //! the engine differs. When this checkout's programs need API COMMIT's
 //! engine lacks, A falls back to COMMIT's own programs, then to its whole
@@ -25,7 +26,12 @@ use crate::options::Options;
 use crate::runner::{dated_name, git, short};
 
 /// The harness crates copied over the exported tree.
-const HARNESS_CRATES: &[&str] = &["benchmarks", "test-counters", "test-runner"];
+const HARNESS_CRATES: &[&str] = &[
+    "benchmarks",
+    "benchmark-harness",
+    "test-counters",
+    "test-runner",
+];
 
 /// A change smaller than this is never called a difference, whatever the
 /// noise of the run says: two A/A runs drifted by up to 2.1% on the largest
@@ -113,7 +119,11 @@ fn prepare(root: &Path, commit: &str, directory: &Path, overlay: Overlay) -> Res
             std::fs::remove_dir_all(&target).map_err(|error| error.to_string())?;
         }
         if overlay == Overlay::Nothing {
-            export(root, commit, directory, &[&format!("crates/{name}")])?;
+            let path = format!("crates/{name}");
+            // Older commits lack the crates split off since.
+            if git(root, &["cat-file", "-e", &format!("{commit}:{path}")]).is_some() {
+                export(root, commit, directory, &[&path])?;
+            }
         } else {
             copy_directory(&root.join("crates").join(name), &target)?;
         }

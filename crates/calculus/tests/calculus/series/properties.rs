@@ -2,7 +2,7 @@
 //! composition's series is the composed series, and every Taylor claim is
 //! confirmed by the independent `taylor_coefficients` checker.
 
-use cedar::*;
+use crate::engine::*;
 
 use super::series;
 use crate::support::{parse, with_ctx};

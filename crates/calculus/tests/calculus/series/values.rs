@@ -1,6 +1,6 @@
 //! The series value: printing, and the questions it answers.
 
-use cedar::*;
+use crate::engine::*;
 
 use super::series;
 use crate::support::{parse, text, with_ctx};

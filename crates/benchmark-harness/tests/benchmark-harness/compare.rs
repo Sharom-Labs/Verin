@@ -1,5 +1,5 @@
-use cedar_benchmarks::compare::pair;
-use cedar_benchmarks::measurement::Aggregate;
+use cedar_benchmark_harness::compare::pair;
+use cedar_benchmark_harness::measurement::Aggregate;
 
 fn measured(medians: &[u64]) -> Aggregate {
     let mut sorted = medians.to_vec();

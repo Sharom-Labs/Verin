@@ -27,6 +27,10 @@ pub const HISTORY: usize = 20;
 pub enum UpdateMode {
     /// Append every passing test's sample (runs on main).
     Rolling,
+    /// Replace every passing test's samples with this run's (runs on main
+    /// after a change that moves all numbers at once, such as a build
+    /// profile), so the baselines switch in one run instead of a window.
+    Restart,
     /// Record only tests that have no baseline yet (runs on branches), so
     /// a branch never moves main's numbers.
     NewTestsOnly,
@@ -121,6 +125,11 @@ impl BaselineStore {
             match mode {
                 UpdateMode::Never => return,
                 UpdateMode::NewTestsOnly if self.tests.contains_key(test_id) => continue,
+                UpdateMode::Restart => {
+                    let mut fresh = TestBaseline::default();
+                    fresh.push(metrics);
+                    self.tests.insert(test_id.to_string(), fresh);
+                }
                 _ => self
                     .tests
                     .entry(test_id.to_string())

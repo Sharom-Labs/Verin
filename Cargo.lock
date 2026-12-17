@@ -40,6 +40,7 @@ dependencies = [
  "cedar-core-functions",
  "cedar-elementary-functions",
  "cedar-execution",
+ "cedar-format",
  "cedar-kernel",
  "cedar-number-theory",
  "cedar-parsing",
@@ -55,11 +56,22 @@ dependencies = [
 name = "cedar-algebraic-numbers"
 version = "0.0.0"
 dependencies = [
- "cedar",
+ "cedar-algebra",
+ "cedar-api",
  "cedar-checking",
+ "cedar-conditions",
+ "cedar-core-functions",
+ "cedar-elementary-functions",
+ "cedar-execution",
+ "cedar-format",
  "cedar-kernel",
  "cedar-number-theory",
+ "cedar-parsing",
  "cedar-polynomials",
+ "cedar-printing",
+ "cedar-rewriting",
+ "cedar-sets",
+ "cedar-simplification",
  "cedar-test-support",
 ]
 
@@ -78,13 +90,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "cedar-benchmark-harness"
+version = "0.0.0"
+dependencies = [
+ "cedar-test-runner",
+ "cedar-test-support",
+ "serde_json",
+]
+
+[[package]]
 name = "cedar-benchmarks"
 version = "0.0.0"
 dependencies = [
  "cedar",
+ "cedar-benchmark-harness",
  "cedar-test-counters",
- "cedar-test-runner",
- "cedar-test-support",
  "serde_json",
 ]
 
@@ -93,22 +113,39 @@ name = "cedar-c"
 version = "0.0.0"
 dependencies = [
  "cedar",
- "cedar-checking",
+ "cedar-format",
  "cedar-storage",
  "cedar-test-counters",
  "cedar-test-support",
 ]
 
 [[package]]
+name = "cedar-c-library"
+version = "0.0.0"
+dependencies = [
+ "cedar-c",
+]
+
+[[package]]
 name = "cedar-calculus"
 version = "0.0.0"
 dependencies = [
- "cedar",
+ "cedar-algebra",
+ "cedar-api",
  "cedar-arithmetic",
  "cedar-checking",
+ "cedar-conditions",
+ "cedar-core-functions",
+ "cedar-elementary-functions",
+ "cedar-execution",
+ "cedar-format",
  "cedar-kernel",
+ "cedar-linear-algebra",
+ "cedar-parsing",
+ "cedar-printing",
  "cedar-rewriting",
  "cedar-sets",
+ "cedar-simplification",
  "cedar-test-support",
 ]
 
@@ -126,6 +163,7 @@ dependencies = [
  "cedar-declarations",
  "cedar-elementary-functions",
  "cedar-execution",
+ "cedar-format",
  "cedar-integration",
  "cedar-kernel",
  "cedar-lean",
@@ -175,6 +213,7 @@ dependencies = [
  "cedar-checking",
  "cedar-core-functions",
  "cedar-execution",
+ "cedar-format",
  "cedar-kernel",
  "cedar-parsing",
  "cedar-printing",
@@ -186,6 +225,14 @@ dependencies = [
 [[package]]
 name = "cedar-execution"
 version = "0.0.0"
+
+[[package]]
+name = "cedar-format"
+version = "0.0.0"
+dependencies = [
+ "cedar-arithmetic",
+ "cedar-kernel",
+]
 
 [[package]]
 name = "cedar-generate"
@@ -202,12 +249,24 @@ version = "0.0.0"
 name = "cedar-integration"
 version = "0.0.0"
 dependencies = [
- "cedar",
+ "cedar-algebra",
+ "cedar-algebraic-numbers",
+ "cedar-api",
+ "cedar-calculus",
  "cedar-checking",
+ "cedar-conditions",
+ "cedar-core-functions",
+ "cedar-elementary-functions",
+ "cedar-execution",
+ "cedar-format",
  "cedar-kernel",
  "cedar-osr",
+ "cedar-parsing",
  "cedar-polynomials",
+ "cedar-printing",
  "cedar-rewriting",
+ "cedar-sets",
+ "cedar-simplification",
  "cedar-test-support",
 ]
 
@@ -231,12 +290,21 @@ dependencies = [
 name = "cedar-linear-algebra"
 version = "0.0.0"
 dependencies = [
- "cedar",
+ "cedar-algebra",
+ "cedar-api",
  "cedar-checking",
+ "cedar-conditions",
+ "cedar-core-functions",
+ "cedar-elementary-functions",
  "cedar-execution",
  "cedar-kernel",
  "cedar-number-theory",
+ "cedar-parsing",
  "cedar-polynomials",
+ "cedar-printing",
+ "cedar-rewriting",
+ "cedar-sets",
+ "cedar-simplification",
  "cedar-test-support",
 ]
 
@@ -335,11 +403,23 @@ dependencies = [
 name = "cedar-solving"
 version = "0.0.0"
 dependencies = [
- "cedar",
+ "cedar-algebra",
+ "cedar-algebraic-numbers",
+ "cedar-api",
+ "cedar-calculus",
  "cedar-checking",
+ "cedar-conditions",
+ "cedar-core-functions",
+ "cedar-elementary-functions",
+ "cedar-execution",
  "cedar-kernel",
+ "cedar-linear-algebra",
+ "cedar-parsing",
  "cedar-polynomials",
+ "cedar-printing",
  "cedar-rewriting",
+ "cedar-sets",
+ "cedar-simplification",
  "cedar-test-support",
 ]
 
@@ -350,6 +430,7 @@ dependencies = [
  "cedar-checking",
  "cedar-core-functions",
  "cedar-execution",
+ "cedar-format",
  "cedar-kernel",
  "cedar-sets",
  "cedar-test-counters",

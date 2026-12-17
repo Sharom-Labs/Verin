@@ -1,4 +1,4 @@
-use cedar::Integer;
+use crate::engine::Integer;
 use cedar_linear_algebra::exact::integer::determinant;
 
 use super::{integer_entries, run};

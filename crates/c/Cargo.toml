@@ -9,15 +9,14 @@ description = "The C API: hand-written core plus functions generated from the de
 # Tests live in tests/ (one binary per crate); no unit-test target.
 [lib]
 name = "cedar_c"
-# `cdylib` is the library C programs link; `rlib` lets Rust tests call the
-# same functions directly.
-crate-type = ["cdylib", "rlib"]
+# The shared library C programs link is built by `cedar-c-library`, so
+# building this crate's tests does not link it on every edit.
 test = false
 
 [dependencies]
-cedar.workspace = true
-cedar-checking.workspace = true
+cedar-format.workspace = true
 cedar-storage.workspace = true
+cedar.workspace = true
 
 [dev-dependencies]
 cedar-test-counters.workspace = true

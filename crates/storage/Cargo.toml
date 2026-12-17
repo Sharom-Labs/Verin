@@ -10,11 +10,12 @@ publish = false
 test = false
 
 [dependencies]
-cedar-checking.workspace = true
 cedar-execution.workspace = true
+cedar-format.workspace = true
 cedar-kernel.workspace = true
 
 [dev-dependencies]
+cedar-checking.workspace = true
 cedar-core-functions.workspace = true
 cedar-sets.workspace = true
 cedar-test-counters.workspace = true

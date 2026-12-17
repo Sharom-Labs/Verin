@@ -2,7 +2,8 @@
 //! the checker (exact Gaussian points, then the enclosures) confirms every
 //! recorded step at `numerically_checked` or better.
 
-use cedar_checking::{RecordedStep, check_step, record, theorems::is_known_theorem};
+use cedar_checking::{RecordedStep, check_step, record};
+use cedar_format::theorems::is_known_theorem;
 
 use super::*;
 

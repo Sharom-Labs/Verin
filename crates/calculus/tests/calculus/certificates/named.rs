@@ -2,7 +2,7 @@
 //! derivatives are confirmed at sample points (off their branch cuts, or
 //! on them along a real path) and wrong rules refuted.
 
-use cedar::*;
+use crate::engine::*;
 
 use super::{check_derivative, check_derivative_expr, refuted};
 use crate::support::*;

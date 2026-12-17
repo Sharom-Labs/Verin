@@ -1,8 +1,8 @@
 //! Properties: for random linear systems and polynomials, every solution
 //! substitutes back (the checker raises `ClaimRefuted` otherwise), and a
 //! polynomial's solutions are as many as its distinct roots.
+use crate::engine::EvidenceLevel;
 use crate::support::*;
-use cedar::EvidenceLevel;
 
 struct Generator(u64);
 

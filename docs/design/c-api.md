@@ -17,8 +17,10 @@ stable yet; the ABI has a version from the first release.
   new operation rewrites only its area's files. Every generated file starts
   with a do-not-edit line, and `just generate --check` covers them all. The
   header compiles as C11 and C++17 (`extern "C"` blocks); C++ will wrap it.
-- **One library,** `cedar-c` (`libcedar_c.dylib`/`.so`/`.dll`; also an
-  `rlib` for Rust tests). Every typed function calls the public Rust API
+- **One library,** `libcedar_c.dylib`/`.so`/`.dll`, built by the thin
+  `cedar-c-library` crate from `cedar-c` (an `rlib`, which the Rust tests
+  call directly; keeping the shared library out of it spares every test
+  build its link). Every typed function calls the public Rust API
   (`cedar`), so C, Python, and Rust share one implementation.
 - **Prefix `cedar_`** for functions and types, `CEDAR_` for constants.
 - **No structs except options.** Handles are `uint64_t`, objects are opaque
