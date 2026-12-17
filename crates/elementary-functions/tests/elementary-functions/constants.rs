@@ -59,7 +59,7 @@ fn constants_print_and_parse() {
             (i(ctx), "ⅈ"),
             (three_plus_four_i, "4·ⅈ + 3"),
             (ctx.power(constant(ctx, "E"), x)?, "ℯ^x"),
-            (ctx.power(i(ctx), int(ctx, -1))?, "1/ⅈ"),
+            (ctx.power(i(ctx), int(ctx, -1))?, "-ⅈ"),
             (sqrt(ctx, x), "√x"),
             (pi_times(ctx, 1, 7), "π/7"),
         ] {
