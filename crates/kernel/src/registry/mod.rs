@@ -81,6 +81,8 @@ pub(crate) struct FunctionEntry {
     pub(crate) descriptor: FunctionDescriptor,
     /// Content hash of the function's identity (name and decorations).
     pub(crate) hash: u128,
+    /// The hasher state every call of the function starts from.
+    pub(crate) call_prefix: u128,
 }
 
 pub(crate) struct OperationEntry {

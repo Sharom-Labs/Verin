@@ -175,7 +175,15 @@ impl<'w> Ctx<'w> {
         &self,
         function: FunctionId,
     ) -> Result<&'w crate::FunctionDescriptor, Error> {
-        self.registry().function_descriptor(function).ok_or_else(|| {
+        Ok(&self.registered_entry(function)?.descriptor)
+    }
+
+    #[inline]
+    pub(crate) fn registered_entry(
+        &self,
+        function: FunctionId,
+    ) -> Result<&'w crate::registry::FunctionEntry, Error> {
+        self.registry().function_entry(function).ok_or_else(|| {
             Error::new(
                 ErrorKind::Internal,
                 format!("function #{} is not registered; the crate that owns it must be linked and registered", function.0),

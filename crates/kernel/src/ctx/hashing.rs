@@ -77,8 +77,21 @@ impl<'w> Ctx<'w> {
         function: crate::FunctionId,
         arguments: &[crate::Expr],
     ) -> Result<u128, Error> {
-        let mut hasher = ContentHasher::new(tag::CALL);
-        hasher.u128(self.function_hash(function)?);
+        let entry = self
+            .registry()
+            .function_entry(function)
+            .ok_or_else(|| internal("unregistered function"))?;
+        self.call_hash_from(entry.call_prefix, arguments)
+    }
+
+    /// [`call_hash`](Self::call_hash), from the function's saved prefix.
+    #[inline]
+    pub(crate) fn call_hash_from(
+        &self,
+        prefix: u128,
+        arguments: &[crate::Expr],
+    ) -> Result<u128, Error> {
+        let mut hasher = ContentHasher::resume(prefix);
         hasher.length(arguments.len());
         for &argument in arguments {
             hasher.u128(self.record_of(argument)?.hash);

@@ -23,8 +23,9 @@ impl<'w> Ctx<'w> {
     /// those arguments return it at once. Inside an assumed-facts scope, and
     /// while recording, construction always runs in full.
     pub fn construct(&self, function: FunctionId, arguments: &[Expr]) -> Result<Expr, Error> {
-        let descriptor = self.registered(function)?;
-        let input = match self.settled(function, arguments)? {
+        let entry = self.registered_entry(function)?;
+        let descriptor = &entry.descriptor;
+        let input = match self.settled(function, entry.call_prefix, arguments)? {
             Lookup::Settled(e) => return Ok(e),
             Lookup::Input(input) => input,
         };
@@ -40,8 +41,9 @@ impl<'w> Ctx<'w> {
         function: FunctionId,
         arguments: &[Expr],
     ) -> Result<(Expr, NodeKind), Error> {
-        let descriptor = self.registered(function)?;
-        let input = match self.settled(function, arguments)? {
+        let entry = self.registered_entry(function)?;
+        let descriptor = &entry.descriptor;
+        let input = match self.settled(function, entry.call_prefix, arguments)? {
             Lookup::Settled(e) => return Ok((e, NodeKind::Call(function))),
             Lookup::Input(input) => input,
         };
@@ -57,14 +59,16 @@ impl<'w> Ctx<'w> {
     fn settled<'a>(
         &self,
         function: FunctionId,
+        prefix: u128,
         arguments: &'a [Expr],
     ) -> Result<Lookup<'a>, Error> {
         let mut input = Input {
             arguments,
+            prefix,
             lookup: None,
         };
         if self.assumed.is_none() && !self.settings.recording {
-            let hash = self.call_hash(function, arguments)?;
+            let hash = self.call_hash_from(prefix, arguments)?;
             let found = self.store().find_call(function, arguments, hash);
             if let Some(index) = found
                 && self.store().is_settled(index)
@@ -383,7 +387,7 @@ impl<'w> Ctx<'w> {
         let (hash, found) = match input.lookup {
             Some(lookup) if arguments.as_slice() == input.arguments => lookup,
             _ => {
-                let hash = self.call_hash(function, arguments.as_slice())?;
+                let hash = self.call_hash_from(input.prefix, arguments.as_slice())?;
                 (hash, store.find_call(function, arguments.as_slice(), hash))
             }
         };
@@ -533,6 +537,8 @@ enum Lookup<'a> {
 /// arguments are the same).
 struct Input<'a> {
     arguments: &'a [Expr],
+    /// The function's call-hash prefix.
+    prefix: u128,
     lookup: Option<(u128, Option<u32>)>,
 }
 

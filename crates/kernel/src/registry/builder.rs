@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use crate::hash::function_hash;
+use crate::hash::{call_prefix, function_hash};
 use crate::{
     BuiltinFunction, CertificateKindDescriptor, CertificateKindId, Decorations, DomainFactsHook,
     FactSlotDescriptor, FactSlotId, FunctionDescriptor, FunctionId,
@@ -233,9 +233,13 @@ impl RegistryBuilder {
             .enumerate()
             .map(|(index, entry)| (entry.name.clone(), OperationId(index as u32)))
             .collect();
-        let entry = |descriptor: FunctionDescriptor| FunctionEntry {
-            hash: function_hash(&descriptor.name, &descriptor.decorations),
-            descriptor,
+        let entry = |descriptor: FunctionDescriptor| {
+            let hash = function_hash(&descriptor.name, &descriptor.decorations);
+            FunctionEntry {
+                hash,
+                call_prefix: call_prefix(hash),
+                descriptor,
+            }
         };
         Ok(Registry {
             id: NEXT_REGISTRY_ID.fetch_add(1, Ordering::Relaxed),

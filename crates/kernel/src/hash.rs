@@ -63,6 +63,18 @@ impl ContentHasher {
         hasher
     }
 
+    /// Continues from a state saved with [`state`](Self::state).
+    pub(crate) fn resume(state: u128) -> ContentHasher {
+        ContentHasher(state)
+    }
+
+    /// The state so far (not a hash: see [`finish`](Self::finish)), for
+    /// serializations that share a prefix.
+    pub(crate) fn state(&self) -> u128 {
+        self.0
+    }
+
+    #[inline]
     pub(crate) fn u64(&mut self, word: u64) {
         self.0 ^= u128::from(word);
         self.0 = self.0.wrapping_mul(PRIME);
@@ -165,6 +177,14 @@ fn mix64(mut k: u64) -> u64 {
     k = k.wrapping_mul(0xc4ce_b9fe_1a85_ec53);
     k ^= k >> 33;
     k
+}
+
+/// The hasher state after the start of a call's serialization: its tag and
+/// its function's identity hash (see `Ctx::call_hash`).
+pub(crate) fn call_prefix(function_hash: u128) -> u128 {
+    let mut hasher = ContentHasher::new(tag::CALL);
+    hasher.u128(function_hash);
+    hasher.state()
 }
 
 /// A function's identity hash: its name and decorations.
