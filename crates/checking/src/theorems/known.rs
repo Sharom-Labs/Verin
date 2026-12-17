@@ -2,13 +2,19 @@
 
 /// Every theorem in Cedar's Lean rule library, sorted.
 pub const KNOWN_THEOREMS: &[&str] = &[
+    "Cedar.Rules.Rubi.binomPowLinNondeg_real",
     "Cedar.Rules.Rubi.linearPowerNondeg_complex",
     "Cedar.Rules.Rubi.linearPowerNondeg_real",
     "Cedar.Rules.Rubi.powerLogLinearNondeg_real",
     "Cedar.Rules.Rubi.power_complex",
     "Cedar.Rules.Rubi.power_real",
+    "Cedar.Rules.Rubi.rubi1113r25Nondeg_real",
+    "Cedar.Rules.Rubi.rubi1113r26Nondeg_real",
+    "Cedar.Rules.Rubi.rubi1113r28Nondeg_real",
     "Cedar.Rules.Rubi.rubi1132r83Nondeg_complex",
     "Cedar.Rules.Rubi.rubi1132r83Nondeg_real",
+    "Cedar.Rules.Rubi.rubi1135r30Nondeg_real",
+    "Cedar.Rules.Rubi.splitBinomial_real",
     "Cedar.Rules.aboveNonnegative",
     "Cedar.Rules.abovePositive",
     "Cedar.Rules.absConjugate",
@@ -557,6 +563,7 @@ pub const RULE_MODULES: &[&str] = &[
     "Cedar.Rules.Radicals",
     "Cedar.Rules.RootIsolation",
     "Cedar.Rules.Rubi.Powers",
+    "Cedar.Rules.Rubi.Reductions",
     "Cedar.Rules.SeriesBranches",
     "Cedar.Rules.SeriesRemainders",
     "Cedar.Rules.SeriesValuation",
