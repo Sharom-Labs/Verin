@@ -5,115 +5,20 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Instant;
 
+use crate::aggregation::{observe, raw_wall};
 use crate::baselines::UpdateMode;
 use crate::cargo::{self, TestBinary};
 use crate::classification::{
-    Policy, calibrate, classify_test, contention_factor, edit_to_test_slide, estimate_contention,
+    Policy, classify_test, contention_factor, edit_to_test_slide, estimate_contention,
     neighbor_ratios, wall_ratio,
 };
 use crate::environment;
-use crate::execution::{self, Job, JobResult, RunContext, TestRun};
+use crate::execution::{self, Job, RunContext};
 use crate::libtest::Outcome;
-use crate::measurement::{Metrics, Observation, TestKey, Tier};
-use crate::report::{RunReport, TestReport, bytes};
+use crate::measurement::{Metrics, TestKey, Tier};
+use crate::options::{Options, USAGE};
+use crate::report::{RunReport, bytes};
 use crate::selection::{NoBehavioralDependents, PackageGraph, select};
-use crate::statistics::{median, median_f64};
-
-const USAGE: &str = "\
-usage: cedar-test-runner [options]
-
-  --tier regular|slow      which tier to run (default regular)
-  --changed BASE           only crates changed since the merge base with BASE,
-                           plus their dependents
-  --package NAME, -p NAME  only this crate (repeatable)
-  --workers N              test processes at once (default: all cores)
-  --baselines MODE         auto (rolling on main, new tests elsewhere),
-                           rolling, new, or never (default auto)
-  --fail-on-regression     regressions fail the run, not only flag it
-  --report PATH            JSON report (default target/test-runner/report.json)
-  --timeout SECONDS        kill a test silent this long (default 60; slow 600)
-";
-
-/// Parsed command-line options.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Options {
-    pub tier: Tier,
-    pub changed_since: Option<String>,
-    pub packages: Vec<String>,
-    pub workers: Option<usize>,
-    /// `None` means automatic (by branch).
-    pub baselines: Option<UpdateMode>,
-    pub fail_on_regression: bool,
-    pub report: Option<PathBuf>,
-    /// `None`: 60 s for the regular tier, 600 s for slower tiers.
-    pub timeout_seconds: Option<u64>,
-}
-
-impl Options {
-    pub fn parse(arguments: impl IntoIterator<Item = String>) -> Result<Options, String> {
-        let mut options = Options {
-            tier: Tier::Regular,
-            changed_since: None,
-            packages: Vec::new(),
-            workers: None,
-            baselines: None,
-            fail_on_regression: false,
-            report: None,
-            timeout_seconds: None,
-        };
-        let mut arguments = arguments.into_iter();
-        while let Some(argument) = arguments.next() {
-            let mut value = || {
-                arguments
-                    .next()
-                    .ok_or_else(|| format!("{argument} needs a value"))
-            };
-            match argument.as_str() {
-                "--tier" => {
-                    options.tier = match value()?.as_str() {
-                        "regular" => Tier::Regular,
-                        "slow" => Tier::Slow,
-                        other => {
-                            return Err(format!(
-                                "unknown tier {other:?} (expected regular or slow)"
-                            ));
-                        }
-                    }
-                }
-                "--changed" => options.changed_since = Some(value()?),
-                "--package" | "-p" => options.packages.push(value()?),
-                "--workers" => {
-                    let text = value()?;
-                    let workers = text
-                        .parse()
-                        .map_err(|_| format!("--workers expects a number, not {text:?}"))?;
-                    options.workers = Some(workers);
-                }
-                "--baselines" => {
-                    options.baselines = match value()?.as_str() {
-                        "auto" => None,
-                        "rolling" => Some(UpdateMode::Rolling),
-                        "new" => Some(UpdateMode::NewTestsOnly),
-                        "never" => Some(UpdateMode::Never),
-                        other => return Err(format!("unknown baselines mode {other:?}")),
-                    }
-                }
-                "--fail-on-regression" => options.fail_on_regression = true,
-                "--report" => options.report = Some(PathBuf::from(value()?)),
-                "--timeout" => {
-                    let text = value()?;
-                    let seconds = text
-                        .parse()
-                        .map_err(|_| format!("--timeout expects seconds, not {text:?}"))?;
-                    options.timeout_seconds = Some(seconds);
-                }
-                "--help" | "-h" => return Err(String::new()),
-                other => return Err(format!("unknown option {other:?}")),
-            }
-        }
-        Ok(options)
-    }
-}
 
 /// Entry point of the binary.
 pub fn main() -> ExitCode {
@@ -530,97 +435,6 @@ fn list_all(binaries: &[TestBinary]) -> Result<Vec<Listed>, String> {
         listed.extend(listing?);
     }
     Ok(listed)
-}
-
-fn raw_wall(run: &TestRun) -> Option<u64> {
-    run.record
-        .as_ref()
-        .map(|record| record.wall_nanoseconds)
-        .or(run.progress_wall_nanoseconds)
-}
-
-/// Combines each test's runs into one report (findings filled in later),
-/// with the group of its first run.
-fn observe(
-    binaries: &[TestBinary],
-    results: &[JobResult],
-    tiers: &BTreeMap<TestKey, Tier>,
-    factors: &BTreeMap<usize, f64>,
-    first_pass_groups: usize,
-) -> Vec<(TestReport, usize)> {
-    let mut runs: BTreeMap<TestKey, Vec<(&TestRun, usize)>> = BTreeMap::new();
-    for result in results {
-        let binary = &binaries[result.binary];
-        for run in &result.runs {
-            let key = TestKey::new(&binary.package, &binary.target, &run.name);
-            runs.entry(key).or_default().push((run, result.group));
-        }
-    }
-    runs.into_iter()
-        .map(|(key, runs)| {
-            let (first, first_group) = runs[0];
-            let repeats: Vec<(&TestRun, usize)> = runs
-                .iter()
-                .copied()
-                .filter(|(_, group)| *group >= first_pass_groups)
-                .collect();
-            let used = if repeats.is_empty() {
-                vec![(first, first_group)]
-            } else {
-                repeats
-            };
-            let factor = |group: usize| factors.get(&group).copied().unwrap_or(1.0);
-            let raw: Vec<u64> = used.iter().filter_map(|(run, _)| raw_wall(run)).collect();
-            let calibrated: Vec<u64> = used
-                .iter()
-                .filter_map(|(run, group)| {
-                    raw_wall(run).map(|wall| calibrate(wall, factor(*group)))
-                })
-                .collect();
-            let instructions: Vec<u64> = used
-                .iter()
-                .filter_map(|(run, _)| run.record.as_ref()?.instructions)
-                .collect();
-            let record = first.record.as_ref();
-            let outcome = runs
-                .iter()
-                .map(|(run, _)| run.outcome.clone())
-                .find(|outcome| matches!(outcome, Outcome::Failed | Outcome::Crashed))
-                .unwrap_or_else(|| first.outcome.clone());
-            let metrics = Metrics {
-                wall_nanoseconds: median(&calibrated),
-                instructions: median(&instructions),
-                allocations: record.map(|r| r.allocations),
-                allocated_bytes: record.map(|r| r.allocated_bytes),
-                peak_heap_bytes: record.map(|r| r.peak_heap_bytes),
-                engine_peak_bytes: record.and_then(|r| r.engine_peak_bytes),
-            };
-            let observation = Observation {
-                tier: tiers.get(&key).copied().unwrap_or(Tier::Regular),
-                metrics,
-                raw_wall_nanoseconds: median(&raw).unwrap_or(0),
-                contention: median_f64(
-                    &used
-                        .iter()
-                        .map(|(_, group)| factor(*group))
-                        .collect::<Vec<_>>(),
-                )
-                .unwrap_or(1.0),
-                engine_leaked_bytes: record.and_then(|r| r.engine_leaked_bytes),
-                measured: record.is_some(),
-            };
-            let failure_output = runs.iter().find_map(|(run, _)| run.failure_output.clone());
-            let report = TestReport {
-                key,
-                outcome,
-                observation,
-                runs: used.len(),
-                findings: Vec::new(),
-                failure_output,
-            };
-            (report, first_group)
-        })
-        .collect()
 }
 
 fn milliseconds(since: Instant) -> u64 {

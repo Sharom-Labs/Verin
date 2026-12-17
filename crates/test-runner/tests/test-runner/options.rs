@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 
 use cedar_test_runner::baselines::UpdateMode;
-use cedar_test_runner::cli::Options;
 use cedar_test_runner::measurement::Tier;
+use cedar_test_runner::options::Options;
 use cedar_test_support::start;
 
 fn parse(arguments: &[&str]) -> Result<Options, String> {

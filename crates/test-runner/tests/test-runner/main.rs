@@ -5,10 +5,10 @@
 mod baselines;
 mod cargo;
 mod classification;
-mod cli;
 mod execution;
 mod libtest;
 mod measurement;
+mod options;
 mod report;
 mod selection;
 mod statistics;

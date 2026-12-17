@@ -25,6 +25,7 @@
 //! classification, baselines, selection, harness output parsing) are public
 //! for tests.
 
+pub mod aggregation;
 pub mod baselines;
 pub mod calibration;
 pub mod cargo;
@@ -34,6 +35,7 @@ pub mod environment;
 pub mod execution;
 pub mod libtest;
 pub mod measurement;
+pub mod options;
 pub mod report;
 pub mod selection;
 pub mod statistics;
