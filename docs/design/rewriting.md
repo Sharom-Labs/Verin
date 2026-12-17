@@ -71,3 +71,51 @@ named functions:
   are not written to the disk cache unless it is declared deterministic;
   saving records its name, and it is registered again after loading; never
   sent to Lean.
+
+## As built (2026-12-17, `cedar-rewriting`)
+
+Not approved design; how the approved design is realized, and proposals
+awaiting approval (marked).
+
+- **Representation.** A placeholder is `pattern_variable(name, domain,
+  matches, default)`, with absent constraints as `tuple()`. Expressions have
+  no text node, so a free placeholder's name is an integer encoding of its
+  UTF-8 bytes: no workspace name is registered. Its facts are its domain's,
+  plus `HAS_PATTERN_VARIABLE`. A rule is `rule(lambda(n, tuple(pattern,
+  becomes, condition)))` with the placeholders renamed to slots: the rule binds
+  them like a lambda, so rules equal up to renaming are one node. Placeholders
+  are numbered by first occurrence; inside commutative calls, interchangeable
+  arguments (`a * b`) are tried in every order (up to 720 candidates) and the
+  least rule in canonical order wins.
+- **Matching** is syntactic, commutative, and associative-commutative (for
+  functions registered as such, `add` and `multiply`): a placeholder directly
+  under `add` may take several terms (`a + b` matches `x + y + z` in six ways).
+  The search is complete and deterministic; arguments that do not commute
+  (`Commutativity::AmongScalars`) and defaults are checked by rebuilding.
+- **Domains** are proved from facts: the standard sets exactly, other sets only
+  for pieces declared in them. The default `Complexes` therefore does not match
+  calls of functions without a facts rule.
+- **`where=`** is decided by the `always` operation when one is registered,
+  otherwise from facts (orders and equality via the sign of the difference,
+  membership, connectives). `Unknown` never fires; another match is tried.
+- **Rule sets** compile into a discrimination net keyed on heads and arities
+  (commutative calls by one representative argument head) plus a 128-bit
+  signature filter; the first rule in order that fires wins, exactly as linear
+  trial (`docs/measurements/2026-12-17-rewriting-decision-tree.md`).
+- **`replace_matching`** makes one outermost pass by default; each rewrite is
+  one recorded step (inputs: the part and the rule; library rules cite their
+  `Cedar.Rules.*` theorem). Its claim is
+  `implies(and(rule equations), equal(expression, result))`; the checker never
+  raises `ClaimRefuted` for a false user rule.
+- **Proposed, pending approval:** the placeholder option `default=` (Rubi's
+  `a_.`; also lets `x^n` with `n` defaulting to 1 match `x`); the
+  `replace_matching` options `repeat=` (passes to a fixed point),
+  `order="outermost" | "innermost"`, and `maximum_steps=` (default 10,000);
+  the parameter name `condition` for `where=` (a reserved word in Rust, so the
+  declarations cannot spell it; the Python layer must map `where=`); the free
+  functions `pattern_variable` and `rule` behind the `PatternVariable` and
+  `Rule` classes.
+- **Not yet:** deferred operations on placeholders, `Function.from_table` and
+  `from_python`, `matches=` for kinds (`Matrix`), sequence placeholders,
+  associative matching for non-commutative functions, the teaching error for
+  `where=a == b`, and printing placeholders by name.
