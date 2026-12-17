@@ -222,3 +222,47 @@ fn constructing_from_canonical_arguments_again_gives_the_same_node() {
         Ok(())
     });
 }
+
+#[test]
+fn adding_terms_to_a_long_sum_orders_like_building_it_at_once() {
+    with_ctx(|ctx| {
+        let names = ["k", "b", "x", "e", "a", "q", "m", "c", "z", "f", "p", "d"];
+        let symbols: Vec<Expr> = names.iter().map(|name| sym(ctx, name)).collect();
+        let (long, extra) = symbols.split_at(9);
+        let sum = ctx.construct_builtin(BuiltinFunction::Add, long)?;
+        // Extra terms before, after, and on both sides of the long sum, and
+        // a repeated term.
+        let mut cases: Vec<Vec<Expr>> = vec![
+            vec![sum, extra[0]],
+            vec![extra[1], sum],
+            vec![extra[2], sum, extra[0], extra[1]],
+            vec![sum, long[3], extra[2]],
+        ];
+        cases.push(vec![extra[0], extra[1], sum, extra[2], long[0]]);
+        for case in cases {
+            let mut flat = Vec::new();
+            for &item in &case {
+                if item == sum {
+                    flat.extend_from_slice(long);
+                } else {
+                    flat.push(item);
+                }
+            }
+            flat.reverse();
+            let expected = ctx.construct_builtin(BuiltinFunction::Add, &flat)?;
+            assert_eq!(
+                ctx.construct_builtin(BuiltinFunction::Add, &case)?,
+                expected
+            );
+            let NodeView::Call { arguments, .. } = ctx.view(expected)? else {
+                panic!("expected a call")
+            };
+            assert!(
+                arguments
+                    .windows(2)
+                    .all(|pair| ctx.compare(pair[0], pair[1]) != std::cmp::Ordering::Greater)
+            );
+        }
+        Ok(())
+    });
+}

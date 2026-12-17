@@ -50,12 +50,20 @@ impl<'w> Ctx<'w> {
             }
             _ => None,
         };
-        let mut arguments = self.gather(function, &properties, identity, arguments, &mut guards)?;
+        let mut run = None;
+        let mut arguments = self.gather(
+            function,
+            &properties,
+            identity,
+            arguments,
+            &mut guards,
+            &mut run,
+        )?;
         let mut rebuilds = 0;
         let result = loop {
             check_arity(descriptor, arguments.len())?;
             if !properties.holds_arguments {
-                self.order_arguments(&properties, &mut arguments)?;
+                self.order_arguments(&properties, &mut arguments, run)?;
                 if let Some(identity) = identity {
                     match arguments.as_slice() {
                         [] => break self.identity_value(identity)?,
@@ -93,7 +101,8 @@ impl<'w> Ctx<'w> {
                             ),
                         ));
                     }
-                    arguments = self.gather(function, &properties, identity, &new, &mut guards)?;
+                    arguments =
+                        self.gather(function, &properties, identity, &new, &mut guards, &mut run)?;
                 }
             }
         };
@@ -115,7 +124,9 @@ impl<'w> Ctx<'w> {
         identity: Option<IdentityValue>,
         arguments: &[Expr],
         guards: &mut Handles,
+        run: &mut Option<Run>,
     ) -> Result<Handles, Error> {
+        *run = None;
         if properties.holds_arguments {
             let mut held = Handles::with_capacity(arguments.len());
             for &argument in arguments {
@@ -125,6 +136,7 @@ impl<'w> Ctx<'w> {
         }
         let flatten = properties.associative;
         let mut flat = Handles::with_capacity(arguments.len());
+        let mut nested_calls = 0;
         for &argument in arguments {
             let mut record = self.record_of(argument)?;
             let mut value = argument;
@@ -144,6 +156,11 @@ impl<'w> Ctx<'w> {
                 } if flatten && *inner == function => {
                     // A stored call of this function was gathered when it
                     // was built, so it holds no identity element.
+                    nested_calls += 1;
+                    *run = Some(Run {
+                        start: flat.len(),
+                        len: nested.len(),
+                    });
                     flat.extend_from_slice(nested);
                 }
                 node => {
@@ -153,6 +170,9 @@ impl<'w> Ctx<'w> {
                 }
             }
         }
+        if nested_calls != 1 {
+            *run = None;
+        }
         Ok(flat)
     }
 
@@ -161,10 +181,11 @@ impl<'w> Ctx<'w> {
         &self,
         properties: &FunctionProperties,
         arguments: &mut Handles,
+        run: Option<Run>,
     ) -> Result<(), Error> {
         match properties.commutativity {
             Commutativity::Never => {}
-            Commutativity::Always => self.sort(arguments.as_mut_slice()),
+            Commutativity::Always => self.sort_with_run(arguments.as_mut_slice(), run),
             Commutativity::AmongScalars => {
                 // Scalars commute with everything, so they move to the front
                 // in canonical order; the others keep their relative order.
@@ -173,7 +194,7 @@ impl<'w> Ctx<'w> {
                     all_scalar &= self.is_scalar(argument)?;
                 }
                 if all_scalar {
-                    self.sort(arguments.as_mut_slice());
+                    self.sort_with_run(arguments.as_mut_slice(), run);
                 } else {
                     let mut ordered = Handles::with_capacity(arguments.len());
                     for &argument in arguments.as_slice() {
@@ -203,6 +224,34 @@ impl<'w> Ctx<'w> {
     /// input costs one comparison per pair.)
     fn sort(&self, arguments: &mut [Expr]) {
         arguments.sort_by(|a, b| self.compare(*a, *b));
+    }
+
+    /// Canonical order, when `run` marks the arguments of one flattened
+    /// call, which are sorted already (as in `s + t` for a long sum `s`):
+    /// the few others are inserted by binary search instead of sorting all.
+    /// Equal arguments are the same handle, so the result is the sort's.
+    fn sort_with_run(&self, arguments: &mut [Expr], run: Option<Run>) {
+        let Some(Run { start, len }) = run else {
+            return self.sort(arguments);
+        };
+        let extra = arguments.len() - len;
+        if len < MIN_RUN || extra > MAX_EXTRA {
+            return self.sort(arguments);
+        }
+        let mut others = [Expr(0); MAX_EXTRA];
+        others[..start].copy_from_slice(&arguments[..start]);
+        others[start..extra].copy_from_slice(&arguments[start + len..]);
+        let others = &mut others[..extra];
+        self.sort(others);
+        arguments.copy_within(start..start + len, 0);
+        let mut filled = len;
+        for &other in others.iter() {
+            let at = arguments[..filled]
+                .partition_point(|&e| self.compare(e, other) != std::cmp::Ordering::Greater);
+            arguments.copy_within(at..filled, at + 1);
+            arguments[at] = other;
+            filled += 1;
+        }
     }
 
     fn identity_value(&self, identity: IdentityValue) -> Result<Expr, Error> {
@@ -355,6 +404,18 @@ impl<'w> Ctx<'w> {
         }
     }
 }
+
+/// Where the arguments of a flattened call sit among the gathered ones.
+#[derive(Clone, Copy)]
+struct Run {
+    start: usize,
+    len: usize,
+}
+
+/// `sort_with_run` inserts at most this many arguments into a run of at
+/// least `MIN_RUN`; otherwise sorting is as cheap.
+const MAX_EXTRA: usize = 4;
+const MIN_RUN: usize = 8;
 
 /// The arguments `construct` was called with, and, when they were looked
 /// up, their call hash and the stored call found (reused when the final
