@@ -13,6 +13,7 @@
 use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, Rational};
 use cedar_polynomials::{Monomial, MonomialOrder, MultivariateIntegerPolynomial, PolynomialError};
 
+use super::denominator::Denominator;
 use super::irreducible::{divides, is_irreducible};
 use super::polynomial::Polynomial;
 use super::{Domain, Wide, rational_expression};
@@ -23,6 +24,9 @@ pub(crate) struct Ring {
     /// The last denominator tested for irreducibility, and the answer
     /// (results of one elimination share their denominator).
     irreducible: Option<(Polynomial, bool)>,
+    /// The last denominator split into its monomial and the rest (domains
+    /// without `ⅈ`).
+    pub(crate) denominator: Option<Denominator>,
 }
 
 pub(crate) fn from_polynomial(error: PolynomialError) -> Error {
@@ -50,11 +54,12 @@ impl Domain<'_> {
         Ok(Ring {
             generators,
             irreducible: None,
+            denominator: None,
         })
     }
 
     /// `polynomial / content` over the ring.
-    fn to_ring(
+    pub(crate) fn to_ring(
         &self,
         ring: &Ring,
         polynomial: &Polynomial,
@@ -98,6 +103,20 @@ impl Domain<'_> {
             *ring = Some(self.ring(ctx)?);
         }
         let ring = ring.as_mut().expect("set above");
+        if self.imaginary.is_none()
+            && let Some((top, bottom)) = self.reduce_cheaply(ring, numerator, denominator)?
+        {
+            let top_content = self.arithmetic.content(&top)?;
+            let bottom_content = self.arithmetic.content(&bottom)?;
+            let top_ring = self.to_ring(ring, &top, &top_content)?;
+            let bottom_ring = self.to_ring(ring, &bottom, &bottom_content)?;
+            return write_quotient(
+                ctx,
+                ring,
+                (top_ring, &top_content),
+                (bottom_ring, &bottom_content),
+            );
+        }
         let run = ctx.run();
         let top_content = self.arithmetic.content(numerator)?;
         let bottom_content = self.arithmetic.content(denominator)?;
@@ -116,32 +135,45 @@ impl Domain<'_> {
         };
         // An irreducible denominator shares no factor with the numerator
         // unless it divides it.
-        let (mut top, mut bottom) = if known && !divides(&bottom, &top, run)? {
+        let (top, bottom) = if known && !divides(&bottom, &top, run)? {
             (top, bottom)
         } else {
             let (_, top, bottom) = top.gcd(&bottom, run).map_err(from_polynomial)?;
             (top, bottom)
         };
-        if bottom
-            .leading_term()
-            .is_some_and(|(_, value)| value.is_negative())
-        {
-            top = top.negate();
-            bottom = bottom.negate();
-        }
-        let scale = Rational::new(top_content.to_integer(), bottom_content.to_integer(), run)?;
-        let mut factors = Vec::with_capacity(3);
-        if scale != Rational::ONE {
-            factors.push(ctx.rational(scale)?);
-        }
-        factors.push(ring_expression(ctx, ring, &top)?);
-        let constant = bottom.total_degree().unwrap_or(0) == 0;
-        if !constant || bottom.terms().first().is_some_and(|t| t.1 != Integer::ONE) {
-            let expression = ring_expression(ctx, ring, &bottom)?;
-            factors.push(ctx.power(expression, ctx.integer(Integer::from_i64(-1))?)?);
-        }
-        product(ctx, &factors)
+        write_quotient(ctx, ring, (top, &top_content), (bottom, &bottom_content))
     }
+}
+
+/// `(top_content / bottom_content) · top / bottom` as `cancel` writes it,
+/// for coprime primitive `top` and `bottom`: `bottom`'s leading
+/// coefficient positive.
+fn write_quotient(
+    ctx: &Ctx<'_>,
+    ring: &Ring,
+    (mut top, top_content): (MultivariateIntegerPolynomial, &Wide),
+    (mut bottom, bottom_content): (MultivariateIntegerPolynomial, &Wide),
+) -> Result<Expr, Error> {
+    let run = ctx.run();
+    if bottom
+        .leading_term()
+        .is_some_and(|(_, value)| value.is_negative())
+    {
+        top = top.negate();
+        bottom = bottom.negate();
+    }
+    let scale = Rational::new(top_content.to_integer(), bottom_content.to_integer(), run)?;
+    let mut factors = Vec::with_capacity(3);
+    if scale != Rational::ONE {
+        factors.push(ctx.rational(scale)?);
+    }
+    factors.push(ring_expression(ctx, ring, &top)?);
+    let constant = bottom.total_degree().unwrap_or(0) == 0;
+    if !constant || bottom.terms().first().is_some_and(|t| t.1 != Integer::ONE) {
+        let expression = ring_expression(ctx, ring, &bottom)?;
+        factors.push(ctx.power(expression, ctx.integer(Integer::from_i64(-1))?)?);
+    }
+    product(ctx, &factors)
 }
 
 impl Domain<'_> {

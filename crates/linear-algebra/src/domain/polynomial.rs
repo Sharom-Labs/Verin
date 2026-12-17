@@ -56,6 +56,11 @@ impl Layout {
         })
     }
 
+    /// How many variables the keys pack.
+    pub(crate) fn variables(&self) -> usize {
+        self.radices.len()
+    }
+
     pub(crate) fn space(&self) -> usize {
         self.space as usize
     }

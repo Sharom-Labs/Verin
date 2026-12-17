@@ -129,7 +129,10 @@ fn quotient(
     if let (Some(top), Some(bottom)) = (numerator.constant_value(), denominator.constant_value()) {
         return number_quotient(ctx, domain, &top, &bottom);
     }
-    if let Some(exact) = domain.arithmetic.divide_exact(numerator, denominator)?
+    // A constant quotient has the denominator's monomials: test that
+    // before dividing.
+    if is_constant_multiple(&mut domain.arithmetic, numerator, denominator)?
+        && let Some(exact) = domain.arithmetic.divide_exact(numerator, denominator)?
         && let Some(value) = exact.constant_value()
     {
         return number_quotient(ctx, domain, &value, &Gaussian::ONE);

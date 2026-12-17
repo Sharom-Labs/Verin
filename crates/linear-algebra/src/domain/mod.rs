@@ -20,6 +20,7 @@
 pub(crate) mod adjugate;
 pub(crate) mod berkowitz;
 pub(crate) mod compute;
+mod denominator;
 pub(crate) mod echelon;
 pub(crate) mod elimination;
 mod gaussian;
