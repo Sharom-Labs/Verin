@@ -95,6 +95,10 @@ impl<'b> Decoder<'b> {
         Ok(slice)
     }
 
+    pub(crate) fn take_slice(&mut self, count: usize) -> Result<&'b [u8], Error> {
+        self.take(count)
+    }
+
     pub(crate) fn byte(&mut self) -> Result<u8, Error> {
         Ok(self.take(1)?[0])
     }

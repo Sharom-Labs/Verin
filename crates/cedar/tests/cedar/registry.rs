@@ -70,6 +70,10 @@ fn exactly_the_declared_cacheable_operations_are_cacheable() {
     assert!(cacheable.contains(&"simplify"));
     for name in cedar::declared_operations() {
         let id = registry.operation(name).unwrap();
-        assert_eq!(registry.is_cacheable(id), cacheable.contains(&name), "{name}");
+        assert_eq!(
+            registry.is_cacheable(id),
+            cacheable.contains(&name),
+            "{name}"
+        );
     }
 }

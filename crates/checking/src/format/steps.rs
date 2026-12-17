@@ -37,10 +37,7 @@ pub fn write_steps(ctx: &Ctx<'_>, steps: &[RecordedStep]) -> Result<Vec<u8>, Err
     let mut out = Encoder::default();
     out.length(steps.len());
     for step in steps {
-        match step {
-            RecordedStep::Operation(step) => write_operation(ctx, &mut writer, &mut out, step)?,
-            RecordedStep::Construction(step) => write_construction(&mut writer, &mut out, step)?,
-        }
+        write_step(ctx, &mut writer, &mut out, step)?;
     }
     let mut bytes = header(STEPS_TAG, STEPS_VERSION);
     bytes.extend_from_slice(&writer.finish());
@@ -55,14 +52,34 @@ pub fn read_steps(ctx: &Ctx<'_>, bytes: &[u8]) -> Result<Vec<RecordedStep>, Erro
     let count = input.length()?;
     let mut steps = Vec::with_capacity(count);
     for _ in 0..count {
-        steps.push(match input.byte()? {
-            0 => RecordedStep::Operation(read_operation(ctx, &reader, &mut input)?),
-            1 => RecordedStep::Construction(read_construction(ctx, &reader, &mut input)?),
-            tag => return Err(invalid(format!("step tag {tag} is unknown"))),
-        });
+        steps.push(read_step(ctx, &reader, &mut input)?);
     }
     input.finish()?;
     Ok(steps)
+}
+
+pub(super) fn write_step(
+    ctx: &Ctx<'_>,
+    writer: &mut ExpressionWriter<'_, '_>,
+    out: &mut Encoder,
+    step: &RecordedStep,
+) -> Result<(), Error> {
+    match step {
+        RecordedStep::Operation(step) => write_operation(ctx, writer, out, step),
+        RecordedStep::Construction(step) => write_construction(writer, out, step),
+    }
+}
+
+pub(super) fn read_step(
+    ctx: &Ctx<'_>,
+    reader: &ExpressionReader,
+    input: &mut Decoder<'_>,
+) -> Result<RecordedStep, Error> {
+    Ok(match input.byte()? {
+        0 => RecordedStep::Operation(read_operation(ctx, reader, input)?),
+        1 => RecordedStep::Construction(read_construction(ctx, reader, input)?),
+        tag => return Err(invalid(format!("step tag {tag} is unknown"))),
+    })
 }
 
 fn write_operation(
@@ -197,7 +214,7 @@ fn read_construction(
     })
 }
 
-fn write_value(
+pub(super) fn write_value(
     ctx: &Ctx<'_>,
     writer: &mut ExpressionWriter<'_, '_>,
     out: &mut Encoder,
@@ -245,7 +262,7 @@ fn write_value(
     Ok(())
 }
 
-fn read_value(
+pub(super) fn read_value(
     ctx: &Ctx<'_>,
     reader: &ExpressionReader,
     input: &mut Decoder<'_>,
