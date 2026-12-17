@@ -22,8 +22,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
 use cedar_kernel::{
-    Certificate, Ctx, Error, ErrorKind, Expr, Facts, OperationId, PendingSpec, Registry, Truth,
-    Value,
+    Certificate, Ctx, Error, ErrorKind, Expr, Facts, OperationId, PendingSpec, Truth, Value,
 };
 
 pub use generated::*;
@@ -107,7 +106,7 @@ pub struct Lazy<'c, 'w> {
 /// it resolved against and looks the name up again for any other one.
 struct OperationCache {
     name: &'static str,
-    resolved: OnceLock<(usize, OperationId)>,
+    resolved: OnceLock<(u64, OperationId)>,
 }
 
 impl OperationCache {
@@ -119,7 +118,9 @@ impl OperationCache {
     }
 
     fn resolve(&self, ctx: &Ctx<'_>) -> Result<OperationId, Error> {
-        let registry = ctx.registry() as *const Registry as usize;
+        // Keyed on the registry's process-unique id, never its address: a
+        // dropped registry's address can be reused by a new one.
+        let registry = ctx.registry().id();
         if let Some((cached, id)) = self.resolved.get()
             && *cached == registry
         {

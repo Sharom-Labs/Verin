@@ -1,0 +1,220 @@
+//! A deliberately plain reference polynomial: dense exponent vectors in a
+//! `BTreeMap` (derived order: lexicographic, first atom most significant),
+//! schoolbook products, and one-divisor division. Independent of
+//! `cedar-polynomials` and of `cedar-algebra`'s conversion, so a bug has
+//! to exist in both to slip through.
+
+use std::collections::BTreeMap;
+
+use cedar_arithmetic::Rational;
+use cedar_kernel::Error;
+
+/// Readings larger than this are left to sampling.
+pub(crate) const MAXIMUM_TERMS: usize = 20_000;
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Polynomial {
+    width: usize,
+    terms: BTreeMap<Vec<u32>, Rational>,
+}
+
+impl Polynomial {
+    pub(crate) fn constant(width: usize, value: Rational) -> Polynomial {
+        let mut terms = BTreeMap::new();
+        if !value.is_zero() {
+            terms.insert(vec![0; width], value);
+        }
+        Polynomial { width, terms }
+    }
+
+    pub(crate) fn atom(width: usize, index: usize) -> Polynomial {
+        let mut exponents = vec![0; width];
+        exponents[index] = 1;
+        let mut terms = BTreeMap::new();
+        terms.insert(exponents, Rational::ONE);
+        Polynomial { width, terms }
+    }
+
+    pub(crate) fn is_zero(&self) -> bool {
+        self.terms.is_empty()
+    }
+
+    pub(crate) fn is_constant(&self) -> bool {
+        self.terms
+            .keys()
+            .all(|exponents| exponents.iter().all(|&e| e == 0))
+    }
+
+    pub(crate) fn total_degree(&self) -> u64 {
+        self.terms
+            .keys()
+            .map(|exponents| exponents.iter().map(|&e| u64::from(e)).sum())
+            .max()
+            .unwrap_or(0)
+    }
+
+    fn add_term(
+        &mut self,
+        exponents: Vec<u32>,
+        value: Rational,
+        ctx: &cedar_kernel::Ctx<'_>,
+    ) -> Result<(), Error> {
+        let sum = match self.terms.get(&exponents) {
+            Some(old) => old.add(&value, ctx.run())?,
+            None => value,
+        };
+        if sum.is_zero() {
+            self.terms.remove(&exponents);
+        } else {
+            self.terms.insert(exponents, sum);
+        }
+        Ok(())
+    }
+
+    pub(crate) fn add(
+        &self,
+        other: &Polynomial,
+        ctx: &cedar_kernel::Ctx<'_>,
+    ) -> Result<Polynomial, Error> {
+        let mut result = self.clone();
+        for (exponents, value) in &other.terms {
+            result.add_term(exponents.clone(), value.clone(), ctx)?;
+        }
+        Ok(result)
+    }
+
+    pub(crate) fn negate(&self) -> Polynomial {
+        Polynomial {
+            width: self.width,
+            terms: self
+                .terms
+                .iter()
+                .map(|(exponents, value)| (exponents.clone(), value.negate()))
+                .collect(),
+        }
+    }
+
+    /// The product, or `None` past [`MAXIMUM_TERMS`].
+    pub(crate) fn multiply(
+        &self,
+        other: &Polynomial,
+        ctx: &cedar_kernel::Ctx<'_>,
+    ) -> Result<Option<Polynomial>, Error> {
+        if self.terms.len().saturating_mul(other.terms.len()) > MAXIMUM_TERMS * 8 {
+            return Ok(None);
+        }
+        let mut result = Polynomial::constant(self.width, Rational::ZERO);
+        for (left, a) in &self.terms {
+            ctx.check()?;
+            for (right, b) in &other.terms {
+                let exponents: Vec<u32> = left.iter().zip(right).map(|(x, y)| x + y).collect();
+                result.add_term(exponents, a.multiply(b, ctx.run())?, ctx)?;
+            }
+        }
+        Ok((result.terms.len() <= MAXIMUM_TERMS).then_some(result))
+    }
+
+    pub(crate) fn power(
+        &self,
+        exponent: u64,
+        ctx: &cedar_kernel::Ctx<'_>,
+    ) -> Result<Option<Polynomial>, Error> {
+        let mut result = Polynomial::constant(self.width, Rational::ONE);
+        for _ in 0..exponent {
+            match result.multiply(self, ctx)? {
+                Some(product) => result = product,
+                None => return Ok(None),
+            }
+        }
+        Ok(Some(result))
+    }
+
+    /// Whether `self` divides `dividend` exactly, by division with one
+    /// divisor in the lexicographic order (exact division leaves no
+    /// remainder). `None` past the size limit. `self` must be nonzero.
+    pub(crate) fn divides(
+        &self,
+        dividend: &Polynomial,
+        ctx: &cedar_kernel::Ctx<'_>,
+    ) -> Result<Option<bool>, Error> {
+        Ok(self
+            .divide(dividend, ctx)?
+            .map(|(_, remainder)| remainder.is_zero()))
+    }
+
+    /// `(quotient, remainder)` of `dividend` by `self`, stopping at the
+    /// first leading term `self`'s leading term does not divide (for one
+    /// variable, ordinary division with remainder). `None` past the size
+    /// limit.
+    pub(crate) fn divide(
+        &self,
+        dividend: &Polynomial,
+        ctx: &cedar_kernel::Ctx<'_>,
+    ) -> Result<Option<(Polynomial, Polynomial)>, Error> {
+        let Some((lead, lead_value)) = self.terms.last_key_value() else {
+            return Ok(None);
+        };
+        let mut quotient = Polynomial::constant(self.width, Rational::ZERO);
+        let mut remainder = dividend.clone();
+        let mut steps = 0usize;
+        while let Some((top, top_value)) = remainder.terms.last_key_value() {
+            ctx.check()?;
+            steps += 1;
+            if steps > MAXIMUM_TERMS {
+                return Ok(None);
+            }
+            if !top.iter().zip(lead).all(|(t, l)| t >= l) {
+                break;
+            }
+            let shift: Vec<u32> = top.iter().zip(lead).map(|(t, l)| t - l).collect();
+            let factor = top_value.divide(lead_value, ctx.run())?;
+            quotient.terms.insert(shift.clone(), factor.clone());
+            let mut step = Polynomial::constant(self.width, Rational::ZERO);
+            for (exponents, value) in &self.terms {
+                let shifted: Vec<u32> = exponents.iter().zip(&shift).map(|(x, y)| x + y).collect();
+                step.terms
+                    .insert(shifted, value.multiply(&factor, ctx.run())?.negate());
+            }
+            remainder = remainder.add(&step, ctx)?;
+        }
+        Ok(Some((quotient, remainder)))
+    }
+
+    /// The atoms the polynomial actually uses.
+    pub(crate) fn used_atoms(&self) -> Vec<usize> {
+        (0..self.width)
+            .filter(|&index| self.terms.keys().any(|exponents| exponents[index] > 0))
+            .collect()
+    }
+
+    pub(crate) fn scale(
+        &self,
+        factor: &Rational,
+        ctx: &cedar_kernel::Ctx<'_>,
+    ) -> Result<Polynomial, Error> {
+        let mut terms = BTreeMap::new();
+        if !factor.is_zero() {
+            for (exponents, value) in &self.terms {
+                terms.insert(exponents.clone(), value.multiply(factor, ctx.run())?);
+            }
+        }
+        Ok(Polynomial {
+            width: self.width,
+            terms,
+        })
+    }
+
+    /// The constant value, for a constant polynomial.
+    pub(crate) fn constant_value(&self) -> Option<Rational> {
+        if !self.is_constant() {
+            return None;
+        }
+        Some(
+            self.terms
+                .values()
+                .next()
+                .cloned()
+                .unwrap_or(Rational::ZERO),
+        )
+    }
+}

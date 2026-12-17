@@ -49,6 +49,18 @@ def _mix_in(target: type, mixins: tuple[type, ...]) -> None:
 _mix_in(Expression, EXPRESSION_METHODS)
 _mix_in(Condition, CONDITION_METHODS)
 
+# Generated free functions (such as `gcd`) are exported at the top level.
+from cedar import _operations  # noqa: E402
+
+_FREE_FUNCTIONS = [
+    name
+    for module in vars(_operations).values()
+    if isinstance(module, type(_operations))
+    for name in getattr(module, "__all__", ())
+    if not name.endswith("Methods")
+]
+globals().update({name: getattr(_operations, name) for name in _FREE_FUNCTIONS})
+
 
 def _rational(cls: type, numerator: int, denominator: int) -> "Rational | Integer":
     return _cedar.rational(numerator, denominator)
@@ -106,6 +118,7 @@ __all__ = [
     "Symbol",
     "Workspace",
     "settings",
+    *_FREE_FUNCTIONS,
     *_storage.__all__,
     *_sets.__all__,
     *_errors.__all__,

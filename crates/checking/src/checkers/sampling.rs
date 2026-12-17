@@ -14,14 +14,24 @@ const ENOUGH_POINTS: usize = 8;
 /// Fewer agreeing points than this is inconclusive.
 const MINIMUM_POINTS: usize = 4;
 /// Give up after this many attempts (points outside the domain or not
-/// exactly evaluable are skipped).
+/// evaluable are skipped).
 const ATTEMPTS: usize = 48;
+/// Box precisions, in bits: the first, then twice raised when boxes are too
+/// wide to decide.
+const PRECISIONS: [u64; 3] = [64, 128, 256];
 
 /// What a property says at one point.
 pub(crate) enum Verdict {
+    /// Holds exactly.
     Holds,
+    /// Consistent with holding: the boxes of the two sides overlap and are
+    /// narrow. Never more than numerical evidence.
+    HoldsApproximately,
+    /// Fails for certain: unequal exact values or disjoint boxes.
     Fails,
-    /// The point says nothing: outside the domain, or not exact.
+    /// The boxes are too wide to decide; more precision may.
+    Undecided,
+    /// The point says nothing: outside the domain, or not evaluable.
     Skip,
 }
 
@@ -34,8 +44,12 @@ pub(crate) enum Outcome {
 
 /// Tests `property` at deterministic sample points for the symbols of
 /// `roots`. With no symbols at all, one exact evaluation decides the claim
-/// for every value: `CedarProved`. Otherwise agreeing exact points give
-/// `NumericallyChecked` (exact arithmetic, but only at samples).
+/// for every value: `CedarProved`; one agreement of boxes is only
+/// `NumericallyChecked`. Otherwise agreeing points (exact or boxes) give
+/// `NumericallyChecked`: only at samples. Points are evaluated exactly
+/// first; those that need boxes are evaluated afterwards (only while too few
+/// points agree), at the first box precision and again at higher ones while
+/// undecided.
 pub(crate) fn check_at_points(
     ctx: &Ctx<'_>,
     roots: &[Expr],
@@ -47,24 +61,51 @@ pub(crate) fn check_at_points(
         .fold(0u128, |seed, &e| seed.rotate_left(7) ^ ctx.content_hash(e));
     let mut sampler = Sampler::new(seed);
     let mut agreed = 0;
+    let mut exactly = 0;
+    // Points exact evaluation could not decide but boxes may, for the
+    // second pass: exact points are cheaper, so they come first.
+    let mut deferred = Vec::new();
     let attempts = if symbols.is_empty() { 1 } else { ATTEMPTS };
     for _ in 0..attempts {
         let Some(point) = sampler.point(ctx, &symbols)? else {
             continue;
         };
-        let mut evaluator = Evaluator::new(ctx, &point);
+        let mut evaluator = Evaluator::new(ctx, &point, None);
         match property(&mut evaluator)? {
-            Verdict::Holds => agreed += 1,
+            Verdict::Holds => {
+                agreed += 1;
+                exactly += 1;
+            }
             Verdict::Fails => return Ok(Outcome::Refuted(point)),
-            Verdict::Skip => {}
+            _ if evaluator.needed_boxes() => deferred.push(point),
+            _ => {}
         }
         if agreed >= ENOUGH_POINTS {
             break;
         }
     }
-    Ok(Outcome::Level(if symbols.is_empty() && agreed == 1 {
+    for point in deferred {
+        if agreed >= ENOUGH_POINTS {
+            break;
+        }
+        for precision in PRECISIONS {
+            let mut evaluator = Evaluator::new(ctx, &point, Some(precision));
+            match property(&mut evaluator)? {
+                Verdict::Holds => {
+                    agreed += 1;
+                    exactly += 1;
+                }
+                Verdict::HoldsApproximately => agreed += 1,
+                Verdict::Fails => return Ok(Outcome::Refuted(point)),
+                Verdict::Undecided => continue,
+                Verdict::Skip => {}
+            }
+            break;
+        }
+    }
+    Ok(Outcome::Level(if symbols.is_empty() && exactly == 1 {
         EvidenceLevel::CedarProved
-    } else if agreed >= MINIMUM_POINTS {
+    } else if agreed >= MINIMUM_POINTS || (symbols.is_empty() && agreed == 1) {
         EvidenceLevel::NumericallyChecked
     } else {
         EvidenceLevel::Inconclusive

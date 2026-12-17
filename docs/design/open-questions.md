@@ -153,3 +153,21 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   `Ctx::construct_with_kind`, `ConstructionRecord`, `Recorder::flush`. Recording now costs
   +7.7% (was +15.8%): is that low enough to be on by default (certification.md says "a few
   percent")?
+- **Names from algebra (proposed, unapproved, 2026-12-17):** operations `expand`, `factor`,
+  `cancel`, `together` (methods) and `gcd(expression, other)` (free function, symmetric);
+  claim kinds `equivalence` (expand, cancel, together), `factorization`,
+  `greatest_common_divisor`; certificate kinds `expansion` and `factorization` (payload
+  `[input, result]`) and `gcd_cofactors` (`[a, b, g, a/g, b/g]` plus optional Bézout
+  `[s, t]`); checker names `polynomial_identity` and `gcd_cofactors`; Rust
+  `cedar_algebra::OPERATIONS`. No options yet; proposed next: `variables=` (generators to
+  treat as polynomial variables, the rest as coefficients), `extension=` / `modulus=` on
+  `factor` and `gcd`, `deep=` on `expand`. Questions: the design lists `expand` as deferred
+  by default, but it is eager for now (no `coefficient_of`/`degree` shortcuts exist, and a
+  pending value has no facts yet) — keep eager until the shortcuts land? `gcd` normalizes
+  like Mathematica and SymPy over the integers (`gcd(2x + 2, 4x + 4) = 2x + 2`; rational
+  contents: gcd of numerators over lcm of denominators) rather than Mathlib's monic gcd
+  over `ℚ[X]` — right? Guards for cancelled linear factors read `x ≠ 1`, others `f ≠ 0`.
+- **Checker with boxes (2026-12-17):** tolerance `2^-(p/2)` for approximate agreement and the
+  precision schedule 64/128/256 bits; `I` has an exact enclosure `0 + 1i`; the sampler now draws
+  larger and more often complex points (to catch branch-cut errors like `log(exp z) = z`).
+  Question: should box checks deliberately aim sample points near branch cuts and periods?

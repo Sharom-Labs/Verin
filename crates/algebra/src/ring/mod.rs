@@ -1,0 +1,20 @@
+//! Multivariate arithmetic the polynomial core does not provide yet:
+//! contents, primitive parts, greatest common divisors, and square-free
+//! decomposition over the integers, with a univariate fast path through
+//! the core's modular algorithms.
+
+mod bezout;
+mod gcd;
+mod primitive;
+mod square_free;
+mod univariate;
+
+pub(crate) use bezout::bezout;
+pub(crate) use gcd::gcd;
+pub(crate) use primitive::{
+    divide_exact, integer_constant, is_constant, primitive_form, to_rational,
+};
+pub(crate) use square_free::square_free_decomposition;
+pub(crate) use univariate::{as_univariate, from_univariate, only_variable};
+
+pub(crate) use cedar_polynomials::MultivariateIntegerPolynomial as IntegerPolynomial;

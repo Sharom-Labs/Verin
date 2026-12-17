@@ -1,0 +1,167 @@
+//! Guaranteed enclosures of functions, reached through the registry: a
+//! function whose owner registered the per-function property `"enclosure"`
+//! (a native hook taking a precision and one complex box per argument as
+//! eight integers, returning one box) can be evaluated on boxes. No compile
+//! dependency on the crates that own the functions.
+
+use std::cmp::Ordering;
+
+use cedar_arithmetic::{Ball, Dyadic, Integer};
+use cedar_kernel::{
+    BuiltinFunction, Ctx, Error, ErrorKind, FunctionId, Implementation, PropertyKey, PropertyValue,
+    Value,
+};
+
+use super::boxes::ComplexBox;
+use super::compare::sign;
+use super::evaluate::Evaluation;
+
+/// The registry property holding a function's enclosure hook.
+pub(crate) const ENCLOSURE: &str = "enclosure";
+
+/// The enclosure hooks of one registry.
+pub(crate) struct Enclosures<'c, 'w> {
+    ctx: &'c Ctx<'w>,
+    key: Option<PropertyKey>,
+}
+
+fn encode_ball(ball: &Ball, out: &mut Vec<Value>) {
+    for dyadic in [ball.midpoint(), ball.radius()] {
+        out.push(Value::Integer(dyadic.mantissa().clone()));
+        out.push(Value::Integer(Integer::from_i64(dyadic.exponent())));
+    }
+}
+
+fn encode(value: &ComplexBox) -> Value {
+    let mut parts = Vec::with_capacity(8);
+    encode_ball(&value.real, &mut parts);
+    encode_ball(&value.imaginary, &mut parts);
+    Value::List(parts)
+}
+
+fn decode_ball(parts: &[Value]) -> Option<Ball> {
+    let [
+        Value::Integer(mantissa),
+        Value::Integer(exponent),
+        Value::Integer(radius_mantissa),
+        Value::Integer(radius_exponent),
+    ] = parts
+    else {
+        return None;
+    };
+    let midpoint = Dyadic::from_parts(mantissa.clone(), exponent.to_i64()?).ok()?;
+    let radius = Dyadic::from_parts(radius_mantissa.clone(), radius_exponent.to_i64()?).ok()?;
+    Ball::new(midpoint, &radius).ok()
+}
+
+fn decode(value: &Value) -> Option<ComplexBox> {
+    match value {
+        Value::List(parts) if parts.len() == 8 => Some(ComplexBox {
+            real: decode_ball(&parts[..4])?,
+            imaginary: decode_ball(&parts[4..])?,
+        }),
+        _ => None,
+    }
+}
+
+/// The evaluation a box computation gives: `Undefined` where the value is
+/// undefined at every point, `Undecided` where the boxes are too wide
+/// (more precision may decide), `Unknown` where the hook refuses the input.
+pub(crate) fn classify(result: Result<ComplexBox, Error>) -> Result<Evaluation, Error> {
+    match result {
+        Ok(value) => Ok(Evaluation::Approximate(Box::new(value))),
+        Err(error) => match error.kind {
+            ErrorKind::Undefined { .. } => Ok(Evaluation::Undefined),
+            ErrorKind::PrecisionNotReached => Ok(Evaluation::Undecided),
+            ErrorKind::InvalidArgument { .. } => Ok(Evaluation::Unknown),
+            _ => Err(error),
+        },
+    }
+}
+
+impl<'c, 'w> Enclosures<'c, 'w> {
+    pub(crate) fn new(ctx: &'c Ctx<'w>) -> Self {
+        Enclosures {
+            ctx,
+            key: ctx.registry().property_key(ENCLOSURE),
+        }
+    }
+
+    pub(crate) fn hook(&self, function: FunctionId) -> Option<Implementation> {
+        match self.ctx.property(function, self.key?) {
+            Some(PropertyValue::Native(hook)) => Some(*hook),
+            _ => None,
+        }
+    }
+
+    /// `function(arguments)` on boxes through its hook.
+    pub(crate) fn call(
+        &self,
+        hook: Implementation,
+        arguments: &[ComplexBox],
+        precision: u64,
+    ) -> Result<ComplexBox, Error> {
+        let mut values = Vec::with_capacity(arguments.len() + 1);
+        values.push(Value::Integer(Integer::from_i64(precision as i64)));
+        values.extend(arguments.iter().map(encode));
+        let result = hook(self.ctx, &values)?;
+        decode(&result).ok_or_else(|| {
+            Error::new(
+                ErrorKind::InvalidArgument {
+                    parameter: ENCLOSURE.into(),
+                },
+                "an enclosure hook returned something other than a box",
+            )
+        })
+    }
+
+    /// The principal power `base^exponent` on boxes, by Cedar's power
+    /// semantics: `x^0 = 1`, integer powers by multiplication, and
+    /// otherwise `exp(exponent · log base)` (Mathlib's `cpow`, argument in
+    /// `(-π, π]`) for a base that excludes zero. `exponent_integer` is the
+    /// exponent when it is an exact integer.
+    pub(crate) fn power(
+        &self,
+        base: &ComplexBox,
+        exponent: &ComplexBox,
+        exponent_integer: Option<i64>,
+        precision: u64,
+    ) -> Result<Evaluation, Error> {
+        let run = self.ctx.run();
+        if let Some(integer) = exponent_integer {
+            return match base.integer_power(integer, precision, run) {
+                Ok(Some(value)) => Ok(Evaluation::Approximate(Box::new(value))),
+                Ok(None) => Ok(Evaluation::Unknown),
+                Err(error) => classify(Err(error)),
+            };
+        }
+        if base.is_zero() {
+            // Zero for a positive real part, `0^0 = 1`, and undefined
+            // otherwise (as the exact checker decides it).
+            return Ok(match sign(&exponent.real) {
+                Some(Ordering::Greater) => Evaluation::Approximate(Box::new(base.clone())),
+                Some(Ordering::Less) => Evaluation::Undefined,
+                Some(Ordering::Equal) => match sign(&exponent.imaginary) {
+                    Some(Ordering::Equal) => Evaluation::Approximate(Box::new(ComplexBox::one())),
+                    Some(_) => Evaluation::Undefined,
+                    None => Evaluation::Undecided,
+                },
+                None => Evaluation::Undecided,
+            });
+        }
+        if base.contains_zero() {
+            return Ok(Evaluation::Undecided);
+        }
+        let (Some(exp), Some(log)) = (
+            self.hook(BuiltinFunction::Exp.id()),
+            self.hook(BuiltinFunction::Log.id()),
+        ) else {
+            return Ok(Evaluation::Unknown);
+        };
+        let result = self
+            .call(log, std::slice::from_ref(base), precision)
+            .and_then(|logarithm| exponent.multiply(&logarithm, precision, run))
+            .and_then(|product| self.call(exp, &[product], precision));
+        classify(result)
+    }
+}

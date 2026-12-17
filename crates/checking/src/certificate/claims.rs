@@ -3,7 +3,8 @@
 use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, Value};
 
 /// The claim of `operation` called on `inputs` with result `output`:
-/// `simplify`: `equal(expression, result)`; `assume`:
+/// `simplify`, `expand`, `factor`, `cancel`, `together`:
+/// `equal(expression, result)`; `assume`:
 /// `implies(condition, equal(expression, result))`; `replace_matching`:
 /// `implies(and(rule equations...), equal(expression, result))`, the rules'
 /// equations from `as_equation` (a user rule need not be true). Guards
@@ -17,7 +18,11 @@ pub fn claim(
     let equal =
         |left: Expr, right: Expr| ctx.construct_builtin(BuiltinFunction::Equal, &[left, right]);
     match (operation, inputs, output) {
-        ("simplify", [Value::Expr(expression)], Value::Expr(result)) => equal(*expression, *result),
+        (
+            "simplify" | "expand" | "factor" | "cancel" | "together",
+            [Value::Expr(expression)],
+            Value::Expr(result),
+        ) => equal(*expression, *result),
         ("assume", [Value::Expr(expression), Value::Expr(condition)], Value::Expr(result)) => {
             let equation = equal(*expression, *result)?;
             ctx.construct_builtin(BuiltinFunction::Implies, &[*condition, equation])

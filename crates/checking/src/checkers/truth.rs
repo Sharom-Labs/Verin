@@ -1,0 +1,242 @@
+//! Deciding conditions at a point, from exact values or boxes. Boxes
+//! decide `≠` (disjoint), order (separated real balls), and membership
+//! where every point of the box agrees; otherwise the truth is unknown.
+
+use std::cmp::Ordering;
+
+use cedar_kernel::{BuiltinFunction, Error, Expr, FactBits, NodeView, StandardDomain, Truth};
+
+use super::boxes::ComplexBox;
+use super::compare::{Agreement, agreement, order, sign};
+use super::evaluate::{Evaluation, Evaluator};
+use super::gaussian::Gaussian;
+
+fn decided(holds: bool) -> Truth {
+    if holds { Truth::True } else { Truth::False }
+}
+
+impl Evaluator<'_, '_> {
+    /// Whether every condition holds.
+    pub(crate) fn all(&mut self, conditions: &[Expr]) -> Result<Truth, Error> {
+        let mut result = Truth::True;
+        for &condition in conditions {
+            match self.truth(condition)? {
+                Truth::False => return Ok(Truth::False),
+                Truth::Unknown => result = Truth::Unknown,
+                Truth::True => {}
+            }
+        }
+        Ok(result)
+    }
+
+    /// Decides a condition at this point. A comparison with an undefined
+    /// side is false: it is not a statement about any value.
+    pub(crate) fn truth(&mut self, condition: Expr) -> Result<Truth, Error> {
+        let (function, arguments) = match self.ctx.view(condition)? {
+            NodeView::Call {
+                function,
+                arguments,
+            } => (function, arguments),
+            NodeView::Guarded { value, conditions } => {
+                return Ok(match self.all(conditions)? {
+                    Truth::True => self.truth(value)?,
+                    other => other,
+                });
+            }
+            _ => return Ok(Truth::Unknown),
+        };
+        let is = |b: BuiltinFunction| function == b.id();
+        if is(BuiltinFunction::True) {
+            return Ok(Truth::True);
+        }
+        if is(BuiltinFunction::False) {
+            return Ok(Truth::False);
+        }
+        if is(BuiltinFunction::And) {
+            return self.all(arguments);
+        }
+        if is(BuiltinFunction::Or) {
+            let mut result = Truth::False;
+            for &argument in arguments {
+                match self.truth(argument)? {
+                    Truth::True => return Ok(Truth::True),
+                    Truth::Unknown => result = Truth::Unknown,
+                    Truth::False => {}
+                }
+            }
+            return Ok(result);
+        }
+        if is(BuiltinFunction::Not) && arguments.len() == 1 {
+            return Ok(match self.truth(arguments[0])? {
+                Truth::True => Truth::False,
+                Truth::False => Truth::True,
+                Truth::Unknown => Truth::Unknown,
+            });
+        }
+        if is(BuiltinFunction::Implies) && arguments.len() == 2 {
+            return Ok(match self.truth(arguments[0])? {
+                Truth::False => Truth::True,
+                Truth::True => self.truth(arguments[1])?,
+                Truth::Unknown => match self.truth(arguments[1])? {
+                    Truth::True => Truth::True,
+                    _ => Truth::Unknown,
+                },
+            });
+        }
+        if arguments.len() != 2 {
+            return Ok(Truth::Unknown);
+        }
+        if is(BuiltinFunction::Element) {
+            return self.element(arguments[0], arguments[1]);
+        }
+        let (left, right) = (self.value(arguments[0])?, self.value(arguments[1])?);
+        if left == Evaluation::Undefined || right == Evaluation::Undefined {
+            return Ok(Truth::False);
+        }
+        if !left.is_value() || !right.is_value() {
+            return Ok(Truth::Unknown);
+        }
+        let (precision, run) = (self.precision(), self.ctx.run());
+        if is(BuiltinFunction::Equal) || is(BuiltinFunction::NotEqual) {
+            let equal = match agreement(&left, &right, precision, run)? {
+                Agreement::Equal => true,
+                Agreement::Different => false,
+                Agreement::Consistent | Agreement::Undecided => return Ok(Truth::Unknown),
+            };
+            return Ok(decided(equal == is(BuiltinFunction::Equal)));
+        }
+        // Order compares real values only.
+        let Some(ordering) = order(&left, &right, precision, run)? else {
+            return Ok(Truth::Unknown);
+        };
+        Ok(if is(BuiltinFunction::Less) {
+            decided(ordering.is_lt())
+        } else if is(BuiltinFunction::LessOrEqual) {
+            decided(ordering.is_le())
+        } else if is(BuiltinFunction::Greater) {
+            decided(ordering.is_gt())
+        } else if is(BuiltinFunction::GreaterOrEqual) {
+            decided(ordering.is_ge())
+        } else {
+            Truth::Unknown
+        })
+    }
+
+    /// Membership in a set whose members' facts the sets crate knows.
+    fn element(&mut self, member: Expr, set: Expr) -> Result<Truth, Error> {
+        let value = self.value(member)?;
+        let Some(facts) = self.ctx.domain_facts(set)? else {
+            return Ok(Truth::Unknown);
+        };
+        if facts.domain.custom.is_some() || facts.domain.shape.is_some() {
+            return Ok(Truth::Unknown);
+        }
+        let holds = match &value {
+            Evaluation::Value(value) => satisfies(value, facts.domain.standard, facts.bits),
+            Evaluation::Approximate(value) => {
+                box_satisfies(value, facts.domain.standard, facts.bits)
+            }
+            _ => None,
+        };
+        Ok(match holds {
+            Some(holds) => decided(holds),
+            None => Truth::Unknown,
+        })
+    }
+}
+
+/// Whether `value` belongs to the standard domain and has the sign facts;
+/// `None` for domains this checker does not decide.
+pub(crate) fn satisfies(value: &Gaussian, domain: StandardDomain, bits: FactBits) -> Option<bool> {
+    let real = value.is_real();
+    let sign = value.real.signum();
+    let mut holds = if domain.contains(StandardDomain::NATURALS) {
+        real && value.real.is_integer() && sign >= 0
+    } else if domain.contains(StandardDomain::INTEGERS) {
+        real && value.real.is_integer()
+    } else if domain.contains(StandardDomain::RATIONALS) || domain.contains(StandardDomain::REALS) {
+        real
+    } else if domain.contains(StandardDomain::COMPLEXES) {
+        true
+    } else {
+        return None;
+    };
+    let needs_real =
+        FactBits::POSITIVE | FactBits::NEGATIVE | FactBits::NONNEGATIVE | FactBits::NONPOSITIVE;
+    if bits.0 & needs_real != 0 {
+        holds &= real;
+    }
+    for (flag, allowed) in [
+        (FactBits::POSITIVE, sign > 0),
+        (FactBits::NEGATIVE, sign < 0),
+        (FactBits::ZERO, value.is_zero()),
+        (FactBits::NONZERO, !value.is_zero()),
+        (FactBits::NONNEGATIVE, sign >= 0),
+        (FactBits::NONPOSITIVE, sign <= 0),
+    ] {
+        if bits.contains(flag) {
+            holds &= allowed;
+        }
+    }
+    Some(holds)
+}
+
+/// Three-valued conjunction: false wins, then unknown.
+fn and(left: Option<bool>, right: Option<bool>) -> Option<bool> {
+    match (left, right) {
+        (Some(false), _) | (_, Some(false)) => Some(false),
+        (Some(true), Some(true)) => Some(true),
+        _ => None,
+    }
+}
+
+/// [`satisfies`] for a box: decided only when every point of the box
+/// agrees. Rationality and integrality are never decided from a box.
+fn box_satisfies(value: &ComplexBox, domain: StandardDomain, bits: FactBits) -> Option<bool> {
+    let real = if value.is_real() {
+        Some(true)
+    } else if value.imaginary.contains_zero() {
+        None
+    } else {
+        Some(false)
+    };
+    let mut holds = if domain.contains(StandardDomain::NATURALS)
+        || domain.contains(StandardDomain::INTEGERS)
+        || domain.contains(StandardDomain::RATIONALS)
+    {
+        and(real, None)
+    } else if domain.contains(StandardDomain::REALS) {
+        real
+    } else if domain.contains(StandardDomain::COMPLEXES) {
+        Some(true)
+    } else {
+        return None;
+    };
+    let needs_real =
+        FactBits::POSITIVE | FactBits::NEGATIVE | FactBits::NONNEGATIVE | FactBits::NONPOSITIVE;
+    if bits.0 & needs_real != 0 {
+        holds = and(holds, real);
+    }
+    let sign = sign(&value.real);
+    let has = |allowed: fn(Ordering) -> bool| sign.map(allowed);
+    let zero = if value.is_zero() {
+        Some(true)
+    } else if value.contains_zero() {
+        None
+    } else {
+        Some(false)
+    };
+    for (flag, allowed) in [
+        (FactBits::POSITIVE, has(Ordering::is_gt)),
+        (FactBits::NEGATIVE, has(Ordering::is_lt)),
+        (FactBits::ZERO, zero),
+        (FactBits::NONZERO, zero.map(|zero| !zero)),
+        (FactBits::NONNEGATIVE, has(Ordering::is_ge)),
+        (FactBits::NONPOSITIVE, has(Ordering::is_le)),
+    ] {
+        if bits.contains(flag) {
+            holds = and(holds, allowed);
+        }
+    }
+    holds
+}

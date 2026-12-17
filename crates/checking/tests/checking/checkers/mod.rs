@@ -5,7 +5,10 @@ use cedar_kernel::*;
 
 use crate::support::*;
 
-fn is_refuted<T: std::fmt::Debug>(result: Result<T, Error>) -> bool {
+mod enclosures;
+mod rules;
+
+pub(crate) fn is_refuted<T: std::fmt::Debug>(result: Result<T, Error>) -> bool {
     matches!(
         result,
         Err(Error {

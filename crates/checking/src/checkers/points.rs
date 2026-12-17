@@ -7,8 +7,8 @@ use std::collections::{HashMap, HashSet};
 use cedar_arithmetic::{Integer, Rational};
 use cedar_kernel::{Ctx, Error, Expr, NodeView, StandardDomain, SymbolId};
 
-use super::evaluate::satisfies;
 use super::gaussian::Gaussian;
+use super::truth::satisfies;
 
 /// SplitMix64: tiny, fast, and good enough to spread sample points.
 pub(crate) struct Sampler {
@@ -36,9 +36,11 @@ impl Sampler {
     }
 
     /// A small rational, sometimes a perfect square so that roots in the
-    /// checked expressions evaluate exactly.
+    /// checked expressions evaluate exactly, and sometimes larger (beyond
+    /// `2π`), so that wrong periodicity or branch-cut rules show.
     fn rational(&mut self, integral: bool, ctx: &Ctx<'_>) -> Result<Rational, Error> {
-        let numerator = self.between(-6, 6);
+        let largest = if self.next().is_multiple_of(4) { 30 } else { 6 };
+        let numerator = self.between(-largest, largest);
         let denominator = if integral { 1 } else { self.between(1, 4) };
         let (numerator, denominator) = if self.next().is_multiple_of(3) {
             (numerator * numerator.abs(), denominator * denominator)
@@ -63,7 +65,8 @@ impl Sampler {
             || domain.contains(StandardDomain::REALS);
         for _ in 0..32 {
             let mut value = Gaussian::real(self.rational(integral, ctx)?);
-            if !real && self.next().is_multiple_of(2) {
+            // Two in three complex values are off the real line.
+            if !real && !self.next().is_multiple_of(3) {
                 value.imaginary = self.rational(false, ctx)?;
             }
             if satisfies(&value, domain, facts.bits) != Some(false) {

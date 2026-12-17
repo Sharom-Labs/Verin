@@ -1,16 +1,25 @@
-//! Exact checkers: confirm a result independently of the code that
-//! produced it, by exact evaluation in complex rationals at sample points.
+//! Checkers: confirm a result independently of the code that produced it,
+//! by evaluation at sample points: exactly in complex rationals where
+//! possible, and as guaranteed complex boxes where not (functions with an
+//! `"enclosure"` registry property, irrational powers).
 //!
-//! Evidence levels: a claim with no symbols is decided by one exact
-//! evaluation (`CedarProved`); a structurally trivial claim (`e = e`) is
-//! `CedarProved`; otherwise agreeing exact sample points give
-//! `NumericallyChecked`, and too few exact points `Inconclusive`. A failing
-//! point raises `ClaimRefuted`: a bug in Cedar.
+//! Evidence levels: a structurally trivial claim (`e = e`) is
+//! `CedarProved`; a claim with no symbols decided by one exact evaluation
+//! is `CedarProved`, by boxes only `NumericallyChecked`; otherwise agreeing
+//! sample points (exact, or overlapping narrow boxes) give
+//! `NumericallyChecked`, and too few points `Inconclusive`. A failing point
+//! (unequal exact values, or disjoint boxes where both sides are defined)
+//! raises `ClaimRefuted`: a bug in Cedar.
 
+mod boxes;
+mod compare;
+mod enclosures;
 mod evaluate;
 mod gaussian;
 mod points;
+mod polynomial;
 mod sampling;
+mod truth;
 
 use cedar_kernel::{
     BuiltinFunction, Certificate, ConstructionStep, Ctx, Error, EvidenceLevel, Expr, NodeView,
@@ -18,20 +27,35 @@ use cedar_kernel::{
 };
 
 use crate::certificate::{
-    REWRITE_CHAIN, claim, rewrite_chain, rewrite_chain_steps, step_conditions,
+    EXPANSION, FACTORIZATION, GCD_COFACTORS, REWRITE_CHAIN, claim, rewrite_chain,
+    rewrite_chain_steps, step_conditions,
 };
 use crate::theorems::is_known_theorem;
+use compare::{Agreement, agreement};
 use evaluate::{Evaluation, Evaluator};
 use sampling::{Outcome, Verdict, check_at_points, refuted};
 
 /// Each certified operation and its checker, as the declarations name them.
 pub const CHECKERS: &[(&str, &str)] = &[
+    ("cancel", POLYNOMIAL_IDENTITY),
+    ("expand", POLYNOMIAL_IDENTITY),
+    ("factor", POLYNOMIAL_IDENTITY),
+    ("gcd", GCD_COFACTORS),
+    ("together", POLYNOMIAL_IDENTITY),
     ("assume", REWRITE_CHAIN),
     ("replace_matching", REWRITE_CHAIN),
     ("simplify", REWRITE_CHAIN),
 ];
 
+/// The checker of `expand`, `factor`, `cancel`, and `together`.
+pub const POLYNOMIAL_IDENTITY: &str = "polynomial_identity";
+
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
+    builder.checker("expand", polynomial::check_expand)?;
+    builder.checker("factor", polynomial::check_factor)?;
+    builder.checker("cancel", polynomial::check_cancel)?;
+    builder.checker("together", polynomial::check_together)?;
+    builder.checker("gcd", polynomial::check_gcd)?;
     builder.checker("simplify", check_simplify)?;
     builder.checker("assume", check_assume)?;
     builder.checker("replace_matching", check_replace_matching)
@@ -83,7 +107,8 @@ fn check_assume(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<Evide
         if holds == Truth::False {
             // The result carries the condition as a guard.
             return Ok(match evaluator.value(*result)? {
-                Evaluation::Value(_) => Verdict::Fails,
+                value if value.is_value() => Verdict::Fails,
+                Evaluation::Undecided => Verdict::Undecided,
                 _ => Verdict::Skip,
             });
         }
@@ -134,13 +159,33 @@ fn equation_at_point(
     if given != Truth::True {
         return Ok(Verdict::Skip);
     }
-    let Evaluation::Value(expected) = evaluator.value(left)? else {
-        return Ok(Verdict::Skip);
+    let expected = evaluator.value(left)?;
+    agrees(evaluator, &expected, right)
+}
+
+/// Where `expected` is defined, `actual` must be defined and equal to it.
+fn agrees(
+    evaluator: &mut Evaluator<'_, '_>,
+    expected: &Evaluation,
+    actual: Expr,
+) -> Result<Verdict, Error> {
+    match expected {
+        Evaluation::Undecided => return Ok(Verdict::Undecided),
+        value if !value.is_value() => return Ok(Verdict::Skip),
+        _ => {}
+    }
+    let actual = match evaluator.value(actual)? {
+        Evaluation::Undefined => return Ok(Verdict::Fails),
+        Evaluation::Undecided => return Ok(Verdict::Undecided),
+        Evaluation::Unknown => return Ok(Verdict::Skip),
+        value => value,
     };
-    Ok(match evaluator.value(right)? {
-        Evaluation::Value(actual) if actual == expected => Verdict::Holds,
-        Evaluation::Value(_) | Evaluation::Undefined => Verdict::Fails,
-        Evaluation::Unknown => Verdict::Skip,
+    let (precision, run) = (evaluator.precision(), evaluator.ctx.run());
+    Ok(match agreement(expected, &actual, precision, run)? {
+        Agreement::Equal => Verdict::Holds,
+        Agreement::Consistent => Verdict::HoldsApproximately,
+        Agreement::Different => Verdict::Fails,
+        Agreement::Undecided => Verdict::Undecided,
     })
 }
 
@@ -203,14 +248,8 @@ pub fn check_step(ctx: &Ctx<'_>, step: &ConstructionStep) -> Result<EvidenceLeve
         if evaluator.all(&conditions)? != Truth::True {
             return Ok(Verdict::Skip);
         }
-        let Evaluation::Value(expected) = evaluator.call(step.function, &step.arguments)? else {
-            return Ok(Verdict::Skip);
-        };
-        Ok(match evaluator.value(step.output)? {
-            Evaluation::Value(actual) if actual == expected => Verdict::Holds,
-            Evaluation::Value(_) | Evaluation::Undefined => Verdict::Fails,
-            Evaluation::Unknown => Verdict::Skip,
-        })
+        let expected = evaluator.call(step.function, &step.arguments)?;
+        agrees(evaluator, &expected, step.output)
     })?;
     let describe = || {
         let certificate = rewrite_chain(ctx, step.output, std::slice::from_ref(step))?;
@@ -237,8 +276,22 @@ pub fn first_refuted(ctx: &Ctx<'_>, steps: &[ConstructionStep]) -> Result<Option
 /// Checks a certificate: its kind must be one this crate checks, every
 /// cited theorem must exist in Cedar's Lean library (otherwise `Failed`),
 /// every step must hold, and the level is the claim's.
+///
+/// `expansion` and `factorization` payloads are `[input, result]`, checked
+/// as an identity with equal domains; `gcd_cofactors` payloads are
+/// `[a, b, g, a / g, b / g]`, optionally with Bézout coefficients `[s, t]`.
 pub fn check_certificate(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<EvidenceLevel, Error> {
-    if Some(certificate.kind) != ctx.registry().certificate_kind(REWRITE_CHAIN) {
+    let kind = |name: &str| ctx.registry().certificate_kind(name) == Some(certificate.kind);
+    if kind(EXPANSION) || kind(FACTORIZATION) {
+        let &[input, result] = certificate.payload.as_slice() else {
+            return Ok(EvidenceLevel::Failed);
+        };
+        return polynomial::identity(ctx, input, result, || Ok(certificate.claim));
+    }
+    if kind(GCD_COFACTORS) {
+        return polynomial::check_gcd_payload(ctx, &certificate.payload);
+    }
+    if !kind(REWRITE_CHAIN) {
         return Ok(EvidenceLevel::Unsupported);
     }
     if !certificate
