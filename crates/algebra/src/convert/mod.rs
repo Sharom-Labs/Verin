@@ -17,6 +17,7 @@
 mod collect;
 mod expression;
 mod fraction;
+mod handles;
 mod polynomial;
 
 use std::collections::HashMap;
@@ -25,7 +26,8 @@ use cedar_kernel::{Ctx, Error, Expr, Integer, Rational};
 
 pub(crate) use expression::{product, sum, to_expression};
 pub(crate) use fraction::{Fraction, to_fraction};
-pub(crate) use polynomial::to_polynomial;
+pub(crate) use handles::HandleHasher;
+pub(crate) use polynomial::{to_integer_polynomial, to_polynomial};
 
 /// How negative powers are read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -48,7 +50,7 @@ pub(crate) struct Generators {
     /// The generator expressions; index `i` is variable `x_i`.
     pub expressions: Vec<Expr>,
     /// Each key's variable index and root order `L`.
-    keys: HashMap<Key, (usize, u32)>,
+    keys: HashMap<Key, (usize, u32), HandleHasher>,
     pub mode: Mode,
 }
 
@@ -65,7 +67,7 @@ impl Generators {
             ));
         }
         entries.sort_by(|left, right| ctx.compare(left.2, right.2));
-        let mut keys = HashMap::with_capacity(entries.len());
+        let mut keys = HashMap::with_capacity_and_hasher(entries.len(), HandleHasher);
         let mut expressions = Vec::with_capacity(entries.len());
         for (index, (key, order, expression)) in entries.into_iter().enumerate() {
             keys.insert(key, (index, order));

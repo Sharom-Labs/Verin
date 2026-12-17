@@ -42,6 +42,31 @@ pub(crate) fn primitive_form(
     Ok((Rational::new(content, common, run)?, primitive))
 }
 
+/// [`primitive_form`] of a polynomial read over the integers.
+pub(crate) fn integer_primitive_form(
+    ctx: &Ctx<'_>,
+    polynomial: IntegerPolynomial,
+) -> Result<(Rational, IntegerPolynomial), Error> {
+    let run = ctx.run();
+    if polynomial.is_zero() {
+        return Ok((Rational::ZERO, polynomial));
+    }
+    let content = polynomial.content(run)?;
+    if content == Integer::ONE {
+        return Ok((Rational::ONE, polynomial));
+    }
+    let mut terms = Vec::with_capacity(polynomial.terms().len());
+    for (monomial, coefficient) in polynomial.terms() {
+        terms.push((
+            monomial.clone(),
+            exact_quotient(ctx, coefficient, &content)?,
+        ));
+    }
+    let primitive = IntegerPolynomial::new(polynomial.variable_count(), polynomial.order(), terms)
+        .map_err(from_polynomial)?;
+    Ok((Rational::from_integer(content), primitive))
+}
+
 pub(crate) fn to_rational(
     ctx: &Ctx<'_>,
     polynomial: &IntegerPolynomial,
