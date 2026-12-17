@@ -174,29 +174,41 @@ impl<'w> Printer<'_, 'w> {
                 self.out.push_str("\\right|");
                 Ok(())
             }
-            (_, [operand]) if let Some(command) = complex_part(self.ctx, function)? => {
-                if command == "\\overline" {
+            _ => self.other_call(function, arguments),
+        }
+    }
+
+    /// Calls printed by their name: `matrix` as a matrix, the complex parts
+    /// other than `abs` as `\overline{z}`, `\operatorname{Re}(z)`,
+    /// `\operatorname{Im}(z)`, `\operatorname{sgn}(z)`, `\arg(z)`, others as
+    /// named calls. One descriptor read decides, since every call printed
+    /// asks.
+    fn other_call(&mut self, function: FunctionId, arguments: &'w [Expr]) -> Result<(), Error> {
+        let descriptor = name::descriptor(self.ctx, function)?;
+        if descriptor.decorations.is_empty() {
+            let command = match (descriptor.name.as_str(), arguments) {
+                ("matrix", _) => {
+                    return match self.rows(arguments)? {
+                        Some(rows) => self.matrix(&rows),
+                        None => self.named_call(function, arguments),
+                    };
+                }
+                ("conjugate", [operand]) => {
                     self.out.push_str("\\overline{");
                     self.expression(*operand, level::GUARD)?;
                     self.out.push('}');
                     return Ok(());
                 }
-                self.out.push_str(command);
-                self.arguments(arguments)
-            }
-            _ if self.is_matrix(function)? => match self.rows(arguments)? {
-                Some(rows) => self.matrix(&rows),
-                None => self.named_call(function, arguments),
-            },
-            _ => self.named_call(function, arguments),
+                ("real_part", [_]) => "\\operatorname{Re}",
+                ("imaginary_part", [_]) => "\\operatorname{Im}",
+                ("sign", [_]) => "\\operatorname{sgn}",
+                ("phase", [_]) => "\\arg",
+                _ => return self.named_call(function, arguments),
+            };
+            self.out.push_str(command);
+            return self.arguments(arguments);
         }
-    }
-
-    /// Whether `function` is the undecorated `matrix`: read from its
-    /// descriptor, not looked up by name, since every call printed asks.
-    fn is_matrix(&self, function: FunctionId) -> Result<bool, Error> {
-        let descriptor = name::descriptor(self.ctx, function)?;
-        Ok(descriptor.name == "matrix" && descriptor.decorations.is_empty())
+        self.named_call(function, arguments)
     }
 
     fn named_call(&mut self, function: FunctionId, arguments: &'w [Expr]) -> Result<(), Error> {
@@ -417,22 +429,4 @@ impl<'w> Printer<'_, 'w> {
         self.out.push('}');
         Ok(())
     }
-}
-
-/// The LaTeX of the complex-component functions other than `abs`:
-/// `\overline{z}`, `\operatorname{Re}(z)`, `\operatorname{Im}(z)`,
-/// `\operatorname{sgn}(z)`, `\arg(z)`.
-fn complex_part(ctx: &Ctx<'_>, function: FunctionId) -> Result<Option<&'static str>, Error> {
-    let descriptor = name::descriptor(ctx, function)?;
-    if !descriptor.decorations.is_empty() {
-        return Ok(None);
-    }
-    Ok(match descriptor.name.as_str() {
-        "conjugate" => Some("\\overline"),
-        "real_part" => Some("\\operatorname{Re}"),
-        "imaginary_part" => Some("\\operatorname{Im}"),
-        "sign" => Some("\\operatorname{sgn}"),
-        "phase" => Some("\\arg"),
-        _ => None,
-    })
 }

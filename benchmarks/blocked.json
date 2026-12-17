@@ -1919,27 +1919,6 @@
    }
   },
   {
-   "id": "sympy-bench:slow_benchmarks.core.diff:Gait2DDerivatives.time_jacobian[0]",
-   "source": "sympy-benchmarks",
-   "pointer": "sympy_benchmarks slow_benchmarks.core.diff:Gait2DDerivatives.time_jacobian[0]",
-   "redistributable": false,
-   "blocked_on": [
-    "elementary-functions"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-corpus-2026-12-14",
-     "instructions": 256245904093,
-     "seconds": 33.809375083
-    },
-    "symrs": {
-     "run": "symrs-547ea04-slow-corpus-2026-12-14",
-     "instructions": 933001221,
-     "seconds": 0.082256792
-    }
-   }
-  },
-  {
    "id": "sympy-test:solvers/tests/test_solvers.py::test_unrad_slow",
    "source": "sympy-tests",
    "pointer": "sympy/solvers/tests/test_solvers.py::test_unrad_slow",

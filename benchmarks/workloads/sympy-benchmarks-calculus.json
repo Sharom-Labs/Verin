@@ -1,6 +1,6 @@
 {
  "format": 1,
- "description": "SymPy's benchmark suite: benchmarks/core/diff.py (derivatives and Jacobians of the Griewank and Walther examples) and the Jacobian of benchmarks/large_exprs.py",
+ "description": "SymPy's benchmark suite: benchmarks/core/diff.py (derivatives and Jacobians of the Griewank and Walther examples), the Jacobian of benchmarks/large_exprs.py, and slow_benchmarks/core/diff.py (the Gait2D Jacobian)",
  "workloads": [
   {
    "id": "sympy-bench:benchmarks.core.diff:GriewankBabyExampleDerivatives.time_jacobian[0]",
@@ -99,6 +99,40 @@
      "run": "symrs-cee6b93-slow-review-2026-12-13",
      "instructions": 41157003,
      "seconds": 0.003677958
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:slow_benchmarks.core.diff:Gait2DDerivatives.time_jacobian[0]",
+   "title": "Jacobian of the 18 × 1 discretized Gait2D equations of motion in slow_benchmarks/core/artifacts/dis_eom.txt with respect to its 42 variables",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks slow_benchmarks.core.diff:Gait2DDerivatives.time_jacobian[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "gait::gait_jacobian",
+    "data": "slow_benchmarks/core/artifacts/dis_eom.txt"
+   },
+   "translation": "A.jacobian(x). Setup reads dis_eom.txt and partials.txt (srepr) from the local checkout named by CEDAR_SYMPY_BENCHMARKS, with every symbol real (domain Reals): the model's coordinates, speeds, torques, time step, and constants are real quantities, and its 156 Abs calls are ground-contact terms (|q| - q)/2 that only make sense for real q (over the complex numbers |q| has no derivative). SymPy's original uses plain (complex) symbols and differentiates Abs through re and im; Cedar's d|u| = sign(u)·du is SymPy's result for real symbols. Expected result verified equal to SymPy 1.14.0's with real symbols (expanded difference zero, all 756 entries) on 2026-12-17.",
+   "expected": {
+    "fnv1a64": "75e1c9cbac3d2af1",
+    "length": 10528463,
+    "start": "matrix((1/h, 0, 0, 0, 0, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0, 0, 0"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-corpus-2026-12-14",
+     "instructions": 256245904093,
+     "seconds": 33.809375083
+    },
+    "symrs": {
+     "run": "symrs-547ea04-slow-corpus-2026-12-14",
+     "instructions": 933001221,
+     "seconds": 0.082256792
     }
    }
   }
