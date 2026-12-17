@@ -178,3 +178,77 @@ fn orders_degrees_content_and_rings() {
     assert_eq!(MultivariateIntegerPolynomial::variable(2, LEX, 2), None);
     assert!(p.multiply(&p, &expired_run()).is_err());
 }
+
+/// A lexicographic polynomial in `count` variables with exponents up to
+/// `max_exponent` and coefficients up to `bits` bits.
+fn wide(
+    generator: &mut Generator,
+    count: usize,
+    terms: usize,
+    max_exponent: u32,
+    bits: u32,
+) -> MultivariateIntegerPolynomial {
+    let terms = (0..terms)
+        .map(|_| {
+            let mut coefficient = integer(generator.below(19) as i64 - 9);
+            if bits > 64 {
+                coefficient = coefficient
+                    .multiply(
+                        &Integer::from_u64(u64::MAX)
+                            .multiply(&integer(3), &run())
+                            .unwrap(),
+                        &run(),
+                    )
+                    .unwrap();
+            } else if bits > 8 {
+                coefficient = coefficient.multiply(&integer(1 << 60), &run()).unwrap();
+            }
+            (generator.monomial(count, max_exponent), coefficient)
+        })
+        .collect();
+    MultivariateIntegerPolynomial::new(count, LEX, terms).unwrap()
+}
+
+/// The product computed in graded reverse lexicographic order (which does
+/// not pack exponents), read back in lexicographic order.
+fn unpacked_product(
+    a: &MultivariateIntegerPolynomial,
+    b: &MultivariateIntegerPolynomial,
+) -> MultivariateIntegerPolynomial {
+    let graded = MonomialOrder::GradedReverseLexicographic;
+    a.with_order(graded)
+        .multiply(&b.with_order(graded), &run())
+        .unwrap()
+        .with_order(LEX)
+}
+
+#[test]
+fn packed_products_agree_with_unpacked_ones() {
+    let run = run();
+    let mut generator = Generator::new(412);
+    // Variable counts across the inline and packing limits; exponents that
+    // pack, and ones too wide for 64 bits together; coefficients small,
+    // near the `i64` limit (sums leave `i128`), and beyond it.
+    for count in [2, 8, 17] {
+        for max_exponent in [3, 40_000] {
+            for bits in [8, 70] {
+                let a = wide(&mut generator, count, 6, max_exponent, bits);
+                let b = wide(&mut generator, count, 5, max_exponent, bits);
+                assert_eq!(a.multiply(&b, &run).unwrap(), unpacked_product(&a, &b));
+            }
+        }
+    }
+}
+
+#[test]
+#[ignore = "slow: products large enough for the heap merge"]
+fn heap_merged_products_agree_with_unpacked_ones() {
+    let run = run();
+    let mut generator = Generator::new(413);
+    for count in [3, 4] {
+        let a = wide(&mut generator, count, 400, 30, 8);
+        let b = wide(&mut generator, count, 400, 30, 62);
+        assert!(a.terms().len() * b.terms().len() > 1 << 16);
+        assert_eq!(a.multiply(&b, &run).unwrap(), unpacked_product(&a, &b));
+    }
+}

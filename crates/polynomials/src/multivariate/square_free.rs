@@ -57,9 +57,8 @@ pub(crate) fn coefficients_in(
     let mut groups: Vec<(u32, Vec<(Monomial, Integer)>)> = Vec::new();
     for (monomial, coefficient) in polynomial.terms() {
         let power = monomial.exponents()[variable];
-        let mut exponents = monomial.exponents().to_vec();
-        exponents[variable] = 0;
-        let term = (Monomial::new(exponents), coefficient.clone());
+        let monomial = monomial.with_exponent(variable, 0);
+        let term = (monomial, coefficient.clone());
         match groups.iter_mut().find(|group| group.0 == power) {
             Some(group) => group.1.push(term),
             None => groups.push((power, vec![term])),

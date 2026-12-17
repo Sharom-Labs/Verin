@@ -99,6 +99,7 @@ pub(crate) fn subresultants_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Res
         .map(|p| reading.degree(p).unwrap_or(0))
         .collect();
     let mut items = Vec::with_capacity(sequence.len());
+    let mut builder = crate::convert::Builder::new(ctx, reading.generators())?;
     for (index, element) in sequence.iter().enumerate() {
         let scale = match index {
             0 if sequence.len() == 1 => {
@@ -117,11 +118,11 @@ pub(crate) fn subresultants_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Res
                 power(ctx, f_content, n - j)?.multiply(&power(ctx, g_content, m - j)?, ctx.run())?
             }
         };
-        let rational = reading.rational(ctx, &scale, element)?;
         if reading.has_imaginary_unit() && index >= 1 {
+            let rational = reading.rational(ctx, &scale, element)?;
             check_degree(&reading, &rational, degrees[index])?;
         }
-        let expression = crate::convert::to_expression(ctx, reading.generators(), &rational)?;
+        let expression = reading.expression_with(&mut builder, &scale, element)?;
         items.push(Value::Expr(with_guards(ctx, expression, &reading.guards)?));
     }
     if ctx.recording() {

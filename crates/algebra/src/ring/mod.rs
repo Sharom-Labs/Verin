@@ -14,7 +14,8 @@ pub(crate) use bezout::bezout;
 pub(crate) use gaussian::{from_gaussian, imaginary_unit, reduce, to_gaussian};
 pub(crate) use gcd::gcd;
 pub(crate) use primitive::{
-    divide_exact, integer_constant, is_constant, primitive_form, to_rational,
+    divide_exact, integer_constant, integer_primitive_form, is_constant, primitive_form,
+    to_rational,
 };
 pub(crate) use square_free::square_free_decomposition;
 pub(crate) use univariate::{as_univariate, from_univariate, only_variable};
