@@ -33,7 +33,7 @@ fn checked_citations(
 }
 
 #[test]
-fn canonical_radical_steps_are_checked_and_wrong_forms_refuted() {
+fn canonical_radical_steps_are_checked() {
     with_ctx(|ctx| {
         let cited = checked_citations(ctx, |ctx| {
             for (base, top, bottom) in [(12, 1, 2), (4, 1, 4), (2, 3, 2), (2, -1, 3), (12, 1, 3)] {
@@ -56,6 +56,13 @@ fn canonical_radical_steps_are_checked_and_wrong_forms_refuted() {
         ] {
             assert!(cited.iter().any(|c| c == name), "{name} not cited");
         }
+        Ok(())
+    });
+}
+
+#[test]
+fn wrong_canonical_radicals_are_refuted() {
+    with_ctx(|ctx| {
         // The square goes with the root it belongs to: √12 is 2√3, not 3√2.
         let root_two = ctx.power(int(ctx, 2), fraction(ctx, 1, 2))?;
         let wrong = power_step(

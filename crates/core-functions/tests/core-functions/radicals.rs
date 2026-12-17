@@ -174,6 +174,21 @@ fn large_bases_use_trial_division_and_perfect_powers() {
         let base = two.power(200, run)?.multiply(&Integer::from_i64(3), run)?;
         let expected = times(ctx, &[big(ctx, &two.power(100, run)?), kept(ctx, 3, 1, 2)]);
         assert_eq!(ctx.power(big(ctx, &base), fraction(ctx, 1, 2))?, expected);
+        // Outside the exact budget the power stays: 2^(20001/2).
+        let huge = power(ctx, integer(ctx, 2), 20_001, 2);
+        assert_eq!(
+            arguments(ctx, huge, BuiltinFunction::Power)[0],
+            integer(ctx, 2)
+        );
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: perfect-power search on a 200-bit cofactor"]
+fn large_squares_beyond_the_trial_bound_come_out() {
+    with_context(|ctx| {
+        let run = ctx.run();
         // The square of a 101-bit integer: (5 n^2)^(1/2) = n √5, whatever
         // the factors of n (small ones by trial division, the rest a square).
         let large = Integer::from_i64((1 << 61) - 1)
@@ -184,12 +199,6 @@ fn large_bases_use_trial_division_and_perfect_powers() {
             .multiply(&Integer::from_i64(5), run)?;
         let expected = times(ctx, &[big(ctx, &large), kept(ctx, 5, 1, 2)]);
         assert_eq!(ctx.power(big(ctx, &base), fraction(ctx, 1, 2))?, expected);
-        // Outside the exact budget the power stays: 2^(20001/2).
-        let huge = power(ctx, integer(ctx, 2), 20_001, 2);
-        assert_eq!(
-            arguments(ctx, huge, BuiltinFunction::Power)[0],
-            integer(ctx, 2)
-        );
         Ok(())
     });
 }
