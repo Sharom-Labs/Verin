@@ -62,6 +62,7 @@ import all Cedar.Verified.RatProduct
 import all Cedar.Verified.RatSum
 import all Cedar.Verified.Rational
 import all Cedar.Verified.Reduce
+import all Cedar.Verified.Truncation
 import all Cedar.Verified.Unique
 import all Cedar.Verified.Poly.Accumulation
 import all Cedar.Verified.Poly.Bounds
