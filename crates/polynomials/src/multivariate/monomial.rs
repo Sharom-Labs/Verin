@@ -235,7 +235,7 @@ impl Monomial {
                 let (left, right) = (self.exponents(), other.exponents());
                 let mut result = Ordering::Equal;
                 let mut index = left.len().min(right.len());
-                while index > 0 && result == Ordering::Equal {
+                while index > 0 && matches!(result, Ordering::Equal) {
                     index -= 1;
                     let a = left[index];
                     let b = right[index];

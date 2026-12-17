@@ -2,19 +2,21 @@
 # requires-python = ">=3.10"
 # dependencies = []
 # ///
-"""Extract the dense cores and link their arithmetic and execution dependencies."""
+"""Extract the dense and sparse cores and link their arithmetic and execution dependencies."""
 
 import re
 
 from extract_model import extract
 
-# Only the dense arithmetic, not search, certificates or multivariate sorting.
+# Sequential arithmetic only: no search, certificates, or packed products.
 ROOTS = ("integer", "rational", "modular::arithmetic")
+SPARSE_ROOTS = ("integer::core", "rational::core", "monomial::compare_lexicographic")
 EXCLUDED = ("integer::gcd", "integer::content", "integer::square_free", "rational::integer_form")
 SHARED = ("core.time.Duration", "core.mem.maybe_uninit.MaybeUninit",
           "alloc.vec.Vec.Insts.CoreHashHash.hash", "alloc.borrow.Cow")
-# The only unmodelled std operations are used by Kronecker packing. Supply
-# their ordinary Vec/Slice semantics, not axioms, using Aeneas's clone.
+# Interpret the few std operations that Aeneas does not yet supply using
+# its ordinary value semantics for Vec, Slice, Option, and trait dictionaries.
+# This models neither allocation nor the scheduling of native fast paths.
 STD = {
     "alloc.borrow.Cow.into_owned": """ := fun c => match c with
   | .Borrowed b => ToOwnedInst.to_owned b
@@ -23,6 +25,23 @@ STD = {
     "Slice.Insts.AllocBorrowToOwnedVec.to_owned": """ := fun s => do
     let t ← Slice.clone corecloneCloneInst.clone s
     ok { slice := t }""",
+    "core.mem.take": """ := fun x => do
+  let empty ← defaultDefaultInst.default
+  ok (x, empty)""",
+    "core.option.OptionShared0T.cloned": """ := fun o => match o with
+  | none => ok none
+  | some x => do
+    let y ← cloneCloneInst.clone x
+    ok (some y)""",
+    "core.slice.Slice.first": " := fun s => ok s.val.head?",
+    "core.slice.raw.from_ref": " := fun x => ok (Slice.from [x] (by scalar_tac))",
+    "alloc.vec.Vec.remove": """ := fun v i =>
+  match v.val[i.val]? with
+  | none => fail .panic
+  | some x =>
+    ok (x, alloc.vec.Vec.from (v.val.eraseIdx i.val)
+      (Nat.le_trans (List.length_eraseIdx_le _ _) v.property))""",
+    "alloc.vec.Vec.Insts.CoreDefaultDefault.default": " := ok (alloc.vec.Vec.new T)",
 }
 
 
@@ -54,6 +73,7 @@ def link(text):
 def main():
     extract("extract-polynomials", (
         *(f"--start-from=crate::univariate::{path}" for path in ROOTS),
+        *(f"--start-from=crate::multivariate::{path}" for path in SPARSE_ROOTS),
         *(f"--exclude=crate::univariate::{path}" for path in EXCLUDED),
         "--include=cedar_number_theory::modular",
     ), link, __doc__)

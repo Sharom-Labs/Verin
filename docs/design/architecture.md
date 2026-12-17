@@ -245,6 +245,24 @@ parameter named like a module (`error`, `rounding`) — it shadows the Lean name
 opaque axioms — use `resize`, explicit matches, and plain arithmetic. Fast paths that
 are not themselves verified (Kronecker multiplication, Karatsuba) keep a verified
 reference (`multiply_schoolbook`) and are checked against it by property tests.
+
+The multivariate polynomial model covers canonical sparse terms, monomial
+comparison and arithmetic, and the integer and rational merge, sequential
+product, and ordered division routines. The executable `multiply_schoolbook`
+reference adds sorted rows; the packed sorting, heap, and chunked parallel
+products are compared with it in Rust tests rather than extracted. Internal
+modular search arithmetic and the exact-quotient heap used in GCD searches
+are outside these roots. The contracts in `Cedar.Verified.Poly.Multivariate`
+interpret sparse terms as Mathlib `MvPolynomial`s.
+
+The model links Cedar's integers, rationals, errors, and checkpoints to the
+existing arithmetic model. Its remaining library glue is definitional:
+`mem::take` uses the default and returns the old value, `Option::cloned` clones
+the present value, `slice::first` and `slice::from_ref` are list head and
+singleton, and `Vec::remove` and `Vec::default` erase an indexed element and
+construct an empty vector. These add no axioms. Runtime limits and clocks
+remain abstracted at the existing `Run`/`Run::check`/`Duration` boundary.
+
 ## Tests (2026-12-16)
 
 - Each crate's tests live in that crate, under `crates/<name>/tests/`, and use

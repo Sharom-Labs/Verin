@@ -64,6 +64,7 @@ fn ring_laws() {
         assert_eq!(a.subtract(&b).unwrap().add(&b).unwrap(), a);
         assert!(a.add(&a.negate()).unwrap().is_zero());
         let ab = a.multiply(&b, &run).unwrap();
+        assert_eq!(ab, a.multiply_schoolbook(&b, &run).unwrap());
         assert_eq!(ab, b.multiply(&a, &run).unwrap());
         assert_eq!(
             ab.multiply(&c, &run).unwrap(),
@@ -290,22 +291,48 @@ fn large_products_are_identical_on_any_number_of_threads() {
     // 680 terms each: 462,400 term products, above the parallel threshold.
     let p = linear_power([1, 2, -3, 1], 14);
     let q = linear_power([1, -1, 1, 5], 14);
-    // The threshold is 2^18 term products (`multivariate/product.rs`).
-    assert!(p.terms().len() * q.terms().len() >= 1 << 18);
-    let one = p.multiply(&q, &run_on(1)).unwrap();
-    // The other order splits the other factor's rows.
-    assert_eq!(q.multiply(&p, &run_on(1)).unwrap(), one);
-    for threads in [2, 4] {
-        assert_eq!(
-            p.multiply(&q, &run_on(threads)).unwrap(),
-            one,
-            "{threads} threads"
-        );
-        assert_eq!(
-            q.multiply(&p, &run_on(threads)).unwrap(),
-            one,
-            "{threads} threads"
-        );
+    let mut generator = Generator::new(414);
+    let grid = |generator: &mut Generator, width, height, scale| {
+        let terms = (0..width)
+            .flat_map(|i| (0..height).map(move |j| [i, j]))
+            .map(|exponents| {
+                let coefficient = (1 + generator.below(7) as i64) * scale;
+                term(
+                    &exponents,
+                    if generator.below(2) == 0 {
+                        coefficient
+                    } else {
+                        -coefficient
+                    },
+                )
+            })
+            .collect();
+        MultivariateIntegerPolynomial::new(2, LEX, terms).unwrap()
+    };
+    let cases = [
+        (p.clone(), q),
+        (
+            grid(&mut generator, 23, 23, 1),
+            grid(&mut generator, 31, 17, 1),
+        ),
+        (
+            grid(&mut generator, 17, 31, 1 << 59),
+            grid(&mut generator, 24, 22, 1 << 59),
+        ),
+    ];
+    for (left, right) in cases {
+        // Ensure these inputs reach the parallel threshold in product.rs.
+        assert!(left.terms().len() * right.terms().len() >= 1 << 18);
+        let reference = left.multiply_schoolbook(&right, &run_on(1)).unwrap();
+        for threads in [1, 2, 4] {
+            assert_eq!(
+                left.multiply(&right, &run_on(threads)).unwrap(),
+                reference,
+                "{threads} threads"
+            );
+            // Reversing the operands splits the other factor's rows.
+            assert_eq!(right.multiply(&left, &run_on(threads)).unwrap(), reference);
+        }
     }
     // A product that cancels to almost nothing: p · (-p) + p² = 0.
     let square = p.multiply(&p, &run_on(4)).unwrap();
