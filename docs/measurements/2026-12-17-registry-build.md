@@ -83,8 +83,8 @@ The registry is now about 2% of a Rust process start and under 1% of a release
 ## Runtime: paired A/B against `main`
 
 `just bench --compare e0c03ab` over every workload (5 processes per build,
-alternating): 283 same, 69 faster (by 2–3%: name lookups in rewriting,
-checking, and printing), none slower; geometric mean B/A 0.990.
+alternating): 283 same, 69 faster by 2–3% (probably name lookups on their
+paths, which no longer allocate), none slower; geometric mean B/A 0.990.
 
 ## What was slow
 
