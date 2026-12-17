@@ -21,6 +21,7 @@ mod lifted;
 pub mod matrices;
 mod points;
 mod polynomial;
+pub mod roots;
 mod sampling;
 mod truth;
 
@@ -73,6 +74,9 @@ pub const CHECKERS: &[(&str, &str)] = &[
     ("replace_matching", REWRITE_CHAIN),
     ("simplify", REWRITE_CHAIN),
     ("lift_repeated", lifted::SUBSTITUTE_BACK),
+    ("root_of", roots::ROOT_COUNTS),
+    ("all_roots", roots::ROOT_COUNTS),
+    ("real_roots", roots::ROOT_COUNTS),
 ];
 
 /// The checker of `expand`, `factor`, `cancel`, and `together`.
@@ -101,6 +105,9 @@ pub(crate) const CHECKERS_BY_OPERATION: &[(&str, Checker)] = &[
     ("lift_repeated", lifted::check_lift_repeated),
     ("derivative", derivatives::check_derivative),
     ("jacobian", derivatives::check_jacobian),
+    ("root_of", roots::check_roots),
+    ("all_roots", roots::check_roots),
+    ("real_roots", roots::check_roots),
 ];
 
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {

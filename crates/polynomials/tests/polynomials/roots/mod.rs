@@ -82,7 +82,12 @@ fn rational_roots_are_exact_or_isolated() {
         .unwrap();
     let isolation = isolate(&p);
     assert_isolation(&p, &isolation);
-    let expected = [rational(-1, 2), rational(1, 1), rational(2, 1), rational(3, 1)];
+    let expected = [
+        rational(-1, 2),
+        rational(1, 1),
+        rational(2, 1),
+        rational(3, 1),
+    ];
     for (interval, root) in isolation.real.iter().zip(expected) {
         assert!(interval.lower <= root && root <= interval.upper);
     }

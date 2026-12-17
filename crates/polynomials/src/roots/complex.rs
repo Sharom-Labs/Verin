@@ -78,7 +78,9 @@ impl IntegerPolynomial {
         loop {
             run.check()?;
             let width = current.real_upper.subtract(&current.real_lower, run)?;
-            let height = current.imaginary_upper.subtract(&current.imaginary_lower, run)?;
+            let height = current
+                .imaginary_upper
+                .subtract(&current.imaginary_lower, run)?;
             if width <= limit && height <= limit {
                 return Ok(current);
             }
@@ -148,10 +150,30 @@ fn split(
         let fraction = Rational::new(Integer::from_i64(step * 3), Integer::from_i64(128), run)?;
         let imaginary_split = imaginary_middle.add(&height.multiply(&fraction, run)?, run)?;
         let quadrants = [
-            (&area.real_lower, &real_split, &area.imaginary_lower, &imaginary_split),
-            (&real_split, &area.real_upper, &area.imaginary_lower, &imaginary_split),
-            (&area.real_lower, &real_split, &imaginary_split, &area.imaginary_upper),
-            (&real_split, &area.real_upper, &imaginary_split, &area.imaginary_upper),
+            (
+                &area.real_lower,
+                &real_split,
+                &area.imaginary_lower,
+                &imaginary_split,
+            ),
+            (
+                &real_split,
+                &area.real_upper,
+                &area.imaginary_lower,
+                &imaginary_split,
+            ),
+            (
+                &area.real_lower,
+                &real_split,
+                &imaginary_split,
+                &area.imaginary_upper,
+            ),
+            (
+                &real_split,
+                &area.real_upper,
+                &imaginary_split,
+                &area.imaginary_upper,
+            ),
         ];
         let mut children = Vec::with_capacity(4);
         for (real_lower, real_upper, imaginary_lower, imaginary_upper) in quadrants {

@@ -2,6 +2,7 @@
 //! `OPERATIONS`; [`crate::operations`] lists them all.
 
 pub mod algebra;
+pub mod algebraic_numbers;
 pub mod calculus;
 pub mod conditions;
 pub mod elementary_functions;

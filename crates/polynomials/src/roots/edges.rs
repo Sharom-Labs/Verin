@@ -46,7 +46,10 @@ pub(super) fn segment_parts(
         real.push(scaled(&value.real, &denominator, run)?);
         imaginary.push(scaled(&value.imaginary, &denominator, run)?);
     }
-    Ok((IntegerPolynomial::new(real), IntegerPolynomial::new(imaginary)))
+    Ok((
+        IntegerPolynomial::new(real),
+        IntegerPolynomial::new(imaginary),
+    ))
 }
 
 fn least_common_multiple(a: &Integer, b: &Integer, run: &Run) -> Result<Integer, PolynomialError> {

@@ -177,7 +177,12 @@ fn positive_roots(
 }
 
 /// `numerator · 2^bits / 2^depth`.
-fn dyadic(numerator: &Integer, bits: u64, depth: u64, run: &Run) -> Result<Rational, PolynomialError> {
+fn dyadic(
+    numerator: &Integer,
+    bits: u64,
+    depth: u64,
+    run: &Run,
+) -> Result<Rational, PolynomialError> {
     if depth <= bits {
         Ok(Rational::from_integer(numerator.shift_left(bits - depth)))
     } else {

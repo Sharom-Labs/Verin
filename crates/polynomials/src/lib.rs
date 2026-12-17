@@ -27,5 +27,5 @@ pub use multivariate::{
     MultivariateIntegerPolynomial, MultivariateIrreducibilityEvidence,
     MultivariateRationalPolynomial,
 };
-pub use roots::{ComplexBox, RealInterval, RootIsolation, RootLocation};
+pub use roots::{ComplexBox, RealInterval, RootIsolation, RootLocation, compare_roots};
 pub use univariate::{IntegerPolynomial, ModularPolynomial, RationalPolynomial};

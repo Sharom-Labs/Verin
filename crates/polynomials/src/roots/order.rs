@@ -40,7 +40,13 @@ pub(super) fn order_complex(
         // Insertion sort: few roots, and each comparison may refine.
         let mut position = sorted.len();
         while position > 0 {
-            let ordering = compare(polynomial, &mut sorted[position - 1], &mut area, run)?;
+            let ordering = compare_boxes(
+                polynomial,
+                &mut sorted[position - 1],
+                polynomial,
+                &mut area,
+                run,
+            )?;
             if ordering == Ordering::Less {
                 break;
             }
@@ -56,11 +62,14 @@ pub(super) fn order_complex(
     Ok(result)
 }
 
-/// Compares two distinct roots of the upper half-plane by real part, then
-/// imaginary part; refines the boxes as needed.
-fn compare(
-    polynomial: &IntegerPolynomial,
+/// Compares two distinct roots (of `first_polynomial` in `first`, of
+/// `second_polynomial` in `second`), both in the upper half-plane or both
+/// in the lower, by real part, then imaginary part; refines the boxes as
+/// needed.
+fn compare_boxes(
+    first_polynomial: &IntegerPolynomial,
     first: &mut ComplexBox,
+    second_polynomial: &IntegerPolynomial,
     second: &mut ComplexBox,
     run: &Run,
 ) -> Result<Ordering, PolynomialError> {
@@ -76,22 +85,23 @@ fn compare(
         let low = first.real_lower.clone().max(second.real_lower.clone());
         let high = first.real_upper.clone().min(second.real_upper.clone());
         let candidate = simplest_between(&low, &high, run)?;
-        if on_line(polynomial, first, &candidate, run)?
-            && on_line(polynomial, second, &candidate, run)?
+        if on_line(first_polynomial, first, &candidate, run)?
+            && on_line(second_polynomial, second, &candidate, run)?
         {
-            return compare_imaginary(polynomial, first, second, run);
+            return compare_imaginary(first_polynomial, first, second_polynomial, second, run);
         }
         bits += 2;
-        *first = polynomial.refine_complex_root(first, bits, run)?;
-        *second = polynomial.refine_complex_root(second, bits, run)?;
+        *first = first_polynomial.refine_complex_root(first, bits, run)?;
+        *second = second_polynomial.refine_complex_root(second, bits, run)?;
     }
     Err(PolynomialError::Undecided)
 }
 
 /// Distinct roots with equal real parts: their imaginary parts differ.
 fn compare_imaginary(
-    polynomial: &IntegerPolynomial,
+    first_polynomial: &IntegerPolynomial,
     first: &mut ComplexBox,
+    second_polynomial: &IntegerPolynomial,
     second: &mut ComplexBox,
     run: &Run,
 ) -> Result<Ordering, PolynomialError> {
@@ -105,8 +115,8 @@ fn compare_imaginary(
             return Ok(Ordering::Greater);
         }
         bits += 2;
-        *first = polynomial.refine_complex_root(first, bits, run)?;
-        *second = polynomial.refine_complex_root(second, bits, run)?;
+        *first = first_polynomial.refine_complex_root(first, bits, run)?;
+        *second = second_polynomial.refine_complex_root(second, bits, run)?;
     }
 }
 
@@ -125,7 +135,11 @@ fn on_line(
     if common.degree().unwrap_or(0) == 0 {
         return Ok(false);
     }
-    let count = common.real_root_count(Some(&area.imaginary_lower), Some(&area.imaginary_upper), run)?;
+    let count = common.real_root_count(
+        Some(&area.imaginary_lower),
+        Some(&area.imaginary_upper),
+        run,
+    )?;
     Ok(count.is_some_and(|count| count > 0))
 }
 
@@ -159,4 +173,68 @@ pub(super) fn simplest_between(
     }
     let inner = simplest_between(&above, &below_gap.reciprocal()?, run)?;
     Ok(base.add(&inner.reciprocal()?, run)?)
+}
+
+/// Compares two distinct roots in root order: real roots first, ascending;
+/// then by real part, the magnitude of the imaginary part, and the sign of
+/// the imaginary part. The locations are refined as needed. Roots of
+/// different irreducible polynomials are always distinct; for roots of one
+/// polynomial the caller passes different roots.
+pub fn compare_roots(
+    first_polynomial: &IntegerPolynomial,
+    first: &mut RootLocation,
+    second_polynomial: &IntegerPolynomial,
+    second: &mut RootLocation,
+    run: &Run,
+) -> Result<Ordering, PolynomialError> {
+    match (first, second) {
+        (RootLocation::Real(_), RootLocation::Complex(_)) => Ok(Ordering::Less),
+        (RootLocation::Complex(_), RootLocation::Real(_)) => Ok(Ordering::Greater),
+        (RootLocation::Real(a), RootLocation::Real(b)) => {
+            let mut bits = 4;
+            loop {
+                run.check()?;
+                if a.is_exact() && b.is_exact() {
+                    return Ok(a.lower.cmp(&b.lower));
+                }
+                if a.upper <= b.lower {
+                    return Ok(Ordering::Less);
+                }
+                if b.upper <= a.lower {
+                    return Ok(Ordering::Greater);
+                }
+                bits += 2;
+                *a = first_polynomial.refine_real_root(a, bits, run)?;
+                *b = second_polynomial.refine_real_root(b, bits, run)?;
+            }
+        }
+        (RootLocation::Complex(a), RootLocation::Complex(b)) => {
+            let a_upper = a.imaginary_lower.signum() >= 0;
+            let b_upper = b.imaginary_lower.signum() >= 0;
+            // Compare the upper-half-plane representatives, then put the
+            // negative imaginary part first.
+            let mut a_mirror = if a_upper { a.clone() } else { a.conjugate() };
+            let mut b_mirror = if b_upper { b.clone() } else { b.conjugate() };
+            let same_pair = first_polynomial == second_polynomial && a_mirror == b_mirror;
+            let ordering = if same_pair {
+                Ordering::Equal
+            } else {
+                compare_boxes(
+                    first_polynomial,
+                    &mut a_mirror,
+                    second_polynomial,
+                    &mut b_mirror,
+                    run,
+                )?
+            };
+            Ok(match ordering {
+                Ordering::Equal => match (a_upper, b_upper) {
+                    (false, true) => Ordering::Less,
+                    (true, false) => Ordering::Greater,
+                    _ => Ordering::Equal,
+                },
+                other => other,
+            })
+        }
+    }
 }

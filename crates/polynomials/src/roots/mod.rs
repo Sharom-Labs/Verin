@@ -31,7 +31,7 @@ mod sturm;
 
 use cedar_arithmetic::Rational;
 
-pub use order::RootLocation;
+pub use order::{RootLocation, compare_roots};
 
 /// An isolating interval of one real root: either the exact rational root
 /// (`lower == upper`), or the open interval `(lower, upper)` holding
