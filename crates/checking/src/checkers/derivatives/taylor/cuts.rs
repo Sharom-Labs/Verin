@@ -111,11 +111,11 @@ impl Taylor {
         Ok(varies)
     }
 
-    /// The jet `value, undefined, ...` when `w` (the function's cut value
-    /// at the point) lies on `(-∞, 0]`; `None` when it does not.
-    pub(super) fn on_cut(&self, value: &Evaluation, w: &Evaluation) -> Option<Jet> {
-        let filler = beyond(on_cut(w), w)?;
-        Some(self.after(value.clone(), filler))
+    /// What the jet holds beyond its value when `w` (the function's cut
+    /// value at the point) lies on `(-∞, 0]` (or a box cannot tell);
+    /// `None` when it does not.
+    pub(super) fn cut_filler(w: &Evaluation) -> Option<Evaluation> {
+        beyond(on_cut(w), w)
     }
 
     /// `arctan2(y, x)` (real values) on its cut `y = 0, x ≤ 0`.
@@ -135,7 +135,7 @@ impl Taylor {
     }
 
     /// `value`, then `filler` for every other coefficient.
-    fn after(&self, value: Evaluation, filler: Evaluation) -> Jet {
+    pub(super) fn after(&self, value: Evaluation, filler: Evaluation) -> Jet {
         let mut jet = vec![filler; self.order + 1];
         jet[0] = value;
         jet

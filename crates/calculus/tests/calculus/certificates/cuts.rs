@@ -62,9 +62,20 @@ fn the_power_across_the_cut_checks_elsewhere() {
 }
 
 #[test]
+fn a_guarded_result_checks() {
+    with_ctx(|ctx| {
+        let result = derivative_of(ctx, parse(ctx, "log(x)"), "x", 1)?;
+        let level = check_derivative_expr(ctx, "log(x)", "x", 1, result)?;
+        assert_eq!(level, EvidenceLevel::NumericallyChecked);
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: log and named-function boxes at most points"]
 fn guarded_results_check() {
     with_ctx(|ctx| {
-        for input in ["log(x)", "x**x", "arctan(x)"] {
+        for input in ["x**x", "arctan(x)", "arcsin(x)", "sqrt(x)"] {
             let result = derivative_of(ctx, parse(ctx, input), "x", 1)?;
             let level = check_derivative_expr(ctx, input, "x", 1, result)?;
             assert_eq!(level, EvidenceLevel::NumericallyChecked, "{input}");

@@ -425,8 +425,8 @@ impl Taylor {
     /// with `cut`, undefined beyond the value on the cut.
     fn log(&self, evaluator: &mut Evaluator<'_, '_>, u: &Jet, cut: bool) -> Result<Jet, Error> {
         let mut jet = vec![evaluator.apply(builtin(BuiltinFunction::Log), vec![u[0].clone()])?];
-        if cut && let Some(on) = self.on_cut(&jet[0], &u[0]) {
-            return Ok(on);
+        if cut && let Some(filler) = Self::cut_filler(&u[0]) {
+            return Ok(self.after(jet.swap_remove(0), filler));
         }
         let inverse = evaluator.apply(
             builtin(BuiltinFunction::Power),
@@ -492,14 +492,12 @@ impl Taylor {
             return self.exp(evaluator, &product);
         }
         let w = exponent[0].clone();
-        if cut {
+        if cut && let Some(filler) = Self::cut_filler(&base[0]) {
             let value = evaluator.apply(
                 builtin(BuiltinFunction::Power),
                 vec![base[0].clone(), w.clone()],
             )?;
-            if let Some(on) = self.on_cut(&value, &base[0]) {
-                return Ok(on);
-            }
+            return Ok(self.after(value, filler));
         }
         if let Evaluation::Value(exact) = &w
             && exact.is_real()

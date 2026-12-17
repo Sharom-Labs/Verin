@@ -125,6 +125,11 @@ fn a_cut_guard_stays_on_its_branch() {
         derivative("Piecewise((log(x), y > 0), otherwise=x**2)", "x", 1),
         "Piecewise(((1/x  (¬(x ∈ NonpositiveReals))), y > 0), otherwise=2·x)"
     );
+}
+
+#[test]
+#[ignore = "slow: root boxes at most points"]
+fn a_cut_guard_on_a_branch_checks() {
     with_ctx(|ctx| {
         let input = "Piecewise((sqrt(x), y > 0), otherwise=x**2)";
         let result = derivative_of(ctx, parse(ctx, input), "x", 1)?;

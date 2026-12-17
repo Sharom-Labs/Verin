@@ -116,11 +116,12 @@ impl Taylor {
     ) -> Result<Jet, Error> {
         let u = first;
         let minus_half = self.constant(rational(evaluator, -1, 2)?);
-        if cut && let Some(w) = self.cut_value(evaluator, named, &u[0])? {
+        if cut
+            && let Some(w) = self.cut_value(evaluator, named, &u[0])?
+            && let Some(filler) = Self::cut_filler(&w)
+        {
             let value = evaluator.apply(function, vec![u[0].clone()])?;
-            if let Some(on) = self.on_cut(&value, &w) {
-                return Ok(on);
-            }
+            return Ok(self.after(value, filler));
         }
         let g = match named {
             Named::Sinh | Named::Cosh | Named::Tanh => return self.hyperbolic(evaluator, named, u),
