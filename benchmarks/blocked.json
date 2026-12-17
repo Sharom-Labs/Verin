@@ -5,7 +5,7 @@
   "algebra": "expand, factor, cancel, together, apart, collect, gcd of expressions (cedar-algebra; landed 2026-12-17: items left here use parts not tried or missing)",
   "algebra-options": "expand hints and variants not declared yet (log=, multinomial=, modulus=, frac=, expand_power_base, force=)",
   "polynomials": "Poly and polynomial rings, resultants, Groebner bases, minimal polynomials, root isolation",
-  "calculus": "derivatives, limits, series, sums and products (cedar-calculus)",
+  "calculus": "limits, series, sums and products, and derivatives of unapplied functions such as q1(t) (cedar-calculus; derivative and jacobian landed 2026-12-17)",
   "integration": "indefinite and definite integrals, integral transforms (cedar-integration; Rubi)",
   "differential-equations": "ODE and PDE solving, checkodesol",
   "solving": "solve, solveset, linsolve, nonlinsolve, diophantine, polynomial roots (cedar-solving)",
@@ -13,7 +13,7 @@
   "linear-algebra": "matrices: arithmetic, determinants, rref, eigenvalues, decompositions, solving (cedar-linear-algebra)",
   "number-theory-operations": "number theory reachable through the API (factorint, residues, primitive roots, ecm, binomial mod); the cedar-number-theory crate has kernels but no declared operations",
   "numeric": "floats and evalf, numeric root finding (cedar-numeric)",
-  "elementary-functions": "elementary functions not on main yet (atan2, inverse and hyperbolic functions)",
+  "elementary-functions": "elementary functions not on main yet (abs, atan2, inverse and hyperbolic functions)",
   "special-functions": "special functions and hypergeometric machinery (gamma, Bessel, Meijer G, hyperexpand)",
   "decision-queries": "is_integer, is_finite, ask/Q queries and refine",
   "noncommutative": "noncommutative symbols",
@@ -1923,7 +1923,7 @@
    "pointer": "sympy_benchmarks slow_benchmarks.core.diff:Gait2DDerivatives.time_jacobian[0]",
    "redistributable": false,
    "blocked_on": [
-    "calculus"
+    "elementary-functions"
    ],
    "references": {
     "sympy": {

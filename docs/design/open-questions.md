@@ -254,3 +254,33 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   to define it only for Hermitian (or real-domain) matrices. Large-coefficient powers run
   modulo primes `p ≡ 3 (mod 4)` below `2^31` with Garner recombination, from a 1-norm bound
   (`n^(k−1)·s^k`) — candidate for a Lean statement.
+- **Derivatives (2026-12-17, see [derivatives](derivatives.md)):** names to approve —
+  `derivative(expression, variable, order=1)` (method; Python `e.derivative(x, 2)` or
+  `order=2`; mixed partials by chaining, since declarations have no variadic parameters:
+  SymPy's `diff(e, x, y)` / `diff(e, (x, n))` and Mathematica's `D[f, x, y]` would need
+  them — add variadic `variables` instead?), `jacobian(matrix, variables)` (method on the
+  vector, as SymPy's `Matrix.jacobian`; a free function `jacobian(v, xs)` is the
+  alternative), the option name `order` (SymPy's positional count; Mathematica `{x, n}`),
+  claim kinds and certificate kinds `derivative` and `jacobian`, checker
+  `taylor_at_points`, Rust `CalculusOperations`, `DerivativeOptions`, `JacobianOptions`.
+  Questions: (1) the claim says nothing where the derivative does not exist (branch cuts of
+  `log` and non-integer powers, `sqrt` at 0) and the formula there is the one-sided value
+  every CAS gives — or should results carry guards such as `x ∉ (-∞, 0]` for a complex
+  variable (honest but noisy)? (2) A dropped term whose power has an exponent of unknown
+  sign adds no guard (the exact condition `b ≠ 0 ∨ Re(w) > 0 ∨ w = 0` is unwieldy) — accept,
+  or guard `b ≠ 0` (too strict)? (3) `derivative` of a matrix differentiates entries — keep?
+  (4) Derivatives with respect to symbols with `Integers` domains are formal (allowed) —
+  or raise? (5) The design for unapplied functions (`Function("q1")(t)`, `q1′(t)` as an
+  `Apply` head, differentiating with respect to calls) needs approval before the
+  `_wrt_functions` workloads and PyDy items can be translated.
+- **Benchmark data by pointer (2026-12-17):** workloads may name a data file of a
+  non-redistributable source (`program.data`, a path inside a sympy_benchmarks checkout
+  named by `CEDAR_SYMPY_BENCHMARKS`); without the checkout they are skipped with a note.
+  Names to approve: `data`, `CEDAR_SYMPY_BENCHMARKS`. Setup reads SymPy `srepr` text with
+  a small reader in the harness (`crates/benchmarks/src/srepr.rs`).
+- **Gait2D (2026-12-17):** `slow_benchmarks.core.diff:Gait2DDerivatives` needs `Abs` (156
+  calls on symbolic arguments) and so stays blocked on `elementary-functions`. Its symbols
+  are complex in SymPy, where `Abs` is not complex-differentiable; SymPy's derivative goes
+  through `re`/`im`. Proposed: `abs` with the rule `abs(u)′ = sign(u)·u′` only for real `u`
+  (guard `u ∈ Reals`, `u ≠ 0`), and the workload declares its symbols real (they are
+  physical quantities) — confirm before `abs` lands.
