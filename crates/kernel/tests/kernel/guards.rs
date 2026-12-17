@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use cedar_kernel::*;
 
 use crate::support::*;
@@ -39,6 +41,95 @@ fn guards_float_up_through_construction() {
             panic!("expected a guard")
         };
         assert_eq!(conditions.len(), 1);
+        Ok(())
+    });
+}
+
+/// The test registry plus the constants `True` and `False` and a unary `f`.
+fn extended() -> Arc<Registry> {
+    let mut b = builder();
+    for (builtin, name) in [
+        (BuiltinFunction::True, "true"),
+        (BuiltinFunction::False, "false"),
+    ] {
+        let constant = FunctionDescriptor {
+            arity: Some(0),
+            ..descriptor(name, FunctionProperties::default(), None)
+        };
+        b.builtin_function(builtin, constant).unwrap();
+    }
+    b.function(descriptor("f", FunctionProperties::default(), None))
+        .unwrap();
+    Arc::new(b.finish(DECLARED).unwrap())
+}
+
+fn not_zero(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
+    ctx.construct_builtin(BuiltinFunction::NotEqual, &[e, int(ctx, 0)])
+}
+
+#[test]
+fn guards_merge_into_one_sorted_set() {
+    with_ctx(|ctx| {
+        let (x, y, z) = (sym(ctx, "x"), sym(ctx, "y"), sym(ctx, "z"));
+        let (cx, cy) = (not_zero(ctx, x)?, not_zero(ctx, y)?);
+        assert_eq!(ctx.guarded(z, &[])?, z);
+        let inner = ctx.guarded(z, &[cy])?;
+        let outer = ctx.guarded(inner, &[cx, cy])?;
+        let NodeView::Guarded { value, conditions } = ctx.view(outer)? else {
+            panic!("expected a guard")
+        };
+        assert_eq!(value, z);
+        assert_eq!(conditions, &[cx, cy]);
+        // The order conditions arrive in does not matter.
+        assert_eq!(ctx.guarded(z, &[cy, cx])?, outer);
+        Ok(())
+    });
+}
+
+#[test]
+fn a_guarded_condition_contributes_its_own_guard() {
+    with_ctx(|ctx| {
+        let (x, y) = (sym(ctx, "x"), sym(ctx, "y"));
+        let cx = not_zero(ctx, x)?;
+        let guarded_condition = ctx.guarded(not_zero(ctx, y)?, &[cx])?;
+        let e = ctx.guarded(int(ctx, 5), &[guarded_condition])?;
+        let NodeView::Guarded { conditions, .. } = ctx.view(e)? else {
+            panic!("expected a guard")
+        };
+        assert_eq!(conditions.len(), 2);
+        for &condition in conditions {
+            assert!(!matches!(ctx.view(condition)?, NodeView::Guarded { .. }));
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn a_true_guard_vanishes_and_a_false_guard_is_undefined() {
+    with_registry(extended(), |ctx| {
+        let x = sym(ctx, "x");
+        let truth = ctx.construct_builtin(BuiltinFunction::True, &[])?;
+        let falsity = ctx.construct_builtin(BuiltinFunction::False, &[])?;
+        assert_eq!(ctx.guarded(x, &[truth])?, x);
+        let error = ctx.guarded(x, &[falsity]).unwrap_err();
+        assert!(matches!(error.kind, ErrorKind::Undefined { .. }));
+        Ok(())
+    });
+}
+
+#[test]
+fn guards_float_up_through_application() {
+    with_registry(extended(), |ctx| {
+        let (x, y) = (sym(ctx, "x"), sym(ctx, "y"));
+        let guarded = ctx.guarded(y, &[not_zero(ctx, x)?])?;
+        let f = ctx.registry().function("f").unwrap();
+        let call = ctx.construct(f, &[guarded])?;
+        let NodeView::Guarded { value, .. } = ctx.view(call)? else {
+            panic!("expected a guard")
+        };
+        assert_eq!(value, ctx.construct(f, &[y])?);
+        let applied = ctx.apply(guarded, &[x])?;
+        assert!(matches!(ctx.view(applied)?, NodeView::Guarded { .. }));
         Ok(())
     });
 }

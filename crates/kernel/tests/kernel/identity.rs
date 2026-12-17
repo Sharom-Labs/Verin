@@ -1,5 +1,8 @@
 use std::sync::Arc;
 
+use std::cmp::Ordering;
+
+use cedar_arithmetic::Integer;
 use cedar_execution::Run;
 use cedar_kernel::*;
 
@@ -45,4 +48,106 @@ fn settings_keys_exclude_limits_and_threads() {
         ..Settings::default()
     };
     assert_eq!(a.result_key(), b.result_key());
+}
+
+#[test]
+fn content_hashes_are_fixed_values() {
+    // A change here changes every cache key: bump the cache format with it.
+    with_ctx(|ctx| {
+        let e = ctx.add(sym(ctx, "x"), int(ctx, 2))?;
+        assert_eq!(
+            ctx.content_hash(e),
+            0x2725_4998_74d2_2972_6fc9_64b0_8523_8f6c
+        );
+        Ok(())
+    });
+}
+
+#[test]
+fn different_structure_hashes_differently() {
+    with_ctx(|ctx| {
+        let (x, y) = (sym(ctx, "x"), sym(ctx, "y"));
+        let hat = SymbolOptions {
+            decorations: Decorations {
+                over: vec![Mark::Hat],
+                ..Decorations::default()
+            },
+            domain: None,
+        };
+        let values = [
+            x,
+            y,
+            ctx.symbol("x", hat)?,
+            int(ctx, 1),
+            int(ctx, 2),
+            ctx.add(x, y)?,
+            ctx.multiply(x, y)?,
+            ctx.slot(0)?,
+            ctx.lambda(1, ctx.slot(0)?)?,
+        ];
+        for (i, a) in values.iter().enumerate() {
+            for b in &values[i + 1..] {
+                assert_ne!(ctx.content_hash(*a), ctx.content_hash(*b));
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn integers_compare_by_value() {
+    with_ctx(|ctx| {
+        let big = |negative, limbs: &[u64]| {
+            ctx.integer(Integer::Big {
+                negative,
+                limbs: limbs.to_vec(),
+            })
+        };
+        // Ascending: -(2^65), -(2^64), -5, 0, i64::MAX, 2^64, 2^64 + 5, 2^65.
+        let ascending = [
+            big(true, &[0, 2])?,
+            big(true, &[0, 1])?,
+            int(ctx, -5),
+            int(ctx, 0),
+            int(ctx, i64::MAX),
+            big(false, &[0, 1])?,
+            big(false, &[5, 1])?,
+            big(false, &[0, 2])?,
+        ];
+        for (i, a) in ascending.iter().enumerate() {
+            for (j, b) in ascending.iter().enumerate() {
+                assert_eq!(ctx.compare(*a, *b), i.cmp(&j), "positions {i} and {j}");
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn canonical_order_is_a_total_order_matching_identity() {
+    with_ctx(|ctx| {
+        let (x, y) = (sym(ctx, "x"), sym(ctx, "y"));
+        let mut values = vec![
+            y,
+            int(ctx, 3),
+            ctx.add(x, y)?,
+            ctx.slot(1)?,
+            ctx.power(x, y)?,
+            x,
+            ctx.add(x, int(ctx, 3))?,
+            ctx.function_value(BuiltinFunction::Add.id())?,
+            ctx.power(y, x)?,
+            int(ctx, -3),
+            ctx.lambda(1, ctx.slot(0)?)?,
+        ];
+        values.sort_by(|a, b| ctx.compare(*a, *b));
+        for (i, a) in values.iter().enumerate() {
+            for (j, b) in values.iter().enumerate() {
+                let expected = i.cmp(&j);
+                assert_eq!(ctx.compare(*a, *b), expected);
+                assert_eq!(ctx.compare(*a, *b) == Ordering::Equal, a == b);
+            }
+        }
+        Ok(())
+    });
 }

@@ -1,12 +1,15 @@
 //! The stable content hash.
 //!
-//! Definition: FNV-1a with 128-bit parameters over a canonical byte
-//! serialization, followed by a fixed bijective finalizer that mixes the high
-//! half into the low half. Every node's serialization starts with a tag byte
-//! and contains its children's content hashes (16 bytes, little-endian), so a
-//! node's hash depends only on its structure: never on handles, creation
-//! order, the workspace, or the process. Integers are little-endian; text is
-//! its UTF-8 length (8 bytes) followed by its bytes.
+//! Definition: FNV-1a with 128-bit parameters, taken over a canonical
+//! serialization into 64-bit words (each step: `state = (state ^ word) *
+//! PRIME`), followed by a fixed bijective finalizer that mixes the high half
+//! into the low half. Every node's serialization starts with a tag word and
+//! contains its children's content hashes (two words each, low half first),
+//! so a node's hash depends only on its structure: never on handles,
+//! creation order, the workspace, or the process. Small fields (tags, flags,
+//! marks, `u32`s) take one word each; text is its UTF-8 length followed by
+//! its bytes packed little-endian, eight per word, the last word padded with
+//! zeros.
 //!
 //! Changing anything here changes every cache key: bump the cache format.
 
@@ -60,27 +63,22 @@ impl ContentHasher {
         hasher
     }
 
-    pub(crate) fn byte(&mut self, byte: u8) {
-        self.0 ^= u128::from(byte);
+    pub(crate) fn u64(&mut self, word: u64) {
+        self.0 ^= u128::from(word);
         self.0 = self.0.wrapping_mul(PRIME);
     }
 
-    pub(crate) fn bytes(&mut self, bytes: &[u8]) {
-        for &byte in bytes {
-            self.byte(byte);
-        }
+    pub(crate) fn byte(&mut self, byte: u8) {
+        self.u64(u64::from(byte));
     }
 
     pub(crate) fn u32(&mut self, value: u32) {
-        self.bytes(&value.to_le_bytes());
-    }
-
-    pub(crate) fn u64(&mut self, value: u64) {
-        self.bytes(&value.to_le_bytes());
+        self.u64(u64::from(value));
     }
 
     pub(crate) fn u128(&mut self, value: u128) {
-        self.bytes(&value.to_le_bytes());
+        self.u64(value as u64);
+        self.u64((value >> 64) as u64);
     }
 
     pub(crate) fn length(&mut self, length: usize) {
@@ -89,7 +87,11 @@ impl ContentHasher {
 
     pub(crate) fn text(&mut self, text: &str) {
         self.length(text.len());
-        self.bytes(text.as_bytes());
+        for chunk in text.as_bytes().chunks(8) {
+            let mut word = [0u8; 8];
+            word[..chunk.len()].copy_from_slice(chunk);
+            self.u64(u64::from_le_bytes(word));
+        }
     }
 
     pub(crate) fn optional_text(&mut self, text: &Option<String>) {
@@ -108,7 +110,7 @@ impl ContentHasher {
         match value {
             Integer::Small(v) => {
                 self.byte(tag::SMALL_INTEGER);
-                self.bytes(&v.to_le_bytes());
+                self.u64(*v as u64);
             }
             Integer::Big { negative, limbs } => {
                 self.byte(tag::BIG_INTEGER);

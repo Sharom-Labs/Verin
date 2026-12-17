@@ -52,7 +52,7 @@ fn spin(ctx: &Ctx<'_>, _args: &[Value]) -> Result<Value, Error> {
 
 pub const DECLARED: &[&str] = &["test.double", "test.spin"];
 
-fn descriptor(
+pub fn descriptor(
     name: &str,
     properties: FunctionProperties,
     construct: Option<ConstructRule>,
@@ -107,9 +107,22 @@ pub fn workspace() -> Workspace {
 
 /// Runs `body` in a fresh workspace with default settings and no limits.
 pub fn with_ctx<R>(body: impl FnOnce(&Ctx<'_>) -> Result<R, Error>) -> R {
-    let ws = workspace();
+    with_registry(registry(), body)
+}
+
+/// Like `with_ctx`, with a registry the test extended.
+pub fn with_registry<R>(
+    registry: Arc<Registry>,
+    body: impl FnOnce(&Ctx<'_>) -> Result<R, Error>,
+) -> R {
+    let ws = Workspace::new(registry);
     let run = Run::unlimited();
     ws.run(Arc::new(Settings::default()), &run, body).unwrap()
+}
+
+/// Declared operations plus the ones a test adds.
+pub fn declared_with(extra: &[&'static str]) -> Vec<&'static str> {
+    DECLARED.iter().chain(extra).copied().collect()
 }
 
 pub fn int(ctx: &Ctx<'_>, v: i64) -> Expr {

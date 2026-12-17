@@ -16,14 +16,18 @@ impl<'w> Ctx<'w> {
         let properties = descriptor.properties;
         let mut guards = Vec::new();
         let mut arguments = self.strip_guards(arguments, &mut guards)?;
+        let identity = match properties.identity {
+            Some(identity) if !properties.holds_arguments => Some(self.identity_value(identity)?),
+            _ => None,
+        };
         let mut rebuilds = 0;
         let result = loop {
             check_arity(descriptor, arguments.len())?;
             if !properties.holds_arguments {
-                arguments = self.canonical_arguments(function, &properties, arguments)?;
-                if let Some(identity) = properties.identity {
+                arguments = self.canonical_arguments(function, &properties, identity, arguments)?;
+                if let Some(identity) = identity {
                     match arguments.as_slice() {
-                        [] => break self.identity_value(identity)?,
+                        [] => break identity,
                         [only] => break *only,
                         _ => {}
                     }
@@ -69,6 +73,7 @@ impl<'w> Ctx<'w> {
         &self,
         function: FunctionId,
         properties: &FunctionProperties,
+        identity: Option<Expr>,
         arguments: Vec<Expr>,
     ) -> Result<Vec<Expr>, Error> {
         let mut flat = Vec::with_capacity(arguments.len());
@@ -83,8 +88,7 @@ impl<'w> Ctx<'w> {
                 _ => flat.push(argument),
             }
         }
-        if let Some(identity) = properties.identity {
-            let identity = self.identity_value(identity)?;
+        if let Some(identity) = identity {
             flat.retain(|&argument| argument != identity);
         }
         match properties.commutativity {

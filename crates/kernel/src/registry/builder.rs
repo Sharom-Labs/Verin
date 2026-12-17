@@ -1,4 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::hash::function_hash;
 use crate::{
@@ -10,6 +11,9 @@ use super::{
     Checker, FIRST_ASSIGNED_FUNCTION, FunctionEntry, Implementation, OperationEntry, OperationId,
     PropertyKey, PropertyValue, RegistrationError, Registry,
 };
+
+/// Source of [`Registry::id`] values; starts at 1 so 0 never names a registry.
+static NEXT_REGISTRY_ID: AtomicU64 = AtomicU64::new(1);
 
 /// Collects every crate's contributions at startup.
 ///
@@ -223,6 +227,7 @@ impl RegistryBuilder {
             descriptor,
         };
         Ok(Registry {
+            id: NEXT_REGISTRY_ID.fetch_add(1, Ordering::Relaxed),
             builtins: self.builtins.into_iter().map(|d| d.map(entry)).collect(),
             assigned: self.assigned.into_iter().map(entry).collect(),
             function_index: self.function_index,

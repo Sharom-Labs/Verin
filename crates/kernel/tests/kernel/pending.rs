@@ -1,5 +1,9 @@
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
 
+use cedar_arithmetic::Integer;
+use cedar_execution::{CancelToken, Clock, EngineMemory, FakeClock, Limits, Run};
 use cedar_kernel::*;
 
 use crate::support::*;
@@ -23,6 +27,111 @@ fn facts_of_a_pending_value_never_force_it() {
         assert!(ctx.facts(p)?.bits.contains(FactBits::POSITIVE));
         assert!(matches!(ctx.view(p)?, NodeView::Pending(_)));
         assert_eq!(ctx.force(p)?, ctx.add(x, x)?);
+        Ok(())
+    });
+}
+
+static COUNTED_CALLS: AtomicUsize = AtomicUsize::new(0);
+
+/// Doubles its argument and counts how often it ran.
+fn counted_double(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    COUNTED_CALLS.fetch_add(1, Ordering::SeqCst);
+    let [Value::Expr(e)] = args else {
+        unreachable!()
+    };
+    Ok(Value::Expr(ctx.add(*e, *e)?))
+}
+
+/// Returns the working precision in effect as an integer.
+fn precision(ctx: &Ctx<'_>, _args: &[Value]) -> Result<Value, Error> {
+    let bits = i64::from(ctx.settings().precision_bits);
+    Ok(Value::Expr(ctx.integer(Integer::from_i64(bits))?))
+}
+
+fn extended() -> Arc<Registry> {
+    let mut b = builder();
+    b.operation("test.counted_double", counted_double).unwrap();
+    b.operation("test.precision", precision).unwrap();
+    Arc::new(
+        b.finish(&declared_with(&["test.counted_double", "test.precision"]))
+            .unwrap(),
+    )
+}
+
+fn spec(ctx: &Ctx<'_>, operation: &str, arguments: Vec<Value>) -> PendingSpec {
+    PendingSpec {
+        operation: ctx.operation(operation).unwrap(),
+        arguments,
+        settings: Arc::clone(ctx.settings()),
+        facts: Facts::default(),
+    }
+}
+
+#[test]
+fn forcing_twice_computes_once() {
+    with_registry(extended(), |ctx| {
+        let x = sym(ctx, "x");
+        let p = ctx.pending(spec(ctx, "test.counted_double", vec![Value::Expr(x)]))?;
+        // The same specification is the same value.
+        let q = ctx.pending(spec(ctx, "test.counted_double", vec![Value::Expr(x)]))?;
+        assert_eq!(p, q);
+        assert_eq!(ctx.force(p)?, ctx.add(x, x)?);
+        assert_eq!(ctx.force(q)?, ctx.add(x, x)?);
+        assert_eq!(COUNTED_CALLS.load(Ordering::SeqCst), 1);
+        Ok(())
+    });
+}
+
+#[test]
+fn a_pending_value_keeps_the_settings_it_captured() {
+    with_registry(extended(), |ctx| {
+        let captured = Arc::new(Settings {
+            precision_bits: 200,
+            ..Settings::default()
+        });
+        let p = ctx.with_settings(captured, |inner| {
+            inner.pending(spec(inner, "test.precision", vec![]))
+        })?;
+        let later = Arc::new(Settings {
+            precision_bits: 10,
+            ..Settings::default()
+        });
+        let result = ctx.with_settings(later, |inner| inner.force(p))?;
+        assert_eq!(result, int(ctx, 200));
+        Ok(())
+    });
+}
+
+#[test]
+fn an_interrupted_force_names_the_value_to_resume() {
+    let ws = workspace();
+    let limits = Limits {
+        time_limit: Some(Duration::from_secs(5)),
+        ..Limits::default()
+    };
+    let clock = Clock::Fake(FakeClock::new());
+    let run = Run::new(limits, clock, CancelToken::new(), EngineMemory::new(), 1);
+    ws.run(Arc::new(Settings::default()), &run, |ctx| {
+        let p = ctx.pending(spec(ctx, "test.spin", vec![])).unwrap();
+        let NodeView::Pending(id) = ctx.view(p).unwrap() else {
+            panic!("expected a pending value")
+        };
+        let error = ctx.force(p).unwrap_err();
+        assert!(matches!(
+            error.kind,
+            ErrorKind::LimitReached { resume: Some(resume), .. } if resume == id
+        ));
+    });
+}
+
+#[test]
+fn pending_values_mark_what_contains_them() {
+    with_ctx(|ctx| {
+        let x = sym(ctx, "x");
+        let p = ctx.pending(spec(ctx, "test.double", vec![Value::Expr(x)]))?;
+        let sum = ctx.add(p, x)?;
+        assert!(ctx.facts(sum)?.bits.contains(FactBits::HAS_PENDING));
+        assert!(!ctx.facts(x)?.bits.contains(FactBits::HAS_PENDING));
         Ok(())
     });
 }

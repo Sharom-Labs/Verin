@@ -82,6 +82,8 @@ pub(crate) struct OperationEntry {
 
 /// The frozen registry, shared by every workspace in the process.
 pub struct Registry {
+    /// Process-unique; see [`Registry::id`].
+    id: u64,
     builtins: Vec<Option<FunctionEntry>>,
     assigned: Vec<FunctionEntry>,
     function_index: HashMap<(String, Decorations), FunctionId>,
@@ -97,6 +99,13 @@ pub struct Registry {
 }
 
 impl Registry {
+    /// A process-unique identifier, never reused (unlike an address), so
+    /// caches keyed by registry cannot go stale when a registry is dropped
+    /// and another is created.
+    pub fn id(&self) -> u64 {
+        self.id
+    }
+
     /// The function with this exact name and no decorations.
     pub fn function(&self, name: &str) -> Option<FunctionId> {
         self.decorated_function(name, &Decorations::default())
