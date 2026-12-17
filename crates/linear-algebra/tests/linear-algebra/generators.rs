@@ -1,0 +1,180 @@
+//! Entries with function calls, read into the entry domain as opaque
+//! generators: on seeded random systems, solutions satisfy `A·x = b` at
+//! exact random points (each generator replaced by its own rational), and
+//! quotients are written in lowest terms exactly as `cancel` writes them,
+//! also when the determinant has a monomial factor (a mass or a length
+//! common to a column, as in PyDy's pendulum).
+
+use cedar::*;
+
+use crate::support::*;
+
+/// A small deterministic generator (xorshift).
+struct Random(u64);
+
+impl Random {
+    fn next(&mut self) -> u64 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        self.0
+    }
+
+    fn small(&mut self) -> i64 {
+        (self.next() % 7) as i64 - 3
+    }
+
+    /// `a + b·sin(x) + c·cos(y)·z + d·z²`, many coefficients zero.
+    fn entry(&mut self) -> String {
+        format!(
+            "{} + ({})*sin(x) + ({})*cos(y)*z + ({})*z^2",
+            self.small(),
+            self.small() / 2,
+            self.small() / 2,
+            self.small() / 3
+        )
+    }
+
+    /// A rational `p/q` with `q` in 1..=5.
+    fn point(&mut self, ctx: &Ctx<'_>) -> Expr {
+        parse(
+            ctx,
+            &format!("{}/{}", self.small() * 3 + 1, 1 + self.next() % 5),
+        )
+    }
+}
+
+fn unguarded(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
+    Ok(match ctx.view(e)? {
+        NodeView::Guarded { value, .. } => value,
+        _ => e,
+    })
+}
+
+/// An explicit column's entries.
+fn column(ctx: &Ctx<'_>, m: Expr) -> Result<Vec<Expr>, Error> {
+    let NodeView::Call { arguments, .. } = ctx.view(unguarded(ctx, m)?)? else {
+        panic!("not a matrix: {}", text(ctx, m));
+    };
+    let mut values = Vec::new();
+    for &row in arguments {
+        let NodeView::Call { arguments, .. } = ctx.view(row)? else {
+            panic!("not a row");
+        };
+        values.push(arguments[0]);
+    }
+    Ok(values)
+}
+
+/// Solves seeded random systems of these sizes and checks each solution at
+/// `points` exact points; returns how many points were checked.
+fn check_systems(ctx: &Ctx<'_>, seed: u64, sizes: &[usize], points: usize) -> Result<usize, Error> {
+    let mut random = Random(seed);
+    let generators = [parse(ctx, "sin(x)"), parse(ctx, "cos(y)"), parse(ctx, "z")];
+    let mut checked = 0;
+    for &size in sizes {
+        let rows: Vec<Vec<Expr>> = (0..size)
+            .map(|_| (0..size).map(|_| parse(ctx, &random.entry())).collect())
+            .collect();
+        let right: Vec<Vec<Expr>> = (0..size)
+            .map(|_| vec![parse(ctx, &random.entry())])
+            .collect();
+        let a = ctx.matrix(&rows, MatrixOptions::default())?;
+        let b = ctx.matrix(&right, MatrixOptions::default())?;
+        let Ok(solution) = solve(ctx, a, b) else {
+            continue;
+        };
+        let x = column(ctx, solution)?;
+        for _ in 0..points {
+            let point: Vec<(Expr, Expr)> = generators
+                .iter()
+                .map(|&generator| (generator, random.point(ctx)))
+                .collect();
+            let at = |e: Expr| {
+                ctx.force(ctx.substitute_exact(e, &point, SubstituteExactOptions::default())?)
+            };
+            let Ok(values) = x.iter().map(|&e| at(e)).collect::<Result<Vec<_>, _>>() else {
+                // A pole of the solution: the determinant vanishes here.
+                continue;
+            };
+            for (row, right) in rows.iter().zip(&right) {
+                let mut residual = ctx.multiply(parse(ctx, "-1"), at(right[0])?)?;
+                for (&entry, &value) in row.iter().zip(&values) {
+                    residual = ctx.add(residual, ctx.multiply(at(entry)?, value)?)?;
+                }
+                assert_eq!(text(ctx, residual), "0");
+            }
+            checked += 1;
+        }
+    }
+    Ok(checked)
+}
+
+#[test]
+fn a_solution_satisfies_its_system_at_an_exact_point() {
+    with_ctx(|ctx| {
+        assert_eq!(check_systems(ctx, 0x5eed_9e01, &[2], 1)?, 1);
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: property test over seeded systems with generators"]
+fn solutions_satisfy_their_systems_at_exact_points() {
+    with_plain_ctx(|ctx| {
+        let checked = check_systems(ctx, 0x5eed_9e03, &[2, 2, 3, 3, 4], 3)?;
+        assert!(checked >= 9, "only {checked} points checked");
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: property test over seeded systems with generators"]
+fn quotients_are_written_as_cancel_writes_them() {
+    let mut random = Random(0x5eed_9e02);
+    with_plain_ctx(|ctx| {
+        // Columns with a common monomial factor make the determinant a
+        // monomial times the rest.
+        let mut checked = 0;
+        for scale in ["l", "l^2*m", "m*sin(x)"] {
+            let entry = |random: &mut Random, scaled: bool| {
+                let base = random.entry();
+                parse(
+                    ctx,
+                    &if scaled {
+                        format!("({scale})*({base})")
+                    } else {
+                        base
+                    },
+                )
+            };
+            let (p, q) = (entry(&mut random, false), entry(&mut random, true));
+            let (r, s) = (entry(&mut random, false), entry(&mut random, true));
+            let (e, f) = (entry(&mut random, true), entry(&mut random, false));
+            let a = ctx.matrix(&[vec![p, q], vec![r, s]], MatrixOptions::default())?;
+            let b = ctx.matrix(&[vec![e], vec![f]], MatrixOptions::default())?;
+            let Ok(solution) = solve(ctx, a, b) else {
+                continue;
+            };
+            let x = column(ctx, solution)?;
+            // Cramer's rule, cancelled.
+            let minus = parse(ctx, "-1");
+            let cross = |a: Expr, d: Expr, b: Expr, c: Expr| -> Result<Expr, Error> {
+                ctx.add(
+                    ctx.multiply(a, d)?,
+                    ctx.multiply(minus, ctx.multiply(b, c)?)?,
+                )
+            };
+            let det = cross(p, s, q, r)?;
+            let inverse = ctx.power(det, minus)?;
+            for (value, numerator) in x.iter().zip([cross(e, s, q, f)?, cross(p, f, e, r)?]) {
+                let expected =
+                    ctx.cancel(ctx.multiply(numerator, inverse)?, CancelOptions::default())?;
+                assert_eq!(text(ctx, *value), text(ctx, unguarded(ctx, expected)?));
+                checked += 1;
+            }
+        }
+        assert_eq!(checked, 6);
+        Ok(())
+    });
+}

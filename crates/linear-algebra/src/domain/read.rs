@@ -1,8 +1,16 @@
 //! Reading matrix entries into the entry domain: polynomials in the
-//! entries' symbols with Gaussian rational coefficients. Only numbers,
-//! symbols, `ⅈ`, sums, products, and natural powers are read; anything else
-//! (other functions, roots, negative powers) leaves the matrix to the
-//! expression path, so zero tests in the domain are exact.
+//! entries' symbols and opaque generators with Gaussian rational
+//! coefficients. Numbers, symbols, `ⅈ`, sums, products, and natural powers
+//! are read as such; calls of other functions (`sin(q(t))`) and
+//! applications (`q(t)`, `f′(t)`) are generators, read as variables.
+//! Anything else (roots and other non-integer powers, negative powers)
+//! leaves the matrix to the expression path.
+//!
+//! Zero tests in the domain decide polynomial identity in the variables:
+//! a zero polynomial is zero for every value of its generators, so a
+//! determinant found zero is zero. Relations between generators
+//! (`sin² + cos² = 1`) are not used, as on the expression path, whose
+//! `expand` does not use them either.
 
 use std::collections::BTreeMap;
 
@@ -47,20 +55,7 @@ impl Reader<'_, '_> {
                 Rational::ZERO,
             )),
             NodeView::Rational(value) => Some(constant(value.clone(), Rational::ZERO)),
-            NodeView::Symbol(_) => {
-                let index = match self.variables.iter().position(|&known| known == e) {
-                    Some(index) => index,
-                    None => {
-                        self.variables.push(e);
-                        self.variables.len() - 1
-                    }
-                };
-                let mut exponents = vec![0; index + 1];
-                exponents[index] = 1;
-                let mut terms = Terms::new();
-                terms.insert(exponents, (Rational::ONE, Rational::ZERO));
-                Some(terms)
-            }
+            NodeView::Symbol(_) | NodeView::Apply { .. } => Some(self.generator(e)),
             NodeView::Call {
                 function,
                 arguments,
@@ -69,14 +64,38 @@ impl Reader<'_, '_> {
                     self.read_sum(arguments)?
                 } else if function == BuiltinFunction::Multiply.id() {
                     self.read_product(arguments)?
-                } else if function == BuiltinFunction::Power.id() && arguments.len() == 2 {
-                    self.read_power(e, arguments[0], arguments[1])?
+                } else if function == BuiltinFunction::Power.id() {
+                    match arguments {
+                        &[base, exponent] => self.read_power(e, base, exponent)?,
+                        _ => None,
+                    }
                 } else {
-                    None
+                    Some(self.generator(e))
                 }
             }
             _ => None,
         })
+    }
+
+    /// `e` as one variable: a symbol, or an opaque generator (a call of a
+    /// function other than `+`, `·`, and powers, or an application such
+    /// as `q(t)` or `f′(t)`). Generators are independent indeterminates:
+    /// every identity the domain computes holds after substituting their
+    /// values, so results stay correct; only relations between them (such
+    /// as `sin² + cos² = 1`) go unused, as on the expression path.
+    fn generator(&mut self, e: Expr) -> Terms {
+        let index = match self.variables.iter().position(|&known| known == e) {
+            Some(index) => index,
+            None => {
+                self.variables.push(e);
+                self.variables.len() - 1
+            }
+        };
+        let mut exponents = vec![0; index + 1];
+        exponents[index] = 1;
+        let mut terms = Terms::new();
+        terms.insert(exponents, (Rational::ONE, Rational::ZERO));
+        terms
     }
 
     fn read_sum(&mut self, arguments: &[Expr]) -> Result<Option<Terms>, Error> {

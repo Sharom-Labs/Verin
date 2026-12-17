@@ -64,12 +64,25 @@ fn symbolic_echelon_forms_are_guarded_by_their_pivots() {
 }
 
 #[test]
-fn entries_outside_the_domain_use_the_reduced_form() {
+fn calls_are_generators_of_the_domain() {
     with_ctx(|ctx| {
+        // Fraction-free, as for symbols; the pivot that is a number first.
         let s = matrix(ctx, &[&["sin(x)", "1"], &["1", "cos(x)"]]);
         assert_eq!(
             text(ctx, echelon_form(ctx, s)?),
-            "matrix((1, 0), (0, 1))  (cos(x)·sin(x) - 1 ≠ 0)"
+            "matrix((1, cos(x)), (0, -cos(x)·sin(x) + 1))  (-cos(x)·sin(x) + 1 ≠ 0)"
+        );
+        Ok(())
+    });
+}
+
+#[test]
+fn entries_outside_the_domain_use_the_reduced_form() {
+    with_ctx(|ctx| {
+        let s = matrix(ctx, &[&["x^(1/2)", "1"], &["1", "y^(1/2)"]]);
+        assert_eq!(
+            text(ctx, echelon_form(ctx, s)?),
+            "matrix((1, 0), (0, 1))  (√x·√y - 1 ≠ 0)"
         );
         Ok(())
     });

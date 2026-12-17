@@ -350,12 +350,16 @@ fn row_reductions_rebuild_their_matrices() {
 /// Entries outside the domain (functions, negative powers) take the
 /// expression path, with the same results.
 #[test]
-fn entries_outside_the_domain_use_expressions() {
+fn calls_are_generators_and_other_entries_use_expressions() {
     with_ctx(|ctx| {
+        // `sin(t)` is a generator of the domain: the same results the
+        // expression path gave.
         let m = matrix(ctx, &[&["sin(t)", "1"], &["1", "sin(t)"]]);
         let reciprocal = matrix(ctx, &[&["1/x", "1"], &["0", "x"]]);
+        let root = matrix(ctx, &[&["t^(1/2)", "1"], &["1", "t^(1/2)"]]);
         let lambda = parse(ctx, "u");
         let results = vec![
+            text(ctx, determinant(ctx, root)?),
             text(ctx, determinant(ctx, m)?),
             text(ctx, inverse(ctx, reciprocal)?),
             text(
@@ -371,6 +375,8 @@ fn entries_outside_the_domain_use_expressions() {
         assert_eq!(
             results,
             [
+                // Roots stay on the expression path, where `√t·√t` is `t`.
+                "t - 1",
                 "sin(t)² - 1",
                 "matrix((x, -1), (0, 1/x))  (1 ≠ 0, x ≠ 0)",
                 "u² - 2·u·sin(t) + sin(t)² - 1",
