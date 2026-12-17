@@ -38,7 +38,8 @@ def link(text):
                       ("logarithm.working_scale", "logScale"),
                       ("constants.pi", "cachedPi"),
                       ("trigonometric.parameters", "trigPlan"),
-                      ("trigonometric.quadrant_integer", "quadrant")):
+                      ("trigonometric.quadrant_integer", "quadrant"),
+                      ("inverse_tangent.inverse_tangent", "atan")):
         full = "enclosure." + name
         pattern = rf"axiom {re.escape(full)}\s*:\s*(.*?)\n\n"
         decl = re.search(pattern, local, re.S)
@@ -54,6 +55,13 @@ def link(text):
         "logarithm.logarithm": "cached logScale",
         "trigonometric.point": "cachedPi trigPlan quadrant",
         "trigonometric.sine_cosine": "cachedPi trigPlan quadrant",
+        "constants.pi_ball": "cachedPi",
+        "complex.half_pi": "cachedPi",
+        "complex.argument": "cachedPi atan",
+        "complex.log_box": "cached logScale cachedPi atan",
+        "complex.hyperbolic": "cached plan suggest",
+        "complex.exp_box": "cached plan suggest cachedPi trigPlan quadrant",
+        "complex.compute_sine_and_cosine": "cached plan suggest cachedPi trigPlan quadrant",
     }.items():
         full = "enclosure." + name
         decl = f"def {full}\n"
@@ -91,6 +99,10 @@ def main():
             "--opaque=crate::enclosure::constants::pi",
             "--opaque=crate::enclosure::trigonometric::parameters",
             "--opaque=crate::enclosure::trigonometric::quadrant_integer",
+            "--start-from=crate::enclosure::complex::exp_box",
+            "--start-from=crate::enclosure::complex::log_box",
+            "--start-from=crate::enclosure::complex::compute_sine_and_cosine",
+            "--opaque=crate::enclosure::inverse_tangent::inverse_tangent",
             "--dest-file", llbc,
         ], cwd=ROOT / "crates/elementary-functions", check=True)
         subprocess.run(["aeneas", "-backend", "lean", llbc, "-dest", work], check=True)

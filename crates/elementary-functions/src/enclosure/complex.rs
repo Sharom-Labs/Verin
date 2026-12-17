@@ -37,6 +37,10 @@ impl Complex {
 }
 
 pub(crate) fn exp(z: &Complex, precision: u64, run: &Run) -> Result<Complex, Error> {
+    exp_box(z, precision, run).map_err(Error::from)
+}
+
+fn exp_box(z: &Complex, precision: u64, run: &Run) -> Result<Complex, ArithmeticError> {
     let magnitude = exponential(&z.real, precision, run)?;
     if z.is_real() {
         return Ok(Complex::real(magnitude));
@@ -94,7 +98,7 @@ fn compute_sine_and_cosine(
     z: &Complex,
     precision: u64,
     run: &Run,
-) -> Result<(Complex, Complex), Error> {
+) -> Result<(Complex, Complex), ArithmeticError> {
     let (sine, cosine) = sine_cosine(&z.real, precision, run)?;
     if z.is_real() {
         return Ok((Complex::real(sine), Complex::real(cosine)));
@@ -162,10 +166,21 @@ fn logarithm_undefined() -> Error {
 
 /// The principal logarithm: `log |z| + i arg z` with `-π < arg z ≤ π`.
 pub(crate) fn log(z: &Complex, precision: u64, run: &Run) -> Result<Complex, Error> {
+    if z.is_real() && super::exponential::exact_zero(&z.real) {
+        return Err(logarithm_undefined());
+    }
+    log_box(z, precision, run).map_err(Error::from)
+}
+
+fn norm_square(z: &Complex, precision: u64, run: &Run) -> Result<Ball, ArithmeticError> {
+    z.real.multiply(&z.real, precision, run)?.add(
+        &z.imaginary.multiply(&z.imaginary, precision, run)?,
+        precision,
+    )
+}
+
+fn log_box(z: &Complex, precision: u64, run: &Run) -> Result<Complex, ArithmeticError> {
     if z.is_real() {
-        if z.real.is_exact() && z.real.midpoint().is_zero() {
-            return Err(logarithm_undefined());
-        }
         return match z.real.compare(&zero()) {
             Some(Ordering::Greater) => Ok(Complex::real(logarithm(&z.real, precision, run)?)),
             // On the cut the argument is +π.
@@ -173,46 +188,47 @@ pub(crate) fn log(z: &Complex, precision: u64, run: &Run) -> Result<Complex, Err
                 real: logarithm(&z.real.negate(), precision, run)?,
                 imaginary: pi(precision, run)?,
             }),
-            _ => Err(Error::from(ArithmeticError::NotDetermined)),
+            _ => Err(ArithmeticError::NotDetermined),
         };
     }
-    let norm = z.real.multiply(&z.real, precision, run)?.add(
-        &z.imaginary.multiply(&z.imaginary, precision, run)?,
-        precision,
-    )?;
+    let norm = norm_square(z, precision, run)?;
     Ok(Complex {
         real: scale(&logarithm(&norm, precision, run)?, -1)?,
         imaginary: argument(&z.real, &z.imaginary, precision, run)?,
     })
 }
 
+fn half_pi(precision: u64, run: &Run) -> Result<Ball, ArithmeticError> {
+    scale(&pi(precision, run)?, -1)
+}
+
 /// `arg(a + bi)` where it is continuous on the whole box, including the
 /// cut itself approached from above (`b ≥ 0`, `a < 0`, value up to `π`).
-fn argument(a: &Ball, b: &Ball, precision: u64, run: &Run) -> Result<Ball, Error> {
-    let sign = |x: &Ball| x.compare(&zero());
-    let half_pi = || -> Result<Ball, ArithmeticError> { scale(&pi(precision, run)?, -1) };
-    if sign(a) == Some(Ordering::Greater) {
-        return Ok(inverse_tangent(
-            &b.divide(a, precision, run)?,
-            precision,
-            run,
-        )?);
+fn argument(a: &Ball, b: &Ball, precision: u64, run: &Run) -> Result<Ball, ArithmeticError> {
+    let real_sign = a.compare(&zero());
+    if matches!(real_sign, Some(Ordering::Greater)) {
+        return inverse_tangent(&b.divide(a, precision, run)?, precision, run);
     }
-    if sign(b) == Some(Ordering::Greater) {
-        let angle = inverse_tangent(&a.divide(b, precision, run)?, precision, run)?;
-        return Ok(half_pi()?.subtract(&angle, precision)?);
+    match b.compare(&zero()) {
+        Some(Ordering::Greater) => {
+            let angle = inverse_tangent(&a.divide(b, precision, run)?, precision, run)?;
+            half_pi(precision, run)?.subtract(&angle, precision)
+        }
+        Some(Ordering::Less) => {
+            let angle = inverse_tangent(&a.divide(b, precision, run)?, precision, run)?;
+            half_pi(precision, run)?
+                .negate()
+                .subtract(&angle, precision)
+        }
+        _ => {
+            if matches!(real_sign, Some(Ordering::Less)) && b.enclosure().0.signum() >= 0 {
+                let angle = inverse_tangent(&b.divide(a, precision, run)?, precision, run)?;
+                return pi(precision, run)?.add(&angle, precision);
+            }
+            // The box touches zero or crosses the cut.
+            Err(ArithmeticError::NotDetermined)
+        }
     }
-    if sign(b) == Some(Ordering::Less) {
-        let angle = inverse_tangent(&a.divide(b, precision, run)?, precision, run)?;
-        return Ok(half_pi()?.negate().subtract(&angle, precision)?);
-    }
-    let (lower, _) = b.enclosure();
-    if sign(a) == Some(Ordering::Less) && lower.signum() >= 0 {
-        let angle = inverse_tangent(&b.divide(a, precision, run)?, precision, run)?;
-        return Ok(pi(precision, run)?.add(&angle, precision)?);
-    }
-    // The box touches zero or crosses the cut.
-    Err(Error::from(ArithmeticError::NotDetermined))
 }
 
 pub(crate) fn constant_pi(precision: u64, run: &Run) -> Result<Complex, Error> {
