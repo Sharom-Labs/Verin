@@ -49,3 +49,6 @@ extract-arithmetic *options:
 
 extract-polynomials *options:
     uv run just/extract_polynomials.py {{options}}
+
+extract-elementary *options:
+    uv run just/extract_elementary.py {{options}}

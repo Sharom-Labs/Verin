@@ -94,6 +94,53 @@ import all Cedar.Verified.Poly.Stage
 import all Cedar.Verified.Poly.SubRow
 import all Cedar.Verified.Poly.Trim
 import all Cedar.Verified.Poly.Unary
+import all Cedar.Verified.Ball.Add
+import all Cedar.Verified.Ball.Align
+import all Cedar.Verified.Ball.Basic
+import all Cedar.Verified.Ball.Compare
+import all Cedar.Verified.Ball.Convert
+import all Cedar.Verified.Ball.Deviation
+import all Cedar.Verified.Ball.Direction
+import all Cedar.Verified.Ball.Divide
+import all Cedar.Verified.Ball.Division
+import all Cedar.Verified.Ball.Elementary
+import all Cedar.Verified.Ball.Endpoint
+import all Cedar.Verified.Ball.ExactRat
+import all Cedar.Verified.Ball.Far
+import all Cedar.Verified.Ball.FloorRoot
+import all Cedar.Verified.Ball.Fraction
+import all Cedar.Verified.Ball.FromRat
+import all Cedar.Verified.Ball.Grid
+import all Cedar.Verified.Ball.Inspect
+import all Cedar.Verified.Ball.Integer
+import all Cedar.Verified.Ball.Left
+import all Cedar.Verified.Ball.Length
+import all Cedar.Verified.Ball.Newton
+import all Cedar.Verified.Ball.Normalize
+import all Cedar.Verified.Ball.Power
+import all Cedar.Verified.Ball.Product
+import all Cedar.Verified.Ball.Quotient
+import all Cedar.Verified.Ball.Radius
+import all Cedar.Verified.Ball.Range
+import all Cedar.Verified.Ball.Ratio
+import all Cedar.Verified.Ball.Rational
+import all Cedar.Verified.Ball.Result
+import all Cedar.Verified.Ball.Root
+import all Cedar.Verified.Ball.RootMath
+import all Cedar.Verified.Ball.Round
+import all Cedar.Verified.Ball.Scale
+import all Cedar.Verified.Ball.Shorter
+import all Cedar.Verified.Ball.SquareRoot
+import all Cedar.Verified.Ball.Sum
+import all Cedar.Verified.Ball.ToRat
+import all Cedar.Verified.Ball.Trailing
+import all Cedar.Verified.Ball.Value
+import all Cedar.Verified.Ball.Verdict
+import all Cedar.Verified.Ball.Zero
+import all Cedar.Theory.Point
+import all Cedar.Theory.Recovery
+import all Cedar.Theory.Examples
+import all Cedar.Extracted.Elementary.Model
 import all Cedar.Extracted.Polynomials.Model
 import all Cedar.Extracted.Arithmetic.Model
 import Lean.Util.CollectAxioms
@@ -139,6 +186,8 @@ run_cmd do
   let mut generated : NameSet := {}
   let mut seen : Array Name := #[]
   let mut polynomials : Nat := 0
+  let mut balls : Nat := 0
+  let mut theory : Nat := 0
   let mut verified : Nat := 0
   let mut names : Array Name := #[]
   let header := (← getEnv).header
@@ -165,9 +214,11 @@ run_cmd do
           (generated.contains declName && externals.contains dependency) do
         throwError "{declName} depends on forbidden axiom {dependency}"
     unless generated.contains declName do logInfo m!"{declName}: {dependencies}"
+    if declName.getPrefix == `Cedar.Verified.Enclosure then balls := balls + 1
+    if declName.getPrefix == `Cedar.Theory then theory := theory + 1
     if declName.getPrefix == `Cedar.Verified.Poly then polynomials := polynomials + 1
     if declName.getPrefix == `Cedar.Verified then verified := verified + 1
     if declName.getPrefix == `Cedar.Rules then rules := rules + 1
     if declName.getPrefix == `Cedar.MustFail then counterexamples := counterexamples + 1
-  if polynomials == 0 || verified == 0 || rules == 0 || counterexamples == 0 then throwError "Incomplete Cedar audit imports"
-  logInfo m!"Checked {verified} arithmetic theorems, {polynomials} polynomial theorems, {rules} rules and {counterexamples} counterexamples"
+  if balls == 0 || theory == 0 || polynomials == 0 || verified == 0 || rules == 0 || counterexamples == 0 then throwError "Incomplete Cedar audit imports"
+  logInfo m!"Checked {balls} enclosure theorems, {theory} theory theorems, {verified} arithmetic theorems, {polynomials} polynomial theorems, {rules} rules and {counterexamples} counterexamples"
