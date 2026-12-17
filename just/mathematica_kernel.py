@@ -121,8 +121,8 @@ def wait_until_quiet(threshold: float, poll: float = 60.0, patience: float | Non
 
 
 def kernel_version() -> str:
-    output = run_script('cedarEmit[<|"version" -> $Version, "processors" -> $ProcessorCount|>]', 120)
-    return output[0]["version"] if output else "unknown"
+    output = run_script('cedarEmit[<|"version" -> $Version, "processors" -> $ProcessorCount|>]', 900)
+    return output[0].get("version", "unknown") if output else "unknown"
 
 
 def run_script(body: str, timeout: float) -> list[dict]:

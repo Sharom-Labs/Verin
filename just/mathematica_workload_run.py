@@ -10,6 +10,7 @@ Workloads sharing a program share one measurement.
 """
 
 import json
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -36,7 +37,7 @@ def run_cedar(ids: list[str], repeats: int) -> dict:
     """Per id: instructions and seconds (medians, floor subtracted), result."""
     completed = subprocess.run(
         kernel.low_priority([str(HARNESS), "child", str(repeats), *ids]),
-        capture_output=True, text=True, check=False, env={"CEDAR_CACHE": "off", "PATH": "/usr/bin:/bin"},
+        capture_output=True, text=True, check=False, env=dict(os.environ, CEDAR_CACHE="off"),
     )
     lines = [json.loads(line) for line in completed.stdout.splitlines() if line.strip()]
     floor = lines[0]["floor"]
