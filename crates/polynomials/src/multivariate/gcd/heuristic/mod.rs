@@ -2,7 +2,8 @@
 //! Labahn, section 7.7; evaluation points after Liao and Fateman 1995):
 //! evaluate the last variable at an integer `xi`, take the gcd of the
 //! images recursively, and read the gcd back from its balanced base-`xi`
-//! digits. The cofactors come from exact division, which is also the proof.
+//! digits (or a cofactor from its digits, when the gcd's are too large for
+//! the point). The rest comes from exact division, which is also the proof.
 //!
 //! Why a recovered `G` that divides both is the gcd. Let `a`, `b` be
 //! primitive in `x_1..x_n`, `gamma = gcd(a(xi), b(xi))` (the recursive
@@ -18,7 +19,11 @@
 //! coefficient (which divides `L`) would vanish at `xi`; so `h` is in
 //! `x_n` alone and divides `L`, and a nonconstant `h` would have `|h(xi)| >
 //! (xi - R)^deg >= xi/2`. So `h = ±1`. The same holds with `b`, so the
-//! smaller bound of the two suffices. Inputs and images are made primitive
+//! smaller bound of the two suffices. When instead `A` is read back from the
+//! digits of the images' cofactor `a(xi) / gamma` and `G = a / A` divides
+//! `b`: with `g = G * h` and `gamma = g(xi) * k`, `A = h * (a / g)` and
+//! `A(xi) = (a / g)(xi) / k` give `h(xi) * k = 1`, so `h(xi) = ±1`, and the
+//! same argument (with `xi >= 4`) gives `h = ±1`. Inputs and images are made primitive
 //! first; the integer gcd of the images may carry a spurious integer
 //! factor, which is `c` and is dropped.
 //!
@@ -89,18 +94,10 @@ pub(crate) fn heuristic_gcd(
         let left_image = evaluate(&a, variable, &point, run)?;
         let right_image = evaluate(&b, variable, &point, run)?;
         if !left_image.is_zero() && !right_image.is_zero() {
-            let Some((gcd, _, _)) = heuristic_gcd(&left_image, &right_image, level - 1, run)?
-            else {
+            let Some(images) = heuristic_gcd(&left_image, &right_image, level - 1, run)? else {
                 return Ok(None);
             };
-            // The integer gcd of the images may carry a spurious integer
-            // factor: the content of the digits.
-            let gcd = interpolate(&gcd, variable, &point, run)?;
-            let spurious = gcd.content(run)?;
-            let gcd = divide_coefficients(&gcd, &spurious, run)?;
-            if let Some(left) = divide_exactly(&a, &gcd, run)?
-                && let Some(right) = divide_exactly(&b, &gcd, run)?
-            {
+            if let Some((gcd, left, right)) = recover(&a, &b, &images, variable, &point, run)? {
                 return Ok(Some((
                     scale(&gcd, &content, run)?,
                     scale(&left, &left_scale, run)?,
@@ -109,6 +106,46 @@ pub(crate) fn heuristic_gcd(
             }
         }
         point = grow(&point, run)?;
+    }
+    Ok(None)
+}
+
+/// `(g, a / g, b / g)` read back from the images' gcd and cofactors at
+/// `point`, or `None`. The gcd's digits come first; when they are too
+/// large for the point, a cofactor's digits `A` may still be right, and
+/// then `a / A` is the gcd if it divides `b` (see the module notes).
+fn recover(
+    a: &MultivariateIntegerPolynomial,
+    b: &MultivariateIntegerPolynomial,
+    images: &Triple,
+    variable: usize,
+    point: &Integer,
+    run: &Run,
+) -> Result<Option<Triple>, PolynomialError> {
+    let (gcd_image, left_image, right_image) = images;
+    // The integer gcd of the images may carry a spurious integer factor:
+    // the content of the digits.
+    let gcd = interpolate(gcd_image, variable, point, run)?;
+    let spurious = gcd.content(run)?;
+    let gcd = divide_coefficients(&gcd, &spurious, run)?;
+    if let Some(left) = divide_exactly(a, &gcd, run)?
+        && let Some(right) = divide_exactly(b, &gcd, run)?
+    {
+        return Ok(Some((gcd, left, right)));
+    }
+    let left = interpolate(left_image, variable, point, run)?;
+    if !left.is_zero()
+        && let Some(gcd) = divide_exactly(a, &left, run)?
+        && let Some(right) = divide_exactly(b, &gcd, run)?
+    {
+        return Ok(Some((gcd, left, right)));
+    }
+    let right = interpolate(right_image, variable, point, run)?;
+    if !right.is_zero()
+        && let Some(gcd) = divide_exactly(b, &right, run)?
+        && let Some(left) = divide_exactly(a, &gcd, run)?
+    {
+        return Ok(Some((gcd, left, right)));
     }
     Ok(None)
 }
