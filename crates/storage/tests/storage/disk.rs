@@ -187,5 +187,9 @@ fn concurrent_writers_never_give_a_wrong_answer() {
     });
     assert_eq!(entry_files(directory.path()).len(), 20);
     let statistics = caches[0].statistics();
-    assert!(statistics.hits > 0, "{statistics:?} {:?}", caches[1].statistics());
+    assert!(
+        statistics.hits > 0,
+        "{statistics:?} {:?}",
+        caches[1].statistics()
+    );
 }

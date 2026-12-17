@@ -62,6 +62,19 @@ Rational.__new__.__doc__ = _cedar.rational.__doc__
 Condition.true = _cedar.construct("true")  # type: ignore[attr-defined]
 Condition.false = _cedar.construct("false")  # type: ignore[attr-defined]
 
+from cedar import _storage  # noqa: E402
+from cedar._storage import (  # noqa: E402
+    CacheStatus,
+    SavedWork,
+    SaveReport,
+    cache_status,
+    load,
+    save,
+    use_cache,
+)
+
+Workspace.save = _storage._workspace_save  # type: ignore[attr-defined]
+
 from cedar import _sets  # noqa: E402
 from cedar._sets import *  # noqa: E402, F403
 
@@ -93,6 +106,7 @@ __all__ = [
     "Symbol",
     "Workspace",
     "settings",
+    *_storage.__all__,
     *_sets.__all__,
     *_errors.__all__,
 ]
