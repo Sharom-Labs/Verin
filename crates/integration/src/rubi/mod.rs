@@ -589,6 +589,19 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         }) else {
             return Ok(None);
         };
+        // With the default scale c=1, r83 simply repeats the problem.
+        // Do not spend the residual search budget on that identity.
+        if fractional
+            && rule.rule.id == "integration.rubi_1_1_3_2_r83_nondegenerate"
+            && rule
+                .names
+                .iter()
+                .position(|s| s == "c")
+                .and_then(|i| bindings[i])
+                == Some(ctx.integer(cedar_kernel::Integer::ONE)?)
+        {
+            return Ok(None);
+        }
         // Only the p = 1 specialization is proved for complex log.
         let log_parts = fractional && rule.rule.id == fractional::LOG_PARTS;
         if log_parts {
@@ -604,7 +617,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         // Check before recursing: a residual should not be searched on a
         // region already known to be empty.
         let Some(conditions) =
-            region::conditions(&builder, self.domain, rule.integrand, fractional)?
+            region::conditions(&builder, self.domain, rule.integrand, fractional, log_parts)?
         else {
             return Ok(None);
         };

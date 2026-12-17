@@ -101,7 +101,7 @@ impl<'r> Survey<'r> {
                         bindings: &s.bindings,
                     };
                     if let Some((fractional, _)) = rubi.admissible(rule, f, &b, true)?
-                        && region::conditions(&b, rubi.domain, rule.integrand, fractional)?
+                        && region::conditions(&b, rubi.domain, rule.integrand, fractional, false)?
                             .is_some()
                     {
                         hits.entry(rule.rule.id.as_str())

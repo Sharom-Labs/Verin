@@ -51,6 +51,7 @@ import all Cedar.Rules.Powers
 import all Cedar.Rules.Products
 import all Cedar.Rules.Radicals
 import all Cedar.Rules.RootIsolation
+import all Cedar.Rules.Rubi.Binomial
 import all Cedar.Rules.Rubi.Powers
 import all Cedar.Rules.Rubi.Reductions
 import all Cedar.Rules.SeriesBranches

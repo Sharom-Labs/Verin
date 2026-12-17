@@ -45,9 +45,10 @@ pub(crate) fn conditions(
     domain: Domain,
     pattern: &Term,
     fractional: bool,
+    log_parts: bool,
 ) -> Result<Option<Vec<Expr>>, Error> {
     let mut found = Vec::new();
-    if !collect(builder, domain, pattern, fractional, &mut found)? {
+    if !collect(builder, domain, pattern, fractional, log_parts, &mut found)? {
         return Ok(None);
     }
     let ctx = builder.ctx;
@@ -71,13 +72,14 @@ fn collect(
     domain: Domain,
     term: &Term,
     fractional: bool,
+    log_parts: bool,
     out: &mut Vec<Expr>,
 ) -> Result<bool, Error> {
     let Term::Apply(head, arguments) = term else {
         return Ok(true);
     };
     for argument in arguments {
-        if !collect(builder, domain, argument, fractional, out)? {
+        if !collect(builder, domain, argument, fractional, log_parts, out)? {
             return Ok(false);
         }
     }
@@ -110,9 +112,13 @@ fn collect(
             // reductions the Regular lemma shifts integer powers as well:
             // require nonzero, not positivity, for those factors.
             if fractional {
-                // The complex logarithmic recurrence differentiates both
-                // powers via cpow_const even for a mixed integer binding.
-                if !real && matches!(&arguments[1],Term::Variable(v) if v=="m" || v=="n") {
+                // Mixed complex formulas use cpow_const for every variable
+                // exponent, even integer instances. The p=1 log factor in
+                // the log-parts specialization is differentiated directly.
+                if !real
+                    && !matches!(arguments[1], Term::Integer(_))
+                    && !(log_parts && matches!(&arguments[1],Term::Variable(v) if v=="p"))
+                {
                     return Ok(push(off_cut(ctx, *base)?));
                 }
                 if !ctx

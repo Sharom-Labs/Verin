@@ -43,6 +43,20 @@ pub(super) fn proof(id: &str, domain: Domain) -> Option<&'static str> {
         }
         ("integration.split_linear_factor_binomial", Real) => "Cedar.Rules.Rubi.splitBinomial_real",
         (LOG_PARTS, Complex) => "Cedar.Rules.Rubi.rubi312r5Nondeg_complex",
+        ("integration.rubi_1_1_3_2_r6_nondegenerate", Real) => {
+            "Cedar.Rules.Rubi.rubi1132r6Nondeg_real"
+        }
+        ("integration.rubi_1_1_3_2_r6_nondegenerate", Complex) => {
+            "Cedar.Rules.Rubi.rubi1132r6Nondeg_complex"
+        }
+        ("integration.rubi_1_1_3_2_r3_nondegenerate", Real) => {
+            "Cedar.Rules.Rubi.rubi1132r3Nondeg_real"
+        }
+        ("integration.rubi_1_1_3_2_r3_nondegenerate", Complex) => {
+            "Cedar.Rules.Rubi.rubi1132r3Nondeg_complex"
+        }
+        ("integration.linear_linear_power", Real) => "Cedar.Rules.Rubi.linLinPow_real",
+        ("integration.linear_linear_power", Complex) => "Cedar.Rules.Rubi.linLinPow_complex",
         _ => return None,
     })
 }
