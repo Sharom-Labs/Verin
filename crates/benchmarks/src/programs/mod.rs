@@ -15,6 +15,7 @@ mod matrix_power;
 mod matrix_solve;
 mod matrix_spaces;
 mod printing;
+mod pydy;
 mod remainder_sequences;
 mod repeated;
 
@@ -24,6 +25,27 @@ use crate::session::Program;
 
 pub(crate) fn symbol(ctx: &Ctx<'_>, name: &str) -> Result<Expr, Error> {
     ctx.symbol(name, SymbolOptions::default())
+}
+
+/// `Function(name)`: the undefined function `name` of any number of
+/// complex arguments with complex values, as SymPy's `Function(name)`.
+pub(crate) fn function(ctx: &Ctx<'_>, name: &str) -> Result<Expr, Error> {
+    let registry = ctx.registry();
+    let named = |name: &str| {
+        registry
+            .function(name)
+            .ok_or_else(|| Error::new(ErrorKind::Internal, format!("{name} is not registered")))
+    };
+    let complexes = ctx.construct(named("Complexes")?, &[])?;
+    let any = ctx.construct_builtin(BuiltinFunction::Tuple, &[])?;
+    let space = ctx.construct(named("Functions")?, &[complexes, any])?;
+    ctx.symbol(
+        name,
+        SymbolOptions {
+            domain: Some(space),
+            ..SymbolOptions::default()
+        },
+    )
 }
 
 pub(crate) fn integer(ctx: &Ctx<'_>, value: i64) -> Result<Expr, Error> {
@@ -149,6 +171,7 @@ pub fn programs() -> Vec<(String, Program)> {
     all.extend(matrix_entries::programs());
     all.extend(repeated::programs());
     all.extend(large_expressions::programs());
+    all.extend(pydy::programs());
     all.extend(calculus_programs());
     all
 }

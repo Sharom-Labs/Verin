@@ -2672,6 +2672,237 @@
      "seconds": 0.001070791
     }
    }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixSolvePyDyFast.time_LUsolve[0]",
+   "title": "solve PyDy's 1-link pendulum on a cart: M x = F (2 \u00d7 2)",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixSolvePyDyFast.time_LUsolve[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "pydy::solve_one_link"
+   },
+   "translation": "M.LUsolve(F) maps to linear_solve(M, F): the unique solution, guarded by det M \u2260 0. M and F of PyDy's 1-link pendulum on a cart are built in setup from their description (pydy.rs; q, u, and F declared with Function). Expected result verified on 2026-12-17: M\u00b7x \u2212 F reduces to 0 entry by entry (together, then cancel).",
+   "expected": {
+    "fnv1a64": "aae6081b7663be63",
+    "length": 320,
+    "start": "matrix(((-g\u00b7m1\u00b7cos(q1(t))\u00b7sin(q1(t)) + l0\u00b7m1\u00b7cos(q1(t))"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 16568310,
+     "seconds": 0.002026125
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 816399,
+     "seconds": 0.000121334
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixSolvePyDyFast.time_LUsolve[1]",
+   "title": "solve PyDy's 2-link pendulum on a cart: M x = F (3 \u00d7 3)",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixSolvePyDyFast.time_LUsolve[1]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "pydy::solve_two_links"
+   },
+   "translation": "M.LUsolve(F) maps to linear_solve(M, F): the unique solution, guarded by det M \u2260 0. M and F of PyDy's 2-link pendulum on a cart are built in setup from their description (pydy.rs; q, u, and F declared with Function). Expected result verified on 2026-12-17: M\u00b7x \u2212 F reduces to 0 entry by entry (together, then cancel).",
+   "expected": {
+    "fnv1a64": "6672947a51536ff2",
+    "length": 7490,
+    "start": "matrix(((-2\u00b7g\u00b7m1\u00b7m2\u00b7cos(q1(t))\u00b7sin(q1(t)) - g\u00b7m1\u00b7m2\u00b7"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 56652599,
+     "seconds": 0.01691725
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 2210665,
+     "seconds": 0.0002455
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixSolvePyDyFast.time_LUsolve[2]",
+   "title": "solve PyDy's 3-link pendulum on a cart: M x = F (4 \u00d7 4)",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixSolvePyDyFast.time_LUsolve[2]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "pydy::solve_three_links"
+   },
+   "translation": "M.LUsolve(F) maps to linear_solve(M, F): the unique solution, guarded by det M \u2260 0. M and F of PyDy's 3-link pendulum on a cart are built in setup from their description (pydy.rs; q, u, and F declared with Function). Expected result verified on 2026-12-17: M\u00b7x \u2212 F reduces to 0 entry by entry (together, then cancel).",
+   "expected": {
+    "fnv1a64": "57e042be7a0b18c4",
+    "length": 153459,
+    "start": "matrix(((-4\u00b7g\u00b7m1\u00b7m2\u00b7m3\u00b7cos(q1(t))\u00b7sin(q1(t)) - 3\u00b7g\u00b7m"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 152801522,
+     "seconds": 0.014473625
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 5316519,
+     "seconds": 0.000585542
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixSolvePyDySlow.time_cholesky_solve[0]",
+   "title": "solve PyDy's 1-link pendulum on a cart by Cholesky: M x = F",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixSolvePyDySlow.time_cholesky_solve[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "pydy::solve_one_link"
+   },
+   "translation": "M.cholesky_solve(F) maps to linear_solve(M, F): the unique solution, guarded by det M \u2260 0. M and F of PyDy's 1-link pendulum on a cart are built in setup from their description (pydy.rs; q, u, and F declared with Function). Expected result verified on 2026-12-17: M\u00b7x \u2212 F reduces to 0 entry by entry (together, then cancel).",
+   "expected": {
+    "fnv1a64": "aae6081b7663be63",
+    "length": 320,
+    "start": "matrix(((-g\u00b7m1\u00b7cos(q1(t))\u00b7sin(q1(t)) + l0\u00b7m1\u00b7cos(q1(t))"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 13896471,
+     "seconds": 0.00433325
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 967646,
+     "seconds": 0.000613292
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixSolvePyDySlow.time_LDLsolve[0]",
+   "title": "solve PyDy's 1-link pendulum on a cart by LDL: M x = F",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixSolvePyDySlow.time_LDLsolve[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "pydy::solve_one_link"
+   },
+   "translation": "M.LDLsolve(F) maps to linear_solve(M, F): the unique solution, guarded by det M \u2260 0. M and F of PyDy's 1-link pendulum on a cart are built in setup from their description (pydy.rs; q, u, and F declared with Function). Expected result verified on 2026-12-17: M\u00b7x \u2212 F reduces to 0 entry by entry (together, then cancel).",
+   "expected": {
+    "fnv1a64": "aae6081b7663be63",
+    "length": 320,
+    "start": "matrix(((-g\u00b7m1\u00b7cos(q1(t))\u00b7sin(q1(t)) + l0\u00b7m1\u00b7cos(q1(t))"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 13840531,
+     "seconds": 0.001679834
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 933513,
+     "seconds": 0.000385958
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixSolvePyDySlow.time_linsolve[0]",
+   "title": "linsolve PyDy's 1-link pendulum on a cart: M x = F",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixSolvePyDySlow.time_linsolve[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "pydy::solve_one_link"
+   },
+   "translation": "linsolve((M, F)) (a one-element set of the solution tuple) maps to linear_solve(M, F): the unique solution, guarded by det M \u2260 0. M and F of PyDy's 1-link pendulum on a cart are built in setup from their description (pydy.rs; q, u, and F declared with Function). Expected result verified on 2026-12-17: M\u00b7x \u2212 F reduces to 0 entry by entry (together, then cancel).",
+   "expected": {
+    "fnv1a64": "aae6081b7663be63",
+    "length": 320,
+    "start": "matrix(((-g\u00b7m1\u00b7cos(q1(t))\u00b7sin(q1(t)) + l0\u00b7m1\u00b7cos(q1(t))"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 504026165,
+     "seconds": 0.065096083
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 39766269,
+     "seconds": 0.007078083
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.solve:TimeMatrixSolvePyDySlow.time_solve[0]",
+   "title": "solve the equations M x - F = 0 of PyDy's 1-link pendulum on a cart",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.solve:TimeMatrixSolvePyDySlow.time_solve[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "pydy::solve_one_link"
+   },
+   "translation": "solve(M\u00b7x - F, x) (a dictionary of the solution) maps to linear_solve(M, F): the unique solution, guarded by det M \u2260 0. M and F of PyDy's 1-link pendulum on a cart are built in setup from their description (pydy.rs; q, u, and F declared with Function). Expected result verified on 2026-12-17: M\u00b7x \u2212 F reduces to 0 entry by entry (together, then cancel).",
+   "expected": {
+    "fnv1a64": "aae6081b7663be63",
+    "length": 320,
+    "start": "matrix(((-g\u00b7m1\u00b7cos(q1(t))\u00b7sin(q1(t)) + l0\u00b7m1\u00b7cos(q1(t))"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 524992473,
+     "seconds": 0.078595208
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 41190231,
+     "seconds": 0.006318875
+    }
+   }
   }
  ]
 }

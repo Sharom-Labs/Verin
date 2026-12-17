@@ -209,8 +209,8 @@ is checked by the jet of `F` against `f`, never by the symbolic
 
 | Workload | Cedar instructions | symrs | Cedar vs symrs |
 |---|---|---|---|
-| `TimeLargeExpressionOperations.time_jacobian_wrt_functions` | WRT_FUNCTIONS | 87,594,296 | WRT_FUNCTIONS_RATIO |
-| `TimeLargeExpressionOperations.time_manual_jacobian_wrt_functions` | MANUAL | 129,740,899 | MANUAL_RATIO |
+| `TimeLargeExpressionOperations.time_jacobian_wrt_functions` | 2,822,164 | 87,594,296 | 31x fewer |
+| `TimeLargeExpressionOperations.time_manual_jacobian_wrt_functions` | 7,446,844 | 129,740,899 | 17x fewer |
 
 ## Relation to SymPy
 
