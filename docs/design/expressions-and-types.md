@@ -1,0 +1,102 @@
+# Expressions and types
+
+Every mathematical object is an `Expression`. Approved 2026-12-16 unless noted.
+
+```
+Expression
+├── Number
+│   ├── Integer, Rational
+│   ├── Float                  correctly rounded (see numbers)
+│   ├── Approximation          guaranteed digits with an enclosure
+│   └── NamedConstant          pi, E, I
+├── Symbol                     a value in its domain (default Complexes)
+├── InfiniteValue              infinity, -infinity, complex_infinity (not Numbers)
+├── Function                   sin, user-defined f
+│   └── Operator               maps functions to functions
+├── FunctionCall               sin(x), f(x, y)
+├── Condition                  relations, logic, quantifiers, Condition.true/false
+├── SetExpression              any set: Reals, Interval, FiniteSet, ...
+├── SequenceExpression         integer-indexed sequences
+├── Matrix
+├── Rule                       a pure rewrite rule
+├── Ring, Field, PolynomialRing
+├── Indeterminate              created only by PolynomialRing
+├── LazyExpression             a pending value (see evaluation and laziness)
+└── Shape                      geometry (designed, pending with its toolkit)
+```
+
+## Symbols
+
+- `Symbol("x")` has `domain=Complexes` by default: a finite complex number, as
+  in Lean. So `0*x` is `0` and `x - x` is `0`, with nothing dropped. Infinite
+  values come only from `infinity` or symbols whose domain allows them.
+- One name means one symbol in a workspace (`NameConflict` otherwise).
+
+## Functions and operators
+
+- `Function` (`sin`, `f`) and `FunctionCall` (`sin(x)`); `e.function`,
+  `e.arguments`.
+- **Named** functions and operators have identity by name, which is required
+  for unknown functions. **Anonymous** ones have identity by formula. Display
+  may derive names (`f′`, `H²`) without registering them.
+- `Operator` (approved 2026-12-12, placed under `Function` 2026-12-16):
+  `Operator.from_formula([name,] f)`, applied by calling, `A * B` composes,
+  `is_linear` computed from the formula, spectral methods only for operators
+  proved linear.
+
+## Constants and infinities
+
+- `NamedConstant` is a `Number`, a sibling of `Symbol`.
+- `InfiniteValue` covers `infinity` and `-infinity` (in the extended reals, as
+  Lean's `EReal`) and `complex_infinity`. `infinity - infinity` and
+  `0 * infinity` raise `Undefined`.
+
+## Conditions
+
+`Condition` is the class of all conditions: equality, inequality, orderings,
+set membership, `&`, `|`, `~`, implies, the quantifiers "for all" and "there
+exists" (needed for `rule.as_equation()`), and the constants `Condition.true`
+and `Condition.false` (printed lowercase). Equations are written
+`lhs.equal_to(rhs)`; `==` stays Python's structural comparison. See
+[construction and conditions](construction-and-conditions.md).
+
+## Rings and polynomials
+
+- There is no `Polynomial` type. Ordinary polynomial algebra on expressions
+  uses Expression methods, such as `degree(variables=x)`; ambiguous variables
+  raise.
+- Indeterminates come only from rings:
+  `R, x = PolynomialRing("x", coefficient_domain=Rationals)`, `x.ring` is `R`.
+- `Rationals`, `Integers`, `Reals`, and `Complexes` are both sets and their
+  rings or fields, as in Lean. There are no `QQ` or `ZZ`. Finite fields are
+  `FiniteField(q)`.
+- **Into a ring:** `R(expr, variables={symbol: indeterminate})`. `variables=`
+  may be omitted when names match exactly; a partial mapping is completed by
+  exact name; two symbols mapping to one indeterminate raise; an unmatched
+  symbol is a coefficient if the coefficient domain contains it and otherwise
+  raises. With one indeterminate, `variables=s` works.
+- **Out of a ring:** evaluation, `p(values)`.
+- A ring's indeterminates are scoped to the ring, so they never conflict with
+  same-named symbols.
+- **Mixing:** values the ring contains are absorbed; anything else raises and
+  names the fix. There is no automatic move to a bigger ring.
+
+## Matrices
+
+- `Matrix` is immutable. Matrix symbols are `Symbol("A", domain=Reals**(m, n))`.
+- **Entry domains are facts by default,** inferred and recomputed, never
+  obstacles: an integer matrix plus `sqrt(2)` times the identity is a real
+  matrix.
+- **`entry_domain=` computes in that ring,** with the strict mixing rules
+  above. Over `Integers`, only matrices with determinant ±1 are invertible.
+- `*` is the matrix product. There is no `@`.
+- `inverse`, `determinant`, the matrix exponential, and matrix powers are
+  deferred (see [evaluation and laziness](evaluation-and-laziness.md)).
+
+## Units
+
+Units follow the approved design from 2026-12-11 (dimensions, dimension
+systems, quantity kinds, units, unit systems). Quantities are ordinary
+Expressions; dimension is a build-time fact; `Symbol("m", quantity=...)`;
+`.convert_units` and `.convert_unit_system`. The core is part of the first
+stage (see [scope](scope.md)).

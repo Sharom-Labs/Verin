@@ -1,0 +1,19 @@
+# Cedar design
+
+Every page records decisions with the date they were approved. Anything marked
+**proposed** or **open** is not decided yet.
+
+| Page | What it covers |
+|---|---|
+| [Principles](principles.md) | Priorities, the Lean principle, naming, and the free-function rule |
+| [Architecture](architecture.md) | Crates and layering, the kernel, operation declarations, bindings, verification-friendly code |
+| [Expressions and types](expressions-and-types.md) | The class tree: symbols, functions, operators, constants, conditions, sets, matrices, rings |
+| [Construction and conditions](construction-and-conditions.md) | Build-time facts, guards, `.assume`, `.always()`, `hold` |
+| [Numbers](numbers.md) | Exact numbers, `Float`, `Approximation`, precision and rounding, infinities |
+| [Evaluation and laziness](evaluation-and-laziness.md) | Eager by default, `.lazy()`, deferred operations, `.evaluate()` |
+| [Settings, workspaces, and the cache](settings-workspaces-cache.md) | `settings`, `Workspace`, the disk cache, `save` and `load`, limits |
+| [Rewriting](rewriting.md) | `Rule`, `PatternVariable`, `replace_matching`, Python-backed functions |
+| [Certification](certification.md) | Evidence levels, checkers, recording, the Lean bridge |
+| [Errors](errors.md) | The error hierarchy |
+| [Scope](scope.md) | What the first stage (the "bones") includes, and what waits |
+| [Open questions](open-questions.md) | What is still to be designed |

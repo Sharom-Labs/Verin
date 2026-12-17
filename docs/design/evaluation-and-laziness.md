@@ -1,0 +1,66 @@
+# Evaluation and laziness
+
+Approved 2026-12-16.
+
+## The contract
+
+Every operation returns its value. The engine may postpone work it can prove
+you never need. A deferred value can't be told apart from an eager one by
+anything observed about the result: it prints, compares, hashes, and saves the
+same. A property test checks this for every deferred operation.
+
+## Eager by default, `.lazy()` on request
+
+- Operations are eager: `e.simplify()` returns an Expression.
+- `e.op.lazy(...)` returns a `LazyExpression`, a pending value that is also a
+  computation:
+  - structural questions are answered without running it;
+  - anything that observes it forces it;
+  - iterating it runs it step by step, yielding `Step`s;
+  - `.describe()` runs it to completion and returns all its steps;
+  - `.evaluate()` forces it now and returns the result.
+- Eager calls equal `.lazy().evaluate()` by construction.
+- Unbounded computations, such as a series with no order, raise on
+  `.evaluate()` or `.describe()` unless given a stop.
+- A lazy value captures the settings in effect when it was created and keeps
+  them for its whole life.
+
+Example: `e.integrate.lazy(x).derivative(x)` gives `e` (with its conditions)
+without integrating.
+
+## Default-deferred operations
+
+These return pending values by default, because beginners commonly compute a
+large object only to use a small part of it:
+
+| Operation | Structural shortcuts |
+|---|---|
+| matrix `inverse` | `inverse(A) * b` becomes a linear solve; `determinant(inverse(A))` is `1/determinant(A)`; `inverse(inverse(A))` is `A` |
+| `determinant` | singularity by modular arithmetic or a kernel vector; sign and comparisons by certified enclosures; structure (triangular, definite) |
+| matrix exponential | `exp(A) * v` by propagation; `determinant(exp(A))` is `exp(trace(A))`; `inverse(exp(A))` is `exp(-A)` |
+| matrix powers | `(A**n) * v` by repeated matrix-vector products; single entries by fast exponentiation |
+| `expand` | `coefficient_of`, `degree`, `substitute`, and `.equal_to(0).always()` on the compact form |
+| definite integrals and sums | `.numeric()` uses certified numerical integration or summation, never the symbolic result |
+
+Deferral always applies to these operations, whatever the size of the input.
+Adding an operation requires the same justification. `simplify` stays eager;
+the docs point to `.equal_to(...).always()` for equality tests.
+
+## What forces a pending value
+
+- **Never forces:** facts (`.domain`, `.shape`, guards), structural rewrites,
+  and conditions decided by fast methods.
+- **Forces:** `==`, hashing, printing, indexing, `.numeric()` (where no
+  shortcut exists), saving, use as a cache key, and any operation without a
+  structural shortcut.
+
+Cheap checks (shapes, squareness, guards already provably false) still happen
+at creation. Errors raised when a value is forced name where it was created.
+
+## Markers
+
+Deferred operations are marked in three places: their return type is
+`LazyExpression[T]` (still an instance of `T` at runtime), their docs carry a
+"deferred" badge and a first docstring line, and `value.is_deferred` reports
+whether a value is still pending. The `Matrix` page has a "Deferred
+operations" section.

@@ -1,0 +1,56 @@
+# Scope
+
+Approved 2026-12-16. Build good bones before going further.
+
+## The first stage (the bones)
+
+- the kernel, execution, and arithmetic;
+- `Expression`, `Symbol`, domains, conditions, guards, and construction rules;
+- `Function`, `FunctionCall`, and `Operator` as types;
+- the number layers;
+- workspaces, settings, the disk cache, laziness, and recording;
+- operation declarations and the generator;
+- the Python and C bindings;
+- printing and parsing;
+- rewriting and `Rule`;
+- **Lean certification**, landing with each operation;
+- **polynomials:** rings, factoring, gcd, Gröbner bases;
+- **linear algebra core;**
+- **calculus core:** `derivative`; series (Taylor, Laurent, and Puiseux
+  expansions, big-O terms, and the machinery limits need);
+- the **frameworks** of `simplify`, `solve`, and `integrate` (steps, methods,
+  evidence), with their algorithms filled in afterwards;
+- elementary functions;
+- **units core,** as the first plug-in crate, never in the kernel: dimensions
+  with rational exponents as a build-time fact, quantity arithmetic with
+  dimension checks at construction, SI base and common derived units,
+  `quantity=` on `Symbol`, and `.convert_units` within SI.
+
+## Designed, pending
+
+These keep their approved designs (in the symrs repository's docs) and wait
+until the bones exist:
+
+- frames and vector calculus (`Frame`, `Coordinates`, gradient, divergence,
+  curl, Laplacian, line integrals);
+- vectors and points, geometric algebra;
+- geometric transforms (rotations, rigid and affine transforms, scaling,
+  reflections);
+- geometry (`Shape`, surfaces, triangles, planes, spheres, rays, segments);
+- mechanics (approved direction only);
+- operator spectra (eigenvalues, adjoints, perturbation series);
+- sequences, OEIS, recognition, and guessing;
+- number recognition;
+- series acceleration and generalized sums;
+- plotting;
+- code generation and compiled evaluation;
+- Rubi's rule base;
+- ODE rule packs;
+- tensors;
+- finite differences;
+- symbolic regression;
+- external systems (`method="maple"` and similar);
+- the Wolfram dialect;
+- the special-function catalog beyond the elementary functions;
+- units beyond the core: other unit systems, quantity kinds, offset and
+  logarithmic units, the full catalog.

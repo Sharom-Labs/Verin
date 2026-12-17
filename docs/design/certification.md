@@ -1,0 +1,81 @@
+# Certification
+
+Approved 2026-12-16. Lean certification is part of the first stage: each
+operation lands with its Lean certificate whenever one is possible.
+
+## Evidence levels
+
+| Level | Meaning | Whom you trust |
+|---|---|---|
+| `lean_certified` | Lean's kernel accepted the proof | Lean's kernel only |
+| `cedar_proved` | Cedar's independent exact checker confirmed it for all values | Cedar |
+| `numerically_checked` | confirmed at sample points with guaranteed error bounds | Cedar; probabilistic |
+| `inconclusive`, `unsupported`, `failed` | as named | |
+
+`cedar_proved` is renamed with the project before any release.
+
+## Checkers
+
+Each kind of result has an exact checker that confirms it by a different,
+usually much simpler, computation: differentiate an antiderivative, multiply
+factors back, substitute solutions, check Bézout cofactors. A bug has to exist
+in both the algorithm and the checker to slip through. Where deciding "exactly
+zero" is impossible in general, the checker falls back to guaranteed-precision
+evaluation, and the level is `numerically_checked`.
+
+- **Fast checks** (a small fraction of the operation's cost) run by default and
+  can be turned off. Full checking is opt-in.
+- `settings(minimum_evidence=...)` raises `InsufficientEvidence` (carrying the
+  result and its evidence) when the level isn't reached.
+- `ClaimRefuted` is raised whenever a checker proves an answer wrong. It is an
+  internal error: a bug in Cedar.
+
+## Where proofs come from
+
+- **Algorithms with certificates:** each operation's declaration names its
+  certificate kind: factors, Bézout cofactors, isolating intervals, sums of
+  squares, kernel vectors, linear solutions. Lean checks them with standard
+  tactics (`ring`, `linear_combination`, `norm_num`, `nlinarith`).
+- **Rewriting:** every built-in rule (construction, simplification, `.assume`
+  rewrites, Rubi) has a Lean theorem in Cedar's Lean library, proved against
+  Mathlib and checked in tests. A certificate for a rewrite chain cites those
+  theorems. Rules without a proof are allowed, but results that use them can't
+  reach `lean_certified`, and the unproved rules form a tracked to-do list.
+  Rubi builds on OpenSymbolicRules.
+- **User rules** are stated by `rule.as_equation()`; proving them is the
+  user's choice.
+
+## Recording
+
+- `e.describe()` describes a value as it is now; it doesn't replay history.
+- `e.op.lazy(...).describe()` shows how an operation reaches its result: by
+  determinism, the same steps the eager call took.
+- History and certificates for eager results come from
+  `with settings(recording=True) as cfg:`, then `cfg.recording.trace(F)`,
+  `.certificate(F)`, and `.certify(F)`; steps support `.check()` and
+  `steps.first_refuted()`. These names follow the 2026-12-14 approval.
+- Recording never changes an answer, and costs nothing when off. Steps are
+  found by search, not counted.
+- Results whose certificate comes from the result itself (factorizations,
+  antiderivatives, linear solves) certify without a trace.
+- Whether recording is on by default is decided by measuring its cost: on by
+  default if full step recording costs only a few percent.
+
+## Running Lean
+
+- Lean and Mathlib are an optional install:
+  `lean.install(allow_internet=True)`. Without them, certificates can still be
+  produced (`.to_lean()`) and checked elsewhere; asking for `lean_certified`
+  raises with install instructions.
+- One persistent Lean process per session keeps Mathlib loaded.
+- Verdicts are cached, keyed by the certificate's hash and the pinned Lean and
+  Mathlib versions.
+
+## The bridge works both ways
+
+- **Cedar to Lean:** certificates are structured data, consumed both by
+  generated standalone Lean files and by Lean tactics.
+- **Lean to Cedar:** a Lean package provides tactics that read a goal, call
+  Cedar's C library in process (no subprocess, no network), and turn the
+  certificate into a proof that Lean's kernel checks. A local replacement for
+  `polyrith` is a natural first tactic.

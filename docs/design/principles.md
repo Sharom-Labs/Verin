@@ -1,0 +1,71 @@
+# Principles
+
+## Priorities (approved 2026-12-16)
+
+1. **Correctness** outranks everything. A computer algebra system with bugs is
+   not worth much.
+2. **Certification** is Cedar's identity: every result should be certifiable,
+   and certified on request. Design never takes a shortcut that makes a result
+   uncertifiable.
+3. **Speed** must be competitive with Mathematica and Sage: parity on heavy
+   kernels, ahead through the persistent cache, resumable computations,
+   parallelism, and low per-call overhead. Speed never costs certifiability.
+
+Tie-breaks: if a speedup would make results uncertifiable, certification wins.
+If certification would slow every plain call, speed wins and certification
+moves behind an opt-in.
+
+## Follow Lean and Mathlib (approved 2026-12-16)
+
+- Cedar follows Lean and Mathlib's mathematical structure: types and domains,
+  rings and fields, extended reals for infinities, matrices over a ring.
+- **No junk values, ever.** Lean defines `x/0 = 0` for convenience; Cedar never
+  does. Undefined values raise or carry a guard, and certificates prove
+  definedness.
+- A symbol is a value in its domain (in Lean: a variable plus a membership
+  hypothesis), never a separate numeric type.
+- Names stay full words; the mapping to Lean names lives in the translation
+  layer.
+- Where Lean's structure proves limiting for practical reasons, deviate case by
+  case and record why.
+
+## Naming
+
+- **Full words**, no shorthand (`linear_algebra`, `polynomials`,
+  `FiniteField`). `ctx` / `Ctx` is the one accepted exception. Abbreviations
+  such as `lu` and `qr` only where unambiguous.
+- **Minimum surprise:** the same concept has the same name and parameter
+  everywhere.
+- **"Domain"** always means the set something belongs to.
+- **Exact strings:** a misspelled string never works; errors suggest the
+  closest valid choices.
+- **Mapping arguments run "from: to"**, as in `substitute({x: 2})`.
+- A parameter that takes a collection of variables also accepts a single one
+  directly; a string is never treated as a collection of characters (approved
+  2026-12-16).
+
+## Methods and free functions (approved 2026-12-16)
+
+Operations are methods on the value, and everything chains. A free function is
+allowed only for one of these reasons:
+
+1. **Mathematical notation:** `Function` values such as `sin`, `gamma_function`,
+   and `binomial`; calling one builds a `FunctionCall`.
+2. **Symmetric in several arguments:** `maximum`, `minimum`, `gcd`, `lcm`,
+   `multinomial`.
+3. **No Cedar value to call a method on:** strings and plain Python numbers, as
+   in `exact("0.1")`, `recognize(3.14159)`, and number theory on integers.
+   These also accept Cedar values.
+4. **Workspace and environment:** `settings`, `save`, `load`, `use_cache`,
+   `cache_status`, `characters`.
+5. **Builders for several objects at once:** `pattern_variables`, `as_set`.
+6. **Dialect interop.**
+
+No function duplicates a method (`abs` beside `.magnitude` is the existing
+exception). Specific twins may be added later, case by case.
+
+## Designed for Aeneas and Anneal (approved 2026-12-16)
+
+Code is written so that it can be verified later with Aeneas (safe Rust
+translated to Lean) and Anneal (unsafe Rust, specified in Lean). See
+[architecture](architecture.md#verification-friendly-code).
