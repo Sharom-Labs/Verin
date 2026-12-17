@@ -62,6 +62,7 @@ pub(super) fn rebuild(
 ) -> Result<Rebuilt, Error> {
     let count = graph.nodes.len();
     let mut frozen = Vec::new();
+    let mut scratch = Scratch::default();
     // What a parent sees: the symbol of a lifted node, or the rebuilt node.
     let mut seen: Vec<Option<Expr>> = vec![None; count];
     let mut definitions = Vec::new();
@@ -86,7 +87,7 @@ pub(super) fn rebuild(
                 Shape::Apply => ctx.apply(parts[0], &parts[1..])?,
                 Shape::Guarded => ctx.guarded(parts[0], &parts[1..])?,
             };
-            if rebuilt != node.expr && !plain(ctx, node.shape, &parts, rebuilt)? {
+            if rebuilt != node.expr && !plain(ctx, node.shape, &parts, rebuilt, &mut scratch)? {
                 frozen.push(id);
             }
             rebuilt
@@ -115,7 +116,13 @@ pub(super) fn rebuild(
 /// a symbol where the input had its value, and the two can differ: a fresh
 /// symbol is a defined value, so `-s + s` cancels where `-t + t` with `t`
 /// possibly undefined does not. Such a node must keep its value inside.
-fn plain(ctx: &Ctx<'_>, shape: Shape, parts: &[Expr], rebuilt: Expr) -> Result<bool, Error> {
+fn plain(
+    ctx: &Ctx<'_>,
+    shape: Shape,
+    parts: &[Expr],
+    rebuilt: Expr,
+    scratch: &mut Scratch,
+) -> Result<bool, Error> {
     let view = ctx.view(rebuilt)?;
     Ok(match (shape, view) {
         (
@@ -124,7 +131,7 @@ fn plain(ctx: &Ctx<'_>, shape: Shape, parts: &[Expr], rebuilt: Expr) -> Result<b
                 function: built,
                 arguments,
             },
-        ) if built == function => same_parts(ctx, function, parts, arguments)?,
+        ) if built == function => same_parts(ctx, function, parts, arguments, scratch)?,
         (Shape::Apply, NodeView::Apply { head, arguments }) => {
             head == parts[0] && arguments == &parts[1..]
         }
@@ -138,6 +145,13 @@ fn plain(ctx: &Ctx<'_>, shape: Shape, parts: &[Expr], rebuilt: Expr) -> Result<b
     })
 }
 
+/// Buffers reused across the nodes of one rebuild.
+#[derive(Default)]
+pub(super) struct Scratch {
+    wanted: Vec<u64>,
+    built: Vec<u64>,
+}
+
 /// `arguments` are `parts`, possibly reordered, with nested sums (in a
 /// sum) or products (in a product) flattened.
 fn same_parts(
@@ -145,31 +159,31 @@ fn same_parts(
     function: FunctionId,
     parts: &[Expr],
     arguments: &[Expr],
+    scratch: &mut Scratch,
 ) -> Result<bool, Error> {
+    if parts == arguments {
+        return Ok(true);
+    }
     let associative =
         function == BuiltinFunction::Add.id() || function == BuiltinFunction::Multiply.id();
-    if !associative {
-        let mut a = parts.to_vec();
-        let mut b = arguments.to_vec();
-        if a == b {
-            return Ok(true);
-        }
-        a.sort_unstable_by_key(|e| e.to_bits());
-        b.sort_unstable_by_key(|e| e.to_bits());
-        return Ok(a == b);
-    }
-    let mut flat = Vec::with_capacity(arguments.len());
+    scratch.wanted.clear();
     for &part in parts {
         match ctx.view(part)? {
             NodeView::Call {
                 function: inner,
                 arguments: inside,
-            } if inner == function => flat.extend_from_slice(inside),
-            _ => flat.push(part),
+            } if associative && inner == function => {
+                scratch.wanted.extend(inside.iter().map(|e| e.to_bits()))
+            }
+            _ => scratch.wanted.push(part.to_bits()),
         }
     }
-    let mut built = arguments.to_vec();
-    flat.sort_unstable_by_key(|e| e.to_bits());
-    built.sort_unstable_by_key(|e| e.to_bits());
-    Ok(flat == built)
+    if scratch.wanted.len() != arguments.len() {
+        return Ok(false);
+    }
+    scratch.built.clear();
+    scratch.built.extend(arguments.iter().map(|e| e.to_bits()));
+    scratch.wanted.sort_unstable();
+    scratch.built.sort_unstable();
+    Ok(scratch.wanted == scratch.built)
 }
