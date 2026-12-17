@@ -5,6 +5,7 @@ mod guards;
 mod multiply;
 mod power;
 mod properties;
+mod settled;
 
 use cedar_arithmetic::{Integer, Rational};
 use cedar_execution::Run;

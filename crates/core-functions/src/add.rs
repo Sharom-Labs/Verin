@@ -308,14 +308,23 @@ fn add_to_settled(
             next += 1;
             continue;
         }
-        let Some(group) = candidate(ctx, argument, keys.as_slice())? else {
-            continue;
-        };
-        if facts::eligible(&*ctx.facts(argument)?)
-            && let Some(term) = split(ctx, argument)?
-            && term.factors().eq(keys.as_slice()[group].term.factors())
-        {
-            members.push((group, position, term));
+        let mut checked = false;
+        for (group, key) in keys.as_slice().iter().enumerate() {
+            if !may_join(ctx, argument, key)? {
+                continue;
+            }
+            // Factors differ between groups, so a term joins at most one.
+            if !checked && !facts::eligible(&*ctx.facts(argument)?) {
+                break;
+            }
+            checked = true;
+            let Some(term) = split(ctx, argument)? else {
+                break;
+            };
+            if term.factors().eq(key.term.factors()) {
+                members.push((group, position, term));
+                break;
+            }
         }
     }
     // Collect the groups of two or more terms in the rule's order.
@@ -413,23 +422,21 @@ impl<'w> Key<'w> {
     }
 }
 
-/// The group a term may join, by its shape alone (`split` decides): a
-/// number joins the group without factors, a product one with as many
-/// factors (or one fewer, for its coefficient) and the same last factor,
-/// anything else the group whose only factor it is.
-fn candidate(ctx: &Ctx<'_>, argument: Expr, keys: &[Key<'_>]) -> Result<Option<usize>, Error> {
+/// Whether a term may join a group, by its shape alone (`split` decides):
+/// a number may join the group without factors, a product one with as
+/// many factors (or one fewer, for its coefficient) and the same last
+/// factor, anything else the group whose only factor it is.
+fn may_join(ctx: &Ctx<'_>, argument: Expr, key: &Key<'_>) -> Result<bool, Error> {
     Ok(match ctx.view(argument)? {
-        NodeView::Integer(_) | NodeView::Rational(_) => keys.iter().position(|key| key.count == 0),
+        NodeView::Integer(_) | NodeView::Rational(_) => key.count == 0,
         NodeView::Call {
             function,
             arguments,
-        } if function == BuiltinFunction::Multiply.id() => keys.iter().position(|key| {
+        } if function == BuiltinFunction::Multiply.id() => {
             key.last == arguments.last().copied()
                 && (key.count == arguments.len() || key.count + 1 == arguments.len())
-        }),
-        _ => keys
-            .iter()
-            .position(|key| key.count == 1 && key.last == Some(argument)),
+        }
+        _ => key.count == 1 && key.last == Some(argument),
     })
 }
 
