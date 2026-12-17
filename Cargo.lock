@@ -55,6 +55,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "cedar-benchmarks"
+version = "0.0.0"
+dependencies = [
+ "cedar",
+ "cedar-test-counters",
+ "cedar-test-runner",
+ "serde_json",
+]
+
+[[package]]
 name = "cedar-c"
 version = "0.0.0"
 dependencies = [
