@@ -8,6 +8,7 @@ from cedar import (
     Expression,
     InfiniteValue,
     Integer,
+    NotPolynomial,
     Number,
     Symbol,
     Undefined,
@@ -65,3 +66,12 @@ def test_series_expansion_at_infinity():
     assert Expression.parse(str(s)) == s
     s = (x / (x + 1)).series_expansion(x, at=-infinity, up_to=1)
     assert str(s) == "1 - 1/x + O(1/x², x → -∞)"
+
+
+def test_polynomial_algebra_stays_off_infinities():
+    # Distributing would change where the value is defined:
+    # (x + 1)·∞ is ∞ for -1 < x < 0, but x·∞ + ∞ is undefined there.
+    e = (x + 1) * infinity
+    assert e.expand() == e
+    with pytest.raises(NotPolynomial):
+        (x * infinity - infinity).factor()
