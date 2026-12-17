@@ -45,7 +45,7 @@ fn sound(
         Err(Error {
             kind: ErrorKind::Undefined { .. },
             ..
-        }) => !matches!(written, Ok(_)),
+        }) => written.is_err(),
         Err(error) => panic!("unexpected error {error:?}"),
     }
 }

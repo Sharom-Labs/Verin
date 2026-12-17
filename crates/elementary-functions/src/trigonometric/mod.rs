@@ -67,10 +67,10 @@ pub(crate) fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleO
         });
     }
     let angle = split(ctx, argument, false, kind.period())?;
-    if angle.found || angle.dropped {
-        if let Some(outcome) = periodic(construction, kind, angle)? {
-            return Ok(outcome);
-        }
+    if (angle.found || angle.dropped)
+        && let Some(outcome) = periodic(construction, kind, angle)?
+    {
+        return Ok(outcome);
     }
     parity(construction, kind, argument)
 }
