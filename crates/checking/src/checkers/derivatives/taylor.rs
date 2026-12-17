@@ -11,11 +11,9 @@
 //! built symbolically, and the code shares nothing with the symbolic rules
 //! it checks, so a wrong rule or a wrong canonical form is refuted.
 
-use std::collections::HashMap;
-
 use cedar_arithmetic::{Integer, Rational};
 use cedar_kernel::{
-    BuiltinFunction, Ctx, Error, Expr, FunctionId, NodeView, StandardDomain, Truth,
+    BuiltinFunction, Ctx, Error, Expr, FunctionId, IdMap, NodeView, StandardDomain, Truth,
 };
 
 use crate::checkers::evaluate::{Evaluation, Evaluator};
@@ -39,9 +37,9 @@ pub(crate) struct Taylor {
     /// complex components) have jets along it.
     real: bool,
     order: usize,
-    memory: HashMap<Expr, Jet>,
+    memory: IdMap<Expr, Jet>,
     /// Whether each node met depends on the variable (see [`cuts`]).
-    varying: HashMap<Expr, bool>,
+    varying: IdMap<Expr, bool>,
     named: NamedFunctions,
 }
 
@@ -77,8 +75,8 @@ impl Taylor {
             variable,
             real,
             order,
-            memory: HashMap::new(),
-            varying: HashMap::new(),
+            memory: IdMap::default(),
+            varying: IdMap::default(),
             named: NamedFunctions::default(),
         }
     }

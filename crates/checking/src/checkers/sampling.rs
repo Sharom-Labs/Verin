@@ -1,9 +1,7 @@
 //! The sampling loop shared by every exact checker.
 
-use std::collections::HashMap;
-
 use cedar_arithmetic::Integer;
-use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, EvidenceLevel, Expr, SymbolId};
+use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, EvidenceLevel, Expr, IdMap, SymbolId};
 
 use super::evaluate::Evaluator;
 use super::gaussian::Gaussian;
@@ -39,7 +37,7 @@ pub(crate) enum Verdict {
 pub(crate) enum Outcome {
     Level(EvidenceLevel),
     /// The property fails at this point.
-    Refuted(HashMap<SymbolId, Gaussian>),
+    Refuted(IdMap<SymbolId, Gaussian>),
 }
 
 /// Tests `property` at deterministic sample points for the symbols of
@@ -116,7 +114,7 @@ pub(crate) fn check_at_points(
 pub(crate) fn refuted(
     ctx: &Ctx<'_>,
     claim: Expr,
-    point: &HashMap<SymbolId, Gaussian>,
+    point: &IdMap<SymbolId, Gaussian>,
     roots: &[Expr],
     what: &str,
 ) -> Result<Error, Error> {

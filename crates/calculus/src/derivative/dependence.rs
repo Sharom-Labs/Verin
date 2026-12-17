@@ -2,9 +2,7 @@
 //! once per node and shared by every derivative of one call (a Jacobian's
 //! columns read the same masks).
 
-use cedar_kernel::{Ctx, Error, Expr, NodeView};
-
-use crate::handles::HandleMap;
+use cedar_kernel::{Ctx, Error, Expr, IdMap, NodeView};
 
 /// How many variables one mask holds.
 pub(crate) const VARIABLES_PER_MASK: usize = 64;
@@ -16,7 +14,7 @@ pub(crate) struct Dependence {
     /// Whether some variable is a call (`q(t)`), not a symbol: then inner
     /// nodes are compared with the variables too.
     calls: bool,
-    masks: HandleMap<Expr, u64>,
+    masks: IdMap<Expr, u64>,
 }
 
 impl Dependence {
@@ -30,7 +28,7 @@ impl Dependence {
         Ok(Dependence {
             variables,
             calls,
-            masks: HandleMap::default(),
+            masks: IdMap::default(),
         })
     }
 

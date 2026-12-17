@@ -1,8 +1,6 @@
 //! `replace_matching`: applying a rule set throughout an expression.
 
-use std::collections::HashMap;
-
-use cedar_kernel::{Ctx, Error, ErrorKind, Expr, NodeView, OperationId, Step, Value};
+use cedar_kernel::{Ctx, Error, ErrorKind, Expr, IdMap, NodeView, OperationId, Step, Value};
 
 use crate::functions::Functions;
 use crate::rule_set::{RuleSet, Signatures};
@@ -53,7 +51,7 @@ pub fn replace_matching(
         options,
         steps: 0,
         operation: ctx.operation("replace_matching"),
-        memo: HashMap::new(),
+        memo: IdMap::default(),
         signatures: Signatures::default(),
         candidates: Vec::new(),
     };
@@ -75,7 +73,7 @@ struct Pass<'r, 'c, 'w> {
     options: ReplaceOptions,
     steps: u64,
     operation: Option<OperationId>,
-    memo: HashMap<Expr, Expr>,
+    memo: IdMap<Expr, Expr>,
     signatures: Signatures,
     candidates: Vec<u32>,
 }

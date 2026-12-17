@@ -26,7 +26,7 @@ pub(crate) mod heads;
 pub(crate) mod operation;
 pub(crate) mod outcome;
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, NodeView};
+use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, IdMap, Integer, NodeView};
 use cedar_rewriting::substitute_exact;
 
 use crate::derivative::dependence::Dependence;
@@ -339,7 +339,7 @@ fn exp_log(ctx: &Ctx<'_>, u: Expr) -> Result<bool, Error> {
 /// Gruntz's algorithm compares.
 fn exponentials(ctx: &Ctx<'_>, f: Expr, y: Expr) -> Result<Expr, Stop> {
     let mut dependence = Dependence::new(ctx, vec![y])?;
-    let mut memo = crate::handles::HandleMap::default();
+    let mut memo = IdMap::default();
     rewrite_powers(ctx, f, &mut dependence, &mut memo)
 }
 
@@ -347,7 +347,7 @@ fn rewrite_powers(
     ctx: &Ctx<'_>,
     e: Expr,
     dependence: &mut Dependence,
-    memo: &mut crate::handles::HandleMap<Expr, Expr>,
+    memo: &mut IdMap<Expr, Expr>,
 ) -> Result<Expr, Stop> {
     if !dependence.mentions(ctx, e, 0)? {
         return Ok(e);

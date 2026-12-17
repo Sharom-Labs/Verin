@@ -1,8 +1,6 @@
 //! Rebuilding an expression with its placeholders replaced.
 
-use std::collections::HashMap;
-
-use cedar_kernel::{Ctx, Error, Expr, FactBits, NodeView};
+use cedar_kernel::{Ctx, Error, Expr, FactBits, IdMap, NodeView};
 
 use crate::functions::Functions;
 
@@ -15,7 +13,7 @@ pub(crate) fn replace_placeholders(
     e: Expr,
     replace: &mut dyn FnMut(Expr) -> Result<Option<Expr>, Error>,
 ) -> Result<Expr, Error> {
-    let mut memo = HashMap::new();
+    let mut memo = IdMap::default();
     walk(ctx, functions, e, replace, &mut memo)
 }
 
@@ -24,7 +22,7 @@ fn walk(
     functions: Functions,
     e: Expr,
     replace: &mut dyn FnMut(Expr) -> Result<Option<Expr>, Error>,
-    memo: &mut HashMap<Expr, Expr>,
+    memo: &mut IdMap<Expr, Expr>,
 ) -> Result<Expr, Error> {
     if !ctx.facts(e)?.bits.contains(FactBits::HAS_PATTERN_VARIABLE) {
         return Ok(e);

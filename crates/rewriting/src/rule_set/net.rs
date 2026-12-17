@@ -15,9 +15,7 @@
 //! once per rule set; a lookup costs about one hash probe per subject node
 //! plus the size of the candidate list, instead of one match per rule.
 
-use std::collections::HashMap;
-
-use cedar_kernel::{Commutativity, Ctx, Error, Expr, FunctionId, NodeView};
+use cedar_kernel::{Commutativity, Ctx, Error, Expr, FunctionId, IdMap, NodeView};
 
 use super::signature::{mandatory, skippable};
 use crate::matching::{CallKind, Pattern, Variable};
@@ -44,7 +42,7 @@ enum Edge {
 
 #[derive(Default)]
 struct Node {
-    edges: HashMap<Key, usize>,
+    edges: IdMap<Key, usize>,
     any: Option<usize>,
     rules: Vec<u32>,
 }

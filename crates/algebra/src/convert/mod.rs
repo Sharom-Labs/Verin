@@ -17,16 +17,12 @@
 mod collect;
 mod expression;
 mod fraction;
-mod handles;
 mod polynomial;
 
-use std::collections::HashMap;
-
-use cedar_kernel::{Ctx, Error, Expr, Integer, Rational};
+use cedar_kernel::{Ctx, Error, Expr, IdHasher, IdMap, IdSet, Integer, Rational};
 
 pub(crate) use expression::{Builder, product, sum, to_expression};
 pub(crate) use fraction::{Fraction, to_fraction};
-pub(crate) use handles::HandleHasher;
 pub(crate) use polynomial::{to_integer_polynomials, to_polynomial, to_polynomials};
 
 /// `expressions` (guards stripped) each read as `c * P` with `c > 0`
@@ -81,7 +77,7 @@ pub(crate) struct Generators {
     /// The generator expressions; index `i` is variable `x_i`.
     pub expressions: Vec<Expr>,
     /// Each key's variable index and root order `L`.
-    keys: HashMap<Key, (usize, u32), HandleHasher>,
+    keys: IdMap<Key, (usize, u32)>,
     pub mode: Mode,
     /// Whether every number outside the generators is an integer, so the
     /// expressions read over the integers.
@@ -101,7 +97,7 @@ impl Generators {
             ));
         }
         entries.sort_by(|left, right| ctx.compare(left.2, right.2));
-        let mut keys = HashMap::with_capacity_and_hasher(entries.len(), HandleHasher);
+        let mut keys = IdMap::with_capacity_and_hasher(entries.len(), IdHasher);
         let mut expressions = Vec::with_capacity(entries.len());
         for (index, (key, order, expression)) in entries.into_iter().enumerate() {
             keys.insert(key, (index, order));
@@ -194,7 +190,7 @@ impl Generators {
 fn mentions(ctx: &Ctx<'_>, e: Expr, targets: &[Expr]) -> Result<bool, Error> {
     use cedar_kernel::NodeView;
     let mut pending = vec![e];
-    let mut seen: std::collections::HashSet<Expr, HandleHasher> = Default::default();
+    let mut seen: IdSet<Expr> = Default::default();
     while let Some(next) = pending.pop() {
         if !seen.insert(next) {
             continue;

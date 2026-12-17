@@ -2,10 +2,8 @@
 //! each symbol's domain and sign facts, seeded by the content of what is
 //! checked so results are identical on every run and thread count.
 
-use std::collections::{HashMap, HashSet};
-
 use cedar_arithmetic::{Integer, Rational};
-use cedar_kernel::{Ctx, Error, Expr, NodeView, StandardDomain, SymbolId};
+use cedar_kernel::{Ctx, Error, Expr, IdHasher, IdMap, IdSet, NodeView, StandardDomain, SymbolId};
 
 use super::gaussian::Gaussian;
 use super::truth::satisfies;
@@ -82,8 +80,8 @@ impl Sampler {
         &mut self,
         ctx: &Ctx<'_>,
         symbols: &[(SymbolId, Expr)],
-    ) -> Result<Option<HashMap<SymbolId, Gaussian>>, Error> {
-        let mut point = HashMap::with_capacity(symbols.len());
+    ) -> Result<Option<IdMap<SymbolId, Gaussian>>, Error> {
+        let mut point = IdMap::with_capacity_and_hasher(symbols.len(), IdHasher);
         for &(id, symbol) in symbols {
             match self.value(ctx, symbol)? {
                 Some(value) => point.insert(id, value),
@@ -98,7 +96,7 @@ impl Sampler {
 /// structure).
 pub(crate) fn symbols(ctx: &Ctx<'_>, roots: &[Expr]) -> Result<Vec<(SymbolId, Expr)>, Error> {
     let mut found = Vec::new();
-    let mut seen = HashSet::new();
+    let mut seen = IdSet::default();
     let mut pending = roots.to_vec();
     while let Some(e) = pending.pop() {
         if !seen.insert(e) {

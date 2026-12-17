@@ -2,10 +2,9 @@ use crate::buffer::Buffer;
 use crate::facts;
 use cedar_arithmetic::Integer;
 use cedar_kernel::{
-    BuiltinFunction, Construction, Ctx, Error, ErrorKind, Expr, FactBits, FunctionId, NodeView,
-    PropertyKey, PropertyValue, StandardDomain,
+    BuiltinFunction, Construction, Ctx, Error, ErrorKind, Expr, FactBits, FunctionId, IdSet,
+    NodeView, PropertyKey, PropertyValue, StandardDomain,
 };
-use std::collections::HashSet;
 
 pub fn require_nonzero(construction: &mut Construction<'_, '_>, base: Expr) -> Result<(), Error> {
     let ctx = construction.ctx();
@@ -42,7 +41,7 @@ pub fn preserve(
     };
     let mut pending: Buffer<Expr, 16> = Buffer::new(first);
     pending.extend_from_slice(expressions);
-    let mut seen = HashSet::new();
+    let mut seen = IdSet::default();
     let mut requirements = Vec::new();
     let mut applications = false;
     let mut logarithms = false;

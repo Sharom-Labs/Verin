@@ -92,8 +92,12 @@ pub(crate) struct Store {
     nodes: Arena<NodeRecord>,
     intern: InternTable,
     symbols: Arena<SymbolRecord>,
+    /// Keyed by user-supplied names and content keys of user-supplied
+    /// arguments: keeps the standard library's randomly seeded hasher
+    /// (not [`IdMap`](crate::IdMap)) against collision flooding.
     symbol_index: Mutex<HashMap<SymbolKey, Expr>>,
     pendings: Arena<PendingEntry>,
+    /// As `symbol_index`.
     pending_index: Mutex<HashMap<u128, Expr>>,
     memory: EngineMemory,
     /// Everything this store added to `memory`, released on drop.

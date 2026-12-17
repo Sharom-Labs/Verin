@@ -15,17 +15,16 @@
 //! without the assumed facts.
 
 use std::borrow::Cow;
-use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use crate::node::Node;
-use crate::{Ctx, Error, Expr, Facts};
+use crate::{Ctx, Error, Expr, Facts, IdMap};
 
 /// The assumed facts in effect and the facts derived from them so far.
 pub(crate) struct AssumedScope {
-    given: HashMap<Expr, Facts>,
+    given: IdMap<Expr, Facts>,
     /// `None`: the node's facts do not depend on any assumed fact.
-    derived: Mutex<HashMap<Expr, Option<Facts>>>,
+    derived: Mutex<IdMap<Expr, Option<Facts>>>,
 }
 
 impl<'w> Ctx<'w> {
@@ -41,9 +40,9 @@ impl<'w> Ctx<'w> {
         facts: &[(Expr, Facts)],
         body: impl FnOnce(&Ctx<'w>) -> R,
     ) -> R {
-        let mut given: HashMap<Expr, Facts> = match &self.assumed {
+        let mut given: IdMap<Expr, Facts> = match &self.assumed {
             Some(outer) => outer.given.clone(),
-            None => HashMap::new(),
+            None => IdMap::default(),
         };
         for (e, extra) in facts {
             match given.get_mut(e) {
@@ -55,7 +54,7 @@ impl<'w> Ctx<'w> {
         }
         let scope = Arc::new(AssumedScope {
             given,
-            derived: Mutex::new(HashMap::new()),
+            derived: Mutex::new(IdMap::default()),
         });
         let mut inner = self.nested(
             self.settings.clone(),

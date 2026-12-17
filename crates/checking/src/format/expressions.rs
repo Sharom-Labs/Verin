@@ -23,9 +23,9 @@
 //! the number of primes (one byte). Pending values and fresh symbols cannot
 //! be written in version 1.
 
-use std::collections::HashMap;
-
-use cedar_kernel::{Ctx, Decorations, Error, Expr, FunctionId, Mark, NodeView, SymbolOptions};
+use cedar_kernel::{
+    Ctx, Decorations, Error, Expr, FunctionId, IdMap, Mark, NodeView, SymbolOptions,
+};
 
 use super::invalid;
 use super::primitives::{Decoder, Encoder};
@@ -46,7 +46,7 @@ const MARKS: [Mark; 10] = [
 /// Assigns node numbers on first reference and writes the table.
 pub(crate) struct ExpressionWriter<'c, 'w> {
     ctx: &'c Ctx<'w>,
-    numbers: HashMap<Expr, u64>,
+    numbers: IdMap<Expr, u64>,
     table: Encoder,
 }
 
@@ -54,7 +54,7 @@ impl<'c, 'w> ExpressionWriter<'c, 'w> {
     pub(crate) fn new(ctx: &'c Ctx<'w>) -> Self {
         ExpressionWriter {
             ctx,
-            numbers: HashMap::new(),
+            numbers: IdMap::default(),
             table: Encoder::default(),
         }
     }

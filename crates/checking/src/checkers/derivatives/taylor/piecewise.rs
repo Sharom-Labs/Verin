@@ -6,9 +6,7 @@
 //! the real line only). Otherwise the point is skipped: there the
 //! derivative of the value need not be the chosen branch's.
 
-use std::collections::HashSet;
-
-use cedar_kernel::{BuiltinFunction, Error, Expr, NodeView, Truth};
+use cedar_kernel::{BuiltinFunction, Error, Expr, IdSet, NodeView, Truth};
 
 use super::{Jet, Taylor};
 use crate::checkers::compare::{Agreement, agreement};
@@ -93,7 +91,7 @@ impl Taylor {
 /// in `e`.
 fn mentions(evaluator: &Evaluator<'_, '_>, e: Expr, variable: Expr) -> Result<bool, Error> {
     let mut pending = vec![e];
-    let mut seen = HashSet::new();
+    let mut seen = IdSet::default();
     while let Some(node) = pending.pop() {
         if node == variable {
             return Ok(true);

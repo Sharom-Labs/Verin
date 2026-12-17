@@ -1,8 +1,6 @@
 //! Second pass, fraction reading: an expression as a ratio of polynomials.
 
-use std::collections::HashMap;
-
-use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, NodeView, Rational};
+use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, IdMap, NodeView, Rational};
 use cedar_polynomials::MultivariateRationalPolynomial as Polynomial;
 
 use super::polynomial::{constant, monomial, power_of};
@@ -34,7 +32,7 @@ pub(crate) fn to_fraction(
     Reader {
         ctx,
         generators,
-        memo: HashMap::new(),
+        memo: IdMap::default(),
     }
     .read(e)
 }
@@ -42,7 +40,7 @@ pub(crate) fn to_fraction(
 struct Reader<'a, 'w> {
     ctx: &'a Ctx<'w>,
     generators: &'a Generators,
-    memo: HashMap<Expr, Fraction>,
+    memo: IdMap<Expr, Fraction>,
 }
 
 impl Reader<'_, '_> {

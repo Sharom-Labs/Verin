@@ -2,22 +2,20 @@
 //! bottom up through construction, so rules run again on the facts in
 //! effect.
 
-use std::collections::{HashMap, HashSet};
-
-use cedar_kernel::{Ctx, Error, Expr, NodeView};
+use cedar_kernel::{Ctx, Error, Expr, IdMap, IdSet, NodeView};
 
 pub(crate) struct Rebuild<'k> {
-    keys: &'k HashSet<Expr>,
-    mentions: HashMap<Expr, bool>,
-    done: HashMap<Expr, Expr>,
+    keys: &'k IdSet<Expr>,
+    mentions: IdMap<Expr, bool>,
+    done: IdMap<Expr, Expr>,
 }
 
 impl<'k> Rebuild<'k> {
-    pub fn new(keys: &'k HashSet<Expr>) -> Rebuild<'k> {
+    pub fn new(keys: &'k IdSet<Expr>) -> Rebuild<'k> {
         Rebuild {
             keys,
-            mentions: HashMap::new(),
-            done: HashMap::new(),
+            mentions: IdMap::default(),
+            done: IdMap::default(),
         }
     }
 

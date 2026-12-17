@@ -34,7 +34,10 @@ pub fn metadata() -> Result<Value, String> {
 }
 
 /// Builds the test binaries of `packages` (all workspace members when
-/// `None`). Compiler messages stream to stderr.
+/// `None`). Compiler messages stream to stderr. `--tests` builds only test
+/// targets: plain `cargo test` would also link every example against the
+/// whole engine and build libraries for doc tests, which the runner never
+/// runs (clippy's `--all-targets` still checks both).
 pub fn build(
     graph: &PackageGraph,
     packages: Option<&BTreeSet<String>>,
@@ -43,6 +46,7 @@ pub fn build(
     command.args([
         "test",
         "--no-run",
+        "--tests",
         "--message-format=json-render-diagnostics",
     ]);
     match packages {
