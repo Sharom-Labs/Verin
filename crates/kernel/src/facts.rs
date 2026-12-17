@@ -84,6 +84,15 @@ pub type FactSlotHook = fn(&Ctx<'_>, NodeView<'_>) -> Result<Option<FactValue>, 
 /// inside sets itself.
 pub type DomainFactsHook = fn(&Ctx<'_>, Expr) -> Result<Facts, Error>;
 
+/// Computes the facts of an application of a non-named head to arguments
+/// (`f(t)` for a declared undefined function `f`, `f′(t)`): what every value
+/// of the head at those arguments provably is, or an error if the head
+/// cannot take them (a declared arity is not met). Registered once, by the
+/// crate that owns sets, which reads the head's declared domain; the kernel
+/// calls it when an application node is first built and never looks inside
+/// the head itself. Without it, applications have no facts.
+pub type ApplicationFactsHook = fn(&Ctx<'_>, Expr, &[Expr]) -> Result<Facts, Error>;
+
 #[derive(Clone, Debug)]
 pub struct FactSlotDescriptor {
     /// Exact name, used by other crates to find the slot at runtime.

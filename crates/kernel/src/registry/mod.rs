@@ -8,8 +8,8 @@ mod properties;
 mod suggest;
 
 use crate::{
-    CertificateKindDescriptor, CertificateKindId, ConstructionRecord, Ctx, Decorations,
-    DomainFactsHook, Error, EvidenceLevel, Expr, FactSlotDescriptor, FactSlotId,
+    ApplicationFactsHook, CertificateKindDescriptor, CertificateKindId, ConstructionRecord, Ctx,
+    Decorations, DomainFactsHook, Error, EvidenceLevel, Expr, FactSlotDescriptor, FactSlotId,
     FunctionDescriptor, FunctionId, Step, Value,
 };
 
@@ -77,6 +77,8 @@ pub enum RegistrationError {
     DuplicateCertificateKind(String),
     /// A second crate tried to register the domain-facts hook.
     DuplicateDomainFacts,
+    /// A second crate tried to register the application-facts hook.
+    DuplicateApplicationFacts,
     DuplicateProperty {
         function: String,
         key: String,
@@ -128,6 +130,7 @@ pub struct Registry {
     checkers: Vec<Checker>,
     fact_slots: Catalog<FactSlotDescriptor>,
     domain_facts: Option<DomainFactsHook>,
+    application_facts: Option<ApplicationFactsHook>,
     /// Numbered by property key.
     property_keys: Names,
     properties: Properties,
@@ -202,6 +205,10 @@ impl Registry {
 
     pub(crate) fn domain_facts_hook(&self) -> Option<DomainFactsHook> {
         self.domain_facts
+    }
+
+    pub(crate) fn application_facts_hook(&self) -> Option<ApplicationFactsHook> {
+        self.application_facts
     }
 
     pub fn property_key(&self, name: &str) -> Option<PropertyKey> {

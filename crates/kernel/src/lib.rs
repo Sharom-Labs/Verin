@@ -61,8 +61,8 @@ pub use evidence::{
     ConstructionStep, EvidenceLevel, RuleTheorem, Step,
 };
 pub use facts::{
-    DomainFact, DomainFactsHook, FactBits, FactSlotDescriptor, FactSlotHook, FactSlotId, FactValue,
-    Facts, Shape, StandardDomain,
+    ApplicationFactsHook, DomainFact, DomainFactsHook, FactBits, FactSlotDescriptor, FactSlotHook,
+    FactSlotId, FactValue, Facts, Shape, StandardDomain,
 };
 pub use function::{
     BuiltinFunction, Commutativity, ConstructRule, FactsRule, FunctionDescriptor, FunctionId,

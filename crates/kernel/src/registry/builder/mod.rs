@@ -1,8 +1,8 @@
 mod finish;
 
 use crate::{
-    BuiltinFunction, CertificateKindDescriptor, CertificateKindId, DomainFactsHook,
-    FactSlotDescriptor, FactSlotId, FunctionDescriptor, FunctionId,
+    ApplicationFactsHook, BuiltinFunction, CertificateKindDescriptor, CertificateKindId,
+    DomainFactsHook, FactSlotDescriptor, FactSlotId, FunctionDescriptor, FunctionId,
 };
 
 use super::catalog::Catalog;
@@ -39,6 +39,7 @@ pub struct RegistryBuilder {
     early_cacheable: Vec<u32>,
     fact_slots: Catalog<FactSlotDescriptor>,
     domain_facts: Option<DomainFactsHook>,
+    application_facts: Option<ApplicationFactsHook>,
     property_keys: Names,
     properties: Properties,
     certificate_kinds: Catalog<CertificateKindDescriptor>,
@@ -171,6 +172,20 @@ impl RegistryBuilder {
             return Err(RegistrationError::DuplicateDomainFacts);
         }
         self.domain_facts = Some(hook);
+        Ok(())
+    }
+
+    /// Registers the hook that gives applications of non-named heads
+    /// (`f(t)` for a declared undefined function) their facts. Only one
+    /// crate (the one that owns sets) may register it.
+    pub fn application_facts(
+        &mut self,
+        hook: ApplicationFactsHook,
+    ) -> Result<(), RegistrationError> {
+        if self.application_facts.is_some() {
+            return Err(RegistrationError::DuplicateApplicationFacts);
+        }
+        self.application_facts = Some(hook);
         Ok(())
     }
 

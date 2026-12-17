@@ -577,11 +577,15 @@ impl<'w> Ctx<'w> {
                     arguments: arguments.into_boxed_slice(),
                 };
                 self.intern(node, true, |ctx, node| {
-                    let bits = ctx.contained_bits(node.children())?;
-                    Ok(Facts {
-                        bits: FactBits(bits),
-                        ..Facts::default()
-                    })
+                    let Node::Apply { head, arguments } = node else {
+                        unreachable!()
+                    };
+                    let mut facts = match ctx.registry().application_facts_hook() {
+                        Some(hook) => hook(ctx, *head, arguments)?,
+                        None => Facts::default(),
+                    };
+                    facts.bits.0 |= ctx.contained_bits(node.children())?;
+                    Ok(facts)
                 })?
             }
         };

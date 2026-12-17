@@ -8,8 +8,8 @@ impl Registry {
     /// A stable 128-bit hash of the registry's declared surface: operation
     /// names and which are cacheable, functions (name and decorations),
     /// certificate kinds with their payload versions, fact slots, property
-    /// names and which functions carry them, and whether a domain-facts hook
-    /// is registered. Independent of registration order.
+    /// names and which functions carry them, and whether the domain-facts
+    /// and application-facts hooks are registered. Independent of registration order.
     ///
     /// Two registries with equal fingerprints declare the same things; they
     /// may still behave differently (an implementation can change without
@@ -72,6 +72,7 @@ impl Registry {
             hasher.text(name);
         }
         hasher.byte(u8::from(self.domain_facts.is_some()));
+        hasher.byte(u8::from(self.application_facts.is_some()));
         hasher.finish()
     }
 }
