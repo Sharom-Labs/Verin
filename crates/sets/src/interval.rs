@@ -1,0 +1,96 @@
+//! Real intervals: `Interval(start, end, left_open, right_open)`, the
+//! flags being the constants `true` or `false`. Like Lean's `Set.Icc`,
+//! `Set.Ioo`, and the rest, an interval with `start > end` is empty, not an
+//! error.
+
+use cedar_kernel::{
+    BuiltinFunction, Construction, Ctx, Decorations, DomainFact, Error, ErrorKind, Expr, FactBits,
+    Facts, FunctionDescriptor, FunctionProperties, NodeView, RegistrationError, RegistryBuilder,
+    RuleOutcome, StandardDomain,
+};
+
+use crate::standard::REAL;
+
+pub(crate) const NAME: &str = "Interval";
+
+pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
+    builder.function(FunctionDescriptor {
+        name: NAME.into(),
+        decorations: Decorations::default(),
+        arity: Some(4),
+        properties: FunctionProperties::default(),
+        construct: Some(construct),
+        facts: None,
+    })?;
+    Ok(())
+}
+
+/// Checks that both end flags are `true` or `false`.
+fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
+    let ctx = construction.ctx();
+    for (&flag, parameter) in construction.arguments()[2..]
+        .iter()
+        .zip(["left_open", "right_open"])
+    {
+        if flag_value(ctx, flag)?.is_none() {
+            return Err(Error::new(
+                ErrorKind::InvalidArgument {
+                    parameter: parameter.into(),
+                },
+                format!("an Interval's `{parameter}` must be true or false"),
+            ));
+        }
+    }
+    Ok(RuleOutcome::Keep)
+}
+
+fn flag_value(ctx: &Ctx<'_>, flag: Expr) -> Result<Option<bool>, Error> {
+    Ok(match ctx.view(flag)? {
+        NodeView::Call { function, .. } if function == BuiltinFunction::True.id() => Some(true),
+        NodeView::Call { function, .. } if function == BuiltinFunction::False.id() => Some(false),
+        _ => None,
+    })
+}
+
+/// Facts of every member of `Interval(start, end, left_open, right_open)`.
+///
+/// Members lie between the endpoints, so with both endpoints real they are
+/// real; a member is at least `start`, so a nonnegative start makes it
+/// nonnegative, and positive if the start is positive or excluded. The same
+/// holds downward from `end`. Nothing more is claimed: an endpoint that is
+/// not proved real gives only that members are scalars.
+pub(crate) fn member_facts(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<Facts, Error> {
+    let mut facts = Facts {
+        domain: DomainFact::default(),
+        bits: FactBits(FactBits::SCALAR),
+        slots: Vec::new(),
+    };
+    let [start, end, left_open, right_open] = arguments else {
+        return Ok(facts);
+    };
+    let start = ctx.facts(*start)?;
+    let end = ctx.facts(*end)?;
+    let real = |facts: &Facts| facts.domain.standard.contains(StandardDomain::REALS);
+    if !real(&start) || !real(&end) {
+        return Ok(facts);
+    }
+    facts.domain.standard = StandardDomain(REAL);
+    let left_open = flag_value(ctx, *left_open)? == Some(true);
+    let right_open = flag_value(ctx, *right_open)? == Some(true);
+    let has = |facts: &Facts, flags: u32| facts.bits.0 & flags != 0;
+    let nonnegative = FactBits::NONNEGATIVE | FactBits::POSITIVE | FactBits::ZERO;
+    let nonpositive = FactBits::NONPOSITIVE | FactBits::NEGATIVE | FactBits::ZERO;
+    if has(&start, nonnegative) {
+        facts.bits.0 |= FactBits::NONNEGATIVE;
+        if left_open || has(&start, FactBits::POSITIVE) {
+            facts.bits.0 |= FactBits::POSITIVE | FactBits::NONZERO;
+        }
+    }
+    if has(&end, nonpositive) {
+        facts.bits.0 |= FactBits::NONPOSITIVE;
+        if right_open || has(&end, FactBits::NEGATIVE) {
+            facts.bits.0 |= FactBits::NEGATIVE | FactBits::NONZERO;
+        }
+    }
+    Ok(facts)
+}

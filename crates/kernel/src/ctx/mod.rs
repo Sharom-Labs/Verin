@@ -1,3 +1,4 @@
+mod assumed;
 mod construct;
 mod dispatch;
 mod facts;
@@ -14,8 +15,8 @@ use cedar_execution::{Interrupt, Run};
 
 use crate::store::{NodeRecord, Store};
 use crate::{
-    BuiltinFunction, Error, Expr, FactSlotId, Facts, FunctionId, NodeView, OperationId,
-    PropertyKey, PropertyValue, Recorder, Registry, Settings, Step, Workspace,
+    BuiltinFunction, Error, Expr, FactSlotId, FunctionId, NodeView, OperationId, PropertyKey,
+    PropertyValue, Recorder, Registry, Settings, Step, Workspace,
 };
 
 /// The handle every engine function receives.
@@ -31,6 +32,8 @@ pub struct Ctx<'w> {
     /// Content key of the operation invocation in progress, from which fresh
     /// symbols derive their identity.
     invocation: u128,
+    /// Facts implied by conditions, while `.assume` rebuilds an expression.
+    assumed: Option<Arc<assumed::AssumedScope>>,
 }
 
 impl<'w> Ctx<'w> {
@@ -41,6 +44,7 @@ impl<'w> Ctx<'w> {
             run,
             recorder: None,
             invocation: 0,
+            assumed: None,
         }
     }
 
@@ -82,6 +86,7 @@ impl<'w> Ctx<'w> {
             run: self.run,
             recorder,
             invocation,
+            assumed: self.assumed.clone(),
         }
     }
 
@@ -132,11 +137,6 @@ impl<'w> Ctx<'w> {
     #[inline]
     pub fn view(&self, e: Expr) -> Result<NodeView<'w>, Error> {
         Ok(self.record_of(e)?.node.view())
-    }
-
-    #[inline]
-    pub fn facts(&self, e: Expr) -> Result<&'w Facts, Error> {
-        Ok(&self.record_of(e)?.facts)
     }
 
     /// Canonical structural order: depends only on structure, never on

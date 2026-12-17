@@ -75,7 +75,7 @@ fn may_change(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<bool, Error> {
 pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
     let ctx = construction.ctx();
     for &argument in construction.arguments() {
-        if !facts::eligible(ctx.facts(argument)?) {
+        if !facts::eligible(&*ctx.facts(argument)?) {
             return Ok(RuleOutcome::Keep);
         }
     }

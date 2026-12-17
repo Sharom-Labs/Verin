@@ -72,7 +72,7 @@ fn may_combine(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<bool, Error> {
     };
     let mut count = 0;
     for &argument in arguments {
-        if facts::eligible(ctx.facts(argument)?)
+        if facts::eligible(&*ctx.facts(argument)?)
             && let Some(key) = term_key(ctx, argument)?
         {
             keys[count] = key;
@@ -90,7 +90,7 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
     let mut terms = Vec::new();
     let mut result = Vec::new();
     for &argument in construction.arguments() {
-        if facts::eligible(ctx.facts(argument)?)
+        if facts::eligible(&*ctx.facts(argument)?)
             && let Some(term) = split(ctx, argument)?
         {
             terms.push(term)

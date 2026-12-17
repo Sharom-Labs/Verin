@@ -4,6 +4,7 @@ from cedar import Condition, Expression
 
 class ConditionsMethods:
     def equal_to(self, other: Expression) -> Condition: ...
+    def assume(self, condition: Condition) -> Expression: ...
 
 
 EXPRESSION_METHODS: tuple[type, ...] = (ConditionsMethods,)

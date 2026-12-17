@@ -1,0 +1,243 @@
+//! `e.assume(condition)`: attaches the condition as a guard and applies the
+//! construction rewrites the facts it implies enable, so that a fact
+//! assumed later gives the same result as one declared up front.
+//!
+//! 1. The value's guards and the new condition are split into conjuncts.
+//!    New conjuncts the symbols' domains already prove are dropped.
+//! 2. Each conjunct is read as facts about the expressions it mentions
+//!    (`t >= 0`: `t` is a nonnegative real). A conjunct contradicting the
+//!    facts in effect raises `Undefined`.
+//! 3. Inside `Ctx::with_assumed_facts`, every part of the value that
+//!    mentions such an expression is rebuilt through construction, so rules
+//!    read the implied facts exactly as if they were declared.
+//! 4. All conjuncts are attached to the result as guards: the facts hold
+//!    only where they do.
+
+mod facts;
+mod implied;
+mod rebuild;
+
+use std::collections::HashSet;
+
+use cedar_kernel::{
+    BuiltinFunction, Ctx, Error, ErrorKind, Expr, NodeView, RegistrationError, RegistryBuilder,
+    Value,
+};
+
+use facts::Known;
+use implied::implications;
+use rebuild::Rebuild;
+
+pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
+    builder.operation("assume", operation)
+}
+
+fn operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    match arguments {
+        [Value::Expr(expression), Value::Expr(condition)] => {
+            assume(ctx, *expression, *condition).map(Value::Expr)
+        }
+        _ => Err(Error::new(
+            ErrorKind::InvalidArgument {
+                parameter: "condition".into(),
+            },
+            "assume takes an expression and a condition",
+        )),
+    }
+}
+
+fn assume(ctx: &Ctx<'_>, expression: Expr, condition: Expr) -> Result<Expr, Error> {
+    let mut guards = Vec::new();
+    let value = strip(ctx, expression, &mut guards)?;
+    let condition = strip(ctx, condition, &mut guards)?;
+    check_condition(ctx, condition)?;
+    let mut new = Vec::new();
+    conjuncts(ctx, condition, &mut new)?;
+    let stored = |e: Expr| ctx.facts(e).map(|facts| Known::of(&facts).closed());
+    let mut kept = Vec::with_capacity(new.len());
+    for conjunct in new {
+        if !proved(ctx, conjunct, &stored)? {
+            kept.push(conjunct);
+        }
+    }
+    if kept.is_empty() {
+        return Ok(expression);
+    }
+    // Old guards the new conditions prove are dropped, as `x != 0` once
+    // `x > 0` is attached: only the new conditions (which all stay) serve as
+    // proof, so two guards can never justify dropping each other.
+    let given = implied_facts(ctx, &kept, &kept)?;
+    let under_new = |e: Expr| -> Result<Known, Error> {
+        Ok(match given.iter().find(|(key, _)| *key == e) {
+            Some((_, known)) => *known,
+            None => stored(e)?,
+        })
+    };
+    let mut all = Vec::new();
+    for guard in guards {
+        let mut parts = Vec::new();
+        conjuncts(ctx, guard, &mut parts)?;
+        for part in parts {
+            if !proved(ctx, part, &under_new)? {
+                all.push(part);
+            }
+        }
+    }
+    all.extend_from_slice(&kept);
+    let mut assumed = Vec::new();
+    for (key, known) in implied_facts(ctx, &all, &kept)? {
+        // Only expressions whose facts grew need the scoped view.
+        if known != stored(key)? {
+            assumed.push((key, known));
+        }
+    }
+    let rebuilt = if assumed.is_empty() {
+        value
+    } else {
+        let keys: HashSet<Expr> = assumed.iter().map(|(key, _)| *key).collect();
+        let entries: Vec<_> = assumed
+            .iter()
+            .map(|(key, known)| (*key, known.to_facts()))
+            .collect();
+        ctx.with_assumed_facts(&entries, |ctx| Rebuild::new(&keys).run(ctx, value))?
+    };
+    ctx.guarded(rebuilt, &all)
+}
+
+/// The value inside a guard, adding the guard's conditions to `guards`.
+fn strip(ctx: &Ctx<'_>, e: Expr, guards: &mut Vec<Expr>) -> Result<Expr, Error> {
+    Ok(match ctx.view(e)? {
+        NodeView::Guarded { value, conditions } => {
+            guards.extend_from_slice(conditions);
+            value
+        }
+        _ => e,
+    })
+}
+
+/// A number is not a condition: usually a value was passed where a
+/// relation such as `x.equal_to(0)` was meant.
+fn check_condition(ctx: &Ctx<'_>, condition: Expr) -> Result<(), Error> {
+    let facts = ctx.facts(condition)?;
+    if facts.domain.standard.0 != 0 || facts.bits.contains(cedar_kernel::FactBits::SCALAR) {
+        return Err(Error::new(
+            ErrorKind::InvalidArgument {
+                parameter: "condition".into(),
+            },
+            "assume needs a condition, such as x.equal_to(0) or x >= 0, but was given a number",
+        ));
+    }
+    Ok(())
+}
+
+/// Splits nested `and`s; drops `true`; `false` raises.
+fn conjuncts(ctx: &Ctx<'_>, condition: Expr, out: &mut Vec<Expr>) -> Result<(), Error> {
+    if let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(condition)?
+    {
+        if function == BuiltinFunction::And.id() {
+            for &argument in arguments {
+                conjuncts(ctx, argument, out)?;
+            }
+            return Ok(());
+        }
+        if function == BuiltinFunction::True.id() {
+            return Ok(());
+        }
+        if function == BuiltinFunction::False.id() {
+            return Err(contradiction(condition));
+        }
+    }
+    out.push(condition);
+    Ok(())
+}
+
+/// Whether `facts` prove `condition`: an exact reading of it that the facts
+/// already include, or membership in the very set a symbol was declared in.
+fn proved(
+    ctx: &Ctx<'_>,
+    condition: Expr,
+    facts: &dyn Fn(Expr) -> Result<Known, Error>,
+) -> Result<bool, Error> {
+    if let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(condition)?
+        && function == BuiltinFunction::Element.id()
+        && let [member, set] = arguments
+        && ctx.facts(*member)?.domain.custom == Some(*set)
+    {
+        return Ok(true);
+    }
+    for implication in implications(ctx, condition, facts)? {
+        if implication.exact && facts(implication.key)?.includes(implication.known.closed()) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// The facts the conditions imply, per expression, joined with the stored
+/// facts and closed; sorted canonically. Raises if they contradict, naming
+/// the condition involved if it is one of `new`, else the first of `new`.
+fn implied_facts(
+    ctx: &Ctx<'_>,
+    conditions: &[Expr],
+    new: &[Expr],
+) -> Result<Vec<(Expr, Known)>, Error> {
+    let mut table: Vec<(Expr, Known)> = Vec::new();
+    // Each pass may let a relation see facts the previous pass derived for
+    // its other side; a few passes cover the chains met in practice.
+    for _ in 0..3 {
+        let mut changed = false;
+        for &condition in conditions {
+            let current = |e: Expr| -> Result<Known, Error> {
+                let stored = Known::of(&*ctx.facts(e)?);
+                Ok(match table.iter().find(|(key, _)| *key == e) {
+                    Some((_, known)) => stored.join(*known).closed(),
+                    None => stored.closed(),
+                })
+            };
+            let found = implications(ctx, condition, &current)?;
+            for implication in found {
+                let stored = Known::of(&*ctx.facts(implication.key)?);
+                let entry = match table.iter_mut().find(|(key, _)| *key == implication.key) {
+                    Some((_, known)) => known,
+                    None => {
+                        table.push((implication.key, stored.closed()));
+                        &mut table.last_mut().expect("just pushed").1
+                    }
+                };
+                let joined = entry.join(implication.known).closed();
+                if joined.contradictory() {
+                    let blamed = if new.contains(&condition) {
+                        condition
+                    } else {
+                        new[0]
+                    };
+                    return Err(contradiction(blamed));
+                }
+                if joined != *entry {
+                    *entry = joined;
+                    changed = true;
+                }
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    table.sort_by(|(a, _), (b, _)| ctx.compare(*a, *b));
+    Ok(table)
+}
+
+fn contradiction(condition: Expr) -> Error {
+    Error::new(
+        ErrorKind::Undefined {
+            condition: Some(condition),
+        },
+        "the condition contradicts what the value already carries (its domains and guards), so no value satisfies both",
+    )
+}

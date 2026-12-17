@@ -95,3 +95,60 @@ fn a_symbol_reports_its_definition() {
         Ok(())
     });
 }
+
+/// Domain-facts hook: members of the nullary `Positives` are positive
+/// scalars; anything else is not a set.
+fn positives_hook(ctx: &Ctx<'_>, set: Expr) -> Result<Facts, Error> {
+    match ctx.view(set)? {
+        NodeView::Call { function, .. }
+            if Some(function) == ctx.registry().function("Positives") =>
+        {
+            Ok(Facts {
+                bits: FactBits(FactBits::POSITIVE | FactBits::NONZERO | FactBits::SCALAR),
+                ..Facts::default()
+            })
+        }
+        _ => Err(Error::new(
+            ErrorKind::InvalidArgument {
+                parameter: "domain".into(),
+            },
+            "not a set",
+        )),
+    }
+}
+
+fn with_domain_hook() -> Arc<Registry> {
+    let mut b = builder();
+    b.function(descriptor("Positives", FunctionProperties::default(), None))
+        .unwrap();
+    b.domain_facts(positives_hook).unwrap();
+    assert_eq!(
+        b.domain_facts(positives_hook),
+        Err(RegistrationError::DuplicateDomainFacts)
+    );
+    Arc::new(b.finish(DECLARED).unwrap())
+}
+
+#[test]
+fn a_registered_hook_turns_a_declared_domain_into_facts() {
+    with_registry(with_domain_hook(), |ctx| {
+        let positives = ctx.construct(ctx.registry().function("Positives").unwrap(), &[])?;
+        let domain = |set| SymbolOptions {
+            domain: Some(set),
+            ..SymbolOptions::default()
+        };
+        let t = ctx.symbol("t", domain(positives))?;
+        let facts = ctx.facts(t)?;
+        assert!(facts.bits.contains(FactBits::POSITIVE));
+        assert_eq!(facts.domain.custom, Some(positives));
+        assert_eq!(
+            ctx.domain_facts(positives)?.map(|f| f.bits),
+            Some(facts.bits)
+        );
+        // A domain the hook rejects defines nothing, so the name stays free.
+        let error = ctx.symbol("u", domain(int(ctx, 3))).unwrap_err();
+        assert!(matches!(error.kind, ErrorKind::InvalidArgument { .. }));
+        assert!(ctx.symbol("u", domain(positives)).is_ok());
+        Ok(())
+    });
+}

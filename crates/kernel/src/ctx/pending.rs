@@ -37,9 +37,13 @@ impl<'w> Ctx<'w> {
                 continue;
             }
             let spec = &entry.spec;
+            // The result is kept for everyone, so it is computed without any
+            // facts assumed by an enclosing `.assume`.
             let output = self
-                .with_settings(spec.settings.clone(), |ctx| {
-                    ctx.call(spec.operation, &spec.arguments)
+                .unassumed(|plain| {
+                    plain.with_settings(spec.settings.clone(), |ctx| {
+                        ctx.call(spec.operation, &spec.arguments)
+                    })
                 })
                 .map_err(|mut error| {
                     if let ErrorKind::LimitReached {

@@ -24,6 +24,14 @@ class ConditionsMethods:
         """
         return _cedar.call("equal_to", self, other)
 
+    def assume(self, condition: Condition) -> Expression:
+        """Returns this value restricted to where `condition` holds, with the rewrites the condition enables applied.
+
+        Args:
+            condition: The condition to attach, such as `x >= 0`.
+        """
+        return _cedar.call("assume", self, condition)
+
 
 EXPRESSION_METHODS = (ConditionsMethods,)
 

@@ -35,6 +35,46 @@ by zero raises; a guard proved false raises `Undefined`. There is no `nan`.
   attached. Conditions the domains already prove are dropped.
 - `guarded()` is gone: `.assume` is the one way to attach a guard.
 
+**As built (2026-12-17): how guards feed facts.** Stored facts never depend
+on conditions: a node's facts are computed once and hold wherever it is
+defined, so `t >= 0` cannot be written onto `t`. Instead:
+
+1. `e.assume(c)` (in `cedar-conditions`) splits `e`'s guards and `c` into
+   conjuncts. New conjuncts the domains already prove are dropped; old guards
+   the new conjuncts prove are dropped too (`x ≠ 0` once `x > 0` is attached).
+   Only the new conjuncts, which always stay, serve as proof, so two guards
+   can never justify dropping each other.
+2. Each conjunct is read as facts about the expressions it mentions, using
+   sufficient conditions only: `a ≠ 0` (nonzero), `a = b` (`a` has `b`'s facts
+   and the reverse), orders (a finite value compared with a real one is real,
+   under Mathlib's `ComplexOrder` and under order-on-reals alike; signs pass
+   through the order, so `x > y` with `y` positive makes `x` positive), and
+   `element(a, S)` (the domain-facts hook's reading of `S`). Facts are closed
+   under their implications (`ℕ ⊆ ℤ ⊆ ℚ ⊆ ℝ ⊆ ℂ`, nonzero and nonnegative is
+   positive, a finite signed value is real). A contradiction with the stored
+   facts or the other conjuncts raises `Undefined` naming the condition.
+3. The kernel's scoped view, `ctx.with_assumed_facts(facts, body)`, makes
+   `ctx.facts` answer with stored facts joined with the assumed ones, and
+   recomputes (with each function's facts rule, memoized per scope) the facts
+   of every call above an assumed expression. Inside it, every part of the
+   value that mentions an assumed expression is rebuilt bottom up through
+   construction, so the rules read exactly the facts a declared domain would
+   give. Functions that hold their arguments (`hold`, `tuple`, and the
+   binders `for_all`, `exists`) are not entered. Everything interned in the
+   scope stores unconditional facts, pending values forced there are computed
+   without it, and symbols defined there get their domain's facts only.
+4. All remaining conjuncts are attached as guards.
+
+So `sqrt(t**2).assume(t >= 0)` is `t  (t ≥ 0)`, exactly the `t` that
+`Symbol("t", domain=NonnegativeReals)` gives. Declared domains reach facts
+through one kernel hook the sets crate registers
+(`RegistryBuilder::domain_facts`); the kernel never looks inside sets.
+
+Not yet: later operations do not rebuild their other operands under the
+guards a value carries (`sqrt(t**2).assume(t >= 0) + sqrt(t**2)` keeps the
+second root); `refine=True`, `allows`, and conditions beyond those listed
+(`|`, `~`, quantifiers) imply nothing and stay as plain guards.
+
 ## Deciding conditions (approved 2026-12-16)
 
 - `c.always()`: true for every allowed value. `False` means a counterexample

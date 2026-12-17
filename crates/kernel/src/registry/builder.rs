@@ -3,8 +3,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::hash::function_hash;
 use crate::{
-    BuiltinFunction, CertificateKindDescriptor, CertificateKindId, Decorations, FactSlotDescriptor,
-    FactSlotId, FunctionDescriptor, FunctionId,
+    BuiltinFunction, CertificateKindDescriptor, CertificateKindId, Decorations, DomainFactsHook,
+    FactSlotDescriptor, FactSlotId, FunctionDescriptor, FunctionId,
 };
 
 use super::{
@@ -28,6 +28,7 @@ pub struct RegistryBuilder {
     operations: BTreeMap<String, Implementation>,
     checkers: BTreeMap<String, Vec<Checker>>,
     fact_slots: Vec<FactSlotDescriptor>,
+    domain_facts: Option<DomainFactsHook>,
     property_keys: BTreeMap<String, PropertyKey>,
     property_key_names: Vec<String>,
     properties: BTreeMap<(FunctionId, PropertyKey), PropertyValue>,
@@ -122,6 +123,16 @@ impl RegistryBuilder {
         let id = FactSlotId(self.fact_slots.len() as u16);
         self.fact_slots.push(descriptor);
         Ok(id)
+    }
+
+    /// Registers the hook that turns a declared symbol domain into facts.
+    /// Only one crate (the one that owns sets) may register it.
+    pub fn domain_facts(&mut self, hook: DomainFactsHook) -> Result<(), RegistrationError> {
+        if self.domain_facts.is_some() {
+            return Err(RegistrationError::DuplicateDomainFacts);
+        }
+        self.domain_facts = Some(hook);
+        Ok(())
     }
 
     /// Returns the key for a property name, creating it if needed.
@@ -240,6 +251,7 @@ impl RegistryBuilder {
                 .map(|(index, slot)| (slot.name.clone(), FactSlotId(index as u16)))
                 .collect(),
             fact_slots: self.fact_slots,
+            domain_facts: self.domain_facts,
             property_key_index: self.property_keys.into_iter().collect(),
             properties: self.properties.into_iter().collect(),
             certificate_kind_index: self
