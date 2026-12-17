@@ -74,8 +74,8 @@ fn loaded_executable_pages_stay_loaded() {
     let _test = start();
     // `start` already loaded them once in this process; loading again must
     // fault nothing in: about 150 instructions per 4 KiB in a debug build
-    // (with the counter reads), not the ~25,000 per
-    // 4 KiB that a first, signature-checked touch pays. The count is per
+    // (with the counter reads), not the ~25,000 per 4 KiB that a first,
+    // signature-checked touch pays. The count is per
     // process, so under plain `cargo test` other test threads add to it:
     // the cheapest of several loads is the one to judge.
     let pages = cedar_test_counters::load_executable_pages();
