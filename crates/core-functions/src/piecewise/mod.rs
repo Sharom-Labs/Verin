@@ -1,0 +1,268 @@
+//! Piecewise values: ordered branches `value, condition, ...`, tried in
+//! order; a final condition `True` is the otherwise branch. See
+//! docs/design/piecewise.md.
+//!
+//! The canonical form never changes meaning. Construction
+//!
+//! - drops a branch whose condition the facts prove false, or that repeats
+//!   an earlier condition (it can never be chosen);
+//! - ends the value at a branch whose condition the facts prove true (it
+//!   becomes the otherwise branch);
+//! - splices a branch whose value is itself a piecewise value, when that
+//!   value is total (has an otherwise branch) or is the last branch;
+//! - merges adjacent branches with the same value (`c₁ ∨ c₂`: the second is
+//!   reached only where the first is false, so the order is kept);
+//! - floats out the first condition's guards (it is always evaluated) and
+//!   the guards every branch value carries (wherever the value is defined,
+//!   one of them was chosen);
+//! - gives the value itself for a lone otherwise branch, and raises
+//!   `Undefined` when no branch is left (no input chooses one).
+//!
+//! Every other guard stays on its branch (the function keeps its
+//! arguments' guards in place). Without an otherwise branch the value is
+//! undefined where no condition holds; nothing is attached for it.
+
+mod decide;
+mod facts;
+mod logic;
+
+use cedar_kernel::{
+    BuiltinFunction, Construction, Ctx, Decorations, Error, ErrorKind, Expr, FunctionDescriptor,
+    FunctionProperties, NodeView, RegistrationError, RegistryBuilder, RuleOutcome, Truth,
+};
+
+pub use decide::decide;
+
+pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
+    builder.builtin_function(
+        BuiltinFunction::Piecewise,
+        FunctionDescriptor {
+            name: "piecewise".into(),
+            decorations: Decorations::default(),
+            arity: None,
+            properties: FunctionProperties {
+                keeps_argument_guards: true,
+                ..FunctionProperties::default()
+            },
+            construct: Some(construct),
+            facts: Some(facts::compute),
+        },
+    )?;
+    Ok(())
+}
+
+fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
+    let ctx = construction.ctx();
+    let arguments = construction.arguments();
+    if arguments.is_empty() || arguments.len() % 2 != 0 {
+        return Err(Error::new(
+            ErrorKind::InvalidArgument {
+                parameter: "branches".into(),
+            },
+            "a piecewise value takes (value, condition) pairs: at least one branch or an otherwise value",
+        ));
+    }
+    let mut branches = Vec::with_capacity(arguments.len() / 2);
+    let mut changed = false;
+    let count = arguments.len() / 2;
+    for (index, pair) in arguments.chunks_exact(2).enumerate() {
+        changed |= add_branch(ctx, &mut branches, pair[0], pair[1])?;
+        if is_true(ctx, branches.last().map(|branch: &Branch| branch.condition))? {
+            // Later branches can never be chosen.
+            changed |= index + 1 < count;
+            break;
+        }
+    }
+    if branches.is_empty() {
+        return Err(Error::new(
+            ErrorKind::Undefined { condition: None },
+            "the piecewise value is undefined: no branch's condition can hold",
+        ));
+    }
+    changed |= merge_adjacent(ctx, &mut branches)?;
+    changed |= float_guards(construction, &mut branches)?;
+    let ctx = construction.ctx();
+    if let [only] = branches.as_slice()
+        && is_true(ctx, Some(only.condition))?
+    {
+        return Ok(RuleOutcome::Replace(only.value));
+    }
+    if !changed {
+        return Ok(RuleOutcome::Keep);
+    }
+    let mut new = Vec::with_capacity(2 * branches.len());
+    for branch in branches {
+        new.push(branch.value);
+        new.push(branch.condition);
+    }
+    Ok(RuleOutcome::Rebuild(new))
+}
+
+#[derive(Clone, Copy)]
+struct Branch {
+    value: Expr,
+    condition: Expr,
+}
+
+fn is_true(ctx: &Ctx<'_>, condition: Option<Expr>) -> Result<bool, Error> {
+    Ok(match condition {
+        Some(condition) => logic::is_constant(ctx, condition, BuiltinFunction::True)?,
+        None => false,
+    })
+}
+
+/// Adds one given branch (several when its value is a piecewise value to
+/// splice), deciding its condition from facts. Returns whether anything
+/// differs from the branch as given.
+fn add_branch(
+    ctx: &Ctx<'_>,
+    branches: &mut Vec<Branch>,
+    value: Expr,
+    condition: Expr,
+) -> Result<bool, Error> {
+    if let Some(inner) = splice(ctx, value, condition)? {
+        for pair in inner.chunks_exact(2) {
+            add_decided(ctx, branches, pair[0], pair[1])?;
+            if is_true(ctx, branches.last().map(|branch| branch.condition))? {
+                break;
+            }
+        }
+        return Ok(true);
+    }
+    add_decided(ctx, branches, value, condition)
+}
+
+/// `Some(branches)` (conditions conjoined with `condition`) when `value`
+/// is an unguarded piecewise value that may be spliced: it is total, or
+/// `condition` is the otherwise branch's.
+fn splice(ctx: &Ctx<'_>, value: Expr, condition: Expr) -> Result<Option<Vec<Expr>>, Error> {
+    let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(value)?
+    else {
+        return Ok(None);
+    };
+    if function != BuiltinFunction::Piecewise.id() {
+        return Ok(None);
+    }
+    let total = logic::is_constant(ctx, arguments[arguments.len() - 1], BuiltinFunction::True)?;
+    let last = logic::is_constant(ctx, condition, BuiltinFunction::True)?;
+    if !total && !last {
+        return Ok(None);
+    }
+    let mut spliced = Vec::with_capacity(arguments.len());
+    for pair in arguments.chunks_exact(2) {
+        spliced.push(pair[0]);
+        spliced.push(logic::conjunction(ctx, condition, pair[1])?);
+    }
+    Ok(Some(spliced))
+}
+
+/// Adds a branch unless its condition is proved false or repeats an
+/// earlier one; a condition proved true becomes `True` (the caller stops).
+/// Returns whether the branch was dropped or changed.
+fn add_decided(
+    ctx: &Ctx<'_>,
+    branches: &mut Vec<Branch>,
+    value: Expr,
+    condition: Expr,
+) -> Result<bool, Error> {
+    if branches.iter().any(|branch| branch.condition == condition) {
+        return Ok(true);
+    }
+    let (plain, guards) = match ctx.view(condition)? {
+        NodeView::Guarded { value, conditions } => (value, Some(conditions)),
+        _ => (condition, None),
+    };
+    match decide(ctx, plain)? {
+        // A guarded condition proved false still needs its guards where
+        // it is reached, so its branch stays.
+        Truth::False if guards.is_none() => Ok(true),
+        Truth::True => {
+            let truth = ctx.construct_builtin(BuiltinFunction::True, &[])?;
+            // Reached, the condition must be defined: its guards go to the
+            // value, which is now the otherwise branch.
+            let value = match guards {
+                Some(guards) => ctx.guarded(value, guards)?,
+                None => value,
+            };
+            branches.push(Branch {
+                value,
+                condition: truth,
+            });
+            Ok(truth != condition)
+        }
+        _ => {
+            branches.push(Branch { value, condition });
+            Ok(false)
+        }
+    }
+}
+
+/// Merges adjacent branches with the same value: `c₁ ∨ c₂`.
+fn merge_adjacent(ctx: &Ctx<'_>, branches: &mut Vec<Branch>) -> Result<bool, Error> {
+    let mut changed = false;
+    let mut kept: Vec<Branch> = Vec::with_capacity(branches.len());
+    for &branch in branches.iter() {
+        match kept.last_mut() {
+            Some(last) if last.value == branch.value => {
+                last.condition = logic::disjunction(ctx, last.condition, branch.condition)?;
+                changed = true;
+            }
+            _ => kept.push(branch),
+        }
+    }
+    if changed {
+        *branches = kept;
+    }
+    Ok(changed)
+}
+
+/// Requires the first condition's guards and the guards every value
+/// carries, removing them from the branches.
+fn float_guards(
+    construction: &mut Construction<'_, '_>,
+    branches: &mut [Branch],
+) -> Result<bool, Error> {
+    let ctx = construction.ctx();
+    let mut changed = false;
+    if let NodeView::Guarded { value, conditions } = ctx.view(branches[0].condition)? {
+        for &condition in conditions {
+            construction.require(condition);
+        }
+        branches[0].condition = value;
+        changed = true;
+    }
+    let NodeView::Guarded {
+        conditions: first, ..
+    } = ctx.view(branches[0].value)?
+    else {
+        return Ok(changed);
+    };
+    let mut common: Vec<Expr> = first.to_vec();
+    for branch in &branches[1..] {
+        let NodeView::Guarded { conditions, .. } = ctx.view(branch.value)? else {
+            return Ok(changed);
+        };
+        common.retain(|condition| conditions.contains(condition));
+    }
+    if common.is_empty() {
+        return Ok(changed);
+    }
+    for branch in branches.iter_mut() {
+        let NodeView::Guarded { value, conditions } = ctx.view(branch.value)? else {
+            continue;
+        };
+        let rest: Vec<Expr> = conditions
+            .iter()
+            .copied()
+            .filter(|condition| !common.contains(condition))
+            .collect();
+        branch.value = ctx.guarded(value, &rest)?;
+    }
+    for condition in common {
+        construction.require(condition);
+    }
+    Ok(true)
+}

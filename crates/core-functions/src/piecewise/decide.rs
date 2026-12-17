@@ -1,0 +1,219 @@
+//! Deciding a condition from build-time facts alone: sufficient conditions
+//! only, so `True` and `False` are proofs and anything else is `Unknown`.
+//! No search: constants, connectives, relations between exact numbers or
+//! identical sides, the sign facts of a relation's difference, and
+//! membership of exact numbers and of values whose facts place them in a
+//! standard set.
+
+use std::cmp::Ordering;
+
+use cedar_arithmetic::{Integer, Rational};
+use cedar_kernel::{
+    BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, NodeView, StandardDomain, Truth,
+};
+
+use crate::facts::{nonnegative, nonpositive, nonzero};
+
+/// Decides `condition` from facts.
+pub fn decide(ctx: &Ctx<'_>, condition: Expr) -> Result<Truth, Error> {
+    use BuiltinFunction as F;
+    let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(condition)?
+    else {
+        return Ok(Truth::Unknown);
+    };
+    let is = |builtin: BuiltinFunction| function == builtin.id();
+    if is(F::True) {
+        return Ok(Truth::True);
+    }
+    if is(F::False) {
+        return Ok(Truth::False);
+    }
+    if is(F::And) || is(F::Or) {
+        let (stop, rest) = if is(F::And) {
+            (Truth::False, Truth::True)
+        } else {
+            (Truth::True, Truth::False)
+        };
+        let mut result = rest;
+        for &part in arguments {
+            match decide(ctx, part)? {
+                truth if truth == stop => return Ok(stop),
+                Truth::Unknown => result = Truth::Unknown,
+                _ => {}
+            }
+        }
+        return Ok(result);
+    }
+    match arguments {
+        &[part] if is(F::Not) => Ok(negate(decide(ctx, part)?)),
+        &[left, right] if is(F::Implies) => Ok(match (decide(ctx, left)?, decide(ctx, right)?) {
+            (Truth::False, _) | (_, Truth::True) => Truth::True,
+            (Truth::True, Truth::False) => Truth::False,
+            _ => Truth::Unknown,
+        }),
+        &[left, right] if is(F::Equal) => equal(ctx, left, right),
+        &[left, right] if is(F::NotEqual) => Ok(negate(equal(ctx, left, right)?)),
+        &[left, right] if is(F::Greater) => order(ctx, left, right, false),
+        &[left, right] if is(F::GreaterOrEqual) => order(ctx, left, right, true),
+        &[left, right] if is(F::Less) => order(ctx, right, left, false),
+        &[left, right] if is(F::LessOrEqual) => order(ctx, right, left, true),
+        &[element, set] if is(F::Element) => membership(ctx, element, set),
+        _ => Ok(Truth::Unknown),
+    }
+}
+
+fn negate(truth: Truth) -> Truth {
+    match truth {
+        Truth::True => Truth::False,
+        Truth::False => Truth::True,
+        Truth::Unknown => Truth::Unknown,
+    }
+}
+
+fn decided(holds: bool) -> Truth {
+    if holds { Truth::True } else { Truth::False }
+}
+
+/// An exact rational number, if `e` is one.
+fn exact(ctx: &Ctx<'_>, e: Expr) -> Result<Option<Rational>, Error> {
+    Ok(match ctx.view(e)? {
+        NodeView::Integer(value) => Some(Rational::from_integer(value.clone())),
+        NodeView::Rational(value) => Some(value.clone()),
+        _ => None,
+    })
+}
+
+/// The fact bits of `left - right`, built through construction; `None`
+/// where the difference is undefined.
+fn difference(ctx: &Ctx<'_>, left: Expr, right: Expr) -> Result<Option<FactBits>, Error> {
+    let minus_one = ctx.integer(Integer::from_i64(-1))?;
+    let built = ctx
+        .multiply(minus_one, right)
+        .and_then(|negated| ctx.add(left, negated));
+    match built {
+        Ok(difference) => {
+            if matches!(ctx.view(difference)?, NodeView::Guarded { .. }) {
+                return Ok(None);
+            }
+            Ok(Some(ctx.facts(difference)?.bits))
+        }
+        Err(Error {
+            kind: ErrorKind::Undefined { .. },
+            ..
+        }) => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+fn equal(ctx: &Ctx<'_>, left: Expr, right: Expr) -> Result<Truth, Error> {
+    if left == right {
+        return Ok(Truth::True);
+    }
+    if let (Some(a), Some(b)) = (exact(ctx, left)?, exact(ctx, right)?) {
+        return Ok(decided(a == b));
+    }
+    Ok(match difference(ctx, left, right)? {
+        Some(bits) if bits.contains(FactBits::ZERO) => Truth::True,
+        Some(bits) if nonzero(bits) => Truth::False,
+        _ => Truth::Unknown,
+    })
+}
+
+/// `left > right`, or `left ≥ right` when `or_equal`.
+fn order(ctx: &Ctx<'_>, left: Expr, right: Expr, or_equal: bool) -> Result<Truth, Error> {
+    if let (Some(a), Some(b)) = (exact(ctx, left)?, exact(ctx, right)?) {
+        let ordering = a.cmp(&b);
+        return Ok(decided(match or_equal {
+            true => ordering != Ordering::Less,
+            false => ordering == Ordering::Greater,
+        }));
+    }
+    let Some(bits) = difference(ctx, left, right)? else {
+        return Ok(Truth::Unknown);
+    };
+    let positive = bits.contains(FactBits::POSITIVE);
+    let negative = bits.contains(FactBits::NEGATIVE);
+    Ok(match or_equal {
+        false if positive => Truth::True,
+        false if nonpositive(bits) => Truth::False,
+        true if nonnegative(bits) => Truth::True,
+        true if negative => Truth::False,
+        _ => Truth::Unknown,
+    })
+}
+
+/// Membership in a standard number set (with sign facts), as the sets
+/// crate describes the set. Exact numbers are decided either way; other
+/// values only when their facts prove membership.
+fn membership(ctx: &Ctx<'_>, element: Expr, set: Expr) -> Result<Truth, Error> {
+    let Some(set_facts) = ctx.domain_facts(set).ok().flatten() else {
+        return Ok(Truth::Unknown);
+    };
+    if set_facts.domain.custom.is_some() || set_facts.domain.shape.is_some() {
+        return Ok(Truth::Unknown);
+    }
+    let standard = set_facts.domain.standard;
+    let signs = set_facts.bits.0
+        & (FactBits::POSITIVE
+            | FactBits::NEGATIVE
+            | FactBits::ZERO
+            | FactBits::NONZERO
+            | FactBits::NONNEGATIVE
+            | FactBits::NONPOSITIVE);
+    if let Some(value) = exact(ctx, element)? {
+        let Some(member) = number_in(&value, standard) else {
+            return Ok(Truth::Unknown);
+        };
+        let sign = value.signum();
+        let signs_hold = [
+            (FactBits::POSITIVE, sign > 0),
+            (FactBits::NEGATIVE, sign < 0),
+            (FactBits::ZERO, sign == 0),
+            (FactBits::NONZERO, sign != 0),
+            (FactBits::NONNEGATIVE, sign >= 0),
+            (FactBits::NONPOSITIVE, sign <= 0),
+        ]
+        .iter()
+        .all(|&(flag, holds)| signs & flag == 0 || holds);
+        return Ok(decided(member && signs_hold));
+    }
+    let facts = ctx.facts(element)?;
+    let strongest = [
+        StandardDomain::NATURALS,
+        StandardDomain::INTEGERS,
+        StandardDomain::RATIONALS,
+        StandardDomain::REALS,
+        StandardDomain::COMPLEXES,
+    ]
+    .into_iter()
+    .find(|&flag| standard.contains(flag));
+    let Some(strongest) = strongest else {
+        return Ok(Truth::Unknown);
+    };
+    let in_set = facts.domain.shape.is_none() && facts.domain.standard.contains(strongest);
+    Ok(if in_set && facts.bits.0 & signs == signs {
+        Truth::True
+    } else {
+        Truth::Unknown
+    })
+}
+
+/// Whether a rational number lies in the strongest standard set of
+/// `standard`; `None` for a set this does not know.
+fn number_in(value: &Rational, standard: StandardDomain) -> Option<bool> {
+    if standard.contains(StandardDomain::NATURALS) {
+        Some(value.is_integer() && value.signum() >= 0)
+    } else if standard.contains(StandardDomain::INTEGERS) {
+        Some(value.is_integer())
+    } else if standard.contains(StandardDomain::RATIONALS)
+        || standard.contains(StandardDomain::REALS)
+        || standard.contains(StandardDomain::COMPLEXES)
+    {
+        Some(true)
+    } else {
+        None
+    }
+}

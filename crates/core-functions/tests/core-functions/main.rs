@@ -5,6 +5,7 @@ mod guards;
 mod minus_one;
 mod multiply;
 mod negative_bases;
+mod piecewise;
 mod power;
 mod properties;
 mod radicals;

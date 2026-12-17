@@ -5,6 +5,7 @@ mod exact;
 mod facts;
 mod guards;
 mod multiply;
+mod piecewise;
 mod power;
 
 use cedar_kernel::{
@@ -69,7 +70,7 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
         }
         builder.builtin_function(function, descriptor)?;
     }
-    Ok(())
+    piecewise::register(builder)
 }
 
 /// Keys collected on the stack up to this many; more go to the heap.
