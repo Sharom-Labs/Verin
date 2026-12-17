@@ -10,9 +10,10 @@ use crate::session::{Program, Session};
 
 const CSE: &str = "sympy-bench:benchmarks.cse:";
 
-/// The programs of `benchmarks/cse.py` that need only `lift_repeated`.
+/// The programs of `benchmarks/cse.py` but the Kalman filter (which needs
+/// matrix symbols).
 pub(crate) fn programs() -> Vec<(String, Program)> {
-    let list: [(&str, Program); 8] = [
+    let list: [(&str, Program); 12] = [
         ("TimeCSE.time_cse[0]", alternating_2_8),
         ("TimeCSE.time_cse[1]", alternating_3_8),
         ("TimeCSE.time_cse[2]", alternating_4_8),
@@ -20,9 +21,19 @@ pub(crate) fn programs() -> Vec<(String, Program)> {
         ("TimeCSE.time_cse[4]", alternating_2_10),
         ("TimeCSE.time_cse[5]", alternating_2_11),
         ("GriewankBabyExampleCSE.time_function_cse[0]", baby_example),
+        ("GriewankBabyExampleCSE.time_jacobian_cse[0]", baby_jacobian),
+        ("GriewankBabyExampleCSE.time_combined_cse[0]", baby_combined),
         (
             "GriewankLighthouseExampleCSE.time_function_cse[0]",
             lighthouse_example,
+        ),
+        (
+            "GriewankLighthouseExampleCSE.time_jacobian_cse[0]",
+            lighthouse_jacobian,
+        ),
+        (
+            "GriewankLighthouseExampleCSE.time_combined_cse[0]",
+            lighthouse_combined,
         ),
     ];
     list.iter()
@@ -108,10 +119,9 @@ fn subtract(ctx: &Ctx<'_>, a: Expr, b: Expr) -> Result<Expr, Error> {
     ctx.add(a, ctx.multiply(integer(ctx, -1)?, b)?)
 }
 
-/// Griewank and Walther's baby example:
+/// Griewank and Walther's baby example and its variables:
 /// `(sin(x1/x2) + x1/x2 - exp(x2)) * (x1/x2 - exp(x2))`.
-fn baby_example(session: &Session<'_, '_>) -> Result<String, Error> {
-    let ctx = session.ctx();
+fn baby(ctx: &Ctx<'_>) -> Result<(Expr, [Expr; 2]), Error> {
     let (x1, x2) = (symbol(ctx, "x1")?, symbol(ctx, "x2")?);
     let ratio = divide(ctx, x1, x2)?;
     let exp = call(ctx, BuiltinFunction::Exp, x2)?;
@@ -121,14 +131,49 @@ fn baby_example(session: &Session<'_, '_>) -> Result<String, Error> {
         exp,
     )?;
     let y = ctx.multiply(first, subtract(ctx, ratio, exp)?)?;
+    Ok((y, [x1, x2]))
+}
+
+/// `G = y.diff(Matrix([x1, x2]))`, the column of derivatives (built in
+/// setup, as the original does).
+fn baby_derivatives(ctx: &Ctx<'_>, y: Expr, variables: &[Expr]) -> Result<Expr, Error> {
+    let mut rows = Vec::with_capacity(variables.len());
+    for &variable in variables {
+        rows.push(vec![ctx.derivative(
+            y,
+            variable,
+            DerivativeOptions::default(),
+        )?]);
+    }
+    ctx.matrix(&rows, MatrixOptions::default())
+}
+
+fn baby_example(session: &Session<'_, '_>) -> Result<String, Error> {
+    let (y, _) = baby(session.ctx())?;
     lift(session, y)
 }
 
-/// Griewank and Walther's lighthouse example: the column
+fn baby_jacobian(session: &Session<'_, '_>) -> Result<String, Error> {
+    let ctx = session.ctx();
+    let (y, variables) = baby(ctx)?;
+    lift(session, baby_derivatives(ctx, y, &variables)?)
+}
+
+/// `cse([y, G])`.
+fn baby_combined(session: &Session<'_, '_>) -> Result<String, Error> {
+    let ctx = session.ctx();
+    let (y, variables) = baby(ctx)?;
+    let both = [y, baby_derivatives(ctx, y, &variables)?];
+    lift(
+        session,
+        ctx.construct_builtin(BuiltinFunction::Tuple, &both)?,
+    )
+}
+
+/// Griewank and Walther's lighthouse example and its variables: the column
 /// `[nu tan(omega t) / (gamma - tan(omega t)),
 ///   nu gamma tan(omega t) / (gamma - tan(omega t))]`.
-fn lighthouse_example(session: &Session<'_, '_>) -> Result<String, Error> {
-    let ctx = session.ctx();
+fn lighthouse(ctx: &Ctx<'_>) -> Result<(Expr, [Expr; 4]), Error> {
     let [nu, gamma, omega, t] = ["nu", "gamma", "omega", "t"].map(|name| symbol(ctx, name));
     let (nu, gamma, omega, t) = (nu?, gamma?, omega?, t?);
     let tangent = || call(ctx, BuiltinFunction::Tan, ctx.multiply(omega, t)?);
@@ -143,5 +188,31 @@ fn lighthouse_example(session: &Session<'_, '_>) -> Result<String, Error> {
         subtract(ctx, gamma, tangent()?)?,
     )?;
     let y = ctx.matrix(&[vec![first], vec![second]], MatrixOptions::default())?;
+    Ok((y, [nu, gamma, omega, t]))
+}
+
+fn lighthouse_example(session: &Session<'_, '_>) -> Result<String, Error> {
+    let (y, _) = lighthouse(session.ctx())?;
     lift(session, y)
+}
+
+/// `G = y.jacobian(Matrix([nu, gamma, omega, t]))`, built in setup.
+fn lighthouse_jacobian(session: &Session<'_, '_>) -> Result<String, Error> {
+    let ctx = session.ctx();
+    let (y, variables) = lighthouse(ctx)?;
+    lift(
+        session,
+        ctx.jacobian(y, &variables, JacobianOptions::default())?,
+    )
+}
+
+/// `cse([y, G])`.
+fn lighthouse_combined(session: &Session<'_, '_>) -> Result<String, Error> {
+    let ctx = session.ctx();
+    let (y, variables) = lighthouse(ctx)?;
+    let both = [y, ctx.jacobian(y, &variables, JacobianOptions::default())?];
+    lift(
+        session,
+        ctx.construct_builtin(BuiltinFunction::Tuple, &both)?,
+    )
 }

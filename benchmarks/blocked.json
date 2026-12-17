@@ -5,7 +5,7 @@
   "algebra": "expand, factor, cancel, together, apart, collect, gcd of expressions (cedar-algebra; landed 2026-12-17: items left here use parts not tried or missing)",
   "algebra-options": "expand hints and variants not declared yet (log=, multinomial=, modulus=, frac=, expand_power_base, force=)",
   "polynomials": "Poly and polynomial rings, resultants, Groebner bases, minimal polynomials, root isolation",
-  "calculus": "derivatives, limits, series, sums and products (cedar-calculus)",
+  "calculus": "limits, series, sums and products, and derivatives of unapplied functions such as q1(t) (cedar-calculus; derivative and jacobian landed 2026-12-17)",
   "integration": "indefinite and definite integrals, integral transforms (cedar-integration; Rubi)",
   "differential-equations": "ODE and PDE solving, checkodesol",
   "solving": "solve, solveset, linsolve, nonlinsolve, diophantine, polynomial roots (cedar-solving)",
@@ -13,7 +13,7 @@
   "linear-algebra": "matrices: arithmetic, determinants, rref, eigenvalues, decompositions, solving (cedar-linear-algebra)",
   "number-theory-operations": "number theory reachable through the API (factorint, residues, primitive roots, ecm, binomial mod); the cedar-number-theory crate has kernels but no declared operations",
   "numeric": "floats and evalf, numeric root finding (cedar-numeric)",
-  "elementary-functions": "elementary functions not on main yet (atan2, inverse and hyperbolic functions)",
+  "elementary-functions": "elementary functions not on main yet (abs, atan2, inverse and hyperbolic functions)",
   "special-functions": "special functions and hypergeometric machinery (gamma, Bessel, Meijer G, hyperexpand)",
   "decision-queries": "is_integer, is_finite, ask/Q queries and refine",
   "noncommutative": "noncommutative symbols",
@@ -25,7 +25,6 @@
   "geometry": "geometry toolkit (designed, pending)",
   "vectors": "vector calculus and coordinate systems (designed, pending)",
   "not-cas-work": "harness baselines with no CAS work; never translated (they are the reference floor)",
-  "derivative": "symbolic derivative and jacobian (cedar-calculus, in progress)",
   "matrix-expressions": "unevaluated matrix expressions and matrix symbols (MatAdd, MatMul, Transpose, Inverse, MatrixSymbol)"
  },
  "items": [
@@ -1925,7 +1924,7 @@
    "pointer": "sympy_benchmarks slow_benchmarks.core.diff:Gait2DDerivatives.time_jacobian[0]",
    "redistributable": false,
    "blocked_on": [
-    "calculus"
+    "elementary-functions"
    ],
    "references": {
     "sympy": {
@@ -5658,48 +5657,6 @@
    }
   },
   {
-   "id": "sympy-bench:benchmarks.core.diff:GriewankBabyExampleDerivatives.time_jacobian[0]",
-   "source": "sympy-benchmarks",
-   "pointer": "sympy_benchmarks benchmarks.core.diff:GriewankBabyExampleDerivatives.time_jacobian[0]",
-   "redistributable": false,
-   "blocked_on": [
-    "derivative"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-review-2026-12-13",
-     "instructions": 78412095,
-     "seconds": 0.008439875
-    },
-    "symrs": {
-     "run": "symrs-cee6b93-slow-review-2026-12-13",
-     "instructions": 9187792,
-     "seconds": 0.005201583
-    }
-   }
-  },
-  {
-   "id": "sympy-bench:benchmarks.core.diff:GriewankLighthouseExampleDerivatives.time_jacobian[0]",
-   "source": "sympy-benchmarks",
-   "pointer": "sympy_benchmarks benchmarks.core.diff:GriewankLighthouseExampleDerivatives.time_jacobian[0]",
-   "redistributable": false,
-   "blocked_on": [
-    "derivative"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-review-2026-12-13",
-     "instructions": 91705973,
-     "seconds": 0.010565041
-    },
-    "symrs": {
-     "run": "symrs-cee6b93-slow-review-2026-12-13",
-     "instructions": 4322623,
-     "seconds": 0.001618166
-    }
-   }
-  },
-  {
    "id": "sympy-bench:benchmarks.core.expand:TimeExpand.time_expand_complex_number_1[0]",
    "source": "sympy-benchmarks",
    "pointer": "sympy_benchmarks benchmarks.core.expand:TimeExpand.time_expand_complex_number_1[0]",
@@ -5927,90 +5884,6 @@
      "run": "symrs-cee6b93-slow-review-2026-12-13",
      "instructions": 585976,
      "seconds": 0.000110042
-    }
-   }
-  },
-  {
-   "id": "sympy-bench:benchmarks.cse:GriewankBabyExampleCSE.time_combined_cse[0]",
-   "source": "sympy-benchmarks",
-   "pointer": "sympy_benchmarks benchmarks.cse:GriewankBabyExampleCSE.time_combined_cse[0]",
-   "redistributable": false,
-   "blocked_on": [
-    "derivative"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-review-2026-12-13",
-     "instructions": 11548164,
-     "seconds": 0.001387917
-    },
-    "symrs": {
-     "run": "symrs-cee6b93-slow-review-2026-12-13",
-     "instructions": 1957272,
-     "seconds": 0.00100625
-    }
-   }
-  },
-  {
-   "id": "sympy-bench:benchmarks.cse:GriewankBabyExampleCSE.time_jacobian_cse[0]",
-   "source": "sympy-benchmarks",
-   "pointer": "sympy_benchmarks benchmarks.cse:GriewankBabyExampleCSE.time_jacobian_cse[0]",
-   "redistributable": false,
-   "blocked_on": [
-    "derivative"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-review-2026-12-13",
-     "instructions": 11094451,
-     "seconds": 0.002803417
-    },
-    "symrs": {
-     "run": "symrs-cee6b93-slow-review-2026-12-13",
-     "instructions": 1250767,
-     "seconds": 0.000291209
-    }
-   }
-  },
-  {
-   "id": "sympy-bench:benchmarks.cse:GriewankLighthouseExampleCSE.time_combined_cse[0]",
-   "source": "sympy-benchmarks",
-   "pointer": "sympy_benchmarks benchmarks.cse:GriewankLighthouseExampleCSE.time_combined_cse[0]",
-   "redistributable": false,
-   "blocked_on": [
-    "derivative"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-review-2026-12-13",
-     "instructions": 23868086,
-     "seconds": 0.002407
-    },
-    "symrs": {
-     "run": "symrs-cee6b93-slow-review-2026-12-13",
-     "instructions": 2162873,
-     "seconds": 0.000409083
-    }
-   }
-  },
-  {
-   "id": "sympy-bench:benchmarks.cse:GriewankLighthouseExampleCSE.time_jacobian_cse[0]",
-   "source": "sympy-benchmarks",
-   "pointer": "sympy_benchmarks benchmarks.cse:GriewankLighthouseExampleCSE.time_jacobian_cse[0]",
-   "redistributable": false,
-   "blocked_on": [
-    "derivative"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-review-2026-12-13",
-     "instructions": 22132317,
-     "seconds": 0.002506667
-    },
-    "symrs": {
-     "run": "symrs-cee6b93-slow-review-2026-12-13",
-     "instructions": 1960205,
-     "seconds": 0.000336625
     }
    }
   },
@@ -6566,7 +6439,7 @@
    "pointer": "sympy_benchmarks benchmarks.large_exprs:TimeLargeExpressionOperations.time_jacobian_wrt_functions[0]",
    "redistributable": false,
    "blocked_on": [
-    "derivative"
+    "calculus"
    ],
    "references": {
     "sympy": {
@@ -6582,33 +6455,12 @@
    }
   },
   {
-   "id": "sympy-bench:benchmarks.large_exprs:TimeLargeExpressionOperations.time_jacobian_wrt_symbols[0]",
-   "source": "sympy-benchmarks",
-   "pointer": "sympy_benchmarks benchmarks.large_exprs:TimeLargeExpressionOperations.time_jacobian_wrt_symbols[0]",
-   "redistributable": false,
-   "blocked_on": [
-    "derivative"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-review-2026-12-13",
-     "instructions": 1476680774,
-     "seconds": 0.214027583
-    },
-    "symrs": {
-     "run": "symrs-cee6b93-slow-review-2026-12-13",
-     "instructions": 41157003,
-     "seconds": 0.003677958
-    }
-   }
-  },
-  {
    "id": "sympy-bench:benchmarks.large_exprs:TimeLargeExpressionOperations.time_manual_jacobian_wrt_functions[0]",
    "source": "sympy-benchmarks",
    "pointer": "sympy_benchmarks benchmarks.large_exprs:TimeLargeExpressionOperations.time_manual_jacobian_wrt_functions[0]",
    "redistributable": false,
    "blocked_on": [
-    "derivative"
+    "calculus"
    ],
    "references": {
     "sympy": {

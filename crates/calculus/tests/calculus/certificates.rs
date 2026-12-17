@@ -1,0 +1,180 @@
+//! The `taylor_at_points` checker: true derivatives are confirmed at sample
+//! points, wrong ones refuted.
+
+use cedar::*;
+
+use crate::support::*;
+
+fn check_derivative(
+    ctx: &Ctx<'_>,
+    input: &str,
+    variable: &str,
+    order: i64,
+    result: &str,
+) -> Result<EvidenceLevel, Error> {
+    let result = parse(ctx, result);
+    check_derivative_expr(ctx, input, variable, order, result)
+}
+
+fn check_derivative_expr(
+    ctx: &Ctx<'_>,
+    input: &str,
+    variable: &str,
+    order: i64,
+    result: Expr,
+) -> Result<EvidenceLevel, Error> {
+    let checkers = ctx
+        .registry()
+        .checkers(ctx.operation("derivative").unwrap());
+    assert_eq!(checkers.len(), 1);
+    let inputs = [
+        Value::Expr(parse(ctx, input)),
+        Value::Expr(parse(ctx, variable)),
+        Value::Integer(Integer::from_i64(order)),
+    ];
+    checkers[0](ctx, &inputs, &Value::Expr(result))
+}
+
+fn refuted(result: Result<EvidenceLevel, Error>) -> bool {
+    matches!(
+        result,
+        Err(Error {
+            kind: ErrorKind::ClaimRefuted { .. },
+            ..
+        })
+    )
+}
+
+#[test]
+#[ignore = "slow: second derivatives at many points"]
+fn computed_derivatives_check() {
+    with_ctx(|ctx| {
+        for (input, order) in [
+            ("x**3*y + 1/(x + y)", 1),
+            ("x**3*y + 1/(x + y)", 2),
+            ("(x**2 + 1)**(1/2)", 1),
+        ] {
+            let e = parse(ctx, input);
+            let result = derivative_of(ctx, e, "x", order)?;
+            let level = check_derivative_expr(ctx, input, "x", order, result)?;
+            assert_eq!(level, EvidenceLevel::NumericallyChecked, "{input}");
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: box evaluation of elementary functions"]
+fn elementary_derivatives_check_with_boxes() {
+    with_ctx(|ctx| {
+        assert_eq!(
+            check_derivative(ctx, "sin(x)", "x", 1, "cos(x)")?,
+            EvidenceLevel::NumericallyChecked
+        );
+        assert_eq!(
+            check_derivative(ctx, "exp(x)*x", "x", 2, "exp(x)*x + 2*exp(x)")?,
+            EvidenceLevel::NumericallyChecked
+        );
+        Ok(())
+    });
+}
+
+#[test]
+fn wrong_rules_are_refuted() {
+    with_ctx(|ctx| {
+        // A wrong power rule, a missing chain factor, a pairwise product
+        // rule that forgets a term, and a wrong second derivative.
+        let r = check_derivative(ctx, "x**3", "x", 1, "3*x**3");
+        assert!(refuted(r.clone()), "{r:?}");
+        assert!(refuted(check_derivative(
+            ctx,
+            "(2*x + 1)**2",
+            "x",
+            1,
+            "2*(2*x + 1)"
+        )));
+        assert!(refuted(check_derivative(
+            ctx,
+            "x*y*(x + 1)",
+            "x",
+            1,
+            "y*(x + 1)"
+        )));
+        assert!(refuted(check_derivative(ctx, "x**4", "x", 2, "4*x**3")));
+        Ok(())
+    });
+}
+
+#[test]
+fn wrong_elementary_rules_are_refuted() {
+    with_ctx(|ctx| {
+        assert!(refuted(check_derivative(ctx, "cos(x)", "x", 1, "sin(x)")));
+        assert!(refuted(check_derivative(
+            ctx,
+            "log(x**2)",
+            "x",
+            1,
+            "1/x**2"
+        )));
+        Ok(())
+    });
+}
+
+#[test]
+fn guarded_results_check_where_defined() {
+    with_ctx(|ctx| {
+        let e = parse(ctx, "x**2*y/y + log(z)");
+        let result = derivative_of(ctx, e, "x", 1)?;
+        assert_eq!(text(ctx, result), "2·x  (y ≠ 0, z ≠ 0)");
+        let level = check_derivative_expr(ctx, "x**2*y/y + log(z)", "x", 1, result)?;
+        assert_eq!(level, EvidenceLevel::NumericallyChecked);
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: box evaluation of a Jacobian"]
+fn recorded_certificates_check() {
+    with_ctx(|ctx| {
+        let f = matrix(ctx, &[&["x*sin(y)"], &["x**2 + y"]]);
+        let (result, recording) = cedar_checking::record(ctx, |ctx| jacobian(ctx, f, &["x", "y"]));
+        result?;
+        let e = parse(ctx, "exp(x**2)");
+        let (result, second) = cedar_checking::record(ctx, |ctx| derivative_of(ctx, e, "x", 2));
+        result?;
+        let steps = [recording.steps(), second.steps()].concat();
+        let mut checked = 0;
+        for step in steps {
+            if let cedar_checking::RecordedStep::Operation(step) = step
+                && let Some(certificate) = &step.certificate
+            {
+                let level = cedar_checking::check_certificate(ctx, certificate)?;
+                assert_eq!(level, EvidenceLevel::NumericallyChecked);
+                checked += 1;
+            }
+        }
+        assert_eq!(checked, 2);
+        Ok(())
+    });
+}
+
+#[test]
+fn a_wrong_jacobian_entry_is_refuted() {
+    with_ctx(|ctx| {
+        let checkers = ctx.registry().checkers(ctx.operation("jacobian").unwrap());
+        let f = matrix(ctx, &[&["x*y"], &["x + y"]]);
+        let variables = Value::List(vec![
+            Value::Expr(parse(ctx, "x")),
+            Value::Expr(parse(ctx, "y")),
+        ]);
+        let inputs = [Value::Expr(f), variables];
+        let right = matrix(ctx, &[&["y", "x"], &["1", "1"]]);
+        assert_eq!(
+            checkers[0](ctx, &inputs, &Value::Expr(right))?,
+            EvidenceLevel::NumericallyChecked
+        );
+        let wrong = matrix(ctx, &[&["y", "y"], &["1", "1"]]);
+        assert!(refuted(checkers[0](ctx, &inputs, &Value::Expr(wrong))));
+        Ok(())
+    });
+}

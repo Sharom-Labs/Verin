@@ -60,7 +60,7 @@ pub(crate) const CHECKERS_BY_OPERATION: &[(&str, Checker)] = &[
 ];
 
 /// The rows of an explicit matrix (guards split off first by the caller).
-fn rows<'w>(ctx: &Ctx<'w>, e: Expr) -> Result<Option<Vec<&'w [Expr]>>, Error> {
+pub(crate) fn rows<'w>(ctx: &Ctx<'w>, e: Expr) -> Result<Option<Vec<&'w [Expr]>>, Error> {
     let Some(function) = ctx.registry().function("matrix") else {
         return Ok(None);
     };

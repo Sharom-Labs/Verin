@@ -117,6 +117,26 @@ impl<'c, 'w> Evaluator<'c, 'w> {
         if let Some(blocked) = blocked {
             return Ok(blocked);
         }
+        self.apply(function, values)
+    }
+
+    /// The value of `function` at these argument values (each `Value` or
+    /// `Approximate`; anything else decides the result: an undefined
+    /// argument makes it undefined).
+    pub(crate) fn apply(
+        &mut self,
+        function: FunctionId,
+        values: Vec<Evaluation>,
+    ) -> Result<Evaluation, Error> {
+        if values.contains(&Evaluation::Undefined) {
+            return Ok(Evaluation::Undefined);
+        }
+        if values.contains(&Evaluation::Unknown) {
+            return Ok(Evaluation::Unknown);
+        }
+        if values.contains(&Evaluation::Undecided) {
+            return Ok(Evaluation::Undecided);
+        }
         let builtin = |b: BuiltinFunction| function == b.id();
         if builtin(BuiltinFunction::Power) && values.len() == 2 {
             return self.power(&values[0], &values[1]);

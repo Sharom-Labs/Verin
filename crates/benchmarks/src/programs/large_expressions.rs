@@ -12,12 +12,18 @@
 //! Setup follows the suite: `sym_matrix` substitutes `x0` to `x11` for
 //! `q0(t)` to `u5(t)`, `long_expr` is the sum of its entries, and
 //! `super_long_expr` is its first entry cubed and expanded.
+//!
+//! The Jacobian workload instead reads `eom.txt` from the local checkout
+//! `CEDAR_SYMPY_BENCHMARKS` names, with the functions already replaced by
+//! `x0` to `x11`.
 
 use cedar::*;
 
 use super::repeated::lifted_text;
 use super::{integer, symbol, text};
+use crate::data::read_sympy_benchmarks_file;
 use crate::session::{Program, Session};
+use crate::srepr::{self, expression};
 
 const LARGE: &str = "sympy-bench:benchmarks.large_exprs:TimeLargeExpressionOperations.";
 
@@ -200,4 +206,36 @@ fn operation_count_of_cube(session: &Session<'_, '_>) -> Result<String, Error> {
     let e = cube(ctx, &setup)?;
     let result = session.measure(|| ctx.operation_count(e, OperationCountOptions::default()))?;
     Ok(result.to_decimal())
+}
+
+fn setup_error(message: String) -> Error {
+    Error::new(ErrorKind::Internal, message)
+}
+
+/// `q_i(t)` is `x_i` and `u_i(t)` is `x_(6 + i)`.
+fn function_symbol(ctx: &Ctx<'_>, name: &str, _: &[Expr]) -> Result<Expr, String> {
+    let (offset, index) = match name.split_at(1) {
+        ("q", index) => (0, index),
+        ("u", index) => (6, index),
+        _ => return Err(format!("unexpected function {name}")),
+    };
+    let index: usize = index
+        .parse()
+        .map_err(|_| format!("unexpected function {name}"))?;
+    ctx.symbol(&format!("x{}", offset + index), SymbolOptions::default())
+        .map_err(|error| error.message)
+}
+
+/// `sym_matrix.jacobian(syms)`.
+pub fn jacobian_with_respect_to_symbols(session: &Session<'_, '_>) -> Result<String, Error> {
+    let ctx = session.ctx();
+    let source = read_sympy_benchmarks_file("benchmarks/eom.txt").map_err(setup_error)?;
+    let item = srepr::read(ctx, &source, &function_symbol).map_err(setup_error)?;
+    let matrix = expression(&item).map_err(setup_error)?;
+    let mut symbols = Vec::with_capacity(12);
+    for index in 0..12 {
+        symbols.push(ctx.symbol(&format!("x{index}"), SymbolOptions::default())?);
+    }
+    let result = session.measure(|| ctx.jacobian(matrix, &symbols, JacobianOptions::default()))?;
+    text(ctx, result)
 }

@@ -1,6 +1,6 @@
 {
  "format": 1,
- "description": "SymPy's benchmark suite: benchmarks/cse.py (common subexpression elimination as lift_repeated).",
+ "description": "SymPy's benchmark suite: benchmarks/cse.py (common subexpression elimination as lift_repeated), all but the Kalman filter (matrix symbols).",
  "workloads": [
   {
    "id": "sympy-bench:benchmarks.cse:GriewankBabyExampleCSE.time_function_cse[0]",
@@ -247,6 +247,134 @@
      "run": "symrs-cee6b93-slow-review-2026-12-13",
      "instructions": 808297,
      "seconds": 0.000276125
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.cse:GriewankBabyExampleCSE.time_combined_cse[0]",
+   "title": "lifting repeated parts of Griewank's baby example and its derivatives together",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.cse:GriewankBabyExampleCSE.time_combined_cse[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "repeated::baby_combined"
+   },
+   "translation": "cse([y, G]) lifted as one tuple; G built in setup as in time_jacobian_cse.",
+   "expected": {
+    "text": "_0 = -exp(x2); _1 = 1/x2; _2 = x1·_1; _3 = _0 + _2; _4 = _3 + sin(_2); _5 = cos(_2); _6 = -x1/x2²; _7 = _0 + _6; (_3·_4, matrix((_1·_4 + _3·(_1·_5 + _1),), (_4·_7 + _3·(_5·_6 + _7),)))"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 11548164,
+     "seconds": 0.001387917
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 1957272,
+     "seconds": 0.00100625
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.cse:GriewankBabyExampleCSE.time_jacobian_cse[0]",
+   "title": "lifting repeated parts of the derivatives of Griewank's baby example",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.cse:GriewankBabyExampleCSE.time_jacobian_cse[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "repeated::baby_jacobian"
+   },
+   "translation": "cse(G) for G = y.diff(Matrix([x1, x2])), the 2 x 1 column of derivatives, built in setup with Cedar's derivative (its form may differ from SymPy's, equal as functions); only the lifting is measured.",
+   "expected": {
+    "text": "_0 = -exp(x2); _1 = 1/x2; _2 = x1·_1; _3 = _0 + _2; _4 = cos(_2); _5 = _3 + sin(_2); _6 = -x1/x2²; _7 = _0 + _6; matrix((_1·_5 + _3·(_1·_4 + _1),), (_5·_7 + _3·(_4·_6 + _7),))"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 11094451,
+     "seconds": 0.002803417
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 1250767,
+     "seconds": 0.000291209
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.cse:GriewankLighthouseExampleCSE.time_combined_cse[0]",
+   "title": "lifting repeated parts of Griewank's lighthouse example and its Jacobian together",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.cse:GriewankLighthouseExampleCSE.time_combined_cse[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "repeated::lighthouse_combined"
+   },
+   "translation": "cse([y, G]) lifted as one tuple; G built in setup as in time_jacobian_cse.",
+   "expected": {
+    "fnv1a64": "ce28b7aa97bfa731",
+    "length": 363,
+    "start": "_0 = tan(ω·t); _1 = -_0; _2 = γ + _1; _3 = 1/_2; _4 = _0"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 23868086,
+     "seconds": 0.002407
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 2162873,
+     "seconds": 0.000409083
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.cse:GriewankLighthouseExampleCSE.time_jacobian_cse[0]",
+   "title": "lifting repeated parts of the Jacobian of Griewank's lighthouse example",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.cse:GriewankLighthouseExampleCSE.time_jacobian_cse[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "repeated::lighthouse_jacobian"
+   },
+   "translation": "cse(G) for G = y.jacobian(Matrix([nu, gamma, omega, t])), the 2 x 4 Jacobian, built in setup with Cedar's jacobian (its form may differ from SymPy's, equal as functions); only the lifting is measured.",
+   "expected": {
+    "fnv1a64": "977cf7b66103b082",
+    "length": 323,
+    "start": "_0 = tan(ω·t); _1 = -_0; _2 = γ + _1; _3 = 1/_2; _4 = _0"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 22132317,
+     "seconds": 0.002506667
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 1960205,
+     "seconds": 0.000336625
     }
    }
   }
