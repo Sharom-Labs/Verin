@@ -281,6 +281,58 @@ on all reals (`arcsinNotAlwaysReal`, at `2`), Mathlib's `tanh(πi/2) = 0`
 Facts cannot express `|x| ≤ 1` for a symbol, so `arcsin(x)` of a real
 symbol is not claimed real.
 
+### Enclosures
+
+Each new function has an `"enclosure"` hook with the convention above
+(`arctan2` takes the precision and two boxes). The code is in new files under
+`crates/elementary-functions/src/enclosure/` (`hyperbolic.rs`,
+`inverse_trigonometric.rs`, `inverse_hyperbolic.rs`,
+`inverse_hyperbolic_tangent.rs`, `point_angle.rs`, `square_root.rs`,
+`intervals.rs`, `near_zero.rs`), built only on the public enclosure
+operations (`exponential`, `logarithm`, `inverse_tangent`, `pi_ball`, the
+complex `sine_and_cosine`, and ball arithmetic). The working precision is
+`p + 24`.
+
+| Function | Real | Complex |
+|---|---|---|
+| `sinh`, `cosh` | from `e^x` and `1/e^x`, extra bits near `sinh 0` | `sinh x cos y + i cosh x sin y` (and `cosh` alike) |
+| `tanh` | `(E - 1)/(E + 1)`, `E = e^(2|x|)`; saturates to `±1` within `2^-(p+24)` for `|x| ≥ p + 24` | `(sinh 2x + i sin 2y)/(cosh 2x + cos 2y)`; a denominator box containing 0 is refused |
+| `arcsin`, `arccos` | `atan` forms with arguments at most 1, `1 - x² = (1 - x)(1 + x)`; `arccos` stays relative near 1; `|x| > 1` through `arcosh|x|` | Kahan: `s = √(1 - z)`, `t = √(1 + z)`; `arcsin = atan2(Re z, Re(st)) + i arsinh(Im(s̄t))`, `arccos = 2 atan2(Re s, Re t) + i arsinh(Im(t̄s))` |
+| `arctan` | `inverse_tangent` at the midpoint | `-i artanh(iz)` |
+| `arsinh` | `sign · log(|x| + √(1 + x²))` | `-i arcsin(iz)` |
+| `arcosh` | `log(x + √((x - 1)(x + 1)))` for `x ≥ 1`; `i arccos x` on `[-1, 1]`; `arcosh|x| + iπ` below | Kahan: `arsinh(Re(s̄t)) + 2i atan2(Im s, Re t)`, `s = √(z - 1)`, `t = √(z + 1)` |
+| `artanh` | `log1p(2x/(1 - x))/2` inside `(-1, 1)`; outside, real part `log1p(2/(x - 1))/2`, imaginary part `∓π/2` | real part `log1p(4x/((1 - x)² + y²))/4`, imaginary part `(arg(1 + z) - arg(1 - z))/2` |
+| `arctan2(y, x)` | `atan(y/x)`, `±π/2 - atan(x/y)`, or `atan(y/x) ± π`, whichever has a quotient at most 1 in size | arguments must be real |
+
+Odd functions near 0 (`M² ≤ 2^-(p+24)`, `M = |m| + r`) skip the series:
+`m ± (|m|³ + r(1 + 2M²))`. The complex square root is principal, taken from
+above on the negative axis. Each formula is used only where it holds on the
+whole box. A radius widens the result through a derivative bound at the
+point nearest the singularity, or by evaluating both ends of a monotone
+function near it. Real results have an exactly zero imaginary part.
+
+Cut sides match the table above. A box that reaches a cut from the wrong side
+or straddles it is refused as not determined. `Im(1 ∓ z) = ∓Im z` exactly, so
+a box decides its side with no cancellation. Exactly `±i` (`arctan`), exactly
+`±1` (`artanh`), and `arctan2` at an exact origin or with an argument whose
+imaginary part excludes 0 are `Undefined`. `arctan2` is refused when an
+imaginary part contains 0 but is not exactly 0, when a box touches the
+origin, or when `y` straddles 0 with `x < 0`. Real balls across `±1` get a
+complex box. Parts beyond `2^(2^20)`, or radii more than `2^20` bits away in
+size from their midpoint, are refused.
+
+Tests store about 70 60-digit mpmath references (real points, every
+quadrant, both sides of every cut, `1 ± 2^-20`, the imaginary axis) and
+check widths below `2^-(p-8)`. Slow sweeps check that each inverse composed
+with its forward function gives the argument back inside the principal
+range, that `sinh`, `cosh`, and `tanh` agree with `exp`, that boxes contain
+their corners, and that cut points match the limit from their own side. Cost
+in a test build at 64 bits: about 6 µs (`arctan`) to 20 µs real, 24 to 33 µs
+complex for `sinh`, `cosh`, `tanh`, `arctan`, `artanh`, and about 80 µs
+complex for `arcsin`, `arccos`, `arsinh`, `arcosh` (two complex square
+roots each; a fused pair would be cheaper). `cosh` with a radius near 0 is
+wider than needed by about `coth m`.
+
 ## Printing and parsing
 
 The new functions print by name (`arcsin(x)`, `arctan2(y, x)`) and parse
@@ -304,4 +356,5 @@ the core power. Code form keeps `E`, `pi`, and `(-1)**Rational(1, 2)`.
 - Glyphs `ℯ` and `ⅈ` (rather than plain `e`, `i`, which would clash with
   symbols of those names).
 - The property name `"enclosure"` and its eight-integer box convention.
+  `arctan2` takes the precision and two boxes (`y`, then `x`).
 - `I` constructing `(-1)^(1/2)`; `exp(1)` constructing `E`.
