@@ -22,7 +22,7 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         parameters: &[
             ParameterInfo { name: c"expression", kind: c"expression", default: None },
             ParameterInfo { name: c"variable", kind: c"expression", default: None },
-            ParameterInfo { name: c"method", kind: c"choice[auto, power_rule, hermite]", default: Some(DefaultValue::Text("auto")) },
+            ParameterInfo { name: c"method", kind: c"choice[auto, power_rule, hermite, risch]", default: Some(DefaultValue::Text("auto")) },
         ],
         result: c"expression",
     },
@@ -33,7 +33,7 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
 pub struct cedar_integrate_options {
     /// The struct's size, set by the init function.
     pub size: usize,
-    /// How to integrate: `"auto"` tries every method; `"power_rule"` integrates term by term with the power rule (`c·xⁿ`, symbolic `n` split at `n = −1`); `"hermite"` integrates rational functions of the variable by Hermite reduction and the Rothstein–Trager logarithmic part.
+    /// How to integrate: `"auto"` tries every method; `"power_rule"` integrates term by term with the power rule (`c·xⁿ`, symbolic `n` split at `n = −1`); `"hermite"` integrates rational functions of the variable by Hermite reduction and the Rothstein–Trager logarithmic part; `"risch"` uses differential towers, including the rational base case.
     pub method: i32,
 }
 
@@ -75,6 +75,7 @@ fn integrate_method(number: i32, parameter: &str) -> Result<Option<IntegrateMeth
         1 => Ok(Some(IntegrateMethod::Auto)),
         2 => Ok(Some(IntegrateMethod::PowerRule)),
         3 => Ok(Some(IntegrateMethod::Hermite)),
+        4 => Ok(Some(IntegrateMethod::Risch)),
         other => Err(raw::invalid(parameter, format!("`{parameter}` is {other}, not one of the CEDAR_INTEGRATE_METHOD_* constants"))),
     }
 }

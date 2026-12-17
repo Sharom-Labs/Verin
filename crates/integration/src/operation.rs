@@ -56,15 +56,17 @@ pub(crate) enum Method {
     PowerRule,
     /// Rational functions: Hermite reduction and Rothstein–Trager.
     Hermite,
+    Risch,
 }
 
-pub(crate) const METHODS: &[&str] = &["auto", "power_rule", "hermite"];
+pub(crate) const METHODS: &[&str] = &["auto", "power_rule", "hermite", "risch"];
 
 impl Method {
     fn parse(text: &str) -> Result<Method, Error> {
         Ok(match text {
             "auto" => Method::Automatic,
             "power_rule" => Method::PowerRule,
+            "risch" => Method::Risch,
             "hermite" => Method::Hermite,
             _ => {
                 return Err(crate::invalid(
@@ -83,7 +85,7 @@ impl Method {
     }
 
     fn rational(self) -> bool {
-        matches!(self, Method::Automatic | Method::Hermite)
+        matches!(self, Method::Automatic | Method::Hermite | Method::Risch)
     }
 }
 
