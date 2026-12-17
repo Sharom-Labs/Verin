@@ -32,6 +32,7 @@ mod cases;
 mod matching;
 mod pattern;
 mod region;
+pub mod survey;
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -59,10 +60,10 @@ pub(crate) const MOST_STEPS_AFTER_ALGORITHMS: u32 = 300;
 const MATCH_BUDGET: u32 = 4_096;
 
 /// A rule ready to match: process-wide, built once.
-struct CompiledRule {
-    rule: &'static Rule,
+struct CompiledRule<'r> {
+    rule: &'r Rule,
     /// The integrand pattern `F` of `int(λx. F)`.
-    integrand: &'static Term,
+    integrand: &'r Term,
     pattern: Pattern,
     bound: String,
     /// The rule's variables other than the bound one.
@@ -70,15 +71,11 @@ struct CompiledRule {
     /// Indices into `names` that must be free of the variable.
     independent: Vec<usize>,
     /// Exponents of powers in the pattern that are not literal integers.
-    exponents: Vec<&'static Term>,
+    exponents: Vec<&'r Term>,
     theorem: String,
 }
 
-fn compile(rule: &'static Rule, domain: Domain) -> Option<CompiledRule> {
-    let record = rule.record(domain)?;
-    if !record.certified {
-        return None;
-    }
+fn compile(rule: &Rule, theorem: String) -> Option<CompiledRule<'_>> {
     let Term::Apply(head, arguments) = &rule.pattern else {
         return None;
     };
@@ -112,7 +109,7 @@ fn compile(rule: &'static Rule, domain: Domain) -> Option<CompiledRule> {
         names,
         independent,
         exponents,
-        theorem: record.theorem.clone()?,
+        theorem,
     })
 }
 
@@ -136,13 +133,20 @@ struct Slot {
     /// integrand, and when every rule variable is free of `x`, every call
     /// on `x` in the integrand must be one of them).
     calls: u32,
-    compiled: OnceLock<Option<CompiledRule>>,
+    compiled: OnceLock<Option<CompiledRule<'static>>>,
 }
 
 impl Slot {
-    fn compiled(&self, domain: Domain) -> Option<&CompiledRule> {
+    fn compiled(&self, domain: Domain) -> Option<&CompiledRule<'static>> {
         self.compiled
-            .get_or_init(|| compile(self.entry.rule(), domain))
+            .get_or_init(|| {
+                let rule = self.entry.rule();
+                let record = rule.record(domain)?;
+                if !record.certified {
+                    return None;
+                }
+                compile(rule, record.theorem.clone()?)
+            })
             .as_ref()
     }
 }
@@ -479,21 +483,17 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         Ok(result)
     }
 
-    fn accept(
+    // Shared by production and the report-only survey. Neither mode skips
+    // reconstruction, independence, the domain of parameters or predicates.
+    fn admissible(
         &self,
         rule: &CompiledRule,
         f: Expr,
-        bindings: &[Option<Expr>],
-        depth: u32,
-    ) -> Result<Option<Expr>, Error> {
+        builder: &TermBuilder<'_, '_, '_>,
+        allow_fractional: bool,
+    ) -> Result<Option<(bool, Vec<Expr>)>, Error> {
         let ctx = self.ctx();
-        let builder = TermBuilder {
-            ctx,
-            variable: self.variable(),
-            bound: &rule.bound,
-            names: &rule.names,
-            bindings,
-        };
+        let bindings = builder.bindings;
         let mut no_residuals = |_: Expr, _: Expr| Ok(None);
         // The match must be an instance: rebuilt, it is the integrand.
         if builder.build(rule.integrand, &mut no_residuals)? != Some(f) {
@@ -519,6 +519,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
                 }
             }
         }
+        let mut fractional = false;
         for exponent in &rule.exponents {
             let Some(value) = builder.build(exponent, &mut no_residuals)? else {
                 return Ok(None);
@@ -529,7 +530,10 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
                 .standard
                 .contains(StandardDomain::INTEGERS)
             {
-                return Ok(None);
+                if !allow_fractional {
+                    return Ok(None);
+                }
+                fractional = true;
             }
         }
         // An undecided `u ≠ 0` on the parameters splits the integral
@@ -548,6 +552,27 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
                 },
             }
         }
+        Ok(Some((fractional, nonzero)))
+    }
+
+    fn accept(
+        &self,
+        rule: &CompiledRule,
+        f: Expr,
+        bindings: &[Option<Expr>],
+        depth: u32,
+    ) -> Result<Option<Expr>, Error> {
+        let ctx = self.ctx();
+        let builder = TermBuilder {
+            ctx,
+            variable: self.variable(),
+            bound: &rule.bound,
+            names: &rule.names,
+            bindings,
+        };
+        let Some((_, nonzero)) = self.admissible(rule, f, &builder, false)? else {
+            return Ok(None);
+        };
         let Term::Bind(_, bound, body) = &rule.rule.replacement else {
             return Ok(None);
         };

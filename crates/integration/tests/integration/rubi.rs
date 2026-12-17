@@ -281,3 +281,41 @@ fn an_answer_is_guarded_to_the_region_its_theorems_speak_for() {
     assert_eq!(answer, "log(|log(x)|)  (x > 0, x ≠ 0, log(x) ≠ 0)");
     assert_ne!(level, EvidenceLevel::Failed);
 }
+
+/// Uses the same three-column input as coverage_on_rubi_problems. Join
+/// on problem id, not row number (timeouts must not shift the sample).
+#[test]
+#[ignore = "local OSR catalogue and coverage corpus"]
+fn survey_on_rubi_problems() {
+    let (Ok(file), Ok(path)) = (
+        std::env::var("CEDAR_RUBI_CATALOGUE"),
+        std::env::var("CEDAR_RUBI_PROBLEMS"),
+    ) else {
+        return;
+    };
+    let data =
+        cedar_osr::format::ruleset::read_ruleset(&std::fs::read_to_string(file).unwrap()).unwrap();
+    let survey = cedar_integration::rubi_survey::Survey::new(&data);
+    for line in std::fs::read_to_string(path).unwrap().lines() {
+        let mut parts = line.split('\t');
+        let id = parts.next().unwrap();
+        let symbols = parts.next().unwrap();
+        let input = parts.next().unwrap();
+        with_plain_ctx(|ctx| {
+            let mut declared = vec![("x", "Reals")];
+            declared.extend(symbols.split_whitespace().map(|s| (s, "Reals")));
+            declare(ctx, &declared);
+            let e = ctx.parse(input, ParseOptions::default())?;
+            let hits = survey.matches(ctx, e, parse(ctx, "x"))?;
+            println!("problem\t{id}\t{}", hits.len());
+            for (name, fractional) in hits {
+                let r = data.rule(name).unwrap();
+                println!(
+                    "hit\t{id}\t{name}\t{fractional}\t{}",
+                    r.is_refuted(cedar_osr::Domain::Real)
+                );
+            }
+            Ok(())
+        });
+    }
+}
