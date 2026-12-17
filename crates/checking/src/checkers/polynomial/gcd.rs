@@ -43,7 +43,7 @@ pub(crate) fn check_gcd(
                 b,
                 g,
                 "zero is not their greatest common divisor",
-            ))
+            )?)
         };
     }
     let (Some((qa, ra)), Some((qb, rb))) = (pg.divide(&pa, ctx)?, pg.divide(&pb, ctx)?) else {
@@ -56,12 +56,12 @@ pub(crate) fn check_gcd(
             b,
             g,
             "the result does not divide both arguments",
-        ));
+        )?);
     }
     Ok(match coprime(ctx, &qa, &qb)? {
         Some(true) => EvidenceLevel::CedarProved,
         Some(false) => {
-            return Err(refuted(ctx, a, b, g, "a larger common divisor exists"));
+            return Err(refuted(ctx, a, b, g, "a larger common divisor exists")?);
         }
         None => EvidenceLevel::Inconclusive,
     })
@@ -86,7 +86,7 @@ pub(crate) fn check_gcd_payload(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Evide
         return Ok(EvidenceLevel::Inconclusive);
     };
     if &back_a != pa || &back_b != pb {
-        return Err(refuted(ctx, a, b, g, "the cofactors do not multiply back"));
+        return Err(refuted(ctx, a, b, g, "the cofactors do not multiply back")?);
     }
     if let Some([_, _]) = bezout {
         let (Some(sa), Some(tb)) = (read[5].multiply(pa, ctx)?, read[6].multiply(pb, ctx)?) else {
@@ -95,12 +95,12 @@ pub(crate) fn check_gcd_payload(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Evide
         return if &sa.add(&tb, ctx)? == pg {
             Ok(EvidenceLevel::CedarProved)
         } else {
-            Err(refuted(ctx, a, b, g, "the Bézout identity fails"))
+            Err(refuted(ctx, a, b, g, "the Bézout identity fails")?)
         };
     }
     Ok(match coprime(ctx, pca, pcb)? {
         Some(true) => EvidenceLevel::CedarProved,
-        Some(false) => return Err(refuted(ctx, a, b, g, "a larger common divisor exists")),
+        Some(false) => return Err(refuted(ctx, a, b, g, "a larger common divisor exists")?),
         None => EvidenceLevel::Inconclusive,
     })
 }
@@ -133,15 +133,13 @@ fn coprime(ctx: &Ctx<'_>, left: &Polynomial, right: &Polynomial) -> Result<Optio
     Ok(Some(nonzero_constant(&a)))
 }
 
-fn refuted(ctx: &Ctx<'_>, a: Expr, b: Expr, g: Expr, why: &str) -> Error {
-    let claim = ctx
-        .construct_builtin(BuiltinFunction::Tuple, &[a, b, g])
-        .unwrap_or(g);
-    Error::new(
+fn refuted(ctx: &Ctx<'_>, a: Expr, b: Expr, g: Expr, why: &str) -> Result<Error, Error> {
+    let claim = ctx.construct_builtin(BuiltinFunction::Tuple, &[a, b, g])?;
+    Ok(Error::new(
         ErrorKind::ClaimRefuted {
             claim,
             counterexample: None,
         },
         format!("a greatest common divisor failed its exact check: {why}; this is a bug in Cedar"),
-    )
+    ))
 }

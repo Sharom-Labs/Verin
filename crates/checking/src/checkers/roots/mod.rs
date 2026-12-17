@@ -57,22 +57,29 @@ pub(crate) fn check_roots(
     };
     let values: Vec<Expr> = match output {
         Value::Expr(value) => vec![*value],
-        Value::List(items) => items
-            .iter()
-            .filter_map(|item| match item {
-                Value::Expr(value) => Some(*value),
-                _ => None,
-            })
-            .collect(),
+        Value::List(items) => {
+            let mut values = Vec::with_capacity(items.len());
+            for item in items {
+                let Value::Expr(value) = item else {
+                    return Ok(EvidenceLevel::Unsupported);
+                };
+                values.push(*value);
+            }
+            values
+        }
         _ => return Ok(EvidenceLevel::Unsupported),
     };
     let Some(read) = read_polynomial(ctx, *polynomial, *variable)? else {
         return Ok(EvidenceLevel::Unsupported);
     };
     let run = ctx.run();
-    let square_free = read
-        .square_free_part(run)
-        .map_err(|error| Error::new(ErrorKind::Internal, error.to_string()))?;
+    let square_free = match read.square_free_part(run) {
+        Ok(polynomial) => polynomial,
+        Err(cedar_polynomials::PolynomialError::Interrupted(interrupt)) => {
+            return Err(interrupt.into());
+        }
+        Err(_) => return Ok(EvidenceLevel::Unsupported),
+    };
     let mut previous: Option<(Rational, bool)> = None;
     for &value in &values {
         let Some((area, real)) = located(ctx, &square_free, value)? else {
@@ -133,10 +140,10 @@ pub(super) fn located(
                 widen(&area, precision, run)?
             }
             Evaluation::Approximate(found) => RationalBox {
-                real_lower: lower(&found.real)?,
-                real_upper: upper(&found.real)?,
-                imaginary_lower: lower(&found.imaginary)?,
-                imaginary_upper: upper(&found.imaginary)?,
+                real_lower: lower(&found.real, ctx.run())?,
+                real_upper: upper(&found.real, ctx.run())?,
+                imaginary_lower: lower(&found.imaginary, ctx.run())?,
+                imaginary_upper: upper(&found.imaginary, ctx.run())?,
             },
             _ => continue,
         };

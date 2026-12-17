@@ -41,10 +41,10 @@ fn enclosure(ctx: &Ctx<'_>, e: Expr, bits: u64) -> Result<Option<ComplexBox>, Er
 }
 fn bounds(b: &ComplexBox) -> Result<Area, Error> {
     Ok(Area {
-        real_lower: lower(&b.real)?,
-        real_upper: upper(&b.real)?,
-        imaginary_lower: lower(&b.imaginary)?,
-        imaginary_upper: upper(&b.imaginary)?,
+        real_lower: lower(&b.real, ctx.run())?,
+        real_upper: upper(&b.real, ctx.run())?,
+        imaginary_lower: lower(&b.imaginary, ctx.run())?,
+        imaginary_upper: upper(&b.imaginary, ctx.run())?,
     })
 }
 /// Guaranteed enclosure for selecting a conjugate after elimination.

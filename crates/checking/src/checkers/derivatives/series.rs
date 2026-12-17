@@ -45,12 +45,12 @@ struct Claim {
     coefficients: Vec<Expr>,
 }
 
-fn rational(ctx: &Ctx<'_>, e: Expr) -> Option<(i64, i64)> {
-    match ctx.view(e).ok()? {
-        NodeView::Integer(n) => Some((n.to_i64()?, 1)),
-        NodeView::Rational(q) => Some((q.numerator().to_i64()?, q.denominator().to_i64()?)),
+fn rational(ctx: &Ctx<'_>, e: Expr) -> Result<Option<(i64, i64)>, Error> {
+    Ok(match ctx.view(e)? {
+        NodeView::Integer(n) => n.to_i64().map(|n| (n, 1)),
+        NodeView::Rational(q) => q.numerator().to_i64().zip(q.denominator().to_i64()),
         _ => None,
-    }
+    })
 }
 
 /// The Taylor claim of a series value expanded in powers of `x - a`, or
@@ -74,10 +74,10 @@ fn read(ctx: &Ctx<'_>, series: Expr, variable: Expr) -> Result<Option<Claim>, Er
         return Ok(None);
     }
     let (Some((side, 1)), Some((sn, sd)), Some((on, od)), Some((0, 1))) = (
-        rational(ctx, *side),
-        rational(ctx, *start),
-        rational(ctx, *order),
-        rational(ctx, *logs),
+        rational(ctx, *side)?,
+        rational(ctx, *start)?,
+        rational(ctx, *order)?,
+        rational(ctx, *logs)?,
     ) else {
         return Ok(None);
     };
