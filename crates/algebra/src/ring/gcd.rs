@@ -123,7 +123,7 @@ pub(crate) fn coefficients_in(
             None => groups.push((power, vec![term])),
         }
     }
-    groups.sort_by(|left, right| right.0.cmp(&left.0));
+    groups.sort_by_key(|group| std::cmp::Reverse(group.0));
     groups
         .into_iter()
         .map(|(power, terms)| {

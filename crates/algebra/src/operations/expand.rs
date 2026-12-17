@@ -51,14 +51,7 @@ fn expand_generators(
         } if function == BuiltinFunction::Add.id()
             || function == BuiltinFunction::Multiply.id() =>
         {
-            rebuild(
-                ctx,
-                e,
-                function,
-                arguments,
-                |ctx, argument, memo| expand_generators(ctx, argument, memo),
-                memo,
-            )?
+            rebuild(ctx, e, function, arguments, expand_generators, memo)?
         }
         NodeView::Call {
             function,
@@ -98,14 +91,9 @@ fn expand_generators(
         NodeView::Call {
             function,
             arguments,
-        } if !holds_arguments(function) && !arguments.is_empty() => rebuild(
-            ctx,
-            e,
-            function,
-            arguments,
-            |ctx, argument, memo| expand(ctx, argument, memo),
-            memo,
-        )?,
+        } if !holds_arguments(function) && !arguments.is_empty() => {
+            rebuild(ctx, e, function, arguments, expand, memo)?
+        }
         _ => e,
     };
     memo.insert(e, result);
