@@ -32,6 +32,7 @@ import all Cedar.Verified.Divide
 import all Cedar.Verified.Twos
 import all Cedar.Verified.Binary
 import all Cedar.Verified.Gcd
+import all Cedar.Verified.Euclid
 import all Cedar.Extracted.Arithmetic.Model
 import Lean.Util.CollectAxioms
 import Lean.Elab.Command
