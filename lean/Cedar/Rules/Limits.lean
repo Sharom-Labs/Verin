@@ -104,3 +104,29 @@ theorem limitRational {l : Filter ℝ} (inv : Tendsto (fun x => x⁻¹) l (𝓝 
     change P x⁻¹ / Q x⁻¹ = p x / q x
     rw [← a x hx, ← b x hx]
     exact mul_div_mul_right _ _ (pow_ne_zero _ (inv_ne_zero hx))
+
+/-- The real axis through a complex centre is a test path, never a
+sufficient condition for convergence on the punctured disk. -/
+theorem limitComplexRestriction {a : ℂ} {f : ℂ → Y} {y : Y}
+    (h : Tendsto f (𝓝[≠] a) (𝓝 y)) :
+    Tendsto (fun t : ℝ => f (a + t)) (𝓝[≠] 0) (𝓝 y) := by
+  apply h.comp (f := fun t : ℝ => a + t)
+  refine tendsto_nhdsWithin_iff.mpr ⟨?_,?_⟩
+  · simpa using limitContinuous (a := 0) (f := fun t : ℝ => a + t) (by fun_prop)
+  · filter_upwards [self_mem_nhdsWithin] with t ht
+    simpa using (show t ≠ 0 from ht)
+
+/-- On either side of a negative real point the argument stays on the
+upper lip. In particular log(−1) tends to +πi from both real sides. -/
+theorem limitNegativeRealLog {a : ℝ} (ha : a < 0) :
+    Tendsto (fun x : ℝ => Complex.log x) (𝓝[<] a) (𝓝 (Complex.log a)) ∧
+    Tendsto (fun x : ℝ => Complex.log x) (𝓝[>] a) (𝓝 (Complex.log a)) := by
+  exact limitTwoSided.mp (limitRealPath Complex.continuous_ofReal.continuousAt
+    (continuousAt_const (y := (1:ℂ))) (by simp) (Complex.ofReal_ne_zero.mpr ha.ne)).2.1
+
+/-- Dividing through by a continuous denominator requires the guard to
+hold on an entire neighbourhood, including the point of substitution. -/
+theorem limitContinuousQuotient {u v : X → ℂ} {a : X} (hu : ContinuousAt u a)
+    (hv : ContinuousAt v a) (nz : v a ≠ 0) :
+    (∀ᶠ t in 𝓝 a, v t ≠ 0) ∧ Tendsto (fun t => u t / v t) (𝓝[≠] a) (𝓝 (u a / v a)) :=
+  ⟨hv.eventually_ne nz, limitContinuous (hu.div hv nz)⟩

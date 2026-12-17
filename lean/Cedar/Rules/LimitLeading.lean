@@ -35,9 +35,9 @@ theorem limitLeadingTerm {f : ℝ → ℝ} {c e : ℝ} {k : ℕ}
       (fun t => t ^ e * Real.log t ^ k)) :
     (0 < e → Tendsto f (𝓝[>] 0) (𝓝 0)) ∧
     (e = 0 → k = 0 → Tendsto f (𝓝[>] 0) (𝓝 c)) ∧
-    ((e < 0 ∨ e = 0 ∧ k ≠ 0) →
-      (0 < c * (-1)^k → Tendsto f (𝓝[>] 0) atTop) ∧
-      (c * (-1)^k < 0 → Tendsto f (𝓝[>] 0) atBot)) := by
+    ((e < 0 ∨ e = 0 ∧ k ≠ 0) → c ≠ 0 →
+      (0 < c * (-1)^k ∧ Tendsto f (𝓝[>] 0) atTop) ∨
+      (c * (-1)^k < 0 ∧ Tendsto f (𝓝[>] 0) atBot)) := by
   have scaled : (fun t => f t - c * t ^ e * Real.log t ^ k) =o[𝓝[>] 0] limitScale e k := by
     refine err.norm_right.congr' .rfl ?_
     filter_upwards [self_mem_nhdsWithin] with t ht
@@ -57,13 +57,15 @@ theorem limitLeadingTerm {f : ℝ → ℝ} {c e : ℝ} {k : ℕ}
     rw [add_mul, div_mul_cancel₀ _ nz, limitScale, abs_of_neg hn, show (-Real.log t) = (-1) * Real.log t by ring, mul_pow]
     dsimp [d]; ring_nf
     rw [mul_comm k, pow_mul, neg_one_sq, one_pow]; ring
-  refine ⟨fun he => ?_, fun he hk => ?_, fun he => ?_⟩
+  refine ⟨fun he => ?_, fun he hk => ?_, fun he hc => ?_⟩
   · simpa using (hq.mul (scaleSmall he k)).congr' eq
   · subst e; subst k
     simpa [d, limitScale] using (hq.mul (show Tendsto (limitScale 0 0) (𝓝[>] 0) (𝓝 1) by
       unfold limitScale; simp)).congr' eq
-  · exact ⟨fun hp => (hq.pos_mul_atTop hp (scaleLarge he)).congr' eq,
-      fun hn => (hq.neg_mul_atTop hn (scaleLarge he)).congr' eq⟩
+  · have hd : d ≠ 0 := mul_ne_zero hc (pow_ne_zero _ (by norm_num))
+    rcases hd.lt_or_gt with hn|hp
+    · exact .inr ⟨hn, (hq.neg_mul_atTop hn (scaleLarge he)).congr' eq⟩
+    · exact .inl ⟨hp, (hq.pos_mul_atTop hp (scaleLarge he)).congr' eq⟩
 
 /-- Pull a result back from the local coordinate t = 1/x or t = −1/x. -/
 theorem limitAtInfinity {Y : Type*} {f : ℝ → Y} {L : Filter Y} :

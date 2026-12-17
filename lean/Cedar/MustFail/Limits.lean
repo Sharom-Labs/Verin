@@ -58,3 +58,20 @@ theorem limitJump : ¬ ∃ L, Tendsto (fun x : ℝ => if x < 0 then (0:ℝ) else
 /-- Negating log ω without negating the exponent changes the answer. -/
 theorem gruntzWrongSign : Real.exp 0 ≠ Real.exp (0 - 1 * 1) * Real.exp (-1) ^ (1:ℝ) := by
   rw [Real.rpow_one, ← Real.exp_add, Real.exp_injective.ne_iff]; norm_num
+
+/-- A formally negative exponent is not a pole when its coefficient vanishes. -/
+theorem limitZeroCoefficient :
+    (fun t : ℝ => 0 - 0 * t⁻¹) =o[𝓝[>] 0] (fun t => t⁻¹) ∧
+    ¬ Tendsto (fun _ : ℝ => (0:ℝ)) (𝓝[>] 0) atTop ∧
+    ¬ Tendsto (fun _ : ℝ => (0:ℝ)) (𝓝[>] 0) atBot := by
+  refine ⟨?_,not_tendsto_atTop_of_tendsto_nhds tendsto_const_nhds,
+    not_tendsto_atBot_of_tendsto_nhds tendsto_const_nhds⟩
+  simp
+
+/-- Substitution without the denominator guard would use Lean's 0/0. -/
+theorem limitUnguardedDivision :
+    ¬ Tendsto (fun x : ℝ => x / x) (𝓝[≠] 0) (𝓝 ((0:ℝ) / 0)) := by
+  intro h
+  have eq : (1:ℝ) = 0 / 0 := tendsto_nhds_unique_of_eventuallyEq tendsto_const_nhds h (by
+    filter_upwards [self_mem_nhdsWithin] with x hx using (div_self (show x ≠ 0 from hx)).symm)
+  norm_num at eq
