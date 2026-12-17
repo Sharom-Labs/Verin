@@ -8,12 +8,21 @@ appended to this machine's gate history, and the summary compares the
 total with the recent median.
 
     gate.py                      run the gate on the current checkout
-    gate.py --merge BRANCH       merge BRANCH first (stops on any conflict)
+    gate.py --merge BRANCH       merge BRANCH first (stops on any conflict); the
+                                 checked-out branch advances only if the gate passes
     gate.py --detail             also print the per-step table and recent gates
     gate.py --show [N]           print the last N gates (default 10); run nothing
     gate.py --lean-build DIR     also check out the gated commit in DIR and run `lake build` there (off by default)
     gate.py --jobs N             build jobs and test workers (default 2)
     gate.py --no-skip            run every extraction check, even unchanged ones
+
+Landing: `--merge` detaches HEAD at the branch's commit (no file changes),
+merges there, and runs the steps. On a pass the branch is moved to the merge
+(compare-and-swap, so a branch that moved meanwhile is never overwritten) and
+HEAD is reattached; on a failure the branch was never touched and the
+checkout returns to it. A conflicted merge stays in place on the detached
+HEAD with a note in the worktree's git directory: resolve, commit, and
+`just gate` lands it the same way.
 
 An extraction check whose inputs are byte for byte those of an earlier
 passing check is skipped (see extract_cache.py). Extractions run one at a
@@ -179,6 +188,8 @@ def summary(gate: dict, history: list[dict]) -> str:
     where += f" ({gate['branch']})" if gate["branch"] else ""
     if gate.get("merged"):
         where += f" merging {gate['merged']}"
+    if gate.get("landed") is False and gate["passed"]:
+        return f"gate passed on {where} but did not land: the branch moved meanwhile"
     if not gate["passed"]:
         return f"gate FAILED at {gate['failed']} on {where} after {seconds(gate['seconds'])}"
     slowest = max(gate["steps"], key=lambda step: step["seconds"])
@@ -216,6 +227,7 @@ def gate_table(gates: list[dict]) -> str:
     ]
     for gate in gates:
         result = "passed" if gate["passed"] else f"failed: {gate['failed']}"
+        result += ", not landed" if gate["passed"] and gate.get("landed") is False else ""
         test = gate.get("test")
         build = seconds(test["build"]) if test else "-"
         run = seconds(test["edit_to_test"] - test["build"]) if test else "-"
@@ -227,34 +239,78 @@ def gate_table(gates: list[dict]) -> str:
     return "\n".join(lines)
 
 
-def merge(branch: str) -> bool:
-    """Merges `branch` into the checkout. Never continues past a conflict and
-    never aborts or deletes anything: a conflicted merge is left in place to
-    resolve (then commit and run the gate) or to undo with `git merge --abort`."""
-    if (Path(git("rev-parse", "--git-dir")) / "MERGE_HEAD").exists():
+def landing_path() -> Path:
+    """The pending landing of this worktree: written when `--merge` detaches
+    HEAD, removed when the branch advances or is restored."""
+    return Path(git("rev-parse", "--path-format=absolute", "--git-dir")) / "cedar-gate-landing.json"
+
+
+def pending_landing() -> dict | None:
+    """The landing a conflicted `--merge` left, if HEAD is still detached on
+    top of where it started; a stale note (the merge was undone) is removed."""
+    path = landing_path()
+    if not path.exists():
+        return None
+    landing = json.loads(path.read_text(encoding="utf-8"))
+    if merging():
+        return landing  # still resolving
+    detached = not git("branch", "--show-current")
+    above = subprocess.run(
+        ["git", "merge-base", "--is-ancestor", landing["before"], "HEAD"], cwd=ROOT
+    ).returncode == 0
+    if detached and above and git("rev-parse", "HEAD") != landing["before"]:
+        return landing
+    path.unlink()
+    return None
+
+
+def merging() -> bool:
+    return (Path(git("rev-parse", "--git-dir")) / "MERGE_HEAD").exists()
+
+
+def merge(branch: str) -> dict | None:
+    """Merges `branch` on a detached HEAD at the checked-out branch, so the
+    branch itself does not move until the gate passes; returns the landing
+    (branch, commit before, merged branch). Never continues past a conflict
+    and never aborts or deletes anything: a conflicted merge is left in place
+    to resolve (then commit and run the gate) or to undo."""
+    if merging():
         print("a merge is already in progress: finish or abort it first", file=sys.stderr)
-        return False
+        return None
     if git("status", "--porcelain", "--untracked-files=no"):
         print("uncommitted changes: commit or stash them before merging", file=sys.stderr)
-        return False
+        return None
+    target = git("branch", "--show-current")
+    if not target:
+        print("HEAD is detached: check out the branch to land on (main) first", file=sys.stderr)
+        return None
+    landing = {"branch": target, "before": git("rev-parse", "HEAD"), "merged": branch}
+    git("checkout", "-q", "--detach")  # same commit: no file changes
+    landing_path().write_text(json.dumps(landing) + "\n", encoding="utf-8")
+    # The message git would write on the branch (on a detached HEAD it says "into HEAD").
+    message = f"Merge branch '{branch}'" + ("" if target in ("main", "master") else f" into {target}")
     result = subprocess.run(
-        ["git", "merge", "--no-edit", branch], cwd=ROOT, capture_output=True, text=True
+        ["git", "merge", "--no-edit", "-m", message, branch], cwd=ROOT, capture_output=True, text=True
     )
     conflicted = git("diff", "--name-only", "--diff-filter=U").splitlines()
     if result.returncode != 0 or conflicted:
         print(result.stdout + result.stderr, end="", file=sys.stderr)
+        if not conflicted and git("rev-parse", "HEAD") == landing["before"]:
+            restore(landing)  # failed before merging anything (an unknown branch)
+            return None
         if conflicted:
             print("\nmerge CONFLICTED in:", file=sys.stderr)
             for name in conflicted:
                 remedy = next((r for prefix, r in REGENERATED if name.startswith(prefix)), "")
                 print(f"  {name}{remedy and f'  (generated: take either side, then {remedy})'}", file=sys.stderr)
-            print(
-                "resolve, `git commit --no-edit`, then `just gate`; "
-                "or `git merge --abort`. Nothing was deleted.",
-                file=sys.stderr,
-            )
-        return False
-    print(f"merged {branch}: now {git('rev-parse', '--short=10', 'HEAD')}")
+        print(
+            f"{target} has not moved; the merge is on a detached HEAD. Resolve, "
+            "`git commit --no-edit`, then `just gate` (it lands on a pass); or undo with "
+            f"`git merge --abort && git switch {target}`. Nothing was deleted.",
+            file=sys.stderr,
+        )
+        return None
+    print(f"merged {branch}: now {git('rev-parse', '--short=10', 'HEAD')} ({target} not moved yet)")
     if len(git("rev-list", "--parents", "-n1", "HEAD").split()) == 3:  # not a fast-forward
         base = git("merge-base", "HEAD^1", "HEAD^2")
         ours = set(git("diff", "--name-only", base, "HEAD^1").splitlines())
@@ -262,21 +318,76 @@ def merge(branch: str) -> bool:
         for name in sorted(ours & theirs):
             if git("check-attr", "merge", "--", name).endswith(": union"):
                 print(f"note: {name} was union-merged (both sides changed it): look for duplicated lines")
+    return landing
+
+
+def land(landing: dict) -> bool:
+    """Moves the branch to the gated commit if it is still where the landing
+    began, and reattaches HEAD to it; neither touches the working tree."""
+    ref = f"refs/heads/{landing['branch']}"
+    moved = subprocess.run(
+        ["git", "update-ref", "-m", f"gate: land {landing['merged']}", ref, "HEAD", landing["before"]],
+        cwd=ROOT, capture_output=True, text=True,
+    )
+    if moved.returncode != 0:
+        print(
+            f"{landing['branch']} moved during the gate, so it was not advanced: "
+            f"the gated commit is {git('rev-parse', '--short=10', 'HEAD')} (HEAD, detached)",
+            file=sys.stderr,
+        )
+        return False
+    git("symbolic-ref", "-m", "gate: land", "HEAD", ref)
+    landing_path().unlink(missing_ok=True)
     return True
+
+
+def restore(landing: dict) -> None:
+    """Returns the checkout to the untouched branch. The tree was clean when
+    the landing began, so anything a step changed is discarded."""
+    changed = git("status", "--porcelain", "--untracked-files=no")
+    if changed:
+        print(f"discarding changes made during the gate:\n{changed}", file=sys.stderr)
+    git("checkout", "-q", "--force", landing["branch"])
+    landing_path().unlink(missing_ok=True)
 
 
 def run_gate(arguments: argparse.Namespace) -> int:
     history = load_history()
-    before = git("rev-parse", "HEAD")
     started = time.perf_counter()
     recorded: list[dict] = []
+    landing = pending_landing()
     if arguments.merge:
-        if not merge(arguments.merge):
+        if landing:
+            print(
+                f"a landing of {landing['merged']} is pending on this detached HEAD: "
+                "`just gate` to finish it",
+                file=sys.stderr,
+            )
+            return 1
+        landing = merge(arguments.merge)
+        if landing is None:
             return 1
         recorded.append({"name": "merge", "seconds": round(time.perf_counter() - started, 2), "ok": True})
-        lean_changed = git("diff", "--name-only", before, "HEAD", "--", "lean")
+    elif landing and merging():
+        print("the merge is not committed yet: resolve, then `git commit --no-edit`", file=sys.stderr)
+        return 1
+    elif landing:
+        print(f"landing {landing['merged']} onto {landing['branch']} (resolved merge)")
+    if landing:
+        lean_changed = git("diff", "--name-only", landing["before"], "HEAD", "--", "lean")
         if lean_changed and arguments.lean_build is None:
             print("note: lean/ changed; pass --lean-build DIR to include a lake build")
+    try:
+        return gate_steps(arguments, history, started, recorded, landing)
+    finally:
+        if landing and landing_path().exists():
+            restore(landing)  # failed or interrupted: the branch never moved
+
+
+def gate_steps(
+    arguments: argparse.Namespace, history: list[dict], started: float,
+    recorded: list[dict], landing: dict | None,
+) -> int:
     if arguments.lean_build is not None:
         # Build the gated commit's Lean files, not whatever DIR has checked out.
         commit = git("rev-parse", "HEAD")
@@ -314,11 +425,13 @@ def run_gate(arguments: argparse.Namespace) -> int:
         if fingerprint is not None and fingerprint == fingerprints.of(name):
             # Unchanged while it ran: the inputs it checked are these.
             record_pass(common_directory(), name, fingerprint)
+    gated = git("rev-parse", "HEAD")
+    landed = failed is None and landing is not None and land(landing)
     gate = {
         "date": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "commit": git("rev-parse", "--short=10", "HEAD"),
-        "branch": git("branch", "--show-current"),
-        "merged": arguments.merge,
+        "commit": gated[:10],
+        "branch": landing["branch"] if landing else git("branch", "--show-current"),
+        "merged": landing["merged"] if landing else None,
         "dirty": bool(git("status", "--porcelain", "--untracked-files=no")),
         "jobs": arguments.jobs,
         "passed": failed is None,
@@ -333,19 +446,29 @@ def run_gate(arguments: argparse.Namespace) -> int:
             "edit_to_test": data["edit_to_test_milliseconds"] / 1000,
             "tests": data["counts"]["passed"],
         }
+    if landing:
+        gate["landed"] = landed
     append_history(gate)
     if failed:
         lines = output.rstrip().splitlines()
         if len(lines) > TAIL:
             print(f"... ({len(lines) - TAIL} earlier lines not shown)")
         print("\n".join(lines[-TAIL:]))
+    if landing and failed:
+        print(
+            f"\n{landing['branch']} was not moved (still {landing['before'][:10]}). The gated merge is "
+            f"{gated[:10]}; to reproduce: `git switch --detach {gated[:10]}` and `just gate`, "
+            f"or merge {landing['branch']} into {landing['merged']} on its own worktree.",
+        )
     if arguments.detail:
         print()
         print(step_table(gate, history))
         print()
         print(gate_table((history + [gate])[-arguments.last:]))
     print(summary(gate, history))
-    return 0 if failed is None else 1
+    if landed:
+        print(f"{landing['branch']} is now {gated[:10]}")
+    return 0 if landed or (failed is None and landing is None) else 1
 
 
 def main() -> int:

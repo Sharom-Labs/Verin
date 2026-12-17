@@ -4,8 +4,8 @@ Branches land on `main` through the merge gate. One command does the merge and
 every check, in order, timed:
 
 ```
-just gate --merge BRANCH     # merge BRANCH into the checkout, then gate it
-just gate                    # gate the checkout as it is (after resolving a conflict)
+just gate --merge BRANCH     # merge BRANCH, gate it, and move the branch only on a pass
+just gate                    # gate the checkout as it is (lands a resolved conflict)
 just gate --detail           # also print the per-step table and the recent gates
 just gate --show [N]         # print the last N gates (default 10); run nothing
 ```
@@ -46,12 +46,25 @@ every check.
 
 ## The merge
 
-`--merge BRANCH` refuses to start with uncommitted changes or with a merge in
-progress. If the merge conflicts, it stops: it lists the conflicted files and
-leaves the merge in place. It never continues, never aborts, and never deletes a
-branch. Resolve, `git commit --no-edit`, then run `just gate`; or undo with
-`git merge --abort`. Delete a merged branch only after its gate passed, as a
-separate command.
+`--merge BRANCH` refuses to start with uncommitted changes, with a merge in
+progress, or on a detached HEAD. It detaches HEAD at the checked-out branch's
+commit (no files change), merges there, and runs the steps, so `main` itself
+does not move while the gate runs:
+
+- On a pass, `main` is moved to the gated commit, but only if it is still
+  where the gate began (compare-and-swap), and HEAD is reattached. Neither
+  touches the working tree, so nothing rebuilds.
+- On a failure (or an interrupt), `main` was never touched: the checkout
+  returns to it and the gate prints the gated merge's commit, to reproduce
+  with `git switch --detach COMMIT` and `just gate`.
+- If the merge conflicts, it stops: it lists the conflicted files and leaves
+  the merge in place on the detached HEAD. It never continues, never aborts,
+  and never deletes a branch. Resolve, `git commit --no-edit`, then run
+  `just gate`, which lands the resolved merge the same way (a note in the
+  worktree's git directory, `cedar-gate-landing.json`, remembers the target);
+  or undo with `git merge --abort && git switch main`.
+
+Delete a merged branch only after its gate passed, as a separate command.
 
 For a conflicted generated file the list names the command that rebuilds it:
 take either side, then run the command (`just generate` for the API, Python,
@@ -62,7 +75,7 @@ and C files; `just lean-theorems` for `known.rs` and the audit's imports).
 Each gate appends one JSON line to
 `<git-common-dir>/cedar-gate-history/<machine>.jsonl` (for this clone,
 `.git/cedar-gate-history/` in the bare repository): date, commit, branch, the
-merged branch, whether the tree had uncommitted changes, the result, each
+merged branch, whether the tree had uncommitted changes, the result, whether it landed, each
 step's wall time, and the test runner's build time and edit-to-test time. The
 file sits beside the test runner's baselines for the same reasons: timings are
 machine-specific, so they are never committed; every worktree shares it; and
