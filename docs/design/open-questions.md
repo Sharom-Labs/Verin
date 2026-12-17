@@ -47,3 +47,7 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   `Pretty`, `Latex`, `Code`), `LazyCalls`/`Lazy` for `ctx.lazy()`,
   `declared_operations()`; `equal_to(other)` for the second parameter; claim kind
   `equivalence` and certificate kind `rewrite_chain` for `simplify`.
+- **Names from the test runner (proposed, unapproved):** crates `cedar-test-counters`,
+  `cedar-test-support`, `cedar-test-runner`; `cedar_test_support::start()` returning
+  `RunningTest`; `CEDAR_TEST_MEASUREMENTS`; the tier word `"slow"`; recipes
+  `test`, `test-slow`, `test-changed`.

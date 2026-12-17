@@ -261,3 +261,18 @@ Code in these targets is written in verifiable style from the first line:
   contention estimate. This needs
   our own test runner (a dev-only crate), since the standard harness records
   none of this.
+
+### Test runner as built (2026-12-17)
+
+`just test` (regular tier), `just test-slow`, `just test-changed [base]`. Tests opt
+into measurement with `cedar_test_support::start()`; `#[ignore = "slow: why"]`
+puts a test in the slow tier. Instruction counts and per-thread allocation
+counts work on Apple Silicon; Linux gets wall time until perf counters are added.
+Baselines are machine-specific and live in the shared git directory (rolling
+median of 9; only `main` moves them). One audited exception to the no-unsafe rule:
+the dev-only `test-counters` crate (counting allocator and one
+`proc_pid_rusage` call). Provisional defaults: regressions are flagged but do not
+fail until baselines settle (`--fail-on-regression` opts in); instruction
+tolerance 10% plus 50,000; 16 MiB ceiling for heap and engine memory; doc tests
+are not run (tests live in `tests/`). Edit-to-test for the whole workspace is
+0.5 s today.

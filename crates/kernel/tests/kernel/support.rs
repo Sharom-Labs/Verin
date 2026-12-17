@@ -115,9 +115,15 @@ pub fn with_registry<R>(
     registry: Arc<Registry>,
     body: impl FnOnce(&Ctx<'_>) -> Result<R, Error>,
 ) -> R {
+    let test = cedar_test_support::start();
     let ws = Workspace::new(registry);
+    test.track_engine_memory(ws.engine_memory());
     let run = Run::unlimited();
-    ws.run(Arc::new(Settings::default()), &run, body).unwrap()
+    let result = ws.run(Arc::new(Settings::default()), &run, body).unwrap();
+    // The workspace must return every byte before the test ends.
+    drop(ws);
+    test.finish();
+    result
 }
 
 /// Declared operations plus the ones a test adds.
