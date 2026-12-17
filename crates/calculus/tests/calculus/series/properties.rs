@@ -175,6 +175,9 @@ fn exact_valuations_log_coefficients_and_parameters() {
     with_ctx(|ctx| {
         for (input, point, order, side) in [
             ("1/sin(x)", "0", "3", Both),
+            ("1/(x^8*(1-x))", "0", "2", Both),
+            ("x^x", "0", "3", Right),
+            ("(1+x)^a", "0", "3", Both),
             ("(exp(x)-1)/x^2", "0", "2", Both),
             ("sqrt(x+x^2)", "0", "5/2", Right),
             ("sqrt(x^2+x^3)", "0", "2", Left),

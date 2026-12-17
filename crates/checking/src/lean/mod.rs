@@ -19,6 +19,7 @@
 //! - `gcd`, basis, reduction and membership claims: polynomials over ℚ.
 //! - Root isolation and algebraic values: real intervals, complex rectangles,
 //!   ordered roots, minimal polynomials and conversion identities.
+//! - Series and limits: guarded, weighted remainders and convergence.
 //! - Solutions: substitute into the original equations, under each case.
 //!
 //! Unsupported fragments yield `InvalidArgument`, not a weaker theorem.
@@ -81,7 +82,12 @@ pub fn lean_claim(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<LeanClaim,
         return series::claim(ctx, certificate);
     }
     if kind(crate::checkers::limits::LIMIT) {
-        return limits::claim(ctx, certificate).or_else(|_| series::limit(ctx, certificate));
+        return match limits::claim(ctx, certificate) {
+            Err(e) if matches!(e.kind, cedar_kernel::ErrorKind::InvalidArgument { .. }) => {
+                series::limit(ctx, certificate)
+            }
+            result => result,
+        };
     }
     if kind(crate::checkers::solutions::SOLUTION_SET) {
         return solutions::claim(ctx, certificate);

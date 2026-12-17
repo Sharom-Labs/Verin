@@ -183,6 +183,19 @@ impl Jet {
         }
         Err(Unsupported)
     }
+    // exp(q log(t) + r) = t^q exp(r) on the principal branch. A
+    // nonconstant coefficient of log(t) cannot become a fixed valuation.
+    pub fn exponential(mut self, run: &Run) -> Check<Self> {
+        let mut log = Key::new(Q::ZERO);
+        log.log = 1;
+        let Some(c) = self.terms.remove(&log) else {
+            return self.compose(Outer::Exp, run);
+        };
+        if !c.is_real() {
+            return Err(Unsupported);
+        }
+        self.compose(Outer::Exp, run)?.shift(&c.real, &G::ONE, run)
+    }
     // Extract c*t^v. For a two-sided principal split with v=1 the
     // remaining unit must be analytic and real on the real axis.
     pub fn unit(

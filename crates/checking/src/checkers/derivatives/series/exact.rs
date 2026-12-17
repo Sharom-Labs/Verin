@@ -196,7 +196,17 @@ impl Reader<'_, '_> {
         if let [base, p] = arguments
             && function == B::Power.id()
         {
-            let p = number(ctx, *p)?.ok_or(Unsupported)?;
+            let Some(p) = number(ctx, *p)? else {
+                let b = self.read(*base, coefficient, depth + 1)?;
+                let log = b.unit(
+                    None,
+                    self.path.side != 0,
+                    real_polynomial(ctx, *base, self.path.x, depth)?,
+                    run,
+                )?;
+                let exponent = self.read(*p, coefficient, depth + 1)?;
+                return log.mul(&exponent, &self.cap, run)?.exponential(run);
+            };
             if p.abs() > int(64) || p.is_zero() {
                 return Err(Unsupported);
             }
@@ -237,7 +247,7 @@ impl Reader<'_, '_> {
             );
         }
         let op = if function == B::Exp.id() {
-            Outer::Exp
+            return b.exponential(run);
         } else if function == B::Sin.id() {
             Outer::Sin
         } else if function == B::Cos.id() {
@@ -282,10 +292,21 @@ fn real_polynomial(ctx: &Ctx<'_>, e: Expr, x: Expr, depth: u32) -> Check<bool> {
 
 pub(super) fn verify(ctx: &Ctx<'_>, expression: Expr, s: &Expansion) -> Check<bool> {
     let run = ctx.run();
+    // A pole of order m consumes at least m extra coefficients. The
+    // start is only a size hint; actual precision is checked below.
+    let pole = s
+        .terms
+        .first()
+        .map_or(Q::ZERO, |(p, _)| p.negate().max(Q::ZERO));
     let mut reader = Reader {
         ctx,
         path: &s.path,
-        cap: s.order.clone().max(Q::ZERO).add(&int(4), run)?,
+        cap: s
+            .order
+            .clone()
+            .max(Q::ZERO)
+            .add(&int(4), run)?
+            .add(&pole, run)?,
         remaining: 4096,
     };
     let mut diff = reader.read(expression, false, 0)?;

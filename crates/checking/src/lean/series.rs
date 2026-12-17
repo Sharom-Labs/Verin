@@ -75,7 +75,7 @@ struct Script<'a, 'w> {
     params: Vec<Expr>,
     guards: Vec<String>,
     units: Vec<String>,
-    splits: Vec<String>,
+    splits: Vec<(String, String)>,
     budget: usize,
 }
 impl<'a, 'w> Script<'a, 'w> {
@@ -241,10 +241,13 @@ impl<'a, 'w> Script<'a, 'w> {
                 Some(p) => format!("{name}.2 (({}:ℝ):ℂ)", scalar(p)),
                 None => format!("{name}.1"),
             };
-            self.splits.push(format!("have {name} := Cedar.Rules.seriesSplitNearPositiveAxis (W := fun t => {}) (by apply Cedar.Replay.Series.analytic; cedar_derivative) (by filter_upwards with t; norm_num) (by norm_num)\n",u.body));
-            self.splits.push(format!(
-                "rw [show {} = t * {} by ring, {use_rule}]",
-                u.raw, u.body
+            let fact = format!(
+                "have {name} := Cedar.Rules.seriesSplitNearPositiveAxis (W := fun t => {}) (by apply Cedar.Replay.Series.analytic; cedar_derivative) (by filter_upwards with t; norm_num) (by norm_num)\n",
+                u.body
+            );
+            self.splits.push((
+                fact,
+                format!("rw [show {} = t * {} by ring, {use_rule}]", u.raw, u.body),
             ));
         }
         Ok(())
@@ -315,11 +318,11 @@ impl Script<'_, '_> {
             "have domain : {domain} := by\n  {}  norm_num [ht] <;> grind\n",
             filter(&facts, &vars)
         ));
-        for (i, pair) in self.splits.chunks_exact(2).enumerate() {
-            steps.push_str(&pair[0]);
-            facts.push(format!("s{}", i * 2));
-            vars.push(format!("s{}", i * 2));
-            rewrites.push(pair[1].clone());
+        for (i, (fact, rewrite)) in self.splits.iter().enumerate() {
+            steps.push_str(fact);
+            facts.push(format!("s{i}"));
+            vars.push(format!("s{i}"));
+            rewrites.push(rewrite.clone());
         }
         let norm = if residual.contains("Complex.log t") {
             "(try simp only [Complex.log_one,add_zero,mul_one,one_mul,sub_self]); (try ring_nf); "
