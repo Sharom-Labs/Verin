@@ -117,7 +117,14 @@ name = "cedar-elementary-functions"
 version = "0.0.0"
 dependencies = [
  "cedar-arithmetic",
+ "cedar-checking",
+ "cedar-core-functions",
+ "cedar-execution",
  "cedar-kernel",
+ "cedar-parsing",
+ "cedar-printing",
+ "cedar-sets",
+ "cedar-test-support",
 ]
 
 [[package]]
