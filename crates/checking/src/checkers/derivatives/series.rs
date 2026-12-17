@@ -19,8 +19,8 @@
 //! fallback for ordinary Taylor claims outside that algebra.
 mod exact;
 mod jet;
-pub(crate) use exact::expansion;
 pub use exact::{Leading, exact_leading};
+pub(crate) use exact::{Path, expansion};
 
 use std::collections::HashMap;
 

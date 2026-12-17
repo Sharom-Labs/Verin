@@ -91,6 +91,21 @@ theorem seriesLocal {n k : ℕ} {p r : ℝ} (A : ℂ → ℂ)
     (identity : ∀ᶠ z in 𝓝[≠] (0:ℂ), F z = A z * z ^ (p:ℂ) * log z ^ k) :
     SeriesError F r k := seriesWeighted (F := F) tendsto_id ha zeros order identity
 
+@[expose] def SeriesRight (F : ℂ → ℂ) (r : ℝ) (k : ℕ) :=
+  (fun x : ℝ => F x) =O[𝓝[>] 0] (fun x => ‖(x:ℂ)‖ ^ r * ‖log x‖ ^ k)
+
 theorem seriesRestrict {r : ℝ} {k : ℕ} (h : SeriesError F r k) :
-    (fun x : ℝ => F x) =O[𝓝[>] 0] (fun x => ‖(x:ℂ)‖ ^ r * ‖log x‖ ^ k) :=
+    SeriesRight F r k :=
   IsBigO.comp_tendsto h seriesPositivePath
+
+/-- A remainder without logs also meets a weaker log-weighted bound. -/
+theorem seriesWeakenLog {r : ℝ} (k : ℕ) (h : SeriesError F r 0) : SeriesError F r k := by
+  refine IsBigO.trans h (IsBigO.of_bound 1 ?_)
+  filter_upwards [(Real.tendsto_log_nhdsGT_zero.comp tendsto_norm_nhdsNE_zero).eventually
+    (eventually_le_atBot (-1))] with t ht
+  have large : 1 ≤ ‖log t‖ := by
+    have b := neg_le_abs (log t).re
+    rw [log_re] at b
+    exact le_trans (by rw [log_re]; change Real.log ‖t‖ ≤ -1 at ht; linarith) (abs_re_le_norm (log t))
+  rw [pow_zero,mul_one,one_mul,norm_mul,Real.norm_of_nonneg (by positivity : 0 ≤ ‖log t‖^k)]
+  exact le_mul_of_one_le_right (norm_nonneg _) (one_le_pow₀ large)

@@ -28,6 +28,7 @@ mod limits;
 mod polynomial;
 mod replay;
 mod roots;
+mod series;
 mod solutions;
 mod statement;
 mod terms;
@@ -76,6 +77,9 @@ pub fn to_lean(ctx: &Ctx<'_>, certificate: &Certificate, name: &str) -> Result<S
 pub fn lean_claim(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<LeanClaim, Error> {
     let kind = |name: &str| ctx.registry().certificate_kind(name) == Some(certificate.kind);
     use crate::checkers::polynomial::groebner as gb;
+    if kind(crate::checkers::derivatives::series::SERIES_EXPANSION) {
+        return series::claim(ctx, certificate);
+    }
     if kind(crate::checkers::limits::LIMIT) {
         return limits::claim(ctx, certificate);
     }
