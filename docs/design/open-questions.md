@@ -419,11 +419,17 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
      `IntegerPolynomial::{isolate_real_roots, isolate_roots, refine_real_root,
      refine_complex_root, real_root_count, complex_root_count, sign_at}`, `compare_roots`,
      `RealInterval`, `ComplexBox`, `RootIsolation`, `RootLocation`, `PolynomialError::Undecided`.
-  6. *Not done:* Newton refinement (bisection makes 64-bit complex enclosures slow), the exact
-     tie test for irrational equal real parts (raises `PrecisionNotReached` today),
-     `cedar_proved` certificates, Lean lemmas (Mathlib has `RuleOfSigns` and `Sturm.Sequence`),
-     comparisons through `ctx.decide`, parsing roots, eigenvalues (out of this stage).
-
+  6. *Built since (2026-12-17, second round):* Newton refinement checked by one count; the
+     exact tie test for irrational equal real parts (pair-sum resultants
+     `Res_x(p(x), p(y − x))`); `cedar_proved` `root_isolation` certificates (payload
+     `[p, selection, values, order, factor...]`, selection `-1` all / `-2` real / `n` index);
+     Lean lemmas `signChangeRoot`, `descartesAtMostOne`, `isolatedRoot`, `sturmCommonRoot`,
+     `sturmChainStart` (module `Cedar.Rules.RootIsolation`) and must-fail
+     `signChangeNotIsolating`; parsing of slots `#n` and lambdas `(#1 ↦ body)` (new
+     character `↦`, token names `Slot`, `MapsTo`).
+  7. *Not done:* certificates for ties between different conjugate pairs (inconclusive today);
+     `minimal_polynomial`/`to_root`; comparisons through `ctx.decide`; a short display form;
+     eigenvalues (out of this stage).
 ## C API (2026-12-17)
 
 Built in `crates/c`, described in [the C API](c-api.md). Everything below needs

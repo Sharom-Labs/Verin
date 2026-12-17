@@ -118,6 +118,9 @@ fn printed_examples_round_trip() {
             "1/x^(3/2)",
             "x ∈ ℝ",
             "x_alpha + xᵢⱼ",
+            "(#1 ↦ #1² + 1)",
+            "((#1, #2) ↦ #1 + 2·#2)",
+            "f((#1 ↦ -y + #1), #1)",
         ] {
             let e = parse(ctx, text);
             assert_eq!(line(ctx, e), text);

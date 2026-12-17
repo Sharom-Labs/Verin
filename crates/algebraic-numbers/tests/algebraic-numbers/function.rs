@@ -62,3 +62,32 @@ fn enclosures_contain_the_plastic_number() {
         Ok(())
     });
 }
+
+#[test]
+fn printed_roots_parse_back() {
+    with_ctx(|ctx| {
+        for (polynomial, index) in [("x^3 - x - 1", 0), ("x^5 - x - 1", 3)] {
+            let root = root_of(ctx, polynomial, index)?;
+            assert_eq!(parse(ctx, &text(ctx, root)), root);
+        }
+        // Read from any polynomial lambda, then made canonical.
+        let parsed = parse(ctx, "root((#1 ↦ 2*#1^3 - 2*#1 - 2), 0)");
+        assert_eq!(parsed, root_of(ctx, "x^3 - x - 1", 0)?);
+        Ok(())
+    });
+}
+
+#[test]
+fn roots_print_as_latex() {
+    with_ctx(|ctx| {
+        let root = root_of(ctx, "x^3 - x - 1", 0)?;
+        let options = ToTextOptions {
+            form: Some(ToTextForm::Latex),
+        };
+        assert_eq!(
+            ctx.to_text(root, options)?,
+            "\\operatorname{root}\\left(\\left(\\#1 \\mapsto -\\#1 + \\#1^{3} - 1\\right), 0\\right)"
+        );
+        Ok(())
+    });
+}
