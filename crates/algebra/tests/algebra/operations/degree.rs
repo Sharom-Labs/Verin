@@ -50,3 +50,12 @@ fn parts_that_depend_on_a_variable_are_not_coefficients() {
         Ok(())
     });
 }
+
+#[test]
+fn a_repeated_variable_is_an_error_not_counted_twice() {
+    with_ctx(|ctx| {
+        let result = degree(ctx, "x**2 + 1", &["x", "x", "y"]);
+        assert!(result.is_err_and(|e| matches!(e.kind, ErrorKind::InvalidArgument { .. })));
+        Ok(())
+    });
+}

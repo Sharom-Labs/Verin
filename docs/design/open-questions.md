@@ -218,3 +218,7 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   (total degree in listed variables), core `MultivariateGaussianPolynomial`. Benchmark mapping:
   SymPy's `Poly(x, xs)` / `.is_linear` items map to `degree(...)` / `degree(...) <= 1` since
   Cedar has no expression-level polynomial type — confirm. Checkers for these not built yet.
+- **Resultant checkers (2026-12-17):** built; certificate kinds `pseudo_division`, `resultant`,
+  `discriminant`, `subresultant_sequence`, `degree`; checkers `pseudo_division`,
+  `sylvester_determinants`, `degree_count`. `degree` with a repeated variable now raises
+  `InvalidArgument` (it counted the variable twice; the checker caught it).

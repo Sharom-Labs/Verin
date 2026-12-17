@@ -37,6 +37,14 @@ pub(crate) fn degree_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Val
             variable_indices(ctx, &generators, &variable_expressions)?.ok_or_else(not_a_variable)?
         }
     };
+    for (position, index) in indices.iter().enumerate() {
+        if indices[..position].contains(index) {
+            return Err(invalid_arguments(
+                "degree",
+                "a list of distinct variables (a variable is repeated)",
+            ));
+        }
+    }
     let imaginary = imaginary_unit(ctx, &generators)?;
     if indices.iter().any(|&index| Some(index) == imaginary) {
         return Err(not_a_variable());
