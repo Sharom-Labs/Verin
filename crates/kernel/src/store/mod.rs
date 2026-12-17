@@ -30,15 +30,19 @@ pub(crate) struct NodeRecord {
     /// [`SETTLED`], or [`QUIET`] once that construction is also known to
     /// cite no theorem (so recording can skip it too).
     settled: AtomicU8,
+    /// A call whose arguments are all scalars ([`FactBits::SCALAR`](crate::FactBits::SCALAR)):
+    /// adding to it need not check them again.
+    pub(crate) scalar_arguments: bool,
 }
 
 impl NodeRecord {
-    pub(crate) fn new(node: Node, facts: Facts, hash: u128) -> NodeRecord {
+    pub(crate) fn new(node: Node, facts: Facts, hash: u128, scalar_arguments: bool) -> NodeRecord {
         NodeRecord {
             node,
             facts,
             hash: [hash as u64, (hash >> 64) as u64],
             settled: AtomicU8::new(UNSETTLED),
+            scalar_arguments,
         }
     }
 

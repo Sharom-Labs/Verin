@@ -13,6 +13,20 @@ pub struct Construction<'c, 'w> {
     /// `Some` only while recording (see [`Self::cite`]): one word, nothing
     /// to initialize or drop otherwise.
     pub(crate) cited: Option<&'c Cited>,
+    /// See [`Self::added_to_settled`]: a reference, so that a construction
+    /// without one costs one word.
+    pub(crate) added: Option<&'c Added>,
+}
+
+/// The most arguments [`Construction::added_to_settled`] reports.
+pub(crate) const MAX_ADDED: usize = 4;
+
+/// Positions of the arguments added to a settled call's arguments, in
+/// increasing order.
+#[derive(Clone, Copy)]
+pub(crate) struct Added {
+    pub(crate) positions: [usize; MAX_ADDED],
+    pub(crate) len: usize,
 }
 
 /// What one construction's rules cited and required, while recording.
@@ -92,6 +106,19 @@ impl<'c, 'w> Construction<'c, 'w> {
         self.arguments.as_slice()
     }
 
+    /// `Some(positions)` when the arguments are exactly the arguments of
+    /// one *settled* call of this function (a call whose construction is
+    /// known to give it back unchanged, requiring nothing), in their order,
+    /// with at most a few others added at `positions` (increasing). As in
+    /// `s + t` for a long sum `s`: the rule is known to keep the settled
+    /// call's arguments alone, so it may look at how the added ones combine
+    /// with them instead of at every pair. Only for functions whose
+    /// arguments the kernel sorts (commuting, all scalars when only scalars
+    /// commute), never inside an assumed-facts scope.
+    pub fn added_to_settled(&self) -> Option<&[usize]> {
+        self.added.map(|added| &added.positions[..added.len])
+    }
+
     /// Records a condition the result needs to be defined, such as `x ≠ 0`
     /// when `x/x` becomes `1`. Attached to the result as a guard.
     pub fn require(&mut self, condition: Expr) {
@@ -125,6 +152,14 @@ pub enum RuleOutcome {
     Replace(Expr),
     /// Same function, new arguments: canonical form and the rule run again.
     Rebuild(Vec<Expr>),
+    /// Same function, new arguments already in the kernel's canonical form
+    /// (no guards, no nested calls of an associative function, no identity
+    /// element, in canonical order) on which this rule would return `Keep`,
+    /// requiring and citing nothing: interned without running the rule
+    /// again. The result must be exactly what `Rebuild` with the same
+    /// arguments would give; a rule that cannot vouch for that returns
+    /// `Rebuild`.
+    Canonical(Vec<Expr>),
 }
 
 /// Out of line, so a citation costs rules one branch and no code size.

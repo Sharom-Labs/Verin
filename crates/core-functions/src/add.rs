@@ -1,7 +1,13 @@
 use crate::buffer::Buffer;
 use crate::{INLINE_KEYS, KEY_START, exact, facts, finish, guards, has_duplicate, mix_key};
 use cedar_arithmetic::{Integer, Rational};
-use cedar_kernel::{BuiltinFunction, Construction, Ctx, Error, Expr, NodeView, RuleOutcome};
+use cedar_kernel::{
+    BuiltinFunction, Construction, Ctx, Error, Expr, FactBits, NodeKind, NodeView, RuleOutcome,
+};
+use std::cmp::Ordering;
+
+/// The most terms `Construction::added_to_settled` reports.
+const MAX_ADDED: usize = 4;
 
 /// A summand as coefficient times factors, read off the node without
 /// copying: `single`, or `factors` minus the entry at `skip` (the
@@ -40,6 +46,7 @@ impl<'w> Term<'w> {
 /// Splits a summand into coefficient and factors; `None` when it has two
 /// numeric factors or one too large to combine. (A stored product holds at
 /// most one number, never 1, so one coefficient slot suffices.)
+#[inline]
 fn split<'w>(ctx: &Ctx<'w>, expression: Expr) -> Result<Option<Term<'w>>, Error> {
     let mut term = Term {
         original: expression,
@@ -138,6 +145,13 @@ fn may_combine(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<bool, Error> {
 }
 
 pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
+    if let Some(added) = construction.added_to_settled()
+        && added.len() <= MAX_ADDED
+    {
+        let mut positions = [0; MAX_ADDED];
+        positions[..added.len()].copy_from_slice(added);
+        return add_to_settled(construction, &positions[..added.len()]);
+    }
     let ctx = construction.ctx();
     if !may_combine(ctx, construction.arguments())? {
         return Ok(RuleOutcome::Keep);
@@ -154,11 +168,7 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
         }
     }
     // Sort only to group equal keys. Rebuild restores kernel order.
-    terms.sort_by(|left, right| {
-        left.factors()
-            .map(|factor| factor.to_bits())
-            .cmp(right.factors().map(|factor| factor.to_bits()))
-    });
+    terms.sort_by(|left, right| factor_order(left, right));
     let mut changed = false;
     for group in terms.chunk_by(|left, right| left.factors().eq(right.factors())) {
         ctx.check()?;
@@ -166,40 +176,18 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
             result.push(group[0].original);
             continue;
         }
-        let mut sum = group[0].coefficient(ctx)?;
-        for term in &group[1..] {
-            sum = sum.add(&term.coefficient(ctx)?, ctx.run())?;
-            if !exact::fits(&sum) {
-                break;
+        match collect(construction, group)? {
+            Collected::Kept => {
+                for term in group {
+                    result.push(term.original);
+                }
             }
-        }
-        let mut factors: Buffer<Expr, 8> = Buffer::new(group[0].original);
-        for factor in group[0].factors() {
-            factors.push(factor);
-        }
-        if !exact::fits(&sum)
-            || (sum.numerator().is_zero() && !guards::preserve(construction, factors.as_slice())?)
-        {
-            for term in group {
-                result.push(term.original);
+            Collected::Into(term) => {
+                changed = true;
+                if let Some(term) = term {
+                    result.push(term);
+                }
             }
-            continue;
-        }
-        changed = true;
-        if !factors.is_empty() {
-            construction.cite("Cedar.Rules.collectTerms");
-            construction.cite("Cedar.Rules.implicitCoefficient");
-        }
-        construction.cite("Cedar.Rules.rationalAdd");
-        if sum.numerator().is_zero() {
-            construction.cite("Cedar.Rules.eraseTerms");
-        }
-        if !sum.numerator().is_zero() {
-            factors.push(exact::leaf(ctx, sum)?);
-            result.push(match factors.as_slice() {
-                [only] => *only,
-                several => ctx.construct_builtin(BuiltinFunction::Multiply, several)?,
-            });
         }
     }
     if result.is_empty() {
@@ -207,4 +195,284 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
         return Ok(RuleOutcome::Replace(ctx.integer(Integer::ZERO)?));
     }
     finish(result.as_slice(), changed)
+}
+
+/// The order the rule groups terms in (and so the order it collects the
+/// groups in, which fixes the order of its citations and requirements).
+fn factor_order(left: &Term<'_>, right: &Term<'_>) -> Ordering {
+    left.factors()
+        .map(|factor| factor.to_bits())
+        .cmp(right.factors().map(|factor| factor.to_bits()))
+}
+
+/// What became of a group of two or more terms with equal factors.
+enum Collected {
+    /// Left as it was: the coefficients' sum is too large, or it vanishes
+    /// and the factors' domain cannot be kept.
+    Kept,
+    /// Collected into one term, or into nothing when it vanished.
+    Into(Option<Expr>),
+}
+
+/// Collects a group of terms with equal factors, given in argument order.
+#[inline]
+fn collect(
+    construction: &mut Construction<'_, '_>,
+    group: &[Term<'_>],
+) -> Result<Collected, Error> {
+    let ctx = construction.ctx();
+    let mut sum = group[0].coefficient(ctx)?;
+    for term in &group[1..] {
+        sum = sum.add(&term.coefficient(ctx)?, ctx.run())?;
+        if !exact::fits(&sum) {
+            break;
+        }
+    }
+    let mut factors: Buffer<Expr, 8> = Buffer::new(group[0].original);
+    for factor in group[0].factors() {
+        factors.push(factor);
+    }
+    if !exact::fits(&sum)
+        || (sum.numerator().is_zero() && !guards::preserve(construction, factors.as_slice())?)
+    {
+        return Ok(Collected::Kept);
+    }
+    if !factors.is_empty() {
+        construction.cite("Cedar.Rules.collectTerms");
+        construction.cite("Cedar.Rules.implicitCoefficient");
+    }
+    construction.cite("Cedar.Rules.rationalAdd");
+    if sum.numerator().is_zero() {
+        construction.cite("Cedar.Rules.eraseTerms");
+        return Ok(Collected::Into(None));
+    }
+    factors.push(exact::leaf(ctx, sum)?);
+    Ok(Collected::Into(Some(match factors.as_slice() {
+        [only] => *only,
+        several => ctx.construct_builtin(BuiltinFunction::Multiply, several)?,
+    })))
+}
+
+/// The rule when the arguments are a settled sum's with a few terms added
+/// at `added` (see `Construction::added_to_settled`): the same result,
+/// citations, and requirements as the rule on all of them, at the cost of
+/// one pass over the arguments.
+///
+/// Why it is the same: the settled sum's terms are kept by this rule, so
+/// every group of its terms with equal factors is left alone (a single
+/// term, or a group whose coefficients overflow or vanish on a domain that
+/// cannot be kept), and whether a group is collected depends only on its
+/// own terms. Adding terms changes only the groups they join. So only
+/// those groups are collected, here with the same code, in the same order
+/// (`factor_order`), each with its terms in argument order; every other
+/// term stays. When each collected term is a plain scalar term that groups
+/// with nothing else, the rule run again on the result would keep it: the
+/// result is final (`Canonical`). Otherwise it is rebuilt, as the rule on
+/// all the terms would rebuild it.
+fn add_to_settled(
+    construction: &mut Construction<'_, '_>,
+    added: &[usize],
+) -> Result<RuleOutcome, Error> {
+    let ctx = construction.ctx();
+    let arguments = construction.arguments();
+    // The groups the added terms start (each one's first term as its key),
+    // and every term in them: (group, position, term).
+    let mut keys: Buffer<Key<'_>, MAX_ADDED> = Buffer::new(Key::EMPTY);
+    let mut members: Buffer<(usize, usize, Term<'_>), 16> = Buffer::new((0, 0, Key::EMPTY.term));
+    for &position in added {
+        let argument = arguments[position];
+        if !facts::eligible(&*ctx.facts(argument)?) {
+            continue;
+        }
+        let Some(term) = split(ctx, argument)? else {
+            continue;
+        };
+        let group = match keys
+            .as_slice()
+            .iter()
+            .position(|key| key.term.factors().eq(term.factors()))
+        {
+            Some(group) => group,
+            None => {
+                keys.push(Key::new(term));
+                keys.as_slice().len() - 1
+            }
+        };
+        members.push((group, position, term));
+    }
+    if keys.is_empty() {
+        return Ok(RuleOutcome::Keep);
+    }
+    // The settled sum's terms that may join them, found through the
+    // canonical order (by kind, calls by function): numbers, each group's
+    // only factor, and products. Only products are visited one by one.
+    let mut candidates: Buffer<usize, 16> = Buffer::new(0);
+    let keys_slice = keys.as_slice();
+    if keys_slice.iter().any(|key| key.count == 0) {
+        let integers = ctx.kind_range(arguments, NodeKind::Integer);
+        let rationals = ctx.kind_range(&arguments[integers.end..], NodeKind::Rational);
+        for position in integers.start..integers.end + rationals.end {
+            candidates.push(position);
+        }
+    }
+    for key in keys_slice {
+        if let (1, Some(factor)) = (key.count, key.last) {
+            let start = arguments.partition_point(|&e| ctx.compare(e, factor).is_lt());
+            let len = arguments[start..].partition_point(|&e| e == factor);
+            for position in start..start + len {
+                candidates.push(position);
+            }
+        }
+    }
+    let multiply = BuiltinFunction::Multiply.id();
+    for position in ctx.kind_range(arguments, NodeKind::Call(multiply)) {
+        if let NodeView::Call {
+            arguments: factors, ..
+        } = ctx.view(arguments[position])?
+            && keys_slice.iter().any(|key| {
+                key.last == factors.last().copied()
+                    && (key.count == factors.len() || key.count + 1 == factors.len())
+            })
+        {
+            candidates.push(position);
+        }
+    }
+    for &position in candidates.as_slice() {
+        if added.contains(&position) {
+            continue;
+        }
+        let argument = arguments[position];
+        if !facts::eligible(&*ctx.facts(argument)?) {
+            continue;
+        }
+        let Some(term) = split(ctx, argument)? else {
+            continue;
+        };
+        // Factors differ between groups, so a term joins at most one.
+        if let Some(group) = keys_slice
+            .iter()
+            .position(|key| key.term.factors().eq(term.factors()))
+        {
+            members.push((group, position, term));
+        }
+    }
+    // Collect the groups of two or more terms in the rule's order.
+    let mut order: Buffer<usize, MAX_ADDED> = Buffer::new(0);
+    for group in 0..keys.as_slice().len() {
+        let count = members.as_slice().iter().filter(|m| m.0 == group).count();
+        if count > 1 {
+            order.push(group);
+        }
+    }
+    let keys = keys.as_slice();
+    order
+        .as_mut_slice()
+        .sort_by(|&left, &right| factor_order(&keys[left].term, &keys[right].term));
+    members.as_mut_slice().sort_unstable_by_key(|m| m.1);
+    let mut removed: Buffer<usize, 16> = Buffer::new(0);
+    let mut collected: Buffer<(usize, Expr), MAX_ADDED> = Buffer::new((0, arguments[0]));
+    for &group in order.as_slice() {
+        ctx.check()?;
+        let mut terms: Buffer<Term<'_>, 8> = Buffer::new(keys[group].term);
+        for member in members.as_slice().iter().filter(|m| m.0 == group) {
+            terms.push(member.2);
+        }
+        if let Collected::Into(term) = collect(construction, terms.as_slice())? {
+            for member in members.as_slice().iter().filter(|m| m.0 == group) {
+                removed.push(member.1);
+            }
+            if let Some(term) = term {
+                collected.push((group, term));
+            }
+        }
+    }
+    if removed.is_empty() {
+        return Ok(RuleOutcome::Keep);
+    }
+    let arguments = construction.arguments();
+    let removed = removed.as_mut_slice();
+    removed.sort_unstable();
+    let count = arguments.len() - removed.len() + collected.as_slice().len();
+    if count == 0 {
+        construction.cite("Cedar.Rules.emptySum");
+        return Ok(RuleOutcome::Replace(ctx.integer(Integer::ZERO)?));
+    }
+    let mut result = Vec::with_capacity(count);
+    let mut skip = 0;
+    for (position, &argument) in arguments.iter().enumerate() {
+        if skip < removed.len() && removed[skip] == position {
+            skip += 1;
+        } else {
+            result.push(argument);
+        }
+    }
+    let mut canonical = true;
+    for &(group, term) in collected.as_slice() {
+        canonical = canonical && settles_alone(ctx, term, &keys[group].term)?;
+        let at = result.partition_point(|&e| ctx.compare(e, term) != Ordering::Greater);
+        result.insert(at, term);
+    }
+    Ok(match result.as_slice() {
+        [only] => RuleOutcome::Replace(*only),
+        _ if canonical => RuleOutcome::Canonical(result),
+        _ => RuleOutcome::Rebuild(result),
+    })
+}
+
+/// A group's first term, with what a cheap test of another term needs.
+#[derive(Clone, Copy)]
+struct Key<'w> {
+    term: Term<'w>,
+    /// The number of factors and the last one (in a product, a number is
+    /// never last: it sorts first).
+    count: usize,
+    last: Option<Expr>,
+}
+
+impl<'w> Key<'w> {
+    const EMPTY: Key<'static> = Key {
+        term: Term {
+            original: Expr::from_bits(0),
+            coefficient: None,
+            single: None,
+            factors: &[],
+            skip: NO_SKIP,
+        },
+        count: 0,
+        last: None,
+    };
+
+    fn new(term: Term<'w>) -> Key<'w> {
+        Key {
+            term,
+            count: term.factors().count(),
+            last: term.factors().last(),
+        }
+    }
+}
+
+/// Whether a collected term would be left alone by the rule run again: a
+/// plain scalar term (not guarded, not a sum, not zero) that, if it groups
+/// at all, groups only with terms of its own factors, which were all
+/// collected into it.
+fn settles_alone(ctx: &Ctx<'_>, term: Expr, key: &Term<'_>) -> Result<bool, Error> {
+    match ctx.view(term)? {
+        NodeView::Guarded { .. } => return Ok(false),
+        NodeView::Integer(value) if value.is_zero() => return Ok(false),
+        NodeView::Call { function, .. } if function == BuiltinFunction::Add.id() => {
+            return Ok(false);
+        }
+        _ => {}
+    }
+    let facts = ctx.facts(term)?;
+    if !facts.bits.contains(FactBits::SCALAR) {
+        return Ok(false);
+    }
+    if !facts::eligible(&facts) {
+        return Ok(true);
+    }
+    Ok(match split(ctx, term)? {
+        None => true,
+        Some(split) => split.factors().eq(key.factors()),
+    })
 }

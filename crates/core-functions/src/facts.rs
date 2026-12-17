@@ -10,16 +10,20 @@ const INTEGER: u16 = RATIONAL | StandardDomain::INTEGERS;
 const NATURAL: u16 = INTEGER | StandardDomain::NATURALS;
 const MARKERS: u32 = FactBits::HAS_HOLD | FactBits::HAS_PATTERN_VARIABLE | FactBits::HAS_PENDING;
 
+#[inline]
 pub fn nonzero(bits: FactBits) -> bool {
     bits.contains(FactBits::NONZERO | FactBits::POSITIVE | FactBits::NEGATIVE)
 }
+#[inline]
 pub fn nonnegative(bits: FactBits) -> bool {
     bits.contains(FactBits::NONNEGATIVE | FactBits::POSITIVE | FactBits::ZERO)
 }
+#[inline]
 fn nonpositive(bits: FactBits) -> bool {
     bits.contains(FactBits::NONPOSITIVE | FactBits::NEGATIVE | FactBits::ZERO)
 }
 
+#[inline]
 fn domain(facts: &Facts) -> u16 {
     let standard = facts.domain.standard;
     if facts.domain.shape.is_some() || !facts.bits.contains(FactBits::SCALAR) {
@@ -40,13 +44,16 @@ fn domain(facts: &Facts) -> u16 {
     }
 }
 
+#[inline]
 pub fn real(facts: &Facts) -> bool {
     domain(facts) & StandardDomain::REALS != 0
 }
+#[inline]
 pub fn integral(facts: &Facts) -> bool {
     domain(facts) & StandardDomain::INTEGERS != 0
 }
 
+#[inline]
 pub fn eligible(facts: &Facts) -> bool {
     domain(facts) != 0 && !facts.bits.contains(MARKERS)
 }

@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use std::cmp::Ordering;
 
-use cedar_arithmetic::Integer;
+use cedar_arithmetic::{Integer, Rational};
 use cedar_execution::Run;
 use cedar_kernel::*;
 
@@ -189,6 +189,48 @@ fn symbols_compare_by_name_bytewise() {
         assert_eq!(ctx.compare(x, x_hat), Ordering::Less);
         let fresh = ctx.fresh_symbol(0, SymbolOptions::default())?;
         assert_eq!(ctx.compare(sym(ctx, "zzzzzzzzzz"), fresh), Ordering::Less);
+        Ok(())
+    });
+}
+
+#[test]
+fn kind_range_finds_each_kind_in_a_sorted_list() {
+    with_ctx(|ctx| {
+        let (x, y) = (sym(ctx, "x"), sym(ctx, "y"));
+        let half = ctx.rational(Rational::new(
+            Integer::from_i64(1),
+            Integer::from_i64(2),
+            ctx.run(),
+        )?)?;
+        let mut list = vec![
+            ctx.multiply(x, y)?,
+            y,
+            int(ctx, 3),
+            ctx.add(x, y)?,
+            half,
+            ctx.power(x, y)?,
+            x,
+            int(ctx, -1),
+            ctx.multiply(int(ctx, 2), x)?,
+        ];
+        list.sort_by(|a, b| ctx.compare(*a, *b));
+        let mut kinds = vec![NodeKind::Integer, NodeKind::Rational, NodeKind::Symbol];
+        kinds.extend(
+            list.iter()
+                .filter_map(|&e| match ctx.node_kind(e).unwrap() {
+                    NodeKind::Call(function) => Some(NodeKind::Call(function)),
+                    _ => None,
+                }),
+        );
+        kinds.push(NodeKind::Guarded);
+        for kind in kinds {
+            let range = ctx.kind_range(&list, kind);
+            let expected: Vec<usize> = (0..list.len())
+                .filter(|&index| ctx.node_kind(list[index]).unwrap() == kind)
+                .collect();
+            assert_eq!(range.collect::<Vec<_>>(), expected, "{kind:?}");
+        }
+        assert_eq!(ctx.kind_range(&list, NodeKind::Guarded), 9..9);
         Ok(())
     });
 }

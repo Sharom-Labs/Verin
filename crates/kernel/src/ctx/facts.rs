@@ -39,17 +39,33 @@ impl<'w> Ctx<'w> {
         slots: bool,
         facts: impl FnOnce(&Ctx<'w>, &Node) -> Result<Facts, Error>,
     ) -> Result<Expr, Error> {
+        self.intern_new_call(node, hash, slots, |ctx, node| {
+            Ok((facts(ctx, node)?, false))
+        })
+    }
+
+    /// [`intern_new`](Self::intern_new), where `facts` also says whether
+    /// the node is a call whose arguments are all scalars.
+    pub(crate) fn intern_new_call(
+        &self,
+        node: Node,
+        hash: u128,
+        slots: bool,
+        facts: impl FnOnce(&Ctx<'w>, &Node) -> Result<(Facts, bool), Error>,
+    ) -> Result<Expr, Error> {
         let store = self.store();
         // Stored facts hold unconditionally, so they are computed without
         // any facts assumed by an enclosing `.assume`.
-        let computed = self.unassumed(|ctx| -> Result<Facts, Error> {
-            let mut computed = facts(ctx, &node)?;
-            if slots {
-                ctx.compute_fact_slots(&node, &mut computed)?;
-            }
-            Ok(computed)
-        })?;
-        let index = store.insert_node(NodeRecord::new(node, computed, hash))?;
+        let (computed, scalar_arguments) =
+            self.unassumed(|ctx| -> Result<(Facts, bool), Error> {
+                let (mut computed, scalar_arguments) = facts(ctx, &node)?;
+                if slots {
+                    ctx.compute_fact_slots(&node, &mut computed)?;
+                }
+                Ok((computed, scalar_arguments))
+            })?;
+        let record = NodeRecord::new(node, computed, hash, scalar_arguments);
+        let index = store.insert_node(record)?;
         Ok(self.workspace.handle(index))
     }
 
@@ -67,6 +83,22 @@ impl<'w> Ctx<'w> {
         }
         facts.slots.sort_by_key(|(id, _)| id.0);
         Ok(())
+    }
+
+    /// The union of the "contains" bits of `children`, and whether they
+    /// are all scalars.
+    pub(crate) fn contained_bits_and_scalar(
+        &self,
+        children: &[Expr],
+    ) -> Result<(u32, bool), Error> {
+        let mut bits = 0;
+        let mut scalar = FactBits::SCALAR;
+        for &child in children {
+            let child = self.record_of(child)?.facts.bits.0;
+            bits |= child & CONTAINS;
+            scalar &= child;
+        }
+        Ok((bits, scalar != 0))
     }
 
     /// The union of the "contains" bits of `children`.
