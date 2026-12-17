@@ -128,7 +128,12 @@ impl Integer {
 }
 
 /// `(±left) + (±right)` from signs and magnitudes.
-fn add_signed(left_negative: bool, left: &[u64], right_negative: bool, right: &[u64]) -> Integer {
+pub(super) fn add_signed(
+    left_negative: bool,
+    left: &[u64],
+    right_negative: bool,
+    right: &[u64],
+) -> Integer {
     if left_negative == right_negative {
         return Integer::from_sign_magnitude(left_negative, magnitude::add(left, right));
     }

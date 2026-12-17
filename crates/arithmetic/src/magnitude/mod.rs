@@ -16,7 +16,7 @@ mod square_root;
 pub(crate) use addition::{add, add_limb, subtract};
 pub(crate) use bits::{any_bit_below, bit, trailing_zeros};
 pub(crate) use division::{divide, divide_by_limb};
-pub(crate) use multiplication::{multiply, multiply_add_limb};
+pub(crate) use multiplication::{multiply, multiply_add_limb, multiply_limb};
 pub(crate) use square_root::floor_square_root;
 
 use std::cmp::Ordering;

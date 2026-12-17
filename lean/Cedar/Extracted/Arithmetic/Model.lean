@@ -1152,7 +1152,7 @@ def magnitude.addition.add
   else ok result1
 
 /-- [cedar_arithmetic::integer::arithmetic::add_signed]:
-    Source: 'crates/arithmetic/src/integer/arithmetic.rs', lines 131:0-144:1 -/
+    Source: 'crates/arithmetic/src/integer/arithmetic.rs', lines 131:0-149:1 -/
 def integer.arithmetic.add_signed
   (left_negative : Bool) (left : Slice Std.U64) (right_negative : Bool)
   (right : Slice Std.U64) :
@@ -1940,7 +1940,7 @@ def ball.arithmetic.Ball.subtract
   ball.arithmetic.Ball.add self b precision
 
 /-- [cedar_arithmetic::magnitude::multiplication::add_into]: loop body 0:
-    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 147:4-159:5 -/
+    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 166:4-178:5 -/
 @[rust_loop_body]
 def magnitude.multiplication.add_into_loop.body
   (value : Slice Std.U64) (offset : Std.Usize) (result : alloc.vec.Vec Std.U64)
@@ -2013,7 +2013,7 @@ def magnitude.multiplication.add_into_loop.body
     else ok (done result)
 
 /-- [cedar_arithmetic::magnitude::multiplication::add_into]: loop 0:
-    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 147:4-159:5 -/
+    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 166:4-178:5 -/
 @[rust_loop]
 def magnitude.multiplication.add_into_loop
   (result : alloc.vec.Vec Std.U64) (value : Slice Std.U64) (offset : Std.Usize)
@@ -2027,7 +2027,7 @@ def magnitude.multiplication.add_into_loop
     (result, carry, index)
 
 /-- [cedar_arithmetic::magnitude::multiplication::add_into]:
-    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 144:0-160:1 -/
+    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 163:0-179:1 -/
 @[reducible]
 def magnitude.multiplication.add_into
   (result : alloc.vec.Vec Std.U64) (value : Slice Std.U64) (offset : Std.Usize)
@@ -2058,7 +2058,7 @@ def magnitude.checkpoint
   | some run1 => cedar_execution.run.Run.check run1
 
 /-- [cedar_arithmetic::magnitude::multiplication::schoolbook]: loop body 1:
-    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 69:8-75:9 -/
+    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 88:8-94:9 -/
 @[rust_loop_body]
 def magnitude.multiplication.schoolbook_loop0_loop0.body
   (long : Slice Std.U64) (row : Std.Usize) (factor : Std.U128)
@@ -2090,7 +2090,7 @@ def magnitude.multiplication.schoolbook_loop0_loop0.body
   else ok (done (result, carry))
 
 /-- [cedar_arithmetic::magnitude::multiplication::schoolbook]: loop 1:
-    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 69:8-75:9 -/
+    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 88:8-94:9 -/
 @[rust_loop]
 def magnitude.multiplication.schoolbook_loop0_loop0
   (long : Slice Std.U64) (result : alloc.vec.Vec Std.U64) (row : Std.Usize)
@@ -2104,7 +2104,7 @@ def magnitude.multiplication.schoolbook_loop0_loop0
     (result, carry, column)
 
 /-- [cedar_arithmetic::magnitude::multiplication::schoolbook]: loop body 2:
-    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 69:8-75:9 -/
+    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 88:8-94:9 -/
 @[rust_loop_body]
 def magnitude.multiplication.schoolbook_loop0_loop1.body
   (long : Slice Std.U64) (row : Std.Usize) (factor : Std.U128)
@@ -2136,7 +2136,7 @@ def magnitude.multiplication.schoolbook_loop0_loop1.body
   else ok (done (result, carry))
 
 /-- [cedar_arithmetic::magnitude::multiplication::schoolbook]: loop 2:
-    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 69:8-75:9 -/
+    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 88:8-94:9 -/
 @[rust_loop]
 def magnitude.multiplication.schoolbook_loop0_loop1
   (long : Slice Std.U64) (result : alloc.vec.Vec Std.U64) (row : Std.Usize)
@@ -2150,7 +2150,7 @@ def magnitude.multiplication.schoolbook_loop0_loop1
     (result, carry, column)
 
 /-- [cedar_arithmetic::magnitude::multiplication::schoolbook]: loop body 0:
-    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 62:4-81:1 -/
+    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 81:4-100:1 -/
 @[rust_loop_body]
 def magnitude.multiplication.schoolbook_loop0.body
   (long : Slice Std.U64) (short : Slice Std.U64)
@@ -2210,7 +2210,7 @@ def magnitude.multiplication.schoolbook_loop0.body
     ok (done (core.result.Result.Ok result1))
 
 /-- [cedar_arithmetic::magnitude::multiplication::schoolbook]: loop 0:
-    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 62:4-81:1 -/
+    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 81:4-100:1 -/
 @[rust_loop]
 def magnitude.multiplication.schoolbook_loop0
   (long : Slice Std.U64) (short : Slice Std.U64)
@@ -2225,7 +2225,7 @@ def magnitude.multiplication.schoolbook_loop0
     (result, row)
 
 /-- [cedar_arithmetic::magnitude::multiplication::schoolbook]:
-    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 58:0-81:1 -/
+    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 77:0-100:1 -/
 def magnitude.multiplication.schoolbook
   (long : Slice Std.U64) (short : Slice Std.U64)
   (run : Option cedar_execution.run.Run) :
@@ -2242,66 +2242,67 @@ def magnitude.multiplication.schoolbook
   magnitude.multiplication.schoolbook_loop0 long short run rows_per_check
     result 0#usize
 
-/-- [cedar_arithmetic::magnitude::multiplication::multiply_add_limb]: loop body 0:
-    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 44:4-49:5 -/
+/-- [cedar_arithmetic::magnitude::multiplication::multiply_limb]: loop body 0:
+    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 46:4-51:5 -/
 @[rust_loop_body]
-def magnitude.multiplication.multiply_add_limb_loop.body
-  (factor : Std.U64) (limbs : alloc.vec.Vec Std.U64) (carry : Std.U128)
-  (index : Std.Usize) :
+def magnitude.multiplication.multiply_limb_loop.body
+  (limbs : Slice Std.U64) (factor : Std.U64) (result : alloc.vec.Vec Std.U64)
+  (carry : Std.U128) (index : Std.Usize) :
   Result (ControlFlow ((alloc.vec.Vec Std.U64) × Std.U128 × Std.Usize)
     ((alloc.vec.Vec Std.U64) × Std.U128))
   := do
-  let i := alloc.vec.Vec.len limbs
+  let i := Slice.len limbs
   if index < i
   then
-    let i1 ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U64) limbs
-        index
+    let i1 ← Slice.index_usize limbs index
     let i2 ← lift (UScalar.cast .U128 i1)
     let i3 ← lift (UScalar.cast .U128 factor)
     let i4 ← i2 * i3
     let product ← i4 + carry
-    let (_, index_mut_back) ←
-      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice Std.U64)
-        limbs index
     let i5 ← lift (UScalar.cast .U64 product)
+    let result1 ← alloc.vec.Vec.push result i5
     let carry1 ← product >>> 64#i32
     let index1 ← index + 1#usize
-    let limbs1 := index_mut_back i5
-    ok (cont (limbs1, carry1, index1))
-  else ok (done (limbs, carry))
+    ok (cont (result1, carry1, index1))
+  else ok (done (result, carry))
 
-/-- [cedar_arithmetic::magnitude::multiplication::multiply_add_limb]: loop 0:
-    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 44:4-49:5 -/
+/-- [cedar_arithmetic::magnitude::multiplication::multiply_limb]: loop 0:
+    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 46:4-51:5 -/
 @[rust_loop]
-def magnitude.multiplication.multiply_add_limb_loop
-  (limbs : alloc.vec.Vec Std.U64) (factor : Std.U64) (carry : Std.U128)
-  (index : Std.Usize) :
+def magnitude.multiplication.multiply_limb_loop
+  (limbs : Slice Std.U64) (factor : Std.U64) (result : alloc.vec.Vec Std.U64)
+  (carry : Std.U128) (index : Std.Usize) :
   Result ((alloc.vec.Vec Std.U64) × Std.U128)
   := do
   loop
-    (fun (limbs1, carry1, index1) =>
-      magnitude.multiplication.multiply_add_limb_loop.body factor limbs1 carry1
-      index1)
-    (limbs, carry, index)
+    (fun (result1, carry1, index1) =>
+      magnitude.multiplication.multiply_limb_loop.body limbs factor result1
+      carry1 index1)
+    (result, carry, index)
 
-/-- [cedar_arithmetic::magnitude::multiplication::multiply_add_limb]:
-    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 41:0-54:1 -/
-def magnitude.multiplication.multiply_add_limb
-  (limbs : alloc.vec.Vec Std.U64) (factor : Std.U64) (addend : Std.U64) :
+/-- [cedar_arithmetic::magnitude::multiplication::multiply_limb]:
+    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 39:0-57:1 -/
+def magnitude.multiplication.multiply_limb
+  (limbs : Slice Std.U64) (factor : Std.U64) :
   Result (alloc.vec.Vec Std.U64)
   := do
-  let carry ← lift (UScalar.cast .U128 addend)
-  let (limbs1, carry1) ←
-    magnitude.multiplication.multiply_add_limb_loop limbs factor carry 0#usize
-  let limbs2 ←
-    if carry1 != 0#u128
-    then
-      do
-      let i ← lift (UScalar.cast .U64 carry1)
-      alloc.vec.Vec.push limbs1 i
-    else ok limbs1
-  magnitude.trim limbs2
+  if factor = 0#u64
+  then ok (alloc.vec.Vec.new Std.U64)
+  else
+    let i := Slice.len limbs
+    let i1 ← i + 1#usize
+    let result := alloc.vec.Vec.with_capacity Std.U64 i1
+    let (result1, carry) ←
+      magnitude.multiplication.multiply_limb_loop limbs factor result 0#u128
+        0#usize
+    let result2 ←
+      if carry != 0#u128
+      then
+        do
+        let i2 ← lift (UScalar.cast .U64 carry)
+        alloc.vec.Vec.push result1 i2
+      else ok result1
+    magnitude.trim result2
 
 /-- [cedar_arithmetic::magnitude::multiplication::KARATSUBA_THRESHOLD]
     Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 7:0-7:38 -/
@@ -2352,7 +2353,7 @@ def magnitude.copy_range
 mutual
 
 /-- [cedar_arithmetic::magnitude::multiplication::multiply]:
-    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 13:0-38:1 -/
+    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 13:0-36:1 -/
 def magnitude.multiplication.multiply
   (left : Slice Std.U64) (right : Slice Std.U64)
   (run : Option cedar_execution.run.Run) :
@@ -2376,12 +2377,9 @@ def magnitude.multiplication.multiply
       let i2 := Slice.len short
       if i2 = 1#usize
       then
-        let i3 := Slice.len long
-        let result ← magnitude.copy_range long 0#usize i3
-        let i4 ← Slice.index_usize short 0#usize
-        let result1 ←
-          magnitude.multiplication.multiply_add_limb result i4 0#u64
-        ok (core.result.Result.Ok result1)
+        let i3 ← Slice.index_usize short 0#usize
+        let v ← magnitude.multiplication.multiply_limb long i3
+        ok (core.result.Result.Ok v)
       else
         let i3 := Slice.len short
         if i3 < magnitude.multiplication.KARATSUBA_THRESHOLD
@@ -2396,7 +2394,7 @@ def magnitude.multiplication.multiply
 partial_fixpoint
 
 /-- [cedar_arithmetic::magnitude::multiplication::unbalanced]:
-    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 84:0-89:1 -/
+    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 103:0-108:1 -/
 def magnitude.multiplication.unbalanced
   (long : Slice Std.U64) (short : Slice Std.U64)
   (run : Option cedar_execution.run.Run) :
@@ -2421,7 +2419,7 @@ def magnitude.multiplication.unbalanced
 partial_fixpoint
 
 /-- [cedar_arithmetic::magnitude::multiplication::add_pieces_from]:
-    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 96:0-115:1 -/
+    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 115:0-134:1 -/
 def magnitude.multiplication.add_pieces_from
   (long : Slice Std.U64) (short : Slice Std.U64)
   (run : Option cedar_execution.run.Run) (result : alloc.vec.Vec Std.U64)
@@ -2467,7 +2465,7 @@ def magnitude.multiplication.add_pieces_from
 partial_fixpoint
 
 /-- [cedar_arithmetic::magnitude::multiplication::karatsuba]:
-    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 118:0-140:1 -/
+    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 137:0-159:1 -/
 def magnitude.multiplication.karatsuba
   (long : Slice Std.U64) (short : Slice Std.U64)
   (run : Option cedar_execution.run.Run) :
@@ -6154,7 +6152,7 @@ def integer.Integer.magnitude
     alloc.vec.CloneVec.clone core.clone.CloneU64 limbs
 
 /-- [cedar_arithmetic::integer::gcd::trailing_zero_bits]:
-    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 156:0-163:1 -/
+    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 147:0-154:1 -/
 def integer.gcd.trailing_zero_bits (value : Std.U128) : Result Std.U32 := do
   let low ← lift (UScalar.cast .U64 value)
   if low != 0#u64
@@ -6166,7 +6164,7 @@ def integer.gcd.trailing_zero_bits (value : Std.U128) : Result Std.U32 := do
     64#u32 + i2
 
 /-- [cedar_arithmetic::integer::gcd::binary_gcd]: loop body 0:
-    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 141:4-153:5 -/
+    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 132:4-144:5 -/
 @[rust_loop_body]
 def integer.gcd.binary_gcd_loop.body
   (odd : Std.U128) (other : Std.U128) :
@@ -6187,7 +6185,7 @@ def integer.gcd.binary_gcd_loop.body
   else ok (cont (odd1, other2))
 
 /-- [cedar_arithmetic::integer::gcd::binary_gcd]: loop 0:
-    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 141:4-153:5 -/
+    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 132:4-144:5 -/
 @[rust_loop]
 def integer.gcd.binary_gcd_loop
   (odd : Std.U128) (other : Std.U128) : Result Std.U128 := do
@@ -6196,7 +6194,7 @@ def integer.gcd.binary_gcd_loop
     (odd, other)
 
 /-- [cedar_arithmetic::integer::gcd::binary_gcd]:
-    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 131:0-154:1 -/
+    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 122:0-145:1 -/
 def integer.gcd.binary_gcd
   (left : Std.U128) (right : Std.U128) : Result Std.U128 := do
   if left = 0#u128
@@ -6242,26 +6240,23 @@ def integer.Integer.into_magnitude
     integer.Integer.magnitude i
   | integer.Representation.Big _ limbs => ok limbs
 
-/-- [cedar_arithmetic::integer::gcd::multiply_small_factor]:
-    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 121:0-128:1 -/
-def integer.gcd.multiply_small_factor
-  (value : integer.Integer) (factor : Std.I128) : Result integer.Integer := do
-  let i ← integer.Integer.from_i128 factor
-  let product ← integer.arithmetic.Integer.multiply_checked value i none
-  match product with
-  | core.result.Result.Ok product1 => ok product1
-  | core.result.Result.Err _ => integer.Integer.ZERO
-
 /-- [cedar_arithmetic::integer::gcd::combine]:
-    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 114:0-118:1 -/
+    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 110:0-119:1 -/
 def integer.gcd.combine
-  (left : integer.Integer) (left_factor : Std.I128) (right : integer.Integer)
+  (left : Slice Std.U64) (left_factor : Std.I128) (right : Slice Std.U64)
   (right_factor : Std.I128) :
   Result integer.Integer
   := do
-  let left_part ← integer.gcd.multiply_small_factor left left_factor
-  let right_part ← integer.gcd.multiply_small_factor right right_factor
-  integer.arithmetic.Integer.add left_part right_part
+  let i ← magnitude.magnitude_of_i128 left_factor
+  let i1 ← lift (UScalar.cast .U64 i)
+  let left_part ← magnitude.multiplication.multiply_limb left i1
+  let i2 ← magnitude.magnitude_of_i128 right_factor
+  let i3 ← lift (UScalar.cast .U64 i2)
+  let right_part ← magnitude.multiplication.multiply_limb right i3
+  let s := alloc.vec.Vec.deref left_part
+  let s1 := alloc.vec.Vec.deref right_part
+  integer.arithmetic.add_signed (left_factor < 0#i128) s (right_factor <
+    0#i128) s1
 
 /-- [cedar_arithmetic::integer::gcd::lehmer_step]: loop body 0:
     Source: 'crates/arithmetic/src/integer/gcd.rs', lines 75:4-92:5 -/
@@ -6315,7 +6310,7 @@ def integer.gcd.lehmer_step_loop
     (x, y, a, b, c, d)
 
 /-- [cedar_arithmetic::integer::gcd::lehmer_step]:
-    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 66:0-111:1 -/
+    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 66:0-107:1 -/
 def integer.gcd.lehmer_step
   (larger : Slice Std.U64) (smaller : Slice Std.U64) :
   Result (Option ((alloc.vec.Vec Std.U64) × (alloc.vec.Vec Std.U64)))
@@ -6337,14 +6332,8 @@ def integer.gcd.lehmer_step
   if b = 0#i128
   then ok none
   else
-    let i3 := Slice.len larger
-    let v2 ← magnitude.copy_range larger 0#usize i3
-    let larger_value ← integer.Integer.from_sign_magnitude false v2
-    let i4 := Slice.len smaller
-    let v3 ← magnitude.copy_range smaller 0#usize i4
-    let smaller_value ← integer.Integer.from_sign_magnitude false v3
-    let first ← integer.gcd.combine larger_value a smaller_value b
-    let second ← integer.gcd.combine larger_value c smaller_value d
+    let first ← integer.gcd.combine larger a smaller b
+    let second ← integer.gcd.combine larger c smaller d
     let first1 ← integer.Integer.into_magnitude first
     let second1 ← integer.Integer.into_magnitude second
     let s2 := alloc.vec.Vec.deref first1
@@ -7988,6 +7977,67 @@ def integer.decimal.ParseIntegerError.Insts.CoreConvertFromInterrupt :
   «from» :=
     integer.decimal.ParseIntegerError.Insts.CoreConvertFromInterrupt.from
 }
+
+/-- [cedar_arithmetic::magnitude::multiplication::multiply_add_limb]: loop body 0:
+    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 63:4-68:5 -/
+@[rust_loop_body]
+def magnitude.multiplication.multiply_add_limb_loop.body
+  (factor : Std.U64) (limbs : alloc.vec.Vec Std.U64) (carry : Std.U128)
+  (index : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec Std.U64) × Std.U128 × Std.Usize)
+    ((alloc.vec.Vec Std.U64) × Std.U128))
+  := do
+  let i := alloc.vec.Vec.len limbs
+  if index < i
+  then
+    let i1 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U64) limbs
+        index
+    let i2 ← lift (UScalar.cast .U128 i1)
+    let i3 ← lift (UScalar.cast .U128 factor)
+    let i4 ← i2 * i3
+    let product ← i4 + carry
+    let (_, index_mut_back) ←
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice Std.U64)
+        limbs index
+    let i5 ← lift (UScalar.cast .U64 product)
+    let carry1 ← product >>> 64#i32
+    let index1 ← index + 1#usize
+    let limbs1 := index_mut_back i5
+    ok (cont (limbs1, carry1, index1))
+  else ok (done (limbs, carry))
+
+/-- [cedar_arithmetic::magnitude::multiplication::multiply_add_limb]: loop 0:
+    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 63:4-68:5 -/
+@[rust_loop]
+def magnitude.multiplication.multiply_add_limb_loop
+  (limbs : alloc.vec.Vec Std.U64) (factor : Std.U64) (carry : Std.U128)
+  (index : Std.Usize) :
+  Result ((alloc.vec.Vec Std.U64) × Std.U128)
+  := do
+  loop
+    (fun (limbs1, carry1, index1) =>
+      magnitude.multiplication.multiply_add_limb_loop.body factor limbs1 carry1
+      index1)
+    (limbs, carry, index)
+
+/-- [cedar_arithmetic::magnitude::multiplication::multiply_add_limb]:
+    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 60:0-73:1 -/
+def magnitude.multiplication.multiply_add_limb
+  (limbs : alloc.vec.Vec Std.U64) (factor : Std.U64) (addend : Std.U64) :
+  Result (alloc.vec.Vec Std.U64)
+  := do
+  let carry ← lift (UScalar.cast .U128 addend)
+  let (limbs1, carry1) ←
+    magnitude.multiplication.multiply_add_limb_loop limbs factor carry 0#usize
+  let limbs2 ←
+    if carry1 != 0#u128
+    then
+      do
+      let i ← lift (UScalar.cast .U64 carry1)
+      alloc.vec.Vec.push limbs1 i
+    else ok limbs1
+  magnitude.trim limbs2
 
 /-- [cedar_arithmetic::integer::decimal::chunks_to_magnitude]: loop body 0:
     Source: 'crates/arithmetic/src/integer/decimal.rs', lines 185:8-192:24 -/

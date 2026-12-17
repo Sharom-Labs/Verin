@@ -38,29 +38,41 @@ theorem has_room {x : Integer} (lt : limbs x < Usize.max) : room x := by
   · trivial
   · exact lt
 
-theorem factor_product (x : Integer) (hx : valid x) (cap : workspace (limbs x)) (a : I128)
-    (small : a.val.natAbs ≤ 2^63) : gcd.multiply_small_factor x a
-    ⦃ z => valid z ∧ value z = value x*a.val ∧ room z ⦄ := by
-  unfold gcd.multiply_small_factor
-  apply spec_bind (from_i128_spec a)
-  rintro y ⟨hy,ey⟩
-  have len := limbs_le hy (show (value y).natAbs < weight 1 by rw [ey]; unfold weight; omega)
-  have fit := cap.1
-  apply spec_bind (fullMultiplication x y none hx hy rfl (by omega))
-  rintro _ ⟨z,rfl,hz,ez⟩
-  have := product_limbs hz ez
-  simp only [spec_ok]; exact ⟨hz,by rw [ez,ey],has_room (by omega)⟩
+theorem factor_product (x : View) (cap : workspace x.val.length) (a : I128)
+    (small : a.val.natAbs ≤ 2^63) :
+    (do let i ← magnitude.magnitude_of_i128 a
+        let f ← lift (UScalar.cast .U64 i)
+        magnitude.multiplication.multiply_limb x f)
+    ⦃ v => normalized v.val ∧ v.val.length < Usize.max ∧
+      signed (a < 0#i128) (mag v.val) = (mag x.val : Int)*a.val ⦄ := by
+  apply spec_bind (wide_abs a); intro i hi
+  apply spec_bind (UScalar.cast_inBounds_spec .U64 i (by scalar_tac)); intro f hf
+  have := cap.1
+  apply spec_mono (limb_spec x f (by omega))
+  rintro v ⟨nv,ev⟩
+  have bound : mag v.val < weight (x.val.length+1) := by
+    rw [ev,weight_add]; exact Nat.mul_lt_mul_of_lt_of_lt (mag_bound _) (by unfold weight; scalar_tac)
+  have := length_bound nv bound
+  refine ⟨nv,by omega,?_⟩
+  simp [signed,ev,hf,hi]; split
+  · rw [abs_of_neg (by omega)]; ring
+  · rw [abs_of_nonneg (by omega)]
 
-theorem combine (x y : Integer) (hx : valid x) (hy : valid y)
-    (cx : workspace (limbs x)) (cy : workspace (limbs y)) (a b : I128)
+theorem combine (x y : View) (cx : workspace x.val.length) (cy : workspace y.val.length) (a b : I128)
     (sa : a.val.natAbs ≤ 2^63) (sb : b.val.natAbs ≤ 2^63) : gcd.combine x a y b
-    ⦃ z => valid z ∧ value z = Lehmer.row (value x) (value y) a.val b.val ⦄ := by
+    ⦃ z => valid z ∧ value z = Lehmer.row (mag x.val) (mag y.val) a.val b.val ⦄ := by
   unfold gcd.combine
-  apply spec_bind (factor_product x hx cx a sa)
-  rintro u ⟨hu,eu,ru⟩
-  apply spec_bind (factor_product y hy cy b sb)
-  rintro v ⟨hv,ev,rv⟩
-  apply spec_mono (integer_add_spec u v hu hv ru rv)
-  rintro z ⟨hz,ez⟩; exact ⟨hz,by rw [ez,eu,ev]; unfold Lehmer.row; ring⟩
+  rw [← Std.bind_assoc,← Std.bind_assoc,Std.bind_assoc (magnitude.magnitude_of_i128 a)]
+  apply spec_bind (factor_product x cx a sa)
+  rintro u ⟨hu,ru,eu⟩
+  rw [← Std.bind_assoc,← Std.bind_assoc,Std.bind_assoc (magnitude.magnitude_of_i128 b)]
+  apply spec_bind (factor_product y cy b sb)
+  rintro v ⟨hv,rv,ev⟩
+  have h := add_signed (a < 0#i128) (b < 0#i128) u.deref v.deref
+    (by simpa [alloc.vec.Vec.deref] using hu) (by simpa [alloc.vec.Vec.deref] using hv)
+    (by simpa [alloc.vec.Vec.deref] using ru) (by simpa [alloc.vec.Vec.deref] using rv)
+  apply spec_mono h
+  rintro z ⟨hz,ez⟩; simp [alloc.vec.Vec.deref] at ez eu ev
+  exact ⟨hz,by rw [ez,eu,ev]; unfold Lehmer.row; ring⟩
 
 end Cedar.Verified

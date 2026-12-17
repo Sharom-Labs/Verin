@@ -8,15 +8,6 @@ def reduction (A B : Nat) (x y : Words) := normalized x.val ∧ normalized y.val
   mag y.val ≤ mag x.val ∧ mag x.val ≤ A ∧ mag y.val < B ∧
   Nat.gcd (mag x.val) (mag y.val) = Nat.gcd A B
 
-theorem pack_copy (a : View) (v : Words) (nv : normalized v.val)
-    (e : low a.val 0 + mag v.val * weight 0 = low a.val a.len.val) :
-    Integer.from_sign_magnitude false v ⦃ x => valid x ∧ value x = mag a.val ∧ limbs x ≤ a.val.length ⦄ := by
-  have eq : mag v.val = mag a.val := by simpa [weight,low,mag] using e
-  apply spec_mono (pack false v nv)
-  rintro x ⟨hx,ex⟩
-  simp [eq] at ex
-  exact ⟨hx,ex,limbs_le hx (by rw [ex]; exact mag_bound _)⟩
-
 theorem lehmer_finish (a b : View) (x y : Integer) (hx : valid x) (hy : valid y)
     (cap : workspace a.val.length) (le : 0 ≤ value y ∧ value y ≤ value x)
     (sx : value x ≤ mag a.val) (sy : value y < mag b.val)
@@ -88,19 +79,11 @@ theorem lehmer_step (a b : View) (na : normalized a.val) (large : 2 < a.val.leng
   · simp
   · have nz : g.val ≠ 0 := by scalar_tac
     obtain ⟨sf,sg,sh,sk,_⟩ := Lehmer.bounded state
-    apply spec_bind (copy_spec a 0#usize a.len (by scalar_tac) (by scalar_tac))
-    rintro v ⟨nv,_,ev⟩
-    apply spec_bind (pack_copy a v nv ev)
-    rintro m ⟨hm,em,lm⟩
-    apply spec_bind (copy_spec b 0#usize b.len (by scalar_tac) (by scalar_tac))
-    rintro w ⟨nw,_,ew⟩
-    apply spec_bind (pack_copy b w nw ew)
-    rintro t ⟨ht,et,lt⟩
-    apply spec_bind (combine m t hm ht (cap.down lm) (cap.down (by omega)) f g sf sg)
+    have cap' : workspace b.val.length := by rwa [len]
+    apply spec_bind (combine a b cap cap' f g sf sg)
     rintro u ⟨hu,eu⟩
-    apply spec_bind (combine m t hm ht (cap.down lm) (cap.down (by omega)) h k sh sk)
+    apply spec_bind (combine a b cap cap' h k sh sk)
     rintro z ⟨hz,ez⟩
-    rw [em,et] at eu ez
     have desc := state.desc
     apply spec_mono (lehmer_finish a b u z hu hz cap (by omega) (by omega) (by omega)
       (by rw [eu,ez]; exact state.gcd))

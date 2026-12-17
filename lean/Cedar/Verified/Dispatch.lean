@@ -10,9 +10,8 @@ theorem ordered (a b : View) (run : Run) (hr : ready run)
     (fit : a.val.length + b.val.length < Usize.max)
     (ih : Smaller run (a.val.length+b.val.length)) :
     (if b.len = 1#usize then do
-       let v ← magnitude.copy_range a 0#usize a.len
        let x ← b.index_usize 0#usize
-       let u ← multiply_add_limb v x 0#u64
+       let u ← multiply_limb a x
        ok (core.result.Result.Ok u)
      else if b.len < KARATSUBA_THRESHOLD then schoolbook a b run
      else do
@@ -21,14 +20,11 @@ theorem ordered (a b : View) (run : Run) (hr : ready run)
        ⦃ product a b ⦄ := by
   split
   · have one : b.val.length = 1 := by scalar_tac
-    apply spec_bind (copy_spec a 0#usize a.len (by scalar_tac) (by scalar_tac))
-    rintro v ⟨_,lv,ev⟩
-    simp [low,weight] at lv ev
     step as ⟨x,hx⟩
-    apply spec_bind (single_spec v x 0#u64 (by omega))
+    apply spec_bind (limb_spec a x (by omega))
     rintro w ⟨hn,e⟩
     simp only [spec_ok]
-    exact ⟨w,rfl,hn,by rw [e,ev,mag_one one,hx]; simp [mag]⟩
+    exact ⟨w,rfl,hn,by rw [e,mag_one one,hx]⟩
   · unfold KARATSUBA_THRESHOLD
     split
     · exact schoolbook_spec a b run hr (by omega) (by omega)

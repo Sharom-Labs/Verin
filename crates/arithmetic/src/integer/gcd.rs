@@ -93,12 +93,8 @@ fn lehmer_step(larger: &[u64], smaller: &[u64]) -> Option<(Vec<u64>, Vec<u64>)> 
     if b == 0 {
         return None;
     }
-    let larger_value =
-        Integer::from_sign_magnitude(false, magnitude::copy_range(larger, 0, larger.len()));
-    let smaller_value =
-        Integer::from_sign_magnitude(false, magnitude::copy_range(smaller, 0, smaller.len()));
-    let first = combine(&larger_value, a, &smaller_value, b);
-    let second = combine(&larger_value, c, &smaller_value, d);
+    let first = combine(larger, a, smaller, b);
+    let second = combine(larger, c, smaller, d);
     // The matrix is unimodular, so the gcd is unchanged; Knuth's test makes
     // both results the true (non-negative) Euclid remainders.
     let first = first.into_magnitude();
@@ -111,20 +107,15 @@ fn lehmer_step(larger: &[u64], smaller: &[u64]) -> Option<(Vec<u64>, Vec<u64>)> 
 }
 
 /// `left * left_factor + right * right_factor`.
-fn combine(left: &Integer, left_factor: i128, right: &Integer, right_factor: i128) -> Integer {
-    let left_part = multiply_small_factor(left, left_factor);
-    let right_part = multiply_small_factor(right, right_factor);
-    left_part.add(&right_part)
-}
-
-/// Linear in the size of `value`, so it needs no cancellation checks.
-fn multiply_small_factor(value: &Integer, factor: i128) -> Integer {
-    let product = value.multiply_checked(&Integer::from_i128(factor), None);
-    match product {
-        Ok(product) => product,
-        // Without a run there is nothing to interrupt.
-        Err(_) => Integer::ZERO,
-    }
+fn combine(left: &[u64], left_factor: i128, right: &[u64], right_factor: i128) -> Integer {
+    // The prefix test bounds each matrix entry in magnitude by 2^63.
+    // Multiply directly from the two input slices instead of packing them
+    // as temporary Integers for both rows of the matrix.
+    let left_part =
+        magnitude::multiply_limb(left, magnitude::magnitude_of_i128(left_factor) as u64);
+    let right_part =
+        magnitude::multiply_limb(right, magnitude::magnitude_of_i128(right_factor) as u64);
+    super::arithmetic::add_signed(left_factor < 0, &left_part, right_factor < 0, &right_part)
 }
 
 /// Binary (Stein's) gcd on double-width values.
