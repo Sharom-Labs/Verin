@@ -17,6 +17,7 @@ pub(crate) fn write(ctx: &Ctx<'_>, e: Expr, out: &mut String) -> Result<(), Erro
         ctx,
         out,
         scratch: Scratch::default(),
+        series_head: None,
     }
     .expression(e, level::GUARD)
 }
@@ -25,6 +26,8 @@ struct Printer<'c, 'w> {
     ctx: &'c Ctx<'w>,
     out: &'c mut String,
     scratch: Scratch,
+    /// The series head's identifier, looked up once per print.
+    series_head: Option<Option<FunctionId>>,
 }
 
 /// `√`, `∛`, `∜` for exponents 1/2, 1/3, 1/4.
@@ -219,7 +222,10 @@ impl<'w> Printer<'_, 'w> {
                 if function == BuiltinFunction::Piecewise.id() {
                     return self.piecewise(arguments);
                 }
-                if crate::series::is_series(self.ctx, function)
+                if *self
+                    .series_head
+                    .get_or_insert_with(|| crate::series::head(self.ctx))
+                    == Some(function)
                     && let Some(parts) = crate::series::parts(self.ctx, arguments)?
                 {
                     return self.series(parts);

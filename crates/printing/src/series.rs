@@ -8,9 +8,9 @@ use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, Integer, NodeV
 
 const TRUNCATED_SERIES: &str = "truncated_series";
 
-/// Whether `function` is the series head.
-pub(crate) fn is_series(ctx: &Ctx<'_>, function: FunctionId) -> bool {
-    ctx.registry().function(TRUNCATED_SERIES) == Some(function)
+/// The series head's identifier, if registered.
+pub(crate) fn head(ctx: &Ctx<'_>) -> Option<FunctionId> {
+    ctx.registry().function(TRUNCATED_SERIES)
 }
 
 /// The parts of a series value to print.
