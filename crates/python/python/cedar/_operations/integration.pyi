@@ -5,7 +5,7 @@ from cedar import Expression
 
 
 class IntegrationMethods:
-    def integrate(self, variable: Expression, *, method: Literal["auto", "power_rule", "hermite", "risch"] = "auto") -> Expression: ...
+    def integrate(self, variable: Expression, *, method: Literal["auto", "power_rule", "hermite", "risch", "rubi"] = "auto") -> Expression: ...
 
 
 EXPRESSION_METHODS: tuple[type, ...] = (IntegrationMethods,)

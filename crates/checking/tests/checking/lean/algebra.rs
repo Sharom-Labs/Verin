@@ -1,0 +1,293 @@
+use super::*;
+fn gcd(ctx: &Ctx<'_>) -> Result<Certificate, Error> {
+    let x = symbol(ctx, "x");
+    let a = ctx.add(ctx.power(x, int(ctx, 2))?, int(ctx, -1))?;
+    let b = ctx.add(ctx.power(x, int(ctx, 2))?, ctx.multiply(int(ctx, -1), x)?)?;
+    let (g, r) = record(ctx, |ctx| ctx.gcd(a, b, Default::default()));
+    r.certificate(ctx, g?)
+}
+#[test]
+fn gcd_is_polynomial_divisibility_and_bezout() {
+    with_ctx(|ctx| {
+        let mut c = gcd(ctx)?;
+        let l = lean_claim(ctx, &c)?;
+        assert!(
+            l.statement.contains("MvPolynomial (Fin 1) ℚ")
+                && l.statement.matches('∣').count() == 2
+                && l.statement.contains(" = ")
+        );
+        c.payload[2] = int(ctx, 1);
+        assert!(lean_claim(ctx, &c).is_err());
+        Ok(())
+    });
+}
+fn accepts(ctx: &Ctx<'_>, c: &Certificate) -> Result<(), Error> {
+    let project = lean_project();
+    let start = std::time::Instant::now();
+    let result = lean_certify(ctx, std::slice::from_ref(c), &project, None)?;
+    eprintln!(
+        "uncached {:?}: {:?}",
+        ctx.registry()
+            .certificate_kind_descriptor(c.kind)
+            .unwrap()
+            .name,
+        start.elapsed()
+    );
+    assert_eq!(
+        result.levels,
+        [EvidenceLevel::LeanCertified],
+        "{:?}",
+        result.reasons
+    );
+    Ok(())
+}
+#[test]
+#[ignore = "slow: runs Lean"]
+fn gcd_replay() {
+    with_ctx(|ctx| {
+        let mut c = gcd(ctx)?;
+        accepts(ctx, &c)?;
+        c.payload[3] = int(ctx, 0);
+        let claim = lean_claim(ctx, &c)?;
+        assert!(matches!(
+            cedar_lean::check(&lean_project(), &[claim], None)
+                .unwrap()
+                .verdicts[0],
+            Verdict::Rejected(_)
+        ));
+        Ok(())
+    });
+}
+fn operation<T>(
+    ctx: &Ctx<'_>,
+    kind: &str,
+    call: impl FnOnce(&Ctx<'_>) -> Result<T, Error>,
+) -> Result<Certificate, Error> {
+    let (res, recording) = record(ctx, call);
+    res?;
+    Ok(recording
+        .steps()
+        .into_iter()
+        .find_map(|s| match s {
+            cedar_checking::RecordedStep::Operation(s) => s
+                .certificate
+                .filter(|c| Some(c.kind) == ctx.registry().certificate_kind(kind)),
+            _ => None,
+        })
+        .expect(kind))
+}
+fn basis_case(ctx: &Ctx<'_>, kind: &str) -> Result<Certificate, Error> {
+    let x = symbol(ctx, "x");
+    let y = symbol(ctx, "y");
+    let vars = &[x, y];
+    let f = ctx.add(ctx.power(x, int(ctx, 2))?, ctx.multiply(int(ctx, -1), x)?)?;
+    let g = ctx.multiply(x, y)?;
+    let fs = &[f, g];
+    let p = ctx.add(g, y)?;
+    match kind {
+        "groebner_basis" => operation(ctx, kind, |ctx| {
+            ctx.groebner_basis(fs, vars, Default::default())
+        }),
+        "polynomial_reduction" => {
+            operation(ctx, kind, |ctx| ctx.reduce(p, fs, vars, Default::default()))
+        }
+        _ => operation(ctx, kind, |ctx| {
+            ctx.is_in_ideal(p, fs, vars, Default::default())
+        }),
+    }
+}
+const KINDS: [&str; 3] = ["polynomial_reduction", "groebner_basis", "ideal_membership"];
+fn deterministic(ctx: &Ctx<'_>, c: &Certificate, expected: &str) -> Result<(), Error> {
+    let l = lean_claim(ctx, c)?;
+    assert_eq!(l, lean_claim(ctx, c)?);
+    assert_eq!(l.refusal(), None);
+    assert!(l.statement.contains(expected), "{}", l.statement);
+    Ok(())
+}
+#[test]
+fn basis_statement() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let c = operation(ctx, "groebner_basis", |ctx| {
+            ctx.groebner_basis(&[x], &[x], Default::default())
+        })?;
+        deterministic(ctx, &c, "IsGroebnerBasis")
+    });
+}
+#[test]
+fn reduction_statement() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let c = operation(ctx, "polynomial_reduction", |ctx| {
+            ctx.reduce(ctx.add(x, int(ctx, 2))?, &[x], &[x], Default::default())
+        })?;
+        deterministic(ctx, &c, "r.support")
+    });
+}
+#[test]
+fn membership_statement() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let c = operation(ctx, "ideal_membership", |ctx| {
+            ctx.is_in_ideal(x, &[x], &[x], Default::default())
+        })?;
+        deterministic(ctx, &c, "↔ r = 0")
+    });
+}
+#[test]
+#[ignore = "slow: build all three nontrivial reduction traces"]
+fn basis_statements() {
+    with_ctx(|ctx| {
+        for (k, expected) in KINDS
+            .into_iter()
+            .zip(["r.support", "IsGroebnerBasis", "↔ r = 0"])
+        {
+            let c = basis_case(ctx, k)?;
+            let l = lean_claim(ctx, &c)?;
+            assert!(l.statement.contains(expected));
+            assert_eq!(l, lean_claim(ctx, &c)?);
+            assert_eq!(l.refusal(), None);
+        }
+        Ok(())
+    });
+}
+#[test]
+#[ignore = "slow: runs Lean"]
+fn basis_replay() {
+    with_ctx(|ctx| {
+        for k in KINDS {
+            let mut c = basis_case(ctx, k)?;
+            accepts(ctx, &c)?;
+            let zero = ctx.construct_builtin(BuiltinFunction::Tuple, &[int(ctx, 0); 2])?;
+            *c.payload.last_mut().unwrap() = if k == "groebner_basis" {
+                ctx.construct_builtin(BuiltinFunction::Tuple, &[zero; 2])?
+            } else {
+                zero
+            };
+            let claim = lean_claim(ctx, &c)?;
+            assert!(
+                matches!(
+                    cedar_lean::check(&lean_project(), &[claim], None)
+                        .unwrap()
+                        .verdicts[0],
+                    Verdict::Rejected(_)
+                ),
+                "{k}"
+            );
+        }
+        Ok(())
+    });
+}
+mod roots;
+fn solved(ctx: &Ctx<'_>, param: bool) -> Result<Certificate, Error> {
+    use cedar_api::SolvingOperations;
+    let x = symbol(ctx, "x");
+    let f = if param {
+        ctx.add(ctx.multiply(symbol(ctx, "a"), x)?, int(ctx, -1))?
+    } else {
+        ctx.add(ctx.power(x, int(ctx, 2))?, int(ctx, -4))?
+    };
+    operation(ctx, "solution_set", |ctx| {
+        ctx.solve(f, &[x], Default::default())
+    })
+}
+#[test]
+fn solution_equations_are_substituted_in_lean() {
+    with_ctx(|ctx| {
+        for param in [true, false] {
+            let c = solved(ctx, param)?;
+            let l = lean_claim(ctx, &c)?;
+            assert!(l.statement.contains("fun (cedar_unknown_0 : ℂ)"));
+            assert_eq!(l, lean_claim(ctx, &c)?);
+            if param {
+                assert!(l.statement.contains("a ≠"), "{}", l.statement);
+            }
+        }
+        Ok(())
+    });
+}
+#[test]
+#[ignore = "slow: runs Lean"]
+fn solution_replay() {
+    with_ctx(|ctx| {
+        for param in [true, false] {
+            let mut c = solved(ctx, param)?;
+            accepts(ctx, &c)?;
+            c.payload[0] = ctx.add(c.payload[0], int(ctx, 1))?;
+            c.claim = ctx.construct_builtin(BuiltinFunction::Tuple, &c.payload)?;
+            let l = lean_claim(ctx, &c)?;
+            assert!(matches!(
+                cedar_lean::check(&lean_project(), &[l], None)
+                    .unwrap()
+                    .verdicts[0],
+                Verdict::Rejected(_)
+            ));
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: runs Lean"]
+fn gcd_without_bezout() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let y = symbol(ctx, "y");
+        let z = symbol(ctx, "z");
+        let c = operation(ctx, "gcd_cofactors", |ctx| {
+            ctx.gcd(ctx.multiply(x, y)?, ctx.multiply(x, z)?, Default::default())
+        })?;
+        deterministic(ctx, &c, "∀ k, k ∣")?;
+        accepts(ctx, &c)
+    });
+}
+
+#[test]
+#[ignore = "slow: runs Lean"]
+fn primitive_basis_and_positive_membership() {
+    use cedar_api::{GroebnerBasisOptions, GroebnerBasisOrder};
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let y = symbol(ctx, "y");
+        let vars = [x, y];
+        let f = ctx.add(ctx.multiply(int(ctx, 2), x)?, int(ctx, 1))?;
+        let fs = [f, y];
+        let basis = operation(ctx, "groebner_basis", |ctx| {
+            ctx.groebner_basis(
+                &fs,
+                &vars,
+                GroebnerBasisOptions {
+                    order: GroebnerBasisOrder::GradedLexicographic,
+                    modulus: None,
+                },
+            )
+        })?;
+        let mem = operation(ctx, "ideal_membership", |ctx| {
+            ctx.is_in_ideal(ctx.add(f, y)?, &fs, &vars, Default::default())
+        })?;
+        let result = lean_certify(ctx, &[basis, mem], &lean_project(), None)?;
+        assert_eq!(
+            result.levels,
+            [EvidenceLevel::LeanCertified; 2],
+            "{:?}",
+            result.reasons
+        );
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: runs Lean"]
+fn elimination_basis() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let y = symbol(ctx, "y");
+        let xy = ctx.multiply(x, y)?;
+        let f = ctx.add(xy, int(ctx, -1))?;
+        let g = ctx.add(ctx.power(y, int(ctx, 2))?, ctx.multiply(int(ctx, -1), x)?)?;
+        let c = operation(ctx, "groebner_basis", |ctx| {
+            ctx.groebner_basis(&[f, g], &[x, y], Default::default())
+        })?;
+        accepts(ctx, &c)
+    });
+}

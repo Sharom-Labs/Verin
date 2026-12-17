@@ -209,6 +209,7 @@ dependencies = [
  "cedar",
  "cedar-checking",
  "cedar-kernel",
+ "cedar-osr",
  "cedar-polynomials",
  "cedar-rewriting",
  "cedar-test-support",
@@ -259,6 +260,13 @@ version = "0.0.0"
 dependencies = [
  "cedar-arithmetic",
  "cedar-kernel",
+]
+
+[[package]]
+name = "cedar-osr"
+version = "0.0.0"
+dependencies = [
+ "serde_json",
 ]
 
 [[package]]

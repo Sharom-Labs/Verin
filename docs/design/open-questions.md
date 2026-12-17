@@ -789,6 +789,25 @@ Decisions taken in the build, to confirm:
 - *Not built:* residue polynomials of degree ≥ 3 over parameters (unevaluated), and the
   derivative of `integral(f, x)` in another variable.
 
+## OpenSymbolicRules (2026-12-17, proposed)
+
+Built on the `osr` branch; see [OpenSymbolicRules and Rubi](osr.md), whose
+top lists the decisions in priority order (the Lean version mismatch first).
+Names to approve:
+
+1. `integrate(method="rubi")`: Rubi's rules certified in Lean in the
+   variable's domain. Alternatives: `"rules"`, `"osr"`.
+2. The crate `cedar-osr` and its tool `osr-rules` (`import`, `conformance`).
+3. The recipes `just osr-import CLONE [--check]` and `just osr-conformance
+   SUITES...`.
+4. `RuleTheorem` holding external theorem names (`OSR.…`), so certificates
+   cite OSR's Lean theorems beside `Cedar.Rules.…`; or a separate citation
+   kind carrying the library and its pin.
+5. `cedar_rewriting::decide_condition` (the Rust name for how `where=` is
+   decided, now public).
+6. If an opt-in for uncertified rules is wanted: `settings(rules="certified" |
+   "proved" | "unrefuted")`, and the citation `osr-unproved:<rule id>`.
+
 ## Units (2026-12-17)
 
 Built on the `units` branch; see [units](units.md). The symrs units design (approved

@@ -58,3 +58,13 @@ extract-polynomials *options:
 
 extract-elementary *options:
     uv run just/extract_elementary.py {{options}}
+
+# Pin the Rubi rules of a local OpenSymbolicRules/Integration clone into
+# crates/osr/data (`--check`: fail if they differ). No network.
+osr-import clone *options:
+    uv run just/osr_import.py {{clone}} {{options}}
+
+# Run OpenSymbolicRules Conformance suites (`<suite>.cases.json` files)
+# against Cedar's OSR reference engine.
+osr-conformance +cases:
+    cargo run --release --quiet --package cedar-osr --bin osr-rules -- conformance {{cases}}
