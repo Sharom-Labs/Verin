@@ -19,6 +19,7 @@
 //! - `gcd`, basis, reduction and membership claims: polynomials over ℚ.
 //! - Root isolation and algebraic values: real intervals, complex rectangles,
 //!   ordered roots, minimal polynomials and conversion identities.
+//! - Series and limits: guarded, weighted remainders and convergence.
 //! - Solutions: substitute into the original equations, under each case.
 //!
 //! Unsupported fragments yield `InvalidArgument`, not a weaker theorem.
@@ -28,6 +29,7 @@ mod limits;
 mod polynomial;
 mod replay;
 mod roots;
+mod series;
 mod solutions;
 mod statement;
 mod terms;
@@ -76,8 +78,16 @@ pub fn to_lean(ctx: &Ctx<'_>, certificate: &Certificate, name: &str) -> Result<S
 pub fn lean_claim(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<LeanClaim, Error> {
     let kind = |name: &str| ctx.registry().certificate_kind(name) == Some(certificate.kind);
     use crate::checkers::polynomial::groebner as gb;
+    if kind(crate::checkers::derivatives::series::SERIES_EXPANSION) {
+        return series::claim(ctx, certificate);
+    }
     if kind(crate::checkers::limits::LIMIT) {
-        return limits::claim(ctx, certificate);
+        return match limits::claim(ctx, certificate) {
+            Err(e) if matches!(e.kind, cedar_kernel::ErrorKind::InvalidArgument { .. }) => {
+                series::limit(ctx, certificate)
+            }
+            result => result,
+        };
     }
     if kind(crate::checkers::solutions::SOLUTION_SET) {
         return solutions::claim(ctx, certificate);

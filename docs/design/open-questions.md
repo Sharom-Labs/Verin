@@ -224,8 +224,9 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   keep placeholder names for printing (needs a kernel text node)?
 - **Names from elementary functions (proposed):** glyphs `ℯ` (for `E`) and `ⅈ` (for `I`),
   since plain `e`/`i` are ordinary symbols; `I` is `(-1)**(1/2)` and `exp(1)` is `E`; the
-  function property `"enclosure"`. Questions: should `E**x` and `exp(x)` be one form?
-  Should core drop calls of total functions (`0·sin(x)` → 0, `π·π⁻¹` → 1) via a "total"
+  function property `"enclosure"`. `E**x` and `exp(x)` are one form (decided
+  2026-12-17: `E^u` constructs `exp(u)`; the function property `"exponential_base"`
+  is proposed). Should core drop calls of total functions (`0·sin(x)` → 0, `π·π⁻¹` → 1) via a "total"
   function property (changes the proved core table)?
 - **Inverse trigonometric and hyperbolic functions (proposed, 2026-12-17):** names `arcsin`,
   `arccos`, `arctan`, `arctan2(y, x)`, `sinh`, `cosh`, `tanh`, `arsinh`, `arcosh`, `artanh`;

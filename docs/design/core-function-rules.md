@@ -66,6 +66,7 @@ merge into the canonical radical form (see Powers).
 
 | Input → result | Required evidence or restriction | Extra guard | Lean certificate steps |
 |---|---|---|---|
+| `E^u → exp(u)` | First, for every `u`: a base with the function property `"exponential_base"` (only `E`, set by the elementary functions; see [elementary rules](elementary-function-rules.md)) | — | `Cedar.Rules.eulerPower` |
 | `x^1 → x` | Exact one | — | `Cedar.Rules.exponentOne` |
 | `0^a → 0` | `Re(a)>0` | `D(base), D(a)` | `Cedar.Rules.baseZero`, `Cedar.Rules.positiveDomain` |
 | `0^a → Undefined` | `Re(a) ≤ 0`, `a ≠ 0` | Failed `N(0)` | `Cedar.Rules.rejectZero` |

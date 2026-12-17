@@ -8,7 +8,8 @@
 //!
 //! - `sqrt(t)` constructs `t^(1/2)` and `I` constructs `(-1)^(1/2)`, so the
 //!   core power rules (and the exact checker) treat them like any power.
-//! - `pi` and `E` are nullary functions: positive real constants.
+//! - `pi` and `E` are nullary functions: positive real constants. `E`
+//!   has the property [`EXPONENTIAL_BASE`], so `E^u` constructs `exp(u)`.
 //! - `abs`, `conjugate`, `real_part`, `imaginary_part`, `sign`, and `phase`
 //!   (in `complex_parts`): the complex-component functions.
 //! - `exp`, `log`, `sin`, `cos`, `tan`, the inverse trigonometric and
@@ -69,6 +70,11 @@ pub const ENCLOSURE: &str = "enclosure";
 /// `exp(x)·exp(x)^-1` is `1` and `0·sin(x)` is `0`; `log`, `tan`, and the
 /// other functions with poles don't have it.
 pub const TOTAL: &str = "total";
+
+/// The per-function property `Flag(true)` of `E`: core's power rule reads
+/// it (core's `EXPONENTIAL_BASE`, the same name), so `E^u` constructs
+/// `exp(u)` for every `u` and the two spellings are one node.
+pub const EXPONENTIAL_BASE: &str = "exponential_base";
 
 /// The operations [`register`] adds (the complex-component builders), for
 /// registries built from a subset of crates (tests): pass them to
@@ -144,6 +150,8 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
     let euler = builder.function(descriptor(constants::EULER, 0, None, facts))?;
     builder.function_property(euler, key, PropertyValue::Native(enclosure::euler))?;
     builder.function_property(euler, total, PropertyValue::Flag(true))?;
+    let base = builder.property_key(EXPONENTIAL_BASE);
+    builder.function_property(euler, base, PropertyValue::Flag(true))?;
     // Never interned: it constructs `(-1)^(1/2)`. Its enclosure (the exact
     // box `0 + 1i`) lets the checker confirm that construction.
     let unit = Some(constants::imaginary_unit as ConstructRule);

@@ -159,20 +159,41 @@ carry the cut as a guard; [derivatives](derivatives.md#branch-cuts-as-built-2026
 Claim kind and certificate kind `series_expansion`, payload
 `[expression, variable, at, up_to, side, result]`; checker
 `taylor_coefficients` (`crates/checking/src/checkers/derivatives/series.rs`).
-A Taylor claim's coefficients are compared with the input's Taylor
-coefficients at the point, computed by the existing jets of
-`taylor_at_points` (independent code: forward-mode arithmetic on numbers).
-Parameters are sampled; the variable is set to the point.
+The checker binds the tuple to the payload, checks the local coordinate
+and that the stored order exceeds `up_to`, then compares against an
+independent sparse jet (`derivatives/series/{exact,jet}.rs`). A term is
+indexed by a rational valuation, a natural log degree and a monomial in
+parameters. Parameters are fixed during the expansion. For example,
+`exp(a*x)/x` has a simple pole with coefficient 1 and constant term `a`;
+no sampling is needed to check either coefficient.
+
+Each jet has an exclusive precision bound. In a product, a pole of order
+`m` consumes `m` powers of the other factor's precision. Cancellation
+never creates precision. The checker composes scalar Maclaurin polynomials
+by multiplication of jets, independently of the producer's differential
+recurrences. It computes **past** the remainder order: a term at that
+order is allowed only if its log degree fits the stated log weight.
+A positive real leading scalar allows principal splitting on positive
+paths. On a punctured disk a nontrivial split also requires valuation one
+and a real polynomial witness, not just a finite prefix of real coefficients.
 
 | Claim | Level |
 |---|---|
-| Taylor, no parameters, exact jets (rational functions, algebraic powers at rational points) | `cedar_proved` |
-| Taylor, jets through enclosures (`exp(0)`) or with parameters | `numerically_checked` |
-| A wrong coefficient | `ClaimRefuted` |
-| Laurent, Puiseux, log-series, left side | `unsupported` (proposed: jets with a valuation, `t^m·f(a + t^q)`) |
+| Matching exact Taylor, Laurent, Puiseux or log jet, including polynomial parameters | `cedar_proved` |
+| Ordinary Taylor fallback with sampled parameters or enclosures | at most `numerically_checked` |
+| Proven mismatch of a coefficient or log weight | `ClaimRefuted` |
+| Unresolved branch, symbolic denominator or insufficient precision without fallback | `unsupported` |
 
-Cited rule names (to be proved by lane D; none exist yet, so certificates
-citing them cannot reach `lean_certified`):
+`cedar_checking::checkers::derivatives::series::exact_leading` takes the
+expression, variable, point, side (−1, 0, 1; 0 at infinity), and optionally
+a value for `log t`. It returns a formal leading exponent and terms by log
+degree, or `None` (not a proof of zero). A caller must check that a
+symbolic leading coefficient is nonzero before using its sign. Substituting
+`log_value` only specializes the coefficient polynomial. A Gruntz caller
+must prove the substitution and control the remainder when parameters vary;
+fixed-parameter estimates alone do not do that.
+
+Lean branch rules:
 
 - `Cedar.Rules.seriesRealPath` — on a real path with real coefficients the
   principal `log`/power is continuous along the path, including on the cut;
@@ -187,10 +208,22 @@ citing them cannot reach `lean_certified`):
 - `Cedar.Rules.seriesPowerAsExponential` — `b^w = exp(w·log b)` (the
   definition of `cpow` for `b ≠ 0`).
 
-Beyond these, the series theorems themselves would be needed for
-`lean_certified`: the truncated Cauchy product, composition with `exp`,
-`log(1 + r)`, `sin`/`cos`, and Miller's power recurrence as statements about
-`IsBigO` remainders (`Asymptotics.IsBigO` along `𝓝[≠] a`, `𝓝[>] a`).
+`lean/Cedar/Rules/SeriesValuation.lean` transports `seriesRemainder` and
+`seriesAlong` to weighted errors. Replay (`crates/checking/src/lean/series.rs`)
+proposes an analytic residual after removing the pole or fractional power.
+Lean checks the local identity and nonzero guards, then differentiates on a
+neighbourhood to prove vanishing of every required Taylor coefficient.
+`seriesLogCompose` also allows the coordinate `t log t` (for `t^t`).
+`seriesLeading` converts a strictly higher-order bound into the little-o
+premise of `limitLeadingTerm` on a real path. `seriesFinite` handles finite
+complex limits without inferring convergence from two rays.
+
+Replay is a subset of exact checking: small jets (at most ten derivatives),
+common fractional shifts, supported analytic factors and provable domain
+conditions. An unknown leading coefficient cannot be used to direct a
+limit. A rejected or unsupported script does not raise evidence. See
+`lean/Cedar/MustFail/SeriesValuation.lean` for pole, log and parameter
+counterexamples.
 
 ## Speed
 
