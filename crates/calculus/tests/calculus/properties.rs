@@ -197,7 +197,11 @@ fn concrete(ctx: &Ctx<'_>, e: Expr, body: &str, derivative: &str) -> Expr {
     let u = parse(ctx, "u");
     let as_lambda = |text: &str| {
         let formula = ctx
-            .substitute_exact(parse(ctx, text), &[(u, slot)], SubstituteExactOptions::default())
+            .substitute_exact(
+                parse(ctx, text),
+                &[(u, slot)],
+                SubstituteExactOptions::default(),
+            )
             .unwrap();
         ctx.lambda(1, formula).unwrap()
     };

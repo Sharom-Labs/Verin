@@ -1,7 +1,9 @@
 use crate::buffer::Buffer;
 use crate::facts;
 use cedar_arithmetic::Integer;
-use cedar_kernel::{BuiltinFunction, Construction, Error, ErrorKind, Expr, FactBits, NodeView};
+use cedar_kernel::{
+    BuiltinFunction, Construction, Error, ErrorKind, Expr, FactBits, NodeView, StandardDomain,
+};
 use std::collections::HashSet;
 
 pub fn require_nonzero(construction: &mut Construction<'_, '_>, base: Expr) -> Result<(), Error> {
@@ -41,6 +43,7 @@ pub fn preserve(
     pending.extend_from_slice(expressions);
     let mut seen = HashSet::new();
     let mut requirements = Vec::new();
+    let mut applications = false;
     while let Some(expression) = pending.pop() {
         let view = ctx.view(expression)?;
         // Leaves need no visit record: they add nothing.
@@ -76,11 +79,27 @@ pub fn preserve(
                 }
                 pending.extend_from_slice(arguments);
             }
+            // A call of a declared function (or of a derivative of one) is
+            // a finite complex value wherever its arguments are defined:
+            // the function is total, as `f : ℂ → ℂ` in Lean.
+            NodeView::Apply { arguments, .. }
+                if ctx
+                    .facts(expression)?
+                    .domain
+                    .standard
+                    .contains(StandardDomain::COMPLEXES) =>
+            {
+                applications = true;
+                pending.extend_from_slice(arguments);
+            }
             _ => return Ok(false),
         }
     }
     if !requirements.is_empty() {
         construction.cite("Cedar.Rules.nonpositiveDomain");
+    }
+    if applications {
+        construction.cite("Cedar.Rules.applicationDomain");
     }
     // D(t) composes the local domain steps over the erased trees.
     construction.cite("Cedar.Rules.binaryDomain");

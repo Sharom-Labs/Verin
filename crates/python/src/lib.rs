@@ -17,6 +17,7 @@ mod decorations;
 mod engine;
 mod errors;
 mod expression;
+mod functions;
 mod interrupts;
 mod operations;
 mod panics;

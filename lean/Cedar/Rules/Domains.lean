@@ -44,6 +44,12 @@ theorem binaryDomain (f : ℂ → ℂ → Option ℂ) (x y : Option ℂ) :
       ∃ u v, x = some u ∧ y = some v ∧ (f u v).isSome := by
   cases x <;> cases y <;> simp
 
+/-- A declared function is total, as `f : α → ℂ` in Lean (its arguments
+    as one tuple), so a call is defined exactly where its arguments are. -/
+theorem applicationDomain {α : Type} (f : α → ℂ) (x : Option α) :
+    (x.map f).isSome ↔ x.isSome := by
+  cases x <;> simp
+
 theorem eraseProduct (t : Option ℂ) (h : t.isSome) : t.map (fun x => 0 * x) = some 0 := by
   cases t <;> simp_all
 
@@ -59,6 +65,7 @@ example := positiveDomain 0 (1 + Complex.I) (by simp)
 example := nonpositiveDomain 2 (-1) (by simp) (by simp)
 example := rejectZero Complex.I (by simp) Complex.I_ne_zero
 example := binaryDomain powerValue (some 2) (some 3)
+example := applicationDomain (fun z : ℂ => z) (some 2)
 example := eraseProduct (some 2) rfl
 example := eraseTerms 2 (-2) (some 3) rfl (by norm_num)
 

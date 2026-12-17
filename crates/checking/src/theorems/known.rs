@@ -17,6 +17,7 @@ pub const KNOWN_THEOREMS: &[&str] = &[
     "Cedar.Rules.absSignNonzero",
     "Cedar.Rules.addFlatten",
     "Cedar.Rules.addSwap",
+    "Cedar.Rules.applicationDomain",
     "Cedar.Rules.arccosCos",
     "Cedar.Rules.arccosNegate",
     "Cedar.Rules.arccosNonnegative",

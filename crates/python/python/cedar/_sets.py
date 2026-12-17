@@ -1,4 +1,4 @@
-"""The standard sets and ``Interval``, as values.
+"""The standard sets, ``Interval``, and ``Functions``, as values.
 
 The sets have no symbols, so they mean the same in every workspace: using
 one inside ``with Workspace():`` copies it in.
@@ -46,8 +46,16 @@ def Interval(
     )
 
 
+def Functions(codomain: SetExpression = Complexes, arity: "int | None" = None) -> SetExpression:
+    """The functions of ``arity`` arguments (any number for ``None``) with
+    values in ``codomain``: the domain of a ``Function("f")``."""
+    any_arity = _cedar.construct("tuple")
+    return _cedar.construct("Functions", codomain, any_arity if arity is None else arity)
+
+
 __all__ = [
     "Complexes",
+    "Functions",
     "ExtendedComplexes",
     "ExtendedReals",
     "Integers",

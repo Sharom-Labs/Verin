@@ -85,3 +85,22 @@ fn applications_of_plain_symbols_have_no_facts() {
         Ok(())
     });
 }
+
+#[test]
+fn calls_of_declared_functions_cancel() {
+    with_ctx(|ctx| {
+        let t = ctx.symbol("t", SymbolOptions::default())?;
+        let q = member(ctx, "q", functions(ctx, set(ctx, "Complexes"), None)?)?;
+        let f = ctx.symbol("f", SymbolOptions::default())?;
+        let minus_one = int(ctx, -1);
+        // A declared function is total, so q(t) - q(t) is 0 with no guard;
+        // a symbol applied as a head may be undefined, so f(t) - f(t) stays.
+        let call = ctx.apply(q, &[t])?;
+        let difference = ctx.add(call, ctx.multiply(minus_one, call)?)?;
+        assert_eq!(difference, int(ctx, 0));
+        let plain = ctx.apply(f, &[t])?;
+        let kept = ctx.add(plain, ctx.multiply(minus_one, plain)?)?;
+        assert_ne!(kept, int(ctx, 0));
+        Ok(())
+    });
+}
