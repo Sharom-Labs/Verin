@@ -51,3 +51,20 @@ fn construction_rules_read_declared_domains() {
         Ok(())
     });
 }
+
+#[test]
+fn symbols_defined_under_assumed_facts_store_only_their_domain() {
+    with_ctx(|ctx| {
+        let a = member(ctx, "a", set(ctx, "Reals"))?;
+        let positive = Facts {
+            bits: FactBits(FactBits::POSITIVE | FactBits::NONZERO | FactBits::NONNEGATIVE),
+            ..Facts::default()
+        };
+        let domain = interval(ctx, a, ctx.add(a, int(ctx, 1))?, false, false)?;
+        let t = ctx.with_assumed_facts(&[(a, positive)], |ctx| member(ctx, "t", domain))?;
+        // a > 0 held only in the scope; t's domain alone does not make it positive.
+        assert!(in_set(ctx, t, StandardDomain::REALS));
+        assert!(!has(ctx, t, FactBits::POSITIVE));
+        Ok(())
+    });
+}
