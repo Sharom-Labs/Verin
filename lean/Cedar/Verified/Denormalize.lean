@@ -39,13 +39,18 @@ theorem right_digit (a : View) (s : U32) (lt : s.val < 64) (i : Usize) (hi : i.v
     simp [zero,Nat.mod_one]
 
 theorem right_bits (a : View) (s : U32) (lt : s.val < 64) (v : Words) (hv : v.val = [])
-    (i₀ : Usize) (zero : i₀.val = 0) : shift_right_loop a s v i₀
-    ⦃ w => mag w.val = mag a.val / 2^s.val ⦄ := by
-  let rem := digitAt a.val 0 % 2^s.val
+    (i₀ : Usize) (start : i₀.val ≤ a.val.length) : shift_right_loop a s v i₀
+    ⦃ w => mag w.val = mag a.val / (2^s.val * weight i₀.val) ⦄ := by
+  let rem := low a.val i₀.val + digitAt a.val i₀.val % 2^s.val * weight i₀.val
+  have bound : rem < 2^s.val * weight i₀.val := by
+    have h := Nat.mul_le_mul_right (weight i₀.val) (Nat.mod_lt (digitAt a.val i₀.val) (Nat.two_pow_pos s.val))
+    rw [Nat.succ_mul] at h
+    have b : low a.val i₀.val < weight i₀.val := low_bound _ _ start
+    unfold rem; omega
   unfold shift_right_loop
   apply loop.spec_decr_nat (fun (_,i) => a.val.length-i.val) (fun (w,i) =>
-    i.val ≤ a.val.length ∧ w.val.length = i.val ∧
-    mag w.val * 2^s.val + rem = low a.val i.val + digitAt a.val i.val % 2^s.val * weight i.val)
+    i.val ≤ a.val.length ∧ w.val.length + i₀.val = i.val ∧
+    mag w.val * (2^s.val * weight i₀.val) + rem = low a.val i.val + digitAt a.val i.val % 2^s.val * weight i.val)
   · rintro ⟨w,i⟩ ⟨hi,len,e⟩
     simp only [shift_right_loop.body]
     split
@@ -57,48 +62,56 @@ theorem right_bits (a : View) (s : U32) (lt : s.val < 64) (v : Words) (hv : v.va
       intro z hz
       step as ⟨b,hb⟩
       step as ⟨j,hj⟩
-      refine ⟨by omega,by simp [hb,len,hj],?_,by omega⟩
+      refine ⟨by omega,by simp [hb,hj]; omega,?_,by omega⟩
       have ex : x.val * 2^s.val + digitAt a.val i.val % 2^s.val = u.val := by
         rw [hx,show digitAt a.val i.val = u.val by simp [digitAt,inb,hu],Nat.div_add_mod']
-      rw [hb,mag_push,len,hj,weight_add,low_succ _ _ inb,← hu]
-      change (mag w.val + z.val * weight i.val) * _ + _ = low a.val i.val + u.val * weight i.val +
+      rw [hb,mag_push,hj,weight_add,low_succ _ _ inb,← hu]
+      change (mag w.val + z.val * weight w.val.length) * _ + _ = low a.val i.val + u.val * weight i.val +
         _ * (weight i.val * 2^64)
       calc
-        _ = (mag w.val * 2^s.val + rem) + (z.val * 2^s.val) * weight i.val := by ring
+        _ = (mag w.val * (2^s.val * weight i₀.val) + rem) + (z.val * 2^s.val) * weight i.val := by rw [← len,weight_add]; ring
         _ = _ := by rw [e,hz,← ex]; ring
     · have eq : i.val = a.val.length := by scalar_tac
       have endz : digitAt a.val i.val = 0 := by simp [digitAt,eq]
       rw [endz,Nat.zero_mod,Nat.zero_mul,Nat.add_zero,eq] at e
       simp only [spec_ok]; unfold mag at *
-      rw [← e,Nat.mul_comm _ (2^s.val),Nat.mul_add_div (Nat.two_pow_pos _),Nat.div_eq_of_lt (Nat.mod_lt _ (Nat.two_pow_pos _)),Nat.add_zero]
-  · simp [zero,hv,mag,low,weight,rem]
+      rw [← e,Nat.mul_comm _ (2^s.val * weight i₀.val),Nat.mul_add_div (by omega),Nat.div_eq_of_lt bound,Nat.add_zero]
+  · simp [start,hv,mag,low,rem]
 
-theorem denormalize (a : View) (s : U64) (lt : s.val < 64) : shift_right a s
+theorem usize64 (n : Usize) : (UScalar.cast .U64 n).val = n.val := by
+  rw [UScalar.cast_val_eq,Nat.mod_eq_of_lt]
+  have h := n.hBounds
+  change n.val < 2^64
+  unfold UScalarTy.numBits at h; rcases System.Platform.numBits_eq with he|he <;> simp [he] at h <;> omega
+
+theorem right_shift (a : View) (s : U64) : shift_right a s
     ⦃ w => normalized w.val ∧ mag w.val = mag a.val / 2^s.val ⦄ := by
   unfold shift_right
   step as ⟨n,hn⟩
   step as ⟨m,hm⟩
-  have nz : n = 0#u64 := by scalar_tac
+  have me : m.val = a.val.length := by rw [hm,usize64]; rfl
   split
-  · have len : a.val.length = 0 := by
-      have me : m.val = a.val.length := by
-        rw [hm,UScalar.cast_val_eq,Nat.mod_eq_of_lt]; rfl
-        have h := a.len.hBounds
-        change a.val.length < 2^64
-        unfold UScalarTy.numBits at h; rcases System.Platform.numBits_eq with he|he <;> simp [he] at h <;> omega
-      scalar_tac
-    simp [normalized,mag,len,low]
+  · have le : 64*a.val.length ≤ s.val := by scalar_tac
+    have small := (mag_bound a.val).trans_le (Nat.pow_le_pow_right (by decide : 0 < 2) le)
+    rw [Nat.div_eq_of_lt small]; simp [normalized,mag,low]
   · step as ⟨i,hi⟩
-    have iz : i.val = 0 := by
-      rw [hi,nz]; simp [UScalar.cast]; change (0 : BitVec System.Platform.numBits).toNat = 0; simp
+    have iz : i.val = n.val := by
+      rw [hi,UScalar.cast_val_eq,Nat.mod_eq_of_lt]
+      have h := a.len.hBounds
+      change a.val.length < 2^UScalarTy.Usize.numBits at h
+      scalar_tac
     step as ⟨j,hj⟩
     step as ⟨k,hk⟩
-    have ke : k.val = s.val := by scalar_tac
+    have ke : k.val = s.val%64 := by scalar_tac
     step as ⟨l,hl⟩
-    apply spec_bind (right_bits a k (by omega) _ (by simp [alloc.vec.Vec.with_capacity]) i iz)
+    apply spec_bind (right_bits a k (by omega) _ (by simp [alloc.vec.Vec.with_capacity]) i (by scalar_tac))
     intro v ev
-    rw [ke] at ev
+    unfold weight at ev
+    rw [← pow_add,show k.val + 64*i.val = s.val by omega] at ev
     simpa [ev] using trim_all v
+
+theorem denormalize (a : View) (s : U64) (_lt : s.val < 64) : shift_right a s
+    ⦃ w => normalized w.val ∧ mag w.val = mag a.val / 2^s.val ⦄ := right_shift a s
 
 example : shift_right (alloc.vec.Vec.deref (alloc.vec.Vec.from [2#u64] (by simp; scalar_tac))) 1#u64
     ⦃ w => mag w.val = 1 ⦄ := by
