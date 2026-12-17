@@ -21,11 +21,30 @@ use intern::{Entry, InternTable};
 pub(crate) struct NodeRecord {
     pub(crate) node: Node,
     pub(crate) facts: Facts,
-    pub(crate) hash: u128,
+    /// The content hash as two words: a `u128` field would align the whole
+    /// record to 16 bytes.
+    hash: [u64; 2],
     /// Set on a call once constructing its function with exactly its
     /// arguments is known to give this node back unchanged (see
     /// `Ctx::construct`), so later constructions can return it at once.
     pub(crate) settled: AtomicBool,
+}
+
+impl NodeRecord {
+    pub(crate) fn new(node: Node, facts: Facts, hash: u128) -> NodeRecord {
+        NodeRecord {
+            node,
+            facts,
+            hash: [hash as u64, (hash >> 64) as u64],
+            settled: AtomicBool::new(false),
+        }
+    }
+
+    /// The content hash.
+    #[inline]
+    pub(crate) fn hash(&self) -> u128 {
+        u128::from(self.hash[0]) | (u128::from(self.hash[1]) << 64)
+    }
 }
 
 /// What identifies a symbol in a workspace.
@@ -148,6 +167,19 @@ impl Store {
         })
     }
 
+    /// The index of the stored rational `value`, if any.
+    pub(crate) fn find_rational(
+        &self,
+        value: &cedar_arithmetic::Rational,
+        hash: u128,
+    ) -> Option<u32> {
+        self.intern.find(hash as u64, |index| {
+            self.nodes
+                .get(index)
+                .is_some_and(|r| matches!(&r.node, Node::Rational(stored) if **stored == *value))
+        })
+    }
+
     /// The node index of the integer `value`, if it is small and interned.
     #[inline]
     pub(crate) fn small_integer(&self, value: i64) -> Option<u32> {
@@ -200,7 +232,7 @@ impl Store {
     pub(crate) fn insert_node(&self, record: NodeRecord) -> Result<u32, Error> {
         let entry = {
             let node = &record.node;
-            self.intern.entry(record.hash as u64, |index| {
+            self.intern.entry(record.hash[0], |index| {
                 self.nodes.get(index).is_some_and(|r| r.node == *node)
             })
         };

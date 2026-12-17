@@ -165,7 +165,7 @@ impl<'w> Ctx<'w> {
     /// equal its result's.
     #[inline]
     pub fn content_hash(&self, e: Expr) -> u128 {
-        self.record_or_panic(e).hash
+        self.record_or_panic(e).hash()
     }
 
     // Building calls.

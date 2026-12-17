@@ -1,7 +1,7 @@
 use cedar_arithmetic::{Integer, Rational};
 
 use super::facts::{integer_facts, rational_facts};
-use super::hashing::internal;
+use super::hashing::{internal, rational_hash};
 use crate::hash::symbol_hash;
 use crate::node::{Node, SymbolOrder};
 use crate::store::{SymbolKey, SymbolRecord};
@@ -33,7 +33,14 @@ impl<'w> Ctx<'w> {
         if value.is_integer() {
             return self.integer(value.numerator().clone());
         }
-        self.intern(Node::Rational(value), true, |_, node| match node {
+        // Looked up before boxing, so an existing rational costs no
+        // allocation.
+        let hash = rational_hash(&value);
+        if let Some(index) = self.store().find_rational(&value, hash) {
+            return Ok(self.workspace.handle(index));
+        }
+        let node = Node::Rational(Box::new(value));
+        self.intern_new(node, hash, true, |_, node| match node {
             Node::Rational(value) => Ok(rational_facts(value.numerator())),
             _ => unreachable!(),
         })
@@ -78,7 +85,7 @@ impl<'w> Ctx<'w> {
         label: &str,
     ) -> Result<Expr, Error> {
         let domain_hash = match domain {
-            Some(domain) => Some(self.record_of(domain)?.hash),
+            Some(domain) => Some(self.record_of(domain)?.hash()),
             None => None,
         };
         let store = self.store();

@@ -6,19 +6,14 @@ impl<'w> Ctx<'w> {
     /// The content hash of a node about to be interned. Its children,
     /// symbol, function, or pending entry must already exist.
     pub(crate) fn node_hash(&self, node: &Node) -> Result<u128, Error> {
-        let child = |e| self.record_of(e).map(|record| record.hash);
+        let child = |e| self.record_of(e).map(|record| record.hash());
         let hasher = match node {
             Node::Integer(value) => {
                 let mut hasher = ContentHasher::new(tag::INTEGER);
                 hasher.integer(value);
                 hasher
             }
-            Node::Rational(value) => {
-                let mut hasher = ContentHasher::new(tag::RATIONAL);
-                hasher.integer(value.numerator());
-                hasher.integer(value.denominator());
-                hasher
-            }
+            Node::Rational(value) => return Ok(rational_hash(value)),
             Node::Symbol { id, .. } => {
                 let mut hasher = ContentHasher::new(tag::SYMBOL);
                 let record = self
@@ -94,7 +89,7 @@ impl<'w> Ctx<'w> {
         let mut hasher = ContentHasher::resume(prefix);
         hasher.length(arguments.len());
         for &argument in arguments {
-            hasher.u128(self.record_of(argument)?.hash);
+            hasher.u128(self.record_of(argument)?.hash());
         }
         Ok(hasher.finish())
     }
@@ -107,10 +102,10 @@ impl<'w> Ctx<'w> {
         conditions: &[crate::Expr],
     ) -> Result<u128, Error> {
         let mut hasher = ContentHasher::new(tag::GUARDED);
-        hasher.u128(self.record_of(value)?.hash);
+        hasher.u128(self.record_of(value)?.hash());
         hasher.length(conditions.len());
         for &condition in conditions {
-            hasher.u128(self.record_of(condition)?.hash);
+            hasher.u128(self.record_of(condition)?.hash());
         }
         Ok(hasher.finish())
     }
@@ -126,7 +121,7 @@ impl<'w> Ctx<'w> {
         match value {
             Value::Expr(e) => {
                 hasher.byte(value_tag::EXPR);
-                hasher.u128(self.record_of(*e)?.hash);
+                hasher.u128(self.record_of(*e)?.hash());
             }
             Value::Bool(b) => {
                 hasher.byte(value_tag::BOOL);
@@ -159,10 +154,10 @@ impl<'w> Ctx<'w> {
                     .ok_or_else(|| internal("unregistered certificate kind"))?;
                 hasher.text(&kind.name);
                 hasher.u32(kind.format_version);
-                hasher.u128(self.record_of(certificate.claim)?.hash);
+                hasher.u128(self.record_of(certificate.claim)?.hash());
                 hasher.length(certificate.payload.len());
                 for e in &certificate.payload {
-                    hasher.u128(self.record_of(*e)?.hash);
+                    hasher.u128(self.record_of(*e)?.hash());
                 }
                 hasher.length(certificate.cites.len());
                 for theorem in &certificate.cites {
@@ -213,6 +208,14 @@ impl<'w> Ctx<'w> {
         hasher.result_settings(&spec.settings);
         Ok(hasher.finish())
     }
+}
+
+/// The content hash of a rational's node.
+pub(crate) fn rational_hash(value: &cedar_arithmetic::Rational) -> u128 {
+    let mut hasher = ContentHasher::new(tag::RATIONAL);
+    hasher.integer(value.numerator());
+    hasher.integer(value.denominator());
+    hasher.finish()
 }
 
 pub(crate) fn internal(what: &str) -> Error {

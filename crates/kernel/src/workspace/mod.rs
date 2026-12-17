@@ -59,7 +59,7 @@ impl Workspace {
     /// entering a call scope: for bindings' hash functions. Raises for a
     /// handle from another workspace or generation.
     pub fn content_hash(&self, e: Expr) -> Result<u128, Error> {
-        Ok(self.record(e)?.hash)
+        Ok(self.record(e)?.hash())
     }
 
     /// Runs `body` with a context for this workspace. This is the call scope

@@ -62,10 +62,17 @@ pub enum NodeKind {
 
 /// A stored node. Children are handles in the same workspace, which are
 /// canonical, so derived equality is structural equality.
+///
+/// An explicit tag byte (no niche in a field's spare values), so reading
+/// the variant is one load: matching on nodes is the inner loop of
+/// comparison and construction.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[repr(u8)]
 pub(crate) enum Node {
     Integer(Integer),
-    Rational(Rational),
+    /// Boxed: a rational is two integers, and inline it would make every
+    /// node (and so every record) twice as large.
+    Rational(Box<Rational>),
     /// `order` is a function of the symbol's identity (see
     /// [`SymbolOrder`]), so it never makes equal symbols differ.
     Symbol {
@@ -158,7 +165,9 @@ impl Node {
         match self {
             Node::Integer(value) => integer_heap_bytes(value),
             Node::Rational(value) => {
-                integer_heap_bytes(value.numerator()) + integer_heap_bytes(value.denominator())
+                std::mem::size_of::<Rational>() as u64
+                    + integer_heap_bytes(value.numerator())
+                    + integer_heap_bytes(value.denominator())
             }
             Node::Call { arguments, .. } | Node::Apply { arguments, .. } => {
                 arguments.len() as u64 * expr
