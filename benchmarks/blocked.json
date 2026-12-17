@@ -2,7 +2,8 @@
  "format": 1,
  "description": "Corpus items Cedar cannot run yet, each with the first missing area it needs. When an area lands, translate its items into benchmarks/workloads/ and remove them here.",
  "areas": {
-  "algebra": "expand, factor, cancel, together, apart, collect, gcd of expressions (cedar-algebra)",
+  "algebra": "expand, factor, cancel, together, apart, collect, gcd of expressions (cedar-algebra; landed 2026-12-17: items left here use parts not tried or missing)",
+  "algebra-options": "expand hints and variants not declared yet (log=, multinomial=, modulus=, frac=, expand_power_base, force=)",
   "polynomials": "Poly and polynomial rings, resultants, Groebner bases, minimal polynomials, root isolation",
   "calculus": "derivatives, limits, series, sums and products (cedar-calculus)",
   "integration": "indefinite and definite integrals, integral transforms (cedar-integration; Rubi)",
@@ -6033,33 +6034,12 @@
    }
   },
   {
-   "id": "sympy-bench:benchmarks.core.expand:TimeExpand.time_expand_arit[0]",
-   "source": "sympy-benchmarks",
-   "pointer": "sympy_benchmarks benchmarks.core.expand:TimeExpand.time_expand_arit[0]",
-   "redistributable": false,
-   "blocked_on": [
-    "algebra"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-review-2026-12-13",
-     "instructions": 10325335,
-     "seconds": 0.003706333
-    },
-    "symrs": {
-     "run": "symrs-cee6b93-slow-review-2026-12-13",
-     "instructions": 1085460,
-     "seconds": 0.001204583
-    }
-   }
-  },
-  {
    "id": "sympy-bench:benchmarks.core.expand:TimeExpand.time_expand_complex_number_1[0]",
    "source": "sympy-benchmarks",
    "pointer": "sympy_benchmarks benchmarks.core.expand:TimeExpand.time_expand_complex_number_1[0]",
    "redistributable": false,
    "blocked_on": [
-    "algebra"
+    "numeric"
    ],
    "references": {
     "sympy": {
@@ -6080,7 +6060,7 @@
    "pointer": "sympy_benchmarks benchmarks.core.expand:TimeExpand.time_expand_complex_number_2[0]",
    "redistributable": false,
    "blocked_on": [
-    "algebra"
+    "numeric"
    ],
    "references": {
     "sympy": {
@@ -6101,7 +6081,7 @@
    "pointer": "sympy_benchmarks benchmarks.core.expand:TimeExpand.time_expand_frac[0]",
    "redistributable": false,
    "blocked_on": [
-    "algebra"
+    "algebra-options"
    ],
    "references": {
     "sympy": {
@@ -6122,7 +6102,7 @@
    "pointer": "sympy_benchmarks benchmarks.core.expand:TimeExpand.time_expand_log[0]",
    "redistributable": false,
    "blocked_on": [
-    "algebra"
+    "elementary-functions"
    ],
    "references": {
     "sympy": {
@@ -6143,7 +6123,7 @@
    "pointer": "sympy_benchmarks benchmarks.core.expand:TimeExpand.time_expand_modulus[0]",
    "redistributable": false,
    "blocked_on": [
-    "algebra"
+    "algebra-options"
    ],
    "references": {
     "sympy": {
@@ -6164,7 +6144,7 @@
    "pointer": "sympy_benchmarks benchmarks.core.expand:TimeExpand.time_expand_negative_integers_powers[0]",
    "redistributable": false,
    "blocked_on": [
-    "algebra"
+    "algebra-options"
    ],
    "references": {
     "sympy": {
@@ -6185,7 +6165,7 @@
    "pointer": "sympy_benchmarks benchmarks.core.expand:TimeExpand.time_expand_no_log[0]",
    "redistributable": false,
    "blocked_on": [
-    "algebra"
+    "algebra-options"
    ],
    "references": {
     "sympy": {
@@ -6206,7 +6186,7 @@
    "pointer": "sympy_benchmarks benchmarks.core.expand:TimeExpand.time_expand_no_multinomial[0]",
    "redistributable": false,
    "blocked_on": [
-    "algebra"
+    "algebra-options"
    ],
    "references": {
     "sympy": {
@@ -6227,7 +6207,7 @@
    "pointer": "sympy_benchmarks benchmarks.core.expand:TimeExpand.time_expand_non_commutative[0]",
    "redistributable": false,
    "blocked_on": [
-    "algebra"
+    "noncommutative"
    ],
    "references": {
     "sympy": {
@@ -6243,33 +6223,12 @@
    }
   },
   {
-   "id": "sympy-bench:benchmarks.core.expand:TimeExpand.time_expand_nothing_todo[0]",
-   "source": "sympy-benchmarks",
-   "pointer": "sympy_benchmarks benchmarks.core.expand:TimeExpand.time_expand_nothing_todo[0]",
-   "redistributable": false,
-   "blocked_on": [
-    "algebra"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-review-2026-12-13",
-     "instructions": 4257352,
-     "seconds": 0.000977708
-    },
-    "symrs": {
-     "run": "symrs-cee6b93-slow-review-2026-12-13",
-     "instructions": 346772,
-     "seconds": 0.00025525
-    }
-   }
-  },
-  {
    "id": "sympy-bench:benchmarks.core.expand:TimeExpand.time_expand_power_base[0]",
    "source": "sympy-benchmarks",
    "pointer": "sympy_benchmarks benchmarks.core.expand:TimeExpand.time_expand_power_base[0]",
    "redistributable": false,
    "blocked_on": [
-    "algebra"
+    "algebra-options"
    ],
    "references": {
     "sympy": {
@@ -8810,7 +8769,7 @@
    "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_GaussInt.time_op[0]",
    "redistributable": false,
    "blocked_on": [
-    "polynomials"
+    "numeric"
    ],
    "references": {
     "sympy": {
@@ -8831,7 +8790,7 @@
    "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_GaussInt.time_op[1]",
    "redistributable": false,
    "blocked_on": [
-    "polynomials"
+    "numeric"
    ],
    "references": {
     "sympy": {
@@ -8852,7 +8811,7 @@
    "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_GaussInt.time_op[2]",
    "redistributable": false,
    "blocked_on": [
-    "polynomials"
+    "numeric"
    ],
    "references": {
     "sympy": {
@@ -8873,7 +8832,7 @@
    "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_GaussInt.time_op[3]",
    "redistributable": false,
    "blocked_on": [
-    "polynomials"
+    "numeric"
    ],
    "references": {
     "sympy": {
@@ -8894,7 +8853,7 @@
    "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_GaussInt.time_op[4]",
    "redistributable": false,
    "blocked_on": [
-    "polynomials"
+    "numeric"
    ],
    "references": {
     "sympy": {
@@ -8915,7 +8874,7 @@
    "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_GaussInt.time_op[5]",
    "redistributable": false,
    "blocked_on": [
-    "polynomials"
+    "numeric"
    ],
    "references": {
     "sympy": {
@@ -8936,7 +8895,7 @@
    "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_GaussInt.time_op[6]",
    "redistributable": false,
    "blocked_on": [
-    "polynomials"
+    "numeric"
    ],
    "references": {
     "sympy": {
@@ -8957,7 +8916,7 @@
    "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_GaussInt.time_op[7]",
    "redistributable": false,
    "blocked_on": [
-    "polynomials"
+    "numeric"
    ],
    "references": {
     "sympy": {
@@ -8978,7 +8937,7 @@
    "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_GaussInt.time_op[8]",
    "redistributable": false,
    "blocked_on": [
-    "polynomials"
+    "numeric"
    ],
    "references": {
     "sympy": {
@@ -8990,27 +8949,6 @@
      "run": "symrs-cee6b93-slow-review-2026-12-13",
      "instructions": 239629570,
      "seconds": 0.026177292
-    }
-   }
-  },
-  {
-   "id": "sympy-bench:benchmarks.polys:TimeGCD_LinearDenseQuadraticGCD.time_op[0]",
-   "source": "sympy-benchmarks",
-   "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_LinearDenseQuadraticGCD.time_op[0]",
-   "redistributable": false,
-   "blocked_on": [
-    "polynomials"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-review-2026-12-13",
-     "instructions": 11125088,
-     "seconds": 0.001109
-    },
-    "symrs": {
-     "run": "symrs-cee6b93-slow-review-2026-12-13",
-     "instructions": 2245033,
-     "seconds": 0.0005495
     }
    }
   },
@@ -9057,27 +8995,6 @@
    }
   },
   {
-   "id": "sympy-bench:benchmarks.polys:TimeGCD_LinearDenseQuadraticGCD.time_op[3]",
-   "source": "sympy-benchmarks",
-   "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_LinearDenseQuadraticGCD.time_op[3]",
-   "redistributable": false,
-   "blocked_on": [
-    "polynomials"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-review-2026-12-13",
-     "instructions": 25417380,
-     "seconds": 0.004722958
-    },
-    "symrs": {
-     "run": "symrs-cee6b93-slow-review-2026-12-13",
-     "instructions": 6129857,
-     "seconds": 0.001088833
-    }
-   }
-  },
-  {
    "id": "sympy-bench:benchmarks.polys:TimeGCD_LinearDenseQuadraticGCD.time_op[4]",
    "source": "sympy-benchmarks",
    "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_LinearDenseQuadraticGCD.time_op[4]",
@@ -9116,27 +9033,6 @@
      "run": "symrs-cee6b93-slow-review-2026-12-13",
      "instructions": 10658623,
      "seconds": 0.001286
-    }
-   }
-  },
-  {
-   "id": "sympy-bench:benchmarks.polys:TimeGCD_LinearDenseQuadraticGCD.time_op[6]",
-   "source": "sympy-benchmarks",
-   "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_LinearDenseQuadraticGCD.time_op[6]",
-   "redistributable": false,
-   "blocked_on": [
-    "polynomials"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-review-2026-12-13",
-     "instructions": 58495648,
-     "seconds": 0.009264708
-    },
-    "symrs": {
-     "run": "symrs-cee6b93-slow-review-2026-12-13",
-     "instructions": 12802140,
-     "seconds": 0.001653875
     }
    }
   },
@@ -9183,27 +9079,6 @@
    }
   },
   {
-   "id": "sympy-bench:benchmarks.polys:TimeGCD_QuadraticNonMonicGCD.time_op[0]",
-   "source": "sympy-benchmarks",
-   "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_QuadraticNonMonicGCD.time_op[0]",
-   "redistributable": false,
-   "blocked_on": [
-    "polynomials"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-review-2026-12-13",
-     "instructions": 6984777,
-     "seconds": 0.001660042
-    },
-    "symrs": {
-     "run": "symrs-cee6b93-slow-review-2026-12-13",
-     "instructions": 1403799,
-     "seconds": 0.000222
-    }
-   }
-  },
-  {
    "id": "sympy-bench:benchmarks.polys:TimeGCD_QuadraticNonMonicGCD.time_op[1]",
    "source": "sympy-benchmarks",
    "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_QuadraticNonMonicGCD.time_op[1]",
@@ -9242,27 +9117,6 @@
      "run": "symrs-cee6b93-slow-review-2026-12-13",
      "instructions": 3411426,
      "seconds": 0.00114525
-    }
-   }
-  },
-  {
-   "id": "sympy-bench:benchmarks.polys:TimeGCD_QuadraticNonMonicGCD.time_op[3]",
-   "source": "sympy-benchmarks",
-   "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_QuadraticNonMonicGCD.time_op[3]",
-   "redistributable": false,
-   "blocked_on": [
-    "polynomials"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-review-2026-12-13",
-     "instructions": 19966649,
-     "seconds": 0.001872625
-    },
-    "symrs": {
-     "run": "symrs-cee6b93-slow-review-2026-12-13",
-     "instructions": 5600500,
-     "seconds": 0.000571041
     }
    }
   },
@@ -9309,27 +9163,6 @@
    }
   },
   {
-   "id": "sympy-bench:benchmarks.polys:TimeGCD_QuadraticNonMonicGCD.time_op[6]",
-   "source": "sympy-benchmarks",
-   "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_QuadraticNonMonicGCD.time_op[6]",
-   "redistributable": false,
-   "blocked_on": [
-    "polynomials"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-review-2026-12-13",
-     "instructions": 96198494,
-     "seconds": 0.007823125
-    },
-    "symrs": {
-     "run": "symrs-cee6b93-slow-review-2026-12-13",
-     "instructions": 33421312,
-     "seconds": 0.003223042
-    }
-   }
-  },
-  {
    "id": "sympy-bench:benchmarks.polys:TimeGCD_QuadraticNonMonicGCD.time_op[7]",
    "source": "sympy-benchmarks",
    "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_QuadraticNonMonicGCD.time_op[7]",
@@ -9368,27 +9201,6 @@
      "run": "symrs-cee6b93-slow-review-2026-12-13",
      "instructions": 9750980,
      "seconds": 0.00119125
-    }
-   }
-  },
-  {
-   "id": "sympy-bench:benchmarks.polys:TimeGCD_SparseGCDHighDegree.time_op[0]",
-   "source": "sympy-benchmarks",
-   "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_SparseGCDHighDegree.time_op[0]",
-   "redistributable": false,
-   "blocked_on": [
-    "polynomials"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-review-2026-12-13",
-     "instructions": 4934961,
-     "seconds": 0.000565125
-    },
-    "symrs": {
-     "run": "symrs-cee6b93-slow-review-2026-12-13",
-     "instructions": 839217,
-     "seconds": 9.4459e-05
     }
    }
   },
@@ -9435,27 +9247,6 @@
    }
   },
   {
-   "id": "sympy-bench:benchmarks.polys:TimeGCD_SparseGCDHighDegree.time_op[3]",
-   "source": "sympy-benchmarks",
-   "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_SparseGCDHighDegree.time_op[3]",
-   "redistributable": false,
-   "blocked_on": [
-    "polynomials"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-review-2026-12-13",
-     "instructions": 9311846,
-     "seconds": 0.000936375
-    },
-    "symrs": {
-     "run": "symrs-cee6b93-slow-review-2026-12-13",
-     "instructions": 1477989,
-     "seconds": 0.000147375
-    }
-   }
-  },
-  {
    "id": "sympy-bench:benchmarks.polys:TimeGCD_SparseGCDHighDegree.time_op[4]",
    "source": "sympy-benchmarks",
    "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_SparseGCDHighDegree.time_op[4]",
@@ -9494,27 +9285,6 @@
      "run": "symrs-cee6b93-slow-review-2026-12-13",
      "instructions": 6834159,
      "seconds": 0.001007167
-    }
-   }
-  },
-  {
-   "id": "sympy-bench:benchmarks.polys:TimeGCD_SparseGCDHighDegree.time_op[6]",
-   "source": "sympy-benchmarks",
-   "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_SparseGCDHighDegree.time_op[6]",
-   "redistributable": false,
-   "blocked_on": [
-    "polynomials"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-review-2026-12-13",
-     "instructions": 16158149,
-     "seconds": 0.003025375
-    },
-    "symrs": {
-     "run": "symrs-cee6b93-slow-review-2026-12-13",
-     "instructions": 2516205,
-     "seconds": 0.00025425
     }
    }
   },
@@ -9561,27 +9331,6 @@
    }
   },
   {
-   "id": "sympy-bench:benchmarks.polys:TimeGCD_SparseNonMonicQuadratic.time_op[0]",
-   "source": "sympy-benchmarks",
-   "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_SparseNonMonicQuadratic.time_op[0]",
-   "redistributable": false,
-   "blocked_on": [
-    "polynomials"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-review-2026-12-13",
-     "instructions": 3667762,
-     "seconds": 0.000472833
-    },
-    "symrs": {
-     "run": "symrs-cee6b93-slow-review-2026-12-13",
-     "instructions": 684238,
-     "seconds": 6.6167e-05
-    }
-   }
-  },
-  {
    "id": "sympy-bench:benchmarks.polys:TimeGCD_SparseNonMonicQuadratic.time_op[1]",
    "source": "sympy-benchmarks",
    "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_SparseNonMonicQuadratic.time_op[1]",
@@ -9624,27 +9373,6 @@
    }
   },
   {
-   "id": "sympy-bench:benchmarks.polys:TimeGCD_SparseNonMonicQuadratic.time_op[3]",
-   "source": "sympy-benchmarks",
-   "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_SparseNonMonicQuadratic.time_op[3]",
-   "redistributable": false,
-   "blocked_on": [
-    "polynomials"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-review-2026-12-13",
-     "instructions": 4254980,
-     "seconds": 0.000535292
-    },
-    "symrs": {
-     "run": "symrs-cee6b93-slow-review-2026-12-13",
-     "instructions": 727040,
-     "seconds": 7.6083e-05
-    }
-   }
-  },
-  {
    "id": "sympy-bench:benchmarks.polys:TimeGCD_SparseNonMonicQuadratic.time_op[4]",
    "source": "sympy-benchmarks",
    "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_SparseNonMonicQuadratic.time_op[4]",
@@ -9683,27 +9411,6 @@
      "run": "symrs-cee6b93-slow-review-2026-12-13",
      "instructions": 3862893,
      "seconds": 0.001530709
-    }
-   }
-  },
-  {
-   "id": "sympy-bench:benchmarks.polys:TimeGCD_SparseNonMonicQuadratic.time_op[6]",
-   "source": "sympy-benchmarks",
-   "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_SparseNonMonicQuadratic.time_op[6]",
-   "redistributable": false,
-   "blocked_on": [
-    "polynomials"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-review-2026-12-13",
-     "instructions": 4836770,
-     "seconds": 0.000519459
-    },
-    "symrs": {
-     "run": "symrs-cee6b93-slow-review-2026-12-13",
-     "instructions": 765978,
-     "seconds": 0.000192583
     }
    }
   },

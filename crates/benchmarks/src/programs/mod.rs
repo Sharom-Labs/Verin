@@ -2,6 +2,7 @@
 //! keyed by workload id. Every definition has exactly one program here and
 //! every program a definition (checked by the runner and by a test).
 
+mod algebra;
 mod core_arithmetic;
 mod printing;
 
@@ -24,6 +25,8 @@ pub(crate) fn text(ctx: &Ctx<'_>, expression: Expr) -> Result<String, Error> {
 
 const ARIT: &str = "sympy-bench:benchmarks.core.arit:";
 const PRINTING: &str = "sympy-bench:benchmarks.printing:";
+const EXPAND: &str = "sympy-bench:benchmarks.core.expand:";
+const POLYS: &str = "sympy-bench:benchmarks.polys:";
 
 /// Every program, by workload id.
 pub fn programs() -> Vec<(String, Program)> {
@@ -84,8 +87,68 @@ pub fn programs() -> Vec<(String, Program)> {
             .map(|&(id, program)| (format!("{prefix}{id}"), program))
             .collect::<Vec<_>>()
     };
+    use algebra as g;
+    let expand: [(&str, Program); 2] = [
+        (
+            "TimeExpand.time_expand_nothing_todo[0]",
+            g::expand_nothing_to_do,
+        ),
+        ("TimeExpand.time_expand_arit[0]", g::expand_products),
+    ];
+    let gcd: [(&str, Program); 12] = [
+        (
+            "TimeGCD_LinearDenseQuadraticGCD.time_op[0]",
+            g::gcd_linear_dense_1,
+        ),
+        (
+            "TimeGCD_LinearDenseQuadraticGCD.time_op[3]",
+            g::gcd_linear_dense_2,
+        ),
+        (
+            "TimeGCD_LinearDenseQuadraticGCD.time_op[6]",
+            g::gcd_linear_dense_3,
+        ),
+        (
+            "TimeGCD_SparseGCDHighDegree.time_op[0]",
+            g::gcd_sparse_high_degree_1,
+        ),
+        (
+            "TimeGCD_SparseGCDHighDegree.time_op[3]",
+            g::gcd_sparse_high_degree_3,
+        ),
+        (
+            "TimeGCD_SparseGCDHighDegree.time_op[6]",
+            g::gcd_sparse_high_degree_5,
+        ),
+        (
+            "TimeGCD_QuadraticNonMonicGCD.time_op[0]",
+            g::gcd_quadratic_non_monic_1,
+        ),
+        (
+            "TimeGCD_QuadraticNonMonicGCD.time_op[3]",
+            g::gcd_quadratic_non_monic_2,
+        ),
+        (
+            "TimeGCD_QuadraticNonMonicGCD.time_op[6]",
+            g::gcd_quadratic_non_monic_3,
+        ),
+        (
+            "TimeGCD_SparseNonMonicQuadratic.time_op[0]",
+            g::gcd_sparse_non_monic_1,
+        ),
+        (
+            "TimeGCD_SparseNonMonicQuadratic.time_op[3]",
+            g::gcd_sparse_non_monic_3,
+        ),
+        (
+            "TimeGCD_SparseNonMonicQuadratic.time_op[6]",
+            g::gcd_sparse_non_monic_5,
+        ),
+    ];
     let mut all = prefixed(ARIT, &arithmetic);
     all.extend(prefixed(PRINTING, &printing));
+    all.extend(prefixed(EXPAND, &expand));
+    all.extend(prefixed(POLYS, &gcd));
     all
 }
 
