@@ -37,12 +37,11 @@ impl Magnitude {
 
     /// `|value|`, refused if it needs more than `length` limbs.
     pub(crate) fn of(value: &Integer, length: usize) -> Result<Magnitude> {
-        let source = value.magnitude_limbs();
-        if source.len() > length {
+        let mut limbs = value.magnitude();
+        if limbs.len() > length {
             return Err(overflow());
         }
-        let mut limbs = vec![0; length];
-        limbs[..source.len()].copy_from_slice(&source);
+        limbs.resize(length, 0);
         Ok(Magnitude { limbs })
     }
 
@@ -53,13 +52,12 @@ impl Magnitude {
 
     /// `self ← self + other` (exact).
     pub(crate) fn add(&mut self, other: &Magnitude) -> Result<()> {
-        let mut carry = 0u64;
+        let mut carry = 0u128;
         let mut index = 0;
         while index < self.limbs.len() {
-            let (sum, first) = self.limbs[index].overflowing_add(other.limbs[index]);
-            let (sum, second) = sum.overflowing_add(carry);
-            self.limbs[index] = sum;
-            carry = u64::from(first) + u64::from(second);
+            let sum = self.limbs[index] as u128 + other.limbs[index] as u128 + carry;
+            self.limbs[index] = sum as u64;
+            carry = sum >> 64;
             index += 1;
         }
         if carry != 0 {
@@ -70,20 +68,19 @@ impl Magnitude {
 
     /// `self ← ⌊self / divisor⌋` for `divisor > 0` (within one unit).
     pub(crate) fn divide(&mut self, divisor: u64) {
-        let divisor = u128::from(divisor);
         let mut remainder = 0u128;
         let mut index = self.limbs.len();
         while index > 0 {
             index -= 1;
-            let current = (remainder << 64) | u128::from(self.limbs[index]);
-            self.limbs[index] = (current / divisor) as u64;
-            remainder = current % divisor;
+            let current = (remainder << 64) | self.limbs[index] as u128;
+            self.limbs[index] = (current / divisor as u128) as u64;
+            remainder = current % divisor as u128;
         }
     }
 
     /// `self ← ⌊other / divisor⌋` for `divisor > 0` (within one unit).
     pub(crate) fn divide_from(&mut self, other: &Magnitude, divisor: u64) {
-        self.limbs.copy_from_slice(&other.limbs);
+        self.assign(other);
         self.divide(divisor);
     }
 
@@ -96,17 +93,22 @@ impl Magnitude {
         product: &mut Vec<u64>,
     ) -> Result<()> {
         let length = self.limbs.len();
-        product.clear();
+        product.resize(0, 0);
         product.resize(2 * length, 0);
+        self.rows(other, product);
+        self.shift_product(product, shift)
+    }
+
+    fn rows(&self, other: &Magnitude, product: &mut Vec<u64>) {
+        let length = self.limbs.len();
         let mut i = 0;
         while i < length {
-            let left = u128::from(self.limbs[i]);
+            let left = self.limbs[i] as u128;
             if left != 0 {
                 let mut carry = 0u128;
                 let mut j = 0;
                 while j < length {
-                    let current =
-                        left * u128::from(other.limbs[j]) + u128::from(product[i + j]) + carry;
+                    let current = other.limbs[j] as u128 * left + product[i + j] as u128 + carry;
                     product[i + j] = current as u64;
                     carry = current >> 64;
                     j += 1;
@@ -115,6 +117,10 @@ impl Magnitude {
             }
             i += 1;
         }
+    }
+
+    fn shift_product(&mut self, product: &[u64], shift: u64) -> Result<()> {
+        let length = self.limbs.len();
         // Shift right by `shift` bits into self; anything left above the
         // top limb would be lost, so it is refused.
         let whole = (shift / 64) as usize;
@@ -146,11 +152,8 @@ impl Magnitude {
         if part != 0 {
             above += 1;
         }
-        while above < product.len() {
-            if product[above] != 0 {
-                return Err(overflow());
-            }
-            above += 1;
+        if !zero_tail(product, above) {
+            return Err(overflow());
         }
         Ok(())
     }
@@ -163,7 +166,7 @@ impl Magnitude {
         let mut carry = 0u128;
         let mut index = 0;
         while index < self.limbs.len() {
-            let current = u128::from(self.limbs[index]) * factor + carry;
+            let current = self.limbs[index] as u128 * factor + carry;
             self.limbs[index] = current as u64;
             carry = current >> 64;
             index += 1;
@@ -176,7 +179,11 @@ impl Magnitude {
 
     /// `self ← other` (same length).
     pub(crate) fn assign(&mut self, other: &Magnitude) {
-        self.limbs.copy_from_slice(&other.limbs);
+        let mut i = 0;
+        while i < self.limbs.len() {
+            self.limbs[i] = other.limbs[i];
+            i += 1;
+        }
     }
 }
 
@@ -207,4 +214,11 @@ impl SignedSum {
             .to_integer(false)
             .subtract(&self.negative.to_integer(false))
     }
+}
+
+fn zero_tail(words: &[u64], mut index: usize) -> bool {
+    while index < words.len() && words[index] == 0 {
+        index += 1;
+    }
+    index >= words.len()
 }
