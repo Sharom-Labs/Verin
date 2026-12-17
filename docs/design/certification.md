@@ -255,7 +255,7 @@ Other gaps:
 - **Cedar to Lean:** certificates are structured data, consumed both by
   generated standalone Lean files and by Lean tactics.
 - **Lean to Cedar (revised 2026-12-17):** through Angreal, a separate Lean
-  package in its own repository (`~/ws/angreal`) that connects Lean to any
+  package in its own repository (Angreal) that connects Lean to any
   untrusted oracle. Its tactics read a goal, ask an oracle out of process (a
   persistent local Cedar process over standard input and output, or a web
   server, which is opt-in), and turn the certificate into a proof that Lean's

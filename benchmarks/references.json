@@ -29,7 +29,7 @@
       "version": "1.14.0 (CPython 3.14.3)",
       "date": "2026-12-14",
       "quiet": false,
-      "description": "symrs slow-corpus histogram (maintainer-scratch/slow-corpus-histogram/results.json, 274 items): retired instructions of CAS work only, 60 s limit."
+      "description": "symrs slow-corpus histogram (274 items): retired instructions of CAS work only, 60 s limit."
     },
     "symrs-547ea04-slow-corpus-2026-12-14": {
       "system": "symrs",

@@ -15,7 +15,7 @@ were building and benchmarking throughout: load averages ran from 4 to 93
 cap). Wall times are therefore only compared within back-to-back pairs
 (A/B/A/B, alternating which goes first), with the 1-minute load average
 recorded at each start, and reported as ratios. From 12:05 the machine-local
-`~/ws/cedar/.cargo/config.toml` caps every cargo run at 2 jobs; all final
+A machine-local Cargo configuration caps every cargo run at 2 jobs; all final
 pairs run at 2 jobs.
 
 ## A. Edit-to-test
