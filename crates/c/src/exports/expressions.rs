@@ -209,23 +209,28 @@ macro_rules! binary {
 
 binary!(
     /// `a + b`.
-    cedar_add, |ctx, a, b| ctx.add(a, b)
+    cedar_add,
+    |ctx, a, b| ctx.add(a, b)
 );
 binary!(
     /// `a - b`: `a + (-1) * b`.
-    cedar_subtract, |ctx, a, b| ctx.add(a, ctx.multiply(minus_one(ctx)?, b)?)
+    cedar_subtract,
+    |ctx, a, b| ctx.add(a, ctx.multiply(minus_one(ctx)?, b)?)
 );
 binary!(
     /// `a * b`.
-    cedar_multiply, |ctx, a, b| ctx.multiply(a, b)
+    cedar_multiply,
+    |ctx, a, b| ctx.multiply(a, b)
 );
 binary!(
     /// `a / b`: `a * b^-1`; exact division by zero is `Undefined`.
-    cedar_divide, |ctx, a, b| divide(ctx, a, b)
+    cedar_divide,
+    |ctx, a, b| divide(ctx, a, b)
 );
 binary!(
     /// `a ^ b`.
-    cedar_power, |ctx, a, b| ctx.power(a, b)
+    cedar_power,
+    |ctx, a, b| ctx.power(a, b)
 );
 
 /// `-a`: `(-1) * a`.

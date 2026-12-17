@@ -6,8 +6,6 @@ license.workspace = true
 publish = false
 
 [dependencies]
-cedar.workspace = true
-cedar-hints.workspace = true
 
 [lints]
 workspace = true
