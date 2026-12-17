@@ -80,3 +80,8 @@ codegen-units = 1
 # 2.3%). Printing is faster with the default partitioning.
 [profile.release.package.cedar-core-functions]
 codegen-units = 1
+
+# The same for integration (found 2026-12-17 by paired A/B: Rubi's module,
+# never run by the Risch workloads, slowed TimeIntegrationRisch02 by 5–7%).
+[profile.release.package.cedar-integration]
+codegen-units = 1
