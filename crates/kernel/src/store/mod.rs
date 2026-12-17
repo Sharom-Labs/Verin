@@ -105,6 +105,7 @@ impl Store {
 
     // Nodes.
 
+    #[inline]
     pub(crate) fn node(&self, index: u32) -> Option<&NodeRecord> {
         self.nodes.get(index)
     }
