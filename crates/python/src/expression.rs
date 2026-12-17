@@ -1,8 +1,14 @@
-//! The `Expression` class: a 64-bit handle plus the fixed native fast paths
-//! (operators, equality, hashing, printing). Generated methods are copied
-//! onto it by `cedar/__init__.py`.
+//! The `Expression` class: a 64-bit handle and its workspace, plus the
+//! fixed native fast paths (operators, comparisons, hashing, printing).
+//! Generated methods are copied onto it by `cedar/__init__.py`; the
+//! subclasses are in [`crate::classes`].
 
-use cedar::{Ctx, Error, ErrorKind, Expr, Integer, PrintingOperations, ToTextForm, ToTextOptions};
+use std::sync::Arc;
+
+use cedar::{
+    BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, PrintingOperations, ToTextForm,
+    ToTextOptions, Workspace,
+};
 use pyo3::IntoPyObjectExt;
 use pyo3::basic::CompareOp;
 use pyo3::prelude::*;
@@ -11,16 +17,11 @@ use crate::conversion;
 use crate::{engine, errors};
 
 /// Every mathematical object. Values are immutable and interned, so `==`
-/// is structural and cheap.
-#[pyclass(module = "cedar", name = "Expression", frozen)]
+/// is structural and cheap. Each keeps its workspace alive.
+#[pyclass(module = "cedar", name = "Expression", subclass, frozen)]
 pub(crate) struct Expression {
     pub(crate) handle: Expr,
-}
-
-impl From<Expr> for Expression {
-    fn from(handle: Expr) -> Expression {
-        Expression { handle }
-    }
+    pub(crate) workspace: Arc<Workspace>,
 }
 
 #[derive(Clone, Copy)]
@@ -58,11 +59,11 @@ impl Expression {
         operation: Arithmetic,
         reflected: bool,
     ) -> PyResult<Py<PyAny>> {
-        let Some(other) = conversion::operand(other)? else {
+        let Some(other) = conversion::operand(other, &self.workspace)? else {
             return Ok(py.NotImplemented());
         };
         let own = self.handle;
-        let result = engine::run(py, move |ctx| {
+        engine::run_expression(py, &self.workspace, move |ctx| {
             let other = other.resolve(ctx)?;
             let (a, b) = if reflected {
                 (other, own)
@@ -70,13 +71,31 @@ impl Expression {
                 (own, other)
             };
             operation.apply(ctx, a, b)
-        })?;
-        Expression::from(result).into_py_any(py)
+        })
+    }
+
+    /// `self < other` and the other orderings: the condition, undecided.
+    fn ordering(
+        &self,
+        py: Python<'_>,
+        other: &Bound<'_, PyAny>,
+        relation: BuiltinFunction,
+    ) -> PyResult<Py<PyAny>> {
+        let Some(other) = conversion::operand(other, &self.workspace)? else {
+            return Ok(py.NotImplemented());
+        };
+        let own = self.handle;
+        engine::run_expression(py, &self.workspace, move |ctx| {
+            let other = other.resolve(ctx)?;
+            ctx.construct_builtin(relation, &[own, other])
+        })
     }
 
     fn text(&self, py: Python<'_>, form: Option<ToTextForm>) -> PyResult<String> {
         let e = self.handle;
-        engine::run(py, move |ctx| ctx.to_text(e, ToTextOptions { form }))
+        engine::run(py, &self.workspace, move |ctx| {
+            ctx.to_text(e, ToTextOptions { form })
+        })
     }
 }
 
@@ -168,33 +187,46 @@ impl Expression {
         self.arithmetic(py, other, Arithmetic::Power, true)
     }
 
-    fn __neg__(&self, py: Python<'_>) -> PyResult<Expression> {
+    fn __neg__(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
         let e = self.handle;
-        engine::run(py, move |ctx| ctx.multiply(minus_one(ctx)?, e)).map(Expression::from)
+        engine::run_expression(py, &self.workspace, move |ctx| {
+            ctx.multiply(minus_one(ctx)?, e)
+        })
     }
 
     fn __pos__(slf: Py<Self>) -> Py<Self> {
         slf
     }
 
-    /// Structural: handles are interned, so equal structure is an equal
-    /// handle. Equations are `a.equal_to(b)`.
-    fn __richcmp__(&self, py: Python<'_>, other: &Bound<'_, PyAny>, op: CompareOp) -> Py<PyAny> {
-        let Ok(other) = other.cast::<Expression>() else {
-            return py.NotImplemented();
+    /// `==` and `!=` are structural: handles are interned, so equal
+    /// structure is an equal handle (equations are `a.equal_to(b)`). `<`,
+    /// `<=`, `>`, and `>=` build conditions, as `less_than` and the rest do.
+    fn __richcmp__(
+        &self,
+        py: Python<'_>,
+        other: &Bound<'_, PyAny>,
+        op: CompareOp,
+    ) -> PyResult<Py<PyAny>> {
+        let relation = match op {
+            CompareOp::Eq | CompareOp::Ne => {
+                let Ok(other) = other.cast::<Expression>() else {
+                    return Ok(py.NotImplemented());
+                };
+                let equal = self.handle == other.get().handle;
+                return (equal == matches!(op, CompareOp::Eq)).into_py_any(py);
+            }
+            CompareOp::Lt => BuiltinFunction::Less,
+            CompareOp::Le => BuiltinFunction::LessOrEqual,
+            CompareOp::Gt => BuiltinFunction::Greater,
+            CompareOp::Ge => BuiltinFunction::GreaterOrEqual,
         };
-        let equal = self.handle == other.get().handle;
-        match op {
-            CompareOp::Eq => equal.into_py_any(py).unwrap_or_else(|_| py.None()),
-            CompareOp::Ne => (!equal).into_py_any(py).unwrap_or_else(|_| py.None()),
-            _ => py.NotImplemented(),
-        }
+        self.ordering(py, other, relation)
     }
 
     /// From the content hash: the same on every run for the same build.
     fn __hash__(&self, py: Python<'_>) -> PyResult<u64> {
         let e = self.handle;
-        let hash = engine::run(py, move |ctx| {
+        let hash = engine::run(py, &self.workspace, move |ctx| {
             ctx.check_handle(e)?;
             Ok(ctx.content_hash(e))
         })?;

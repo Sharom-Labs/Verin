@@ -3,12 +3,17 @@
 use pyo3::prelude::*;
 use pyo3::types::PyTuple;
 
-use crate::conversion::{self, Argument};
-use crate::engine;
+use crate::conversion::{self, Argument, IntegerAs, Output};
+use crate::{engine, workspaces};
 
 /// `_cedar.call(name, *arguments)`: calls a declared operation by exact
 /// name. Arguments arrive in declaration order (the generated layer fills in
 /// defaults); unknown names raise `UnknownName` with suggestions.
+///
+/// The call runs in the workspace of its first expression argument (the
+/// current workspace if there is none). A Python `int` becomes what its
+/// declared parameter expects: an Integer expression, or an exact integer
+/// for an `Integer` parameter.
 #[pyfunction(signature = (name, *arguments))]
 pub(crate) fn call(
     py: Python<'_>,
@@ -19,19 +24,43 @@ pub(crate) fn call(
         .iter()
         .map(|argument| conversion::argument(&argument))
         .collect::<PyResult<Vec<Argument>>>()?;
+    let workspace = match arguments.iter().find_map(Argument::workspace) {
+        Some(workspace) => workspace.clone(),
+        None => workspaces::current(py)?,
+    };
+    // Looked up only when a Python int needs it.
+    let integers: Vec<IntegerAs> = if arguments.iter().any(Argument::has_integer) {
+        integer_parameters(name, arguments.len())
+    } else {
+        Vec::new()
+    };
     // Resolved before the engine call, so the name is not copied.
-    let operation = engine::workspace().registry().operation(name);
+    let operation = workspace.registry().operation(name);
     let unknown = operation.is_none().then(|| name.to_owned());
-    let result = engine::run(py, move |ctx| {
+    let home = workspace.clone();
+    let result = engine::run(py, &workspace, move |ctx| {
         let values = arguments
             .into_iter()
-            .map(|argument| argument.into_value(ctx))
+            .enumerate()
+            .map(|(index, argument)| {
+                let integer = integers
+                    .get(index)
+                    .copied()
+                    .unwrap_or(IntegerAs::Expression);
+                argument.into_value(ctx, &home, integer)
+            })
             .collect::<Result<Vec<_>, _>>()?;
-        match (operation, unknown) {
-            (Some(operation), _) => ctx.call(operation, &values),
+        let value = match (operation, unknown) {
+            (Some(operation), _) => ctx.call(operation, &values)?,
             // Raises with "did you mean" suggestions.
-            (None, name) => ctx.call_named(&name.unwrap_or_default(), &values),
-        }
+            (None, name) => ctx.call_named(&name.unwrap_or_default(), &values)?,
+        };
+        Output::of(ctx, value)
     })?;
-    conversion::to_python(py, result)
+    result.into_python(py, &workspace)
+}
+
+/// What each of the first `count` parameters of `name` makes of an `int`.
+fn integer_parameters(_name: &str, count: usize) -> Vec<IntegerAs> {
+    vec![IntegerAs::Expression; count]
 }

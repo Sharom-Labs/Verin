@@ -10,10 +10,26 @@ x = Symbol("x")
 from dataclasses import dataclass
 
 from cedar import _cedar
-from cedar._cedar import Expression, Integer, Rational, Symbol
-from cedar._operations import EXPRESSION_METHODS
+from cedar._cedar import (
+    Condition,
+    Expression,
+    Function,
+    FunctionCall,
+    Integer,
+    Number,
+    Rational,
+    SetExpression,
+    Settings,
+    Symbol,
+    Workspace,
+    settings,
+)
+from cedar._operations import CONDITION_METHODS, EXPRESSION_METHODS
 from cedar import errors as _errors
 from cedar.errors import *  # noqa: F403
+from cedar import _interrupts
+
+_interrupts.install()
 
 
 def _mix_in(target: type, mixins: tuple[type, ...]) -> None:
@@ -31,6 +47,23 @@ def _mix_in(target: type, mixins: tuple[type, ...]) -> None:
 
 
 _mix_in(Expression, EXPRESSION_METHODS)
+_mix_in(Condition, CONDITION_METHODS)
+
+
+def _rational(cls: type, numerator: int, denominator: int) -> "Rational | Integer":
+    return _cedar.rational(numerator, denominator)
+
+
+# `Rational(4, 2)` is the Integer 2, so its constructor is set here: a
+# native constructor must return its own class.
+Rational.__new__ = staticmethod(_rational)  # type: ignore[method-assign]
+Rational.__new__.__doc__ = _cedar.rational.__doc__
+
+Condition.true = _cedar.construct("true")  # type: ignore[attr-defined]
+Condition.false = _cedar.construct("false")  # type: ignore[attr-defined]
+
+from cedar import _sets  # noqa: E402
+from cedar._sets import *  # noqa: E402, F403
 
 
 @dataclass(frozen=True)
@@ -46,4 +79,20 @@ class Decorations:
     primes: int = 0
 
 
-__all__ = ["Decorations", "Expression", "Integer", "Rational", "Symbol", *_errors.__all__]
+__all__ = [
+    "Condition",
+    "Decorations",
+    "Expression",
+    "Function",
+    "FunctionCall",
+    "Integer",
+    "Number",
+    "Rational",
+    "SetExpression",
+    "Settings",
+    "Symbol",
+    "Workspace",
+    "settings",
+    *_sets.__all__,
+    *_errors.__all__,
+]

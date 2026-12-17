@@ -1,24 +1,53 @@
 //! Python values to engine values and back, through one table.
 
-use cedar::{Ctx, Error, Expr, Integer, Truth, Value};
+use std::sync::Arc;
+
+use cedar::{Ctx, Error, Expr, Integer, Truth, Value, Workspace};
 use pyo3::IntoPyObjectExt;
 use pyo3::exceptions::{PyNotImplementedError, PyTypeError};
 use pyo3::prelude::*;
 use pyo3::types::{PyBool, PyInt, PyList, PyString, PyTuple};
 
+use crate::classes::{self, Kind};
 use crate::expression::Expression;
+use crate::workspaces;
+
+/// An expression from Python: its handle, and its workspace when that is
+/// not the workspace of the call (it is then copied in, if it can be).
+pub(crate) struct Handle {
+    handle: Expr,
+    foreign: Option<Arc<Workspace>>,
+}
+
+impl Handle {
+    /// `expression` as an operand of a call running in `home`.
+    pub(crate) fn of(expression: &Expression, home: &Arc<Workspace>) -> Handle {
+        Handle {
+            handle: expression.handle,
+            foreign: (!Arc::ptr_eq(&expression.workspace, home))
+                .then(|| expression.workspace.clone()),
+        }
+    }
+
+    pub(crate) fn resolve(self, ctx: &Ctx<'_>) -> Result<Expr, Error> {
+        match self.foreign {
+            None => Ok(self.handle),
+            Some(source) => workspaces::import(ctx, &source, self.handle),
+        }
+    }
+}
 
 /// An operand of an arithmetic fast path: an expression, or a Python `int`
 /// that becomes an Integer inside the engine call.
 pub(crate) enum Operand {
-    Expression(Expr),
+    Expression(Handle),
     Integer(Integer),
 }
 
 impl Operand {
     pub(crate) fn resolve(self, ctx: &Ctx<'_>) -> Result<Expr, Error> {
         match self {
-            Operand::Expression(e) => Ok(e),
+            Operand::Expression(handle) => handle.resolve(ctx),
             Operand::Integer(value) => ctx.integer(value),
         }
     }
@@ -26,9 +55,15 @@ impl Operand {
 
 /// `None` when the object is not an operand, so the operator returns
 /// `NotImplemented` and Python tries the other side.
-pub(crate) fn operand(object: &Bound<'_, PyAny>) -> PyResult<Option<Operand>> {
+pub(crate) fn operand(
+    object: &Bound<'_, PyAny>,
+    home: &Arc<Workspace>,
+) -> PyResult<Option<Operand>> {
     if let Ok(expression) = object.cast::<Expression>() {
-        return Ok(Some(Operand::Expression(expression.get().handle)));
+        return Ok(Some(Operand::Expression(Handle::of(
+            expression.get(),
+            home,
+        ))));
     }
     Ok(python_integer(object)?.map(Operand::Integer))
 }
@@ -57,26 +92,68 @@ pub(crate) fn python_integer(object: &Bound<'_, PyAny>) -> PyResult<Option<Integ
     Ok(Some(Integer::from_sign_and_limbs(negative, limbs)))
 }
 
+/// What a declared parameter makes of a Python `int`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum IntegerAs {
+    /// An Integer expression (expression and condition parameters).
+    Expression,
+    /// An exact integer value (`Integer` parameters).
+    Value,
+}
+
 /// An argument of the generic entry point, converted from Python without
-/// the engine. Integers become expressions once inside the engine call.
+/// the engine. Integers and expressions are settled inside the engine call.
 pub(crate) enum Argument {
     Ready(Value),
+    Expression(Expr, Arc<Workspace>),
     Integer(Integer),
     List(Vec<Argument>),
 }
 
 impl Argument {
-    /// Every declared parameter that accepts a Python `int` today is an
-    /// expression, so `int` becomes an Integer expression. An `Integer`
-    /// parameter type will need the declared parameter types here.
-    pub(crate) fn into_value(self, ctx: &Ctx<'_>) -> Result<Value, Error> {
+    /// The workspace of the first expression in the argument, if any.
+    pub(crate) fn workspace(&self) -> Option<&Arc<Workspace>> {
+        match self {
+            Argument::Expression(_, workspace) => Some(workspace),
+            Argument::List(items) => items.iter().find_map(Argument::workspace),
+            _ => None,
+        }
+    }
+
+    /// Whether the argument has a Python `int` anywhere in it.
+    pub(crate) fn has_integer(&self) -> bool {
+        match self {
+            Argument::Integer(_) => true,
+            Argument::List(items) => items.iter().any(Argument::has_integer),
+            _ => false,
+        }
+    }
+
+    /// Resolves the argument in `ctx`, whose workspace is `home`. A Python
+    /// `int` becomes what the declared parameter expects.
+    pub(crate) fn into_value(
+        self,
+        ctx: &Ctx<'_>,
+        home: &Arc<Workspace>,
+        integer: IntegerAs,
+    ) -> Result<Value, Error> {
         Ok(match self {
             Argument::Ready(value) => value,
-            Argument::Integer(value) => Value::Expr(ctx.integer(value)?),
+            Argument::Expression(e, workspace) => {
+                let handle = Handle {
+                    handle: e,
+                    foreign: (!Arc::ptr_eq(&workspace, home)).then_some(workspace),
+                };
+                Value::Expr(handle.resolve(ctx)?)
+            }
+            Argument::Integer(value) => match integer {
+                IntegerAs::Expression => Value::Expr(ctx.integer(value)?),
+                IntegerAs::Value => Value::Integer(value),
+            },
             Argument::List(items) => Value::List(
                 items
                     .into_iter()
-                    .map(|item| item.into_value(ctx))
+                    .map(|item| item.into_value(ctx, home, integer))
                     .collect::<Result<_, _>>()?,
             ),
         })
@@ -89,9 +166,10 @@ type Converter = fn(&Bound<'_, PyAny>) -> PyResult<Option<Argument>>;
 /// comes before `int`, because `bool` is a subclass of `int` in Python.
 const CONVERTERS: &[(&str, Converter)] = &[
     ("Expression", |o| {
-        Ok(o.cast::<Expression>()
-            .ok()
-            .map(|e| Argument::Ready(Value::Expr(e.get().handle))))
+        Ok(o.cast::<Expression>().ok().map(|e| {
+            let e = e.get();
+            Argument::Expression(e.handle, e.workspace.clone())
+        }))
     }),
     ("bool", |o| {
         Ok(o.cast::<PyBool>()
@@ -134,10 +212,51 @@ pub(crate) fn argument(object: &Bound<'_, PyAny>) -> PyResult<Argument> {
     )))
 }
 
-/// An engine result as a Python value.
-pub(crate) fn to_python(py: Python<'_>, value: Value) -> PyResult<Py<PyAny>> {
+/// An engine result with each expression's class decided, ready to become
+/// a Python value once the GIL is held again.
+pub(crate) enum Output {
+    Expression(Expr, Kind),
+    List(Vec<Output>),
+    Other(Value),
+}
+
+impl Output {
+    pub(crate) fn of(ctx: &Ctx<'_>, value: Value) -> Result<Output, Error> {
+        Ok(match value {
+            Value::Expr(e) => Output::Expression(e, classes::kind_of(ctx, e)?),
+            Value::List(items) => Output::List(
+                items
+                    .into_iter()
+                    .map(|item| Output::of(ctx, item))
+                    .collect::<Result<_, _>>()?,
+            ),
+            other => Output::Other(other),
+        })
+    }
+
+    /// The Python value; expressions belong to `workspace`.
+    pub(crate) fn into_python(
+        self,
+        py: Python<'_>,
+        workspace: &Arc<Workspace>,
+    ) -> PyResult<Py<PyAny>> {
+        match self {
+            Output::Expression(e, kind) => classes::wrap(py, workspace.clone(), e, kind),
+            Output::List(items) => {
+                let items = items
+                    .into_iter()
+                    .map(|item| item.into_python(py, workspace))
+                    .collect::<PyResult<Vec<_>>>()?;
+                PyList::new(py, items)?.into_py_any(py)
+            }
+            Output::Other(value) => plain(py, value),
+        }
+    }
+}
+
+/// A result that is not an expression.
+fn plain(py: Python<'_>, value: Value) -> PyResult<Py<PyAny>> {
     match value {
-        Value::Expr(e) => Expression::from(e).into_py_any(py),
         Value::Bool(b) => b.into_py_any(py),
         Value::Truth(Truth::True) => true.into_py_any(py),
         Value::Truth(Truth::False) => false.into_py_any(py),
@@ -150,16 +269,12 @@ pub(crate) fn to_python(py: Python<'_>, value: Value) -> PyResult<Py<PyAny>> {
                 .map(Bound::unbind),
         },
         Value::Text(text) => text.into_py_any(py),
-        Value::List(items) => {
-            let items = items
-                .into_iter()
-                .map(|item| to_python(py, item))
-                .collect::<PyResult<Vec<_>>>()?;
-            PyList::new(py, items)?.into_py_any(py)
-        }
         Value::Nothing => Ok(py.None()),
         Value::Certificate(_) => Err(PyNotImplementedError::new_err(
             "certificates are not exposed to Python yet",
+        )),
+        Value::Expr(_) | Value::List(_) => Err(PyNotImplementedError::new_err(
+            "an expression result was not classified; a bug in the binding",
         )),
     }
 }

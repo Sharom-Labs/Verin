@@ -2,13 +2,14 @@
 //! (docs/design/errors.md). The classes are plain Python, so each can also
 //! inherit the matching built-in.
 
-use std::any::Any;
+use std::sync::Arc;
 
-use cedar::{Error, ErrorKind, InterruptKind};
+use cedar::{Error, ErrorKind, InterruptKind, Workspace};
 use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
 
-use crate::expression::Expression;
+use crate::classes::{self, Kind};
+use crate::workspaces;
 
 /// The `cedar.errors` class for an error kind.
 fn class_name(kind: &ErrorKind) -> &'static str {
@@ -50,21 +51,32 @@ fn errors_module(py: Python<'_>) -> PyResult<&Bound<'_, PyModule>> {
 
 /// The Python exception for an engine error, with its structured data as
 /// attributes (`condition`, `name`, `suggestions`, `parameter`, `resume`).
+/// Expressions in the error belong to the default workspace; see
+/// [`to_python_in`].
 pub(crate) fn to_python(py: Python<'_>, error: Error) -> PyErr {
-    match build(py, error) {
+    to_python_in(py, error, workspaces::default())
+}
+
+/// Like [`to_python`], for an error from a call in `workspace`.
+pub(crate) fn to_python_in(py: Python<'_>, error: Error, workspace: &Arc<Workspace>) -> PyErr {
+    match build(py, error, workspace) {
         Ok(exception) => exception,
         Err(failure) => failure,
     }
 }
 
-fn build(py: Python<'_>, error: Error) -> PyResult<PyErr> {
+fn build(py: Python<'_>, error: Error, workspace: &Arc<Workspace>) -> PyResult<PyErr> {
+    let expression = |handle, kind| classes::wrap(py, workspace.clone(), handle, kind);
     let Error { kind, message } = error;
     let exception = errors_module(py)?
         .getattr(class_name(&kind))?
         .call1((message,))?;
     match kind {
         ErrorKind::Undefined { condition } => {
-            exception.setattr("condition", condition.map(Expression::from))?;
+            let condition = condition
+                .map(|condition| expression(condition, Kind::Condition))
+                .transpose()?;
+            exception.setattr("condition", condition)?;
         }
         ErrorKind::NameConflict { name } => exception.setattr("name", name)?,
         ErrorKind::InvalidArgument { parameter } => exception.setattr("parameter", parameter)?,
@@ -78,21 +90,20 @@ fn build(py: Python<'_>, error: Error) -> PyResult<PyErr> {
             claim,
             counterexample,
         } => {
-            exception.setattr("claim", Expression::from(claim))?;
-            exception.setattr("counterexample", counterexample.map(Expression::from))?;
+            exception.setattr("claim", expression(claim, Kind::Condition)?)?;
+            let counterexample = counterexample
+                .map(|value| expression(value, Kind::Expression))
+                .transpose()?;
+            exception.setattr("counterexample", counterexample)?;
         }
         _ => {}
     }
     Ok(PyErr::from_value(exception))
 }
 
-/// A panic inside the engine: a bug in Cedar, raised as `InternalError`.
-pub(crate) fn internal(py: Python<'_>, panic: Box<dyn Any + Send>) -> PyErr {
-    let detail = panic
-        .downcast_ref::<&str>()
-        .map(|s| s.to_string())
-        .or_else(|| panic.downcast_ref::<String>().cloned())
-        .unwrap_or_else(|| "unknown panic".to_string());
+/// A panic inside the engine: a bug in Cedar, raised as `InternalError`
+/// with the panic's message and location.
+pub(crate) fn internal(py: Python<'_>, detail: String) -> PyErr {
     to_python(
         py,
         Error::new(
@@ -100,4 +111,13 @@ pub(crate) fn internal(py: Python<'_>, panic: Box<dyn Any + Send>) -> PyErr {
             format!("a bug in Cedar: {detail}; please report it"),
         ),
     )
+}
+
+/// A `UsageError` raised by the binding itself, such as for a Python `bool`
+/// where a condition is expected.
+pub(crate) fn usage(py: Python<'_>, message: String) -> PyErr {
+    match errors_module(py).and_then(|module| module.getattr("UsageError")?.call1((message,))) {
+        Ok(exception) => PyErr::from_value(exception),
+        Err(failure) => failure,
+    }
 }
