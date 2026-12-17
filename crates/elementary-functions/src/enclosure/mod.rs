@@ -2,8 +2,14 @@
 //! calling convention: a precision and complex boxes as integers in, one
 //! complex box as integers out.
 
+mod balls;
 mod complex;
-mod series;
+mod constants;
+mod exponential;
+mod fixed;
+mod inverse_tangent;
+mod logarithm;
+mod trigonometric;
 
 use cedar_arithmetic::{Ball, Dyadic, Integer};
 use cedar_kernel::{Ctx, Error, ErrorKind, Value};

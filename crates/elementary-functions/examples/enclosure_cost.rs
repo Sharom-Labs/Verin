@@ -99,7 +99,10 @@ fn main() {
     if only.is_some() {
         calls *= 10;
     }
-    let wanted = |label: &str| only.as_ref().is_none_or(|text| label.contains(text.as_str()));
+    let wanted = |label: &str| {
+        only.as_ref()
+            .is_none_or(|text| label.contains(text.as_str()))
+    };
     workspace
         .run(Arc::new(Settings::default()), &run, |ctx| {
             let key = ctx.registry().property_key("enclosure").unwrap();
