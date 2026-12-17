@@ -61,6 +61,7 @@ dependencies = [
  "cedar",
  "cedar-test-counters",
  "cedar-test-runner",
+ "cedar-test-support",
  "serde_json",
 ]
 
