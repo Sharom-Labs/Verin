@@ -31,16 +31,32 @@ fn chunks_bound_test_count_and_command_length() {
 }
 
 #[test]
-fn every_measured_test_but_the_first_runs_after_a_warm_up() {
+fn the_regular_tier_runs_each_binary_whole() {
     let _test = start();
     let names: Vec<String> = (0..150).map(|i| format!("module::test_{i:03}")).collect();
+    // One process per binary, without name filters: every test runs after
+    // the same tests every run, so one-time costs never move between tests.
     let jobs = plan_jobs(7, &names, false);
+    assert_eq!(jobs.len(), 1);
+    assert!(jobs[0].whole_binary && !jobs[0].ignored);
+    assert_eq!(jobs[0].names, names);
+    assert!(plan_jobs(7, &[], false).is_empty());
+}
+
+#[test]
+fn ignored_tiers_run_in_chunks_each_warmed_up_by_the_test_before_it() {
+    let _test = start();
+    let names: Vec<String> = (0..150).map(|i| format!("module::test_{i:03}")).collect();
+    let jobs = plan_jobs(7, &names, true);
     let warm_ups: Vec<Option<&str>> = jobs.iter().map(|job| job.warm_up.as_deref()).collect();
     assert_eq!(
         warm_ups,
         [None, Some("module::test_063"), Some("module::test_127")]
     );
-    assert!(jobs.iter().all(|job| job.binary == 7 && !job.ignored));
+    assert!(
+        jobs.iter()
+            .all(|job| job.binary == 7 && job.ignored && !job.whole_binary)
+    );
     assert_eq!(
         jobs.iter()
             .flat_map(|job| job.names.clone())

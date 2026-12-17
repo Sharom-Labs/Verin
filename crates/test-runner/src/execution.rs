@@ -22,16 +22,21 @@ use crate::measurement::GuardRecord;
 pub const MEASUREMENTS_VARIABLE: &str = "CEDAR_TEST_MEASUREMENTS";
 
 /// Tests of one binary to run in one process.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Job {
     pub binary: usize,
     pub names: Vec<String>,
     /// Run ignored tests (`--ignored`).
     pub ignored: bool,
+    /// Run without name filters: `names` are every test the harness runs by
+    /// default (the regular tier). Each test then runs after the same tests
+    /// every time, so one-time process costs (a test support's lazily built
+    /// registry, first heap growth) always land on the same test, the first
+    /// to need them, and no command-line limit applies.
+    pub whole_binary: bool,
     /// A test of the same binary and tier, sorting before `names`, run first
-    /// and not reported: one-time process costs (a test support's lazily
-    /// built registry, first heap growth) then land on no measured test, so
-    /// a test costs the same wherever chunk boundaries fall.
+    /// and not reported, so one-time process costs mostly land on it rather
+    /// than on the first of `names` (ignored with `whole_binary`).
     pub warm_up: Option<String>,
 }
 
@@ -125,9 +130,24 @@ pub fn ignore_reasons(binary: &TestBinary, names: &[String]) -> BTreeMap<String,
 }
 
 /// The jobs that run `names` (one binary's tests of one tier, in libtest's
-/// sorted order): command-line-sized chunks, each but the first warmed up by
-/// the test just before it.
+/// sorted order). The regular tier runs as one whole-binary job; ignored
+/// tiers need name filters (the harness's `--ignored` also runs disabled
+/// tests), so they run in command-line-sized chunks, each but the first
+/// warmed up by the test just before it.
 pub fn plan_jobs(binary: usize, names: &[String], ignored: bool) -> Vec<Job> {
+    if !ignored {
+        return if names.is_empty() {
+            Vec::new()
+        } else {
+            vec![Job {
+                binary,
+                names: names.to_vec(),
+                ignored,
+                whole_binary: true,
+                warm_up: None,
+            }]
+        };
+    }
     let mut jobs = Vec::new();
     let mut offset: usize = 0;
     for chunk in chunks(names) {
@@ -137,6 +157,7 @@ pub fn plan_jobs(binary: usize, names: &[String], ignored: bool) -> Vec<Job> {
             binary,
             names: chunk,
             ignored,
+            whole_binary: false,
             warm_up,
         });
     }
@@ -151,6 +172,7 @@ pub fn solo_job(binary: usize, names: &[String], name: &str, ignored: bool) -> J
         binary,
         names: vec![name.to_string()],
         ignored,
+        whole_binary: false,
         warm_up: position
             .and_then(|position| position.checked_sub(1))
             .map(|before| names[before].clone()),
@@ -202,12 +224,15 @@ pub fn run_jobs(binaries: &[TestBinary], jobs: Vec<Job>, context: &RunContext) -
             }
         });
         for (job, result) in finished.into_inner().expect("results") {
-            if !result.unfinished.is_empty() {
+            let mut warm_up = result.retry_warm_up.clone();
+            for names in chunks(&result.unfinished) {
+                let next_warm_up = names.last().cloned();
                 pending.push(Job {
                     binary: job.binary,
-                    names: result.unfinished.clone(),
+                    names,
                     ignored: job.ignored,
-                    warm_up: result.retry_warm_up.clone(),
+                    whole_binary: false,
+                    warm_up: std::mem::replace(&mut warm_up, next_warm_up),
                 });
             }
             results.push(result);
@@ -228,9 +253,10 @@ fn run_job(binary: &TestBinary, job: &Job, group: usize, context: &RunContext) -
     if job.ignored {
         command.arg("--ignored");
     }
+    if !job.whole_binary {
+        command.args(&job.warm_up).args(&job.names);
+    }
     command
-        .args(&job.warm_up)
-        .args(&job.names)
         .current_dir(&binary.directory)
         .env(MEASUREMENTS_VARIABLE, &measurements)
         .env("CARGO_MANIFEST_DIR", &binary.directory)
@@ -330,7 +356,7 @@ fn run_job(binary: &TestBinary, job: &Job, group: usize, context: &RunContext) -
     let _ = std::fs::remove_file(&measurements);
     let output = parser.output().to_string();
     let retry_warm_up = outcomes.last().map(|(name, _)| name.clone());
-    let warm_up = job.warm_up.as_deref();
+    let warm_up = job.warm_up.as_deref().filter(|_| !job.whole_binary);
     let mut runs: Vec<TestRun> = outcomes
         .into_iter()
         .filter(|(name, _)| Some(name.as_str()) != warm_up)

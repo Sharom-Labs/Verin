@@ -5,11 +5,11 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Instant;
 
-use crate::aggregation::{observe, raw_wall};
+use crate::aggregation::{observe, raw_wall, take_cheapest_instructions};
 use crate::baselines::UpdateMode;
 use crate::cargo::{self, TestBinary};
 use crate::classification::{
-    Policy, classify_test, contention_factor, edit_to_test_slide, estimate_contention,
+    Finding, Policy, classify_test, contention_factor, edit_to_test_slide, estimate_contention,
     neighbor_ratios, wall_ratio,
 };
 use crate::environment;
@@ -17,7 +17,7 @@ use crate::execution::{self, Job, RunContext};
 use crate::libtest::Outcome;
 use crate::measurement::{Metrics, TestKey, Tier};
 use crate::options::{Options, USAGE};
-use crate::report::{RunReport, bytes};
+use crate::report::{RunReport, TestReport, bytes};
 use crate::selection::{NoBehavioralDependents, PackageGraph, select};
 
 /// Entry point of the binary.
@@ -205,6 +205,7 @@ fn run(options: &Options) -> Result<bool, String> {
             binary,
             names: vec![run.name.clone()],
             ignored,
+            whole_binary: false,
             warm_up: None,
         })
         .collect();
@@ -281,10 +282,50 @@ fn run(options: &Options) -> Result<bool, String> {
     );
     policy.speed_fails = !contention.contended;
     let neighbors = neighbor_ratios(&ratios, &policy);
-    for (((test, _), baseline), neighbor) in tests.iter_mut().zip(&summaries).zip(neighbors) {
-        if test.outcome == Outcome::Passed || test.outcome == Outcome::Failed {
-            test.findings = classify_test(&test.observation, baseline.as_ref(), neighbor, &policy);
+    let classify_all = |tests: &mut Vec<(TestReport, usize)>| {
+        for (((test, _), baseline), neighbor) in tests.iter_mut().zip(&summaries).zip(&neighbors) {
+            if test.outcome == Outcome::Passed || test.outcome == Outcome::Failed {
+                test.findings =
+                    classify_test(&test.observation, baseline.as_ref(), *neighbor, &policy);
+            }
         }
+    };
+    classify_all(&mut tests);
+
+    // An instruction count includes kernel work that only adds (page faults
+    // under memory pressure, preemption, other threads of a multi-threaded
+    // test): before flagging, run the binaries of flagged tests again and
+    // judge each test's cheapest count.
+    let confirmations: Vec<Job> = tests
+        .iter()
+        .filter(|(test, _)| {
+            test.findings
+                .iter()
+                .any(|finding| matches!(finding, Finding::InstructionRegression { .. }))
+        })
+        .filter_map(|(test, _)| {
+            let binary = binaries.iter().position(|binary| {
+                binary.package == test.key.package && binary.target == test.key.target
+            })?;
+            Some((binary, test.key.name.clone()))
+        })
+        .flat_map(|(binary, name)| match options.tier {
+            Tier::Regular => execution::plan_jobs(binary, &tier_names[binary], ignored),
+            Tier::Slow => vec![execution::solo_job(
+                binary,
+                &tier_names[binary],
+                &name,
+                ignored,
+            )],
+        })
+        .collect::<BTreeSet<Job>>()
+        .into_iter()
+        .flat_map(|job| std::iter::repeat_n(job, policy.confirmation_runs))
+        .collect();
+    if !confirmations.is_empty() {
+        let confirmed = execution::run_jobs(&binaries, confirmations, &context);
+        take_cheapest_instructions(&mut tests, &binaries, &confirmed);
+        classify_all(&mut tests);
     }
 
     let mode =

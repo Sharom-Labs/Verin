@@ -21,6 +21,35 @@ pub fn raw_wall(run: &TestRun) -> Option<u64> {
         .or(run.progress_wall_nanoseconds)
 }
 
+/// Lowers each test's instruction count to the cheapest count `confirmations`
+/// (reruns in the same position) recorded for it. Kernel work counted with
+/// the process (page faults, preemption) only ever adds instructions, so the
+/// cheapest count is the test's own cost.
+pub fn take_cheapest_instructions(
+    tests: &mut [(TestReport, usize)],
+    binaries: &[TestBinary],
+    confirmations: &[JobResult],
+) {
+    let mut cheapest: BTreeMap<TestKey, u64> = BTreeMap::new();
+    for result in confirmations {
+        let binary = &binaries[result.binary];
+        for run in &result.runs {
+            let Some(instructions) = run.record.as_ref().and_then(|r| r.instructions) else {
+                continue;
+            };
+            let key = TestKey::new(&binary.package, &binary.target, &run.name);
+            let entry = cheapest.entry(key).or_insert(instructions);
+            *entry = (*entry).min(instructions);
+        }
+    }
+    for (test, _) in tests {
+        let metrics = &mut test.observation.metrics;
+        if let (Some(current), Some(&rerun)) = (metrics.instructions, cheapest.get(&test.key)) {
+            metrics.instructions = Some(current.min(rerun));
+        }
+    }
+}
+
 /// Combines each test's runs into one report (findings filled in later),
 /// with the group of its first run.
 pub fn observe(

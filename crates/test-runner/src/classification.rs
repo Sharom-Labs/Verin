@@ -11,6 +11,9 @@ pub struct Policy {
     pub budget_nanoseconds: u64,
     /// Repeats for a test over budget on its first run.
     pub repeats_over_budget: usize,
+    /// Reruns of a binary with an instruction regression; each test is
+    /// judged on its cheapest count.
+    pub confirmation_runs: usize,
     /// Relative instruction growth tolerated before it is a regression.
     pub instruction_tolerance: f64,
     /// Absolute instruction growth always tolerated (guard overhead, noise).
@@ -50,6 +53,7 @@ impl Default for Policy {
         Policy {
             budget_nanoseconds: 1_000_000,
             repeats_over_budget: 5,
+            confirmation_runs: 2,
             instruction_tolerance: 0.10,
             instruction_slack: 50_000,
             wall_tolerance: 0.5,

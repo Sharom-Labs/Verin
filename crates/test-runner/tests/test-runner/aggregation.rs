@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use cedar_test_runner::aggregation::observe;
+use cedar_test_runner::aggregation::{observe, take_cheapest_instructions};
 use cedar_test_runner::cargo::TestBinary;
 use cedar_test_runner::execution::{JobResult, TestRun};
 use cedar_test_runner::libtest::Outcome;
@@ -36,15 +36,38 @@ fn result(group: usize, run: TestRun) -> JobResult {
     }
 }
 
-#[test]
-fn repeats_set_wall_time_and_the_first_pass_sets_instructions() {
-    let _test = start();
-    let binaries = [TestBinary {
+fn binary() -> TestBinary {
+    TestBinary {
         package: "cedar-area".into(),
         target: "area".into(),
         executable: PathBuf::new(),
         directory: PathBuf::new(),
-    }];
+    }
+}
+
+#[test]
+fn a_flagged_count_is_judged_on_its_cheapest_rerun() {
+    let _test = start();
+    let factors: BTreeMap<usize, f64> = [(0, 1.0)].into();
+    let first_pass = [result(0, run(100_000, 1_300_000))];
+    let mut tests = observe(&[binary()], &first_pass, &BTreeMap::new(), &factors, 1);
+    // Kernel work only adds to a count: the cheapest rerun is the cost.
+    let reruns = [
+        result(0, run(100_000, 1_010_000)),
+        result(1, run(100_000, 1_150_000)),
+    ];
+    take_cheapest_instructions(&mut tests, &[binary()], &reruns);
+    assert_eq!(tests[0].0.observation.metrics.instructions, Some(1_010_000));
+    // A real regression stays: no rerun is cheaper than the first pass.
+    let mut tests = observe(&[binary()], &reruns[..1], &BTreeMap::new(), &factors, 1);
+    take_cheapest_instructions(&mut tests, &[binary()], &first_pass);
+    assert_eq!(tests[0].0.observation.metrics.instructions, Some(1_010_000));
+}
+
+#[test]
+fn repeats_set_wall_time_and_the_first_pass_sets_instructions() {
+    let _test = start();
+    let binaries = [binary()];
     // The first pass ran the test inside its chunk; the repeats (each a
     // fresh process) counted more instructions and took longer. Baselines
     // hold first-pass instructions only, so the first pass's count is the
