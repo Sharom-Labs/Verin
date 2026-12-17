@@ -49,9 +49,15 @@ fn operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
 fn assume(ctx: &Ctx<'_>, expression: Expr, condition: Expr) -> Result<Expr, Error> {
     let mut guards = Vec::new();
     let value = strip(ctx, expression, &mut guards)?;
-    let condition = strip(ctx, condition, &mut guards)?;
+    // Guards floated out of the new condition are themselves new premises.
+    // They must survive even if its unguarded value is provably true.
+    let mut premises = Vec::new();
+    let condition = strip(ctx, condition, &mut premises)?;
     check_condition(ctx, condition)?;
     let mut new = Vec::new();
+    for premise in premises {
+        conjuncts(ctx, premise, &mut new)?;
+    }
     conjuncts(ctx, condition, &mut new)?;
     let stored = |e: Expr| ctx.facts(e).map(|facts| Known::of(&facts).closed());
     let mut kept = Vec::with_capacity(new.len());
@@ -172,11 +178,59 @@ fn proved(
         return Ok(true);
     }
     for implication in implications(ctx, condition, facts)? {
-        if implication.exact && facts(implication.key)?.includes(implication.known.closed()) {
-            return Ok(true);
+        if implication.exact
+            && facts(implication.key)?.includes(implication.known.closed())
+            && let NodeView::Call { arguments, .. } = ctx.view(condition)?
+        {
+            return defined(ctx, arguments, facts);
         }
     }
     Ok(false)
+}
+
+/// Stored signs hold only where the operands are defined. Before dropping a
+/// true comparison, establish that domain independently, using only retained
+/// premises. Unknown operations may be partial, so keep their comparisons.
+fn defined(
+    ctx: &Ctx<'_>,
+    operands: &[Expr],
+    facts: &dyn Fn(Expr) -> Result<Known, Error>,
+) -> Result<bool, Error> {
+    let mut pending = operands.to_vec();
+    let mut seen = HashSet::new();
+    while let Some(e) = pending.pop() {
+        if !seen.insert(e) {
+            continue;
+        }
+        match ctx.view(e)? {
+            NodeView::Integer(_) | NodeView::Rational(_) | NodeView::Symbol(_) => {}
+            NodeView::Call {
+                function,
+                arguments,
+            } => {
+                ctx.check()?;
+                if function == BuiltinFunction::Power.id() {
+                    if !facts(arguments[0])?.has(cedar_kernel::FactBits::NONZERO)
+                        && !facts(arguments[1])?.nonnegative()
+                    {
+                        return Ok(false);
+                    }
+                } else if function != BuiltinFunction::Add.id()
+                    && function != BuiltinFunction::Multiply.id()
+                {
+                    return Ok(false);
+                }
+                for &argument in arguments {
+                    if !facts(argument)?.finite() {
+                        return Ok(false);
+                    }
+                    pending.push(argument);
+                }
+            }
+            _ => return Ok(false),
+        }
+    }
+    Ok(true)
 }
 
 /// The facts the conditions imply, per expression, joined with the stored
