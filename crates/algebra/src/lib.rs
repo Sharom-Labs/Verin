@@ -1,1 +1,29 @@
-//! Rings and fields, PolynomialRing, FiniteField, and the bridge between expressions and polynomials.
+//! Rings and fields, PolynomialRing, FiniteField, and the bridge between
+//! expressions and polynomials.
+//!
+//! So far: the bridge (see [`convert`](crate)) and the polynomial
+//! operations on expressions: `expand`, `factor`, `cancel`, `together`, and
+//! `gcd`. Each keeps the input's guards and adds one for any definedness
+//! it removes.
+
+mod certificates;
+mod convert;
+mod error;
+mod guards;
+mod operations;
+mod ring;
+
+use cedar_kernel::{RegistrationError, RegistryBuilder};
+
+/// The operations [`register`] adds, for registries built from a subset of
+/// crates (tests): pass them to `RegistryBuilder::finish`.
+pub const OPERATIONS: &[&str] = &["expand", "factor", "cancel", "together", "gcd"];
+
+/// Registers this area's operations.
+pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
+    builder.operation("expand", operations::expand::expand_operation)?;
+    builder.operation("factor", operations::factor::factor_operation)?;
+    builder.operation("cancel", operations::cancel::cancel_operation)?;
+    builder.operation("together", operations::together::together_operation)?;
+    builder.operation("gcd", operations::gcd::gcd_operation)
+}

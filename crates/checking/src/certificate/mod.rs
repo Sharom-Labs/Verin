@@ -28,11 +28,25 @@ pub const REWRITE_CHAIN: &str = "rewrite_chain";
 /// The version of the payload layout above.
 pub const REWRITE_CHAIN_VERSION: u32 = 1;
 
+/// An identity: payload `[input, result]` (format version 1).
+pub const EXPANSION: &str = "expansion";
+/// A product that multiplies back: payload `[input, product]` (version 1).
+pub const FACTORIZATION: &str = "factorization";
+/// A gcd and its cofactors: payload `[a, b, g, a / g, b / g]`, optionally
+/// followed by Bézout coefficients `[s, t]` with `s*a + t*b = g` (version 1).
+pub const GCD_COFACTORS: &str = "gcd_cofactors";
+
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     builder.certificate_kind(CertificateKindDescriptor {
         name: REWRITE_CHAIN.into(),
         format_version: REWRITE_CHAIN_VERSION,
     })?;
+    for name in [EXPANSION, FACTORIZATION, GCD_COFACTORS] {
+        builder.certificate_kind(CertificateKindDescriptor {
+            name: name.into(),
+            format_version: 1,
+        })?;
+    }
     Ok(())
 }
 

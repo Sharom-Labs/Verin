@@ -1,0 +1,184 @@
+//! Running child processes and combining what they measured.
+
+use std::collections::BTreeMap;
+use std::path::Path;
+use std::process::Command;
+
+use cedar_test_runner::statistics::median;
+use serde_json::Value;
+
+use crate::session::Sample;
+
+/// One workload as measured by one child process.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ChildWorkload {
+    pub samples: Vec<Sample>,
+    pub result: Option<String>,
+    pub error: Option<String>,
+}
+
+/// What one child process reported.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ChildRun {
+    /// Empty regions: the measurement floor of this process.
+    pub floor: Vec<Sample>,
+    pub workloads: BTreeMap<String, ChildWorkload>,
+}
+
+fn sample(value: &Value) -> Sample {
+    let number = |field: &str| value.get(field).and_then(Value::as_u64);
+    Sample {
+        instructions: number("instructions"),
+        cycles: number("cycles"),
+        wall_nanoseconds: number("wall_nanoseconds").unwrap_or(0),
+        engine_peak_bytes: number("engine_peak_bytes").unwrap_or(0),
+    }
+}
+
+fn samples(value: Option<&Value>) -> Vec<Sample> {
+    value
+        .and_then(Value::as_array)
+        .map(|items| items.iter().map(sample).collect())
+        .unwrap_or_default()
+}
+
+/// Parses a child's output lines.
+pub fn parse_child_output(output: &str) -> Result<ChildRun, String> {
+    let mut run = ChildRun::default();
+    for line in output.lines().filter(|line| !line.trim().is_empty()) {
+        let value: Value = serde_json::from_str(line)
+            .map_err(|error| format!("unreadable child output {line:?}: {error}"))?;
+        if let Some(floor) = value.get("floor") {
+            run.floor = samples(Some(floor));
+            continue;
+        }
+        let id = value
+            .get("id")
+            .and_then(Value::as_str)
+            .ok_or_else(|| format!("child output without an id: {line}"))?;
+        run.workloads.insert(
+            id.to_string(),
+            ChildWorkload {
+                samples: samples(value.get("samples")),
+                result: value
+                    .get("result")
+                    .and_then(Value::as_str)
+                    .map(str::to_string),
+                error: value
+                    .get("error")
+                    .and_then(Value::as_str)
+                    .map(str::to_string),
+            },
+        );
+    }
+    Ok(run)
+}
+
+/// Runs `executable child` on `ids` with the disk cache off.
+pub fn run_child(executable: &Path, ids: &[String], repeats: usize) -> Result<ChildRun, String> {
+    let output = Command::new(executable)
+        .arg("child")
+        .arg(repeats.to_string())
+        .args(ids)
+        .env("CEDAR_CACHE", "off")
+        .output()
+        .map_err(|error| format!("cannot start {}: {error}", executable.display()))?;
+    if !output.status.success() {
+        return Err(format!(
+            "{} child failed ({}): {}",
+            executable.display(),
+            output.status,
+            String::from_utf8_lossy(&output.stderr)
+        ));
+    }
+    parse_child_output(&String::from_utf8_lossy(&output.stdout))
+}
+
+/// One workload's measurements over every process of one build.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Aggregate {
+    /// Median over all samples, after subtracting each process's floor.
+    pub instructions: Option<u64>,
+    /// The median of each process (floor subtracted).
+    pub process_instructions: Vec<u64>,
+    pub cycles: Option<u64>,
+    /// Median raw wall time, floor subtracted (uncalibrated).
+    pub wall_nanoseconds: Option<u64>,
+    pub engine_peak_bytes: Option<u64>,
+    pub samples: usize,
+    /// The result text every process agreed on, or the first one.
+    pub result: Option<String>,
+    /// Set when a process failed, or processes disagreed on the result.
+    pub error: Option<String>,
+}
+
+impl Aggregate {
+    /// Relative spread of the per-process medians: (max - min) / median.
+    pub fn process_spread(&self) -> Option<f64> {
+        let middle = median(&self.process_instructions)?;
+        let low = *self.process_instructions.iter().min()?;
+        let high = *self.process_instructions.iter().max()?;
+        (middle > 0).then(|| (high - low) as f64 / middle as f64)
+    }
+
+    /// Instructions per cycle, a check that the core ran at full speed.
+    pub fn instructions_per_cycle(&self) -> Option<f64> {
+        let cycles = self.cycles.filter(|&cycles| cycles > 0)?;
+        Some(self.instructions? as f64 / cycles as f64)
+    }
+}
+
+fn floor_of(floor: &[Sample], pick: impl Fn(&Sample) -> Option<u64>) -> u64 {
+    let values: Vec<u64> = floor.iter().filter_map(&pick).collect();
+    median(&values).unwrap_or(0)
+}
+
+/// Combines one workload's measurements from several processes.
+pub fn aggregate(id: &str, runs: &[ChildRun]) -> Aggregate {
+    let mut all = Aggregate::default();
+    let (mut instructions, mut cycles, mut walls, mut engine) =
+        (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    for run in runs {
+        let Some(workload) = run.workloads.get(id) else {
+            all.error
+                .get_or_insert_with(|| "a process did not run it".to_string());
+            continue;
+        };
+        if let Some(error) = &workload.error {
+            all.error.get_or_insert_with(|| error.clone());
+        }
+        match (&all.result, &workload.result) {
+            (None, Some(result)) => all.result = Some(result.clone()),
+            (Some(first), Some(result)) if first != result => {
+                all.error
+                    .get_or_insert_with(|| "processes disagreed on the result".to_string());
+            }
+            _ => {}
+        }
+        let floor_instructions = floor_of(&run.floor, |s| s.instructions);
+        let floor_cycles = floor_of(&run.floor, |s| s.cycles);
+        let floor_wall = floor_of(&run.floor, |s| Some(s.wall_nanoseconds));
+        let mut process = Vec::new();
+        for sample in &workload.samples {
+            if let Some(count) = sample.instructions {
+                let net = count.saturating_sub(floor_instructions);
+                instructions.push(net);
+                process.push(net);
+            }
+            if let Some(count) = sample.cycles {
+                cycles.push(count.saturating_sub(floor_cycles));
+            }
+            walls.push(sample.wall_nanoseconds.saturating_sub(floor_wall));
+            engine.push(sample.engine_peak_bytes);
+            all.samples += 1;
+        }
+        if let Some(middle) = median(&process) {
+            all.process_instructions.push(middle);
+        }
+    }
+    all.instructions = median(&instructions);
+    all.cycles = median(&cycles);
+    all.wall_nanoseconds = median(&walls);
+    all.engine_peak_bytes = median(&engine);
+    all
+}

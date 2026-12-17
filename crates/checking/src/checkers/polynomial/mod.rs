@@ -1,0 +1,239 @@
+//! Exact checkers for the algebra operations: polynomial and
+//! rational-function identities, decided over the rationals with the
+//! non-arithmetic parts as independent atoms.
+//!
+//! An identity between the two readings holds after substituting any
+//! values for the atoms, so it is `CedarProved`. Definedness is proved
+//! too: both sides must be undefined at the same places, which holds when
+//! each polynomial that must stay nonzero on one side divides a power of
+//! the product of the other side's (Hilbert's Nullstellensatz for
+//! principal ideals). When a reading falls outside what this reference
+//! decides (too large, a new atom, a guard that is not `a ≠ b`, or atoms
+//! related to each other such as `√x` and `x`), the checker samples exact
+//! points instead (`NumericallyChecked`, or `ClaimRefuted`).
+
+mod arithmetic;
+mod gcd;
+mod reading;
+
+use cedar_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, NodeView, Value};
+
+use super::evaluate::Evaluation;
+use super::sampling::{Verdict, check_at_points};
+use crate::certificate::claim;
+use arithmetic::Polynomial;
+use reading::{Atoms, Reading};
+
+pub(crate) use gcd::{check_gcd, check_gcd_payload};
+
+/// `expand(e) = result`: equal wherever `e` is defined, undefined where it is.
+pub(crate) fn check_expand(
+    ctx: &Ctx<'_>,
+    inputs: &[Value],
+    output: &Value,
+) -> Result<EvidenceLevel, Error> {
+    check_one("expand", ctx, inputs, output)
+}
+
+/// `factor(e) = result`: the product multiplies back to `e`. Irreducibility
+/// of the factors is not checked.
+pub(crate) fn check_factor(
+    ctx: &Ctx<'_>,
+    inputs: &[Value],
+    output: &Value,
+) -> Result<EvidenceLevel, Error> {
+    check_one("factor", ctx, inputs, output)
+}
+
+/// `cancel(e) = result`: equal, with every cancelled zero kept as a guard.
+pub(crate) fn check_cancel(
+    ctx: &Ctx<'_>,
+    inputs: &[Value],
+    output: &Value,
+) -> Result<EvidenceLevel, Error> {
+    check_one("cancel", ctx, inputs, output)
+}
+
+/// `together(e) = result`.
+pub(crate) fn check_together(
+    ctx: &Ctx<'_>,
+    inputs: &[Value],
+    output: &Value,
+) -> Result<EvidenceLevel, Error> {
+    check_one("together", ctx, inputs, output)
+}
+
+fn check_one(
+    operation: &str,
+    ctx: &Ctx<'_>,
+    inputs: &[Value],
+    output: &Value,
+) -> Result<EvidenceLevel, Error> {
+    let ([Value::Expr(input)], Value::Expr(result)) = (inputs, output) else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
+    identity(ctx, *input, *result, || {
+        claim(ctx, operation, inputs, output)
+    })
+}
+
+/// Checks `input = result` with equal domains: exactly where possible,
+/// otherwise at sample points.
+pub(crate) fn identity(
+    ctx: &Ctx<'_>,
+    input: Expr,
+    result: Expr,
+    claim: impl FnOnce() -> Result<Expr, Error>,
+) -> Result<EvidenceLevel, Error> {
+    if input == result {
+        return Ok(EvidenceLevel::CedarProved);
+    }
+    if exact_identity(ctx, input, result)? {
+        return Ok(EvidenceLevel::CedarProved);
+    }
+    let roots = [input, result];
+    let outcome = check_at_points(ctx, &roots, |evaluator| {
+        Ok(match (evaluator.value(input)?, evaluator.value(result)?) {
+            (Evaluation::Value(a), Evaluation::Value(b)) if a == b => Verdict::Holds,
+            (Evaluation::Value(_), Evaluation::Value(_)) => Verdict::Fails,
+            (Evaluation::Value(_), Evaluation::Undefined) => Verdict::Fails,
+            (Evaluation::Undefined, Evaluation::Value(_)) => Verdict::Fails,
+            _ => Verdict::Skip,
+        })
+    })?;
+    super::finish(ctx, outcome, &roots, claim, "an algebraic identity")
+}
+
+/// Whether the identity and equal domains are proved exactly. `false`
+/// means "not decided here", never "refuted".
+fn exact_identity(ctx: &Ctx<'_>, input: Expr, result: Expr) -> Result<bool, Error> {
+    let (input_value, input_guards) = split(ctx, input)?;
+    let (result_value, result_guards) = split(ctx, result)?;
+    let input_atoms = Atoms::of(ctx, &[input_value])?;
+    let result_atoms = Atoms::of(ctx, &[result_value])?;
+    let same_atoms = input_atoms.list.len() == result_atoms.list.len()
+        && result_atoms
+            .list
+            .iter()
+            .all(|atom| input_atoms.list.contains(atom));
+    if !same_atoms {
+        return Ok(false);
+    }
+    let mut guard_roots: Vec<Expr> = vec![input_value];
+    for &guard in input_guards.iter().chain(&result_guards) {
+        if let Some((left, right)) = not_equal(ctx, guard)? {
+            guard_roots.extend([left, right]);
+        }
+    }
+    let atoms = Atoms::of(ctx, &guard_roots)?;
+    let (Some(left), Some(right)) = (
+        atoms.read(ctx, input_value)?,
+        atoms.read(ctx, result_value)?,
+    ) else {
+        return Ok(false);
+    };
+    let (Some(cross_left), Some(cross_right)) = (
+        left.numerator.multiply(&right.denominator, ctx)?,
+        right.numerator.multiply(&left.denominator, ctx)?,
+    ) else {
+        return Ok(false);
+    };
+    if cross_left != cross_right {
+        return Ok(false);
+    }
+    let Some(left_zeros) = zeros(ctx, &atoms, &left, &input_guards, &result_guards)? else {
+        return Ok(false);
+    };
+    let Some(right_zeros) = zeros(ctx, &atoms, &right, &result_guards, &input_guards)? else {
+        return Ok(false);
+    };
+    Ok(vanish_together(ctx, &left_zeros, &right_zeros)?
+        && vanish_together(ctx, &right_zeros, &left_zeros)?)
+}
+
+fn split(ctx: &Ctx<'_>, e: Expr) -> Result<(Expr, Vec<Expr>), Error> {
+    Ok(match ctx.view(e)? {
+        NodeView::Guarded { value, conditions } => (value, conditions.to_vec()),
+        _ => (e, Vec::new()),
+    })
+}
+
+fn not_equal(ctx: &Ctx<'_>, condition: Expr) -> Result<Option<(Expr, Expr)>, Error> {
+    Ok(match ctx.view(condition)? {
+        NodeView::Call {
+            function,
+            arguments: &[left, right],
+        } if function == BuiltinFunction::NotEqual.id() => Some((left, right)),
+        _ => None,
+    })
+}
+
+/// The polynomials whose zeros make one side undefined: its denominator,
+/// the denominators it inverted, and each of its own guards `a ≠ b` the
+/// other side lacks (as `a - b`). `None` for a guard of another form.
+fn zeros(
+    ctx: &Ctx<'_>,
+    atoms: &Atoms,
+    reading: &Reading,
+    own_guards: &[Expr],
+    other_guards: &[Expr],
+) -> Result<Option<Vec<Polynomial>>, Error> {
+    let mut list = vec![reading.denominator.clone()];
+    list.extend(reading.nonzero.iter().cloned());
+    for &guard in own_guards {
+        if other_guards.contains(&guard) {
+            continue;
+        }
+        let Some((left, right)) = not_equal(ctx, guard)? else {
+            return Ok(None);
+        };
+        let (Some(a), Some(b)) = (atoms.read(ctx, left)?, atoms.read(ctx, right)?) else {
+            return Ok(None);
+        };
+        let (Some(x), Some(y)) = (
+            a.numerator.multiply(&b.denominator, ctx)?,
+            b.numerator.multiply(&a.denominator, ctx)?,
+        ) else {
+            return Ok(None);
+        };
+        list.push(x.add(&y.negate(), ctx)?);
+        list.push(a.denominator);
+        list.push(b.denominator);
+        list.extend(a.nonzero);
+        list.extend(b.nonzero);
+    }
+    Ok(Some(
+        list.into_iter().filter(|p| !p.is_constant()).collect(),
+    ))
+}
+
+/// Whether every zero of each polynomial in `these` is a zero of the
+/// product of `those`: each divides a power of the product.
+fn vanish_together(
+    ctx: &Ctx<'_>,
+    these: &[Polynomial],
+    those: &[Polynomial],
+) -> Result<bool, Error> {
+    if these.is_empty() {
+        return Ok(true);
+    }
+    let Some((first, rest)) = those.split_first() else {
+        return Ok(false);
+    };
+    let mut product = first.clone();
+    for polynomial in rest {
+        let Some(next) = product.multiply(polynomial, ctx)? else {
+            return Ok(false);
+        };
+        product = next;
+    }
+    for polynomial in these {
+        let Some(power) = product.power(polynomial.total_degree(), ctx)? else {
+            return Ok(false);
+        };
+        if polynomial.divides(&power, ctx)? != Some(true) {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}

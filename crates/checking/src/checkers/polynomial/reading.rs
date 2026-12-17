@@ -1,0 +1,206 @@
+//! Reading expressions as ratios of reference polynomials over the
+//! rationals. Everything but numbers, sums, products, and integer powers is
+//! an opaque atom, keyed by its canonical handle.
+
+use std::collections::{HashMap, HashSet};
+
+use cedar_arithmetic::Rational;
+use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView};
+
+use super::arithmetic::Polynomial;
+
+/// The atoms of some expressions, in first-seen order.
+pub(crate) struct Atoms {
+    pub list: Vec<Expr>,
+    index: HashMap<Expr, usize>,
+}
+
+/// `numerator / denominator`, defined where every `nonzero` polynomial and
+/// the denominator are nonzero.
+#[derive(Clone, Debug)]
+pub(crate) struct Reading {
+    pub numerator: Polynomial,
+    pub denominator: Polynomial,
+    pub nonzero: Vec<Polynomial>,
+}
+
+const MAXIMUM_EXPONENT: u64 = 4096;
+
+impl Atoms {
+    pub(crate) fn of(ctx: &Ctx<'_>, roots: &[Expr]) -> Result<Atoms, Error> {
+        let mut atoms = Atoms {
+            list: Vec::new(),
+            index: HashMap::new(),
+        };
+        let mut seen = HashSet::new();
+        let mut pending = roots.to_vec();
+        while let Some(e) = pending.pop() {
+            if !seen.insert(e) {
+                continue;
+            }
+            match ctx.view(e)? {
+                NodeView::Integer(_) | NodeView::Rational(_) => {}
+                NodeView::Call {
+                    function,
+                    arguments,
+                } if is_arithmetic(function) => {
+                    if function == BuiltinFunction::Power.id()
+                        && integer_exponent(ctx, arguments)?.is_none()
+                    {
+                        atoms.insert(e);
+                    } else if function == BuiltinFunction::Power.id() {
+                        pending.push(arguments[0]);
+                    } else {
+                        pending.extend_from_slice(arguments);
+                    }
+                }
+                _ => atoms.insert(e),
+            }
+        }
+        Ok(atoms)
+    }
+
+    fn insert(&mut self, e: Expr) {
+        if !self.index.contains_key(&e) {
+            self.index.insert(e, self.list.len());
+            self.list.push(e);
+        }
+    }
+
+    /// `e` as a fraction, or `None` when it is too large to read here or
+    /// has an atom these atoms lack.
+    pub(crate) fn read(&self, ctx: &Ctx<'_>, e: Expr) -> Result<Option<Reading>, Error> {
+        let width = self.list.len();
+        let one = || Polynomial::constant(width, Rational::ONE);
+        let whole = |numerator| Reading {
+            numerator,
+            denominator: one(),
+            nonzero: Vec::new(),
+        };
+        Ok(match ctx.view(e)? {
+            NodeView::Integer(value) => Some(whole(Polynomial::constant(
+                width,
+                Rational::from_integer(value.clone()),
+            ))),
+            NodeView::Rational(value) => Some(whole(Polynomial::constant(width, value.clone()))),
+            NodeView::Call {
+                function,
+                arguments,
+            } if is_arithmetic(function) => {
+                if function == BuiltinFunction::Power.id() {
+                    match integer_exponent(ctx, arguments)? {
+                        Some(power) => self.read_power(ctx, arguments[0], power)?,
+                        None => self.atom(e).map(whole),
+                    }
+                } else {
+                    let adding = function == BuiltinFunction::Add.id();
+                    let mut total = Some(whole(Polynomial::constant(
+                        width,
+                        if adding {
+                            Rational::ZERO
+                        } else {
+                            Rational::ONE
+                        },
+                    )));
+                    for &argument in arguments {
+                        let (Some(left), Some(right)) = (total, self.read(ctx, argument)?) else {
+                            return Ok(None);
+                        };
+                        total = if adding {
+                            add(ctx, &left, &right)?
+                        } else {
+                            multiply(ctx, &left, &right)?
+                        };
+                    }
+                    total
+                }
+            }
+            _ => self.atom(e).map(whole),
+        })
+    }
+
+    fn atom(&self, e: Expr) -> Option<Polynomial> {
+        self.index
+            .get(&e)
+            .map(|&index| Polynomial::atom(self.list.len(), index))
+    }
+
+    fn read_power(&self, ctx: &Ctx<'_>, base: Expr, power: i64) -> Result<Option<Reading>, Error> {
+        let Some(base) = self.read(ctx, base)? else {
+            return Ok(None);
+        };
+        let magnitude = power.unsigned_abs();
+        let (Some(top), Some(bottom)) = (
+            base.numerator.power(magnitude, ctx)?,
+            base.denominator.power(magnitude, ctx)?,
+        ) else {
+            return Ok(None);
+        };
+        if power >= 0 {
+            return Ok(Some(Reading {
+                numerator: top,
+                denominator: bottom,
+                nonzero: base.nonzero,
+            }));
+        }
+        let mut nonzero = base.nonzero;
+        nonzero.push(base.denominator.clone());
+        nonzero.push(base.numerator.clone());
+        Ok(Some(Reading {
+            numerator: bottom,
+            denominator: top,
+            nonzero,
+        }))
+    }
+}
+
+fn is_arithmetic(function: cedar_kernel::FunctionId) -> bool {
+    function == BuiltinFunction::Add.id()
+        || function == BuiltinFunction::Multiply.id()
+        || function == BuiltinFunction::Power.id()
+}
+
+fn integer_exponent(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<Option<i64>, Error> {
+    let [_, exponent] = arguments else {
+        return Ok(None);
+    };
+    Ok(match ctx.view(*exponent)? {
+        NodeView::Integer(value) => value
+            .to_i64()
+            .filter(|n| n.unsigned_abs() <= MAXIMUM_EXPONENT),
+        _ => None,
+    })
+}
+
+fn add(ctx: &Ctx<'_>, left: &Reading, right: &Reading) -> Result<Option<Reading>, Error> {
+    let (Some(a), Some(b), Some(denominator)) = (
+        left.numerator.multiply(&right.denominator, ctx)?,
+        right.numerator.multiply(&left.denominator, ctx)?,
+        left.denominator.multiply(&right.denominator, ctx)?,
+    ) else {
+        return Ok(None);
+    };
+    let mut nonzero = left.nonzero.clone();
+    nonzero.extend(right.nonzero.iter().cloned());
+    Ok(Some(Reading {
+        numerator: a.add(&b, ctx)?,
+        denominator,
+        nonzero,
+    }))
+}
+
+fn multiply(ctx: &Ctx<'_>, left: &Reading, right: &Reading) -> Result<Option<Reading>, Error> {
+    let (Some(numerator), Some(denominator)) = (
+        left.numerator.multiply(&right.numerator, ctx)?,
+        left.denominator.multiply(&right.denominator, ctx)?,
+    ) else {
+        return Ok(None);
+    };
+    let mut nonzero = left.nonzero.clone();
+    nonzero.extend(right.nonzero.iter().cloned());
+    Ok(Some(Reading {
+        numerator,
+        denominator,
+        nonzero,
+    }))
+}

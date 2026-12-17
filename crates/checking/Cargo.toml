@@ -11,6 +11,7 @@ cedar-execution.workspace = true
 cedar-kernel.workspace = true
 
 [dev-dependencies]
+cedar-algebra.workspace = true
 cedar-api.workspace = true
 cedar-conditions.workspace = true
 cedar-core-functions.workspace = true

@@ -1,6 +1,7 @@
 //! The declarations, one file per owning area. Each file exports
 //! `OPERATIONS`; [`crate::operations`] lists them all.
 
+pub mod algebra;
 pub mod conditions;
 pub mod parsing;
 pub mod printing;

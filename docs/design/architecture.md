@@ -291,3 +291,62 @@ fail until baselines settle (`--fail-on-regression` opts in); instruction
 tolerance 10% plus 50,000; 16 MiB ceiling for heap and engine memory; doc tests
 are not run (tests live in `tests/`). Edit-to-test for the whole workspace is
 0.5 s today.
+
+### Benchmarks as built (2026-12-17)
+
+`just bench` runs the real workloads in a release build and judges them like
+tests. Why this shape: the project rule (real workloads from the first landing,
+in instruction counts, against stored reference numbers, regressions caught like
+test failures) and the measurement rules (instructions first, CAS work only,
+paired A/B, an A/A noise floor, references never rerun, disk cache off).
+
+- **Definitions are data** under `benchmarks/` at the repository root, format
+  version 1: `workloads/*.json` (one file per source group; each workload has
+  the corpus id, a title, its source pointer with revision, license, and
+  redistributable flag, the program's name, translation notes, the expected
+  result, and stored reference numbers), `references.json` (each reference run
+  once: system, version, commit, date, harness floor, whether the machine was
+  quiet), and `blocked.json` (every corpus item not yet translatable, with the
+  first missing area it needs and its stored numbers, so an area's landing
+  shows what to add). Non-redistributable sources are referenced by pointer
+  only; programs are our own code.
+- **Programs are Rust** against the `cedar` crate (`crates/benchmarks/src/programs/`),
+  keyed by the same id; the runner and a test check one program per definition.
+  Rust was chosen over Python as the primary language so the count is the
+  engine's work with no binding in it, and so the harness can reuse the test
+  runner's code; the format's `program.language` leaves room for Python
+  workloads, which would add the binding to the region. Rejected: a call
+  sequence interpreted from data (a second, slower call path) and Python first
+  (binding overhead and a second counting implementation in Python).
+- **One measured region per run.** A program does its setup, wraps the CAS work
+  in `session.measure(|| ...)`, and returns the result as text, checked against
+  the stored expectation on every run (exact text, or length and FNV-1a hash for
+  long results). Each run gets a fresh workspace, so nothing interned earlier
+  makes it cheaper; no result cache is attached and children run with
+  `CEDAR_CACHE=off`.
+- **Counting reuses the test runner.** `cedar-test-counters` (the audited unsafe
+  crate, now also reporting cycles, for an instructions-per-cycle column) gives
+  the counts; the empty region's cost (about 5,740 instructions on macOS) is
+  measured per process and subtracted. The harness does not link
+  `cedar-test-support`, whose counting allocator would add instructions to every
+  engine allocation, so allocation counts are not reported; engine-accounted
+  peak bytes are.
+- **Child processes:** the runner starts `--rounds` processes (default 3) that
+  each run every selected workload `--repeats` times (default 9) after a warm-up
+  run; the median over all samples is the result, and the spread of the
+  per-process medians is shown.
+- **Judging:** per-machine baselines in `<git-common-dir>/cedar-benchmark-baselines/`
+  (rolling median of 9 on `main`, new workloads only elsewhere), classified with
+  the test runner's `classify_test` and contention estimate (calibration loop
+  before and after). An instruction increase over 5% plus 300 instructions fails,
+  as does a wrong result or an error; wall time is calibrated, shown only when
+  the machine is quiet, and never fails while instructions are flat. Reference
+  columns divide Cedar's count by each stored reference net of its harness floor.
+- **Results:** a dated JSON per run in `<git-common-dir>/cedar-benchmark-results/<machine>/`
+  (`--result PATH` for a copy), never committed.
+- **Paired A/B:** `just bench --compare COMMIT` exports COMMIT with `git archive`
+  under `target/benchmarks/compare/`, copies this checkout's harness crates over
+  it (so only the engine differs), builds it, and alternates processes of the two
+  builds (A B, B A, ...). A change is called only beyond the larger of the run's
+  process spread, 2%, and 300 instructions: the A/A floor measured in
+  `docs/measurements/2026-12-17-first-benchmarks.md`.

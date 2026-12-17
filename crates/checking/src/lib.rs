@@ -16,7 +16,10 @@ pub mod theorems;
 
 use cedar_kernel::{RegistrationError, RegistryBuilder};
 
-pub use certificate::{REWRITE_CHAIN, claim, rewrite_chain, rewrite_chain_steps};
+pub use certificate::{
+    EXPANSION, FACTORIZATION, GCD_COFACTORS, REWRITE_CHAIN, claim, rewrite_chain,
+    rewrite_chain_steps,
+};
 pub use checkers::{check_certificate, check_claim, check_step, first_refuted};
 pub use recording::{RecordedStep, Recording, record};
 

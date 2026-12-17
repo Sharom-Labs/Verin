@@ -1,0 +1,439 @@
+{
+  "format": 1,
+  "description": "SymPy's benchmark suite: benchmarks/core/expand.py and benchmarks/polys.py (gcd)",
+  "workloads": [
+    {
+      "id": "sympy-bench:benchmarks.core.expand:TimeExpand.time_expand_nothing_todo[0]",
+      "title": "expand a polynomial already expanded",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.core.expand:TimeExpand.time_expand_nothing_todo[0]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::expand_nothing_to_do"
+      },
+      "expected": {
+        "text": "3·y·x²·z⁷ + x·y⁴ + 7·x·y·z² + 4·x"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 4257352,
+          "seconds": 0.000977708
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 346772,
+          "seconds": 0.00025525
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.core.expand:TimeExpand.time_expand_arit[0]",
+      "title": "expand (x + y)*z and (x + z)*(x + y)*(y + z)",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.core.expand:TimeExpand.time_expand_arit[0]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::expand_products"
+      },
+      "translation": "Both results are returned, separated by a semicolon.",
+      "expected": {
+        "text": "x·z + y·z; 2·x·y·z + x·y² + x·z² + y·x² + y·z² + z·x² + z·y²"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 10325335,
+          "seconds": 0.003706333
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 1085460,
+          "seconds": 0.001204583
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeGCD_LinearDenseQuadraticGCD.time_op[0]",
+      "title": "gcd of two LinearDenseQuadraticGCD expressions, n = 1",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_LinearDenseQuadraticGCD.time_op[0]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::gcd_linear_dense_1"
+      },
+      "translation": "The expr variant: gcd of the unexpanded products as the original builds them (setup). The dense and sparse variants use Poly and polynomial rings and stay blocked.",
+      "expected": {
+        "text": "2·x·y1 + x² + y1² + 2·x + 2·y1 + 1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 11125088,
+          "seconds": 0.001109
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 2245033,
+          "seconds": 0.0005495
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeGCD_LinearDenseQuadraticGCD.time_op[3]",
+      "title": "gcd of two LinearDenseQuadraticGCD expressions, n = 2",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_LinearDenseQuadraticGCD.time_op[3]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::gcd_linear_dense_2"
+      },
+      "translation": "The expr variant: gcd of the unexpanded products as the original builds them (setup). The dense and sparse variants use Poly and polynomial rings and stay blocked.",
+      "expected": {
+        "text": "2·x·y1 + 2·x·y2 + 2·y1·y2 + x² + y1² + y2² + 2·x + 2·y1 + 2·y2 + 1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 25417380,
+          "seconds": 0.004722958
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 6129857,
+          "seconds": 0.001088833
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeGCD_LinearDenseQuadraticGCD.time_op[6]",
+      "title": "gcd of two LinearDenseQuadraticGCD expressions, n = 3",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_LinearDenseQuadraticGCD.time_op[6]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::gcd_linear_dense_3"
+      },
+      "translation": "The expr variant: gcd of the unexpanded products as the original builds them (setup). The dense and sparse variants use Poly and polynomial rings and stay blocked.",
+      "expected": {
+        "text": "2·x·y1 + 2·x·y2 + 2·x·y3 + 2·y1·y2 + 2·y1·y3 + 2·y2·y3 + x² + y1² + y2² + y3² + 2·x + 2·y1 + 2·y2 + 2·y3 + 1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 58495648,
+          "seconds": 0.009264708
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 12802140,
+          "seconds": 0.001653875
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeGCD_SparseGCDHighDegree.time_op[0]",
+      "title": "gcd of two SparseGCDHighDegree expressions, n = 1",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_SparseGCDHighDegree.time_op[0]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::gcd_sparse_high_degree_1"
+      },
+      "translation": "The expr variant: gcd of the unexpanded products as the original builds them (setup). The dense and sparse variants use Poly and polynomial rings and stay blocked.",
+      "expected": {
+        "text": "x² + y1² + 1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 4934961,
+          "seconds": 0.000565125
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 839217,
+          "seconds": 9.4459e-05
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeGCD_SparseGCDHighDegree.time_op[3]",
+      "title": "gcd of two SparseGCDHighDegree expressions, n = 3",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_SparseGCDHighDegree.time_op[3]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::gcd_sparse_high_degree_3"
+      },
+      "translation": "The expr variant: gcd of the unexpanded products as the original builds them (setup). The dense and sparse variants use Poly and polynomial rings and stay blocked.",
+      "expected": {
+        "text": "x⁴ + y1⁴ + y2⁴ + y3⁴ + 1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 9311846,
+          "seconds": 0.000936375
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 1477989,
+          "seconds": 0.000147375
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeGCD_SparseGCDHighDegree.time_op[6]",
+      "title": "gcd of two SparseGCDHighDegree expressions, n = 5",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_SparseGCDHighDegree.time_op[6]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::gcd_sparse_high_degree_5"
+      },
+      "translation": "The expr variant: gcd of the unexpanded products as the original builds them (setup). The dense and sparse variants use Poly and polynomial rings and stay blocked.",
+      "expected": {
+        "text": "x⁶ + y1⁶ + y2⁶ + y3⁶ + y4⁶ + y5⁶ + 1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 16158149,
+          "seconds": 0.003025375
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 2516205,
+          "seconds": 0.00025425
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeGCD_QuadraticNonMonicGCD.time_op[0]",
+      "title": "gcd of two QuadraticNonMonicGCD expressions, n = 1",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_QuadraticNonMonicGCD.time_op[0]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::gcd_quadratic_non_monic_1"
+      },
+      "translation": "The expr variant: gcd of the unexpanded products as the original builds them (setup). The dense and sparse variants use Poly and polynomial rings and stay blocked.",
+      "expected": {
+        "text": "x²·y1² + 1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 6984777,
+          "seconds": 0.001660042
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 1403799,
+          "seconds": 0.000222
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeGCD_QuadraticNonMonicGCD.time_op[3]",
+      "title": "gcd of two QuadraticNonMonicGCD expressions, n = 2",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_QuadraticNonMonicGCD.time_op[3]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::gcd_quadratic_non_monic_2"
+      },
+      "translation": "The expr variant: gcd of the unexpanded products as the original builds them (setup). The dense and sparse variants use Poly and polynomial rings and stay blocked.",
+      "expected": {
+        "text": "x²·y1² + y2² + 1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 19966649,
+          "seconds": 0.001872625
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 5600500,
+          "seconds": 0.000571041
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeGCD_QuadraticNonMonicGCD.time_op[6]",
+      "title": "gcd of two QuadraticNonMonicGCD expressions, n = 3",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_QuadraticNonMonicGCD.time_op[6]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::gcd_quadratic_non_monic_3"
+      },
+      "translation": "The expr variant: gcd of the unexpanded products as the original builds them (setup). The dense and sparse variants use Poly and polynomial rings and stay blocked.",
+      "expected": {
+        "text": "x²·y1² + y2² + y3² + 1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 96198494,
+          "seconds": 0.007823125
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 33421312,
+          "seconds": 0.003223042
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeGCD_SparseNonMonicQuadratic.time_op[0]",
+      "title": "gcd of two SparseNonMonicQuadratic expressions, n = 1",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_SparseNonMonicQuadratic.time_op[0]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::gcd_sparse_non_monic_1"
+      },
+      "translation": "The expr variant: gcd of the unexpanded products as the original builds them (setup). The dense and sparse variants use Poly and polynomial rings and stay blocked.",
+      "expected": {
+        "text": "x·y1 - 1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 3667762,
+          "seconds": 0.000472833
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 684238,
+          "seconds": 6.6167e-05
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeGCD_SparseNonMonicQuadratic.time_op[3]",
+      "title": "gcd of two SparseNonMonicQuadratic expressions, n = 3",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_SparseNonMonicQuadratic.time_op[3]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::gcd_sparse_non_monic_3"
+      },
+      "translation": "The expr variant: gcd of the unexpanded products as the original builds them (setup). The dense and sparse variants use Poly and polynomial rings and stay blocked.",
+      "expected": {
+        "text": "x·y1·y2·y3 - 1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 4254980,
+          "seconds": 0.000535292
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 727040,
+          "seconds": 7.6083e-05
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.polys:TimeGCD_SparseNonMonicQuadratic.time_op[6]",
+      "title": "gcd of two SparseNonMonicQuadratic expressions, n = 5",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.polys:TimeGCD_SparseNonMonicQuadratic.time_op[6]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "algebra::gcd_sparse_non_monic_5"
+      },
+      "translation": "The expr variant: gcd of the unexpanded products as the original builds them (setup). The dense and sparse variants use Poly and polynomial rings and stay blocked.",
+      "expected": {
+        "text": "x·y1·y2·y3·y4·y5 - 1"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 4836770,
+          "seconds": 0.000519459
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 765978,
+          "seconds": 0.000192583
+        }
+      }
+    }
+  ]
+}

@@ -63,7 +63,7 @@ fn files_are_split_by_area() {
     assert!(paths.contains("crates/api/src/generated/mod.rs"));
     assert!(paths.contains("crates/python/python/cedar/_operations/__init__.py"));
     assert!(
-        !paths.iter().any(|path| path.contains("algebra")),
+        !paths.iter().any(|path| path.contains("integration")),
         "areas without operations get no files"
     );
 }

@@ -1,0 +1,388 @@
+{
+  "format": 1,
+  "description": "SymPy's benchmark suite: benchmarks/printing.py",
+  "workloads": [
+    {
+      "id": "sympy-bench:benchmarks.printing:TimeNestedLogPrinting.time_str[0]",
+      "title": "one-line text of log nested 10 deep",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.printing:TimeNestedLogPrinting.time_str[0]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "printing::nested_logarithm_text_10"
+      },
+      "expected": {
+        "text": "log(log(log(log(log(log(log(log(log(log(x))))))))))"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 430612,
+          "seconds": 7.6958e-05
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 181021,
+          "seconds": 6.4583e-05
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.printing:TimeNestedLogPrinting.time_str[1]",
+      "title": "one-line text of log nested 50 deep",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.printing:TimeNestedLogPrinting.time_str[1]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "printing::nested_logarithm_text_50"
+      },
+      "expected": {
+        "fnv1a64": "33ae826f49358855",
+        "length": 251,
+        "start": "log(log(log(log(log(log(log(log(log(log(log(log(log(log(log("
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 1886145,
+          "seconds": 0.001655209
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 419407,
+          "seconds": 8.3709e-05
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.printing:TimeNestedLogPrinting.time_str[2]",
+      "title": "one-line text of log nested 100 deep",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.printing:TimeNestedLogPrinting.time_str[2]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "printing::nested_logarithm_text_100"
+      },
+      "expected": {
+        "fnv1a64": "dc5de8347245b2c3",
+        "length": 501,
+        "start": "log(log(log(log(log(log(log(log(log(log(log(log(log(log(log("
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 3769171,
+          "seconds": 0.000398042
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 715051,
+          "seconds": 0.000123625
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.printing:TimePolyPrintin.time_str[0]",
+      "title": "one-line text of (x + y)**10 expanded",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.printing:TimePolyPrintin.time_str[0]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "printing::binomial_text_10"
+      },
+      "translation": "Setup builds the expanded sum term by term from binomial coefficients (Cedar's expand is not on main); the measured region, printing that sum, is the original's.",
+      "expected": {
+        "text": "10·x·y⁹ + 10·y·x⁹ + 45·x²·y⁸ + 45·x⁸·y² + 120·x³·y⁷ + 120·x⁷·y³ + 210·x⁴·y⁶ + 210·x⁶·y⁴ + 252·x⁵·y⁵ + x¹⁰ + y¹⁰"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 7630287,
+          "seconds": 0.000924875
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 678679,
+          "seconds": 0.000125125
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.printing:TimePolyPrintin.time_str[1]",
+      "title": "one-line text of (x + y)**50 expanded",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.printing:TimePolyPrintin.time_str[1]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "printing::binomial_text_50"
+      },
+      "translation": "Setup builds the expanded sum term by term from binomial coefficients (Cedar's expand is not on main); the measured region, printing that sum, is the original's.",
+      "expected": {
+        "fnv1a64": "287baa83ce397d57",
+        "length": 1425,
+        "start": "50·x·y⁴⁹ + 50·y·x⁴⁹ + 1225·x²·y⁴⁸ + 1225"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 38879934,
+          "seconds": 0.009162917
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 3170015,
+          "seconds": 0.000661875
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.printing:TimePolyPrintin.time_str[2]",
+      "title": "one-line text of (x + y)**500 expanded",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.printing:TimePolyPrintin.time_str[2]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "printing::binomial_text_500"
+      },
+      "translation": "Setup builds the expanded sum term by term from binomial coefficients (Cedar's expand is not on main); the measured region, printing that sum, is the original's.",
+      "expected": {
+        "fnv1a64": "e5479cfa10587925",
+        "length": 65526,
+        "start": "500·x·y⁴⁹⁹ + 500·y·x⁴⁹⁹ + 124750·x²·y⁴"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 392132924,
+          "seconds": 0.05957025
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 39961902,
+          "seconds": 0.003444333
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.printing:TimeNestedLogPrinting.time_latex[0]",
+      "title": "LaTeX of log nested 10 deep",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.printing:TimeNestedLogPrinting.time_latex[0]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "printing::nested_logarithm_latex_10"
+      },
+      "expected": {
+        "text": "\\log\\left(\\log\\left(\\log\\left(\\log\\left(\\log\\left(\\log\\left(\\log\\left(\\log\\left(\\log\\left(\\log\\left(x\\right)\\right)\\right)\\right)\\right)\\right)\\right)\\right)\\right)\\right)"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 325929,
+          "seconds": 7.225e-05
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 227166,
+          "seconds": 7.0291e-05
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.printing:TimeNestedLogPrinting.time_latex[1]",
+      "title": "LaTeX of log nested 50 deep",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.printing:TimeNestedLogPrinting.time_latex[1]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "printing::nested_logarithm_latex_50"
+      },
+      "expected": {
+        "fnv1a64": "bce8c39c10a61619",
+        "length": 851,
+        "start": "\\log\\left(\\log\\left(\\log\\left(\\log\\left(\\log\\left(\\log\\left("
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 1237181,
+          "seconds": 0.000699917
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 557138,
+          "seconds": 0.0008455
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.printing:TimeNestedLogPrinting.time_latex[2]",
+      "title": "LaTeX of log nested 100 deep",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.printing:TimeNestedLogPrinting.time_latex[2]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "printing::nested_logarithm_latex_100"
+      },
+      "expected": {
+        "fnv1a64": "5223b0b8e96f7dab",
+        "length": 1701,
+        "start": "\\log\\left(\\log\\left(\\log\\left(\\log\\left(\\log\\left(\\log\\left("
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 2419426,
+          "seconds": 0.001250583
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 735910,
+          "seconds": 0.00012925
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.printing:TimePolyPrintin.time_latex[0]",
+      "title": "LaTeX of (x + y)**10 expanded",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.printing:TimePolyPrintin.time_latex[0]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "printing::binomial_latex_10"
+      },
+      "translation": "Setup builds the expanded sum term by term from binomial coefficients (Cedar's expand is not on main); the measured region, printing that sum, is the original's.",
+      "expected": {
+        "text": "10 x y^{9} + 10 y x^{9} + 45 x^{2} y^{8} + 45 x^{8} y^{2} + 120 x^{3} y^{7} + 120 x^{7} y^{3} + 210 x^{4} y^{6} + 210 x^{6} y^{4} + 252 x^{5} y^{5} + x^{10} + y^{10}"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 10491199,
+          "seconds": 0.001289958
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 1074979,
+          "seconds": 0.000995208
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.printing:TimePolyPrintin.time_latex[1]",
+      "title": "LaTeX of (x + y)**50 expanded",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.printing:TimePolyPrintin.time_latex[1]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "printing::binomial_latex_50"
+      },
+      "translation": "Setup builds the expanded sum term by term from binomial coefficients (Cedar's expand is not on main); the measured region, printing that sum, is the original's.",
+      "expected": {
+        "fnv1a64": "308d0ee21eb2a03f",
+        "length": 1349,
+        "start": "50 x y^{49} + 50 y x^{49} + 1225 x^{2} y^{48} + 1225 x^{48} "
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 53181430,
+          "seconds": 0.00756
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 3565572,
+          "seconds": 0.000366666
+        }
+      }
+    },
+    {
+      "id": "sympy-bench:benchmarks.printing:TimePolyPrintin.time_latex[2]",
+      "title": "LaTeX of (x + y)**500 expanded",
+      "source": {
+        "kind": "sympy-benchmarks",
+        "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+        "license": "none stated in the repository",
+        "redistributable": false,
+        "pointer": "sympy_benchmarks benchmarks.printing:TimePolyPrintin.time_latex[2]"
+      },
+      "program": {
+        "language": "rust",
+        "function": "printing::binomial_latex_500"
+      },
+      "translation": "Setup builds the expanded sum term by term from binomial coefficients (Cedar's expand is not on main); the measured region, printing that sum, is the original's.",
+      "expected": {
+        "fnv1a64": "9917f1ffbb51f6a5",
+        "length": 63156,
+        "start": "500 x y^{499} + 500 y x^{499} + 124750 x^{2} y^{498} + 12475"
+      },
+      "references": {
+        "sympy": {
+          "run": "sympy-1.14.0-slow-review-2026-12-13",
+          "instructions": 571397588,
+          "seconds": 0.103842583
+        },
+        "symrs": {
+          "run": "symrs-cee6b93-slow-review-2026-12-13",
+          "instructions": 40792755,
+          "seconds": 0.003718833
+        }
+      }
+    }
+  ]
+}
