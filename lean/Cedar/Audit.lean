@@ -61,6 +61,35 @@ import all Cedar.Verified.RatSum
 import all Cedar.Verified.Rational
 import all Cedar.Verified.Reduce
 import all Cedar.Verified.Unique
+import all Cedar.Verified.Poly.Accumulation
+import all Cedar.Verified.Poly.Bounds
+import all Cedar.Verified.Poly.Construct
+import all Cedar.Verified.Poly.Degree
+import all Cedar.Verified.Poly.Dense
+import all Cedar.Verified.Poly.Derivative
+import all Cedar.Verified.Poly.Diagonal
+import all Cedar.Verified.Poly.Divide
+import all Cedar.Verified.Poly.Eliminate
+import all Cedar.Verified.Poly.Embed
+import all Cedar.Verified.Poly.Examples
+import all Cedar.Verified.Poly.Horner
+import all Cedar.Verified.Poly.IntegerSum
+import all Cedar.Verified.Poly.Invariant
+import all Cedar.Verified.Poly.Loops
+import all Cedar.Verified.Poly.ModProduct
+import all Cedar.Verified.Poly.ModSum
+import all Cedar.Verified.Poly.PowerIndex
+import all Cedar.Verified.Poly.Product
+import all Cedar.Verified.Poly.Pseudo
+import all Cedar.Verified.Poly.RationalSum
+import all Cedar.Verified.Poly.Reject
+import all Cedar.Verified.Poly.Residue
+import all Cedar.Verified.Poly.Row
+import all Cedar.Verified.Poly.Stage
+import all Cedar.Verified.Poly.SubRow
+import all Cedar.Verified.Poly.Trim
+import all Cedar.Verified.Poly.Unary
+import all Cedar.Extracted.Polynomials.Model
 import all Cedar.Extracted.Arithmetic.Model
 import Lean.Util.CollectAxioms
 import Lean.Elab.Command
@@ -104,6 +133,7 @@ run_cmd do
   let mut arithmetic : NameSet := {}
   let mut generated : NameSet := {}
   let mut seen : Array Name := #[]
+  let mut polynomials : Nat := 0
   let mut verified : Nat := 0
   let mut names : Array Name := #[]
   let header := (← getEnv).header
@@ -117,7 +147,8 @@ run_cmd do
       if info.isTheorem then
         names := names.push info.name
         if (`Cedar.Verified).isPrefixOf mod then arithmetic := arithmetic.insert info.name
-        if mod == `Cedar.Extracted.Arithmetic.Model then generated := generated.insert info.name
+        if mod == `Cedar.Extracted.Arithmetic.Model || mod == `Cedar.Extracted.Polynomials.Model then
+          generated := generated.insert info.name
   unless seen.size == externals.size do throwError "Stale extraction external list"
   let mut rules : Nat := 0
   let mut counterexamples : Nat := 0
@@ -129,8 +160,9 @@ run_cmd do
           (generated.contains declName && externals.contains dependency) do
         throwError "{declName} depends on forbidden axiom {dependency}"
     unless generated.contains declName do logInfo m!"{declName}: {dependencies}"
+    if declName.getPrefix == `Cedar.Verified.Poly then polynomials := polynomials + 1
     if declName.getPrefix == `Cedar.Verified then verified := verified + 1
     if declName.getPrefix == `Cedar.Rules then rules := rules + 1
     if declName.getPrefix == `Cedar.MustFail then counterexamples := counterexamples + 1
-  if verified == 0 || rules == 0 || counterexamples == 0 then throwError "Incomplete Cedar audit imports"
-  logInfo m!"Checked {verified} arithmetic theorems, {rules} rules and {counterexamples} counterexamples"
+  if polynomials == 0 || verified == 0 || rules == 0 || counterexamples == 0 then throwError "Incomplete Cedar audit imports"
+  logInfo m!"Checked {verified} arithmetic theorems, {polynomials} polynomial theorems, {rules} rules and {counterexamples} counterexamples"
