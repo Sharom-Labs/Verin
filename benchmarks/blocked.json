@@ -4649,27 +4649,6 @@
    }
   },
   {
-   "id": "sympy-test:polys/tests/test_ring_series.py::test_rs_series",
-   "source": "sympy-tests",
-   "pointer": "sympy/polys/tests/test_ring_series.py::test_rs_series",
-   "redistributable": true,
-   "blocked_on": [
-    "polynomials"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-corpus-2026-12-14",
-     "instructions": 38265362852,
-     "seconds": 6.433314875
-    },
-    "symrs": {
-     "run": "symrs-547ea04-slow-corpus-2026-12-14",
-     "instructions": 1230640737,
-     "seconds": 0.125007125
-    }
-   }
-  },
-  {
    "id": "sympy-test:solvers/ode/tests/test_ode.py::test_dsolve_options",
    "source": "sympy-tests",
    "pointer": "sympy/solvers/ode/tests/test_ode.py::test_dsolve_options",

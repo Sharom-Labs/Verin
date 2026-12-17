@@ -1,0 +1,100 @@
+//! The series value: printing, and the questions it answers.
+
+use cedar::*;
+
+use super::series;
+use crate::support::{parse, text, with_ctx};
+
+fn both(ctx: &Ctx<'_>, input: &str, up_to: &str) -> Expr {
+    series(ctx, input, "0", up_to, SeriesExpansionSide::Both).unwrap()
+}
+
+#[test]
+fn prints_most_significant_term_first() {
+    with_ctx(|ctx| {
+        let s = both(ctx, "exp(x)", "3");
+        assert_eq!(text(ctx, s), "1 + x + x²/2 + x³/6 + O(x⁴)");
+        let s = both(ctx, "1/sin(x)", "1");
+        assert_eq!(text(ctx, s), "1/x + x/6 + O(x²)");
+        let s = series(ctx, "exp(x)", "1", "1", SeriesExpansionSide::Both).unwrap();
+        assert_eq!(text(ctx, s), "ℯ + ℯ·(x - 1) + O((x - 1)²)");
+        Ok(())
+    });
+}
+
+#[test]
+fn one_sided_expansions_name_their_side() {
+    with_ctx(|ctx| {
+        let s = series(ctx, "sqrt(x + x^2)", "0", "3/2", SeriesExpansionSide::Right).unwrap();
+        assert_eq!(text(ctx, s), "√x + x^(3/2)/2 + O(x², x → 0⁺)");
+        Ok(())
+    });
+}
+
+#[test]
+fn answers_its_questions() {
+    with_ctx(|ctx| {
+        let s = both(ctx, "exp(x)", "3");
+        let up_to = ctx.up_to(s, UpToOptions::default())?;
+        assert_eq!(text(ctx, up_to), "3");
+        let big_o = ctx.big_o(s, BigOOptions::default())?;
+        assert_eq!(text(ctx, big_o), "O(x⁴)");
+        let half = ctx.coefficient_of(s, parse(ctx, "x^2"), CoefficientOfOptions::default())?;
+        assert_eq!(text(ctx, half), "1/2");
+        let constant = ctx.coefficient_of(s, parse(ctx, "1"), CoefficientOfOptions::default())?;
+        assert_eq!(text(ctx, constant), "1");
+        let beyond = ctx.coefficient_of(s, parse(ctx, "x^4"), CoefficientOfOptions::default());
+        assert!(matches!(
+            beyond,
+            Err(Error {
+                kind: ErrorKind::InvalidArgument { .. },
+                ..
+            })
+        ));
+        Ok(())
+    });
+}
+
+#[test]
+fn an_order_is_required() {
+    with_ctx(|ctx| {
+        let options = SeriesExpansionOptions::default();
+        let result = ctx.series_expansion(parse(ctx, "exp(x)"), parse(ctx, "x"), options);
+        let Err(error) = result else {
+            panic!("an expansion without up_to must raise")
+        };
+        assert!(
+            matches!(&error.kind, ErrorKind::InvalidArgument { parameter } if parameter == "up_to")
+        );
+        Ok(())
+    });
+}
+
+#[test]
+fn equal_expansions_are_the_same_node() {
+    with_ctx(|ctx| {
+        let a = both(ctx, "sin(x)*cos(x)", "5");
+        let b = both(ctx, "sin(2*x)/2", "5");
+        assert_eq!(a, b);
+        Ok(())
+    });
+}
+
+#[test]
+fn a_series_with_trailing_zero_terms_reads_back() {
+    // The stored count of coefficients fixes the grid step: `x + O(x⁵)`
+    // must store the zeros of x², x³, and x⁴.
+    with_ctx(|ctx| {
+        for (input, up_to, expected, big_o) in [
+            ("x", "4", "x", "O(x⁵)"),
+            ("x^2 + 3", "6", "x^2 + 3", "O(x⁷)"),
+        ] {
+            let s = series(ctx, input, "0", up_to, SeriesExpansionSide::Both)?;
+            let terms = ctx.without_big_o(s, WithoutBigOOptions::default())?;
+            assert_eq!(terms, parse(ctx, expected), "{input}");
+            let remainder = ctx.big_o(s, BigOOptions::default())?;
+            assert_eq!(text(ctx, remainder), big_o, "{input}");
+        }
+        Ok(())
+    });
+}

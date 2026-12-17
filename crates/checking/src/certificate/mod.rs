@@ -76,6 +76,7 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
     let calculus_kinds = [
         crate::checkers::derivatives::DERIVATIVE,
         crate::checkers::derivatives::JACOBIAN,
+        crate::checkers::derivatives::series::SERIES_EXPANSION,
         crate::checkers::derivatives::ANTIDERIVATIVE,
         crate::checkers::roots::ROOT_ISOLATION,
         crate::checkers::UNIT_CONVERSION,

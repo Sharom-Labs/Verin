@@ -7,20 +7,35 @@ use cedar_kernel::{Ctx, Error, Expr, Integer, Value};
 use crate::{Lazy, OperationCache, into_expression, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["derivative", "jacobian"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["derivative", "jacobian", "series_expansion", "without_big_o", "big_o", "up_to", "coefficient_of"];
 
 /// The operations whose calls may be answered from a result cache.
-pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["derivative", "jacobian"];
+pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["derivative", "jacobian", "series_expansion"];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "derivative", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Integer] },
     crate::OperationSignature { name: "jacobian", parameters: &[crate::ParameterType::Expression, crate::ParameterType::List(&crate::ParameterType::Expression)] },
+    crate::OperationSignature { name: "series_expansion", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Choice(&["both", "left", "right"])] },
+    crate::OperationSignature { name: "without_big_o", parameters: &[crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "big_o", parameters: &[crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "up_to", parameters: &[crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "coefficient_of", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression] },
 ];
 
 static DERIVATIVE: OperationCache = OperationCache::new("derivative");
 
 static JACOBIAN: OperationCache = OperationCache::new("jacobian");
+
+static SERIES_EXPANSION: OperationCache = OperationCache::new("series_expansion");
+
+static WITHOUT_BIG_O: OperationCache = OperationCache::new("without_big_o");
+
+static BIG_O: OperationCache = OperationCache::new("big_o");
+
+static UP_TO: OperationCache = OperationCache::new("up_to");
+
+static COEFFICIENT_OF: OperationCache = OperationCache::new("coefficient_of");
 
 /// Options for `derivative`.
 #[derive(Clone, Debug, PartialEq)]
@@ -47,6 +62,96 @@ impl Default for JacobianOptions {
     }
 }
 
+/// The choices for `series_expansion`'s `side`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum SeriesExpansionSide {
+    Both,
+    Left,
+    Right,
+}
+
+impl SeriesExpansionSide {
+    /// The exact name the engine receives.
+    pub fn name(self) -> &'static str {
+        match self {
+            SeriesExpansionSide::Both => "both",
+            SeriesExpansionSide::Left => "left",
+            SeriesExpansionSide::Right => "right",
+        }
+    }
+
+    /// The choice with this exact name.
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "both" => Some(SeriesExpansionSide::Both),
+            "left" => Some(SeriesExpansionSide::Left),
+            "right" => Some(SeriesExpansionSide::Right),
+            _ => None,
+        }
+    }
+}
+
+/// Options for `series_expansion`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SeriesExpansionOptions {
+    /// The point to expand around (default 0).
+    pub at: Option<Expr>,
+    /// The highest power to keep, inclusive: an integer, or a rational for Puiseux terms. Required: an expansion with no order is unbounded and raises when evaluated.
+    pub up_to: Option<Expr>,
+    /// Which side of `at` the expansion holds on: "both" (a neighborhood; along the reals for a real variable), "right" (values above `at`, in powers of `x - at`), or "left" (values below `at`, in powers of `at - x`).
+    pub side: SeriesExpansionSide,
+}
+
+impl Default for SeriesExpansionOptions {
+    fn default() -> SeriesExpansionOptions {
+        SeriesExpansionOptions {
+            at: None,
+            up_to: None,
+            side: SeriesExpansionSide::Both,
+        }
+    }
+}
+
+/// Options for `without_big_o`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct WithoutBigOOptions {}
+
+impl Default for WithoutBigOOptions {
+    fn default() -> WithoutBigOOptions {
+        WithoutBigOOptions {}
+    }
+}
+
+/// Options for `big_o`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BigOOptions {}
+
+impl Default for BigOOptions {
+    fn default() -> BigOOptions {
+        BigOOptions {}
+    }
+}
+
+/// Options for `up_to`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct UpToOptions {}
+
+impl Default for UpToOptions {
+    fn default() -> UpToOptions {
+        UpToOptions {}
+    }
+}
+
+/// Options for `coefficient_of`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CoefficientOfOptions {}
+
+impl Default for CoefficientOfOptions {
+    fn default() -> CoefficientOfOptions {
+        CoefficientOfOptions {}
+    }
+}
+
 /// Operations owned by `cedar-calculus`, as methods on [`Ctx`].
 pub trait CalculusOperations {
     /// Returns the derivative of this expression with respect to `variable`, `order` times.
@@ -66,6 +171,48 @@ pub trait CalculusOperations {
     /// Claim (`jacobian`): The result is the matrix whose entry in row `i` and column `j` is the derivative of entry `i` of `matrix` with respect to `variables[j]`, each as `derivative` claims; guards of all entries are on the matrix.
     /// Certificate: `jacobian`, checked by `taylor_at_points`.
     fn jacobian(&self, matrix: Expr, variables: &[Expr], options: JacobianOptions) -> Result<Expr, Error>;
+
+    /// Returns the series expansion of this expression in `variable` around `at`, with its big-O remainder: Taylor, Laurent, and Puiseux terms through the power `up_to`.
+    ///
+    /// - `expression`: The expression to expand.
+    /// - `variable`: The symbol to expand in.
+    ///
+    /// Claim (`series_expansion`): With `t = variable - at` (`at - variable` for side "left"), the result `Σ c_k·t^(e_k) + O(t^N·|log t|^L)` states that `expression - Σ c_k·t^(e_k)` divided by `t^N·|log t|^L` stays bounded as `t → 0` (through positive reals on one side, through a punctured neighborhood for "both"; along the reals for a real variable), where the result's guards hold; powers are principal, and coefficients may contain `log t`. Formulas that hold only off a branch cut carry the cut guard `¬(c ∈ NonpositiveReals)` on the value `c` at the point, omitted where the facts prove it or the path stays on the real line with real coefficients; an expansion at a branch point that depends on the side raises instead.
+    /// Certificate: `series_expansion`, checked by `taylor_coefficients`.
+    fn series_expansion(&self, expression: Expr, variable: Expr, options: SeriesExpansionOptions) -> Result<Expr, Error>;
+
+    /// Returns the known terms of this series expansion as an expression, dropping its big-O remainder on purpose.
+    ///
+    /// - `series`: A series expansion.
+    ///
+    /// No claim: Reads part of a series value that `series_expansion` produced; the value's own claim covers it.
+    /// No certificate: A structural reading: the series value's certificate covers it.
+    fn without_big_o(&self, series: Expr, options: WithoutBigOOptions) -> Result<Expr, Error>;
+
+    /// Returns the big-O remainder of this series expansion, such as O(x⁶): the asymptotic order of the terms not kept, not an error bound at a point.
+    ///
+    /// - `series`: A series expansion.
+    ///
+    /// No claim: Reads part of a series value that `series_expansion` produced; the value's own claim covers it.
+    /// No certificate: A structural reading: the series value's certificate covers it.
+    fn big_o(&self, series: Expr, options: BigOOptions) -> Result<Expr, Error>;
+
+    /// Returns the inclusive cutoff of this series expansion: the highest power whose coefficient is known.
+    ///
+    /// - `series`: A series expansion.
+    ///
+    /// No claim: Reads part of a series value that `series_expansion` produced; the value's own claim covers it.
+    /// No certificate: A structural reading: the series value's certificate covers it.
+    fn up_to(&self, series: Expr, options: UpToOptions) -> Result<Expr, Error>;
+
+    /// Returns the coefficient of `power` in this series expansion: zero for a power below the remainder that does not occur; raises for a power at or beyond the remainder, where the coefficient is not known.
+    ///
+    /// - `series`: A series expansion.
+    /// - `power`: A power of the expansion variable `t`, such as `x**3`, `x**Rational(1, 2)`, or `1` (with `t = x - a` at a point `a`).
+    ///
+    /// No claim: Reads part of a series value that `series_expansion` produced; the value's own claim covers it.
+    /// No certificate: A structural reading: the series value's certificate covers it.
+    fn coefficient_of(&self, series: Expr, power: Expr, options: CoefficientOfOptions) -> Result<Expr, Error>;
 }
 
 impl CalculusOperations for Ctx<'_> {
@@ -86,6 +233,45 @@ impl CalculusOperations for Ctx<'_> {
             Value::List(variables.iter().map(|item| Value::Expr(*item)).collect()),
         ])?;
         into_expression("jacobian", result)
+    }
+
+    fn series_expansion(&self, expression: Expr, variable: Expr, options: SeriesExpansionOptions) -> Result<Expr, Error> {
+        let SeriesExpansionOptions { at, up_to, side } = options;
+        let result = self.call(SERIES_EXPANSION.resolve(self)?, &[
+            Value::Expr(expression),
+            Value::Expr(variable),
+            match at { Some(value) => Value::Expr(value), None => Value::Nothing },
+            match up_to { Some(value) => Value::Expr(value), None => Value::Nothing },
+            Value::Text(side.name().to_owned()),
+        ])?;
+        into_expression("series_expansion", result)
+    }
+
+    fn without_big_o(&self, series: Expr, options: WithoutBigOOptions) -> Result<Expr, Error> {
+        let WithoutBigOOptions {} = options;
+        let result = self.call(WITHOUT_BIG_O.resolve(self)?, &[Value::Expr(series)])?;
+        into_expression("without_big_o", result)
+    }
+
+    fn big_o(&self, series: Expr, options: BigOOptions) -> Result<Expr, Error> {
+        let BigOOptions {} = options;
+        let result = self.call(BIG_O.resolve(self)?, &[Value::Expr(series)])?;
+        into_expression("big_o", result)
+    }
+
+    fn up_to(&self, series: Expr, options: UpToOptions) -> Result<Expr, Error> {
+        let UpToOptions {} = options;
+        let result = self.call(UP_TO.resolve(self)?, &[Value::Expr(series)])?;
+        into_expression("up_to", result)
+    }
+
+    fn coefficient_of(&self, series: Expr, power: Expr, options: CoefficientOfOptions) -> Result<Expr, Error> {
+        let CoefficientOfOptions {} = options;
+        let result = self.call(COEFFICIENT_OF.resolve(self)?, &[
+            Value::Expr(series),
+            Value::Expr(power),
+        ])?;
+        into_expression("coefficient_of", result)
     }
 }
 
@@ -110,6 +296,20 @@ impl Lazy<'_, '_> {
         lazy_call(self.ctx, &JACOBIAN, vec![
             Value::Expr(matrix),
             Value::List(variables.iter().map(|item| Value::Expr(*item)).collect()),
+        ])
+    }
+
+    /// Like [`CalculusOperations::series_expansion`], but returns a pending value that is computed when observed.
+    ///
+    /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
+    pub fn series_expansion(&self, expression: Expr, variable: Expr, options: SeriesExpansionOptions) -> Result<Expr, Error> {
+        let SeriesExpansionOptions { at, up_to, side } = options;
+        lazy_call(self.ctx, &SERIES_EXPANSION, vec![
+            Value::Expr(expression),
+            Value::Expr(variable),
+            match at { Some(value) => Value::Expr(value), None => Value::Nothing },
+            match up_to { Some(value) => Value::Expr(value), None => Value::Nothing },
+            Value::Text(side.name().to_owned()),
         ])
     }
 }

@@ -1,6 +1,7 @@
 //! The one-line Unicode form: `x² + π·√2 + 1/2`, `1  (x ≠ 0)`.
 
 mod name;
+mod series;
 
 use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, NodeView};
 
@@ -20,6 +21,7 @@ pub(crate) fn write(ctx: &Ctx<'_>, e: Expr, out: &mut String) -> Result<(), Erro
         scratch: Scratch::default(),
         units: units::anywhere(ctx, e)?,
         in_units: false,
+        series_head: None,
     }
     .expression(e, level::GUARD)
 }
@@ -32,6 +34,8 @@ struct Printer<'c, 'w> {
     units: bool,
     /// Inside `[...]`: unit atoms print as bare symbols.
     in_units: bool,
+    /// The series head's identifier, looked up once per print.
+    series_head: Option<Option<FunctionId>>,
 }
 
 /// `√`, `∛`, `∜` for exponents 1/2, 1/3, 1/4.
@@ -239,6 +243,17 @@ impl<'w> Printer<'_, 'w> {
                     && let Some(unit) = units::unit_name(self.ctx, e)?
                 {
                     return self.unit(&unit);
+                }
+                // The series head has at least six arguments: other calls
+                // never pay for the lookup.
+                if arguments.len() >= 6
+                    && *self
+                        .series_head
+                        .get_or_insert_with(|| series::head(self.ctx))
+                        == Some(function)
+                    && let Some(parts) = series::parts(self.ctx, arguments)?
+                {
+                    return self.series(parts);
                 }
                 name::write_function(self.ctx, function, self.out)?;
                 let nullary = self

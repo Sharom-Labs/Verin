@@ -4,7 +4,8 @@
 //!
 //! Payloads (format version 1), stated as the claim `tuple(payload...)`:
 //! - `derivative`: `[expression, variable, order, result]`;
-//! - `jacobian`: `[matrix, tuple(variables...), result]`.
+//! - `jacobian`: `[matrix, tuple(variables...), result]`;
+//! - `series_expansion`: `[expression, variable, at, up_to, side, result]`.
 
 use cedar_kernel::{
     BuiltinFunction, Certificate, Ctx, Error, Expr, Integer, RuleTheorem, Step, Value,
@@ -56,6 +57,43 @@ pub(crate) fn record_jacobian(
         result,
         "jacobian",
         vec![matrix, variables, result],
+        cites,
+    )
+}
+
+/// `series_expansion`: `[expression, variable, at, up_to, side, result]`
+/// (side as `-1`, `0`, `1`; `at` and `up_to` as given, `0` and the result's
+/// cutoff when absent).
+pub(crate) fn record_series(
+    ctx: &Ctx<'_>,
+    inputs: &[Value],
+    expression: Expr,
+    result: Expr,
+    cites: Vec<RuleTheorem>,
+) -> Result<(), Error> {
+    let [_, Value::Expr(variable), at, up_to, Value::Text(side)] = inputs else {
+        return Ok(());
+    };
+    let at = match at {
+        Value::Expr(a) => *a,
+        _ => ctx.integer(Integer::ZERO)?,
+    };
+    let up_to = match up_to {
+        Value::Expr(u) => *u,
+        _ => return Ok(()),
+    };
+    let side = ctx.integer(Integer::from_i64(match side.as_str() {
+        "left" => -1,
+        "right" => 1,
+        _ => 0,
+    }))?;
+    record(
+        ctx,
+        "series_expansion",
+        inputs,
+        result,
+        "series_expansion",
+        vec![expression, *variable, at, up_to, side, result],
         cites,
     )
 }

@@ -531,6 +531,60 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
      exact quotient reduction, lifted modular irreducibility witnesses and isolation.
   8. *Not done:* comparisons through `ctx.decide`; a short display form;
      eigenvalues (out of this stage).
+## Series expansions (2026-12-17)
+
+Built on the `series` branch; see [series expansions](series.md). Approved in
+the symrs design and followed: `series_expansion(x, at=, up_to=, side=)`,
+inclusive `up_to`, `without_big_o`, `big_o`, `up_to`, `coefficient_of`,
+printing most significant term first. Cedar's rule that an unbounded
+expansion raises replaces symrs's default `up_to=5`. To approve:
+
+1. *Head* `truncated_series(x, a, side, start, order, logs, c₀, …)` (dense,
+   canonical) for the value, and `big_o()` returning the same head with no
+   coefficients (no separate `BigO` head). Python class `SeriesExpansion` for
+   it is not built yet, so `.big_o` and `.up_to` are methods for now.
+2. *Keyword-only* `at=`, `up_to=`, `side=` (the symrs page left it open).
+3. *Remainder on the result's grid:* `up_to=3/2` for `√x·(1 + x)` gives
+   `O(x²)`, not `O(x^(5/2))`: the remainder is the next multiple of `1/q`.
+4. *Left side in powers of `a - x`* (fractional powers of a positive number),
+   printed with `x → a⁻`; one-sided remainders print `O(x³, x → 0⁺)`.
+5. *Two-sided expansions at branch points raise* (`InvalidArgument` naming
+   `side`) unless the split holds near the point (`v = 1`, real `W`,
+   `W(0) > 0`); a number on a cut raises; a symbolic value on a possible cut
+   gets the guard `¬(c ∈ NonpositiveReals)`.
+6. *Checker* `taylor_coefficients`, claim and certificate kind
+   `series_expansion`; Laurent, Puiseux, and log claims are `unsupported`
+   until jets carry a valuation.
+7. *Coefficient form:* symbolic coefficients are kept as expanded,
+   collected polynomials in their atoms (`sin(2)`, `cos(2)`, parameters,
+   `log t`), as SymPy's ring series does; built this way because unexpanded
+   construction-built products grew with every term (43,515 printed
+   characters for the ten coefficients of `sin(a² - a/3 + 2)⁵·exp(a³ - a/2)`,
+   1,491 expanded) and cost more. Relations between atoms
+   (`sin(2)² + cos(2)² = 1`) are not used.
+8. *Arithmetic on series values* (`s + t`, `s * t`, approved) needs either a
+   construction hook so `Add` and `Multiply` hand series arguments to the
+   series engine (a per-argument check in the hot path) or binding-level
+   operators on the `SeriesExpansion` class calling a series operation. The
+   engine has the arithmetic; neither surface is built.
+9. *Parsing the printed form* (built): `O(...)` is read as a remainder only
+   as one whole term of the whole expression and only when no function or
+   symbol is named `O`; the approach `x → a`, `x → a⁺`, `x → a⁻`, `x → ∞`,
+   `x → -∞` follows the remainder, and the printer writes it whenever the
+   remainder alone does not place the expansion (one-sided, `±∞`, a point
+   that is not a number, a remainder `1`). Names to approve: the internal
+   head `series_from_parts(terms, remainder[, variable, point, side])` the
+   parser builds for the calculus area, and `→` ("rightwards arrow",
+   `\to`) in the character table. Terms past the remainder are absorbed
+   (`x + x⁵ + O(x³)` reads as `x + O(x³)`), as in SymPy; or should that
+   raise?
+10. *Not built:* `at=infinity` from the API (needs infinite values; the
+   engine and parsing support it), `up_to=infinity` (lazy series,
+   `.general_term`), `derivative` and `integral` of a series, composition
+   of series values, undefined functions (`f(x)` expanded through `derivative_of` heads),
+   `arctan`/`artanh` at their logarithmic branch points, exp-log
+   (transseries) terms that limits at infinity need.
+
 ## C API (2026-12-17)
 
 Built in `crates/c`, described in [the C API](c-api.md). Everything below needs

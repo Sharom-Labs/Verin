@@ -1,0 +1,123 @@
+//! Branch points and cuts: one-sided expansions split powers and
+//! logarithms exactly; two-sided ones only where that holds near the point;
+//! a cut met at the point raises or carries a guard.
+
+use cedar::*;
+
+use super::series;
+use crate::support::{parse, text, with_ctx};
+
+fn side_error(result: Result<Expr, Error>) -> bool {
+    matches!(result, Err(Error { kind: ErrorKind::InvalidArgument { parameter }, .. }) if parameter == "side")
+}
+
+#[test]
+fn logarithms_at_zero() {
+    with_ctx(|ctx| {
+        let s = series(ctx, "log(x + x^2)", "0", "2", SeriesExpansionSide::Right)?;
+        assert_eq!(text(ctx, s), "log(x) + x - x²/2 + O(x³, x → 0⁺)");
+        // log(x·(1 + x)) = log(x) + log(1 + x) also near 0 on both sides.
+        let s = series(ctx, "log(x + x^2)", "0", "1", SeriesExpansionSide::Both)?;
+        assert_eq!(text(ctx, s), "log(x) + x + O(x²)");
+        // log(x²) is 2·log(x) only for Re x > 0.
+        assert!(side_error(series(
+            ctx,
+            "log(x^2)",
+            "0",
+            "1",
+            SeriesExpansionSide::Both
+        )));
+        let s = series(ctx, "log(x^2)", "0", "1", SeriesExpansionSide::Right)?;
+        assert_eq!(text(ctx, s), "2·log(x) + O(x², x → 0⁺)");
+        Ok(())
+    });
+}
+
+#[test]
+fn roots_at_branch_points() {
+    with_ctx(|ctx| {
+        // (x²)^(1/2) is |x| on the reals: it depends on the side.
+        assert!(side_error(series(
+            ctx,
+            "sqrt(x^2 + x^3)",
+            "0",
+            "2",
+            SeriesExpansionSide::Both
+        )));
+        let right = series(ctx, "sqrt(x^2 + x^3)", "0", "2", SeriesExpansionSide::Right)?;
+        assert_eq!(text(ctx, right), "x + x²/2 + O(x³, x → 0⁺)");
+        // On the left, in powers of t = -x > 0: √(t² - t³) = t - t²/2.
+        let left = series(ctx, "sqrt(x^2 + x^3)", "0", "2", SeriesExpansionSide::Left)?;
+        assert_eq!(text(ctx, left), "-x - x²/2 + O(-x³, x → 0⁻)");
+        Ok(())
+    });
+}
+
+#[test]
+fn inverse_functions_at_branch_points() {
+    with_ctx(|ctx| {
+        // arccos(1 - t) = √(2t)·(1 + t/12 + ...).
+        let s = series(ctx, "arccos(1 - x)", "0", "3/2", SeriesExpansionSide::Right)?;
+        assert_eq!(text(ctx, s), "√2·√x + √2·x^(3/2)/12 + O(x², x → 0⁺)");
+        Ok(())
+    });
+}
+
+#[test]
+fn cuts_away_from_branch_points() {
+    with_ctx(|ctx| {
+        // On the cut of log at the point: two-sided complex expansions do
+        // not exist.
+        assert!(side_error(series(
+            ctx,
+            "log(-1 + x)",
+            "0",
+            "1",
+            SeriesExpansionSide::Both
+        )));
+        // Along the reals the path stays on the cut: the principal value.
+        let s = series(ctx, "log(-1 + x)", "0", "1", SeriesExpansionSide::Right)?;
+        assert_eq!(text(ctx, s), "π·ⅈ - x + O(x², x → 0⁺)");
+        // A symbolic value at the point carries the cut guard.
+        let s = series(ctx, "log(a + x)", "0", "1", SeriesExpansionSide::Both)?;
+        assert_eq!(
+            text(ctx, s),
+            "log(a) + x/a + O(x²)  (¬(a ∈ NonpositiveReals))"
+        );
+        // Facts prove it away.
+        let p = ctx.symbol(
+            "p",
+            SymbolOptions {
+                domain: Some(parse(ctx, "PositiveReals")),
+                ..Default::default()
+            },
+        )?;
+        let _ = p;
+        let s = series(ctx, "log(p + x)", "0", "1", SeriesExpansionSide::Both)?;
+        assert_eq!(text(ctx, s), "log(p) + x/p + O(x²)");
+        Ok(())
+    });
+}
+
+#[test]
+fn real_variables_follow_the_real_line() {
+    with_ctx(|ctx| {
+        let options = SymbolOptions {
+            domain: Some(parse(ctx, "Reals")),
+            ..Default::default()
+        };
+        let r = ctx.symbol("r", options)?;
+        let e = parse(ctx, "log(-1 + r)");
+        let up_to = parse(ctx, "1");
+        let s = ctx.series_expansion(
+            e,
+            r,
+            SeriesExpansionOptions {
+                up_to: Some(up_to),
+                ..Default::default()
+            },
+        )?;
+        assert_eq!(text(ctx, s), "π·ⅈ - r + O(r²)");
+        Ok(())
+    });
+}

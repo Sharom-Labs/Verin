@@ -11,6 +11,7 @@
 
 mod antiderivative;
 mod components;
+pub(crate) mod series;
 mod taylor;
 
 pub use antiderivative::ANTIDERIVATIVE;

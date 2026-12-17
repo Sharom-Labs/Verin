@@ -41,6 +41,81 @@ void cedar_jacobian_options_init(cedar_jacobian_options* options);
 cedar_status cedar_jacobian(cedar_context* ctx, cedar_expression matrix, const cedar_value* variables, const cedar_jacobian_options* options, cedar_expression* result);
 cedar_status cedar_jacobian_lazy(cedar_context* ctx, cedar_expression matrix, const cedar_value* variables, const cedar_jacobian_options* options, cedar_expression* result);
 
+/*
+ * series_expansion: Returns the series expansion of this expression in `variable` around `at`, with its big-O remainder: Taylor, Laurent, and Puiseux terms through the power `up_to`.
+ *   expression (expression): The expression to expand.
+ *   variable (expression): The symbol to expand in.
+ * Result (expression): an expression.
+ * Claim (series_expansion): With `t = variable - at` (`at - variable` for side "left"), the result `Σ c_k·t^(e_k) + O(t^N·|log t|^L)` states that `expression - Σ c_k·t^(e_k)` divided by `t^N·|log t|^L` stays bounded as `t → 0` (through positive reals on one side, through a punctured neighborhood for "both"; along the reals for a real variable), where the result's guards hold; powers are principal, and coefficients may contain `log t`. Formulas that hold only off a branch cut carry the cut guard `¬(c ∈ NonpositiveReals)` on the value `c` at the point, omitted where the facts prove it or the path stays on the real line with real coefficients; an expansion at a branch point that depends on the side raises instead.
+ * Certificate: series_expansion, checked by taylor_coefficients.
+ */
+typedef int32_t cedar_series_expansion_side;
+#define CEDAR_SERIES_EXPANSION_SIDE_BOTH 1
+#define CEDAR_SERIES_EXPANSION_SIDE_LEFT 2
+#define CEDAR_SERIES_EXPANSION_SIDE_RIGHT 3
+typedef struct cedar_series_expansion_options {
+    size_t size; /* sizeof(cedar_series_expansion_options), set by cedar_series_expansion_options_init */
+    cedar_expression at; /* The point to expand around (default 0). Default: absent. CEDAR_NO_EXPRESSION when absent. */
+    cedar_expression up_to; /* The highest power to keep, inclusive: an integer, or a rational for Puiseux terms. Required: an expansion with no order is unbounded and raises when evaluated. Default: absent. CEDAR_NO_EXPRESSION when absent. */
+    cedar_series_expansion_side side; /* Which side of `at` the expansion holds on: "both" (a neighborhood; along the reals for a real variable), "right" (values above `at`, in powers of `x - at`), or "left" (values below `at`, in powers of `at - x`). Default: CEDAR_SERIES_EXPANSION_SIDE_BOTH. */
+} cedar_series_expansion_options;
+void cedar_series_expansion_options_init(cedar_series_expansion_options* options);
+cedar_status cedar_series_expansion(cedar_context* ctx, cedar_expression expression, cedar_expression variable, const cedar_series_expansion_options* options, cedar_expression* result);
+cedar_status cedar_series_expansion_lazy(cedar_context* ctx, cedar_expression expression, cedar_expression variable, const cedar_series_expansion_options* options, cedar_expression* result);
+
+/*
+ * without_big_o: Returns the known terms of this series expansion as an expression, dropping its big-O remainder on purpose.
+ *   series (expression): A series expansion.
+ * Result (expression): an expression.
+ * No claim: Reads part of a series value that `series_expansion` produced; the value's own claim covers it.
+ * No certificate: A structural reading: the series value's certificate covers it.
+ */
+typedef struct cedar_without_big_o_options {
+    size_t size; /* sizeof(cedar_without_big_o_options), set by cedar_without_big_o_options_init */
+} cedar_without_big_o_options;
+void cedar_without_big_o_options_init(cedar_without_big_o_options* options);
+cedar_status cedar_without_big_o(cedar_context* ctx, cedar_expression series, const cedar_without_big_o_options* options, cedar_expression* result);
+
+/*
+ * big_o: Returns the big-O remainder of this series expansion, such as O(x⁶): the asymptotic order of the terms not kept, not an error bound at a point.
+ *   series (expression): A series expansion.
+ * Result (expression): an expression.
+ * No claim: Reads part of a series value that `series_expansion` produced; the value's own claim covers it.
+ * No certificate: A structural reading: the series value's certificate covers it.
+ */
+typedef struct cedar_big_o_options {
+    size_t size; /* sizeof(cedar_big_o_options), set by cedar_big_o_options_init */
+} cedar_big_o_options;
+void cedar_big_o_options_init(cedar_big_o_options* options);
+cedar_status cedar_big_o(cedar_context* ctx, cedar_expression series, const cedar_big_o_options* options, cedar_expression* result);
+
+/*
+ * up_to: Returns the inclusive cutoff of this series expansion: the highest power whose coefficient is known.
+ *   series (expression): A series expansion.
+ * Result (expression): an expression.
+ * No claim: Reads part of a series value that `series_expansion` produced; the value's own claim covers it.
+ * No certificate: A structural reading: the series value's certificate covers it.
+ */
+typedef struct cedar_up_to_options {
+    size_t size; /* sizeof(cedar_up_to_options), set by cedar_up_to_options_init */
+} cedar_up_to_options;
+void cedar_up_to_options_init(cedar_up_to_options* options);
+cedar_status cedar_up_to(cedar_context* ctx, cedar_expression series, const cedar_up_to_options* options, cedar_expression* result);
+
+/*
+ * coefficient_of: Returns the coefficient of `power` in this series expansion: zero for a power below the remainder that does not occur; raises for a power at or beyond the remainder, where the coefficient is not known.
+ *   series (expression): A series expansion.
+ *   power (expression): A power of the expansion variable `t`, such as `x**3`, `x**Rational(1, 2)`, or `1` (with `t = x - a` at a point `a`).
+ * Result (expression): an expression.
+ * No claim: Reads part of a series value that `series_expansion` produced; the value's own claim covers it.
+ * No certificate: A structural reading: the series value's certificate covers it.
+ */
+typedef struct cedar_coefficient_of_options {
+    size_t size; /* sizeof(cedar_coefficient_of_options), set by cedar_coefficient_of_options_init */
+} cedar_coefficient_of_options;
+void cedar_coefficient_of_options_init(cedar_coefficient_of_options* options);
+cedar_status cedar_coefficient_of(cedar_context* ctx, cedar_expression series, cedar_expression power, const cedar_coefficient_of_options* options, cedar_expression* result);
+
 #ifdef __cplusplus
 }
 #endif

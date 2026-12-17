@@ -34,6 +34,46 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         ],
         result: c"expression",
     },
+    OperationInfo {
+        name: c"series_expansion",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+            ParameterInfo { name: c"variable", kind: c"expression", default: None },
+            ParameterInfo { name: c"at", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"up_to", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"side", kind: c"choice[both, left, right]", default: Some(DefaultValue::Text("both")) },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"without_big_o",
+        parameters: &[
+            ParameterInfo { name: c"series", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"big_o",
+        parameters: &[
+            ParameterInfo { name: c"series", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"up_to",
+        parameters: &[
+            ParameterInfo { name: c"series", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"coefficient_of",
+        parameters: &[
+            ParameterInfo { name: c"series", kind: c"expression", default: None },
+            ParameterInfo { name: c"power", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
 ];
 
 /// Options for `derivative`. Start from `cedar_derivative_options_init`.
@@ -203,6 +243,329 @@ pub unsafe extern "C" fn cedar_jacobian_lazy(
             let variables = required_from::<Vec<Expr>>(ctx, raw::object(variables), "variables")?;
             let options = jacobian_options(ctx, options)?;
             ctx.lazy().jacobian(matrix, &variables, options)
+        })
+    }
+}
+
+/// Options for `series_expansion`. Start from `cedar_series_expansion_options_init`.
+#[repr(C)]
+pub struct cedar_series_expansion_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    /// The point to expand around (default 0).
+    pub at: u64,
+    /// The highest power to keep, inclusive: an integer, or a rational for Puiseux terms. Required: an expansion with no order is unbounded and raises when evaluated.
+    pub up_to: u64,
+    /// Which side of `at` the expansion holds on: "both" (a neighborhood; along the reals for a real variable), "right" (values above `at`, in powers of `x - at`), or "left" (values below `at`, in powers of `at - x`).
+    pub side: i32,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `cedar_series_expansion_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_series_expansion_options_init(options: *mut cedar_series_expansion_options) {
+    let defaults = cedar_series_expansion_options {
+        size: size_of::<cedar_series_expansion_options>(),
+        at: 0,
+        up_to: 0,
+        side: 1,
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `cedar_series_expansion_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `cedar_series_expansion_options` of at least its `size` bytes.
+unsafe fn series_expansion_options(ctx: &Ctx<'_>, options: *const cedar_series_expansion_options) -> Result<SeriesExpansionOptions, Error> {
+    let mut chosen = SeriesExpansionOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(cedar_series_expansion_options, at)) { chosen.at = optional_expression(bits); }
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(cedar_series_expansion_options, up_to)) { chosen.up_to = optional_expression(bits); }
+        if let Some(number) = raw::field::<_, i32>(options, size, offset_of!(cedar_series_expansion_options, side)) { chosen.side = required(series_expansion_side(number, "side")?, "side")?; }
+    }
+    Ok(chosen)
+}
+
+/// `cedar_series_expansion_side` as a choice of `series_expansion`'s `side` (0: absent).
+fn series_expansion_side(number: i32, parameter: &str) -> Result<Option<SeriesExpansionSide>, Error> {
+    match number {
+        0 => Ok(None),
+        1 => Ok(Some(SeriesExpansionSide::Both)),
+        2 => Ok(Some(SeriesExpansionSide::Left)),
+        3 => Ok(Some(SeriesExpansionSide::Right)),
+        other => Err(raw::invalid(parameter, format!("`{parameter}` is {other}, not one of the CEDAR_SERIES_EXPANSION_SIDE_* constants"))),
+    }
+}
+
+/// Returns the series expansion of this expression in `variable` around `at`, with its big-O remainder: Taylor, Laurent, and Puiseux terms through the power `up_to`.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_series_expansion(
+    ctx: *const Context,
+    expression: u64,
+    variable: u64,
+    options: *const cedar_series_expansion_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let variable = Expr::from_bits(variable);
+            let options = series_expansion_options(ctx, options)?;
+            ctx.series_expansion(expression, variable, options)
+        })
+    }
+}
+
+/// Returns the series expansion of this expression in `variable` around `at`, with its big-O remainder: Taylor, Laurent, and Puiseux terms through the power `up_to`.
+///
+/// The lazy form: returns a pending value, computed when observed.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_series_expansion_lazy(
+    ctx: *const Context,
+    expression: u64,
+    variable: u64,
+    options: *const cedar_series_expansion_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let variable = Expr::from_bits(variable);
+            let options = series_expansion_options(ctx, options)?;
+            ctx.lazy().series_expansion(expression, variable, options)
+        })
+    }
+}
+
+/// Options for `without_big_o`. Start from `cedar_without_big_o_options_init`.
+#[repr(C)]
+pub struct cedar_without_big_o_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `cedar_without_big_o_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_without_big_o_options_init(options: *mut cedar_without_big_o_options) {
+    let defaults = cedar_without_big_o_options {
+        size: size_of::<cedar_without_big_o_options>(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `cedar_without_big_o_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `cedar_without_big_o_options` of at least its `size` bytes.
+unsafe fn without_big_o_options(ctx: &Ctx<'_>, options: *const cedar_without_big_o_options) -> Result<WithoutBigOOptions, Error> {
+    let _ = (ctx, options);
+    Ok(WithoutBigOOptions::default())
+}
+
+/// Returns the known terms of this series expansion as an expression, dropping its big-O remainder on purpose.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_without_big_o(
+    ctx: *const Context,
+    series: u64,
+    options: *const cedar_without_big_o_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let series = Expr::from_bits(series);
+            let options = without_big_o_options(ctx, options)?;
+            ctx.without_big_o(series, options)
+        })
+    }
+}
+
+/// Options for `big_o`. Start from `cedar_big_o_options_init`.
+#[repr(C)]
+pub struct cedar_big_o_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `cedar_big_o_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_big_o_options_init(options: *mut cedar_big_o_options) {
+    let defaults = cedar_big_o_options {
+        size: size_of::<cedar_big_o_options>(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `cedar_big_o_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `cedar_big_o_options` of at least its `size` bytes.
+unsafe fn big_o_options(ctx: &Ctx<'_>, options: *const cedar_big_o_options) -> Result<BigOOptions, Error> {
+    let _ = (ctx, options);
+    Ok(BigOOptions::default())
+}
+
+/// Returns the big-O remainder of this series expansion, such as O(x⁶): the asymptotic order of the terms not kept, not an error bound at a point.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_big_o(
+    ctx: *const Context,
+    series: u64,
+    options: *const cedar_big_o_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let series = Expr::from_bits(series);
+            let options = big_o_options(ctx, options)?;
+            ctx.big_o(series, options)
+        })
+    }
+}
+
+/// Options for `up_to`. Start from `cedar_up_to_options_init`.
+#[repr(C)]
+pub struct cedar_up_to_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `cedar_up_to_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_up_to_options_init(options: *mut cedar_up_to_options) {
+    let defaults = cedar_up_to_options {
+        size: size_of::<cedar_up_to_options>(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `cedar_up_to_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `cedar_up_to_options` of at least its `size` bytes.
+unsafe fn up_to_options(ctx: &Ctx<'_>, options: *const cedar_up_to_options) -> Result<UpToOptions, Error> {
+    let _ = (ctx, options);
+    Ok(UpToOptions::default())
+}
+
+/// Returns the inclusive cutoff of this series expansion: the highest power whose coefficient is known.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_up_to(
+    ctx: *const Context,
+    series: u64,
+    options: *const cedar_up_to_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let series = Expr::from_bits(series);
+            let options = up_to_options(ctx, options)?;
+            ctx.up_to(series, options)
+        })
+    }
+}
+
+/// Options for `coefficient_of`. Start from `cedar_coefficient_of_options_init`.
+#[repr(C)]
+pub struct cedar_coefficient_of_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `cedar_coefficient_of_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_coefficient_of_options_init(options: *mut cedar_coefficient_of_options) {
+    let defaults = cedar_coefficient_of_options {
+        size: size_of::<cedar_coefficient_of_options>(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `cedar_coefficient_of_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `cedar_coefficient_of_options` of at least its `size` bytes.
+unsafe fn coefficient_of_options(ctx: &Ctx<'_>, options: *const cedar_coefficient_of_options) -> Result<CoefficientOfOptions, Error> {
+    let _ = (ctx, options);
+    Ok(CoefficientOfOptions::default())
+}
+
+/// Returns the coefficient of `power` in this series expansion: zero for a power below the remainder that does not occur; raises for a power at or beyond the remainder, where the coefficient is not known.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_coefficient_of(
+    ctx: *const Context,
+    series: u64,
+    power: u64,
+    options: *const cedar_coefficient_of_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let series = Expr::from_bits(series);
+            let power = Expr::from_bits(power);
+            let options = coefficient_of_options(ctx, options)?;
+            ctx.coefficient_of(series, power, options)
         })
     }
 }

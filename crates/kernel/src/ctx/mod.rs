@@ -147,7 +147,12 @@ impl<'w> Ctx<'w> {
         self.record_of(e).map(|_| ())
     }
 
-    #[inline]
+    /// Always inlined: every walk over expressions reads nodes through
+    /// this, and whether LLVM inlines a merely `#[inline]` copy depends on
+    /// how the calling crate is split into codegen units (new code in
+    /// printing, never run, once made it a call there and slowed printing
+    /// by 13%; found 2026-12-17 by paired A/B).
+    #[inline(always)]
     pub fn view(&self, e: Expr) -> Result<NodeView<'w>, Error> {
         Ok(self.record_of(e)?.node.view())
     }

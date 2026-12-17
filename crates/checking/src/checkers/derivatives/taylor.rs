@@ -103,6 +103,15 @@ impl Taylor {
         )
     }
 
+    /// The coefficients `c_0 .. c_order` of `e(a + t)` at the point.
+    pub(crate) fn coefficients(
+        &mut self,
+        evaluator: &mut Evaluator<'_, '_>,
+        e: Expr,
+    ) -> Result<Jet, Error> {
+        self.jet(evaluator, e)
+    }
+
     fn constant(&self, value: Evaluation) -> Jet {
         let mut jet = vec![number(0); self.order + 1];
         jet[0] = value;

@@ -83,6 +83,7 @@ pub const CHECKERS: &[(&str, &str)] = &[
     ("row_reduce", matrices::MATRIX_AT_POINTS),
     ("derivative", derivatives::TAYLOR_AT_POINTS),
     ("jacobian", derivatives::TAYLOR_AT_POINTS),
+    ("series_expansion", derivatives::series::TAYLOR_COEFFICIENTS),
     ("integrate", derivatives::TAYLOR_AT_POINTS),
     ("assume", REWRITE_CHAIN),
     ("replace_matching", REWRITE_CHAIN),
@@ -134,6 +135,7 @@ pub(crate) const CHECKERS_BY_OPERATION: &[(&str, Checker)] = &[
     ("lift_repeated", lifted::check_lift_repeated),
     ("derivative", derivatives::check_derivative),
     ("jacobian", derivatives::check_jacobian),
+    ("series_expansion", derivatives::series::check_series),
     ("integrate", derivatives::check_integrate),
     ("root_of", roots::check_roots),
     ("minimal_polynomial", roots::minimal::operation),
@@ -430,6 +432,9 @@ pub fn check_certificate(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<Evi
     }
     if kind(derivatives::JACOBIAN) {
         return derivatives::check_jacobian_payload(ctx, payload, certificate.claim);
+    }
+    if kind(derivatives::series::SERIES_EXPANSION) {
+        return derivatives::series::check_series_payload(ctx, payload, certificate.claim);
     }
     if kind(derivatives::ANTIDERIVATIVE) {
         return derivatives::check_antiderivative_payload(ctx, payload, certificate.claim);

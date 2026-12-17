@@ -17,7 +17,7 @@ mod complex_parts;
 mod cuts;
 mod definedness;
 pub(crate) mod dependence;
-mod named;
+pub(crate) mod named;
 mod named_rules;
 mod piecewise;
 mod rules;

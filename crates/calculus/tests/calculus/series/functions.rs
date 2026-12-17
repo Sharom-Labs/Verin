@@ -1,0 +1,117 @@
+//! Expansions of the elementary functions, against coefficients known
+//! independently (standard tables, and products of known series).
+
+use crate::support::with_ctx;
+
+use super::assert_terms;
+
+#[test]
+fn exponential_and_logarithm_at_zero() {
+    with_ctx(|ctx| {
+        assert_terms(ctx, "exp(x)", "4", "1 + x + x^2/2 + x^3/6 + x^4/24");
+        assert_terms(ctx, "log(1 + x)", "4", "x - x^2/2 + x^3/3 - x^4/4");
+        assert_terms(ctx, "exp(2*x)", "3", "1 + 2*x + 2*x^2 + 4*x^3/3");
+        Ok(())
+    });
+}
+
+#[test]
+fn trigonometric_functions_at_zero() {
+    with_ctx(|ctx| {
+        assert_terms(ctx, "sin(x)", "5", "x - x^3/6 + x^5/120");
+        assert_terms(ctx, "cos(x)", "4", "1 - x^2/2 + x^4/24");
+        assert_terms(ctx, "tan(x)", "5", "x + x^3/3 + 2*x^5/15");
+        Ok(())
+    });
+}
+
+#[test]
+fn hyperbolic_functions_at_zero() {
+    with_ctx(|ctx| {
+        assert_terms(ctx, "sinh(x)", "5", "x + x^3/6 + x^5/120");
+        assert_terms(ctx, "cosh(x)", "4", "1 + x^2/2 + x^4/24");
+        assert_terms(ctx, "tanh(x)", "5", "x - x^3/3 + 2*x^5/15");
+        Ok(())
+    });
+}
+
+#[test]
+fn inverse_functions_at_zero() {
+    with_ctx(|ctx| {
+        assert_terms(ctx, "arcsin(x)", "5", "x + x^3/6 + 3*x^5/40");
+        assert_terms(ctx, "arctan(x)", "5", "x - x^3/3 + x^5/5");
+        assert_terms(ctx, "arsinh(x)", "5", "x - x^3/6 + 3*x^5/40");
+        assert_terms(ctx, "artanh(x)", "5", "x + x^3/3 + x^5/5");
+        assert_terms(ctx, "arccos(x)", "3", "pi/2 - x - x^3/6");
+        Ok(())
+    });
+}
+
+#[test]
+fn powers_and_quotients() {
+    with_ctx(|ctx| {
+        assert_terms(ctx, "1/(1 - x)", "3", "1 + x + x^2 + x^3");
+        assert_terms(ctx, "sqrt(1 + x)", "3", "1 + x/2 - x^2/8 + x^3/16");
+        assert_terms(ctx, "(1 + x)^(1/3)", "2", "1 + x/3 - x^2/9");
+        assert_terms(
+            ctx,
+            "(1 + x)^5",
+            "7",
+            "1 + 5*x + 10*x^2 + 10*x^3 + 5*x^4 + x^5",
+        );
+        Ok(())
+    });
+}
+
+#[test]
+fn laurent_series() {
+    with_ctx(|ctx| {
+        assert_terms(ctx, "1/sin(x)", "3", "1/x + x/6 + 7*x^3/360");
+        assert_terms(ctx, "1/x^2 + 1/x + exp(x)", "1", "x^-2 + x^-1 + 1 + x");
+        assert_terms(ctx, "(sin(x) - x)/x^3", "2", "-1/6 + x^2/120");
+        Ok(())
+    });
+}
+
+#[test]
+fn compositions() {
+    with_ctx(|ctx| {
+        assert_terms(ctx, "exp(sin(x))", "4", "1 + x + x^2/2 - x^4/8");
+        assert_terms(ctx, "log(cos(x))", "4", "-x^2/2 - x^4/12");
+        assert_terms(ctx, "sin(sin(x))", "3", "x - x^3/3");
+        Ok(())
+    });
+}
+
+#[test]
+fn symbolic_coefficients() {
+    with_ctx(|ctx| {
+        assert_terms(ctx, "exp(a*x)", "2", "1 + a*x + a^2*x^2/2");
+        assert_terms(ctx, "sin(x + b)", "2", "sin(b) + cos(b)*x - sin(b)*x^2/2");
+        // Defined only where a ≠ 0 (at a = 0 the expansion is 1/x), and
+        // the result says so.
+        let terms = super::terms(ctx, "1/(a + x)", "1");
+        assert_eq!(crate::support::text(ctx, terms), "-x/a² + 1/a  (a ≠ 0)");
+        Ok(())
+    });
+}
+
+#[test]
+fn puiseux_series() {
+    with_ctx(|ctx| {
+        // SymPy's test_rs_series states these expansions explicitly.
+        assert_terms(
+            ctx,
+            "tan(x^(2/5) + x^(2/3) + x)",
+            "9/5",
+            "x^(9/5) + x^(26/15) + x^(22/15) + x^(6/5)/3 + x + x^(2/3) + x^(2/5)",
+        );
+        assert_terms(
+            ctx,
+            "exp(x^(2/5) + x^(2/3) + x)",
+            "4/5",
+            "x^(4/5)/2 + x^(2/3) + x^(2/5) + 1",
+        );
+        Ok(())
+    });
+}

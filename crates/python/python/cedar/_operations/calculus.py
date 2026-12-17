@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import Literal, TYPE_CHECKING
 
 from cedar import _cedar
 
@@ -32,6 +32,37 @@ class CalculusMethods:
             variables: The symbols (or calls of undefined functions such as `q(t)`, taken as independent variables) to differentiate with respect to, one column each.
         """
         return _cedar.call("jacobian", self, variables)
+
+    def series_expansion(self, variable: Expression, *, at: Expression | None = None, up_to: Expression | None = None, side: Literal["both", "left", "right"] = "both") -> Expression:
+        """Returns the series expansion of this expression in `variable` around `at`, with its big-O remainder: Taylor, Laurent, and Puiseux terms through the power `up_to`.
+
+        Args:
+            variable: The symbol to expand in.
+            at: The point to expand around (default 0).
+            up_to: The highest power to keep, inclusive: an integer, or a rational for Puiseux terms. Required: an expansion with no order is unbounded and raises when evaluated.
+            side: Which side of `at` the expansion holds on: "both" (a neighborhood; along the reals for a real variable), "right" (values above `at`, in powers of `x - at`), or "left" (values below `at`, in powers of `at - x`).
+        """
+        return _cedar.call("series_expansion", self, variable, at, up_to, side)
+
+    def without_big_o(self) -> Expression:
+        """Returns the known terms of this series expansion as an expression, dropping its big-O remainder on purpose."""
+        return _cedar.call("without_big_o", self)
+
+    def big_o(self) -> Expression:
+        """Returns the big-O remainder of this series expansion, such as O(x⁶): the asymptotic order of the terms not kept, not an error bound at a point."""
+        return _cedar.call("big_o", self)
+
+    def up_to(self) -> Expression:
+        """Returns the inclusive cutoff of this series expansion: the highest power whose coefficient is known."""
+        return _cedar.call("up_to", self)
+
+    def coefficient_of(self, power: Expression) -> Expression:
+        """Returns the coefficient of `power` in this series expansion: zero for a power below the remainder that does not occur; raises for a power at or beyond the remainder, where the coefficient is not known.
+
+        Args:
+            power: A power of the expansion variable `t`, such as `x**3`, `x**Rational(1, 2)`, or `1` (with `t = x - a` at a point `a`).
+        """
+        return _cedar.call("coefficient_of", self, power)
 
 
 EXPRESSION_METHODS = (CalculusMethods,)

@@ -36,6 +36,8 @@ pub(crate) enum Kind {
     Implies,
     /// `↦`.
     MapsTo,
+    /// `→`.
+    Approaches,
     /// `#1`, `#2`, ...: a lambda's argument, numbered from 1.
     Slot(u32),
     /// `√`, `∛`, `∜`: the root index.
