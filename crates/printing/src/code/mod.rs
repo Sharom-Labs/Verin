@@ -67,29 +67,42 @@ impl<'w> Printer<'_, 'w> {
         self.expression(e, level::PRIMARY)
     }
 
-    /// True for a number, or sums, products, and powers of numbers only:
-    /// Python would compute these with its own ints and floats.
+    /// True when `e` prints with Python int literals only, so Python would
+    /// compute it with its own ints and floats: integers, and sums,
+    /// products, and integer powers of them. A rational prints as
+    /// `Rational(p, q)` (an expression), except as a product's coefficient,
+    /// where it prints as `p` and `/q`.
     fn is_numeric(&self, e: Expr) -> Result<bool, Error> {
         let (_, view) = resolve(self.ctx, e, false)?;
         Ok(match view {
-            NodeView::Integer(_) | NodeView::Rational(_) => true,
+            NodeView::Integer(_) => true,
             NodeView::Call {
                 function,
                 arguments,
-            } if matches!(
-                classify(function),
-                Operator::Add | Operator::Multiply | Operator::Power
-            ) =>
-            {
-                for &argument in arguments {
-                    if !self.is_numeric(argument)? {
-                        return Ok(false);
-                    }
+            } => match (classify(function), arguments) {
+                (Operator::Add, _) => self.all_numeric(arguments)?,
+                (Operator::Multiply, [first, rest @ ..]) => {
+                    let (_, first_view) = resolve(self.ctx, *first, false)?;
+                    (number_sign(&first_view).is_some() || self.is_numeric(*first)?)
+                        && self.all_numeric(rest)?
                 }
-                true
-            }
+                (Operator::Power, [base, exponent]) => {
+                    let (_, exponent_view) = resolve(self.ctx, *exponent, false)?;
+                    matches!(exponent_view, NodeView::Integer(_)) && self.is_numeric(*base)?
+                }
+                _ => false,
+            },
             _ => false,
         })
+    }
+
+    fn all_numeric(&self, items: &[Expr]) -> Result<bool, Error> {
+        for &item in items {
+            if !self.is_numeric(item)? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
     }
 
     fn level(&self, view: &NodeView<'w>) -> Result<u8, Error> {

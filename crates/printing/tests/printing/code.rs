@@ -59,6 +59,9 @@ fn numbers_alone_are_wrapped_so_python_never_computes_them() {
         assert_eq!(code(ctx, integer(ctx, 5)), "Integer(5)");
         assert_eq!(code(ctx, integer(ctx, -5)), "Integer(-5)");
         assert_eq!(code(ctx, add(ctx, &[x, integer(ctx, 1)])), "x + 1");
+        // A rational exponent is already an expression.
+        let root = multiply(ctx, &[pi(ctx), sqrt(ctx, integer(ctx, 2))]);
+        assert_eq!(code(ctx, root), "pi*2**Rational(1, 2)");
         let big = power(ctx, integer(ctx, 2), integer(ctx, 100));
         assert_eq!(
             code(ctx, multiply(ctx, &[big, x])),
