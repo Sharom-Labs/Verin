@@ -54,7 +54,7 @@ pub fn main() -> ExitCode {
                 }
             };
             let ids: Vec<String> = programs::programs().into_iter().map(|(id, _)| id).collect();
-            match runner::run(&options, &ids) {
+            match runner::run(&options, &ids, cedar::Settings::default().threads) {
                 Ok(false) => ExitCode::SUCCESS,
                 Ok(true) => ExitCode::FAILURE,
                 Err(message) => {

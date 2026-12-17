@@ -6,7 +6,7 @@ use std::hint::black_box;
 use std::sync::Arc;
 use std::time::Instant;
 
-use cedar::{Ctx, EngineMemory, Error, Run, Settings, Workspace};
+use cedar::{CancelToken, Clock, Ctx, EngineMemory, Error, Limits, Run, Settings, Workspace};
 use cedar_benchmark_harness::measurement::Sample;
 use cedar_test_counters::process_counters;
 
@@ -43,6 +43,7 @@ impl<'a, 'w> Session<'a, 'w> {
         self.sample.set(Some(Sample {
             instructions: difference(before.instructions, after.instructions),
             cycles: difference(before.cycles, after.cycles),
+            cpu_nanoseconds: difference(before.cpu_nanoseconds, after.cpu_nanoseconds),
             wall_nanoseconds: u64::try_from(wall.as_nanos()).unwrap_or(u64::MAX),
             engine_peak_bytes: self.memory.peak().saturating_sub(bytes_before),
         }));
@@ -65,10 +66,24 @@ pub struct Execution {
 /// nothing interned by an earlier run makes this one cheaper. No result
 /// cache is attached: benchmarks always run uncached.
 pub fn execute(program: Program) -> Result<Execution, String> {
+    execute_with_threads(program, Settings::default().threads)
+}
+
+pub fn execute_with_threads(program: Program, threads: usize) -> Result<Execution, String> {
     let workspace = Workspace::new(cedar::registry());
-    let run = Run::unlimited();
     let memory = workspace.engine_memory().clone();
-    let outcome = workspace.run(Arc::new(Settings::default()), &run, |ctx| {
+    let run = Run::new(
+        Limits::default(),
+        Clock::system(),
+        CancelToken::new(),
+        memory.clone(),
+        threads,
+    );
+    let settings = Settings {
+        threads,
+        ..Settings::default()
+    };
+    let outcome = workspace.run(Arc::new(settings), &run, |ctx| {
         let session = Session {
             ctx,
             memory: &memory,

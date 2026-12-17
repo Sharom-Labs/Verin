@@ -10,6 +10,7 @@ usage: cedar-benchmarks [options]
   --compare COMMIT    paired A/B: build COMMIT's engine with this checkout's
                       harness and programs, then alternate processes of the
                       two builds (COMMIT = HEAD on a clean tree is an A/A run)
+  --threads N         threads per workload (default: engine default)
   --only TEXT         only workloads whose id contains TEXT (repeatable)
   --rounds N          processes per build (default 3; with --compare 5)
   --repeats N         measured runs per process, each in a fresh workspace,
@@ -24,6 +25,7 @@ usage: cedar-benchmarks [options]
 pub struct Options {
     pub compare: Option<String>,
     pub only: Vec<String>,
+    pub threads: Option<usize>,
     pub rounds: Option<usize>,
     pub repeats: usize,
     /// `None`: automatic, by branch.
@@ -36,6 +38,7 @@ impl Options {
         let mut options = Options {
             compare: None,
             only: Vec::new(),
+            threads: None,
             rounds: None,
             repeats: 9,
             baselines: None,
@@ -56,6 +59,7 @@ impl Options {
             };
             match argument.as_str() {
                 "--compare" => options.compare = Some(value()?),
+                "--threads" => options.threads = Some(count(value()?)?),
                 "--only" => options.only.push(value()?),
                 "--rounds" => options.rounds = Some(count(value()?)?),
                 "--repeats" => options.repeats = count(value()?)?,

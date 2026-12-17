@@ -23,7 +23,7 @@ use serde_json::{Value, json};
 use crate::definitions::{self, Workload};
 use crate::measurement::{self, Aggregate, ChildRun};
 use crate::options::Options;
-use crate::runner::{dated_name, git, short};
+use crate::runner::{dated_name, git, machine_quiet, short};
 
 /// The harness crates copied over the exported tree.
 const HARNESS_CRATES: &[&str] = &[
@@ -240,6 +240,7 @@ pub fn run(
     root: &Path,
     selected: &[&Workload],
     commit: &str,
+    threads: usize,
 ) -> Result<bool, String> {
     let full = git(
         root,
@@ -258,6 +259,7 @@ pub fn run(
 
     let ids: Vec<String> = selected.iter().map(|w| w.id.clone()).collect();
     let (mut a_runs, mut b_runs): (Vec<ChildRun>, Vec<ChildRun>) = (Vec::new(), Vec::new());
+    let mut quiet = machine_quiet();
     for round in 0..options.rounds() {
         eprintln!(
             "cedar-benchmarks: round {} of {} (A = {}, B = this checkout)",
@@ -272,20 +274,24 @@ pub fn run(
                     &baseline_binary,
                     &ids,
                     options.repeats,
+                    options.threads,
                 )?);
             } else {
                 b_runs.push(measurement::run_child(
                     &current_binary,
                     &ids,
                     options.repeats,
+                    options.threads,
                 )?);
             }
+            quiet = quiet && machine_quiet();
         }
     }
 
     let mut failed = false;
     let mut rows = Vec::new();
     let mut log_ratios = Vec::new();
+    println!("threads per workload: {threads}");
     println!(
         "{:<44} {:>13} {:>13} {:>7} {:>6}  verdict",
         "workload", "A", "B", "B/A", "noise"
@@ -330,10 +336,21 @@ pub fn run(
                 .map_or("–".to_string(), |noise| format!("{:.2}%", noise * 100.0)),
             verdict
         );
+        let measured = |side: &Aggregate| {
+            json!({
+                "instructions": side.instructions,
+                "process_instructions": side.process_instructions,
+                "cycles": side.cycles,
+                "cpu_nanoseconds": side.cpu_nanoseconds,
+                "wall_nanoseconds": side.wall_nanoseconds.filter(|_| quiet),
+                "parallel_efficiency": side.parallel_efficiency(threads).filter(|_| quiet),
+                "correct": correct(side),
+            })
+        };
         rows.push(json!({
             "id": workload.id,
-            "a": {"instructions": a.instructions, "process_instructions": a.process_instructions, "correct": correct(&a)},
-            "b": {"instructions": b.instructions, "process_instructions": b.process_instructions, "correct": correct(&b)},
+            "a": measured(&a),
+            "b": measured(&b),
             "ratio": paired.ratio,
             "noise": paired.noise,
             "verdict": paired.verdict,
@@ -360,6 +377,7 @@ pub fn run(
         "b": current,
         "b_uncommitted_changes": dirty,
         "machine": machine,
+        "threads": threads,
         "processes_per_build": options.rounds(),
         "runs_per_process": options.repeats,
         "geometric_mean_ratio": geometric_mean,

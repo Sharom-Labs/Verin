@@ -31,3 +31,23 @@ fn a_workload_a_process_did_not_run_is_an_error() {
     let run = parse_child_output(CHILD).unwrap();
     assert!(aggregate("missing", &[run]).error.is_some());
 }
+
+#[test]
+fn efficiency_uses_process_cpu_time_after_subtracting_its_floor() {
+    let _test = cedar_test_support::start();
+    let run = parse_child_output(
+        r#"
+        {"threads":4,"floor":[{"cpu_nanoseconds":10,"wall_nanoseconds":20}]}
+        {"id":"w","samples":[{"cpu_nanoseconds":310,"wall_nanoseconds":120}],"result":"x"}
+    "#,
+    )
+    .unwrap();
+    let threads = run.threads.unwrap();
+    let workload = aggregate("w", &[run]);
+    assert_eq!(workload.cpu_nanoseconds, Some(300));
+    assert_eq!(workload.parallel_efficiency(threads), Some(0.75));
+    assert_eq!(
+        aggregate("w", &[parse_child_output(CHILD).unwrap()]).parallel_efficiency(threads),
+        None
+    );
+}
