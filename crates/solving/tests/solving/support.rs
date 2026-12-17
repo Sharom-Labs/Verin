@@ -1,0 +1,108 @@
+use std::sync::Arc;
+
+use cedar::*;
+
+/// Runs `body` in a fresh, measured workspace on the process registry.
+pub fn with_ctx<R>(body: impl FnOnce(&Ctx<'_>) -> Result<R, Error>) -> R {
+    let test = cedar_test_support::start();
+    let workspace = Workspace::new(cedar::registry());
+    test.track_engine_memory(workspace.engine_memory());
+    let run = Run::unlimited();
+    let result = workspace
+        .run(Arc::new(Settings::default()), &run, body)
+        .unwrap();
+    drop(workspace);
+    test.finish();
+    result
+}
+
+/// Runs `body` in a fresh workspace without measuring (property tests).
+pub fn with_plain_ctx<R>(body: impl FnOnce(&Ctx<'_>) -> Result<R, Error>) -> R {
+    let workspace = Workspace::new(cedar::registry());
+    let run = Run::unlimited();
+    workspace
+        .run(Arc::new(Settings::default()), &run, body)
+        .unwrap()
+}
+
+pub fn parse(ctx: &Ctx<'_>, text: &str) -> Expr {
+    ctx.parse(text, ParseOptions::default()).unwrap()
+}
+
+pub fn text(ctx: &Ctx<'_>, e: Expr) -> String {
+    ctx.to_text(e, ToTextOptions::default()).unwrap()
+}
+
+/// Declares each `(name, set)` symbol, so parsing reuses it.
+pub fn declare(ctx: &Ctx<'_>, symbols: &[(&str, &str)]) {
+    for &(name, set) in symbols {
+        let options = SymbolOptions {
+            domain: Some(parse(ctx, set)),
+            ..SymbolOptions::default()
+        };
+        ctx.symbol(name, options).unwrap();
+    }
+}
+
+pub fn method(name: &str) -> SolveMethod {
+    match name {
+        "gauss" => SolveMethod::Gauss,
+        "groebner" => SolveMethod::Groebner,
+        "polynomial" => SolveMethod::Polynomial,
+        "inverse" => SolveMethod::Inverse,
+        _ => SolveMethod::Auto,
+    }
+}
+
+/// `input` solved for the comma-separated `unknowns` with `method`.
+pub fn solve_with(
+    ctx: &Ctx<'_>,
+    input: &str,
+    unknowns: &str,
+    method_name: &str,
+) -> Result<Expr, Error> {
+    let e = parse(ctx, input);
+    let unknowns: Vec<Expr> = unknowns
+        .split(',')
+        .filter(|u| !u.trim().is_empty())
+        .map(|u| parse(ctx, u.trim()))
+        .collect();
+    let result = ctx.solve(
+        e,
+        &unknowns,
+        SolveOptions {
+            method: method(method_name),
+        },
+    )?;
+    ctx.force(result)
+}
+
+/// The text of the cases of `input` solved for `unknowns`, with `symbols`
+/// declared first: `solution(...)` without its equations and unknowns.
+pub fn solved_declared(symbols: &[(&str, &str)], input: &str, unknowns: &str) -> String {
+    with_ctx(|ctx| {
+        declare(ctx, symbols);
+        let result = solve_with(ctx, input, unknowns, "auto")?;
+        Ok(cases_text(ctx, result))
+    })
+}
+
+pub fn solved(input: &str, unknowns: &str) -> String {
+    solved_declared(&[], input, unknowns)
+}
+
+/// The text of a solution's third argument (its cases), with its guards.
+pub fn cases_text(ctx: &Ctx<'_>, solution: Expr) -> String {
+    let (value, guards) = match ctx.view(solution).unwrap() {
+        NodeView::Guarded { value, conditions } => (value, conditions.to_vec()),
+        _ => (solution, Vec::new()),
+    };
+    let NodeView::Call { arguments, .. } = ctx.view(value).unwrap() else {
+        panic!("not a solution: {}", text(ctx, solution));
+    };
+    let mut out = text(ctx, arguments[2]);
+    for guard in guards {
+        out.push_str(&format!("  [{}]", text(ctx, guard)));
+    }
+    out
+}

@@ -333,7 +333,12 @@ dependencies = [
 name = "cedar-solving"
 version = "0.0.0"
 dependencies = [
+ "cedar",
+ "cedar-checking",
  "cedar-kernel",
+ "cedar-polynomials",
+ "cedar-rewriting",
+ "cedar-test-support",
 ]
 
 [[package]]

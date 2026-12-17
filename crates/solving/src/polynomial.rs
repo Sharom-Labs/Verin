@@ -1,0 +1,186 @@
+//! Reading an expression as a polynomial in the unknowns, with
+//! coefficients free of them (expressions in the parameters).
+
+use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView};
+
+use crate::build::{self, builtin_arguments, mentions};
+
+/// Terms `(exponents, coefficient)`, one per monomial, exponents in the
+/// unknowns' order; no coefficient is the integer zero.
+#[derive(Clone, Debug)]
+pub(crate) struct Polynomial {
+    pub(crate) terms: Vec<(Vec<u32>, Expr)>,
+}
+
+impl Polynomial {
+    pub(crate) fn total_degree(&self) -> u32 {
+        self.terms
+            .iter()
+            .map(|(exponents, _)| exponents.iter().sum())
+            .max()
+            .unwrap_or(0)
+    }
+
+    pub(crate) fn is_zero(&self) -> bool {
+        self.terms.is_empty()
+    }
+
+    /// The unknowns (by index) the polynomial mentions.
+    pub(crate) fn used(&self, count: usize) -> Vec<usize> {
+        (0..count)
+            .filter(|&index| self.terms.iter().any(|(e, _)| e[index] > 0))
+            .collect()
+    }
+
+    /// The coefficient of the monomial with these exponents.
+    pub(crate) fn coefficient(&self, ctx: &Ctx<'_>, exponents: &[u32]) -> Result<Expr, Error> {
+        match self.terms.iter().find(|(e, _)| e == exponents) {
+            Some((_, c)) => Ok(*c),
+            None => build::integer(ctx, 0),
+        }
+    }
+
+    /// The coefficients `c₀, c₁, …, c_d` in the one unknown at `index`
+    /// (the polynomial must mention no other).
+    pub(crate) fn univariate(&self, ctx: &Ctx<'_>, index: usize) -> Result<Vec<Expr>, Error> {
+        let degree = self.terms.iter().map(|(e, _)| e[index]).max().unwrap_or(0) as usize;
+        let mut coefficients = vec![build::integer(ctx, 0)?; degree + 1];
+        for (exponents, coefficient) in &self.terms {
+            coefficients[exponents[index] as usize] = *coefficient;
+        }
+        Ok(coefficients)
+    }
+
+    /// Whether every coefficient is a rational number.
+    pub(crate) fn is_rational(&self, ctx: &Ctx<'_>) -> Result<bool, Error> {
+        for (_, coefficient) in &self.terms {
+            if build::rational_value(ctx, *coefficient)?.is_none() {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+}
+
+/// `e` as a polynomial in `unknowns`, or `None` when it is not one.
+pub(crate) fn read(ctx: &Ctx<'_>, e: Expr, unknowns: &[Expr]) -> Result<Option<Polynomial>, Error> {
+    let count = unknowns.len();
+    if !mentions(ctx, e, unknowns)? {
+        let terms = if build::is_zero(ctx, e)? {
+            Vec::new()
+        } else {
+            vec![(vec![0; count], e)]
+        };
+        return Ok(Some(Polynomial { terms }));
+    }
+    let expanded = build::expand(ctx, e)?;
+    let expanded = match ctx.view(expanded)? {
+        NodeView::Guarded { value, .. } => value,
+        _ => expanded,
+    };
+    let terms = match builtin_arguments(ctx, expanded, BuiltinFunction::Add)? {
+        Some(terms) => terms.to_vec(),
+        None => vec![expanded],
+    };
+    let mut result: Vec<(Vec<u32>, Vec<Expr>)> = Vec::new();
+    for term in terms {
+        let factors = match builtin_arguments(ctx, term, BuiltinFunction::Multiply)? {
+            Some(factors) => factors.to_vec(),
+            None => vec![term],
+        };
+        let mut exponents = vec![0u32; count];
+        let mut coefficient = Vec::new();
+        for factor in factors {
+            if let Some(index) = unknowns.iter().position(|&u| u == factor) {
+                exponents[index] += 1;
+                continue;
+            }
+            if let Some(&[base, exponent]) = builtin_arguments(ctx, factor, BuiltinFunction::Power)?
+                && let Some(index) = unknowns.iter().position(|&u| u == base)
+            {
+                let power = match ctx.view(exponent)? {
+                    NodeView::Integer(power) => power.to_i64(),
+                    _ => None,
+                };
+                match power.and_then(|p| u32::try_from(p).ok()) {
+                    Some(power) if power > 0 => {
+                        exponents[index] += power;
+                        continue;
+                    }
+                    _ => return Ok(None),
+                }
+            }
+            if mentions(ctx, factor, unknowns)? {
+                return Ok(None);
+            }
+            coefficient.push(factor);
+        }
+        match result.iter_mut().find(|(e, _)| *e == exponents) {
+            Some((_, parts)) => parts.push(build::multiply(ctx, &coefficient)?),
+            None => {
+                let product = build::multiply(ctx, &coefficient)?;
+                result.push((exponents, vec![product]));
+            }
+        }
+    }
+    let mut polynomial = Polynomial { terms: Vec::new() };
+    for (exponents, parts) in result {
+        let coefficient = if parts.len() == 1 {
+            parts[0]
+        } else {
+            build::expand(ctx, build::add(ctx, &parts)?)?
+        };
+        if !build::is_zero(ctx, coefficient)? {
+            polynomial.terms.push((exponents, coefficient));
+        }
+    }
+    Ok(Some(polynomial))
+}
+
+/// The expression of a polynomial.
+pub(crate) fn expression(ctx: &Ctx<'_>, p: &Polynomial, unknowns: &[Expr]) -> Result<Expr, Error> {
+    let mut terms = Vec::with_capacity(p.terms.len());
+    for (exponents, coefficient) in &p.terms {
+        let mut factors = vec![*coefficient];
+        for (index, &exponent) in exponents.iter().enumerate() {
+            if exponent > 0 {
+                let power = build::integer(ctx, i64::from(exponent))?;
+                factors.push(ctx.power(unknowns[index], power)?);
+            }
+        }
+        terms.push(build::multiply(ctx, &factors)?);
+    }
+    build::add(ctx, &terms)
+}
+
+/// `e` as `numerator / denominator` with the denominator's factors those
+/// with negative integer exponents, after `together` when `e` is not a
+/// polynomial in `unknowns`.
+pub(crate) fn fraction(ctx: &Ctx<'_>, e: Expr) -> Result<(Expr, Expr), Error> {
+    let together = build::operation(ctx, "together", &[cedar_kernel::Value::Expr(e)])?;
+    let together = match ctx.view(together)? {
+        NodeView::Guarded { value, .. } => value,
+        _ => together,
+    };
+    let factors = match builtin_arguments(ctx, together, BuiltinFunction::Multiply)? {
+        Some(factors) => factors.to_vec(),
+        None => vec![together],
+    };
+    let mut numerator = Vec::new();
+    let mut denominator = Vec::new();
+    for factor in factors {
+        if let Some(&[base, exponent]) = builtin_arguments(ctx, factor, BuiltinFunction::Power)?
+            && let NodeView::Integer(power) = ctx.view(exponent)?
+            && power.is_negative()
+        {
+            let positive = ctx.integer(power.negate())?;
+            denominator.push(ctx.power(base, positive)?);
+        } else {
+            numerator.push(factor);
+        }
+    }
+    Ok((
+        build::multiply(ctx, &numerator)?,
+        build::multiply(ctx, &denominator)?,
+    ))
+}
