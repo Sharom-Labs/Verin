@@ -39,7 +39,7 @@ fn enclosure(ctx: &Ctx<'_>, e: Expr, bits: u64) -> Result<Option<ComplexBox>, Er
     }
     boxed(&value, bits, ctx.run())
 }
-fn bounds(b: &ComplexBox) -> Result<Area, Error> {
+fn bounds(ctx: &Ctx<'_>, b: &ComplexBox) -> Result<Area, Error> {
     Ok(Area {
         real_lower: lower(&b.real, ctx.run())?,
         real_upper: upper(&b.real, ctx.run())?,
@@ -49,7 +49,10 @@ fn bounds(b: &ComplexBox) -> Result<Area, Error> {
 }
 /// Guaranteed enclosure for selecting a conjugate after elimination.
 pub fn area(ctx: &Ctx<'_>, e: Expr, bits: u64) -> Result<Option<Area>, Error> {
-    enclosure(ctx, e, bits)?.as_ref().map(bounds).transpose()
+    enclosure(ctx, e, bits)?
+        .as_ref()
+        .map(|b| bounds(ctx, b))
+        .transpose()
 }
 
 fn possible(ctx: &Ctx<'_>, f: &Poly, z: &ComplexBox, bits: u64) -> Result<bool, Error> {
