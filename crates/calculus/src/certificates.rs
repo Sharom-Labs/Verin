@@ -6,7 +6,18 @@
 //! - `derivative`: `[expression, variable, order, result]`;
 //! - `jacobian`: `[matrix, tuple(variables...), result]`.
 
-use cedar_kernel::{BuiltinFunction, Certificate, Ctx, Error, Expr, Integer, Step, Value};
+use cedar_kernel::{
+    BuiltinFunction, Certificate, Ctx, Error, Expr, Integer, RuleTheorem, Step, Value,
+};
+
+/// Rule references are not a proof of the whole DAG; the independent
+/// Taylor checker still determines the certificate's evidence level.
+#[cold]
+pub(crate) fn cite(cites: &mut Vec<RuleTheorem>, name: &'static str) {
+    if !cites.iter().any(|t| t.0 == name) {
+        cites.push(RuleTheorem(name.into()));
+    }
+}
 
 pub(crate) fn record_derivative(
     ctx: &Ctx<'_>,
@@ -15,6 +26,7 @@ pub(crate) fn record_derivative(
     variable: Expr,
     order: i64,
     result: Expr,
+    cites: Vec<RuleTheorem>,
 ) -> Result<(), Error> {
     let order = ctx.integer(Integer::from_i64(order))?;
     record(
@@ -24,6 +36,7 @@ pub(crate) fn record_derivative(
         result,
         "derivative",
         vec![expression, variable, order, result],
+        cites,
     )
 }
 
@@ -33,6 +46,7 @@ pub(crate) fn record_jacobian(
     matrix: Expr,
     variables: &[Expr],
     result: Expr,
+    cites: Vec<RuleTheorem>,
 ) -> Result<(), Error> {
     let variables = ctx.construct_builtin(BuiltinFunction::Tuple, variables)?;
     record(
@@ -42,6 +56,7 @@ pub(crate) fn record_jacobian(
         result,
         "jacobian",
         vec![matrix, variables, result],
+        cites,
     )
 }
 
@@ -52,6 +67,7 @@ fn record(
     output: Expr,
     kind: &str,
     payload: Vec<Expr>,
+    cites: Vec<RuleTheorem>,
 ) -> Result<(), Error> {
     let (Some(operation), Some(kind)) = (
         ctx.operation(operation),
@@ -69,7 +85,7 @@ fn record(
             kind,
             claim,
             payload,
-            cites: Vec::new(),
+            cites,
         }),
     });
     Ok(())
