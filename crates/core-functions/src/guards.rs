@@ -18,7 +18,7 @@ pub fn require_nonzero(construction: &mut Construction<'_, '_>, base: Expr) -> R
             ErrorKind::Undefined {
                 condition: Some(condition),
             },
-            "zero cannot be raised to a nonpositive exponent",
+            "zero cannot be raised to a negative exponent",
         ));
     }
     construction.require(condition);
@@ -50,12 +50,8 @@ pub fn preserve(
                 if function == BuiltinFunction::Power.id() {
                     let base = arguments[0];
                     let exponent = ctx.facts(arguments[1])?.bits;
-                    if !facts::nonzero(ctx.facts(base)?.bits)
-                        && !exponent.contains(FactBits::POSITIVE)
-                    {
-                        if !exponent
-                            .contains(FactBits::NEGATIVE | FactBits::ZERO | FactBits::NONPOSITIVE)
-                        {
+                    if !facts::nonzero(ctx.facts(base)?.bits) && !facts::nonnegative(exponent) {
+                        if !exponent.contains(FactBits::NEGATIVE) {
                             return Ok(false);
                         }
                         requirements.push(base);

@@ -26,7 +26,7 @@ fn cancelling_negative_exponents_preserves_the_pole() {
             ctx.power(x, ctx.add(a, integer(ctx, -1))?)?,
             x,
         );
-        guarded(ctx, ctx.power(x, integer(ctx, 0))?, one, x);
+        guarded(ctx, ctx.power(inverse, integer(ctx, 0))?, one, x);
         guarded(
             ctx,
             ctx.multiply(ctx.power(x, integer(ctx, 2))?, inverse)?,

@@ -18,24 +18,22 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
     if number.as_ref() == Some(&exact::integer(1)) {
         return Ok(RuleOutcome::Replace(base));
     }
+    // The empty product is one even at zero. A pole inside an erased
+    // argument still matters, e.g. (1/x)^0 requires x != 0.
+    if index.bits.contains(FactBits::ZERO) {
+        if guards::preserve(construction, &[base, exponent])? {
+            return Ok(RuleOutcome::Replace(ctx.integer(Integer::ONE)?));
+        }
+        return Ok(RuleOutcome::Keep);
+    }
     if source.bits.contains(FactBits::ZERO) {
-        if index
-            .bits
-            .contains(FactBits::ZERO | FactBits::NEGATIVE | FactBits::NONPOSITIVE)
-        {
+        if index.bits.contains(FactBits::NEGATIVE) {
             guards::require_nonzero(construction, base)?;
         }
         if index.bits.contains(FactBits::POSITIVE)
             && guards::preserve(construction, &[base, exponent])?
         {
             return Ok(RuleOutcome::Replace(ctx.integer(Integer::ZERO)?));
-        }
-        return Ok(RuleOutcome::Keep);
-    }
-    if index.bits.contains(FactBits::ZERO) {
-        if guards::preserve(construction, &[base, exponent])? {
-            guards::require_nonzero(construction, base)?;
-            return Ok(RuleOutcome::Replace(ctx.integer(Integer::ONE)?));
         }
         return Ok(RuleOutcome::Keep);
     }
