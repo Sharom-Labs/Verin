@@ -17,7 +17,13 @@ theorem coordinateBasis (m : MonomialOrder Bool) :
   intro G
   have nz : ∀ f ∈ G, f ≠ 0 := by simp [G,X_ne_zero]
   have h : CheckedBasis m G G := by
-    refine ⟨nz,?_,?_,?_⟩
+    refine ⟨nz,?_,?_,?_,?_⟩
+    · intro f hf g hg ne a ha le
+      change f ∈ G at hf; change g ∈ G at hg
+      simp [G] at hf hg
+      rcases hf with rfl|rfl <;> rcases hg with rfl|rfl <;> try contradiction
+      · rw [support_X,Finset.mem_singleton] at ha; subst a; simpa [MonomialOrder.degree_X] using Finsupp.le_def.mp le true
+      · rw [support_X,Finset.mem_singleton] at ha; subst a; simpa [MonomialOrder.degree_X] using Finsupp.le_def.mp le false
     · intro f hf; apply ReducesToZero.cancel f f (nz f hf) hf le_rfl
       have c : m.leadingCoeff f = 1 := by
         simp [G] at hf; rcases hf with rfl|rfl <;> exact m.leadingCoeff_X
@@ -28,7 +34,7 @@ theorem coordinateBasis (m : MonomialOrder Bool) :
       simp [G] at hf hg
       rcases hf with rfl|rfl <;> rcases hg with rfl|rfl <;> cases i <;>
         simp [MonomialOrder.degree_X] at ne u v
-  exact ⟨h,(groebnerBasisCertificate m h).2⟩
+  exact ⟨h,(groebnerBasisCertificate m h).2.1⟩
 end Basis
 
 open Polynomial Sturm Winding Winding.Rect
