@@ -10,6 +10,7 @@ mod gait;
 mod groebner;
 mod integration;
 mod large_expressions;
+mod limits;
 mod linear_algebra;
 mod many_generators;
 mod matrix_entries;
@@ -77,6 +78,7 @@ const MODULES: &[Programs] = &[
     groebner::programs,
     integration::programs,
     large_expressions::programs,
+    limits::programs,
     linear_algebra::programs,
     matrix_entries::programs,
     matrix_power::programs,
