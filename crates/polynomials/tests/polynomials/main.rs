@@ -9,4 +9,5 @@ use cedar_test_support as _;
 
 mod factor;
 mod multivariate;
+mod roots;
 mod univariate;

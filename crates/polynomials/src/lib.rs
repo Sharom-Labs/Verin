@@ -17,6 +17,7 @@ mod error;
 mod factor;
 mod multivariate;
 mod primes;
+mod roots;
 mod univariate;
 
 pub use error::PolynomialError;
@@ -26,4 +27,5 @@ pub use multivariate::{
     MultivariateIntegerPolynomial, MultivariateIrreducibilityEvidence,
     MultivariateRationalPolynomial,
 };
+pub use roots::{ComplexBox, RealInterval, RootIsolation, RootLocation};
 pub use univariate::{IntegerPolynomial, ModularPolynomial, RationalPolynomial};
