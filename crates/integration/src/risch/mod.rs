@@ -112,7 +112,60 @@ fn collect(
     }
     Ok(())
 }
+/// Keep arbitrary constants (including algebraic numbers) out of the
+/// differential field when they simply scale the integrand. Products of
+/// exponential monomials use the sum of the exponents, not independent
+/// generators. No analogous splitting is valid for principal logs.
 fn solve(b: &Builder<'_, '_>, e: Expr) -> Result<Option<Expr>, Error> {
+    let ctx = b.ctx;
+    if let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(e)?
+        && function == B::Multiply.id()
+    {
+        let mut dep = Dependence::new(b.variable);
+        let mut constants = vec![];
+        let mut exponents = vec![];
+        let mut others = vec![];
+        for &v in arguments {
+            if !dep.mentions(ctx, v)? {
+                constants.push(v);
+            } else if let NodeView::Call {
+                function,
+                arguments: &[u],
+            } = ctx.view(v)?
+                && function == B::Exp.id()
+            {
+                exponents.push(u);
+            } else {
+                others.push(v)
+            }
+        }
+        if !constants.is_empty() || exponents.len() > 1 {
+            if !exponents.is_empty() {
+                others.push(b.function("exp", b.add(&exponents)?)?);
+            }
+            let reduced = b.multiply(&others)?;
+            let primitive = if !dep.mentions(ctx, reduced)? {
+                Some(b.multiply(&[reduced, b.variable])?)
+            } else if let Some(ps) = reading::parameters(ctx, &mut dep, reduced)?
+                && ps.is_empty()
+            {
+                change::rational_at(b, b.variable, reduced, b.variable, b.real)?
+            } else {
+                extension(b, reduced)?
+            };
+            if let Some(v) = primitive {
+                constants.push(v);
+                return b.multiply(&constants).map(Some);
+            }
+        }
+    }
+    extension(b, e)
+}
+
+fn extension(b: &Builder<'_, '_>, e: Expr) -> Result<Option<Expr>, Error> {
     if let Some(answer) = logarithmic(b, e)? {
         return Ok(Some(answer));
     }

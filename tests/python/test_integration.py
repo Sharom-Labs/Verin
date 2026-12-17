@@ -45,3 +45,10 @@ def test_method():
     assert str(e.integrate(x, method="hermite")) == "x³/3 + x² + x"
     with pytest.raises(InvalidArgument):
         e.integrate(x, method="hermit")
+
+
+def test_transcendental_method():
+    e = Expression.parse("x * exp(x)")
+    assert e.integrate(x, method="risch") == Expression.parse("(x - 1)*exp(x)")
+    assert not e.integrate(x, method="hermite").is_complete()
+    assert not Expression.parse("exp(-x**2)").integrate(x, method="risch").is_complete()

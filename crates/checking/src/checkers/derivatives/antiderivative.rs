@@ -272,7 +272,7 @@ fn normalize(ctx: &Ctx<'_>, e: Expr, euler: bool) -> Result<Expr, Error> {
                 ctx.integer(Integer::ONE)?
             };
             let u = ctx.construct_builtin(B::Multiply, &[j, arguments[0]])?;
-            let z = ctx.construct_builtin(B::Exp, &[u])?;
+            let z = exponential(ctx, u)?;
             let inv = ctx.power(z, minus)?;
             let other = if sine {
                 ctx.construct_builtin(B::Multiply, &[minus, inv])?
@@ -302,17 +302,8 @@ fn normalize(ctx: &Ctx<'_>, e: Expr, euler: bool) -> Result<Expr, Error> {
         )?;
         return ctx.construct_builtin(B::Multiply, &[ctx.construct(s, arguments)?, v]);
     }
-    if !euler
-        && function == B::Exp.id()
-        && let NodeView::Call {
-            function: mul,
-            arguments: &[n, u],
-        } = ctx.view(arguments[0])?
-        && mul == B::Multiply.id()
-        && let NodeView::Integer(i) = ctx.view(n)?
-        && i.to_i64().is_some_and(|v| v.unsigned_abs() <= 256)
-    {
-        return ctx.power(ctx.construct_builtin(B::Exp, &[u])?, n);
+    if !euler && function == B::Exp.id() {
+        return exponential(ctx, arguments[0]);
     }
     if function != B::Add.id() && function != B::Multiply.id() && function != B::Power.id() {
         return Ok(e);
@@ -325,4 +316,31 @@ fn normalize(ctx: &Ctx<'_>, e: Expr, euler: bool) -> Result<Expr, Error> {
         return Ok(e);
     }
     ctx.construct(function, &out)
+}
+
+fn exponential(ctx: &Ctx<'_>, arg: Expr) -> Result<Expr, Error> {
+    use BuiltinFunction as B;
+    if let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(arg)?
+    {
+        if function == B::Add.id() {
+            let terms = arguments
+                .iter()
+                .map(|&v| exponential(ctx, v))
+                .collect::<Result<Vec<_>, _>>()?;
+            return ctx.construct_builtin(B::Multiply, &terms);
+        }
+        if function == B::Multiply.id()
+            && let [n, rest @ ..] = arguments
+            && !rest.is_empty()
+            && let NodeView::Integer(i) = ctx.view(*n)?
+            && i.to_i64().is_some_and(|v| v.unsigned_abs() <= 256)
+        {
+            let u = ctx.construct_builtin(B::Multiply, rest)?;
+            return ctx.power(ctx.construct_builtin(B::Exp, &[u])?, *n);
+        }
+    }
+    ctx.construct_builtin(B::Exp, &[arg])
 }

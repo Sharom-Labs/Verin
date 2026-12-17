@@ -42,9 +42,28 @@ fn pair(
     let mut u = vec![k.zero(); f.len() + 1];
     let mut v = u.clone();
     if d.is_zero() {
-        // e^(ax) C(bx) and e^(ax) S(bx) reduce to a constant
-        // and exp(2ax); callers handle this in the eigenbasis.
-        return Ok((vec![], vec![]));
+        // Use the idempotents (1±j)/2. On the zero eigenvalue
+        // integrate the polynomial; on the other solve at rate 2a.
+        let eigen = |rate: Rational| -> Result<Vec<Rational>, Error> {
+            let mut y = vec![k.zero(); f.len() + 1];
+            for i in (0..f.len()).rev() {
+                let n = k.integer(i as i64 + 1)?;
+                if rate.is_zero() {
+                    y[i + 1] = k.divide(&f[i], &n)?;
+                } else {
+                    y[i] = k.divide(&k.subtract(&f[i], &k.multiply(&n, &y[i + 1])?)?, &rate)?;
+                }
+            }
+            Ok(y)
+        };
+        let plus = eigen(k.add(a, b)?)?;
+        let minus = eigen(k.subtract(a, b)?)?;
+        let two = k.integer(2)?;
+        for i in 0..=f.len() {
+            u[i] = k.divide(&k.add(&plus[i], &minus[i])?, &two)?;
+            v[i] = k.divide(&k.subtract(&plus[i], &minus[i])?, &two)?;
+        }
+        return Ok((u, v));
     }
     for i in (0..f.len()).rev() {
         k.check()?;
@@ -180,9 +199,6 @@ pub(super) fn affine(b: &Builder<'_, '_>, e: Expr) -> Result<Option<Expr>, Error
         return Ok(None);
     };
     let (u, v) = pair(k, &a, &h, sign, &cs)?;
-    if u.is_empty() {
-        return Ok(None);
-    }
     let mut answer = at(b, &u, x)?;
     if let Some((arg, sine, hyper)) = wave {
         let c = b.function(if hyper { "cosh" } else { "cos" }, arg)?;

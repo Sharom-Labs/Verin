@@ -187,12 +187,71 @@ impl Wave<'_, '_, '_> {
     }
 }
 
+/// A finite set of integer harmonics lies in one Laurent extension.
+/// Compute (C+jS)^n in the paired basis instead of introducing a new
+/// variable for each angle. Bound expansion, not the input frequency.
+fn harmonics(
+    b: &Builder<'_, '_>,
+    e: Expr,
+    waves: &[(Expr, Expr, bool)],
+) -> Result<Option<Expr>, Error> {
+    let ctx = b.ctx;
+    let hyper = waves[0].2;
+    let x = b.variable;
+    let c = b.function(if hyper { "cosh" } else { "cos" }, x)?;
+    let s = b.function(if hyper { "sinh" } else { "sin" }, x)?;
+    let sign = b.integer(if hyper { 1 } else { -1 })?;
+    let mut powers = vec![(c, s)];
+    let mut replacements = vec![];
+    for &(v, u, h) in waves {
+        if h != hyper {
+            return Ok(None);
+        }
+        if u == x {
+            continue;
+        }
+        let NodeView::Call {
+            function,
+            arguments: &[n, y],
+        } = ctx.view(u)?
+        else {
+            return Ok(None);
+        };
+        if function != B::Multiply.id() || y != x {
+            return Ok(None);
+        }
+        let Some(n @ 2..=16) = reading::integer_exponent(ctx, n)? else {
+            return Ok(None);
+        };
+        let NodeView::Call { function, .. } = ctx.view(v)? else {
+            return Ok(None);
+        };
+        let Some((sine, _)) = head(ctx, function) else {
+            return Ok(None);
+        };
+        while powers.len() < n as usize {
+            let (a, d) = powers[powers.len() - 1];
+            powers.push((
+                b.add(&[b.multiply(&[a, c])?, b.multiply(&[sign, d, s])?])?,
+                b.add(&[b.multiply(&[a, s])?, b.multiply(&[d, c])?])?,
+            ));
+        }
+        let (a, d) = powers[n as usize - 1];
+        replacements.push((v, if sine { d } else { a }));
+    }
+    if replacements.is_empty() {
+        return Ok(None);
+    }
+    let reduced = cedar_rewriting::substitute_exact(ctx, e, &replacements)?;
+    integrate(b, reduced)
+}
+
 pub(super) fn integrate(b: &Builder<'_, '_>, e: Expr) -> Result<Option<Expr>, Error> {
     let ctx = b.ctx;
     let x = b.variable;
     let mut stack = vec![e];
     let mut seen = std::collections::HashSet::new();
-    let mut wave = None;
+    let mut waves = vec![];
     let mut tan = None;
     while let Some(v) = stack.pop() {
         if !seen.insert(v) {
@@ -228,16 +287,17 @@ pub(super) fn integrate(b: &Builder<'_, '_>, e: Expr) -> Result<Option<Expr>, Er
                 } else {
                     return Ok(None);
                 };
-                if wave.replace((u, hyper)).is_some_and(|w| w != (u, hyper)) {
-                    return Ok(None);
-                }
+                waves.push((v, u, hyper));
             }
             _ => return Ok(None),
         }
     }
-    let Some((u, hyper)) = wave else {
+    let Some(&(_, u, hyper)) = waves.first() else {
         return Ok(None);
     };
+    if waves.iter().any(|&(_, a, h)| (a, h) != (u, hyper)) {
+        return harmonics(b, e, &waves);
+    }
     let Some(du) = derivative(b, u)? else {
         return Ok(None);
     };
