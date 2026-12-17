@@ -4,7 +4,7 @@
 use cedar_arithmetic::Integer;
 use cedar_execution::Run;
 
-use crate::{Monomial, MonomialOrder, MultivariateIntegerPolynomial, PolynomialError};
+use crate::{MonomialOrder, MultivariateIntegerPolynomial, PolynomialError};
 
 /// `x_variable = point`, keeping the variable with exponent zero.
 /// `x_variable` is the last variable that occurs, so (lexicographically)
@@ -45,9 +45,8 @@ pub(super) fn evaluate(
             next += 1;
         }
         if !value.is_zero() {
-            let mut exponents = monomial.exponents().to_vec();
-            exponents[variable] = 0;
-            terms.push((Monomial::new(exponents), value));
+            let monomial = monomial.with_exponent(variable, 0);
+            terms.push((monomial, value));
         }
         index = next;
     }
@@ -91,9 +90,8 @@ pub(super) fn interpolate(
             power -= 1;
             let digit = std::mem::replace(&mut digits[power], Integer::ZERO);
             if !digit.is_zero() {
-                let mut exponents = monomial.exponents().to_vec();
-                exponents[variable] = power as u32;
-                terms.push((Monomial::new(exponents), digit));
+                let monomial = monomial.with_exponent(variable, power as u32);
+                terms.push((monomial, digit));
             }
         }
     }

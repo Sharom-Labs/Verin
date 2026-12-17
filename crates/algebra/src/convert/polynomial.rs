@@ -1,11 +1,18 @@
-//! Second pass, polynomial reading: an expression as one sparse polynomial.
+//! Second pass, polynomial reading: an expression as one sparse polynomial,
+//! over the rationals, or over the integers when every number in it is an
+//! integer (whose products then pack exponents and keep coefficients in
+//! machine words).
 
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView, Rational};
-use cedar_polynomials::{Monomial, MonomialOrder, MultivariateRationalPolynomial as Polynomial};
+use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, NodeView, Rational};
+use cedar_polynomials::{
+    Monomial, MonomialOrder, MultivariateIntegerPolynomial as IntegerPolynomial,
+    MultivariateRationalPolynomial as Polynomial,
+};
 
+use super::handles::HandleHasher;
 use super::{Exponent, Generators, Mode, exponent};
 use crate::error::{from_polynomial, internal};
 
@@ -16,88 +23,221 @@ pub(crate) fn to_polynomial(
     generators: &Generators,
     e: Expr,
 ) -> Result<Polynomial, Error> {
+    match read::<Polynomial>(ctx, generators, &[e])? {
+        Some(mut polynomials) => Ok(polynomials.remove(0)),
+        None => Err(internal("a rational polynomial reading failed")),
+    }
+}
+
+/// `expressions` as polynomials over the rationals, reading parts they
+/// share once.
+pub(crate) fn to_polynomials(
+    ctx: &Ctx<'_>,
+    generators: &Generators,
+    expressions: &[Expr],
+) -> Result<Vec<Polynomial>, Error> {
+    read::<Polynomial>(ctx, generators, expressions)?
+        .ok_or_else(|| internal("a rational polynomial reading failed"))
+}
+
+/// `expressions` as polynomials over the integers, reading parts they
+/// share once, or `None` when a number in them is not an integer (read
+/// them with [`to_polynomials`] then).
+pub(crate) fn to_integer_polynomials(
+    ctx: &Ctx<'_>,
+    generators: &Generators,
+    expressions: &[Expr],
+) -> Result<Option<Vec<IntegerPolynomial>>, Error> {
+    if !generators.integral {
+        return Ok(None);
+    }
+    read::<IntegerPolynomial>(ctx, generators, expressions)
+}
+
+fn read<P: Readable>(
+    ctx: &Ctx<'_>,
+    generators: &Generators,
+    expressions: &[Expr],
+) -> Result<Option<Vec<P>>, Error> {
     if generators.mode == Mode::Fraction {
         return Err(internal("a fraction reading was used as a polynomial"));
     }
-    let result = Reader {
+    let mut reader = Reader {
         ctx,
         generators,
-        memo: HashMap::new(),
+        memo: HashMap::default(),
+    };
+    let mut shared = Vec::with_capacity(expressions.len());
+    for &e in expressions {
+        match reader.read(e)? {
+            Some(polynomial) => shared.push(polynomial),
+            None => return Ok(None),
+        }
     }
-    .read(e)?;
-    Ok(Rc::unwrap_or_clone(result))
+    // Without the memo, each result not read twice is the only copy.
+    drop(reader);
+    Ok(Some(shared.into_iter().map(Rc::unwrap_or_clone).collect()))
 }
 
-struct Reader<'a, 'w> {
+/// A coefficient ring the reader can read into.
+trait Readable: Clone + Sized {
+    fn constant(count: usize, value: Integer) -> Self;
+    /// `None` when the ring has no such element (a fraction, over the
+    /// integers).
+    fn rational(count: usize, value: &Rational) -> Option<Self>;
+    fn variable(ctx: &Ctx<'_>, count: usize, index: usize, power: u32) -> Result<Self, Error>;
+    fn sum(&self, other: &Self, ctx: &Ctx<'_>) -> Result<Self, Error>;
+    fn product(&self, other: &Self, ctx: &Ctx<'_>) -> Result<Self, Error>;
+}
+
+impl Readable for Polynomial {
+    fn constant(count: usize, value: Integer) -> Polynomial {
+        constant(count, Rational::from_integer(value))
+    }
+
+    fn rational(count: usize, value: &Rational) -> Option<Polynomial> {
+        Some(constant(count, value.clone()))
+    }
+
+    fn variable(
+        ctx: &Ctx<'_>,
+        count: usize,
+        index: usize,
+        power: u32,
+    ) -> Result<Polynomial, Error> {
+        monomial(ctx, count, index, power)
+    }
+
+    fn sum(&self, other: &Polynomial, ctx: &Ctx<'_>) -> Result<Polynomial, Error> {
+        self.add(other, ctx.run()).map_err(from_polynomial)
+    }
+
+    fn product(&self, other: &Polynomial, ctx: &Ctx<'_>) -> Result<Polynomial, Error> {
+        self.multiply(other, ctx.run()).map_err(from_polynomial)
+    }
+}
+
+impl Readable for IntegerPolynomial {
+    fn constant(count: usize, value: Integer) -> IntegerPolynomial {
+        IntegerPolynomial::constant(count, MonomialOrder::Lexicographic, value)
+    }
+
+    fn rational(_count: usize, _value: &Rational) -> Option<IntegerPolynomial> {
+        None
+    }
+
+    fn variable(
+        _ctx: &Ctx<'_>,
+        count: usize,
+        index: usize,
+        power: u32,
+    ) -> Result<IntegerPolynomial, Error> {
+        let monomial = Monomial::one(count).with_exponent(index, power);
+        IntegerPolynomial::new(
+            count,
+            MonomialOrder::Lexicographic,
+            vec![(monomial, Integer::ONE)],
+        )
+        .map_err(from_polynomial)
+    }
+
+    fn sum(&self, other: &IntegerPolynomial, _ctx: &Ctx<'_>) -> Result<IntegerPolynomial, Error> {
+        self.add(other).map_err(from_polynomial)
+    }
+
+    fn product(
+        &self,
+        other: &IntegerPolynomial,
+        ctx: &Ctx<'_>,
+    ) -> Result<IntegerPolynomial, Error> {
+        self.multiply(other, ctx.run()).map_err(from_polynomial)
+    }
+}
+
+struct Reader<'a, 'w, P> {
     ctx: &'a Ctx<'w>,
     generators: &'a Generators,
     /// Shared, so remembering a part costs no copy of its terms.
-    memo: HashMap<Expr, Rc<Polynomial>>,
+    memo: HashMap<Expr, Rc<P>, HandleHasher>,
 }
 
-impl Reader<'_, '_> {
-    fn read(&mut self, e: Expr) -> Result<Rc<Polynomial>, Error> {
+impl<P: Readable> Reader<'_, '_, P> {
+    /// `None` when a number is not in the ring.
+    fn read(&mut self, e: Expr) -> Result<Option<Rc<P>>, Error> {
         if let Some(known) = self.memo.get(&e) {
-            return Ok(Rc::clone(known));
+            return Ok(Some(Rc::clone(known)));
         }
         self.ctx.check()?;
         let count = self.generators.count();
-        let run = self.ctx.run();
         let result = match self.ctx.view(e)? {
-            NodeView::Integer(value) => {
-                Rc::new(constant(count, Rational::from_integer(value.clone())))
-            }
-            NodeView::Rational(value) => Rc::new(constant(count, value.clone())),
+            NodeView::Integer(value) => Rc::new(P::constant(count, value.clone())),
+            NodeView::Rational(value) => match P::rational(count, value) {
+                Some(constant) => Rc::new(constant),
+                None => return Ok(None),
+            },
             NodeView::Call {
                 function,
                 arguments,
             } if function == BuiltinFunction::Add.id() => {
-                let mut sum = Polynomial::zero(count, MonomialOrder::Lexicographic);
+                let mut sum: Option<P> = None;
                 for &argument in arguments {
-                    let term = self.read(argument)?;
-                    sum = sum.add(&term, run).map_err(from_polynomial)?;
+                    let Some(term) = self.read(argument)? else {
+                        return Ok(None);
+                    };
+                    sum = Some(match sum {
+                        Some(sum) => sum.sum(&term, self.ctx)?,
+                        None => P::clone(&term),
+                    });
                 }
-                Rc::new(sum)
+                Rc::new(sum.unwrap_or_else(|| P::constant(count, Integer::ZERO)))
             }
             NodeView::Call {
                 function,
                 arguments,
             } if function == BuiltinFunction::Multiply.id() => {
-                let mut factors = Vec::with_capacity(arguments.len());
+                let mut product: Option<P> = None;
                 for &argument in arguments {
-                    factors.push(self.read(argument)?);
+                    let Some(factor) = self.read(argument)? else {
+                        return Ok(None);
+                    };
+                    product = Some(match product {
+                        Some(product) => product.product(&factor, self.ctx)?,
+                        None => P::clone(&factor),
+                    });
                 }
-                Rc::new(multiply_all(self.ctx, count, &factors)?)
+                Rc::new(product.unwrap_or_else(|| P::constant(count, Integer::ONE)))
             }
             NodeView::Call {
                 function,
                 arguments: &[base, power],
-            } if function == BuiltinFunction::Power.id() => self.read_power(e, base, power)?,
+            } if function == BuiltinFunction::Power.id() => {
+                match self.read_power(e, base, power)? {
+                    Some(result) => result,
+                    None => return Ok(None),
+                }
+            }
             _ => self.variable(e, false, 1, 1)?,
         };
         self.memo.insert(e, Rc::clone(&result));
-        Ok(result)
+        Ok(Some(result))
     }
 
-    fn read_power(
-        &mut self,
-        whole: Expr,
-        base: Expr,
-        power: Expr,
-    ) -> Result<Rc<Polynomial>, Error> {
-        match exponent(self.ctx, power)? {
+    fn read_power(&mut self, whole: Expr, base: Expr, power: Expr) -> Result<Option<Rc<P>>, Error> {
+        Ok(Some(match exponent(self.ctx, power)? {
             Exponent::Natural(n) => {
-                let base = self.read(base)?;
-                Ok(Rc::new(power_of(self.ctx, &base, n)?))
+                let Some(base) = self.read(base)? else {
+                    return Ok(None);
+                };
+                Rc::new(power_in(self.ctx, &*base, n, self.generators.count())?)
             }
-            Exponent::NegativeInteger(n) => self.variable(base, true, n, 1),
+            Exponent::NegativeInteger(n) => self.variable(base, true, n, 1)?,
             Exponent::Root {
                 numerator,
                 denominator,
                 negative,
-            } => self.variable(base, negative, numerator, denominator),
-            Exponent::Other => self.variable(whole, false, 1, 1),
-        }
+            } => self.variable(base, negative, numerator, denominator)?,
+            Exponent::Other => self.variable(whole, false, 1, 1)?,
+        }))
     }
 
     fn variable(
@@ -106,34 +246,17 @@ impl Reader<'_, '_> {
         negative: bool,
         numerator: u64,
         denominator: u64,
-    ) -> Result<Rc<Polynomial>, Error> {
+    ) -> Result<Rc<P>, Error> {
         let (index, power) = self
             .generators
             .lookup(base, negative, numerator, denominator)?;
-        Ok(Rc::new(monomial(
+        Ok(Rc::new(P::variable(
             self.ctx,
             self.generators.count(),
             index,
             power,
         )?))
     }
-}
-
-/// The product of `factors` (in `count` variables).
-fn multiply_all(
-    ctx: &Ctx<'_>,
-    count: usize,
-    factors: &[Rc<Polynomial>],
-) -> Result<Polynomial, Error> {
-    let run = ctx.run();
-    let Some((first, rest)) = factors.split_first() else {
-        return Ok(constant(count, Rational::ONE));
-    };
-    let mut product = Polynomial::clone(first);
-    for factor in rest {
-        product = product.multiply(factor, run).map_err(from_polynomial)?;
-    }
-    Ok(product)
 }
 
 pub(crate) fn constant(count: usize, value: Rational) -> Polynomial {
@@ -147,26 +270,33 @@ pub(crate) fn monomial(
     index: usize,
     power: u32,
 ) -> Result<Polynomial, Error> {
-    let mut exponents = vec![0; count];
-    exponents[index] = power;
-    let terms = vec![(Monomial::new(exponents), Rational::ONE)];
+    let terms = vec![(
+        Monomial::one(count).with_exponent(index, power),
+        Rational::ONE,
+    )];
     Polynomial::new(count, MonomialOrder::Lexicographic, terms, ctx.run()).map_err(from_polynomial)
 }
 
 /// `base ** n` by repeated squaring.
 pub(crate) fn power_of(ctx: &Ctx<'_>, base: &Polynomial, n: u64) -> Result<Polynomial, Error> {
-    let run = ctx.run();
-    let mut result = constant(base.variable_count(), Rational::ONE);
+    power_in(ctx, base, n, base.variable_count())
+}
+
+fn power_in<P: Readable>(ctx: &Ctx<'_>, base: &P, n: u64, count: usize) -> Result<P, Error> {
+    let mut result: Option<P> = None;
     let mut square = base.clone();
     let mut remaining = n;
     while remaining > 0 {
         if remaining & 1 == 1 {
-            result = result.multiply(&square, run).map_err(from_polynomial)?;
+            result = Some(match result {
+                Some(result) => result.product(&square, ctx)?,
+                None => square.clone(),
+            });
         }
         remaining >>= 1;
         if remaining > 0 {
-            square = square.multiply(&square, run).map_err(from_polynomial)?;
+            square = square.product(&square, ctx)?;
         }
     }
-    Ok(result)
+    Ok(result.unwrap_or_else(|| P::constant(count, Integer::ONE)))
 }

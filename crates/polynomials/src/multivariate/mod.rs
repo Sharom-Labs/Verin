@@ -7,6 +7,8 @@ mod gcd;
 mod integer;
 mod modular;
 mod monomial;
+mod packed;
+mod product;
 mod rational;
 mod resultant;
 mod square_free;
