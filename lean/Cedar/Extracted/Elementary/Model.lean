@@ -4249,8 +4249,26 @@ def enclosure.intervals.lower
   let d1 ← cedar_arithmetic.ball.Ball.impl.radius x
   cedar_arithmetic.dyadic.Dyadic.subtract d d1
 
+/-- [cedar_elementary_functions::enclosure::intervals::check]:
+    Source: 'crates/elementary-functions/src/enclosure/intervals.rs', lines 26:0-29:1 -/
+def enclosure.intervals.check
+  (x : cedar_arithmetic.ball.Ball) :
+  Result (core.result.Result Unit cedar_arithmetic.error.ArithmeticError)
+  := do
+  let d ← cedar_arithmetic.ball.Ball.impl.midpoint x
+  let r ← enclosure.intervals.within d 4194304#i64
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue _ =>
+    let d1 ← cedar_arithmetic.ball.Ball.impl.radius x
+    enclosure.intervals.within d1 4194304#i64
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      Unit (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+      residual
+
 /-- [cedar_elementary_functions::enclosure::hyperbolic::tanh_real]:
-    Source: 'crates/elementary-functions/src/enclosure/hyperbolic.rs', lines 69:0-111:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/hyperbolic.rs', lines 69:0-112:1 -/
 def enclosure.hyperbolic.tanh_real
   (cached : enclosure.cachedType) (plan : enclosure.planType) (suggest : enclosure.suggestType)
   (x : cedar_arithmetic.ball.Ball) (precision : Std.U64)
@@ -4346,30 +4364,43 @@ def enclosure.hyperbolic.tanh_real
                         let slope ← cedar_arithmetic.dyadic.Dyadic.ONE
                         enclosure.intervals.spread value r1 slope run
                       else
-                        let i2 ←
-                          cedar_arithmetic.integer.Integer.from_i64 12#i64
-                        let d2 ←
-                          cedar_arithmetic.dyadic.Dyadic.from_integer i2
-                        let r8 ← enclosure.intervals.lower val3
+                        let r8 ← enclosure.intervals.check val3
                         let cf7 ←
                           core.result.Result.Insts.CoreOpsTry.branch r8
                         match cf7 with
-                        | core.ops.control_flow.ControlFlow.Continue val7 =>
-                          let r9 ←
-                            enclosure.intervals.quotient_up d2 val7 run
+                        | core.ops.control_flow.ControlFlow.Continue _ =>
+                          let i2 ←
+                            cedar_arithmetic.integer.Integer.from_i64 12#i64
+                          let d2 ←
+                            cedar_arithmetic.dyadic.Dyadic.from_integer i2
+                          let r9 ← enclosure.intervals.lower val3
                           let cf8 ←
                             core.result.Result.Insts.CoreOpsTry.branch r9
                           match cf8 with
-                          | core.ops.control_flow.ControlFlow.Continue val8 =>
-                            let d3 ← cedar_arithmetic.dyadic.Dyadic.ONE
-                            let b5 ←
-                              core.cmp.PartialOrd.lt.trait_default
-                                cedar_arithmetic.dyadic.Dyadic.Insts.CoreCmpPartialOrdDyadic
-                                val8 d3
-                            let slope ← if b5
-                                          then ok val8
-                                          else ok d3
-                            enclosure.intervals.spread value r1 slope run
+                          | core.ops.control_flow.ControlFlow.Continue val7 =>
+                            let r10 ←
+                              enclosure.intervals.quotient_up d2 val7 run
+                            let cf9 ←
+                              core.result.Result.Insts.CoreOpsTry.branch r10
+                            match cf9 with
+                            | core.ops.control_flow.ControlFlow.Continue val8
+                              =>
+                              let d3 ← cedar_arithmetic.dyadic.Dyadic.ONE
+                              let b5 ←
+                                core.cmp.PartialOrd.lt.trait_default
+                                  cedar_arithmetic.dyadic.Dyadic.Insts.CoreCmpPartialOrdDyadic
+                                  val8 d3
+                              let slope ← if b5
+                                            then ok val8
+                                            else ok d3
+                              enclosure.intervals.spread value r1 slope run
+                            | core.ops.control_flow.ControlFlow.Break residual
+                              =>
+                              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                                cedar_arithmetic.ball.Ball
+                                (core.convert.FromSame
+                                cedar_arithmetic.error.ArithmeticError)
+                                residual
                           | core.ops.control_flow.ControlFlow.Break residual =>
                             core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
                               cedar_arithmetic.ball.Ball (core.convert.FromSame
@@ -4409,7 +4440,7 @@ def enclosure.hyperbolic.tanh_real
       cedar_arithmetic.error.ArithmeticError) residual
 
 /-- [cedar_elementary_functions::enclosure::hyperbolic::complex_sinh_cosh]:
-    Source: 'crates/elementary-functions/src/enclosure/hyperbolic.rs', lines 135:0-148:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/hyperbolic.rs', lines 136:0-149:1 -/
 def enclosure.hyperbolic.complex_sinh_cosh
   (cached : enclosure.cachedType) (plan : enclosure.planType) (suggest : enclosure.suggestType) (cachedPi : enclosure.cachedPiType) (trigPlan : enclosure.trigPlanType) (quadrant : enclosure.quadrantType)
   (z : enclosure.complex.Complex) (precision : Std.U64)
@@ -4482,7 +4513,7 @@ def enclosure.hyperbolic.complex_sinh_cosh
       (core.convert.FromSame cedar_arithmetic.error.ArithmeticError) residual
 
 /-- [cedar_elementary_functions::enclosure::hyperbolic::complex_tanh]:
-    Source: 'crates/elementary-functions/src/enclosure/hyperbolic.rs', lines 157:0-185:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/hyperbolic.rs', lines 158:0-186:1 -/
 def enclosure.hyperbolic.complex_tanh
   (cached : enclosure.cachedType) (plan : enclosure.planType) (suggest : enclosure.suggestType) (cachedPi : enclosure.cachedPiType) (trigPlan : enclosure.trigPlanType) (quadrant : enclosure.quadrantType)
   (z : enclosure.complex.Complex) (precision : Std.U64)
@@ -4610,24 +4641,6 @@ def enclosure.hyperbolic.complex_tanh
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
       enclosure.complex.Complex (core.convert.FromSame
       cedar_arithmetic.error.ArithmeticError) residual
-
-/-- [cedar_elementary_functions::enclosure::intervals::check]:
-    Source: 'crates/elementary-functions/src/enclosure/intervals.rs', lines 26:0-29:1 -/
-def enclosure.intervals.check
-  (x : cedar_arithmetic.ball.Ball) :
-  Result (core.result.Result Unit cedar_arithmetic.error.ArithmeticError)
-  := do
-  let d ← cedar_arithmetic.ball.Ball.impl.midpoint x
-  let r ← enclosure.intervals.within d 4194304#i64
-  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-  match cf with
-  | core.ops.control_flow.ControlFlow.Continue _ =>
-    let d1 ← cedar_arithmetic.ball.Ball.impl.radius x
-    enclosure.intervals.within d1 4194304#i64
-  | core.ops.control_flow.ControlFlow.Break residual =>
-    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-      Unit (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
-      residual
 
 /-- [cedar_elementary_functions::enclosure::intervals::hull]:
     Source: 'crates/elementary-functions/src/enclosure/intervals.rs', lines 31:0-35:1 -/
@@ -7172,7 +7185,7 @@ def enclosure.inverse_hyperbolic_tangent.arctan_real
       cedar_arithmetic.error.ArithmeticError) residual
 
 /-- [cedar_elementary_functions::enclosure::inverse_hyperbolic_tangent::logarithm_of_one_plus]:
-    Source: 'crates/elementary-functions/src/enclosure/inverse_hyperbolic_tangent.rs', lines 80:0-83:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/inverse_hyperbolic_tangent.rs', lines 80:0-84:1 -/
 def enclosure.inverse_hyperbolic_tangent.logarithm_of_one_plus
   (cached : enclosure.cachedType) (logScale : enclosure.logScaleType)
   (t : cedar_arithmetic.ball.Ball) (precision : Std.U64)
@@ -7180,22 +7193,30 @@ def enclosure.inverse_hyperbolic_tangent.logarithm_of_one_plus
   Result (core.result.Result cedar_arithmetic.ball.Ball
     cedar_arithmetic.error.ArithmeticError)
   := do
-  let d ← cedar_arithmetic.ball.Ball.impl.midpoint t
-  let i ← enclosure.balls.relative_bits d precision
-  let bits ← precision + i
-  let b ← enclosure.balls.one
-  let r ← cedar_arithmetic.ball.arithmetic.Ball.add b t bits
+  let r ← enclosure.intervals.check t
   let cf ← core.result.Result.Insts.CoreOpsTry.branch r
   match cf with
-  | core.ops.control_flow.ControlFlow.Continue val =>
-    enclosure.intervals.log_positive cached logScale val precision run
+  | core.ops.control_flow.ControlFlow.Continue _ =>
+    let d ← cedar_arithmetic.ball.Ball.impl.midpoint t
+    let i ← enclosure.balls.relative_bits d precision
+    let bits ← precision + i
+    let b ← enclosure.balls.one
+    let r1 ← cedar_arithmetic.ball.arithmetic.Ball.add b t bits
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      enclosure.intervals.log_positive cached logScale val precision run
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        cedar_arithmetic.ball.Ball (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
   | core.ops.control_flow.ControlFlow.Break residual =>
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
       cedar_arithmetic.ball.Ball (core.convert.FromSame
       cedar_arithmetic.error.ArithmeticError) residual
 
 /-- [cedar_elementary_functions::enclosure::inverse_hyperbolic_tangent::real_part_point]:
-    Source: 'crates/elementary-functions/src/enclosure/inverse_hyperbolic_tangent.rs', lines 150:0-160:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/inverse_hyperbolic_tangent.rs', lines 151:0-161:1 -/
 def enclosure.inverse_hyperbolic_tangent.real_part_point
   (cached : enclosure.cachedType) (logScale : enclosure.logScaleType)
   (m : cedar_arithmetic.dyadic.Dyadic) (precision : Std.U64)
@@ -7286,7 +7307,7 @@ def enclosure.inverse_hyperbolic_tangent.real_part_point
         cedar_arithmetic.error.ArithmeticError) residual
 
 /-- [cedar_elementary_functions::enclosure::inverse_hyperbolic_tangent::real_part]:
-    Source: 'crates/elementary-functions/src/enclosure/inverse_hyperbolic_tangent.rs', lines 117:0-146:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/inverse_hyperbolic_tangent.rs', lines 118:0-147:1 -/
 def enclosure.inverse_hyperbolic_tangent.real_part
   (cached : enclosure.cachedType) (logScale : enclosure.logScaleType)
   (x : cedar_arithmetic.ball.Ball) (inside : Bool) (precision : Std.U64)
@@ -7692,7 +7713,7 @@ def enclosure.inverse_hyperbolic_tangent.real_part
           cedar_arithmetic.error.ArithmeticError) residual
 
 /-- [cedar_elementary_functions::enclosure::inverse_hyperbolic_tangent::real_artanh]:
-    Source: 'crates/elementary-functions/src/enclosure/inverse_hyperbolic_tangent.rs', lines 86:0-112:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/inverse_hyperbolic_tangent.rs', lines 87:0-113:1 -/
 def enclosure.inverse_hyperbolic_tangent.real_artanh
   (cached : enclosure.cachedType) (logScale : enclosure.logScaleType) (cachedPi : enclosure.cachedPiType)
   (x : cedar_arithmetic.ball.Ball) (precision : Std.U64)
@@ -7872,7 +7893,7 @@ def enclosure.inverse_hyperbolic_tangent.real_artanh
       cedar_arithmetic.error.ArithmeticError) residual
 
 /-- [cedar_elementary_functions::enclosure::inverse_hyperbolic_tangent::complex_artanh]:
-    Source: 'crates/elementary-functions/src/enclosure/inverse_hyperbolic_tangent.rs', lines 162:0-176:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/inverse_hyperbolic_tangent.rs', lines 163:0-177:1 -/
 def enclosure.inverse_hyperbolic_tangent.complex_artanh
   (cached : enclosure.cachedType) (logScale : enclosure.logScaleType) (cachedPi : enclosure.cachedPiType) (eighth : enclosure.eighthType) (atanScale : enclosure.atanScaleType)
   (z : enclosure.complex.Complex) (precision : Std.U64)

@@ -78,6 +78,7 @@ pub(crate) fn arctan_real(x: &Ball, precision: u64, run: &Run) -> Result<Ball> {
 
 /// `log(1 + t)` for `t > -1`, relatively accurate for small `t`.
 fn logarithm_of_one_plus(t: &Ball, precision: u64, run: &Run) -> Result<Ball> {
+    super::intervals::check(t)?;
     let bits = precision + relative_bits(t.midpoint(), precision);
     logarithm(&one().add(t, bits)?, precision, run)
 }

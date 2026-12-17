@@ -96,6 +96,7 @@ pub(crate) fn tanh_real(x: &Ball, precision: u64, run: &Run) -> Result<Ball> {
     let slope = if *r > Dyadic::power_of_two(-1) {
         Dyadic::ONE
     } else {
+        super::intervals::check(&growth)?;
         let bound = quotient_up(
             &Dyadic::from_integer(&Integer::from_i64(12)),
             &lower(&growth)?,
