@@ -86,6 +86,9 @@ impl Magnitude {
 
     /// `self ← ⌊self · other / 2^shift⌋` (within one unit), using `product`
     /// as scratch space.
+    // Aeneas models `Vec::resize` but not `Vec::clear`, and the Lean proofs
+    // follow this extracted code, so keep the Vec forms here.
+    #[allow(clippy::ptr_arg, clippy::vec_resize_to_zero)]
     pub(crate) fn multiply_shift(
         &mut self,
         other: &Magnitude,
@@ -99,6 +102,8 @@ impl Magnitude {
         self.shift_product(product, shift)
     }
 
+    // A `Vec` parameter, as in the extracted model the proofs use.
+    #[allow(clippy::ptr_arg)]
     fn rows(&self, other: &Magnitude, product: &mut Vec<u64>) {
         let length = self.limbs.len();
         let mut i = 0;

@@ -210,6 +210,8 @@ fn evaluate(reduced: &Integer, scale: u64, s: u64, run: &Run) -> Result<(Integer
     square(sum, term, product, scale, s, 4 * terms + 2, run)
 }
 
+// Loop state is threaded through arguments so Aeneas extracts the loop.
+#[allow(clippy::too_many_arguments)]
 fn taylor(
     mut series: SignedSum,
     mut term: Magnitude,
