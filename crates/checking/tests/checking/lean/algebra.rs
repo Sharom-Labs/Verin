@@ -291,3 +291,59 @@ fn elimination_basis() {
         accepts(ctx, &c)
     });
 }
+
+fn rational_limit(ctx: &Ctx<'_>, to: BuiltinFunction, degree: i64) -> Result<Certificate, Error> {
+    use cedar_api::{CalculusOperations, LimitOptions};
+    let x = symbol(ctx, "x");
+    let p = ctx.add(x, int(ctx, 1))?;
+    let q = ctx.add(
+        ctx.multiply(int(ctx, 2), ctx.power(x, int(ctx, degree))?)?,
+        int(ctx, 3),
+    )?;
+    let f = ctx.multiply(p, ctx.power(q, int(ctx, -1))?)?;
+    let to = Some(ctx.construct_builtin(to, &[])?);
+    operation(ctx, "limit", |ctx| {
+        ctx.limit(
+            f,
+            x,
+            LimitOptions {
+                to,
+                ..Default::default()
+            },
+        )
+    })
+}
+
+#[test]
+fn limit_statement_includes_eventual_denominator_guard() {
+    with_ctx(|ctx| {
+        let c = rational_limit(ctx, BuiltinFunction::Infinity, 1)?;
+        deterministic(ctx, &c, "Filter.Eventually")
+    });
+}
+
+#[test]
+#[ignore = "slow: runs Lean"]
+fn limit_replay_checks_the_leading_quotient() {
+    with_ctx(|ctx| {
+        let mut c = rational_limit(ctx, BuiltinFunction::Infinity, 1)?;
+        let smaller = rational_limit(ctx, BuiltinFunction::NegativeInfinity, 2)?;
+        let result = lean_certify(ctx, &[c.clone(), smaller], &lean_project(), None)?;
+        assert_eq!(
+            result.levels,
+            [EvidenceLevel::LeanCertified; 2],
+            "{:?}",
+            result.reasons
+        );
+        c.payload[4] = int(ctx, 1);
+        c.claim = ctx.construct_builtin(BuiltinFunction::Tuple, &c.payload)?;
+        let claim = lean_claim(ctx, &c)?;
+        assert!(matches!(
+            cedar_lean::check(&lean_project(), &[claim], None)
+                .unwrap()
+                .verdicts[0],
+            Verdict::Rejected(_)
+        ));
+        Ok(())
+    });
+}
