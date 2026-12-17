@@ -27,24 +27,34 @@ use cedar_kernel::{Ctx, Error, Expr, Integer, Rational};
 pub(crate) use expression::{Builder, product, sum, to_expression};
 pub(crate) use fraction::{Fraction, to_fraction};
 pub(crate) use handles::HandleHasher;
-pub(crate) use polynomial::{to_integer_polynomial, to_polynomial};
+pub(crate) use polynomial::{to_integer_polynomials, to_polynomial, to_polynomials};
 
-/// `e` (guards stripped) read as `c * P` with `c > 0` rational and `P` a
-/// primitive integer polynomial (see [`primitive_form`](crate::ring::primitive_form)).
+/// `expressions` (guards stripped) each read as `c * P` with `c > 0`
+/// rational and `P` a primitive integer polynomial (see
+/// [`primitive_form`](crate::ring::primitive_form)), parts they share read
+/// once.
 pub(crate) fn read_primitive(
     ctx: &Ctx<'_>,
     generators: &Generators,
-    e: Expr,
-) -> Result<(Rational, cedar_polynomials::MultivariateIntegerPolynomial), Error> {
-    if let Some(polynomial) = to_integer_polynomial(ctx, generators, e)? {
-        return crate::ring::integer_primitive_form(ctx, polynomial);
+    expressions: &[Expr],
+) -> Result<Vec<(Rational, cedar_polynomials::MultivariateIntegerPolynomial)>, Error> {
+    let mut parts = Vec::with_capacity(expressions.len());
+    if let Some(polynomials) = to_integer_polynomials(ctx, generators, expressions)? {
+        for polynomial in polynomials {
+            parts.push(crate::ring::integer_primitive_form(ctx, polynomial)?);
+        }
+        return Ok(parts);
     }
-    crate::ring::primitive_form(ctx, &to_polynomial(ctx, generators, e)?)
+    for polynomial in to_polynomials(ctx, generators, expressions)? {
+        parts.push(crate::ring::primitive_form(ctx, &polynomial)?);
+    }
+    Ok(parts)
 }
 
 /// `e` (guards stripped) read and built back: its expanded form.
 pub(crate) fn expanded(ctx: &Ctx<'_>, generators: &Generators, e: Expr) -> Result<Expr, Error> {
-    if let Some(polynomial) = to_integer_polynomial(ctx, generators, e)? {
+    if let Some(mut polynomials) = to_integer_polynomials(ctx, generators, &[e])? {
+        let polynomial = polynomials.remove(0);
         return Builder::new(ctx, generators)?.integer(&Rational::ONE, &polynomial);
     }
     to_expression(ctx, generators, &to_polynomial(ctx, generators, e)?)

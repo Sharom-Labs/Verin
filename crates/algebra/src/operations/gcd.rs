@@ -43,8 +43,14 @@ fn polynomial_gcd(
     if let Some(index) = imaginary_unit(ctx, &generators)? {
         return super::gaussian_gcd::gaussian_gcd(ctx, &generators, index, left, right);
     }
-    let (a_content, a_primitive) = read_primitive(ctx, &generators, left)?;
-    let (b_content, b_primitive) = read_primitive(ctx, &generators, right)?;
+    let mut parts = read_primitive(ctx, &generators, &[left, right])?.into_iter();
+    let (Some((a_content, a_primitive)), Some((b_content, b_primitive))) =
+        (parts.next(), parts.next())
+    else {
+        return Err(crate::error::internal(
+            "gcd read fewer than two polynomials",
+        ));
+    };
     let primitive_gcd: IntegerPolynomial = gcd(ctx, &a_primitive, &b_primitive)?;
     let content = rational_gcd(ctx, &a_content, &b_content)?;
     // The integer gcd of primitive polynomials is primitive.

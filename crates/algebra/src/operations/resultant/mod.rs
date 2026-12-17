@@ -20,7 +20,7 @@ use cedar_kernel::{Ctx, Error, Expr, Rational};
 use cedar_polynomials::{MonomialOrder, MultivariateRationalPolynomial as RationalPolynomial};
 
 use super::split_guards;
-use crate::convert::{Builder, Generators, Mode, read_primitive, to_polynomial};
+use crate::convert::{Builder, Generators, Mode, read_primitive, to_polynomials};
 use crate::error::from_polynomial;
 use crate::ring::{IntegerPolynomial, imaginary_unit, primitive_form, reduce, to_rational};
 
@@ -60,18 +60,16 @@ impl Reading {
             .filter(|&index| Some(index) != imaginary)
             .ok_or_else(crate::operations::degree::not_a_variable)?;
         generators.check_independent(ctx, &[index], operation)?;
-        let mut parts = Vec::with_capacity(values.len());
-        for value in values {
-            if imaginary.is_none() {
-                parts.push(read_primitive(ctx, &generators, value)?);
-                continue;
+        let parts = match imaginary {
+            None => read_primitive(ctx, &generators, &values)?,
+            Some(imaginary) => {
+                let mut parts = Vec::with_capacity(values.len());
+                for polynomial in to_polynomials(ctx, &generators, &values)? {
+                    parts.push(primitive_form(ctx, &reduce(ctx, &polynomial, imaginary)?)?);
+                }
+                parts
             }
-            let mut polynomial = to_polynomial(ctx, &generators, value)?;
-            if let Some(imaginary) = imaginary {
-                polynomial = reduce(ctx, &polynomial, imaginary)?;
-            }
-            parts.push(primitive_form(ctx, &polynomial)?);
-        }
+        };
         Ok(Reading {
             generators,
             variable: index,

@@ -23,36 +23,60 @@ pub(crate) fn to_polynomial(
     generators: &Generators,
     e: Expr,
 ) -> Result<Polynomial, Error> {
-    match read::<Polynomial>(ctx, generators, e)? {
-        Some(polynomial) => Ok(polynomial),
+    match read::<Polynomial>(ctx, generators, &[e])? {
+        Some(mut polynomials) => Ok(polynomials.remove(0)),
         None => Err(internal("a rational polynomial reading failed")),
     }
 }
 
-/// `e` as a polynomial over the integers, or `None` when a number in it
-/// is not an integer (read it with [`to_polynomial`] then).
-pub(crate) fn to_integer_polynomial(
+/// `expressions` as polynomials over the rationals, reading parts they
+/// share once.
+pub(crate) fn to_polynomials(
     ctx: &Ctx<'_>,
     generators: &Generators,
-    e: Expr,
-) -> Result<Option<IntegerPolynomial>, Error> {
+    expressions: &[Expr],
+) -> Result<Vec<Polynomial>, Error> {
+    read::<Polynomial>(ctx, generators, expressions)?
+        .ok_or_else(|| internal("a rational polynomial reading failed"))
+}
+
+/// `expressions` as polynomials over the integers, reading parts they
+/// share once, or `None` when a number in them is not an integer (read
+/// them with [`to_polynomials`] then).
+pub(crate) fn to_integer_polynomials(
+    ctx: &Ctx<'_>,
+    generators: &Generators,
+    expressions: &[Expr],
+) -> Result<Option<Vec<IntegerPolynomial>>, Error> {
     if !generators.integral {
         return Ok(None);
     }
-    read::<IntegerPolynomial>(ctx, generators, e)
+    read::<IntegerPolynomial>(ctx, generators, expressions)
 }
 
-fn read<P: Readable>(ctx: &Ctx<'_>, generators: &Generators, e: Expr) -> Result<Option<P>, Error> {
+fn read<P: Readable>(
+    ctx: &Ctx<'_>,
+    generators: &Generators,
+    expressions: &[Expr],
+) -> Result<Option<Vec<P>>, Error> {
     if generators.mode == Mode::Fraction {
         return Err(internal("a fraction reading was used as a polynomial"));
     }
-    let result = Reader {
+    let mut reader = Reader {
         ctx,
         generators,
         memo: HashMap::default(),
+    };
+    let mut shared = Vec::with_capacity(expressions.len());
+    for &e in expressions {
+        match reader.read(e)? {
+            Some(polynomial) => shared.push(polynomial),
+            None => return Ok(None),
+        }
     }
-    .read(e)?;
-    Ok(result.map(Rc::unwrap_or_clone))
+    // Without the memo, each result not read twice is the only copy.
+    drop(reader);
+    Ok(Some(shared.into_iter().map(Rc::unwrap_or_clone).collect()))
 }
 
 /// A coefficient ring the reader can read into.
