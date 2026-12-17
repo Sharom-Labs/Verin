@@ -37,6 +37,10 @@ class RewritingMethods:
         """Returns the symbols this expression depends on, in canonical order, leaving out those bound by `for_all` and `exists`."""
         return _cedar.call("free_symbols", self)
 
+    def is_complete(self) -> bool:
+        """Returns whether this answer is complete: no part of it, in any branch of a piecewise value, is an operation's unevaluated result (such as an integral no method could find)."""
+        return _cedar.call("is_complete", self)
+
     def operation_count(self, *, unique: bool = False) -> int:
         """Returns the number of arithmetic operations and function calls in this expression: `n - 1` for a sum of `n` terms or a product of `n` factors, one for each power or other call.
 

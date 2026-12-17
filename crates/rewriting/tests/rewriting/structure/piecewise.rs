@@ -1,5 +1,5 @@
 use cedar_kernel::*;
-use cedar_rewriting::substitute;
+use cedar_rewriting::{is_complete, substitute};
 
 use super::divide;
 use crate::support::*;
@@ -147,6 +147,32 @@ fn branch_selection_under_substitution_agrees_with_the_chosen_branch() {
             }
         }
         assert!(compared > 1000);
+        Ok(())
+    });
+}
+
+#[test]
+fn an_answer_is_complete_unless_some_branch_is_an_unevaluated_operation() {
+    with_ctx(|ctx| {
+        let (x, n) = (symbol(ctx, "x"), symbol(ctx, "n"));
+        let minus_one = int(ctx, -1);
+        let unsolved = call(ctx, "unsolved", &[x, n]);
+        let solved = power(ctx, x, add(ctx, &[n, int(ctx, 1)]));
+        let general = relation(ctx, BuiltinFunction::NotEqual, n, minus_one);
+        let partial = piecewise(ctx, &[solved, general, unsolved, truth(ctx)])?;
+        assert!(!is_complete(ctx, partial)?);
+        assert!(is_complete(ctx, solved)?);
+        // Substitution that chooses the solved branch completes it.
+        assert!(is_complete(
+            ctx,
+            substitute(ctx, partial, &[(n, int(ctx, 2))])?
+        )?);
+        assert!(!is_complete(
+            ctx,
+            substitute(ctx, partial, &[(n, minus_one)])?
+        )?);
+        // Anywhere inside, not only in a branch.
+        assert!(!is_complete(ctx, add(ctx, &[unsolved, int(ctx, 1)]))?);
         Ok(())
     });
 }

@@ -13,6 +13,7 @@ mod structure;
 pub(crate) const NAMES: &[&str] = &[
     "as_equation",
     "free_symbols",
+    "is_complete",
     "lift_repeated",
     "operation_count",
     "pattern_variable",

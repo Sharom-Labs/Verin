@@ -49,6 +49,12 @@ pub fn build_registry(extra_functions: usize) -> Arc<Registry> {
     builder
         .builtin_function(BuiltinFunction::Log, plain("log"))
         .unwrap();
+    // An operation's unevaluated result, as `integrate` will return.
+    let unsolved = builder.function(plain("unsolved")).unwrap();
+    let key = builder.property_key(cedar_rewriting::UNEVALUATED_OPERATION);
+    builder
+        .function_property(unsolved, key, PropertyValue::Flag(true))
+        .unwrap();
     for index in 0..extra_functions {
         builder.function(plain(&format!("u{index}"))).unwrap();
     }

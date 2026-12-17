@@ -5,11 +5,12 @@ use cedar_kernel::{Ctx, Error, Expr, RegistrationError, RegistryBuilder, Value};
 
 use super::{expression, invalid};
 use crate::structure::{
-    free_symbols, lift_repeated, operation_count, substitute, substitute_exact,
+    free_symbols, is_complete, lift_repeated, operation_count, substitute, substitute_exact,
 };
 
 pub(super) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     builder.operation("free_symbols", free_symbols_operation)?;
+    builder.operation("is_complete", is_complete_operation)?;
     builder.operation("operation_count", operation_count_operation)?;
     builder.operation("substitute", substitute_operation)?;
     builder.operation("substitute_exact", substitute_exact_operation)?;
@@ -22,6 +23,13 @@ fn free_symbols_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, E
     };
     let symbols = free_symbols(ctx, expression(e, "expression")?)?;
     Ok(Value::List(symbols.into_iter().map(Value::Expr).collect()))
+}
+
+fn is_complete_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    let [e] = arguments else {
+        return Err(invalid("expression", "is_complete takes an expression"));
+    };
+    Ok(Value::Bool(is_complete(ctx, expression(e, "expression")?)?))
 }
 
 fn operation_count_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
