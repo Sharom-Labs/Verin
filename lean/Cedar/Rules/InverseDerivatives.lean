@@ -7,7 +7,7 @@ open Filter Topology
 variable {K : Type*} [NontriviallyNormedField K] [NormedAlgebra K ℂ]
 variable {x : K} {u : K → ℂ} {du : ℂ}
 
-private lemma cosArcsinRoot (z : ℂ) : Complex.cos (arcsin z) = (1-z^2)^(1/2:ℂ) := by
+lemma cosArcsinRoot (z : ℂ) : Complex.cos (arcsin z) = (1-z^2)^(1/2:ℂ) := by
   set r := (1-z^2)^(1/2:ℂ) with er
   have h : (I*z+r)*(-I*z+r) = 1 := by
     have e : r^2 = 1-z^2 := squareRootSquared _
@@ -18,7 +18,7 @@ private lemma cosArcsinRoot (z : ℂ) : Complex.cos (arcsin z) = (1-z^2)^(1/2:�
     Complex.exp_log (left_ne_zero_of_mul_eq_one h)] at e
   linear_combination e
 
-private lemma coshArsinhRoot (z : ℂ) : Complex.cosh (arsinh z) = (1+z^2)^(1/2:ℂ) := by
+lemma coshArsinhRoot (z : ℂ) : Complex.cosh (arsinh z) = (1+z^2)^(1/2:ℂ) := by
   set r := (1+z^2)^(1/2:ℂ) with er
   have h : (z+r)*(-z+r) = 1 := by
     have e : r^2 = 1+z^2 := squareRootSquared _
@@ -28,7 +28,7 @@ private lemma coshArsinhRoot (z : ℂ) : Complex.cosh (arsinh z) = (1+z^2)^(1/2:
   rw [arsinh,← er]
   linear_combination e
 
-private lemma sinhArcoshRoot (z : ℂ) :
+lemma sinhArcoshRoot (z : ℂ) :
     Complex.sinh (arcosh z) = (z+1)^(1/2:ℂ)*(z-1)^(1/2:ℂ) := by
   set r := (z+1)^(1/2:ℂ)*(z-1)^(1/2:ℂ) with er
   have h : (z+r)*(z-r) = 1 := by

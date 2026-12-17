@@ -125,6 +125,11 @@ for cuts: where the chosen branch is the same on a neighborhood of the point (al
 condition mentions the variable, as in `n ≠ -1` for `∫ xⁿ dx`), the result is the
 derivative. On the boundary of a condition that mentions the variable nothing is claimed:
 `Piecewise((0, x = 0), otherwise=x)` is `x`, but the formula gives `0` at `0`.
+[`derivativePiecewise`](../../lean/Cedar/Rules/PiecewiseDerivatives.lean)
+uses the ordered `choose` semantics: earlier conditions are defined and
+false, the selected one is defined and true, and its value is defined
+throughout a neighborhood. Skipped values can be undefined. The singleton
+example is [proved as a counterexample](../../lean/Cedar/MustFail/CutDerivatives.lean).
 
 `taylor_at_points` computes a piecewise value's jet from the branch chosen at the point,
 and only where that choice is stable: a condition that mentions the variable must have sides

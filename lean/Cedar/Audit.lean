@@ -4,6 +4,11 @@ import all Cedar.MustFail.Derivatives
 import all Cedar.Rules.Derivatives
 import all Cedar.Rules.ComponentDerivatives
 import all Cedar.Rules.InverseDerivatives
+import all Cedar.Rules.CutDerivatives
+import all Cedar.Rules.FunctionDerivatives
+import all Cedar.Rules.PiecewiseDerivatives
+import all Cedar.MustFail.CutDerivatives
+import all Cedar.Theory.DerivativeExamples
 import all Cedar.Verified.Atan.Alternating
 import all Cedar.Verified.Atan.Cache
 import all Cedar.Verified.Atan.Difference
