@@ -96,6 +96,46 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         ],
         result: c"integer",
     },
+    OperationInfo {
+        name: c"groebner_basis",
+        parameters: &[
+            ParameterInfo { name: c"polynomials", kind: c"list[expression]", default: None },
+            ParameterInfo { name: c"variables", kind: c"list[expression]", default: None },
+            ParameterInfo { name: c"order", kind: c"choice[lexicographic, graded_lexicographic, graded_reverse_lexicographic]", default: Some(DefaultValue::Text("lexicographic")) },
+            ParameterInfo { name: c"modulus", kind: c"optional[integer]", default: Some(DefaultValue::Nothing) },
+        ],
+        result: c"list[expression]",
+    },
+    OperationInfo {
+        name: c"reduce",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+            ParameterInfo { name: c"polynomials", kind: c"list[expression]", default: None },
+            ParameterInfo { name: c"variables", kind: c"list[expression]", default: None },
+            ParameterInfo { name: c"order", kind: c"choice[lexicographic, graded_lexicographic, graded_reverse_lexicographic]", default: Some(DefaultValue::Text("lexicographic")) },
+            ParameterInfo { name: c"modulus", kind: c"optional[integer]", default: Some(DefaultValue::Nothing) },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"is_in_ideal",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+            ParameterInfo { name: c"polynomials", kind: c"list[expression]", default: None },
+            ParameterInfo { name: c"variables", kind: c"list[expression]", default: None },
+            ParameterInfo { name: c"modulus", kind: c"optional[integer]", default: Some(DefaultValue::Nothing) },
+        ],
+        result: c"bool",
+    },
+    OperationInfo {
+        name: c"is_zero_dimensional",
+        parameters: &[
+            ParameterInfo { name: c"polynomials", kind: c"list[expression]", default: None },
+            ParameterInfo { name: c"variables", kind: c"list[expression]", default: None },
+            ParameterInfo { name: c"modulus", kind: c"optional[integer]", default: Some(DefaultValue::Nothing) },
+        ],
+        result: c"bool",
+    },
 ];
 
 /// Options for `expand`. Start from `cedar_expand_options_init`.
@@ -847,6 +887,320 @@ pub unsafe extern "C" fn cedar_degree(
             let options = degree_options(ctx, options)?;
             let value = ctx.degree(expression, &variables, options)?;
             ctx.integer(value)
+        })
+    }
+}
+
+/// Options for `groebner_basis`. Start from `cedar_groebner_basis_options_init`.
+#[repr(C)]
+pub struct cedar_groebner_basis_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    /// The monomial order.
+    pub order: i32,
+    /// Compute over the integers modulo this prime instead of the rationals.
+    pub modulus: *const Value,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `cedar_groebner_basis_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_groebner_basis_options_init(options: *mut cedar_groebner_basis_options) {
+    let defaults = cedar_groebner_basis_options {
+        size: size_of::<cedar_groebner_basis_options>(),
+        order: 1,
+        modulus: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `cedar_groebner_basis_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `cedar_groebner_basis_options` of at least its `size` bytes.
+unsafe fn groebner_basis_options(ctx: &Ctx<'_>, options: *const cedar_groebner_basis_options) -> Result<GroebnerBasisOptions, Error> {
+    let mut chosen = GroebnerBasisOptions::default();
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(number) = raw::field::<_, i32>(options, size, offset_of!(cedar_groebner_basis_options, order)) { chosen.order = required(groebner_basis_order(number, "order")?, "order")?; }
+        if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(cedar_groebner_basis_options, modulus)) { chosen.modulus = optional_from::<Integer>(ctx, raw::object(pointer), "modulus")?; }
+    }
+    Ok(chosen)
+}
+
+/// `cedar_groebner_basis_order` as a choice of `groebner_basis`'s `order` (0: absent).
+fn groebner_basis_order(number: i32, parameter: &str) -> Result<Option<GroebnerBasisOrder>, Error> {
+    match number {
+        0 => Ok(None),
+        1 => Ok(Some(GroebnerBasisOrder::Lexicographic)),
+        2 => Ok(Some(GroebnerBasisOrder::GradedLexicographic)),
+        3 => Ok(Some(GroebnerBasisOrder::GradedReverseLexicographic)),
+        other => Err(raw::invalid(parameter, format!("`{parameter}` is {other}, not one of the CEDAR_GROEBNER_BASIS_ORDER_* constants"))),
+    }
+}
+
+/// Returns the reduced Gröbner basis of the ideal generated by polynomials in the given variables.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_groebner_basis(
+    ctx: *const Context,
+    polynomials: *const Value,
+    variables: *const Value,
+    options: *const cedar_groebner_basis_options,
+    result: *mut *mut Value,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::value(ctx, result, |ctx| {
+            let polynomials = required_from::<Vec<Expr>>(ctx, raw::object(polynomials), "polynomials")?;
+            let variables = required_from::<Vec<Expr>>(ctx, raw::object(variables), "variables")?;
+            let options = groebner_basis_options(ctx, options)?;
+            Ok(ctx.groebner_basis(&polynomials, &variables, options)?.into_value())
+        })
+    }
+}
+
+/// Options for `reduce`. Start from `cedar_reduce_options_init`.
+#[repr(C)]
+pub struct cedar_reduce_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    /// The monomial order.
+    pub order: i32,
+    /// Compute over the integers modulo this prime instead of the rationals.
+    pub modulus: *const Value,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `cedar_reduce_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_reduce_options_init(options: *mut cedar_reduce_options) {
+    let defaults = cedar_reduce_options {
+        size: size_of::<cedar_reduce_options>(),
+        order: 1,
+        modulus: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `cedar_reduce_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `cedar_reduce_options` of at least its `size` bytes.
+unsafe fn reduce_options(ctx: &Ctx<'_>, options: *const cedar_reduce_options) -> Result<ReduceOptions, Error> {
+    let mut chosen = ReduceOptions::default();
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(number) = raw::field::<_, i32>(options, size, offset_of!(cedar_reduce_options, order)) { chosen.order = required(reduce_order(number, "order")?, "order")?; }
+        if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(cedar_reduce_options, modulus)) { chosen.modulus = optional_from::<Integer>(ctx, raw::object(pointer), "modulus")?; }
+    }
+    Ok(chosen)
+}
+
+/// `cedar_reduce_order` as a choice of `reduce`'s `order` (0: absent).
+fn reduce_order(number: i32, parameter: &str) -> Result<Option<ReduceOrder>, Error> {
+    match number {
+        0 => Ok(None),
+        1 => Ok(Some(ReduceOrder::Lexicographic)),
+        2 => Ok(Some(ReduceOrder::GradedLexicographic)),
+        3 => Ok(Some(ReduceOrder::GradedReverseLexicographic)),
+        other => Err(raw::invalid(parameter, format!("`{parameter}` is {other}, not one of the CEDAR_REDUCE_ORDER_* constants"))),
+    }
+}
+
+/// Returns the remainder of this polynomial on division by a list of polynomials, every term reduced.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_reduce(
+    ctx: *const Context,
+    expression: u64,
+    polynomials: *const Value,
+    variables: *const Value,
+    options: *const cedar_reduce_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let polynomials = required_from::<Vec<Expr>>(ctx, raw::object(polynomials), "polynomials")?;
+            let variables = required_from::<Vec<Expr>>(ctx, raw::object(variables), "variables")?;
+            let options = reduce_options(ctx, options)?;
+            ctx.reduce(expression, &polynomials, &variables, options)
+        })
+    }
+}
+
+/// Returns the remainder of this polynomial on division by a list of polynomials, every term reduced.
+///
+/// The lazy form: returns a pending value, computed when observed.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_reduce_lazy(
+    ctx: *const Context,
+    expression: u64,
+    polynomials: *const Value,
+    variables: *const Value,
+    options: *const cedar_reduce_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let polynomials = required_from::<Vec<Expr>>(ctx, raw::object(polynomials), "polynomials")?;
+            let variables = required_from::<Vec<Expr>>(ctx, raw::object(variables), "variables")?;
+            let options = reduce_options(ctx, options)?;
+            ctx.lazy().reduce(expression, &polynomials, &variables, options)
+        })
+    }
+}
+
+/// Options for `is_in_ideal`. Start from `cedar_is_in_ideal_options_init`.
+#[repr(C)]
+pub struct cedar_is_in_ideal_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    /// Compute over the integers modulo this prime instead of the rationals.
+    pub modulus: *const Value,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `cedar_is_in_ideal_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_is_in_ideal_options_init(options: *mut cedar_is_in_ideal_options) {
+    let defaults = cedar_is_in_ideal_options {
+        size: size_of::<cedar_is_in_ideal_options>(),
+        modulus: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `cedar_is_in_ideal_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `cedar_is_in_ideal_options` of at least its `size` bytes.
+unsafe fn is_in_ideal_options(ctx: &Ctx<'_>, options: *const cedar_is_in_ideal_options) -> Result<IsInIdealOptions, Error> {
+    let mut chosen = IsInIdealOptions::default();
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(cedar_is_in_ideal_options, modulus)) { chosen.modulus = optional_from::<Integer>(ctx, raw::object(pointer), "modulus")?; }
+    }
+    Ok(chosen)
+}
+
+/// Returns whether this polynomial lies in the ideal generated by polynomials.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_is_in_ideal(
+    ctx: *const Context,
+    expression: u64,
+    polynomials: *const Value,
+    variables: *const Value,
+    options: *const cedar_is_in_ideal_options,
+    result: *mut bool,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::bool(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let polynomials = required_from::<Vec<Expr>>(ctx, raw::object(polynomials), "polynomials")?;
+            let variables = required_from::<Vec<Expr>>(ctx, raw::object(variables), "variables")?;
+            let options = is_in_ideal_options(ctx, options)?;
+            ctx.is_in_ideal(expression, &polynomials, &variables, options)
+        })
+    }
+}
+
+/// Options for `is_zero_dimensional`. Start from `cedar_is_zero_dimensional_options_init`.
+#[repr(C)]
+pub struct cedar_is_zero_dimensional_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    /// Compute over the integers modulo this prime instead of the rationals.
+    pub modulus: *const Value,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `cedar_is_zero_dimensional_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_is_zero_dimensional_options_init(options: *mut cedar_is_zero_dimensional_options) {
+    let defaults = cedar_is_zero_dimensional_options {
+        size: size_of::<cedar_is_zero_dimensional_options>(),
+        modulus: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `cedar_is_zero_dimensional_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `cedar_is_zero_dimensional_options` of at least its `size` bytes.
+unsafe fn is_zero_dimensional_options(ctx: &Ctx<'_>, options: *const cedar_is_zero_dimensional_options) -> Result<IsZeroDimensionalOptions, Error> {
+    let mut chosen = IsZeroDimensionalOptions::default();
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(cedar_is_zero_dimensional_options, modulus)) { chosen.modulus = optional_from::<Integer>(ctx, raw::object(pointer), "modulus")?; }
+    }
+    Ok(chosen)
+}
+
+/// Returns whether the ideal generated by polynomials has finitely many common zeros, and at least one.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_is_zero_dimensional(
+    ctx: *const Context,
+    polynomials: *const Value,
+    variables: *const Value,
+    options: *const cedar_is_zero_dimensional_options,
+    result: *mut bool,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::bool(ctx, result, |ctx| {
+            let polynomials = required_from::<Vec<Expr>>(ctx, raw::object(polynomials), "polynomials")?;
+            let variables = required_from::<Vec<Expr>>(ctx, raw::object(variables), "variables")?;
+            let options = is_zero_dimensional_options(ctx, options)?;
+            ctx.is_zero_dimensional(&polynomials, &variables, options)
         })
     }
 }
