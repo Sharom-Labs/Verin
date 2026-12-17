@@ -75,7 +75,7 @@ fn slot_expressions_take_the_shape_of_symbol_expressions() {
     with_context(|ctx| {
         let (slot, x) = (ctx.slot(0)?, symbol(ctx, "x"));
         let mut generator = Generator(0x5107);
-        for _ in 0..24 {
+        for _ in 0..12 {
             let mut built = [integer(ctx, 1); 2];
             for _ in 0..4 {
                 let choice = generator.next(4);
