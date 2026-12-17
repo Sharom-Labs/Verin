@@ -57,6 +57,14 @@ impl MultivariateIntegerPolynomial {
         order: MonomialOrder,
         terms: Vec<(Monomial, Integer)>,
     ) -> MultivariateIntegerPolynomial {
+        debug_assert!(
+            terms
+                .windows(2)
+                .all(|pair| { pair[0].0.compare(&pair[1].0, order) == Ordering::Greater })
+        );
+        debug_assert!(terms.iter().all(|(monomial, coefficient)| {
+            !coefficient.is_zero() && monomial.variable_count() == variable_count
+        }));
         MultivariateIntegerPolynomial {
             variable_count,
             order,
