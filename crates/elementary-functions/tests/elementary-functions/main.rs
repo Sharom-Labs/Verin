@@ -7,6 +7,7 @@ mod hyperbolic;
 mod inverse;
 mod logarithm;
 mod negative_bases;
+mod printing;
 mod properties;
 mod roots;
 mod support;
