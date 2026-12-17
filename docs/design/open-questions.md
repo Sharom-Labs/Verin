@@ -231,3 +231,9 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   SUBRES_LinearDense[1] is building results (interning products, facts, integer nodes, intern
   table growth in fresh workspaces). A kernel entry point for areas to submit terms they vouch are
   canonical would cut it — a decision about what the kernel trusts (debug builds could verify).
+- **Canonical radicals (2026-12-17):** built in SymPy's convention: rationalized denominators
+  (`2^(-1/2)` → `√2/2`; Mathematica keeps `1/Sqrt[2]`), equal exponents merge in products
+  (`√2·√3` → `√6`), squarefree pairwise-coprime bases, Lean uniqueness theorem
+  `radicalUnique`. Confirm the convention. Canonical only up to a factoring budget for numbers
+  above 64 bits (trial division below 2^12). With symbolic exponents equal values can still
+  differ (`2^x·√6` vs `2^(x+1/2)·√3`).
