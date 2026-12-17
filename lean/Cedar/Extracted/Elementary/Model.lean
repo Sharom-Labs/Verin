@@ -2277,7 +2277,7 @@ def enclosure.limbs.Magnitude.divide_from
   enclosure.limbs.Magnitude.divide self1 divisor
 
 /-- [cedar_elementary_functions::enclosure::constants::log_term]:
-    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 219:0-229:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 221:0-231:1 -/
 def enclosure.constants.log_term
   (sum : enclosure.limbs.Magnitude) (term : enclosure.limbs.Magnitude)
   (power : enclosure.limbs.Magnitude) (j : Std.U64)
@@ -2935,7 +2935,7 @@ def enclosure.constants.truncate
     ok (core.result.Result.Ok i1)
 
 /-- [cedar_elementary_functions::enclosure::constants::atan_sum]: loop body 0:
-    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 171:4-179:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 172:4-180:1 -/
 @[rust_loop_body]
 def enclosure.constants.atan_sum_loop.body
   (k : Std.U64) (terms : Std.U64) (run : cedar_arithmetic.cedar_execution.run.Run)
@@ -2984,7 +2984,7 @@ def enclosure.constants.atan_sum_loop.body
     ok (done (core.result.Result.Ok (i, i2)))
 
 /-- [cedar_elementary_functions::enclosure::constants::atan_sum]: loop 0:
-    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 171:4-179:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 172:4-180:1 -/
 @[rust_loop]
 def enclosure.constants.atan_sum_loop
   (k : Std.U64) (terms : Std.U64) (power : enclosure.limbs.Magnitude)
@@ -2999,7 +2999,7 @@ def enclosure.constants.atan_sum_loop
     (power, term, sum, j)
 
 /-- [cedar_elementary_functions::enclosure::constants::atan_sum]:
-    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 162:0-179:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 163:0-180:1 -/
 @[reducible]
 def enclosure.constants.atan_sum
   (k : Std.U64) (terms : Std.U64) (power : enclosure.limbs.Magnitude)
@@ -3011,19 +3011,21 @@ def enclosure.constants.atan_sum
   enclosure.constants.atan_sum_loop k terms power term sum run 0#u64
 
 /-- [cedar_elementary_functions::enclosure::constants::inverse_tangent_of_reciprocal]:
-    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 141:0-160:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 141:0-161:1 -/
 def enclosure.constants.inverse_tangent_of_reciprocal
-  (k : Std.U64) (per_factor : Std.U64) (scale : Std.U64)
+  (k : Std.U64) (quarter_bits : Std.U64) (scale : Std.U64)
   (run : cedar_arithmetic.cedar_execution.run.Run) :
   Result (core.result.Result (cedar_arithmetic.integer.Integer × Std.U64)
     cedar_arithmetic.error.ArithmeticError)
   := do
-  let i ← 2#u64 * per_factor
-  let i1 ← scale / i
-  let terms ← i1 + 1#u64
+  let i ← 4#u64 * scale
+  let i1 ← i + quarter_bits
+  let i2 ← i1 - 1#u64
+  let i3 ← 2#u64 * quarter_bits
+  let terms ← i2 / i3
   let limbs ← enclosure.limbs.length_for scale
-  let i2 ← enclosure.fixed.power_of_two scale
-  let r ← enclosure.limbs.Magnitude.of i2 limbs
+  let i4 ← enclosure.fixed.power_of_two scale
+  let r ← enclosure.limbs.Magnitude.of i4 limbs
   let cf ← core.result.Result.Insts.CoreOpsTry.branch r
   match cf with
   | core.ops.control_flow.ControlFlow.Continue val =>
@@ -3037,21 +3039,24 @@ def enclosure.constants.inverse_tangent_of_reciprocal
       cedar_arithmetic.error.ArithmeticError) residual
 
 /-- [cedar_elementary_functions::enclosure::constants::compute_pi]:
-    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 182:0-190:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 183:0-192:1 -/
 def enclosure.constants.compute_pi
   (scale : Std.U64) (run : cedar_arithmetic.cedar_execution.run.Run) :
   Result (core.result.Result cedar_arithmetic.integer.Integer
     cedar_arithmetic.error.ArithmeticError)
   := do
-  let working ← scale + 32#u64
+  let extra ← if scale <= 512#u64
+                then ok 13#u64
+                else ok 32#u64
+  let working ← scale + extra
   let r ←
-    enclosure.constants.inverse_tangent_of_reciprocal 5#u64 2#u64 working run
+    enclosure.constants.inverse_tangent_of_reciprocal 5#u64 9#u64 working run
   let cf ← core.result.Result.Insts.CoreOpsTry.branch r
   match cf with
   | core.ops.control_flow.ControlFlow.Continue val =>
     let (fifth, fifth_error) := val
     let r1 ←
-      enclosure.constants.inverse_tangent_of_reciprocal 239#u64 7#u64 working
+      enclosure.constants.inverse_tangent_of_reciprocal 239#u64 31#u64 working
         run
     let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
     match cf1 with
@@ -3063,7 +3068,7 @@ def enclosure.constants.compute_pi
       let i2 ← 16#u64 * fifth_error
       let i3 ← 4#u64 * small_error
       let i4 ← i2 + i3
-      enclosure.constants.truncate value i4 32#u64
+      enclosure.constants.truncate value i4 extra
     | core.ops.control_flow.ControlFlow.Break residual =>
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
         cedar_arithmetic.integer.Integer (core.convert.FromSame
@@ -3074,7 +3079,7 @@ def enclosure.constants.compute_pi
       cedar_arithmetic.error.ArithmeticError) residual
 
 /-- [cedar_elementary_functions::enclosure::constants::compute_logarithm_of_two]: loop body 0:
-    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 211:4-217:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 213:4-219:1 -/
 @[rust_loop_body]
 def enclosure.constants.compute_logarithm_of_two_loop.body
   (run : cedar_arithmetic.cedar_execution.run.Run) (terms : Std.U64)
@@ -3107,7 +3112,7 @@ def enclosure.constants.compute_logarithm_of_two_loop.body
     ok (done r)
 
 /-- [cedar_elementary_functions::enclosure::constants::compute_logarithm_of_two]: loop 0:
-    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 211:4-217:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 213:4-219:1 -/
 @[rust_loop]
 def enclosure.constants.compute_logarithm_of_two_loop
   (run : cedar_arithmetic.cedar_execution.run.Run) (terms : Std.U64)
@@ -3123,7 +3128,7 @@ def enclosure.constants.compute_logarithm_of_two_loop
     (power, term, sum, j)
 
 /-- [cedar_elementary_functions::enclosure::constants::compute_logarithm_of_two]:
-    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 200:0-217:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 202:0-219:1 -/
 def enclosure.constants.compute_logarithm_of_two
   (scale : Std.U64) (run : cedar_arithmetic.cedar_execution.run.Run) :
   Result (core.result.Result cedar_arithmetic.integer.Integer
