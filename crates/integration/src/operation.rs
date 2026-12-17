@@ -9,6 +9,44 @@ use crate::field::{ParameterField, RationalField, is_not_a_field};
 use crate::polynomial::{self, Polynomial};
 use crate::{cases, power_rule, rational, reading};
 
+/// Whether `e` has a part whose derivative may need a guard: a logarithm,
+/// a power with an exponent other than an integer, or another function
+/// call (`arctan`, which has a cut off the real line). Sums, products,
+/// integer powers, numbers, symbols, and root values never do.
+fn may_need_guards(ctx: &Ctx<'_>, e: Expr, seen: &mut Vec<Expr>) -> Result<bool, Error> {
+    if seen.contains(&e) {
+        return Ok(false);
+    }
+    seen.push(e);
+    match ctx.view(e)? {
+        NodeView::Call {
+            function,
+            arguments,
+        } => {
+            let builtin = |b: cedar_kernel::BuiltinFunction| function == b.id();
+            let arithmetic = builtin(cedar_kernel::BuiltinFunction::Add)
+                || builtin(cedar_kernel::BuiltinFunction::Multiply)
+                || (builtin(cedar_kernel::BuiltinFunction::Power)
+                    && matches!(ctx.view(arguments[1])?, NodeView::Integer(_)));
+            if !arithmetic {
+                let is_root = ctx
+                    .registry()
+                    .function_descriptor(function)
+                    .is_some_and(|descriptor| descriptor.name == "root");
+                return Ok(!is_root);
+            }
+            for &argument in arguments {
+                if may_need_guards(ctx, argument, seen)? {
+                    return Ok(true);
+                }
+            }
+            Ok(false)
+        }
+        NodeView::Guarded { .. } | NodeView::Pending(_) | NodeView::Apply { .. } => Ok(true),
+        _ => Ok(false),
+    }
+}
+
 /// `method=` (names proposed).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Method {
@@ -250,6 +288,9 @@ impl Integrator<'_, '_> {
     /// zeros): the claim `value′ = integrand` holds where they do.
     pub(crate) fn with_derivative_guards(&self, value: Expr) -> Result<Expr, Error> {
         let ctx = self.ctx;
+        if !may_need_guards(ctx, value, &mut Vec::new())? {
+            return Ok(value);
+        }
         let derivative = ctx.call_named(
             "derivative",
             &[

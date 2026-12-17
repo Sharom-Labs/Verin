@@ -28,8 +28,7 @@ pub(crate) fn split(
     let ctx = integrator.ctx;
     let mut factors: Vec<Polynomial> = Vec::new();
     for condition in conditions {
-        let factorization = condition.factor(ctx.run()).map_err(polynomial_error)?;
-        for (factor, _) in factorization.factors {
+        for factor in irreducible_factors(condition, ctx)? {
             if factor.total_degree().unwrap_or(0) > 0 && !factors.contains(&factor) {
                 factors.push(factor);
             }
@@ -81,6 +80,52 @@ pub(crate) fn split(
         arguments.push(otherwise);
     }
     ctx.construct_builtin(BuiltinFunction::Piecewise, &arguments)
+}
+
+/// The distinct irreducible factors of `c`; a monomial's are its
+/// variables and a linear polynomial is its own, without factoring.
+fn irreducible_factors(
+    c: &Polynomial,
+    ctx: &cedar_kernel::Ctx<'_>,
+) -> Result<Vec<Polynomial>, Error> {
+    let count = c.variable_count();
+    if let [(monomial, _)] = c.terms() {
+        let mut variables = Vec::new();
+        for (index, &exponent) in monomial.exponents().iter().enumerate() {
+            if exponent > 0
+                && let Some(variable) = Polynomial::variable(count, c.order(), index)
+            {
+                variables.push(variable);
+            }
+        }
+        return Ok(variables);
+    }
+    if c.total_degree() == Some(1) {
+        let content = c.content(ctx.run())?;
+        let terms = c
+            .terms()
+            .iter()
+            .map(|(monomial, value)| -> Result<_, Error> {
+                Ok((monomial.clone(), value.divide_floor(&content, ctx.run())?.0))
+            })
+            .collect::<Result<Vec<_>, Error>>()?;
+        let primitive = Polynomial::new(count, c.order(), terms).map_err(polynomial_error)?;
+        let primitive = if primitive
+            .leading_term()
+            .is_some_and(|(_, v)| v.is_negative())
+        {
+            primitive.negate()
+        } else {
+            primitive
+        };
+        return Ok(vec![primitive]);
+    }
+    let factorization = c.factor(ctx.run()).map_err(polynomial_error)?;
+    Ok(factorization
+        .factors
+        .into_iter()
+        .map(|(factor, _)| factor)
+        .collect())
 }
 
 /// `c = 0` solved for a parameter symbol in which `c` is linear with an

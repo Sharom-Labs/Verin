@@ -42,7 +42,38 @@ impl Factoring for RationalField<'_, '_> {
 }
 
 impl Factoring for ParameterField<'_, '_> {
+    /// Square-free factors of degree 1 and 2 are kept unfactored: the
+    /// logarithmic part is correct for any square-free `q` whose gcd
+    /// meets no zero divisor of `K[t]/(q)` (each step then holds at every
+    /// root), and an extension that does meet one is refused
+    /// ([`crate::field::not_a_field`]). Higher degrees are factored.
     fn irreducible_factors(
+        &self,
+        p: &Polynomial<ParameterFraction>,
+    ) -> Result<Vec<Polynomial<ParameterFraction>>, Error> {
+        let mut factors = Vec::new();
+        for factor in crate::polynomial::square_free(self, p)? {
+            match factor.degree_or_zero() {
+                0 => {}
+                1 | 2 => factors.push(factor),
+                _ => factors.extend(self.factor_over_integers(&factor)?),
+            }
+        }
+        Ok(factors)
+    }
+
+    fn without_conditions<R>(&self, body: impl FnOnce() -> R) -> R {
+        let before = self.recording.replace(false);
+        let result = body();
+        self.recording.set(before);
+        result
+    }
+}
+
+impl ParameterField<'_, '_> {
+    /// Factors by clearing denominators and factoring in `t` and the
+    /// parameters together.
+    fn factor_over_integers(
         &self,
         p: &Polynomial<ParameterFraction>,
     ) -> Result<Vec<Polynomial<ParameterFraction>>, Error> {
@@ -108,12 +139,5 @@ impl Factoring for ParameterField<'_, '_> {
             factors.push(crate::polynomial::monic(self, &polynomial)?);
         }
         Ok(factors)
-    }
-
-    fn without_conditions<R>(&self, body: impl FnOnce() -> R) -> R {
-        let before = self.recording.replace(false);
-        let result = body();
-        self.recording.set(before);
-        result
     }
 }

@@ -12,7 +12,7 @@
 use std::cell::{Cell, RefCell};
 
 use cedar_kernel::{Ctx, Error, Integer, Rational};
-use cedar_polynomials::{MonomialOrder, MultivariateIntegerPolynomial as Polynomial};
+use cedar_polynomials::{Monomial, MonomialOrder, MultivariateIntegerPolynomial as Polynomial};
 
 use super::Field;
 use crate::polynomial_error;
@@ -92,8 +92,26 @@ impl<'c, 'w> ParameterField<'c, 'w> {
             });
         }
         let run = self.ctx.run();
-        let (_, mut numerator, mut denominator) =
-            numerator.gcd(&denominator, run).map_err(polynomial_error)?;
+        let (mut numerator, mut denominator) =
+            match (numerator.terms().len(), denominator.terms().len()) {
+                // Only a term can be common when one side is a term: the
+                // integer gcd and the smallest exponents.
+                (_, 1) | (1, _) => {
+                    let common = common_term(&numerator, &denominator, self.ctx)?;
+                    (
+                        self.divide_terms(&numerator, &common)?,
+                        self.divide_terms(&denominator, &common)?,
+                    )
+                }
+                _ if numerator == denominator => {
+                    return Ok(self.one());
+                }
+                _ => {
+                    let (_, numerator, denominator) =
+                        numerator.gcd(&denominator, run).map_err(polynomial_error)?;
+                    (numerator, denominator)
+                }
+            };
         if denominator
             .leading_term()
             .is_some_and(|(_, c)| c.is_negative())
@@ -105,6 +123,32 @@ impl<'c, 'w> ParameterField<'c, 'w> {
             numerator,
             denominator,
         })
+    }
+
+    /// `p` divided exactly by the term `divisor` (a positive integer
+    /// times a monomial).
+    fn divide_terms(
+        &self,
+        p: &Polynomial,
+        divisor: &(Integer, Monomial),
+    ) -> Result<Polynomial, Error> {
+        let (value, monomial) = divisor;
+        let trivial_monomial = monomial.total_degree() == 0;
+        if *value == Integer::ONE && trivial_monomial {
+            return Ok(p.clone());
+        }
+        let run = self.ctx.run();
+        let mut terms = Vec::with_capacity(p.terms().len());
+        for (term, coefficient) in p.terms() {
+            let term = if trivial_monomial {
+                term.clone()
+            } else {
+                term.divide(monomial)
+                    .ok_or_else(|| crate::internal("a common term did not divide"))?
+            };
+            terms.push((term, coefficient.divide_floor(value, run)?.0));
+        }
+        Polynomial::new(self.count, ORDER, terms).map_err(polynomial_error)
     }
 
     fn record(&self, polynomial: &Polynomial) {
@@ -124,6 +168,31 @@ impl<'c, 'w> ParameterField<'c, 'w> {
             conditions.push(normalized);
         }
     }
+}
+
+/// The greatest common term of `a` and `b`, one of which is a term: the
+/// gcd of all coefficients (positive) and the smallest exponents.
+fn common_term(
+    a: &Polynomial,
+    b: &Polynomial,
+    ctx: &Ctx<'_>,
+) -> Result<(Integer, Monomial), Error> {
+    let run = ctx.run();
+    let mut value = Integer::ZERO;
+    let mut exponents: Option<Vec<u32>> = None;
+    for (monomial, coefficient) in a.terms().iter().chain(b.terms()) {
+        value = value.gcd(coefficient, run)?;
+        exponents = Some(match exponents {
+            None => monomial.exponents().to_vec(),
+            Some(current) => current
+                .iter()
+                .zip(monomial.exponents())
+                .map(|(x, y)| (*x).min(*y))
+                .collect(),
+        });
+    }
+    let monomial = Monomial::new(exponents.unwrap_or_else(|| vec![0; a.variable_count()]));
+    Ok((value.abs(), monomial))
 }
 
 fn constant_value(polynomial: &Polynomial) -> Option<Integer> {

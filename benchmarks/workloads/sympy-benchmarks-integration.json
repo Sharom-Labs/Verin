@@ -1,0 +1,256 @@
+{
+ "format": 1,
+ "description": "SymPy's benchmark suite: the polynomial and rational integrands of benchmarks/integrate.py (TimeIntegrationRisch02 and 03 at n = 1, where the integrands are 0 and 1) and benchmarks/manualintegrate.py (TimeManualIntegratePolynomial, TimeManualIntegrateSymbolicQuadratic.time_rational_quadratic)",
+ "workloads": [
+  {
+   "id": "sympy-bench:benchmarks.integrate:TimeIntegrationRisch02.time_doit[0]",
+   "title": "∫ 0 dx: SymPy's integrand log(Add(*[exp(i*x) for i in range(1)])).diff(x) is 0 at n = 1",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.integrate:TimeIntegrationRisch02.time_doit[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "integration::risch_logarithm_of_one"
+   },
+   "translation": "SymPy's integrand log(Add(*[exp(i*x) for i in range(n)])).diff(x) at n = 1 is log(1)′ = 0, so the program integrates 0 (built in setup, as the original builds it in setup). Expected result 0, the antiderivative of 0.",
+   "expected": {
+    "text": "0"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 95791,
+     "seconds": 1.9666e-05
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 107508,
+     "seconds": 2.4e-05
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.integrate:TimeIntegrationRisch02.time_doit_risch[0]",
+   "title": "∫ 0 dx (risch=True): the integrand is 0 at n = 1",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.integrate:TimeIntegrationRisch02.time_doit_risch[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "integration::risch_logarithm_of_one"
+   },
+   "translation": "SymPy's integrand log(Add(*[exp(i*x) for i in range(n)])).diff(x) at n = 1 is log(1)′ = 0, so the program integrates 0 (built in setup, as the original builds it in setup). Expected result 0, the antiderivative of 0.",
+   "expected": {
+    "text": "0"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 101684,
+     "seconds": 2.1583e-05
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 87376,
+     "seconds": 1.9834e-05
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.integrate:TimeIntegrationRisch03.time_doit[0]",
+   "title": "∫ 1 dx: SymPy's integrand Add(*[log(x)**i for i in range(1)]) is 1 at n = 1",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.integrate:TimeIntegrationRisch03.time_doit[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "integration::risch_powers_of_logarithm_one"
+   },
+   "translation": "SymPy's integrand Add(*[log(x)**i for i in range(n)]) at n = 1 is 1, so the program integrates 1. Expected result x, whose derivative is 1.",
+   "expected": {
+    "text": "x"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 103678953,
+     "seconds": 0.020038916
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 205186,
+     "seconds": 4.4416e-05
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.integrate:TimeIntegrationRisch03.time_doit_risch[0]",
+   "title": "∫ 1 dx (risch=True): the integrand is 1 at n = 1",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.integrate:TimeIntegrationRisch03.time_doit_risch[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "integration::risch_powers_of_logarithm_one"
+   },
+   "translation": "SymPy's integrand Add(*[log(x)**i for i in range(n)]) at n = 1 is 1, so the program integrates 1. Expected result x, whose derivative is 1.",
+   "expected": {
+    "text": "x"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 105186367,
+     "seconds": 0.012021583
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 426039,
+     "seconds": 0.000115458
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.manualintegrate:TimeManualIntegratePolynomial.time_manualintegrate[0]",
+   "title": "∫ of Σ (k+1)·x^k (k < 10) + (x+3)^5·(2x−1)^4 dx",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.manualintegrate:TimeManualIntegratePolynomial.time_manualintegrate[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "integration::polynomial_degree_10"
+   },
+   "translation": "manualintegrate(Add(*[(k + 1)*x**k for k in range(10)]) + (x + 3)**5*(2*x - 1)**4, x) maps to integrate(x) with the default method (Hermite path for a polynomial). The integrand is built in setup. Expected result verified by differentiation: the expanded difference of its derivative and the integrand is 0 (checked 2026-12-17), never by recomputing SymPy.",
+   "expected": {
+    "text": "13·x¹⁰/5 + 217·x⁹/9 + 124·x⁸ + 257·x⁷ - 113·x⁶/6 - 3292·x⁵/5 - 61·x⁴/2 + 955·x³ - 1537·x²/2 + 244·x"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 878845868,
+     "seconds": 0.198966959
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 111594441,
+     "seconds": 0.013206541
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.manualintegrate:TimeManualIntegratePolynomial.time_manualintegrate[1]",
+   "title": "∫ of Σ (k+1)·x^k (k < 30) + (x+3)^5·(2x−1)^4 dx",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.manualintegrate:TimeManualIntegratePolynomial.time_manualintegrate[1]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "integration::polynomial_degree_30"
+   },
+   "translation": "manualintegrate(Add(*[(k + 1)*x**k for k in range(30)]) + (x + 3)**5*(2*x - 1)**4, x) maps to integrate(x) with the default method (Hermite path for a polynomial). The integrand is built in setup. Expected result verified by differentiation: the expanded difference of its derivative and the integrand is 0 (checked 2026-12-17), never by recomputing SymPy.",
+   "expected": {
+    "text": "x³⁰ + x²⁹ + x²⁸ + x²⁷ + x²⁶ + x²⁵ + x²⁴ + x²³ + x²² + x²¹ + x²⁰ + x¹⁹ + x¹⁸ + x¹⁷ + x¹⁶ + x¹⁵ + x¹⁴ + x¹³ + x¹² + x¹¹ + 13·x¹⁰/5 + 217·x⁹/9 + 124·x⁸ + 257·x⁷ - 113·x⁶/6 - 3292·x⁵/5 - 61·x⁴/2 + 955·x³ - 1537·x²/2 + 244·x"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 1097504643,
+     "seconds": 0.220981125
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 153372780,
+     "seconds": 0.013984417
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.manualintegrate:TimeManualIntegratePolynomial.time_manualintegrate[2]",
+   "title": "∫ of Σ (k+1)·x^k (k < 60) + (x+3)^5·(2x−1)^4 dx",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.manualintegrate:TimeManualIntegratePolynomial.time_manualintegrate[2]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "integration::polynomial_degree_60"
+   },
+   "translation": "manualintegrate(Add(*[(k + 1)*x**k for k in range(60)]) + (x + 3)**5*(2*x - 1)**4, x) maps to integrate(x) with the default method (Hermite path for a polynomial). The integrand is built in setup. Expected result verified by differentiation: the expanded difference of its derivative and the integrand is 0 (checked 2026-12-17), never by recomputing SymPy.",
+   "expected": {
+    "length": 582,
+    "fnv1a64": "80ab8d9397df2a5f",
+    "start": "x⁶⁰ + x⁵⁹ + x⁵⁸ + x⁵⁷ + x⁵⁶ + x⁵⁵ + x⁵⁴ + x⁵³ + x⁵² + x⁵¹ + "
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 1437942368,
+     "seconds": 0.246914
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 221145932,
+     "seconds": 0.032159833
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateSymbolicQuadratic.time_rational_quadratic[0]",
+   "title": "∫ 1/(a + b·x²) dx with complex a, b, x: a complete case split",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.manualintegrate:TimeManualIntegrateSymbolicQuadratic.time_rational_quadratic[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "integration::rational_quadratic"
+   },
+   "translation": "manualintegrate(1/(a + b*x**2), x) with complex symbols a, b, x maps to integrate(x) with the default method. Cedar's answer is a complete case split (b = 0, a = 0, otherwise the generic logarithms with their branch-cut guards); SymPy's manualintegrate returns a Piecewise over the sign of a/b. Expected result verified by differentiation: the integrate checker (taylor_at_points) confirms each branch at sample points (slow test parameters::several_parameters and certificates).",
+   "expected": {
+    "text": "Piecewise((x/a, b = 0), (-1/(b·x), a = 0), otherwise=(-log(x - 2·a·√(-1/(4·a·b)))·√(-1/(4·a·b)) + log(x + 2·a·√(-1/(4·a·b)))·√(-1/(4·a·b))  (¬(x - 2·a·√(-1/(4·a·b)) ∈ NonpositiveReals), ¬(x + 2·a·√(-1/(4·a·b)) ∈ NonpositiveReals))))"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 43942683,
+     "seconds": 0.0164025
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 3322028,
+     "seconds": 0.000680208
+    }
+   }
+  }
+ ]
+}

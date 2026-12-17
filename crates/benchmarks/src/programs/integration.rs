@@ -1,0 +1,62 @@
+//! SymPy's benchmark suite: the polynomial and rational integrands of
+//! `benchmarks/integrate.py` and `benchmarks/manualintegrate.py`. The
+//! integrands are built in setup, as the originals build them in `setup`;
+//! the measured region is `integrate`.
+
+use cedar::*;
+
+use super::{symbol, text};
+use crate::session::Session;
+
+fn parse(ctx: &Ctx<'_>, source: &str) -> Result<Expr, Error> {
+    ctx.parse(source, ParseOptions::default())
+}
+
+fn integrate_measured(session: &Session<'_, '_>, integrand: Expr) -> Result<String, Error> {
+    let ctx = session.ctx();
+    let x = symbol(ctx, "x")?;
+    let result = session
+        .measure(|| ctx.force(ctx.integrate(integrand, x, IntegrateOptions::default())?))?;
+    text(ctx, result)
+}
+
+/// `Add(*[(k + 1)*x**k for k in range(degree)]) + (x + 3)**5*(2*x - 1)**4`.
+fn polynomial(session: &Session<'_, '_>, degree: usize) -> Result<String, Error> {
+    let mut source = String::new();
+    for k in 0..degree {
+        source.push_str(&format!("{}*x**{k} + ", k + 1));
+    }
+    source.push_str("(x + 3)**5*(2*x - 1)**4");
+    let integrand = parse(session.ctx(), &source)?;
+    integrate_measured(session, integrand)
+}
+
+pub fn polynomial_degree_10(session: &Session<'_, '_>) -> Result<String, Error> {
+    polynomial(session, 10)
+}
+
+pub fn polynomial_degree_30(session: &Session<'_, '_>) -> Result<String, Error> {
+    polynomial(session, 30)
+}
+
+pub fn polynomial_degree_60(session: &Session<'_, '_>) -> Result<String, Error> {
+    polynomial(session, 60)
+}
+
+/// `log(Add(*[exp(i*x) for i in range(1)])).diff(x)`, which is 0.
+pub fn risch_logarithm_of_one(session: &Session<'_, '_>) -> Result<String, Error> {
+    let integrand = parse(session.ctx(), "0")?;
+    integrate_measured(session, integrand)
+}
+
+/// `Add(*[log(x)**i for i in range(1)])`, which is 1.
+pub fn risch_powers_of_logarithm_one(session: &Session<'_, '_>) -> Result<String, Error> {
+    let integrand = parse(session.ctx(), "1")?;
+    integrate_measured(session, integrand)
+}
+
+/// `1 / (a + b*x**2)` with complex `a`, `b`, `x`.
+pub fn rational_quadratic(session: &Session<'_, '_>) -> Result<String, Error> {
+    let integrand = parse(session.ctx(), "1/(a + b*x**2)")?;
+    integrate_measured(session, integrand)
+}
