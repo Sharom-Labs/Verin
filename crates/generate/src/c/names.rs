@@ -83,31 +83,30 @@ pub fn all(operation: &Operation) -> Vec<String> {
 }
 
 /// Every `cedar_` and `CEDAR_` identifier in the hand-written core of the
-/// header. An operation whose C names would collide with one is rejected.
-pub fn core_names() -> std::collections::BTreeSet<String> {
-    let mut names = std::collections::BTreeSet::new();
-    let text = super::CORE_HEADER;
-    let bytes = text.as_bytes();
-    let mut start = 0;
-    while start < bytes.len() {
-        let rest = &text[start..];
-        let at = match (rest.find("cedar_"), rest.find("CEDAR_")) {
-            (Some(a), Some(b)) => a.min(b),
-            (Some(a), None) | (None, Some(a)) => a,
-            (None, None) => break,
-        };
-        let begin = start + at;
-        let end = text[begin..]
-            .find(|character: char| !(character.is_ascii_alphanumeric() || character == '_'))
-            .map_or(text.len(), |length| begin + length);
-        let preceded =
-            begin > 0 && (bytes[begin - 1].is_ascii_alphanumeric() || bytes[begin - 1] == b'_');
-        if !preceded {
-            names.insert(text[begin..end].to_owned());
+/// header (found once per process). An operation whose C names would
+/// collide with one is rejected.
+pub fn core_names() -> &'static std::collections::BTreeSet<String> {
+    static NAMES: std::sync::OnceLock<std::collections::BTreeSet<String>> =
+        std::sync::OnceLock::new();
+    NAMES.get_or_init(|| {
+        let bytes = super::CORE_HEADER.as_bytes();
+        let identifier = |byte: u8| byte.is_ascii_alphanumeric() || byte == b'_';
+        let mut names = std::collections::BTreeSet::new();
+        let mut index = 0;
+        while index < bytes.len() {
+            let rest = &bytes[index..];
+            let starts = (rest.starts_with(b"cedar_") || rest.starts_with(b"CEDAR_"))
+                && (index == 0 || !identifier(bytes[index - 1]));
+            if !starts {
+                index += 1;
+                continue;
+            }
+            let length = rest.iter().take_while(|&&byte| identifier(byte)).count();
+            names.insert(String::from_utf8_lossy(&rest[..length]).into_owned());
+            index += length;
         }
-        start = end;
-    }
-    names
+        names
+    })
 }
 
 /// Words C or C++ reserve, which cannot name a parameter or field.
