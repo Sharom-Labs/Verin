@@ -67,7 +67,7 @@ pub struct ConstructionRecord<'a> {
     pub output: Expr,
     pub conditions: &'a [Expr],
     pub assumed: &'a [(Expr, Facts)],
-    pub theorems: &'a [&'static str],
+    pub theorems: &'a [RuleTheorem],
 }
 
 impl ConstructionRecord<'_> {
@@ -79,11 +79,21 @@ impl ConstructionRecord<'_> {
             output: self.output,
             conditions: self.conditions.to_vec(),
             assumed: self.assumed.to_vec(),
-            theorems: self
-                .theorems
-                .iter()
-                .map(|name| RuleTheorem(std::borrow::Cow::Borrowed(*name)))
-                .collect(),
+            theorems: self.theorems.to_vec(),
+        }
+    }
+}
+
+impl ConstructionStep {
+    /// The step as a recorder receives it (to replay a kept step).
+    pub fn as_record(&self) -> ConstructionRecord<'_> {
+        ConstructionRecord {
+            function: self.function,
+            arguments: &self.arguments,
+            output: self.output,
+            conditions: &self.conditions,
+            assumed: &self.assumed,
+            theorems: &self.theorems,
         }
     }
 }

@@ -1,5 +1,7 @@
 use crate::handles::Handles;
-use crate::{Ctx, Expr, FunctionId};
+use std::borrow::Cow;
+
+use crate::{Ctx, Expr, FunctionId, RuleTheorem};
 
 /// What a construction rule sees: the context, the function, and the
 /// arguments in generic canonical form with guards stripped.
@@ -30,7 +32,7 @@ impl Default for Citations {
         Citations {
             theorems: Theorems::Inline {
                 len: 0,
-                names: [""; INLINE_THEOREMS],
+                names: [const { RuleTheorem(Cow::Borrowed("")) }; INLINE_THEOREMS],
             },
             required: Handles::with_capacity(0),
         }
@@ -44,13 +46,14 @@ const INLINE_THEOREMS: usize = 4;
 pub(crate) enum Theorems {
     Inline {
         len: usize,
-        names: [&'static str; INLINE_THEOREMS],
+        names: [RuleTheorem; INLINE_THEOREMS],
     },
-    Heap(Vec<&'static str>),
+    Heap(Vec<RuleTheorem>),
 }
 
 impl Theorems {
     fn push(&mut self, name: &'static str) {
+        let name = RuleTheorem(Cow::Borrowed(name));
         match self {
             Theorems::Inline { len, names } if *len < INLINE_THEOREMS => {
                 names[*len] = name;
@@ -65,7 +68,7 @@ impl Theorems {
         }
     }
 
-    pub(crate) fn as_slice(&self) -> &[&'static str] {
+    pub(crate) fn as_slice(&self) -> &[RuleTheorem] {
         match self {
             Theorems::Inline { len, names } => &names[..*len],
             Theorems::Heap(heap) => heap,

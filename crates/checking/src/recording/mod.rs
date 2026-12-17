@@ -3,7 +3,6 @@
 
 mod trace;
 
-use std::borrow::Cow;
 use std::cell::RefCell;
 use std::sync::{Arc, Mutex, Weak};
 
@@ -43,7 +42,7 @@ struct Shared {
 struct Buffer {
     entries: Vec<Entry>,
     handles: Vec<Expr>,
-    theorems: Vec<&'static str>,
+    theorems: Vec<RuleTheorem>,
     assumed: Vec<(Expr, Facts)>,
 }
 
@@ -130,10 +129,7 @@ impl Buffer {
                         output: *output,
                         conditions: self.handles[*arguments_end..*conditions_end].to_vec(),
                         assumed: self.assumed[assumed..*assumed_end].to_vec(),
-                        theorems: self.theorems[theorems..*theorems_end]
-                            .iter()
-                            .map(|name| RuleTheorem(Cow::Borrowed(*name)))
-                            .collect(),
+                        theorems: self.theorems[theorems..*theorems_end].to_vec(),
                     };
                     (handles, theorems, assumed) = (*conditions_end, *theorems_end, *assumed_end);
                     RecordedStep::Construction(step)
