@@ -1,4 +1,4 @@
-use cedar_checking::checkers::CHECKERS;
+use cedar_checking::checkers::checkers;
 use cedar_checking::{check_certificate, check_claim, check_step, first_refuted, rewrite_chain};
 use cedar_declarations::{Certification, operations};
 use cedar_kernel::*;
@@ -273,7 +273,7 @@ fn every_declared_certificate_kind_and_checker_is_registered() {
             "{kind} is not registered"
         );
         assert!(
-            CHECKERS.contains(&(operation.name, checker)),
+            checkers().any(|pair| pair == (operation.name, checker)),
             "{} has no {checker} checker",
             operation.name
         );

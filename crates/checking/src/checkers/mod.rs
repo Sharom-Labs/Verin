@@ -33,71 +33,48 @@ use cedar_kernel::{
 };
 
 use crate::certificate::{
-    DEGREE, DISCRIMINANT, EXPANSION, FACTORIZATION, GCD_COFACTORS, LIFTED_DEFINITIONS,
-    PSEUDO_DIVISION, RESULTANT, REWRITE_CHAIN, SUBRESULTANT_SEQUENCE, claim, rewrite_chain,
-    rewrite_chain_steps, step_conditions,
+    REWRITE_CHAIN, claim, rewrite_chain, rewrite_chain_steps, step_conditions,
 };
 use crate::theorems::is_known_theorem;
 use compare::{Agreement, agreement};
 use evaluate::{Evaluation, Evaluator};
 use sampling::{Outcome, Verdict, check_at_points, refuted};
 
-/// Each certified operation and its checker, as the declarations name them.
+/// Checks a certificate of one kind: its payload, and its claim where the
+/// payload alone does not state it.
+pub(crate) type CertificateChecker = fn(&Ctx<'_>, &Certificate) -> Result<EvidenceLevel, Error>;
+
+/// What one checker module contributes. Each module declares its own
+/// `CHECKS` and [`ALL`] lists the modules, so branches that add checkers to
+/// different modules do not edit the same lines.
+pub(crate) struct Checks {
+    /// Each checked operation, its checker's name as the declarations spell
+    /// it, and the checker (`None` when another crate attaches it).
+    pub(crate) operations: &'static [(&'static str, &'static str, Option<Checker>)],
+    /// Each certificate kind read (format version 1) and its checker
+    /// (`None` when another crate checks it).
+    pub(crate) certificates: &'static [(&'static str, Option<CertificateChecker>)],
+}
+
+/// Every checker module's checks, one line each, sorted. A new checker
+/// module adds its `mod` line above and its line here; nothing else in this
+/// file changes. Kinds and operations are registered in this order.
+const ALL: &[&Checks] = &[
+    &CHECKS,
+    &derivatives::CHECKS,
+    &derivatives::antiderivative::CHECKS,
+    &derivatives::series::CHECKS,
+    &lifted::CHECKS,
+    &matrices::CHECKS,
+    &polynomial::CHECKS,
+    &polynomial::groebner::CHECKS,
+    &roots::CHECKS,
+    &roots::minimal::CHECKS,
+];
+
 /// The certificate kind and checker of `convert_units`: both sides read as
 /// exact monomials in coherent SI units.
 pub const UNIT_CONVERSION: &str = "unit_conversion";
-
-pub const CHECKERS: &[(&str, &str)] = &[
-    ("cancel", POLYNOMIAL_IDENTITY),
-    ("expand", POLYNOMIAL_IDENTITY),
-    ("factor", POLYNOMIAL_IDENTITY),
-    ("gcd", GCD_COFACTORS),
-    ("together", POLYNOMIAL_IDENTITY),
-    ("pseudo_remainder", PSEUDO_DIVISION),
-    ("resultant", SYLVESTER_DETERMINANTS),
-    ("discriminant", SYLVESTER_DETERMINANTS),
-    ("subresultants", SYLVESTER_DETERMINANTS),
-    ("degree", DEGREE_COUNT),
-    ("groebner_basis", polynomial::groebner::BUCHBERGER_CRITERION),
-    ("reduce", polynomial::groebner::BUCHBERGER_CRITERION),
-    ("is_in_ideal", polynomial::groebner::BUCHBERGER_CRITERION),
-    (
-        "is_zero_dimensional",
-        polynomial::groebner::BUCHBERGER_CRITERION,
-    ),
-    ("characteristic_polynomial", matrices::MATRIX_AT_POINTS),
-    ("determinant", matrices::MATRIX_AT_POINTS),
-    ("inverse", matrices::MATRIX_AT_POINTS),
-    ("linear_solve", matrices::MATRIX_AT_POINTS),
-    ("matrix_power", matrices::MATRIX_AT_POINTS),
-    ("echelon_form", matrices::MATRIX_AT_POINTS),
-    ("row_space", matrices::MATRIX_AT_POINTS),
-    ("column_space", matrices::MATRIX_AT_POINTS),
-    ("cofactor", matrices::MATRIX_AT_POINTS),
-    ("cofactor_matrix", matrices::MATRIX_AT_POINTS),
-    ("adjugate", matrices::MATRIX_AT_POINTS),
-    ("is_nilpotent", matrices::MATRIX_AT_POINTS),
-    ("null_space", matrices::MATRIX_AT_POINTS),
-    ("pivot_columns", matrices::MATRIX_AT_POINTS),
-    ("rank", matrices::MATRIX_AT_POINTS),
-    ("row_reduce", matrices::MATRIX_AT_POINTS),
-    ("derivative", derivatives::TAYLOR_AT_POINTS),
-    ("jacobian", derivatives::TAYLOR_AT_POINTS),
-    ("series_expansion", derivatives::series::TAYLOR_COEFFICIENTS),
-    ("integrate", derivatives::TAYLOR_AT_POINTS),
-    ("assume", REWRITE_CHAIN),
-    ("replace_matching", REWRITE_CHAIN),
-    ("simplify", REWRITE_CHAIN),
-    ("lift_repeated", lifted::SUBSTITUTE_BACK),
-    // Registered by cedar-units, which owns the catalogue's exact scales;
-    // see docs/design/units.md.
-    ("convert_units", UNIT_CONVERSION),
-    ("root_of", roots::ROOT_COUNTS),
-    ("minimal_polynomial", roots::minimal::KIND),
-    ("to_root", roots::minimal::KIND),
-    ("all_roots", roots::ROOT_COUNTS),
-    ("real_roots", roots::ROOT_COUNTS),
-];
 
 /// The checker of `expand`, `factor`, `cancel`, and `together`.
 pub const POLYNOMIAL_IDENTITY: &str = "polynomial_identity";
@@ -106,65 +83,55 @@ pub const SYLVESTER_DETERMINANTS: &str = "sylvester_determinants";
 /// The checker of `degree`.
 pub const DEGREE_COUNT: &str = "degree_count";
 
-/// Each checked operation with its checker. Checkers are attached only to
-/// operations the registry implements, so registries without an area build.
-pub(crate) const CHECKERS_BY_OPERATION: &[(&str, Checker)] = &[
-    ("expand", polynomial::check_expand),
-    ("factor", polynomial::check_factor),
-    ("cancel", polynomial::check_cancel),
-    ("together", polynomial::check_together),
-    ("gcd", polynomial::check_gcd),
-    ("pseudo_remainder", polynomial::check_pseudo_remainder),
-    ("resultant", polynomial::check_resultant),
-    ("discriminant", polynomial::check_discriminant),
-    ("subresultants", polynomial::check_subresultants),
-    ("degree", polynomial::check_degree),
-    ("groebner_basis", polynomial::groebner::check_groebner_basis),
-    ("reduce", polynomial::groebner::check_reduce),
-    (
-        "is_in_ideal",
-        polynomial::groebner::check_through_certificate,
-    ),
-    (
-        "is_zero_dimensional",
-        polynomial::groebner::check_through_certificate,
-    ),
-    ("simplify", check_simplify),
-    ("assume", check_assume),
-    ("replace_matching", check_replace_matching),
-    ("lift_repeated", lifted::check_lift_repeated),
-    ("derivative", derivatives::check_derivative),
-    ("jacobian", derivatives::check_jacobian),
-    ("series_expansion", derivatives::series::check_series),
-    ("integrate", derivatives::check_integrate),
-    ("root_of", roots::check_roots),
-    ("minimal_polynomial", roots::minimal::operation),
-    ("to_root", roots::minimal::operation),
-    ("all_roots", roots::check_roots),
-    ("real_roots", roots::check_roots),
-];
+/// The rewriting checks of this module, and `convert_units`, registered by
+/// cedar-units, which owns the catalogue's exact scales (see
+/// docs/design/units.md).
+const CHECKS: Checks = Checks {
+    operations: &[
+        ("assume", REWRITE_CHAIN, Some(check_assume)),
+        ("convert_units", UNIT_CONVERSION, None),
+        (
+            "replace_matching",
+            REWRITE_CHAIN,
+            Some(check_replace_matching),
+        ),
+        ("simplify", REWRITE_CHAIN, Some(check_simplify)),
+    ],
+    certificates: &[(UNIT_CONVERSION, None)],
+};
 
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
-    for (operation, checker) in CHECKERS_BY_OPERATION
-        .iter()
-        .chain(matrices::CHECKERS_BY_OPERATION)
-    {
-        builder.checker_if_registered(operation, *checker);
+    for checks in ALL {
+        for &(operation, _, checker) in checks.operations {
+            if let Some(checker) = checker {
+                builder.checker_if_registered(operation, checker);
+            }
+        }
     }
     Ok(())
 }
 
-/// The Gröbner basis certificate kinds.
-pub(crate) fn polynomial_groebner_kinds() -> &'static [&'static str] {
-    polynomial::groebner::KINDS
+/// Every certificate kind a checker module reads (all format version 1).
+pub(crate) fn certificate_kinds() -> impl Iterator<Item = &'static str> {
+    ALL.iter()
+        .flat_map(|checks| checks.certificates)
+        .map(|&(kind, _)| kind)
+}
+
+/// Each certified operation and its checker's name, as the declarations
+/// name them.
+pub fn checkers() -> impl Iterator<Item = (&'static str, &'static str)> {
+    ALL.iter()
+        .flat_map(|checks| checks.operations)
+        .map(|&(operation, checker, _)| (operation, checker))
 }
 
 /// Every operation this crate checks, for tests that the names are real.
 pub fn checked_operations() -> impl Iterator<Item = &'static str> {
-    CHECKERS_BY_OPERATION
-        .iter()
-        .chain(matrices::CHECKERS_BY_OPERATION)
-        .map(|(operation, _)| *operation)
+    ALL.iter()
+        .flat_map(|checks| checks.operations)
+        .filter(|(_, _, checker)| checker.is_some())
+        .map(|&(operation, _, _)| operation)
 }
 
 fn split_guards<'w>(ctx: &Ctx<'w>, e: Expr) -> Result<(Expr, &'w [Expr]), Error> {
@@ -389,72 +356,19 @@ pub fn first_refuted(ctx: &Ctx<'_>, steps: &[ConstructionStep]) -> Result<Option
 /// The other algebra kinds' payloads are listed with their names in
 /// `certificate`.
 pub fn check_certificate(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<EvidenceLevel, Error> {
-    let kind = |name: &str| ctx.registry().certificate_kind(name) == Some(certificate.kind);
-    if kind(EXPANSION) || kind(FACTORIZATION) {
-        let &[input, result] = certificate.payload.as_slice() else {
-            return Ok(EvidenceLevel::Failed);
-        };
-        return polynomial::identity(ctx, input, result, || Ok(certificate.claim));
-    }
-    let payload = certificate.payload.as_slice();
-    if kind(GCD_COFACTORS) {
-        return polynomial::check_gcd_payload(ctx, payload);
-    }
-    if kind(PSEUDO_DIVISION) {
-        return polynomial::check_pseudo_division_payload(ctx, payload);
-    }
-    if kind(RESULTANT) {
-        return polynomial::check_resultant_payload(ctx, payload);
-    }
-    if kind(DISCRIMINANT) {
-        return polynomial::check_discriminant_payload(ctx, payload);
-    }
-    if kind(SUBRESULTANT_SEQUENCE) {
-        return polynomial::check_subresultant_payload(ctx, payload);
-    }
-    if kind(DEGREE) {
-        return polynomial::check_degree_payload(ctx, payload);
-    }
-    if kind(polynomial::groebner::GROEBNER_BASIS) {
-        return polynomial::groebner::check_groebner_payload(ctx, payload);
-    }
-    if kind(polynomial::groebner::POLYNOMIAL_REDUCTION) {
-        return polynomial::groebner::check_reduction_payload(ctx, payload);
-    }
-    if kind(polynomial::groebner::IDEAL_MEMBERSHIP) {
-        return polynomial::groebner::check_membership_payload(ctx, payload);
-    }
-    if kind(LIFTED_DEFINITIONS) {
-        return lifted::check_lifted_payload(ctx, payload);
-    }
-    if kind(derivatives::DERIVATIVE) {
-        return derivatives::check_derivative_payload(ctx, payload, certificate.claim);
-    }
-    if kind(derivatives::JACOBIAN) {
-        return derivatives::check_jacobian_payload(ctx, payload, certificate.claim);
-    }
-    if kind(derivatives::series::SERIES_EXPANSION) {
-        return derivatives::series::check_series_payload(ctx, payload, certificate.claim);
-    }
-    if kind(derivatives::ANTIDERIVATIVE) {
-        return derivatives::check_antiderivative_payload(ctx, payload, certificate.claim);
-    }
-    if kind(roots::minimal::KIND) {
-        return roots::minimal::certificate(ctx, payload);
-    }
-    if kind(roots::ROOT_ISOLATION) {
-        return roots::check_isolation_payload(ctx, payload);
-    }
-    if let Some(name) = ctx
-        .registry()
-        .certificate_kind_descriptor(certificate.kind)
-        .map(|descriptor| descriptor.name.as_str())
-        && let Some(level) = matrices::check_matrix_certificate(ctx, name, &certificate.payload)
-    {
-        return level;
-    }
-    if !kind(REWRITE_CHAIN) {
+    let Some(descriptor) = ctx.registry().certificate_kind_descriptor(certificate.kind) else {
         return Ok(EvidenceLevel::Unsupported);
+    };
+    let name = descriptor.name.as_str();
+    if name != REWRITE_CHAIN {
+        let checker = ALL
+            .iter()
+            .flat_map(|checks| checks.certificates)
+            .find(|&&(kind, _)| kind == name);
+        return match checker {
+            Some(&(_, Some(check))) => check(ctx, certificate),
+            _ => Ok(EvidenceLevel::Unsupported),
+        };
     }
     if !certificate
         .cites

@@ -24,6 +24,7 @@ mod terms;
 
 use cedar_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, Integer, NodeView, Value};
 
+use super::super::Checks;
 use super::reading::Atoms;
 use super::split;
 use super::variable::refuted_exactly;
@@ -46,8 +47,41 @@ pub const POLYNOMIAL_REDUCTION: &str = "polynomial_reduction";
 /// remainder, tuple(quotients)]` (version 1).
 pub const IDEAL_MEMBERSHIP: &str = "ideal_membership";
 
-/// The certificate kinds of this module.
-pub(crate) const KINDS: &[&str] = &[GROEBNER_BASIS, POLYNOMIAL_REDUCTION, IDEAL_MEMBERSHIP];
+/// The Gröbner basis operations and certificate kinds.
+pub(crate) const CHECKS: Checks = Checks {
+    operations: &[
+        (
+            "groebner_basis",
+            BUCHBERGER_CRITERION,
+            Some(check_groebner_basis),
+        ),
+        (
+            "is_in_ideal",
+            BUCHBERGER_CRITERION,
+            Some(check_through_certificate),
+        ),
+        (
+            "is_zero_dimensional",
+            BUCHBERGER_CRITERION,
+            Some(check_through_certificate),
+        ),
+        ("reduce", BUCHBERGER_CRITERION, Some(check_reduce)),
+    ],
+    certificates: &[
+        (
+            GROEBNER_BASIS,
+            Some(|ctx, c| check_groebner_payload(ctx, &c.payload)),
+        ),
+        (
+            IDEAL_MEMBERSHIP,
+            Some(|ctx, c| check_membership_payload(ctx, &c.payload)),
+        ),
+        (
+            POLYNOMIAL_REDUCTION,
+            Some(|ctx, c| check_reduction_payload(ctx, &c.payload)),
+        ),
+    ],
+};
 
 /// Polynomials read in given variables.
 struct Reader {

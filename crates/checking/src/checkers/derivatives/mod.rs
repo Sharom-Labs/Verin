@@ -9,18 +9,18 @@
 //! evaluable, say nothing; a point where the claimed result is undefined
 //! but the derivative exists refutes it (a guard too strict).
 
-mod antiderivative;
+pub(crate) mod antiderivative;
 mod components;
 pub(crate) mod series;
 mod taylor;
 
 pub use antiderivative::ANTIDERIVATIVE;
-pub(crate) use antiderivative::{check_antiderivative_payload, check_integrate};
 
 use cedar_kernel::{
     BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, NodeView, StandardDomain, Value,
 };
 
+use super::Checks;
 use super::evaluate::Evaluator;
 use super::matrices::rows;
 use super::sampling::{Verdict, check_at_points};
@@ -33,6 +33,23 @@ pub const TAYLOR_AT_POINTS: &str = "taylor_at_points";
 pub const DERIVATIVE: &str = "derivative";
 /// A Jacobian: payload `[matrix, tuple(variables...), result]` (version 1).
 pub const JACOBIAN: &str = "jacobian";
+
+pub(crate) const CHECKS: Checks = Checks {
+    operations: &[
+        ("derivative", TAYLOR_AT_POINTS, Some(check_derivative)),
+        ("jacobian", TAYLOR_AT_POINTS, Some(check_jacobian)),
+    ],
+    certificates: &[
+        (
+            DERIVATIVE,
+            Some(|ctx, c| check_derivative_payload(ctx, &c.payload, c.claim)),
+        ),
+        (
+            JACOBIAN,
+            Some(|ctx, c| check_jacobian_payload(ctx, &c.payload, c.claim)),
+        ),
+    ],
+};
 
 /// One claimed derivative: `result = d^order expression / d variable^order`.
 struct Claim {
