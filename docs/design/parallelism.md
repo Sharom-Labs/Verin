@@ -218,7 +218,11 @@ dispatch cost (so overhead stays under a tenth):
 The rules, each enforced in `Ctx::map_in_order` or by review:
 
 1. **Tasks depend only on the input.** The number of primes, the row
-   blocks, and the chunks never depend on `threads`. A computation that
+   blocks, and the chunks never depend on `threads`. (The polynomial product
+   chunks by the factors' sizes on any thread count.) A result that is
+   unique (a determinant, a product, a gcd up to its normalization) would
+   stay identical even if the work adapted to `threads`, but tasks still
+   follow the input, so that one-thread runs exercise the same code. A computation that
    adapts (Brown's gcd stops when the images stabilize) adapts in batches of
    a size chosen from the input, checking after each batch.
 2. **Each task runs in a context derived from its position** (invocation
@@ -330,13 +334,27 @@ change.
    determinant is built (prototype). Inverse and solve need the same
    structure (CRT plus rational reconstruction, with a fixed batch size).
    Single-thread, the method also beats Bareiss from size about 20.
-2. **Polynomial multiplication, so `expand`.** Large sparse products split
-   by rows of the smaller factor into fixed chunks, each a Johnson-heap or
-   sorted product, merged in chunk order by a fixed tree (or Monagan and
-   Pearce's parallel heap, which assigns output ranges). *Change:* a
-   parallel branch in `multivariate/product.rs` above about a million term
-   products; nothing in the kernel. Dense univariate products: Kronecker
-   substitution, then parallel blocks.
+   *Next:* solve, inverse (solve against the identity), and rank are
+   drafted (Garner CRT shared with the determinant; Cramer bound over
+   `[A|B]` rows; det·X modulo primes not dividing det; rank as the largest
+   modular rank once the primes' product exceeds the row-norm product) but
+   not landed: the size threshold against Gauss-Jordan is still to be
+   measured on instructions.
+2. **Polynomial multiplication, so `expand`.** *Built (parallelism-2):*
+   from `PARALLEL_MINIMUM_PRODUCTS` = 2^18 term products,
+   `multivariate/product.rs` splits the left factor's rows into chunks of
+   about 2^16 products (from the sizes alone, also on one thread), sorts
+   each chunk's products (`map_in_order`), and merges the partials by key
+   with a heap, equal keys in chunk order. On one thread this already beats
+   the single Johnson heap: Fateman's `f·(f+1)`, `f = (1+x+y+z)^20`, took
+   990M instead of 1,183M instructions and 223M instead of 643M cycles
+   (2026-12-17, load 55, so cycles not wall time; `parallel_expand`
+   example). Cost: partial products hold up to one copy of each chunk's
+   share of the result. Slow-tier property test: products identical on 1,
+   2, and 4 threads in both orders. Wall-time speedup pending a quiet
+   machine. Still open: Monagan and Pearce's parallel heap (output ranges,
+   no partial copies); dense univariate products by Kronecker substitution
+   then parallel blocks.
 3. **Multi-modular gcd and factoring.** Brown's gcd (`multivariate/gcd/brown.rs`)
    runs primes one at a time and stops when the images stabilize. Parallel:
    primes in input-sized batches, the stability test after each batch.
