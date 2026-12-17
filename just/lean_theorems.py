@@ -3,7 +3,8 @@
 # dependencies = []
 # ///
 """Writes crates/checking/src/theorems/known.rs: the sorted full names of
-every theorem in lean/Cedar/Rules/*.lean (namespace Cedar.Rules).
+every theorem in lean/Cedar/Rules/*.lean (namespace Cedar.Rules), and the
+rule modules.
 
     lean_theorems.py           rewrite the file if its content changed
     lean_theorems.py --check   fail if the file is out of date
@@ -21,7 +22,9 @@ THEOREM = re.compile(r"^theorem\s+([A-Za-z_][A-Za-z0-9_']*)", re.MULTILINE)
 
 def render() -> str:
     names = set()
+    modules = []
     for path in sorted(RULES.glob("*.lean")):
+        modules.append(f"Cedar.Rules.{path.stem}")
         for name in THEOREM.findall(path.read_text(encoding="utf-8")):
             names.add(f"Cedar.Rules.{name}")
     lines = [
@@ -31,6 +34,9 @@ def render() -> str:
         "pub const KNOWN_THEOREMS: &[&str] = &[",
     ]
     lines += [f'    "{name}",' for name in sorted(names)]
+    lines += ["];", ""]
+    lines += ["/// The Lean modules of the rule library, sorted.", "pub const RULE_MODULES: &[&str] = &["]
+    lines += [f'    "{module}",' for module in modules]
     lines += ["];", ""]
     return "\n".join(lines)
 

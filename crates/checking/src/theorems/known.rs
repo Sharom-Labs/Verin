@@ -133,3 +133,14 @@ pub const KNOWN_THEOREMS: &[&str] = &[
     "Cedar.Rules.zeroNatural",
     "Cedar.Rules.zeroProduct",
 ];
+
+/// The Lean modules of the rule library, sorted.
+pub const RULE_MODULES: &[&str] = &[
+    "Cedar.Rules.Arithmetic",
+    "Cedar.Rules.Assumptions",
+    "Cedar.Rules.Domains",
+    "Cedar.Rules.Facts",
+    "Cedar.Rules.Membership",
+    "Cedar.Rules.Powers",
+    "Cedar.Rules.Products",
+];

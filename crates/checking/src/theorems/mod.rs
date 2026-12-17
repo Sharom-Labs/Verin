@@ -5,7 +5,7 @@
 
 mod known;
 
-pub use known::KNOWN_THEOREMS;
+pub use known::{KNOWN_THEOREMS, RULE_MODULES};
 
 /// Whether `name` (such as `Cedar.Rules.exponentOne`) is a theorem in
 /// Cedar's Lean rule library.
