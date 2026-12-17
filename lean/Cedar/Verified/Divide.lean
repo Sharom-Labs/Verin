@@ -20,8 +20,8 @@ theorem signed_division (a b : Integer) (ha : valid a) (hb : valid b) (nz : valu
     (sa : limbs a < Usize.max) (sb : limbs b < Usize.max) (run : cedar_execution.run.Run)
     (unsigned : UnsignedDivision a b run) :
     arithmetic.Integer.divide_floor a b run ⦃ quotient (value a) (value b) ⦄ := by
-  have ax := unpack_size a ha sa
-  have bx := unpack_size b hb sb
+  have ax := words_size a ha sa
+  have bx := words_size b hb sb
   have asg := negative a ha
   have bsg := negative b hb
   have test := zero_test b hb nz
@@ -34,9 +34,9 @@ theorem signed_division (a b : Integer) (ha : valid a) (hb : valid b) (nz : valu
     apply spec_bind bsg
     intro t ht
     apply spec_bind bx
-    rintro w ⟨nw,lw,ew⟩
+    rintro ⟨_,_⟩ ⟨w,rfl,nw,lw,ew⟩
     apply spec_bind ax
-    rintro v ⟨nv,lv,ev⟩
+    rintro ⟨_,_⟩ ⟨v,rfl,nv,lv,ev⟩
     apply spec_bind (unsigned v w nv nw ev ew lv lw)
     rintro _ ⟨q,r,rfl,nq,nr,lt,e⟩
     rw [← ev] at hs

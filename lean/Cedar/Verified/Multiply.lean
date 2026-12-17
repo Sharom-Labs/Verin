@@ -20,11 +20,7 @@ def correctProduct (x y : Integer) (r : core.result.Result Integer cedar_executi
   rcases x with ⟨i | ⟨b,v⟩⟩ <;> rcases y with ⟨j | ⟨c,w⟩⟩
   all_goals try (simp [limbs,usesSchoolbook] at h; split_ifs at h <;> omega)
   simp only [limbs] at h
-  simp only [arithmetic.Integer.multiply_checked,Integer.magnitude]
-  apply spec_bind (clone_spec v)
-  intro u hu; subst u
-  apply spec_bind (clone_spec w)
-  intro u hu; subst u
+  simp only [arithmetic.Integer.multiply_checked,Integer.words,bind_ok]
   apply spec_bind (dispatch v.deref w.deref run hr (by simpa [alloc.vec.Vec.deref] using h))
   rintro _ ⟨p,rfl,_,ep⟩
   simp [core.result.Result.Insts.CoreOpsTry.branch,Integer.is_negative]
@@ -49,6 +45,21 @@ theorem unpack_size (x : Integer) (hx : valid x) (size : limbs x < Usize.max) :
   · simp [value,limbs]; split <;> simp [weight] <;> scalar_tac
   · cases b <;> simpa [value,limbs] using mag_bound w.val
 
+theorem words_size (x : Integer) (hx : valid x) (size : limbs x < Usize.max) :
+    Integer.words x scratch ⦃ p => ∃ v : Words, p.1 = v.deref ∧ normalized v.val ∧
+      v.val.length ≤ limbs x ∧ mag v.val = (value x).natAbs ⦄ := by
+  have roomX : room x := by
+    rcases x with ⟨i | ⟨b,v⟩⟩
+    · trivial
+    · exact size
+  apply spec_mono (words_spec x hx roomX)
+  rintro ⟨s,_⟩ ⟨hn,_,e⟩
+  refine ⟨⟨s⟩,by apply Slice.ext; simp [alloc.vec.Vec.deref]; rfl,hn,length_bound hn ?_,e⟩
+  rw [e]
+  rcases x with ⟨i | ⟨b,w⟩⟩
+  · simp [value,limbs]; split <;> simp [weight] <;> scalar_tac
+  · cases b <;> simpa [value,limbs] using mag_bound w.val
+
 theorem signed_mul (s t : Bool) (a b : Nat) :
     signed (s != t) (a*b) = signed s a * signed t b := by
   cases s <;> cases t <;> simp [signed]
@@ -61,8 +72,8 @@ def FullMultiplication : Prop :=
 
 theorem fullMultiplication : FullMultiplication := by
   intro x y run hx hy hr size
-  have left := unpack_size x hx (by omega)
-  have right := unpack_size y hy (by omega)
+  have left := words_size x hx (by omega)
+  have right := words_size y hy (by omega)
   have negx := negative x hx
   have negy := negative y hy
   rcases x with ⟨i | ⟨b,v⟩⟩ <;> rcases y with ⟨j | ⟨c,w⟩⟩
@@ -70,9 +81,9 @@ theorem fullMultiplication : FullMultiplication := by
   all_goals
     simp only [arithmetic.Integer.multiply_checked]
     apply spec_bind left
-    rintro u ⟨_,lu,eu⟩
+    rintro ⟨_,_⟩ ⟨u,rfl,_,lu,eu⟩
     apply spec_bind right
-    rintro t ⟨_,lt,et⟩
+    rintro ⟨_,_⟩ ⟨t,rfl,_,lt,et⟩
     apply spec_bind (multiply_words u.deref t.deref run hr (by simp [alloc.vec.Vec.deref]; omega))
     rintro _ ⟨p,rfl,hp,ep⟩
     simp [core.result.Result.Insts.CoreOpsTry.branch]

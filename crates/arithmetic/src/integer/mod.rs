@@ -217,6 +217,19 @@ impl Integer {
         }
     }
 
+    /// Borrow big magnitudes directly. A nonzero Small needs one word of
+    /// caller-owned storage so the returned slice never needs a heap buffer.
+    pub(crate) fn words<'a>(&'a self, scratch: &'a mut [u64; 1]) -> &'a [u64] {
+        match &self.representation {
+            Representation::Big { limbs, .. } => limbs,
+            Representation::Small(0) => &[],
+            Representation::Small(value) => {
+                scratch[0] = magnitude::magnitude_of_i64(*value);
+                scratch
+            }
+        }
+    }
+
     /// The magnitude as limbs.
     pub(crate) fn magnitude(&self) -> Vec<u64> {
         match &self.representation {

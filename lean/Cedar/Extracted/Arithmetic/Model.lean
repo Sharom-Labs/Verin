@@ -741,26 +741,32 @@ def magnitude.bits.bit
     let i6 ← lift (i5 &&& 1#u64)
     ok (i6 = 1#u64)
 
-/-- [cedar_arithmetic::integer::{cedar_arithmetic::integer::Integer}::magnitude]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 221:4-232:5 -/
-def integer.Integer.magnitude
-  (self : integer.Integer) : Result (alloc.vec.Vec Std.U64) := do
+/-- [cedar_arithmetic::integer::{cedar_arithmetic::integer::Integer}::words]:
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 222:4-231:5 -/
+def integer.Integer.words
+  (self : integer.Integer) (scratch : Array Std.U64 1#usize) :
+  Result ((Slice Std.U64) × (Array Std.U64 1#usize))
+  := do
   match self.representation with
   | integer.Representation.Small value =>
-    let limbs := alloc.vec.Vec.with_capacity Std.U64 1#usize
-    if value != 0#i64
-    then let i ← magnitude.magnitude_of_i64 value
-         alloc.vec.Vec.push limbs i
-    else ok limbs
+    match value with
+    | 0#iscalar =>
+      let s ← lift (Array.to_slice (Std.Array.empty Std.U64))
+      ok (s, scratch)
+    | _ =>
+      let i ← magnitude.magnitude_of_i64 value
+      let scratch1 ← Array.update scratch 0#usize i
+      let s ← lift (Array.to_slice scratch1)
+      ok (s, scratch1)
   | integer.Representation.Big _ limbs =>
-    alloc.vec.CloneVec.clone core.clone.CloneU64 limbs
+    let s := alloc.vec.Vec.deref limbs
+    ok (s, scratch)
 
 /-- [cedar_arithmetic::integer::bits::{cedar_arithmetic::integer::Integer}::magnitude_bit]:
     Source: 'crates/arithmetic/src/integer/bits.rs', lines 37:4-39:5 -/
 def integer.bits.Integer.magnitude_bit
   (self : integer.Integer) (position : Std.U64) : Result Bool := do
-  let v ← integer.Integer.magnitude self
-  let s := alloc.vec.Vec.deref v
+  let (s, _) ← integer.Integer.words self (Array.make 1#usize [ 0#u64 ])
   magnitude.bits.bit s position
 
 /-- [cedar_arithmetic::integer::bits::{cedar_arithmetic::integer::Integer}::is_odd]:
@@ -845,8 +851,7 @@ def magnitude.bits.any_bit_below
     Source: 'crates/arithmetic/src/integer/bits.rs', lines 42:4-44:5 -/
 def integer.bits.Integer.magnitude_has_bits_below
   (self : integer.Integer) (position : Std.U64) : Result Bool := do
-  let v ← integer.Integer.magnitude self
-  let s := alloc.vec.Vec.deref v
+  let (s, _) ← integer.Integer.words self (Array.make 1#usize [ 0#u64 ])
   magnitude.bits.any_bit_below s position
 
 /-- [cedar_arithmetic::magnitude::shift_right]: loop body 0:
@@ -925,10 +930,9 @@ def integer.bits.Integer.shift_right_toward_zero
   then integer.Integer.Insts.CoreCloneClone.clone self
   else
     let b ← integer.Integer.is_negative self
-    let v ← integer.Integer.magnitude self
-    let s := alloc.vec.Vec.deref v
-    let v1 ← magnitude.shift_right s bits
-    integer.Integer.from_sign_magnitude b v1
+    let (s, _) ← integer.Integer.words self (Array.make 1#usize [ 0#u64 ])
+    let v ← magnitude.shift_right s bits
+    integer.Integer.from_sign_magnitude b v
 
 /-- [cedar_arithmetic::magnitude::shift_left]: loop body 0:
     Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 174:4-177:5 -/
@@ -1076,10 +1080,9 @@ def integer.bits.Integer.shift_left
     then integer.Integer.Insts.CoreCloneClone.clone self
     else
       let b1 ← integer.Integer.is_negative self
-      let v ← integer.Integer.magnitude self
-      let s := alloc.vec.Vec.deref v
-      let v1 ← magnitude.shift_left s bits
-      integer.Integer.from_sign_magnitude b1 v1
+      let (s, _) ← integer.Integer.words self (Array.make 1#usize [ 0#u64 ])
+      let v ← magnitude.shift_left s bits
+      integer.Integer.from_sign_magnitude b1 v
 
 /-- [cedar_arithmetic::magnitude::from_u128]:
     Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 223:0-233:1 -/
@@ -1313,7 +1316,7 @@ def magnitude.addition.add
   else ok result1
 
 /-- [cedar_arithmetic::integer::arithmetic::add_signed]:
-    Source: 'crates/arithmetic/src/integer/arithmetic.rs', lines 129:0-142:1 -/
+    Source: 'crates/arithmetic/src/integer/arithmetic.rs', lines 130:0-143:1 -/
 def integer.arithmetic.add_signed
   (left_negative : Bool) (left : Slice Std.U64) (right_negative : Bool)
   (right : Slice Std.U64) :
@@ -1351,19 +1354,16 @@ def integer.arithmetic.Integer.add
       integer.Integer.from_i128 i2
     | integer.Representation.Big _ _ =>
       let b ← integer.Integer.is_negative self
-      let v ← integer.Integer.magnitude self
-      let s := alloc.vec.Vec.deref v
+      let (s, _) ← integer.Integer.words self (Array.make 1#usize [ 0#u64 ])
       let b1 ← integer.Integer.is_negative other
-      let v1 ← integer.Integer.magnitude other
-      let s1 := alloc.vec.Vec.deref v1
+      let (s1, _) ←
+        integer.Integer.words other (Array.make 1#usize [ 0#u64 ])
       integer.arithmetic.add_signed b s b1 s1
   | integer.Representation.Big _ _ =>
     let b ← integer.Integer.is_negative self
-    let v ← integer.Integer.magnitude self
-    let s := alloc.vec.Vec.deref v
+    let (s, _) ← integer.Integer.words self (Array.make 1#usize [ 0#u64 ])
     let b1 ← integer.Integer.is_negative other
-    let v1 ← integer.Integer.magnitude other
-    let s1 := alloc.vec.Vec.deref v1
+    let (s1, _) ← integer.Integer.words other (Array.make 1#usize [ 0#u64 ])
     integer.arithmetic.add_signed b s b1 s1
 
 /-- [cedar_arithmetic::dyadic::scaled::signed]:
@@ -1457,8 +1457,7 @@ def magnitude.bits.trailing_zeros
     Source: 'crates/arithmetic/src/integer/bits.rs', lines 32:4-34:5 -/
 def integer.bits.Integer.trailing_zero_bits
   (self : integer.Integer) : Result Std.U64 := do
-  let v ← integer.Integer.magnitude self
-  let s := alloc.vec.Vec.deref v
+  let (s, _) ← integer.Integer.words self (Array.make 1#usize [ 0#u64 ])
   magnitude.bits.trailing_zeros s
 
 /-- [cedar_arithmetic::dyadic::Dyadic]
@@ -2503,7 +2502,7 @@ partial_fixpoint
 end
 
 /-- [cedar_arithmetic::integer::arithmetic::{cedar_arithmetic::integer::Integer}::multiply_checked]:
-    Source: 'crates/arithmetic/src/integer/arithmetic.rs', lines 100:4-113:5 -/
+    Source: 'crates/arithmetic/src/integer/arithmetic.rs', lines 101:4-114:5 -/
 def integer.arithmetic.Integer.multiply_checked
   (self : integer.Integer) (other : integer.Integer)
   (run : Option cedar_execution.run.Run) :
@@ -2520,10 +2519,9 @@ def integer.arithmetic.Integer.multiply_checked
       let i3 ← integer.Integer.from_i128 i2
       ok (core.result.Result.Ok i3)
     | integer.Representation.Big _ _ =>
-      let v ← integer.Integer.magnitude self
-      let s := alloc.vec.Vec.deref v
-      let v1 ← integer.Integer.magnitude other
-      let s1 := alloc.vec.Vec.deref v1
+      let (s, _) ← integer.Integer.words self (Array.make 1#usize [ 0#u64 ])
+      let (s1, _) ←
+        integer.Integer.words other (Array.make 1#usize [ 0#u64 ])
       let r ← magnitude.multiplication.multiply s s1 run
       let cf ← core.result.Result.Insts.CoreOpsTry.branch r
       match cf with
@@ -2537,10 +2535,8 @@ def integer.arithmetic.Integer.multiply_checked
           integer.Integer (core.convert.FromSame
           cedar_execution.interrupt.Interrupt) residual
   | integer.Representation.Big _ _ =>
-    let v ← integer.Integer.magnitude self
-    let s := alloc.vec.Vec.deref v
-    let v1 ← integer.Integer.magnitude other
-    let s1 := alloc.vec.Vec.deref v1
+    let (s, _) ← integer.Integer.words self (Array.make 1#usize [ 0#u64 ])
+    let (s1, _) ← integer.Integer.words other (Array.make 1#usize [ 0#u64 ])
     let r ← magnitude.multiplication.multiply s s1 run
     let cf ← core.result.Result.Insts.CoreOpsTry.branch r
     match cf with
@@ -3540,7 +3536,7 @@ def magnitude.addition.add_limb
   else ok result1
 
 /-- [cedar_arithmetic::integer::arithmetic::{cedar_arithmetic::integer::Integer}::divide_floor]:
-    Source: 'crates/arithmetic/src/integer/arithmetic.rs', lines 50:4-97:5
+    Source: 'crates/arithmetic/src/integer/arithmetic.rs', lines 50:4-98:5
     Visibility: public -/
 def integer.arithmetic.Integer.divide_floor
   (self : integer.Integer) (divisor : integer.Integer)
@@ -3580,14 +3576,13 @@ def integer.arithmetic.Integer.divide_floor
         let divisor_negative ←
           integer.Integer.is_negative
             { representation := divisor.representation }
-        let divisor_magnitude ←
-          integer.Integer.magnitude
-            { representation := divisor.representation }
-        let v ←
-          integer.Integer.magnitude { representation := self.representation }
-        let s := alloc.vec.Vec.deref v
-        let s1 := alloc.vec.Vec.deref divisor_magnitude
-        let r ← magnitude.division.divide s s1 (some run)
+        let (divisor_magnitude, _) ←
+          integer.Integer.words { representation := divisor.representation }
+            (Array.make 1#usize [ 0#u64 ])
+        let (s, _) ←
+          integer.Integer.words { representation := self.representation }
+            (Array.make 1#usize [ 0#u64 ])
+        let r ← magnitude.division.divide s divisor_magnitude (some run)
         let cf ← core.result.Result.Insts.CoreOpsTry.branch r
         match cf with
         | core.ops.control_flow.ControlFlow.Continue val =>
@@ -3609,11 +3604,11 @@ def integer.arithmetic.Integer.divide_floor
               let i1 ← integer.Integer.ZERO
               ok (core.result.Result.Ok (i, i1))
             else
-              let s2 := alloc.vec.Vec.deref quotient_magnitude
-              let quotient ← magnitude.addition.add_limb s2 1#u64
-              let s3 := alloc.vec.Vec.deref divisor_magnitude
-              let s4 := alloc.vec.Vec.deref remainder_magnitude
-              let remainder ← magnitude.addition.subtract s3 s4
+              let s1 := alloc.vec.Vec.deref quotient_magnitude
+              let quotient ← magnitude.addition.add_limb s1 1#u64
+              let s2 := alloc.vec.Vec.deref remainder_magnitude
+              let remainder ←
+                magnitude.addition.subtract divisor_magnitude s2
               let i ← integer.Integer.from_sign_magnitude true quotient
               let i1 ←
                 integer.Integer.from_sign_magnitude divisor_negative remainder
@@ -3626,12 +3621,12 @@ def integer.arithmetic.Integer.divide_floor
       let dividend_negative ←
         integer.Integer.is_negative { representation := self.representation }
       let divisor_negative ← integer.Integer.is_negative divisor
-      let divisor_magnitude ← integer.Integer.magnitude divisor
-      let v ←
-        integer.Integer.magnitude { representation := self.representation }
-      let s := alloc.vec.Vec.deref v
-      let s1 := alloc.vec.Vec.deref divisor_magnitude
-      let r ← magnitude.division.divide s s1 (some run)
+      let (divisor_magnitude, _) ←
+        integer.Integer.words divisor (Array.make 1#usize [ 0#u64 ])
+      let (s, _) ←
+        integer.Integer.words { representation := self.representation }
+          (Array.make 1#usize [ 0#u64 ])
+      let r ← magnitude.division.divide s divisor_magnitude (some run)
       let cf ← core.result.Result.Insts.CoreOpsTry.branch r
       match cf with
       | core.ops.control_flow.ControlFlow.Continue val =>
@@ -3653,11 +3648,10 @@ def integer.arithmetic.Integer.divide_floor
             let i1 ← integer.Integer.ZERO
             ok (core.result.Result.Ok (i, i1))
           else
-            let s2 := alloc.vec.Vec.deref quotient_magnitude
-            let quotient ← magnitude.addition.add_limb s2 1#u64
-            let s3 := alloc.vec.Vec.deref divisor_magnitude
-            let s4 := alloc.vec.Vec.deref remainder_magnitude
-            let remainder ← magnitude.addition.subtract s3 s4
+            let s1 := alloc.vec.Vec.deref quotient_magnitude
+            let quotient ← magnitude.addition.add_limb s1 1#u64
+            let s2 := alloc.vec.Vec.deref remainder_magnitude
+            let remainder ← magnitude.addition.subtract divisor_magnitude s2
             let i ← integer.Integer.from_sign_magnitude true quotient
             let i1 ←
               integer.Integer.from_sign_magnitude divisor_negative remainder
@@ -3748,6 +3742,20 @@ def dyadic.rounded.Dyadic.divide_rounded
           core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
             (dyadic.Dyadic × Ordering) (core.convert.FromSame
             error.ArithmeticError) residual
+
+/-- [cedar_arithmetic::integer::{cedar_arithmetic::integer::Integer}::magnitude]:
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 234:4-245:5 -/
+def integer.Integer.magnitude
+  (self : integer.Integer) : Result (alloc.vec.Vec Std.U64) := do
+  match self.representation with
+  | integer.Representation.Small value =>
+    let limbs := alloc.vec.Vec.with_capacity Std.U64 1#usize
+    if value != 0#i64
+    then let i ← magnitude.magnitude_of_i64 value
+         alloc.vec.Vec.push limbs i
+    else ok limbs
+  | integer.Representation.Big _ limbs =>
+    alloc.vec.CloneVec.clone core.clone.CloneU64 limbs
 
 /-- [cedar_arithmetic::dyadic::compare_magnitudes]:
     Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 204:0-227:1 -/
@@ -5376,8 +5384,7 @@ def integer.bits.Integer.floor_square_root
   Result (core.result.Result (integer.Integer × Bool)
     cedar_execution.interrupt.Interrupt)
   := do
-  let v ← integer.Integer.magnitude self
-  let s := alloc.vec.Vec.deref v
+  let (s, _) ← integer.Integer.words self (Array.make 1#usize [ 0#u64 ])
   let r ← magnitude.square_root.floor_square_root s run
   let cf ← core.result.Result.Insts.CoreOpsTry.branch r
   match cf with
@@ -5768,7 +5775,7 @@ def ball.Ball.Insts.CoreCloneClone : core.clone.Clone ball.Ball := {
 }
 
 /-- [cedar_arithmetic::integer::{impl core::fmt::Debug for cedar_arithmetic::integer::Integer}::fmt]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 292:4-304:5
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 305:4-317:5
     Visibility: public -/
 def integer.Integer.Insts.CoreFmtDebug.fmt
   (self : integer.Integer) (f : core.fmt.Formatter) :
@@ -5815,7 +5822,7 @@ def integer.Integer.Insts.CoreFmtDebug.fmt
       core.fmt.Formatter.write_fmt f a2
 
 /-- Trait implementation: [cedar_arithmetic::integer::{impl core::fmt::Debug for cedar_arithmetic::integer::Integer}]
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 291:0-305:1 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 304:0-318:1 -/
 @[reducible]
 def integer.Integer.Insts.CoreFmtDebug : core.fmt.Debug integer.Integer := {
   fmt := integer.Integer.Insts.CoreFmtDebug.fmt
@@ -6444,7 +6451,7 @@ def integer.gcd.Integer.gcd
         cedar_execution.interrupt.Interrupt) residual
 
 /-- [cedar_arithmetic::integer::arithmetic::{cedar_arithmetic::integer::Integer}::divide_exact]:
-    Source: 'crates/arithmetic/src/integer/arithmetic.rs', lines 116:4-125:5 -/
+    Source: 'crates/arithmetic/src/integer/arithmetic.rs', lines 117:4-126:5 -/
 def integer.arithmetic.Integer.divide_exact
   (self : integer.Integer) (divisor : integer.Integer)
   (run : cedar_execution.run.Run) :
@@ -6461,10 +6468,9 @@ def integer.arithmetic.Integer.divide_exact
       let i3 ← integer.Integer.from_i128 i2
       ok (core.result.Result.Ok i3)
     | integer.Representation.Big _ _ =>
-      let v ← integer.Integer.magnitude self
-      let s := alloc.vec.Vec.deref v
-      let v1 ← integer.Integer.magnitude divisor
-      let s1 := alloc.vec.Vec.deref v1
+      let (s, _) ← integer.Integer.words self (Array.make 1#usize [ 0#u64 ])
+      let (s1, _) ←
+        integer.Integer.words divisor (Array.make 1#usize [ 0#u64 ])
       let r ← magnitude.division.divide s s1 (some run)
       let cf ← core.result.Result.Insts.CoreOpsTry.branch r
       match cf with
@@ -6479,10 +6485,9 @@ def integer.arithmetic.Integer.divide_exact
           integer.Integer (core.convert.FromSame
           cedar_execution.interrupt.Interrupt) residual
   | integer.Representation.Big _ _ =>
-    let v ← integer.Integer.magnitude self
-    let s := alloc.vec.Vec.deref v
-    let v1 ← integer.Integer.magnitude divisor
-    let s1 := alloc.vec.Vec.deref v1
+    let (s, _) ← integer.Integer.words self (Array.make 1#usize [ 0#u64 ])
+    let (s1, _) ←
+      integer.Integer.words divisor (Array.make 1#usize [ 0#u64 ])
     let r ← magnitude.division.divide s s1 (some run)
     let cf ← core.result.Result.Insts.CoreOpsTry.branch r
     match cf with
@@ -6960,7 +6965,7 @@ def ball.Ball.enclosure
   ok (r, r1)
 
 /-- [cedar_arithmetic::integer::{impl core::cmp::Ord for cedar_arithmetic::integer::Integer}::cmp]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 236:4-282:5
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 249:4-295:5
     Visibility: public -/
 def integer.Integer.Insts.CoreCmpOrd.cmp
   (self : integer.Integer) (other : integer.Integer) : Result Ordering := do
@@ -7780,18 +7785,15 @@ def integer.arithmetic.Integer.subtract
     | integer.Representation.Big _ _ =>
       let i ← integer.Integer.signum other
       let b ← integer.Integer.is_negative self
-      let v ← integer.Integer.magnitude self
-      let s := alloc.vec.Vec.deref v
-      let v1 ← integer.Integer.magnitude other
-      let s1 := alloc.vec.Vec.deref v1
+      let (s, _) ← integer.Integer.words self (Array.make 1#usize [ 0#u64 ])
+      let (s1, _) ←
+        integer.Integer.words other (Array.make 1#usize [ 0#u64 ])
       integer.arithmetic.add_signed b s (i > 0#i32) s1
   | integer.Representation.Big _ _ =>
     let i ← integer.Integer.signum other
     let b ← integer.Integer.is_negative self
-    let v ← integer.Integer.magnitude self
-    let s := alloc.vec.Vec.deref v
-    let v1 ← integer.Integer.magnitude other
-    let s1 := alloc.vec.Vec.deref v1
+    let (s, _) ← integer.Integer.words self (Array.make 1#usize [ 0#u64 ])
+    let (s1, _) ← integer.Integer.words other (Array.make 1#usize [ 0#u64 ])
     integer.arithmetic.add_signed b s (i > 0#i32) s1
 
 /-- [cedar_arithmetic::integer::decimal::CHUNK_BASE]
@@ -9137,7 +9139,7 @@ def integer.Integer.to_i128
             else ok none
 
 /-- [cedar_arithmetic::integer::{impl core::cmp::PartialOrd<cedar_arithmetic::integer::Integer> for cedar_arithmetic::integer::Integer}::partial_cmp]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 286:4-288:5
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 299:4-301:5
     Visibility: public -/
 def integer.Integer.Insts.CoreCmpPartialOrdInteger.partial_cmp
   (self : integer.Integer) (other : integer.Integer) :
@@ -9147,7 +9149,7 @@ def integer.Integer.Insts.CoreCmpPartialOrdInteger.partial_cmp
   ok (some o)
 
 /-- Trait implementation: [cedar_arithmetic::integer::{impl core::cmp::PartialOrd<cedar_arithmetic::integer::Integer> for cedar_arithmetic::integer::Integer}]
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 285:0-289:1 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 298:0-302:1 -/
 @[reducible]
 impl_def integer.Integer.Insts.CoreCmpPartialOrdInteger : core.cmp.PartialOrd
   integer.Integer integer.Integer := {
@@ -9158,7 +9160,7 @@ impl_def integer.Integer.Insts.CoreCmpPartialOrdInteger : core.cmp.PartialOrd
 }
 
 /-- Trait implementation: [cedar_arithmetic::integer::{impl core::cmp::Ord for cedar_arithmetic::integer::Integer}]
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 235:0-283:1 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 248:0-296:1 -/
 @[reducible]
 def integer.Integer.Insts.CoreCmpOrd : core.cmp.Ord integer.Integer := {
   eqInst := integer.Integer.Insts.CoreCmpEq
@@ -9167,7 +9169,7 @@ def integer.Integer.Insts.CoreCmpOrd : core.cmp.Ord integer.Integer := {
 }
 
 /-- [cedar_arithmetic::integer::{impl core::fmt::Display for cedar_arithmetic::integer::Integer}::fmt]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 308:4-310:5
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 321:4-323:5
     Visibility: public -/
 def integer.Integer.Insts.CoreFmtDisplay.fmt
   (self : integer.Integer) (f : core.fmt.Formatter) :
@@ -9178,7 +9180,7 @@ def integer.Integer.Insts.CoreFmtDisplay.fmt
   core.fmt.Formatter.write_str f s1
 
 /-- Trait implementation: [cedar_arithmetic::integer::{impl core::fmt::Display for cedar_arithmetic::integer::Integer}]
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 307:0-311:1 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 320:0-324:1 -/
 @[reducible]
 def integer.Integer.Insts.CoreFmtDisplay : core.fmt.Display integer.Integer
   := {

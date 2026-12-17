@@ -14,6 +14,7 @@ import all Cedar.Verified.Integer
 import all Cedar.Verified.Compare
 import all Cedar.Verified.Wide
 import all Cedar.Verified.Limbs
+import all Cedar.Verified.Borrow
 import all Cedar.Verified.Addition
 import all Cedar.Verified.Signed
 import all Cedar.Verified.Row

@@ -13,7 +13,7 @@ impl Integer {
         }
         Integer::from_sign_magnitude(
             self.is_negative(),
-            magnitude::shift_left(&self.magnitude(), bits),
+            magnitude::shift_left(self.words(&mut [0]), bits),
         )
     }
 
@@ -24,23 +24,23 @@ impl Integer {
         }
         Integer::from_sign_magnitude(
             self.is_negative(),
-            magnitude::shift_right(&self.magnitude(), bits),
+            magnitude::shift_right(self.words(&mut [0]), bits),
         )
     }
 
     /// Number of trailing zero bits; 0 for zero.
     pub(crate) fn trailing_zero_bits(&self) -> u64 {
-        magnitude::trailing_zeros(&self.magnitude())
+        magnitude::trailing_zeros(self.words(&mut [0]))
     }
 
     /// Bit `position` of the magnitude.
     pub(crate) fn magnitude_bit(&self, position: u64) -> bool {
-        magnitude::bit(&self.magnitude(), position)
+        magnitude::bit(self.words(&mut [0]), position)
     }
 
     /// Whether any bit of the magnitude below `position` is set.
     pub(crate) fn magnitude_has_bits_below(&self, position: u64) -> bool {
-        magnitude::any_bit_below(&self.magnitude(), position)
+        magnitude::any_bit_below(self.words(&mut [0]), position)
     }
 
     pub(crate) fn is_odd(&self) -> bool {
@@ -49,7 +49,7 @@ impl Integer {
 
     /// `floor(sqrt(|self|))` and whether it is exact.
     pub(crate) fn floor_square_root(&self, run: &Run) -> Result<(Integer, bool), Interrupt> {
-        let (root, exact) = magnitude::floor_square_root(&self.magnitude(), run)?;
+        let (root, exact) = magnitude::floor_square_root(self.words(&mut [0]), run)?;
         Ok((Integer::from_sign_magnitude(false, root), exact))
     }
 }
