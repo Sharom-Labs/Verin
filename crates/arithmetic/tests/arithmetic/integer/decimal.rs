@@ -1,0 +1,143 @@
+//! Decimal parsing and printing.
+
+use cedar_arithmetic::{Integer, ParseIntegerError};
+
+use crate::support::{CASES, Generator, MANY_CASES, assert_canonical, from_limbs, integer, run};
+
+#[test]
+fn prints_known_values() {
+    assert_eq!(Integer::ZERO.to_decimal(), "0");
+    assert_eq!(integer(-42).to_decimal(), "-42");
+    assert_eq!(
+        Integer::from_i64(i64::MIN).to_decimal(),
+        "-9223372036854775808"
+    );
+    assert_eq!(
+        Integer::from_u64(u64::MAX).to_decimal(),
+        "18446744073709551615"
+    );
+    assert_eq!(integer(1 << 64).to_decimal(), "18446744073709551616");
+    assert_eq!(
+        integer(i128::MIN).to_decimal(),
+        "-170141183460469231731687303715884105728"
+    );
+    // A chunk boundary with zeros inside: 10^19 and 10^38 + 1.
+    assert_eq!(
+        integer(10_000_000_000_000_000_000).to_decimal(),
+        "10000000000000000000"
+    );
+    let expected = format!("1{}1", "0".repeat(37));
+    assert_eq!(integer(10i128.pow(38) + 1).to_decimal(), expected);
+}
+
+#[test]
+fn prints_a_multi_limb_power_of_two() {
+    // 2^200, from Python's str(2**200).
+    let value = from_limbs(false, &[0, 0, 0, 256]);
+    assert_eq!(
+        value.to_decimal(),
+        "1606938044258990275541962092341162602522202993782792835301376"
+    );
+}
+
+#[test]
+fn parses_known_values() {
+    assert_eq!(Integer::parse_decimal("0"), Ok(Integer::ZERO));
+    assert_eq!(Integer::parse_decimal("-0"), Ok(Integer::ZERO));
+    assert_eq!(Integer::parse_decimal("+17"), Ok(integer(17)));
+    assert_eq!(Integer::parse_decimal("000123"), Ok(integer(123)));
+    assert_eq!(
+        Integer::parse_decimal("-9223372036854775808"),
+        Ok(Integer::from_i64(i64::MIN))
+    );
+    assert_eq!(
+        Integer::parse_decimal("9223372036854775808"),
+        Ok(Integer::from_u64(1 << 63))
+    );
+    assert_eq!(
+        Integer::parse_decimal("18446744073709551616"),
+        Ok(integer(1 << 64))
+    );
+    assert_eq!(
+        Integer::parse_decimal("0000000000000000000000000000000000000000005"),
+        Ok(integer(5))
+    );
+}
+
+#[test]
+fn rejects_malformed_text_with_the_offending_position() {
+    let cases = [
+        ("", 0),
+        ("-", 1),
+        ("+", 1),
+        ("12a3", 2),
+        (" 1", 0),
+        ("1 ", 1),
+        ("1_000", 1),
+        ("--1", 1),
+        ("0x10", 1),
+        ("١٢", 0),
+        ("12345678901234567890123x", 23),
+    ];
+    for (text, position) in cases {
+        assert_eq!(
+            Integer::parse_decimal(text),
+            Err(ParseIntegerError { position }),
+            "{text:?}"
+        );
+    }
+}
+
+fn check_round_trip(generator: &mut Generator, max_limbs: usize) {
+    let value = generator.integer(max_limbs);
+    let text = value.to_decimal();
+    let parsed = Integer::parse_decimal(&text).unwrap();
+    assert_canonical(&parsed);
+    assert_eq!(parsed, value);
+}
+
+#[test]
+fn print_then_parse_is_the_identity() {
+    let mut generator = Generator::new(20);
+    for _ in 0..CASES {
+        check_round_trip(&mut generator, 6);
+    }
+}
+
+#[test]
+#[ignore = "slow sweep"]
+fn print_then_parse_is_the_identity_many() {
+    let mut generator = Generator::new(21);
+    for _ in 0..MANY_CASES {
+        check_round_trip(&mut generator, 20);
+    }
+}
+
+#[test]
+fn matches_i128_formatting() {
+    let mut generator = Generator::new(22);
+    for _ in 0..CASES {
+        let value = generator.i128_value();
+        assert_eq!(integer(value).to_decimal(), value.to_string());
+        assert_eq!(
+            Integer::parse_decimal(&value.to_string()),
+            Ok(integer(value))
+        );
+    }
+}
+
+#[test]
+fn digit_count_grows_with_powers_of_ten() {
+    let run = run();
+    let ten = integer(10);
+    for exponent in [18u32, 19, 20, 37, 38, 39, 57, 100] {
+        let power = ten.power(exponent, &run).unwrap();
+        let text = power.to_decimal();
+        assert_eq!(text.len(), exponent as usize + 1);
+        assert!(text.starts_with('1') && text[1..].bytes().all(|digit| digit == b'0'));
+        assert_eq!(
+            power.subtract(&Integer::ONE).to_decimal(),
+            "9".repeat(exponent as usize)
+        );
+    }
+}

@@ -1,0 +1,330 @@
+//! Addition, subtraction, multiplication, and floor division.
+
+use cedar_arithmetic::{ArithmeticError, Integer};
+use cedar_execution::InterruptKind;
+
+use crate::support::{
+    CASES, Generator, MANY_CASES, expired_run, from_limbs, integer, parse, run, unexpired_run,
+};
+
+/// Floor division on `i128`, the reference.
+fn floor_divide(dividend: i128, divisor: i128) -> (i128, i128) {
+    let mut quotient = dividend / divisor;
+    let mut remainder = dividend % divisor;
+    if remainder != 0 && (remainder < 0) != (divisor < 0) {
+        quotient -= 1;
+        remainder += divisor;
+    }
+    (quotient, remainder)
+}
+
+fn check_against_i128(generator: &mut Generator) {
+    let run = run();
+    let left = generator.i128_value();
+    let right = generator.i128_value();
+    let (a, b) = (integer(left), integer(right));
+    assert_eq!(a.add(&b).to_i128(), Some(left + right), "{left} + {right}");
+    assert_eq!(
+        a.subtract(&b).to_i128(),
+        Some(left - right),
+        "{left} - {right}"
+    );
+
+    let (small_left, small_right) = (generator.i128_half(), generator.i128_half());
+    let product = integer(small_left)
+        .multiply(&integer(small_right), &run)
+        .unwrap();
+    assert_eq!(product.to_i128(), Some(small_left * small_right));
+
+    if right != 0 {
+        let (quotient, remainder) = a.divide_floor(&b, &run).unwrap();
+        let (expected_quotient, expected_remainder) = floor_divide(left, right);
+        assert_eq!(
+            quotient.to_i128(),
+            Some(expected_quotient),
+            "{left} / {right}"
+        );
+        assert_eq!(
+            remainder.to_i128(),
+            Some(expected_remainder),
+            "{left} % {right}"
+        );
+    }
+}
+
+#[test]
+fn matches_i128_arithmetic() {
+    let mut generator = Generator::new(10);
+    for _ in 0..CASES {
+        check_against_i128(&mut generator);
+    }
+}
+
+#[test]
+#[ignore = "slow sweep"]
+fn matches_i128_arithmetic_many() {
+    let mut generator = Generator::new(11);
+    for _ in 0..MANY_CASES {
+        check_against_i128(&mut generator);
+    }
+}
+
+#[test]
+fn small_operations_overflow_into_big() {
+    let run = run();
+    let maximum = Integer::from_i64(i64::MAX);
+    let minimum = Integer::from_i64(i64::MIN);
+    assert_eq!(
+        maximum.add(&Integer::ONE).to_i128(),
+        Some(i64::MAX as i128 + 1)
+    );
+    assert_eq!(
+        minimum.subtract(&Integer::ONE).to_i128(),
+        Some(i64::MIN as i128 - 1)
+    );
+    assert_eq!(
+        minimum.multiply(&minimum, &run).unwrap().to_i128(),
+        Some(i64::MIN as i128 * i64::MIN as i128)
+    );
+    let (quotient, remainder) = minimum.divide_floor(&integer(-1), &run).unwrap();
+    assert_eq!(quotient, Integer::from_u64(1 << 63));
+    assert_eq!(remainder, Integer::ZERO);
+}
+
+#[test]
+fn big_results_shrink_back_to_small() {
+    let run = run();
+    let big = integer(1 << 70);
+    assert_eq!(big.subtract(&big), Integer::Small(0));
+    assert_eq!(big.add(&integer(1 - (1 << 70))), Integer::Small(1));
+    let (quotient, remainder) = big.divide_floor(&integer(1 << 69), &run).unwrap();
+    assert_eq!(quotient, Integer::Small(2));
+    assert_eq!(remainder, Integer::Small(0));
+}
+
+fn check_ring_laws(generator: &mut Generator, max_limbs: usize) {
+    let run = run();
+    let a = generator.integer(max_limbs);
+    let b = generator.integer(max_limbs);
+    let c = generator.integer(max_limbs);
+    let multiply = |x: &Integer, y: &Integer| x.multiply(y, &run).unwrap();
+
+    assert_eq!(a.add(&b), b.add(&a));
+    assert_eq!(a.add(&b).add(&c), a.add(&b.add(&c)));
+    assert_eq!(a.add(&Integer::ZERO), a);
+    assert_eq!(a.add(&a.negate()), Integer::ZERO);
+    assert_eq!(a.subtract(&b), a.add(&b.negate()));
+    assert_eq!(a.subtract(&b).add(&b), a);
+
+    assert_eq!(multiply(&a, &b), multiply(&b, &a));
+    assert_eq!(
+        multiply(&multiply(&a, &b), &c),
+        multiply(&a, &multiply(&b, &c))
+    );
+    assert_eq!(multiply(&a, &Integer::ONE), a);
+    assert_eq!(multiply(&a, &Integer::ZERO), Integer::ZERO);
+    assert_eq!(
+        multiply(&a, &b.add(&c)),
+        multiply(&a, &b).add(&multiply(&a, &c))
+    );
+    assert_eq!(multiply(&a.negate(), &b), multiply(&a, &b).negate());
+}
+
+#[test]
+fn ring_laws_hold() {
+    let mut generator = Generator::new(12);
+    for _ in 0..CASES {
+        check_ring_laws(&mut generator, 4);
+    }
+}
+
+#[test]
+#[ignore = "slow sweep"]
+fn ring_laws_hold_many() {
+    let mut generator = Generator::new(13);
+    for _ in 0..MANY_CASES {
+        check_ring_laws(&mut generator, 12);
+    }
+}
+
+#[test]
+fn karatsuba_sized_products_obey_the_ring_laws() {
+    // Operands above the Karatsuba threshold, balanced and unbalanced.
+    let run = run();
+    let mut generator = Generator::new(14);
+    for (left_length, right_length) in [(40, 40), (64, 33), (100, 35), (70, 70)] {
+        let a = generator.integer_of_length(left_length);
+        let b = generator.integer_of_length(right_length);
+        let c = generator.integer_of_length(right_length);
+        let ab = a.multiply(&b, &run).unwrap();
+        assert_eq!(ab, b.multiply(&a, &run).unwrap());
+        let a_bc = a.multiply(&b.add(&c), &run).unwrap();
+        assert_eq!(a_bc, ab.add(&a.multiply(&c, &run).unwrap()));
+        if !b.is_zero() {
+            let (quotient, remainder) = ab.divide_floor(&b, &run).unwrap();
+            assert_eq!(quotient, a);
+            assert_eq!(remainder, Integer::ZERO);
+        }
+    }
+}
+
+#[test]
+fn product_of_all_ones_limbs() {
+    // (2^(64 n) - 1)^2 = 2^(128 n) - 2^(64 n + 1) + 1 for n = 40 (Karatsuba).
+    let run = run();
+    let all_ones = from_limbs(false, &[u64::MAX; 40]);
+    let square = all_ones.multiply(&all_ones, &run).unwrap();
+    let mut expected_limbs = vec![0u64; 80];
+    expected_limbs[0] = 1;
+    for limb in expected_limbs.iter_mut().take(80).skip(40) {
+        *limb = u64::MAX;
+    }
+    expected_limbs[40] = u64::MAX - 1;
+    assert_eq!(square, from_limbs(false, &expected_limbs));
+}
+
+fn check_floor_division(generator: &mut Generator, max_limbs: usize) {
+    let run = run();
+    let dividend = generator.integer(max_limbs);
+    let divisor = generator.nonzero_integer(max_limbs);
+    let (quotient, remainder) = dividend.divide_floor(&divisor, &run).unwrap();
+    assert_eq!(
+        quotient.multiply(&divisor, &run).unwrap().add(&remainder),
+        dividend
+    );
+    assert!(remainder.abs() < divisor.abs());
+    assert!(remainder.is_zero() || remainder.signum() == divisor.signum());
+
+    // (a * b) / b == a exactly.
+    let product = dividend.multiply(&divisor, &run).unwrap();
+    let (exact, zero) = product.divide_floor(&divisor, &run).unwrap();
+    assert_eq!(exact, dividend);
+    assert_eq!(zero, Integer::ZERO);
+}
+
+#[test]
+fn floor_division_identities() {
+    let mut generator = Generator::new(15);
+    for _ in 0..CASES {
+        check_floor_division(&mut generator, 5);
+    }
+}
+
+#[test]
+#[ignore = "slow sweep"]
+fn floor_division_identities_many() {
+    let mut generator = Generator::new(16);
+    for _ in 0..MANY_CASES {
+        check_floor_division(&mut generator, 12);
+    }
+}
+
+#[test]
+fn floor_division_rounds_toward_negative_infinity() {
+    let run = run();
+    let cases = [
+        (7, 2, 3, 1),
+        (-7, 2, -4, 1),
+        (7, -2, -4, -1),
+        (-7, -2, 3, -1),
+        (6, -3, -2, 0),
+    ];
+    for (dividend, divisor, quotient, remainder) in cases {
+        let result = integer(dividend)
+            .divide_floor(&integer(divisor), &run)
+            .unwrap();
+        assert_eq!(
+            result,
+            (integer(quotient), integer(remainder)),
+            "{dividend} / {divisor}"
+        );
+    }
+    // The same rules on big values.
+    let big = integer(1 << 100);
+    let (quotient, remainder) = big.negate().divide_floor(&integer(3), &run).unwrap();
+    assert_eq!(quotient.to_i128(), Some((-(1i128 << 100)).div_euclid(3)));
+    assert_eq!(remainder.to_i128(), Some((-(1i128 << 100)).rem_euclid(3)));
+    let (quotient, remainder) = big.divide_floor(&integer(-(1 << 70) - 1), &run).unwrap();
+    assert_eq!(
+        (quotient.to_i128(), remainder.to_i128()),
+        (Some(-1 << 30), Some((1 << 100) - (1 << 100) - (1 << 30)))
+    );
+}
+
+#[test]
+fn division_needing_the_add_back_step() {
+    // The 64-bit analogue of the Hacker's Delight case that makes the
+    // quotient estimate one too large.
+    let run = run();
+    let dividend = from_limbs(false, &[0, 0, 1 << 63, (1 << 63) - 1]);
+    let divisor = from_limbs(false, &[1, 0, 1 << 63]);
+    let (quotient, remainder) = dividend.divide_floor(&divisor, &run).unwrap();
+    assert_eq!(
+        quotient.multiply(&divisor, &run).unwrap().add(&remainder),
+        dividend
+    );
+    assert!(remainder >= Integer::ZERO && remainder < divisor);
+    // From Python: the first estimate 2^64 - 1 is one too large.
+    assert_eq!(quotient, from_limbs(false, &[u64::MAX - 1]));
+    assert_eq!(remainder, from_limbs(false, &[2, u64::MAX, (1 << 63) - 1]));
+}
+
+#[test]
+fn division_by_zero_is_an_error() {
+    let run = run();
+    assert_eq!(
+        integer(5).divide_floor(&Integer::ZERO, &run),
+        Err(ArithmeticError::DivisionByZero)
+    );
+    assert_eq!(
+        integer(1 << 90).divide_floor(&Integer::ZERO, &run),
+        Err(ArithmeticError::DivisionByZero)
+    );
+}
+
+#[test]
+fn known_big_product() {
+    let run = run();
+    let a = parse("123456789012345678901234567890");
+    let b = parse("-987654321098765432109876543210");
+    let expected = parse("-121932631137021795226185032733622923332237463801111263526900");
+    assert_eq!(a.multiply(&b, &run).unwrap(), expected);
+}
+
+#[test]
+fn big_multiply_stops_when_the_time_limit_has_passed() {
+    let mut generator = Generator::new(17);
+    let a = generator.integer_of_length(2000);
+    let b = generator.integer_of_length(2000);
+    let interrupt = a.multiply(&b, &expired_run()).unwrap_err();
+    assert!(matches!(interrupt.kind, InterruptKind::TimeLimit { .. }));
+    // Schoolbook-sized operands stop too.
+    let c = generator.integer_of_length(20);
+    let interrupt = a.multiply(&c, &expired_run()).unwrap_err();
+    assert!(matches!(interrupt.kind, InterruptKind::TimeLimit { .. }));
+}
+
+#[test]
+fn multiply_completes_while_the_fake_clock_stands_still() {
+    let run = unexpired_run();
+    let mut generator = Generator::new(18);
+    let a = generator.integer_of_length(40);
+    let b = generator.integer_of_length(40);
+    assert_eq!(
+        a.multiply(&b, &run).unwrap(),
+        b.multiply(&a, &crate::support::run()).unwrap()
+    );
+}
+
+#[test]
+fn big_division_stops_when_the_time_limit_has_passed() {
+    let mut generator = Generator::new(19);
+    let a = generator.integer_of_length(400);
+    let b = generator.integer_of_length(200);
+    let error = a.divide_floor(&b, &expired_run()).unwrap_err();
+    assert!(matches!(
+        error,
+        ArithmeticError::Interrupted(ref interrupt)
+            if matches!(interrupt.kind, InterruptKind::TimeLimit { .. })
+    ));
+}

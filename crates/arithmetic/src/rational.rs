@@ -1,11 +1,11 @@
+//! Exact rational numbers.
+
 use std::cmp::Ordering;
+use std::fmt;
 
 use cedar_execution::{Interrupt, Run};
 
-use crate::Integer;
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct DivisionByZero;
+use crate::{ArithmeticError, Integer};
 
 /// A rational number in lowest terms with a positive denominator.
 ///
@@ -18,19 +18,40 @@ pub struct Rational {
 }
 
 impl Rational {
+    pub const ZERO: Rational = Rational {
+        numerator: Integer::ZERO,
+        denominator: Integer::ONE,
+    };
+    pub const ONE: Rational = Rational {
+        numerator: Integer::ONE,
+        denominator: Integer::ONE,
+    };
+
     pub fn from_integer(value: Integer) -> Rational {
-        Rational { numerator: value, denominator: Integer::ONE }
+        Rational {
+            numerator: value,
+            denominator: Integer::ONE,
+        }
     }
 
-    /// Reduces to lowest terms.
-    pub fn new(numerator: Integer, denominator: Integer, run: &Run) -> Result<Result<Rational, DivisionByZero>, Interrupt> {
-        todo!("{numerator:?} {denominator:?} {run:?}")
+    /// `numerator / denominator`, reduced to lowest terms with a positive
+    /// denominator.
+    pub fn new(
+        numerator: Integer,
+        denominator: Integer,
+        run: &Run,
+    ) -> Result<Rational, ArithmeticError> {
+        if denominator.is_zero() {
+            return Err(ArithmeticError::DivisionByZero);
+        }
+        Ok(reduce(numerator, denominator, run)?)
     }
 
     pub fn numerator(&self) -> &Integer {
         &self.numerator
     }
 
+    /// Always positive.
     pub fn denominator(&self) -> &Integer {
         &self.denominator
     }
@@ -39,36 +60,196 @@ impl Rational {
         self.denominator == Integer::ONE
     }
 
+    pub fn is_zero(&self) -> bool {
+        self.numerator.is_zero()
+    }
+
+    /// -1, 0, or 1.
+    pub fn signum(&self) -> i32 {
+        self.numerator.signum()
+    }
+
     pub fn add(&self, other: &Rational, run: &Run) -> Result<Rational, Interrupt> {
-        todo!("{other:?} {run:?}")
+        if self.is_integer() && other.is_integer() {
+            return Ok(Rational::from_integer(self.numerator.add(&other.numerator)));
+        }
+        // Henrici's method: with g = gcd(b, d), a/b + c/d is
+        // (a (d/g) + c (b/g)) / (b/g * d), and only g can share a factor with
+        // that numerator.
+        let common = self.denominator.gcd(&other.denominator, run)?;
+        if common == Integer::ONE {
+            let numerator = self
+                .numerator
+                .multiply(&other.denominator, run)?
+                .add(&other.numerator.multiply(&self.denominator, run)?);
+            let denominator = self.denominator.multiply(&other.denominator, run)?;
+            return Ok(Rational {
+                numerator,
+                denominator,
+            });
+        }
+        let self_cofactor = self.denominator.divide_exact(&common, run)?;
+        let other_cofactor = other.denominator.divide_exact(&common, run)?;
+        let sum = self
+            .numerator
+            .multiply(&other_cofactor, run)?
+            .add(&other.numerator.multiply(&self_cofactor, run)?);
+        if sum.is_zero() {
+            return Ok(Rational::ZERO);
+        }
+        let shared = sum.gcd(&common, run)?;
+        let numerator = sum.divide_exact(&shared, run)?;
+        let denominator =
+            self_cofactor.multiply(&other.denominator.divide_exact(&shared, run)?, run)?;
+        Ok(Rational {
+            numerator,
+            denominator,
+        })
+    }
+
+    pub fn subtract(&self, other: &Rational, run: &Run) -> Result<Rational, Interrupt> {
+        self.add(&other.negate(), run)
     }
 
     pub fn multiply(&self, other: &Rational, run: &Run) -> Result<Rational, Interrupt> {
-        todo!("{other:?} {run:?}")
+        if self.is_zero() || other.is_zero() {
+            return Ok(Rational::ZERO);
+        }
+        if self.is_integer() && other.is_integer() {
+            return Ok(Rational::from_integer(
+                self.numerator.multiply(&other.numerator, run)?,
+            ));
+        }
+        // Cancel across before multiplying: (a/b)(c/d) with g1 = gcd(a, d)
+        // and g2 = gcd(c, b) is already in lowest terms.
+        let first_common = self.numerator.gcd(&other.denominator, run)?;
+        let second_common = other.numerator.gcd(&self.denominator, run)?;
+        let numerator = self
+            .numerator
+            .divide_exact(&first_common, run)?
+            .multiply(&other.numerator.divide_exact(&second_common, run)?, run)?;
+        let denominator = self
+            .denominator
+            .divide_exact(&second_common, run)?
+            .multiply(&other.denominator.divide_exact(&first_common, run)?, run)?;
+        Ok(Rational {
+            numerator,
+            denominator,
+        })
+    }
+
+    pub fn divide(&self, other: &Rational, run: &Run) -> Result<Rational, ArithmeticError> {
+        let reciprocal = other.reciprocal()?;
+        Ok(self.multiply(&reciprocal, run)?)
     }
 
     pub fn negate(&self) -> Rational {
-        todo!()
+        Rational {
+            numerator: self.numerator.negate(),
+            denominator: self.denominator.clone(),
+        }
     }
 
-    pub fn reciprocal(&self, run: &Run) -> Result<Result<Rational, DivisionByZero>, Interrupt> {
-        todo!("{run:?}")
+    pub fn abs(&self) -> Rational {
+        Rational {
+            numerator: self.numerator.abs(),
+            denominator: self.denominator.clone(),
+        }
     }
 
-    /// Integer powers, including negative ones.
-    pub fn power(&self, exponent: i64, run: &Run) -> Result<Result<Rational, DivisionByZero>, Interrupt> {
-        todo!("{exponent} {run:?}")
+    /// `1 / self`. Needs no reduction, so it cannot be interrupted.
+    pub fn reciprocal(&self) -> Result<Rational, ArithmeticError> {
+        if self.numerator.is_zero() {
+            return Err(ArithmeticError::DivisionByZero);
+        }
+        if self.numerator.is_negative() {
+            return Ok(Rational {
+                numerator: self.denominator.negate(),
+                denominator: self.numerator.negate(),
+            });
+        }
+        Ok(Rational {
+            numerator: self.denominator.clone(),
+            denominator: self.numerator.clone(),
+        })
     }
+
+    /// Integer powers, including negative ones; `0^0` is 1 and a negative
+    /// power of zero is a division by zero.
+    pub fn power(&self, exponent: i64, run: &Run) -> Result<Rational, ArithmeticError> {
+        let base = if exponent < 0 {
+            self.reciprocal()?
+        } else {
+            self.clone()
+        };
+        let magnitude = if exponent >= 0 {
+            exponent as u64
+        } else {
+            (-(exponent as i128)) as u64
+        };
+        // Powers of coprime values stay coprime: no reduction needed.
+        Ok(Rational {
+            numerator: base.numerator.power_checked(magnitude, run)?,
+            denominator: base.denominator.power_checked(magnitude, run)?,
+        })
+    }
+}
+
+/// Divides out the gcd and moves the sign to the numerator; requires a
+/// nonzero denominator.
+fn reduce(numerator: Integer, denominator: Integer, run: &Run) -> Result<Rational, Interrupt> {
+    let (numerator, denominator) = if denominator.is_negative() {
+        (numerator.negate(), denominator.negate())
+    } else {
+        (numerator, denominator)
+    };
+    let common = numerator.gcd(&denominator, run)?;
+    if common == Integer::ONE {
+        return Ok(Rational {
+            numerator,
+            denominator,
+        });
+    }
+    Ok(Rational {
+        numerator: numerator.divide_exact(&common, run)?,
+        denominator: denominator.divide_exact(&common, run)?,
+    })
 }
 
 impl Ord for Rational {
     fn cmp(&self, other: &Rational) -> Ordering {
-        todo!("{other:?}")
+        let self_sign = self.numerator.signum();
+        let other_sign = other.numerator.signum();
+        if self_sign != other_sign {
+            return self_sign.cmp(&other_sign);
+        }
+        if self.denominator == other.denominator {
+            return self.numerator.cmp(&other.numerator);
+        }
+        // Denominators are positive, so cross-multiplying keeps the order.
+        // `Ord` has no run to check, so these products are not cancellable.
+        let left = self.numerator.multiply_checked(&other.denominator, None);
+        let right = other.numerator.multiply_checked(&self.denominator, None);
+        match (left, right) {
+            (Ok(left), Ok(right)) => left.cmp(&right),
+            // Without a run there is nothing to interrupt.
+            _ => Ordering::Equal,
+        }
     }
 }
 
 impl PartialOrd for Rational {
     fn partial_cmp(&self, other: &Rational) -> Option<Ordering> {
         Some(self.cmp(other))
+    }
+}
+
+impl fmt::Display for Rational {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.is_integer() {
+            write!(f, "{}", self.numerator)
+        } else {
+            write!(f, "{}/{}", self.numerator, self.denominator)
+        }
     }
 }
