@@ -22,7 +22,7 @@ mod certificate;
 pub mod irreducible;
 pub mod minimal;
 pub mod quotient;
-mod reading;
+pub(crate) mod reading;
 pub mod ties;
 
 pub(crate) use certificate::check_isolation_payload;

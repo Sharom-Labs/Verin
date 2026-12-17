@@ -22,6 +22,7 @@
 mod basis;
 mod polynomial;
 mod replay;
+mod roots;
 mod statement;
 mod terms;
 
@@ -69,6 +70,13 @@ pub fn to_lean(ctx: &Ctx<'_>, certificate: &Certificate, name: &str) -> Result<S
 pub fn lean_claim(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<LeanClaim, Error> {
     let kind = |name: &str| ctx.registry().certificate_kind(name) == Some(certificate.kind);
     use crate::checkers::polynomial::groebner as gb;
+    if kind(crate::checkers::roots::ROOT_ISOLATION) || kind(crate::checkers::roots::minimal::KIND) {
+        return roots::claim(
+            ctx,
+            certificate,
+            kind(crate::checkers::roots::ROOT_ISOLATION),
+        );
+    }
     if kind(gb::GROEBNER_BASIS) || kind(gb::POLYNOMIAL_REDUCTION) || kind(gb::IDEAL_MEMBERSHIP) {
         return basis::claim(ctx, certificate);
     }

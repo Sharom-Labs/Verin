@@ -122,4 +122,15 @@ theorem tie {z w : ℂ} {b c d : ℝ} (hz : (quad b c).eval z = 0) (hw : (quad b
   · simp only [Polynomial.IsRoot.def,eval_mul,mul_eq_zero,or_self]
     refine ⟨-b,⟨⟨by linarith, by linarith⟩,(eq _).mpr rfl⟩,?_⟩
     exact fun x hx => (eq _).mp hx.2
+/-- Once there are as many strictly ordered real witnesses as the degree,
+there are no missing roots, even counting multiplicities. -/
+theorem complete {p : ℝ[X]} {l : List ℝ} (hp : p ≠ 0) (len : p.natDegree = l.length)
+    (asc : l.Pairwise (· < ·)) (z : ∀ x ∈ l, p.eval x = 0) :
+    (l : Multiset ℝ) = p.roots ∧ p.Splits := by
+  have le : (l : Multiset ℝ) ≤ p.roots := by
+    rw [Multiset.le_iff_subset (by simpa using asc.nodup)]
+    intro x hx
+    exact (mem_roots hp).mpr (z x hx)
+  have eq := Multiset.eq_of_le_of_card_le le (by simpa [len] using card_roots' p)
+  exact ⟨eq,splits_iff_card_roots.mpr (by rw [← eq,len]; rfl)⟩
 end Cedar.Replay

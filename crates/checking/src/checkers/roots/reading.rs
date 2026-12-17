@@ -47,7 +47,7 @@ pub(super) fn read_polynomial(
 }
 
 /// The polynomial of `#1 ↦ p(#1)`, its body already expanded.
-pub(super) fn read_lambda(ctx: &Ctx<'_>, lambda: Expr) -> Result<Option<IntegerPolynomial>, Error> {
+pub(crate) fn read_lambda(ctx: &Ctx<'_>, lambda: Expr) -> Result<Option<IntegerPolynomial>, Error> {
     let NodeView::Lambda { arity: 1, body } = ctx.view(lambda)? else {
         return Ok(None);
     };
@@ -140,7 +140,7 @@ fn add_at(
     Ok(())
 }
 
-pub(super) fn number(ctx: &Ctx<'_>, e: Expr) -> Result<Option<Rational>, Error> {
+pub(crate) fn number(ctx: &Ctx<'_>, e: Expr) -> Result<Option<Rational>, Error> {
     Ok(match ctx.view(e)? {
         NodeView::Integer(value) => Some(Rational::from_integer(value.clone())),
         NodeView::Rational(value) => Some(value.clone()),
