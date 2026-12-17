@@ -60,3 +60,43 @@ pub fn rational_quadratic(session: &Session<'_, '_>) -> Result<String, Error> {
     let integrand = parse(session.ctx(), "1/(a + b*x**2)")?;
     integrate_measured(session, integrand)
 }
+
+/// `benchmarks/integrate.py` and `benchmarks/manualintegrate.py`.
+pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
+    const RISCH: &str = "sympy-bench:benchmarks.integrate:";
+    const MANUAL: &str = "sympy-bench:benchmarks.manualintegrate:";
+    let mut programs: Vec<(String, crate::session::Program)> = vec![
+        (
+            format!("{RISCH}TimeIntegrationRisch02.time_doit[0]"),
+            risch_logarithm_of_one,
+        ),
+        (
+            format!("{RISCH}TimeIntegrationRisch02.time_doit_risch[0]"),
+            risch_logarithm_of_one,
+        ),
+        (
+            format!("{RISCH}TimeIntegrationRisch03.time_doit[0]"),
+            risch_powers_of_logarithm_one,
+        ),
+        (
+            format!("{RISCH}TimeIntegrationRisch03.time_doit_risch[0]"),
+            risch_powers_of_logarithm_one,
+        ),
+        (
+            format!("{MANUAL}TimeManualIntegrateSymbolicQuadratic.time_rational_quadratic[0]"),
+            rational_quadratic,
+        ),
+    ];
+    let polynomials: [crate::session::Program; 3] = [
+        polynomial_degree_10,
+        polynomial_degree_30,
+        polynomial_degree_60,
+    ];
+    for (index, program) in polynomials.into_iter().enumerate() {
+        programs.push((
+            format!("{MANUAL}TimeManualIntegratePolynomial.time_manualintegrate[{index}]"),
+            program,
+        ));
+    }
+    programs
+}

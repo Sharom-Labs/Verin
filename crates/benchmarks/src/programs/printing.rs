@@ -121,3 +121,65 @@ printing_programs! {
     matrix_latex_20: power_grid(20), Some(ToTextForm::Latex);
     matrix_latex_30: power_grid(30), Some(ToTextForm::Latex);
 }
+
+/// `benchmarks/printing.py`, by workload id.
+pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
+    const PRINTING: &str = "sympy-bench:benchmarks.printing:";
+    let printing: [(&str, crate::session::Program); 24] = [
+        (
+            "TimeNestedLogPrinting.time_str[0]",
+            nested_logarithm_text_10,
+        ),
+        (
+            "TimeNestedLogPrinting.time_str[1]",
+            nested_logarithm_text_50,
+        ),
+        (
+            "TimeNestedLogPrinting.time_str[2]",
+            nested_logarithm_text_100,
+        ),
+        (
+            "TimeNestedLogPrinting.time_latex[0]",
+            nested_logarithm_latex_10,
+        ),
+        (
+            "TimeNestedLogPrinting.time_latex[1]",
+            nested_logarithm_latex_50,
+        ),
+        (
+            "TimeNestedLogPrinting.time_latex[2]",
+            nested_logarithm_latex_100,
+        ),
+        ("TimeNestedAtan2Printing.time_str[0]", nested_arctan2_text_2),
+        ("TimeNestedAtan2Printing.time_str[1]", nested_arctan2_text_5),
+        (
+            "TimeNestedAtan2Printing.time_str[2]",
+            nested_arctan2_text_10,
+        ),
+        (
+            "TimeNestedAtan2Printing.time_latex[0]",
+            nested_arctan2_latex_2,
+        ),
+        (
+            "TimeNestedAtan2Printing.time_latex[1]",
+            nested_arctan2_latex_5,
+        ),
+        (
+            "TimeNestedAtan2Printing.time_latex[2]",
+            nested_arctan2_latex_10,
+        ),
+        ("TimePolyPrintin.time_str[0]", binomial_text_10),
+        ("TimePolyPrintin.time_str[1]", binomial_text_50),
+        ("TimePolyPrintin.time_str[2]", binomial_text_500),
+        ("TimePolyPrintin.time_latex[0]", binomial_latex_10),
+        ("TimePolyPrintin.time_latex[1]", binomial_latex_50),
+        ("TimePolyPrintin.time_latex[2]", binomial_latex_500),
+        ("TimeMatrixPrinting.time_str[0]", matrix_text_10),
+        ("TimeMatrixPrinting.time_str[1]", matrix_text_20),
+        ("TimeMatrixPrinting.time_str[2]", matrix_text_30),
+        ("TimeMatrixPrinting.time_latex[0]", matrix_latex_10),
+        ("TimeMatrixPrinting.time_latex[1]", matrix_latex_20),
+        ("TimeMatrixPrinting.time_latex[2]", matrix_latex_30),
+    ];
+    super::prefixed(PRINTING, &printing)
+}
