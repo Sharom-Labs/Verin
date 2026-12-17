@@ -171,3 +171,8 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   precision schedule 64/128/256 bits; `I` has an exact enclosure `0 + 1i`; the sampler now draws
   larger and more often complex points (to catch branch-cut errors like `log(exp z) = z`).
   Question: should box checks deliberately aim sample points near branch cuts and periods?
+- **Benchmarks (2026-12-17):** stored symrs numbers come from a 2026-12-13 screening run with
+  an inferred commit; re-store against a recorded current symrs main build? Should Python
+  workloads join the harness (Cedar's Python layer), fast SymPy-suite tests come in as Cedar-only
+  regression items, and allocation counts get an opt-in run? sympy_benchmarks has no license, so
+  only pointers are stored.
