@@ -109,6 +109,12 @@ import all Cedar.Verified.Exp.Add
 import all Cedar.Verified.Exp.Band
 import all Cedar.Verified.Exp.Divide
 import all Cedar.Verified.Exp.Evaluate
+import all Cedar.Verified.Box.Angle
+import all Cedar.Verified.Box.Argument
+import all Cedar.Verified.Box.Basic
+import all Cedar.Verified.Box.Entire
+import all Cedar.Verified.Box.Examples
+import all Cedar.Verified.Box.Log
 import all Cedar.Verified.Log.Atanh
 import all Cedar.Verified.Log.Error
 import all Cedar.Verified.Log.Evaluate
@@ -234,6 +240,7 @@ run_cmd do
   let mut generated : NameSet := {}
   let mut seen : Array Name := #[]
   let mut polynomials : Nat := 0
+  let mut boxCount : Nat := 0
   let mut logCount : Nat := 0
   let mut trigCount : Nat := 0
   let mut expCount : Nat := 0
@@ -265,6 +272,7 @@ run_cmd do
           (generated.contains declName && externals.contains dependency) do
         throwError "{declName} depends on forbidden axiom {dependency}"
     unless generated.contains declName do logInfo m!"{declName}: {dependencies}"
+    if declName.getPrefix == `Cedar.Verified.Box then boxCount := boxCount + 1
     if declName.getPrefix == `Cedar.Verified.Log then logCount := logCount + 1
     if declName.getPrefix == `Cedar.Verified.Trig then trigCount := trigCount + 1
     if declName.getPrefix == `Cedar.Verified.Exp then expCount := expCount + 1
@@ -274,5 +282,5 @@ run_cmd do
     if declName.getPrefix == `Cedar.Verified then verified := verified + 1
     if declName.getPrefix == `Cedar.Rules then rules := rules + 1
     if declName.getPrefix == `Cedar.MustFail then counterexamples := counterexamples + 1
-  if logCount == 0 || trigCount == 0 || expCount == 0 || balls == 0 || theory == 0 || polynomials == 0 || verified == 0 || rules == 0 || counterexamples == 0 then throwError "Incomplete Cedar audit imports"
-  logInfo m!"Checked {logCount} logarithm theorems, {trigCount} trigonometric theorems, {expCount} exponential theorems, {balls} enclosure theorems, {theory} theory theorems, {verified} arithmetic theorems, {polynomials} polynomial theorems, {rules} rules and {counterexamples} counterexamples"
+  if boxCount == 0 || logCount == 0 || trigCount == 0 || expCount == 0 || balls == 0 || theory == 0 || polynomials == 0 || verified == 0 || rules == 0 || counterexamples == 0 then throwError "Incomplete Cedar audit imports"
+  logInfo m!"Checked {boxCount} complex box theorems, {logCount} logarithm theorems, {trigCount} trigonometric theorems, {expCount} exponential theorems, {balls} enclosure theorems, {theory} theory theorems, {verified} arithmetic theorems, {polynomials} polynomial theorems, {rules} rules and {counterexamples} counterexamples"
