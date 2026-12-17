@@ -18,6 +18,7 @@ mod enclosures;
 mod evaluate;
 mod gaussian;
 mod lifted;
+pub mod limits;
 pub mod matrices;
 mod piecewise;
 mod points;
@@ -86,6 +87,7 @@ pub const CHECKERS: &[(&str, &str)] = &[
     ("jacobian", derivatives::TAYLOR_AT_POINTS),
     ("series_expansion", derivatives::series::TAYLOR_COEFFICIENTS),
     ("integrate", derivatives::TAYLOR_AT_POINTS),
+    ("limit", limits::LIMIT_LEADING_TERMS),
     ("assume", REWRITE_CHAIN),
     ("replace_matching", REWRITE_CHAIN),
     ("simplify", REWRITE_CHAIN),
@@ -139,6 +141,7 @@ pub(crate) const CHECKERS_BY_OPERATION: &[(&str, Checker)] = &[
     ("jacobian", derivatives::check_jacobian),
     ("series_expansion", derivatives::series::check_series),
     ("integrate", derivatives::check_integrate),
+    ("limit", limits::check_limit),
     ("root_of", roots::check_roots),
     ("minimal_polynomial", roots::minimal::operation),
     ("to_root", roots::minimal::operation),
@@ -438,6 +441,9 @@ pub fn check_certificate(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<Evi
     }
     if kind(derivatives::series::SERIES_EXPANSION) {
         return derivatives::series::check_series_payload(ctx, payload, certificate.claim);
+    }
+    if kind(limits::LIMIT) {
+        return limits::check_limit_payload(ctx, payload);
     }
     if kind(derivatives::obstruction::KIND) {
         return derivatives::obstruction::check(ctx, certificate);
