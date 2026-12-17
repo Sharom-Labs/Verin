@@ -1012,8 +1012,9 @@ Names and choices to approve:
    an integer variable (unevaluated); integer variables at finite points
    raise.
 9. *Certificate kind* `limit` (payload `[expression, variable, to, side,
-   result]`) and the proposed checker `limit_leading_terms`; neither is
-   registered yet (see [limits](limits.md#certification)).
+   result]`) and the proposed checker `limit_leading_terms`, registered but
+   minimal: only unevaluated limits check (see
+   [limits](limits.md#certification)).
 10. *Lean rule names* cited by the steps (`limitContinuous`,
    `limitLeadingTerm`, `limitTwoSided`, `limitOscillation`, `limitGruntz`,
    `gruntzRewrite`, `limitEventuallyNonzero`, `limitCases`), none proved

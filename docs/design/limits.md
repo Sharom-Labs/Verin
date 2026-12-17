@@ -168,9 +168,11 @@ step undecided (no numeric evaluation in the algorithm).
 ## Certification
 
 Claim and certificate kind `limit`, payload `[expression, variable, to,
-side, result]`, citing the rule theorems the steps used. **No checker
-yet**: the kind is not registered, so nothing is recorded (proposed checker
-name `limit_leading_terms`). What can be checked, and how:
+side, result]`, citing the rule theorems the steps used. The checker
+`limit_leading_terms` (`crates/checking/src/checkers/limits.rs`, name
+proposed) is registered but minimal: an unevaluated `limit(...)` is
+`cedar_proved` (it claims nothing), every decided answer `unsupported`. What
+can be checked, and how (the rows other than the first are not built):
 
 | Method | Check | Level |
 |---|---|---|

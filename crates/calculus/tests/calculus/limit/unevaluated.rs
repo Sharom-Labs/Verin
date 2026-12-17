@@ -82,3 +82,23 @@ fn invalid_input_raises() {
         Ok(())
     });
 }
+
+#[test]
+fn the_checker_accepts_unevaluated_limits_and_does_not_judge_decided_ones() {
+    with_ctx(|ctx| {
+        let checkers = ctx.registry().checkers(ctx.operation("limit").unwrap());
+        assert_eq!(checkers.len(), 1);
+        let inputs = [
+            Value::Expr(parse(ctx, "sin(x)/x")),
+            Value::Expr(parse(ctx, "x")),
+            Value::Expr(parse(ctx, "0")),
+            Value::Text("both".into()),
+        ];
+        let unevaluated = parse(ctx, "limit(sin(x)/x, x, 0)");
+        let level = checkers[0](ctx, &inputs, &Value::Expr(unevaluated))?;
+        assert_eq!(level, EvidenceLevel::CedarProved);
+        let level = checkers[0](ctx, &inputs, &Value::Expr(parse(ctx, "1")))?;
+        assert_eq!(level, EvidenceLevel::Unsupported);
+        Ok(())
+    });
+}
