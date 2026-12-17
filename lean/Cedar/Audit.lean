@@ -89,6 +89,8 @@ import all Cedar.Rules.Winding
 import all Cedar.Rules.AlgebraicNumbers
 import all Cedar.Rules.Integration
 import all Cedar.Rules.SeriesBranches
+import all Cedar.Rules.SeriesRemainders
+import all Cedar.MustFail.SeriesIntegral
 import all Cedar.Verified.Integer
 import all Cedar.Verified.Compare
 import all Cedar.Verified.Wide
