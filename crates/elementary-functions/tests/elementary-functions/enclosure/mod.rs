@@ -5,6 +5,7 @@ mod boxes;
 mod hyperbolic;
 mod inverse_hyperbolic;
 mod inverse_hyperbolic_tangent;
+mod inverse_sweep;
 mod inverse_trigonometric;
 mod point_angle;
 mod reference;
