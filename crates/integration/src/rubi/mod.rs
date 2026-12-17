@@ -44,7 +44,7 @@ use crate::dependence::Dependence;
 use crate::operation::Integrator;
 use build::TermBuilder;
 use matching::{State, match_pattern};
-use pattern::{FunctionName, Pattern};
+use pattern::Pattern;
 
 const DEEPEST: u32 = 12;
 const MOST_STEPS: u32 = 2_000;
@@ -128,7 +128,7 @@ struct Slot {
     /// The Cedar functions the pattern calls (all of them must be in the
     /// integrand, and when every rule variable is free of `x`, every call
     /// on `x` in the integrand must be one of them).
-    calls: Vec<FunctionName>,
+    calls: u32,
     compiled: OnceLock<Option<CompiledRule>>,
 }
 
@@ -154,10 +154,10 @@ fn rules(domain: Domain) -> &'static [Slot] {
             .iter()
             .filter(|entry| entry.is_certified(domain))
             .map(|entry| {
-                let mut calls = Vec::new();
-                for &(cd, name) in entry.pattern_symbols {
-                    pattern::call_names(cd, name, &mut calls);
-                }
+                let calls = entry
+                    .pattern_symbols
+                    .iter()
+                    .fold(0, |bits, &(cd, name)| bits | pattern::call_bits(cd, name));
                 Slot {
                     entry,
                     calls,
@@ -317,19 +317,28 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
     fn by_rules(&self, f: Expr, depth: u32) -> Result<Option<Expr>, Error> {
         let ctx = self.ctx();
         let (present, on_variable) = self.functions_in(f)?;
-        let id = |name: &str| ctx.registry().function(name);
+        // Both as bits of the functions patterns call; a call on `x` to
+        // any other function is in no pattern.
+        let (mut present_bits, mut variable_bits) = (0u32, 0u32);
+        let mut covered_calls = 0;
+        for (index, name) in pattern::FUNCTIONS.iter().enumerate() {
+            if let Some(f) = ctx.registry().function(name) {
+                if present.contains(&f) {
+                    present_bits |= 1 << index;
+                }
+                if on_variable.contains(&f) {
+                    variable_bits |= 1 << index;
+                    covered_calls += 1;
+                }
+            }
+        }
+        let foreign = covered_calls < on_variable.len();
         for slot in rules(self.domain) {
             // Cheap tests before the rule is read: the pattern's calls must
             // all be in the integrand, and when no rule variable can hold
             // `x`, the integrand's calls on `x` must all be in the pattern.
-            let needed = slot
-                .calls
-                .iter()
-                .all(|name| id(name).is_some_and(|f| present.contains(&f)));
-            let covered = slot.entry.open
-                || on_variable
-                    .iter()
-                    .all(|f| slot.calls.iter().any(|name| id(name) == Some(*f)));
+            let needed = slot.calls & !present_bits == 0;
+            let covered = slot.entry.open || (!foreign && variable_bits & !slot.calls == 0);
             if !needed || !covered {
                 continue;
             }

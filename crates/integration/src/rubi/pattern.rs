@@ -124,18 +124,30 @@ pub(crate) fn function_name(cd: &str, name: &str) -> Option<FunctionName> {
     })
 }
 
-/// The Cedar functions a pattern symbol `cd#name` compiles to calls of.
-pub(crate) fn call_names(cd: &str, name: &str, out: &mut Vec<FunctionName>) {
-    let mut push = |f: FunctionName| {
-        if !out.contains(&f) {
-            out.push(f);
-        }
-    };
+/// Every Cedar function a pattern can call, for sets of them as bits.
+pub(crate) const FUNCTIONS: [FunctionName; 15] = [
+    "log", "exp", "sin", "cos", "tan", "arcsin", "arccos", "arctan", "sinh", "cosh", "tanh",
+    "arsinh", "arcosh", "artanh", "abs",
+];
+
+/// The bit of `f` in a set of [`FUNCTIONS`].
+fn bit(f: FunctionName) -> u32 {
+    let index = FUNCTIONS
+        .iter()
+        .position(|g| *g == f)
+        .expect("every function a pattern calls is listed");
+    1 << index
+}
+
+/// The Cedar functions a pattern symbol `cd#name` compiles to calls of, as
+/// bits of [`FUNCTIONS`].
+pub(crate) fn call_bits(cd: &str, name: &str) -> u32 {
     if let Some(f) = function_name(cd, name) {
-        push(f);
+        bit(f)
     } else if let Some((numerator, denominator)) = spelling(cd, name) {
-        numerator.into_iter().for_each(&mut push);
-        push(denominator);
+        numerator.map_or(0, bit) | bit(denominator)
+    } else {
+        0
     }
 }
 
