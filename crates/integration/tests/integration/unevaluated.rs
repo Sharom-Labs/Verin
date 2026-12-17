@@ -3,8 +3,11 @@ use cedar::*;
 
 #[test]
 fn outside_every_method_the_integral_is_unevaluated() {
-    assert_eq!(integral("sin(x)"), "integral(sin(x), x)");
-    assert_eq!(integral("x + sin(x)"), "x²/2 + integral(sin(x), x)");
+    assert_eq!(integral("exp(sin(x))"), "integral(exp(sin(x)), x)");
+    assert_eq!(
+        integral("x + exp(sin(x))"),
+        "x²/2 + integral(exp(sin(x)), x)"
+    );
 }
 
 #[test]

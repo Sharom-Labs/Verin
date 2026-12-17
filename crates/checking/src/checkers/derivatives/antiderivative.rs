@@ -132,7 +132,15 @@ fn exactly(
         Err(error) => return Err(error),
     };
     let derivative = without_guards(ctx, derivative)?;
-    same_rational_function(ctx, derivative, integrand)
+    if same_rational_function(ctx, derivative, integrand)? {
+        return Ok(true);
+    }
+    let a = normalize(ctx, derivative)?;
+    let b = normalize(ctx, integrand)?;
+    if a == derivative && b == integrand {
+        return Ok(false);
+    }
+    same_rational_function(ctx, without_guards(ctx, a)?, without_guards(ctx, b)?)
 }
 
 fn without_guards(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
@@ -187,4 +195,53 @@ fn without_magnitudes(ctx: &Ctx<'_>, e: Expr, real: bool) -> Result<Option<Expr>
         return Ok(Some(e));
     }
     ctx.construct(function, &rebuilt).map(Some)
+}
+
+/// Only in the differentiated identity: tan = S/C and exp(nu) = exp(u)^n
+/// for integral n. Never split a logarithm or a nonintegral power.
+fn normalize(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
+    use BuiltinFunction as B;
+    let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(e)?
+    else {
+        return Ok(e);
+    };
+    if function == B::Tan.id() || Some(function) == ctx.registry().function("tanh") {
+        let hyper = function != B::Tan.id();
+        let Some(s) = ctx.registry().function(if hyper { "sinh" } else { "sin" }) else {
+            return Ok(e);
+        };
+        let Some(c) = ctx.registry().function(if hyper { "cosh" } else { "cos" }) else {
+            return Ok(e);
+        };
+        let v = ctx.power(
+            ctx.construct(c, arguments)?,
+            ctx.integer(Integer::from_i64(-1))?,
+        )?;
+        return ctx.construct_builtin(B::Multiply, &[ctx.construct(s, arguments)?, v]);
+    }
+    if function == B::Exp.id()
+        && let NodeView::Call {
+            function: mul,
+            arguments: &[n, u],
+        } = ctx.view(arguments[0])?
+        && mul == B::Multiply.id()
+        && let NodeView::Integer(i) = ctx.view(n)?
+        && i.to_i64().is_some_and(|v| v.unsigned_abs() <= 256)
+    {
+        return ctx.power(ctx.construct_builtin(B::Exp, &[u])?, n);
+    }
+    if function != B::Add.id() && function != B::Multiply.id() && function != B::Power.id() {
+        return Ok(e);
+    }
+    let mut out = Vec::new();
+    for &a in arguments {
+        out.push(normalize(ctx, a)?);
+    }
+    if out == arguments {
+        return Ok(e);
+    }
+    ctx.construct(function, &out)
 }

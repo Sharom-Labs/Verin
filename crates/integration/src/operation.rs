@@ -25,6 +25,9 @@ fn may_need_guards(ctx: &Ctx<'_>, e: Expr, seen: &mut Vec<Expr>) -> Result<bool,
         } => {
             let builtin = |b: cedar_kernel::BuiltinFunction| function == b.id();
             let arithmetic = builtin(cedar_kernel::BuiltinFunction::Add)
+                || builtin(cedar_kernel::BuiltinFunction::Exp)
+                || builtin(cedar_kernel::BuiltinFunction::Sin)
+                || builtin(cedar_kernel::BuiltinFunction::Cos)
                 || builtin(cedar_kernel::BuiltinFunction::Multiply)
                 || (builtin(cedar_kernel::BuiltinFunction::Power)
                     && matches!(ctx.view(arguments[1])?, NodeView::Integer(_)));

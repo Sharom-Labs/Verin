@@ -3,7 +3,9 @@
 //! recognition/reduction is *not* evidence of non-elementarity.
 mod base;
 pub(crate) use base::obstruction;
+mod modes;
 mod tower;
+mod trig;
 
 use crate::{
     build::{self, Builder},
@@ -112,10 +114,22 @@ fn solve(b: &Builder<'_, '_>, e: Expr) -> Result<Option<Expr>, Error> {
     if let Some(answer) = logarithmic(b, e)? {
         return Ok(Some(answer));
     }
+    if let Some(v) = modes::affine(b, e)? {
+        return Ok(Some(v));
+    }
+    if let Some(v) = trig::integrate(b, e)? {
+        return Ok(Some(v));
+    }
     let mut dep = Dependence::new(b.variable);
     let mut heads = vec![];
     collect(b.ctx, &mut dep, e, &mut heads)?;
     if let &[(t, u, exp)] = heads.as_slice() {
+        if !exp
+            && u == b.variable
+            && let Some(v) = modes::logarithm(b, e, t)?
+        {
+            return Ok(Some(v));
+        }
         return tower::integrate(b, e, t, u, exp);
     }
     Ok(None)

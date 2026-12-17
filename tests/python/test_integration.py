@@ -31,9 +31,9 @@ def test_a_symbolic_exponent_is_a_case_split():
 
 
 def test_unevaluated_and_partial_answers():
-    e = Expression.parse("sin(x)")
+    e = Expression.parse("exp(sin(x))")
     result = e.integrate(x)
-    assert str(result) == "integral(sin(x), x)"
+    assert str(result) == "integral(exp(sin(x)), x)"
     assert not result.is_complete()
     assert result.derivative(x) == e
     assert (x**2).integrate(x).is_complete()

@@ -83,3 +83,35 @@ fn obstruction_is_not_a_search_failure() {
         });
     }
 }
+#[test]
+#[ignore = "slow: polynomial and cyclic Risch equations"]
+fn modes() {
+    certified(&[
+        "sin(x)",
+        "cos(x)",
+        "x*cos(3*x)",
+        "x^3*exp(x/4)*cos(x)",
+        "sinh(x)",
+        "x*cosh(2*x)",
+        "exp(x)*cos(exp(x))",
+        "x^10*exp(x)",
+        "log(x)^4+log(x)^2+1",
+    ]);
+}
+#[test]
+#[ignore = "slow: Laurent powers"]
+fn waves() {
+    certified(&[
+        "sin(x)^7*cos(x)^4",
+        "tan(x)^7*sec(x)^4",
+        "cot(x)^9*csc(x)^3",
+        "sin(x)^5*cos(x)^6",
+        "(cot(x)^2+1)^3*csc(x)^2*cot(x)^3",
+        "(sec(x)^2+tan(x)*sec(x))^2/(sec(x)+tan(x))^2",
+        "tan(x)",
+        "tanh(x)",
+        "sin(x)^2",
+        "1/cosh(x)",
+        "exp(10*x)*sin(exp(x))",
+    ]);
+}
