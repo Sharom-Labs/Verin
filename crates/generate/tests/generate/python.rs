@@ -1,0 +1,77 @@
+use cedar_generate::generate;
+
+use crate::support::*;
+
+fn python(operations: &[&'static cedar_declarations::Operation], file_name: &str) -> String {
+    file(
+        &generate(operations).unwrap(),
+        &format!("crates/python/python/cedar/_operations/{file_name}"),
+    )
+    .to_owned()
+}
+
+#[test]
+fn methods_call_the_one_native_entry_point_with_every_argument() {
+    let printing = python(&seed(), "printing.py");
+    assert!(printing.contains("class PrintingMethods:"));
+    assert!(printing.contains(
+        "    def print(self, form: Literal[\"pretty\", \"latex\", \"code\"] | None = None) -> str:"
+    ));
+    assert!(printing.contains("        return _cedar.call(\"print\", self, form)"));
+}
+
+#[test]
+fn static_methods_and_keyword_only_options() {
+    let parsing = python(&seed(), "parsing.py");
+    assert!(parsing.contains(
+        "    @staticmethod\n    def parse(text: str, *, hold: bool = False) -> Expression:"
+    ));
+    assert!(parsing.contains("return _cedar.call(\"parse\", text, hold)"));
+}
+
+#[test]
+fn docstrings_carry_the_documentation() {
+    let parsing = python(&seed(), "parsing.py");
+    assert!(
+        parsing.contains(
+            "\"\"\"Reads math text into an expression, resolving names in the workspace.\n"
+        )
+    );
+    assert!(parsing.contains("            hold: Keeps the expression exactly as written.\n"));
+}
+
+#[test]
+fn stubs_have_the_same_signatures_without_bodies() {
+    let stub = python(&seed(), "conditions.pyi");
+    assert!(stub.contains("from cedar import Condition, Expression"));
+    assert!(stub.contains("    def equal_to(self, other: Expression) -> Condition: ..."));
+    assert!(!stub.contains("_cedar"));
+}
+
+#[test]
+fn free_functions_are_module_level() {
+    let algebra = python(&[&RICH], "algebra.py");
+    assert!(algebra.contains(
+        "\ndef sample_rich(text: str, variables: list[Expression], flag: bool, method: Literal[\"fast\", \"careful_search\"] = \"fast\", limit: Expression | None = None, *, names: list[str] | None = None, label: str = \"plain\") -> list[Condition]:"
+    ));
+    assert!(algebra.contains(
+        "return _cedar.call(\"sample.rich\", text, variables, flag, method, limit, names, label)"
+    ));
+    assert!(algebra.contains("__all__ = [\"sample_rich\"]"));
+}
+
+#[test]
+fn condition_methods_get_their_own_mixin() {
+    let conditions = python(&[&DEFERRED], "conditions.py");
+    assert!(conditions.contains("class ConditionsConditionMethods:"));
+    assert!(conditions.contains("CONDITION_METHODS = (ConditionsConditionMethods,)"));
+    assert!(conditions.contains("EXPRESSION_METHODS = ()"));
+}
+
+#[test]
+fn the_package_gathers_mixins_by_area() {
+    let package = python(&seed(), "__init__.py");
+    assert!(package.contains("from . import simplification\n"));
+    assert!(package.contains("    *simplification.EXPRESSION_METHODS,\n"));
+    assert!(package.contains("    *simplification.CONDITION_METHODS,\n"));
+}

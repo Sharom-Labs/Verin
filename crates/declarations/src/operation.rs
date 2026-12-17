@@ -1,0 +1,158 @@
+use crate::{Area, DefaultValue, Type};
+
+/// One public operation: everything the generator needs to write the Rust
+/// API, the bindings, and their documentation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Operation {
+    /// The exact name, as registered with the kernel and called by the
+    /// bindings: snake-case full words, optionally with dotted prefixes
+    /// (`simplify`, `equal_to`, `lean.install`).
+    pub name: &'static str,
+    /// The crate that implements and registers it.
+    pub area: Area,
+    /// How the bindings present it.
+    pub style: CallStyle,
+    /// In the order the implementation receives them. Required parameters
+    /// come first; parameters with defaults are the options.
+    pub parameters: &'static [Parameter],
+    pub result: Type,
+    pub lazy: LazyForm,
+    /// What the result asserts, mathematically.
+    pub claim: Claim,
+    /// How the claim is certified and checked.
+    pub certificate: Certification,
+    /// One line, ending with a period.
+    pub documentation: &'static str,
+}
+
+impl Operation {
+    /// The parameters without defaults, passed directly.
+    pub fn required(&self) -> impl Iterator<Item = &'static Parameter> {
+        self.parameters
+            .iter()
+            .filter(|parameter| parameter.default.is_none())
+    }
+
+    /// The parameters with defaults, gathered into the options struct.
+    pub fn options(&self) -> impl Iterator<Item = &'static Parameter> {
+        self.parameters
+            .iter()
+            .filter(|parameter| parameter.default.is_some())
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Parameter {
+    /// Snake-case full words.
+    pub name: &'static str,
+    pub kind: Type,
+    /// `None` for a required parameter; `Some` makes it an option.
+    pub default: Option<DefaultValue>,
+    /// In Python, the option can only be passed by keyword.
+    pub keyword_only: bool,
+    /// One line, ending with a period.
+    pub documentation: &'static str,
+}
+
+impl Parameter {
+    /// A required parameter.
+    pub const fn required(
+        name: &'static str,
+        kind: Type,
+        documentation: &'static str,
+    ) -> Parameter {
+        Parameter {
+            name,
+            kind,
+            default: None,
+            keyword_only: false,
+            documentation,
+        }
+    }
+
+    /// An option that may also be passed by position in Python.
+    pub const fn option(
+        name: &'static str,
+        kind: Type,
+        default: DefaultValue,
+        documentation: &'static str,
+    ) -> Parameter {
+        Parameter {
+            name,
+            kind,
+            default: Some(default),
+            keyword_only: false,
+            documentation,
+        }
+    }
+
+    /// An option that Python accepts only by keyword (flags, mostly).
+    pub const fn keyword(
+        name: &'static str,
+        kind: Type,
+        default: DefaultValue,
+        documentation: &'static str,
+    ) -> Parameter {
+        Parameter {
+            name,
+            kind,
+            default: Some(default),
+            keyword_only: true,
+            documentation,
+        }
+    }
+}
+
+/// How the bindings present an operation. In Rust every operation is a
+/// method on `Ctx`, whatever its style.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CallStyle {
+    /// A method on the first parameter, which must be an expression:
+    /// `e.simplify()`.
+    Method,
+    /// A static method on a class, for operations with no Cedar value to
+    /// call a method on: `Expression.parse(text)`.
+    Static { on: Type },
+    /// A free function, allowed only for the reasons the principles list.
+    Function,
+}
+
+/// Whether an operation has a lazy form (see evaluation and laziness).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LazyForm {
+    /// Eager only.
+    No,
+    /// Eager by default; `e.op.lazy(...)` returns a pending value.
+    Yes,
+    /// Returns a pending value by default. Needs the same justification as
+    /// the default-deferred operations listed in the design.
+    DeferredByDefault,
+}
+
+/// What the result asserts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Claim {
+    Kind {
+        /// The claim kind, snake case: `equivalence`.
+        kind: &'static str,
+        /// The claim in words, naming parameters in backquotes.
+        statement: &'static str,
+    },
+    /// The result asserts nothing mathematical. The reason is required.
+    None { reason: &'static str },
+}
+
+/// How a claim is certified and checked.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Certification {
+    Kind {
+        /// The certificate kind, as registered by `cedar-checking`.
+        kind: &'static str,
+        /// The checker in `cedar-checking` that confirms the claim
+        /// independently of the code that produced it.
+        checker: &'static str,
+    },
+    /// Every answer is checkable by rule: an uncertified operation states
+    /// why. Required whenever the claim is `None`.
+    None { reason: &'static str },
+}

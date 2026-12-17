@@ -1,1 +1,172 @@
-//! The public Rust API: generated typed ctx methods that call through the dispatch table.
+//! The public Rust API: typed methods on [`Ctx`] that call through the
+//! dispatch table. Everything under `generated/` is written by
+//! `just generate` from `cedar-declarations`; this file is the only
+//! hand-written part.
+//!
+//! The mapping is mechanical: `e.simplify()` in Python is
+//! `ctx.simplify(e, SimplifyOptions { ..Default::default() })?` here, and
+//! `e.simplify.lazy()` is `ctx.lazy().simplify(e, options)?`. Each area's
+//! operations are an extension trait on `Ctx` (`SimplificationOperations`),
+//! because `Ctx` lives in the kernel; `use cedar_api::*` brings them all in.
+//!
+//! Depends on the kernel only, so this crate costs the same at 100
+//! operations or 10,000.
+
+// Generated code is not reformatted. It spells out every default, even where
+// `#[derive(Default)]` would do, and converts values with uniform closures.
+#[rustfmt::skip]
+#[allow(clippy::derivable_impls, clippy::redundant_closure)]
+mod generated;
+
+use std::sync::{Arc, OnceLock};
+
+use cedar_kernel::{
+    Certificate, Ctx, Error, ErrorKind, Expr, Facts, OperationId, PendingSpec, Registry, Truth,
+    Value,
+};
+
+pub use generated::*;
+
+/// Every declared operation name, for `RegistryBuilder::finish`.
+pub fn declared_operations() -> Vec<&'static str> {
+    generated::OPERATION_NAMES
+        .iter()
+        .flat_map(|names| names.iter().copied())
+        .collect()
+}
+
+/// The lazy forms: `ctx.lazy().simplify(e, options)` returns a pending
+/// value instead of computing it.
+pub trait LazyCalls<'w> {
+    fn lazy(&self) -> Lazy<'_, 'w>;
+}
+
+impl<'w> LazyCalls<'w> for Ctx<'w> {
+    fn lazy(&self) -> Lazy<'_, 'w> {
+        Lazy { ctx: self }
+    }
+}
+
+/// Returned by [`LazyCalls::lazy`]; its methods are the generated lazy forms.
+pub struct Lazy<'c, 'w> {
+    ctx: &'c Ctx<'w>,
+}
+
+/// An operation's identifier, resolved by exact name on first use.
+///
+/// Identifiers belong to a registry, so the cache remembers which registry
+/// it resolved against and looks the name up again for any other one.
+struct OperationCache {
+    name: &'static str,
+    resolved: OnceLock<(usize, OperationId)>,
+}
+
+impl OperationCache {
+    const fn new(name: &'static str) -> OperationCache {
+        OperationCache {
+            name,
+            resolved: OnceLock::new(),
+        }
+    }
+
+    fn resolve(&self, ctx: &Ctx<'_>) -> Result<OperationId, Error> {
+        let registry = ctx.registry() as *const Registry as usize;
+        if let Some((cached, id)) = self.resolved.get()
+            && *cached == registry
+        {
+            return Ok(*id);
+        }
+        let id = ctx.operation(self.name).ok_or_else(|| {
+            Error::new(
+                ErrorKind::Internal,
+                format!("operation `{}` is declared but not registered; was the engine set up by `cedar`?", self.name),
+            )
+        })?;
+        let _ = self.resolved.set((registry, id));
+        Ok(id)
+    }
+}
+
+/// Creates a pending value that computes `operation` with the current
+/// settings when observed.
+#[allow(dead_code)]
+fn lazy_call(
+    ctx: &Ctx<'_>,
+    operation: &OperationCache,
+    arguments: Vec<Value>,
+) -> Result<Expr, Error> {
+    ctx.pending(PendingSpec {
+        operation: operation.resolve(ctx)?,
+        arguments,
+        settings: Arc::clone(ctx.settings()),
+        // Nothing is known before it runs, until declarations can name a facts hook.
+        facts: Facts::default(),
+    })
+}
+
+// Result conversions. An implementation that returns the wrong kind of value
+// broke its declaration: a bug in Cedar. Some are unused until an operation
+// returns that type.
+
+fn mismatch(operation: &str, expected: &str, value: &Value) -> Error {
+    Error::new(
+        ErrorKind::Internal,
+        format!("operation `{operation}` returned {value:?}, but declares {expected}"),
+    )
+}
+
+#[allow(dead_code)]
+fn into_expression(operation: &str, value: Value) -> Result<Expr, Error> {
+    match value {
+        Value::Expr(e) => Ok(e),
+        other => Err(mismatch(operation, "an expression", &other)),
+    }
+}
+
+#[allow(dead_code)]
+fn into_bool(operation: &str, value: Value) -> Result<bool, Error> {
+    match value {
+        Value::Bool(b) => Ok(b),
+        other => Err(mismatch(operation, "a bool", &other)),
+    }
+}
+
+#[allow(dead_code)]
+fn into_truth(operation: &str, value: Value) -> Result<Truth, Error> {
+    match value {
+        Value::Truth(t) => Ok(t),
+        other => Err(mismatch(operation, "a truth value", &other)),
+    }
+}
+
+#[allow(dead_code)]
+fn into_text(operation: &str, value: Value) -> Result<String, Error> {
+    match value {
+        Value::Text(text) => Ok(text),
+        other => Err(mismatch(operation, "text", &other)),
+    }
+}
+
+#[allow(dead_code)]
+fn into_certificate(operation: &str, value: Value) -> Result<Certificate, Error> {
+    match value {
+        Value::Certificate(certificate) => Ok(*certificate),
+        other => Err(mismatch(operation, "a certificate", &other)),
+    }
+}
+
+#[allow(dead_code)]
+fn into_nothing(operation: &str, value: Value) -> Result<(), Error> {
+    match value {
+        Value::Nothing => Ok(()),
+        other => Err(mismatch(operation, "nothing", &other)),
+    }
+}
+
+#[allow(dead_code)]
+fn into_list(operation: &str, value: Value) -> Result<Vec<Value>, Error> {
+    match value {
+        Value::List(items) => Ok(items),
+        other => Err(mismatch(operation, "a list", &other)),
+    }
+}
