@@ -4,7 +4,7 @@ tested in Rust (crates/calculus/tests)."""
 
 import pytest
 
-from cedar import Expression, InvalidArgument, Matrix, ShapeMismatch, Symbol
+from cedar import Expression, InvalidArgument, Matrix, PositiveReals, ShapeMismatch, Symbol
 
 x = Symbol("x")
 y = Symbol("y")
@@ -31,6 +31,13 @@ def test_elementary_functions():
 
 def test_lost_definedness_becomes_a_guard():
     assert str((x + 1 / y).derivative(x)) == "1  (y ≠ 0)"
+
+
+def test_a_branch_cut_becomes_a_guard():
+    root = Expression.parse("sqrt(x)")
+    assert str(root.derivative(x)) == "1/(2·√x)  (¬(x ∈ NonpositiveReals))"
+    p = Symbol("p", domain=PositiveReals)
+    assert str((p**p).derivative(p)) == "(log(p) + 1)·p^p"
 
 
 def test_the_variable_must_be_a_symbol():
