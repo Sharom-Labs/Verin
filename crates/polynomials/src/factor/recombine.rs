@@ -54,9 +54,10 @@ impl Search<'_> {
                 run,
             )?;
         }
+        // The factor x was removed before lifting.
         if constant.is_zero() {
             return Ok(false);
-        } // x was removed before lifting
+        }
         let scaled = self.remaining.coefficient(0).multiply(&leading, run)?;
         Ok(scaled.divide_floor(&constant, run)?.1.is_zero())
     }

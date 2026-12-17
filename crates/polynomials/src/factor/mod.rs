@@ -74,18 +74,22 @@ impl IntegerFactorization {
     /// Verify the product against the supplied input, not irreducibility.
     pub fn check(&self, input: &IntegerPolynomial, run: &Run) -> Result<bool, PolynomialError> {
         run.check()?;
+        let mut remaining = input.degree().unwrap_or(0);
         let mut product = IntegerPolynomial::constant(self.content.clone());
         for (factor, multiplicity) in &self.factors {
             run.check()?;
-            if *multiplicity == 0 || factor.degree().unwrap_or(0) == 0 {
+            // Reject oversized multiplicities before expanding an untrusted record.
+            let degree = factor.degree().unwrap_or(0);
+            if degree == 0 || *multiplicity == 0 || *multiplicity > remaining / degree {
                 return Ok(false);
             }
+            remaining -= degree * multiplicity;
             for _ in 0..*multiplicity {
                 run.check()?;
                 product = product.multiply(factor, run)?;
             }
         }
-        Ok(product == *input)
+        Ok(remaining == 0 && product == *input)
     }
 }
 
@@ -154,17 +158,21 @@ impl RationalFactorization {
     /// Verify the product against the supplied input, not irreducibility.
     pub fn check(&self, input: &RationalPolynomial, run: &Run) -> Result<bool, PolynomialError> {
         run.check()?;
+        let mut remaining = input.degree().unwrap_or(0);
         let mut product = RationalPolynomial::constant(self.content.clone());
         for (factor, multiplicity) in &self.factors {
             run.check()?;
-            if *multiplicity == 0 || factor.degree().unwrap_or(0) == 0 {
+            // Reject oversized multiplicities before expanding an untrusted record.
+            let degree = factor.degree().unwrap_or(0);
+            if degree == 0 || *multiplicity == 0 || *multiplicity > remaining / degree {
                 return Ok(false);
             }
+            remaining -= degree * multiplicity;
             for _ in 0..*multiplicity {
                 run.check()?;
                 product = product.multiply(factor, run)?;
             }
         }
-        Ok(product == *input)
+        Ok(remaining == 0 && product == *input)
     }
 }

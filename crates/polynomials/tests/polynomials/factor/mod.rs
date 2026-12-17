@@ -38,7 +38,10 @@ fn signed_content_multiplicities_and_factor_order() {
         ]
     );
     assert!(result.check(&input, &run).unwrap());
-    result.factors[0].1 = 1;
+    result.factors[0].1 = usize::MAX;
+    assert!(!result.check(&input, &run).unwrap());
+    result.content = integer(6);
+    result.factors[0].1 = 2;
     assert!(!result.check(&input, &run).unwrap());
 }
 

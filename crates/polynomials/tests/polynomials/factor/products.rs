@@ -63,3 +63,30 @@ fn large_nonmonic_leading_coefficients() {
     assert_eq!(result.factors, vec![(left, 1), (right, 1)]);
     assert!(result.check(&input, &run).unwrap());
 }
+
+#[test]
+fn incompatible_modular_degrees_exclude_every_split() {
+    // Modulo 2: x(x³+x+1); modulo 3: (x²+1)(x²+x+2).
+    // Neither image is irreducible, but the degree patterns are disjoint.
+    let run = run();
+    let input = polynomial(&[2, 1, 3, -2, 1]);
+    let result = input.factor(&run).unwrap();
+    assert!(result.check(&input, &run).unwrap());
+    assert_eq!(result.factors, vec![(input, 1)]);
+    assert!(matches!(
+        result.evidence.as_slice(),
+        [cedar_polynomials::IrreducibilityEvidence::DegreePatterns { .. }]
+    ));
+}
+
+#[test]
+fn nonmonic_factors_of_unequal_degree() {
+    // The cubic is Eisenstein at 2. The shorter modular subset need
+    // not correspond to the factor of lower degree.
+    let run = run();
+    let factors = [polynomial(&[-1, 2]), polynomial(&[2, 2, 0, 3])];
+    let input = factors[0].multiply(&factors[1], &run).unwrap();
+    let result = input.factor(&run).unwrap();
+    assert!(result.check(&input, &run).unwrap());
+    assert_eq!(result.factors, factors.map(|factor| (factor, 1)));
+}
