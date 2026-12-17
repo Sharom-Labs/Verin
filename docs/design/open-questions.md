@@ -31,6 +31,33 @@
   has `CEDAR_ABI_VERSION` 1 and size-prefixed options structs; see
   [the C API](c-api.md)).
 
+## Piecewise values (2026-12-17)
+
+Built on the `piecewise` branch; see [piecewise values](piecewise.md). `Piecewise(...,
+otherwise=...)` is approved. To approve:
+
+1. *Name* `e.is_complete()`: true when no part, in any branch, is an operation's unevaluated
+   result.
+2. *Registry property* `unevaluated_operation` (a flag on functions that stand for an
+   operation that found no method), read by `is_complete`.
+3. *Representation:* the built-in function `piecewise` with flat arguments `v₁, c₁, …` and the
+   otherwise branch as a final condition `true`; printed `piecewise(...)` is also parsed.
+   Kernel addition: the function property `keeps_argument_guards`.
+4. *No distribution at construction:* `f(Piecewise(...))` and sums and products with piecewise
+   values stay as built. Proposed instead (not built): `e.distribute_piecewise()` with
+   `maximum_branches=` (raises `LimitReached`), lexicographic product of branches, zipping
+   when conditions agree.
+5. *Semantics:* without an otherwise branch the value is undefined where no condition holds
+   (nothing attached, `Undefined` on substitution); a condition undefined where it is asked
+   makes the value undefined there; connectives read left to right (`c ∧ d` does not ask `d`
+   where `c` is false).
+6. *Checker boundary rule:* the derivative claim excludes boundaries of conditions mentioning
+   the variable; `taylor_at_points` skips points where the chosen branch is not locally
+   stable.
+
+Not yet: `.assume` on a piecewise value rebuilds every branch (a branch the assumption makes
+undefined raises instead of dropping); `0·Piecewise(...)` stays a product.
+
 ## Storage (2026-12-17)
 
 - The approved design says SQLite; the build uses one file per entry (see
@@ -394,7 +421,8 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   core (root values, isolation, comparison, arithmetic).
 - **Partial answers (decided 2026-12-17):** a piecewise value whose unsolved branches are the
   unevaluated operation, with an "otherwise" branch when the unsolved set can't be described
-  (see integration.md). Still to name: the completeness query (e.g. `.is_complete()`).
+  (see integration.md). Still to name: the completeness query (proposed `.is_complete()`, see
+  [piecewise values](#piecewise-values-2026-12-17)).
   before they are final; see [algebraic numbers](algebraic-numbers.md). To approve (each
   proposed and built on the `algebraic-numbers` branch, 2026-12-17):
   1. *Node:* `root(#1 ↦ p(#1), k)`, a call of the function `root` with the polynomial as an

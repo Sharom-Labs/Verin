@@ -44,8 +44,9 @@ constants, `hold(u)′ = u′`. The named elementary functions:
 `Re u < 0` (at `u = -2` the principal `arcosh` has derivative `-1/√3`).
 `sec`, `csc`, `cot`, `sech`, `csch`, and `coth` construct powers and
 products of these, so they need no rule. The named functions are
-recognized by name once per function met in a call, not per node. Cedar
-has no piecewise values yet; they need a rule when they land.
+recognized by name once per function met in a call, not per node. [Piecewise
+values](piecewise.md#derivatives) differentiate branch by branch, with a boundary caveat
+(proposed).
 
 The [complex parts](complex-part-rules.md): for `u` real by its facts,
 `|u|′ = sign(u)·u′` and `sign(u)′ = 0` (keeping `u`'s definedness). Along

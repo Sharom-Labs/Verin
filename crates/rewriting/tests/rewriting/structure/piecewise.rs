@@ -176,3 +176,40 @@ fn an_answer_is_complete_unless_some_branch_is_an_unevaluated_operation() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: seeded property sweep"]
+fn arithmetic_with_piecewise_values_agrees_pointwise() {
+    with_ctx(|ctx| {
+        let mut generator = Generator(0xa11);
+        let x = symbol(ctx, "x");
+        let mut compared = 0;
+        let mut random_piecewise = |generator: &mut Generator| -> Result<Expr, Error> {
+            let mut arguments = Vec::new();
+            for _ in 0..generator.below(3) + 1 {
+                let k = int(ctx, generator.below(7) as i64 - 3);
+                let value = if generator.below(2) == 0 { k } else { add(ctx, &[x, k]) };
+                let bound = int(ctx, generator.below(5) as i64 - 2);
+                arguments.extend([value, relation(ctx, BuiltinFunction::Greater, x, bound)]);
+            }
+            arguments.extend([int(ctx, generator.below(5) as i64), truth(ctx)]);
+            piecewise(ctx, &arguments)
+        };
+        for _ in 0..100 {
+            let (p, q) = (random_piecewise(&mut generator)?, random_piecewise(&mut generator)?);
+            let sum = add(ctx, &[p, q]);
+            let product = multiply(ctx, &[p, q]);
+            let power_of = power(ctx, p, int(ctx, 2));
+            for point in -3..=3 {
+                let at = |e: Expr| substitute(ctx, e, &[(x, int(ctx, point))]);
+                let (pv, qv) = (at(p)?, at(q)?);
+                assert_eq!(at(sum)?, add(ctx, &[pv, qv]));
+                assert_eq!(at(product)?, multiply(ctx, &[pv, qv]));
+                assert_eq!(at(power_of)?, power(ctx, pv, int(ctx, 2)));
+                compared += 1;
+            }
+        }
+        assert!(compared >= 700);
+        Ok(())
+    });
+}
