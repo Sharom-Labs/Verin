@@ -9,6 +9,15 @@ use crate::{Lazy, OperationCache, into_expression, into_list, lazy_call};
 /// The operations this area declares, for `RegistryBuilder::finish`.
 pub(crate) const OPERATION_NAMES: &[&str] = &["pattern_variable", "pattern_variables", "rule", "as_equation", "replace_matching"];
 
+/// The declared parameter types of this area's operations, for bindings.
+pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
+    crate::OperationSignature { name: "pattern_variable", parameters: &[crate::ParameterType::Text, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)] },
+    crate::OperationSignature { name: "pattern_variables", parameters: &[crate::ParameterType::Text, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)] },
+    crate::OperationSignature { name: "rule", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Condition)] },
+    crate::OperationSignature { name: "as_equation", parameters: &[crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "replace_matching", parameters: &[crate::ParameterType::Expression, crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Condition), crate::ParameterType::Bool, crate::ParameterType::Choice(&["outermost", "innermost"]), crate::ParameterType::Integer] },
+];
+
 static PATTERN_VARIABLE: OperationCache = OperationCache::new("pattern_variable");
 
 static PATTERN_VARIABLES: OperationCache = OperationCache::new("pattern_variables");
