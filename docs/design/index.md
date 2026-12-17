@@ -6,12 +6,13 @@ Every page records decisions with the date they were approved. Anything marked
 | Page | What it covers |
 |---|---|
 | [Principles](principles.md) | Priorities, the Lean principle, naming, and the free-function rule |
-| [Architecture](architecture.md) | Crates and layering, the kernel, operation declarations, bindings, verification-friendly code |
+| [Architecture](architecture.md) | Crates and layering, the Rust and C surface, the kernel, operation declarations, verification-friendly code |
 | [Expressions and types](expressions-and-types.md) | The class tree: symbols, functions, operators, constants, conditions, sets, matrices, rings |
 | [Construction and conditions](construction-and-conditions.md) | Build-time facts, guards, `.assume`, `.always()`, `hold` |
 | [Numbers](numbers.md) | Exact numbers, `Float`, `Approximation`, precision and rounding, infinities |
 | [Evaluation and laziness](evaluation-and-laziness.md) | Eager by default, `.lazy()`, deferred operations, `.evaluate()` |
 | [Settings, workspaces, and the cache](settings-workspaces-cache.md) | `settings`, `Workspace`, the disk cache, `save` and `load`, limits |
+| [Printing and parsing](printing-and-parsing.md) | `str`, `repr`, LaTeX, `Expression.parse`, decorations |
 | [Rewriting](rewriting.md) | `Rule`, `PatternVariable`, `replace_matching`, Python-backed functions |
 | [Certification](certification.md) | Evidence levels, checkers, recording, the Lean bridge |
 | [Errors](errors.md) | The error hierarchy |

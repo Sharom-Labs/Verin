@@ -22,6 +22,33 @@ often through the C API.
 - **The call scope is a closure:** `workspace.run(options, |ctx| ...)`.
 - The context type is `Ctx`, the variable `ctx`.
 
+## Rust and C surface (approved 2026-12-16)
+
+One mechanical mapping, generated from the declarations:
+
+| Python | Rust | C |
+|---|---|---|
+| `e.simplify(method="trig")` | `ctx.simplify(&e, SimplifyOptions { method: Trig, ..Default::default() })?` | `cedar_simplify(ctx, e, &options, &result)` |
+| `e.simplify.lazy()` | `ctx.lazy().simplify(&e, options)?` | `cedar_simplify_lazy(ctx, e, &options, &result)` |
+| `x + y` | `ctx.add(&x, &y)?` | `cedar_add(ctx, x, y, &result)` |
+
+- Everything in Rust goes through `ctx`.
+- Options are plain structs with defaults; C gets init functions.
+- **Errors are values.** Rust returns `Result<T, Error>`, with `Error`
+  mirroring the [error tree](errors.md) and carrying structured data. C
+  returns a status code and a queryable error handle. Panics are reserved for
+  bugs in Cedar and become `InternalError` at the boundary; they never crash
+  the host program.
+- **C handles are plain 64-bit values** encoding the workspace, the node
+  index, and the generation. Nothing is reference counted or freed; a handle
+  from before `restart()` is rejected. Only workspaces and lazy computations
+  being stepped need closing.
+- Published C functions never change signature; new behavior arrives as new
+  functions. A generic `cedar_operation_call` lets other languages wrap
+  everything from the declarations. No stability is promised yet.
+- One `ctx` per thread; workspaces are shared safely; results are identical
+  for any number of threads.
+
 ## The kernel (approved 2026-12-16)
 
 A generic, math-free kernel:
