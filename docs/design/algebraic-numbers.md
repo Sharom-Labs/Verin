@@ -207,10 +207,22 @@ on the budget). Not built.
   `Sturm.Sequence`'s `dvd_of_mem_sturmSeq`: a common root of `p` and `q`
   zeroes the whole chain, the degenerate case the search refuses), and
   `sturmChainStart`. Must-fail: `signChangeNotIsolating` (`x³ − x` on
-  `(−2, 2)`: a sign change alone does not isolate). Sturm's counting
-  theorem and the argument principle are not in Mathlib, so counts stay
-  checked by the Rust checker; the certificate does not cite these
-  theorems yet (its counts are not Lean-certified).
+  `(−2, 2)`: a sign change alone does not isolate).
+- **Counting rules.** [`sturmDistinctRoots`](../../lean/Cedar/Rules/RootIsolation.lean)
+  counts distinct roots in `(a,b]` by variation drop. At a multiple root
+  use the right limit, not the all-zero list (`sturmRawAtMultiple`). At
+  simple endpoints and nonroots `sturmVariations` uses ordinary variations.
+  The real box rule handles exact points or count one with root-free ends.
+  Positive rescaling of each signed remainder, including the content removal
+  in the integer chain, preserves the signs.
+- **Rectangles.** [`rectangleRootCount`](../../lean/Cedar/Rules/Winding.lean)
+  proves that the four signed edge indices sum to twice the interior root
+  count with multiplicity. The proof constructs a continuous doubled angle
+  from the Sturm variations, cancels the corner terms and computes the turn
+  of each linear factor. Recorded certificates cite `realRootIsolationCertificate`
+  and/or `complexRootIsolationCertificate` according to all the factor boxes,
+  not just the selected roots. They prove the box implications, not the Rust
+  implementation, factorization, ordering or value identification.
 
 ## Operations (proposed names, built)
 

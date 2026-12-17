@@ -9,6 +9,13 @@ open Polynomial Filter Topology
 ordinary zero-skipping variation count. -/
 noncomputable def right (p : ℝ[X]) (hp : p ≠ 0) (x : ℝ) := (jump hp x).choose
 
+theorem rightLimit {p : ℝ[X]} (hp : p ≠ 0) (x : ℝ) :
+    ∀ᶠ y in 𝓝[>] x, variations p (derivative p) y = right p hp x := by
+  filter_upwards [((jump hp x).choose_spec.2).filter_mono nhdsWithin_le_nhds,
+    self_mem_nhdsWithin] with y k hy
+  change x < y at hy
+  rw [k hy.ne']; simp [hy.not_gt,right]
+
 lemma right_eq {p : ℝ[X]} (hp : p ≠ 0) {x : ℝ}
     (h : p.eval x ≠ 0 ∨ (derivative p).eval x ≠ 0) :
     right p hp x = variations p (derivative p) x := ((jump hp x).choose_spec.1 h).symm
