@@ -181,3 +181,7 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   time — to fix after lane D's arithmetic proofs land (it touches the frozen crate). Should the
   new fixed-point limb code (`elementary-functions/src/enclosure/limbs.rs`) move into
   cedar-arithmetic and be verified?
+- **Multivariate polynomials (2026-12-17):** proposed names `MultivariateIntegerPolynomial::{gcd,
+  factor, square_free_decomposition, content_in}`, `MultivariateIntegerFactorization`,
+  `MultivariateIrreducibilityEvidence::{Univariate, Linear, Evaluation}`. Zippel sparse gcd for
+  inputs dense in many variables (Brown blows up there) — schedule it?
