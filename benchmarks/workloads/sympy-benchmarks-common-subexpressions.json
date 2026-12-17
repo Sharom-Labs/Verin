@@ -1,0 +1,254 @@
+{
+ "format": 1,
+ "description": "SymPy's benchmark suite: benchmarks/cse.py (common subexpression elimination as lift_repeated).",
+ "workloads": [
+  {
+   "id": "sympy-bench:benchmarks.cse:GriewankBabyExampleCSE.time_function_cse[0]",
+   "title": "lifting repeated parts of Griewank's baby example",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.cse:GriewankBabyExampleCSE.time_function_cse[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "repeated::baby_example"
+   },
+   "translation": "cse(y) for y = (sin(x1/x2) + x1/x2 - exp(x2))*(x1/x2 - exp(x2)); the shared sum x1/x2 - exp(x2) inside the three-term sum is found as a group, as in SymPy (x0 = x1/x2, x3 = x0 - exp(x2); Cedar's fresh symbols print _0, _1).",
+   "expected": {
+    "text": "_0 = x1/x2; _1 = _0 - exp(x2); _1·(_1 + sin(_0))"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 3956788,
+     "seconds": 0.000648167
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 591801,
+     "seconds": 0.000258667
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.cse:GriewankLighthouseExampleCSE.time_function_cse[0]",
+   "title": "lifting repeated parts of Griewank's lighthouse example",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.cse:GriewankLighthouseExampleCSE.time_function_cse[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "repeated::lighthouse_example"
+   },
+   "translation": "cse(y) for the 2 x 1 matrix y of the lighthouse example; the matrix is never lifted, its entries are searched, and the first entry is found as a group of the second (as SymPy: x0 = tan(omega*t), x1 = nu*x0/(gamma - x0), Matrix([x1, gamma*x1])).",
+   "expected": {
+    "text": "_0 = tan(ω·t); _1 = ν·_0/(γ - _0); matrix((_1,), (γ·_1,))"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 4928261,
+     "seconds": 0.000747541
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 770391,
+     "seconds": 0.000174916
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.cse:TimeCSE.time_cse[0]",
+   "title": "lifting repeated parts of 2 alternating sums of 8 symbols",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.cse:TimeCSE.time_cse[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "repeated::alternating_2_8"
+   },
+   "translation": "cse(exprs) with exprs the suite's _get_args_exprs(2, 8); the list is lifted as one tuple, which is never lifted itself. Cedar does not share a sum with its negation (-(a - b) and b - a are different canonical nodes; sharing them would break the exact round trip), so where SymPy names x8 and returns [x8, -x8], Cedar finds nothing to lift.",
+   "expected": {
+    "text": "(x0 + x2 + x4 + x6 - x1 - x3 - x5 - x7, x1 + x3 + x5 + x7 - x0 - x2 - x4 - x6)"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 6966064,
+     "seconds": 0.000796625
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 4173061,
+     "seconds": 0.003974833
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.cse:TimeCSE.time_cse[1]",
+   "title": "lifting repeated parts of 3 alternating sums of 8 symbols",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.cse:TimeCSE.time_cse[1]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "repeated::alternating_3_8"
+   },
+   "translation": "cse(exprs) with exprs the suite's _get_args_exprs(3, 8), lifted as one tuple; the first sum occurs twice and is lifted (SymPy also writes the second as its negation).",
+   "expected": {
+    "text": "_0 = x0 + x2 + x4 + x6 - x1 - x3 - x5 - x7; (_0, x1 + x3 + x5 + x7 - x0 - x2 - x4 - x6, _0)"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 7024878,
+     "seconds": 0.000916334
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 1124099,
+     "seconds": 0.000226833
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.cse:TimeCSE.time_cse[2]",
+   "title": "lifting repeated parts of 4 alternating sums of 8 symbols",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.cse:TimeCSE.time_cse[2]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "repeated::alternating_4_8"
+   },
+   "translation": "cse(exprs) with exprs the suite's _get_args_exprs(4, 8), lifted as one tuple; both sums occur twice and are lifted.",
+   "expected": {
+    "text": "_0 = x0 + x2 + x4 + x6 - x1 - x3 - x5 - x7; _1 = x1 + x3 + x5 + x7 - x0 - x2 - x4 - x6; (_0, _1, _0, _1)"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 7063750,
+     "seconds": 0.000861666
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 1111457,
+     "seconds": 0.000184875
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.cse:TimeCSE.time_cse[3]",
+   "title": "lifting repeated parts of 2 alternating sums of 9 symbols",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.cse:TimeCSE.time_cse[3]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "repeated::alternating_2_9"
+   },
+   "translation": "cse(exprs) with exprs the suite's _get_args_exprs(2, 9), lifted as one tuple; nothing repeats in Cedar's canonical form (see time_cse[0]).",
+   "expected": {
+    "text": "(x0 + x2 + x4 + x6 + x8 - x1 - x3 - x5 - x7, x1 + x3 + x5 + x7 - x0 - x2 - x4 - x6 - x8)"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 3723405,
+     "seconds": 0.000494
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 720669,
+     "seconds": 0.000168042
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.cse:TimeCSE.time_cse[4]",
+   "title": "lifting repeated parts of 2 alternating sums of 10 symbols",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.cse:TimeCSE.time_cse[4]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "repeated::alternating_2_10"
+   },
+   "translation": "cse(exprs) with exprs the suite's _get_args_exprs(2, 10), lifted as one tuple; nothing repeats in Cedar's canonical form (see time_cse[0]).",
+   "expected": {
+    "text": "(x0 + x2 + x4 + x6 + x8 - x1 - x3 - x5 - x7 - x9, x1 + x3 + x5 + x7 + x9 - x0 - x2 - x4 - x6 - x8)"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 8418329,
+     "seconds": 0.002029
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 1332921,
+     "seconds": 0.000203708
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.cse:TimeCSE.time_cse[5]",
+   "title": "lifting repeated parts of 2 alternating sums of 11 symbols",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.cse:TimeCSE.time_cse[5]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "repeated::alternating_2_11"
+   },
+   "translation": "cse(exprs) with exprs the suite's _get_args_exprs(2, 11), lifted as one tuple; nothing repeats in Cedar's canonical form (see time_cse[0]).",
+   "expected": {
+    "text": "(x0 + x10 + x2 + x4 + x6 + x8 - x1 - x3 - x5 - x7 - x9, x1 + x3 + x5 + x7 + x9 - x0 - x10 - x2 - x4 - x6 - x8)"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 4308497,
+     "seconds": 0.001105375
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 808297,
+     "seconds": 0.000276125
+    }
+   }
+  }
+ ]
+}

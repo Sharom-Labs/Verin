@@ -1,0 +1,134 @@
+{
+ "format": 1,
+ "description": "SymPy's benchmark suite: benchmarks/large_exprs.py (substitution, free symbols, operation counts, and lifting on equations of motion).",
+ "workloads": [
+  {
+   "id": "sympy-bench:benchmarks.large_exprs:TimeLargeExpressionOperations.time_count_ops[0]",
+   "title": "operation count of an expanded cube of an equations-of-motion entry",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.large_exprs:TimeLargeExpressionOperations.time_count_ops[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "large_expressions::operation_count_of_cube"
+   },
+   "translation": "super_long_expr.count_ops() as operation_count(): Cedar's convention (n - 1 per sum or product of n arguments, one per power or call, per occurrence) differs from SymPy's, which counts the printed operators (SUB, DIV, NEG); the count was checked by an independent count of the same convention over SymPy's expansion.",
+   "expected": {
+    "text": "7824"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 216409907,
+     "seconds": 0.016942167
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 7707951,
+     "seconds": 0.001031125
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.large_exprs:TimeLargeExpressionOperations.time_cse[0]",
+   "title": "lifting repeated parts of the sum of an equations-of-motion matrix",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.large_exprs:TimeLargeExpressionOperations.time_cse[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "large_expressions::lift_long_sum"
+   },
+   "translation": "cse(long_expr), long_expr the sum of sym_matrix's entries (built in setup as in the suite).",
+   "expected": {
+    "fnv1a64": "d3338e1ac7c9c3b8",
+    "length": 2281,
+    "start": "_0 = -g; _1 = cos(x1); _2 = l0·_1; _3 = m1·_2; _4 = _0·_2"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 153037835,
+     "seconds": 0.032287458
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 12144708,
+     "seconds": 0.001303208
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.large_exprs:TimeLargeExpressionOperations.time_free_symbols[0]",
+   "title": "free symbols of an expanded cube of an equations-of-motion entry",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.large_exprs:TimeLargeExpressionOperations.time_free_symbols[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "large_expressions::free_symbols_of_cube"
+   },
+   "translation": "super_long_expr.free_symbols, super_long_expr = expand(sym_matrix[0, 0]**3) built in setup; Cedar returns the symbols in canonical order.",
+   "expected": {
+    "text": "l0, l1, l2, l3, l4, m1, m2, m3, m4, m5, x1, x10, x11, x2, x3, x4, x5, x7, x8, x9"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 40340089,
+     "seconds": 0.003090625
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 2526922,
+     "seconds": 0.000518834
+    }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.large_exprs:TimeLargeExpressionOperations.time_subs[0]",
+   "title": "substituting 12 symbols for function calls in a 6 x 1 equations-of-motion matrix",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.large_exprs:TimeLargeExpressionOperations.time_subs[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "large_expressions::substitution"
+   },
+   "translation": "func_matrix.subs(dict(zip(funcs, syms))): substitute({q0(t): x0, ..., u5(t): x11}) on the matrix. eom.txt is not copied: the program builds the same matrix (the forcing vector of a cart with a five-link pendulum, checked term for term against the file with SymPy's srepr).",
+   "expected": {
+    "fnv1a64": "0cbf4811faad821c",
+    "length": 3067,
+    "start": "matrix((l0·m1·cos(x1)·x7² + l0·m2·cos(x1)·x7² + l0·"
+   },
+   "references": {
+    "sympy": {
+     "run": "sympy-1.14.0-slow-review-2026-12-13",
+     "instructions": 949901453,
+     "seconds": 0.094647958
+    },
+    "symrs": {
+     "run": "symrs-cee6b93-slow-review-2026-12-13",
+     "instructions": 14345736,
+     "seconds": 0.001624292
+    }
+   }
+  }
+ ]
+}

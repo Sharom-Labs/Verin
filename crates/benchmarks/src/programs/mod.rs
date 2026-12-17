@@ -5,6 +5,7 @@
 mod algebra;
 mod core_arithmetic;
 mod examples;
+mod large_expressions;
 mod linear_algebra;
 mod many_generators;
 mod matrix_entries;
@@ -13,6 +14,7 @@ mod matrix_solve;
 mod matrix_spaces;
 mod printing;
 mod remainder_sequences;
+mod repeated;
 
 use cedar::*;
 
@@ -119,6 +121,8 @@ pub fn programs() -> Vec<(String, Program)> {
     all.extend(matrix_power::programs());
     all.extend(matrix_spaces::programs());
     all.extend(matrix_entries::programs());
+    all.extend(repeated::programs());
+    all.extend(large_expressions::programs());
     all
 }
 
