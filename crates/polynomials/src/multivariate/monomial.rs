@@ -128,19 +128,19 @@ impl Monomial {
                 }
                 // Reverse lexicographic: from the last variable, the smaller
                 // exponent wins.
+                let mut result = Ordering::Equal;
                 let mut index = self.exponents.len().min(other.exponents.len());
-                while index > 0 {
+                while index > 0 && result == Ordering::Equal {
                     index -= 1;
                     let a = self.exponents[index];
                     let b = other.exponents[index];
                     if a < b {
-                        return Ordering::Greater;
-                    }
-                    if a > b {
-                        return Ordering::Less;
+                        result = Ordering::Greater;
+                    } else if a > b {
+                        result = Ordering::Less;
                     }
                 }
-                Ordering::Equal
+                result
             }
         }
     }

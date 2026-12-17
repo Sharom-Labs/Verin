@@ -168,13 +168,7 @@ impl MultivariateIntegerPolynomial {
         let mut since_check = 0;
         let mut i = 0;
         while i < self.terms.len() {
-            let mut j = 0;
-            while j < other.terms.len() {
-                let monomial = self.terms[i].0.multiply(&other.terms[j].0)?;
-                let coefficient = self.terms[i].1.multiply(&other.terms[j].1, run)?;
-                products.push((monomial, coefficient));
-                j += 1;
-            }
+            push_products(&mut products, &self.terms[i], &other.terms, run)?;
             since_check += other.terms.len();
             if since_check >= TERMS_PER_CHECK {
                 run.check()?;
@@ -243,28 +237,17 @@ impl MultivariateIntegerPolynomial {
         let mut current = self.clone();
         while let Some((monomial, coefficient)) = current.terms.first().cloned() {
             run.check()?;
-            let mut divided = false;
-            let mut index = 0;
-            while index < divisors.len() && !divided {
-                let (leading_monomial, leading_coefficient) = &divisors[index].terms[0];
-                if let Some(quotient_monomial) = monomial.divide(leading_monomial) {
-                    let (quotient_coefficient, rest) =
-                        coefficient.divide_floor(leading_coefficient, run)?;
-                    if rest.is_zero() {
-                        let step = divisors[index].multiply_by_term(
-                            &quotient_monomial,
-                            &quotient_coefficient,
-                            run,
-                        )?;
-                        current = current.subtract(&step)?;
-                        // Quotient terms arrive in decreasing order.
-                        quotient_terms[index].push((quotient_monomial, quotient_coefficient));
-                        divided = true;
-                    }
-                }
-                index += 1;
-            }
-            if !divided {
+            let division = first_division(&monomial, &coefficient, divisors, run)?;
+            if let Some((index, quotient_monomial, quotient_coefficient)) = division {
+                let step = divisors[index].multiply_by_term(
+                    &quotient_monomial,
+                    &quotient_coefficient,
+                    run,
+                )?;
+                current = current.subtract(&step)?;
+                // Quotient terms arrive in decreasing order.
+                quotient_terms[index].push((quotient_monomial, quotient_coefficient));
+            } else {
                 remainder_terms.push((monomial, coefficient));
                 current.terms.remove(0);
             }
@@ -302,16 +285,7 @@ impl MultivariateIntegerPolynomial {
         let mut index = 0;
         while index < self.terms.len() {
             run.check()?;
-            let (monomial, coefficient) = &self.terms[index];
-            let mut term = coefficient.clone();
-            let mut variable = 0;
-            while variable < self.variable_count {
-                let exponent = monomial.exponents()[variable];
-                if exponent > 0 {
-                    term = term.multiply(&point[variable].power(exponent, run)?, run)?;
-                }
-                variable += 1;
-            }
+            let term = evaluate_term(&self.terms[index], point, run)?;
             value = value.add(&term);
             index += 1;
         }
@@ -373,6 +347,64 @@ impl MultivariateIntegerPolynomial {
             Err(PolynomialError::DifferentRings)
         }
     }
+}
+
+/// Appends `term * t` for every term `t` of `terms`.
+fn push_products(
+    products: &mut Vec<(Monomial, Integer)>,
+    term: &(Monomial, Integer),
+    terms: &[(Monomial, Integer)],
+    run: &Run,
+) -> Result<(), PolynomialError> {
+    let mut j = 0;
+    while j < terms.len() {
+        let monomial = term.0.multiply(&terms[j].0)?;
+        let coefficient = term.1.multiply(&terms[j].1, run)?;
+        products.push((monomial, coefficient));
+        j += 1;
+    }
+    Ok(())
+}
+
+/// The value of one term at `point`.
+fn evaluate_term(
+    term: &(Monomial, Integer),
+    point: &[Integer],
+    run: &Run,
+) -> Result<Integer, PolynomialError> {
+    let (monomial, coefficient) = term;
+    let mut value = coefficient.clone();
+    let mut variable = 0;
+    while variable < point.len() {
+        let exponent = monomial.exponents()[variable];
+        if exponent > 0 {
+            value = value.multiply(&point[variable].power(exponent, run)?, run)?;
+        }
+        variable += 1;
+    }
+    Ok(value)
+}
+
+/// The first divisor whose leading term divides the term `coefficient *
+/// monomial`, with the quotient term.
+fn first_division(
+    monomial: &Monomial,
+    coefficient: &Integer,
+    divisors: &[MultivariateIntegerPolynomial],
+    run: &Run,
+) -> Result<Option<(usize, Monomial, Integer)>, PolynomialError> {
+    let mut index = 0;
+    while index < divisors.len() {
+        let (leading_monomial, leading_coefficient) = &divisors[index].terms[0];
+        if let Some(quotient_monomial) = monomial.divide(leading_monomial) {
+            let (quotient, rest) = coefficient.divide_floor(leading_coefficient, run)?;
+            if rest.is_zero() {
+                return Ok(Some((index, quotient_monomial, quotient)));
+            }
+        }
+        index += 1;
+    }
+    Ok(None)
 }
 
 /// Sorts terms in decreasing order, sums repeated monomials, drops zeros.

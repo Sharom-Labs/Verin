@@ -3,6 +3,7 @@
 use cedar_arithmetic::Integer;
 use cedar_execution::{Interrupt, Run};
 
+use super::rows::add_scaled_row;
 use super::{IntegerPolynomial, kronecker, normalized_length};
 
 /// Coefficient products between two cancellation checks.
@@ -157,12 +158,7 @@ pub(crate) fn multiply_coefficients(
     let mut i = 0;
     while i < left.len() {
         if !left[i].is_zero() {
-            let mut j = 0;
-            while j < right.len() {
-                let product = left[i].multiply(&right[j], run)?;
-                result[i + j] = result[i + j].add(&product);
-                j += 1;
-            }
+            add_scaled_row(&mut result, i, &left[i], right, run)?;
             since_check += right.len();
             if since_check >= PRODUCTS_PER_CHECK {
                 run.check()?;

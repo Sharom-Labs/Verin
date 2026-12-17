@@ -3,8 +3,43 @@
 use cedar_arithmetic::Rational;
 use cedar_execution::Run;
 
+use super::rows::subtract_scaled_row;
 use super::{RationalPolynomial, normalized_length};
 use crate::PolynomialError;
+
+/// One step of long division: removes the coefficient of
+/// `x^(step + deg divisor)` and records the quotient coefficient.
+/// Loop-free, so the caller's loop has a single early exit (as Aeneas
+/// needs).
+fn eliminate_top(
+    remainder: &mut [Rational],
+    quotient: &mut [Rational],
+    step: usize,
+    divisor: &RationalPolynomial,
+    inverse: &Rational,
+    run: &Run,
+) -> Result<(), PolynomialError> {
+    // Checked here, not in the caller's loop: Aeneas needs every early exit
+    // of a loop to have the same error type.
+    run.check()?;
+    let divisor_degree = divisor.coefficients.len() - 1;
+    if remainder[step + divisor_degree].is_zero() {
+        return Ok(());
+    }
+    let coefficient = remainder[step + divisor_degree].multiply(inverse, run)?;
+    subtract_scaled_row(
+        remainder,
+        step,
+        &coefficient,
+        &divisor.coefficients,
+        divisor_degree,
+        run,
+    )?;
+    // Exactly cancelled by construction.
+    remainder[step + divisor_degree] = Rational::ZERO;
+    quotient[step] = coefficient;
+    Ok(())
+}
 
 impl RationalPolynomial {
     /// `(quotient, remainder)` with `self = quotient * divisor + remainder`
@@ -29,20 +64,7 @@ impl RationalPolynomial {
         let mut step = degree - divisor_degree + 1;
         while step > 0 {
             step -= 1;
-            run.check()?;
-            if remainder[step + divisor_degree].is_zero() {
-                continue;
-            }
-            let coefficient = remainder[step + divisor_degree].multiply(&inverse, run)?;
-            let mut index = 0;
-            while index < divisor_degree {
-                let product = coefficient.multiply(&divisor.coefficients[index], run)?;
-                remainder[step + index] = remainder[step + index].subtract(&product, run)?;
-                index += 1;
-            }
-            // Exactly cancelled by construction.
-            remainder[step + divisor_degree] = Rational::ZERO;
-            quotient[step] = coefficient;
+            eliminate_top(&mut remainder, &mut quotient, step, divisor, &inverse, run)?;
         }
         let length = normalized_length(&remainder);
         remainder.resize(length, Rational::ZERO);

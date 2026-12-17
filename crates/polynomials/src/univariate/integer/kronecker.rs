@@ -46,16 +46,11 @@ fn pack(coefficients: &[Integer], slot: usize) -> Integer {
     let mut negative = vec![0u64; coefficients.len() * slot];
     let mut index = 0;
     while index < coefficients.len() {
-        let limbs = coefficients[index].magnitude_limbs();
-        let target = if coefficients[index].is_negative() {
-            &mut negative
+        let limbs = coefficients[index].magnitude_limbs().into_owned();
+        if coefficients[index].is_negative() {
+            copy_limbs(&mut negative, index * slot, &limbs);
         } else {
-            &mut positive
-        };
-        let mut limb = 0;
-        while limb < limbs.len() {
-            target[index * slot + limb] = limbs[limb];
-            limb += 1;
+            copy_limbs(&mut positive, index * slot, &limbs);
         }
         index += 1;
     }
@@ -63,10 +58,19 @@ fn pack(coefficients: &[Integer], slot: usize) -> Integer {
         .subtract(&Integer::from_sign_and_limbs(false, negative))
 }
 
+/// `target[offset + i] = limbs[i]` for every `i`.
+fn copy_limbs(target: &mut [u64], offset: usize, limbs: &[u64]) {
+    let mut index = 0;
+    while index < limbs.len() {
+        target[offset + index] = limbs[index];
+        index += 1;
+    }
+}
+
 /// The signed base-B digits of `value`, `count` of them.
 fn unpack(value: &Integer, slot: usize, count: usize) -> Vec<Integer> {
     let negative = value.is_negative();
-    let limbs = value.magnitude_limbs();
+    let limbs = value.magnitude_limbs().into_owned();
     let mut result = Vec::with_capacity(count);
     let mut carry = false;
     let mut index = 0;

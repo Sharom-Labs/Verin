@@ -4,6 +4,7 @@
 use cedar_arithmetic::Rational;
 use cedar_execution::{Interrupt, Run};
 
+use super::rows::add_scaled_row;
 use super::{RationalPolynomial, normalized_length};
 
 /// Coefficient products between two cancellation checks.
@@ -70,34 +71,11 @@ impl RationalPolynomial {
         other: &RationalPolynomial,
         run: &Run,
     ) -> Result<RationalPolynomial, Interrupt> {
-        let left = &self.coefficients;
-        let right = &other.coefficients;
-        if left.is_empty() || right.is_empty() {
-            return Ok(RationalPolynomial::zero());
-        }
-        run.check()?;
-        let mut result = vec![Rational::ZERO; left.len() + right.len() - 1];
-        let mut since_check = 0;
-        let mut i = 0;
-        while i < left.len() {
-            if !left[i].is_zero() {
-                let mut j = 0;
-                while j < right.len() {
-                    let product = left[i].multiply(&right[j], run)?;
-                    result[i + j] = result[i + j].add(&product, run)?;
-                    j += 1;
-                }
-                since_check += right.len();
-                if since_check >= PRODUCTS_PER_CHECK {
-                    run.check()?;
-                    since_check = 0;
-                }
-            }
-            i += 1;
-        }
-        let length = normalized_length(&result);
-        result.resize(length, Rational::ZERO);
-        Ok(RationalPolynomial::from_normalized(result))
+        Ok(RationalPolynomial::from_normalized(multiply_coefficients(
+            &self.coefficients,
+            &other.coefficients,
+            run,
+        )?))
     }
 
     /// `self * factor`.
@@ -142,4 +120,33 @@ impl RationalPolynomial {
         }
         Ok(RationalPolynomial::from_normalized(result))
     }
+}
+
+/// Schoolbook product of two normalized coefficient lists.
+fn multiply_coefficients(
+    left: &[Rational],
+    right: &[Rational],
+    run: &Run,
+) -> Result<Vec<Rational>, Interrupt> {
+    if left.is_empty() || right.is_empty() {
+        return Ok(Vec::new());
+    }
+    run.check()?;
+    let mut result = vec![Rational::ZERO; left.len() + right.len() - 1];
+    let mut since_check = 0;
+    let mut i = 0;
+    while i < left.len() {
+        if !left[i].is_zero() {
+            add_scaled_row(&mut result, i, &left[i], right, run)?;
+            since_check += right.len();
+            if since_check >= PRODUCTS_PER_CHECK {
+                run.check()?;
+                since_check = 0;
+            }
+        }
+        i += 1;
+    }
+    let length = normalized_length(&result);
+    result.resize(length, Rational::ZERO);
+    Ok(result)
 }

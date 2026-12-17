@@ -6,6 +6,7 @@ mod division;
 mod evaluation;
 mod gcd;
 mod kronecker;
+mod rows;
 mod square_free;
 
 use cedar_arithmetic::Integer;

@@ -3,6 +3,7 @@
 mod arithmetic;
 mod division;
 mod integer_form;
+mod rows;
 
 use cedar_arithmetic::{Integer, Rational};
 
