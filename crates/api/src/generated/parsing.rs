@@ -9,6 +9,9 @@ use crate::{OperationCache, into_expression};
 /// The operations this area declares, for `RegistryBuilder::finish`.
 pub(crate) const OPERATION_NAMES: &[&str] = &["parse"];
 
+/// The operations whose calls may be answered from a result cache.
+pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
+
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "parse", parameters: &[crate::ParameterType::Text, crate::ParameterType::Bool] },

@@ -98,6 +98,12 @@ fn module_file(areas: &[(Area, Vec<&Operation>)]) -> String {
         writeln!(out, "    {}::OPERATION_NAMES,", area.module_name()).unwrap();
     }
     out.push_str("];\n");
+    out.push_str("\n/// Each area's cacheable operation names, in area order.\n");
+    out.push_str("pub(crate) const CACHEABLE_OPERATIONS: &[&[&str]] = &[\n");
+    for (area, _) in areas {
+        writeln!(out, "    {}::CACHEABLE_OPERATIONS,", area.module_name()).unwrap();
+    }
+    out.push_str("];\n");
     out.push_str("\n/// Each area's operation signatures, in area order.\n");
     out.push_str("pub(crate) const OPERATION_SIGNATURES: &[&[crate::OperationSignature]] = &[\n");
     for (area, _) in areas {
@@ -119,6 +125,15 @@ fn area_file(area: Area, operations: &[&Operation]) -> String {
         .map(|operation| format!("{:?}", operation.name))
         .collect();
     out.push_str(&names.join(", "));
+    out.push_str("];\n");
+    out.push_str("\n/// The operations whose calls may be answered from a result cache.\n");
+    out.push_str("pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[");
+    let cacheable: Vec<String> = operations
+        .iter()
+        .filter(|operation| operation.cacheable)
+        .map(|operation| format!("{:?}", operation.name))
+        .collect();
+    out.push_str(&cacheable.join(", "));
     out.push_str("];\n");
     out.push_str(&signatures::table(operations));
 

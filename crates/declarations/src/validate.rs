@@ -105,6 +105,9 @@ fn check_operation(operation: &Operation, report: &mut impl FnMut(String)) {
     if operation.lazy != LazyForm::No && !operation.result.is_expression() {
         report("only operations that return an expression have a lazy form".to_owned());
     }
+    if operation.cacheable && operation.result == Type::Nothing {
+        report("an operation that returns nothing has no result to cache".to_owned());
+    }
 
     match operation.claim {
         Claim::Kind { kind, statement } => {

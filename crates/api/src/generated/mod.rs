@@ -20,6 +20,14 @@ pub(crate) const OPERATION_NAMES: &[&[&str]] = &[
     simplification::OPERATION_NAMES,
 ];
 
+/// Each area's cacheable operation names, in area order.
+pub(crate) const CACHEABLE_OPERATIONS: &[&[&str]] = &[
+    printing::CACHEABLE_OPERATIONS,
+    parsing::CACHEABLE_OPERATIONS,
+    conditions::CACHEABLE_OPERATIONS,
+    simplification::CACHEABLE_OPERATIONS,
+];
+
 /// Each area's operation signatures, in area order.
 pub(crate) const OPERATION_SIGNATURES: &[&[crate::OperationSignature]] = &[
     printing::OPERATION_SIGNATURES,

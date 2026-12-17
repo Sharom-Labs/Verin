@@ -43,6 +43,9 @@ pub fn build_registry() -> Result<Registry, RegistrationError> {
     for register in REGISTRATIONS {
         register(&mut builder)?;
     }
+    for operation in cedar_api::cacheable_operations() {
+        builder.cacheable(operation);
+    }
     builder.finish(&cedar_api::declared_operations())
 }
 
