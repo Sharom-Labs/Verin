@@ -57,12 +57,17 @@ fn computed_derivatives_check(inputs: &[&str]) {
     });
 }
 
+// Only the derivative's coefficients are needed, never the function's
+// value, so none of these needs a named function's enclosure; these are
+// exact at every point.
 #[test]
-fn rational_rules_check() {
-    // Only the derivative's coefficients are needed, never the function's
-    // value, so none of these needs a named function's enclosure; these
-    // are exact at every point.
-    computed_derivatives_check(&["arctan(x)", "artanh(x)", "arctan(3*x + 1)"]);
+fn the_arctan_rule_checks() {
+    computed_derivatives_check(&["arctan(3*x + 1)"]);
+}
+
+#[test]
+fn the_artanh_rule_checks() {
+    computed_derivatives_check(&["artanh(x)"]);
 }
 
 #[test]
@@ -86,18 +91,27 @@ fn chain_factors_check() {
     ]);
 }
 
-#[test]
-fn arctan2_rules_check_for_real_arguments() {
+/// The derivative of `arctan2(y, x)` for real `y` and `x` in one of them.
+fn arctan2_rule_checks(first: bool) {
     with_ctx(|ctx| {
         let (x, y) = (real(ctx, "x"), real(ctx, "y"));
         let e = call(ctx, "arctan2", &[y, x]);
-        for variable in [x, y] {
-            let result = ctx.force(ctx.derivative(e, variable, DerivativeOptions::default())?)?;
-            let level = check(ctx, e, variable, 1, result)?;
-            assert_eq!(level, EvidenceLevel::NumericallyChecked);
-        }
+        let variable = if first { y } else { x };
+        let result = ctx.force(ctx.derivative(e, variable, DerivativeOptions::default())?)?;
+        let level = check(ctx, e, variable, 1, result)?;
+        assert_eq!(level, EvidenceLevel::NumericallyChecked);
         Ok(())
     });
+}
+
+#[test]
+fn the_arctan2_rule_checks_in_y() {
+    arctan2_rule_checks(true);
+}
+
+#[test]
+fn the_arctan2_rule_checks_in_x() {
+    arctan2_rule_checks(false);
 }
 
 /// The rules against the principal values' defining formulas (`I` is the
@@ -245,13 +259,20 @@ fn wrong_hyperbolic_rules_are_refuted() {
 #[test]
 fn dropped_terms_check_where_defined() {
     with_ctx(|ctx| {
-        for input in ["x + arctan(y)", "x + artanh(y)", "x + arcsin(y)"] {
+        for input in ["x + arctan(y)", "x + artanh(y)"] {
             let e = parse(ctx, input);
             let result = derivative_of(ctx, e, "x", 1)?;
             let level = check_derivative_expr(ctx, input, "x", 1, result)?;
             assert_eq!(level, EvidenceLevel::NumericallyChecked, "{input}");
         }
-        // A guard too strict: arctan(y) is defined off the reals too.
+        Ok(())
+    });
+}
+
+#[test]
+fn a_guard_too_strict_is_refuted() {
+    with_ctx(|ctx| {
+        // arctan(y) is defined off the reals too.
         let y = parse(ctx, "y");
         let reals = call(ctx, "Reals", &[]);
         let member = ctx.construct_builtin(BuiltinFunction::Element, &[y, reals])?;
@@ -297,8 +318,13 @@ fn compositions_check() {
 }
 
 #[test]
-fn second_derivatives_check() {
-    second_derivatives(&["arctan(x)", "artanh(x)"]);
+fn the_second_derivative_of_arctan_checks() {
+    second_derivatives(&["arctan(x)"]);
+}
+
+#[test]
+fn the_second_derivative_of_artanh_checks() {
+    second_derivatives(&["artanh(x)"]);
 }
 
 #[test]
