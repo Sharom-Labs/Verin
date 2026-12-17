@@ -72,8 +72,9 @@ const FORBIDDEN: &[&str] = &[
 ];
 
 impl LeanClaim {
-    /// Why this claim may not be sent to Lean, if it may not.
-    pub(crate) fn refusal(&self) -> Option<String> {
+    /// Why this claim may not be sent to Lean, if it may not: an import
+    /// outside Mathlib and Cedar, or a forbidden word.
+    pub fn refusal(&self) -> Option<String> {
         for module in &self.imports {
             let allowed = (module.starts_with("Mathlib.") || module.starts_with("Cedar."))
                 && module
@@ -109,18 +110,4 @@ fn contains_word(text: &str, word: &str) -> bool {
         let word_like = word.chars().next().is_some_and(char::is_alphanumeric);
         !word_like || (!before.is_some_and(identifier) && !after.is_some_and(identifier))
     })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::contains_word;
-
-    #[test]
-    fn words_are_whole_identifiers() {
-        assert!(contains_word("by sorry", "sorry"));
-        assert!(!contains_word("sorry_count", "sorry"));
-        assert!(!contains_word("Complex.cpow_one", "end"));
-        assert!(contains_word("x\nend", "end"));
-        assert!(contains_word("a @[simp] b", "@["));
-    }
 }

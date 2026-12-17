@@ -69,28 +69,3 @@ pub(crate) fn messages_in(output: &str, file: &str, first: usize, last: usize) -
     }
     out
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn errors_and_axioms_are_read() {
-        let output = "/t/a.lean:7:2: error: unsolved goals\nx : ℂ\n\
-                      /t/a.lean:9:0: warning: unused\n\
-                      'C.one' depends on axioms: [propext, Classical.choice, Quot.sound]\n\
-                      'C.two' depends on axioms: [propext, sorryAx]\n\
-                      'C.three' does not depend on any axioms\n";
-        assert_eq!(error_lines(output, "/t/a.lean"), vec![7]);
-        assert!(standard_axioms_only(output, "C.one"));
-        assert!(!standard_axioms_only(output, "C.two"));
-        assert!(standard_axioms_only(output, "C.three"));
-        assert!(!standard_axioms_only(output, "C.four"));
-        assert_eq!(
-            messages_in(output, "/t/a.lean", 5, 8),
-            "/t/a.lean:7:2: error: unsolved goals\nx : ℂ\n"
-        );
-        assert!(!has_unplaced_error(output, "/t/a.lean"));
-        assert!(has_unplaced_error("error: no such file", "/t/a.lean"));
-    }
-}

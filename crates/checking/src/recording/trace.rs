@@ -86,7 +86,19 @@ impl Recording {
                 "no recorded operation call returned this value; was recording on?",
             ));
         };
-        if let Some(certificate) = &call.certificate {
+        // The operation records its own certificate as a step of the same
+        // call, just before the dispatcher records the call.
+        let own = steps[..=index].iter().rev().find_map(|step| match step {
+            RecordedStep::Operation(step)
+                if step.operation == call.operation
+                    && step.inputs == call.inputs
+                    && step.output == call.output =>
+            {
+                step.certificate.as_ref()
+            }
+            _ => None,
+        });
+        if let Some(certificate) = own {
             return Ok(certificate.clone());
         }
         let operation = ctx.registry().operation_name(call.operation);

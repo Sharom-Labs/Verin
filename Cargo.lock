@@ -225,6 +225,7 @@ name = "cedar-lean"
 version = "0.0.0"
 dependencies = [
  "cedar-kernel",
+ "cedar-test-support",
 ]
 
 [[package]]
