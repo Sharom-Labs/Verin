@@ -116,11 +116,20 @@ fn hyperbolic_real_points() {
     })
 }
 
-/// Complex points in two quadrants.
+/// `sinh` at complex points in two quadrants.
 #[test]
-fn sinh_and_cosh_complex_points() {
+fn sinh_complex_points() {
     with_ctx(|ctx| {
-        check_some(ctx, ROWS, &[3, 4, 7, 8], 64);
+        check_some(ctx, ROWS, &[3, 4], 64);
+        Ok(())
+    })
+}
+
+/// `cosh` at complex points in two quadrants.
+#[test]
+fn cosh_complex_points() {
+    with_ctx(|ctx| {
+        check_some(ctx, ROWS, &[7, 8], 64);
         Ok(())
     })
 }

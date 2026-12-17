@@ -159,11 +159,20 @@ fn arsinh_axis_points() {
     })
 }
 
-/// One point in each quadrant.
+/// Points in the upper quadrants.
 #[test]
-fn arsinh_quadrants() {
+fn arsinh_upper_quadrants() {
     with_ctx(|ctx| {
-        check_some(ctx, ARSINH, &[5, 6, 7, 8], 64);
+        check_some(ctx, ARSINH, &[5, 6], 64);
+        Ok(())
+    })
+}
+
+/// Points in the lower quadrants.
+#[test]
+fn arsinh_lower_quadrants() {
+    with_ctx(|ctx| {
+        check_some(ctx, ARSINH, &[7, 8], 64);
         Ok(())
     })
 }

@@ -150,38 +150,74 @@ const ARCCOS: &[Row] = &[
     ),
 ];
 
-/// Real points inside and on both cuts, near `1`, and `2i`.
+/// Real points inside and on both cuts.
 #[test]
 fn arcsin_real_points() {
     with_ctx(|ctx| {
-        check_some(ctx, ARCSIN, &[0, 1, 2, 3, 8, 9, 10], 64);
+        check_some(ctx, ARCSIN, &[0, 1, 2, 3], 64);
         Ok(())
     })
 }
 
-/// One point in each quadrant.
+/// Near `1` on both sides, and `2i`.
 #[test]
-fn arcsin_quadrants() {
+fn arcsin_near_branch_points() {
     with_ctx(|ctx| {
-        check_some(ctx, ARCSIN, &[4, 5, 6, 7], 64);
+        check_some(ctx, ARCSIN, &[8, 9, 10], 64);
         Ok(())
     })
 }
 
-/// Real points inside, near `1`, and on both cuts.
+/// Points in the upper quadrants.
+#[test]
+fn arcsin_upper_quadrants() {
+    with_ctx(|ctx| {
+        check_some(ctx, ARCSIN, &[4, 5], 64);
+        Ok(())
+    })
+}
+
+/// Points in the lower quadrants.
+#[test]
+fn arcsin_lower_quadrants() {
+    with_ctx(|ctx| {
+        check_some(ctx, ARCSIN, &[6, 7], 64);
+        Ok(())
+    })
+}
+
+/// Real points inside and near `1`.
 #[test]
 fn arccos_real_points() {
     with_ctx(|ctx| {
-        check_some(ctx, ARCCOS, &[0, 1, 2, 3, 4], 64);
+        check_some(ctx, ARCCOS, &[0, 1, 2], 64);
         Ok(())
     })
 }
 
-/// One point in each quadrant.
+/// Real points on both cuts.
 #[test]
-fn arccos_quadrants() {
+fn arccos_on_the_cuts() {
     with_ctx(|ctx| {
-        check_some(ctx, ARCCOS, &[5, 6, 7, 8], 64);
+        check_some(ctx, ARCCOS, &[3, 4], 64);
+        Ok(())
+    })
+}
+
+/// Points in the upper quadrants.
+#[test]
+fn arccos_upper_quadrants() {
+    with_ctx(|ctx| {
+        check_some(ctx, ARCCOS, &[5, 6], 64);
+        Ok(())
+    })
+}
+
+/// Points in the lower quadrants.
+#[test]
+fn arccos_lower_quadrants() {
+    with_ctx(|ctx| {
+        check_some(ctx, ARCCOS, &[7, 8], 64);
         Ok(())
     })
 }

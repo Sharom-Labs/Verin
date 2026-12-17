@@ -138,11 +138,20 @@ fn artanh_real_points() {
     })
 }
 
-/// One point in each quadrant.
+/// Points in the upper quadrants.
 #[test]
-fn artanh_quadrants() {
+fn artanh_upper_quadrants() {
     with_ctx(|ctx| {
-        check_some(ctx, ARTANH, &[4, 5, 6, 7], 64);
+        check_some(ctx, ARTANH, &[4, 5], 64);
+        Ok(())
+    })
+}
+
+/// Points in the lower quadrants.
+#[test]
+fn artanh_lower_quadrants() {
+    with_ctx(|ctx| {
+        check_some(ctx, ARTANH, &[6, 7], 64);
         Ok(())
     })
 }
