@@ -131,6 +131,8 @@ def steps(
             ],
             ROOT,
         ),
+        # Documentation examples (the test runner builds test targets only).
+        ("doc-tests", ["cargo", "test", "-q", "--doc", "--workspace"], ROOT),
         ("test-python", [*uv, "just/python.py", "test"], ROOT),
     ]
     if lean_build is not None:

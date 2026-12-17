@@ -29,6 +29,7 @@ Cheap checks first, so a stale file fails in seconds rather than after a build:
 | `extract-arithmetic`, `extract-polynomials`, `extract-elementary` | `just extract-… --check` (Charon and Aeneas from `tools/bin` beside the clone) |
 | `clippy` | `cargo clippy -q --workspace --all-targets -- -D warnings` |
 | `test` | `just test --workers N` (regular tier; its report gives the build and run split) |
+| `doc-tests` | `cargo test -q --doc --workspace` (examples in documentation comments; the test runner builds test targets only) |
 | `test-python` | `just test-python` |
 | `lean-build` | `lake build` in `--lean-build DIR`, when given |
 
