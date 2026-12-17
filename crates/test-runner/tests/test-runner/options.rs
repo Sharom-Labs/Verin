@@ -17,6 +17,7 @@ fn defaults_run_the_regular_tier_of_everything() {
     assert_eq!(options.changed_since, None);
     assert!(options.packages.is_empty());
     assert_eq!(options.baselines, None);
+    assert_eq!(options.baselines_file, None);
     assert!(!options.fail_on_regression);
 }
 
@@ -36,6 +37,8 @@ fn every_option_is_understood() {
         "3",
         "--baselines",
         "never",
+        "--baselines-file",
+        "baselines.json",
         "--fail-on-regression",
         "--report",
         "out.json",
@@ -48,6 +51,7 @@ fn every_option_is_understood() {
     assert_eq!(options.packages, ["a", "b"]);
     assert_eq!(options.workers, Some(3));
     assert_eq!(options.baselines, Some(UpdateMode::Never));
+    assert_eq!(options.baselines_file, Some(PathBuf::from("baselines.json")));
     assert!(options.fail_on_regression);
     assert_eq!(options.report, Some(PathBuf::from("out.json")));
     assert_eq!(options.timeout_seconds, Some(5));

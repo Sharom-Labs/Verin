@@ -236,7 +236,10 @@ fn run(options: &Options) -> Result<bool, String> {
     results.extend(repeated);
 
     let machine = environment::machine_key();
-    let baselines_path = environment::baselines_path(&target_directory, &machine);
+    let baselines_path = options
+        .baselines_file
+        .clone()
+        .unwrap_or_else(|| environment::baselines_path(&target_directory, &machine));
     let mut store = environment::load_baselines(&baselines_path, &machine);
     let run_calibration = results.iter().flat_map(|r| r.calibration_nanoseconds).min();
     let reference = [store.calibration_reference(), run_calibration]
