@@ -64,6 +64,7 @@ impl Workspace {
 
     /// Runs `body` with a context for this workspace. This is the call scope
     /// every binding enters: `workspace.run(settings, run, |ctx| ...)`.
+    #[inline]
     pub fn run<R>(
         &self,
         settings: Arc<Settings>,
