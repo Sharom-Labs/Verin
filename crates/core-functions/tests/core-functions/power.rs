@@ -1,13 +1,14 @@
 use super::*;
 
 #[test]
-#[ignore = "needs kernel"]
 fn zero_and_unit_bases() {
     with_context(|ctx| {
         let zero = integer(ctx, 0);
         let one = integer(ctx, 1);
         let z = symbol(ctx, "z");
-        for exponent in [zero, integer(ctx, -1), fraction(ctx, -1, 3)] {
+        assert_eq!(ctx.power(zero, zero)?, one);
+        assert_eq!(ctx.power(z, zero)?, one);
+        for exponent in [integer(ctx, -1), fraction(ctx, -1, 3)] {
             assert!(matches!(
                 ctx.power(zero, exponent).unwrap_err().kind,
                 ErrorKind::Undefined { .. }
@@ -25,7 +26,6 @@ fn zero_and_unit_bases() {
 }
 
 #[test]
-#[ignore = "needs kernel"]
 fn principal_square_root_needs_a_nonnegative_base() {
     with_context(|ctx| {
         let x = symbol(ctx, "x");
@@ -53,7 +53,6 @@ fn principal_square_root_needs_a_nonnegative_base() {
 }
 
 #[test]
-#[ignore = "needs kernel"]
 fn integer_outer_power_distributes_but_square_root_does_not() {
     with_context(|ctx| {
         let x = symbol(ctx, "x");
@@ -75,7 +74,6 @@ fn integer_outer_power_distributes_but_square_root_does_not() {
 }
 
 #[test]
-#[ignore = "needs kernel"]
 fn real_alone_is_insufficient_but_a_real_square_is_nonnegative() {
     // A registered real-valued function supplies the domain without a sets crate.
     let mut builder = RegistryBuilder::new();

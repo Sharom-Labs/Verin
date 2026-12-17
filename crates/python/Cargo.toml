@@ -5,9 +5,14 @@ edition.workspace = true
 license.workspace = true
 publish = false
 
+[lib]
+name = "_cedar"
+crate-type = ["cdylib"]
+
 [dependencies]
 cedar.workspace = true
 cedar-hints.workspace = true
+pyo3 = { version = "0.30", features = ["abi3-py311"] }
 
 [lints]
 workspace = true

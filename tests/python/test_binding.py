@@ -1,0 +1,139 @@
+"""The Python binding surface: the end-to-end slice, round trips through
+repr, operators, the generic entry point, and exception mapping. Math is
+tested in Rust; this file only tests what the binding adds."""
+
+import pytest
+
+from cedar import (
+    Decorations,
+    Expression,
+    Integer,
+    Rational,
+    Symbol,
+    Undefined,
+    UnknownName,
+    _cedar,
+)
+from cedar.errors import CedarError, MathematicalError, UsageError
+
+x = Symbol("x")
+y = Symbol("y")
+
+
+def test_x_over_x_prints_one_where_x_is_nonzero(capsys):
+    quotient = x / x
+    result = quotient.print()
+    assert capsys.readouterr().out == "1  (x ≠ 0)\n"
+    assert result is quotient
+
+
+def test_print_takes_a_form(capsys):
+    (x + 1).print("code")
+    assert capsys.readouterr().out == "x + 1\n"
+
+
+def test_a_misspelled_form_raises_with_a_suggestion():
+    with pytest.raises(UnknownName) as raised:
+        x.print("lates")
+    assert raised.value.suggestions == ["latex"]
+
+
+@pytest.mark.parametrize(
+    "expression",
+    [
+        x + 2 * y,
+        x**3 - y / 2,
+        1 / (x + 1),
+        1 / (2 * x * y),
+        -x,
+        Rational(3, 4) * x ** Rational(1, 2),
+        2**x,
+        Integer(5),
+        Rational(-1, 2),
+        (x * y) ** 2,
+        Integer(2**100) * x,
+    ],
+    ids=repr,
+)
+def test_eval_of_repr_gives_the_expression_back(expression):
+    names = {"x": x, "y": y, "Integer": Integer, "Rational": Rational}
+    assert eval(repr(expression), names) == expression
+
+
+def test_equality_is_structural_and_hashing_agrees():
+    assert Symbol("x") == x
+    assert hash(Symbol("x")) == hash(x)
+    assert x != y
+    assert len({x + y, y + x}) == 1
+
+
+def test_expressions_never_equal_python_numbers():
+    assert Integer(1) != 1
+
+
+def test_operators_accept_python_ints_on_either_side():
+    assert 2 + x == x + 2
+    assert 3 * x == x * 3
+    assert 1 - x == -x + 1
+    assert 2 / x == 2 * x**-1
+    assert 2**x == Integer(2) ** x
+
+
+def test_other_python_values_are_not_operands():
+    with pytest.raises(TypeError):
+        x + "1"
+    with pytest.raises(TypeError):
+        x + True
+    with pytest.raises(TypeError):
+        x < y
+
+
+def test_generated_methods_reach_the_engine():
+    assert x.simplify() == x
+    assert x.equal_to(2) == _cedar.call("equal_to", x, Integer(2))
+    assert str(x.equal_to(2)) == "x = 2"
+    assert x.to_text("code") == "x"
+
+
+def test_the_generic_entry_point_converts_python_values():
+    assert _cedar.call("equal_to", x, 2) == x.equal_to(Integer(2))
+    with pytest.raises(TypeError):
+        _cedar.call("simplify", object())
+
+
+def test_to_latex():
+    assert (x**2).to_latex() == "x^{2}"
+
+
+def test_decorations_are_part_of_identity():
+    hat = Symbol("x", decorations=Decorations(over="hat"))
+    assert hat != x
+    assert hat == Symbol("x", decorations=Decorations(over=("hat",)))
+
+
+def test_a_misspelled_mark_raises_with_a_suggestion():
+    with pytest.raises(UnknownName) as raised:
+        Symbol("x", decorations=Decorations(over="hatt"))
+    assert raised.value.suggestions == ["hat"]
+
+
+def test_division_by_zero_is_undefined():
+    with pytest.raises(Undefined) as raised:
+        Rational(1, 0)
+    error = raised.value
+    assert isinstance(error, MathematicalError)
+    assert isinstance(error, CedarError)
+    assert isinstance(error, ArithmeticError)
+    assert isinstance(error, ValueError)
+    assert isinstance(error.condition, Expression)
+
+
+def test_an_unknown_operation_suggests_the_closest_name():
+    with pytest.raises(UnknownName) as raised:
+        _cedar.call("simplfy", x)
+    error = raised.value
+    assert error.name == "simplfy"
+    assert error.suggestions == ["simplify"]
+    assert isinstance(error, UsageError)
+    assert isinstance(error, ValueError)
+    assert isinstance(error, LookupError)

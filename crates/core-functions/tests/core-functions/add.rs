@@ -1,7 +1,6 @@
 use super::*;
 
 #[test]
-#[ignore = "needs kernel"]
 fn like_products_share_a_rational_coefficient() {
     with_context(|ctx| {
         let x = symbol(ctx, "x");
@@ -21,7 +20,6 @@ fn like_products_share_a_rational_coefficient() {
 }
 
 #[test]
-#[ignore = "needs kernel"]
 fn held_term_does_not_join_unheld_terms() {
     with_context(|ctx| {
         let x = symbol(ctx, "x");

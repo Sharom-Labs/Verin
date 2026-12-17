@@ -13,6 +13,7 @@ Every page records decisions with the date they were approved. Anything marked
 | [Evaluation and laziness](evaluation-and-laziness.md) | Eager by default, `.lazy()`, deferred operations, `.evaluate()` |
 | [Settings, workspaces, and the cache](settings-workspaces-cache.md) | `settings`, `Workspace`, the disk cache, `save` and `load`, limits |
 | [Printing and parsing](printing-and-parsing.md) | `str`, `repr`, LaTeX, `Expression.parse`, decorations |
+| [Core function rules](core-function-rules.md) | Add, multiply, power: each rule, its validity condition, guard, and Lean theorem (`lean/Cedar/Rules`) |
 | [Rewriting](rewriting.md) | `Rule`, `PatternVariable`, `replace_matching`, Python-backed functions |
 | [Certification](certification.md) | Evidence levels, checkers, recording, the Lean bridge |
 | [Errors](errors.md) | The error hierarchy |

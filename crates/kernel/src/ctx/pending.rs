@@ -6,7 +6,7 @@ impl<'w> Ctx<'w> {
     /// Creates a deferred value. Its facts are available at once.
     ///
     /// Pending values are identified by their specification (operation,
-    /// arguments, and captured settings): the same specification twice gives
+    /// arguments, and the captured settings that can change a result): the same specification twice gives
     /// the same value, which is computed at most once.
     pub fn pending(&self, spec: PendingSpec) -> Result<Expr, Error> {
         let key = self.pending_key(&spec)?;

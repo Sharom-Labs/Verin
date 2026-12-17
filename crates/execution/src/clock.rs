@@ -17,7 +17,9 @@ pub enum Clock {
 impl Clock {
     /// The real clock, starting now.
     pub fn system() -> Clock {
-        Clock::System { start: Instant::now() }
+        Clock::System {
+            start: Instant::now(),
+        }
     }
 
     /// Time elapsed since this clock started.
@@ -43,7 +45,20 @@ impl FakeClock {
     /// Moves the clock forward.
     pub fn advance(&self, by: Duration) {
         let nanos = u64::try_from(by.as_nanos()).unwrap_or(u64::MAX);
-        self.nanoseconds.fetch_add(nanos, Ordering::SeqCst);
+        // Saturates (about 584 years) instead of wrapping back to zero.
+        let mut now = self.nanoseconds.load(Ordering::SeqCst);
+        loop {
+            let next = now.saturating_add(nanos);
+            match self.nanoseconds.compare_exchange_weak(
+                now,
+                next,
+                Ordering::SeqCst,
+                Ordering::SeqCst,
+            ) {
+                Ok(_) => break,
+                Err(actual) => now = actual,
+            }
+        }
     }
 
     pub fn elapsed(&self) -> Duration {

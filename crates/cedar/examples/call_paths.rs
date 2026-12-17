@@ -1,0 +1,105 @@
+//! Instructions per call for the three Rust call paths, measured in pairs:
+//!
+//! - direct construction (`ctx.add(x, y)`), against the same work behind
+//!   the dispatch table (`ctx.call` with a cached identifier, and
+//!   `ctx.call_named`);
+//! - the generated typed API (`ctx.simplify`, which currently returns its
+//!   input), against `ctx.call` and `ctx.call_named` for the same operation:
+//!   pure dispatch overhead.
+//!
+//! Run with `cargo run --release -p cedar --example call_paths`. Needs
+//! hardware instruction counters (macOS on Apple Silicon).
+
+use std::hint::black_box;
+use std::sync::Arc;
+
+use cedar::*;
+use cedar_test_counters::process_counters;
+
+const CALLS: u64 = 20_000;
+const ROUNDS: usize = 15;
+
+fn add_through_dispatch(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    match arguments {
+        [Value::Expr(a), Value::Expr(b)] => Ok(Value::Expr(ctx.add(*a, *b)?)),
+        _ => Err(Error::new(ErrorKind::Internal, "two expressions")),
+    }
+}
+
+/// The process registry plus one operation that adds through dispatch.
+fn registry() -> Arc<Registry> {
+    let mut builder = RegistryBuilder::new();
+    cedar_core_functions::register(&mut builder).unwrap();
+    cedar_simplification::register(&mut builder).unwrap();
+    builder
+        .operation("bench.add", add_through_dispatch)
+        .unwrap();
+    Arc::new(builder.finish(&["simplify", "bench.add"]).unwrap())
+}
+
+fn instructions() -> u64 {
+    process_counters()
+        .instructions
+        .expect("hardware instruction counters are not readable on this platform")
+}
+
+/// Median instructions per call over rounds.
+fn measure(mut body: impl FnMut()) -> f64 {
+    for _ in 0..CALLS / 10 {
+        body();
+    }
+    let mut samples: Vec<f64> = (0..ROUNDS)
+        .map(|_| {
+            let start = instructions();
+            for _ in 0..CALLS {
+                body();
+            }
+            (instructions() - start) as f64 / CALLS as f64
+        })
+        .collect();
+    samples.sort_by(f64::total_cmp);
+    samples[ROUNDS / 2]
+}
+
+fn main() {
+    let workspace = Workspace::new(registry());
+    let run = Run::unlimited();
+    workspace
+        .run(Arc::new(Settings::default()), &run, |ctx| {
+            let x = ctx.symbol("x", SymbolOptions::default())?;
+            let y = ctx.symbol("y", SymbolOptions::default())?;
+            let add = ctx.operation("bench.add").unwrap();
+            let simplify = ctx.operation("simplify").unwrap();
+            let pair = [Value::Expr(x), Value::Expr(y)];
+            let single = [Value::Expr(x)];
+            let empty = measure(|| {
+                black_box(());
+            });
+            let rows = [
+                ("x + y: ctx.add (direct)", measure(|| {
+                    black_box(ctx.add(black_box(x), black_box(y)).unwrap());
+                })),
+                ("x + y: ctx.call (cached id)", measure(|| {
+                    black_box(ctx.call(black_box(add), black_box(&pair)).unwrap());
+                })),
+                ("x + y: ctx.call_named", measure(|| {
+                    black_box(ctx.call_named(black_box("bench.add"), black_box(&pair)).unwrap());
+                })),
+                ("simplify(x): typed API", measure(|| {
+                    black_box(ctx.simplify(black_box(x), SimplifyOptions::default()).unwrap());
+                })),
+                ("simplify(x): ctx.call (cached id)", measure(|| {
+                    black_box(ctx.call(black_box(simplify), black_box(&single)).unwrap());
+                })),
+                ("simplify(x): ctx.call_named", measure(|| {
+                    black_box(ctx.call_named(black_box("simplify"), black_box(&single)).unwrap());
+                })),
+            ];
+            println!("instructions per call (median of {ROUNDS} rounds of {CALLS}; loop overhead {empty:.1} subtracted)");
+            for (name, value) in rows {
+                println!("  {:>8.1}  {name}", value - empty);
+            }
+            Ok::<_, Error>(())
+        })
+        .unwrap();
+}

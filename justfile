@@ -25,3 +25,11 @@ lint:
 # Write the API and bindings from the declarations (--check: fail if out of date)
 generate *arguments:
     cargo run --quiet --package cedar-generate -- {{arguments}}
+
+# Build the Python extension into .venv and run the Python suite (tests/python)
+test-python *options:
+    uv run just/python.py test {{options}}
+
+# Count instructions per call on each Python call path (release build; macOS)
+measure-python:
+    uv run just/python.py measure

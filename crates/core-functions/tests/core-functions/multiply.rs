@@ -1,7 +1,6 @@
 use super::*;
 
 #[test]
-#[ignore = "needs kernel"]
 fn common_principal_base_adds_exponents() {
     with_context(|ctx| {
         let x = symbol(ctx, "x");

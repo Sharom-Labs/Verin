@@ -8,8 +8,11 @@
 //! Number theory lives in `cedar-number-theory`; each function's
 //! guaranteed-precision algorithms live in the crate that owns the function.
 
+mod error;
 mod integer;
+mod magnitude;
 mod rational;
 
+pub use error::ArithmeticError;
 pub use integer::{Integer, ParseIntegerError};
-pub use rational::{DivisionByZero, Rational};
+pub use rational::Rational;
