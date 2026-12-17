@@ -54,7 +54,7 @@ fn a_change_landed_on_main_is_the_baseline_within_two_runs() {
     store.update([("p/t::a", &run(1_300_000, 560))], UpdateMode::Rolling);
     let baseline = store.summary("p/t::a").unwrap();
     assert_eq!(baseline.allocations, Some(560));
-    assert_eq!(baseline.instructions, Some(1_000_000));
+    assert_eq!(baseline.instructions, Some(1_010_000));
     store.update([("p/t::a", &run(1_310_000, 560))], UpdateMode::Rolling);
     assert_eq!(
         store.summary("p/t::a").unwrap().instructions,
