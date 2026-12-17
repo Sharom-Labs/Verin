@@ -8,4 +8,5 @@ mod parameters;
 mod power_rule;
 mod properties;
 mod rational;
+mod transcendental;
 mod unevaluated;

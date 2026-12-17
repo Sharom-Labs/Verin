@@ -216,6 +216,41 @@ pub(crate) fn same_rational_function(ctx: &Ctx<'_>, a: Expr, b: Expr) -> Result<
             difference = difference.add(&part.shift(index, i as u32 + 1), ctx)?;
         }
     }
+    // Antiderivative replay: reduce paired waves by C² = 1 ± S².
+    // There is no square-root or sign choice, even on a complex path.
+    for (i, &atom) in atoms.list.iter().enumerate() {
+        let NodeView::Call {
+            function,
+            arguments: &[u],
+        } = ctx.view(atom)?
+        else {
+            continue;
+        };
+        let circular = function == BuiltinFunction::Cos.id();
+        if !circular && Some(function) != ctx.registry().function("cosh") {
+            continue;
+        }
+        let Some(degree @ 2..=256) = difference.degree_in(i) else {
+            continue;
+        };
+        let Some(sine) = ctx
+            .registry()
+            .function(if circular { "sin" } else { "sinh" })
+        else {
+            continue;
+        };
+        let s = ctx.construct(sine, &[u])?;
+        let Some(j) = atoms.list.iter().position(|&v| v == s) else {
+            continue;
+        };
+        let mut c = difference.coefficients_in(i);
+        for n in (2..=degree).rev() {
+            let square = c[n].shift(j, 2);
+            let signed = if circular { square.negate() } else { square };
+            c[n - 2] = c[n - 2].add(&c[n], ctx)?.add(&signed, ctx)?;
+        }
+        difference = c[0].add(&c[1].shift(i, 1), ctx)?;
+    }
     Ok(difference.is_zero())
 }
 

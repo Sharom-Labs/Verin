@@ -13,9 +13,9 @@ pub const OPERATIONS: &[Operation] = &[Operation {
         ),
         Parameter::keyword(
             "method",
-            Type::Choice(&["auto", "power_rule", "hermite"]),
+            Type::Choice(&["auto", "power_rule", "hermite", "risch"]),
             DefaultValue::Choice("auto"),
-            "How to integrate: `\"auto\"` tries every method; `\"power_rule\"` integrates term by term with the power rule (`c·xⁿ`, symbolic `n` split at `n = −1`); `\"hermite\"` integrates rational functions of the variable by Hermite reduction and the Rothstein–Trager logarithmic part.",
+            "How to integrate: `\"auto\"` tries every method; `\"power_rule\"` integrates term by term with the power rule (`c·xⁿ`, symbolic `n` split at `n = −1`); `\"hermite\"` integrates rational functions of the variable by Hermite reduction and the Rothstein–Trager logarithmic part; `\"risch\"` uses differential towers, including the rational base case.",
         ),
     ],
     result: Type::Expression,

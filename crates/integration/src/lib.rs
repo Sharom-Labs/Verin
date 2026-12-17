@@ -20,6 +20,7 @@ mod polynomial;
 mod power_rule;
 mod rational;
 mod reading;
+mod risch;
 
 use cedar_kernel::{Error, ErrorKind, RegistrationError, RegistryBuilder};
 

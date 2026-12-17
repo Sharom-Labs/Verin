@@ -8,8 +8,8 @@
 //! functions of the parameters).
 
 mod factoring;
-mod hermite;
-mod logarithm;
+pub(crate) mod hermite;
+pub(crate) mod logarithm;
 
 use cedar_kernel::Error;
 

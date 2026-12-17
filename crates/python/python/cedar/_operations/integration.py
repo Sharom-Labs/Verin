@@ -16,12 +16,12 @@ class IntegrationMethods:
 
     __slots__ = ()
 
-    def integrate(self, variable: Expression, *, method: Literal["auto", "power_rule", "hermite"] = "auto") -> Expression:
+    def integrate(self, variable: Expression, *, method: Literal["auto", "power_rule", "hermite", "risch"] = "auto") -> Expression:
         """Returns an antiderivative of this expression with respect to `variable`, or the integral unevaluated where no method finds one.
 
         Args:
             variable: The symbol to integrate with respect to; other symbols are parameters.
-            method: How to integrate: `"auto"` tries every method; `"power_rule"` integrates term by term with the power rule (`c·xⁿ`, symbolic `n` split at `n = −1`); `"hermite"` integrates rational functions of the variable by Hermite reduction and the Rothstein–Trager logarithmic part.
+            method: How to integrate: `"auto"` tries every method; `"power_rule"` integrates term by term with the power rule (`c·xⁿ`, symbolic `n` split at `n = −1`); `"hermite"` integrates rational functions of the variable by Hermite reduction and the Rothstein–Trager logarithmic part; `"risch"` uses differential towers, including the rational base case.
         """
         return _cedar.call("integrate", self, variable, method)
 

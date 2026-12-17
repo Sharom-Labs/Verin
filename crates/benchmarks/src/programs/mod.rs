@@ -22,6 +22,7 @@ mod pydy;
 mod remainder_sequences;
 mod repeated;
 mod series;
+mod transcendental;
 
 use cedar::*;
 
@@ -213,6 +214,35 @@ fn integration_programs() -> Vec<(String, Program)> {
             format!("{MANUAL}TimeManualIntegrateSymbolicQuadratic.time_rational_quadratic[0]"),
             i::rational_quadratic,
         ),
+        ("sympy-test:integrals/tests/test_manual.py::test_issue_9858".into(), transcendental::nested),
+        ("sympy-bench:benchmarks.integrate:TimeIntegrationRisch01.time_doit[0]".into(), transcendental::risch::<1, 1, false>),
+        ("sympy-bench:benchmarks.integrate:TimeIntegrationRisch01.time_doit[1]".into(), transcendental::risch::<1, 10, false>),
+        ("sympy-bench:benchmarks.integrate:TimeIntegrationRisch01.time_doit[2]".into(), transcendental::risch::<1, 100, false>),
+        ("sympy-bench:benchmarks.integrate:TimeIntegrationRisch01.time_doit_risch[0]".into(), transcendental::risch::<1, 1, true>),
+        ("sympy-bench:benchmarks.integrate:TimeIntegrationRisch01.time_doit_risch[1]".into(), transcendental::risch::<1, 10, true>),
+        ("sympy-bench:benchmarks.integrate:TimeIntegrationRisch01.time_doit_risch[2]".into(), transcendental::risch::<1, 100, true>),
+        ("sympy-bench:benchmarks.integrate:TimeIntegrationRisch02.time_doit[1]".into(), transcendental::risch::<2, 10, false>),
+        ("sympy-bench:benchmarks.integrate:TimeIntegrationRisch02.time_doit[2]".into(), transcendental::risch::<2, 100, false>),
+        ("sympy-bench:benchmarks.integrate:TimeIntegrationRisch02.time_doit_risch[1]".into(), transcendental::risch::<2, 10, true>),
+        ("sympy-bench:benchmarks.integrate:TimeIntegrationRisch02.time_doit_risch[2]".into(), transcendental::risch::<2, 100, true>),
+        ("sympy-bench:benchmarks.integrate:TimeIntegrationRisch03.time_doit[1]".into(), transcendental::risch::<3, 10, false>),
+        ("sympy-bench:benchmarks.integrate:TimeIntegrationRisch03.time_doit[2]".into(), transcendental::risch::<3, 100, false>),
+        ("sympy-bench:benchmarks.integrate:TimeIntegrationRisch03.time_doit_risch[1]".into(), transcendental::risch::<3, 10, true>),
+        ("sympy-bench:benchmarks.integrate:TimeIntegrationRisch03.time_doit_risch[2]".into(), transcendental::risch::<3, 100, true>),
+        ("sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateCyclicParts.time_manualintegrate[0]".into(), transcendental::cyclic::<1>),
+        ("sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateCyclicParts.time_manualintegrate[1]".into(), transcendental::cyclic::<2>),
+        ("sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateCyclicParts.time_manualintegrate[2]".into(), transcendental::cyclic::<3>),
+        ("sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateIBPChain.time_manualintegrate[0]".into(), transcendental::parts::<8>),
+        ("sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateIBPChain.time_manualintegrate[1]".into(), transcendental::parts::<16>),
+        ("sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateIBPChain.time_manualintegrate[2]".into(), transcendental::parts::<24>),
+        ("sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateSubstitutionSearch.time_manualintegrate[0]".into(), transcendental::substitution::<0>),
+        ("sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateSubstitutionSearch.time_manualintegrate[1]".into(), transcendental::substitution::<1>),
+        ("sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateSubstitutionSearch.time_manualintegrate[2]".into(), transcendental::substitution::<2>),
+        ("sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateSubstitutionSearch.time_manualintegrate[3]".into(), transcendental::substitution::<3>),
+        ("sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateTrigPower.time_manualintegrate[0]".into(), transcendental::powers::<0>),
+        ("sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateTrigPower.time_manualintegrate[1]".into(), transcendental::powers::<1>),
+        ("sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateTrigPower.time_manualintegrate[2]".into(), transcendental::powers::<2>),
+        ("sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateTrigPower.time_manualintegrate[3]".into(), transcendental::powers::<3>),
     ];
     let polynomials: [Program; 3] = [
         i::polynomial_degree_10,

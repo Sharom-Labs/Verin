@@ -1,0 +1,209 @@
+//! Differential towers. Keep the rational base case in the shared
+//! integrator; only admit an extension after a structure check. A failed
+//! recognition/reduction is *not* evidence of non-elementarity.
+mod base;
+mod change;
+mod negative;
+pub(crate) use negative::obstruction;
+mod modes;
+mod tower;
+mod trig;
+
+use crate::{
+    build::{self, Builder},
+    dependence::Dependence,
+    field::{Field, ParameterField as K, ParameterFraction as F},
+    operation::Integrator,
+    polynomial::{self as p, Polynomial},
+    rational, reading,
+};
+use cedar_kernel::{BuiltinFunction as B, Ctx, Error, Expr, Integer, NodeView, Value};
+type P = Polynomial<F>;
+
+fn args(ctx: &Ctx<'_>, e: Expr, head: B) -> Result<Vec<Expr>, Error> {
+    Ok(match ctx.view(e)? {
+        NodeView::Call {
+            function,
+            arguments,
+        } if function == head.id() => arguments.to_vec(),
+        _ => vec![e],
+    })
+}
+fn derivative(b: &Builder<'_, '_>, f: Expr) -> Result<Option<Expr>, Error> {
+    if b.ctx.operation("derivative").is_none() {
+        return Ok(None);
+    }
+    let Value::Expr(d) = b.ctx.call_named(
+        "derivative",
+        &[
+            Value::Expr(f),
+            Value::Expr(b.variable),
+            Value::Integer(Integer::ONE),
+        ],
+    )?
+    else {
+        return Ok(None);
+    };
+    Ok(Some(match b.ctx.view(d)? {
+        NodeView::Guarded { value, .. } => value,
+        _ => d,
+    }))
+}
+
+/// Recognize a logarithmic derivative before expanding dependent
+/// generators such as exp(kx) into powers of exp(x).
+fn logarithmic(b: &Builder<'_, '_>, e: Expr) -> Result<Option<Expr>, Error> {
+    let ctx = b.ctx;
+    let factors = args(ctx, e, B::Multiply)?;
+    let minus = b.integer(-1)?;
+    for (i, &f) in factors.iter().enumerate() {
+        if let NodeView::Call {
+            function,
+            arguments: &[d, n],
+        } = ctx.view(f)?
+            && function == B::Power.id()
+            && n == minus
+            && matches!(ctx.view(d)?, NodeView::Call { .. })
+        {
+            let mut rest = factors.clone();
+            rest.remove(i);
+            if let Some(v) = derivative(b, d)?
+                && v == b.multiply(&rest)?
+            {
+                let real = b.real
+                    && ctx
+                        .facts(d)?
+                        .domain
+                        .standard
+                        .contains(cedar_kernel::StandardDomain::REALS);
+                return b.logarithm(d, real).map(Some);
+            }
+        }
+    }
+    Ok(None)
+}
+
+fn collect(
+    ctx: &Ctx<'_>,
+    dep: &mut Dependence,
+    e: Expr,
+    heads: &mut Vec<(Expr, Expr, bool)>,
+) -> Result<(), Error> {
+    if !dep.mentions(ctx, e)? {
+        return Ok(());
+    }
+    if let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(e)?
+    {
+        if function == B::Exp.id() || function == B::Log.id() {
+            if !heads.iter().any(|h| h.0 == e) {
+                heads.push((e, arguments[0], function == B::Exp.id()));
+            }
+        } else if function == B::Add.id()
+            || function == B::Multiply.id()
+            || function == B::Power.id()
+        {
+            for &a in arguments {
+                collect(ctx, dep, a, heads)?;
+            }
+        }
+    }
+    Ok(())
+}
+/// Keep arbitrary constants (including algebraic numbers) out of the
+/// differential field when they simply scale the integrand. Products of
+/// exponential monomials use the sum of the exponents, not independent
+/// generators. No analogous splitting is valid for principal logs.
+fn solve(b: &Builder<'_, '_>, e: Expr) -> Result<Option<Expr>, Error> {
+    let ctx = b.ctx;
+    if let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(e)?
+        && function == B::Multiply.id()
+    {
+        let mut dep = Dependence::new(b.variable);
+        let mut constants = vec![];
+        let mut exponents = vec![];
+        let mut others = vec![];
+        for &v in arguments {
+            if !dep.mentions(ctx, v)? {
+                constants.push(v);
+            } else if let NodeView::Call {
+                function,
+                arguments: &[u],
+            } = ctx.view(v)?
+                && function == B::Exp.id()
+            {
+                exponents.push(u);
+            } else {
+                others.push(v)
+            }
+        }
+        if !constants.is_empty() || exponents.len() > 1 {
+            if !exponents.is_empty() {
+                others.push(b.function("exp", b.add(&exponents)?)?);
+            }
+            let reduced = b.multiply(&others)?;
+            let primitive = if !dep.mentions(ctx, reduced)? {
+                Some(b.multiply(&[reduced, b.variable])?)
+            } else if let Some(ps) = reading::parameters(ctx, &mut dep, reduced)?
+                && ps.is_empty()
+            {
+                change::rational_at(b, b.variable, reduced, b.variable, b.real)?
+            } else {
+                extension(b, reduced)?
+            };
+            if let Some(v) = primitive {
+                constants.push(v);
+                return b.multiply(&constants).map(Some);
+            }
+        }
+    }
+    extension(b, e)
+}
+
+fn extension(b: &Builder<'_, '_>, e: Expr) -> Result<Option<Expr>, Error> {
+    if let Some(answer) = logarithmic(b, e)? {
+        return Ok(Some(answer));
+    }
+    if let Some(v) = modes::affine(b, e)? {
+        return Ok(Some(v));
+    }
+    if let Some(v) = trig::integrate(b, e)? {
+        return Ok(Some(v));
+    }
+    let mut dep = Dependence::new(b.variable);
+    let mut heads = vec![];
+    collect(b.ctx, &mut dep, e, &mut heads)?;
+    if let &[(t, u, exp)] = heads.as_slice() {
+        if !exp
+            && u == b.variable
+            && let Some(v) = modes::logarithm(b, e, t)?
+        {
+            return Ok(Some(v));
+        }
+        if let Some(v) = tower::integrate(b, e, t, u, exp)? {
+            return Ok(Some(v));
+        }
+    } else if let Some(v) = change::dependent(b, e, &heads)? {
+        return Ok(Some(v));
+    }
+    // A sum of distinct monomials falls through to linearity. Trying
+    // every differential against the *whole* sum would be quadratic.
+    if heads.len() > 1
+        && matches!(b.ctx.view(e)?,NodeView::Call{function,..} if function==B::Add.id())
+    {
+        return Ok(None);
+    }
+    change::pullback(b, e)
+}
+pub(crate) fn integrate(i: &Integrator<'_, '_>, e: Expr) -> Result<Option<Expr>, Error> {
+    match solve(&i.builder(vec![])?, e) {
+        Ok(Some(answer)) => i.with_derivative_guards(answer).map(Some),
+        Err(error) if crate::field::is_not_a_field(&error) => Ok(None),
+        other => other,
+    }
+}
