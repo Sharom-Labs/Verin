@@ -7,9 +7,23 @@ use cedar_kernel::{Ctx, Error, Expr, Value};
 use crate::{OperationCache, into_expression};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["equal_to", "assume"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["equal_to", "not_equal_to", "less_than", "less_than_or_equal_to", "greater_than", "greater_than_or_equal_to", "element_of", "implies", "assume"];
 
 static EQUAL_TO: OperationCache = OperationCache::new("equal_to");
+
+static NOT_EQUAL_TO: OperationCache = OperationCache::new("not_equal_to");
+
+static LESS_THAN: OperationCache = OperationCache::new("less_than");
+
+static LESS_THAN_OR_EQUAL_TO: OperationCache = OperationCache::new("less_than_or_equal_to");
+
+static GREATER_THAN: OperationCache = OperationCache::new("greater_than");
+
+static GREATER_THAN_OR_EQUAL_TO: OperationCache = OperationCache::new("greater_than_or_equal_to");
+
+static ELEMENT_OF: OperationCache = OperationCache::new("element_of");
+
+static IMPLIES: OperationCache = OperationCache::new("implies");
 
 static ASSUME: OperationCache = OperationCache::new("assume");
 
@@ -20,6 +34,76 @@ pub struct EqualToOptions {}
 impl Default for EqualToOptions {
     fn default() -> EqualToOptions {
         EqualToOptions {}
+    }
+}
+
+/// Options for `not_equal_to`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct NotEqualToOptions {}
+
+impl Default for NotEqualToOptions {
+    fn default() -> NotEqualToOptions {
+        NotEqualToOptions {}
+    }
+}
+
+/// Options for `less_than`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LessThanOptions {}
+
+impl Default for LessThanOptions {
+    fn default() -> LessThanOptions {
+        LessThanOptions {}
+    }
+}
+
+/// Options for `less_than_or_equal_to`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LessThanOrEqualToOptions {}
+
+impl Default for LessThanOrEqualToOptions {
+    fn default() -> LessThanOrEqualToOptions {
+        LessThanOrEqualToOptions {}
+    }
+}
+
+/// Options for `greater_than`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GreaterThanOptions {}
+
+impl Default for GreaterThanOptions {
+    fn default() -> GreaterThanOptions {
+        GreaterThanOptions {}
+    }
+}
+
+/// Options for `greater_than_or_equal_to`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GreaterThanOrEqualToOptions {}
+
+impl Default for GreaterThanOrEqualToOptions {
+    fn default() -> GreaterThanOrEqualToOptions {
+        GreaterThanOrEqualToOptions {}
+    }
+}
+
+/// Options for `element_of`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ElementOfOptions {}
+
+impl Default for ElementOfOptions {
+    fn default() -> ElementOfOptions {
+        ElementOfOptions {}
+    }
+}
+
+/// Options for `implies`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ImpliesOptions {}
+
+impl Default for ImpliesOptions {
+    fn default() -> ImpliesOptions {
+        ImpliesOptions {}
     }
 }
 
@@ -44,6 +128,69 @@ pub trait ConditionsOperations {
     /// No certificate: There is no claim to certify; rewrites applied while building it cite their own rule theorems.
     fn equal_to(&self, expression: Expr, other: Expr, options: EqualToOptions) -> Result<Expr, Error>;
 
+    /// Returns the condition that this expression does not equal `other`.
+    ///
+    /// - `expression`: The left side.
+    /// - `other`: The right side.
+    ///
+    /// No claim: Builds the condition without deciding it; deciding is `always` and `sometimes`, which carry their own claims.
+    /// No certificate: There is no claim to certify; rewrites applied while building it cite their own rule theorems.
+    fn not_equal_to(&self, expression: Expr, other: Expr, options: NotEqualToOptions) -> Result<Expr, Error>;
+
+    /// Returns the condition that this expression is less than `other`.
+    ///
+    /// - `expression`: The left side.
+    /// - `other`: The right side.
+    ///
+    /// No claim: Builds the condition without deciding it; deciding is `always` and `sometimes`, which carry their own claims.
+    /// No certificate: There is no claim to certify; rewrites applied while building it cite their own rule theorems.
+    fn less_than(&self, expression: Expr, other: Expr, options: LessThanOptions) -> Result<Expr, Error>;
+
+    /// Returns the condition that this expression is less than or equal to `other`.
+    ///
+    /// - `expression`: The left side.
+    /// - `other`: The right side.
+    ///
+    /// No claim: Builds the condition without deciding it; deciding is `always` and `sometimes`, which carry their own claims.
+    /// No certificate: There is no claim to certify; rewrites applied while building it cite their own rule theorems.
+    fn less_than_or_equal_to(&self, expression: Expr, other: Expr, options: LessThanOrEqualToOptions) -> Result<Expr, Error>;
+
+    /// Returns the condition that this expression is greater than `other`.
+    ///
+    /// - `expression`: The left side.
+    /// - `other`: The right side.
+    ///
+    /// No claim: Builds the condition without deciding it; deciding is `always` and `sometimes`, which carry their own claims.
+    /// No certificate: There is no claim to certify; rewrites applied while building it cite their own rule theorems.
+    fn greater_than(&self, expression: Expr, other: Expr, options: GreaterThanOptions) -> Result<Expr, Error>;
+
+    /// Returns the condition that this expression is greater than or equal to `other`.
+    ///
+    /// - `expression`: The left side.
+    /// - `other`: The right side.
+    ///
+    /// No claim: Builds the condition without deciding it; deciding is `always` and `sometimes`, which carry their own claims.
+    /// No certificate: There is no claim to certify; rewrites applied while building it cite their own rule theorems.
+    fn greater_than_or_equal_to(&self, expression: Expr, other: Expr, options: GreaterThanOrEqualToOptions) -> Result<Expr, Error>;
+
+    /// Returns the condition that this expression is an element of `set`.
+    ///
+    /// - `expression`: The member.
+    /// - `set`: The set, such as `Reals` or an `Interval`.
+    ///
+    /// No claim: Builds the condition without deciding it; deciding is `always` and `sometimes`, which carry their own claims.
+    /// No certificate: There is no claim to certify; rewrites applied while building it cite their own rule theorems.
+    fn element_of(&self, expression: Expr, set: Expr, options: ElementOfOptions) -> Result<Expr, Error>;
+
+    /// Returns the condition that this condition implies `other`.
+    ///
+    /// - `condition`: The premise.
+    /// - `other`: The conclusion.
+    ///
+    /// No claim: Builds the condition without deciding it; deciding is `always` and `sometimes`, which carry their own claims.
+    /// No certificate: There is no claim to certify; rewrites applied while building it cite their own rule theorems.
+    fn implies(&self, condition: Expr, other: Expr, options: ImpliesOptions) -> Result<Expr, Error>;
+
     /// Returns this value restricted to where `condition` holds, with the rewrites the condition enables applied.
     ///
     /// - `expression`: The value to restrict.
@@ -62,6 +209,69 @@ impl ConditionsOperations for Ctx<'_> {
             Value::Expr(other),
         ])?;
         into_expression("equal_to", result)
+    }
+
+    fn not_equal_to(&self, expression: Expr, other: Expr, options: NotEqualToOptions) -> Result<Expr, Error> {
+        let NotEqualToOptions {} = options;
+        let result = self.call(NOT_EQUAL_TO.resolve(self)?, &[
+            Value::Expr(expression),
+            Value::Expr(other),
+        ])?;
+        into_expression("not_equal_to", result)
+    }
+
+    fn less_than(&self, expression: Expr, other: Expr, options: LessThanOptions) -> Result<Expr, Error> {
+        let LessThanOptions {} = options;
+        let result = self.call(LESS_THAN.resolve(self)?, &[
+            Value::Expr(expression),
+            Value::Expr(other),
+        ])?;
+        into_expression("less_than", result)
+    }
+
+    fn less_than_or_equal_to(&self, expression: Expr, other: Expr, options: LessThanOrEqualToOptions) -> Result<Expr, Error> {
+        let LessThanOrEqualToOptions {} = options;
+        let result = self.call(LESS_THAN_OR_EQUAL_TO.resolve(self)?, &[
+            Value::Expr(expression),
+            Value::Expr(other),
+        ])?;
+        into_expression("less_than_or_equal_to", result)
+    }
+
+    fn greater_than(&self, expression: Expr, other: Expr, options: GreaterThanOptions) -> Result<Expr, Error> {
+        let GreaterThanOptions {} = options;
+        let result = self.call(GREATER_THAN.resolve(self)?, &[
+            Value::Expr(expression),
+            Value::Expr(other),
+        ])?;
+        into_expression("greater_than", result)
+    }
+
+    fn greater_than_or_equal_to(&self, expression: Expr, other: Expr, options: GreaterThanOrEqualToOptions) -> Result<Expr, Error> {
+        let GreaterThanOrEqualToOptions {} = options;
+        let result = self.call(GREATER_THAN_OR_EQUAL_TO.resolve(self)?, &[
+            Value::Expr(expression),
+            Value::Expr(other),
+        ])?;
+        into_expression("greater_than_or_equal_to", result)
+    }
+
+    fn element_of(&self, expression: Expr, set: Expr, options: ElementOfOptions) -> Result<Expr, Error> {
+        let ElementOfOptions {} = options;
+        let result = self.call(ELEMENT_OF.resolve(self)?, &[
+            Value::Expr(expression),
+            Value::Expr(set),
+        ])?;
+        into_expression("element_of", result)
+    }
+
+    fn implies(&self, condition: Expr, other: Expr, options: ImpliesOptions) -> Result<Expr, Error> {
+        let ImpliesOptions {} = options;
+        let result = self.call(IMPLIES.resolve(self)?, &[
+            Value::Expr(condition),
+            Value::Expr(other),
+        ])?;
+        into_expression("implies", result)
     }
 
     fn assume(&self, expression: Expr, condition: Expr, options: AssumeOptions) -> Result<Expr, Error> {
