@@ -12,10 +12,10 @@
 //! Depends on the kernel only, so this crate costs the same at 100
 //! operations or 10,000.
 
-// Generated code is not reformatted, and spells out every default, even
-// where `#[derive(Default)]` would do.
+// Generated code is not reformatted. It spells out every default, even where
+// `#[derive(Default)]` would do, and converts values with uniform closures.
 #[rustfmt::skip]
-#[allow(clippy::derivable_impls)]
+#[allow(clippy::derivable_impls, clippy::redundant_closure)]
 mod generated;
 
 use std::sync::{Arc, OnceLock};
