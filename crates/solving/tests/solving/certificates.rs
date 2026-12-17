@@ -1,7 +1,7 @@
 //! The `substitute_solutions` checker: exact residuals are proved, others
 //! checked at points under their case's condition.
+use crate::engine::{ErrorKind, EvidenceLevel};
 use crate::support::*;
-use cedar::{ErrorKind, EvidenceLevel};
 
 #[test]
 fn rational_solutions_are_proved() {

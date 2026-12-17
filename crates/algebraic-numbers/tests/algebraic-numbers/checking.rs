@@ -1,6 +1,6 @@
 //! The `root_counts` checker confirms results and refutes wrong ones.
 
-use cedar::*;
+use crate::engine::*;
 
 use crate::support::*;
 

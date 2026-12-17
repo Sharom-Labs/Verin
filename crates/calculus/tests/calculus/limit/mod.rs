@@ -9,7 +9,7 @@ mod properties;
 mod unevaluated;
 mod values;
 
-use cedar::*;
+use crate::engine::*;
 
 use crate::support::{declare, parse, text, with_ctx};
 

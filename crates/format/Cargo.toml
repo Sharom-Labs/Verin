@@ -1,0 +1,19 @@
+[package]
+name = "cedar-format"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Cedar's versioned binary formats (certificates, recorded steps, values) and the theorem names certificates cite."
+
+# Tested through `cedar-checking`'s tests, which build certificates and
+# recordings to write; no test target of its own.
+[lib]
+test = false
+
+[dependencies]
+cedar-arithmetic.workspace = true
+cedar-kernel.workspace = true
+
+[lints]
+workspace = true

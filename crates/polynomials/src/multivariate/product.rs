@@ -9,11 +9,21 @@
 //! instructions than the heap and up to 2.4x faster in wall time at these
 //! sizes (the heap's branches mispredict). Coefficient sums stay in `i128`
 //! until a product or a sum leaves it.
+//!
+//! From [`PARALLEL_MINIMUM_PRODUCTS`] term products, the rows of the left
+//! factor are split into chunks of about [`SORTED_PRODUCTS`] products each
+//! (by the factors' sizes alone, never by the thread count), the chunks are
+//! multiplied by sorting, in parallel when the run has threads
+//! (`map_in_order`), and the partial products are merged by key, summing
+//! equal monomials. Also on one thread this beats the heap at these sizes
+//! (measured 2026-12-17, `parallel_expand` in `crates/cedar/examples`). The
+//! partial products cost memory: up to one copy of the product per chunk's
+//! share of its monomials, against one heap entry per row.
 
 use std::collections::BinaryHeap;
 
 use cedar_arithmetic::Integer;
-use cedar_execution::Run;
+use cedar_execution::{Run, map_in_order};
 
 use super::Monomial;
 use super::packed::Packing;
@@ -27,6 +37,15 @@ const STACK_KEYS: usize = 64;
 
 /// Term products between two cancellation checks.
 const PRODUCTS_PER_CHECK: usize = 4096;
+
+/// From this many term products, the product is taken in chunks of rows
+/// (in parallel when the run has threads). About 5 to 10 million instructions, ten times
+/// what starting a few helper threads costs (docs/design/parallelism.md,
+/// "Grain and threshold").
+pub const PARALLEL_MINIMUM_PRODUCTS: usize = 1 << 18;
+
+/// Terms by packed key, in decreasing order of key.
+type Keyed = Vec<(u64, Integer)>;
 
 /// The terms of `left * right`, both nonzero and sorted in decreasing
 /// lexicographic order, with `packing` holding every product's exponents.
@@ -49,22 +68,122 @@ pub(crate) fn multiply_packed(
     fill_keys(left_keys, left, packing);
     fill_keys(right_keys, right, packing);
     let (left_keys, right_keys) = (&*left_keys, &*right_keys);
-    if left.len().saturating_mul(right.len()) <= SORTED_PRODUCTS {
-        sorted_products(left, right, left_keys, right_keys, packing, run)
-    } else {
-        merged_products(left, right, left_keys, right_keys, packing, run)
+    let products = left.len().saturating_mul(right.len());
+    let unpack = |key| packing.unpack(key);
+    if products >= PARALLEL_MINIMUM_PRODUCTS && left.len() > 1 {
+        let keyed = chunked_products(left, right, left_keys, right_keys, run)?;
+        let mut terms = Vec::with_capacity(keyed.len());
+        for (key, coefficient) in keyed {
+            terms.push((unpack(key), coefficient));
+        }
+        return Ok(terms);
     }
+    products_of(left, right, left_keys, right_keys, &unpack, run)
 }
 
-/// The product by sorting every term product's key.
-fn sorted_products(
+/// The product of the two factors, by sorting or by the heap, each term's
+/// key turned into `T` by `unpack` (a monomial, or the key itself).
+fn products_of<T>(
     left: &[(Monomial, Integer)],
     right: &[(Monomial, Integer)],
     left_keys: &[u64],
     right_keys: &[u64],
-    packing: &Packing,
+    unpack: &impl Fn(u64) -> T,
     run: &Run,
-) -> Result<Vec<(Monomial, Integer)>, PolynomialError> {
+) -> Result<Vec<(T, Integer)>, PolynomialError> {
+    if left.len().saturating_mul(right.len()) <= SORTED_PRODUCTS {
+        sorted_products(left, right, left_keys, right_keys, unpack, run)
+    } else {
+        merged_products(left, right, left_keys, right_keys, unpack, run)
+    }
+}
+
+/// The product from chunks of the left factor's rows, multiplied in
+/// parallel and merged by key.
+fn chunked_products(
+    left: &[(Monomial, Integer)],
+    right: &[(Monomial, Integer)],
+    left_keys: &[u64],
+    right_keys: &[u64],
+    run: &Run,
+) -> Result<Keyed, PolynomialError> {
+    let rows = (SORTED_PRODUCTS / right.len()).max(1);
+    let mut chunks = Vec::with_capacity(left.len().div_ceil(rows));
+    let mut start = 0;
+    while start < left.len() {
+        let end = (start + rows).min(left.len());
+        chunks.push((start, end));
+        start = end;
+    }
+    let partials = map_in_order(run, &chunks, |_, &(start, end)| {
+        products_of(
+            &left[start..end],
+            right,
+            &left_keys[start..end],
+            right_keys,
+            &|key| key,
+            run,
+        )
+    })?;
+    merge(partials, run)
+}
+
+/// The sum of partial products, each in decreasing order of key: a merge
+/// by Johnson's heap over the partials, equal keys summed in chunk order.
+fn merge(partials: Vec<Keyed>, run: &Run) -> Result<Keyed, PolynomialError> {
+    let mut iterators: Vec<_> = partials.into_iter().map(Vec::into_iter).collect();
+    let mut heap = BinaryHeap::with_capacity(iterators.len());
+    let mut heads: Vec<Option<Integer>> = Vec::with_capacity(iterators.len());
+    for (chunk, iterator) in iterators.iter_mut().enumerate() {
+        match iterator.next() {
+            Some((key, coefficient)) => {
+                heap.push((key, std::cmp::Reverse(chunk)));
+                heads.push(Some(coefficient));
+            }
+            None => heads.push(None),
+        }
+    }
+    let mut terms: Keyed = Vec::new();
+    let mut current: Option<(u64, Integer)> = None;
+    let mut count = 0usize;
+    while let Some((key, std::cmp::Reverse(chunk))) = heap.pop() {
+        count += 1;
+        if count.is_multiple_of(PRODUCTS_PER_CHECK) {
+            run.check()?;
+        }
+        let coefficient = heads[chunk].take().expect("a chunk in the heap has a head");
+        current = Some(match current {
+            Some((existing, sum)) if existing == key => (key, sum.add(&coefficient)),
+            Some((existing, sum)) => {
+                if !sum.is_zero() {
+                    terms.push((existing, sum));
+                }
+                (key, coefficient)
+            }
+            None => (key, coefficient),
+        });
+        if let Some((next, coefficient)) = iterators[chunk].next() {
+            heap.push((next, std::cmp::Reverse(chunk)));
+            heads[chunk] = Some(coefficient);
+        }
+    }
+    if let Some((key, sum)) = current
+        && !sum.is_zero()
+    {
+        terms.push((key, sum));
+    }
+    Ok(terms)
+}
+
+/// The product by sorting every term product's key.
+fn sorted_products<T>(
+    left: &[(Monomial, Integer)],
+    right: &[(Monomial, Integer)],
+    left_keys: &[u64],
+    right_keys: &[u64],
+    unpack: &impl Fn(u64) -> T,
+    run: &Run,
+) -> Result<Vec<(T, Integer)>, PolynomialError> {
     let mut terms = Vec::with_capacity(left.len() * right.len());
     // Entries `(key, i, j)` for the product of `left[i]` and `right[j]`:
     // row `i + 1` enters when row `i` leaves column 0, so the heap holds at
@@ -85,25 +204,25 @@ fn sorted_products(
     let mut count = 0;
     for (key, i, j) in products {
         if key != current {
-            push_term(&mut terms, current, std::mem::take(&mut sum), packing);
+            push_term(&mut terms, current, std::mem::take(&mut sum), unpack);
             current = key;
         }
         count += 1;
         sum.add_product(&left[i as usize].1, &right[j as usize].1, count, run)?;
     }
-    push_term(&mut terms, current, sum, packing);
+    push_term(&mut terms, current, sum, unpack);
     Ok(terms)
 }
 
 /// The product by Johnson's heap.
-fn merged_products(
+fn merged_products<T>(
     left: &[(Monomial, Integer)],
     right: &[(Monomial, Integer)],
     left_keys: &[u64],
     right_keys: &[u64],
-    packing: &Packing,
+    unpack: &impl Fn(u64) -> T,
     run: &Run,
-) -> Result<Vec<(Monomial, Integer)>, PolynomialError> {
+) -> Result<Vec<(T, Integer)>, PolynomialError> {
     let mut terms = Vec::with_capacity(left.len() + right.len());
     // Entries `(key, i, j)` for the product of `left[i]` and `right[j]`:
     // row `i + 1` enters when row `i` leaves column 0, so the heap holds at
@@ -116,7 +235,7 @@ fn merged_products(
     let mut count = 0;
     while let Some((key, i, j)) = heap.pop() {
         if key != current {
-            push_term(&mut terms, current, std::mem::take(&mut sum), packing);
+            push_term(&mut terms, current, std::mem::take(&mut sum), unpack);
             current = key;
         }
         count += 1;
@@ -129,15 +248,15 @@ fn merged_products(
             heap.push((left_keys[i] + right_keys[j + 1], i as u32, (j + 1) as u32));
         }
     }
-    push_term(&mut terms, current, sum, packing);
+    push_term(&mut terms, current, sum, unpack);
     Ok(terms)
 }
 
 /// Appends the term `sum * key` unless the sum is zero.
-fn push_term(terms: &mut Vec<(Monomial, Integer)>, key: u64, sum: Sum, packing: &Packing) {
+fn push_term<T>(terms: &mut Vec<(T, Integer)>, key: u64, sum: Sum, unpack: &impl Fn(u64) -> T) {
     let coefficient = sum.finish();
     if !coefficient.is_zero() {
-        terms.push((packing.unpack(key), coefficient));
+        terms.push((unpack(key), coefficient));
     }
 }
 

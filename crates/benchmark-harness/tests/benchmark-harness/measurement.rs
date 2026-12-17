@@ -1,4 +1,4 @@
-use cedar_benchmarks::measurement::{aggregate, parse_child_output};
+use cedar_benchmark_harness::measurement::{aggregate, parse_child_output};
 
 const CHILD: &str = r#"{"floor":[{"instructions":100,"cycles":50,"wall_nanoseconds":10,"engine_peak_bytes":0},{"instructions":100,"cycles":50,"wall_nanoseconds":10,"engine_peak_bytes":0}]}
 {"id":"w","samples":[{"instructions":1100,"cycles":350,"wall_nanoseconds":110,"engine_peak_bytes":64},{"instructions":1300,"cycles":450,"wall_nanoseconds":130,"engine_peak_bytes":64}],"result":"x + y","error":null}

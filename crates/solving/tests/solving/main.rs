@@ -1,5 +1,6 @@
 //! Solving contract tests: public behavior only.
 
+mod engine;
 mod support;
 
 mod blocks;

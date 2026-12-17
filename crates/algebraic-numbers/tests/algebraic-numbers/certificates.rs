@@ -1,6 +1,6 @@
 //! Recorded `root_isolation` certificates check exactly.
 
-use cedar::*;
+use crate::engine::*;
 use cedar_checking::{RecordedStep, check_certificate, record};
 
 use crate::support::*;
@@ -47,7 +47,7 @@ fn certificate_level(
             }
         }
         for t in &certificate.cites {
-            assert!(cedar_checking::theorems::is_known_theorem(&t.0));
+            assert!(cedar_format::theorems::is_known_theorem(&t.0));
         }
         let cited = |name: &str| certificate.cites.iter().any(|t| t.0 == name);
         assert_eq!(cited("Cedar.Rules.realRootIsolationCertificate"), real);

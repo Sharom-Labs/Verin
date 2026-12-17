@@ -2,7 +2,7 @@
 //! its own definedness; checked by `taylor_at_points` away from the
 //! conditions' boundaries.
 
-use cedar::*;
+use crate::engine::*;
 
 use crate::certificates::{check_derivative, refuted};
 use crate::support::*;

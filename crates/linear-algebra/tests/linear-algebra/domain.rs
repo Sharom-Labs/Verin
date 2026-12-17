@@ -9,7 +9,7 @@
 //! indeterminate, so a residual with symbols and `I` in a denominator is
 //! first multiplied by the determinant (which every denominator divides).
 
-use cedar::*;
+use crate::engine::*;
 
 use crate::support::*;
 

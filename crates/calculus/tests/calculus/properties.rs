@@ -4,7 +4,7 @@
 //! partials. Equalities that are not structural are decided by the
 //! checker at sample points, which refutes any disagreement.
 
-use cedar::*;
+use crate::engine::*;
 
 use crate::support::*;
 

@@ -1,0 +1,21 @@
+[package]
+name = "cedar-c-library"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "The shared library C programs link (libcedar_c): the C API of `cedar-c`, nothing else."
+
+# Its own crate so that only `cargo build -p cedar-c-library` links the
+# shared library, not every build of `cedar-c`'s tests.
+[lib]
+name = "cedar_c"
+crate-type = ["cdylib"]
+test = false
+doctest = false
+
+[dependencies]
+cedar-c-api = { package = "cedar-c", path = "../c" }
+
+[lints]
+workspace = true

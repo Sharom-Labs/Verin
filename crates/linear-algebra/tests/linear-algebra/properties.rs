@@ -1,6 +1,6 @@
 //! Property tests over pseudo-random matrices (deterministic seeds).
 
-use cedar::*;
+use crate::engine::*;
 
 use crate::support::*;
 

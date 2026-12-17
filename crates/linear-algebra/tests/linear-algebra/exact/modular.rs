@@ -1,4 +1,4 @@
-use cedar::Integer;
+use crate::engine::Integer;
 use cedar_linear_algebra::exact::modular::{ModularMatrix, reduce};
 use cedar_number_theory::Modulus;
 

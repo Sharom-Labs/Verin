@@ -20,7 +20,6 @@ use serde_json::{Value, json};
 use crate::definitions::{self, Definitions, Workload};
 use crate::measurement::{self, Aggregate, ChildRun};
 use crate::options::Options;
-use crate::programs;
 
 /// The benchmark policy: the test runner's rules with tolerances sized to
 /// the measured noise of whole-workload instruction counts (see
@@ -70,9 +69,8 @@ fn machine_directory(root: &Path, name: &str) -> PathBuf {
     }
 }
 
-/// Checks that definitions and programs match one to one.
-pub fn check_programs(definitions: &Definitions) -> Result<(), String> {
-    let programs: Vec<String> = programs::programs().into_iter().map(|(id, _)| id).collect();
+/// Checks that definitions and programs (their ids) match one to one.
+pub fn check_programs(definitions: &Definitions, programs: &[String]) -> Result<(), String> {
     let mut seen = std::collections::HashSet::new();
     let twice: Vec<&String> = programs.iter().filter(|id| !seen.insert(*id)).collect();
     if !twice.is_empty() {
@@ -180,10 +178,12 @@ pub fn civil_date(days: u64) -> (i64, u64, u64) {
 }
 
 /// Runs the plain benchmark (no comparison). Returns whether it failed.
-pub fn run(options: &Options) -> Result<bool, String> {
+/// `programs` are the ids of the workload programs in this build (the
+/// current executable, which the runner starts as its children).
+pub fn run(options: &Options, programs: &[String]) -> Result<bool, String> {
     let root = repository_root();
     let definitions = definitions::load(&root)?;
-    check_programs(&definitions)?;
+    check_programs(&definitions, programs)?;
     let selected: Vec<&Workload> = definitions
         .workloads
         .iter()

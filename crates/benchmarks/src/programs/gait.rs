@@ -14,9 +14,9 @@
 use cedar::*;
 
 use super::text;
-use crate::data::read_sympy_benchmarks_file;
 use crate::session::Session;
 use crate::srepr::{self, Item, expression};
+use cedar_benchmark_harness::data::read_sympy_benchmarks_file;
 
 fn setup_error(message: String) -> Error {
     Error::new(ErrorKind::Internal, message)

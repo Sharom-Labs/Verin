@@ -1,5 +1,5 @@
+use crate::engine::*;
 use crate::support::*;
-use cedar::*;
 use cedar_checking::{RecordedStep, check_certificate, record};
 
 fn certified(ctx: &Ctx<'_>, e: Expr, root: bool) -> Result<(Expr, Certificate), Error> {
@@ -22,7 +22,7 @@ fn certified(ctx: &Ctx<'_>, e: Expr, root: bool) -> Result<(Expr, Certificate), 
         })
         .unwrap();
     for cite in &cert.cites {
-        assert!(cedar_checking::theorems::is_known_theorem(&cite.0))
+        assert!(cedar_format::theorems::is_known_theorem(&cite.0))
     }
     assert_eq!(
         check_certificate(ctx, &cert)?,

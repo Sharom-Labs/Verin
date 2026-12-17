@@ -1,4 +1,4 @@
-use cedar_benchmarks::options::Options;
+use cedar_benchmark_harness::options::Options;
 
 fn parse(arguments: &[&str]) -> Result<Options, String> {
     Options::parse(arguments.iter().map(|a| a.to_string()))

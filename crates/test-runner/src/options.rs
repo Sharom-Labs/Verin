@@ -14,7 +14,8 @@ usage: cedar-test-runner [options]
   --package NAME, -p NAME  only this crate (repeatable)
   --workers N              test processes at once (default: all cores)
   --baselines MODE         auto (rolling on main, new tests elsewhere),
-                           rolling, new, or never (default auto)
+                           rolling, restart (this run replaces each
+                           test's samples), new, or never (default auto)
   --baselines-file PATH    read and write baselines here instead of the shared
                            file (for experiments that must not move it)
   --fail-on-regression     regressions fail the run, not only flag it
@@ -84,6 +85,7 @@ impl Options {
                     options.baselines = match value()?.as_str() {
                         "auto" => None,
                         "rolling" => Some(UpdateMode::Rolling),
+                        "restart" => Some(UpdateMode::Restart),
                         "new" => Some(UpdateMode::NewTestsOnly),
                         "never" => Some(UpdateMode::Never),
                         other => return Err(format!("unknown baselines mode {other:?}")),

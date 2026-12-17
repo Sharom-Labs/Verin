@@ -1061,22 +1061,32 @@ Names and choices to approve:
 
 ## Parallelism (2026-12-17, proposed)
 
-See [parallelism](parallelism.md). Built: only the multi-modular determinant
-(no new names users see). To decide, most important first:
+See [parallelism](parallelism.md).
 
-1. *Python default for `threads`:* the performance cores (recommended;
-   `available_parallelism()` where they can't be read), against 1 (as Rust
-   and C) or all cores. Results are identical either way; the question is
-   whether Python users get multicore speed without asking.
-2. *Environment variable* `CEDAR_THREADS` (proposed name): overrides the
-   default, so tests, benchmarks, gates, and lanes force 1. Recommended.
-3. *Pool:* one per process, started lazily, the caller works too, a budget
-   of helper tokens for nesting, `std` only (recommended); against rayon
-   (rejected: a waiting thread runs unrelated stolen tasks and re-enters
-   per-thread state; an outside dependency under everything).
-4. *Kernel change (lands alone):* `Ctx::map_in_order(items, |task, index, item| ...)`
-   (proposed Rust name) with task contexts forked from the caller (invocation
-   key from the position, the same `Run`, a task recording), and the
+**Decided 2026-12-17:**
+
+- *Default `threads` (the user):* "for now default to 2 simply so we can
+  test parallelism while keeping things under control". 2 everywhere:
+  Python, Rust, C, the test runner, and `just bench`
+  (`cedar_execution::DEFAULT_THREADS`). For now: revisit (performance cores
+  for Python?) once parallel paths have been exercised.
+- *Technical:* a per-process thread budget with the caller working too,
+  `std` only (no rayon); the smallest position wins in "first success"
+  searches; the `Run` is the one source of `threads` (a nested
+  `with_settings` changes neither threads nor limits); `just bench --threads N`
+  with CPU time and parallel efficiency.
+
+Still open, most important first:
+
+1. *Persistent pool:* helpers are scoped threads started per call, since a
+   persistent thread cannot run jobs that borrow the caller's stack in safe
+   Rust. A persistent pool needs one audited `unsafe` block (lifetime
+   erasure, as inside rayon and crossbeam). Recommended: decide after
+   quiet-machine measurements of thread start against real workloads.
+2. *Environment variable* `CEDAR_THREADS` (proposed name) to override the
+   default.
+3. *Kernel change (lands alone):* `Ctx::map_in_order(items, |task, index, item| ...)`
+   (proposed Rust name) with task contexts forked from the caller, and the
    `Recorder` trait's `task()` and `append()` (proposed names) so steps merge
    in input order. Recommended before any expression-level parallel site.
 5. *"First success" searches:* the smallest position wins (what the
@@ -1123,3 +1133,7 @@ the user, in priority order:
 6. **Rust names:** `cedar_simplification::{simplify_with_report, Options,
    Strategy, Report, SimplifyStep, size}`, `Report.budget_exhausted`,
    `Report.work`, `Report.budget`; theorem names `Cedar.Rules.simplify*`.
+   in input order. Needed before any expression-level parallel site.
+4. *Rust names (proposed):* `ThreadBudget` (`process`, `new`, `limit`,
+   `available`, `map_in_order`, `first_in_order`), `first_in_order`,
+   `Run::child`, `DEFAULT_THREADS`.

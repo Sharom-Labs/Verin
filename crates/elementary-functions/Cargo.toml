@@ -18,10 +18,11 @@ cedar-execution.workspace = true
 workspace = true
 
 [dev-dependencies]
-cedar-core-functions.workspace = true
-cedar-sets.workspace = true
-cedar-printing.workspace = true
-cedar-parsing.workspace = true
 cedar-checking.workspace = true
-cedar-test-support.workspace = true
+cedar-core-functions.workspace = true
+cedar-format.workspace = true
+cedar-parsing.workspace = true
+cedar-printing.workspace = true
+cedar-sets.workspace = true
 cedar-test-counters.workspace = true
+cedar-test-support.workspace = true

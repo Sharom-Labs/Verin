@@ -7,20 +7,8 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use cedar::{Ctx, EngineMemory, Error, Run, Settings, Workspace};
+use cedar_benchmark_harness::measurement::Sample;
 use cedar_test_counters::process_counters;
-
-/// What one measured region cost.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Sample {
-    /// Retired instructions of the process across the region, where the
-    /// platform exposes them (macOS on Apple Silicon today).
-    pub instructions: Option<u64>,
-    pub cycles: Option<u64>,
-    pub wall_nanoseconds: u64,
-    /// Engine-accounted bytes: the peak during the region above the level
-    /// at its start (deterministic).
-    pub engine_peak_bytes: u64,
-}
 
 /// The measuring side of a workload program.
 pub struct Session<'a, 'w> {

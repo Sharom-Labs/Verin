@@ -353,7 +353,7 @@ fn run(options: &Options) -> Result<bool, String> {
             .map(|((test, _), id)| (id.as_str(), &test.observation.metrics)),
         mode,
     );
-    if mode == UpdateMode::Rolling {
+    if matches!(mode, UpdateMode::Rolling | UpdateMode::Restart) {
         let built: BTreeSet<&str> = binaries
             .iter()
             .map(|binary| binary.package.as_str())
@@ -500,6 +500,7 @@ fn milliseconds(since: Instant) -> u64 {
 fn mode_name(mode: UpdateMode) -> &'static str {
     match mode {
         UpdateMode::Rolling => "rolling update",
+        UpdateMode::Restart => "restarted",
         UpdateMode::NewTestsOnly => "new tests only",
         UpdateMode::Never => "not updated",
     }

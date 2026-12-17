@@ -1,5 +1,5 @@
+use crate::engine::ErrorKind;
 use crate::support::*;
-use cedar::ErrorKind;
 
 #[test]
 fn jacobian_of_a_column() {

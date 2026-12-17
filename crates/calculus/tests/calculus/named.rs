@@ -2,7 +2,7 @@
 //! trigonometric functions, `arctan2`, and the hyperbolic functions and
 //! their inverses.
 
-use cedar::*;
+use crate::engine::*;
 
 use crate::support::*;
 

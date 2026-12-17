@@ -1,6 +1,6 @@
 //! Limits that are values or infinities.
 
-use cedar::*;
+use crate::engine::*;
 
 use super::{limit, one_sided, real_limit};
 

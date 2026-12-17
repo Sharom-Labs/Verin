@@ -4,7 +4,7 @@ mod modular;
 mod multimodular;
 mod rational;
 
-use cedar::{Integer, Rational, Run};
+use crate::engine::{Integer, Rational, Run};
 use cedar_linear_algebra::exact::rational::RationalMatrix;
 
 pub fn run() -> Run {

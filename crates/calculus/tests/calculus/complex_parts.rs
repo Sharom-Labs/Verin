@@ -2,7 +2,7 @@
 //! `imaginary_part`, and `phase`, confirmed by the `taylor_at_points`
 //! checker along real variables.
 
-use cedar::*;
+use crate::engine::*;
 
 use crate::support::*;
 
