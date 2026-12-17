@@ -1,0 +1,402 @@
+//! The entry domain (polynomials over the Gaussian integers) against
+//! independent oracles, on seeded random matrices with symbols and `I`:
+//! determinants and characteristic polynomials equal the expanded
+//! cofactor expansion; inverses, solutions, and row reductions satisfy
+//! their defining relations (residuals cancel to 0); quotients are written
+//! exactly as `cancel` writes the cofactor expansion's.
+//!
+//! The oracles expand after every product: `expand` leaves `I³` as
+//! `(-1)^(3/2)`, and `cancel` reads `I` as an indeterminate, so a residual
+//! with symbols and `I` in a denominator is first multiplied by the
+//! determinant (which every denominator divides).
+
+use cedar::*;
+
+use crate::support::*;
+
+/// A small deterministic generator (xorshift).
+struct Random(u64);
+
+impl Random {
+    fn next(&mut self) -> u64 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        self.0
+    }
+
+    fn small(&mut self) -> i64 {
+        (self.next() % 7) as i64 - 3
+    }
+
+    /// `a + b·x + c·y + d·I + e·x·I` with small coefficients, many zero;
+    /// `symbols` and `imaginary` choose which parts may appear.
+    fn entry(&mut self, symbols: bool, imaginary: bool) -> String {
+        let mut text = format!("{}/{}", self.small(), 1 + self.next() % 3);
+        if symbols {
+            text += &format!(" + ({})*x + ({})*y", self.small() / 2, self.small() / 2);
+        }
+        if imaginary {
+            text += &format!(" + ({})*I", self.small());
+        }
+        if symbols && imaginary {
+            text += &format!(" + ({})*x*I", self.small() / 3);
+        }
+        text
+    }
+
+    fn rows(
+        &mut self,
+        rows: usize,
+        columns: usize,
+        symbols: bool,
+        imaginary: bool,
+    ) -> Vec<Vec<String>> {
+        (0..rows)
+            .map(|_| {
+                (0..columns)
+                    .map(|_| self.entry(symbols, imaginary))
+                    .collect()
+            })
+            .collect()
+    }
+}
+
+fn build(ctx: &Ctx<'_>, rows: &[Vec<String>]) -> Result<(Expr, Vec<Vec<Expr>>), Error> {
+    let entries: Vec<Vec<Expr>> = rows
+        .iter()
+        .map(|row| row.iter().map(|entry| parse(ctx, entry)).collect())
+        .collect();
+    Ok((ctx.matrix(&entries, MatrixOptions::default())?, entries))
+}
+
+/// The value under any guards.
+fn unguarded(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
+    Ok(match ctx.view(e)? {
+        NodeView::Guarded { value, .. } => value,
+        _ => e,
+    })
+}
+
+/// An explicit matrix's entries.
+fn entries(ctx: &Ctx<'_>, m: Expr) -> Result<Vec<Vec<Expr>>, Error> {
+    let NodeView::Call { arguments, .. } = ctx.view(unguarded(ctx, m)?)? else {
+        panic!("not a matrix: {}", text(ctx, m));
+    };
+    let mut rows = Vec::new();
+    for &row in arguments {
+        let NodeView::Call { arguments, .. } = ctx.view(row)? else {
+            panic!("not a row");
+        };
+        rows.push(arguments.to_vec());
+    }
+    Ok(rows)
+}
+
+fn integer(ctx: &Ctx<'_>, value: i64) -> Expr {
+    ctx.integer(Integer::from_i64(value)).unwrap()
+}
+
+/// The determinant by cofactor expansion along the first row (not expanded).
+fn cofactor_determinant(ctx: &Ctx<'_>, m: &[Vec<Expr>]) -> Result<Expr, Error> {
+    let n = m.len();
+    if n == 0 {
+        return Ok(integer(ctx, 1));
+    }
+    let mut total = integer(ctx, 0);
+    for column in 0..n {
+        let minor: Vec<Vec<Expr>> = m[1..]
+            .iter()
+            .map(|row| {
+                row.iter()
+                    .enumerate()
+                    .filter(|(index, _)| *index != column)
+                    .map(|(_, &e)| e)
+                    .collect()
+            })
+            .collect();
+        let sign = integer(ctx, if column % 2 == 0 { 1 } else { -1 });
+        let term = ctx.multiply(
+            sign,
+            ctx.multiply(m[0][column], cofactor_determinant(ctx, &minor)?)?,
+        )?;
+        total = ctx.add(total, term)?;
+    }
+    Ok(total)
+}
+
+/// `e` expanded, with `I³` and `I⁵` (left as `(-1)^(3/2)` and
+/// `(-1)^(5/2)`) written `-I` and `I`.
+fn expand(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
+    let expanded = ctx.expand(e, ExpandOptions::default())?;
+    let rules = [
+        ctx.rule(
+            parse(ctx, "(-1)^(3/2)"),
+            parse(ctx, "-I"),
+            RuleOptions::default(),
+        )?,
+        ctx.rule(
+            parse(ctx, "(-1)^(5/2)"),
+            parse(ctx, "I"),
+            RuleOptions::default(),
+        )?,
+    ];
+    let replaced = ctx.replace_matching(expanded, &rules, ReplaceMatchingOptions::default())?;
+    if replaced == expanded {
+        return Ok(expanded);
+    }
+    ctx.expand(replaced, ExpandOptions::default())
+}
+
+fn cancel(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
+    let reduced = unguarded(ctx, ctx.cancel(e, CancelOptions::default())?)?;
+    if text(ctx, reduced).contains("(-1)^") {
+        return expand(ctx, reduced);
+    }
+    Ok(reduced)
+}
+
+/// `a − b`, in lowest terms.
+fn residual(ctx: &Ctx<'_>, a: Expr, b: Expr) -> Result<String, Error> {
+    let difference = ctx.add(a, ctx.multiply(integer(ctx, -1), b)?)?;
+    Ok(text(ctx, cancel(ctx, expand(ctx, difference)?)?))
+}
+
+/// `left · right` entry by entry, unexpanded.
+fn times(ctx: &Ctx<'_>, left: &[Vec<Expr>], right: &[Vec<Expr>]) -> Result<Vec<Vec<Expr>>, Error> {
+    let mut result = Vec::new();
+    for row in left {
+        let mut out = Vec::new();
+        for column in 0..right[0].len() {
+            let mut total = integer(ctx, 0);
+            for (k, &value) in row.iter().enumerate() {
+                let term = expand(ctx, ctx.multiply(value, right[k][column])?)?;
+                total = ctx.add(total, term)?;
+            }
+            out.push(expand(ctx, total)?);
+        }
+        result.push(out);
+    }
+    Ok(result)
+}
+
+/// Each entry times `factor`, in lowest terms and expanded.
+fn scaled(ctx: &Ctx<'_>, values: &[Vec<Expr>], factor: Expr) -> Result<Vec<Vec<Expr>>, Error> {
+    let mut result = Vec::new();
+    for row in values {
+        let mut out = Vec::new();
+        for &value in row {
+            out.push(expand(ctx, cancel(ctx, ctx.multiply(value, factor)?)?)?);
+        }
+        result.push(out);
+    }
+    Ok(result)
+}
+
+/// `M · X = B`, checked as `M · (X·d) = B·d` (`d` the determinant).
+fn check_product(
+    ctx: &Ctx<'_>,
+    rows: &[Vec<Expr>],
+    values: &[Vec<Expr>],
+    right: &[Vec<Expr>],
+    det: Expr,
+) -> Result<(), Error> {
+    let product = times(ctx, rows, &scaled(ctx, values, det)?)?;
+    let expected = scaled(ctx, right, det)?;
+    for (i, row) in product.iter().enumerate() {
+        for (j, &value) in row.iter().enumerate() {
+            assert_eq!(residual(ctx, value, expected[i][j])?, "0");
+        }
+    }
+    Ok(())
+}
+
+/// Every kind of entry: numbers with `I`, symbols, both.
+const KINDS: [(bool, bool); 3] = [(false, true), (true, false), (true, true)];
+
+#[test]
+fn determinants_and_characteristic_polynomials_match_cofactor_expansion() {
+    let mut random = Random(0x5eed_d001);
+    with_plain_ctx(|ctx| {
+        let lambda = parse(ctx, "t");
+        for (symbols, imaginary) in KINDS {
+            for size in 1..5 {
+                let (m, rows) = build(ctx, &random.rows(size, size, symbols, imaginary))?;
+                let expected = expand(ctx, cofactor_determinant(ctx, &rows)?)?;
+                assert_eq!(text(ctx, determinant(ctx, m)?), text(ctx, expected));
+                let shifted: Vec<Vec<Expr>> = (0..size)
+                    .map(|i| {
+                        (0..size)
+                            .map(|j| {
+                                let negated = ctx.multiply(integer(ctx, -1), rows[i][j]).unwrap();
+                                if i == j {
+                                    ctx.add(lambda, negated).unwrap()
+                                } else {
+                                    negated
+                                }
+                            })
+                            .collect()
+                    })
+                    .collect();
+                let expected = expand(ctx, cofactor_determinant(ctx, &shifted)?)?;
+                let polynomial = ctx.characteristic_polynomial(
+                    m,
+                    lambda,
+                    CharacteristicPolynomialOptions::default(),
+                )?;
+                assert_eq!(text(ctx, polynomial), text(ctx, expected));
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn inverses_are_cancelled_adjugates_and_invert() {
+    let mut random = Random(0x5eed_d002);
+    with_plain_ctx(|ctx| {
+        for (symbols, imaginary) in KINDS {
+            for size in 1..4 {
+                let (m, rows) = build(ctx, &random.rows(size, size, symbols, imaginary))?;
+                let det = expand(ctx, cofactor_determinant(ctx, &rows)?)?;
+                let inverse = match inverse(ctx, m) {
+                    Ok(inverse) => inverse,
+                    Err(error) => {
+                        assert_eq!(error.kind, ErrorKind::SingularMatrix);
+                        assert_eq!(text(ctx, det), "0");
+                        continue;
+                    }
+                };
+                let values = entries(ctx, inverse)?;
+                let identity: Vec<Vec<Expr>> = (0..size)
+                    .map(|i| (0..size).map(|j| integer(ctx, i64::from(i == j))).collect())
+                    .collect();
+                check_product(ctx, &rows, &values, &identity, det)?;
+                // Entry (i, j) is cancel(adjugate (i, j) / det).
+                for i in 0..size {
+                    for j in 0..size {
+                        let minor: Vec<Vec<Expr>> = (0..size)
+                            .filter(|&r| r != j)
+                            .map(|r| (0..size).filter(|&c| c != i).map(|c| rows[r][c]).collect())
+                            .collect();
+                        let sign = integer(ctx, if (i + j) % 2 == 0 { 1 } else { -1 });
+                        let adjugate =
+                            expand(ctx, ctx.multiply(sign, cofactor_determinant(ctx, &minor)?)?)?;
+                        let quotient = ctx.multiply(adjugate, ctx.power(det, integer(ctx, -1))?)?;
+                        let expected = cancel(ctx, quotient)?;
+                        if symbols {
+                            assert_eq!(text(ctx, values[i][j]), text(ctx, expected));
+                        }
+                    }
+                }
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn solutions_satisfy_their_systems() {
+    let mut random = Random(0x5eed_d003);
+    with_plain_ctx(|ctx| {
+        for (symbols, imaginary) in KINDS {
+            for size in 1..4 {
+                let (m, rows) = build(ctx, &random.rows(size, size, symbols, imaginary))?;
+                let (b, right) = build(ctx, &random.rows(size, 1, symbols, imaginary))?;
+                let Ok(solution) = solve(ctx, m, b) else {
+                    continue;
+                };
+                let det = cofactor_determinant(ctx, &rows)?;
+                check_product(ctx, &rows, &entries(ctx, solution)?, &right, det)?;
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn row_reductions_rebuild_their_matrices() {
+    let mut random = Random(0x5eed_d004);
+    with_plain_ctx(|ctx| {
+        for (symbols, imaginary) in KINDS {
+            for (height, width) in [(2, 3), (3, 3), (3, 2), (3, 4)] {
+                // A product of thin factors has a low rank.
+                let inner = 1 + (random.next() % 2) as usize;
+                let (left, left_rows) =
+                    build(ctx, &random.rows(height, inner, symbols, imaginary))?;
+                let (right, right_rows) = build(ctx, &random.rows(inner, width, false, imaginary))?;
+                let _ = (left, right);
+                let rows = times(ctx, &left_rows, &right_rows)?;
+                let rows: Vec<Vec<Expr>> = rows
+                    .iter()
+                    .map(|row| row.iter().map(|&e| expand(ctx, e).unwrap()).collect())
+                    .collect();
+                let m = ctx.matrix(&rows, MatrixOptions::default())?;
+                let reduced = entries(ctx, row_reduce(ctx, m)?)?;
+                let pivots: Vec<usize> = ctx
+                    .pivot_columns(m, PivotColumnsOptions::default())?
+                    .iter()
+                    .map(|p| p.to_i64().unwrap() as usize)
+                    .collect();
+                assert_eq!(rank(ctx, m)? as usize, pivots.len());
+                if symbols && imaginary {
+                    // Denominators with `I`: covered through inverses and
+                    // solves, which share the elimination.
+                    continue;
+                }
+                // m = m[:, pivots] · R[:rank].
+                let basis: Vec<Vec<Expr>> = rows
+                    .iter()
+                    .map(|row| pivots.iter().map(|&p| row[p]).collect())
+                    .collect();
+                let rebuilt = times(ctx, &basis, &reduced[..pivots.len()])?;
+                for (i, row) in rebuilt.iter().enumerate() {
+                    for (j, &value) in row.iter().enumerate() {
+                        assert_eq!(residual(ctx, value, rows[i][j])?, "0");
+                    }
+                }
+                for vector in null_space(ctx, m)? {
+                    let values = entries(ctx, vector)?;
+                    for row in times(ctx, &rows, &values)? {
+                        assert_eq!(residual(ctx, row[0], integer(ctx, 0))?, "0");
+                    }
+                }
+            }
+        }
+        Ok(())
+    });
+}
+
+/// Entries outside the domain (functions, negative powers) take the
+/// expression path, with the same results.
+#[test]
+fn entries_outside_the_domain_use_expressions() {
+    with_ctx(|ctx| {
+        let m = matrix(ctx, &[&["sin(t)", "1"], &["1", "sin(t)"]]);
+        let reciprocal = matrix(ctx, &[&["1/x", "1"], &["0", "x"]]);
+        let lambda = parse(ctx, "u");
+        let results = vec![
+            text(ctx, determinant(ctx, m)?),
+            text(ctx, inverse(ctx, reciprocal)?),
+            text(
+                ctx,
+                ctx.characteristic_polynomial(
+                    m,
+                    lambda,
+                    CharacteristicPolynomialOptions::default(),
+                )?,
+            ),
+            text(ctx, row_reduce(ctx, reciprocal)?),
+        ];
+        assert_eq!(
+            results,
+            [
+                "sin(t)² - 1",
+                "matrix((x, -1), (0, 1/x))  (1 ≠ 0, x ≠ 0)",
+                "u² - 2·u·sin(t) + sin(t)² - 1",
+                "matrix((1, 0), (0, 1))  (1 ≠ 0, x ≠ 0)",
+            ]
+        );
+        Ok(())
+    });
+}

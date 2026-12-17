@@ -3,6 +3,7 @@
 mod support;
 
 mod certificates;
+mod domain;
 mod exact;
 mod matrix;
 mod operations;
