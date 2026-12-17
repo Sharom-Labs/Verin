@@ -1,0 +1,86 @@
+//! `series_expansion`: Taylor, Laurent, and Puiseux expansions in one
+//! variable about a point, with an explicit big-O remainder, and the
+//! machinery limits will build on.
+//!
+//! - [`truncated`]: the engine's value, dense coefficients of
+//!   `t^(k/q)` and a remainder `O(t^(order/q))`;
+//! - [`coefficient`]: exact rational coefficients on a fast path,
+//!   expressions otherwise;
+//! - [`recurrences`]: each function of a series in `O(n²)` coefficient
+//!   operations;
+//! - [`expand`], [`functions`]: from an expression to its series, one
+//!   memoized pass asking each node for the precision it must reach;
+//! - [`branches`]: branch cuts and branch points, guarded as derivatives
+//!   are;
+//! - [`point`]: the expansion variable `t → 0` for each point and side;
+//! - [`node`]: the result as the expression `truncated_series(...)`;
+//! - [`operations`]: the declared operations.
+
+mod branches;
+mod coefficient;
+mod expand;
+mod functions;
+pub(crate) mod node;
+pub(crate) mod operations;
+mod point;
+mod recurrences;
+mod truncated;
+
+use cedar_kernel::{Ctx, Error, ErrorKind, Expr, NodeView};
+
+use expand::Expander;
+pub(crate) use point::Place;
+use truncated::{Bound, Series};
+
+/// How many times the whole expansion is retried with more padding when
+/// cancellation leaves it short of the bound.
+const RETRIES: u32 = 6;
+
+/// The expansion of `expression` at `place` through exponent
+/// `up_to_numerator / up_to_denominator` inclusive, with the guards it
+/// needs and the rule theorems it relies on.
+pub(crate) fn series_of(
+    ctx: &Ctx<'_>,
+    expression: Expr,
+    place: Place,
+    up_to_numerator: i64,
+    up_to_denominator: i64,
+) -> Result<(Series, Vec<Expr>, Vec<&'static str>), Error> {
+    let bound = Bound::new(up_to_numerator, up_to_denominator);
+    let (value, mut input_guards) = match ctx.view(expression)? {
+        NodeView::Guarded { value, conditions } => (value, conditions.to_vec()),
+        _ => (expression, Vec::new()),
+    };
+    let mut padding = 0;
+    for _ in 0..RETRIES {
+        let mut expander = Expander::new(ctx, place)?;
+        let series = expander.expand(value, bound.plus_integer(padding))?;
+        if series.meets(bound) {
+            let series = series.to_bound(bound);
+            let mut guards = std::mem::take(&mut input_guards);
+            for guard in expander.guards {
+                if !guards.contains(&guard) {
+                    guards.push(guard);
+                }
+            }
+            return Ok((series, guards, expander.cites));
+        }
+        padding = if padding == 0 { 1 } else { padding * 2 };
+    }
+    Err(Error::new(
+        ErrorKind::PrecisionNotReached,
+        "series_expansion lost too many terms to cancellation to reach up_to; the expression may be zero to high order in a form the expansion cannot simplify",
+    ))
+}
+
+/// `series` at `place` as the expression `truncated_series(...)`, under
+/// `guards`.
+pub(crate) fn build(
+    ctx: &Ctx<'_>,
+    place: &Place,
+    series: &Series,
+    guards: &[Expr],
+) -> Result<Expr, Error> {
+    let node = node::build(ctx, place, series)?;
+    crate::derivative::guard(ctx, node, guards)
+}

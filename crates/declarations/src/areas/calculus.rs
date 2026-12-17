@@ -65,4 +65,131 @@ pub const OPERATIONS: &[Operation] = &[
         },
         documentation: "Returns the Jacobian matrix of this vector of expressions with respect to `variables`.",
     },
+    Operation {
+        name: "series_expansion",
+        area: Area::Calculus,
+        style: CallStyle::Method,
+        parameters: &[
+            Parameter::required("expression", Type::Expression, "The expression to expand."),
+            Parameter::required("variable", Type::Expression, "The symbol to expand in."),
+            Parameter::keyword(
+                "at",
+                Type::Optional(&Type::Expression),
+                DefaultValue::Nothing,
+                "The point to expand around (default 0).",
+            ),
+            Parameter::keyword(
+                "up_to",
+                Type::Optional(&Type::Expression),
+                DefaultValue::Nothing,
+                "The highest power to keep, inclusive: an integer, or a rational for Puiseux terms. Required: an expansion with no order is unbounded and raises when evaluated.",
+            ),
+            Parameter::keyword(
+                "side",
+                Type::Choice(&["both", "left", "right"]),
+                DefaultValue::Choice("both"),
+                "Which side of `at` the expansion holds on: \"both\" (a neighborhood; along the reals for a real variable), \"right\" (values above `at`, in powers of `x - at`), or \"left\" (values below `at`, in powers of `at - x`).",
+            ),
+        ],
+        result: Type::Expression,
+        lazy: LazyForm::Yes,
+        cacheable: true,
+        claim: Claim::Kind {
+            kind: "series_expansion",
+            statement: "With `t = variable - at` (`at - variable` for side \"left\"), the result `Σ c_k·t^(e_k) + O(t^N·|log t|^L)` states that `expression - Σ c_k·t^(e_k)` divided by `t^N·|log t|^L` stays bounded as `t → 0` (through positive reals on one side, through a punctured neighborhood for \"both\"; along the reals for a real variable), where the result's guards hold; powers are principal, and coefficients may contain `log t`. Formulas that hold only off a branch cut carry the cut guard `¬(c ∈ NonpositiveReals)` on the value `c` at the point, omitted where the facts prove it or the path stays on the real line with real coefficients; an expansion at a branch point that depends on the side raises instead.",
+        },
+        certificate: Certification::Kind {
+            kind: "series_expansion",
+            checker: "taylor_coefficients",
+        },
+        documentation: "Returns the series expansion of this expression in `variable` around `at`, with its big-O remainder: Taylor, Laurent, and Puiseux terms through the power `up_to`.",
+    },
+    Operation {
+        name: "without_big_o",
+        area: Area::Calculus,
+        style: CallStyle::Method,
+        parameters: &[Parameter::required(
+            "series",
+            Type::Expression,
+            "A series expansion.",
+        )],
+        result: Type::Expression,
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::None {
+            reason: SERIES_READING,
+        },
+        certificate: Certification::None {
+            reason: SERIES_NOTHING_TO_CERTIFY,
+        },
+        documentation: "Returns the known terms of this series expansion as an expression, dropping its big-O remainder on purpose.",
+    },
+    Operation {
+        name: "big_o",
+        area: Area::Calculus,
+        style: CallStyle::Method,
+        parameters: &[Parameter::required(
+            "series",
+            Type::Expression,
+            "A series expansion.",
+        )],
+        result: Type::Expression,
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::None {
+            reason: SERIES_READING,
+        },
+        certificate: Certification::None {
+            reason: SERIES_NOTHING_TO_CERTIFY,
+        },
+        documentation: "Returns the big-O remainder of this series expansion, such as O(x⁶): the asymptotic order of the terms not kept, not an error bound at a point.",
+    },
+    Operation {
+        name: "up_to",
+        area: Area::Calculus,
+        style: CallStyle::Method,
+        parameters: &[Parameter::required(
+            "series",
+            Type::Expression,
+            "A series expansion.",
+        )],
+        result: Type::Expression,
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::None {
+            reason: SERIES_READING,
+        },
+        certificate: Certification::None {
+            reason: SERIES_NOTHING_TO_CERTIFY,
+        },
+        documentation: "Returns the inclusive cutoff of this series expansion: the highest power whose coefficient is known.",
+    },
+    Operation {
+        name: "coefficient_of",
+        area: Area::Calculus,
+        style: CallStyle::Method,
+        parameters: &[
+            Parameter::required("series", Type::Expression, "A series expansion."),
+            Parameter::required(
+                "power",
+                Type::Expression,
+                "A power of the expansion variable `t`, such as `x**3`, `x**Rational(1, 2)`, or `1` (with `t = x - a` at a point `a`).",
+            ),
+        ],
+        result: Type::Expression,
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::None {
+            reason: SERIES_READING,
+        },
+        certificate: Certification::None {
+            reason: SERIES_NOTHING_TO_CERTIFY,
+        },
+        documentation: "Returns the coefficient of `power` in this series expansion: zero for a power below the remainder that does not occur; raises for a power at or beyond the remainder, where the coefficient is not known.",
+    },
 ];
+
+/// Reading a series value asserts nothing new.
+const SERIES_READING: &str = "Reads part of a series value that `series_expansion` produced; the value's own claim covers it.";
+const SERIES_NOTHING_TO_CERTIFY: &str =
+    "A structural reading: the series value's certificate covers it.";

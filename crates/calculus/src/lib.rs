@@ -1,4 +1,4 @@
-//! Calculus: `derivative` and `jacobian` so far; series and limits later.
+//! Calculus: `derivative`, `jacobian`, and `series_expansion`; limits later.
 //!
 //! Differentiation is one memoized pass over the input DAG (see
 //! [`derivative`](crate)); results are canonical through ordinary
@@ -12,18 +12,42 @@ mod derivative;
 mod handles;
 mod jacobian;
 mod matrices;
+mod series;
 
 use cedar_kernel::{Error, ErrorKind, RegistrationError, RegistryBuilder};
 
 /// The operations [`register`] adds, for registries built from a subset of
 /// crates (tests): pass them to `RegistryBuilder::finish`.
-pub const OPERATIONS: &[&str] = &["derivative", "jacobian"];
+pub const OPERATIONS: &[&str] = &[
+    "derivative",
+    "jacobian",
+    "series_expansion",
+    "without_big_o",
+    "big_o",
+    "up_to",
+    "coefficient_of",
+];
+
+/// The head of a series value, `truncated_series(...)` (name proposed).
+pub const TRUNCATED_SERIES: &str = series::node::TRUNCATED_SERIES;
 
 /// Registers this area's operations (`derivative_of`, the head of a
 /// derivative of an undefined function, is registered by `cedar-sets`).
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     builder.operation("derivative", derivative::derivative_operation)?;
-    builder.operation("jacobian", jacobian::jacobian_operation)
+    builder.operation("jacobian", jacobian::jacobian_operation)?;
+    series::node::register(builder)?;
+    builder.operation(
+        "series_expansion",
+        series::operations::series_expansion_operation,
+    )?;
+    builder.operation("without_big_o", series::operations::without_big_o_operation)?;
+    builder.operation("big_o", series::operations::big_o_operation)?;
+    builder.operation("up_to", series::operations::up_to_operation)?;
+    builder.operation(
+        "coefficient_of",
+        series::operations::coefficient_of_operation,
+    )
 }
 
 pub(crate) fn invalid(parameter: &str, message: impl Into<String>) -> Error {

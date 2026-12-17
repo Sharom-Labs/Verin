@@ -1,0 +1,305 @@
+//! The elementary functions of a series. Each splits its argument
+//! `u = u₀ + w` into the value at the point and a part `w → 0`, takes the
+//! function's value at `u₀` by ordinary construction (`exp(0)` is `1`,
+//! `sin(b)` stays `sin(b)`), and applies a recurrence to `w`:
+//!
+//! | Function | Series |
+//! |---|---|
+//! | `exp(u)` | `exp(u₀)·exp(w)` |
+//! | `log(u)`, `u = c₀·t^v·(1 + r)` | `log(c₀) + v·log t + log(1 + r)` (see [`super::branches`]) |
+//! | `sin(u)`, `cos(u)` | `sin(u₀)·C + cos(u₀)·S`, `cos(u₀)·C - sin(u₀)·S` with `(S, C) = (sin w, cos w)` |
+//! | `tan(u)` | `sin(u)/cos(u)` |
+//! | `sinh`, `cosh`, `tanh` | the same with the hyperbolic pair |
+//! | `arcsin`, `arccos`, `arctan`, `arsinh`, `arcosh`, `artanh` | `f(u₀) + ∫ f′(u)·u′ dt` |
+//!
+//! The inverse functions are integrated from their derivatives, so their
+//! expansions at branch points (`arccos(1 - x)` at `0` is a Puiseux
+//! series in `√x`) come from the power rule's branch handling.
+
+use cedar_kernel::{BuiltinFunction, Error, Expr, FunctionId, Integer, Rational};
+
+use super::coefficient::Coefficient;
+use super::expand::Expander;
+use super::recurrences;
+use super::truncated::{Bound, Series};
+use crate::derivative::named::Named;
+
+impl Expander<'_, '_> {
+    pub(crate) fn function(
+        &mut self,
+        e: Expr,
+        function: FunctionId,
+        arguments: &[Expr],
+        bound: Bound,
+    ) -> Result<Series, Error> {
+        let is = |builtin: BuiltinFunction| function == builtin.id();
+        if is(BuiltinFunction::Exp) {
+            let u = self.expand(arguments[0], bound)?;
+            return self.exponential(u, bound);
+        }
+        if is(BuiltinFunction::Log) {
+            return self.logarithm_of(arguments[0], bound);
+        }
+        if is(BuiltinFunction::Sin) || is(BuiltinFunction::Cos) || is(BuiltinFunction::Tan) {
+            let u = self.expand(arguments[0], bound)?;
+            let (sine, cosine) = self.sine_cosine(u, bound, false)?;
+            if is(BuiltinFunction::Sin) {
+                return Ok(sine);
+            }
+            if is(BuiltinFunction::Cos) {
+                return Ok(cosine);
+            }
+            return self.quotient(&sine, &cosine, bound);
+        }
+        let Some(named) = self.named.of(self.ctx, function) else {
+            return Err(self.no_rule(e));
+        };
+        match named {
+            Named::Sinh | Named::Cosh | Named::Tanh => {
+                let u = self.expand(arguments[0], bound)?;
+                let (sine, cosine) = self.sine_cosine(u, bound, true)?;
+                match named {
+                    Named::Sinh => Ok(sine),
+                    Named::Cosh => Ok(cosine),
+                    _ => self.quotient(&sine, &cosine, bound),
+                }
+            }
+            Named::Arctan2 => Err(self.no_rule(e)),
+            inverse => self.inverse(inverse, arguments[0], bound),
+        }
+    }
+
+    /// The part of `u` at `t⁰` and the rest, for functions defined on all
+    /// of `ℂ` near `u₀`. A pole (`u → ∞`) has no power series.
+    fn split_constant(
+        &mut self,
+        u: &Series,
+        function: &str,
+    ) -> Result<(Coefficient, Series), Error> {
+        if u.valuation().is_some_and(|v| v < 0) {
+            return Err(crate::invalid(
+                "expression",
+                format!(
+                    "series_expansion: {function} of an argument that tends to infinity has no Puiseux expansion here (an essential singularity, or an asymptotic expansion that needs exp-log terms, not supported yet)"
+                ),
+            ));
+        }
+        let u0 = u.at(0);
+        if let Coefficient::Expression(e) = &u0
+            && self.mentions(*e)?
+        {
+            return Err(crate::invalid(
+                "expression",
+                format!(
+                    "series_expansion: {function} of a log-series with a log term at t⁰ is not supported yet"
+                ),
+            ));
+        }
+        let mut rest = u.clone();
+        if !u0.is_zero() {
+            let negated = Series::constant(self.arithmetic.negate(&u0)?);
+            rest = Series::add(&self.arithmetic, &rest, &negated)?;
+        }
+        Ok((u0, rest))
+    }
+
+    pub(crate) fn exponential(&mut self, u: Series, bound: Bound) -> Result<Series, Error> {
+        let (u0, w) = self.split_constant(&u, "exp")?;
+        let series = recurrences::exp(&self.arithmetic, &w, bound)?;
+        if u0.is_zero() {
+            return Ok(series);
+        }
+        let value = self.arithmetic.apply(BuiltinFunction::Exp, &u0)?;
+        series.scale(&self.arithmetic, &value)
+    }
+
+    fn sine_cosine(
+        &mut self,
+        u: Series,
+        bound: Bound,
+        hyperbolic: bool,
+    ) -> Result<(Series, Series), Error> {
+        let name = if hyperbolic { "sinh" } else { "sin" };
+        let (u0, w) = self.split_constant(&u, name)?;
+        let (s, c) = recurrences::sine_cosine(&self.arithmetic, &w, bound, hyperbolic)?;
+        if u0.is_zero() {
+            return Ok((s, c));
+        }
+        let (sine0, cosine0) = if hyperbolic {
+            let argument = self.arithmetic.to_expr(&u0)?;
+            (
+                self.arithmetic
+                    .expression(Named::Sinh.call(self.ctx, &[argument])?)?,
+                self.arithmetic
+                    .expression(Named::Cosh.call(self.ctx, &[argument])?)?,
+            )
+        } else {
+            (
+                self.arithmetic.apply(BuiltinFunction::Sin, &u0)?,
+                self.arithmetic.apply(BuiltinFunction::Cos, &u0)?,
+            )
+        };
+        let a = &self.arithmetic;
+        let sine = Series::add(a, &c.scale(a, &sine0)?, &s.scale(a, &cosine0)?)?;
+        let cross = s.scale(a, &sine0)?;
+        let cross = if hyperbolic { cross } else { cross.negate(a)? };
+        let cosine = Series::add(a, &c.scale(a, &cosine0)?, &cross)?;
+        Ok((sine, cosine))
+    }
+
+    /// `a / b`.
+    pub(crate) fn quotient(
+        &mut self,
+        a: &Series,
+        b: &Series,
+        bound: Bound,
+    ) -> Result<Series, Error> {
+        if b.valuation().is_none() {
+            return Err(cedar_kernel::Error::new(
+                cedar_kernel::ErrorKind::PrecisionNotReached,
+                "series_expansion could not find the leading term of a denominator",
+            ));
+        }
+        let shifted = bound.minus(a.valuation().unwrap_or(a.order), a.denominator);
+        let inverse = recurrences::reciprocal(&self.arithmetic, b, shifted)?;
+        Ok(Series::multiply(&self.arithmetic, a, &inverse)?.to_bound(bound))
+    }
+
+    /// `log(u)` for the expression `u`.
+    pub(crate) fn logarithm_of(&mut self, u: Expr, bound: Bound) -> Result<Series, Error> {
+        let series = self.with_valuation(u, bound)?;
+        if series.is_zero_exactly() {
+            return Err(cedar_kernel::Error::new(
+                cedar_kernel::ErrorKind::Undefined { condition: None },
+                "series_expansion: log(0) is undefined",
+            ));
+        }
+        // log(c₀ t^v (1 + r)) needs r to the bound: u's relative precision.
+        let v = series.start;
+        let q = series.denominator;
+        let needed = Bound::new(bound.units(q) + v - 1, q);
+        let series = if series.meets(needed) || series.is_exact() {
+            series
+        } else {
+            self.expand(u, needed)?
+        };
+        self.logarithm(series, bound)
+    }
+
+    /// `log` of a series with a known leading term.
+    pub(crate) fn logarithm(&mut self, u: Series, bound: Bound) -> Result<Series, Error> {
+        let v = u.start;
+        let c0 = u.coefficients[0].clone();
+        // r = u/(c₀ t^v) - 1.
+        let inverse_c0 = self.arithmetic.divide(&Coefficient::one(), &c0)?;
+        let normalized = u.clone().shifted(-v).scale(&self.arithmetic, &inverse_c0)?;
+        let minus_one = Series::constant(Coefficient::integer(-1));
+        let r = Series::add(&self.arithmetic, &normalized, &minus_one)?;
+        let mut result = recurrences::log_one_plus(&self.arithmetic, &r, bound)?;
+        let constant = self.branch_logarithm(&u)?;
+        if !constant.is_zero() {
+            result = Series::add(&self.arithmetic, &result, &Series::constant(constant))?;
+        }
+        if v != 0 {
+            // A log t coefficient: the log degree bounds coefficients too.
+            result.logs = result.logs.max(1);
+        }
+        Ok(result.to_bound(bound))
+    }
+
+    /// `f(u) = f(u₀) + ∫ f′(u)·u′ dt` for the inverse functions.
+    fn inverse(&mut self, named: Named, argument: Expr, bound: Bound) -> Result<Series, Error> {
+        let name = named.name();
+        // The integrand loses no precision beyond u′'s one order; probe for
+        // u's leading behavior first.
+        let u = self.expand(argument, bound.plus_integer(1))?;
+        let (u0, _) = self.split_constant(&u, name)?;
+        let a = &self.arithmetic;
+        let one = Series::constant(Coefficient::one());
+        let square = Series::multiply(a, &u, &u)?;
+        let one_minus_square = Series::add(a, &one, &square.negate(a)?)?;
+        let one_plus_square = Series::add(a, &one, &square)?;
+        let half = Coefficient::Rational(Rational::new(
+            Integer::from_i64(-1),
+            Integer::from_i64(2),
+            self.ctx.run(),
+        )?);
+        let integrand_bound = bound.plus_integer(-1);
+        // The cut of f is where w ∈ (-∞, 0]; its value at the point decides
+        // the guard, as for derivatives.
+        let g = match named {
+            Named::Arcsin | Named::Arccos => {
+                self.cut_of_function(&one_minus_square, name)?;
+                let root = self.power_of_series(one_minus_square, &half, -1, 2, integrand_bound)?;
+                if named == Named::Arccos {
+                    root.negate(&self.arithmetic)?
+                } else {
+                    root
+                }
+            }
+            Named::Arsinh => {
+                self.cut_of_function(&one_plus_square, name)?;
+                self.power_of_series(one_plus_square, &half, -1, 2, integrand_bound)?
+            }
+            Named::Arctan | Named::Artanh => {
+                let w = if named == Named::Arctan {
+                    one_plus_square
+                } else {
+                    one_minus_square
+                };
+                if w.valuation().is_none_or(|v| v > 0) {
+                    return Err(crate::invalid(
+                        "expression",
+                        format!(
+                            "series_expansion: {name} at a logarithmic branch point of its argument is not supported yet"
+                        ),
+                    ));
+                }
+                self.cut_of_function(&w, name)?;
+                recurrences::reciprocal(&self.arithmetic, &w, integrand_bound)?
+            }
+            Named::Arcosh => {
+                let shifted = |c: i64, a: &super::coefficient::Arithmetic<'_, '_>| {
+                    Series::add(a, &u, &Series::constant(Coefficient::integer(c)))
+                };
+                let minus = shifted(-1, &self.arithmetic)?;
+                let plus = shifted(1, &self.arithmetic)?;
+                self.cut_of_function(&minus, name)?;
+                let first = self.power_of_series(plus, &half, -1, 2, integrand_bound)?;
+                let second = self.power_of_series(minus, &half, -1, 2, integrand_bound)?;
+                Series::multiply(&self.arithmetic, &first, &second)?
+            }
+            _ => unreachable!("inverse functions only"),
+        };
+        let derivative = recurrences::derivative(&self.arithmetic, &u)?;
+        let integrand = Series::multiply(&self.arithmetic, &g, &derivative)?;
+        let argument0 = self.arithmetic.to_expr(&u0)?;
+        let constant = self
+            .arithmetic
+            .expression(named.call(self.ctx, &[argument0])?)?;
+        let ctx = self.ctx;
+        let place = self.place;
+        let result = recurrences::integral(&self.arithmetic, &integrand, constant, || {
+            Ok(Coefficient::Expression(place.log_basis(ctx)?))
+        })?;
+        Ok(result.to_bound(bound))
+    }
+
+    /// `b^(r/s)` of a series (not an expression): probes nothing.
+    fn power_of_series(
+        &mut self,
+        b: Series,
+        p: &Coefficient,
+        r: i64,
+        s: i64,
+        bound: Bound,
+    ) -> Result<Series, Error> {
+        if b.valuation().is_none() {
+            return Err(cedar_kernel::Error::new(
+                cedar_kernel::ErrorKind::PrecisionNotReached,
+                "series_expansion could not find the leading term of the argument of a root",
+            ));
+        }
+        self.rational_power(b, p, r, s, bound)
+    }
+}

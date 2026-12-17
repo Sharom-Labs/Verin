@@ -11,3 +11,4 @@ mod jacobian;
 mod named;
 mod piecewise;
 mod properties;
+mod series;
