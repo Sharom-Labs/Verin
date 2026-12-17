@@ -5,3 +5,4 @@ mod gcd;
 mod integer;
 mod monomial;
 mod rational;
+mod resultant;

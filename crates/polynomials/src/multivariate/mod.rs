@@ -7,6 +7,7 @@ mod integer;
 mod modular;
 mod monomial;
 mod rational;
+mod resultant;
 mod square_free;
 mod variables;
 
