@@ -1,6 +1,5 @@
 use cedar_arithmetic::{Integer, Rational};
 use cedar_kernel::{Ctx, Error, Expr, NodeView};
-use cedar_number_theory::NumberTheoryError;
 
 pub const LIMIT: u64 = 10_000;
 
@@ -72,56 +71,13 @@ pub fn fits(value: &Rational) -> bool {
     size(value) <= LIMIT
 }
 
-// Only exact real roots of positive rationals can simplify a nonintegral
-// principal complex power to a rational.
-fn root(ctx: &Ctx<'_>, value: &Integer, degree: u32) -> Result<Option<Integer>, Error> {
-    if *value == Integer::ONE {
-        return Ok(Some(Integer::ONE));
-    }
-    if u64::from(degree) >= value.bit_length() {
-        return Ok(None);
-    }
-    match cedar_number_theory::integer_root(value, degree, ctx.run()) {
-        Ok((root, exact)) => Ok(exact.then_some(root)),
-        Err(NumberTheoryError::Interrupted(interrupt)) => Err(interrupt.into()),
-        Err(_) => Err(Error::new(
-            cedar_kernel::ErrorKind::Internal,
-            "root of a nonpositive integer",
-        )),
-    }
-}
-
-/// Base and exponent are both nonzero.
-pub fn power(
-    ctx: &Ctx<'_>,
-    mut base: Rational,
-    exponent: &Rational,
-) -> Result<Option<Expr>, Error> {
+/// Base and exponent are both nonzero; the exponent is an integer.
+pub fn power(ctx: &Ctx<'_>, base: Rational, exponent: &Rational) -> Result<Option<Expr>, Error> {
     if base == integer(1) {
         return Ok(Some(ctx.integer(Integer::ONE)?));
     }
     if !fits(&base) {
         return Ok(None);
-    }
-    if !exponent.is_integer() {
-        if base.numerator().signum() < 0 {
-            return Ok(None);
-        }
-        let Some(degree) = exponent
-            .denominator()
-            .to_i64()
-            .and_then(|value| u32::try_from(value).ok())
-        else {
-            return Ok(None);
-        };
-        let Some(top) = root(ctx, base.numerator(), degree)? else {
-            return Ok(None);
-        };
-        let Some(bottom) = root(ctx, base.denominator(), degree)? else {
-            return Ok(None);
-        };
-        base = Rational::new(top, bottom, ctx.run())
-            .map_err(|error| unexpected(error, "zero root denominator"))?;
     }
     if base == integer(-1) {
         return Ok(Some(leaf(

@@ -1,6 +1,7 @@
 use crate::buffer::Buffer;
+use crate::power::radical;
 use crate::{INLINE_KEYS, exact, facts, finish, guards, has_duplicate};
-use cedar_arithmetic::Integer;
+use cedar_arithmetic::{Integer, Rational};
 use cedar_kernel::{
     BuiltinFunction, Construction, Ctx, Error, Expr, FactBits, NodeView, RuleOutcome,
 };
@@ -46,6 +47,7 @@ fn may_change(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<bool, Error> {
     };
     let mut count = 0;
     let mut numbers = 0;
+    let mut radicals = 0;
     for &argument in arguments {
         match ctx.view(argument)? {
             NodeView::Integer(value) => {
@@ -66,11 +68,84 @@ fn may_change(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<bool, Error> {
                 {
                     keys[count] = arguments[0].to_bits();
                     count += 1;
+                    radicals += usize::from(positive_number(ctx, arguments[0])?);
                 }
             }
         }
     }
-    Ok(numbers > 1 || has_duplicate(&mut keys[..count]))
+    Ok(numbers > 1 || radicals > 1 || has_duplicate(&mut keys[..count]))
+}
+
+fn positive_number(ctx: &Ctx<'_>, expression: Expr) -> Result<bool, Error> {
+    Ok(match ctx.view(expression)? {
+        NodeView::Integer(value) => value.signum() > 0,
+        NodeView::Rational(value) => value.signum() > 0,
+        _ => false,
+    })
+}
+
+/// Products of two or more powers of positive rationals with rational
+/// exponents: unless the bases are pairwise coprime integers with distinct
+/// exponents (then the product is already canonical), replace them by the
+/// canonical form of their product and its rational coefficient.
+fn merge_radicals(
+    construction: &mut Construction<'_, '_>,
+    factors: &mut Buffer<Factor, 8>,
+    numbers: &mut Vec<(Expr, Rational)>,
+    one: Expr,
+) -> Result<bool, Error> {
+    let ctx = construction.ctx();
+    let mut radicals = Vec::new();
+    for factor in factors.as_slice() {
+        if let Some(radical) = radical::radical(ctx, factor.original)? {
+            radicals.push((factor.original, radical));
+        }
+    }
+    if radicals.len() < 2 || canonical_together(ctx, &radicals)? {
+        return Ok(false);
+    }
+    let pairs: Vec<_> = radicals.iter().map(|(_, pair)| pair.clone()).collect();
+    let Some((coefficient, powers)) = radical::product(construction, &pairs)? else {
+        return Ok(false);
+    };
+    let mut kept = Buffer::new(factors.as_slice()[0]);
+    for factor in factors.as_slice() {
+        if !radicals
+            .iter()
+            .any(|(original, _)| *original == factor.original)
+        {
+            kept.push(*factor);
+        }
+    }
+    for power in powers {
+        kept.push(split(ctx, power, one)?);
+    }
+    *factors = kept;
+    if coefficient != exact::integer(1) {
+        numbers.push((exact::leaf(ctx, coefficient.clone())?, coefficient));
+    }
+    Ok(true)
+}
+
+/// Whether canonical radicals multiply to a canonical product as they are:
+/// integer bases, pairwise coprime, with distinct exponents.
+fn canonical_together(
+    ctx: &Ctx<'_>,
+    radicals: &[(Expr, (Rational, Rational))],
+) -> Result<bool, Error> {
+    for (index, (_, (base, exponent))) in radicals.iter().enumerate() {
+        if !base.is_integer() || exponent.is_integer() {
+            return Ok(false);
+        }
+        for (_, (other, power)) in &radicals[..index] {
+            if power == exponent
+                || base.numerator().gcd(other.numerator(), ctx.run())? != Integer::ONE
+            {
+                return Ok(false);
+            }
+        }
+    }
+    Ok(true)
 }
 
 pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
@@ -107,8 +182,8 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
             factors.push(split(ctx, argument, one)?)
         }
     }
+    let mut changed = merge_radicals(construction, &mut factors, &mut numbers, one)?;
     let mut result: Buffer<Expr, 8> = Buffer::new(one);
-    let mut changed = false;
     if !numbers.is_empty() {
         let mut product = numbers[0].1.clone();
         for (_, number) in &numbers[1..] {
@@ -118,8 +193,8 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
             product = product.multiply(number, ctx.run())?;
         }
         if exact::fits(&product) && numbers.iter().all(|(_, number)| exact::fits(number)) {
-            changed = numbers.len() > 1;
-            if changed {
+            if numbers.len() > 1 {
+                changed = true;
                 construction.cite("Cedar.Rules.rationalMultiply");
             }
             if product != exact::integer(1) {

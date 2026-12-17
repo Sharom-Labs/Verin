@@ -7,6 +7,7 @@ mod multiply;
 mod negative_bases;
 mod power;
 mod properties;
+mod radicals;
 mod settled;
 
 use cedar_arithmetic::{Integer, Rational};

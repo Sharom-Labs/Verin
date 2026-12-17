@@ -1,5 +1,6 @@
 mod minus_one;
 mod negative;
+pub mod radical;
 
 use crate::{exact, facts, guards};
 use cedar_arithmetic::{Integer, Rational};
@@ -62,6 +63,7 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
                 let magnitude = exact::leaf(ctx, value.negate())?;
                 return negative::split(construction, base, magnitude, exponent);
             }
+            return radical::power(construction, value, number.clone());
         }
         let theorem = construction
             .recording()
@@ -104,6 +106,12 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
         return Ok(RuleOutcome::Replace(
             ctx.construct_builtin(BuiltinFunction::Multiply, &factors)?,
         ));
+    }
+    if function == BuiltinFunction::Multiply.id()
+        && let Some(number) = number.as_ref().filter(|number| !number.is_integer())
+        && let Some(outcome) = radical::distribute(construction, arguments, number)?
+    {
+        return Ok(outcome);
     }
     if function == BuiltinFunction::Power.id() {
         let inner = ctx.facts(arguments[0])?.bits;
@@ -150,9 +158,6 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
 
 /// The theorem behind folding `value^number` for exact numbers.
 fn exact_power_theorem(value: &Rational, number: &Rational) -> &'static str {
-    if !number.is_integer() {
-        return "Cedar.Rules.rationalRoot";
-    }
     if *value == exact::integer(-1) {
         return match number.numerator().to_i64() {
             Some(n) if n % 2 == 0 => "Cedar.Rules.evenMinusOne",
