@@ -7,9 +7,11 @@ use cedar_kernel::{Ctx, Error, Expr, Value};
 use crate::{OperationCache, into_expression};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["equal_to"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["equal_to", "assume"];
 
 static EQUAL_TO: OperationCache = OperationCache::new("equal_to");
+
+static ASSUME: OperationCache = OperationCache::new("assume");
 
 /// Options for `equal_to`.
 #[derive(Clone, Debug, PartialEq)]
@@ -18,6 +20,16 @@ pub struct EqualToOptions {}
 impl Default for EqualToOptions {
     fn default() -> EqualToOptions {
         EqualToOptions {}
+    }
+}
+
+/// Options for `assume`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AssumeOptions {}
+
+impl Default for AssumeOptions {
+    fn default() -> AssumeOptions {
+        AssumeOptions {}
     }
 }
 
@@ -31,6 +43,15 @@ pub trait ConditionsOperations {
     /// No claim: Builds the condition without deciding it; deciding is `always` and `sometimes`, which carry their own claims.
     /// No certificate: There is no claim to certify; rewrites applied while building it cite their own rule theorems.
     fn equal_to(&self, expression: Expr, other: Expr, options: EqualToOptions) -> Result<Expr, Error>;
+
+    /// Returns this value restricted to where `condition` holds, with the rewrites the condition enables applied.
+    ///
+    /// - `expression`: The value to restrict.
+    /// - `condition`: The condition to attach, such as `x >= 0`.
+    ///
+    /// Claim (`restriction`): The result equals `expression` wherever `expression` is defined and `condition` holds, and carries `condition` as a guard.
+    /// Certificate: `rewrite_chain`, checked by `rewrite_chain`.
+    fn assume(&self, expression: Expr, condition: Expr, options: AssumeOptions) -> Result<Expr, Error>;
 }
 
 impl ConditionsOperations for Ctx<'_> {
@@ -41,5 +62,14 @@ impl ConditionsOperations for Ctx<'_> {
             Value::Expr(other),
         ])?;
         into_expression("equal_to", result)
+    }
+
+    fn assume(&self, expression: Expr, condition: Expr, options: AssumeOptions) -> Result<Expr, Error> {
+        let AssumeOptions {} = options;
+        let result = self.call(ASSUME.resolve(self)?, &[
+            Value::Expr(expression),
+            Value::Expr(condition),
+        ])?;
+        into_expression("assume", result)
     }
 }

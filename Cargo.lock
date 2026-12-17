@@ -76,8 +76,13 @@ dependencies = [
 name = "cedar-conditions"
 version = "0.0.0"
 dependencies = [
+ "cedar-api",
+ "cedar-core-functions",
+ "cedar-execution",
  "cedar-kernel",
  "cedar-polynomials",
+ "cedar-sets",
+ "cedar-test-support",
 ]
 
 [[package]]
