@@ -36,7 +36,18 @@ fn the_compiled_index_reads_each_rule_as_the_whole_file_does() {
     let (rules, _) = data::integration();
     let entries = data::integration_entries();
     assert_eq!(entries.len(), rules.rules.len());
-    for (entry, rule) in entries.iter().zip(&rules.rules) {
+    for domain in [Domain::Real, Domain::Complex] {
+        let expected: Vec<_> = rules
+            .rules
+            .iter()
+            .enumerate()
+            .filter(|(_, rule)| rule.is_certified(domain))
+            .map(|(i, _)| i)
+            .collect();
+        assert_eq!(data::integration_certified(domain), expected);
+    }
+    for (position, (entry, rule)) in entries.iter().zip(&rules.rules).enumerate() {
+        assert_eq!(data::integration_position(&rule.id), Some(position));
         assert_eq!(entry.id, rule.id);
         assert_eq!(entry.rule(), rule);
         for domain in [Domain::Real, Domain::Complex] {

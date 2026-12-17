@@ -256,9 +256,9 @@ def landing_path() -> Path:
     return Path(git("rev-parse", "--path-format=absolute", "--git-dir")) / "cedar-gate-landing.json"
 
 
-def pending_landing() -> dict | None:
-    """The landing a conflicted `--merge` left, if HEAD is still detached on
-    top of where it started; a stale note (the merge was undone) is removed."""
+def pending_landing(*, after_merge: bool = False) -> dict | None:
+    """A landing still detached on top of where it started. Without a fresh
+    merge worker, a note with unchanged HEAD means the user undid the merge."""
     path = landing_path()
     if not path.exists():
         return None
@@ -269,7 +269,7 @@ def pending_landing() -> dict | None:
     above = subprocess.run(
         ["git", "merge-base", "--is-ancestor", landing["before"], "HEAD"], cwd=ROOT
     ).returncode == 0
-    if detached and above and git("rev-parse", "HEAD") != landing["before"]:
+    if detached and above and (after_merge or git("rev-parse", "HEAD") != landing["before"]):
         return landing
     path.unlink()
     return None
@@ -366,8 +366,14 @@ def run_gate(arguments: argparse.Namespace) -> int:
     history = load_history()
     started = time.perf_counter()
     recorded: list[dict] = []
-    landing = pending_landing()
-    if arguments.merge:
+    landing = pending_landing(after_merge=arguments.after_merge is not None)
+    if arguments.after_merge is not None:
+        if not landing or landing["merged"] != arguments.merge or merging():
+            print("cannot resume without a committed pending merge", file=sys.stderr)
+            return 1
+        started = arguments.after_merge
+        recorded.append({"name": "merge", "seconds": round(time.perf_counter() - started, 2), "ok": True})
+    elif arguments.merge:
         if landing:
             print(
                 f"a landing of {landing['merged']} is pending on this detached HEAD: "
@@ -378,7 +384,17 @@ def run_gate(arguments: argparse.Namespace) -> int:
         landing = merge(arguments.merge)
         if landing is None:
             return 1
-        recorded.append({"name": "merge", "seconds": round(time.perf_counter() - started, 2), "ok": True})
+        # A merge can replace this driver or a module already imported in
+        # this process. Check the merged commit with its own gate and cache
+        # schema, not with the version that happened to start the merge.
+        try:
+            return subprocess.run([
+                "uv", "run", "--quiet", str(ROOT / "just/gate.py"), *sys.argv[1:],
+                "--after-merge", repr(started),
+            ], cwd=ROOT).returncode
+        finally:
+            if landing_path().exists():
+                restore(landing)
     elif landing and merging():
         print("the merge is not committed yet: resolve, then `git commit --no-edit`", file=sys.stderr)
         return 1
@@ -496,6 +512,7 @@ def main() -> int:
         prog="just gate", description="Run the merge gate and record its time."
     )
     parser.add_argument("--merge", metavar="BRANCH", help="merge BRANCH first; stop on conflict")
+    parser.add_argument("--after-merge", type=float, help=argparse.SUPPRESS)
     parser.add_argument("--detail", action="store_true", help="per-step table and recent gates")
     parser.add_argument(
         "--show", metavar="N", nargs="?", type=int, const=10,

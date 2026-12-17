@@ -12,7 +12,7 @@ impl<'r> Survey<'r> {
             data.rules
                 .iter()
                 .filter_map(|r| {
-                    let rule = compile(r, Domain::Real)?;
+                    let rule = compile(r, Domain::Real, None)?;
                     let mut symbols = BTreeSet::new();
                     rule.integrand.symbols(&mut symbols);
                     let calls = symbols

@@ -66,8 +66,10 @@ proof needs a declaration not already reached, regenerate the model, and run
 
 `--merge BRANCH` refuses to start with uncommitted changes, with a merge in
 progress, or on a detached HEAD. It detaches HEAD at the checked-out branch's
-commit (no files change), merges there, and runs the steps, so `main` itself
-does not move while the gate runs:
+commit (no files change) and merges there. It then starts a fresh gate worker
+from the merged checkout, so changes to the gate or its cache schema take effect
+on the merge that introduces them. `main` itself does not move while the gate
+runs:
 
 - On a pass, `main` is moved to the gated commit, but only if it is still
   where the gate began (compare-and-swap), and HEAD is reattached. Neither

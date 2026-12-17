@@ -39,6 +39,26 @@ fn main() {
         );
     }
     out.push_str("];\n");
+    let mut by_id: Vec<usize> = (0..entries.len()).collect();
+    by_id.sort_unstable_by_key(|&i| &entries[i].id);
+    let _ = writeln!(
+        out,
+        "static INTEGRATION_BY_ID: [usize; {}] = {by_id:?};",
+        by_id.len()
+    );
+    for (name, real) in [("INTEGRATION_REAL", true), ("INTEGRATION_COMPLEX", false)] {
+        let positions: Vec<usize> = entries
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| if real { e.real } else { e.complex })
+            .map(|(i, _)| i)
+            .collect();
+        let _ = writeln!(
+            out,
+            "static {name}: [usize; {}] = {positions:?};",
+            positions.len()
+        );
+    }
     let path = PathBuf::from(std::env::var("OUT_DIR").expect("cargo sets OUT_DIR"))
         .join("integration_index.rs");
     std::fs::write(path, out).expect("OUT_DIR is writable");

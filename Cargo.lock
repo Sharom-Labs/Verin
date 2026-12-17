@@ -322,6 +322,16 @@ name = "cedar-numeric"
 version = "0.0.0"
 
 [[package]]
+name = "cedar-oracle"
+version = "0.0.0"
+dependencies = [
+ "cedar-arithmetic",
+ "cedar-execution",
+ "cedar-polynomials",
+ "serde_json",
+]
+
+[[package]]
 name = "cedar-osr"
 version = "0.0.0"
 dependencies = [
