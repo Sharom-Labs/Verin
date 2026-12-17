@@ -21,7 +21,7 @@ NAMES = {
     "arcsin": "ArcSin", "arccos": "ArcCos", "arctan": "ArcTan", "sinh": "Sinh",
     "cosh": "Cosh", "tanh": "Tanh", "sqrt": "Sqrt", "abs": "Abs", "sign": "Sign",
     "Rational": "Rational", "matrix": "List", "Tuple": "List", "FiniteSet": "List",
-    "root_of": "cedarRootOf", "Piecewise": "cedarPiecewise",
+    "root_of": "cedarRootOf", "Piecewise": "cedarPiecewise", "Integer": "Identity",
 }
 CONSTANTS = {"pi": "Pi", "E": "E", "I": "I", "oo": "Infinity", "infinity": "Infinity", "nan": "Indeterminate"}
 TOKEN = re.compile(r"\s*(?:(\d+)|([A-Za-z_][A-Za-z_0-9]*)|(\*\*)|(\.)|(.))")

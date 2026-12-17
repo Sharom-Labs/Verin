@@ -51,6 +51,12 @@ def check_code(kind: str, item: dict, cedar: dict) -> str:
             return (f"fm = Expand[r /. {rules}]; fc = Expand[ToExpression[{_quote(fc)}]]; "
                     f"ok = TrueQ[{same}]; "
                     f"detail = If[ok, \"equal at the point\", \"differs at the point\"];")
+        if kind == "solutions":
+            listed = to_wolfram(_finite_set(cedar["result"]))
+            return (f"cs = N[ToExpression[{_quote(listed)}], 30]; ms = N[vs /. r, 30]; "
+                    "ok = Length[cs] == Length[ms] && AllTrue[ms, Function[s, "
+                    "AnyTrue[cs, Norm[s - #] < 10^-20 &]]]; "
+                    "detail = ToString[{Length[ms], Length[cs]}];")
         c = to_wolfram(cedar["result"])
         if kind == "factors":
             return (f"c = ToExpression[{_quote(c)}]; "
@@ -73,12 +79,6 @@ def check_code(kind: str, item: dict, cedar: dict) -> str:
         if kind == "series":
             return (f"c = ToExpression[{_quote(c)}]; ok = Expand[Normal[r] - c] === 0; "
                     "detail = If[ok, \"same terms\", \"different terms\"];")
-        if kind == "solutions":
-            listed = to_wolfram(_finite_set(cedar["result"]))
-            return (f"cs = N[ToExpression[{_quote(listed)}], 30]; ms = N[vs /. r, 30]; "
-                    "ok = Length[cs] == Length[ms] && AllTrue[ms, Function[s, "
-                    "AnyTrue[cs, Norm[s - #] < 10^-20 &]]]; "
-                    "detail = ToString[{Length[ms], Length[cs]}];")
         if kind == "equal":
             return (f"c = ToExpression[{_quote(c)}]; ok = r === c || TrueQ[Simplify[r - c] == 0]; "
                     "detail = ToString[{r, c}, InputForm];")

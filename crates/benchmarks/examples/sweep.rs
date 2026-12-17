@@ -163,7 +163,8 @@ fn run(session: &Session<'_, '_>, request: &Value) -> Result<Vec<Expr>, Error> {
             .map(|source| parse(ctx, source))
             .transpose()
     };
-    let one = |e: Expr| Ok(vec![e]);
+    // Forced inside the measured region: a deferred result is not an answer.
+    let one = |e: Expr| Ok(vec![ctx.force(e)?]);
     match operation.as_str() {
         "expand" => {
             let e = first()?;
@@ -266,7 +267,8 @@ fn fingerprint(ctx: &Ctx<'_>, request: &Value, results: &[Expr]) -> Result<Optio
     let mut values = Vec::with_capacity(results.len());
     for &result in results {
         let value = ctx.substitute(result, &replacements, SubstituteOptions::default())?;
-        let value = ctx.expand(value, ExpandOptions::default())?;
+        // Matrices of numbers need no expansion (and refuse it).
+        let value = ctx.expand(value, ExpandOptions::default()).unwrap_or(value);
         values.push(code(ctx, value)?);
     }
     Ok(Some(values.join("; ")))

@@ -17,7 +17,7 @@ XYZ = point(["x", "y", "z", "t", "u"])
 
 
 def _set(name: str, text: str) -> str:
-    return f"{name} = {wolfram(text)};"
+    return f"{name} = {_wolfram_call_syntax(wolfram(text))};"
 
 
 def expand_dense(n):
@@ -269,7 +269,8 @@ GRUNTZ = [
     ("another", "exp(exp(exp(x + exp(-x)))) / exp(exp(x))"),
 ]
 
-WOLFRAM_FUNCTIONS = {"exp(": "Exp[", "log(": "Log[", "sqrt(": "Sqrt["}
+WOLFRAM_FUNCTIONS = {"exp(": "Exp[", "log(": "Log[", "sqrt(": "Sqrt[", "sin(": "Sin[",
+                     "cos(": "Cos[", "tan(": "Tan["}
 
 
 def _wolfram_call_syntax(text: str) -> str:

@@ -81,8 +81,9 @@ def kernel_path() -> str:
 
 
 def low_priority(command: list[str]) -> list[str]:
-    """Background priority: `nice -n 19`, and on macOS `taskpolicy -b`."""
-    if platform.system() == "Darwin":
+    """Background priority: `nice -n 19`, and on macOS `taskpolicy -b`
+    (skipped for short trial runs with `CEDAR_MATHEMATICA_NICE_ONLY=1`)."""
+    if platform.system() == "Darwin" and not os.environ.get("CEDAR_MATHEMATICA_NICE_ONLY"):
         return ["taskpolicy", "-b", "nice", "-n", "19", *command]
     if os.name == "posix":
         return ["nice", "-n", "19", *command]
