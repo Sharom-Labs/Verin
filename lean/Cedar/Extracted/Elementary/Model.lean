@@ -179,6 +179,28 @@ def enclosure.balls.hull
       cedar_arithmetic.ball.Ball (core.convert.FromSame
       cedar_arithmetic.error.ArithmeticError) residual
 
+/-- [cedar_elementary_functions::enclosure::balls::relative_bits]:
+    Source: 'crates/elementary-functions/src/enclosure/balls.rs', lines 64:0-72:1 -/
+def enclosure.balls.relative_bits
+  (d : cedar_arithmetic.dyadic.Dyadic) (precision : Std.U64) :
+  Result Std.U64
+  := do
+  let size ← enclosure.balls.top d
+  let b ← cedar_arithmetic.dyadic.Dyadic.is_zero d
+  if b
+  then ok 0#u64
+  else
+    if size >= 0#i64
+    then ok 0#u64
+    else
+      let i ← 2#u64 * precision
+      let cap ← i + 64#u64
+      let i1 ← -. size
+      let bits ← lift (IScalar.hcast .U64 i1)
+      if bits < cap
+      then ok bits
+      else ok cap
+
 /-- [cedar_elementary_functions::enclosure::complex::Complex]
     Source: 'crates/elementary-functions/src/enclosure/complex.rs', lines 21:0-24:1 -/
 structure enclosure.complex.Complex where
@@ -3800,5 +3822,4732 @@ def enclosure.constants.compute_inverse_tangent_of_eighth
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
         cedar_arithmetic.integer.Integer (core.convert.FromSame
         cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::hyperbolic::sinh_cosh]:
+    Source: 'crates/elementary-functions/src/enclosure/hyperbolic.rs', lines 27:0-35:1 -/
+def enclosure.hyperbolic.sinh_cosh
+  (cached : enclosure.cachedType) (plan : enclosure.planType) (suggest : enclosure.suggestType)
+  (x : cedar_arithmetic.ball.Ball) (precision : Std.U64)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result (cedar_arithmetic.ball.Ball ×
+    cedar_arithmetic.ball.Ball) cedar_arithmetic.error.ArithmeticError)
+  := do
+  let i ← precision + enclosure.balls.GUARD
+  let d ← cedar_arithmetic.ball.Ball.impl.midpoint x
+  let i1 ← enclosure.balls.relative_bits d precision
+  let working ← i + i1
+  let r ← enclosure.exponential.exponential cached plan suggest x working run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let b ← enclosure.balls.one
+    let r1 ← cedar_arithmetic.ball.arithmetic.Ball.divide b val working run
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      let r2 ←
+        cedar_arithmetic.ball.arithmetic.Ball.subtract val val1 working
+      let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+      match cf2 with
+      | core.ops.control_flow.ControlFlow.Continue val2 =>
+        let r3 ← enclosure.balls.scale val2 (-1)#i64
+        let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+        match cf3 with
+        | core.ops.control_flow.ControlFlow.Continue val3 =>
+          let r4 ← cedar_arithmetic.ball.arithmetic.Ball.add val val1 working
+          let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r4
+          match cf4 with
+          | core.ops.control_flow.ControlFlow.Continue val4 =>
+            let r5 ← enclosure.balls.scale val4 (-1)#i64
+            let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r5
+            match cf5 with
+            | core.ops.control_flow.ControlFlow.Continue val5 =>
+              ok (core.result.Result.Ok (val3, val5))
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                (cedar_arithmetic.ball.Ball × cedar_arithmetic.ball.Ball)
+                (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+                residual
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              (cedar_arithmetic.ball.Ball × cedar_arithmetic.ball.Ball)
+              (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+              residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            (cedar_arithmetic.ball.Ball × cedar_arithmetic.ball.Ball)
+            (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+            residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          (cedar_arithmetic.ball.Ball × cedar_arithmetic.ball.Ball)
+          (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+          residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (cedar_arithmetic.ball.Ball × cedar_arithmetic.ball.Ball)
+        (core.convert.FromSame cedar_arithmetic.error.ArithmeticError) residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      (cedar_arithmetic.ball.Ball × cedar_arithmetic.ball.Ball)
+      (core.convert.FromSame cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::intervals::within]:
+    Source: 'crates/elementary-functions/src/enclosure/intervals.rs', lines 18:0-24:1 -/
+def enclosure.intervals.within
+  (d : cedar_arithmetic.dyadic.Dyadic) (size : Std.I64) :
+  Result (core.result.Result Unit cedar_arithmetic.error.ArithmeticError)
+  := do
+  let e ← cedar_arithmetic.dyadic.Dyadic.impl.exponent d
+  let i ← -. size
+  if e < i
+  then
+    ok (core.result.Result.Err
+      cedar_arithmetic.error.ArithmeticError.NotDetermined)
+  else
+    if e > size
+    then
+      ok (core.result.Result.Err
+        cedar_arithmetic.error.ArithmeticError.NotDetermined)
+    else
+      let i1 ← cedar_arithmetic.dyadic.Dyadic.impl.mantissa d
+      let i2 ← cedar_arithmetic.integer.Integer.bit_length i1
+      let i3 ← lift (UScalar.hcast .I64 i2)
+      let i4 ← e + i3
+      if i4 > size
+      then
+        ok (core.result.Result.Err
+          cedar_arithmetic.error.ArithmeticError.NotDetermined)
+      else ok (core.result.Result.Ok ())
+
+/-- [cedar_elementary_functions::enclosure::intervals::grow]:
+    Source: 'crates/elementary-functions/src/enclosure/intervals.rs', lines 204:0-209:1 -/
+def enclosure.intervals.grow
+  (center : cedar_arithmetic.ball.Ball)
+  (width : cedar_arithmetic.dyadic.Dyadic) :
+  Result (core.result.Result cedar_arithmetic.ball.Ball
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let d ← cedar_arithmetic.ball.Ball.impl.radius center
+  let r ← enclosure.intervals.within d 4194304#i64
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue _ =>
+    let r1 ← enclosure.intervals.within width 4194304#i64
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue _ =>
+      let r2 ← cedar_arithmetic.dyadic.Dyadic.add d width
+      let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+      match cf2 with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        let d1 ← cedar_arithmetic.ball.Ball.impl.midpoint center
+        let d2 ← cedar_arithmetic.dyadic.Dyadic.Insts.CoreCloneClone.clone d1
+        cedar_arithmetic.ball.Ball.new d2 val
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          cedar_arithmetic.ball.Ball (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        cedar_arithmetic.ball.Ball (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      cedar_arithmetic.ball.Ball (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::intervals::BOUND_BITS]
+    Source: 'crates/elementary-functions/src/enclosure/intervals.rs', lines 14:0-14:27 -/
+@[global_simps, irreducible]
+def enclosure.intervals.BOUND_BITS : Std.U64 := 30#u64
+
+/-- [cedar_elementary_functions::enclosure::intervals::product_up]:
+    Source: 'crates/elementary-functions/src/enclosure/intervals.rs', lines 136:0-141:1 -/
+def enclosure.intervals.product_up
+  (a : cedar_arithmetic.dyadic.Dyadic) (b : cedar_arithmetic.dyadic.Dyadic)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result cedar_arithmetic.dyadic.Dyadic
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r ←
+    cedar_arithmetic.dyadic.rounded.Dyadic.multiply_rounded a b
+      enclosure.intervals.BOUND_BITS
+      cedar_arithmetic.dyadic.rounding.Rounding.TowardPositiveInfinity run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let (d, _) := val
+    ok (core.result.Result.Ok d)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      cedar_arithmetic.dyadic.Dyadic (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::intervals::spread]:
+    Source: 'crates/elementary-functions/src/enclosure/intervals.rs', lines 181:0-187:1 -/
+def enclosure.intervals.spread
+  (center : cedar_arithmetic.ball.Ball)
+  (radius : cedar_arithmetic.dyadic.Dyadic)
+  (slope : cedar_arithmetic.dyadic.Dyadic) (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result cedar_arithmetic.ball.Ball
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let b ← cedar_arithmetic.dyadic.Dyadic.is_zero radius
+  if b
+  then ok (core.result.Result.Ok center)
+  else
+    let r ← enclosure.intervals.product_up radius slope run
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      enclosure.intervals.grow center val
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        cedar_arithmetic.ball.Ball (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::intervals::magnitude]:
+    Source: 'crates/elementary-functions/src/enclosure/intervals.rs', lines 54:0-56:1 -/
+def enclosure.intervals.magnitude
+  (x : cedar_arithmetic.ball.Ball) :
+  Result (core.result.Result cedar_arithmetic.dyadic.Dyadic
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let d ← cedar_arithmetic.ball.Ball.impl.midpoint x
+  let d1 ← cedar_arithmetic.dyadic.Dyadic.abs d
+  let d2 ← cedar_arithmetic.ball.Ball.impl.radius x
+  cedar_arithmetic.dyadic.Dyadic.add d1 d2
+
+/-- [cedar_elementary_functions::enclosure::near_zero::odd_near_zero]:
+    Source: 'crates/elementary-functions/src/enclosure/near_zero.rs', lines 19:0-39:1 -/
+def enclosure.near_zero.odd_near_zero
+  (x : cedar_arithmetic.ball.Ball) (precision : Std.U64)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result (Option cedar_arithmetic.ball.Ball)
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r ← enclosure.intervals.magnitude x
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let b ← cedar_arithmetic.dyadic.Dyadic.is_zero val
+    if b
+    then let b1 ← enclosure.balls.zero
+         ok (core.result.Result.Ok (some b1))
+    else
+      let size ← enclosure.balls.top val
+      let i ← precision + enclosure.balls.GUARD
+      let limit ← lift (UScalar.hcast .I64 i)
+      let i1 ← 2#i64 * size
+      let i2 ← -. limit
+      if i1 > i2
+      then ok (core.result.Result.Ok none)
+      else
+        let m ← cedar_arithmetic.ball.Ball.impl.midpoint x
+        let b1 ← cedar_arithmetic.dyadic.Dyadic.is_zero m
+        let cube ←
+          if b1
+          then cedar_arithmetic.dyadic.Dyadic.ZERO
+          else
+            do
+            let i3 ← enclosure.balls.top m
+            let i4 ← 3#i64 * i3
+            cedar_arithmetic.dyadic.Dyadic.power_of_two i4
+        let d ← cedar_arithmetic.dyadic.Dyadic.ONE
+        let i3 ← i1 + 1#i64
+        let d1 ← cedar_arithmetic.dyadic.Dyadic.power_of_two i3
+        let r1 ← cedar_arithmetic.dyadic.Dyadic.add d d1
+        let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+        match cf1 with
+        | core.ops.control_flow.ControlFlow.Continue val1 =>
+          let d2 ←
+            cedar_arithmetic.dyadic.Dyadic.Insts.CoreCloneClone.clone m
+          let r2 ← cedar_arithmetic.ball.Ball.new d2 cube
+          let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+          match cf2 with
+          | core.ops.control_flow.ControlFlow.Continue val2 =>
+            let d3 ← cedar_arithmetic.ball.Ball.impl.radius x
+            let r3 ← enclosure.intervals.spread val2 d3 val1 run
+            let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val3 =>
+              ok (core.result.Result.Ok (some val3))
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                (Option cedar_arithmetic.ball.Ball) (core.convert.FromSame
+                cedar_arithmetic.error.ArithmeticError) residual
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              (Option cedar_arithmetic.ball.Ball) (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            (Option cedar_arithmetic.ball.Ball) (core.convert.FromSame
+            cedar_arithmetic.error.ArithmeticError) residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      (Option cedar_arithmetic.ball.Ball) (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::hyperbolic::sinh_real]:
+    Source: 'crates/elementary-functions/src/enclosure/hyperbolic.rs', lines 37:0-42:1 -/
+def enclosure.hyperbolic.sinh_real
+  (cached : enclosure.cachedType) (plan : enclosure.planType) (suggest : enclosure.suggestType)
+  (x : cedar_arithmetic.ball.Ball) (precision : Std.U64)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result cedar_arithmetic.ball.Ball
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r ← enclosure.near_zero.odd_near_zero x precision run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none =>
+      let r1 ← enclosure.hyperbolic.sinh_cosh cached plan suggest x precision run
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let (b, _) := val1
+        ok (core.result.Result.Ok b)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          cedar_arithmetic.ball.Ball (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+    | some value => ok (core.result.Result.Ok value)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      cedar_arithmetic.ball.Ball (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::intervals::is_zero]:
+    Source: 'crates/elementary-functions/src/enclosure/intervals.rs', lines 74:0-76:1 -/
+def enclosure.intervals.is_zero
+  (x : cedar_arithmetic.ball.Ball) : Result Bool := do
+  let b ← cedar_arithmetic.ball.Ball.is_exact x
+  if b
+  then
+    let d ← cedar_arithmetic.ball.Ball.impl.midpoint x
+    cedar_arithmetic.dyadic.Dyadic.is_zero d
+  else ok false
+
+/-- [cedar_elementary_functions::enclosure::hyperbolic::cosh_real]:
+    Source: 'crates/elementary-functions/src/enclosure/hyperbolic.rs', lines 44:0-52:1 -/
+def enclosure.hyperbolic.cosh_real
+  (cached : enclosure.cachedType) (plan : enclosure.planType) (suggest : enclosure.suggestType)
+  (x : cedar_arithmetic.ball.Ball) (precision : Std.U64)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result cedar_arithmetic.ball.Ball
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let b ← enclosure.intervals.is_zero x
+  if b
+  then let b1 ← enclosure.balls.one
+       ok (core.result.Result.Ok b1)
+  else
+    let working ← precision + enclosure.balls.GUARD
+    let r ← enclosure.exponential.exponential cached plan suggest x working run
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let b1 ← enclosure.balls.one
+      let r1 ←
+        cedar_arithmetic.ball.arithmetic.Ball.divide b1 val working run
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let r2 ← cedar_arithmetic.ball.arithmetic.Ball.add val val1 working
+        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val2 =>
+          enclosure.balls.scale val2 (-1)#i64
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            cedar_arithmetic.ball.Ball (core.convert.FromSame
+            cedar_arithmetic.error.ArithmeticError) residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          cedar_arithmetic.ball.Ball (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        cedar_arithmetic.ball.Ball (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::hyperbolic::saturation]:
+    Source: 'crates/elementary-functions/src/enclosure/hyperbolic.rs', lines 57:0-59:1 -/
+def enclosure.hyperbolic.saturation
+  (precision : Std.U64) : Result cedar_arithmetic.dyadic.Dyadic := do
+  let i ← precision + enclosure.balls.GUARD
+  let i1 ← cedar_arithmetic.integer.Integer.from_u64 i
+  cedar_arithmetic.dyadic.Dyadic.from_integer i1
+
+/-- [cedar_elementary_functions::enclosure::hyperbolic::saturated]:
+    Source: 'crates/elementary-functions/src/enclosure/hyperbolic.rs', lines 62:0-67:1 -/
+def enclosure.hyperbolic.saturated
+  (negative : Bool) (precision : Std.U64) :
+  Result (core.result.Result cedar_arithmetic.ball.Ball
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let i ← precision + enclosure.balls.GUARD
+  let i1 ← lift (UScalar.hcast .I64 i)
+  let i2 ← -. i1
+  let i3 ← i2 - 1#i64
+  let error ← cedar_arithmetic.dyadic.Dyadic.power_of_two i3
+  let d ← cedar_arithmetic.dyadic.Dyadic.ONE
+  let r ← cedar_arithmetic.dyadic.Dyadic.subtract d error
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let middle ←
+      if negative
+      then cedar_arithmetic.dyadic.Dyadic.negate val
+      else ok val
+    cedar_arithmetic.ball.Ball.new middle error
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      cedar_arithmetic.ball.Ball (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::intervals::quotient_up]:
+    Source: 'crates/elementary-functions/src/enclosure/intervals.rs', lines 152:0-160:1 -/
+def enclosure.intervals.quotient_up
+  (a : cedar_arithmetic.dyadic.Dyadic) (b : cedar_arithmetic.dyadic.Dyadic)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result cedar_arithmetic.dyadic.Dyadic
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let i ← cedar_arithmetic.dyadic.Dyadic.signum b
+  if i <= 0#i32
+  then
+    ok (core.result.Result.Err
+      cedar_arithmetic.error.ArithmeticError.NotDetermined)
+  else
+    let r ←
+      cedar_arithmetic.dyadic.rounded.Dyadic.divide_rounded a b
+        enclosure.intervals.BOUND_BITS
+        cedar_arithmetic.dyadic.rounding.Rounding.TowardPositiveInfinity run
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let (d, _) := val
+      ok (core.result.Result.Ok d)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        cedar_arithmetic.dyadic.Dyadic (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::intervals::lower]:
+    Source: 'crates/elementary-functions/src/enclosure/intervals.rs', lines 44:0-46:1 -/
+def enclosure.intervals.lower
+  (x : cedar_arithmetic.ball.Ball) :
+  Result (core.result.Result cedar_arithmetic.dyadic.Dyadic
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let d ← cedar_arithmetic.ball.Ball.impl.midpoint x
+  let d1 ← cedar_arithmetic.ball.Ball.impl.radius x
+  cedar_arithmetic.dyadic.Dyadic.subtract d d1
+
+/-- [cedar_elementary_functions::enclosure::hyperbolic::tanh_real]:
+    Source: 'crates/elementary-functions/src/enclosure/hyperbolic.rs', lines 69:0-111:1 -/
+def enclosure.hyperbolic.tanh_real
+  (cached : enclosure.cachedType) (plan : enclosure.planType) (suggest : enclosure.suggestType)
+  (x : cedar_arithmetic.ball.Ball) (precision : Std.U64)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result cedar_arithmetic.ball.Ball
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r ← enclosure.near_zero.odd_near_zero x precision run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none =>
+      let m ← cedar_arithmetic.ball.Ball.impl.midpoint x
+      let r1 ← cedar_arithmetic.ball.Ball.impl.radius x
+      let limit ← enclosure.hyperbolic.saturation precision
+      let d ← cedar_arithmetic.dyadic.Dyadic.abs m
+      let r2 ← cedar_arithmetic.dyadic.Dyadic.subtract d r1
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r2
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let b ←
+          core.cmp.PartialOrd.ge.trait_default
+            cedar_arithmetic.dyadic.Dyadic.Insts.CoreCmpPartialOrdDyadic val1
+            limit
+        if b
+        then
+          let b1 ← cedar_arithmetic.dyadic.Dyadic.is_negative m
+          enclosure.hyperbolic.saturated b1 precision
+        else
+          let b1 ←
+            core.cmp.PartialOrd.ge.trait_default
+              cedar_arithmetic.dyadic.Dyadic.Insts.CoreCmpPartialOrdDyadic d
+              limit
+          if b1
+          then
+            let b2 ← cedar_arithmetic.dyadic.Dyadic.is_negative m
+            let r3 ← enclosure.hyperbolic.saturated b2 precision
+            let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r3
+            match cf2 with
+            | core.ops.control_flow.ControlFlow.Continue val2 =>
+              let d1 ← cedar_arithmetic.dyadic.Dyadic.ONE
+              enclosure.intervals.spread val2 r1 d1 run
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                cedar_arithmetic.ball.Ball (core.convert.FromSame
+                cedar_arithmetic.error.ArithmeticError) residual
+          else
+            let i ← precision + enclosure.balls.GUARD
+            let i1 ← enclosure.balls.relative_bits m precision
+            let working ← i + i1
+            let r3 ←
+              cedar_arithmetic.dyadic.Dyadic.multiply_by_power_of_two d 1#i64
+            let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r3
+            match cf2 with
+            | core.ops.control_flow.ControlFlow.Continue val2 =>
+              let twice ← cedar_arithmetic.ball.Ball.from_dyadic val2
+              let r4 ← enclosure.exponential.exponential cached plan suggest twice working run
+              let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r4
+              match cf3 with
+              | core.ops.control_flow.ControlFlow.Continue val3 =>
+                let b2 ← enclosure.balls.one
+                let r5 ←
+                  cedar_arithmetic.ball.arithmetic.Ball.subtract val3 b2
+                    working
+                let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r5
+                match cf4 with
+                | core.ops.control_flow.ControlFlow.Continue val4 =>
+                  let r6 ←
+                    cedar_arithmetic.ball.arithmetic.Ball.add val3 b2 working
+                  let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r6
+                  match cf5 with
+                  | core.ops.control_flow.ControlFlow.Continue val5 =>
+                    let r7 ←
+                      cedar_arithmetic.ball.arithmetic.Ball.divide val4 val5
+                        working run
+                    let cf6 ← core.result.Result.Insts.CoreOpsTry.branch r7
+                    match cf6 with
+                    | core.ops.control_flow.ControlFlow.Continue val6 =>
+                      let b3 ← cedar_arithmetic.dyadic.Dyadic.is_negative m
+                      let value ←
+                        if b3
+                        then cedar_arithmetic.ball.Ball.negate val6
+                        else ok val6
+                      let d1 ←
+                        cedar_arithmetic.dyadic.Dyadic.power_of_two (-1)#i64
+                      let b4 ←
+                        core.cmp.PartialOrd.gt.trait_default
+                          cedar_arithmetic.dyadic.Dyadic.Insts.CoreCmpPartialOrdDyadic
+                          r1 d1
+                      if b4
+                      then
+                        let slope ← cedar_arithmetic.dyadic.Dyadic.ONE
+                        enclosure.intervals.spread value r1 slope run
+                      else
+                        let i2 ←
+                          cedar_arithmetic.integer.Integer.from_i64 12#i64
+                        let d2 ←
+                          cedar_arithmetic.dyadic.Dyadic.from_integer i2
+                        let r8 ← enclosure.intervals.lower val3
+                        let cf7 ←
+                          core.result.Result.Insts.CoreOpsTry.branch r8
+                        match cf7 with
+                        | core.ops.control_flow.ControlFlow.Continue val7 =>
+                          let r9 ←
+                            enclosure.intervals.quotient_up d2 val7 run
+                          let cf8 ←
+                            core.result.Result.Insts.CoreOpsTry.branch r9
+                          match cf8 with
+                          | core.ops.control_flow.ControlFlow.Continue val8 =>
+                            let d3 ← cedar_arithmetic.dyadic.Dyadic.ONE
+                            let b5 ←
+                              core.cmp.PartialOrd.lt.trait_default
+                                cedar_arithmetic.dyadic.Dyadic.Insts.CoreCmpPartialOrdDyadic
+                                val8 d3
+                            let slope ← if b5
+                                          then ok val8
+                                          else ok d3
+                            enclosure.intervals.spread value r1 slope run
+                          | core.ops.control_flow.ControlFlow.Break residual =>
+                            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                              cedar_arithmetic.ball.Ball (core.convert.FromSame
+                              cedar_arithmetic.error.ArithmeticError) residual
+                        | core.ops.control_flow.ControlFlow.Break residual =>
+                          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                            cedar_arithmetic.ball.Ball (core.convert.FromSame
+                            cedar_arithmetic.error.ArithmeticError) residual
+                    | core.ops.control_flow.ControlFlow.Break residual =>
+                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                        cedar_arithmetic.ball.Ball (core.convert.FromSame
+                        cedar_arithmetic.error.ArithmeticError) residual
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                      cedar_arithmetic.ball.Ball (core.convert.FromSame
+                      cedar_arithmetic.error.ArithmeticError) residual
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                    cedar_arithmetic.ball.Ball (core.convert.FromSame
+                    cedar_arithmetic.error.ArithmeticError) residual
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  cedar_arithmetic.ball.Ball (core.convert.FromSame
+                  cedar_arithmetic.error.ArithmeticError) residual
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                cedar_arithmetic.ball.Ball (core.convert.FromSame
+                cedar_arithmetic.error.ArithmeticError) residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          cedar_arithmetic.ball.Ball (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+    | some value => ok (core.result.Result.Ok value)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      cedar_arithmetic.ball.Ball (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::hyperbolic::complex_sinh_cosh]:
+    Source: 'crates/elementary-functions/src/enclosure/hyperbolic.rs', lines 135:0-148:1 -/
+def enclosure.hyperbolic.complex_sinh_cosh
+  (cached : enclosure.cachedType) (plan : enclosure.planType) (suggest : enclosure.suggestType) (cachedPi : enclosure.cachedPiType) (trigPlan : enclosure.trigPlanType) (quadrant : enclosure.quadrantType)
+  (z : enclosure.complex.Complex) (precision : Std.U64)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result (enclosure.complex.Complex ×
+    enclosure.complex.Complex) cedar_arithmetic.error.ArithmeticError)
+  := do
+  let working ← precision + enclosure.balls.GUARD
+  let r ← enclosure.hyperbolic.sinh_cosh cached plan suggest z.real working run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let (sh, ch) := val
+    let r1 ← enclosure.trigonometric.sine_cosine cachedPi trigPlan quadrant z.imaginary working run
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      let (sine, cosine) := val1
+      let r2 ←
+        cedar_arithmetic.ball.arithmetic.Ball.multiply sh cosine working run
+      let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+      match cf2 with
+      | core.ops.control_flow.ControlFlow.Continue val2 =>
+        let r3 ←
+          cedar_arithmetic.ball.arithmetic.Ball.multiply ch sine working run
+        let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+        match cf3 with
+        | core.ops.control_flow.ControlFlow.Continue val3 =>
+          let r4 ←
+            cedar_arithmetic.ball.arithmetic.Ball.multiply ch cosine working
+              run
+          let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r4
+          match cf4 with
+          | core.ops.control_flow.ControlFlow.Continue val4 =>
+            let r5 ←
+              cedar_arithmetic.ball.arithmetic.Ball.multiply sh sine working
+                run
+            let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r5
+            match cf5 with
+            | core.ops.control_flow.ControlFlow.Continue val5 =>
+              ok (core.result.Result.Ok ({ real := val2, imaginary := val3 },
+                { real := val4, imaginary := val5 }))
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                (enclosure.complex.Complex × enclosure.complex.Complex)
+                (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+                residual
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              (enclosure.complex.Complex × enclosure.complex.Complex)
+              (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+              residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            (enclosure.complex.Complex × enclosure.complex.Complex)
+            (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+            residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          (enclosure.complex.Complex × enclosure.complex.Complex)
+          (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+          residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (enclosure.complex.Complex × enclosure.complex.Complex)
+        (core.convert.FromSame cedar_arithmetic.error.ArithmeticError) residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      (enclosure.complex.Complex × enclosure.complex.Complex)
+      (core.convert.FromSame cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::hyperbolic::complex_tanh]:
+    Source: 'crates/elementary-functions/src/enclosure/hyperbolic.rs', lines 157:0-185:1 -/
+def enclosure.hyperbolic.complex_tanh
+  (cached : enclosure.cachedType) (plan : enclosure.planType) (suggest : enclosure.suggestType) (cachedPi : enclosure.cachedPiType) (trigPlan : enclosure.trigPlanType) (quadrant : enclosure.quadrantType)
+  (z : enclosure.complex.Complex) (precision : Std.U64)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result enclosure.complex.Complex
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let d ← cedar_arithmetic.ball.Ball.impl.midpoint z.real
+  let d1 ← cedar_arithmetic.dyadic.Dyadic.abs d
+  let d2 ← cedar_arithmetic.ball.Ball.impl.radius z.real
+  let r ← cedar_arithmetic.dyadic.Dyadic.subtract d1 d2
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let d3 ← enclosure.hyperbolic.saturation precision
+    let b ←
+      core.cmp.PartialOrd.ge.trait_default
+        cedar_arithmetic.dyadic.Dyadic.Insts.CoreCmpPartialOrdDyadic val d3
+    if b
+    then
+      let i ← precision + enclosure.balls.GUARD
+      let i1 ← lift (UScalar.hcast .I64 i)
+      let i2 ← -. i1
+      let error ← cedar_arithmetic.dyadic.Dyadic.power_of_two i2
+      let b1 ← cedar_arithmetic.dyadic.Dyadic.is_negative d
+      let one ←
+        if b1
+        then
+          do
+          let d4 ← cedar_arithmetic.dyadic.Dyadic.ONE
+          cedar_arithmetic.dyadic.Dyadic.negate d4
+        else cedar_arithmetic.dyadic.Dyadic.ONE
+      let r1 ← cedar_arithmetic.ball.Ball.new one error
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let d4 ← cedar_arithmetic.dyadic.Dyadic.ZERO
+        let r2 ← cedar_arithmetic.ball.Ball.new d4 error
+        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val2 =>
+          ok (core.result.Result.Ok { real := val1, imaginary := val2 })
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            enclosure.complex.Complex (core.convert.FromSame
+            cedar_arithmetic.error.ArithmeticError) residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          enclosure.complex.Complex (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+    else
+      let working ← precision + enclosure.balls.GUARD
+      let r1 ← enclosure.balls.scale z.real 1#i64
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let r2 ← enclosure.hyperbolic.sinh_cosh cached plan suggest val1 working run
+        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val2 =>
+          let (sh, ch) := val2
+          let r3 ← enclosure.balls.scale z.imaginary 1#i64
+          let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+          match cf3 with
+          | core.ops.control_flow.ControlFlow.Continue val3 =>
+            let r4 ← enclosure.trigonometric.sine_cosine cachedPi trigPlan quadrant val3 working run
+            let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r4
+            match cf4 with
+            | core.ops.control_flow.ControlFlow.Continue val4 =>
+              let (sine, cosine) := val4
+              let r5 ←
+                cedar_arithmetic.ball.arithmetic.Ball.add ch cosine working
+              let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r5
+              match cf5 with
+              | core.ops.control_flow.ControlFlow.Continue val5 =>
+                let b1 ← cedar_arithmetic.ball.Ball.contains_zero val5
+                if b1
+                then
+                  ok (core.result.Result.Err
+                    cedar_arithmetic.error.ArithmeticError.NotDetermined)
+                else
+                  let r6 ←
+                    cedar_arithmetic.ball.arithmetic.Ball.divide sh val5
+                      working run
+                  let cf6 ← core.result.Result.Insts.CoreOpsTry.branch r6
+                  match cf6 with
+                  | core.ops.control_flow.ControlFlow.Continue val6 =>
+                    let r7 ←
+                      cedar_arithmetic.ball.arithmetic.Ball.divide sine val5
+                        working run
+                    let cf7 ← core.result.Result.Insts.CoreOpsTry.branch r7
+                    match cf7 with
+                    | core.ops.control_flow.ControlFlow.Continue val7 =>
+                      ok (core.result.Result.Ok
+                        { real := val6, imaginary := val7 })
+                    | core.ops.control_flow.ControlFlow.Break residual =>
+                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                        enclosure.complex.Complex (core.convert.FromSame
+                        cedar_arithmetic.error.ArithmeticError) residual
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                      enclosure.complex.Complex (core.convert.FromSame
+                      cedar_arithmetic.error.ArithmeticError) residual
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  enclosure.complex.Complex (core.convert.FromSame
+                  cedar_arithmetic.error.ArithmeticError) residual
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                enclosure.complex.Complex (core.convert.FromSame
+                cedar_arithmetic.error.ArithmeticError) residual
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              enclosure.complex.Complex (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            enclosure.complex.Complex (core.convert.FromSame
+            cedar_arithmetic.error.ArithmeticError) residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          enclosure.complex.Complex (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      enclosure.complex.Complex (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::intervals::check]:
+    Source: 'crates/elementary-functions/src/enclosure/intervals.rs', lines 26:0-29:1 -/
+def enclosure.intervals.check
+  (x : cedar_arithmetic.ball.Ball) :
+  Result (core.result.Result Unit cedar_arithmetic.error.ArithmeticError)
+  := do
+  let d ← cedar_arithmetic.ball.Ball.impl.midpoint x
+  let r ← enclosure.intervals.within d 4194304#i64
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue _ =>
+    let d1 ← cedar_arithmetic.ball.Ball.impl.radius x
+    enclosure.intervals.within d1 4194304#i64
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      Unit (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+      residual
+
+/-- [cedar_elementary_functions::enclosure::intervals::hull]:
+    Source: 'crates/elementary-functions/src/enclosure/intervals.rs', lines 31:0-35:1 -/
+def enclosure.intervals.hull
+  (low : cedar_arithmetic.ball.Ball) (high : cedar_arithmetic.ball.Ball) :
+  Result (core.result.Result cedar_arithmetic.ball.Ball
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r ← enclosure.intervals.check low
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue _ =>
+    let r1 ← enclosure.intervals.check high
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue _ =>
+      enclosure.balls.hull low high
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        cedar_arithmetic.ball.Ball (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      cedar_arithmetic.ball.Ball (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::intervals::log_positive]:
+    Source: 'crates/elementary-functions/src/enclosure/intervals.rs', lines 37:0-41:1 -/
+def enclosure.intervals.log_positive
+  (cached : enclosure.cachedType) (logScale : enclosure.logScaleType)
+  (x : cedar_arithmetic.ball.Ball) (precision : Std.U64)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result cedar_arithmetic.ball.Ball
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let d ← cedar_arithmetic.ball.Ball.impl.midpoint x
+  let r ← enclosure.intervals.within d 1048576#i64
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue _ =>
+    let d1 ← cedar_arithmetic.ball.Ball.impl.radius x
+    let r1 ← enclosure.intervals.within d1 1048576#i64
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue _ =>
+      enclosure.logarithm.logarithm cached logScale x precision run
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        cedar_arithmetic.ball.Ball (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      cedar_arithmetic.ball.Ball (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::intervals::upper]:
+    Source: 'crates/elementary-functions/src/enclosure/intervals.rs', lines 49:0-51:1 -/
+def enclosure.intervals.upper
+  (x : cedar_arithmetic.ball.Ball) :
+  Result (core.result.Result cedar_arithmetic.dyadic.Dyadic
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let d ← cedar_arithmetic.ball.Ball.impl.midpoint x
+  let d1 ← cedar_arithmetic.ball.Ball.impl.radius x
+  cedar_arithmetic.dyadic.Dyadic.add d d1
+
+/-- [cedar_elementary_functions::enclosure::intervals::positive]:
+    Source: 'crates/elementary-functions/src/enclosure/intervals.rs', lines 59:0-61:1 -/
+def enclosure.intervals.positive
+  (x : cedar_arithmetic.ball.Ball) :
+  Result (core.result.Result Bool cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r ← enclosure.intervals.lower x
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let i ← cedar_arithmetic.dyadic.Dyadic.signum val
+    ok (core.result.Result.Ok (i > 0#i32))
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      Bool (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+      residual
+
+/-- [cedar_elementary_functions::enclosure::intervals::negative]:
+    Source: 'crates/elementary-functions/src/enclosure/intervals.rs', lines 64:0-66:1 -/
+def enclosure.intervals.negative
+  (x : cedar_arithmetic.ball.Ball) :
+  Result (core.result.Result Bool cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r ← enclosure.intervals.upper x
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let i ← cedar_arithmetic.dyadic.Dyadic.signum val
+    ok (core.result.Result.Ok (i < 0#i32))
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      Bool (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+      residual
+
+/-- [cedar_elementary_functions::enclosure::intervals::nonnegative]:
+    Source: 'crates/elementary-functions/src/enclosure/intervals.rs', lines 69:0-71:1 -/
+def enclosure.intervals.nonnegative
+  (x : cedar_arithmetic.ball.Ball) :
+  Result (core.result.Result Bool cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r ← enclosure.intervals.lower x
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let i ← cedar_arithmetic.dyadic.Dyadic.signum val
+    ok (core.result.Result.Ok (i >= 0#i32))
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      Bool (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+      residual
+
+/-- [cedar_elementary_functions::enclosure::intervals::is_real]:
+    Source: 'crates/elementary-functions/src/enclosure/intervals.rs', lines 79:0-81:1 -/
+def enclosure.intervals.is_real
+  (z : enclosure.complex.Complex) : Result Bool := do
+  enclosure.intervals.is_zero z.imaginary
+
+/-- [cedar_elementary_functions::enclosure::intervals::clamp_nonnegative]:
+    Source: 'crates/elementary-functions/src/enclosure/intervals.rs', lines 91:0-102:1 -/
+def enclosure.intervals.clamp_nonnegative
+  (x : cedar_arithmetic.ball.Ball) :
+  Result (core.result.Result cedar_arithmetic.ball.Ball
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r ← enclosure.intervals.check x
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue _ =>
+    let r1 ← enclosure.intervals.nonnegative x
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      if val
+      then ok (core.result.Result.Ok x)
+      else
+        let r2 ← enclosure.intervals.upper x
+        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val1 =>
+          let b ← cedar_arithmetic.dyadic.Dyadic.is_negative val1
+          if b
+          then
+            ok (core.result.Result.Err
+              cedar_arithmetic.error.ArithmeticError.NotDetermined)
+          else
+            let r3 ←
+              cedar_arithmetic.dyadic.Dyadic.multiply_by_power_of_two val1
+                (-1)#i64
+            let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val2 =>
+              let d ←
+                cedar_arithmetic.dyadic.Dyadic.Insts.CoreCloneClone.clone val2
+              cedar_arithmetic.ball.Ball.new d val2
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                cedar_arithmetic.ball.Ball (core.convert.FromSame
+                cedar_arithmetic.error.ArithmeticError) residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            cedar_arithmetic.ball.Ball (core.convert.FromSame
+            cedar_arithmetic.error.ArithmeticError) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        cedar_arithmetic.ball.Ball (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      cedar_arithmetic.ball.Ball (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::intervals::square]:
+    Source: 'crates/elementary-functions/src/enclosure/intervals.rs', lines 105:0-107:1 -/
+def enclosure.intervals.square
+  (x : cedar_arithmetic.ball.Ball) (precision : Std.U64)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result cedar_arithmetic.ball.Ball
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r ← cedar_arithmetic.ball.arithmetic.Ball.multiply x x precision run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    enclosure.intervals.clamp_nonnegative val
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      cedar_arithmetic.ball.Ball (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::intervals::root]:
+    Source: 'crates/elementary-functions/src/enclosure/intervals.rs', lines 111:0-117:1 -/
+def enclosure.intervals.root
+  (x : cedar_arithmetic.ball.Ball) (precision : Std.U64)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result cedar_arithmetic.ball.Ball
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r ← enclosure.intervals.check x
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue _ =>
+    let r1 ← cedar_arithmetic.ball.functions.Ball.square_root x precision run
+    match r1 with
+    | core.result.Result.Ok _ => ok r1
+    | core.result.Result.Err ae =>
+      match ae with
+      | cedar_arithmetic.error.ArithmeticError.DivisionByZero => ok r1
+      | cedar_arithmetic.error.ArithmeticError.SquareRootOfNegative =>
+        ok (core.result.Result.Err
+          cedar_arithmetic.error.ArithmeticError.NotDetermined)
+      | cedar_arithmetic.error.ArithmeticError.ZeroPrecision => ok r1
+      | cedar_arithmetic.error.ArithmeticError.ExponentOutOfRange => ok r1
+      | cedar_arithmetic.error.ArithmeticError.NegativeRadius => ok r1
+      | cedar_arithmetic.error.ArithmeticError.NotDetermined => ok r1
+      | cedar_arithmetic.error.ArithmeticError.Interrupted _ => ok r1
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      cedar_arithmetic.ball.Ball (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::intervals::product_down]:
+    Source: 'crates/elementary-functions/src/enclosure/intervals.rs', lines 144:0-149:1 -/
+def enclosure.intervals.product_down
+  (a : cedar_arithmetic.dyadic.Dyadic) (b : cedar_arithmetic.dyadic.Dyadic)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result cedar_arithmetic.dyadic.Dyadic
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r ←
+    cedar_arithmetic.dyadic.rounded.Dyadic.multiply_rounded a b
+      enclosure.intervals.BOUND_BITS
+      cedar_arithmetic.dyadic.rounding.Rounding.TowardNegativeInfinity run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let (d, _) := val
+    ok (core.result.Result.Ok d)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      cedar_arithmetic.dyadic.Dyadic (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::intervals::root_down]:
+    Source: 'crates/elementary-functions/src/enclosure/intervals.rs', lines 163:0-168:1 -/
+def enclosure.intervals.root_down
+  (a : cedar_arithmetic.dyadic.Dyadic) (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result cedar_arithmetic.dyadic.Dyadic
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r ←
+    cedar_arithmetic.dyadic.rounded.Dyadic.square_root_rounded a
+      enclosure.intervals.BOUND_BITS
+      cedar_arithmetic.dyadic.rounding.Rounding.TowardNegativeInfinity run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let (d, _) := val
+    ok (core.result.Result.Ok d)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      cedar_arithmetic.dyadic.Dyadic (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::intervals::sum_down]:
+    Source: 'crates/elementary-functions/src/enclosure/intervals.rs', lines 171:0-176:1 -/
+def enclosure.intervals.sum_down
+  (a : cedar_arithmetic.dyadic.Dyadic) (b : cedar_arithmetic.dyadic.Dyadic) :
+  Result (core.result.Result cedar_arithmetic.dyadic.Dyadic
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r ←
+    cedar_arithmetic.dyadic.rounded.Dyadic.add_rounded a b
+      enclosure.intervals.BOUND_BITS
+      cedar_arithmetic.dyadic.rounding.Rounding.TowardNegativeInfinity
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let (d, _) := val
+    ok (core.result.Result.Ok d)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      cedar_arithmetic.dyadic.Dyadic (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::intervals::spread_over]:
+    Source: 'crates/elementary-functions/src/enclosure/intervals.rs', lines 191:0-202:1 -/
+def enclosure.intervals.spread_over
+  (center : cedar_arithmetic.ball.Ball)
+  (radius : cedar_arithmetic.dyadic.Dyadic)
+  (denominator : cedar_arithmetic.dyadic.Dyadic)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result cedar_arithmetic.ball.Ball
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let b ← cedar_arithmetic.dyadic.Dyadic.is_zero radius
+  if b
+  then ok (core.result.Result.Ok center)
+  else
+    let r ← enclosure.intervals.quotient_up radius denominator run
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      enclosure.intervals.grow center val
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        cedar_arithmetic.ball.Ball (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::inverse_hyperbolic::arsinh_point]:
+    Source: 'crates/elementary-functions/src/enclosure/inverse_hyperbolic.rs', lines 69:0-80:1 -/
+def enclosure.inverse_hyperbolic.arsinh_point
+  (cached : enclosure.cachedType) (logScale : enclosure.logScaleType)
+  (m : cedar_arithmetic.dyadic.Dyadic) (precision : Std.U64)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result cedar_arithmetic.ball.Ball
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let i ← precision + enclosure.balls.GUARD
+  let i1 ← enclosure.balls.relative_bits m precision
+  let working ← i + i1
+  let d ← cedar_arithmetic.dyadic.Dyadic.abs m
+  let size ← enclosure.balls.exact d
+  let r ←
+    cedar_arithmetic.ball.arithmetic.Ball.multiply size size working run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let b ← enclosure.balls.one
+    let r1 ← cedar_arithmetic.ball.arithmetic.Ball.add b val working
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      let r2 ← enclosure.intervals.root val1 working run
+      let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+      match cf2 with
+      | core.ops.control_flow.ControlFlow.Continue val2 =>
+        let r3 ← cedar_arithmetic.ball.arithmetic.Ball.add size val2 working
+        let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+        match cf3 with
+        | core.ops.control_flow.ControlFlow.Continue val3 =>
+          let r4 ← enclosure.intervals.log_positive cached logScale val3 working run
+          let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r4
+          match cf4 with
+          | core.ops.control_flow.ControlFlow.Continue val4 =>
+            let b1 ← cedar_arithmetic.dyadic.Dyadic.is_negative m
+            if b1
+            then
+              let val5 ← cedar_arithmetic.ball.Ball.negate val4
+              ok (core.result.Result.Ok val5)
+            else ok (core.result.Result.Ok val4)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              cedar_arithmetic.ball.Ball (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            cedar_arithmetic.ball.Ball (core.convert.FromSame
+            cedar_arithmetic.error.ArithmeticError) residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          cedar_arithmetic.ball.Ball (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        cedar_arithmetic.ball.Ball (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      cedar_arithmetic.ball.Ball (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::inverse_hyperbolic::arsinh_real]:
+    Source: 'crates/elementary-functions/src/enclosure/inverse_hyperbolic.rs', lines 48:0-67:1 -/
+def enclosure.inverse_hyperbolic.arsinh_real
+  (cached : enclosure.cachedType) (logScale : enclosure.logScaleType)
+  (x : cedar_arithmetic.ball.Ball) (precision : Std.U64)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result cedar_arithmetic.ball.Ball
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r ← enclosure.near_zero.odd_near_zero x precision run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none =>
+      let m ← cedar_arithmetic.ball.Ball.impl.midpoint x
+      let r1 ← cedar_arithmetic.ball.Ball.impl.radius x
+      let r2 ← enclosure.inverse_hyperbolic.arsinh_point cached logScale m precision run
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r2
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let b ← cedar_arithmetic.dyadic.Dyadic.is_zero r1
+        if b
+        then ok (core.result.Result.Ok val1)
+        else
+          let d ← cedar_arithmetic.dyadic.Dyadic.abs m
+          let r3 ← cedar_arithmetic.dyadic.Dyadic.subtract d r1
+          let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r3
+          match cf2 with
+          | core.ops.control_flow.ControlFlow.Continue val2 =>
+            let b1 ← cedar_arithmetic.dyadic.Dyadic.is_negative val2
+            let smallest ←
+              if b1
+              then cedar_arithmetic.dyadic.Dyadic.ZERO
+              else ok val2
+            let r4 ← enclosure.intervals.product_down smallest smallest run
+            let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r4
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val3 =>
+              let d1 ← cedar_arithmetic.dyadic.Dyadic.ONE
+              let r5 ← enclosure.intervals.sum_down val3 d1
+              let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r5
+              match cf4 with
+              | core.ops.control_flow.ControlFlow.Continue val4 =>
+                let r6 ← enclosure.intervals.root_down val4 run
+                let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r6
+                match cf5 with
+                | core.ops.control_flow.ControlFlow.Continue val5 =>
+                  enclosure.intervals.spread_over val1 r1 val5 run
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                    cedar_arithmetic.ball.Ball (core.convert.FromSame
+                    cedar_arithmetic.error.ArithmeticError) residual
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  cedar_arithmetic.ball.Ball (core.convert.FromSame
+                  cedar_arithmetic.error.ArithmeticError) residual
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                cedar_arithmetic.ball.Ball (core.convert.FromSame
+                cedar_arithmetic.error.ArithmeticError) residual
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              cedar_arithmetic.ball.Ball (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          cedar_arithmetic.ball.Ball (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+    | some value => ok (core.result.Result.Ok value)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      cedar_arithmetic.ball.Ball (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::inverse_trigonometric::small]:
+    Source: 'crates/elementary-functions/src/enclosure/inverse_trigonometric.rs', lines 166:0-168:1 -/
+def enclosure.inverse_trigonometric.small
+  (m : cedar_arithmetic.dyadic.Dyadic) (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result Bool cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r ← cedar_arithmetic.dyadic.Dyadic.multiply m m run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let r1 ←
+      cedar_arithmetic.dyadic.Dyadic.multiply_by_power_of_two val 1#i64
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      let d ← cedar_arithmetic.dyadic.Dyadic.ONE
+      let b ←
+        core.cmp.PartialOrd.le.trait_default
+          cedar_arithmetic.dyadic.Dyadic.Insts.CoreCmpPartialOrdDyadic val1 d
+      ok (core.result.Result.Ok b)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        Bool (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+        residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      Bool (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+      residual
+
+/-- [cedar_elementary_functions::enclosure::inverse_trigonometric::complement]:
+    Source: 'crates/elementary-functions/src/enclosure/inverse_trigonometric.rs', lines 159:0-163:1 -/
+def enclosure.inverse_trigonometric.complement
+  (x : cedar_arithmetic.ball.Ball) (precision : Std.U64)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result cedar_arithmetic.ball.Ball
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let b ← enclosure.balls.one
+  let r ← cedar_arithmetic.ball.arithmetic.Ball.subtract b x precision
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let r1 ← cedar_arithmetic.ball.arithmetic.Ball.add b x precision
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      let r2 ←
+        cedar_arithmetic.ball.arithmetic.Ball.multiply val val1 precision run
+      let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+      match cf2 with
+      | core.ops.control_flow.ControlFlow.Continue val2 =>
+        enclosure.intervals.root val2 precision run
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          cedar_arithmetic.ball.Ball (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        cedar_arithmetic.ball.Ball (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      cedar_arithmetic.ball.Ball (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::inverse_trigonometric::arccos_point]:
+    Source: 'crates/elementary-functions/src/enclosure/inverse_trigonometric.rs', lines 189:0-202:1 -/
+def enclosure.inverse_trigonometric.arccos_point
+  (cachedPi : enclosure.cachedPiType) (eighth : enclosure.eighthType) (atanScale : enclosure.atanScaleType)
+  (m : cedar_arithmetic.dyadic.Dyadic) (precision : Std.U64)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result cedar_arithmetic.ball.Ball
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let working ← precision + enclosure.balls.GUARD
+  let d ← cedar_arithmetic.dyadic.Dyadic.Insts.CoreCloneClone.clone m
+  let x ← enclosure.balls.exact d
+  let r ← enclosure.inverse_trigonometric.complement x working run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let r1 ← enclosure.inverse_trigonometric.small m run
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      if val1
+      then
+        let r2 ←
+          cedar_arithmetic.ball.arithmetic.Ball.divide x val working run
+        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val2 =>
+          let r3 ← enclosure.inverse_tangent.inverse_tangent cachedPi eighth atanScale val2 working run
+          let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+          match cf3 with
+          | core.ops.control_flow.ControlFlow.Continue val3 =>
+            let r4 ← enclosure.constants.pi_ball cachedPi working run
+            let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r4
+            match cf4 with
+            | core.ops.control_flow.ControlFlow.Continue val4 =>
+              let r5 ← enclosure.balls.scale val4 (-1)#i64
+              let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r5
+              match cf5 with
+              | core.ops.control_flow.ControlFlow.Continue val5 =>
+                cedar_arithmetic.ball.arithmetic.Ball.subtract val5 val3
+                  working
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  cedar_arithmetic.ball.Ball (core.convert.FromSame
+                  cedar_arithmetic.error.ArithmeticError) residual
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                cedar_arithmetic.ball.Ball (core.convert.FromSame
+                cedar_arithmetic.error.ArithmeticError) residual
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              cedar_arithmetic.ball.Ball (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            cedar_arithmetic.ball.Ball (core.convert.FromSame
+            cedar_arithmetic.error.ArithmeticError) residual
+      else
+        let r2 ←
+          cedar_arithmetic.ball.arithmetic.Ball.divide val x working run
+        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val2 =>
+          let r3 ← enclosure.inverse_tangent.inverse_tangent cachedPi eighth atanScale val2 working run
+          let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+          match cf3 with
+          | core.ops.control_flow.ControlFlow.Continue val3 =>
+            let b ← cedar_arithmetic.dyadic.Dyadic.is_negative m
+            if b
+            then
+              let r4 ← enclosure.constants.pi_ball cachedPi working run
+              let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r4
+              match cf4 with
+              | core.ops.control_flow.ControlFlow.Continue val4 =>
+                cedar_arithmetic.ball.arithmetic.Ball.add val4 val3 working
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  cedar_arithmetic.ball.Ball (core.convert.FromSame
+                  cedar_arithmetic.error.ArithmeticError) residual
+            else ok (core.result.Result.Ok val3)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              cedar_arithmetic.ball.Ball (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            cedar_arithmetic.ball.Ball (core.convert.FromSame
+            cedar_arithmetic.error.ArithmeticError) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        cedar_arithmetic.ball.Ball (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      cedar_arithmetic.ball.Ball (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::inverse_trigonometric::arcsin_point]:
+    Source: 'crates/elementary-functions/src/enclosure/inverse_trigonometric.rs', lines 171:0-186:1 -/
+def enclosure.inverse_trigonometric.arcsin_point
+  (cachedPi : enclosure.cachedPiType) (eighth : enclosure.eighthType) (atanScale : enclosure.atanScaleType)
+  (m : cedar_arithmetic.dyadic.Dyadic) (precision : Std.U64)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result cedar_arithmetic.ball.Ball
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let i ← precision + enclosure.balls.GUARD
+  let i1 ← enclosure.balls.relative_bits m precision
+  let working ← i + i1
+  let d ← cedar_arithmetic.dyadic.Dyadic.Insts.CoreCloneClone.clone m
+  let x ← enclosure.balls.exact d
+  let r ← enclosure.inverse_trigonometric.complement x working run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let r1 ← enclosure.inverse_trigonometric.small m run
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      if val1
+      then
+        let r2 ←
+          cedar_arithmetic.ball.arithmetic.Ball.divide x val working run
+        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val2 =>
+          enclosure.inverse_tangent.inverse_tangent cachedPi eighth atanScale val2 working run
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            cedar_arithmetic.ball.Ball (core.convert.FromSame
+            cedar_arithmetic.error.ArithmeticError) residual
+      else
+        let r2 ←
+          cedar_arithmetic.ball.arithmetic.Ball.divide val x working run
+        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val2 =>
+          let r3 ← enclosure.inverse_tangent.inverse_tangent cachedPi eighth atanScale val2 working run
+          let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+          match cf3 with
+          | core.ops.control_flow.ControlFlow.Continue val3 =>
+            let r4 ← enclosure.constants.pi_ball cachedPi working run
+            let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r4
+            match cf4 with
+            | core.ops.control_flow.ControlFlow.Continue val4 =>
+              let r5 ← enclosure.balls.scale val4 (-1)#i64
+              let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r5
+              match cf5 with
+              | core.ops.control_flow.ControlFlow.Continue val5 =>
+                let b ← cedar_arithmetic.dyadic.Dyadic.is_negative m
+                let side ←
+                  if b
+                  then cedar_arithmetic.ball.Ball.negate val5
+                  else ok val5
+                cedar_arithmetic.ball.arithmetic.Ball.subtract side val3
+                  working
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  cedar_arithmetic.ball.Ball (core.convert.FromSame
+                  cedar_arithmetic.error.ArithmeticError) residual
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                cedar_arithmetic.ball.Ball (core.convert.FromSame
+                cedar_arithmetic.error.ArithmeticError) residual
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              cedar_arithmetic.ball.Ball (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            cedar_arithmetic.ball.Ball (core.convert.FromSame
+            cedar_arithmetic.error.ArithmeticError) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        cedar_arithmetic.ball.Ball (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      cedar_arithmetic.ball.Ball (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::inverse_trigonometric::point]:
+    Source: 'crates/elementary-functions/src/enclosure/inverse_trigonometric.rs', lines 150:0-156:1 -/
+def enclosure.inverse_trigonometric.point
+  (cachedPi : enclosure.cachedPiType) (eighth : enclosure.eighthType) (atanScale : enclosure.atanScaleType)
+  (m : cedar_arithmetic.dyadic.Dyadic) (sine : Bool) (precision : Std.U64)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result cedar_arithmetic.ball.Ball
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  if sine
+  then enclosure.inverse_trigonometric.arcsin_point cachedPi eighth atanScale m precision run
+  else enclosure.inverse_trigonometric.arccos_point cachedPi eighth atanScale m precision run
+
+/-- [cedar_elementary_functions::enclosure::inverse_trigonometric::unit_interval]:
+    Source: 'crates/elementary-functions/src/enclosure/inverse_trigonometric.rs', lines 128:0-148:1 -/
+def enclosure.inverse_trigonometric.unit_interval
+  (cachedPi : enclosure.cachedPiType) (eighth : enclosure.eighthType) (atanScale : enclosure.atanScaleType)
+  (x : cedar_arithmetic.ball.Ball) (sine : Bool) (precision : Std.U64)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result cedar_arithmetic.ball.Ball
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r ← cedar_arithmetic.ball.Ball.impl.radius x
+  let m ← cedar_arithmetic.ball.Ball.impl.midpoint x
+  let b ← cedar_arithmetic.dyadic.Dyadic.is_zero r
+  if b
+  then enclosure.inverse_trigonometric.point cachedPi eighth atanScale m sine precision run
+  else
+    let r1 ← enclosure.intervals.magnitude x
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let d ← cedar_arithmetic.dyadic.Dyadic.ONE
+      let r2 ← cedar_arithmetic.dyadic.Dyadic.subtract d val
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r2
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let r3 ←
+          cedar_arithmetic.dyadic.Dyadic.multiply_by_power_of_two r 2#i64
+        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r3
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val2 =>
+          let b1 ←
+            core.cmp.PartialOrd.ge.trait_default
+              cedar_arithmetic.dyadic.Dyadic.Insts.CoreCmpPartialOrdDyadic val1
+              val2
+          if b1
+          then
+            let r4 ← cedar_arithmetic.dyadic.Dyadic.add d val
+            let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r4
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val3 =>
+              let r5 ← enclosure.intervals.product_down val1 val3 run
+              let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r5
+              match cf4 with
+              | core.ops.control_flow.ControlFlow.Continue val4 =>
+                let r6 ←
+                  enclosure.inverse_trigonometric.point cachedPi eighth atanScale m sine precision run
+                let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r6
+                match cf5 with
+                | core.ops.control_flow.ControlFlow.Continue val5 =>
+                  let r7 ← enclosure.intervals.root_down val4 run
+                  let cf6 ← core.result.Result.Insts.CoreOpsTry.branch r7
+                  match cf6 with
+                  | core.ops.control_flow.ControlFlow.Continue val6 =>
+                    enclosure.intervals.spread_over val5 r val6 run
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                      cedar_arithmetic.ball.Ball (core.convert.FromSame
+                      cedar_arithmetic.error.ArithmeticError) residual
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                    cedar_arithmetic.ball.Ball (core.convert.FromSame
+                    cedar_arithmetic.error.ArithmeticError) residual
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  cedar_arithmetic.ball.Ball (core.convert.FromSame
+                  cedar_arithmetic.error.ArithmeticError) residual
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                cedar_arithmetic.ball.Ball (core.convert.FromSame
+                cedar_arithmetic.error.ArithmeticError) residual
+          else
+            let r4 ← enclosure.intervals.lower x
+            let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r4
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val3 =>
+              let r5 ←
+                enclosure.inverse_trigonometric.point cachedPi eighth atanScale val3 sine precision run
+              let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r5
+              match cf4 with
+              | core.ops.control_flow.ControlFlow.Continue val4 =>
+                let r6 ← enclosure.intervals.upper x
+                let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r6
+                match cf5 with
+                | core.ops.control_flow.ControlFlow.Continue val5 =>
+                  let r7 ←
+                    enclosure.inverse_trigonometric.point cachedPi eighth atanScale val5 sine precision
+                      run
+                  let cf6 ← core.result.Result.Insts.CoreOpsTry.branch r7
+                  match cf6 with
+                  | core.ops.control_flow.ControlFlow.Continue val6 =>
+                    if sine
+                    then enclosure.intervals.hull val4 val6
+                    else enclosure.intervals.hull val6 val4
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                      cedar_arithmetic.ball.Ball (core.convert.FromSame
+                      cedar_arithmetic.error.ArithmeticError) residual
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                    cedar_arithmetic.ball.Ball (core.convert.FromSame
+                    cedar_arithmetic.error.ArithmeticError) residual
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  cedar_arithmetic.ball.Ball (core.convert.FromSame
+                  cedar_arithmetic.error.ArithmeticError) residual
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                cedar_arithmetic.ball.Ball (core.convert.FromSame
+                cedar_arithmetic.error.ArithmeticError) residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            cedar_arithmetic.ball.Ball (core.convert.FromSame
+            cedar_arithmetic.error.ArithmeticError) residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          cedar_arithmetic.ball.Ball (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        cedar_arithmetic.ball.Ball (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::inverse_trigonometric::arccos_real]:
+    Source: 'crates/elementary-functions/src/enclosure/inverse_trigonometric.rs', lines 120:0-122:1 -/
+def enclosure.inverse_trigonometric.arccos_real
+  (cachedPi : enclosure.cachedPiType) (eighth : enclosure.eighthType) (atanScale : enclosure.atanScaleType)
+  (x : cedar_arithmetic.ball.Ball) (precision : Std.U64)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result cedar_arithmetic.ball.Ball
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  enclosure.inverse_trigonometric.unit_interval cachedPi eighth atanScale x false precision run
+
+/-- [cedar_elementary_functions::enclosure::inverse_hyperbolic::arcosh_point]:
+    Source: 'crates/elementary-functions/src/enclosure/inverse_hyperbolic.rs', lines 137:0-144:1 -/
+def enclosure.inverse_hyperbolic.arcosh_point
+  (cached : enclosure.cachedType) (logScale : enclosure.logScaleType)
+  (m : cedar_arithmetic.dyadic.Dyadic) (precision : Std.U64)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result cedar_arithmetic.ball.Ball
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let d ← cedar_arithmetic.dyadic.Dyadic.ONE
+  let r ← cedar_arithmetic.dyadic.Dyadic.subtract m d
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let i ← precision + enclosure.balls.GUARD
+    let i1 ← enclosure.balls.relative_bits val precision
+    let working ← i + i1
+    let d1 ← cedar_arithmetic.dyadic.Dyadic.Insts.CoreCloneClone.clone m
+    let x ← enclosure.balls.exact d1
+    let b ← enclosure.balls.exact val
+    let b1 ← enclosure.balls.one
+    let r1 ← cedar_arithmetic.ball.arithmetic.Ball.add b1 x working
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      let r2 ←
+        cedar_arithmetic.ball.arithmetic.Ball.multiply b val1 working run
+      let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+      match cf2 with
+      | core.ops.control_flow.ControlFlow.Continue val2 =>
+        let r3 ← enclosure.intervals.root val2 working run
+        let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+        match cf3 with
+        | core.ops.control_flow.ControlFlow.Continue val3 =>
+          let r4 ← cedar_arithmetic.ball.arithmetic.Ball.add x val3 working
+          let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r4
+          match cf4 with
+          | core.ops.control_flow.ControlFlow.Continue val4 =>
+            enclosure.intervals.log_positive cached logScale val4 working run
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              cedar_arithmetic.ball.Ball (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            cedar_arithmetic.ball.Ball (core.convert.FromSame
+            cedar_arithmetic.error.ArithmeticError) residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          cedar_arithmetic.ball.Ball (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        cedar_arithmetic.ball.Ball (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      cedar_arithmetic.ball.Ball (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::inverse_hyperbolic::arcosh_real]:
+    Source: 'crates/elementary-functions/src/enclosure/inverse_hyperbolic.rs', lines 118:0-135:1 -/
+def enclosure.inverse_hyperbolic.arcosh_real
+  (cached : enclosure.cachedType) (logScale : enclosure.logScaleType)
+  (x : cedar_arithmetic.ball.Ball) (precision : Std.U64)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result cedar_arithmetic.ball.Ball
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let m ← cedar_arithmetic.ball.Ball.impl.midpoint x
+  let r ← cedar_arithmetic.ball.Ball.impl.radius x
+  let b ← cedar_arithmetic.dyadic.Dyadic.is_zero r
+  if b
+  then enclosure.inverse_hyperbolic.arcosh_point cached logScale m precision run
+  else
+    let r1 ← enclosure.intervals.lower x
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let d ← cedar_arithmetic.dyadic.Dyadic.ONE
+      let r2 ← cedar_arithmetic.dyadic.Dyadic.subtract val d
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r2
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let r3 ←
+          cedar_arithmetic.dyadic.Dyadic.multiply_by_power_of_two r 2#i64
+        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r3
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val2 =>
+          let b1 ←
+            core.cmp.PartialOrd.ge.trait_default
+              cedar_arithmetic.dyadic.Dyadic.Insts.CoreCmpPartialOrdDyadic val1
+              val2
+          if b1
+          then
+            let r4 ← cedar_arithmetic.dyadic.Dyadic.add val d
+            let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r4
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val3 =>
+              let r5 ← enclosure.intervals.product_down val1 val3 run
+              let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r5
+              match cf4 with
+              | core.ops.control_flow.ControlFlow.Continue val4 =>
+                let r6 ←
+                  enclosure.inverse_hyperbolic.arcosh_point cached logScale m precision run
+                let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r6
+                match cf5 with
+                | core.ops.control_flow.ControlFlow.Continue val5 =>
+                  let r7 ← enclosure.intervals.root_down val4 run
+                  let cf6 ← core.result.Result.Insts.CoreOpsTry.branch r7
+                  match cf6 with
+                  | core.ops.control_flow.ControlFlow.Continue val6 =>
+                    enclosure.intervals.spread_over val5 r val6 run
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                      cedar_arithmetic.ball.Ball (core.convert.FromSame
+                      cedar_arithmetic.error.ArithmeticError) residual
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                    cedar_arithmetic.ball.Ball (core.convert.FromSame
+                    cedar_arithmetic.error.ArithmeticError) residual
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  cedar_arithmetic.ball.Ball (core.convert.FromSame
+                  cedar_arithmetic.error.ArithmeticError) residual
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                cedar_arithmetic.ball.Ball (core.convert.FromSame
+                cedar_arithmetic.error.ArithmeticError) residual
+          else
+            let r4 ←
+              enclosure.inverse_hyperbolic.arcosh_point cached logScale val precision run
+            let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r4
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val3 =>
+              let r5 ← enclosure.intervals.upper x
+              let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r5
+              match cf4 with
+              | core.ops.control_flow.ControlFlow.Continue val4 =>
+                let r6 ←
+                  enclosure.inverse_hyperbolic.arcosh_point cached logScale val4 precision run
+                let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r6
+                match cf5 with
+                | core.ops.control_flow.ControlFlow.Continue val5 =>
+                  enclosure.intervals.hull val3 val5
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                    cedar_arithmetic.ball.Ball (core.convert.FromSame
+                    cedar_arithmetic.error.ArithmeticError) residual
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  cedar_arithmetic.ball.Ball (core.convert.FromSame
+                  cedar_arithmetic.error.ArithmeticError) residual
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                cedar_arithmetic.ball.Ball (core.convert.FromSame
+                cedar_arithmetic.error.ArithmeticError) residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            cedar_arithmetic.ball.Ball (core.convert.FromSame
+            cedar_arithmetic.error.ArithmeticError) residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          cedar_arithmetic.ball.Ball (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        cedar_arithmetic.ball.Ball (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::inverse_hyperbolic::real_argument]:
+    Source: 'crates/elementary-functions/src/enclosure/inverse_hyperbolic.rs', lines 95:0-115:1 -/
+def enclosure.inverse_hyperbolic.real_argument
+  (cached : enclosure.cachedType) (logScale : enclosure.logScaleType) (cachedPi : enclosure.cachedPiType) (eighth : enclosure.eighthType) (atanScale : enclosure.atanScaleType)
+  (x : cedar_arithmetic.ball.Ball) (precision : Std.U64)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result (Option enclosure.complex.Complex)
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r ← enclosure.intervals.lower x
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let r1 ← enclosure.intervals.upper x
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      let d ← cedar_arithmetic.dyadic.Dyadic.ONE
+      let minus_one ← cedar_arithmetic.dyadic.Dyadic.negate d
+      let b ←
+        core.cmp.PartialOrd.ge.trait_default
+          cedar_arithmetic.dyadic.Dyadic.Insts.CoreCmpPartialOrdDyadic val d
+      if b
+      then
+        let r2 ← enclosure.inverse_hyperbolic.arcosh_real cached logScale x precision run
+        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val2 =>
+          let c ← enclosure.complex.Complex.impl.real val2
+          ok (core.result.Result.Ok (some c))
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            (Option enclosure.complex.Complex) (core.convert.FromSame
+            cedar_arithmetic.error.ArithmeticError) residual
+      else
+        let b1 ←
+          core.cmp.PartialOrd.ge.trait_default
+            cedar_arithmetic.dyadic.Dyadic.Insts.CoreCmpPartialOrdDyadic val
+            minus_one
+        if b1
+        then
+          let b2 ←
+            core.cmp.PartialOrd.le.trait_default
+              cedar_arithmetic.dyadic.Dyadic.Insts.CoreCmpPartialOrdDyadic val1
+              d
+          if b2
+          then
+            let b3 ← enclosure.balls.zero
+            let r2 ←
+              enclosure.inverse_trigonometric.arccos_real cachedPi eighth atanScale x precision run
+            let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+            match cf2 with
+            | core.ops.control_flow.ControlFlow.Continue val2 =>
+              ok (core.result.Result.Ok (some
+                { real := b3, imaginary := val2 }))
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                (Option enclosure.complex.Complex) (core.convert.FromSame
+                cedar_arithmetic.error.ArithmeticError) residual
+          else
+            let b3 ←
+              core.cmp.PartialOrd.le.trait_default
+                cedar_arithmetic.dyadic.Dyadic.Insts.CoreCmpPartialOrdDyadic
+                val1 minus_one
+            if b3
+            then
+              let b4 ← cedar_arithmetic.ball.Ball.negate x
+              let r2 ←
+                enclosure.inverse_hyperbolic.arcosh_real cached logScale b4 precision run
+              let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+              match cf2 with
+              | core.ops.control_flow.ControlFlow.Continue val2 =>
+                let i ← precision + enclosure.balls.GUARD
+                let r3 ← enclosure.constants.pi_ball cachedPi i run
+                let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+                match cf3 with
+                | core.ops.control_flow.ControlFlow.Continue val3 =>
+                  ok (core.result.Result.Ok (some
+                    { real := val2, imaginary := val3 }))
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                    (Option enclosure.complex.Complex) (core.convert.FromSame
+                    cedar_arithmetic.error.ArithmeticError) residual
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  (Option enclosure.complex.Complex) (core.convert.FromSame
+                  cedar_arithmetic.error.ArithmeticError) residual
+            else ok (core.result.Result.Ok none)
+        else
+          let b2 ←
+            core.cmp.PartialOrd.le.trait_default
+              cedar_arithmetic.dyadic.Dyadic.Insts.CoreCmpPartialOrdDyadic val1
+              minus_one
+          if b2
+          then
+            let b3 ← cedar_arithmetic.ball.Ball.negate x
+            let r2 ←
+              enclosure.inverse_hyperbolic.arcosh_real cached logScale b3 precision run
+            let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+            match cf2 with
+            | core.ops.control_flow.ControlFlow.Continue val2 =>
+              let i ← precision + enclosure.balls.GUARD
+              let r3 ← enclosure.constants.pi_ball cachedPi i run
+              let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+              match cf3 with
+              | core.ops.control_flow.ControlFlow.Continue val3 =>
+                ok (core.result.Result.Ok (some
+                  { real := val2, imaginary := val3 }))
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  (Option enclosure.complex.Complex) (core.convert.FromSame
+                  cedar_arithmetic.error.ArithmeticError) residual
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                (Option enclosure.complex.Complex) (core.convert.FromSame
+                cedar_arithmetic.error.ArithmeticError) residual
+          else ok (core.result.Result.Ok none)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (Option enclosure.complex.Complex) (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      (Option enclosure.complex.Complex) (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::square_root::root_up]:
+    Source: 'crates/elementary-functions/src/enclosure/square_root.rs', lines 114:0-119:1 -/
+def enclosure.square_root.root_up
+  (x : cedar_arithmetic.dyadic.Dyadic) (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result cedar_arithmetic.dyadic.Dyadic
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r ←
+    cedar_arithmetic.dyadic.rounded.Dyadic.square_root_rounded x 30#u64
+      cedar_arithmetic.dyadic.rounding.Rounding.TowardPositiveInfinity run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let (d, _) := val
+    ok (core.result.Result.Ok d)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      cedar_arithmetic.dyadic.Dyadic (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::square_root::near_origin]:
+    Source: 'crates/elementary-functions/src/enclosure/square_root.rs', lines 102:0-111:1 -/
+def enclosure.square_root.near_origin
+  (w : enclosure.complex.Complex) (upper : Bool)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result enclosure.complex.Complex
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r ← enclosure.intervals.magnitude w.real
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let r1 ← enclosure.intervals.magnitude w.imaginary
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      let r2 ← cedar_arithmetic.dyadic.Dyadic.multiply val val run
+      let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+      match cf2 with
+      | core.ops.control_flow.ControlFlow.Continue val2 =>
+        let r3 ← cedar_arithmetic.dyadic.Dyadic.multiply val1 val1 run
+        let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+        match cf3 with
+        | core.ops.control_flow.ControlFlow.Continue val3 =>
+          let r4 ← cedar_arithmetic.dyadic.Dyadic.add val2 val3
+          let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r4
+          match cf4 with
+          | core.ops.control_flow.ControlFlow.Continue val4 =>
+            let r5 ← enclosure.square_root.root_up val4 run
+            let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r5
+            match cf5 with
+            | core.ops.control_flow.ControlFlow.Continue val5 =>
+              let r6 ← enclosure.square_root.root_up val5 run
+              let cf6 ← core.result.Result.Insts.CoreOpsTry.branch r6
+              match cf6 with
+              | core.ops.control_flow.ControlFlow.Continue val6 =>
+                let d ← cedar_arithmetic.dyadic.Dyadic.ZERO
+                let r7 ← cedar_arithmetic.ball.Ball.new d val6
+                let cf7 ← core.result.Result.Insts.CoreOpsTry.branch r7
+                match cf7 with
+                | core.ops.control_flow.ControlFlow.Continue val7 =>
+                  let b ←
+                    cedar_arithmetic.ball.Ball.Insts.CoreCloneClone.clone val7
+                  let r8 ← enclosure.intervals.clamp_nonnegative b
+                  let cf8 ← core.result.Result.Insts.CoreOpsTry.branch r8
+                  match cf8 with
+                  | core.ops.control_flow.ControlFlow.Continue val8 =>
+                    if upper
+                    then
+                      let imaginary ←
+                        cedar_arithmetic.ball.Ball.Insts.CoreCloneClone.clone
+                          val8
+                      ok (core.result.Result.Ok { real := val8, imaginary })
+                    else
+                      ok (core.result.Result.Ok
+                        { real := val8, imaginary := val7 })
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                      enclosure.complex.Complex (core.convert.FromSame
+                      cedar_arithmetic.error.ArithmeticError) residual
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                    enclosure.complex.Complex (core.convert.FromSame
+                    cedar_arithmetic.error.ArithmeticError) residual
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  enclosure.complex.Complex (core.convert.FromSame
+                  cedar_arithmetic.error.ArithmeticError) residual
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                enclosure.complex.Complex (core.convert.FromSame
+                cedar_arithmetic.error.ArithmeticError) residual
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              enclosure.complex.Complex (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            enclosure.complex.Complex (core.convert.FromSame
+            cedar_arithmetic.error.ArithmeticError) residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          enclosure.complex.Complex (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        enclosure.complex.Complex (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      enclosure.complex.Complex (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::square_root::real_square_root]:
+    Source: 'crates/elementary-functions/src/enclosure/square_root.rs', lines 81:0-97:1 -/
+def enclosure.square_root.real_square_root
+  (a : cedar_arithmetic.ball.Ball) (precision : Std.U64)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result enclosure.complex.Complex
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r ← enclosure.intervals.nonnegative a
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    if val
+    then
+      let r1 ← enclosure.intervals.root a precision run
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let c ← enclosure.complex.Complex.impl.real val1
+        ok (core.result.Result.Ok c)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          enclosure.complex.Complex (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+    else
+      let b ← cedar_arithmetic.ball.Ball.negate a
+      let r1 ← enclosure.intervals.nonnegative b
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        if val1
+        then
+          let b1 ← enclosure.balls.zero
+          let r2 ← enclosure.intervals.root b precision run
+          let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+          match cf2 with
+          | core.ops.control_flow.ControlFlow.Continue val2 =>
+            ok (core.result.Result.Ok { real := b1, imaginary := val2 })
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              enclosure.complex.Complex (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+        else
+          let r2 ← enclosure.intervals.magnitude a
+          let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+          match cf2 with
+          | core.ops.control_flow.ControlFlow.Continue val2 =>
+            let r3 ← enclosure.square_root.root_up val2 run
+            let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val3 =>
+              let d ← cedar_arithmetic.dyadic.Dyadic.ZERO
+              let r4 ← cedar_arithmetic.ball.Ball.new d val3
+              let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r4
+              match cf4 with
+              | core.ops.control_flow.ControlFlow.Continue val4 =>
+                let r5 ← enclosure.intervals.clamp_nonnegative val4
+                let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r5
+                match cf5 with
+                | core.ops.control_flow.ControlFlow.Continue val5 =>
+                  let b1 ←
+                    cedar_arithmetic.ball.Ball.Insts.CoreCloneClone.clone val5
+                  ok (core.result.Result.Ok { real := b1, imaginary := val5 })
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                    enclosure.complex.Complex (core.convert.FromSame
+                    cedar_arithmetic.error.ArithmeticError) residual
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  enclosure.complex.Complex (core.convert.FromSame
+                  cedar_arithmetic.error.ArithmeticError) residual
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                enclosure.complex.Complex (core.convert.FromSame
+                cedar_arithmetic.error.ArithmeticError) residual
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              enclosure.complex.Complex (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          enclosure.complex.Complex (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      enclosure.complex.Complex (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::square_root::modulus]:
+    Source: 'crates/elementary-functions/src/enclosure/square_root.rs', lines 73:0-76:1 -/
+def enclosure.square_root.modulus
+  (a : cedar_arithmetic.ball.Ball) (b : cedar_arithmetic.ball.Ball)
+  (precision : Std.U64) (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result cedar_arithmetic.ball.Ball
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r ← enclosure.intervals.square a precision run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let r1 ← enclosure.intervals.square b precision run
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      let r2 ← cedar_arithmetic.ball.arithmetic.Ball.add val val1 precision
+      let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+      match cf2 with
+      | core.ops.control_flow.ControlFlow.Continue val2 =>
+        enclosure.intervals.root val2 precision run
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          cedar_arithmetic.ball.Ball (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        cedar_arithmetic.ball.Ball (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      cedar_arithmetic.ball.Ball (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::square_root::square_root]:
+    Source: 'crates/elementary-functions/src/enclosure/square_root.rs', lines 23:0-70:1 -/
+def enclosure.square_root.square_root
+  (w : enclosure.complex.Complex) (precision : Std.U64)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result enclosure.complex.Complex
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let b ← enclosure.intervals.is_real w
+  if b
+  then enclosure.square_root.real_square_root w.real precision run
+  else
+    let r ← enclosure.intervals.positive w.real
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      if val
+      then
+        let r1 ←
+          enclosure.square_root.modulus w.real w.imaginary precision run
+        let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+        match cf1 with
+        | core.ops.control_flow.ControlFlow.Continue val1 =>
+          let r2 ←
+            cedar_arithmetic.ball.arithmetic.Ball.add val1 w.real precision
+          let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+          match cf2 with
+          | core.ops.control_flow.ControlFlow.Continue val2 =>
+            let r3 ← enclosure.balls.scale val2 (-1)#i64
+            let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val3 =>
+              let r4 ← enclosure.intervals.root val3 precision run
+              let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r4
+              match cf4 with
+              | core.ops.control_flow.ControlFlow.Continue val4 =>
+                let r5 ← enclosure.balls.scale val4 1#i64
+                let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r5
+                match cf5 with
+                | core.ops.control_flow.ControlFlow.Continue val5 =>
+                  let r6 ←
+                    cedar_arithmetic.ball.arithmetic.Ball.divide w.imaginary
+                      val5 precision run
+                  let cf6 ← core.result.Result.Insts.CoreOpsTry.branch r6
+                  match cf6 with
+                  | core.ops.control_flow.ControlFlow.Continue val6 =>
+                    ok (core.result.Result.Ok
+                      { real := val4, imaginary := val6 })
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                      enclosure.complex.Complex (core.convert.FromSame
+                      cedar_arithmetic.error.ArithmeticError) residual
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                    enclosure.complex.Complex (core.convert.FromSame
+                    cedar_arithmetic.error.ArithmeticError) residual
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  enclosure.complex.Complex (core.convert.FromSame
+                  cedar_arithmetic.error.ArithmeticError) residual
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                enclosure.complex.Complex (core.convert.FromSame
+                cedar_arithmetic.error.ArithmeticError) residual
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              enclosure.complex.Complex (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            enclosure.complex.Complex (core.convert.FromSame
+            cedar_arithmetic.error.ArithmeticError) residual
+      else
+        let r1 ← enclosure.intervals.nonnegative w.imaginary
+        let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+        match cf1 with
+        | core.ops.control_flow.ControlFlow.Continue val1 =>
+          let r2 ← enclosure.intervals.negative w.imaginary
+          let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+          match cf2 with
+          | core.ops.control_flow.ControlFlow.Continue val2 =>
+            if val1
+            then
+              if val1
+              then
+                let b1 ← cedar_arithmetic.ball.Ball.contains_zero w.real
+                if b1
+                then
+                  let b2 ←
+                    cedar_arithmetic.ball.Ball.contains_zero w.imaginary
+                  if b2
+                  then enclosure.square_root.near_origin w true run
+                  else
+                    let r3 ←
+                      enclosure.square_root.modulus w.real w.imaginary
+                        precision run
+                    let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+                    match cf3 with
+                    | core.ops.control_flow.ControlFlow.Continue val3 =>
+                      let r4 ←
+                        cedar_arithmetic.ball.arithmetic.Ball.subtract val3
+                          w.real precision
+                      let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r4
+                      match cf4 with
+                      | core.ops.control_flow.ControlFlow.Continue val4 =>
+                        let r5 ← enclosure.balls.scale val4 (-1)#i64
+                        let cf5 ←
+                          core.result.Result.Insts.CoreOpsTry.branch r5
+                        match cf5 with
+                        | core.ops.control_flow.ControlFlow.Continue val5 =>
+                          let r6 ←
+                            enclosure.intervals.root val5 precision run
+                          let cf6 ←
+                            core.result.Result.Insts.CoreOpsTry.branch r6
+                          match cf6 with
+                          | core.ops.control_flow.ControlFlow.Continue val6 =>
+                            let r7 ← enclosure.balls.scale val6 1#i64
+                            let cf7 ←
+                              core.result.Result.Insts.CoreOpsTry.branch r7
+                            match cf7 with
+                            | core.ops.control_flow.ControlFlow.Continue val7
+                              =>
+                              if val1
+                              then
+                                let r8 ←
+                                  cedar_arithmetic.ball.arithmetic.Ball.divide
+                                    w.imaginary val7 precision run
+                                let cf8 ←
+                                  core.result.Result.Insts.CoreOpsTry.branch r8
+                                match cf8 with
+                                | core.ops.control_flow.ControlFlow.Continue
+                                  val8 =>
+                                  ok (core.result.Result.Ok
+                                    { real := val8, imaginary := val6 })
+                                | core.ops.control_flow.ControlFlow.Break
+                                  residual =>
+                                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                                    enclosure.complex.Complex
+                                    (core.convert.FromSame
+                                    cedar_arithmetic.error.ArithmeticError)
+                                    residual
+                              else
+                                let b3 ←
+                                  cedar_arithmetic.ball.Ball.negate w.imaginary
+                                let r8 ←
+                                  cedar_arithmetic.ball.arithmetic.Ball.divide
+                                    b3 val7 precision run
+                                let cf8 ←
+                                  core.result.Result.Insts.CoreOpsTry.branch r8
+                                match cf8 with
+                                | core.ops.control_flow.ControlFlow.Continue
+                                  val8 =>
+                                  let b4 ←
+                                    cedar_arithmetic.ball.Ball.negate val6
+                                  ok (core.result.Result.Ok
+                                    { real := val8, imaginary := b4 })
+                                | core.ops.control_flow.ControlFlow.Break
+                                  residual =>
+                                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                                    enclosure.complex.Complex
+                                    (core.convert.FromSame
+                                    cedar_arithmetic.error.ArithmeticError)
+                                    residual
+                            | core.ops.control_flow.ControlFlow.Break residual
+                              =>
+                              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                                enclosure.complex.Complex
+                                (core.convert.FromSame
+                                cedar_arithmetic.error.ArithmeticError)
+                                residual
+                          | core.ops.control_flow.ControlFlow.Break residual =>
+                            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                              enclosure.complex.Complex (core.convert.FromSame
+                              cedar_arithmetic.error.ArithmeticError) residual
+                        | core.ops.control_flow.ControlFlow.Break residual =>
+                          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                            enclosure.complex.Complex (core.convert.FromSame
+                            cedar_arithmetic.error.ArithmeticError) residual
+                      | core.ops.control_flow.ControlFlow.Break residual =>
+                        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                          enclosure.complex.Complex (core.convert.FromSame
+                          cedar_arithmetic.error.ArithmeticError) residual
+                    | core.ops.control_flow.ControlFlow.Break residual =>
+                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                        enclosure.complex.Complex (core.convert.FromSame
+                        cedar_arithmetic.error.ArithmeticError) residual
+                else
+                  let r3 ←
+                    enclosure.square_root.modulus w.real w.imaginary precision
+                      run
+                  let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+                  match cf3 with
+                  | core.ops.control_flow.ControlFlow.Continue val3 =>
+                    let r4 ←
+                      cedar_arithmetic.ball.arithmetic.Ball.subtract val3
+                        w.real precision
+                    let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r4
+                    match cf4 with
+                    | core.ops.control_flow.ControlFlow.Continue val4 =>
+                      let r5 ← enclosure.balls.scale val4 (-1)#i64
+                      let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r5
+                      match cf5 with
+                      | core.ops.control_flow.ControlFlow.Continue val5 =>
+                        let r6 ← enclosure.intervals.root val5 precision run
+                        let cf6 ←
+                          core.result.Result.Insts.CoreOpsTry.branch r6
+                        match cf6 with
+                        | core.ops.control_flow.ControlFlow.Continue val6 =>
+                          let r7 ← enclosure.balls.scale val6 1#i64
+                          let cf7 ←
+                            core.result.Result.Insts.CoreOpsTry.branch r7
+                          match cf7 with
+                          | core.ops.control_flow.ControlFlow.Continue val7 =>
+                            if val1
+                            then
+                              let r8 ←
+                                cedar_arithmetic.ball.arithmetic.Ball.divide
+                                  w.imaginary val7 precision run
+                              let cf8 ←
+                                core.result.Result.Insts.CoreOpsTry.branch r8
+                              match cf8 with
+                              | core.ops.control_flow.ControlFlow.Continue val8
+                                =>
+                                ok (core.result.Result.Ok
+                                  { real := val8, imaginary := val6 })
+                              | core.ops.control_flow.ControlFlow.Break
+                                residual =>
+                                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                                  enclosure.complex.Complex
+                                  (core.convert.FromSame
+                                  cedar_arithmetic.error.ArithmeticError)
+                                  residual
+                            else
+                              let b2 ←
+                                cedar_arithmetic.ball.Ball.negate w.imaginary
+                              let r8 ←
+                                cedar_arithmetic.ball.arithmetic.Ball.divide b2
+                                  val7 precision run
+                              let cf8 ←
+                                core.result.Result.Insts.CoreOpsTry.branch r8
+                              match cf8 with
+                              | core.ops.control_flow.ControlFlow.Continue val8
+                                =>
+                                let b3 ←
+                                  cedar_arithmetic.ball.Ball.negate val6
+                                ok (core.result.Result.Ok
+                                  { real := val8, imaginary := b3 })
+                              | core.ops.control_flow.ControlFlow.Break
+                                residual =>
+                                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                                  enclosure.complex.Complex
+                                  (core.convert.FromSame
+                                  cedar_arithmetic.error.ArithmeticError)
+                                  residual
+                          | core.ops.control_flow.ControlFlow.Break residual =>
+                            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                              enclosure.complex.Complex (core.convert.FromSame
+                              cedar_arithmetic.error.ArithmeticError) residual
+                        | core.ops.control_flow.ControlFlow.Break residual =>
+                          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                            enclosure.complex.Complex (core.convert.FromSame
+                            cedar_arithmetic.error.ArithmeticError) residual
+                      | core.ops.control_flow.ControlFlow.Break residual =>
+                        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                          enclosure.complex.Complex (core.convert.FromSame
+                          cedar_arithmetic.error.ArithmeticError) residual
+                    | core.ops.control_flow.ControlFlow.Break residual =>
+                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                        enclosure.complex.Complex (core.convert.FromSame
+                        cedar_arithmetic.error.ArithmeticError) residual
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                      enclosure.complex.Complex (core.convert.FromSame
+                      cedar_arithmetic.error.ArithmeticError) residual
+              else
+                let r3 ←
+                  enclosure.square_root.modulus w.real w.imaginary precision
+                    run
+                let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+                match cf3 with
+                | core.ops.control_flow.ControlFlow.Continue val3 =>
+                  let r4 ←
+                    cedar_arithmetic.ball.arithmetic.Ball.subtract val3
+                      w.real precision
+                  let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r4
+                  match cf4 with
+                  | core.ops.control_flow.ControlFlow.Continue val4 =>
+                    let r5 ← enclosure.balls.scale val4 (-1)#i64
+                    let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r5
+                    match cf5 with
+                    | core.ops.control_flow.ControlFlow.Continue val5 =>
+                      let r6 ← enclosure.intervals.root val5 precision run
+                      let cf6 ← core.result.Result.Insts.CoreOpsTry.branch r6
+                      match cf6 with
+                      | core.ops.control_flow.ControlFlow.Continue val6 =>
+                        let r7 ← enclosure.balls.scale val6 1#i64
+                        let cf7 ←
+                          core.result.Result.Insts.CoreOpsTry.branch r7
+                        match cf7 with
+                        | core.ops.control_flow.ControlFlow.Continue val7 =>
+                          if val1
+                          then
+                            let r8 ←
+                              cedar_arithmetic.ball.arithmetic.Ball.divide
+                                w.imaginary val7 precision run
+                            let cf8 ←
+                              core.result.Result.Insts.CoreOpsTry.branch r8
+                            match cf8 with
+                            | core.ops.control_flow.ControlFlow.Continue val8
+                              =>
+                              ok (core.result.Result.Ok
+                                { real := val8, imaginary := val6 })
+                            | core.ops.control_flow.ControlFlow.Break residual
+                              =>
+                              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                                enclosure.complex.Complex
+                                (core.convert.FromSame
+                                cedar_arithmetic.error.ArithmeticError)
+                                residual
+                          else
+                            let b1 ←
+                              cedar_arithmetic.ball.Ball.negate w.imaginary
+                            let r8 ←
+                              cedar_arithmetic.ball.arithmetic.Ball.divide b1
+                                val7 precision run
+                            let cf8 ←
+                              core.result.Result.Insts.CoreOpsTry.branch r8
+                            match cf8 with
+                            | core.ops.control_flow.ControlFlow.Continue val8
+                              =>
+                              let b2 ← cedar_arithmetic.ball.Ball.negate val6
+                              ok (core.result.Result.Ok
+                                { real := val8, imaginary := b2 })
+                            | core.ops.control_flow.ControlFlow.Break residual
+                              =>
+                              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                                enclosure.complex.Complex
+                                (core.convert.FromSame
+                                cedar_arithmetic.error.ArithmeticError)
+                                residual
+                        | core.ops.control_flow.ControlFlow.Break residual =>
+                          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                            enclosure.complex.Complex (core.convert.FromSame
+                            cedar_arithmetic.error.ArithmeticError) residual
+                      | core.ops.control_flow.ControlFlow.Break residual =>
+                        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                          enclosure.complex.Complex (core.convert.FromSame
+                          cedar_arithmetic.error.ArithmeticError) residual
+                    | core.ops.control_flow.ControlFlow.Break residual =>
+                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                        enclosure.complex.Complex (core.convert.FromSame
+                        cedar_arithmetic.error.ArithmeticError) residual
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                      enclosure.complex.Complex (core.convert.FromSame
+                      cedar_arithmetic.error.ArithmeticError) residual
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                    enclosure.complex.Complex (core.convert.FromSame
+                    cedar_arithmetic.error.ArithmeticError) residual
+            else
+              if val2
+              then
+                if val1
+                then
+                  let b1 ← cedar_arithmetic.ball.Ball.contains_zero w.real
+                  if b1
+                  then
+                    let b2 ←
+                      cedar_arithmetic.ball.Ball.contains_zero w.imaginary
+                    if b2
+                    then enclosure.square_root.near_origin w true run
+                    else
+                      let r3 ←
+                        enclosure.square_root.modulus w.real w.imaginary
+                          precision run
+                      let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+                      match cf3 with
+                      | core.ops.control_flow.ControlFlow.Continue val3 =>
+                        let r4 ←
+                          cedar_arithmetic.ball.arithmetic.Ball.subtract val3
+                            w.real precision
+                        let cf4 ←
+                          core.result.Result.Insts.CoreOpsTry.branch r4
+                        match cf4 with
+                        | core.ops.control_flow.ControlFlow.Continue val4 =>
+                          let r5 ← enclosure.balls.scale val4 (-1)#i64
+                          let cf5 ←
+                            core.result.Result.Insts.CoreOpsTry.branch r5
+                          match cf5 with
+                          | core.ops.control_flow.ControlFlow.Continue val5 =>
+                            let r6 ←
+                              enclosure.intervals.root val5 precision run
+                            let cf6 ←
+                              core.result.Result.Insts.CoreOpsTry.branch r6
+                            match cf6 with
+                            | core.ops.control_flow.ControlFlow.Continue val6
+                              =>
+                              let r7 ← enclosure.balls.scale val6 1#i64
+                              let cf7 ←
+                                core.result.Result.Insts.CoreOpsTry.branch r7
+                              match cf7 with
+                              | core.ops.control_flow.ControlFlow.Continue val7
+                                =>
+                                if val1
+                                then
+                                  let r8 ←
+                                    cedar_arithmetic.ball.arithmetic.Ball.divide
+                                      w.imaginary val7 precision run
+                                  let cf8 ←
+                                    core.result.Result.Insts.CoreOpsTry.branch
+                                      r8
+                                  match cf8 with
+                                  | core.ops.control_flow.ControlFlow.Continue
+                                    val8 =>
+                                    ok (core.result.Result.Ok
+                                      { real := val8, imaginary := val6 })
+                                  | core.ops.control_flow.ControlFlow.Break
+                                    residual =>
+                                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                                      enclosure.complex.Complex
+                                      (core.convert.FromSame
+                                      cedar_arithmetic.error.ArithmeticError)
+                                      residual
+                                else
+                                  let b3 ←
+                                    cedar_arithmetic.ball.Ball.negate
+                                      w.imaginary
+                                  let r8 ←
+                                    cedar_arithmetic.ball.arithmetic.Ball.divide
+                                      b3 val7 precision run
+                                  let cf8 ←
+                                    core.result.Result.Insts.CoreOpsTry.branch
+                                      r8
+                                  match cf8 with
+                                  | core.ops.control_flow.ControlFlow.Continue
+                                    val8 =>
+                                    let b4 ←
+                                      cedar_arithmetic.ball.Ball.negate val6
+                                    ok (core.result.Result.Ok
+                                      { real := val8, imaginary := b4 })
+                                  | core.ops.control_flow.ControlFlow.Break
+                                    residual =>
+                                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                                      enclosure.complex.Complex
+                                      (core.convert.FromSame
+                                      cedar_arithmetic.error.ArithmeticError)
+                                      residual
+                              | core.ops.control_flow.ControlFlow.Break
+                                residual =>
+                                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                                  enclosure.complex.Complex
+                                  (core.convert.FromSame
+                                  cedar_arithmetic.error.ArithmeticError)
+                                  residual
+                            | core.ops.control_flow.ControlFlow.Break residual
+                              =>
+                              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                                enclosure.complex.Complex
+                                (core.convert.FromSame
+                                cedar_arithmetic.error.ArithmeticError)
+                                residual
+                          | core.ops.control_flow.ControlFlow.Break residual =>
+                            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                              enclosure.complex.Complex (core.convert.FromSame
+                              cedar_arithmetic.error.ArithmeticError) residual
+                        | core.ops.control_flow.ControlFlow.Break residual =>
+                          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                            enclosure.complex.Complex (core.convert.FromSame
+                            cedar_arithmetic.error.ArithmeticError) residual
+                      | core.ops.control_flow.ControlFlow.Break residual =>
+                        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                          enclosure.complex.Complex (core.convert.FromSame
+                          cedar_arithmetic.error.ArithmeticError) residual
+                  else
+                    let r3 ←
+                      enclosure.square_root.modulus w.real w.imaginary
+                        precision run
+                    let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+                    match cf3 with
+                    | core.ops.control_flow.ControlFlow.Continue val3 =>
+                      let r4 ←
+                        cedar_arithmetic.ball.arithmetic.Ball.subtract val3
+                          w.real precision
+                      let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r4
+                      match cf4 with
+                      | core.ops.control_flow.ControlFlow.Continue val4 =>
+                        let r5 ← enclosure.balls.scale val4 (-1)#i64
+                        let cf5 ←
+                          core.result.Result.Insts.CoreOpsTry.branch r5
+                        match cf5 with
+                        | core.ops.control_flow.ControlFlow.Continue val5 =>
+                          let r6 ←
+                            enclosure.intervals.root val5 precision run
+                          let cf6 ←
+                            core.result.Result.Insts.CoreOpsTry.branch r6
+                          match cf6 with
+                          | core.ops.control_flow.ControlFlow.Continue val6 =>
+                            let r7 ← enclosure.balls.scale val6 1#i64
+                            let cf7 ←
+                              core.result.Result.Insts.CoreOpsTry.branch r7
+                            match cf7 with
+                            | core.ops.control_flow.ControlFlow.Continue val7
+                              =>
+                              if val1
+                              then
+                                let r8 ←
+                                  cedar_arithmetic.ball.arithmetic.Ball.divide
+                                    w.imaginary val7 precision run
+                                let cf8 ←
+                                  core.result.Result.Insts.CoreOpsTry.branch r8
+                                match cf8 with
+                                | core.ops.control_flow.ControlFlow.Continue
+                                  val8 =>
+                                  ok (core.result.Result.Ok
+                                    { real := val8, imaginary := val6 })
+                                | core.ops.control_flow.ControlFlow.Break
+                                  residual =>
+                                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                                    enclosure.complex.Complex
+                                    (core.convert.FromSame
+                                    cedar_arithmetic.error.ArithmeticError)
+                                    residual
+                              else
+                                let b2 ←
+                                  cedar_arithmetic.ball.Ball.negate w.imaginary
+                                let r8 ←
+                                  cedar_arithmetic.ball.arithmetic.Ball.divide
+                                    b2 val7 precision run
+                                let cf8 ←
+                                  core.result.Result.Insts.CoreOpsTry.branch r8
+                                match cf8 with
+                                | core.ops.control_flow.ControlFlow.Continue
+                                  val8 =>
+                                  let b3 ←
+                                    cedar_arithmetic.ball.Ball.negate val6
+                                  ok (core.result.Result.Ok
+                                    { real := val8, imaginary := b3 })
+                                | core.ops.control_flow.ControlFlow.Break
+                                  residual =>
+                                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                                    enclosure.complex.Complex
+                                    (core.convert.FromSame
+                                    cedar_arithmetic.error.ArithmeticError)
+                                    residual
+                            | core.ops.control_flow.ControlFlow.Break residual
+                              =>
+                              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                                enclosure.complex.Complex
+                                (core.convert.FromSame
+                                cedar_arithmetic.error.ArithmeticError)
+                                residual
+                          | core.ops.control_flow.ControlFlow.Break residual =>
+                            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                              enclosure.complex.Complex (core.convert.FromSame
+                              cedar_arithmetic.error.ArithmeticError) residual
+                        | core.ops.control_flow.ControlFlow.Break residual =>
+                          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                            enclosure.complex.Complex (core.convert.FromSame
+                            cedar_arithmetic.error.ArithmeticError) residual
+                      | core.ops.control_flow.ControlFlow.Break residual =>
+                        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                          enclosure.complex.Complex (core.convert.FromSame
+                          cedar_arithmetic.error.ArithmeticError) residual
+                    | core.ops.control_flow.ControlFlow.Break residual =>
+                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                        enclosure.complex.Complex (core.convert.FromSame
+                        cedar_arithmetic.error.ArithmeticError) residual
+                else
+                  let r3 ←
+                    enclosure.square_root.modulus w.real w.imaginary precision
+                      run
+                  let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+                  match cf3 with
+                  | core.ops.control_flow.ControlFlow.Continue val3 =>
+                    let r4 ←
+                      cedar_arithmetic.ball.arithmetic.Ball.subtract val3
+                        w.real precision
+                    let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r4
+                    match cf4 with
+                    | core.ops.control_flow.ControlFlow.Continue val4 =>
+                      let r5 ← enclosure.balls.scale val4 (-1)#i64
+                      let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r5
+                      match cf5 with
+                      | core.ops.control_flow.ControlFlow.Continue val5 =>
+                        let r6 ← enclosure.intervals.root val5 precision run
+                        let cf6 ←
+                          core.result.Result.Insts.CoreOpsTry.branch r6
+                        match cf6 with
+                        | core.ops.control_flow.ControlFlow.Continue val6 =>
+                          let r7 ← enclosure.balls.scale val6 1#i64
+                          let cf7 ←
+                            core.result.Result.Insts.CoreOpsTry.branch r7
+                          match cf7 with
+                          | core.ops.control_flow.ControlFlow.Continue val7 =>
+                            if val1
+                            then
+                              let r8 ←
+                                cedar_arithmetic.ball.arithmetic.Ball.divide
+                                  w.imaginary val7 precision run
+                              let cf8 ←
+                                core.result.Result.Insts.CoreOpsTry.branch r8
+                              match cf8 with
+                              | core.ops.control_flow.ControlFlow.Continue val8
+                                =>
+                                ok (core.result.Result.Ok
+                                  { real := val8, imaginary := val6 })
+                              | core.ops.control_flow.ControlFlow.Break
+                                residual =>
+                                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                                  enclosure.complex.Complex
+                                  (core.convert.FromSame
+                                  cedar_arithmetic.error.ArithmeticError)
+                                  residual
+                            else
+                              let b1 ←
+                                cedar_arithmetic.ball.Ball.negate w.imaginary
+                              let r8 ←
+                                cedar_arithmetic.ball.arithmetic.Ball.divide b1
+                                  val7 precision run
+                              let cf8 ←
+                                core.result.Result.Insts.CoreOpsTry.branch r8
+                              match cf8 with
+                              | core.ops.control_flow.ControlFlow.Continue val8
+                                =>
+                                let b2 ←
+                                  cedar_arithmetic.ball.Ball.negate val6
+                                ok (core.result.Result.Ok
+                                  { real := val8, imaginary := b2 })
+                              | core.ops.control_flow.ControlFlow.Break
+                                residual =>
+                                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                                  enclosure.complex.Complex
+                                  (core.convert.FromSame
+                                  cedar_arithmetic.error.ArithmeticError)
+                                  residual
+                          | core.ops.control_flow.ControlFlow.Break residual =>
+                            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                              enclosure.complex.Complex (core.convert.FromSame
+                              cedar_arithmetic.error.ArithmeticError) residual
+                        | core.ops.control_flow.ControlFlow.Break residual =>
+                          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                            enclosure.complex.Complex (core.convert.FromSame
+                            cedar_arithmetic.error.ArithmeticError) residual
+                      | core.ops.control_flow.ControlFlow.Break residual =>
+                        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                          enclosure.complex.Complex (core.convert.FromSame
+                          cedar_arithmetic.error.ArithmeticError) residual
+                    | core.ops.control_flow.ControlFlow.Break residual =>
+                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                        enclosure.complex.Complex (core.convert.FromSame
+                        cedar_arithmetic.error.ArithmeticError) residual
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                      enclosure.complex.Complex (core.convert.FromSame
+                      cedar_arithmetic.error.ArithmeticError) residual
+              else
+                let r3 ← enclosure.intervals.nonnegative w.real
+                let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+                match cf3 with
+                | core.ops.control_flow.ControlFlow.Continue val3 =>
+                  if val3
+                  then enclosure.square_root.near_origin w false run
+                  else
+                    ok (core.result.Result.Err
+                      cedar_arithmetic.error.ArithmeticError.NotDetermined)
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                    enclosure.complex.Complex (core.convert.FromSame
+                    cedar_arithmetic.error.ArithmeticError) residual
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              enclosure.complex.Complex (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            enclosure.complex.Complex (core.convert.FromSame
+            cedar_arithmetic.error.ArithmeticError) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        enclosure.complex.Complex (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::point_angle::Axis]
+    Source: 'crates/elementary-functions/src/enclosure/point_angle.rs', lines 44:0-49:1 -/
+@[discriminant isize]
+inductive enclosure.point_angle.Axis where
+| Right : enclosure.point_angle.Axis
+| Above : enclosure.point_angle.Axis
+| Below : enclosure.point_angle.Axis
+| Vertical : Bool → enclosure.point_angle.Axis
+
+/-- [cedar_elementary_functions::enclosure::point_angle::choose]:
+    Source: 'crates/elementary-functions/src/enclosure/point_angle.rs', lines 51:0-73:1 -/
+def enclosure.point_angle.choose
+  (y : cedar_arithmetic.ball.Ball) (x : cedar_arithmetic.ball.Ball) :
+  Result (core.result.Result enclosure.point_angle.Axis
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let d ← cedar_arithmetic.ball.Ball.impl.midpoint x
+  let d1 ← cedar_arithmetic.dyadic.Dyadic.abs d
+  let d2 ← cedar_arithmetic.ball.Ball.impl.midpoint y
+  let d3 ← cedar_arithmetic.dyadic.Dyadic.abs d2
+  let x_wins ←
+    core.cmp.PartialOrd.ge.trait_default
+      cedar_arithmetic.dyadic.Dyadic.Insts.CoreCmpPartialOrdDyadic d1 d3
+  let r ← enclosure.intervals.positive y
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let r1 ← enclosure.intervals.negative y
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      if x_wins
+      then
+        let r2 ← enclosure.intervals.positive x
+        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val2 =>
+          if val2
+          then ok (core.result.Result.Ok enclosure.point_angle.Axis.Right)
+          else
+            let r3 ← enclosure.intervals.negative x
+            let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val3 =>
+              if val3
+              then
+                let r4 ← enclosure.intervals.nonnegative y
+                let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r4
+                match cf4 with
+                | core.ops.control_flow.ControlFlow.Continue val4 =>
+                  if val4
+                  then
+                    ok (core.result.Result.Ok enclosure.point_angle.Axis.Above)
+                  else
+                    if val1
+                    then
+                      ok (core.result.Result.Ok
+                        enclosure.point_angle.Axis.Below)
+                    else
+                      if val
+                      then
+                        ok (core.result.Result.Ok
+                          (enclosure.point_angle.Axis.Vertical val))
+                      else
+                        if val1
+                        then
+                          ok (core.result.Result.Ok
+                            (enclosure.point_angle.Axis.Vertical val))
+                        else
+                          ok (core.result.Result.Err
+                            cedar_arithmetic.error.ArithmeticError.NotDetermined)
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                    enclosure.point_angle.Axis (core.convert.FromSame
+                    cedar_arithmetic.error.ArithmeticError) residual
+              else
+                if val
+                then
+                  ok (core.result.Result.Ok
+                    (enclosure.point_angle.Axis.Vertical val))
+                else
+                  if val1
+                  then
+                    ok (core.result.Result.Ok
+                      (enclosure.point_angle.Axis.Vertical val))
+                  else
+                    ok (core.result.Result.Err
+                      cedar_arithmetic.error.ArithmeticError.NotDetermined)
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                enclosure.point_angle.Axis (core.convert.FromSame
+                cedar_arithmetic.error.ArithmeticError) residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            enclosure.point_angle.Axis (core.convert.FromSame
+            cedar_arithmetic.error.ArithmeticError) residual
+      else
+        if val
+        then
+          ok (core.result.Result.Ok (enclosure.point_angle.Axis.Vertical val))
+        else
+          if val1
+          then
+            ok (core.result.Result.Ok (enclosure.point_angle.Axis.Vertical
+              val))
+          else
+            let r2 ← enclosure.intervals.positive x
+            let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+            match cf2 with
+            | core.ops.control_flow.ControlFlow.Continue val2 =>
+              if val2
+              then ok (core.result.Result.Ok enclosure.point_angle.Axis.Right)
+              else
+                let r3 ← enclosure.intervals.negative x
+                let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+                match cf3 with
+                | core.ops.control_flow.ControlFlow.Continue val3 =>
+                  if val3
+                  then
+                    let r4 ← enclosure.intervals.nonnegative y
+                    let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r4
+                    match cf4 with
+                    | core.ops.control_flow.ControlFlow.Continue val4 =>
+                      if val4
+                      then
+                        ok (core.result.Result.Ok
+                          enclosure.point_angle.Axis.Above)
+                      else
+                        if val1
+                        then
+                          ok (core.result.Result.Ok
+                            enclosure.point_angle.Axis.Below)
+                        else
+                          if val
+                          then
+                            ok (core.result.Result.Ok
+                              (enclosure.point_angle.Axis.Vertical val))
+                          else
+                            if val1
+                            then
+                              ok (core.result.Result.Ok
+                                (enclosure.point_angle.Axis.Vertical val))
+                            else
+                              ok (core.result.Result.Err
+                                cedar_arithmetic.error.ArithmeticError.NotDetermined)
+                    | core.ops.control_flow.ControlFlow.Break residual =>
+                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                        enclosure.point_angle.Axis (core.convert.FromSame
+                        cedar_arithmetic.error.ArithmeticError) residual
+                  else
+                    if val
+                    then
+                      ok (core.result.Result.Ok
+                        (enclosure.point_angle.Axis.Vertical val))
+                    else
+                      if val1
+                      then
+                        ok (core.result.Result.Ok
+                          (enclosure.point_angle.Axis.Vertical val))
+                      else
+                        ok (core.result.Result.Err
+                          cedar_arithmetic.error.ArithmeticError.NotDetermined)
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                    enclosure.point_angle.Axis (core.convert.FromSame
+                    cedar_arithmetic.error.ArithmeticError) residual
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                enclosure.point_angle.Axis (core.convert.FromSame
+                cedar_arithmetic.error.ArithmeticError) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        enclosure.point_angle.Axis (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      enclosure.point_angle.Axis (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::point_angle::point_angle]:
+    Source: 'crates/elementary-functions/src/enclosure/point_angle.rs', lines 23:0-42:1 -/
+def enclosure.point_angle.point_angle
+  (cachedPi : enclosure.cachedPiType) (eighth : enclosure.eighthType) (atanScale : enclosure.atanScaleType)
+  (y : cedar_arithmetic.ball.Ball) (x : cedar_arithmetic.ball.Ball)
+  (precision : Std.U64) (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result cedar_arithmetic.ball.Ball
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r ← enclosure.point_angle.choose y x
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | enclosure.point_angle.Axis.Right =>
+      let r1 ← cedar_arithmetic.ball.arithmetic.Ball.divide y x precision run
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        enclosure.inverse_tangent.inverse_tangent cachedPi eighth atanScale val1 precision run
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          cedar_arithmetic.ball.Ball (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+    | enclosure.point_angle.Axis.Above =>
+      let r1 ← cedar_arithmetic.ball.arithmetic.Ball.divide y x precision run
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let r2 ← enclosure.inverse_tangent.inverse_tangent cachedPi eighth atanScale val1 precision run
+        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val2 =>
+          let r3 ← enclosure.constants.pi_ball cachedPi precision run
+          let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+          match cf3 with
+          | core.ops.control_flow.ControlFlow.Continue val3 =>
+            cedar_arithmetic.ball.arithmetic.Ball.add val3 val2 precision
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              cedar_arithmetic.ball.Ball (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            cedar_arithmetic.ball.Ball (core.convert.FromSame
+            cedar_arithmetic.error.ArithmeticError) residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          cedar_arithmetic.ball.Ball (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+    | enclosure.point_angle.Axis.Below =>
+      let r1 ← cedar_arithmetic.ball.arithmetic.Ball.divide y x precision run
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let r2 ← enclosure.inverse_tangent.inverse_tangent cachedPi eighth atanScale val1 precision run
+        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val2 =>
+          let r3 ← enclosure.constants.pi_ball cachedPi precision run
+          let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+          match cf3 with
+          | core.ops.control_flow.ControlFlow.Continue val3 =>
+            cedar_arithmetic.ball.arithmetic.Ball.subtract val2 val3 precision
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              cedar_arithmetic.ball.Ball (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            cedar_arithmetic.ball.Ball (core.convert.FromSame
+            cedar_arithmetic.error.ArithmeticError) residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          cedar_arithmetic.ball.Ball (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+    | enclosure.point_angle.Axis.Vertical up =>
+      let r1 ← enclosure.constants.pi_ball cachedPi precision run
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let r2 ← enclosure.balls.scale val1 (-1)#i64
+        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val2 =>
+          let r3 ←
+            cedar_arithmetic.ball.arithmetic.Ball.divide x y precision run
+          let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+          match cf3 with
+          | core.ops.control_flow.ControlFlow.Continue val3 =>
+            let r4 ←
+              enclosure.inverse_tangent.inverse_tangent cachedPi eighth atanScale val3 precision run
+            let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r4
+            match cf4 with
+            | core.ops.control_flow.ControlFlow.Continue val4 =>
+              let quarter ←
+                if up
+                then ok val2
+                else cedar_arithmetic.ball.Ball.negate val2
+              cedar_arithmetic.ball.arithmetic.Ball.subtract quarter val4
+                precision
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                cedar_arithmetic.ball.Ball (core.convert.FromSame
+                cedar_arithmetic.error.ArithmeticError) residual
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              cedar_arithmetic.ball.Ball (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            cedar_arithmetic.ball.Ball (core.convert.FromSame
+            cedar_arithmetic.error.ArithmeticError) residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          cedar_arithmetic.ball.Ball (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      cedar_arithmetic.ball.Ball (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::inverse_hyperbolic::complex_arcosh]:
+    Source: 'crates/elementary-functions/src/enclosure/inverse_hyperbolic.rs', lines 146:0-169:1 -/
+def enclosure.inverse_hyperbolic.complex_arcosh
+  (cached : enclosure.cachedType) (logScale : enclosure.logScaleType) (cachedPi : enclosure.cachedPiType) (eighth : enclosure.eighthType) (atanScale : enclosure.atanScaleType)
+  (z : enclosure.complex.Complex) (precision : Std.U64)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result enclosure.complex.Complex
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let working ← precision + enclosure.balls.GUARD
+  let b ← enclosure.balls.one
+  let r ← cedar_arithmetic.ball.arithmetic.Ball.subtract z.real b working
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let b1 ←
+      cedar_arithmetic.ball.Ball.Insts.CoreCloneClone.clone z.imaginary
+    let r1 ← cedar_arithmetic.ball.arithmetic.Ball.add z.real b working
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      let r2 ←
+        enclosure.square_root.square_root { real := val, imaginary := b1 }
+          working run
+      let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+      match cf2 with
+      | core.ops.control_flow.ControlFlow.Continue val2 =>
+        let r3 ←
+          enclosure.square_root.square_root { real := val1, imaginary := b1 }
+            working run
+        let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+        match cf3 with
+        | core.ops.control_flow.ControlFlow.Continue val3 =>
+          let r4 ←
+            cedar_arithmetic.ball.arithmetic.Ball.multiply val2.real
+              val3.real working run
+          let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r4
+          match cf4 with
+          | core.ops.control_flow.ControlFlow.Continue val4 =>
+            let r5 ←
+              cedar_arithmetic.ball.arithmetic.Ball.multiply val2.imaginary
+                val3.imaginary working run
+            let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r5
+            match cf5 with
+            | core.ops.control_flow.ControlFlow.Continue val5 =>
+              let r6 ←
+                cedar_arithmetic.ball.arithmetic.Ball.add val4 val5 working
+              let cf6 ← core.result.Result.Insts.CoreOpsTry.branch r6
+              match cf6 with
+              | core.ops.control_flow.ControlFlow.Continue val6 =>
+                let r7 ← enclosure.intervals.clamp_nonnegative val6
+                let cf7 ← core.result.Result.Insts.CoreOpsTry.branch r7
+                match cf7 with
+                | core.ops.control_flow.ControlFlow.Continue val7 =>
+                  let r8 ←
+                    enclosure.inverse_hyperbolic.arsinh_real cached logScale val7 working run
+                  let cf8 ← core.result.Result.Insts.CoreOpsTry.branch r8
+                  match cf8 with
+                  | core.ops.control_flow.ControlFlow.Continue val8 =>
+                    let r9 ← enclosure.intervals.clamp_nonnegative val3.real
+                    let cf9 ← core.result.Result.Insts.CoreOpsTry.branch r9
+                    match cf9 with
+                    | core.ops.control_flow.ControlFlow.Continue val9 =>
+                      let r10 ←
+                        enclosure.point_angle.point_angle cachedPi eighth atanScale val2.imaginary val9
+                          working run
+                      let cf10 ←
+                        core.result.Result.Insts.CoreOpsTry.branch r10
+                      match cf10 with
+                      | core.ops.control_flow.ControlFlow.Continue val10 =>
+                        let r11 ← enclosure.balls.scale val10 1#i64
+                        let cf11 ←
+                          core.result.Result.Insts.CoreOpsTry.branch r11
+                        match cf11 with
+                        | core.ops.control_flow.ControlFlow.Continue val11 =>
+                          ok (core.result.Result.Ok
+                            { real := val8, imaginary := val11 })
+                        | core.ops.control_flow.ControlFlow.Break residual =>
+                          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                            enclosure.complex.Complex (core.convert.FromSame
+                            cedar_arithmetic.error.ArithmeticError) residual
+                      | core.ops.control_flow.ControlFlow.Break residual =>
+                        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                          enclosure.complex.Complex (core.convert.FromSame
+                          cedar_arithmetic.error.ArithmeticError) residual
+                    | core.ops.control_flow.ControlFlow.Break residual =>
+                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                        enclosure.complex.Complex (core.convert.FromSame
+                        cedar_arithmetic.error.ArithmeticError) residual
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                      enclosure.complex.Complex (core.convert.FromSame
+                      cedar_arithmetic.error.ArithmeticError) residual
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                    enclosure.complex.Complex (core.convert.FromSame
+                    cedar_arithmetic.error.ArithmeticError) residual
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  enclosure.complex.Complex (core.convert.FromSame
+                  cedar_arithmetic.error.ArithmeticError) residual
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                enclosure.complex.Complex (core.convert.FromSame
+                cedar_arithmetic.error.ArithmeticError) residual
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              enclosure.complex.Complex (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            enclosure.complex.Complex (core.convert.FromSame
+            cedar_arithmetic.error.ArithmeticError) residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          enclosure.complex.Complex (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        enclosure.complex.Complex (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      enclosure.complex.Complex (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::inverse_hyperbolic_tangent::arctan_real]:
+    Source: 'crates/elementary-functions/src/enclosure/inverse_hyperbolic_tangent.rs', lines 62:0-77:1 -/
+def enclosure.inverse_hyperbolic_tangent.arctan_real
+  (cachedPi : enclosure.cachedPiType) (eighth : enclosure.eighthType) (atanScale : enclosure.atanScaleType)
+  (x : cedar_arithmetic.ball.Ball) (precision : Std.U64)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result cedar_arithmetic.ball.Ball
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let m ← cedar_arithmetic.ball.Ball.impl.midpoint x
+  let r ← cedar_arithmetic.ball.Ball.impl.radius x
+  let d ← cedar_arithmetic.dyadic.Dyadic.Insts.CoreCloneClone.clone m
+  let b ← enclosure.balls.exact d
+  let i ← precision + enclosure.balls.GUARD
+  let r1 ← enclosure.inverse_tangent.inverse_tangent cachedPi eighth atanScale b i run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let b1 ← cedar_arithmetic.dyadic.Dyadic.is_zero r
+    if b1
+    then ok (core.result.Result.Ok val)
+    else
+      let d1 ← cedar_arithmetic.dyadic.Dyadic.abs m
+      let r2 ← cedar_arithmetic.dyadic.Dyadic.subtract d1 r
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r2
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let b2 ← cedar_arithmetic.dyadic.Dyadic.is_negative val1
+        let smallest ←
+          if b2
+          then cedar_arithmetic.dyadic.Dyadic.ZERO
+          else ok val1
+        let r3 ← enclosure.intervals.product_down smallest smallest run
+        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r3
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val2 =>
+          let d2 ← cedar_arithmetic.dyadic.Dyadic.ONE
+          let r4 ← enclosure.intervals.sum_down val2 d2
+          let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r4
+          match cf3 with
+          | core.ops.control_flow.ControlFlow.Continue val3 =>
+            enclosure.intervals.spread_over val r val3 run
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              cedar_arithmetic.ball.Ball (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            cedar_arithmetic.ball.Ball (core.convert.FromSame
+            cedar_arithmetic.error.ArithmeticError) residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          cedar_arithmetic.ball.Ball (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      cedar_arithmetic.ball.Ball (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::inverse_hyperbolic_tangent::logarithm_of_one_plus]:
+    Source: 'crates/elementary-functions/src/enclosure/inverse_hyperbolic_tangent.rs', lines 80:0-83:1 -/
+def enclosure.inverse_hyperbolic_tangent.logarithm_of_one_plus
+  (cached : enclosure.cachedType) (logScale : enclosure.logScaleType)
+  (t : cedar_arithmetic.ball.Ball) (precision : Std.U64)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result cedar_arithmetic.ball.Ball
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let d ← cedar_arithmetic.ball.Ball.impl.midpoint t
+  let i ← enclosure.balls.relative_bits d precision
+  let bits ← precision + i
+  let b ← enclosure.balls.one
+  let r ← cedar_arithmetic.ball.arithmetic.Ball.add b t bits
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    enclosure.intervals.log_positive cached logScale val precision run
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      cedar_arithmetic.ball.Ball (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::inverse_hyperbolic_tangent::real_part_point]:
+    Source: 'crates/elementary-functions/src/enclosure/inverse_hyperbolic_tangent.rs', lines 150:0-160:1 -/
+def enclosure.inverse_hyperbolic_tangent.real_part_point
+  (cached : enclosure.cachedType) (logScale : enclosure.logScaleType)
+  (m : cedar_arithmetic.dyadic.Dyadic) (precision : Std.U64)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result cedar_arithmetic.ball.Ball
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let i ← precision + enclosure.balls.GUARD
+  let i1 ← enclosure.balls.relative_bits m precision
+  let working ← i + i1
+  let d ← cedar_arithmetic.dyadic.Dyadic.Insts.CoreCloneClone.clone m
+  let x ← enclosure.balls.exact d
+  let d1 ← cedar_arithmetic.dyadic.Dyadic.power_of_two 1#i64
+  let two ← enclosure.balls.exact d1
+  let d2 ← cedar_arithmetic.dyadic.Dyadic.abs m
+  let d3 ← cedar_arithmetic.dyadic.Dyadic.ONE
+  let b ←
+    core.cmp.PartialOrd.lt.trait_default
+      cedar_arithmetic.dyadic.Dyadic.Insts.CoreCmpPartialOrdDyadic d2 d3
+  if b
+  then
+    let r ← enclosure.balls.scale x 1#i64
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let b1 ← enclosure.balls.one
+      let r1 ← cedar_arithmetic.ball.arithmetic.Ball.subtract b1 x working
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let r2 ←
+          cedar_arithmetic.ball.arithmetic.Ball.divide val val1 working run
+        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val2 =>
+          let r3 ←
+            enclosure.inverse_hyperbolic_tangent.logarithm_of_one_plus cached logScale val2
+              working run
+          let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+          match cf3 with
+          | core.ops.control_flow.ControlFlow.Continue val3 =>
+            enclosure.balls.scale val3 (-1)#i64
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              cedar_arithmetic.ball.Ball (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            cedar_arithmetic.ball.Ball (core.convert.FromSame
+            cedar_arithmetic.error.ArithmeticError) residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          cedar_arithmetic.ball.Ball (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        cedar_arithmetic.ball.Ball (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+  else
+    let b1 ← enclosure.balls.one
+    let r ← cedar_arithmetic.ball.arithmetic.Ball.subtract x b1 working
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let r1 ←
+        cedar_arithmetic.ball.arithmetic.Ball.divide two val working run
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let r2 ←
+          enclosure.inverse_hyperbolic_tangent.logarithm_of_one_plus cached logScale val1
+            working run
+        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val2 =>
+          enclosure.balls.scale val2 (-1)#i64
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            cedar_arithmetic.ball.Ball (core.convert.FromSame
+            cedar_arithmetic.error.ArithmeticError) residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          cedar_arithmetic.ball.Ball (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        cedar_arithmetic.ball.Ball (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::inverse_hyperbolic_tangent::real_part]:
+    Source: 'crates/elementary-functions/src/enclosure/inverse_hyperbolic_tangent.rs', lines 117:0-146:1 -/
+def enclosure.inverse_hyperbolic_tangent.real_part
+  (cached : enclosure.cachedType) (logScale : enclosure.logScaleType)
+  (x : cedar_arithmetic.ball.Ball) (inside : Bool) (precision : Std.U64)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result cedar_arithmetic.ball.Ball
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let m ← cedar_arithmetic.ball.Ball.impl.midpoint x
+  let r ← cedar_arithmetic.ball.Ball.impl.radius x
+  let b ← cedar_arithmetic.dyadic.Dyadic.is_zero r
+  if b
+  then enclosure.inverse_hyperbolic_tangent.real_part_point cached logScale m precision run
+  else
+    if inside
+    then
+      let r1 ← enclosure.intervals.magnitude x
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        if inside
+        then
+          let d ← cedar_arithmetic.dyadic.Dyadic.ONE
+          let r2 ← cedar_arithmetic.dyadic.Dyadic.subtract d val
+          let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r2
+          match cf1 with
+          | core.ops.control_flow.ControlFlow.Continue val1 =>
+            let r3 ←
+              cedar_arithmetic.dyadic.Dyadic.multiply_by_power_of_two r 2#i64
+            let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r3
+            match cf2 with
+            | core.ops.control_flow.ControlFlow.Continue val2 =>
+              let b1 ←
+                core.cmp.PartialOrd.ge.trait_default
+                  cedar_arithmetic.dyadic.Dyadic.Insts.CoreCmpPartialOrdDyadic
+                  val1 val2
+              if b1
+              then
+                let r4 ← cedar_arithmetic.dyadic.Dyadic.add val d
+                let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r4
+                match cf3 with
+                | core.ops.control_flow.ControlFlow.Continue val3 =>
+                  let r5 ← enclosure.intervals.product_down val1 val3 run
+                  let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r5
+                  match cf4 with
+                  | core.ops.control_flow.ControlFlow.Continue val4 =>
+                    let r6 ←
+                      enclosure.inverse_hyperbolic_tangent.real_part_point cached logScale m
+                        precision run
+                    let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r6
+                    match cf5 with
+                    | core.ops.control_flow.ControlFlow.Continue val5 =>
+                      enclosure.intervals.spread_over val5 r val4 run
+                    | core.ops.control_flow.ControlFlow.Break residual =>
+                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                        cedar_arithmetic.ball.Ball (core.convert.FromSame
+                        cedar_arithmetic.error.ArithmeticError) residual
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                      cedar_arithmetic.ball.Ball (core.convert.FromSame
+                      cedar_arithmetic.error.ArithmeticError) residual
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                    cedar_arithmetic.ball.Ball (core.convert.FromSame
+                    cedar_arithmetic.error.ArithmeticError) residual
+              else
+                let r4 ← enclosure.intervals.lower x
+                let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r4
+                match cf3 with
+                | core.ops.control_flow.ControlFlow.Continue val3 =>
+                  let r5 ←
+                    enclosure.inverse_hyperbolic_tangent.real_part_point cached logScale val3
+                      precision run
+                  let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r5
+                  match cf4 with
+                  | core.ops.control_flow.ControlFlow.Continue val4 =>
+                    let r6 ← enclosure.intervals.upper x
+                    let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r6
+                    match cf5 with
+                    | core.ops.control_flow.ControlFlow.Continue val5 =>
+                      let r7 ←
+                        enclosure.inverse_hyperbolic_tangent.real_part_point cached logScale
+                          val5 precision run
+                      let cf6 ← core.result.Result.Insts.CoreOpsTry.branch r7
+                      match cf6 with
+                      | core.ops.control_flow.ControlFlow.Continue val6 =>
+                        if inside
+                        then enclosure.intervals.hull val4 val6
+                        else enclosure.intervals.hull val6 val4
+                      | core.ops.control_flow.ControlFlow.Break residual =>
+                        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                          cedar_arithmetic.ball.Ball (core.convert.FromSame
+                          cedar_arithmetic.error.ArithmeticError) residual
+                    | core.ops.control_flow.ControlFlow.Break residual =>
+                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                        cedar_arithmetic.ball.Ball (core.convert.FromSame
+                        cedar_arithmetic.error.ArithmeticError) residual
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                      cedar_arithmetic.ball.Ball (core.convert.FromSame
+                      cedar_arithmetic.error.ArithmeticError) residual
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                    cedar_arithmetic.ball.Ball (core.convert.FromSame
+                    cedar_arithmetic.error.ArithmeticError) residual
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                cedar_arithmetic.ball.Ball (core.convert.FromSame
+                cedar_arithmetic.error.ArithmeticError) residual
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              cedar_arithmetic.ball.Ball (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+        else
+          let d ← cedar_arithmetic.dyadic.Dyadic.ONE
+          let r2 ← cedar_arithmetic.dyadic.Dyadic.subtract val d
+          let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r2
+          match cf1 with
+          | core.ops.control_flow.ControlFlow.Continue val1 =>
+            let r3 ←
+              cedar_arithmetic.dyadic.Dyadic.multiply_by_power_of_two r 2#i64
+            let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r3
+            match cf2 with
+            | core.ops.control_flow.ControlFlow.Continue val2 =>
+              let b1 ←
+                core.cmp.PartialOrd.ge.trait_default
+                  cedar_arithmetic.dyadic.Dyadic.Insts.CoreCmpPartialOrdDyadic
+                  val1 val2
+              if b1
+              then
+                let r4 ← cedar_arithmetic.dyadic.Dyadic.add val d
+                let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r4
+                match cf3 with
+                | core.ops.control_flow.ControlFlow.Continue val3 =>
+                  let r5 ← enclosure.intervals.product_down val1 val3 run
+                  let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r5
+                  match cf4 with
+                  | core.ops.control_flow.ControlFlow.Continue val4 =>
+                    let r6 ←
+                      enclosure.inverse_hyperbolic_tangent.real_part_point cached logScale m
+                        precision run
+                    let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r6
+                    match cf5 with
+                    | core.ops.control_flow.ControlFlow.Continue val5 =>
+                      enclosure.intervals.spread_over val5 r val4 run
+                    | core.ops.control_flow.ControlFlow.Break residual =>
+                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                        cedar_arithmetic.ball.Ball (core.convert.FromSame
+                        cedar_arithmetic.error.ArithmeticError) residual
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                      cedar_arithmetic.ball.Ball (core.convert.FromSame
+                      cedar_arithmetic.error.ArithmeticError) residual
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                    cedar_arithmetic.ball.Ball (core.convert.FromSame
+                    cedar_arithmetic.error.ArithmeticError) residual
+              else
+                let r4 ← enclosure.intervals.lower x
+                let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r4
+                match cf3 with
+                | core.ops.control_flow.ControlFlow.Continue val3 =>
+                  let r5 ←
+                    enclosure.inverse_hyperbolic_tangent.real_part_point cached logScale val3
+                      precision run
+                  let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r5
+                  match cf4 with
+                  | core.ops.control_flow.ControlFlow.Continue val4 =>
+                    let r6 ← enclosure.intervals.upper x
+                    let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r6
+                    match cf5 with
+                    | core.ops.control_flow.ControlFlow.Continue val5 =>
+                      let r7 ←
+                        enclosure.inverse_hyperbolic_tangent.real_part_point cached logScale
+                          val5 precision run
+                      let cf6 ← core.result.Result.Insts.CoreOpsTry.branch r7
+                      match cf6 with
+                      | core.ops.control_flow.ControlFlow.Continue val6 =>
+                        if inside
+                        then enclosure.intervals.hull val4 val6
+                        else enclosure.intervals.hull val6 val4
+                      | core.ops.control_flow.ControlFlow.Break residual =>
+                        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                          cedar_arithmetic.ball.Ball (core.convert.FromSame
+                          cedar_arithmetic.error.ArithmeticError) residual
+                    | core.ops.control_flow.ControlFlow.Break residual =>
+                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                        cedar_arithmetic.ball.Ball (core.convert.FromSame
+                        cedar_arithmetic.error.ArithmeticError) residual
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                      cedar_arithmetic.ball.Ball (core.convert.FromSame
+                      cedar_arithmetic.error.ArithmeticError) residual
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                    cedar_arithmetic.ball.Ball (core.convert.FromSame
+                    cedar_arithmetic.error.ArithmeticError) residual
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                cedar_arithmetic.ball.Ball (core.convert.FromSame
+                cedar_arithmetic.error.ArithmeticError) residual
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              cedar_arithmetic.ball.Ball (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          cedar_arithmetic.ball.Ball (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+    else
+      let d ← cedar_arithmetic.dyadic.Dyadic.abs m
+      let r1 ← cedar_arithmetic.dyadic.Dyadic.subtract d r
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        if inside
+        then
+          let d1 ← cedar_arithmetic.dyadic.Dyadic.ONE
+          let r2 ← cedar_arithmetic.dyadic.Dyadic.subtract d1 val
+          let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r2
+          match cf1 with
+          | core.ops.control_flow.ControlFlow.Continue val1 =>
+            let r3 ←
+              cedar_arithmetic.dyadic.Dyadic.multiply_by_power_of_two r 2#i64
+            let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r3
+            match cf2 with
+            | core.ops.control_flow.ControlFlow.Continue val2 =>
+              let b1 ←
+                core.cmp.PartialOrd.ge.trait_default
+                  cedar_arithmetic.dyadic.Dyadic.Insts.CoreCmpPartialOrdDyadic
+                  val1 val2
+              if b1
+              then
+                let r4 ← cedar_arithmetic.dyadic.Dyadic.add val d1
+                let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r4
+                match cf3 with
+                | core.ops.control_flow.ControlFlow.Continue val3 =>
+                  let r5 ← enclosure.intervals.product_down val1 val3 run
+                  let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r5
+                  match cf4 with
+                  | core.ops.control_flow.ControlFlow.Continue val4 =>
+                    let r6 ←
+                      enclosure.inverse_hyperbolic_tangent.real_part_point cached logScale m
+                        precision run
+                    let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r6
+                    match cf5 with
+                    | core.ops.control_flow.ControlFlow.Continue val5 =>
+                      enclosure.intervals.spread_over val5 r val4 run
+                    | core.ops.control_flow.ControlFlow.Break residual =>
+                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                        cedar_arithmetic.ball.Ball (core.convert.FromSame
+                        cedar_arithmetic.error.ArithmeticError) residual
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                      cedar_arithmetic.ball.Ball (core.convert.FromSame
+                      cedar_arithmetic.error.ArithmeticError) residual
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                    cedar_arithmetic.ball.Ball (core.convert.FromSame
+                    cedar_arithmetic.error.ArithmeticError) residual
+              else
+                let r4 ← enclosure.intervals.lower x
+                let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r4
+                match cf3 with
+                | core.ops.control_flow.ControlFlow.Continue val3 =>
+                  let r5 ←
+                    enclosure.inverse_hyperbolic_tangent.real_part_point cached logScale val3
+                      precision run
+                  let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r5
+                  match cf4 with
+                  | core.ops.control_flow.ControlFlow.Continue val4 =>
+                    let r6 ← enclosure.intervals.upper x
+                    let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r6
+                    match cf5 with
+                    | core.ops.control_flow.ControlFlow.Continue val5 =>
+                      let r7 ←
+                        enclosure.inverse_hyperbolic_tangent.real_part_point cached logScale
+                          val5 precision run
+                      let cf6 ← core.result.Result.Insts.CoreOpsTry.branch r7
+                      match cf6 with
+                      | core.ops.control_flow.ControlFlow.Continue val6 =>
+                        if inside
+                        then enclosure.intervals.hull val4 val6
+                        else enclosure.intervals.hull val6 val4
+                      | core.ops.control_flow.ControlFlow.Break residual =>
+                        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                          cedar_arithmetic.ball.Ball (core.convert.FromSame
+                          cedar_arithmetic.error.ArithmeticError) residual
+                    | core.ops.control_flow.ControlFlow.Break residual =>
+                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                        cedar_arithmetic.ball.Ball (core.convert.FromSame
+                        cedar_arithmetic.error.ArithmeticError) residual
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                      cedar_arithmetic.ball.Ball (core.convert.FromSame
+                      cedar_arithmetic.error.ArithmeticError) residual
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                    cedar_arithmetic.ball.Ball (core.convert.FromSame
+                    cedar_arithmetic.error.ArithmeticError) residual
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                cedar_arithmetic.ball.Ball (core.convert.FromSame
+                cedar_arithmetic.error.ArithmeticError) residual
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              cedar_arithmetic.ball.Ball (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+        else
+          let d1 ← cedar_arithmetic.dyadic.Dyadic.ONE
+          let r2 ← cedar_arithmetic.dyadic.Dyadic.subtract val d1
+          let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r2
+          match cf1 with
+          | core.ops.control_flow.ControlFlow.Continue val1 =>
+            let r3 ←
+              cedar_arithmetic.dyadic.Dyadic.multiply_by_power_of_two r 2#i64
+            let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r3
+            match cf2 with
+            | core.ops.control_flow.ControlFlow.Continue val2 =>
+              let b1 ←
+                core.cmp.PartialOrd.ge.trait_default
+                  cedar_arithmetic.dyadic.Dyadic.Insts.CoreCmpPartialOrdDyadic
+                  val1 val2
+              if b1
+              then
+                let r4 ← cedar_arithmetic.dyadic.Dyadic.add val d1
+                let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r4
+                match cf3 with
+                | core.ops.control_flow.ControlFlow.Continue val3 =>
+                  let r5 ← enclosure.intervals.product_down val1 val3 run
+                  let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r5
+                  match cf4 with
+                  | core.ops.control_flow.ControlFlow.Continue val4 =>
+                    let r6 ←
+                      enclosure.inverse_hyperbolic_tangent.real_part_point cached logScale m
+                        precision run
+                    let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r6
+                    match cf5 with
+                    | core.ops.control_flow.ControlFlow.Continue val5 =>
+                      enclosure.intervals.spread_over val5 r val4 run
+                    | core.ops.control_flow.ControlFlow.Break residual =>
+                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                        cedar_arithmetic.ball.Ball (core.convert.FromSame
+                        cedar_arithmetic.error.ArithmeticError) residual
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                      cedar_arithmetic.ball.Ball (core.convert.FromSame
+                      cedar_arithmetic.error.ArithmeticError) residual
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                    cedar_arithmetic.ball.Ball (core.convert.FromSame
+                    cedar_arithmetic.error.ArithmeticError) residual
+              else
+                let r4 ← enclosure.intervals.lower x
+                let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r4
+                match cf3 with
+                | core.ops.control_flow.ControlFlow.Continue val3 =>
+                  let r5 ←
+                    enclosure.inverse_hyperbolic_tangent.real_part_point cached logScale val3
+                      precision run
+                  let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r5
+                  match cf4 with
+                  | core.ops.control_flow.ControlFlow.Continue val4 =>
+                    let r6 ← enclosure.intervals.upper x
+                    let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r6
+                    match cf5 with
+                    | core.ops.control_flow.ControlFlow.Continue val5 =>
+                      let r7 ←
+                        enclosure.inverse_hyperbolic_tangent.real_part_point cached logScale
+                          val5 precision run
+                      let cf6 ← core.result.Result.Insts.CoreOpsTry.branch r7
+                      match cf6 with
+                      | core.ops.control_flow.ControlFlow.Continue val6 =>
+                        if inside
+                        then enclosure.intervals.hull val4 val6
+                        else enclosure.intervals.hull val6 val4
+                      | core.ops.control_flow.ControlFlow.Break residual =>
+                        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                          cedar_arithmetic.ball.Ball (core.convert.FromSame
+                          cedar_arithmetic.error.ArithmeticError) residual
+                    | core.ops.control_flow.ControlFlow.Break residual =>
+                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                        cedar_arithmetic.ball.Ball (core.convert.FromSame
+                        cedar_arithmetic.error.ArithmeticError) residual
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                      cedar_arithmetic.ball.Ball (core.convert.FromSame
+                      cedar_arithmetic.error.ArithmeticError) residual
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                    cedar_arithmetic.ball.Ball (core.convert.FromSame
+                    cedar_arithmetic.error.ArithmeticError) residual
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                cedar_arithmetic.ball.Ball (core.convert.FromSame
+                cedar_arithmetic.error.ArithmeticError) residual
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              cedar_arithmetic.ball.Ball (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          cedar_arithmetic.ball.Ball (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::inverse_hyperbolic_tangent::real_artanh]:
+    Source: 'crates/elementary-functions/src/enclosure/inverse_hyperbolic_tangent.rs', lines 86:0-112:1 -/
+def enclosure.inverse_hyperbolic_tangent.real_artanh
+  (cached : enclosure.cachedType) (logScale : enclosure.logScaleType) (cachedPi : enclosure.cachedPiType)
+  (x : cedar_arithmetic.ball.Ball) (precision : Std.U64)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result enclosure.complex.Complex
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r ← enclosure.intervals.lower x
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let r1 ← enclosure.intervals.upper x
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      let d ← cedar_arithmetic.dyadic.Dyadic.ONE
+      let minus_one ← cedar_arithmetic.dyadic.Dyadic.negate d
+      let b ←
+        core.cmp.PartialOrd.gt.trait_default
+          cedar_arithmetic.dyadic.Dyadic.Insts.CoreCmpPartialOrdDyadic val
+          minus_one
+      if b
+      then
+        let b1 ←
+          core.cmp.PartialOrd.lt.trait_default
+            cedar_arithmetic.dyadic.Dyadic.Insts.CoreCmpPartialOrdDyadic val1 d
+        if b1
+        then
+          let r2 ← enclosure.near_zero.odd_near_zero x precision run
+          let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+          match cf2 with
+          | core.ops.control_flow.ControlFlow.Continue val2 =>
+            match val2 with
+            | none =>
+              let r3 ←
+                enclosure.inverse_hyperbolic_tangent.real_part cached logScale x true precision
+                  run
+              let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+              match cf3 with
+              | core.ops.control_flow.ControlFlow.Continue val3 =>
+                let c ← enclosure.complex.Complex.impl.real val3
+                ok (core.result.Result.Ok c)
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  enclosure.complex.Complex (core.convert.FromSame
+                  cedar_arithmetic.error.ArithmeticError) residual
+            | some value =>
+              let c ← enclosure.complex.Complex.impl.real value
+              ok (core.result.Result.Ok c)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              enclosure.complex.Complex (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+        else
+          let working ← precision + enclosure.balls.GUARD
+          let r2 ← enclosure.constants.pi_ball cachedPi working run
+          let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+          match cf2 with
+          | core.ops.control_flow.ControlFlow.Continue val2 =>
+            let r3 ← enclosure.balls.scale val2 (-1)#i64
+            let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val3 =>
+              let b2 ←
+                core.cmp.PartialOrd.gt.trait_default
+                  cedar_arithmetic.dyadic.Dyadic.Insts.CoreCmpPartialOrdDyadic
+                  val d
+              if b2
+              then
+                let r4 ←
+                  enclosure.inverse_hyperbolic_tangent.real_part cached logScale x false
+                    precision run
+                let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r4
+                match cf4 with
+                | core.ops.control_flow.ControlFlow.Continue val4 =>
+                  let b3 ← cedar_arithmetic.ball.Ball.negate val3
+                  ok (core.result.Result.Ok { real := val4, imaginary := b3 })
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                    enclosure.complex.Complex (core.convert.FromSame
+                    cedar_arithmetic.error.ArithmeticError) residual
+              else
+                let b3 ←
+                  core.cmp.PartialOrd.lt.trait_default
+                    cedar_arithmetic.dyadic.Dyadic.Insts.CoreCmpPartialOrdDyadic
+                    val1 minus_one
+                if b3
+                then
+                  let r4 ←
+                    enclosure.inverse_hyperbolic_tangent.real_part cached logScale x false
+                      precision run
+                  let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r4
+                  match cf4 with
+                  | core.ops.control_flow.ControlFlow.Continue val4 =>
+                    ok (core.result.Result.Ok
+                      { real := val4, imaginary := val3 })
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                      enclosure.complex.Complex (core.convert.FromSame
+                      cedar_arithmetic.error.ArithmeticError) residual
+                else
+                  ok (core.result.Result.Err
+                    cedar_arithmetic.error.ArithmeticError.NotDetermined)
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                enclosure.complex.Complex (core.convert.FromSame
+                cedar_arithmetic.error.ArithmeticError) residual
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              enclosure.complex.Complex (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+      else
+        let working ← precision + enclosure.balls.GUARD
+        let r2 ← enclosure.constants.pi_ball cachedPi working run
+        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val2 =>
+          let r3 ← enclosure.balls.scale val2 (-1)#i64
+          let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+          match cf3 with
+          | core.ops.control_flow.ControlFlow.Continue val3 =>
+            let b1 ←
+              core.cmp.PartialOrd.gt.trait_default
+                cedar_arithmetic.dyadic.Dyadic.Insts.CoreCmpPartialOrdDyadic
+                val d
+            if b1
+            then
+              let r4 ←
+                enclosure.inverse_hyperbolic_tangent.real_part cached logScale x false
+                  precision run
+              let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r4
+              match cf4 with
+              | core.ops.control_flow.ControlFlow.Continue val4 =>
+                let b2 ← cedar_arithmetic.ball.Ball.negate val3
+                ok (core.result.Result.Ok { real := val4, imaginary := b2 })
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  enclosure.complex.Complex (core.convert.FromSame
+                  cedar_arithmetic.error.ArithmeticError) residual
+            else
+              let b2 ←
+                core.cmp.PartialOrd.lt.trait_default
+                  cedar_arithmetic.dyadic.Dyadic.Insts.CoreCmpPartialOrdDyadic
+                  val1 minus_one
+              if b2
+              then
+                let r4 ←
+                  enclosure.inverse_hyperbolic_tangent.real_part cached logScale x false
+                    precision run
+                let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r4
+                match cf4 with
+                | core.ops.control_flow.ControlFlow.Continue val4 =>
+                  ok (core.result.Result.Ok
+                    { real := val4, imaginary := val3 })
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                    enclosure.complex.Complex (core.convert.FromSame
+                    cedar_arithmetic.error.ArithmeticError) residual
+              else
+                ok (core.result.Result.Err
+                  cedar_arithmetic.error.ArithmeticError.NotDetermined)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              enclosure.complex.Complex (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            enclosure.complex.Complex (core.convert.FromSame
+            cedar_arithmetic.error.ArithmeticError) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        enclosure.complex.Complex (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      enclosure.complex.Complex (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::inverse_hyperbolic_tangent::complex_artanh]:
+    Source: 'crates/elementary-functions/src/enclosure/inverse_hyperbolic_tangent.rs', lines 162:0-176:1 -/
+def enclosure.inverse_hyperbolic_tangent.complex_artanh
+  (cached : enclosure.cachedType) (logScale : enclosure.logScaleType) (cachedPi : enclosure.cachedPiType) (eighth : enclosure.eighthType) (atanScale : enclosure.atanScaleType)
+  (z : enclosure.complex.Complex) (precision : Std.U64)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result enclosure.complex.Complex
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let working ← precision + enclosure.balls.GUARD
+  let b ← enclosure.balls.one
+  let r ← cedar_arithmetic.ball.arithmetic.Ball.subtract b z.real working
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let r1 ← cedar_arithmetic.ball.arithmetic.Ball.add b z.real working
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      let r2 ← enclosure.intervals.square val working run
+      let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+      match cf2 with
+      | core.ops.control_flow.ControlFlow.Continue val2 =>
+        let r3 ← enclosure.intervals.square z.imaginary working run
+        let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+        match cf3 with
+        | core.ops.control_flow.ControlFlow.Continue val3 =>
+          let r4 ←
+            cedar_arithmetic.ball.arithmetic.Ball.add val2 val3 working
+          let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r4
+          match cf4 with
+          | core.ops.control_flow.ControlFlow.Continue val4 =>
+            let r5 ← enclosure.balls.scale z.real 2#i64
+            let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r5
+            match cf5 with
+            | core.ops.control_flow.ControlFlow.Continue val5 =>
+              let r6 ←
+                cedar_arithmetic.ball.arithmetic.Ball.divide val5 val4 working
+                  run
+              let cf6 ← core.result.Result.Insts.CoreOpsTry.branch r6
+              match cf6 with
+              | core.ops.control_flow.ControlFlow.Continue val6 =>
+                let r7 ←
+                  enclosure.inverse_hyperbolic_tangent.logarithm_of_one_plus cached logScale
+                    val6 working run
+                let cf7 ← core.result.Result.Insts.CoreOpsTry.branch r7
+                match cf7 with
+                | core.ops.control_flow.ControlFlow.Continue val7 =>
+                  let r8 ← enclosure.balls.scale val7 (-2)#i64
+                  let cf8 ← core.result.Result.Insts.CoreOpsTry.branch r8
+                  match cf8 with
+                  | core.ops.control_flow.ControlFlow.Continue val8 =>
+                    let r9 ←
+                      enclosure.point_angle.point_angle cachedPi eighth atanScale z.imaginary val1
+                        working run
+                    let cf9 ← core.result.Result.Insts.CoreOpsTry.branch r9
+                    match cf9 with
+                    | core.ops.control_flow.ControlFlow.Continue val9 =>
+                      let b1 ← cedar_arithmetic.ball.Ball.negate z.imaginary
+                      let r10 ←
+                        enclosure.point_angle.point_angle cachedPi eighth atanScale b1 val working run
+                      let cf10 ←
+                        core.result.Result.Insts.CoreOpsTry.branch r10
+                      match cf10 with
+                      | core.ops.control_flow.ControlFlow.Continue val10 =>
+                        let r11 ←
+                          cedar_arithmetic.ball.arithmetic.Ball.subtract val9
+                            val10 working
+                        let cf11 ←
+                          core.result.Result.Insts.CoreOpsTry.branch r11
+                        match cf11 with
+                        | core.ops.control_flow.ControlFlow.Continue val11 =>
+                          let r12 ← enclosure.balls.scale val11 (-1)#i64
+                          let cf12 ←
+                            core.result.Result.Insts.CoreOpsTry.branch r12
+                          match cf12 with
+                          | core.ops.control_flow.ControlFlow.Continue val12 =>
+                            ok (core.result.Result.Ok
+                              { real := val8, imaginary := val12 })
+                          | core.ops.control_flow.ControlFlow.Break residual =>
+                            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                              enclosure.complex.Complex (core.convert.FromSame
+                              cedar_arithmetic.error.ArithmeticError) residual
+                        | core.ops.control_flow.ControlFlow.Break residual =>
+                          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                            enclosure.complex.Complex (core.convert.FromSame
+                            cedar_arithmetic.error.ArithmeticError) residual
+                      | core.ops.control_flow.ControlFlow.Break residual =>
+                        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                          enclosure.complex.Complex (core.convert.FromSame
+                          cedar_arithmetic.error.ArithmeticError) residual
+                    | core.ops.control_flow.ControlFlow.Break residual =>
+                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                        enclosure.complex.Complex (core.convert.FromSame
+                        cedar_arithmetic.error.ArithmeticError) residual
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                      enclosure.complex.Complex (core.convert.FromSame
+                      cedar_arithmetic.error.ArithmeticError) residual
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                    enclosure.complex.Complex (core.convert.FromSame
+                    cedar_arithmetic.error.ArithmeticError) residual
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  enclosure.complex.Complex (core.convert.FromSame
+                  cedar_arithmetic.error.ArithmeticError) residual
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                enclosure.complex.Complex (core.convert.FromSame
+                cedar_arithmetic.error.ArithmeticError) residual
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              enclosure.complex.Complex (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            enclosure.complex.Complex (core.convert.FromSame
+            cedar_arithmetic.error.ArithmeticError) residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          enclosure.complex.Complex (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        enclosure.complex.Complex (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      enclosure.complex.Complex (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::inverse_trigonometric::arcsin_real]:
+    Source: 'crates/elementary-functions/src/enclosure/inverse_trigonometric.rs', lines 112:0-117:1 -/
+def enclosure.inverse_trigonometric.arcsin_real
+  (cachedPi : enclosure.cachedPiType) (eighth : enclosure.eighthType) (atanScale : enclosure.atanScaleType)
+  (x : cedar_arithmetic.ball.Ball) (precision : Std.U64)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result cedar_arithmetic.ball.Ball
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r ← enclosure.near_zero.odd_near_zero x precision run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none =>
+      enclosure.inverse_trigonometric.unit_interval cachedPi eighth atanScale x true precision run
+    | some value => ok (core.result.Result.Ok value)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      cedar_arithmetic.ball.Ball (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::inverse_trigonometric::real_argument]:
+    Source: 'crates/elementary-functions/src/enclosure/inverse_trigonometric.rs', lines 66:0-109:1 -/
+def enclosure.inverse_trigonometric.real_argument
+  (cached : enclosure.cachedType) (logScale : enclosure.logScaleType) (cachedPi : enclosure.cachedPiType) (eighth : enclosure.eighthType) (atanScale : enclosure.atanScaleType)
+  (x : cedar_arithmetic.ball.Ball) (sine : Bool) (precision : Std.U64)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result (Option enclosure.complex.Complex)
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r ← enclosure.intervals.lower x
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let r1 ← enclosure.intervals.upper x
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      let d ← cedar_arithmetic.dyadic.Dyadic.ONE
+      let minus_one ← cedar_arithmetic.dyadic.Dyadic.negate d
+      let b ←
+        core.cmp.PartialOrd.ge.trait_default
+          cedar_arithmetic.dyadic.Dyadic.Insts.CoreCmpPartialOrdDyadic val
+          minus_one
+      if b
+      then
+        let b1 ←
+          core.cmp.PartialOrd.le.trait_default
+            cedar_arithmetic.dyadic.Dyadic.Insts.CoreCmpPartialOrdDyadic val1 d
+        if b1
+        then
+          if sine
+          then
+            let r2 ←
+              enclosure.inverse_trigonometric.arcsin_real cachedPi eighth atanScale x precision run
+            let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+            match cf2 with
+            | core.ops.control_flow.ControlFlow.Continue val2 =>
+              let c ← enclosure.complex.Complex.impl.real val2
+              ok (core.result.Result.Ok (some c))
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                (Option enclosure.complex.Complex) (core.convert.FromSame
+                cedar_arithmetic.error.ArithmeticError) residual
+          else
+            let r2 ←
+              enclosure.inverse_trigonometric.arccos_real cachedPi eighth atanScale x precision run
+            let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+            match cf2 with
+            | core.ops.control_flow.ControlFlow.Continue val2 =>
+              let c ← enclosure.complex.Complex.impl.real val2
+              ok (core.result.Result.Ok (some c))
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                (Option enclosure.complex.Complex) (core.convert.FromSame
+                cedar_arithmetic.error.ArithmeticError) residual
+        else
+          let working ← precision + enclosure.balls.GUARD
+          let r2 ← enclosure.constants.pi_ball cachedPi working run
+          let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+          match cf2 with
+          | core.ops.control_flow.ControlFlow.Continue val2 =>
+            let r3 ← enclosure.balls.scale val2 (-1)#i64
+            let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val3 =>
+              let b2 ←
+                core.cmp.PartialOrd.gt.trait_default
+                  cedar_arithmetic.dyadic.Dyadic.Insts.CoreCmpPartialOrdDyadic
+                  val d
+              if b2
+              then
+                let r4 ←
+                  enclosure.inverse_hyperbolic.arcosh_real cached logScale x precision run
+                let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r4
+                match cf4 with
+                | core.ops.control_flow.ControlFlow.Continue val4 =>
+                  if sine
+                  then
+                    let b3 ← cedar_arithmetic.ball.Ball.negate val4
+                    ok (core.result.Result.Ok (some
+                      { real := val3, imaginary := b3 }))
+                  else
+                    let d1 ← cedar_arithmetic.dyadic.Dyadic.ZERO
+                    let b3 ← cedar_arithmetic.ball.Ball.from_dyadic d1
+                    ok (core.result.Result.Ok (some
+                      { real := b3, imaginary := val4 }))
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                    (Option enclosure.complex.Complex) (core.convert.FromSame
+                    cedar_arithmetic.error.ArithmeticError) residual
+              else
+                let b3 ←
+                  core.cmp.PartialOrd.lt.trait_default
+                    cedar_arithmetic.dyadic.Dyadic.Insts.CoreCmpPartialOrdDyadic
+                    val1 minus_one
+                if b3
+                then
+                  let b4 ← cedar_arithmetic.ball.Ball.negate x
+                  let r4 ←
+                    enclosure.inverse_hyperbolic.arcosh_real cached logScale b4 precision run
+                  let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r4
+                  match cf4 with
+                  | core.ops.control_flow.ControlFlow.Continue val4 =>
+                    if sine
+                    then
+                      let b5 ← cedar_arithmetic.ball.Ball.negate val3
+                      ok (core.result.Result.Ok (some
+                        { real := b5, imaginary := val4 }))
+                    else
+                      let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r2
+                      match cf5 with
+                      | core.ops.control_flow.ControlFlow.Continue val5 =>
+                        let b5 ← cedar_arithmetic.ball.Ball.negate val4
+                        ok (core.result.Result.Ok (some
+                          { real := val5, imaginary := b5 }))
+                      | core.ops.control_flow.ControlFlow.Break residual =>
+                        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                          (Option enclosure.complex.Complex)
+                          (core.convert.FromSame
+                          cedar_arithmetic.error.ArithmeticError) residual
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                      (Option enclosure.complex.Complex) (core.convert.FromSame
+                      cedar_arithmetic.error.ArithmeticError) residual
+                else ok (core.result.Result.Ok none)
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                (Option enclosure.complex.Complex) (core.convert.FromSame
+                cedar_arithmetic.error.ArithmeticError) residual
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              (Option enclosure.complex.Complex) (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+      else
+        let working ← precision + enclosure.balls.GUARD
+        let r2 ← enclosure.constants.pi_ball cachedPi working run
+        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val2 =>
+          let r3 ← enclosure.balls.scale val2 (-1)#i64
+          let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+          match cf3 with
+          | core.ops.control_flow.ControlFlow.Continue val3 =>
+            let b1 ←
+              core.cmp.PartialOrd.gt.trait_default
+                cedar_arithmetic.dyadic.Dyadic.Insts.CoreCmpPartialOrdDyadic
+                val d
+            if b1
+            then
+              let r4 ←
+                enclosure.inverse_hyperbolic.arcosh_real cached logScale x precision run
+              let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r4
+              match cf4 with
+              | core.ops.control_flow.ControlFlow.Continue val4 =>
+                if sine
+                then
+                  let b2 ← cedar_arithmetic.ball.Ball.negate val4
+                  ok (core.result.Result.Ok (some
+                    { real := val3, imaginary := b2 }))
+                else
+                  let d1 ← cedar_arithmetic.dyadic.Dyadic.ZERO
+                  let b2 ← cedar_arithmetic.ball.Ball.from_dyadic d1
+                  ok (core.result.Result.Ok (some
+                    { real := b2, imaginary := val4 }))
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  (Option enclosure.complex.Complex) (core.convert.FromSame
+                  cedar_arithmetic.error.ArithmeticError) residual
+            else
+              let b2 ←
+                core.cmp.PartialOrd.lt.trait_default
+                  cedar_arithmetic.dyadic.Dyadic.Insts.CoreCmpPartialOrdDyadic
+                  val1 minus_one
+              if b2
+              then
+                let b3 ← cedar_arithmetic.ball.Ball.negate x
+                let r4 ←
+                  enclosure.inverse_hyperbolic.arcosh_real cached logScale b3 precision run
+                let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r4
+                match cf4 with
+                | core.ops.control_flow.ControlFlow.Continue val4 =>
+                  if sine
+                  then
+                    let b4 ← cedar_arithmetic.ball.Ball.negate val3
+                    ok (core.result.Result.Ok (some
+                      { real := b4, imaginary := val4 }))
+                  else
+                    let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r2
+                    match cf5 with
+                    | core.ops.control_flow.ControlFlow.Continue val5 =>
+                      let b4 ← cedar_arithmetic.ball.Ball.negate val4
+                      ok (core.result.Result.Ok (some
+                        { real := val5, imaginary := b4 }))
+                    | core.ops.control_flow.ControlFlow.Break residual =>
+                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                        (Option enclosure.complex.Complex)
+                        (core.convert.FromSame
+                        cedar_arithmetic.error.ArithmeticError) residual
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                    (Option enclosure.complex.Complex) (core.convert.FromSame
+                    cedar_arithmetic.error.ArithmeticError) residual
+              else ok (core.result.Result.Ok none)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              (Option enclosure.complex.Complex) (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            (Option enclosure.complex.Complex) (core.convert.FromSame
+            cedar_arithmetic.error.ArithmeticError) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (Option enclosure.complex.Complex) (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      (Option enclosure.complex.Complex) (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::inverse_trigonometric::roots]:
+    Source: 'crates/elementary-functions/src/enclosure/inverse_trigonometric.rs', lines 205:0-218:1 -/
+def enclosure.inverse_trigonometric.roots
+  (z : enclosure.complex.Complex) (precision : Std.U64)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result (enclosure.complex.Complex ×
+    enclosure.complex.Complex) cedar_arithmetic.error.ArithmeticError)
+  := do
+  let b ← enclosure.balls.one
+  let r ← cedar_arithmetic.ball.arithmetic.Ball.subtract b z.real precision
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let b1 ← cedar_arithmetic.ball.Ball.negate z.imaginary
+    let r1 ← cedar_arithmetic.ball.arithmetic.Ball.add b z.real precision
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      let b2 ←
+        cedar_arithmetic.ball.Ball.Insts.CoreCloneClone.clone z.imaginary
+      let r2 ←
+        enclosure.square_root.square_root { real := val, imaginary := b1 }
+          precision run
+      let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+      match cf2 with
+      | core.ops.control_flow.ControlFlow.Continue val2 =>
+        let r3 ←
+          enclosure.square_root.square_root { real := val1, imaginary := b2 }
+            precision run
+        let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+        match cf3 with
+        | core.ops.control_flow.ControlFlow.Continue val3 =>
+          ok (core.result.Result.Ok (val2, val3))
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            (enclosure.complex.Complex × enclosure.complex.Complex)
+            (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+            residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          (enclosure.complex.Complex × enclosure.complex.Complex)
+          (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+          residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (enclosure.complex.Complex × enclosure.complex.Complex)
+        (core.convert.FromSame cedar_arithmetic.error.ArithmeticError) residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      (enclosure.complex.Complex × enclosure.complex.Complex)
+      (core.convert.FromSame cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::inverse_trigonometric::cross]:
+    Source: 'crates/elementary-functions/src/enclosure/inverse_trigonometric.rs', lines 221:0-224:1 -/
+def enclosure.inverse_trigonometric.cross
+  (p : cedar_arithmetic.ball.Ball) (q : cedar_arithmetic.ball.Ball)
+  (r : cedar_arithmetic.ball.Ball) (s : cedar_arithmetic.ball.Ball)
+  (precision : Std.U64) (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result cedar_arithmetic.ball.Ball
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r1 ← cedar_arithmetic.ball.arithmetic.Ball.multiply p q precision run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let r2 ← cedar_arithmetic.ball.arithmetic.Ball.multiply r s precision run
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r2
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      cedar_arithmetic.ball.arithmetic.Ball.subtract val val1 precision
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        cedar_arithmetic.ball.Ball (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      cedar_arithmetic.ball.Ball (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::inverse_trigonometric::complex_arcsin]:
+    Source: 'crates/elementary-functions/src/enclosure/inverse_trigonometric.rs', lines 226:0-236:1 -/
+def enclosure.inverse_trigonometric.complex_arcsin
+  (cached : enclosure.cachedType) (logScale : enclosure.logScaleType) (cachedPi : enclosure.cachedPiType) (eighth : enclosure.eighthType) (atanScale : enclosure.atanScaleType)
+  (z : enclosure.complex.Complex) (precision : Std.U64)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result enclosure.complex.Complex
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let working ← precision + enclosure.balls.GUARD
+  let r ← enclosure.inverse_trigonometric.roots z working run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let (s, t) := val
+    let r1 ←
+      enclosure.inverse_trigonometric.cross s.real t.real s.imaginary
+        t.imaginary working run
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      let r2 ← enclosure.intervals.clamp_nonnegative val1
+      let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+      match cf2 with
+      | core.ops.control_flow.ControlFlow.Continue val2 =>
+        let r3 ← enclosure.point_angle.point_angle cachedPi eighth atanScale z.real val2 working run
+        let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+        match cf3 with
+        | core.ops.control_flow.ControlFlow.Continue val3 =>
+          let r4 ←
+            enclosure.inverse_trigonometric.cross s.real t.imaginary
+              s.imaginary t.real working run
+          let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r4
+          match cf4 with
+          | core.ops.control_flow.ControlFlow.Continue val4 =>
+            let r5 ←
+              enclosure.inverse_hyperbolic.arsinh_real cached logScale val4 working run
+            let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r5
+            match cf5 with
+            | core.ops.control_flow.ControlFlow.Continue val5 =>
+              ok (core.result.Result.Ok { real := val3, imaginary := val5 })
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                enclosure.complex.Complex (core.convert.FromSame
+                cedar_arithmetic.error.ArithmeticError) residual
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              enclosure.complex.Complex (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            enclosure.complex.Complex (core.convert.FromSame
+            cedar_arithmetic.error.ArithmeticError) residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          enclosure.complex.Complex (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        enclosure.complex.Complex (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      enclosure.complex.Complex (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::inverse_trigonometric::complex_arccos]:
+    Source: 'crates/elementary-functions/src/enclosure/inverse_trigonometric.rs', lines 238:0-249:1 -/
+def enclosure.inverse_trigonometric.complex_arccos
+  (cached : enclosure.cachedType) (logScale : enclosure.logScaleType) (cachedPi : enclosure.cachedPiType) (eighth : enclosure.eighthType) (atanScale : enclosure.atanScaleType)
+  (z : enclosure.complex.Complex) (precision : Std.U64)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result enclosure.complex.Complex
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let working ← precision + enclosure.balls.GUARD
+  let r ← enclosure.inverse_trigonometric.roots z working run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let (s, t) := val
+    let b ← cedar_arithmetic.ball.Ball.Insts.CoreCloneClone.clone s.real
+    let r1 ← enclosure.intervals.clamp_nonnegative b
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      let b1 ← cedar_arithmetic.ball.Ball.Insts.CoreCloneClone.clone t.real
+      let r2 ← enclosure.intervals.clamp_nonnegative b1
+      let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+      match cf2 with
+      | core.ops.control_flow.ControlFlow.Continue val2 =>
+        let r3 ← enclosure.point_angle.point_angle cachedPi eighth atanScale val1 val2 working run
+        let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+        match cf3 with
+        | core.ops.control_flow.ControlFlow.Continue val3 =>
+          let r4 ← enclosure.balls.scale val3 1#i64
+          let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r4
+          match cf4 with
+          | core.ops.control_flow.ControlFlow.Continue val4 =>
+            let r5 ←
+              enclosure.inverse_trigonometric.cross t.real s.imaginary
+                t.imaginary s.real working run
+            let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r5
+            match cf5 with
+            | core.ops.control_flow.ControlFlow.Continue val5 =>
+              let r6 ←
+                enclosure.inverse_hyperbolic.arsinh_real cached logScale val5 working run
+              let cf6 ← core.result.Result.Insts.CoreOpsTry.branch r6
+              match cf6 with
+              | core.ops.control_flow.ControlFlow.Continue val6 =>
+                ok (core.result.Result.Ok { real := val4, imaginary := val6 })
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  enclosure.complex.Complex (core.convert.FromSame
+                  cedar_arithmetic.error.ArithmeticError) residual
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                enclosure.complex.Complex (core.convert.FromSame
+                cedar_arithmetic.error.ArithmeticError) residual
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              enclosure.complex.Complex (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            enclosure.complex.Complex (core.convert.FromSame
+            cedar_arithmetic.error.ArithmeticError) residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          enclosure.complex.Complex (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        enclosure.complex.Complex (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      enclosure.complex.Complex (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::parts::magnitude]:
+    Source: 'crates/elementary-functions/src/enclosure/parts.rs', lines 6:0-12:1 -/
+def enclosure.parts.magnitude
+  (x : cedar_arithmetic.ball.Ball) (y : cedar_arithmetic.ball.Ball)
+  (bits : Std.U64) (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result cedar_arithmetic.ball.Ball
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let working ← bits + 8#u64
+  let r ← cedar_arithmetic.ball.arithmetic.Ball.multiply x x working run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let r1 ← cedar_arithmetic.ball.arithmetic.Ball.multiply y y working run
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      let r2 ← cedar_arithmetic.ball.arithmetic.Ball.add val val1 working
+      let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+      match cf2 with
+      | core.ops.control_flow.ControlFlow.Continue val2 =>
+        let r3 ← enclosure.intervals.clamp_nonnegative val2
+        let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+        match cf3 with
+        | core.ops.control_flow.ControlFlow.Continue val3 =>
+          enclosure.intervals.root val3 bits run
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            cedar_arithmetic.ball.Ball (core.convert.FromSame
+            cedar_arithmetic.error.ArithmeticError) residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          cedar_arithmetic.ball.Ball (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        cedar_arithmetic.ball.Ball (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      cedar_arithmetic.ball.Ball (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_elementary_functions::enclosure::parts::sign]:
+    Source: 'crates/elementary-functions/src/enclosure/parts.rs', lines 14:0-20:1 -/
+def enclosure.parts.sign
+  (x : cedar_arithmetic.ball.Ball) (y : cedar_arithmetic.ball.Ball)
+  (bits : Std.U64) (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result (cedar_arithmetic.ball.Ball ×
+    cedar_arithmetic.ball.Ball) cedar_arithmetic.error.ArithmeticError)
+  := do
+  let i ← bits + 8#u64
+  let r ← enclosure.parts.magnitude x y i run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let b ← cedar_arithmetic.ball.Ball.contains_zero val
+    if b
+    then
+      ok (core.result.Result.Err
+        cedar_arithmetic.error.ArithmeticError.NotDetermined)
+    else
+      let r1 ← cedar_arithmetic.ball.arithmetic.Ball.divide x val bits run
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let r2 ← cedar_arithmetic.ball.arithmetic.Ball.divide y val bits run
+        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val2 =>
+          ok (core.result.Result.Ok (val1, val2))
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            (cedar_arithmetic.ball.Ball × cedar_arithmetic.ball.Ball)
+            (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+            residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          (cedar_arithmetic.ball.Ball × cedar_arithmetic.ball.Ball)
+          (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+          residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      (cedar_arithmetic.ball.Ball × cedar_arithmetic.ball.Ball)
+      (core.convert.FromSame cedar_arithmetic.error.ArithmeticError) residual
 
 end cedar_elementary_functions

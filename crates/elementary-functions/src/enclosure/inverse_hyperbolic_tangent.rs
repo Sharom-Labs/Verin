@@ -18,15 +18,15 @@ use cedar_arithmetic::{ArithmeticError, Ball, Dyadic};
 use cedar_execution::Run;
 use cedar_kernel::Error;
 
-use super::balls::{GUARD, exact, hull, one, relative_bits, scale};
+use super::balls::{GUARD, exact, one, relative_bits, scale};
 use super::complex::Complex;
 use super::constants::pi_ball;
+use super::intervals::log_positive as logarithm;
 use super::intervals::{
-    Result, is_exactly, is_real, is_zero, lower, magnitude, product_down, settle, spread_over,
-    square, sum_down, times_i, times_minus_i, undefined, upper,
+    Result, hull, is_exactly, is_real, is_zero, lower, magnitude, product_down, settle,
+    spread_over, square, sum_down, times_i, times_minus_i, undefined, upper,
 };
 use super::inverse_tangent::inverse_tangent;
-use super::logarithm::logarithm;
 use super::near_zero::odd_near_zero;
 use super::point_angle::point_angle;
 

@@ -17,10 +17,11 @@ use cedar_execution::Run;
 use cedar_kernel::Error;
 
 use super::balls::{GUARD, one, relative_bits, scale};
-use super::complex::{Complex, sine_and_cosine};
+use super::complex::Complex;
 use super::exponential::exponential;
 use super::intervals::{Result, is_real, is_zero, lower, quotient_up, settle, spread};
 use super::near_zero::odd_near_zero;
+use super::trigonometric::sine_cosine;
 
 /// `(sinh x, cosh x)` over a real ball, `sinh` relatively accurate.
 pub(crate) fn sinh_cosh(x: &Ball, precision: u64, run: &Run) -> Result<(Ball, Ball)> {
@@ -109,31 +110,29 @@ pub(crate) fn tanh_real(x: &Ball, precision: u64, run: &Run) -> Result<Ball> {
     spread(value, r, &slope, run)
 }
 
-/// `(sin y, cos y)` of a real ball.
-fn sine_cosine(y: &Ball, precision: u64, run: &Run) -> std::result::Result<(Ball, Ball), Error> {
-    let (sine, cosine) = sine_and_cosine(&Complex::real(y.clone()), precision, run)?;
-    Ok((sine.real, cosine.real))
-}
-
 pub(crate) fn sinh(z: &Complex, precision: u64, run: &Run) -> std::result::Result<Complex, Error> {
     if is_real(z) {
         return Ok(Complex::real(sinh_real(&z.real, precision, run)?));
     }
-    settle(complex_sinh_cosh(z, precision, run).map(|(sinh, _)| sinh))
+    settle(
+        complex_sinh_cosh(z, precision, run)
+            .map(|(sinh, _)| sinh)
+            .map_err(Error::from),
+    )
 }
 
 pub(crate) fn cosh(z: &Complex, precision: u64, run: &Run) -> std::result::Result<Complex, Error> {
     if is_real(z) {
         return Ok(Complex::real(cosh_real(&z.real, precision, run)?));
     }
-    settle(complex_sinh_cosh(z, precision, run).map(|(_, cosh)| cosh))
+    settle(
+        complex_sinh_cosh(z, precision, run)
+            .map(|(_, cosh)| cosh)
+            .map_err(Error::from),
+    )
 }
 
-fn complex_sinh_cosh(
-    z: &Complex,
-    precision: u64,
-    run: &Run,
-) -> std::result::Result<(Complex, Complex), Error> {
+fn complex_sinh_cosh(z: &Complex, precision: u64, run: &Run) -> Result<(Complex, Complex)> {
     let working = precision + GUARD;
     let (sh, ch) = sinh_cosh(&z.real, working, run)?;
     let (sine, cosine) = sine_cosine(&z.imaginary, working, run)?;
@@ -152,10 +151,10 @@ pub(crate) fn tanh(z: &Complex, precision: u64, run: &Run) -> std::result::Resul
     if is_real(z) {
         return Ok(Complex::real(tanh_real(&z.real, precision, run)?));
     }
-    settle(complex_tanh(z, precision, run))
+    settle(complex_tanh(z, precision, run).map_err(Error::from))
 }
 
-fn complex_tanh(z: &Complex, precision: u64, run: &Run) -> std::result::Result<Complex, Error> {
+fn complex_tanh(z: &Complex, precision: u64, run: &Run) -> Result<Complex> {
     let x = &z.real;
     let low = x.midpoint().abs().subtract(x.radius())?;
     if low >= saturation(precision) {
@@ -177,7 +176,7 @@ fn complex_tanh(z: &Complex, precision: u64, run: &Run) -> std::result::Result<C
     let (sine, cosine) = sine_cosine(&scale(&z.imaginary, 1)?, working, run)?;
     let denominator = ch.add(&cosine, working)?;
     if denominator.contains_zero() {
-        return Err(Error::from(ArithmeticError::NotDetermined));
+        return Err(ArithmeticError::NotDetermined);
     }
     Ok(Complex {
         real: sh.divide(&denominator, working, run)?,
