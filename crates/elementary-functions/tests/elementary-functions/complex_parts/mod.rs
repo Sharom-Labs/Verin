@@ -1,6 +1,7 @@
 //! The complex-component functions: `abs`, `conjugate`, `real_part`,
 //! `imaginary_part`, `sign`, and `phase`.
 
+mod citations;
 mod conjugate;
 mod enclosure;
 mod facts;
