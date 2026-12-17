@@ -4,7 +4,9 @@ mod support;
 
 mod certificate;
 mod checkers;
+mod cost;
 mod format;
 mod lean;
 mod recording;
 mod theorems;
+mod workload;

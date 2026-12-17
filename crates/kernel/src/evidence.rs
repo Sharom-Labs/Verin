@@ -27,9 +27,10 @@ pub struct CertificateKindDescriptor {
 }
 
 /// The name of a theorem in Cedar's Lean library, such as
-/// `Cedar.Rules.div_self`.
+/// `Cedar.Rules.exponentOne`. Borrowed when the name is a constant (as rules
+/// cite them), so recording a citation never allocates.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct RuleTheorem(pub String);
+pub struct RuleTheorem(pub std::borrow::Cow<'static, str>);
 
 /// Evidence for one claim. Not an Expression: a small record whose
 /// mathematical payload is expressions, kept exactly as produced.

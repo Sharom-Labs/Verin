@@ -85,7 +85,7 @@ impl<'w> Ctx<'w> {
                 assumed: self.assumed_given(),
                 theorems: cited
                     .into_iter()
-                    .map(|name| RuleTheorem(name.into()))
+                    .map(|name| RuleTheorem(std::borrow::Cow::Borrowed(name)))
                     .collect(),
             });
         }

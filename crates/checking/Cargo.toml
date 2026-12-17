@@ -17,6 +17,7 @@ cedar-core-functions.workspace = true
 cedar-declarations.workspace = true
 cedar-sets.workspace = true
 cedar-simplification.workspace = true
+cedar-test-counters.workspace = true
 cedar-test-support.workspace = true
 
 [lints]

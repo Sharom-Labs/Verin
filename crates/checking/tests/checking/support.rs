@@ -76,13 +76,13 @@ pub fn assume(ctx: &Ctx<'_>, e: Expr, condition: Expr) -> Result<Expr, Error> {
 }
 
 pub fn theorem(name: &str) -> RuleTheorem {
-    RuleTheorem(name.into())
+    RuleTheorem(name.to_string().into())
 }
 
 /// The theorems every step cites, in order.
 pub fn cited(steps: &[ConstructionStep]) -> Vec<String> {
     steps
         .iter()
-        .flat_map(|step| step.theorems.iter().map(|theorem| theorem.0.clone()))
+        .flat_map(|step| step.theorems.iter().map(|theorem| theorem.0.to_string()))
         .collect()
 }

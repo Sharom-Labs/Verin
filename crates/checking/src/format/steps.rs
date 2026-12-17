@@ -78,7 +78,7 @@ fn write_operation(
         write_value(ctx, writer, out, input)?;
     }
     write_value(ctx, writer, out, &step.output)?;
-    out.optional_text(step.rule.as_ref().map(|rule| rule.0.as_str()));
+    out.optional_text(step.rule.as_ref().map(|rule| rule.0.as_ref()));
     match &step.certificate {
         None => out.byte(0),
         Some(certificate) => {
@@ -103,7 +103,7 @@ fn read_operation(
         .map(|_| read_value(ctx, reader, input))
         .collect::<Result<_, Error>>()?;
     let output = read_value(ctx, reader, input)?;
-    let rule = input.optional_text()?.map(RuleTheorem);
+    let rule = input.optional_text()?.map(|name| RuleTheorem(name.into()));
     let certificate = match input.byte()? {
         0 => None,
         1 => Some(read_body(ctx, reader, input)?),
@@ -185,7 +185,7 @@ fn read_construction(
     }
     let count = input.length()?;
     let theorems = (0..count)
-        .map(|_| Ok(RuleTheorem(input.text()?)))
+        .map(|_| Ok(RuleTheorem(input.text()?.into())))
         .collect::<Result<_, Error>>()?;
     Ok(ConstructionStep {
         function,

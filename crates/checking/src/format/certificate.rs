@@ -85,7 +85,7 @@ pub(crate) fn read_body(
     let payload = reader.expressions(input)?;
     let count = input.length()?;
     let cites = (0..count)
-        .map(|_| Ok(RuleTheorem(input.text()?)))
+        .map(|_| Ok(RuleTheorem(input.text()?.into())))
         .collect::<Result<_, Error>>()?;
     Ok(Certificate {
         kind,

@@ -72,7 +72,7 @@ pub fn to_lean(ctx: &Ctx<'_>, certificate: &Certificate, name: &str) -> Result<S
             .iter()
             .map(|&condition| terms.condition(condition))
             .collect::<Result<Vec<_>, Error>>()?;
-        let theorems: Vec<&str> = step.theorems.iter().map(|t| t.0.as_str()).collect();
+        let theorems: Vec<&str> = step.theorems.iter().map(|t| t.0.as_ref()).collect();
         lemmas.push(step_lemma(
             index + 1,
             &conditions,

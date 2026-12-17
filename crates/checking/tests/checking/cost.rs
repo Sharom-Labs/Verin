@@ -1,0 +1,75 @@
+//! Recording cost, in retired instructions (release build, macOS):
+//! `cargo test --release -p cedar-checking --test checking recording_cost -- --ignored --nocapture`
+
+use std::sync::Arc;
+
+use cedar_checking::{Recording, record};
+use cedar_kernel::*;
+
+use crate::support::*;
+use crate::workload::construction_workload;
+
+const ROUNDS: i64 = 200;
+const REPEATS: usize = 7;
+
+/// Median instructions of `body` over `REPEATS` runs, each in a fresh
+/// workspace.
+fn instructions(mut body: impl FnMut(&Ctx<'_>)) -> u64 {
+    let mut counts = Vec::new();
+    for _ in 0..REPEATS {
+        let workspace = Workspace::new(registry());
+        let run = cedar_execution::Run::unlimited();
+        workspace.run(Arc::new(Settings::default()), &run, |ctx| {
+            let before = cedar_test_counters::process_counters()
+                .instructions
+                .unwrap_or(0);
+            body(ctx);
+            let after = cedar_test_counters::process_counters()
+                .instructions
+                .unwrap_or(0);
+            counts.push(after - before);
+        });
+    }
+    counts.sort_unstable();
+    counts[REPEATS / 2]
+}
+
+#[test]
+#[ignore = "slow: measures recording cost"]
+fn recording_cost() {
+    // Warm up the allocator and caches: the first run costs about 1.5% more.
+    instructions(|ctx| {
+        construction_workload(ctx, ROUNDS).unwrap();
+    });
+    let off = instructions(|ctx| {
+        construction_workload(ctx, ROUNDS).unwrap();
+    });
+    let attached = instructions(|ctx| {
+        ctx.with_recorder(Arc::new(Recording::new()), |ctx| {
+            construction_workload(ctx, ROUNDS).unwrap();
+        });
+    });
+    let mut steps = 0;
+    let on = instructions(|ctx| {
+        let (result, recording) = record(ctx, |ctx| construction_workload(ctx, ROUNDS));
+        result.unwrap();
+        steps = recording.len();
+    });
+    let off_again = instructions(|ctx| {
+        construction_workload(ctx, ROUNDS).unwrap();
+    });
+    let percent = |count: u64| 100.0 * (count as f64 - off as f64) / off as f64;
+    println!("recording off:                 {off:>12} instructions");
+    println!(
+        "recording off, again:          {off_again:>12} ({:+.2}%)",
+        percent(off_again)
+    );
+    println!(
+        "recorder attached, off:        {attached:>12} ({:+.2}%)",
+        percent(attached)
+    );
+    println!(
+        "recording on ({steps} steps): {on:>12} ({:+.2}%)",
+        percent(on)
+    );
+}
