@@ -196,7 +196,13 @@ fn brown(a: &Gaussian, b: &Gaussian, run: &Run) -> Result<Gaussian, PolynomialEr
                     state = Some(current);
                     continue;
                 }
-                Ordering::Less => start(lead, prime, &real, &imaginary)?,
+                Ordering::Less => {
+                    let next = start(lead, prime, &real, &imaginary)?;
+                    if let Some(result) = verify_if_small(&next, a, b, run)? {
+                        return Ok(result);
+                    }
+                    next
+                }
                 Ordering::Equal => {
                     let combined_real = combine(&current.real, &current.modulus, &real, run)?;
                     let combined_imaginary =
@@ -217,7 +223,13 @@ fn brown(a: &Gaussian, b: &Gaussian, run: &Run) -> Result<Gaussian, PolynomialEr
                     next
                 }
             },
-            None => start(lead, prime, &real, &imaginary)?,
+            None => {
+                let next = start(lead, prime, &real, &imaginary)?;
+                if let Some(result) = verify_if_small(&next, a, b, run)? {
+                    return Ok(result);
+                }
+                next
+            }
         };
         state = Some(next);
     }
@@ -247,6 +259,20 @@ fn small(combination: &Combination) -> bool {
                 .iter()
                 .all(|(_, coefficient)| coefficient.bit_length() + 16 < limit)
         })
+}
+
+/// One prime is often enough: a candidate whose coefficients are far
+/// below the modulus is checked at once (the check decides).
+fn verify_if_small(
+    combination: &Combination,
+    a: &Gaussian,
+    b: &Gaussian,
+    run: &Run,
+) -> Result<Option<Gaussian>, PolynomialError> {
+    if !small(combination) {
+        return Ok(None);
+    }
+    verify(combination, a, b, run)
 }
 
 /// The candidate's primitive part, if it divides both inputs.
