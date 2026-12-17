@@ -36,6 +36,7 @@ mod evidence;
 mod facts;
 mod function;
 mod handle;
+mod handles;
 mod hash;
 mod node;
 mod pending;

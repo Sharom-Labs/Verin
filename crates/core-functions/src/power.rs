@@ -13,9 +13,7 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
     if !facts::eligible(&source) || !facts::eligible(&index) {
         return Ok(RuleOutcome::Keep);
     }
-    let value = exact::number(ctx, base)?;
-    let number = exact::number(ctx, exponent)?;
-    if number.as_ref() == Some(&exact::integer(1)) {
+    if matches!(ctx.view(exponent)?, NodeView::Integer(one) if *one == Integer::ONE) {
         return Ok(RuleOutcome::Replace(base));
     }
     // The empty product is one even at zero. A pole inside an erased
@@ -37,6 +35,8 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
         }
         return Ok(RuleOutcome::Keep);
     }
+    let value = exact::number(ctx, base)?;
+    let number = exact::number(ctx, exponent)?;
     if value.as_ref() == Some(&exact::integer(1)) {
         return Ok(if guards::preserve(construction, &[exponent])? {
             RuleOutcome::Replace(base)

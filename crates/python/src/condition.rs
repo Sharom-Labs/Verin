@@ -46,7 +46,7 @@ fn combine(
         return Ok(py.NotImplemented());
     };
     let handle = own.handle;
-    engine::run_expression(py, &own.workspace, move |ctx| {
+    engine::run_expression_attached(py, &own.workspace, move |ctx| {
         let other = other.resolve(ctx)?;
         let arguments = if reflected {
             [other, handle]
@@ -78,7 +78,7 @@ impl Condition {
     fn __invert__(slf: &Bound<'_, Self>) -> PyResult<Py<PyAny>> {
         let own = slf.as_super().get();
         let handle = own.handle;
-        engine::run_expression(slf.py(), &own.workspace, move |ctx| {
+        engine::run_expression_attached(slf.py(), &own.workspace, move |ctx| {
             ctx.construct_builtin(BuiltinFunction::Not, &[handle])
         })
     }

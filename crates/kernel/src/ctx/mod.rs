@@ -48,23 +48,28 @@ impl<'w> Ctx<'w> {
         }
     }
 
+    #[inline]
     pub fn workspace(&self) -> &'w Workspace {
         self.workspace
     }
 
+    #[inline]
     pub fn registry(&self) -> &'w Registry {
         self.workspace.registry()
     }
 
+    #[inline]
     pub fn settings(&self) -> &Arc<Settings> {
         &self.settings
     }
 
+    #[inline]
     pub fn run(&self) -> &'w Run {
         self.run
     }
 
     /// Stops the computation if it was cancelled or hit a limit.
+    #[inline]
     pub fn check(&self) -> Result<(), Interrupt> {
         self.run.check()
     }
@@ -100,20 +105,23 @@ impl<'w> Ctx<'w> {
         body(&self.nested(self.settings.clone(), Some(recorder), self.invocation))
     }
 
+    #[inline]
     pub(crate) fn store(&self) -> &'w Store {
         self.workspace.store()
     }
 
+    #[inline]
     pub(crate) fn record_of(&self, e: Expr) -> Result<&'w NodeRecord, Error> {
         self.workspace.record(e)
     }
 
     /// For the infallible structural queries: a handle that is not valid here
     /// is a bug in the calling engine code (bindings call `check_handle`).
+    #[inline]
     fn record_or_panic(&self, e: Expr) -> &'w NodeRecord {
         match self.workspace.record(e) {
             Ok(record) => record,
-            Err(error) => panic!("invalid handle {e:?} passed to a structural query: {error}"),
+            Err(error) => invalid_handle(e, error),
         }
     }
 
@@ -121,10 +129,12 @@ impl<'w> Ctx<'w> {
 
     /// Checks that `e` belongs to this workspace and generation. Bindings call
     /// this on handles they receive; engine code only holds valid handles.
+    #[inline]
     pub fn check_handle(&self, e: Expr) -> Result<(), Error> {
         self.record_of(e).map(|_| ())
     }
 
+    #[inline]
     pub fn view(&self, e: Expr) -> Result<NodeView<'w>, Error> {
         Ok(self.record_of(e)?.node.view())
     }
@@ -146,6 +156,7 @@ impl<'w> Ctx<'w> {
     /// [`check_handle`](Self::check_handle)). A pending value hashes by its
     /// specification, without forcing; force it first where the hash must
     /// equal its result's.
+    #[inline]
     pub fn content_hash(&self, e: Expr) -> u128 {
         self.record_or_panic(e).hash
     }
@@ -160,14 +171,17 @@ impl<'w> Ctx<'w> {
         self.construct(function.id(), arguments)
     }
 
+    #[inline]
     pub fn add(&self, a: Expr, b: Expr) -> Result<Expr, Error> {
         self.construct_builtin(BuiltinFunction::Add, &[a, b])
     }
 
+    #[inline]
     pub fn multiply(&self, a: Expr, b: Expr) -> Result<Expr, Error> {
         self.construct_builtin(BuiltinFunction::Multiply, &[a, b])
     }
 
+    #[inline]
     pub fn power(&self, base: Expr, exponent: Expr) -> Result<Expr, Error> {
         self.construct_builtin(BuiltinFunction::Power, &[base, exponent])
     }
@@ -198,4 +212,10 @@ impl<'w> Ctx<'w> {
             recorder.record(step());
         }
     }
+}
+
+#[cold]
+#[inline(never)]
+fn invalid_handle(e: Expr, error: Error) -> ! {
+    panic!("invalid handle {e:?} passed to a structural query: {error}")
 }

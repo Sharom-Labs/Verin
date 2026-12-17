@@ -1,5 +1,6 @@
 //! Construction over finite complex scalars. See docs/design/core-function-rules.md.
 mod add;
+mod buffer;
 mod exact;
 mod facts;
 mod guards;
@@ -71,10 +72,27 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
     Ok(())
 }
 
-fn finish(arguments: Vec<Expr>, changed: bool) -> Result<RuleOutcome, Error> {
-    match arguments.as_slice() {
+/// Keys collected on the stack up to this many; more go to the heap.
+const INLINE_KEYS: usize = 32;
+
+/// Whether two keys are equal. Sorts `keys`.
+fn has_duplicate(keys: &mut [u64]) -> bool {
+    keys.sort_unstable();
+    keys.windows(2).any(|pair| pair[0] == pair[1])
+}
+
+/// One step of a 64-bit FNV-1a over handle bits: equal sequences give equal
+/// keys (unequal ones rarely collide, which only costs the full rule).
+fn mix_key(key: u64, bits: u64) -> u64 {
+    (key ^ bits).wrapping_mul(0x0000_0100_0000_01b3)
+}
+
+const KEY_START: u64 = 0xcbf2_9ce4_8422_2325;
+
+fn finish(arguments: &[Expr], changed: bool) -> Result<RuleOutcome, Error> {
+    match arguments {
         [only] => Ok(RuleOutcome::Replace(*only)),
-        _ if changed => Ok(RuleOutcome::Rebuild(arguments)),
+        _ if changed => Ok(RuleOutcome::Rebuild(arguments.to_vec())),
         _ => Ok(RuleOutcome::Keep),
     }
 }

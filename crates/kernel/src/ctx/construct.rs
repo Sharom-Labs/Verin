@@ -1,3 +1,4 @@
+use crate::handles::Handles;
 use crate::node::Node;
 use crate::{
     BuiltinFunction, Commutativity, Construction, Ctx, Error, ErrorKind, Expr, FactBits, Facts,
@@ -11,42 +12,82 @@ impl<'w> Ctx<'w> {
     /// Builds `function(arguments)`: generic canonical form, then the
     /// function's registered rule, then facts and fact slots, then interning,
     /// then guards floated up from the arguments.
+    ///
+    /// Construction is a function of the function, the arguments' structure,
+    /// and their facts (stored, or assumed in a scope): rules must not read
+    /// settings or other state. So once constructing `f(a, b)` is known to
+    /// give the node `f(a, b)` back unchanged (the rule kept it and required
+    /// nothing), the node is *settled* and later constructions of exactly
+    /// those arguments return it at once. Inside an assumed-facts scope, and
+    /// while recording, construction always runs in full.
     pub fn construct(&self, function: FunctionId, arguments: &[Expr]) -> Result<Expr, Error> {
         let descriptor = self.registered(function)?;
+        let reuse = self.assumed.is_none() && !self.settings.recording;
+        let mut input = Input {
+            arguments,
+            lookup: None,
+        };
+        if reuse {
+            let hash = self.call_hash(function, arguments)?;
+            let found = self.store().find_call(function, arguments, hash);
+            if let Some(index) = found
+                && self.store().is_settled(index)
+            {
+                return Ok(self.workspace.handle(index));
+            }
+            input.lookup = Some((hash, found));
+        }
         let properties = descriptor.properties;
-        let mut guards = Vec::new();
-        let mut arguments = self.strip_guards(arguments, &mut guards)?;
+        let mut guards = Handles::with_capacity(0);
+        // An integer identity is recognized by its node, so it is only
+        // interned when the result is the identity itself.
         let identity = match properties.identity {
-            Some(identity) if !properties.holds_arguments => Some(self.identity_value(identity)?),
+            Some(Identity::Constant(builtin)) if !properties.holds_arguments => {
+                Some(IdentityValue::Expr(self.construct(builtin.id(), &[])?))
+            }
+            Some(Identity::Integer(value)) if !properties.holds_arguments => {
+                Some(IdentityValue::Integer(value))
+            }
             _ => None,
         };
+        let mut run = None;
+        let mut arguments = self.gather(
+            function,
+            &properties,
+            identity,
+            arguments,
+            &mut guards,
+            &mut run,
+        )?;
         let mut rebuilds = 0;
         let result = loop {
             check_arity(descriptor, arguments.len())?;
             if !properties.holds_arguments {
-                arguments = self.canonical_arguments(function, &properties, identity, arguments)?;
+                self.order_arguments(&properties, &mut arguments, run)?;
                 if let Some(identity) = identity {
                     match arguments.as_slice() {
-                        [] => break identity,
+                        [] => break self.identity_value(identity)?,
                         [only] => break *only,
                         _ => {}
                     }
                 }
             }
             let Some(rule) = descriptor.construct else {
-                break self.intern_call(function, descriptor, arguments)?;
+                break self.intern_call(function, descriptor, arguments, &input, reuse)?;
             };
             let mut construction = Construction {
                 ctx: self,
                 function,
                 arguments,
-                guards: Vec::new(),
+                guards: Handles::with_capacity(0),
             };
             let outcome = rule(&mut construction)?;
-            guards.append(&mut construction.guards);
+            let settle = reuse && construction.guards.is_empty();
+            guards.extend_from_slice(construction.guards.as_slice());
             match outcome {
                 RuleOutcome::Keep => {
-                    break self.intern_call(function, descriptor, construction.arguments)?;
+                    let arguments = construction.arguments;
+                    break self.intern_call(function, descriptor, arguments, &input, settle)?;
                 }
                 RuleOutcome::Replace(e) => break e,
                 RuleOutcome::Rebuild(new) => {
@@ -60,69 +101,165 @@ impl<'w> Ctx<'w> {
                             ),
                         ));
                     }
-                    arguments = self.strip_guards(&new, &mut guards)?;
+                    arguments =
+                        self.gather(function, &properties, identity, &new, &mut guards, &mut run)?;
                 }
             }
         };
-        self.guarded(result, &guards)
+        if guards.is_empty() {
+            // A guarded result is already in normal form.
+            return Ok(result);
+        }
+        self.guarded(result, guards.as_slice())
     }
 
-    /// Flattens nested calls of an associative function, removes identity
-    /// elements, and sorts commuting arguments by [`compare`](Self::compare).
-    fn canonical_arguments(
+    /// The arguments with guards stripped (their conditions go to `guards`)
+    /// and, unless the function holds its arguments, nested calls of an
+    /// associative function flattened and identity elements removed. One
+    /// allocation, sized for the result.
+    fn gather(
         &self,
         function: FunctionId,
         properties: &FunctionProperties,
-        identity: Option<Expr>,
-        arguments: Vec<Expr>,
-    ) -> Result<Vec<Expr>, Error> {
-        let mut flat = Vec::with_capacity(arguments.len());
-        for argument in arguments {
-            match &self.record_of(argument)?.node {
+        identity: Option<IdentityValue>,
+        arguments: &[Expr],
+        guards: &mut Handles,
+        run: &mut Option<Run>,
+    ) -> Result<Handles, Error> {
+        *run = None;
+        if properties.holds_arguments {
+            let mut held = Handles::with_capacity(arguments.len());
+            for &argument in arguments {
+                held.push(self.strip_guard(argument, guards)?);
+            }
+            return Ok(held);
+        }
+        let flatten = properties.associative;
+        let mut flat = Handles::with_capacity(arguments.len());
+        let mut nested_calls = 0;
+        for &argument in arguments {
+            let mut record = self.record_of(argument)?;
+            let mut value = argument;
+            if let Node::Guarded {
+                value: inner,
+                conditions,
+            } = &record.node
+            {
+                guards.extend_from_slice(conditions);
+                value = *inner;
+                record = self.record_of(value)?;
+            }
+            match &record.node {
                 Node::Call {
                     function: inner,
                     arguments: nested,
-                } if properties.associative && *inner == function => {
-                    flat.extend(nested.iter().copied());
+                } if flatten && *inner == function => {
+                    // A stored call of this function was gathered when it
+                    // was built, so it holds no identity element.
+                    nested_calls += 1;
+                    *run = Some(Run {
+                        start: flat.len(),
+                        len: nested.len(),
+                    });
+                    flat.extend_from_slice(nested);
                 }
-                _ => flat.push(argument),
-            }
-        }
-        if let Some(identity) = identity {
-            flat.retain(|&argument| argument != identity);
-        }
-        match properties.commutativity {
-            Commutativity::Never => {}
-            Commutativity::Always => flat.sort_by(|a, b| self.compare(*a, *b)),
-            Commutativity::AmongScalars => {
-                // Scalars commute with everything, so they move to the front
-                // in canonical order; the others keep their relative order.
-                let mut scalars = Vec::with_capacity(flat.len());
-                let mut others = Vec::new();
-                for argument in flat {
-                    if self
-                        .record_of(argument)?
-                        .facts
-                        .bits
-                        .contains(FactBits::SCALAR)
-                    {
-                        scalars.push(argument);
-                    } else {
-                        others.push(argument);
+                node => {
+                    if !identity_node(identity, value, node) {
+                        flat.push(value);
                     }
                 }
-                scalars.sort_by(|a, b| self.compare(*a, *b));
-                scalars.append(&mut others);
-                flat = scalars;
             }
+        }
+        if nested_calls != 1 {
+            *run = None;
         }
         Ok(flat)
     }
 
-    fn identity_value(&self, identity: Identity) -> Result<Expr, Error> {
+    /// Sorts commuting arguments by [`compare`](Self::compare), in place.
+    fn order_arguments(
+        &self,
+        properties: &FunctionProperties,
+        arguments: &mut Handles,
+        run: Option<Run>,
+    ) -> Result<(), Error> {
+        match properties.commutativity {
+            Commutativity::Never => {}
+            Commutativity::Always => self.sort_with_run(arguments.as_mut_slice(), run),
+            Commutativity::AmongScalars => {
+                // Scalars commute with everything, so they move to the front
+                // in canonical order; the others keep their relative order.
+                let mut all_scalar = true;
+                for &argument in arguments.as_slice() {
+                    all_scalar &= self.is_scalar(argument)?;
+                }
+                if all_scalar {
+                    self.sort_with_run(arguments.as_mut_slice(), run);
+                } else {
+                    let mut ordered = Handles::with_capacity(arguments.len());
+                    for &argument in arguments.as_slice() {
+                        if self.is_scalar(argument)? {
+                            ordered.push(argument);
+                        }
+                    }
+                    let scalars = ordered.len();
+                    for &argument in arguments.as_slice() {
+                        if !self.is_scalar(argument)? {
+                            ordered.push(argument);
+                        }
+                    }
+                    self.sort(&mut ordered.as_mut_slice()[..scalars]);
+                    *arguments = ordered;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn is_scalar(&self, e: Expr) -> Result<bool, Error> {
+        Ok(self.record_of(e)?.facts.bits.contains(FactBits::SCALAR))
+    }
+
+    /// Canonical order. (The standard sort detects sorted runs, so sorted
+    /// input costs one comparison per pair.)
+    fn sort(&self, arguments: &mut [Expr]) {
+        arguments.sort_by(|a, b| self.compare(*a, *b));
+    }
+
+    /// Canonical order, when `run` marks the arguments of one flattened
+    /// call, which are sorted already (as in `s + t` for a long sum `s`):
+    /// the few others are inserted by binary search instead of sorting all.
+    /// Equal arguments are the same handle, so the result is the sort's.
+    fn sort_with_run(&self, arguments: &mut [Expr], run: Option<Run>) {
+        let Some(Run { start, len }) = run else {
+            return self.sort(arguments);
+        };
+        let extra = arguments.len() - len;
+        if len < MIN_RUN || extra > MAX_EXTRA {
+            return self.sort(arguments);
+        }
+        let mut others = [Expr(0); MAX_EXTRA];
+        others[..start].copy_from_slice(&arguments[..start]);
+        others[start..extra].copy_from_slice(&arguments[start + len..]);
+        let others = &mut others[..extra];
+        self.sort(others);
+        arguments.copy_within(start..start + len, 0);
+        let mut filled = len;
+        for &other in others.iter() {
+            let at = arguments[..filled]
+                .partition_point(|&e| self.compare(e, other) != std::cmp::Ordering::Greater);
+            arguments.copy_within(at..filled, at + 1);
+            arguments[at] = other;
+            filled += 1;
+        }
+    }
+
+    fn identity_value(&self, identity: IdentityValue) -> Result<Expr, Error> {
         match identity {
-            Identity::Integer(value) => self.integer(cedar_arithmetic::Integer::from_i64(value)),
-            Identity::Constant(builtin) => self.construct(builtin.id(), &[]),
+            IdentityValue::Integer(value) => {
+                self.integer(cedar_arithmetic::Integer::from_i64(value))
+            }
+            IdentityValue::Expr(e) => Ok(e),
         }
     }
 
@@ -130,13 +267,32 @@ impl<'w> Ctx<'w> {
         &self,
         function: FunctionId,
         descriptor: &'w FunctionDescriptor,
-        arguments: Vec<Expr>,
+        arguments: Handles,
+        input: &Input<'_>,
+        settle: bool,
     ) -> Result<Expr, Error> {
+        // Look the call up before building its node: an existing call costs
+        // no allocation. The lookup of the input is reused when the
+        // arguments did not change.
+        let store = self.store();
+        let (hash, found) = match input.lookup {
+            Some(lookup) if arguments.as_slice() == input.arguments => lookup,
+            _ => {
+                let hash = self.call_hash(function, arguments.as_slice())?;
+                (hash, store.find_call(function, arguments.as_slice(), hash))
+            }
+        };
+        if let Some(index) = found {
+            if settle {
+                store.settle(index);
+            }
+            return Ok(self.workspace.handle(index));
+        }
         let node = Node::Call {
             function,
             arguments: arguments.into_boxed_slice(),
         };
-        self.intern(node, true, |ctx, node| {
+        let e = self.intern_new(node, hash, true, |ctx, node| {
             let Node::Call { arguments, .. } = node else {
                 unreachable!()
             };
@@ -149,14 +305,18 @@ impl<'w> Ctx<'w> {
                 facts.bits.0 |= FactBits::HAS_HOLD;
             }
             Ok(facts)
-        })
+        })?;
+        if settle {
+            store.settle(e.index());
+        }
+        Ok(e)
     }
 
     /// Applies a head to arguments. A function value constructs a call; a
     /// lambda substitutes the arguments for its slots; any other head makes
     /// an application node. Guards float up from the head and arguments.
     pub fn apply(&self, head: Expr, arguments: &[Expr]) -> Result<Expr, Error> {
-        let mut guards = Vec::new();
+        let mut guards = Handles::with_capacity(0);
         let head = self.strip_guard(head, &mut guards)?;
         let arguments = self.strip_guards(arguments, &mut guards)?;
         let result = match self.view(head)? {
@@ -189,7 +349,7 @@ impl<'w> Ctx<'w> {
                 })?
             }
         };
-        self.guarded(result, &guards)
+        self.guarded(result, guards.as_slice())
     }
 
     /// Replaces `slot(i)` by `arguments[i]` and rebuilds through
@@ -241,6 +401,44 @@ impl<'w> Ctx<'w> {
                 }
             }
             _ => Ok(e),
+        }
+    }
+}
+
+/// Where the arguments of a flattened call sit among the gathered ones.
+#[derive(Clone, Copy)]
+struct Run {
+    start: usize,
+    len: usize,
+}
+
+/// `sort_with_run` inserts at most this many arguments into a run of at
+/// least `MIN_RUN`; otherwise sorting is as cheap.
+const MAX_EXTRA: usize = 4;
+const MIN_RUN: usize = 8;
+
+/// The arguments `construct` was called with, and, when they were looked
+/// up, their call hash and the stored call found (reused when the final
+/// arguments are the same).
+struct Input<'a> {
+    arguments: &'a [Expr],
+    lookup: Option<(u128, Option<u32>)>,
+}
+
+/// A function's identity element: an integer is recognized by its node
+/// without interning it.
+#[derive(Clone, Copy)]
+enum IdentityValue {
+    Integer(i64),
+    Expr(Expr),
+}
+
+fn identity_node(identity: Option<IdentityValue>, e: Expr, node: &Node) -> bool {
+    match identity {
+        None => false,
+        Some(IdentityValue::Expr(value)) => e == value,
+        Some(IdentityValue::Integer(value)) => {
+            matches!(node, Node::Integer(v) if v.to_i64() == Some(value))
         }
     }
 }

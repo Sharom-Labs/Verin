@@ -22,6 +22,9 @@ use crate::{engine, errors};
 pub(crate) struct Expression {
     pub(crate) handle: Expr,
     pub(crate) workspace: Arc<Workspace>,
+    /// Python's hash, folded from the content hash when the object is made
+    /// (a stored field, so `hash` costs no engine lookup).
+    pub(crate) hash: u64,
 }
 
 #[derive(Clone, Copy)]
@@ -63,7 +66,7 @@ impl Expression {
             return Ok(py.NotImplemented());
         };
         let own = self.handle;
-        engine::run_expression(py, &self.workspace, move |ctx| {
+        engine::run_expression_attached(py, &self.workspace, move |ctx| {
             let other = other.resolve(ctx)?;
             let (a, b) = if reflected {
                 (other, own)
@@ -85,7 +88,7 @@ impl Expression {
             return Ok(py.NotImplemented());
         };
         let own = self.handle;
-        engine::run_expression(py, &self.workspace, move |ctx| {
+        engine::run_expression_attached(py, &self.workspace, move |ctx| {
             let other = other.resolve(ctx)?;
             ctx.construct_builtin(relation, &[own, other])
         })
@@ -189,7 +192,7 @@ impl Expression {
 
     fn __neg__(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
         let e = self.handle;
-        engine::run_expression(py, &self.workspace, move |ctx| {
+        engine::run_expression_attached(py, &self.workspace, move |ctx| {
             ctx.multiply(minus_one(ctx)?, e)
         })
     }
@@ -224,13 +227,8 @@ impl Expression {
     }
 
     /// From the content hash: the same on every run for the same build.
-    fn __hash__(&self, py: Python<'_>) -> PyResult<u64> {
-        let e = self.handle;
-        let hash = engine::run(py, &self.workspace, move |ctx| {
-            ctx.check_handle(e)?;
-            Ok(ctx.content_hash(e))
-        })?;
-        Ok((hash as u64) ^ ((hash >> 64) as u64))
+    fn __hash__(&self) -> u64 {
+        self.hash
     }
 
     /// The readable one-line form.

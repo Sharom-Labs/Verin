@@ -10,7 +10,7 @@
 //! the call returns; [`crate::engine`] turns the pair into one `Cancelled`
 //! (which is also a `KeyboardInterrupt`).
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Arc, LazyLock};
 
 use cedar::CancelToken;
@@ -18,12 +18,17 @@ use pyo3::prelude::*;
 
 use crate::thread::STATE;
 
-/// Set by the watcher and read by every main-thread run's token; cleared at
-/// the start of each main-thread call.
+/// Read by every main-thread run's token. True only between the watcher's
+/// interrupt and the end of the call it interrupted, so a call that starts
+/// later (or an attached fast path) never sees it set.
 static FLAG: LazyLock<Arc<AtomicBool>> = LazyLock::new(|| Arc::new(AtomicBool::new(false)));
 
-/// Whether the main thread is inside an engine call now.
-static ACTIVE: AtomicBool = AtomicBool::new(false);
+const IDLE: u8 = 0;
+const RUNNING: u8 = 1;
+const INTERRUPTED: u8 = 2;
+
+/// The main thread's released engine call: idle, running, or interrupted.
+static CALL: AtomicU8 = AtomicU8::new(IDLE);
 
 /// Marks the calling thread as Python's main thread (the one Ctrl-C
 /// interrupts). Called once by `cedar/_interrupts.py`.
@@ -36,7 +41,10 @@ pub(crate) fn _mark_main_thread() {
 /// watcher thread when SIGINT arrives.
 #[pyfunction]
 pub(crate) fn _interrupt() {
-    if ACTIVE.load(Ordering::SeqCst) {
+    if CALL
+        .compare_exchange(RUNNING, INTERRUPTED, Ordering::SeqCst, Ordering::SeqCst)
+        .is_ok()
+    {
         FLAG.store(true, Ordering::SeqCst);
     }
 }
@@ -55,20 +63,23 @@ pub(crate) fn token(main: bool) -> CancelToken {
     }
 }
 
-/// Starts an engine call on the main thread (`main`): clears any interrupt
-/// left from before (Python has delivered it already) and arms the watcher.
+/// Starts a released engine call on the main thread (`main`).
 #[inline]
 pub(crate) fn enter(main: bool) {
     if main {
-        FLAG.store(false, Ordering::Relaxed);
-        ACTIVE.store(true, Ordering::SeqCst);
+        CALL.store(RUNNING, Ordering::SeqCst);
     }
 }
 
-/// Ends an engine call started by [`enter`].
+/// Ends a call started by [`enter`]. If it was interrupted, waits for the
+/// watcher's store to the flag (it follows the state change at once) and
+/// clears it.
 #[inline]
 pub(crate) fn leave(main: bool) {
-    if main {
-        ACTIVE.store(false, Ordering::Relaxed);
+    if main && CALL.swap(IDLE, Ordering::SeqCst) == INTERRUPTED {
+        while !FLAG.load(Ordering::SeqCst) {
+            std::hint::spin_loop();
+        }
+        FLAG.store(false, Ordering::SeqCst);
     }
 }

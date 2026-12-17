@@ -65,7 +65,26 @@ fn with_run<R>(
     }
 }
 
-/// Runs `body` in `workspace` with the GIL released.
+type Outcome<R> = Result<Result<R, Error>, String>;
+
+/// The call itself, on this thread: a run for the settings, the body, and
+/// a panic caught as its message.
+fn enter<R, F>(
+    state: &ThreadState,
+    settings: Arc<Settings>,
+    workspace: &Arc<Workspace>,
+    body: F,
+) -> Outcome<R>
+where
+    F: for<'w> FnOnce(&Ctx<'w>) -> Result<R, Error>,
+{
+    with_run(state, settings, workspace, |settings, run| {
+        panics::catch(state, || workspace.run(settings, run, body))
+    })
+}
+
+/// Runs `body` in `workspace` with the GIL released, so other Python
+/// threads run meanwhile and Ctrl-C reaches it (see [`interrupts`]).
 pub(crate) fn run<R, F>(py: Python<'_>, workspace: &Arc<Workspace>, body: F) -> PyResult<R>
 where
     R: Send,
@@ -76,13 +95,29 @@ where
         STATE.with(|state| {
             let main = state.main.get();
             interrupts::enter(main);
-            let outcome = with_run(state, settings, workspace, |settings, run| {
-                panics::catch(state, || workspace.run(settings, run, body))
-            });
+            let outcome = enter(state, settings, workspace, body);
             interrupts::leave(main);
             outcome
         })
     });
+    finish(py, outcome, workspace)
+}
+
+/// Like [`run`], but keeps the GIL: for the fixed operator fast paths,
+/// where releasing and retaking the GIL (about 600 instructions) would cost
+/// more than the construction itself. Other Python threads wait while the
+/// call runs, as they do for any operation in pure-Python libraries, and a
+/// Ctrl-C is seen when it returns.
+pub(crate) fn run_attached<R, F>(py: Python<'_>, workspace: &Arc<Workspace>, body: F) -> PyResult<R>
+where
+    F: for<'w> FnOnce(&Ctx<'w>) -> Result<R, Error>,
+{
+    let settings = settings::current(py)?;
+    let outcome = STATE.with(|state| enter(state, settings, workspace, body));
+    finish(py, outcome, workspace)
+}
+
+fn finish<R>(py: Python<'_>, outcome: Outcome<R>, workspace: &Arc<Workspace>) -> PyResult<R> {
     match outcome {
         Ok(Ok(value)) => Ok(value),
         Ok(Err(error)) => Err(failure(py, error, workspace)),
@@ -100,11 +135,25 @@ pub(crate) fn run_expression<F>(
 where
     F: for<'w> FnOnce(&Ctx<'w>) -> Result<Expr, Error> + Send,
 {
-    let (handle, kind) = run(py, workspace, move |ctx| {
-        let e = body(ctx)?;
-        Ok((e, classes::kind_of(ctx, e)?))
+    let described = run(py, workspace, move |ctx| {
+        classes::Described::of(ctx, body(ctx)?)
     })?;
-    classes::wrap(py, workspace.clone(), handle, kind)
+    described.wrap(py, workspace.clone())
+}
+
+/// [`run_expression`] with the GIL kept, as [`run_attached`].
+pub(crate) fn run_expression_attached<F>(
+    py: Python<'_>,
+    workspace: &Arc<Workspace>,
+    body: F,
+) -> PyResult<Py<PyAny>>
+where
+    F: for<'w> FnOnce(&Ctx<'w>) -> Result<Expr, Error>,
+{
+    let described = run_attached(py, workspace, move |ctx| {
+        classes::Described::of(ctx, body(ctx)?)
+    })?;
+    described.wrap(py, workspace.clone())
 }
 
 /// The exception for an engine error. A cancellation on the main thread

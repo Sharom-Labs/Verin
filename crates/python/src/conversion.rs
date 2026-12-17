@@ -8,7 +8,7 @@ use pyo3::exceptions::{PyNotImplementedError, PyTypeError};
 use pyo3::prelude::*;
 use pyo3::types::{PyBool, PyInt, PyList, PyString, PyTuple};
 
-use crate::classes::{self, Kind};
+use crate::classes::Described;
 use crate::expression::Expression;
 use crate::workspaces;
 
@@ -215,7 +215,7 @@ pub(crate) fn argument(object: &Bound<'_, PyAny>) -> PyResult<Argument> {
 /// An engine result with each expression's class decided, ready to become
 /// a Python value once the GIL is held again.
 pub(crate) enum Output {
-    Expression(Expr, Kind),
+    Expression(Described),
     List(Vec<Output>),
     Other(Value),
 }
@@ -223,7 +223,7 @@ pub(crate) enum Output {
 impl Output {
     pub(crate) fn of(ctx: &Ctx<'_>, value: Value) -> Result<Output, Error> {
         Ok(match value {
-            Value::Expr(e) => Output::Expression(e, classes::kind_of(ctx, e)?),
+            Value::Expr(e) => Output::Expression(Described::of(ctx, e)?),
             Value::List(items) => Output::List(
                 items
                     .into_iter()
@@ -241,7 +241,7 @@ impl Output {
         workspace: &Arc<Workspace>,
     ) -> PyResult<Py<PyAny>> {
         match self {
-            Output::Expression(e, kind) => classes::wrap(py, workspace.clone(), e, kind),
+            Output::Expression(described) => described.wrap(py, workspace.clone()),
             Output::List(items) => {
                 let items = items
                     .into_iter()

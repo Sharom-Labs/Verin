@@ -55,6 +55,15 @@ fn drop_leading_zero(c: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error>
     }
 }
 
+/// Keeps the call but requires its first argument to be nonzero.
+fn keep_with_guard(c: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
+    let ctx = c.ctx();
+    let zero = ctx.integer(cedar_arithmetic::Integer::ZERO)?;
+    let condition = ctx.construct_builtin(BuiltinFunction::NotEqual, &[c.arguments()[0], zero])?;
+    c.require(condition);
+    Ok(RuleOutcome::Keep)
+}
+
 /// A buggy rule that never settles.
 fn always_rebuild(c: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
     Ok(RuleOutcome::Rebuild(c.arguments().to_vec()))
@@ -76,6 +85,8 @@ fn extended() -> Arc<Registry> {
     b.function(plain("trim", None, Some(drop_leading_zero)))
         .unwrap();
     b.function(plain("restless", None, Some(always_rebuild)))
+        .unwrap();
+    b.function(plain("checked", Some(1), Some(keep_with_guard)))
         .unwrap();
     let holds = FunctionProperties {
         associative: true,
@@ -179,6 +190,79 @@ fn applying_a_function_value_or_a_lambda_constructs() {
         // Any other head makes an application node.
         let applied = ctx.apply(y, &[x])?;
         assert!(matches!(ctx.view(applied)?, NodeView::Apply { head, .. } if head == y));
+        Ok(())
+    });
+}
+
+#[test]
+fn a_kept_call_that_required_a_condition_keeps_it_every_time() {
+    with_registry(extended(), |ctx| {
+        let x = sym(ctx, "x");
+        let first = call(ctx, "checked", &[x])?;
+        assert!(matches!(ctx.view(first)?, NodeView::Guarded { .. }));
+        assert_eq!(call(ctx, "checked", &[x])?, first);
+        Ok(())
+    });
+}
+
+#[test]
+fn constructing_from_canonical_arguments_again_gives_the_same_node() {
+    with_registry(extended(), |ctx| {
+        let (x, y, zero) = (sym(ctx, "x"), sym(ctx, "y"), int(ctx, 0));
+        let sum = ctx.add(y, x)?;
+        let NodeView::Call { arguments, .. } = ctx.view(sum)? else {
+            panic!("expected a call")
+        };
+        let arguments = arguments.to_vec();
+        assert_eq!(ctx.add(arguments[0], arguments[1])?, sum);
+        assert_eq!(ctx.add(arguments[1], arguments[0])?, sum);
+        // A rebuilt call is reached again from its rebuilt arguments.
+        let trimmed = call(ctx, "trim", &[zero, x, y])?;
+        assert_eq!(call(ctx, "trim", &[x, y])?, trimmed);
+        Ok(())
+    });
+}
+
+#[test]
+fn adding_terms_to_a_long_sum_orders_like_building_it_at_once() {
+    with_ctx(|ctx| {
+        let names = ["k", "b", "x", "e", "a", "q", "m", "c", "z", "f", "p", "d"];
+        let symbols: Vec<Expr> = names.iter().map(|name| sym(ctx, name)).collect();
+        let (long, extra) = symbols.split_at(9);
+        let sum = ctx.construct_builtin(BuiltinFunction::Add, long)?;
+        // Extra terms before, after, and on both sides of the long sum, and
+        // a repeated term.
+        let mut cases: Vec<Vec<Expr>> = vec![
+            vec![sum, extra[0]],
+            vec![extra[1], sum],
+            vec![extra[2], sum, extra[0], extra[1]],
+            vec![sum, long[3], extra[2]],
+        ];
+        cases.push(vec![extra[0], extra[1], sum, extra[2], long[0]]);
+        for case in cases {
+            let mut flat = Vec::new();
+            for &item in &case {
+                if item == sum {
+                    flat.extend_from_slice(long);
+                } else {
+                    flat.push(item);
+                }
+            }
+            flat.reverse();
+            let expected = ctx.construct_builtin(BuiltinFunction::Add, &flat)?;
+            assert_eq!(
+                ctx.construct_builtin(BuiltinFunction::Add, &case)?,
+                expected
+            );
+            let NodeView::Call { arguments, .. } = ctx.view(expected)? else {
+                panic!("expected a call")
+            };
+            assert!(
+                arguments
+                    .windows(2)
+                    .all(|pair| ctx.compare(pair[0], pair[1]) != std::cmp::Ordering::Greater)
+            );
+        }
         Ok(())
     });
 }

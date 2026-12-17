@@ -9,7 +9,7 @@ use pyo3::prelude::*;
 use pyo3::types::PyTuple;
 use pyo3::{IntoPyObjectExt, PyClassInitializer};
 
-use crate::classes::{Integer, Number, Symbol};
+use crate::classes::{Integer, Number, Symbol, fold};
 use crate::conversion::{Handle, Operand, operand, python_integer};
 use crate::expression::Expression;
 use crate::{decorations, engine, workspaces};
@@ -39,9 +39,16 @@ impl Symbol {
                 decorations,
                 domain: domain.map(|domain| domain.resolve(ctx)).transpose()?,
             };
-            ctx.symbol(name, options)
+            let e = ctx.symbol(name, options)?;
+            Ok((e, fold(ctx.content_hash(e))))
         })?;
-        Ok(PyClassInitializer::from(Expression { handle, workspace }).add_subclass(Symbol {}))
+        let (handle, hash) = handle;
+        Ok(PyClassInitializer::from(Expression {
+            handle,
+            workspace,
+            hash,
+        })
+        .add_subclass(Symbol {}))
     }
 }
 
@@ -65,10 +72,17 @@ impl Integer {
     fn new(py: Python<'_>, value: &Bound<'_, PyAny>) -> PyResult<PyClassInitializer<Integer>> {
         let value = exact_integer(value, "value")?;
         let workspace = workspaces::current(py)?;
-        let handle = engine::run(py, &workspace, move |ctx| ctx.integer(value))?;
-        Ok(PyClassInitializer::from(Expression { handle, workspace })
-            .add_subclass(Number {})
-            .add_subclass(Integer {}))
+        let (handle, hash) = engine::run(py, &workspace, move |ctx| {
+            let e = ctx.integer(value)?;
+            Ok((e, fold(ctx.content_hash(e))))
+        })?;
+        Ok(PyClassInitializer::from(Expression {
+            handle,
+            workspace,
+            hash,
+        })
+        .add_subclass(Number {})
+        .add_subclass(Integer {}))
     }
 }
 

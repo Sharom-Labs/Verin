@@ -18,6 +18,7 @@ pub(crate) struct Arena<T> {
 }
 
 /// Which chunk holds `index`, and where in it.
+#[inline]
 fn locate(index: u32) -> (usize, usize) {
     let shifted = u64::from(index) + (1 << FIRST_CHUNK_BITS);
     let bits = 63 - shifted.leading_zeros();
@@ -65,6 +66,7 @@ impl<T> Arena<T> {
     }
 
     /// The entry at `index`, if it has been written.
+    #[inline]
     pub(crate) fn get(&self, index: u32) -> Option<&T> {
         let (chunk, offset) = locate(index);
         self.chunks[chunk].get()?.get(offset)?.get()

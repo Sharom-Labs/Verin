@@ -1,7 +1,7 @@
 use cedar_arithmetic::{Integer, Rational};
 use cedar_kernel::{Ctx, Error, Expr, NodeView};
 
-const LIMIT: u64 = 10_000;
+pub const LIMIT: u64 = 10_000;
 
 pub fn number(ctx: &Ctx<'_>, expression: Expr) -> Result<Option<Rational>, Error> {
     Ok(match ctx.view(expression)? {
@@ -9,6 +9,39 @@ pub fn number(ctx: &Ctx<'_>, expression: Expr) -> Result<Option<Rational>, Error
         NodeView::Rational(value) => Some(value.clone()),
         _ => None,
     })
+}
+
+/// For a number node: whether it fits (as [`fits`]) and whether it is 1.
+/// `None` for anything else. Clones nothing.
+pub fn number_shape(ctx: &Ctx<'_>, expression: Expr) -> Result<Option<(bool, bool)>, Error> {
+    Ok(match ctx.view(expression)? {
+        NodeView::Integer(value) => Some((value.bit_length() <= LIMIT, *value == Integer::ONE)),
+        NodeView::Rational(value) => Some((
+            value
+                .numerator()
+                .bit_length()
+                .max(value.denominator().bit_length())
+                <= LIMIT,
+            false,
+        )),
+        _ => None,
+    })
+}
+
+/// The sum of `expressions` when every one is an integer that fits in an
+/// `i64` and so does the sum; `None` otherwise.
+pub fn small_integer_sum(ctx: &Ctx<'_>, expressions: &[Expr]) -> Result<Option<i64>, Error> {
+    let mut sum: i64 = 0;
+    for &expression in expressions {
+        let NodeView::Integer(value) = ctx.view(expression)? else {
+            return Ok(None);
+        };
+        let Some(next) = value.to_i64().and_then(|value| sum.checked_add(value)) else {
+            return Ok(None);
+        };
+        sum = next;
+    }
+    Ok(Some(sum))
 }
 
 pub fn integer(value: i64) -> Rational {

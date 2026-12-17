@@ -71,14 +71,62 @@ pub(crate) struct Condition {}
 #[pyclass(module = "cedar", name = "SetExpression", extends = Expression, frozen)]
 pub(crate) struct SetExpression {}
 
-/// The Python object for a handle, in the class for `kind`.
+/// Python's hash for a content hash.
+pub(crate) fn fold(hash: u128) -> u64 {
+    (hash as u64) ^ ((hash >> 64) as u64)
+}
+
+/// A result handle with what its Python object needs, read inside the
+/// engine call: its class and its hash.
+pub(crate) struct Described {
+    handle: Expr,
+    kind: Kind,
+    hash: u64,
+}
+
+impl Described {
+    pub(crate) fn of(ctx: &Ctx<'_>, handle: Expr) -> Result<Described, Error> {
+        Ok(Described {
+            handle,
+            kind: kind_of(ctx, handle)?,
+            hash: fold(ctx.content_hash(handle)),
+        })
+    }
+
+    pub(crate) fn wrap(self, py: Python<'_>, workspace: Arc<Workspace>) -> PyResult<Py<PyAny>> {
+        build(py, workspace, self.handle, self.kind, self.hash)
+    }
+}
+
+/// The Python object for a handle in `workspace`, in the class for `kind`,
+/// outside an engine call (as for the expressions an error carries).
 pub(crate) fn wrap(
     py: Python<'_>,
     workspace: Arc<Workspace>,
     handle: Expr,
     kind: Kind,
 ) -> PyResult<Py<PyAny>> {
-    let base = PyClassInitializer::from(Expression { handle, workspace });
+    // A handle that is not valid there hashes by its bits, consistent
+    // with `==`.
+    let hash = match workspace.content_hash(handle) {
+        Ok(hash) => fold(hash),
+        Err(_) => handle.to_bits(),
+    };
+    build(py, workspace, handle, kind, hash)
+}
+
+fn build(
+    py: Python<'_>,
+    workspace: Arc<Workspace>,
+    handle: Expr,
+    kind: Kind,
+    hash: u64,
+) -> PyResult<Py<PyAny>> {
+    let base = PyClassInitializer::from(Expression {
+        handle,
+        workspace,
+        hash,
+    });
     match kind {
         Kind::Expression => any(Py::new(py, base)),
         Kind::Integer => any(Py::new(

@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::hash::{BuildHasherDefault, Hasher};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{RwLock, RwLockReadGuard, RwLockWriteGuard};
 
 /// Number of independently locked shards; a power of two.
 const SHARDS: usize = 16;
@@ -39,29 +39,40 @@ type Shard = HashMap<u64, Bucket, BuildHasherDefault<PassThrough>>;
 /// Lookup and insertion for one hash happen under that hash's shard lock,
 /// which is what makes interning one-result across threads.
 pub(crate) struct InternTable {
-    shards: [Mutex<Shard>; SHARDS],
+    shards: [RwLock<Shard>; SHARDS],
 }
 
 impl InternTable {
     pub(crate) fn new() -> InternTable {
         InternTable {
-            shards: std::array::from_fn(|_| Mutex::new(Shard::default())),
+            shards: std::array::from_fn(|_| RwLock::new(Shard::default())),
         }
     }
 
-    fn shard(&self, key: u64) -> MutexGuard<'_, Shard> {
+    fn shard_lock(&self, key: u64) -> &RwLock<Shard> {
         // Middle bits: the map itself uses the low bits and the top seven.
-        let index = (key >> 32) as usize % SHARDS;
-        // A panic while holding the lock cannot leave a shard half-updated
-        // (each update is one map operation), so poisoning is ignored.
-        self.shards[index]
-            .lock()
+        &self.shards[(key >> 32) as usize % SHARDS]
+    }
+
+    // A panic while holding a lock cannot leave a shard half-updated (each
+    // update is one map operation), so poisoning is ignored.
+
+    fn read(&self, key: u64) -> RwLockReadGuard<'_, Shard> {
+        self.shard_lock(key)
+            .read()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    fn shard(&self, key: u64) -> RwLockWriteGuard<'_, Shard> {
+        self.shard_lock(key)
+            .write()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     /// The index whose entry `matches`, among those stored under `key`.
+    /// Lookups share the shard; only insertion takes it exclusively.
     pub(crate) fn find(&self, key: u64, matches: impl Fn(u32) -> bool) -> Option<u32> {
-        let shard = self.shard(key);
+        let shard = self.read(key);
         find_in(shard.get(&key)?, &matches)
     }
 
@@ -82,7 +93,7 @@ pub(crate) enum Entry<'t> {
 }
 
 pub(crate) struct VacantEntry<'t> {
-    shard: MutexGuard<'t, Shard>,
+    shard: RwLockWriteGuard<'t, Shard>,
     key: u64,
 }
 
