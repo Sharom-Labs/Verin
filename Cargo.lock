@@ -133,6 +133,7 @@ dependencies = [
  "cedar-arithmetic",
  "cedar-execution",
  "cedar-kernel",
+ "cedar-number-theory",
 ]
 
 [[package]]
