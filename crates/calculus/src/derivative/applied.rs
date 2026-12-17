@@ -21,6 +21,7 @@ impl Differentiator<'_, '_> {
             // Cedar knows how to differentiate through) has no rule.
             return Err(no_rule(self.ctx, e));
         }
+        self.cite("Cedar.Rules.derivativeApplication");
         let mut terms = Vec::with_capacity(arguments.len());
         for (index, &argument) in arguments.iter().enumerate() {
             if !self.mentions(argument)? {
@@ -29,6 +30,15 @@ impl Differentiator<'_, '_> {
             let inner = self.node(argument)?;
             if inner == self.zero {
                 continue;
+            }
+            if self.cites.is_some() {
+                self.cite("Cedar.Rules.derivativeCoordinate");
+                // The constructor inserts the new index into sorted heads.
+                if let Some((_, outer)) = derivative_of::read(self.ctx, head)?
+                    && outer > index + 1
+                {
+                    self.cite("Cedar.Rules.derivativePartialsPerm");
+                }
             }
             let partial = derivative_of::build(self.ctx, head, index + 1)?;
             let outer = self.ctx.apply(partial, arguments)?;
