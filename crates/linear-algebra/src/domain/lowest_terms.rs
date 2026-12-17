@@ -105,6 +105,9 @@ impl Domain<'_> {
         let bottom = self.to_ring(ring, denominator, &bottom_content)?;
         let known = match &ring.irreducible {
             Some((tested, answer)) if tested == denominator => *answer,
+            // In few variables the gcd is cheap, and the test costs more
+            // than it saves (a reducible denominator fails it slowly).
+            _ if occurring_variables(&bottom) < TESTED_VARIABLES => false,
             _ => {
                 let answer = is_irreducible(&bottom, run)?;
                 ring.irreducible = Some((denominator.clone(), answer));
@@ -174,6 +177,24 @@ impl Domain<'_> {
             .map(|divisor| ring_expression(ctx, &ring, &divisor))
             .transpose()
     }
+}
+
+/// The fewest variables a denominator needs before testing it for
+/// irreducibility pays for itself (measured 2026-12-17: the test made
+/// inverses of 6 × 6 matrices in `x`, `y`, `z`, and `ⅈ` 2–4% slower, and
+/// solves of 3 × 3 matrices of symbols, with 6–9 variables per
+/// denominator, 3.5–4.6 times faster).
+const TESTED_VARIABLES: usize = 4;
+
+/// How many variables occur in `p`.
+fn occurring_variables(p: &MultivariateIntegerPolynomial) -> usize {
+    (0..p.variable_count())
+        .filter(|&variable| {
+            p.terms()
+                .iter()
+                .any(|(monomial, _)| monomial.exponents()[variable] > 0)
+        })
+        .count()
 }
 
 fn ring_expression(

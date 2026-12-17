@@ -168,14 +168,19 @@ impl<'w> Printer<'_, 'w> {
                 Ok(())
             }
             (Operator::Tuple, _) => self.arguments(arguments),
-            _ if self.ctx.registry().function("matrix") == Some(function) => {
-                match self.rows(arguments)? {
-                    Some(rows) => self.matrix(&rows),
-                    None => self.named_call(function, arguments),
-                }
-            }
+            _ if self.is_matrix(function)? => match self.rows(arguments)? {
+                Some(rows) => self.matrix(&rows),
+                None => self.named_call(function, arguments),
+            },
             _ => self.named_call(function, arguments),
         }
+    }
+
+    /// Whether `function` is the undecorated `matrix`: read from its
+    /// descriptor, not looked up by name, since every call printed asks.
+    fn is_matrix(&self, function: FunctionId) -> Result<bool, Error> {
+        let descriptor = name::descriptor(self.ctx, function)?;
+        Ok(descriptor.name == "matrix" && descriptor.decorations.is_empty())
     }
 
     fn named_call(&mut self, function: FunctionId, arguments: &'w [Expr]) -> Result<(), Error> {
