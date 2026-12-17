@@ -384,3 +384,9 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   box (like SymPy's `CRootOf` and Mathematica's `Root`). The user will review the specifics
   (radical preference by degree, root order and indexing, the name, arithmetic representation)
   before they are final; see `docs/design/algebraic-numbers.md` once written.
+- **Undefined functions (approved 2026-12-17, subject to review of the new parts):** the user
+  approved `Function("q1")` / `q1(t)` building a `FunctionCall` (as in expressions-and-types).
+  Still to review: per-workspace declaration, `arity=`, `codomain=`, `derivative_of(f, i)` and
+  its printed forms `f′`/`∂₁f`, derivatives with respect to a call, wrong-arity behaviour.
+- **Eigenvalues deferred (2026-12-17):** beyond the bones; algebraic numbers stop at the number
+  core (root values, isolation, comparison, arithmetic).
