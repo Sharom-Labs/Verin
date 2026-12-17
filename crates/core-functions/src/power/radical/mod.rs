@@ -18,6 +18,8 @@ use canonical::{Canonical, canonical};
 
 /// `value^exponent` for a positive rational `value` and a nonintegral
 /// rational `exponent`.
+#[cold]
+#[inline(never)]
 pub fn power(
     construction: &mut Construction<'_, '_>,
     value: Rational,
@@ -45,6 +47,8 @@ pub fn power(
 /// of positive rationals with rational exponents, and a nonintegral
 /// rational exponent: every factor is a positive real, so the power
 /// distributes and the exponents multiply. `None` for any other product.
+#[cold]
+#[inline(never)]
 pub fn distribute(
     construction: &mut Construction<'_, '_>,
     factors: &[Expr],

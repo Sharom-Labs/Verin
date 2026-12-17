@@ -4,7 +4,7 @@ pub mod radical;
 
 use crate::{exact, facts, guards};
 use cedar_arithmetic::{Integer, Rational};
-use cedar_kernel::{BuiltinFunction, Construction, Error, FactBits, NodeView, RuleOutcome};
+use cedar_kernel::{BuiltinFunction, Construction, Error, Expr, FactBits, NodeView, RuleOutcome};
 
 pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
     let ctx = construction.ctx();
@@ -44,9 +44,10 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
         }
         return Ok(RuleOutcome::Keep);
     }
-    let value = exact::number(ctx, base)?;
-    let number = exact::number(ctx, exponent)?;
-    if value.as_ref() == Some(&exact::integer(1)) {
+    // Views borrow the stored numbers: nothing is cloned on the common path.
+    let base_view = ctx.view(base)?;
+    let exponent_view = ctx.view(exponent)?;
+    if matches!(base_view, NodeView::Integer(one) if *one == Integer::ONE) {
         return Ok(if guards::preserve(construction, &[exponent])? {
             construction.cite("Cedar.Rules.baseOne");
             RuleOutcome::Replace(base)
@@ -54,34 +55,18 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
             RuleOutcome::Keep
         });
     }
-    if let (Some(value), Some(number)) = (value, number.as_ref()) {
-        if !number.is_integer() {
-            if value == exact::integer(-1) {
-                return minus_one::reduce(construction, base, number);
-            }
-            if value.numerator().signum() < 0 {
-                let magnitude = exact::leaf(ctx, value.negate())?;
-                return negative::split(construction, base, magnitude, exponent);
-            }
-            return radical::power(construction, value, number.clone());
-        }
-        let theorem = construction
-            .recording()
-            .then(|| exact_power_theorem(&value, number));
-        return Ok(match exact::power(ctx, value, number)? {
-            Some(result) => {
-                if let Some(theorem) = theorem {
-                    construction.cite(theorem);
-                }
-                RuleOutcome::Replace(result)
-            }
-            None => RuleOutcome::Keep,
-        });
+    let fraction = match exponent_view {
+        NodeView::Rational(number) if !number.is_integer() => Some(number),
+        _ => None,
+    };
+    let base_number = matches!(base_view, NodeView::Integer(_) | NodeView::Rational(_));
+    if base_number && let Some(number) = fraction {
+        return fractional_power(construction, base, exponent, number);
     }
-    if number.as_ref().is_some_and(|number| !number.is_integer())
-        && facts::real(&source)
-        && facts::nonpositive(source.bits)
-    {
+    if base_number && let NodeView::Integer(_) = exponent_view {
+        return integer_power(construction, base, exponent);
+    }
+    if fraction.is_some() && facts::real(&source) && facts::nonpositive(source.bits) {
         let magnitude = ctx.multiply(ctx.integer(Integer::from_i64(-1))?, base)?;
         return negative::split(construction, base, magnitude, exponent);
     }
@@ -91,7 +76,7 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
     let NodeView::Call {
         function,
         arguments,
-    } = ctx.view(base)?
+    } = base_view
     else {
         return Ok(RuleOutcome::Keep);
     };
@@ -108,7 +93,7 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
         ));
     }
     if function == BuiltinFunction::Multiply.id()
-        && let Some(number) = number.as_ref().filter(|number| !number.is_integer())
+        && let Some(number) = fraction
         && let Some(outcome) = radical::distribute(construction, arguments, number)?
     {
         return Ok(outcome);
@@ -154,6 +139,52 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
         return Ok(RuleOutcome::Replace(ctx.power(arguments[0], combined)?));
     }
     Ok(RuleOutcome::Keep)
+}
+
+/// `r^a` for an exact number `r ≠ 0, 1` and a nonintegral rational `a`.
+fn fractional_power(
+    construction: &mut Construction<'_, '_>,
+    base: Expr,
+    exponent: Expr,
+    number: &Rational,
+) -> Result<RuleOutcome, Error> {
+    let ctx = construction.ctx();
+    let Some(value) = exact::number(ctx, base)? else {
+        return Ok(RuleOutcome::Keep);
+    };
+    if value == exact::integer(-1) {
+        return minus_one::reduce(construction, base, number);
+    }
+    if value.numerator().signum() < 0 {
+        let magnitude = exact::leaf(ctx, value.negate())?;
+        return negative::split(construction, base, magnitude, exponent);
+    }
+    radical::power(construction, value, number.clone())
+}
+
+/// `r^n` for an exact number `r ≠ 0, 1` and an integer `n`.
+fn integer_power(
+    construction: &mut Construction<'_, '_>,
+    base: Expr,
+    exponent: Expr,
+) -> Result<RuleOutcome, Error> {
+    let ctx = construction.ctx();
+    let (Some(value), Some(number)) = (exact::number(ctx, base)?, exact::number(ctx, exponent)?)
+    else {
+        return Ok(RuleOutcome::Keep);
+    };
+    let theorem = construction
+        .recording()
+        .then(|| exact_power_theorem(&value, &number));
+    Ok(match exact::power(ctx, value, &number)? {
+        Some(result) => {
+            if let Some(theorem) = theorem {
+                construction.cite(theorem);
+            }
+            RuleOutcome::Replace(result)
+        }
+        None => RuleOutcome::Keep,
+    })
 }
 
 /// The theorem behind folding `value^number` for exact numbers.

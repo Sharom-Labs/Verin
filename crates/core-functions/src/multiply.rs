@@ -36,7 +36,9 @@ fn split(ctx: &Ctx<'_>, original: Expr, one: Expr) -> Result<Factor, Error> {
 /// Whether the rule below can change anything: a zero, a second number, a
 /// 1, or two factors that could end up with the same base (each factor's
 /// base is its power base or itself). Allocates nothing for small products.
-fn may_change(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<bool, Error> {
+/// `None` when nothing can change; otherwise whether two or more powers
+/// have positive numeric bases, so radicals may merge.
+fn may_change(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<Option<bool>, Error> {
     let mut inline = [0u64; INLINE_KEYS];
     let mut heap = Vec::new();
     let keys: &mut [u64] = if 2 * arguments.len() <= INLINE_KEYS {
@@ -47,12 +49,15 @@ fn may_change(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<bool, Error> {
     };
     let mut count = 0;
     let mut numbers = 0;
+    // Scalars come first in canonical order, and among powers the numeric
+    // bases come first: after a power with another base, stop looking.
     let mut radicals = 0;
+    let mut numeric_bases = true;
     for &argument in arguments {
         match ctx.view(argument)? {
             NodeView::Integer(value) => {
                 if value.is_zero() || *value == Integer::ONE {
-                    return Ok(true);
+                    return Ok(Some(true));
                 }
                 numbers += 1;
             }
@@ -68,12 +73,21 @@ fn may_change(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<bool, Error> {
                 {
                     keys[count] = arguments[0].to_bits();
                     count += 1;
-                    radicals += usize::from(radical_shape(ctx, arguments[0], arguments[1])?);
+                    if numeric_bases {
+                        match ctx.view(arguments[0])? {
+                            NodeView::Integer(value) => radicals += usize::from(value.signum() > 0),
+                            NodeView::Rational(value) => {
+                                radicals += usize::from(value.signum() > 0)
+                            }
+                            _ => numeric_bases = false,
+                        }
+                    }
                 }
             }
         }
     }
-    Ok(numbers > 1 || radicals > 1 || has_duplicate(&mut keys[..count]))
+    let radicals = radicals > 1;
+    Ok((numbers > 1 || radicals || has_duplicate(&mut keys[..count])).then_some(radicals))
 }
 
 /// Whether a power's base is a positive number and its exponent a
@@ -94,6 +108,8 @@ fn radical_shape(ctx: &Ctx<'_>, base: Expr, exponent: Expr) -> Result<bool, Erro
 /// exponents: unless the bases are pairwise coprime integers with distinct
 /// exponents (then the product is already canonical), replace them by the
 /// canonical form of their product and its rational coefficient.
+#[cold]
+#[inline(never)]
 fn merge_radicals(
     construction: &mut Construction<'_, '_>,
     factors: &mut Buffer<Factor, 8>,
@@ -170,9 +186,9 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
             return Ok(RuleOutcome::Keep);
         }
     }
-    if !may_change(ctx, construction.arguments())? {
+    let Some(radicals) = may_change(ctx, construction.arguments())? else {
         return Ok(RuleOutcome::Keep);
-    }
+    };
     let one = ctx.integer(Integer::ONE)?;
     let mut factors: Buffer<Factor, 8> = Buffer::new(Factor {
         original: one,
@@ -197,7 +213,7 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
             factors.push(split(ctx, argument, one)?)
         }
     }
-    let mut changed = merge_radicals(construction, &mut factors, &mut numbers, one)?;
+    let mut changed = radicals && merge_radicals(construction, &mut factors, &mut numbers, one)?;
     let mut result: Buffer<Expr, 8> = Buffer::new(one);
     if !numbers.is_empty() {
         let mut product = numbers[0].1.clone();
