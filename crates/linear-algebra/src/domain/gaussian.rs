@@ -70,7 +70,22 @@ impl Gaussian {
         if self.is_real() {
             return other.scale(&self.re, run);
         }
-        // Gauss's three products: re = ac − bd, im = (a + b)(c + d) − ac − bd.
+        if [&self.re, &self.im, &other.re, &other.im]
+            .iter()
+            .all(|part| matches!(part, Wide::Small(_)))
+        {
+            let re = self
+                .re
+                .multiply(&other.re, run)?
+                .subtract(&self.im.multiply(&other.im, run)?);
+            let im = self
+                .re
+                .multiply(&other.im, run)?
+                .add(&self.im.multiply(&other.re, run)?);
+            return Ok(Gaussian { re, im });
+        }
+        // Large parts: Gauss's three products, re = ac − bd and
+        // im = (a + b)(c + d) − ac − bd.
         let ac = self.re.multiply(&other.re, run)?;
         let bd = self.im.multiply(&other.im, run)?;
         let cross = self

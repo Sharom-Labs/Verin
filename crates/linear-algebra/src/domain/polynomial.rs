@@ -145,91 +145,39 @@ fn not_exact() -> Error {
     )
 }
 
-/// Where accumulated coefficients live, by key.
-enum Slots {
-    /// Not allocated yet.
-    Empty,
-    /// Indexed by key, with a mark for each key in use.
-    Dense {
-        values: Vec<Gaussian>,
-        marked: Vec<bool>,
-    },
-    /// The keys in use.
-    Sparse(HashMap<u64, Gaussian>),
-}
-
-/// The accumulator and the layout it serves.
+/// The accumulator and the layout it serves: coefficients by key in a
+/// dense array (with a mark for each key in use) when the key space is at
+/// most [`DENSE_LIMIT`], else in a hash map. Each operation branches once
+/// on which; the dense loops are the hot path.
 pub(crate) struct Arithmetic<'r> {
     pub(crate) layout: Layout,
     pub(crate) run: &'r Run,
-    slots: Slots,
+    slots: Vec<Gaussian>,
+    marked: Vec<bool>,
+    sparse: Option<HashMap<u64, Gaussian>>,
     touched: Vec<u64>,
     heap: BinaryHeap<u64>,
 }
 
 impl<'r> Arithmetic<'r> {
     pub(crate) fn new(layout: Layout, run: &'r Run) -> Arithmetic<'r> {
+        let sparse = (layout.space > DENSE_LIMIT).then(HashMap::new);
         Arithmetic {
             layout,
             run,
-            slots: Slots::Empty,
+            slots: Vec::new(),
+            marked: Vec::new(),
+            sparse,
             touched: Vec::new(),
             heap: BinaryHeap::new(),
         }
     }
 
     fn ensure_slots(&mut self) {
-        if matches!(self.slots, Slots::Empty) {
-            let space = self.layout.space;
-            self.slots = if space <= DENSE_LIMIT {
-                Slots::Dense {
-                    values: vec![Gaussian::ZERO; space as usize],
-                    marked: vec![false; space as usize],
-                }
-            } else {
-                Slots::Sparse(HashMap::new())
-            };
-        }
-    }
-
-    /// The coefficient at `key`, marked in use (and recorded as touched).
-    fn slot(&mut self, key: u64) -> &mut Gaussian {
-        match &mut self.slots {
-            Slots::Dense { values, marked } => {
-                let index = key as usize;
-                if !marked[index] {
-                    marked[index] = true;
-                    self.touched.push(key);
-                }
-                &mut values[index]
-            }
-            Slots::Sparse(map) => map.entry(key).or_insert_with(|| {
-                self.touched.push(key);
-                Gaussian::ZERO
-            }),
-            Slots::Empty => unreachable!("slots are allocated before use"),
-        }
-    }
-
-    /// Whether `key` is in use.
-    fn is_marked(&self, key: u64) -> bool {
-        match &self.slots {
-            Slots::Dense { marked, .. } => marked[key as usize],
-            Slots::Sparse(map) => map.contains_key(&key),
-            Slots::Empty => false,
-        }
-    }
-
-    /// Takes the coefficient at `key` out (zero if not in use); `key` is
-    /// then no longer in use.
-    fn remove(&mut self, key: u64) -> Gaussian {
-        match &mut self.slots {
-            Slots::Dense { values, marked } => {
-                marked[key as usize] = false;
-                std::mem::replace(&mut values[key as usize], Gaussian::ZERO)
-            }
-            Slots::Sparse(map) => map.remove(&key).unwrap_or(Gaussian::ZERO),
-            Slots::Empty => Gaussian::ZERO,
+        if self.sparse.is_none() && self.slots.is_empty() {
+            let space = self.layout.space as usize;
+            self.slots = vec![Gaussian::ZERO; space];
+            self.marked = vec![false; space];
         }
     }
 
@@ -242,10 +190,33 @@ impl<'r> Arithmetic<'r> {
     ) -> Result<(), Error> {
         self.ensure_slots();
         let run = self.run;
+        if let Some(map) = &mut self.sparse {
+            for (left_key, left_value) in &left.terms {
+                for (right_key, right_value) in &right.terms {
+                    let product = left_value.multiply(right_value, run)?;
+                    let key = left_key + right_key;
+                    let slot = map.entry(key).or_insert_with(|| {
+                        self.touched.push(key);
+                        Gaussian::ZERO
+                    });
+                    *slot = if negate {
+                        slot.subtract(&product)
+                    } else {
+                        slot.add(&product)
+                    };
+                }
+            }
+            return Ok(());
+        }
         for (left_key, left_value) in &left.terms {
             for (right_key, right_value) in &right.terms {
                 let product = left_value.multiply(right_value, run)?;
-                let slot = self.slot(left_key + right_key);
+                let index = (left_key + right_key) as usize;
+                if !self.marked[index] {
+                    self.marked[index] = true;
+                    self.touched.push(index as u64);
+                }
+                let slot = &mut self.slots[index];
                 *slot = if negate {
                     slot.subtract(&product)
                 } else {
@@ -254,6 +225,16 @@ impl<'r> Arithmetic<'r> {
             }
         }
         Ok(())
+    }
+
+    /// Takes the coefficient at `key` out (zero if not in use).
+    fn remove(&mut self, key: u64) -> Gaussian {
+        if let Some(map) = &mut self.sparse {
+            return map.remove(&key).unwrap_or(Gaussian::ZERO);
+        }
+        let index = key as usize;
+        self.marked[index] = false;
+        std::mem::replace(&mut self.slots[index], Gaussian::ZERO)
     }
 
     /// The accumulated polynomial; the accumulator is left empty.
@@ -285,14 +266,19 @@ impl<'r> Arithmetic<'r> {
             ));
         };
         self.heap.extend(self.touched.drain(..));
+        if let Some(map) = &mut self.sparse {
+            return divide_sparse(map, &mut self.heap, &self.layout, divisor, self.run);
+        }
         let mut quotient = Vec::new();
         let mut exact = true;
         let run = self.run;
         while let Some(key) = self.heap.pop() {
-            if !self.is_marked(key) {
+            let index = key as usize;
+            if !self.marked[index] {
                 continue;
             }
-            let value = self.remove(key);
+            self.marked[index] = false;
+            let value = std::mem::replace(&mut self.slots[index], Gaussian::ZERO);
             if value.is_zero() || !exact {
                 continue;
             }
@@ -307,17 +293,15 @@ impl<'r> Arithmetic<'r> {
             let shift = key - lead_key;
             for (divisor_key, divisor_value) in &divisor.terms[1..] {
                 let product = coefficient.multiply(divisor_value, run)?;
-                let target = shift + divisor_key;
-                if !self.is_marked(target) {
-                    self.heap.push(target);
+                let target = (shift + divisor_key) as usize;
+                if !self.marked[target] {
+                    self.marked[target] = true;
+                    self.heap.push(target as u64);
                 }
-                let slot = self.slot(target);
-                *slot = slot.subtract(&product);
+                self.slots[target] = self.slots[target].subtract(&product);
             }
             quotient.push((shift, coefficient));
         }
-        // Every key went through the heap and is no longer in use.
-        self.touched.clear();
         Ok(exact.then_some(Polynomial { terms: quotient }))
     }
 
@@ -348,7 +332,7 @@ impl<'r> Arithmetic<'r> {
         for (a, b) in left.iter().zip(right) {
             self.accumulate(a, b, false)?;
         }
-        if matches!(self.slots, Slots::Empty) {
+        if self.touched.is_empty() {
             return Ok(Polynomial::zero());
         }
         Ok(self.take())
@@ -375,7 +359,16 @@ impl<'r> Arithmetic<'r> {
         }
         self.ensure_slots();
         for (key, value) in &dividend.terms {
-            *self.slot(*key) = value.clone();
+            match &mut self.sparse {
+                Some(map) => {
+                    map.insert(*key, value.clone());
+                }
+                None => {
+                    self.slots[*key as usize] = value.clone();
+                    self.marked[*key as usize] = true;
+                }
+            }
+            self.touched.push(*key);
         }
         self.take_divided(divisor)
     }
@@ -406,4 +399,46 @@ impl<'r> Arithmetic<'r> {
         }
         Ok(content)
     }
+}
+
+/// [`Arithmetic::take_divided`] over the hash map: divides the stored
+/// polynomial (its keys all in `heap`) by `divisor` (nonzero), largest key
+/// first; `None` if inexact. The map is left empty either way.
+fn divide_sparse(
+    map: &mut HashMap<u64, Gaussian>,
+    heap: &mut BinaryHeap<u64>,
+    layout: &Layout,
+    divisor: &Polynomial,
+    run: &Run,
+) -> Result<Option<Polynomial>, Error> {
+    let (lead_key, lead) = &divisor.terms[0];
+    let mut quotient = Vec::new();
+    let mut exact = true;
+    while let Some(key) = heap.pop() {
+        let Some(value) = map.remove(&key) else {
+            continue;
+        };
+        if value.is_zero() || !exact {
+            continue;
+        }
+        if !layout.divides(*lead_key, key) {
+            exact = false;
+            continue;
+        }
+        let Some(coefficient) = value.divide_exact(lead, run)? else {
+            exact = false;
+            continue;
+        };
+        let shift = key - lead_key;
+        for (divisor_key, divisor_value) in &divisor.terms[1..] {
+            let product = coefficient.multiply(divisor_value, run)?;
+            let slot = map.entry(shift + divisor_key).or_insert_with(|| {
+                heap.push(shift + divisor_key);
+                Gaussian::ZERO
+            });
+            *slot = slot.subtract(&product);
+        }
+        quotient.push((shift, coefficient));
+    }
+    Ok(exact.then_some(Polynomial { terms: quotient }))
 }
