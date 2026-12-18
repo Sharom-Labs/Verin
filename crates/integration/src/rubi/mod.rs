@@ -37,6 +37,7 @@ mod matching;
 mod pattern;
 mod region;
 pub mod survey;
+mod trig_normalize;
 mod wave;
 
 use std::cell::{Cell, RefCell};
@@ -224,6 +225,16 @@ fn rules(domain: Domain) -> &'static [Slot] {
     })
 }
 
+fn real_extensions() -> &'static [&'static Slot] {
+    static EXTENSIONS: OnceLock<Vec<&'static Slot>> = OnceLock::new();
+    EXTENSIONS.get_or_init(|| {
+        rules(Domain::Real)
+            .iter()
+            .filter(|slot| slot.extension.is_some())
+            .collect()
+    })
+}
+
 /// An integral already searched for: the answer with what it cites, or
 /// `None` for a refusal.
 type Remembered = Option<(Expr, Vec<Citation>)>;
@@ -264,8 +275,13 @@ pub(crate) struct Rubi<'i, 'c, 'w> {
     most_steps: u32,
     step_limit: Cell<u32>,
     work_left: Cell<u32>,
-    /// Expand missing neutral factors only in the integer-power fragment.
+    /// Expand missing neutral factors on the retry.
     neutral: Cell<bool>,
+    /// With noninteger powers the retry only enables defaults for rules
+    /// with a real extension, and only retries such rules at the root.
+    extensions_only: Cell<bool>,
+    /// At least one root could pass the real extension call filter.
+    fractional_candidate: Cell<bool>,
     /// Do not preempt a replayable neutral-factor rule with a change of variable.
     last_pass: Cell<bool>,
     /// The integrands being integrated, outermost first.
@@ -303,6 +319,8 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
             step_limit: Cell::new(most_steps),
             work_left: Cell::new(most_steps * WORK_PER_STEP),
             neutral: Cell::new(false),
+            extensions_only: Cell::new(false),
+            fractional_candidate: Cell::new(false),
             last_pass: Cell::new(false),
             active: RefCell::new(Vec::new()),
             citations: RefCell::new(Vec::new()),
@@ -416,9 +434,9 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         let found = Agenda::search(self, f);
         self.step_limit.set(self.most_steps);
         let found = found?;
-        // Do not spend a second search on noninteger powers (which only
-        // selected Verin specializations handle).
-        if complete(found)? || self.exhausted() || !integer {
+        // Defaults affect matching, not admissibility. Noninteger real
+        // expressions get a bounded retry of the explicit extensions only.
+        if complete(found)? || self.exhausted() || (!integer && !self.fractional_candidate.get()) {
             return Ok(found);
         }
         // Then neutral factors. Complete answers stay valid; refusals and
@@ -434,6 +452,15 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         }
         self.memo.replace(kept);
         self.neutral.set(true);
+        self.extensions_only.set(!integer);
+        if !integer {
+            self.step_limit.set(
+                self.steps
+                    .get()
+                    .saturating_add(self.most_steps / 8)
+                    .min(self.most_steps),
+            );
+        }
         self.last_pass.set(true);
         let better = Agenda::search(self, f)?;
         if better.is_some() && (found.is_none() || complete(better)?) {
@@ -618,13 +645,26 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         let foreign = covered_calls < on_variable.len();
         let share = self.active.borrow().len() == 1;
         let mut partial = None;
-        for slot in rules(self.domain) {
-            // Cheap tests before the rule is read: the pattern's calls must
-            // all be in the integrand, and when no rule variable can hold
-            // `x`, the integrand's calls on `x` must all be in the pattern.
+        // A fractional retry need not visit the ordinary profile at the
+        // root. Use its small, ordered subset, with the same call filter.
+        let extension_root = share && self.extensions_only.get();
+        let slots = if extension_root {
+            &[]
+        } else {
+            rules(self.domain)
+        };
+        let extensions = if extension_root {
+            real_extensions()
+        } else {
+            &[]
+        };
+        let eligible = |slot: &Slot| {
             let needed = slot.calls & !present_bits == 0;
             let covered = slot.entry.open || (!foreign && variable_bits & !slot.calls == 0);
-            if !needed || !covered {
+            needed && covered
+        };
+        for slot in slots.iter().chain(extensions.iter().copied()) {
+            if !eligible(slot) {
                 continue;
             }
             if !self.charge()? {
@@ -666,15 +706,28 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         // Once the original profile has failed, try a finite change of
         // coordinates. Never lose an earlier partial answer or record a
         // child rule as a replay of the whole change of variables.
-        if share && self.domain == Domain::Real && !self.exhausted() && self.real_coordinate()? {
+        if share
+            && !self.extensions_only.get()
+            && self.domain == Domain::Real
+            && !self.exhausted()
+            && self.real_coordinate()?
+        {
             let mark = self.citations.borrow().len();
-            let answer = if variable_bits == 0 && !foreign {
+            let mut answer = if variable_bits == 0 && !foreign {
                 self.in_power_coordinate(agenda, f, depth).await
             } else if self.last_pass.get() {
                 self.waves(agenda, f, depth).await
             } else {
                 Ok(None)
             };
+            if matches!(answer, Ok(None))
+                && self.last_pass.get()
+                && trig_normalize::has_circular_call(&on_variable)
+                && !self.exhausted()
+            {
+                self.citations.borrow_mut().truncate(mark);
+                answer = self.trig_normalized(agenda, f, depth).await;
+            }
             match answer {
                 Ok(Some(answer)) if verin_rewriting::is_complete(ctx, answer)? => {
                     for citation in &mut self.citations.borrow_mut()[mark..] {
@@ -691,6 +744,15 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
                 }
                 Err(error) => return Err(error),
             }
+        }
+        if share
+            && self.domain == Domain::Real
+            && self.last_pass.get()
+            && !self.neutral.get()
+            && !self.fractional_candidate.get()
+            && real_extensions().iter().any(|slot| eligible(slot))
+        {
+            self.fractional_candidate.set(true);
         }
         Ok(partial.map(|(result, cited)| {
             self.citations.borrow_mut().extend(cited);
@@ -779,19 +841,24 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         f: Expr,
         depth: u32,
     ) -> Result<Option<Expr>, Error> {
+        let new_instances_only = self.extensions_only.get() && self.active.borrow().len() == 1;
         let mut state = State {
             ctx: self.ctx(),
             variable: self.variable(),
             bindings: vec![None; rule.names.len()],
             budget: MATCH_BUDGET,
-            allow_neutral: self.neutral.get(),
+            used_neutral: false,
+            allow_neutral: self.neutral.get()
+                && (!self.extensions_only.get() || rule.extension.is_some()),
         };
         let mut candidates = Vec::new();
         // Let the bounded matcher unwind before trying a child goal. Keep
         // its candidate order and the budget at each candidate: exhausting
         // the matcher after a successful candidate is not a search cutoff.
         let matched = match_pattern(&mut state, &rule.pattern, f, &mut |s| {
-            candidates.push((s.bindings.clone(), s.budget));
+            if !new_instances_only || s.used_neutral {
+                candidates.push((s.bindings.clone(), s.budget));
+            }
             Ok(false)
         });
         for (bindings, remaining) in candidates {

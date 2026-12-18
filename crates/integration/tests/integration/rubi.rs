@@ -241,6 +241,76 @@ fn a_chain_on_an_empty_real_region_does_not_complete_the_integral() {
 
 #[test]
 #[ignore = "slow: loads the pinned Rubi rules"]
+fn circular_square_normalization_exposes_rules_without_losing_poles() {
+    with_plain_ctx(|ctx| {
+        declare(ctx, REAL);
+        let x = parse(ctx, "x");
+        let identity = ctx.registry().checkers(ctx.operation("simplify").unwrap())[0];
+        for (input, normal) in [
+            ("1 + tan(x)^2", "1/cos(x)^2"),
+            ("cos(x)^3-cos(x)^5", "cos(x)^3*sin(x)^2"),
+        ] {
+            assert_eq!(
+                identity(
+                    ctx,
+                    &[Value::Expr(parse(ctx, input))],
+                    &Value::Expr(parse(ctx, normal))
+                )?,
+                EvidenceLevel::VerinProved,
+                "{input}"
+            );
+        }
+        let checker = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+        for (input, pole, proof) in [
+            ("1/(1-cos(x)^2)", "sin(x) != 0", EvidenceLevel::VerinProved),
+            (
+                "cos(x)*tan(x)/(1-cos(x)^2)",
+                "cos(x) != 0",
+                EvidenceLevel::NumericallyChecked,
+            ),
+        ] {
+            let e = parse(ctx, input);
+            let answer = integrate_with(ctx, e, "x", "rubi")?;
+            assert!(
+                ctx.is_complete(answer, IsCompleteOptions::default())?,
+                "{input}"
+            );
+            let NodeView::Guarded { conditions, .. } = ctx.view(answer)? else {
+                panic!("{input}: the primitive lost its original domain");
+            };
+            assert!(conditions.contains(&parse(ctx, pole)), "{input}");
+            assert_eq!(
+                checker(ctx, &[Value::Expr(e), Value::Expr(x)], &Value::Expr(answer))?,
+                proof,
+                "{input}"
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: loads the pinned Rubi rules"]
+fn a_neutral_factor_can_expose_an_already_proved_real_power_recurrence() {
+    // Rubi 1.1.1.2 #1080 has two explicit factors, not the three of the
+    // reducing rule. The omitted factor does not extend the theorem's domain.
+    let input = "sqrt(1+x)/(1-x)^(13/2)";
+    let (answer, level, cites) = certified(REAL, input);
+    assert_eq!(level, EvidenceLevel::NumericallyChecked, "{answer}");
+    assert!(
+        answer.contains("x + 1 > 0") && answer.contains("-x + 1 > 0"),
+        "{answer}"
+    );
+    assert!(
+        cites
+            .iter()
+            .any(|name| name.starts_with("Verin.Rules.Rubi.rubi1113") && name.ends_with("_real")),
+        "{cites:?}"
+    );
+}
+
+#[test]
+#[ignore = "slow: loads the pinned Rubi rules"]
 fn a_binomial_chain_differentiates_exactly_and_keeps_its_pole() {
     // Rubi 1.1.2.2 #62, with a power-product reduction and several residuals
     // even before the OSR extract gains the new lowering and resonance rules.
