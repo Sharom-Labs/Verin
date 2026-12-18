@@ -19,7 +19,7 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
         (FLOAT, 3, float_rule as verin_kernel::ConstructRule),
         (
             APPROXIMATION,
-            2,
+            3,
             approximation_rule as verin_kernel::ConstructRule,
         ),
     ] {
@@ -102,7 +102,7 @@ fn float_rule(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Er
 }
 
 fn approximation_rule(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
-    let [source, request] = construction.arguments() else {
+    let [source, request, interval] = construction.arguments() else {
         return Err(invalid(
             "approximation",
             "an approximation needs a source and a precision",
@@ -110,7 +110,9 @@ fn approximation_rule(construction: &mut Construction<'_, '_>) -> Result<RuleOut
     };
     let ctx = construction.ctx();
     let precision = request_precision(ctx, *request)?;
-    crate::evaluate::bound(ctx, *source, precision)?;
+    if enclosure_for(ctx, *source, precision)? != *interval {
+        return Err(invalid("approximation", "invalid stored enclosure"));
+    }
     Ok(RuleOutcome::Keep)
 }
 
@@ -153,10 +155,11 @@ pub(crate) fn approximation(
     let request = precision
         .digits
         .map_or(precision.bits as i64, |digits| -i64::from(digits));
+    let interval = enclosure_for(ctx, source, precision)?;
     build(
         ctx,
         APPROXIMATION,
-        &[source, ctx.integer(Integer::from_i64(request))?],
+        &[source, ctx.integer(Integer::from_i64(request))?, interval],
     )
 }
 
@@ -164,9 +167,9 @@ pub(crate) fn read_approximation(ctx: &Ctx<'_>, e: Expr) -> Result<Option<(Expr,
     match ctx.view(e)? {
         NodeView::Call {
             function,
-            arguments: [source, request],
+            arguments: [source, _, interval],
         } if ctx.registry().function(APPROXIMATION) == Some(function) => {
-            Ok(Some((*source, *request)))
+            Ok(Some((*source, *interval)))
         }
         _ => Ok(None),
     }
@@ -183,10 +186,16 @@ pub(crate) fn read_float(ctx: &Ctx<'_>, value: Expr) -> Result<Option<Dyadic>, E
 }
 
 pub(crate) fn enclosure(ctx: &Ctx<'_>, value: Expr) -> Result<Expr, Error> {
-    let Some((source, request)) = read_approximation(ctx, value)? else {
-        return Err(invalid("approximation", "an Approximation is required"));
-    };
-    let precision = request_precision(ctx, request)?;
+    read_approximation(ctx, value)?
+        .map(|(_, interval)| interval)
+        .ok_or_else(|| invalid("approximation", "an Approximation is required"))
+}
+
+fn enclosure_for(
+    ctx: &Ctx<'_>,
+    source: Expr,
+    precision: precision::Precision,
+) -> Result<Expr, Error> {
     let (lo, hi) = crate::evaluate::bound(ctx, source, precision)?;
     let closed = ctx.construct_builtin(verin_kernel::BuiltinFunction::False, &[])?;
     build(

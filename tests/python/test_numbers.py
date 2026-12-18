@@ -33,19 +33,19 @@ def test_rounding_changes_float_but_not_an_enclosure(mode, rounded):
 
 
 def test_float_division_rounds_the_quotient_not_the_reciprocal():
-    from verin import Float, settings
+    from verin import Expression, Float, settings
 
     a, b = Float(5, bits=6), Float(3, bits=6)
     with settings(bits=3):
         assert a / b == Float(Rational(7, 4))
         assert -a / b == Float(Rational(-7, 4))
+        assert Expression.parse(f"{a}/{b}") == a / b
 
 
 def test_float_handles_a_transcendental_and_an_exact_special_value():
     from verin import Expression, Float, settings
 
     exp = Expression.parse("exp")
-
 
     with settings(bits=5):
         assert exp(Float(0)) == Float(1)
@@ -67,3 +67,33 @@ def test_precision_options_are_exclusive_on_both_layers():
         value.numeric(digits=2, bits=5)
     with pytest.raises(ValueError, match="give digits or bits"):
         Float(value, digits=2, bits=5)
+
+
+@pytest.mark.parametrize("approximation", [False, True])
+def test_numeric_values_print_with_explicit_precision(approximation):
+    from verin import Expression, Float, Integer, settings
+
+    source = Rational(1, 3)
+    with settings(rounding="toward_positive_infinity"):
+        value = source.numeric(digits=4) if approximation else Float(source, bits=3)
+    with settings(bits=12, rounding="toward_negative_infinity"):
+        assert Expression.parse(str(value)) == value
+        assert eval(repr(value), {"Float": Float, "Rational": Rational, "Integer": Integer}) == value
+
+
+@pytest.mark.parametrize("whole", [4, 5, 6, 7, -4, -5, -6, -7])
+@pytest.mark.parametrize("mode", ["nearest", "toward_positive_infinity", "toward_negative_infinity"])
+def test_binary_midpoints_round_in_the_requested_direction(whole, mode):
+    from verin import Float, settings
+
+    # The two enclosing representable values at 3 bits are adjacent
+    # quarters. Adding an eighth puts the exact result on their midpoint.
+    lower = whole if whole > 0 else whole - 1
+    upper = lower + 1
+    even = lower if lower % 2 == 0 else upper
+    expected = {"nearest": even, "toward_positive_infinity": upper,
+                "toward_negative_infinity": lower}[mode]
+    a = Float(Rational(whole, 4), bits=5)
+    b = Float(Rational(1 if whole > 0 else -1, 8), bits=5)
+    with settings(bits=3, rounding=mode):
+        assert a + b == Float(Rational(expected, 4))

@@ -37,7 +37,7 @@ pub(crate) fn read(ctx: &Ctx<'_>, name: &str, args: &[Expr]) -> Result<Option<Nu
             };
             Some(Number::Float(num, den, small(*bits)? as u64))
         }
-        ("verin.internal.approximation", [source, precision]) => {
+        ("verin.internal.approximation", [source, precision, _interval]) => {
             let precision = small(*precision)?;
             Some(Number::Approximation(
                 *source,

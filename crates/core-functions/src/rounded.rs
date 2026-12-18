@@ -5,7 +5,7 @@
 use verin_kernel::{Ctx, Error, Expr, FunctionId, NodeKind, PropertyValue, Value};
 
 #[cold]
-pub(crate) fn arithmetic(
+pub fn arithmetic(
     ctx: &Ctx<'_>,
     operation: &'static str,
     args: &[Expr],

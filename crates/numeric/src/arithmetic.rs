@@ -42,6 +42,8 @@ pub(crate) fn hook(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     let result = match operation {
         Value::Text(name) => match name.as_str() {
             "add" => apply(ctx, Arithmetic::Add, &args),
+            "subtract" => apply(ctx, Arithmetic::Subtract, &args),
+            "divide" => apply(ctx, Arithmetic::Divide, &args),
             "multiply" => apply(ctx, Arithmetic::Multiply, &args),
             "power" => apply(ctx, Arithmetic::Power, &args),
             _ => Err(invalid("operation", "unrecognized numeric operator")),

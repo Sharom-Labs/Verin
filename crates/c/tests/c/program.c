@@ -63,6 +63,19 @@ int main(void) {
     CHECK(verin_exact(ctx, "0.1", VERIN_NUL_TERMINATED, NULL, &tenth) == VERIN_OK);
     CHECK(tenth == parse(ctx, "1/10"));
 
+    /* Both layers use the shared numeric operations, but only Float rounds. */
+    verin_expression third = parse(ctx, "1/3"), rounded, approximation, enclosure;
+    CHECK(verin_context_set_bits(ctx, 3) == VERIN_OK);
+    CHECK(verin_context_set_rounding(ctx, VERIN_ROUNDING_TOWARD_POSITIVE_INFINITY) == VERIN_OK);
+    CHECK(verin_float(ctx, third, NULL, &rounded) == VERIN_OK);
+    CHECK(rounded == parse(ctx, "Float(3/8, bits=3)"));
+    CHECK(verin_numeric(ctx, third, NULL, &approximation) == VERIN_OK);
+    CHECK(verin_context_set_rounding(ctx, VERIN_ROUNDING_TOWARD_NEGATIVE_INFINITY) == VERIN_OK);
+    CHECK(verin_enclosure(ctx, approximation, NULL, &enclosure) == VERIN_OK);
+    CHECK(enclosure == parse(ctx, "Interval(1/3, 1/3, false, false)"));
+    CHECK(verin_float(ctx, third, NULL, &rounded) == VERIN_OK);
+    CHECK(rounded == parse(ctx, "Float(5/16, bits=3)"));
+
     /* A held summand prints transparently but is not collected with x. */
     verin_expression held = VERIN_NO_EXPRESSION, held_sum = VERIN_NO_EXPRESSION;
     CHECK(verin_hold(ctx, x, NULL, &held) == VERIN_OK);
