@@ -15,6 +15,12 @@
 pub enum Type {
     /// Any expression: `Value::Expr`.
     Expression,
+    /// An affine unit expression, with the methods that construct its values.
+    OffsetScale,
+    /// A quantity kind (its set crosses as `Value::Expr`).
+    QuantityKind,
+    /// A unit expression or an exact system identifier (`Value::Text`).
+    UnitTarget,
     /// An expression that is a condition: `Value::Expr`.
     Condition,
     /// An operator, represented by `Value::Expr`.
@@ -73,6 +79,13 @@ impl Type {
     /// Whether the type is an expression (plain or a condition), which is
     /// what a lazy form can stand for.
     pub fn is_expression(self) -> bool {
-        matches!(self, Type::Expression | Type::Condition | Type::Operator)
+        matches!(
+            self,
+            Type::Expression
+                | Type::Condition
+                | Type::Operator
+                | Type::OffsetScale
+                | Type::QuantityKind
+        )
     }
 }

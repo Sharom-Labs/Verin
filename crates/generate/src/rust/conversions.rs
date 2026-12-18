@@ -8,7 +8,11 @@ use verin_declarations::{Operation, Type};
 /// type needs imported.
 pub(super) fn result_helpers(kind: Type, names: &mut BTreeSet<&'static str>) {
     match kind {
-        Type::Expression | Type::Condition | Type::Operator => {
+        Type::Expression
+        | Type::Condition
+        | Type::Operator
+        | Type::OffsetScale
+        | Type::QuantityKind => {
             names.insert("into_expression");
         }
         Type::Bool => {
@@ -29,7 +33,7 @@ pub(super) fn result_helpers(kind: Type, names: &mut BTreeSet<&'static str>) {
         Type::Nothing => {
             names.insert("into_nothing");
         }
-        Type::Choice(_) => unreachable!("choice results are rejected by validation"),
+        Type::Choice(_) | Type::UnitTarget => unreachable!("invalid result type"),
         Type::List(inner) => {
             names.insert("into_list");
             result_helpers(*inner, names);
@@ -84,7 +88,11 @@ pub(super) enum Place {
 pub(super) fn to_value(kind: Type, expression: &str, place: Place) -> String {
     let reference = matches!(place, Place::Reference);
     match kind {
-        Type::Expression | Type::Condition | Type::Operator => format!(
+        Type::Expression
+        | Type::Condition
+        | Type::Operator
+        | Type::OffsetScale
+        | Type::QuantityKind => format!(
             "Value::Expr({}{expression})",
             if reference { "*" } else { "" }
         ),
@@ -123,6 +131,8 @@ pub(super) fn to_value(kind: Type, expression: &str, place: Place) -> String {
             to_value(*from, "key", place),
             to_value(*to, "value", place)
         ),
+        Type::UnitTarget if reference => format!("{expression}.clone()"),
+        Type::UnitTarget => expression.to_owned(),
         Type::Nothing => unreachable!("`Nothing` is only a result type"),
     }
 }
@@ -132,7 +142,11 @@ pub(super) fn to_value(kind: Type, expression: &str, place: Place) -> String {
 pub(super) fn from_value(operation: &Operation, kind: Type, expression: &str) -> String {
     let name = format!("{:?}", operation.name);
     match kind {
-        Type::Expression | Type::Condition | Type::Operator => {
+        Type::Expression
+        | Type::Condition
+        | Type::Operator
+        | Type::OffsetScale
+        | Type::QuantityKind => {
             format!("into_expression({name}, {expression})")
         }
         Type::Bool => format!("into_bool({name}, {expression})"),
@@ -141,7 +155,7 @@ pub(super) fn from_value(operation: &Operation, kind: Type, expression: &str) ->
         Type::Text => format!("into_text({name}, {expression})"),
         Type::Certificate => format!("into_certificate({name}, {expression})"),
         Type::Nothing => format!("into_nothing({name}, {expression})"),
-        Type::Choice(_) => unreachable!("choice results are rejected by validation"),
+        Type::Choice(_) | Type::UnitTarget => unreachable!("invalid result type"),
         Type::List(inner) => format!(
             "into_list({name}, {expression})?.into_iter().map(|item| {}).collect()",
             from_value(operation, *inner, "item")

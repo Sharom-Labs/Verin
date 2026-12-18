@@ -372,7 +372,15 @@ pub(crate) fn derivative(
     }
     if let Some(mut dense) = crate::matrices::read(ctx, value)? {
         for entry in dense.entries.iter_mut() {
-            *entry = differentiator.repeated(*entry, 0, order)?;
+            let result = differentiator.repeated(*entry, 0, order)?;
+            verin_rewriting::unit_hooks::check_calculus(
+                ctx,
+                *entry,
+                variable,
+                result,
+                -i64::from(order),
+            )?;
+            *entry = result;
         }
         let guards = differentiator.definedness.guards_for(ctx, &dense.entries)?;
         return Ok((
@@ -381,6 +389,7 @@ pub(crate) fn derivative(
         ));
     }
     let result = differentiator.repeated(value, 0, order)?;
+    verin_rewriting::unit_hooks::check_calculus(ctx, value, variable, result, -i64::from(order))?;
     let guards = differentiator.definedness.guards_for(ctx, &[result])?;
     Ok((
         guard(ctx, result, &guards)?,

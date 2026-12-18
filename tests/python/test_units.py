@@ -2,7 +2,7 @@
 
 import pytest
 
-from verin import Expression, InvalidArgument, NameConflict, Symbol, UnknownName, units
+from verin import Expression, InvalidArgument, NameConflict, Rational, Symbol, UnknownName, units
 from verin.units.si import Bq, Hz, cycle, kg, km, m, rad, s
 
 
@@ -25,7 +25,8 @@ def test_kinds_hold_their_units_and_are_sets():
         units.mass.m
     position = Symbol("position_u", quantity=units.length)
     mass = Symbol("mass_u", quantity=units.mass)
-    assert (position + 3 * km).convert_units(m) == position + 3000 * m
+    converted = (position + 3 * km).convert_units(m)
+    assert converted.expand() == position + 3000 * m
     with pytest.raises(InvalidArgument):
         mass + position
     with pytest.raises(NameConflict):
@@ -54,3 +55,84 @@ def test_unknown_units_suggest():
     with pytest.raises(UnknownName) as error:
         units.unit("Kg")
     assert "kg" in error.value.suggestions
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    [
+        (36 * km / (3600 * s), 10 * m / s),
+        (3 * units.activity.kBq, 3000 * Bq),
+        (3 * units.frequency.kHz, 3000 * Hz),
+        (2 * units.si.kGy, 2000 * units.si.Gy),
+        (2 * units.si.mSv, units.si.Sv / 500),
+        (2 * units.si.percent, Rational(1, 50)),
+    ],
+)
+def test_system_target_keeps_coherent_kinds(value, expected):
+    assert value.convert_units(units.si) == expected
+
+
+def test_celsius_is_an_exact_display_view_of_kelvin():
+    celsius, kelvin = units.temperature.celsius, units.temperature.K
+    assert celsius is units.si.celsius
+    temperature = celsius.at(20)
+    assert temperature == Rational(5863, 20) * kelvin
+    display = (2 * temperature).convert_units(celsius)
+    assert str(display) == "313.15 °C"
+    assert display.convert_units(kelvin) == Rational(5863, 10) * kelvin
+    assert 2 * display == 4 * temperature
+    assert display + kelvin == 2 * temperature + kelvin
+    assert eval(display.to_text("code"), {"units": units}) == display
+    with pytest.raises(InvalidArgument, match="offset scale"):
+        20 * celsius
+    with pytest.raises(InvalidArgument):
+        celsius.difference(5 * m)
+
+
+def test_temperature_differences_do_not_pick_up_an_affine_offset():
+    from verin import Integer
+
+    celsius, kelvin = units.temperature.celsius, units.temperature.K
+    change = celsius.difference(5)
+    for difference in (change, celsius.at(20) - celsius.at(15)):
+        assert (difference / kelvin).convert_units(units.si) == Integer(5)
+        with pytest.raises(InvalidArgument, match="difference"):
+            difference.convert_units(celsius)
+
+
+def test_ambiguous_work_can_be_declared_torque_but_not_relabelled():
+    joule, newton = units.energy.J, units.force.N
+    work = newton * m
+    assert work.convert_units(joule) == joule
+    torque = work.as_kind(units.torque)
+    assert torque.convert_units(units.si) == torque
+    assert eval(torque.to_text("code"), {"units": units}) == torque
+    with pytest.raises(InvalidArgument, match="different kinds"):
+        joule + torque
+    with pytest.raises(InvalidArgument, match="different kinds"):
+        torque.convert_units(joule)
+    with pytest.raises(InvalidArgument, match="different kinds"):
+        joule.as_kind(units.torque)
+    with pytest.raises(InvalidArgument, match="different dimensions"):
+        newton.as_kind(units.torque)
+
+
+def test_calculus_carries_the_dimension_of_the_variable():
+    time = Symbol("time_u", quantity=units.time)
+    speed = 3 * m / s
+    position = speed * time
+    assert position.derivative(time) == speed
+    assert speed.integrate(time).derivative(time) == speed
+    assert (1 / time).integrate(time).is_complete()
+
+
+def test_solve_retains_solution_units_and_filters_by_quantity_domain():
+    position = Symbol("position_solve_u", quantity=units.length)
+    time = Symbol("time_solve_u", quantity=units.time)
+    mass = Symbol("mass_solve_u", quantity=units.mass)
+    speed = position / time
+    equations = speed.equal_to(3 * m / s) & time.equal_to(2 * s)
+    assert equations.solve(position, time).solution == {position: 6 * m, time: 2 * s}
+    assert list(mass.equal_to(-kg).solve(mass)) == []
+    with pytest.raises(InvalidArgument, match="different dimensions"):
+        position.equal_to(time).solve(position)

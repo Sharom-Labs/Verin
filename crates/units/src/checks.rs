@@ -152,20 +152,39 @@ fn call(
     arguments: &[Expr],
 ) -> Result<Option<FactValue>, Error> {
     use BuiltinFunction as B;
+    if crate::offset::is_display(ctx, function) {
+        return fact(Dimension::base(4));
+    }
+    if crate::tag::is_head(ctx, function) {
+        return fact(dimension_of(ctx, arguments[0])?.unwrap_or_default());
+    }
+    use crate::conversion::Signature;
     let dimensions = dimensions(ctx, arguments)?;
     let is = |builtin: BuiltinFunction| function == builtin.id();
     if is(B::Add) {
-        return fact(same(ctx, arguments, &dimensions, false, "add")?);
+        let dimension = same(ctx, arguments, &dimensions, false, "add")?;
+        Signature::common(ctx, arguments.iter().copied(), false)?;
+        return fact(dimension);
     }
     if is(B::Multiply) {
         let product = dimensions
             .iter()
             .flatten()
             .fold(Dimension::DIMENSIONLESS, |product, &d| product.multiply(d));
+        Signature::product(ctx, arguments, product)?;
         return fact(product);
     }
     if is(B::Power) {
-        return power(ctx, arguments, &dimensions);
+        let result = power(ctx, arguments, &dimensions)?;
+        if let [base, exponent] = arguments {
+            Signature::power(
+                ctx,
+                *base,
+                *exponent,
+                result.map(Dimension::from_fact).unwrap_or_default(),
+            )?;
+        }
+        return Ok(result);
     }
     let relations = [
         B::Equal,
@@ -177,6 +196,7 @@ fn call(
     ];
     if relations.into_iter().any(is) {
         same(ctx, arguments, &dimensions, true, "compare")?;
+        Signature::common(ctx, arguments.iter().copied(), true)?;
         return Ok(None);
     }
     let carries_none = [
@@ -189,10 +209,20 @@ fn call(
         B::Exists,
         B::Tuple,
     ];
-    if carries_none.into_iter().any(is) {
+    let name = ctx
+        .registry()
+        .function_descriptor(function)
+        .filter(|descriptor| descriptor.decorations.is_empty())
+        .map(|descriptor| descriptor.name.as_str());
+    if carries_none.into_iter().any(is)
+        || matches!(
+            name,
+            Some("FiniteSet" | "Union" | "ImageSet" | "sign" | "phase")
+        )
+    {
         return Ok(None);
     }
-    if is(B::Hold) || is(B::Magnitude) || keeps_dimension(ctx, function) {
+    if keeps_dimension(ctx, function) {
         return fact(dimensions[0].unwrap_or_default());
     }
     if is(B::Piecewise) {
@@ -200,7 +230,18 @@ fn call(
         let values: Vec<Expr> = arguments.iter().step_by(2).copied().collect();
         let value_dimensions: Vec<Option<Dimension>> =
             dimensions.iter().step_by(2).copied().collect();
-        return fact(same(ctx, &values, &value_dimensions, false, "join")?);
+        let dimension = same(ctx, &values, &value_dimensions, false, "join")?;
+        Signature::common(ctx, values, false)?;
+        return fact(dimension);
+    }
+    if ctx.registry().function("integral") == Some(function)
+        && let [integrand, variable] = dimensions.as_slice()
+    {
+        return fact(
+            integrand
+                .unwrap_or_default()
+                .multiply(variable.unwrap_or_default()),
+        );
     }
     // Everything else takes dimensionless arguments.
     for (position, dimension) in dimensions.iter().enumerate() {
@@ -220,16 +261,18 @@ fn call(
     Ok(Some(FactValue(0)))
 }
 
-fn keeps_dimension(ctx: &Ctx<'_>, function: FunctionId) -> bool {
-    ctx.registry()
-        .function_descriptor(function)
-        .is_some_and(|descriptor| {
-            descriptor.decorations.is_empty()
-                && matches!(
-                    descriptor.name.as_str(),
-                    "conjugate" | "real_part" | "imaginary_part"
-                )
-        })
+pub(crate) fn keeps_dimension(ctx: &Ctx<'_>, function: FunctionId) -> bool {
+    matches!(function, id if id == BuiltinFunction::Hold.id() || id == BuiltinFunction::Magnitude.id())
+        || ctx
+            .registry()
+            .function_descriptor(function)
+            .is_some_and(|descriptor| {
+                descriptor.decorations.is_empty()
+                    && matches!(
+                        descriptor.name.as_str(),
+                        "conjugate" | "real_part" | "imaginary_part"
+                    )
+            })
 }
 
 /// The one dimension every argument has. With `zero_fits`, the integer 0
@@ -265,7 +308,7 @@ fn same(
     Ok(common.unwrap_or_default())
 }
 
-fn is_zero(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
+pub(crate) fn is_zero(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
     Ok(matches!(ctx.view(e)?, NodeView::Integer(value) if value.is_zero()))
 }
 
@@ -311,7 +354,7 @@ fn power(
     }
 }
 
-fn mismatch(message: String) -> Error {
+pub(crate) fn mismatch(message: String) -> Error {
     Error::new(
         ErrorKind::InvalidArgument {
             parameter: "dimension".into(),

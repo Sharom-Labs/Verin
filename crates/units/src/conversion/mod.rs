@@ -13,7 +13,7 @@ mod signature;
 use verin_kernel::{Ctx, Error, ErrorKind, Expr, Integer, NodeView, Rational};
 
 use crate::atoms::{self, unit_of};
-use crate::catalogue::{self, Scale, Unit};
+use crate::catalogue::{self, Group, Scale, Unit};
 use crate::dimension::BASE_NAMES;
 
 pub(crate) use signature::Signature;
@@ -23,17 +23,88 @@ const BASE_UNITS: [&str; 7] = ["m", "kg", "s", "A", "K", "mol", "cd"];
 
 /// `value` as a coefficient times `target`, a product of units.
 pub fn convert_units(ctx: &Ctx<'_>, value: Expr, target: Expr) -> Result<Expr, Error> {
+    if unit_of(ctx, target)?.is_some_and(|unit| matches!(unit.entry.scale, Scale::Offset { .. })) {
+        return crate::offset::display(ctx, value, target);
+    }
+    let value = ctx.force(value)?;
     require_unit_product(ctx, target)?;
     let from = Signature::of(ctx, value)?;
     let to = Signature::of(ctx, target)?;
-    from.require_convertible(&to)?;
+    if crate::checks::is_zero(ctx, value)? {
+        return Ok(value);
+    }
+    from.require_compatible(&to)?;
     if value == target {
         return Ok(value);
     }
-    let numerator = coherent(ctx, value)?;
-    let denominator = coherent(ctx, target)?;
+    let numerator = si_coefficient(ctx, value)?;
+    let denominator = si_coefficient(ctx, target)?;
     let coefficient = ctx.multiply(numerator, ctx.power(denominator, minus_one(ctx)?)?)?;
-    ctx.multiply(coefficient, target)
+    let result = ctx.multiply(coefficient, target)?;
+    preserve_kind(ctx, result, from, to)
+}
+
+/// Convert to the preferred coherent unit without dropping an explicit kind.
+pub(crate) fn to_si(ctx: &Ctx<'_>, value: Expr) -> Result<Expr, Error> {
+    let value = ctx.force(value)?;
+    let signature = Signature::of(ctx, value)?;
+    for entry in &catalogue::ENTRIES {
+        if entry.dimension == signature.dimension
+            && i64::from(entry.radians) * 12 == signature.radians
+            && i64::from(entry.steradians) * 12 == signature.steradians
+            && entry.group == signature.group
+            && matches!(
+                entry.scale,
+                Scale::Exact {
+                    numerator: 1,
+                    denominator: 1,
+                    pi: false
+                }
+            )
+        {
+            return convert_units(
+                ctx,
+                value,
+                atoms::atom(ctx, catalogue::lookup(entry.name)?)?,
+            );
+        }
+    }
+    if signature.group == Group::Torque {
+        let newton = atoms::atom(ctx, catalogue::lookup("N")?)?;
+        let metre = atoms::atom(ctx, catalogue::lookup("m")?)?;
+        return convert_units(ctx, value, ctx.multiply(newton, metre)?);
+    }
+    let target = coherent_axes(
+        ctx,
+        signature.dimension,
+        signature.radians,
+        signature.steradians,
+    )?;
+    if !is_unit_product(ctx, target)? {
+        return si_coefficient(ctx, value); // dimensionless without angles
+    }
+    convert_units(ctx, value, target)
+}
+
+fn preserve_kind(
+    ctx: &Ctx<'_>,
+    value: Expr,
+    from: Signature,
+    target: Signature,
+) -> Result<Expr, Error> {
+    let wanted = if target.group == Group::Plain {
+        from
+    } else {
+        target
+    };
+    if wanted.group != Group::Plain
+        && let Some(kind) = crate::kinds::KINDS
+            .iter()
+            .find(|kind| Signature::of_kind(kind) == wanted)
+    {
+        return crate::tag::with_kind(ctx, value, kind);
+    }
+    Ok(value)
 }
 
 fn minus_one(ctx: &Ctx<'_>) -> Result<Expr, Error> {
@@ -82,37 +153,54 @@ fn is_unit_product(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
     })
 }
 
-/// `e` with every unit atom replaced by its scale times coherent SI units.
-pub(crate) fn coherent(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
+/// The scalar reading in coherent SI axes. Extract the scale through sums,
+/// products and powers so their unit factors cannot be left in the reading.
+pub(crate) fn si_coefficient(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
     if crate::checks::dimension_of(ctx, e)?.is_none() {
         return Ok(e);
     }
-    if let Some(unit) = unit_of(ctx, e)? {
-        return expand(ctx, unit);
+    if let Some((value, _)) = crate::tag::read(ctx, e)? {
+        return si_coefficient(ctx, value);
     }
+    if let Some((value, _)) = crate::offset::display_parts(ctx, e)? {
+        return si_coefficient(ctx, value);
+    }
+    if let Some(unit) = unit_of(ctx, e)? {
+        return unit_scale(ctx, unit);
+    }
+    use verin_kernel::BuiltinFunction as B;
     match ctx.view(e)? {
         NodeView::Call {
             function,
             arguments,
-        } => {
+        } if [B::Add, B::Multiply, B::Power, B::Magnitude, B::Hold]
+            .iter()
+            .any(|b| b.id() == function) =>
+        {
             let arguments = arguments
                 .iter()
-                .map(|&argument| coherent(ctx, argument))
+                .map(|&argument| si_coefficient(ctx, argument))
                 .collect::<Result<Vec<_>, _>>()?;
             ctx.construct(function, &arguments)
         }
         NodeView::Guarded { value, conditions } => {
-            let value = coherent(ctx, value)?;
-            ctx.guarded(value, conditions)
+            ctx.guarded(si_coefficient(ctx, value)?, conditions)
         }
-        _ => Ok(e),
+        _ => {
+            let signature = Signature::of(ctx, e)?;
+            let axes = coherent_axes(
+                ctx,
+                signature.dimension,
+                signature.radians,
+                signature.steradians,
+            )?;
+            ctx.multiply(e, ctx.power(axes, minus_one(ctx)?)?)
+        }
     }
 }
 
-/// A unit as its exact scale times coherent base units.
-fn expand(ctx: &Ctx<'_>, unit: Unit) -> Result<Expr, Error> {
-    let entry = unit.entry;
-    let (numerator, denominator, pi) = match entry.scale {
+fn unit_scale(ctx: &Ctx<'_>, unit: Unit) -> Result<Expr, Error> {
+    let (numerator, denominator, pi) = match unit.entry.scale {
         Scale::Exact {
             numerator,
             denominator,
@@ -138,8 +226,7 @@ fn expand(ctx: &Ctx<'_>, unit: Unit) -> Result<Expr, Error> {
             ));
         }
     };
-    let mut factors = Vec::with_capacity(10);
-    factors.push(scale(ctx, numerator, denominator, unit.prefix_exponent())?);
+    let scale = scale(ctx, numerator, denominator, unit.prefix_exponent())?;
     if pi {
         let pi = ctx.registry().function("pi").ok_or_else(|| {
             Error::new(
@@ -147,25 +234,32 @@ fn expand(ctx: &Ctx<'_>, unit: Unit) -> Result<Expr, Error> {
                 "angle units need pi; register verin-elementary-functions",
             )
         })?;
-        factors.push(ctx.construct(pi, &[])?);
+        return ctx.multiply(scale, ctx.construct(pi, &[])?);
     }
-    for (index, name) in BASE_UNITS.iter().enumerate() {
-        let (numerator, denominator) = entry.dimension.exponent(index);
+    Ok(scale)
+}
+
+fn coherent_axes(
+    ctx: &Ctx<'_>,
+    dimension: crate::Dimension,
+    radians: i64,
+    steradians: i64,
+) -> Result<Expr, Error> {
+    debug_assert_eq!(BASE_NAMES.len(), BASE_UNITS.len());
+    let mut product = ctx.integer(Integer::ONE)?;
+    let physical = BASE_UNITS.iter().enumerate().map(|(index, name)| {
+        let (numerator, denominator) = dimension.exponent(index);
+        (*name, numerator, denominator)
+    });
+    let angles = [("rad", radians as i32, 12), ("sr", steradians as i32, 12)];
+    for (name, numerator, denominator) in physical.chain(angles) {
         if numerator != 0 {
             let base = atoms::atom(ctx, catalogue::lookup(name)?)?;
-            factors.push(ctx.power(base, fraction(ctx, numerator, denominator)?)?);
+            product = ctx.multiply(
+                product,
+                ctx.power(base, fraction(ctx, numerator, denominator)?)?,
+            )?;
         }
-    }
-    for (count, name) in [(entry.radians, "rad"), (entry.steradians, "sr")] {
-        if count != 0 {
-            let base = atoms::atom(ctx, catalogue::lookup(name)?)?;
-            factors.push(ctx.power(base, fraction(ctx, count, 1)?)?);
-        }
-    }
-    debug_assert_eq!(BASE_NAMES.len(), BASE_UNITS.len());
-    let mut product = factors[0];
-    for &factor in &factors[1..] {
-        product = ctx.multiply(product, factor)?;
     }
     Ok(product)
 }

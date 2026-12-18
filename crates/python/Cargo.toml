@@ -14,6 +14,7 @@ test = false
 [dependencies]
 verin.workspace = true
 verin-storage.workspace = true
+verin-units.workspace = true
 pyo3 = { version = "0.30", features = ["abi3-py311"] }
 
 [lints]

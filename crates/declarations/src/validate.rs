@@ -180,6 +180,9 @@ fn check_parameter(parameter: &Parameter, report: &mut impl FnMut(String)) {
 
 fn check_type(kind: Type, is_result: bool, report: &mut impl FnMut(String)) {
     match kind {
+        Type::UnitTarget if is_result => {
+            report("a unit target is only a parameter type".to_owned())
+        }
         Type::Nothing if !is_result => report("`Nothing` is only a result type".to_owned()),
         Type::List(inner) => match inner {
             Type::Nothing | Type::Optional(_) => {
