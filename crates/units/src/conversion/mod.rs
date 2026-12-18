@@ -289,7 +289,7 @@ fn unit_scale(ctx: &Ctx<'_>, unit: Unit) -> Result<Expr, Error> {
     Ok(scale)
 }
 
-fn coherent_axes(
+pub(crate) fn coherent_axes(
     ctx: &Ctx<'_>,
     dimension: crate::Dimension,
     radians: i64,

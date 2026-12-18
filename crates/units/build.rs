@@ -3,6 +3,12 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 
 fn main() {
+    let output = PathBuf::from(std::env::var_os("OUT_DIR").expect("Cargo build directory"));
+    std::fs::write(output.join("systems.bin"), unit_systems()).expect("write unit catalogue");
+    std::fs::write(output.join("nominal.bin"), nominal_values()).expect("write IAU nominal values");
+}
+
+fn unit_systems() -> Vec<u8> {
     const SOURCE: &str = "data/systems.tsv";
     println!("cargo:rerun-if-changed={SOURCE}");
     let input = std::fs::read_to_string(SOURCE).expect("read unit catalogue");
@@ -46,6 +52,40 @@ fn main() {
             _ => panic!("unsupported quantity kind at row {row}"),
         });
     }
-    let output = PathBuf::from(std::env::var_os("OUT_DIR").expect("Cargo build directory"));
-    std::fs::write(output.join("systems.bin"), table).expect("write unit catalogue");
+    table
+}
+
+fn nominal_values() -> Vec<u8> {
+    const SOURCE: &str = "data/nominal.tsv";
+    println!("cargo:rerun-if-changed={SOURCE}");
+    let input = std::fs::read_to_string(SOURCE).expect("read IAU nominal values");
+    let mut table = Vec::new();
+    let mut seen = HashSet::new();
+    for line in input.lines() {
+        let fields: Vec<_> = line
+            .split('#')
+            .next()
+            .unwrap_or("")
+            .split_whitespace()
+            .collect();
+        if fields.is_empty() {
+            continue;
+        }
+        let [name, dimension @ .., magnitude] = fields.as_slice() else {
+            panic!("invalid IAU record")
+        };
+        assert_eq!(dimension.len(), 7, "invalid IAU dimension for {name}");
+        assert!(name.bytes().all(|c| c.is_ascii_alphabetic()) && seen.insert(*name));
+        table.push(u8::try_from(name.len()).expect("short IAU identifier"));
+        table.extend(name.as_bytes());
+        for field in dimension {
+            let exponent: i8 = field.parse().expect("integer dimension exponent");
+            assert!((-21..=21).contains(&exponent));
+            table.push(exponent.to_le_bytes()[0]);
+        }
+        let magnitude: i128 = magnitude.parse().expect("exact IAU magnitude");
+        assert!(magnitude > 0);
+        table.extend(magnitude.to_le_bytes());
+    }
+    table
 }

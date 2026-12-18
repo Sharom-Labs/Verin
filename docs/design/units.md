@@ -172,6 +172,14 @@ module also prefers Fahrenheit for absolute temperatures, not differences.
 The astronomical module prefers parsec, Julian year and jansky; mechanical
 CGS prefers its listed units. Unlisted kinds fall back to coherent SI.
 
+## Nominal astronomical constants
+
+`verin_units::Nominal` builds the IAU 2015 Resolution B3 nominal values as
+exact coherent-SI quantities in Rust. The cached build step compiles
+`crates/units/data/nominal.tsv` to data. A nominal mass parameter is $GM$,
+with units of cubic metres per second squared, not a mass in kilograms.
+The Python and C spellings still need approval.
+
 ## Offset scales
 
 `units.temperature.celsius.at(20)` constructs exactly `5863/20·K`;
