@@ -64,6 +64,15 @@ impl Workspace {
         Ok(self.record(e)?.hash())
     }
 
+    /// Whether an expression contains pending nodes, without entering a call.
+    pub fn has_pending(&self, e: Expr) -> Result<bool, Error> {
+        Ok(self
+            .record(e)?
+            .facts
+            .bits
+            .contains(crate::FactBits::HAS_PENDING))
+    }
+
     /// Attaches the result cache that calls to cacheable operations consult
     /// (implemented by `verin-storage`). Once per workspace: returns the
     /// cache back if one is already attached. Without one, nothing is
