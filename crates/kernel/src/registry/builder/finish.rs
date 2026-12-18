@@ -53,11 +53,13 @@ impl RegistryBuilder {
                 let OperationRecord {
                     implementation,
                     cacheable,
+                    cache_when,
                 } = operations[*number as usize];
                 OperationEntry {
                     implementation,
                     checkers,
                     cacheable,
+                    cache_when,
                 }
             })
             .collect();

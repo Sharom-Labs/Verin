@@ -28,8 +28,10 @@
 //! Ordering and hashing depend only on structure, never on creation order, so
 //! results are identical on any number of threads.
 
+mod budget;
 mod cache;
 mod construction;
+mod cost;
 mod ctx;
 mod decorations;
 mod error;
@@ -43,14 +45,17 @@ mod id_map;
 mod node;
 mod pending;
 mod registry;
+mod report;
 mod settings;
 mod store;
 mod symbol;
 mod value;
 mod workspace;
 
+pub use budget::Budget;
 pub use cache::{Checkpoints, Compute, ResultCache};
 pub use construction::{Construction, RuleOutcome};
+pub use cost::{Cost, CostFunction};
 pub use ctx::Ctx;
 pub use decorations::{Decorations, Mark};
 pub use error::{Error, ErrorKind};
@@ -74,6 +79,7 @@ pub use registry::{
     Checker, FormulaHook, Implementation, OperationId, PropertyKey, PropertyValue, Recorder,
     RegistrationError, Registry, RegistryBuilder,
 };
+pub use report::{Report, ReportEvidence, ReportStep};
 pub use settings::{Rounding, Settings};
 pub use symbol::{FreshOrigin, SymbolDefinition, SymbolId, SymbolOptions};
 pub use value::{Truth, Value};

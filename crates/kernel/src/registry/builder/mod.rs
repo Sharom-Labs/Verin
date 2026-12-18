@@ -49,6 +49,7 @@ pub struct RegistryBuilder {
 struct OperationRecord {
     implementation: Implementation,
     cacheable: bool,
+    cache_when: Option<super::CacheWhen>,
 }
 
 struct CheckerMention {
@@ -95,6 +96,26 @@ impl RegistryBuilder {
         name: &str,
         implementation: Implementation,
     ) -> Result<(), RegistrationError> {
+        self.register_operation(name, implementation, None)
+    }
+
+    /// As [`Self::operation`], but bypass any declared result cache for
+    /// calls whose arguments make the result nondeterministic.
+    pub fn operation_with_cache_filter(
+        &mut self,
+        name: &str,
+        implementation: Implementation,
+        cache_when: super::CacheWhen,
+    ) -> Result<(), RegistrationError> {
+        self.register_operation(name, implementation, Some(cache_when))
+    }
+
+    fn register_operation(
+        &mut self,
+        name: &str,
+        implementation: Implementation,
+        cache_when: Option<super::CacheWhen>,
+    ) -> Result<(), RegistrationError> {
         let (_, added) = self.operation_names.insert(name);
         if !added {
             return Err(RegistrationError::DuplicateOperation(name.to_string()));
@@ -105,6 +126,7 @@ impl RegistryBuilder {
         self.operations.push(OperationRecord {
             implementation,
             cacheable: false,
+            cache_when,
         });
         Ok(())
     }

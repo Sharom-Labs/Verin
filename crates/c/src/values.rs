@@ -18,7 +18,7 @@ pub fn kind(value: &Value) -> i32 {
         Value::Text(_) => 5,
         Value::List(_) => 6,
         Value::Certificate(_) => 7,
-        Value::Nothing => 8,
+        Value::Nothing | Value::CostFunction(_) => 8,
     }
 }
 
@@ -79,6 +79,7 @@ pub fn describe(value: &Value) -> &'static str {
         Value::Text(_) => "text",
         Value::List(_) => "a list",
         Value::Certificate(_) => "a certificate",
+        Value::CostFunction(_) => "an in-process callback",
         Value::Nothing => "nothing",
     }
 }
