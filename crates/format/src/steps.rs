@@ -232,10 +232,14 @@ pub(super) fn write_value(
         }
         Value::Truth(truth) => {
             out.byte(2);
+            // The next kernel landing adds a diagnostic-bearing unknown. It
+            // cannot be serialized as the existing bare-unknown tag.
+            #[allow(unreachable_patterns)]
             out.byte(match truth {
                 Truth::True => 0,
                 Truth::False => 1,
                 Truth::Unknown => 2,
+                _ => return Err(invalid("this truth carries an unsupported diagnostic")),
             });
         }
         Value::Integer(value) => {

@@ -271,7 +271,7 @@ fn a_time_limit_can_resume_completed_steps_after_reopening_the_cache() {
         let error = workspace
             .run(Arc::new(Settings::default()), &limited, call)
             .unwrap_err();
-        assert!(matches!(error.kind, ErrorKind::LimitReached { .. }));
+        assert!(error.kind.interruption().is_some());
         assert_eq!(computed() - before, 3);
     }
     let storage = open();

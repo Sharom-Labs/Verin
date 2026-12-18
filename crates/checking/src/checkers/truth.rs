@@ -22,8 +22,8 @@ impl Evaluator<'_, '_> {
         for &condition in conditions {
             match self.truth(condition)? {
                 Truth::False => return Ok(Truth::False),
-                Truth::Unknown => result = Truth::Unknown,
                 Truth::True => {}
+                _ => result = Truth::Unknown,
             }
         }
         Ok(result)
@@ -69,8 +69,8 @@ impl Evaluator<'_, '_> {
             for &argument in arguments {
                 match self.truth(argument)? {
                     Truth::True => return Ok(Truth::True),
-                    Truth::Unknown => result = Truth::Unknown,
                     Truth::False => {}
+                    _ => result = Truth::Unknown,
                 }
             }
             return Ok(result);
@@ -79,14 +79,14 @@ impl Evaluator<'_, '_> {
             return Ok(match self.truth(arguments[0])? {
                 Truth::True => Truth::False,
                 Truth::False => Truth::True,
-                Truth::Unknown => Truth::Unknown,
+                _ => Truth::Unknown,
             });
         }
         if is(BuiltinFunction::Implies) && arguments.len() == 2 {
             return Ok(match self.truth(arguments[0])? {
                 Truth::False => Truth::True,
                 Truth::True => self.truth(arguments[1])?,
-                Truth::Unknown => match self.truth(arguments[1])? {
+                _ => match self.truth(arguments[1])? {
                     Truth::True => Truth::True,
                     _ => Truth::Unknown,
                 },

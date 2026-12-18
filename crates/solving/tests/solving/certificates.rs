@@ -221,11 +221,11 @@ fn resource_errors_inside_root_counting_propagate() {
     );
     for (i, run) in [cancelled, timed, limited].iter().enumerate() {
         let error = check_with_operations(run, &[]).unwrap_err();
-        let ErrorKind::LimitReached { interrupt, .. } = error.kind else {
+        let Some(interrupt) = error.kind.interruption() else {
             panic!("{error:?}")
         };
         assert!(matches!(
-            (i, interrupt.kind),
+            (i, &interrupt.kind),
             (0, InterruptKind::Cancelled)
                 | (1, InterruptKind::TimeLimit { .. })
                 | (2, InterruptKind::EngineMemoryLimit { .. })

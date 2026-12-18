@@ -49,8 +49,8 @@ pub fn from_facts(ctx: &Ctx<'_>, condition: Expr) -> Result<Truth, Error> {
         for &part in arguments {
             match from_facts(ctx, part)? {
                 Truth::False => return Ok(Truth::False),
-                Truth::Unknown => result = Truth::Unknown,
                 Truth::True => {}
+                _ => result = Truth::Unknown,
             }
         }
         return Ok(result);
@@ -60,8 +60,8 @@ pub fn from_facts(ctx: &Ctx<'_>, condition: Expr) -> Result<Truth, Error> {
         for &part in arguments {
             match from_facts(ctx, part)? {
                 Truth::True => return Ok(Truth::True),
-                Truth::Unknown => result = Truth::Unknown,
                 Truth::False => {}
+                _ => result = Truth::Unknown,
             }
         }
         return Ok(result);
@@ -105,7 +105,7 @@ fn negate(truth: Truth) -> Truth {
     match truth {
         Truth::True => Truth::False,
         Truth::False => Truth::True,
-        Truth::Unknown => Truth::Unknown,
+        _ => Truth::Unknown,
     }
 }
 

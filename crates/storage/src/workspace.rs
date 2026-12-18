@@ -83,7 +83,7 @@ fn decode(
         }
         // A cancellation while reading stops the call, as it would stop
         // the computation.
-        Err(error) if matches!(error.kind, ErrorKind::LimitReached { .. }) => Err(error),
+        Err(error) if error.kind.interruption().is_some() => Err(error),
         Err(error) if matches!(error.kind, ErrorKind::InvalidArgument { .. }) => Ok(Found::Damaged),
         Err(_) => Ok(Found::Unusable),
     }

@@ -42,8 +42,8 @@ pub fn decide(ctx: &Ctx<'_>, condition: Expr) -> Result<Truth, Error> {
         for &part in arguments {
             match decide(ctx, part)? {
                 truth if truth == stop => return Ok(stop),
-                Truth::Unknown => result = Truth::Unknown,
-                _ => {}
+                Truth::True | Truth::False => {}
+                _ => result = Truth::Unknown,
             }
         }
         return Ok(result);
@@ -70,7 +70,7 @@ fn negate(truth: Truth) -> Truth {
     match truth {
         Truth::True => Truth::False,
         Truth::False => Truth::True,
-        Truth::Unknown => Truth::Unknown,
+        _ => Truth::Unknown,
     }
 }
 
@@ -162,7 +162,7 @@ fn membership(ctx: &Ctx<'_>, element: Expr, set: Expr) -> Result<Truth, Error> {
             (exact(ctx, *lo)?, exact(ctx, element)?, exact(ctx, *hi)?)
     {
         let (l, r) = (decide(ctx, *left)?, decide(ctx, *right)?);
-        if l != Truth::Unknown && r != Truth::Unknown {
+        if matches!(l, Truth::True | Truth::False) && matches!(r, Truth::True | Truth::False) {
             return Ok(decided(
                 (a < x || (l == Truth::False && a == x))
                     && (x < b || (r == Truth::False && x == b)),
