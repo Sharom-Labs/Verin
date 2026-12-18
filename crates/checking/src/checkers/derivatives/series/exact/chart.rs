@@ -225,26 +225,40 @@ impl Chart<'_, '_> {
         if coeff {
             return Err(Unsupported);
         }
-        let x = self.read(a, false, next)?.at(0)?;
         if f == B::Exp.id() {
-            return Ok(Local(0, exp(x)));
+            return Ok(Local(0, exp(self.read(a, false, next)?.at(0)?)));
         }
         if f == B::Sin.id() || f == B::Cos.id() {
-            let y = self.read(a, false, next)?.at(0)?;
-            let l = exp(scale(G::UNIT, x));
-            let r = exp(scale(G::UNIT.negate(), y));
-            let half = G::from_i64(2).reciprocal(ctx.run())?;
-            let v = if f == B::Sin.id() {
-                scale(
-                    half.multiply(&G::UNIT.negate(), ctx.run())?,
-                    plus(l, scale(G::from_i64(-1), r)),
-                )
-            } else {
-                scale(half, plus(l, r))
-            };
-            return Ok(Local(0, v));
+            return Ok(Local(0, self.circular(a, next, f == B::Sin.id())?));
+        }
+        if f == B::Tan.id() {
+            let sin = self.circular(a, next, true)?;
+            let cos = self.circular(a, next, false)?;
+            // The argument is checked to vanish. cos is a unit; check
+            // this explicitly, as for every other reciprocal.
+            let log = E::Compose(
+                true,
+                Box::new(plus(lit(G::ONE), scale(G::from_i64(-1), cos))),
+            );
+            return Ok(Local(0, times(sin, exp(scale(G::from_i64(-1), log)))));
         }
         Err(Unsupported)
+    }
+    fn circular(&mut self, a: Expr, depth: u32, sin: bool) -> Check<E> {
+        let x = self.read(a, false, depth)?.at(0)?;
+        let y = self.read(a, false, depth)?.at(0)?;
+        let l = exp(scale(G::UNIT, x));
+        let r = exp(scale(G::UNIT.negate(), y));
+        let run = self.ctx.run();
+        let half = G::from_i64(2).reciprocal(run)?;
+        Ok(if sin {
+            scale(
+                half.multiply(&G::UNIT.negate(), run)?,
+                plus(l, scale(G::from_i64(-1), r)),
+            )
+        } else {
+            scale(half, plus(l, r))
+        })
     }
     fn check(&self, a: Local, b: Local, k: i64, logs: usize) -> Check<bool> {
         let base = a.0.min(b.0).min(k);

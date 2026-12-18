@@ -1,5 +1,5 @@
-//! `taylor_coefficients` first compares exact sparse jets including their
-//! valuations, log weights and symbolic coefficients (`exact`, `jet`).
+//! `taylor_coefficients` compares exact sparse jets including their
+//! valuations, log weights and symbolic coefficients.
 //! Only a replay by `core::jet` proves the claimed remainder. For ordinary
 //! Taylor claims outside that algebra, use the independent forward-mode
 //! jets of [`super::taylor`] at the centre, at most numerical evidence
@@ -170,22 +170,25 @@ fn check_claim(
     let (value, guards) = split_guards(ctx, result)?;
     if guards.is_empty()
         && let Some(s) = expansion(ctx, &fields)?
-        && let Some(ok) = exact::optional(exact::verify(ctx, expression, &s))?
     {
-        if ok {
-            return Ok(if exact::proved(ctx, expression, &s)? {
-                EvidenceLevel::CedarProved
-            } else {
-                EvidenceLevel::NumericallyChecked
-            });
+        if exact::proved(ctx, expression, &s)? {
+            return Ok(EvidenceLevel::CedarProved);
         }
-        return Err(super::super::sampling::refuted(
-            ctx,
-            statement()?,
-            &Default::default(),
-            &[],
-            "a series expansion",
-        )?);
+        // A refusal is not a counterexample. The wider native algebra
+        // can still compare the full symbolic prefix or refute a bad term.
+        match exact::optional(exact::verify(ctx, expression, &s))? {
+            Some(true) => return Ok(EvidenceLevel::NumericallyChecked),
+            Some(false) => {
+                return Err(super::super::sampling::refuted(
+                    ctx,
+                    statement()?,
+                    &Default::default(),
+                    &[],
+                    "a series expansion",
+                )?);
+            }
+            None => {}
+        }
     }
     let NodeView::Call {
         arguments: [_, a, dir, _, order, ..],

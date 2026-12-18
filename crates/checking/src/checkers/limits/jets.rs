@@ -1,4 +1,6 @@
-//! Limits at a finite point from Taylor jets: the input read as `N/D`
+//! First try the proved sparse germ checker, testing the finite answer
+//! directly or using a candidate pole from the sparse series reader.
+//! The numerical fallback reads the input as `N/D`
 //! (the factors with negative integer exponents form `D`), each analytic at
 //! the point along the path, so `N(a + t) = Σ n_k t^k` and
 //! `D(a + t) = Σ d_k t^k` by Taylor's theorem. With `n_m` and `d_n` the
@@ -16,10 +18,12 @@ use cedar_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, Integer, No
 use super::{Expected, Problem, matches_outcome, refuted};
 use crate::checkers::closed;
 use crate::checkers::compare::{Agreement, agreement};
+use crate::checkers::derivatives::series::{pole_hint, scaled};
 use crate::checkers::derivatives::taylor::Taylor;
 use crate::checkers::evaluate::{Evaluation, Evaluator};
 use crate::checkers::gaussian::Gaussian;
 use crate::core::closed::Exact;
+use crate::core::jet::{self, Direction};
 
 /// Jet orders tried: a higher one only when the lower finds no nonzero
 /// coefficient.
@@ -241,9 +245,6 @@ fn compare(
         Agreement::Undecided => EvidenceLevel::Inconclusive,
     })
 }
-
-use crate::checkers::derivatives::series::{pole_hint, scaled};
-use crate::core::jet::{self, Direction};
 
 fn level(proved: bool) -> EvidenceLevel {
     if proved {

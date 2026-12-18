@@ -63,6 +63,7 @@ fn rational_quotients_are_proved() {
 #[test]
 fn analytic_quotients_are_proved() {
     assert!(proved("sin(x)/x", "0", LimitSide::Both));
+    assert!(proved("tan(x)/x", "0", LimitSide::Both));
     assert!(proved("(1 - cos(x))/x**2", "0", LimitSide::Both));
 }
 
