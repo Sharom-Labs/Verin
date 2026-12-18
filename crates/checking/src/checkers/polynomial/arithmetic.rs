@@ -216,19 +216,6 @@ impl Polynomial {
         Ok(Some(result))
     }
 
-    /// Whether `self` divides `dividend` exactly, by division with one
-    /// divisor in the lexicographic order (exact division leaves no
-    /// remainder). `None` past the size limit. `self` must be nonzero.
-    pub(crate) fn divides(
-        &self,
-        dividend: &Polynomial,
-        ctx: &cedar_kernel::Ctx<'_>,
-    ) -> Result<Option<bool>, Error> {
-        Ok(self
-            .divide(dividend, ctx)?
-            .map(|(_, remainder)| remainder.is_zero()))
-    }
-
     /// `(quotient, remainder)` of `dividend` by `self`, stopping at the
     /// first leading term `self`'s leading term does not divide (for one
     /// variable, ordinary division with remainder). `None` past the size
