@@ -215,11 +215,11 @@ private theorem succOk {i j : Usize} (h : (i + 1#usize : Result Usize) = ok j) :
   simpa using e.2.1
 
 /-- Partial correctness of the integer sum and difference. -/
-def zSumPartial : Prop :=
+@[expose] def zSumPartial : Prop :=
   ∀ x y z, valid x → valid y → cedar_arithmetic.integer.arithmetic.Integer.add x y = ok z →
     valid z ∧ value z = value x + value y
 
-def zDifferencePartial : Prop :=
+@[expose] def zDifferencePartial : Prop :=
   ∀ x y z, valid x → valid y → cedar_arithmetic.integer.arithmetic.Integer.subtract x y = ok z →
     valid z ∧ value z = value x - value y
 
@@ -435,11 +435,11 @@ theorem qTermClone (t : M × Q) :
   simp [core.clone.CloneTuple2.clone, monomialClone, qclone]
 
 /-- Partial correctness of the rational sum and difference. -/
-def qSumPartial (run : Exec) : Prop :=
+@[expose] def qSumPartial (run : Exec) : Prop :=
   ∀ x y z, Normal x → Normal y → cedar_arithmetic.rational.Rational.add x y run = ok (.Ok z) →
     Normal z ∧ ratValue z = ratValue x + ratValue y
 
-def qDifferencePartial (run : Exec) : Prop :=
+@[expose] def qDifferencePartial (run : Exec) : Prop :=
   ∀ x y z, Normal x → Normal y → cedar_arithmetic.rational.Rational.subtract x y run = ok (.Ok z) →
     Normal z ∧ ratValue z = ratValue x - ratValue y
 

@@ -474,4 +474,184 @@ theorem monomialMultiply (n : Nat) (a b : M) : monomialMultiplySpec n a b := by
   refine ⟨valid, Finsupp.ext fun i => ?_⟩
   rw [Finsupp.add_apply, powerEntry, powerEntry, powerEntry, entries i.val i.2, el, er]
 
+/-- The exponent accessor returns exactly the live exponents, inline or heap. -/
+theorem monomialExponents (m : M) : exponentsSpec m := fun _ h => implExponents h
+
+theorem monomialVariableCount (m : M) : variableCountSpec m := by
+  intro out h
+  unfold monomial.Monomial.variable_count at h
+  obtain ⟨s, hs, h⟩ := bindOk h
+  simp only [ok.injEq] at h
+  subst h
+  simp [← implExponents hs]
+
+theorem monomialTotalDegree (n : Nat) (m : M) : totalDegreeSpec n m :=
+  fun hm _ h => totalDegree hm h
+
+private theorem dividesLoop (l r : Aeneas.Std.Slice U32) (n : Nat) (hl : l.val.length = n)
+    (hr : r.val.length = n) (i : Usize) (pre : ∀ j < i.val, entry l.val j ≤ entry r.val j)
+    (b : Bool) (h : monomial.Monomial.divides_loop l r i = ok b) :
+    b = true ↔ ∀ j < n, entry l.val j ≤ entry r.val j := by
+  unfold monomial.Monomial.divides_loop at h
+  rw [loop] at h
+  simp only [monomial.Monomial.divides_loop.body] at h
+  by_cases hi : i < Slice.len l
+  · simp only [hi, ite_true, Std.bind_assoc] at h
+    obtain ⟨x, hx, h⟩ := bindOk h
+    obtain ⟨y, hy, h⟩ := bindOk h
+    obtain ⟨_, ex⟩ := readSlice hx
+    obtain ⟨hin, ey⟩ := readSlice hy
+    by_cases big : x > y
+    · simp only [big, ite_true, bind_ok, ok.injEq] at h
+      subst h
+      simp only [Bool.false_eq_true, false_iff, not_forall, _root_.not_le]
+      exact ⟨i.val, by omega, by rw [ex, ey]; exact big⟩
+    · simp only [big, ite_false, Std.bind_assoc] at h
+      obtain ⟨j, hj, h⟩ := bindOk h
+      have hj' : j.val = i.val + 1 := by simpa using addOk hj
+      refine dividesLoop l r n hl hr j ?_ b (by
+        unfold monomial.Monomial.divides_loop
+        simpa only [monomial.Monomial.divides_loop.body, bind_ok] using h)
+      intro k hk
+      rcases Nat.lt_or_ge k i.val with hk' | hk'
+      · exact pre k hk'
+      · have : k = i.val := by omega
+        subst this
+        rw [ex, ey]
+        exact Nat.not_lt.mp big
+  · simp only [hi, ite_false, bind_ok, ok.injEq] at h
+    subst h
+    simp only [true_iff]
+    intro j hj
+    exact pre j (by scalar_tac)
+termination_by n - i.val
+decreasing_by omega
+
+/-- Exponent-wise divisibility test. -/
+theorem monomialDivides (n : Nat) (a b : M) : monomialDividesSpec n a b := by
+  intro ha hb out h
+  unfold monomial.Monomial.divides at h
+  obtain ⟨l, hl, h⟩ := bindOk h
+  obtain ⟨r, hr, h⟩ := bindOk h
+  have el := implExponents hl
+  have er := implExponents hr
+  have ll : l.val.length = n := by rw [el]; exact ha.1
+  have lr : r.val.length = n := by rw [er]; exact hb.1
+  have same : Slice.len l = Slice.len r := by scalar_tac
+  simp only [same, bne_self_eq_false, Bool.false_eq_true, ite_false] at h
+  rw [dividesLoop l r n ll lr 0#usize (fun j hj => by simp at hj) out h, el, er]
+  constructor
+  · intro all i
+    simpa [powerEntry] using all i.val i.2
+  · intro all j hj
+    simpa [powerEntry] using all ⟨j, hj⟩
+
+private theorem divideLoop (l r : Aeneas.Std.Slice U32) (n : Nat)
+    (hl : l.val.length = n) (hr : r.val.length = n)
+    (s : Aeneas.Std.Slice U32) (hs : s.val.length = n) (i : Usize)
+    (pre : ∀ j < i.val, entry s.val j + entry r.val j = entry l.val j) (out : Aeneas.Std.Slice U32)
+    (h : monomial.Monomial.divide_loop l r s i = ok out) :
+    out.val.length = n ∧ ∀ j < n, entry out.val j + entry r.val j = entry l.val j := by
+  unfold monomial.Monomial.divide_loop at h
+  rw [loop] at h
+  simp only [monomial.Monomial.divide_loop.body] at h
+  by_cases hi : i < Slice.len l
+  · simp only [hi, ite_true, Std.bind_assoc] at h
+    obtain ⟨x, hx, h⟩ := bindOk h
+    obtain ⟨y, hy, h⟩ := bindOk h
+    obtain ⟨_, ex⟩ := readSlice hx
+    obtain ⟨hin, ey⟩ := readSlice hy
+    obtain ⟨z, hz, h⟩ := bindOk h
+    have dz := subOk hz
+    obtain ⟨s', hs', h⟩ := bindOk h
+    obtain ⟨j, hj, h⟩ := bindOk h
+    have hj' : j.val = i.val + 1 := by simpa using addOk hj
+    have upd := okOfSpec (Slice.update_spec s i z (by simp; omega)) hs'
+    subst upd
+    have len : (s.set i z).val.length = n := by simp [Slice.set_val_eq, hs]
+    refine divideLoop l r n hl hr _ len j ?_ out (by
+      unfold monomial.Monomial.divide_loop
+      simpa only [monomial.Monomial.divide_loop.body, bind_ok] using h)
+    intro k hk
+    rcases Nat.lt_or_ge k i.val with hk' | hk'
+    · rw [← pre k hk']
+      simp [entry, Slice.set_val_eq, Nat.ne_of_gt hk']
+    · have : k = i.val := by omega
+      subst this
+      have iln : i.val < n := by omega
+      rw [ex, ey, dz]
+      simp [entry, Slice.set_val_eq, hs, iln]
+  · simp only [hi, ite_false, bind_ok, ok.injEq] at h
+    subst h
+    exact ⟨hs, fun j hj => pre j (by scalar_tac)⟩
+termination_by n - i.val
+decreasing_by omega
+
+/-- Exact monomial division: the quotient exponents, or `none` exactly when
+the divisor does not divide. -/
+theorem monomialDivide (n : Nat) (a b : M) : monomialDivideSpec n a b := by
+  intro ha hb out h
+  unfold monomial.Monomial.divide at h
+  obtain ⟨d, hd, h⟩ := bindOk h
+  have dv := monomialDivides n b a hb ha d hd
+  cases d
+  · simp only [Bool.false_eq_true, ite_false, ok.injEq] at h
+    subst h
+    intro hdiv
+    exact absurd (dv.mpr hdiv) (by simp)
+  · simp only [ite_true] at h
+    obtain ⟨l, hl, h⟩ := bindOk h
+    obtain ⟨r, hr, h⟩ := bindOk h
+    have el := implExponents hl
+    have er := implExponents hr
+    have ll : l.val.length = n := by rw [el]; exact ha.1
+    have lr : r.val.length = n := by rw [er]; exact hb.1
+    obtain ⟨p, hp, h⟩ := bindOk h
+    obtain ⟨⟨s, back⟩, hb', h⟩ := bindOk h
+    obtain ⟨e, he, h⟩ := bindOk h
+    simp only [ok.injEq] at h
+    subst h
+    have z := zerosBack hp hb'
+    have lenl : (Slice.len l).val = n := by simp [ll]
+    rw [lenl] at z
+    obtain ⟨elen, entries⟩ := divideLoop l r n ll lr s z.1 0#usize (fun j hj => by simp at hj) e he
+    obtain ⟨valid, ex⟩ := z.2 e elen
+    refine ⟨valid, Finsupp.ext fun i => ?_⟩
+    rw [Finsupp.add_apply, powerEntry, powerEntry, powerEntry, ex, ← el, ← er]
+    exact entries i.val i.2
+
+/-- `zeros` builds the valid zero exponent vector of the requested arity. -/
+theorem monomialZeros (n : Usize) : zeroExponentsSpec n := by
+  intro m hp
+  unfold monomial.Monomial.zeros at hp
+  split at hp
+  · rename_i big
+    obtain ⟨v, hv, hp⟩ := bindOk hp
+    simp only [ok.injEq] at hp
+    subst hp
+    have lv := okOfSpec (alloc.vec.from_elem_global_spec core.clone.CloneU32 0#u32 n (by rfl)) hv
+    have big' : 7 < n.val := by simpa [monomial.INLINE] using big
+    have ev : exponents ⟨.Heap v⟩ = List.replicate n.val 0#u32 := by
+      simpa [exponents, alloc.vec.Vec.val] using lv.1
+    refine ⟨⟨by rw [ev]; simp, big'⟩, Finsupp.ext fun i => ?_⟩
+    rw [powerEntry, ev]
+    simp [entry, i.2]
+  · rename_i small
+    simp only [lift, bind_ok, ok.injEq] at hp
+    subst hp
+    have small' : n.val ≤ 7 := by
+      have : ¬ 7 < n.val := by simpa [monomial.INLINE] using small
+      omega
+    have cn : (UScalar.cast UScalarTy.U8 n).val = n.val := by
+      rw [UScalar.cast_val_eq]; exact Nat.mod_eq_of_lt (by simp; omega)
+    have ev : exponents ⟨.Inline (UScalar.cast UScalarTy.U8 n) (Array.repeat 7#usize 0#u32)⟩ =
+        List.replicate n.val 0#u32 := by
+      simp only [exponents, cn, Array.repeat_val]
+      rw [List.take_replicate]
+      congr 1
+      exact Nat.min_eq_left (by simp; omega)
+    refine ⟨⟨by rw [ev]; simp, by simp only [cn]; exact small'⟩, Finsupp.ext fun i => ?_⟩
+    rw [powerEntry, ev]
+    simp [entry, i.2]
+
 end Cedar.Verified.Poly.Multivariate

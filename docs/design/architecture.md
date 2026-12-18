@@ -257,13 +257,20 @@ exact-quotient heap used in GCD searches are outside these roots. The contracts
 in `Cedar.Verified.Poly.Multivariate` interpret sparse terms as Mathlib
 `MvPolynomial`s. Proved so far: a division trace implies the multiply-back
 identity and a fully reduced remainder; the extracted monomial comparison (all
-three orders) and monomial product meet their contracts; and single-term
-multiplication, addition, subtraction, and schoolbook multiplication meet
-theirs over both rings whenever the coefficient product, sum, and difference
-are partially correct (for every run, with no size or readiness assumption).
-Still open: that partial correctness of the arithmetic primitives (the
-existing proofs assume readiness and size bounds), and that the extracted
-division loop produces a division trace.
+three orders), product, divisibility test, exact division, zero vector, and
+accessors meet their contracts; and single-term multiplication, addition,
+subtraction, and schoolbook multiplication meet theirs over both rings
+whenever the coefficient product, sum, and difference are partially correct
+(for every run, with no size or readiness assumption). The integer sum and
+difference are proved partially correct, so sparse integer addition and
+subtraction are unconditional. The integer product is proved correct whenever
+it returns, for any run, but still under the limb-count bound
+`limbs x + limbs y < Usize.max`. Still open: dropping that bound, the rational
+sum, difference, and product (whose proofs also assume the `workspace` bound),
+and that the extracted division loop produces a division trace. Toward the
+trace: the leading term of a canonical list is its head, and the integer
+divisor search returns the first divisor that can reduce the current term
+(the contract's `canReduce`), given partial correctness of floor division.
 
 The model links Cedar's integers, rationals, errors, and checkpoints to the
 existing arithmetic model. Its remaining library glue is definitional:
