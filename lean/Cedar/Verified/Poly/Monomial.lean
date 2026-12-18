@@ -234,4 +234,117 @@ private theorem revLoop (l r : Aeneas.Std.Slice U32) (n : Nat) (hl : l.val.lengt
 termination_by i.val
 decreasing_by all_goals omega
 
+private theorem lexSpec {n : Nat} {a b : M} {out : Ordering}
+    (r : lexResult (entry (exponents a)) (entry (exponents b)) n out) :
+    match out with
+    | .lt => lexLT (power n a) (power n b)
+    | .eq => power n a = power n b
+    | .gt => lexLT (power n b) (power n a) := by
+  cases out with
+  | lt =>
+    obtain ⟨k, hk, lt, pre⟩ := r
+    exact ⟨⟨k, hk⟩, by simpa [powerEntry] using lt,
+      fun j hj => by simpa [powerEntry] using pre j.val hj⟩
+  | eq => exact Finsupp.ext fun i => by simpa [powerEntry] using r i.val i.2
+  | gt =>
+    obtain ⟨k, hk, lt, pre⟩ := r
+    exact ⟨⟨k, hk⟩, by simpa [powerEntry] using lt,
+      fun j hj => by simpa [powerEntry] using (pre j.val hj).symm⟩
+
+private theorem revSpec {n : Nat} {a b : M} {out : Ordering}
+    (r : revResult (entry (exponents a)) (entry (exponents b)) n out) :
+    match out with
+    | .lt => grevlexTieLT (power n a) (power n b)
+    | .eq => power n a = power n b
+    | .gt => grevlexTieLT (power n b) (power n a) := by
+  cases out with
+  | lt =>
+    obtain ⟨k, hk, lt, pre⟩ := r
+    exact ⟨⟨k, hk⟩, by simpa [powerEntry] using lt,
+      fun j hj => by simpa [powerEntry] using pre j.val hj j.2⟩
+  | eq => exact Finsupp.ext fun i => by simpa [powerEntry] using r i.val i.2
+  | gt =>
+    obtain ⟨k, hk, lt, pre⟩ := r
+    exact ⟨⟨k, hk⟩, by simpa [powerEntry] using lt,
+      fun j hj => by simpa [powerEntry] using (pre j.val hj j.2).symm⟩
+
+private theorem lexCompare {n : Nat} {a b : M} (ha : validMonomial n a) (hb : validMonomial n b)
+    {out : Ordering} (h : (do
+      let s ← monomial.Monomial.impl.exponents a
+      let s1 ← monomial.Monomial.impl.exponents b
+      monomial.compare_lexicographic s s1) = ok out) :
+    lexResult (entry (exponents a)) (entry (exponents b)) n out := by
+  obtain ⟨s, hs, h⟩ := bindOk h
+  obtain ⟨s1, hs1, h⟩ := bindOk h
+  have e := implExponents hs
+  have e1 := implExponents hs1
+  have r := lexLoop s s1 n (by rw [e]; exact ha.1) (by rw [e1]; exact hb.1) 0#usize
+    (fun j hj => by simp at hj) out h
+  rwa [e, e1] at r
+
+/-- The extracted monomial comparison agrees with the specified order, for
+all three orders. -/
+theorem monomialCompare (n : Nat) (o : Order) (a b : M) : monomialCompareSpec n o a b := by
+  intro ha hb out h
+  cases o with
+  | Lexicographic =>
+    simp only [monomial.Monomial.compare] at h
+    have := lexSpec (lexCompare ha hb h)
+    cases out <;> simpa [lt] using this
+  | GradedLexicographic =>
+    simp only [monomial.Monomial.compare] at h
+    obtain ⟨d, hd, h⟩ := bindOk h
+    obtain ⟨d1, hd1, h⟩ := bindOk h
+    have e := totalDegree ha hd
+    have e1 := totalDegree hb hd1
+    by_cases c : d < d1
+    · simp only [c, ite_true, ok.injEq] at h
+      subst h
+      exact .inl (by rw [← e, ← e1]; exact c)
+    by_cases c' : d > d1
+    · simp only [c, c', ite_true, ite_false, ok.injEq] at h
+      subst h
+      exact .inl (by rw [← e, ← e1]; exact c')
+    simp only [c, c', ite_false] at h
+    have same : degree (power n a) = degree (power n b) := by
+      rw [← e, ← e1]; exact Nat.le_antisymm (Nat.not_lt.mp c') (Nat.not_lt.mp c)
+    have := lexSpec (lexCompare ha hb h)
+    cases out
+    · exact .inr ⟨same, this⟩
+    · exact this
+    · exact .inr ⟨same.symm, this⟩
+  | GradedReverseLexicographic =>
+    simp only [monomial.Monomial.compare] at h
+    obtain ⟨d, hd, h⟩ := bindOk h
+    obtain ⟨d1, hd1, h⟩ := bindOk h
+    have e := totalDegree ha hd
+    have e1 := totalDegree hb hd1
+    by_cases c : d < d1
+    · simp only [c, ite_true, ok.injEq] at h
+      subst h
+      exact .inl (by rw [← e, ← e1]; exact c)
+    by_cases c' : d > d1
+    · simp only [c, c', ite_true, ite_false, ok.injEq] at h
+      subst h
+      exact .inl (by rw [← e, ← e1]; exact c')
+    simp only [c, c', ite_false] at h
+    have same : degree (power n a) = degree (power n b) := by
+      rw [← e, ← e1]; exact Nat.le_antisymm (Nat.not_lt.mp c') (Nat.not_lt.mp c)
+    obtain ⟨s, hs, h⟩ := bindOk h
+    obtain ⟨s1, hs1, h⟩ := bindOk h
+    simp only [lift, bind_ok] at h
+    have es := implExponents hs
+    have es1 := implExponents hs1
+    have ls : s.val.length = n := by rw [es]; exact ha.1
+    have ls1 : s1.val.length = n := by rw [es1]; exact hb.1
+    have r := revLoop s s1 n ls ls1 .eq _
+      (fun _ j hj hjn => absurd hjn (by simp [ls, ls1] at hj; omega))
+      (fun e => absurd rfl e) out h
+    rw [es, es1] at r
+    have := revSpec r
+    cases out
+    · exact .inr ⟨same, this⟩
+    · exact this
+    · exact .inr ⟨same.symm, this⟩
+
 end Cedar.Verified.Poly.Multivariate
