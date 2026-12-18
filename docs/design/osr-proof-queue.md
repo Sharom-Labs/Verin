@@ -101,6 +101,44 @@ factor over the symbolic quadratic and solve the repeated-root branch.
 The latter blocks the inverse square root even after the affine branch
 has become elementary. Solving a generic branch alone is not completion.
 
+## Remaining algebraic power matches after the completion pass
+
+On the same pinned real sample, the release baseline at `9cc86dc9` leaves
+2,859 Rubi misses (including timeouts). A match-only scan of those rows with
+the same 4,096-rule catalogue found **413 algebraic misses** with at least
+one admissible noninteger match not marked refuted over the reals. Of those,
+**234** have at least one match in the real Verin extension list; **179**
+have only matches without a real fractional-power proof. The two categories
+are about the *bindings*, not the first failed stage of integration. An
+existing proof may still lead to an unsolved residual: r83 alone hits 129 of
+these algebraic misses, and is a no-op at the default scale.
+
+The highest-volume missing real fractional proofs in this pass are below.
+Numbers are distinct problem IDs per rule; a problem may also have a
+proved match to another rule. These are not projected new completions.
+
+| Rule id without `integration.` | Algebraic misses |
+|---|---:|
+| `rubi_1_1_1_3_r24_nondegenerate` | 27 |
+| `rubi_1_1_1_3_r27_nondegenerate` | 27 |
+| `rubi_1_1_1_3_r30_nondegenerate` | 26 |
+| `linear_times_two_powers_nondegenerate` | 23 |
+| `release4173_1_1_2_8_r43_nondegenerate` | 21 |
+| `release4173_1_1_2_8_r112_nondegenerate` | 20 |
+| `rubi_1_1_3_5_r8_nondegenerate` | 17 |
+| `release4173_1_1_2_4_r20` | 15 |
+| `rubi_1_1_3_5_r31_nondegenerate` | 14 |
+| `rubi_1_1_3_5_r7_nondegenerate` | 13 |
+| `linear_times_trinomial_power_nondegenerate` | 12 |
+| `release4173_1_2_2_2_r16` | 12 |
+
+The matcher may try neutral factors for the already proved real extensions
+after ordinary matching fails. This does not lift the integer gate for any
+pinned OSR theorem, bypass the real-base guards, or enable any rule listed
+above. For example, two affine powers can match an existing three-factor
+recurrence with the third exponent zero. Its fractional powers still need
+the real Verin theorem and its original domain predicates.
+
 ## Whole-claim replay: fractional instances absent from OSR v1
 
 This is a different queue from the integration misses above. In the

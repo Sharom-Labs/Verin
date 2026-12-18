@@ -16,6 +16,7 @@ pub(crate) struct State<'c, 'w> {
     pub(crate) bindings: Vec<Option<Expr>>,
     pub(crate) budget: u32,
     pub(crate) allow_neutral: bool,
+    pub(crate) used_neutral: bool,
 }
 
 type Continuation<'k, 'c, 'w> = dyn FnMut(&mut State<'c, 'w>) -> Result<bool, Error> + 'k;
@@ -177,28 +178,36 @@ fn match_commutative<'c, 'w>(
     } else {
         Number::ONE
     };
-    let mut numeric = s.number(identity)?;
-    if let Some(position) = items
+    let identity_expr = s.number(identity)?;
+    let numeric = items
         .iter()
         .position(|&i| is_number(ctx, i).unwrap_or(false))
-    {
-        numeric = items.remove(position);
-    }
-    let pattern_constant = s.number(constant)?;
-    let residual = if operation == BuiltinFunction::Add {
-        let negated = ctx.multiply(ctx.integer(Integer::from_i64(-1))?, pattern_constant)?;
-        ctx.add(numeric, negated)?
+        .map_or(identity_expr, |position| items.remove(position));
+    // The common unit-coefficient product and zero-constant sum already
+    // have the right numeric part. Do not reconstruct it on every match.
+    let residual = if constant == identity {
+        numeric
     } else {
-        if constant == Number::ZERO {
-            return Ok(false);
+        let pattern_constant = s.number(constant)?;
+        let minus_one = s.number(Number::integer(-1))?;
+        let adjustment = if operation == BuiltinFunction::Add {
+            ctx.multiply(minus_one, pattern_constant)?
+        } else {
+            if constant == Number::ZERO {
+                return Ok(false);
+            }
+            ctx.power(pattern_constant, minus_one)?
+        };
+        if numeric == identity_expr {
+            adjustment
+        } else if operation == BuiltinFunction::Add {
+            ctx.add(numeric, adjustment)?
+        } else {
+            ctx.multiply(numeric, adjustment)?
         }
-        let inverse = ctx.power(pattern_constant, ctx.integer(Integer::from_i64(-1))?)?;
-        ctx.multiply(numeric, inverse)?
     };
-    let identity = s.number(identity)?;
-    let residual = (residual != identity).then_some(residual);
-    if let Some(r) = residual {
-        items.push(r);
+    if residual != identity_expr {
+        items.push(residual);
     }
     // Patterns other than bare variables first: they constrain the most.
     let mut ordered: Vec<&Pattern> = parts
@@ -281,14 +290,17 @@ fn match_parts<'c, 'w>(
     if used.iter().filter(|&&u| !u).count() >= parts.len() {
         return Ok(false);
     }
-    match (operation, part) {
+    // Mark only branches that take an extra default, and restore the
+    // marker on backtracking so plain matches can be skipped on a retry.
+    if !s.allow_neutral {
+        return Ok(false);
+    }
+    let prior = std::mem::replace(&mut s.used_neutral, true);
+    let result = match (operation, part) {
         (BuiltinFunction::Multiply, Pattern::Power(base, exponent))
             if matches!(exponent.as_ref(), Pattern::Variable(_))
                 || matches!(exponent.as_ref(), Pattern::Number(n) if n.denominator == 1) =>
         {
-            if !s.allow_neutral {
-                return Ok(false);
-            }
             let mut remaining =
                 |s: &mut State<'c, 'w>| match_parts(s, operation, rest, items, used, next);
             match_power_identity(s, base, exponent, &mut remaining)
@@ -300,9 +312,6 @@ fn match_parts<'c, 'w>(
                     [Pattern::Variable(_), Pattern::Bound] | [Pattern::Bound, Pattern::Variable(_)]
                 ) =>
         {
-            if !s.allow_neutral {
-                return Ok(false);
-            }
             let coefficient = factors
                 .iter()
                 .find(|p| matches!(p, Pattern::Variable(_)))
@@ -313,7 +322,9 @@ fn match_parts<'c, 'w>(
             })
         }
         _ => Ok(false),
-    }
+    };
+    s.used_neutral = prior;
+    result
 }
 
 fn match_power_identity<'c, 'w>(
