@@ -3,18 +3,15 @@ use verin_kernel::*;
 use crate::support::*;
 
 #[test]
-fn pretty_is_not_implemented_yet() {
+fn pretty_stacks_fractions() {
     with_ctx(|ctx| {
         let x = symbol(ctx, "x");
-        let error = ctx
-            .call_named("to_text", &[Value::Expr(x), Value::Text("pretty".into())])
-            .unwrap_err();
-        assert!(matches!(error.kind, ErrorKind::InvalidArgument { .. }));
-        assert!(
-            error.message.contains("not implemented yet"),
-            "{}",
-            error.message
-        );
+        let e = divide(ctx, x, integer(ctx, 2));
+        let options = verin_api::ToTextOptions {
+            form: Some(verin_api::ToTextForm::Pretty),
+        };
+        use verin_api::PrintingOperations;
+        assert_eq!(ctx.to_text(e, options)?, "x\n─\n2");
         Ok(())
     });
 }

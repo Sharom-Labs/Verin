@@ -103,23 +103,9 @@ pub(crate) fn write(
         _ => return Ok(false),
     };
     let [domain, chars] = r else { return Ok(false) };
-    let NodeView::Call { arguments, .. } = ctx.view(*chars)? else {
+    let Some(name) = read_label(ctx, *chars)? else {
         return Ok(false);
     };
-    let mut name = String::new();
-    for &c in arguments {
-        let NodeView::Integer(n) = ctx.view(c)? else {
-            return Ok(false);
-        };
-        let Some(c) = n
-            .to_i64()
-            .and_then(|n| u32::try_from(n).ok())
-            .and_then(char::from_u32)
-        else {
-            return Ok(false);
-        };
-        name.push(c)
-    }
     let mut ring = format!("PolynomialRing({name:?}, coefficient_domain=");
     write_text(ctx, *domain, form, &mut ring)?;
     ring.push(')');
@@ -185,4 +171,29 @@ pub(crate) fn write(
         out.push(')')
     }
     Ok(true)
+}
+
+/// The generator's stored name. It is data, not a symbol in the workspace.
+pub(crate) fn read_label(
+    ctx: &Ctx<'_>,
+    chars: verin_kernel::Expr,
+) -> Result<Option<String>, Error> {
+    let NodeView::Call { arguments, .. } = ctx.view(chars)? else {
+        return Ok(None);
+    };
+    let mut name = String::new();
+    for &c in arguments {
+        let NodeView::Integer(n) = ctx.view(c)? else {
+            return Ok(None);
+        };
+        let Some(c) = n
+            .to_i64()
+            .and_then(|n| u32::try_from(n).ok())
+            .and_then(char::from_u32)
+        else {
+            return Ok(None);
+        };
+        name.push(c)
+    }
+    Ok(Some(name))
 }

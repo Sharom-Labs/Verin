@@ -59,7 +59,6 @@ def test_an_undecided_limit_is_unevaluated():
     assert str(result) == "limit(exp(a·x), x, ∞)"
     assert not result.is_complete()
 
-
     [entry] = result.incomplete_parts()
     assert entry.part == result
     assert entry.reason == "no_method"
@@ -81,6 +80,14 @@ def test_completeness_agrees_with_parts_in_a_piecewise_answer(include_partial):
         assert answer.is_complete() == (not parts) == (not include_partial)
         assert [entry.part for entry in parts] == ([partial] if include_partial else [])
         assert ("Incomplete" in answer._repr_html_()) == include_partial
+
+
+def test_an_undecided_limit_puts_the_approach_below_the_operator():
+    result = parse("exp(a*x)").limit(x, to=infinity)
+    body, approach = result.to_text("pretty").splitlines()
+    assert "lim" in body and "exp(a·x)" in body
+    assert approach.strip() == "x → ∞"
+    assert result.to_latex() == r"\lim_{x\to \infty} \exp\left(a x\right)"
 
 
 def test_invalid_input_raises():

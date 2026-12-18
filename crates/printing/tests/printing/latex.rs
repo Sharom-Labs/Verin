@@ -112,3 +112,38 @@ fn matrices_print_as_pmatrix() {
         Ok(())
     });
 }
+
+#[test]
+fn an_unhandled_head_in_the_bundled_renderer_is_an_internal_error() -> Result<(), Error> {
+    use std::sync::Arc;
+    use verin_api::{PrintingOperations, ToTextForm, ToTextOptions};
+    use verin_execution::Run;
+
+    let test = verin_test_support::start();
+    let mut builder = RegistryBuilder::new();
+    verin_printing::register_standard(&mut builder).unwrap();
+    let head = builder
+        .function(function("unhandled", Some(0), Decorations::default()))
+        .unwrap();
+    let workspace = Workspace::new(Arc::new(
+        builder.finish(verin_printing::OPERATIONS).unwrap(),
+    ));
+    test.track_engine_memory(workspace.engine_memory());
+    workspace.run(Arc::new(Settings::default()), &Run::unlimited(), |ctx| {
+        let e = ctx.construct(head, &[])?;
+        let error = ctx
+            .to_text(
+                e,
+                ToTextOptions {
+                    form: Some(ToTextForm::Latex),
+                },
+            )
+            .unwrap_err();
+        assert_eq!(error.kind, ErrorKind::Internal);
+        assert!(error.message.contains("unhandled"));
+        Ok::<_, Error>(())
+    })?;
+    drop(workspace);
+    test.finish();
+    Ok(())
+}

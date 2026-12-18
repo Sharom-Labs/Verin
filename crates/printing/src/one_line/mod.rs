@@ -1,6 +1,6 @@
 //! The one-line Unicode form: `x² + π·√2 + 1/2`, `1  (x ≠ 0)`.
 
-mod name;
+pub(crate) mod name;
 mod series;
 
 use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, Integer, NodeView};
@@ -55,7 +55,7 @@ fn is_minus_one(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
 }
 
 /// `(-1)^(1/2)`, printed `ⅈ` (the parser reads it as `I`).
-fn is_imaginary_unit(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<bool, Error> {
+pub(crate) fn is_imaginary_unit(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<bool, Error> {
     let [base, exponent] = arguments else {
         return Ok(false);
     };

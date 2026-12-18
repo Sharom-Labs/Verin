@@ -21,6 +21,15 @@ def test_constructor_and_printed_forms():
     )
 
 
+def test_pretty_puts_the_conditions_next_to_their_branches():
+    e = Piecewise((x / 2, x.not_equal_to(0)), otherwise=0)
+    numerator, bar, denominator, otherwise = e.to_text("pretty").splitlines()
+    assert numerator.startswith("⎧") and "x" in numerator
+    assert "─" in bar and "if x ≠ 0" in bar
+    assert "2" in denominator
+    assert otherwise.startswith("⎩") and "0" in otherwise and "otherwise" in otherwise
+
+
 def test_guards_stay_on_their_branch():
     e = Piecewise((x / x, y.greater_than(0)), otherwise=2)
     assert repr(e) == (

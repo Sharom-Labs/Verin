@@ -119,7 +119,7 @@ const REGISTRATIONS: &[Registration] = &[
     verin_rewriting::register,
     verin_api::register_incomplete_calls,
     verin_simplification::register,
-    verin_printing::register,
+    verin_printing::register_standard,
     verin_parsing::register,
     verin_numeric::register,
     verin_checking::register,

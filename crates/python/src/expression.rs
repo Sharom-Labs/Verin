@@ -331,6 +331,17 @@ impl Expression {
         Ok(slf)
     }
 
+    /// Display math for IPython and other LaTeX-aware notebooks.
+    fn _repr_latex_(&self, py: Python<'_>) -> PyResult<String> {
+        Ok(format!("$$\n{}\n$$", self.to_latex(py)?))
+    }
+
+    /// marimo prefers Markdown over LaTeX. This wrapper can append notebook
+    /// annotations below the math without changing the LaTeX or plain forms.
+    fn _repr_markdown_(&self, py: Python<'_>) -> PyResult<String> {
+        self._repr_latex_(py)
+    }
+
     /// LaTeX source.
     fn to_latex(&self, py: Python<'_>) -> PyResult<String> {
         self.text(py, Some(ToTextForm::Latex))
