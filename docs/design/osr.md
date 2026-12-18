@@ -306,18 +306,19 @@ because every match is an instance of the rule's theorem:
    #64), the one refutation in the first coverage run. Now the answer is
    `log|log x|  (x > 0, …)`.
 
-**Which rules are tried.** Before a rule is read, two tests on the index:
-the functions its pattern calls must all be called in the integrand, and,
-since every variable of every certified rule is free of `x` (all are
-constrained by `independent`), every function the integrand calls on an
-argument mentioning `x` must be one the pattern calls (a pattern variable
-could not absorb it). For `∫ exp(x²)` only rules calling `exp` alone are
-read.
+**Which rules are tried.** Before a rule is read, the index checks that the
+functions its pattern calls occur in the integrand. If every pattern
+variable is constrained to be independent of `x`, the pattern must also
+explicitly call every function that the integrand calls on arguments
+mentioning `x`. For example, a closed pattern can match `∫ exp(x²)` only
+if it calls `exp` and no other function.
 
-The search starts at depth 12 with ordinary matches. If depth or a missing
+The search starts at depth 12 with ordinary matches. On this pass an
+individual root rule gets at most one eighth of the rule-application budget
+so that it cannot starve other root rules. If the shallow limits or a missing
 neutral factor blocked an alternative and there is no complete answer, an
-integer-power search can continue with depth 64 and neutral-factor defaults. Both passes share the same
-allowances (2,000 rule applications, or 300 in `auto`, and a separate work
+integer-power search can continue with depth 64 and neutral-factor defaults.
+Both passes share the same allowances (2,000 rule applications, or 300 in `auto`, and a separate work
 allowance for matching attempts and algorithm fallbacks). Each match has at
 most 4,096 visits. The inner searches check the caller's cancellation token
 and limits; none starts a fresh run. An integrand met again inside its own
@@ -330,8 +331,9 @@ same key to associative products and to equivalent integer powers; if a
 cancellation needs a guard, that guard stays part of the subproblem. No
 fractional powers are distributed to normalize a key. Completed results
 replay their citations when reused, and cut-off failures are not memoized
-as refusals. A residual's guards are evaluated at its argument along with
-its primitive. The final answer also gets the guards its derivative needs
+as refusals. After a substitution, a residual that is rational in the new
+coordinate goes to the ordinary algorithms first. The residual's guards are
+evaluated at its argument along with its primitive. The final answer also gets the guards its derivative needs
 (`with_derivative_guards`, as every method).
 
 A real region known to be empty refuses the candidate. In particular,
