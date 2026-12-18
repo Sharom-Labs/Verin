@@ -327,12 +327,21 @@ pub fn check_claim(ctx: &Ctx<'_>, claim: Expr) -> Result<EvidenceLevel, Error> {
     if function != BuiltinFunction::Equal.id() {
         return Ok(EvidenceLevel::Unsupported);
     }
-    if left == right {
+    // `a = a` holds wherever `a` is defined; an `a` defined nowhere
+    // (`1/c` for an unexpanded zero `c`) would make it vacuous, so a
+    // defined value at some point is required (R6 in
+    // docs/design/checker-extraction.md). Otherwise it is sampled.
+    if left == right && defined_somewhere(ctx, left)? {
         return Ok(EvidenceLevel::CedarProved);
     }
     let roots = [claim];
     let outcome = check_property(ctx, &roots, Request::Equation(guards, given, left, right))?;
     finish(ctx, outcome, &roots, || Ok(claim), "a certificate's claim")
+}
+
+/// Whether `e` has a value at some sample point (exact, or a box).
+fn defined_somewhere(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
+    sampling::at_some_point(ctx, &[e], |evaluator| Ok(evaluator.value(e)?.is_value()))
 }
 
 /// Checks one construction step: `function(arguments) = output` wherever

@@ -92,6 +92,12 @@ pub fn lean_certify_with(
     }
     for (&index, verdict) in slots.iter().zip(checked.verdicts) {
         match verdict {
+            Verdict::Accepted if !covers_claim(ctx, &certificates[index], levels[index]) => {
+                reasons[index] = Some(
+                    "Lean proved only part of the claim, and Cedar's checker did not prove the rest"
+                        .into(),
+                );
+            }
             Verdict::Accepted => levels[index] = EvidenceLevel::LeanCertified,
             Verdict::Rejected(reason) => {
                 reasons[index] = Some(format!("Lean rejected the claim: {reason}"));
@@ -104,4 +110,21 @@ pub fn lean_certify_with(
         cached: checked.cached,
         lean_runs: checked.lean_runs,
     })
+}
+
+/// Whether Lean's statement for `certificate`, with Cedar's own `level`,
+/// covers its whole claim. For a gcd the statement is divisibility and a
+/// Bézout identity, not the normalization; for a factorization it is the
+/// identity, not the factors' irreducibility; a `cancel`'s gcd likewise.
+/// Those parts are exact computations Cedar's checker makes, so Lean's
+/// verdict counts only when that checker proved the claim (R2 and R3 in
+/// docs/design/checker-extraction.md).
+fn covers_claim(ctx: &Ctx<'_>, certificate: &Certificate, level: EvidenceLevel) -> bool {
+    let partial = [
+        crate::certificate::GCD_COFACTORS,
+        crate::certificate::FACTORIZATION,
+    ]
+    .iter()
+    .any(|&kind| ctx.registry().certificate_kind(kind) == Some(certificate.kind));
+    !partial || level == EvidenceLevel::CedarProved
 }

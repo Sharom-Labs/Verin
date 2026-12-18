@@ -74,3 +74,17 @@ fn fractional_powers_of_signed_values_are_not_proved() {
         Ok(())
     });
 }
+
+/// R4 in docs/design/checker-extraction.md: the result must be a
+/// coefficient free of units times the target, not just equal.
+#[test]
+fn a_result_not_in_the_target_unit_is_not_proved() {
+    with_ctx(|ctx| {
+        let (km, m) = (unit(ctx, "km"), unit(ctx, "m"));
+        assert_ne!(verdict(ctx, km, m, km), EvidenceLevel::CedarProved);
+        let squared = divide(ctx, ctx.power(km, int(ctx, 2))?, m)?;
+        let odd = ctx.multiply(fraction(ctx, 1, 1000), squared)?;
+        assert_ne!(verdict(ctx, km, m, odd), EvidenceLevel::CedarProved);
+        Ok(())
+    });
+}

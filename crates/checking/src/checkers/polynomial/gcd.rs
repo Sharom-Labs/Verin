@@ -3,13 +3,26 @@
 //! A common divisor is proved by exact division (or, with a certificate,
 //! by multiplying the cofactors back). That it is the greatest needs the
 //! cofactors to be coprime: proved by a Bézout identity `s*a + t*b = g`
-//! when the certificate carries one, by the reference Euclidean algorithm
-//! in one variable, or trivially when a cofactor is constant. Otherwise
-//! (several variables, no Bézout identity) the level is `Inconclusive`.
+//! when the certificate carries one, or by [`coprime`] (Euclid's algorithm
+//! in one symbol, specializations in several). Otherwise the level is
+//! `Inconclusive`.
+//!
+//! A gcd is unique only up to a constant factor, so the claimed
+//! normalization is checked too (R2 in docs/design/checker-extraction.md):
+//! with `L` the lcm of the inputs' denominators, `L g` and the cofactors
+//! have Gaussian-integer coefficients and the cofactors' contents are
+//! coprime, so `L g` carries exactly the gcd of the contents of `L a` and
+//! `L b`; and the leading coefficient (lexicographic, in the engine's
+//! generator order) has a positive real part and a nonnegative imaginary
+//! part.
 
+use cedar_arithmetic::Rational;
 use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, EvidenceLevel, Expr, Value};
 
+use super::super::gaussian::Gaussian;
 use super::arithmetic::Polynomial;
+use super::content;
+use super::coprime::coprime;
 use super::reading::Atoms;
 use super::split;
 
@@ -58,8 +71,10 @@ pub(crate) fn check_gcd(
             "the result does not divide both arguments",
         )?);
     }
-    Ok(match coprime(ctx, &qa, &qb)? {
-        Some(true) => EvidenceLevel::CedarProved,
+    Ok(match coprime(ctx, &atoms.list, &qa, &qb)? {
+        Some(true) => normalized(ctx, &atoms, [&pa, &pb, &pg, &qa, &qb], || {
+            refuted(ctx, a, b, g, "the result is not normalized")
+        })?,
         Some(false) => {
             return Err(refuted(ctx, a, b, g, "a larger common divisor exists")?);
         }
@@ -93,44 +108,48 @@ pub(crate) fn check_gcd_payload(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Evide
             return Ok(EvidenceLevel::Inconclusive);
         };
         return if &sa.add(&tb, ctx)? == pg {
-            Ok(EvidenceLevel::CedarProved)
+            normalized(ctx, &atoms, [pa, pb, pg, pca, pcb], || {
+                refuted(ctx, a, b, g, "the result is not normalized")
+            })
         } else {
             Err(refuted(ctx, a, b, g, "the Bézout identity fails")?)
         };
     }
-    Ok(match coprime(ctx, pca, pcb)? {
-        Some(true) => EvidenceLevel::CedarProved,
+    Ok(match coprime(ctx, &atoms.list, pca, pcb)? {
+        Some(true) => normalized(ctx, &atoms, [pa, pb, pg, pca, pcb], || {
+            refuted(ctx, a, b, g, "the result is not normalized")
+        })?,
         Some(false) => return Err(refuted(ctx, a, b, g, "a larger common divisor exists")?),
         None => EvidenceLevel::Inconclusive,
     })
 }
 
-/// Whether two polynomials are coprime: decided when one is a nonzero
-/// constant or both use at most one atom (Euclid's algorithm).
-fn coprime(ctx: &Ctx<'_>, left: &Polynomial, right: &Polynomial) -> Result<Option<bool>, Error> {
-    let nonzero_constant = |p: &Polynomial| p.is_constant() && !p.is_zero();
-    if nonzero_constant(left) || nonzero_constant(right) {
-        return Ok(Some(true));
+/// `CedarProved` when `g`, a gcd of `a` and `b` with cofactors `qa` and
+/// `qb`, is normalized as claimed (see the module notes); refuted
+/// otherwise, since the gcd is unique once normalized.
+fn normalized(
+    ctx: &Ctx<'_>,
+    atoms: &Atoms,
+    [a, b, g, qa, qb]: [&Polynomial; 5],
+    refuted: impl FnOnce() -> Result<Error, Error>,
+) -> Result<EvidenceLevel, Error> {
+    if g.is_zero() {
+        return Ok(EvidenceLevel::CedarProved);
     }
-    let mut used = left.used_atoms();
-    for index in right.used_atoms() {
-        if !used.contains(&index) {
-            used.push(index);
-        }
+    let scale = Gaussian::real(Rational::from_integer(content::denominator(ctx, &[a, b])?));
+    let scaled = g.scale(&scale, ctx)?;
+    let lead = content::leading(ctx, &atoms.list, g).unwrap_or(Gaussian::ZERO);
+    if content::integral(&scaled)
+        && content::integral(qa)
+        && content::integral(qb)
+        && content::coprime_contents(ctx, &[qa, qb])?
+        && lead.real.signum() > 0
+        && lead.imaginary.signum() >= 0
+    {
+        Ok(EvidenceLevel::CedarProved)
+    } else {
+        Err(refuted()?)
     }
-    if used.len() > 1 {
-        return Ok(None);
-    }
-    let (mut a, mut b) = (left.clone(), right.clone());
-    while !b.is_zero() {
-        ctx.check()?;
-        let Some((_, remainder)) = b.divide(&a, ctx)? else {
-            return Ok(None);
-        };
-        a = b;
-        b = remainder;
-    }
-    Ok(Some(nonzero_constant(&a)))
 }
 
 fn refuted(ctx: &Ctx<'_>, a: Expr, b: Expr, g: Expr, why: &str) -> Result<Error, Error> {

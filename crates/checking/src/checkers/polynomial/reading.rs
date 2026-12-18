@@ -27,6 +27,17 @@ pub(crate) struct Reading {
 const MAXIMUM_EXPONENT: u64 = 4096;
 
 impl Atoms {
+    /// Whether all atoms are independent symbols, so a nonzero polynomial
+    /// in them cannot vanish identically.
+    pub(crate) fn only_symbols(&self, ctx: &Ctx<'_>) -> Result<bool, Error> {
+        for &atom in &self.list {
+            if !matches!(ctx.view(atom)?, NodeView::Symbol(_)) {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
     pub(crate) fn of(ctx: &Ctx<'_>, roots: &[Expr]) -> Result<Atoms, Error> {
         let mut atoms = Atoms {
             list: Vec::new(),

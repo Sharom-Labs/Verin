@@ -13,10 +13,14 @@
 //! points instead (`NumericallyChecked`, or `ClaimRefuted`).
 
 pub(crate) mod arithmetic;
+mod content;
+mod coprime;
 mod degree;
 pub(super) mod euler;
+mod factored;
 mod gcd;
 pub(crate) mod groebner;
+mod nonzero;
 pub(crate) mod reading;
 mod remainder;
 mod resultant;
@@ -81,7 +85,7 @@ pub(crate) const CHECKS: Checks = Checks {
             Some(|ctx, c| check_discriminant_payload(ctx, &c.payload)),
         ),
         (EXPANSION, Some(check_identity_certificate)),
-        (FACTORIZATION, Some(check_identity_certificate)),
+        (FACTORIZATION, Some(check_factorization_certificate)),
         (
             GCD_COFACTORS,
             Some(|ctx, c| check_gcd_payload(ctx, &c.payload)),
@@ -111,6 +115,31 @@ fn check_identity_certificate(
         return Ok(EvidenceLevel::Failed);
     };
     identity(ctx, input, result, || Ok(certificate.claim))
+}
+
+/// `factorization`: payload `[input, result]`, an identity whose result is
+/// also factored as claimed (R3 in docs/design/checker-extraction.md).
+fn check_factorization_certificate(
+    ctx: &Ctx<'_>,
+    certificate: &cedar_kernel::Certificate,
+) -> Result<EvidenceLevel, Error> {
+    let level = check_identity_certificate(ctx, certificate)?;
+    let &[_, result] = certificate.payload.as_slice() else {
+        return Ok(level);
+    };
+    structure(level, || factored::factored(ctx, result))
+}
+
+/// An exactly proved identity whose further structure (`shown`) is not
+/// shown is only `Inconclusive`: the full claim is not proved.
+fn structure(
+    level: EvidenceLevel,
+    shown: impl FnOnce() -> Result<bool, Error>,
+) -> Result<EvidenceLevel, Error> {
+    Ok(match level {
+        EvidenceLevel::CedarProved if !shown()? => EvidenceLevel::Inconclusive,
+        level => level,
+    })
 }
 
 /// The claim of a call with several inputs, as the algebra's certificates
@@ -152,23 +181,33 @@ pub(crate) fn check_expand(
     check_one("expand", ctx, inputs, output)
 }
 
-/// `factor(e) = result`: the product multiplies back to `e`. Irreducibility
-/// of the factors is not checked.
+/// `factor(e) = result`: the product multiplies back to `e`, and its
+/// factors are primitive, irreducible in one symbol and square-free
+/// otherwise (R3).
 pub(crate) fn check_factor(
     ctx: &Ctx<'_>,
     inputs: &[Value],
     output: &Value,
 ) -> Result<EvidenceLevel, Error> {
-    check_one("factor", ctx, inputs, output)
+    let level = check_one("factor", ctx, inputs, output)?;
+    let Value::Expr(result) = output else {
+        return Ok(level);
+    };
+    structure(level, || factored::factored(ctx, *result))
 }
 
-/// `cancel(e) = result`: equal, with every cancelled zero kept as a guard.
+/// `cancel(e) = result`: equal, with every cancelled zero kept as a guard,
+/// and in lowest terms (R3).
 pub(crate) fn check_cancel(
     ctx: &Ctx<'_>,
     inputs: &[Value],
     output: &Value,
 ) -> Result<EvidenceLevel, Error> {
-    check_one("cancel", ctx, inputs, output)
+    let level = check_one("cancel", ctx, inputs, output)?;
+    let Value::Expr(result) = output else {
+        return Ok(level);
+    };
+    structure(level, || factored::lowest_terms(ctx, *result))
 }
 
 /// `together(e) = result`.

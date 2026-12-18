@@ -62,7 +62,7 @@ fn visit_power(
         Exponent::NegativeInteger(_) => match mode {
             Mode::Polynomial => insert(ctx, roots, (base, true), 1)?,
             Mode::Fraction => pending.push(base),
-            Mode::Strict => return Err(negative_power()),
+            Mode::Strict | Mode::NumericRoots => return Err(negative_power()),
         },
         Exponent::Root {
             denominator,
@@ -73,12 +73,23 @@ fn visit_power(
             match (negative, mode) {
                 (false, _) | (true, Mode::Fraction) => insert(ctx, roots, (base, false), order)?,
                 (true, Mode::Polynomial) => insert(ctx, roots, (base, true), order)?,
-                (true, Mode::Strict) => return Err(negative_power()),
+                (true, Mode::NumericRoots) if nonzero_rational(ctx, base)? => {
+                    insert(ctx, roots, (base, true), order)?;
+                }
+                (true, Mode::Strict | Mode::NumericRoots) => return Err(negative_power()),
             }
         }
         Exponent::Other => insert(ctx, roots, (whole, false), 1)?,
     }
     Ok(())
+}
+
+fn nonzero_rational(ctx: &Ctx<'_>, base: Expr) -> Result<bool, Error> {
+    Ok(match ctx.view(base)? {
+        NodeView::Integer(n) => !n.is_zero(),
+        NodeView::Rational(q) => !q.is_zero(),
+        _ => false,
+    })
 }
 
 fn negative_power() -> Error {

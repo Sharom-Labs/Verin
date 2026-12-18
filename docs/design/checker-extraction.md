@@ -203,6 +203,52 @@ anyway.
 - This is the non-vacuous instance of B1 in calculus. With `D^(-1)` already
   in `F`, `F` is defined nowhere and the claim holds vacuously.
 
+## Third review: full claims, not just formal identities (R1–R6)
+
+- **R1 — Degrees over the actual coefficients.** Formal atoms can be
+  related: `c = (1 + √2)^2 - 3 - 2√2` reads as `t² - 2` in the atom
+  `t = √2`, but is zero. Thus `x + c·x⁵` has degree one. Degree,
+  pseudo-remainder, resultant, discriminant and subresultant checkers
+  require evidence that the relevant leading coefficients are nonzero
+  as values, not just as formal polynomials in atoms. The engine reduces
+  each rational root generator by its own relation `tᴸ = q` (including
+  `I² = -1`) before computing degrees. This is not a number-field
+  presentation: relations between different roots, such as
+  `√6 = √2·√3`, are not used. If reduction changes a computed
+  subresultant's degree or removes it, the engine declines that sequence.
+- **R2 — Normalized gcd.** Divisibility and coprime cofactors identify a
+  gcd only up to a unit over the coefficient field. For example, neither
+  `5` for `gcd(6, 4)` nor `-x` for `gcd(x, x)` is normalized. Check
+  integral Gaussian contents after clearing the input denominators,
+  coprime cofactor contents, and the leading coefficient's canonical
+  quadrant. A Lean divisibility/Bézout statement alone does not establish
+  normalization.
+- **R3 — Factorization and cancellation structure.** Multiplying back
+  does not establish that a factorization is complete or that a fraction
+  is in lowest terms. For instance, `x² - 1` is not an irreducible factor
+  and `(x² - 1)/(x - 1)` is not cancelled. Require primitive integer
+  factors, a replayable irreducibility check in one symbol, and a
+  square-free check for multivariate factors; for cancellation require
+  coprime numerator and denominator as well as the original domain.
+  An exact identity without the additional evidence is inconclusive.
+  In particular `sin(x)` is not treated as an independent symbol in these
+  tests. An identity-only Lean statement cannot upgrade a partial check.
+- **R4 — Conversion to the requested unit.** Equal scale and dimension
+  alone would accept `1 km` as the result of conversion to meters.
+  Check the result against the actual target unit factors, allowing the
+  remaining coefficient to use coherent, scale-one SI units to express
+  quantities in terms of their numeric values.
+- **R5 — Rational Gröbner basis normalization.** A basis of the same
+  ideal need not be the requested normalized basis. For example,
+  `x - 1/2` is not the primitive integer form `2x - 1`. Check integer
+  coefficients, content one and positive leading coefficient; the Lean
+  adapter also refuses a non-normalized rational basis.
+- **R6 — Reflexivity needs a defined side.** `1/c = 1/c` with `c` the
+  unexpanded zero from R1 does not establish an equality of values.
+  The reflexive shortcut requires a witness that the common expression
+  is defined at some point; otherwise the checker does not prove it by
+  reflexivity.
+
 ## What changes for `cedar_proved`
 
 Today a `cedar_proved` verdict trusts every line between the expression DAG and

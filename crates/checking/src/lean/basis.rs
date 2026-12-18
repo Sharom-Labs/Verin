@@ -376,6 +376,13 @@ pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<LeanClaim, Error> 
     if rows.is_some() {
         for (i, g) in sc.basis.iter().enumerate() {
             let a = &g.list[0].1.real;
+            // A Gröbner basis over the rationals is claimed as primitive
+            // integer polynomials: a monic one with a fractional
+            // coefficient is not (R5 in docs/design/checker-extraction.md).
+            // A membership certificate's basis may be scaled freely.
+            if kind(GROEBNER_BASIS) && g.list.iter().any(|(_, q)| !q.real.is_integer()) {
+                return Err(unsupported("nonintegral basis"));
+            }
             if a == &Rational::ONE {
                 presentation.push(format!("m.leadingCoeff g{i} = 1"));
                 checks.push(format!("(by rw [hg{i}.lc]; norm_num)"));

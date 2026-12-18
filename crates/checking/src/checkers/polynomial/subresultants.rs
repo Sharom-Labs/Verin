@@ -82,6 +82,18 @@ fn check(
         };
         read.push(p);
     }
+    // Every degree read here fixes the claim's structure: the inputs' and
+    // each element's (R1 in docs/design/checker-extraction.md). An element
+    // that is zero as a value also breaks "up to the last nonzero one".
+    for (index, p) in read.iter().enumerate() {
+        let shown = match index {
+            0 | 1 => reading.degree_shown(ctx, p)?,
+            _ => reading.degree_shown(ctx, p)? && !p.is_zero(),
+        };
+        if !shown {
+            return Ok(EvidenceLevel::Unsupported);
+        }
+    }
     let (pa, pb, claimed) = (&read[0], &read[1], &read[2..]);
     let (Some(m), Some(n)) = (reading.degree(pa), reading.degree(pb)) else {
         // One argument zero: the other alone, or nothing.
