@@ -129,7 +129,7 @@ pub trait AlgebraicNumbersOperations {
     fn to_root(&self, expression: Expr, options: ToRootOptions) -> Result<Expr, Error>;
 }
 
-impl AlgebraicNumbersOperations for Ctx<'_> {
+macro_rules! methods { () => {
     fn root_of(&self, polynomial: Expr, variable: Expr, index: &Integer, options: RootOfOptions) -> Result<Expr, Error> {
         let RootOfOptions {} = options;
         let result = self.call(ROOT_OF.resolve(self)?, &[
@@ -172,4 +172,7 @@ impl AlgebraicNumbersOperations for Ctx<'_> {
         let result = self.call(TO_ROOT.resolve(self)?, &[Value::Expr(expression)])?;
         into_expression("to_root", result)
     }
-}
+} }
+
+impl AlgebraicNumbersOperations for Ctx<'_> { methods!(); }
+impl AlgebraicNumbersOperations for crate::Resumable<'_, '_> { methods!(); }

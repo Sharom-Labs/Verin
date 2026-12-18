@@ -350,7 +350,7 @@ pub trait RewritingOperations {
     fn lift_repeated(&self, expression: Expr, options: LiftRepeatedOptions) -> Result<Vec<Expr>, Error>;
 }
 
-impl RewritingOperations for Ctx<'_> {
+macro_rules! methods { () => {
     fn hold(&self, expression: Expr, options: HoldOptions) -> Result<Expr, Error> {
         let HoldOptions {} = options;
         let result = self.call(HOLD.resolve(self)?, &[Value::Expr(expression)])?;
@@ -453,7 +453,10 @@ impl RewritingOperations for Ctx<'_> {
         let result = self.call(LIFT_REPEATED.resolve(self)?, &[Value::Expr(expression)])?;
         into_list("lift_repeated", result)?.into_iter().map(|item| into_expression("lift_repeated", item)).collect()
     }
-}
+} }
+
+impl RewritingOperations for Ctx<'_> { methods!(); }
+impl RewritingOperations for crate::Resumable<'_, '_> { methods!(); }
 
 impl Lazy<'_, '_> {
     /// Like [`RewritingOperations::replace_matching`], but returns a pending value that is computed when observed.

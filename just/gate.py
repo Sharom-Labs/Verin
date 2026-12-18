@@ -69,6 +69,8 @@ REGENERATED = [
     ("crates/api/src/generated/", "`just generate`"),
     ("crates/python/python/verin/_operations/", "`just generate`"),
     ("crates/c/src/generated/", "`just generate`"),
+    ("crates/python/src/generated/", "`just generate`"),
+    ("crates/session/src/generated/", "`just generate`"),
     ("crates/c/include/", "`just generate`"),
     ("crates/format/src/theorems/known.rs", "`just lean-theorems`"),
     ("lean/Verin/Audit.lean", "`just lean-theorems` (imports only)"),
@@ -155,6 +157,9 @@ def steps(
             ],
             ROOT,
         ),
+        # Run both C programs against the installed ABI outside the fast tier.
+        ("test-c", ["cargo", "test", "-q", "-p", "verin-c", "--test", "c",
+                    "--", "program::", "header::", "--ignored", "--test-threads", "1"], ROOT),
         # Documentation examples (the test runner builds test targets only).
         ("doc-tests", ["cargo", "test", "-q", "--doc", "--workspace"], ROOT),
         ("test-python", [*uv, "just/python.py", "test"], ROOT),

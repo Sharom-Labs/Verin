@@ -232,3 +232,35 @@ fn into_list(operation: &str, value: Value) -> Result<Vec<Value>, Error> {
         other => Err(mismatch(operation, "a list", &other)),
     }
 }
+
+/// Binding adapter for the generated operations. Dispatch is unchanged;
+/// only on interruption does the session need to keep the typed call's
+/// fully converted arguments. No borrowed host memory escapes the call.
+#[doc(hidden)]
+pub struct Resumable<'c, 'w> {
+    pub ctx: &'c Ctx<'w>,
+    pub interrupted: &'c dyn Fn(OperationId, &[Value]),
+}
+
+impl<'w> std::ops::Deref for Resumable<'_, 'w> {
+    type Target = Ctx<'w>;
+    fn deref(&self) -> &Self::Target {
+        self.ctx
+    }
+}
+
+impl Resumable<'_, '_> {
+    pub fn call(&self, operation: OperationId, arguments: &[Value]) -> Result<Value, Error> {
+        let result = self.ctx.call(operation, arguments);
+        if matches!(
+            &result,
+            Err(Error {
+                kind: ErrorKind::LimitReached { .. },
+                ..
+            })
+        ) {
+            (self.interrupted)(operation, arguments);
+        }
+        result
+    }
+}

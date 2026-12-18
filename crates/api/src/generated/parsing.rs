@@ -45,7 +45,7 @@ pub trait ParsingOperations {
     fn parse(&self, text: &str, options: ParseOptions) -> Result<Expr, Error>;
 }
 
-impl ParsingOperations for Ctx<'_> {
+macro_rules! methods { () => {
     fn parse(&self, text: &str, options: ParseOptions) -> Result<Expr, Error> {
         let ParseOptions { hold } = options;
         let result = self.call(PARSE.resolve(self)?, &[
@@ -54,4 +54,7 @@ impl ParsingOperations for Ctx<'_> {
         ])?;
         into_expression("parse", result)
     }
-}
+} }
+
+impl ParsingOperations for Ctx<'_> { methods!(); }
+impl ParsingOperations for crate::Resumable<'_, '_> { methods!(); }

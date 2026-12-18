@@ -291,6 +291,7 @@ version = "0.0.0"
 dependencies = [
  "verin",
  "verin-format",
+ "verin-session",
  "verin-storage",
  "verin-test-counters",
  "verin-test-support",
@@ -564,6 +565,7 @@ version = "0.0.0"
 dependencies = [
  "pyo3",
  "verin",
+ "verin-session",
  "verin-storage",
  "verin-units",
 ]
@@ -578,6 +580,15 @@ dependencies = [
  "verin-sets",
  "verin-test-counters",
  "verin-test-support",
+]
+
+[[package]]
+name = "verin-session"
+version = "0.0.0"
+dependencies = [
+ "verin",
+ "verin-checking",
+ "verin-storage",
 ]
 
 [[package]]

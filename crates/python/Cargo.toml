@@ -12,6 +12,7 @@ crate-type = ["cdylib"]
 test = false
 
 [dependencies]
+verin-session.workspace = true
 verin.workspace = true
 verin-storage.workspace = true
 verin-units.workspace = true

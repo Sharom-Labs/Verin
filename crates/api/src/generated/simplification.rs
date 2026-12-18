@@ -80,7 +80,7 @@ pub trait SimplificationOperations {
     fn simplify(&self, expression: Expr, options: SimplifyOptions) -> Result<Expr, Error>;
 }
 
-impl SimplificationOperations for Ctx<'_> {
+macro_rules! methods { () => {
     fn simplify(&self, expression: Expr, options: SimplifyOptions) -> Result<Expr, Error> {
         let SimplifyOptions { method, method_exclude, strategy, budget } = options;
         let result = self.call(SIMPLIFY.resolve(self)?, &[
@@ -92,7 +92,10 @@ impl SimplificationOperations for Ctx<'_> {
         ])?;
         into_expression("simplify", result)
     }
-}
+} }
+
+impl SimplificationOperations for Ctx<'_> { methods!(); }
+impl SimplificationOperations for crate::Resumable<'_, '_> { methods!(); }
 
 impl Lazy<'_, '_> {
     /// Like [`SimplificationOperations::simplify`], but returns a pending value that is computed when observed.
