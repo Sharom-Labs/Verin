@@ -173,6 +173,7 @@ import all Cedar.Verified.Checking.Claim.Semantics
 import all Cedar.Verified.Checking.Claims
 import all Cedar.Verified.Checking.Comparison
 import all Cedar.Verified.Checking.Derivative.Calculus
+import all Cedar.Verified.Checking.Derivative.Grid
 import all Cedar.Verified.Checking.Derivative.Identity
 import all Cedar.Verified.Checking.Derivative.Log
 import all Cedar.Verified.Checking.Derivative.Meaning

@@ -238,3 +238,31 @@ pub(in crate::checkers) fn exact(
         _ => Ok(false),
     }
 }
+
+/// Prepare one partial without using the engine's derivative. The matrix
+/// reader supplies the original, unguarded entries. Cut obligations are
+/// checked in the extracted traversal, not by the adapter.
+pub(in crate::checkers) fn partial(
+    ctx: &Ctx<'_>,
+    source: Expr,
+    variable: Expr,
+    answer: Expr,
+) -> Result<Option<derivative::Partial>, Error> {
+    if !matches!(ctx.view(variable)?, NodeView::Symbol(_)) || !finite_symbol(ctx, variable)? {
+        return Ok(None);
+    }
+    let mut c = Coordinates::new(ctx);
+    c.symbols.push(variable);
+    let Some(source) = c.source(ctx, source, 0)? else {
+        return Ok(None);
+    };
+    let Some(answer) = c.side(ctx, Input::Expr(answer), &[], &[])? else {
+        return Ok(None);
+    };
+    Ok(Some(derivative::Partial {
+        width: 3 * (c.symbols.len() + 1),
+        scale: Gaussian::from_i64(c.denominator),
+        source,
+        answer,
+    }))
+}

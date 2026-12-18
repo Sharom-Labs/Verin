@@ -47,7 +47,7 @@ pub(crate) const CHECKS: Checks = Checks {
 };
 
 pub(crate) const JACOBIAN_CHECKS: Checks = Checks {
-    verified: false,
+    verified: true,
     operations: &[("jacobian", TAYLOR_AT_POINTS, Some(check_jacobian))],
     certificates: &[(
         JACOBIAN,
@@ -168,9 +168,16 @@ pub(crate) fn check_jacobian_payload(
     let &[matrix, variables, result] = payload else {
         return Ok(EvidenceLevel::Failed);
     };
-    let NodeView::Call { arguments, .. } = ctx.view(variables)? else {
+    let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(variables)?
+    else {
         return Ok(EvidenceLevel::Failed);
     };
+    if function != cedar_kernel::BuiltinFunction::Tuple.id() {
+        return Ok(EvidenceLevel::Failed);
+    }
     check_jacobian_claim(ctx, matrix, arguments, result, || Ok(statement))
 }
 
@@ -190,10 +197,28 @@ fn check_derivative_claim(
     let (output_value, output_guards) = split_guards(ctx, result)?;
     let claims = match (rows(ctx, input_value)?, rows(ctx, output_value)?) {
         (Some(input_rows), Some(output_rows)) => {
+            let columns = input_rows.first().map_or(0, |row| row.len());
+            if input_rows.len() != output_rows.len()
+                || input_rows
+                    .iter()
+                    .chain(&output_rows)
+                    .any(|row| row.len() != columns)
+            {
+                return Ok(EvidenceLevel::Failed);
+            }
             let inputs: Vec<Expr> = input_rows.concat();
             let outputs: Vec<Expr> = output_rows.concat();
-            if inputs.len() != outputs.len() || input_rows.len() != output_rows.len() {
-                return Ok(EvidenceLevel::Failed);
+            if order == 1
+                && input_guards.is_empty()
+                && output_guards.is_empty()
+                && exact_grid(
+                    ctx,
+                    input_rows.len(),
+                    columns,
+                    inputs.iter().zip(&outputs).map(|(&f, &y)| (f, variable, y)),
+                )?
+            {
+                return Ok(EvidenceLevel::CedarProved);
             }
             let mut claims = Vec::with_capacity(inputs.len());
             for (input, output) in inputs.into_iter().zip(outputs) {
@@ -231,10 +256,29 @@ fn check_jacobian_claim(
     else {
         return Ok(EvidenceLevel::Failed);
     };
+    if input_rows.len() != 1 && input_rows.iter().any(|row| row.len() != 1) {
+        return Ok(EvidenceLevel::Failed);
+    }
     let functions: Vec<Expr> = input_rows.concat();
     let n = variables.len();
     if output_rows.len() != functions.len() || output_rows.iter().any(|row| row.len() != n) {
         return Ok(EvidenceLevel::Failed);
+    }
+    if input_guards.is_empty()
+        && output_guards.is_empty()
+        && exact_grid(
+            ctx,
+            functions.len(),
+            n,
+            functions.iter().zip(&output_rows).flat_map(|(&f, row)| {
+                variables
+                    .iter()
+                    .zip(row.iter())
+                    .map(move |(&x, &y)| (f, x, y))
+            }),
+        )?
+    {
+        return Ok(EvidenceLevel::CedarProved);
     }
     let mut claims = Vec::with_capacity(functions.len() * n);
     for (function, row) in functions.iter().zip(&output_rows) {
@@ -250,6 +294,32 @@ fn check_jacobian_claim(
     let mut roots = vec![matrix, result];
     roots.extend_from_slice(variables);
     check_claims(ctx, &roots, &claims, statement).map(super::sampled_evidence)
+}
+
+/// Bound the recursive grid depth on both verification and drop. No
+/// partial grid earns evidence; larger problems still get Taylor checks.
+fn exact_grid(
+    ctx: &Ctx<'_>,
+    rows: usize,
+    columns: usize,
+    entries: impl DoubleEndedIterator<Item = (Expr, Expr, Expr)>,
+) -> Result<bool, Error> {
+    use crate::core::derivative::{Grid, grid};
+    if rows.saturating_mul(columns) > 128 {
+        return Ok(false);
+    }
+    let mut cells = Grid::End;
+    for (f, x, y) in entries.rev() {
+        let Some(cell) = derivative::partial(ctx, f, x, y)? else {
+            return Ok(false);
+        };
+        cells = Grid::More(Box::new(cell), Box::new(cells));
+    }
+    match grid(rows, columns, cells, ctx.run()) {
+        Ok(v) => Ok(v),
+        Err(cedar_arithmetic::ArithmeticError::Interrupted(i)) => Err(i.into()),
+        Err(_) => Ok(false),
+    }
 }
 
 /// `value` under `guards`.

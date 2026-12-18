@@ -187,7 +187,7 @@ fn guarded_results_check_where_defined() {
 }
 
 #[test]
-#[ignore = "slow: box evaluation of a Jacobian"]
+#[ignore = "slow: Taylor fallback for a second derivative"]
 fn recorded_certificates_check() {
     with_ctx(|ctx| {
         let f = matrix(ctx, &[&["x*sin(y)"], &["x**2 + y"]]);
@@ -203,7 +203,13 @@ fn recorded_certificates_check() {
                 && let Some(certificate) = &step.certificate
             {
                 let level = cedar_checking::check_certificate(ctx, certificate)?;
-                assert_eq!(level, EvidenceLevel::NumericallyChecked);
+                let expected =
+                    if Some(certificate.kind) == ctx.registry().certificate_kind("jacobian") {
+                        EvidenceLevel::CedarProved
+                    } else {
+                        EvidenceLevel::NumericallyChecked
+                    };
+                assert_eq!(level, expected);
                 checked += 1;
             }
         }
@@ -225,7 +231,7 @@ fn a_wrong_jacobian_entry_is_refuted() {
         let right = matrix(ctx, &[&["y", "x"], &["1", "1"]]);
         assert_eq!(
             checkers[0](ctx, &inputs, &Value::Expr(right))?,
-            EvidenceLevel::NumericallyChecked
+            EvidenceLevel::CedarProved
         );
         let wrong = matrix(ctx, &[&["y", "y"], &["1", "1"]]);
         assert!(refuted(checkers[0](ctx, &inputs, &Value::Expr(wrong))));
@@ -268,6 +274,66 @@ fn certificates_cite_the_rules_used_across_terms_and_columns() {
                 );
             }
         }
+        Ok(())
+    });
+}
+
+#[test]
+fn matrix_derivative_checks_every_entry_and_the_rectangular_shape() {
+    with_ctx(|ctx| {
+        let f = matrix(ctx, &[&["x*y", "x^2", "x"], &["y", "x^3", "x*y^2"]]);
+        let d = derivative_of(ctx, f, "x", 1)?;
+        let checker = ctx
+            .registry()
+            .checkers(ctx.operation("derivative").unwrap())[0];
+        let inputs = [
+            Value::Expr(f),
+            Value::Expr(parse(ctx, "x")),
+            Value::Integer(Integer::ONE),
+        ];
+        let level = |v| checker(ctx, &inputs, &Value::Expr(v));
+        assert_eq!(level(d)?, EvidenceLevel::CedarProved);
+        let wrong = matrix(ctx, &[&["y", "2*x", "1"], &["0", "3*x^2", "y"]]);
+        assert!(refuted(level(wrong)));
+        let transposed = matrix(ctx, &[&["y", "0"], &["2*x", "3*x^2"], &["1", "y^2"]]);
+        assert_eq!(level(transposed)?, EvidenceLevel::Failed);
+        Ok(())
+    });
+}
+
+#[test]
+fn jacobian_uses_the_requested_column_order_for_a_row_vector() {
+    with_ctx(|ctx| {
+        let f = matrix(ctx, &[&["x*y", "x^2+y", "x"]]);
+        let vars = Value::List(vec![
+            Value::Expr(parse(ctx, "y")),
+            Value::Expr(parse(ctx, "x")),
+        ]);
+        let checker = ctx.registry().checkers(ctx.operation("jacobian").unwrap())[0];
+        let inputs = [Value::Expr(f), vars];
+        let level = |v| checker(ctx, &inputs, &Value::Expr(v));
+        let right = jacobian(ctx, f, &["y", "x"])?;
+        assert_eq!(level(right)?, EvidenceLevel::CedarProved);
+        let swapped = jacobian(ctx, f, &["x", "y"])?;
+        assert!(refuted(level(swapped)));
+        let short = matrix(ctx, &[&["x", "y"], &["1", "2*x"]]);
+        assert_eq!(level(short)?, EvidenceLevel::Failed);
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: Taylor evaluation of a guarded logarithm"]
+fn a_single_logarithm_does_not_silently_discharge_a_jacobian_cut() {
+    with_ctx(|ctx| {
+        let f = matrix(ctx, &[&["x", "x+log(y)"]]);
+        let vars = Value::List(vec![Value::Expr(parse(ctx, "x"))]);
+        let checker = ctx.registry().checkers(ctx.operation("jacobian").unwrap())[0];
+        let result = jacobian(ctx, f, &["x"])?;
+        assert_eq!(
+            checker(ctx, &[Value::Expr(f), vars], &Value::Expr(result))?,
+            EvidenceLevel::NumericallyChecked
+        );
         Ok(())
     });
 }
