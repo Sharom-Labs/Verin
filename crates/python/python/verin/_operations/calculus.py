@@ -20,15 +20,16 @@ class CalculusMethods:
     __slots__ = ()
 
     @_WithLazy
-    def sum(self, variables: Expression | tuple[Expression | int, ...], over: Expression | tuple[Expression | int, ...], *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
-        """Sums this expression over a countable set or inclusive integer range.
+    def sum(self, variables: Expression | tuple[Expression | int, ...], over: Expression | tuple[Expression | int, ...], *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:
+        """[deferred] Deferred: computed when observed.
+        Sums this expression over a countable set or inclusive integer range.
 
         Args:
             variables: A bound symbol or tuple of bound symbols.
             over: A countable set or a pair of inclusive integer endpoints.
             budget: Time and/or process memory caps for this call.
         """
-        return _verin.call("sum", self, variables, over, budget=budget)
+        return _verin._defer("sum", self, variables, over, budget=budget)
 
     @sum._deferred
     def sum(self, variables: Expression | tuple[Expression | int, ...], over: Expression | tuple[Expression | int, ...], *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:

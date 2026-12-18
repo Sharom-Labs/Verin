@@ -78,10 +78,68 @@ def test_geometric_tail_directions_and_proved_oscillation():
     assert Expression.parse("2^geometric_k").sum(k, Integers) == infinity
     assert Expression.parse("(1/2)^abs(geometric_k)").sum(k, Integers) == Integer(3)
     assert not k.sum(k, Integers).is_complete()
-    oscillating = Expression.parse("(-1)^geometric_k").sum(k, Naturals)
+    oscillating = Expression.parse("(-1)^geometric_k").sum(k, Naturals).evaluate()
     assert isinstance(oscillating, NoLimit) and oscillating.is_complete()
     assert oscillating.bounds == [Integer(0), Integer(1)]
     product = Integer(-1).product(k, Naturals)
     assert isinstance(product, NoLimit) and product.is_complete()
     assert product.bounds == [Integer(-1), Integer(1)]
     assert Expression.parse("(1/2)^geometric_k").product(k, Naturals) == Integer(0)
+
+
+@pytest.mark.parametrize(("ratio", "start", "side", "bits"), [
+    ((1, 2), 0, "right", 25),
+    ((-2, 3), 2, "right", 53),
+    ((7, 8), 1, "right", 24),
+    ((-1, 3), -2, "left", 40),
+    ((2, 5), 0, "both", 65),
+])
+def test_numeric_sum_encloses_a_prefix_with_its_independent_tail_bound(ratio, start, side, bits):
+    from fractions import Fraction
+
+    from verin import Integers, Rational, infinity
+
+    k = Symbol("numeric_index")
+    q = Fraction(*ratio)
+    base = Rational(*ratio)
+    n = 256 if q == Fraction(7, 8) else 96
+    if side == "right":
+        pending = (base**k).sum(k, (start, infinity))
+        first = q**start
+    elif side == "left":
+        pending = ((Rational(ratio[1], ratio[0]))**k).sum(k, (-infinity, start))
+        first = q**(-start)
+    else:
+        pending = Expression.parse("(2/5)^abs(numeric_index)").sum(k, Integers)
+        # Include index zero only once.
+        first = 1 + q
+    # Independent, term-by-term exact partial sum and a majorant for all
+    # omitted terms; the implementation uses ball arithmetic and blocks.
+    term, prefix = first, Fraction(0)
+    for _ in range(n):
+        prefix += term
+        term *= q
+    error = abs(term) / (1 - abs(q))
+    assert pending.is_deferred
+    approximation = pending.numeric(bits=bits)
+    assert pending.is_deferred
+    enclosure = approximation.enclosure
+    for point in (prefix - error, prefix + error):
+        assert Rational(point.numerator, point.denominator).element_of(enclosure).always()
+    far = prefix * (1 + Fraction(1, 2 ** (bits - 2)))
+    assert not Rational(far.numerator, far.denominator).element_of(enclosure).sometimes()
+
+
+def test_numeric_sum_uses_finite_terms_and_preserves_its_scoped_source():
+    from verin import Interval, PrecisionNotReached
+
+    k = Symbol("numeric_finite_index")
+    pending = (2 * k**2 - k + 1).sum(k, (-3, 3))
+    result = pending.numeric(digits=12)
+    assert result.enclosure == Interval(63, 63)
+    assert pending.is_deferred
+    assert Expression.parse(str(result)) == result
+    unsupported = k.sum(k, Rationals)
+    with pytest.raises(PrecisionNotReached):
+        unsupported.numeric(bits=12)
+    assert unsupported.is_deferred

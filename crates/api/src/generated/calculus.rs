@@ -354,6 +354,8 @@ pub trait CalculusOperations {
     ///
     /// No claim: Returns an exact value when decided, otherwise retains the bound operation.
     /// No certificate: No independent checker for discrete sums or products yet.
+    ///
+    /// Deferred: returns a pending value, computed when observed.
     fn sum(&self, expression: Expr, variables: impl crate::ExpressionOrTuple, over: impl crate::ExpressionOrTuple, options: SumOptions) -> Result<Expr, Error>;
 
     /// Multiplies this expression over a countable set or inclusive integer range.
@@ -471,12 +473,11 @@ pub trait CalculusOperations {
 macro_rules! methods { () => {
     fn sum(&self, expression: Expr, variables: impl crate::ExpressionOrTuple, over: impl crate::ExpressionOrTuple, options: SumOptions) -> Result<Expr, Error> {
         let SumOptions { budget } = options;
-        let result = self.typed_call(&SUM, &[
+        lazy_call(self, &SUM, vec![
             Value::Expr(expression),
             variables.into_value(),
             over.into_value(),
-        ], budget, crate::CallResultKind::Expression)?;
-        into_expression("sum", result)
+        ], budget)
     }
 
     fn product(&self, expression: Expr, variables: impl crate::ExpressionOrTuple, over: impl crate::ExpressionOrTuple, options: ProductOptions) -> Result<Expr, Error> {

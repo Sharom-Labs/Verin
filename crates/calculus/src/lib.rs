@@ -10,6 +10,8 @@
 mod certificates;
 mod derivative;
 mod discrete;
+#[doc(hidden)]
+pub use discrete::numerical::{NumericSum, numeric_sum, pending_sum};
 mod jacobian;
 mod limit;
 mod matrices;

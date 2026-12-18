@@ -43,14 +43,14 @@ const DISCRETE_PARAMETERS: &[Parameter] = &[
     ),
 ];
 
-const fn discrete(name: &'static str, documentation: &'static str) -> Operation {
+const fn discrete(name: &'static str, documentation: &'static str, lazy: LazyForm) -> Operation {
     Operation {
         name,
         area: Area::Calculus,
         style: CallStyle::Method,
         parameters: DISCRETE_PARAMETERS,
         result: Type::Expression,
-        lazy: LazyForm::Yes,
+        lazy,
         cacheable: false,
         claim: Claim::None {
             reason: "Returns an exact value when decided, otherwise retains the bound operation.",
@@ -66,10 +66,12 @@ pub const OPERATIONS: &[Operation] = &[
     discrete(
         "sum",
         "Sums this expression over a countable set or inclusive integer range.",
+        LazyForm::DeferredByDefault,
     ),
     discrete(
         "product",
         "Multiplies this expression over a countable set or inclusive integer range.",
+        LazyForm::Yes,
     ),
     evidence_property(
         "no_limit.left",

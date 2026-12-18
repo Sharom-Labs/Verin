@@ -18,6 +18,7 @@ extern "C" {
  * Result (expression): an expression.
  * No claim: Returns an exact value when decided, otherwise retains the bound operation.
  * No certificate: No independent checker for discrete sums or products yet.
+ * Deferred: returns a pending value, computed when observed.
  */
 typedef struct verin_sum_options {
     size_t size; /* sizeof(verin_sum_options), set by verin_sum_options_init */

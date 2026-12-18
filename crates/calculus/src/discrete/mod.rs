@@ -4,6 +4,7 @@
 mod binder;
 mod domain;
 mod geometric;
+pub(super) mod numerical;
 mod polynomial;
 mod rational_folds;
 
@@ -20,6 +21,7 @@ const SUM: &str = "sum";
 const PRODUCT: &str = "product";
 
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
+    numerical::register(builder)?;
     let incomplete = builder.property_key(verin_rewriting::UNEVALUATED_OPERATION);
     for name in [SUM, PRODUCT] {
         let head = builder.function(FunctionDescriptor {
@@ -35,8 +37,16 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
         })?;
         builder.function_property(head, incomplete, PropertyValue::Flag(true))?;
     }
-    builder.operation(SUM, |ctx, args| operation(ctx, args, false))?;
-    builder.operation(PRODUCT, |ctx, args| operation(ctx, args, true))
+    builder.operation_with_pending_facts(
+        SUM,
+        |ctx, args| operation(ctx, args, false),
+        numerical::facts,
+    )?;
+    builder.operation_with_pending_facts(
+        PRODUCT,
+        |ctx, args| operation(ctx, args, true),
+        numerical::validate,
+    )
 }
 
 fn validate_node(call: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
@@ -72,7 +82,14 @@ fn expression(ctx: &Ctx<'_>, input: &Value, parameter: &str) -> Result<Expr, Err
     }
 }
 
-fn operation(ctx: &Ctx<'_>, args: &[Value], product: bool) -> Result<Value, Error> {
+struct Input {
+    source: Expr,
+    variables: Vec<Expr>,
+    over: Expr,
+    domains: Vec<Option<Expr>>,
+}
+
+fn input(ctx: &Ctx<'_>, args: &[Value]) -> Result<Input, Error> {
     let [Value::Expr(source), variables, over] = args else {
         return Err(crate::invalid(
             "expression",
@@ -80,7 +97,7 @@ fn operation(ctx: &Ctx<'_>, args: &[Value], product: bool) -> Result<Value, Erro
         ));
     };
     let variable = expression(ctx, variables, "variables")?;
-    let variables = tuple(ctx, variable)?.unwrap_or(std::slice::from_ref(&variable));
+    let variables = tuple(ctx, variable)?.map_or_else(|| vec![variable], |v| v.to_vec());
     let over = expression(ctx, over, "over")?;
     if variables.is_empty() {
         return Err(crate::invalid(
@@ -98,12 +115,50 @@ fn operation(ctx: &Ctx<'_>, args: &[Value], product: bool) -> Result<Value, Erro
         }
         domains.push(ctx.symbol_definition(id)?.domain);
     }
+
+    Ok(Input {
+        source: *source,
+        variables,
+        over,
+        domains,
+    })
+}
+
+fn operation(ctx: &Ctx<'_>, args: &[Value], product: bool) -> Result<Value, Error> {
+    let Input {
+        source,
+        variables,
+        over,
+        domains,
+    } = input(ctx, args)?;
     let domain = Domain::read(ctx, over, variables.len())?;
-    let body = binder::abstract_body(ctx, *source, variables)?;
+    let body = binder::abstract_body(ctx, source, &variables)?;
     if let Some(value) = finite(ctx, body, &domains, domain, product)? {
         return Ok(Value::Expr(value));
     }
-    let name = if product { PRODUCT } else { SUM };
+    let problem = scoped(
+        ctx,
+        body,
+        over,
+        &domains,
+        if product { PRODUCT } else { SUM },
+    )?;
+    if variables.len() == 1
+        && admissible(ctx, declared_domain(&domains), domain)?
+        && let Some(value) = closed_form(ctx, body, domain, product, problem)?
+    {
+        return Ok(Value::Expr(value));
+    }
+    Ok(Value::Expr(problem))
+}
+
+fn scoped(
+    ctx: &Ctx<'_>,
+    body: Expr,
+    over: Expr,
+    domains: &[Option<Expr>],
+    name: &str,
+) -> Result<Expr, Error> {
     let head = ctx
         .registry()
         .function(name)
@@ -119,14 +174,7 @@ fn operation(ctx: &Ctx<'_>, args: &[Value], product: bool) -> Result<Value, Erro
             .collect::<Vec<_>>();
         arguments.push(ctx.construct_builtin(B::Tuple, &domains)?);
     }
-    let problem = ctx.construct(head, &arguments)?;
-    if variables.len() == 1
-        && admissible(ctx, declared_domain(&domains), domain)?
-        && let Some(value) = closed_form(ctx, body, domain, product, problem)?
-    {
-        return Ok(Value::Expr(value));
-    }
-    Ok(Value::Expr(problem))
+    ctx.construct(head, &arguments)
 }
 
 fn declared_domain(domains: &[Option<Expr>]) -> Option<Expr> {
@@ -296,30 +344,7 @@ fn finite(
     let mut accumulator = None;
     let mut non_scalar = Vec::new();
     let mut push = |point: &[Expr]| -> Result<bool, Error> {
-        ctx.check()?;
-        if point.len() != declared.len() {
-            return Err(crate::invalid(
-                "over",
-                "each point must have one value per index",
-            ));
-        }
-        let mut guards = Vec::new();
-        for (&value, &domain) in point.iter().zip(declared) {
-            if let Some(domain) = domain {
-                let condition = ctx.construct_builtin(B::Element, &[value, domain])?;
-                match truth(ctx, condition)? {
-                    Truth::True => {}
-                    Truth::False => {
-                        return Err(crate::invalid(
-                            "over",
-                            "an index value is outside the symbol's declared domain",
-                        ));
-                    }
-                    _ => guards.push(condition),
-                }
-            }
-        }
-        let term = ctx.guarded(binder::instantiate(ctx, body, point)?, &guards)?;
+        let term = specialize(ctx, body, declared, point)?;
         if product && !ordered && !ctx.facts(term)?.bits.contains(FactBits::SCALAR) {
             for &earlier in &non_scalar {
                 if term == earlier {
@@ -350,12 +375,62 @@ fn finite(
         });
         Ok(true)
     };
+    if !visit_finite(ctx, declared.len(), domain, &mut push)? {
+        return Ok(None);
+    }
+    accumulator.map_or_else(
+        || {
+            ctx.integer(if product { Integer::ONE } else { Integer::ZERO })
+                .map(Some)
+        },
+        |e| Ok(Some(e)),
+    )
+}
+
+fn specialize(
+    ctx: &Ctx<'_>,
+    body: Expr,
+    declared: &[Option<Expr>],
+    point: &[Expr],
+) -> Result<Expr, Error> {
+    ctx.check()?;
+    if point.len() != declared.len() {
+        return Err(crate::invalid(
+            "over",
+            "each point must have one value per index",
+        ));
+    }
+    let mut guards = Vec::new();
+    for (&value, &domain) in point.iter().zip(declared) {
+        if let Some(domain) = domain {
+            let condition = ctx.construct_builtin(B::Element, &[value, domain])?;
+            match truth(ctx, condition)? {
+                Truth::True => {}
+                Truth::False => {
+                    return Err(crate::invalid(
+                        "over",
+                        "an index value is outside the symbol's declared domain",
+                    ));
+                }
+                _ => guards.push(condition),
+            }
+        }
+    }
+    ctx.guarded(binder::instantiate(ctx, body, point)?, &guards)
+}
+
+fn visit_finite(
+    ctx: &Ctx<'_>,
+    arity: usize,
+    domain: Domain<'_>,
+    push: &mut impl FnMut(&[Expr]) -> Result<bool, Error>,
+) -> Result<bool, Error> {
     match domain {
         Domain::Range(start, end) => {
             let (NodeView::Integer(start), NodeView::Integer(end)) =
                 (ctx.view(start)?, ctx.view(end)?)
             else {
-                return Ok(None);
+                return Ok(false);
             };
             let count = if end < start {
                 0
@@ -366,23 +441,28 @@ fn finite(
                     .and_then(|d| u64::try_from(d).ok())
                 {
                     Some(d) if d < MAX_TERMS => d + 1,
-                    _ => return Ok(None),
+                    _ => return Ok(false),
                 }
             };
             let mut index = start.clone();
             for _ in 0..count {
                 if !push(&[ctx.integer(index.clone())?])? {
-                    return Ok(None);
+                    return Ok(false);
                 }
                 index = index.add(&Integer::ONE);
             }
         }
         Domain::Finite(points) => {
             if points.len() > MAX_TERMS as usize {
-                return Ok(None);
+                return Ok(false);
             }
             let mut sorted = Vec::new();
-            if ordered && declared.len() == 1 && points.len() > 1 {
+            if arity == 1
+                && points.len() > 1
+                && points
+                    .iter()
+                    .all(|&p| matches!(ctx.view(p), Ok(NodeView::Integer(_))))
+            {
                 for &point in points {
                     let NodeView::Integer(n) = ctx.view(point)? else {
                         unreachable!("checked above")
@@ -392,10 +472,10 @@ fn finite(
                 sorted.sort_unstable_by_key(|(n, _)| *n);
                 for (_, point) in sorted {
                     if !push(&[point])? {
-                        return Ok(None);
+                        return Ok(false);
                     }
                 }
-                return Ok(accumulator);
+                return Ok(true);
             }
             // Interning equality is not mathematical inequality. With no
             // proof of distinctness, don't count a possible duplicate twice.
@@ -403,21 +483,21 @@ fn finite(
                 ctx.check()?;
                 for &earlier in &points[..i] {
                     if !domain::distinct(ctx, earlier, point)? {
-                        return Ok(None);
+                        return Ok(false);
                     }
                 }
             }
             for &point in points {
-                if declared.len() == 1 {
+                if arity == 1 {
                     if !push(&[point])? {
-                        return Ok(None);
+                        return Ok(false);
                     }
                 } else {
                     let parts = tuple(ctx, point)?.ok_or_else(|| {
                         crate::invalid("over", "use a set of tuples for several indices")
                     })?;
                     if !push(parts)? {
-                        return Ok(None);
+                        return Ok(false);
                     }
                 }
             }
@@ -425,18 +505,12 @@ fn finite(
         Domain::Empty => {}
         Domain::Point(p) => {
             if !push(&[p])? {
-                return Ok(None);
+                return Ok(false);
             }
         }
-        _ => return Ok(None),
+        _ => return Ok(false),
     }
-    accumulator.map_or_else(
-        || {
-            ctx.integer(if product { Integer::ONE } else { Integer::ZERO })
-                .map(Some)
-        },
-        |e| Ok(Some(e)),
-    )
+    Ok(true)
 }
 
 fn combine(ctx: &Ctx<'_>, a: Expr, b: Expr, product: bool) -> Result<Expr, Error> {

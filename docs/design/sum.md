@@ -33,4 +33,13 @@ proves the absence of poles on the integer path it uses. Symbolic bounds must
 be integers, and empty intervals return zero. Geometric tails are decided
 separately on a two-sided integer set; an oscillating one-sided progression
 can return `NoLimit` with oscillation bounds. Undecided sums retain the
-scoped expression. Certified numerical sums follow separately.
+scoped expression; for a proved `NoLimit`, Python's deferred sum exposes the
+`NoLimit` value after `.evaluate()`.
+
+Sums are deferred. `.numeric()` uses the bound summand directly without
+forcing or reusing its symbolic result. It encloses finite terms separately
+and adds their enclosures. For proved geometric tails (including sums of
+contracting progressions), it encloses a finite prefix using ball arithmetic
+and bounds the absolute remainder; on two-sided integer sets it does this
+for each tail. It reports `PrecisionNotReached` when it cannot certify the
+requested precision. No new Lean evidence level is claimed.

@@ -151,7 +151,7 @@ pub(crate) fn approximation(
     source: Expr,
     precision: precision::Precision,
 ) -> Result<Expr, Error> {
-    let source = ctx.force(source)?;
+    let source = crate::evaluate::numeric_source(ctx, source)?;
     let request = precision
         .digits
         .map_or(precision.bits as i64, |digits| -i64::from(digits));

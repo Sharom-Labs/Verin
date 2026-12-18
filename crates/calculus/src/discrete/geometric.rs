@@ -241,6 +241,60 @@ pub(super) fn infinite(
     oscillation(ctx, problem, low, high).map(Some)
 }
 
+/// The exact initial terms and ratios of a proved sum of progressions on a tail.
+pub(super) fn tail(
+    ctx: &Ctx<'_>,
+    lambda: Expr,
+    start: Expr,
+    reverse: bool,
+) -> Result<Option<Vec<(Rational, Rational)>>, Error> {
+    let NodeView::Integer(n) = ctx.view(start)? else {
+        return Ok(None);
+    };
+    let Some(n) = n.to_i64().filter(|n| n.unsigned_abs() <= 4096) else {
+        return Ok(None);
+    };
+    let NodeView::Lambda { arity: 1, body } = ctx.view(lambda)? else {
+        return Ok(None);
+    };
+    let side = if reverse && n <= 0 {
+        -1
+    } else if !reverse && n >= 0 {
+        1
+    } else {
+        0
+    };
+    let terms = match ctx.view(body)? {
+        NodeView::Call {
+            function,
+            arguments,
+        } if function == B::Add.id() => arguments,
+        _ => std::slice::from_ref(&body),
+    };
+    let mut tails = Vec::new();
+    for &e in terms {
+        let Some(g) = term(ctx, e, side)? else {
+            return Ok(None);
+        };
+        if g.coefficient.is_zero() {
+            continue;
+        }
+        let ratio = if reverse {
+            g.ratio.reciprocal()?
+        } else {
+            g.ratio.clone()
+        };
+        if ratio.abs() >= one() {
+            return Ok(None);
+        }
+        let first = g
+            .coefficient
+            .multiply(&g.ratio.power(n, ctx.run())?, ctx.run())?;
+        tails.push((first, ratio));
+    }
+    Ok(Some(tails))
+}
+
 pub(super) fn two_sided(
     ctx: &Ctx<'_>,
     lambda: Expr,
