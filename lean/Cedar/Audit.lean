@@ -159,6 +159,12 @@ import all Cedar.Verified.Checking.Evaluation
 import all Cedar.Verified.Checking.Gaussian
 import all Cedar.Verified.Checking.Power
 import all Cedar.Verified.Checking.Progress
+import all Cedar.Verified.Checking.Reading
+import all Cedar.Verified.Checking.Reading.Fractions
+import all Cedar.Verified.Checking.Reading.Interface
+import all Cedar.Verified.Checking.Reading.Meaning
+import all Cedar.Verified.Checking.Reading.Powers
+import all Cedar.Verified.Checking.Reading.Radical
 import all Cedar.Verified.Checking.Semantics
 import all Cedar.Verified.Checking.Translation
 import all Cedar.Verified.Checking.Truth
