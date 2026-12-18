@@ -10,7 +10,7 @@ says how). Everything marked **proposed** is listed in
 ## The operation
 
 `simplify(expression, method=None, method_exclude=None, strategy="passes",
-budget=None)` (declared in `crates/declarations/src/areas/simplification.rs`;
+budget=None, cost=None)` (declared in `crates/declarations/src/areas/simplification.rs`;
 Rust `ctx.simplify(e, SimplifyOptions { .. })`, C and Python generated).
 
 - `method`: absent (or `"auto"`) selects every built-in method. A family
@@ -30,10 +30,14 @@ Rust `ctx.simplify(e, SimplifyOptions { .. })`, C and Python generated).
   wall-clock limits are not. In C the time part is in seconds (an exact
   integer or rational value); in Rust use `Budget::Work`, `Budget::Time`,
   or `Budget::Both`.
-- Plain `simplify` returns only the expression, as approved. The steps and
-  "did the budget run out" are in `verin_simplification::simplify_with_report`
-  (Rust), and recording gives the certificate (below). A Python
-  `simplify.report()` is not built.
+- Plain `simplify` returns the expression. `e.simplify.report()` takes the
+  same options and returns the result, the timed diagnostic steps, and
+  whether the budget ran out. A rejected step has no `after` expression.
+  `minimum_evidence=` requests independent evidence for the result and the
+  accepted steps; without it, the report contains only the trace. Sampled
+  agreement does not meet `"proved"` or `"checked"`. The Rust engine also
+  has `verin_simplification::simplify_with_report`; recording the plain
+  operation gives the certificate (below).
 
 ## Methods
 
@@ -46,7 +50,8 @@ module and a line.
 | Name | Status | What it does | Lean theorems (`Verin.Rules.`) |
 |---|---|---|---|
 | `trig.matching` | approved name | `sin² = 1 − cos²` and the reverse (any even power, multiplied out), the same for `sinh`/`cosh`, power reduction `sin², cos² → cos 2u`, `sin·cos → sin(2u)/2` (also hyperbolic), `sin·cos⁻¹ → tan` | `simplifySinSquare`, `simplifyCosSquare`, `simplifySinSquareHalf`, `simplifyCosSquareHalf`, `simplifySinhSquare`, `simplifyCoshSquare`, `simplifySinCos`, `simplifySinhCosh`, `simplifyTan` |
-| `trig.fu` | approved name; first rule subset | Circular square reduction and double angles, angle-sum and angle-difference contraction (TR10i), and sine triple-angle contraction. Does not transform hyperbolic functions. | Euler-coordinate checking for affine angles |
+| `trig.fu` | built; bounded chains | Circular square reduction, double and triple angles, angle-sum contraction and expansion, product-to-sum and sum-to-product, and a guarded Morrie contraction. Intermediate forms may grow; the final candidate must shrink and pass an independent check. Does not transform hyperbolic functions. | Euler-coordinate checking for affine angles, otherwise sampled agreement |
+| `uncommon_trig` | built | Unfolds supported haversine-family definitions when the result is smaller and passes the same independent checks. Does not introduce uncommon functions. | Euler-coordinate or sampled checking |
 | `powers.combine` | approved name | `exp(a)^m·exp(b)^n → exp(m·a + n·b)` (integers `m`, `n`); `x^a·y^a → (x·y)^a` for nonnegative real `x`, `y` | `simplifyExpAdd`, `simplifyMultiplyPower` |
 | `powers.denest` | approved name | `(x^a)^b → x^(a·b)` for positive real `x`, real `a`; `√(x²) → |x|` for real `x` | `simplifyPowerPower`, `simplifySquareRootSquare` |
 | `logs` | approved name | `c·log a + c·log b → c·log(a·b)` when every argument but one is a positive real; `exp(Σ cᵢ log xᵢ + r) → Π xᵢ^cᵢ · exp(r)`, with `xᵢ ≠ 0` as a guard unless the facts prove it | `simplifyLogAddPositive`, `simplifyExpLog` |
@@ -55,9 +60,9 @@ module and a line.
 
 All theorems are in `lean/Verin/Rules/Simplification.lean`, proved against
 Mathlib (the file compiles; it was checked with Lean v4.36.0 and the
-project's Mathlib). Not built yet from the approved list: the remaining Fu chains,
-`radicals.*`, `gamma.*`, `bessel`, `kronecker`, `piecewise`, `components`,
-`uncommon_trig`, `method_custom=`, `checked=`, `cost=`.
+project's Mathlib). The bounded Fu implementation is not a transcription of
+all published Fu chains. Other unbuilt work includes `radicals.*`, `gamma.*`,
+`bessel`, `kronecker`, `piecewise`, `components`, `method_custom=`, and `checked=`.
 
 Examples (`crates/simplification/tests/simplification/methods.rs`):
 
@@ -90,8 +95,11 @@ defined).
 "Simpler" is Verin's operation count per occurrence (`operation_count`,
 see [rewriting](rewriting.md)): a guarded value counts its value only. A
 rewrite is kept only when it makes this whole number strictly smaller, so
-the passes stop. This is the approved measure minus the haversine weights
-(Verin has no haversine family yet); `cost=` is not built.
+the passes stop. The default gives uncommon trigonometric heads the cost
+of their definitions. `cost=` can override per-function weights or supply a
+callable returning a nonnegative integer for each expression it measures.
+The same measure must still decrease on an accepted pass. Callable costs and
+wall-clock budgets are not memoized as operation results.
 
 ## Strategies and the budget
 
@@ -202,4 +210,4 @@ simplify); `stackoverflow:q79910194` is pure-Python polynomial arithmetic
    such as `sin(2x) → 2 sin x cos x`), citing `OSR.Trigonometry.*`; the
    `rewrite_chain` checker must then accept `OSR.` citations as external
    (today an unknown citation makes the certificate `failed`).
-2. The approved e-graph search with its limits; `cost=`; `method_custom=`.
+2. The approved e-graph search with its limits; `method_custom=`.

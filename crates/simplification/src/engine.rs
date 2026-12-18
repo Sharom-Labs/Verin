@@ -7,7 +7,8 @@
 use std::time::Duration;
 
 use verin_kernel::{
-    BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, IdMap, Integer, NodeView, Value,
+    BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, IdMap, Integer, NodeView, ReportStep,
+    Value,
 };
 
 use crate::methods::{METHODS, Tools};
@@ -149,11 +150,13 @@ impl Engine<'_, '_, '_> {
         let mut current_size = self.tools.size(current)?;
         loop {
             let mark = self.report.steps.len();
+            let trace_mark = self.report.trace.len();
             self.memo.clear();
             let next = self.visit(current, true)?;
             let next_size = self.tools.size(next)?;
             if next == current || next_size >= current_size {
                 self.report.steps.truncate(mark);
+                self.reject_since(trace_mark);
                 return Ok(current);
             }
             current = next;
@@ -181,6 +184,7 @@ impl Engine<'_, '_, '_> {
             return Ok(start);
         }
         let mark = self.report.steps.len();
+        let trace_mark = self.report.trace.len();
         let started = self.diagnostic.then(|| ctx.run().clock().elapsed());
         let expand = |ctx: &Ctx<'_>| match ctx.call_named("expand", &[Value::Expr(start)])? {
             Value::Expr(e) => ctx.force(e),
@@ -198,22 +202,45 @@ impl Engine<'_, '_, '_> {
         if expanded == start {
             return Ok(start);
         }
+        let elapsed = started.map_or(Duration::ZERO, |start| {
+            ctx.run().clock().elapsed().saturating_sub(start)
+        });
+        if self.diagnostic {
+            self.report.trace.push(ReportStep {
+                method: "search".to_owned(),
+                rule: "expand".to_owned(),
+                before: start,
+                after: Some(expanded),
+                size_before: self.tools.size(start)?,
+                size_after: self.tools.size(expanded)?,
+                elapsed,
+                accepted: true,
+                conditions: Vec::new(),
+                evidence: None,
+            });
+        }
         self.report.steps.push(SimplifyStep {
             method: "search",
             subject: start,
             output: expanded,
             theorems: Vec::new(),
             conditions: Vec::new(),
-            elapsed: started.map_or(Duration::ZERO, |start| {
-                ctx.run().clock().elapsed().saturating_sub(start)
-            }),
+            elapsed,
         });
         let candidate = self.passes(expanded, false)?;
         if self.tools.size(candidate)? < self.tools.size(start)? {
             Ok(candidate)
         } else {
             self.report.steps.truncate(mark);
+            self.reject_since(trace_mark);
             Ok(start)
+        }
+    }
+
+    fn reject_since(&mut self, mark: usize) {
+        for step in &mut self.report.trace[mark..] {
+            step.after = None;
+            step.accepted = false;
         }
     }
 
@@ -345,7 +372,7 @@ impl Engine<'_, '_, '_> {
             if self.may_be_infinite(value)? {
                 return Ok(node);
             }
-            let mut best: Option<(u64, usize, crate::rewrite::Rewrite, Duration)> = None;
+            let mut best: Option<(u64, usize, crate::rewrite::Rewrite, Duration, usize)> = None;
             for &index in self.methods {
                 let method = &METHODS[index];
                 if let Some(applies) = method.applies
@@ -386,21 +413,40 @@ impl Engine<'_, '_, '_> {
                 };
                 if let Some(rewrite) = proposal {
                     let size = self.tools.size(rewrite.output)?;
-                    if best.as_ref().is_none_or(|(s, _, _, _)| size < *s) {
-                        best = Some((
-                            size,
-                            index,
-                            rewrite,
-                            started.map_or(Duration::ZERO, |start| {
-                                ctx.run().clock().elapsed().saturating_sub(start)
-                            }),
-                        ));
+                    let elapsed = started.map_or(Duration::ZERO, |start| {
+                        ctx.run().clock().elapsed().saturating_sub(start)
+                    });
+                    let trace = self.report.trace.len();
+                    if self.diagnostic {
+                        self.report.trace.push(ReportStep {
+                            method: method.name.to_owned(),
+                            rule: rewrite
+                                .theorems
+                                .first()
+                                .map_or(method.name, |cite| &cite.0)
+                                .to_owned(),
+                            before: value,
+                            after: None,
+                            size_before: self.tools.size(value)?,
+                            size_after: size,
+                            elapsed,
+                            accepted: false,
+                            conditions: rewrite.conditions.clone(),
+                            evidence: None,
+                        });
+                    }
+                    if best.as_ref().is_none_or(|(s, ..)| size < *s) {
+                        best = Some((size, index, rewrite, elapsed, trace));
                     }
                 }
             }
-            let Some((_, index, rewrite, elapsed)) = best else {
+            let Some((_, index, rewrite, elapsed, trace)) = best else {
                 return Ok(node);
             };
+            if self.diagnostic {
+                self.report.trace[trace].after = Some(rewrite.output);
+                self.report.trace[trace].accepted = true;
+            }
             self.report.steps.push(SimplifyStep {
                 method: METHODS[index].name,
                 subject: value,

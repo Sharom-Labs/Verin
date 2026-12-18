@@ -63,3 +63,12 @@ def test_uncommon_trig_unfolds_only_when_the_result_is_smaller(input, expected):
     expression = Expression.parse(input)
     assert expression.simplify(method=["uncommon_trig"]) == Expression.parse(expected)
     assert expression.simplify(method=["trig"]) == expression
+
+
+def test_report_explains_rejected_search_without_exposing_its_candidate():
+    expression = Expression.parse("(x + 1)^2")
+    report = expression.simplify.report(method="trig.matching", strategy="search")
+    assert report.result == expression
+    (step,) = report.steps
+    assert step.before == expression and step.size_after > step.size_before
+    assert not step.accepted and step.after is None and step.evidence is None

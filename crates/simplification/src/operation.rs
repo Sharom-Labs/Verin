@@ -32,8 +32,7 @@ pub(crate) fn deterministic(_: &Ctx<'_>, arguments: &[Value]) -> bool {
 /// The report is kept out of the result cache: elapsed time is an observation
 /// of this call, not a mathematical property of its result.
 pub(crate) fn report_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    use crate::measure::Measure;
-    use verin_kernel::{ErrorKind, EvidenceLevel as E, Report, ReportEvidence, ReportStep};
+    use verin_kernel::{ErrorKind, EvidenceLevel as E, Report, ReportEvidence};
 
     let started = ctx.run().clock().elapsed();
     let [Value::Expr(expression), rest @ ..] = arguments else {
@@ -116,31 +115,14 @@ pub(crate) fn report_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Val
     } else {
         None
     };
-    let mut measure = Measure::new(ctx);
-    measure.set_weights(&options.weights);
-    measure.set_callback(options.cost_function);
-    let steps = report
-        .steps
-        .into_iter()
-        .map(|step| {
-            Ok(ReportStep {
-                method: step.method.to_owned(),
-                rule: step
-                    .theorems
-                    .first()
-                    .map_or(step.method, |cite| &cite.0)
-                    .to_owned(),
-                before: step.subject,
-                after: Some(step.output),
-                size_before: measure.size(ctx, step.subject)?,
-                size_after: measure.size(ctx, step.output)?,
-                elapsed: step.elapsed,
-                accepted: true,
-                conditions: step.conditions,
-                evidence: evidence(step.subject, step.output, false)?,
-            })
-        })
-        .collect::<Result<_, Error>>()?;
+    let mut steps = report.trace;
+    if minimum.is_some() {
+        for step in &mut steps {
+            if let Some(after) = step.after {
+                step.evidence = evidence(step.before, after, false)?;
+            }
+        }
+    }
     Ok(Report {
         result,
         steps,

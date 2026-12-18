@@ -25,6 +25,8 @@ pub struct Report {
     /// subject replaced by its output, parents rebuilt by construction)
     /// gives the result.
     pub steps: Vec<SimplifyStep>,
+    /// Candidate diagnostics, collected only for the declared report operation.
+    pub(crate) trace: Vec<verin_kernel::ReportStep>,
     /// Whether the budget ran out (the result is then the smallest form
     /// found so far).
     pub budget_exhausted: bool,
