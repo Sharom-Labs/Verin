@@ -93,7 +93,17 @@ pub(super) fn differentiate(terms: &mut Real<'_, '_>, value: Expr) -> Result<Str
                         "Cedar.Rules.antiderivativeLogAbs ({inner}) (by cedar_osr_conditions)"
                     ));
                 }
-                "log (by cedar_osr_conditions)"
+                if let NodeView::Call {
+                    function,
+                    arguments: [_],
+                    ..
+                } = terms.ctx.view(arg)?
+                    && terms.ctx.registry().function("cosh") == Some(function)
+                {
+                    "log (Real.cosh_pos _).ne'"
+                } else {
+                    "log (by cedar_osr_conditions)"
+                }
             }
             _ => {
                 return Err(unsupported(format!(

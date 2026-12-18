@@ -77,9 +77,18 @@ macro "cedar_osr_atomic_guard" : tactic => `(tactic|
   | (solve | grind only)
   | (norm_num at * <;> grind))
 
+/-- Split only actual conjunctions; attempting `apply` on an arbitrary
+    guard can force expensive definitional reduction during elaboration. -/
+elab "cedar_osr_split_guard" : tactic => withMainContext do
+  unless (← getMainTarget).isAppOfArity ``And 2 do
+    throwError "guard is not a conjunction"
+  evalTactic (← `(tactic| apply And.intro))
+
 macro "cedar_osr_conditions" : tactic => `(tactic|
   first
-  | (repeat' apply And.intro
+  | cedar_osr_total_guard
+  | (cedar_osr_split_guard
+     repeat' cedar_osr_split_guard
      all_goals cedar_osr_atomic_guard
      done)
   | cedar_osr_atomic_guard)
@@ -215,7 +224,7 @@ macro "cedar_osr_region " h:ident : tactic => `(tactic|
   | assumption
   | (apply Filter.Eventually.of_forall
      intro v
-     repeat' apply And.intro
+     repeat' cedar_osr_split_guard
      all_goals cedar_osr_total_guard
      done)
   | (apply Filter.Eventually.mono $h; intro v hv; cedar_osr_conditions; done)
