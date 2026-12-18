@@ -146,6 +146,21 @@ impl Run {
         run
     }
 
+    /// Applies operation-local time and memory caps without resetting the
+    /// clock, cancellation, or memory accounting. Inherited caps still apply.
+    /// A memory cap bounds both sampled resident memory and tracked engine
+    /// allocations, so there is a check even without a resident sampler.
+    #[doc(hidden)]
+    pub fn within_budget(&self, time: Option<std::time::Duration>, memory: Option<u64>) -> Run {
+        let mut run = time.map_or_else(|| self.clone(), |time| self.within(time));
+        if let Some(memory) = memory {
+            let cap = |previous: Option<u64>| Some(previous.map_or(memory, |n| n.min(memory)));
+            run.limits.memory_limit = cap(run.limits.memory_limit);
+            run.limits.memory_limit_engine = cap(run.limits.memory_limit_engine);
+        }
+        run
+    }
+
     /// A run with the same limits, clock, cancellation, memory accounting,
     /// and threads that can also be stopped on its own, by the returned
     /// token, without cancelling this one (a run a host builds has no such
