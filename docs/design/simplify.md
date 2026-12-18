@@ -148,8 +148,7 @@ Completed passes store the current best expression without a work counter.
   (exact arithmetic and Euler identities first, sampling otherwise).
   Reuse evidence for the same pair across the phases; only exact evidence
   may be reused in reverse. Samples aren't promoted to proof. Speculative
-  steps with changed explicit
-  obstructions need an exact verdict. The report's existing steps identify
+  steps with changed explicit obstructions need an exact verdict. The report's existing steps identify
   competitors and their costs, including which portfolio order proposed
   them. Only the winning path exposes a result; rejected steps have no
   `after`. No new budget, result, or report type is introduced.

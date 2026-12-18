@@ -22,7 +22,7 @@ const SIMPLIFY_PARAMETERS: [Parameter; 8] = [
         "strategy",
         Type::Choice(&["passes", "portfolio", "search"]),
         DefaultValue::Choice("passes"),
-        "`\"passes\"` repeats cheap passes until nothing shrinks (idempotent); `\"portfolio\"` compares bounded beams in different rule orders; `\"search\"` explores a bounded e-graph of checked rewrites.",
+        "`\"passes\"` repeats cheap passes until nothing shrinks (idempotent); `\"portfolio\"` compares bounded beams in different rule orders; `\"search\"` explores an e-graph of checked rewrites until saturation or two rounds without a smaller result.",
     ),
     Parameter::keyword(
         "budget",

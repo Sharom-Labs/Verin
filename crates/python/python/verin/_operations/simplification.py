@@ -27,7 +27,7 @@ class SimplificationMethods:
         Args:
             method: The methods to use: family names (`"rational"`, `"terms"`, `"powers"`, `"logs"`, `"trig"`) select every method of the family, dotted names (`"trig.matching"`) one. Absent, or `"auto"`, selects every built-in method. Order and overlap do not matter.
             method_exclude: Methods to remove from the selection, named as in `method`; the exclusion wins.
-            strategy: `"passes"` repeats cheap passes until nothing shrinks (idempotent); `"portfolio"` compares bounded beams in different rule orders; `"search"` explores a bounded e-graph of checked rewrites.
+            strategy: `"passes"` repeats cheap passes until nothing shrinks (idempotent); `"portfolio"` compares bounded beams in different rule orders; `"search"` explores an e-graph of checked rewrites until saturation or two rounds without a smaller result.
             budget: A timedelta or a dict with time and memory limits (memory is tracked engine bytes; in C, pass time in seconds). If supplied and reached, returns the best form found so far. Otherwise the strategy runs to its own stopping rule.
             cost: Nonnegative per-function weights merged with the operation count, or a callable giving a nonnegative integer cost for the whole expression.
             method_custom: Per-call named rule sets or candidate functions. Names are prefixed with `custom.`. In C, pass ordered rule sets only.
@@ -43,7 +43,7 @@ class SimplificationMethods:
         Args:
             method: The methods to use: family names (`"rational"`, `"terms"`, `"powers"`, `"logs"`, `"trig"`) select every method of the family, dotted names (`"trig.matching"`) one. Absent, or `"auto"`, selects every built-in method. Order and overlap do not matter.
             method_exclude: Methods to remove from the selection, named as in `method`; the exclusion wins.
-            strategy: `"passes"` repeats cheap passes until nothing shrinks (idempotent); `"portfolio"` compares bounded beams in different rule orders; `"search"` explores a bounded e-graph of checked rewrites.
+            strategy: `"passes"` repeats cheap passes until nothing shrinks (idempotent); `"portfolio"` compares bounded beams in different rule orders; `"search"` explores an e-graph of checked rewrites until saturation or two rounds without a smaller result.
             budget: A timedelta or a dict with time and memory limits (memory is tracked engine bytes; in C, pass time in seconds). If supplied and reached, returns the best form found so far. Otherwise the strategy runs to its own stopping rule.
             cost: Nonnegative per-function weights merged with the operation count, or a callable giving a nonnegative integer cost for the whole expression.
             method_custom: Per-call named rule sets or candidate functions. Names are prefixed with `custom.`. In C, pass ordered rule sets only.
@@ -57,7 +57,7 @@ class SimplificationMethods:
         Args:
             method: The methods to use: family names (`"rational"`, `"terms"`, `"powers"`, `"logs"`, `"trig"`) select every method of the family, dotted names (`"trig.matching"`) one. Absent, or `"auto"`, selects every built-in method. Order and overlap do not matter.
             method_exclude: Methods to remove from the selection, named as in `method`; the exclusion wins.
-            strategy: `"passes"` repeats cheap passes until nothing shrinks (idempotent); `"portfolio"` compares bounded beams in different rule orders; `"search"` explores a bounded e-graph of checked rewrites.
+            strategy: `"passes"` repeats cheap passes until nothing shrinks (idempotent); `"portfolio"` compares bounded beams in different rule orders; `"search"` explores an e-graph of checked rewrites until saturation or two rounds without a smaller result.
             budget: A timedelta or a dict with time and memory limits (memory is tracked engine bytes; in C, pass time in seconds). If supplied and reached, returns the best form found so far. Otherwise the strategy runs to its own stopping rule.
             cost: Nonnegative per-function weights merged with the operation count, or a callable giving a nonnegative integer cost for the whole expression.
             minimum_evidence: The weakest independent check to accept. Omit to return the trace without requested evidence.

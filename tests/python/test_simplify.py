@@ -181,6 +181,9 @@ def test_named_custom_rules_are_scoped_to_the_call_and_named_in_evidence():
     step, = report.steps
     assert step.method == "custom.trig.identity" and step.accepted
     assert step.evidence.level != "proved"
+    deferred = e.simplify.lazy(method="custom.trig", method_custom={"trig.identity": [r]})
+    assert deferred.is_deferred
+    assert deferred.evaluate() == report.result
     assert e.simplify() == e
     assert e.simplify(method_exclude="custom", method_custom={"identity": [r]}) == e
     assert e.simplify(method_exclude="all", method_custom={"identity": [r]}) == x

@@ -58,7 +58,7 @@ pub struct SimplifyOptions {
     pub method: Option<Vec<String>>,
     /// Methods to remove from the selection, named as in `method`; the exclusion wins.
     pub method_exclude: Option<Vec<String>>,
-    /// `"passes"` repeats cheap passes until nothing shrinks (idempotent); `"portfolio"` compares bounded beams in different rule orders; `"search"` explores a bounded e-graph of checked rewrites.
+    /// `"passes"` repeats cheap passes until nothing shrinks (idempotent); `"portfolio"` compares bounded beams in different rule orders; `"search"` explores an e-graph of checked rewrites until saturation or two rounds without a smaller result.
     pub strategy: SimplifyStrategy,
     /// A timedelta or a dict with time and memory limits (memory is tracked engine bytes; in C, pass time in seconds). If supplied and reached, returns the best form found so far. Otherwise the strategy runs to its own stopping rule.
     pub budget: Option<crate::Budget>,
@@ -152,7 +152,7 @@ pub struct SimplifyReportOptions {
     pub method: Option<Vec<String>>,
     /// Methods to remove from the selection, named as in `method`; the exclusion wins.
     pub method_exclude: Option<Vec<String>>,
-    /// `"passes"` repeats cheap passes until nothing shrinks (idempotent); `"portfolio"` compares bounded beams in different rule orders; `"search"` explores a bounded e-graph of checked rewrites.
+    /// `"passes"` repeats cheap passes until nothing shrinks (idempotent); `"portfolio"` compares bounded beams in different rule orders; `"search"` explores an e-graph of checked rewrites until saturation or two rounds without a smaller result.
     pub strategy: SimplifyReportStrategy,
     /// A timedelta or a dict with time and memory limits (memory is tracked engine bytes; in C, pass time in seconds). If supplied and reached, returns the best form found so far. Otherwise the strategy runs to its own stopping rule.
     pub budget: Option<crate::Budget>,

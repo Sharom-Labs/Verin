@@ -57,7 +57,7 @@ pub struct verin_simplify_options {
     pub method: *const Value,
     /// Methods to remove from the selection, named as in `method`; the exclusion wins.
     pub method_exclude: *const Value,
-    /// `"passes"` repeats cheap passes until nothing shrinks (idempotent); `"portfolio"` compares bounded beams in different rule orders; `"search"` explores a bounded e-graph of checked rewrites.
+    /// `"passes"` repeats cheap passes until nothing shrinks (idempotent); `"portfolio"` compares bounded beams in different rule orders; `"search"` explores an e-graph of checked rewrites until saturation or two rounds without a smaller result.
     pub strategy: i32,
     /// A timedelta or a dict with time and memory limits (memory is tracked engine bytes; in C, pass time in seconds). If supplied and reached, returns the best form found so far. Otherwise the strategy runs to its own stopping rule.
     pub budget: *const Value,
@@ -177,7 +177,7 @@ pub struct verin_simplify_report_options {
     pub method: *const Value,
     /// Methods to remove from the selection, named as in `method`; the exclusion wins.
     pub method_exclude: *const Value,
-    /// `"passes"` repeats cheap passes until nothing shrinks (idempotent); `"portfolio"` compares bounded beams in different rule orders; `"search"` explores a bounded e-graph of checked rewrites.
+    /// `"passes"` repeats cheap passes until nothing shrinks (idempotent); `"portfolio"` compares bounded beams in different rule orders; `"search"` explores an e-graph of checked rewrites until saturation or two rounds without a smaller result.
     pub strategy: i32,
     /// A timedelta or a dict with time and memory limits (memory is tracked engine bytes; in C, pass time in seconds). If supplied and reached, returns the best form found so far. Otherwise the strategy runs to its own stopping rule.
     pub budget: *const Value,
