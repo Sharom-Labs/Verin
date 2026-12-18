@@ -9,6 +9,9 @@
 
 mod entries;
 mod prefixes;
+mod systems;
+
+use systems::SYSTEM_ENTRIES;
 
 use verin_kernel::{Error, ErrorKind};
 
@@ -20,16 +23,21 @@ pub(crate) use prefixes::PREFIXES;
 /// How a unit's values relate to the coherent SI unit.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Scale {
-    /// `numerator / denominator`, times π when `pi` is set.
+    /// `numerator / denominator`, times π raised to `pi`.
     Exact {
         numerator: i128,
         denominator: i128,
-        pi: bool,
+        pi: i8,
     },
     /// Known only by measurement (the dalton): no exact conversion exists.
     Measured,
     /// An offset scale (°C): values are built with `.at` or `.difference`.
-    Offset { numerator: i128, denominator: i128 },
+    Offset {
+        numerator: i128,
+        denominator: i128,
+        offset_numerator: i128,
+        offset_denominator: i128,
+    },
 }
 
 /// Distinctions a dimension alone misses: Hz and Bq are both 1/s, Gy and Sv
@@ -70,6 +78,7 @@ pub(crate) const CODES_PER_ENTRY: i64 = 32;
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Unit {
     pub(crate) entry: &'static Entry,
+    index: usize,
     /// Slot in [`PREFIXES`] plus one; 0 for no prefix.
     pub(crate) prefix_slot: usize,
 }
@@ -79,21 +88,26 @@ impl Unit {
         if code < 0 {
             return None;
         }
-        let entry = ENTRIES.get(usize::try_from(code / CODES_PER_ENTRY).ok()?)?;
+        let index = usize::try_from(code / CODES_PER_ENTRY).ok()?;
+        let entry = if let Some(entry) = ENTRIES.get(index) {
+            entry
+        } else {
+            SYSTEM_ENTRIES.get(index - ENTRIES.len())?
+        };
         let prefix_slot = usize::try_from(code % CODES_PER_ENTRY).ok()?;
         if prefix_slot > PREFIXES.len() || (prefix_slot != 0 && !allows_prefix(entry, prefix_slot))
         {
             return None;
         }
-        Some(Unit { entry, prefix_slot })
+        Some(Unit {
+            entry,
+            index,
+            prefix_slot,
+        })
     }
 
     pub(crate) fn code(self) -> i64 {
-        let index = ENTRIES
-            .iter()
-            .position(|entry| std::ptr::eq(entry, self.entry))
-            .expect("units come from the catalogue");
-        index as i64 * CODES_PER_ENTRY + self.prefix_slot as i64
+        self.index as i64 * CODES_PER_ENTRY + self.prefix_slot as i64
     }
 
     /// The power of ten the prefix contributes.
@@ -120,34 +134,62 @@ fn allows_prefix(entry: &Entry, slot: usize) -> bool {
 
 /// Every unit name: each entry, then each prefixed form, in code order.
 pub(crate) fn names() -> impl Iterator<Item = (String, Unit)> {
-    ENTRIES.iter().flat_map(|entry| {
-        (0..=PREFIXES.len())
-            .filter(move |&slot| slot == 0 || allows_prefix(entry, slot))
-            .map(move |prefix_slot| {
-                let unit = Unit { entry, prefix_slot };
-                (unit.name(), unit)
-            })
-    })
+    ENTRIES
+        .iter()
+        .chain(SYSTEM_ENTRIES.iter())
+        .enumerate()
+        .flat_map(|(index, entry)| {
+            (0..=PREFIXES.len())
+                .filter(move |&slot| slot == 0 || allows_prefix(entry, slot))
+                .map(move |prefix_slot| {
+                    let unit = Unit {
+                        entry,
+                        index,
+                        prefix_slot,
+                    };
+                    (unit.name(), unit)
+                })
+        })
 }
 
-/// The unit with this exact name. The micro sign `µ` is read as the Greek
-/// letter `μ`, which is what prints; any other spelling raises with the
-/// closest names.
+/// The unit with this exact name. Additional systems use their qualified
+/// name, so a US gallon can never be mistaken for an imperial gallon.
 pub(crate) fn lookup(name: &str) -> Result<Unit, Error> {
     let normalized = name.replace('\u{00B5}', "\u{03BC}");
-    if let Some(entry) = ENTRIES.iter().find(|entry| entry.name == normalized) {
+    if normalized.contains('.') {
+        if let Some(index) = SYSTEM_ENTRIES
+            .iter()
+            .position(|entry| entry.name == normalized)
+        {
+            return Ok(Unit {
+                entry: &SYSTEM_ENTRIES[index],
+                index: ENTRIES.len() + index,
+                prefix_slot: 0,
+            });
+        }
+        return Err(unknown_unit(name));
+    }
+    let find = |name: &str| {
+        ENTRIES
+            .iter()
+            .enumerate()
+            .find(|(_, entry)| entry.name == name)
+    };
+    if let Some((index, entry)) = find(&normalized) {
         return Ok(Unit {
             entry,
+            index,
             prefix_slot: 0,
         });
     }
     for (slot, (prefix, _)) in PREFIXES.iter().enumerate() {
         if let Some(rest) = normalized.strip_prefix(prefix)
-            && let Some(entry) = ENTRIES.iter().find(|entry| entry.name == rest)
+            && let Some((index, entry)) = find(rest)
             && allows_prefix(entry, slot + 1)
         {
             return Ok(Unit {
                 entry,
+                index,
                 prefix_slot: slot + 1,
             });
         }
@@ -167,7 +209,7 @@ fn unknown_unit(name: &str) -> Error {
         );
     }
     // Each stem with the prefixes it takes, so every candidate is a unit.
-    let stems = ENTRIES.iter().map(|entry| {
+    let stems = ENTRIES.iter().chain(SYSTEM_ENTRIES.iter()).map(|entry| {
         let prefixes = std::iter::once("").chain(
             PREFIXES
                 .iter()

@@ -1,0 +1,32 @@
+# Append only: the data-row index is part of the stored unit code.
+# name                             L  M  T  I  Θ  N  J  scale_num           scale_den                    π  offset_num offset_den kind
+# International yard and pound (1959); British Weights and Measures Act 1985.
+imperial.inch                      1  0  0  0  0  0  0  254                 10000                        0  0          1          plain
+imperial.foot                      1  0  0  0  0  0  0  3048                10000                        0  0          1          plain
+imperial.yard                      1  0  0  0  0  0  0  9144                10000                        0  0          1          plain
+imperial.pound                     0  1  0  0  0  0  0  45359237            100000000                    0  0          1          plain
+imperial.stone                     0  1  0  0  0  0  0  635029318           100000000                    0  0          1          plain
+imperial.long_ton                  0  1  0  0  0  0  0  10160469088         10000000                     0  0          1          plain
+imperial.gallon                    3  0  0  0  0  0  0  454609              100000000                    0  0          1          plain
+imperial.pint                      3  0  0  0  0  0  0  454609              800000000                    0  0          1          plain
+imperial.fluid_ounce               3  0  0  0  0  0  0  454609              16000000000                  0  0          1          plain
+# NIST SP 811: liquid gallon = 231 international cubic inches; historical survey foot = 1200/3937 m.
+us_customary.gallon                3  0  0  0  0  0  0  3785411784          1000000000000                0  0          1          plain
+us_customary.pint                  3  0  0  0  0  0  0  473176473           1000000000000                0  0          1          plain
+us_customary.fluid_ounce           3  0  0  0  0  0  0  295735295625        10000000000000000            0  0          1          plain
+us_customary.short_ton             0  1  0  0  0  0  0  90718474            100000                       0  0          1          plain
+us_customary.survey_foot           1  0  0  0  0  0  0  1200                3937                         0  0          1          plain
+# The affine rule is K = (reading + offset) × scale.
+us_customary.fahrenheit           0  0  0  0  1  0  0  5                   9                            0  45967      100        plain
+us_customary.rankine               0  0  0  0  1  0  0  5                   9                            0  0          1          plain
+# IAU 2012 B2 (au); IAU 2015 B2 (parsec); Julian year = 365.25 d; light-year = c × Julian year.
+astronomical.parsec                1  0  0  0  0  0  0  96939420213600000   1                           -1  0          1          plain
+astronomical.julian_year            0  0  1  0  0  0  0  31557600            1                            0  0          1          plain
+astronomical.light_year            1  0  0  0  0  0  0  9460730472580800    1                            0  0          1          plain
+astronomical.jansky                0  1 -2  0  0  0  0  1                   100000000000000000000000000  0  0          1          plain
+# Mechanical CGS, within the SI dimension system; definitions from cm, g and s.
+cgs.dyne                           1  1 -2  0  0  0  0  1                   100000                       0  0          1          plain
+cgs.erg                            2  1 -2  0  0  0  0  1                   10000000                     0  0          1          energy
+cgs.gal                            1  0 -2  0  0  0  0  1                   100                          0  0          1          plain
+cgs.poise                         -1  1 -1  0  0  0  0  1                   10                           0  0          1          plain
+cgs.stokes                         2  0 -1  0  0  0  0  1                   10000                        0  0          1          plain

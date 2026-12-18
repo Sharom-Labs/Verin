@@ -58,7 +58,7 @@ pub(crate) fn to_si(ctx: &Ctx<'_>, value: Expr) -> Result<Expr, Error> {
                 Scale::Exact {
                     numerator: 1,
                     denominator: 1,
-                    pi: false
+                    pi: 0
                 }
             )
         {
@@ -222,19 +222,26 @@ fn unit_scale(ctx: &Ctx<'_>, unit: Unit) -> Result<Expr, Error> {
                 ErrorKind::InvalidArgument {
                     parameter: "value".into(),
                 },
-                "celsius is an offset scale: build values with celsius.at(...) or celsius.difference(...)",
+                "build offset readings with .at(...) or .difference(...), as in celsius.at(20)",
             ));
         }
     };
     let scale = scale(ctx, numerator, denominator, unit.prefix_exponent())?;
-    if pi {
+    if pi != 0 {
+        let power = pi;
         let pi = ctx.registry().function("pi").ok_or_else(|| {
             Error::new(
                 ErrorKind::Internal,
                 "angle units need pi; register verin-elementary-functions",
             )
         })?;
-        return ctx.multiply(scale, ctx.construct(pi, &[])?);
+        return ctx.multiply(
+            scale,
+            ctx.power(
+                ctx.construct(pi, &[])?,
+                ctx.integer(Integer::from_i64(i64::from(power)))?,
+            )?,
+        );
     }
     Ok(scale)
 }
