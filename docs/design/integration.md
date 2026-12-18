@@ -245,6 +245,46 @@ All 525 passed differentiation (60 exact, 465 numerical; no refutations).
 `auto` completed 354 → 580; the shared solver clock expired on 84 rows in
 both runs, including timeouts in `auto` after Rubi had returned.
 
+### Guarded normalization of remaining matches
+
+After the ordinary rule profile and wave search fail, try exact circular
+identities on the original integrand and match the result again. A tangent
+becomes a sine/cosine ratio; the square-complement identities may factor a
+common positive wave power first. For example, `cos(x)^3 - cos(x)^5`
+becomes `cos(x)^3 sin(x)^2`. A tangent pole survives even when the
+rewritten factor cancels. A successful match uses the existing certified
+rule for the new spelling; the inner citation cannot authorize Lean replay
+of the whole original claim. No fractional powers are distributed.
+
+For real noninteger powers the ordinary search is unchanged. A bounded
+second pass offers neutral factors only to rules with a real Verin
+extension, so two affine factors can match a proved three-factor recurrence
+when the third exponent is zero. The rule's predicates and regions still
+apply. [Remaining real proof gaps](osr-proof-queue.md#remaining-algebraic-power-matches-after-the-completion-pass)
+are not enabled.
+
+Fresh comparison against `9cc86dc9`, same 3,384 rows, release build,
+two-second shared clock and depth 64:
+
+| Rubi outcome | Before | After |
+|---|---:|---:|
+| Complete | 525 | 529 |
+| Incomplete | 2,827 | 2,823 |
+| Rubi timeout | 32 | 32 |
+| Complete, exact derivative | 60 | 60 |
+| Complete, numerical derivative check | 465 | 469 |
+| Refuted | 0 | 0 |
+| Complete: median / nearest-rank p95 | 2.0 / 41.9 ms | 2.1 / 50.1 ms |
+
+All previous completions survived by problem ID, including in `auto`
+(580 → 583 complete, 84 shared-clock timeouts in both runs). Three gains
+are trigonometric: 4.1.1.3 #22 (retain the pole of tangent to exponent
+zero), 4.1.7 #38 (square complement), and 4.7.7 #890 (factor the common
+cosine power). The algebraic gain is 1.1.1.2 #1080
+(`sqrt(1+x)/(1-x)^(13/2)`), with one omitted neutral factor. The timings
+are observed integration/force times for completions, not paired speedups;
+the extra search has a cost.
+
 ## Transcendental integration (2026-12-17)
 
 `auto` and `risch` try a differential tower before falling back to linearity. For example,
