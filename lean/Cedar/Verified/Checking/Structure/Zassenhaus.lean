@@ -7,10 +7,36 @@ public import Mathlib.Data.ZMod.Units
 namespace Cedar.Verified.Checking.Structure
 open Polynomial
 
+/-- Over ℚ nonzero integer content is a unit. The half-degree exclusion
+criterion can work on the supplied integer polynomial without trusting
+its content calculation as part of irreducibility replay. -/
+theorem rational_half_exclusion {f : ℤ[X]} (positive : 0 < f.natDegree)
+    (excluded : ∀ g h : ℤ[X], f = g*h → 0 < g.natDegree →
+      2*g.natDegree ≤ f.natDegree → False) : Irreducible (f.map (Int.castRingHom ℚ)) := by
+  have nonzero : f ≠ 0 := fun z => by simp [z] at positive
+  have primePart : Irreducible (f.primPart.map (Int.castRingHom ℚ)) := by
+    apply irreducible_of_half_exclusion f.isPrimitive_primPart (by simpa only [natDegree_primPart] using positive)
+    intro g h eq pos small
+    have mulEq : f = g*(C f.content*h) := calc
+      f = C f.content * f.primPart := f.eq_C_content_mul_primPart
+      _ = g*(C f.content*h) := by rw [eq]; ring
+    exact excluded g _ mulEq pos (by simpa only [natDegree_primPart] using small)
+  have scale : IsUnit (C (f.content : ℚ) : ℚ[X]) := by
+    apply IsUnit.map
+    have content : f.content ≠ 0 := fun h => nonzero (content_eq_zero_iff.mp h)
+    exact isUnit_iff_ne_zero.mpr (by exact_mod_cast content)
+  have eq : f.map (Int.castRingHom ℚ) = C (f.content : ℚ) * (f.primPart.map (Int.castRingHom ℚ)) := by
+    conv => lhs; rw [f.eq_C_content_mul_primPart]
+    rw [Polynomial.map_mul, map_C]
+    rfl
+  rw [eq,irreducible_isUnit_mul scale]
+  exact primePart
+
+
 /-- A prime-power product congruence, separable reduction and irreducible
 reduced factors make an ordered-subset traversal sufficient. -/
 theorem zassenhaus_of_replay {p k : ℕ} [Fact p.Prime] (hk : 0 < k)
-    {f : ℤ[X]} (primitive : f.IsPrimitive) (positive : 0 < f.natDegree)
+    {f : ℤ[X]} (positive : 0 < f.natDegree)
     (lc : (f.leadingCoeff : ZMod p) ≠ 0) (parts : List ℤ[X])
     (monic : ∀ q ∈ parts, q.Monic)
     (frobenius : ∀ q ∈ parts, Irreducible (q.map (Int.castRingHom (ZMod p))))
@@ -25,7 +51,7 @@ theorem zassenhaus_of_replay {p k : ℕ} [Fact p.Prime] (hk : 0 < k)
           (C f.leadingCoeff * s.prod).map (Int.castRingHom (ZMod (p^k))) ∧
         ¬ candidate.map (Int.castRingHom ℚ) ∣ f.map (Int.castRingHom ℚ)) :
     Irreducible (f.map (Int.castRingHom ℚ)) := by
-  apply irreducible_of_half_exclusion primitive positive
+  apply rational_half_exclusion positive
   intro g h eq pos small
   let φ := Int.castRingHom (ZMod p)
   let G := g.map φ
@@ -181,7 +207,7 @@ open Aeneas Std Result cedar_checking.core.irreducible.traversal in
 criterion from the arithmetic meaning of the adapter's operations. -/
 theorem zassenhaus_of_traversal {p k : ℕ} [Fact p.Prime] (hk : 0 < k)
     {P E A : Type} {ops : Recombination A P E} {a : A} {f : ℤ[X]}
-    (primitive : f.IsPrimitive) (positive : 0 < f.natDegree)
+    (positive : 0 < f.natDegree)
     (lc : (f.leadingCoeff : ZMod p) ≠ 0)
     (spec : RecombinationSpec P E (ZMod (p^k))[X] ops a)
     (parts : Aeneas.Std.Slice P) (poly : P → ℤ[X]) (half : Usize)
@@ -202,7 +228,7 @@ theorem zassenhaus_of_traversal {p k : ℕ} [Fact p.Prime] (hk : 0 < k)
         (∀ i, -(↑(p^k : ℕ) : ℤ) < 2*(poly c).coeff i ∧ 2*(poly c).coeff i ≤ ↑(p^k : ℕ)) ∧
         ¬ (poly c).map (Int.castRingHom ℚ) ∣ f.map (Int.castRingHom ℚ)) :
     Irreducible (f.map (Int.castRingHom ℚ)) := by
-  refine zassenhaus_of_replay hk primitive positive lc (parts.val.map poly) ?_ ?_ separable
+  refine zassenhaus_of_replay hk positive lc (parts.val.map poly) ?_ ?_ separable
     (prime_power_product hk prod) enough ?_
   · intro q mem
     obtain ⟨r,hr,rfl⟩ := List.mem_map.mp mem

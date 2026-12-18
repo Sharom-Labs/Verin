@@ -3,9 +3,7 @@
 //! modular product, square-freeness and each Frobenius test, then rule
 //! out every possible proper integral divisor up to half degree.
 use super::internal;
-use crate::core::irreducible::frobenius::{self as replay, Frobenius};
-use crate::core::irreducible::traversal::{self, Recombination};
-use crate::core::irreducible::{lifted, prime};
+use crate::core::irreducible::{bound, field as replay, image, lifted, prime};
 use cedar_arithmetic::Integer;
 use cedar_execution::Run;
 use cedar_kernel::{Ctx, Error};
@@ -16,55 +14,40 @@ use cedar_polynomials::{IntegerPolynomial as Poly, ModularPolynomial as Mod, Pol
 /// coefficient is at most 2^deg(g) M(f) ≤ 2^deg(g) ||f||₁ in magnitude
 /// (Mahler measure). Use a modulus strictly larger than twice this.
 pub fn modulus(f: &Poly, field: Modulus, run: &Run) -> Result<Integer, Error> {
-    if field.value() == 1 {
-        return Err(Error::new(
+    bound::lift_modulus(
+        f.coefficients(),
+        field.value(),
+        f.degree().unwrap_or(0) / 2,
+        run,
+    )?
+    .ok_or_else(|| {
+        Error::new(
             cedar_kernel::ErrorKind::Internal,
             "lifting needs a prime modulus",
-        ));
-    }
-    let mut m = Integer::from_u64(field.value());
-    let bound = f
-        .coefficients()
-        .iter()
-        .fold(Integer::ZERO, |s, a| s.add(&a.abs()))
-        .shift_left(1 + f.degree().unwrap_or(0) as u64 / 2);
-    let prime = m.clone();
-    while m <= bound {
-        m = m.multiply(&prime, run)?;
-    }
-    Ok(m)
+        )
+    })
 }
 
 pub fn centered(f: &Poly, m: &Integer, run: &Run) -> Result<Poly, Error> {
     Ok(lifted::centered(f, m, run)?)
 }
 
-/// Extended Euclid proposes a unit identity; only the replay decides it.
-fn coprime_modular(f: &Mod, g: &Mod, run: &Run) -> Result<bool, PolynomialError> {
-    let (_, a, b) = f.extended_gcd(g, run)?;
-    crate::core::irreducible::modular_bezout(f, g, &a, &b, run)
-}
+struct Hints;
 
-/// The fast division may propose any quotient and remainder. Replay the
-/// actual congruence before relying on it; reduced degree is only for speed.
-fn multiply_reduce(a: &Mod, b: &Mod, f: &Mod, run: &Run) -> Result<Option<Mod>, PolynomialError> {
-    let (q, r) = a.multiply(b, run)?.divide_with_remainder(f, run)?;
-    let matches = crate::core::irreducible::modular_reduction(a, b, f, &q, &r, run)?;
-    Ok(matches.then_some(r))
-}
-
-struct FieldTest<'a> {
-    modulus: &'a Mod,
-    run: &'a Run,
-}
-
-impl Frobenius<Mod, PolynomialError> for FieldTest<'_> {
-    fn product(&self, left: &Mod, right: &Mod) -> Result<Option<Mod>, PolynomialError> {
-        multiply_reduce(left, right, self.modulus, self.run)
+impl replay::FieldHints for Hints {
+    fn reduction(
+        &self,
+        a: &Mod,
+        b: &Mod,
+        f: &Mod,
+        run: &Run,
+    ) -> Result<(Mod, Mod), PolynomialError> {
+        a.multiply(b, run)?.divide_with_remainder(f, run)
     }
 
-    fn coprime_difference(&self, power: &Mod, variable: &Mod) -> Result<bool, PolynomialError> {
-        coprime_modular(self.modulus, &power.subtract(variable)?, self.run)
+    fn cofactors(&self, f: &Mod, g: &Mod, run: &Run) -> Result<(Mod, Mod), PolynomialError> {
+        let (_, a, b) = f.extended_gcd(g, run)?;
+        Ok((a, b))
     }
 }
 
@@ -72,33 +55,14 @@ impl Frobenius<Mod, PolynomialError> for FieldTest<'_> {
 /// X^(p^i)−X. Work modulo f at every step.
 fn frobenius(f: &Mod, run: &Run) -> Result<bool, PolynomialError> {
     replay::accepts(
-        &FieldTest { modulus: f, run },
+        f,
         &Mod::constant(f.modulus(), 1),
         &Mod::variable(f.modulus()),
         f.modulus().value(),
         f.degree().unwrap_or(0) / 2,
+        &Hints,
+        run,
     )
-}
-
-struct Exclusion<'a> {
-    f: &'a Poly,
-    m: &'a Integer,
-    run: &'a Run,
-}
-
-impl Recombination<Poly, Error> for Exclusion<'_> {
-    fn check(&self) -> Result<(), Error> {
-        self.run.check()?;
-        Ok(())
-    }
-
-    fn degree(&self, p: &Poly) -> usize {
-        p.degree().unwrap_or(0)
-    }
-
-    fn extend_and_exclude(&self, product: &Poly, part: &Poly) -> Result<Option<Poly>, Error> {
-        lifted::extend_and_exclude(self.f, product, part, self.m, self.run).map_err(internal)
-    }
 }
 
 pub(crate) fn check(ctx: &Ctx<'_>, f: &Poly, p: u64, parts: &[Poly]) -> Result<bool, Error> {
@@ -126,8 +90,9 @@ pub(crate) fn check(ctx: &Ctx<'_>, f: &Poly, p: u64, parts: &[Poly]) -> Result<b
     }
     let field = Modulus::new(p).unwrap();
     let image = Mod::from_integer_polynomial(f, field);
-    if image.degree() != Some(n)
-        || !coprime_modular(&image, &image.derivative(), run).map_err(internal)?
+    if !image::matches(f, &image, p, run)?
+        || image.degree() != Some(n)
+        || !replay::separable(&image, &Hints, run).map_err(internal)?
     {
         return Ok(false);
     }
@@ -135,7 +100,10 @@ pub(crate) fn check(ctx: &Ctx<'_>, f: &Poly, p: u64, parts: &[Poly]) -> Result<b
     let a = Poly::constant(f.leading_coefficient());
     let mut product = a.clone();
     for g in parts {
-        if !frobenius(&Mod::from_integer_polynomial(g, field), run).map_err(internal)? {
+        let reduction = Mod::from_integer_polynomial(g, field);
+        if !image::matches(g, &reduction, p, run)?
+            || !frobenius(&reduction, run).map_err(internal)?
+        {
             return Ok(false);
         }
         product = lifted::centered_product(&product, g, &m, run).map_err(internal)?;
@@ -143,7 +111,7 @@ pub(crate) fn check(ctx: &Ctx<'_>, f: &Poly, p: u64, parts: &[Poly]) -> Result<b
     if product != *f {
         return Ok(false);
     }
-    traversal::excludes(&Exclusion { f, m: &m, run }, parts, &a, n / 2, 0)
+    lifted::excludes(f, &m, run, parts, &a, n / 2).map_err(internal)
 }
 
 /// Check a quadratic using a square-root hint. Bound this untrusted

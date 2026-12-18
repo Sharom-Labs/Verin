@@ -249,6 +249,7 @@ import all Cedar.Verified.Checking.Structure.FiniteField
 import all Cedar.Verified.Checking.Structure.FrobeniusReplay
 import all Cedar.Verified.Checking.Structure.Hensel
 import all Cedar.Verified.Checking.Structure.LiftedReplay
+import all Cedar.Verified.Checking.Structure.LiftedTraversal
 import all Cedar.Verified.Checking.Structure.Mignotte
 import all Cedar.Verified.Checking.Structure.Modular
 import all Cedar.Verified.Checking.Structure.PrimeReplay

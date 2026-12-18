@@ -45,3 +45,38 @@ pub(crate) fn extend_and_exclude(
     }
     Ok(Some(candidate))
 }
+struct Exclusion<'a> {
+    f: &'a IntegerPolynomial,
+    m: &'a Integer,
+    run: &'a Run,
+}
+
+impl super::traversal::Recombination<IntegerPolynomial, PolynomialError> for Exclusion<'_> {
+    fn check(&self) -> Result<(), PolynomialError> {
+        self.run.check()?;
+        Ok(())
+    }
+
+    fn degree(&self, p: &IntegerPolynomial) -> usize {
+        p.degree().unwrap_or(0)
+    }
+
+    fn extend_and_exclude(
+        &self,
+        product: &IntegerPolynomial,
+        part: &IntegerPolynomial,
+    ) -> Result<Option<IntegerPolynomial>, PolynomialError> {
+        extend_and_exclude(self.f, product, part, self.m, self.run)
+    }
+}
+
+pub(crate) fn excludes(
+    f: &IntegerPolynomial,
+    m: &Integer,
+    run: &Run,
+    parts: &[IntegerPolynomial],
+    initial: &IntegerPolynomial,
+    half: usize,
+) -> Result<bool, PolynomialError> {
+    super::traversal::excludes(&Exclusion { f, m, run }, parts, initial, half, 0)
+}
