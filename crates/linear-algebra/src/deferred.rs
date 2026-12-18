@@ -169,6 +169,41 @@ fn get(ctx: &Ctx<'_>, e: Expr, slot: &str) -> Result<Option<Expr>, Error> {
         .find(|(k, _)| Some(*k) == id)
         .map(|(_, v)| Expr::from_bits(v.0)))
 }
+// The constructor already checked row lengths. Borrow the rows directly:
+// allocating a Dense here duplicates the work done when forcing the inverse.
+fn small_singular(ctx: &Ctx<'_>, a: Expr) -> Result<bool, Error> {
+    let NodeView::Call {
+        arguments: rows, ..
+    } = ctx.view(a)?
+    else {
+        return Ok(false);
+    };
+    match rows {
+        [r] => match matrix::row_entries(ctx, *r)? {
+            Some([x]) => is_zero(ctx, *x),
+            _ => Ok(false),
+        },
+        [r, s] => {
+            let (Some([a, b]), Some([c, d])) =
+                (matrix::row_entries(ctx, *r)?, matrix::row_entries(ctx, *s)?)
+            else {
+                return Ok(false);
+            };
+            // Each product of two signed 64-bit entries fits in i128.
+            let small = |e| match ctx.view(e) {
+                Ok(NodeView::Integer(n)) => n.to_i64().map(i128::from),
+                _ => None,
+            };
+            if let (Some(a), Some(b), Some(c), Some(d)) =
+                (small(*a), small(*b), small(*c), small(*d))
+            {
+                return Ok(a * d == b * c);
+            }
+            Ok(ctx.multiply(*a, *d)? == ctx.multiply(*b, *c)?)
+        }
+        _ => Ok(false),
+    }
+}
 fn pending(ctx: &Ctx<'_>, op: &str, args: &[Value]) -> Result<Value, Error> {
     let e = expression(op, args, 0)?;
     if op == "exp" && shape(ctx, e)?.is_none() {
@@ -187,24 +222,25 @@ fn pending(ctx: &Ctx<'_>, op: &str, args: &[Value]) -> Result<Value, Error> {
         "inverse" => {
             // Reject small, provably singular inputs at creation without elimination.
             let (a, _) = split_guards(ctx, e)?;
-            if explicit(ctx, a)? && ctx.may_be_infinite(a)? {
+            let dense = explicit(ctx, a)?;
+            // Matrix facts intersect every entry's standard domains. A
+            // finite common domain rules out an extended-valued entry;
+            // retain the conservative walk for unknowns and infinities.
+            if dense
+                && (!facts
+                    .domain
+                    .standard
+                    .contains(verin_kernel::StandardDomain::FINITE)
+                    || ctx.facts(a)?.bits.contains(FactBits::HAS_INFINITY))
+                && ctx.may_be_infinite(a)?
+            {
                 return Err(Error::new(
                     ErrorKind::NotPolynomial,
                     "inverse requires finite entries; use a finite entry domain",
                 ));
             }
-            if explicit(ctx, a)?
-                && let Some(Shape(dims)) = shape(ctx, a)?
-                && matches!(ctx.view(dims[0])?,NodeView::Integer(n) if n.to_i64().is_some_and(|x|x<=2))
-            {
-                let m = read_dense(ctx, op, a)?;
-                if (m.rows == 1 && is_zero(ctx, m.entries[0])?)
-                    || (m.rows == 2
-                        && ctx.multiply(m.entries[0], m.entries[3])?
-                            == ctx.multiply(m.entries[1], m.entries[2])?)
-                {
-                    return Err(singular());
-                }
+            if dense && small_singular(ctx, a)? {
+                return Err(singular());
             }
             put(ctx, &mut facts, INVERSE, e)
         }
@@ -263,6 +299,14 @@ fn det_guard(ctx: &Ctx<'_>, a: Expr) -> Result<(Expr, Vec<Expr>), Error> {
 
 pub(super) fn shortcut(ctx: &Ctx<'_>, op: &str, args: &[Value]) -> Result<Option<Expr>, Error> {
     let a = expression(op, args, 0)?;
+    // Explicit operands cannot carry pending shortcuts or symbolic heads.
+    // Let the dense path force and split guards once, not twice.
+    if explicit(ctx, a)?
+        && (!matches!(op, "matrix_multiply" | "matrix_add" | "linear_solve")
+            || explicit(ctx, expression(op, args, 1)?)?)
+    {
+        return Ok(None);
+    }
     if matches!(op, "inverse" | "determinant") {
         if let Some(base) = get(ctx, a, INVERSE)? {
             let (d, g) = det_guard(ctx, base)?;

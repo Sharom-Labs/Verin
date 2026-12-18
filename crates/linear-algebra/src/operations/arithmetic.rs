@@ -114,7 +114,14 @@ fn product(ctx: &Ctx<'_>, left: Expr, right: Expr) -> Result<Expr, Error> {
             for k in 0..left.columns {
                 let (a, b) = (row * left.columns + k, k * right.columns + column);
                 match (&left_numbers[a], &right_numbers[b]) {
-                    (Some(x), Some(y)) => constant = constant.add(&x.multiply(y, run)?, run)?,
+                    (Some(x), Some(y)) => {
+                        let term = x.multiply(y, run)?;
+                        constant = if constant.is_zero() {
+                            term
+                        } else {
+                            constant.add(&term, run)?
+                        };
+                    }
                     _ => terms.push(ctx.multiply(left.entries[a], right.entries[b])?),
                 }
             }

@@ -46,7 +46,7 @@ pub(crate) fn matrix_function(ctx: &Ctx<'_>) -> Result<FunctionId, Error> {
 }
 
 /// The entries of a row argument, if it is a tuple.
-fn row_entries<'w>(ctx: &Ctx<'w>, row: Expr) -> Result<Option<&'w [Expr]>, Error> {
+pub(crate) fn row_entries<'w>(ctx: &Ctx<'w>, row: Expr) -> Result<Option<&'w [Expr]>, Error> {
     Ok(match ctx.view(row)? {
         NodeView::Call {
             function,
@@ -124,20 +124,19 @@ fn infer(ctx: &Ctx<'_>, rows: &[Expr]) -> Result<Facts, Error> {
 /// real, and complex), so intersecting entries keeps the common superset.
 fn standard_closure(flags: u16) -> u16 {
     let mut closed = flags;
-    let chain = [
-        StandardDomain::NATURALS,
-        StandardDomain::INTEGERS,
-        StandardDomain::RATIONALS,
-        StandardDomain::REALS,
-        StandardDomain::COMPLEXES,
-    ];
-    for index in 0..chain.len() {
-        if closed & chain[index] != 0 && index + 1 < chain.len() {
-            closed |= chain[index + 1];
-        }
+    // This runs once per entry. Propagate flags in inclusion order,
+    // without constructing and walking the chain for every scalar.
+    if closed & StandardDomain::NATURALS != 0 {
+        closed |= StandardDomain::INTEGERS;
+    }
+    if closed & StandardDomain::INTEGERS != 0 {
+        closed |= StandardDomain::RATIONALS;
+    }
+    if closed & StandardDomain::RATIONALS != 0 {
+        closed |= StandardDomain::REALS;
     }
     if closed & StandardDomain::REALS != 0 {
-        closed |= StandardDomain::EXTENDED_REALS;
+        closed |= StandardDomain::COMPLEXES | StandardDomain::EXTENDED_REALS;
     }
     if closed & StandardDomain::COMPLEXES != 0 {
         closed |= StandardDomain::EXTENDED_COMPLEXES;

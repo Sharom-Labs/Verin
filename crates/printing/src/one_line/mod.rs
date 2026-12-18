@@ -221,9 +221,6 @@ impl<'w> Printer<'_, 'w> {
     }
 
     fn call(&mut self, e: Expr, function: FunctionId, arguments: &'w [Expr]) -> Result<(), Error> {
-        if crate::rings::write(self.ctx, self.out, function, arguments, false)? {
-            return Ok(());
-        }
         if self.units
             && let Some(units::Display { coefficient, .. }) = units::display(self.ctx, e)?
         {
@@ -316,6 +313,9 @@ impl<'w> Printer<'_, 'w> {
                     && let Some(parts) = series::parts(self.ctx, arguments)?
                 {
                     return self.series(parts);
+                }
+                if crate::rings::write(self.ctx, self.out, function, arguments, false)? {
+                    return Ok(());
                 }
                 let descriptor = self.ctx.registry().function_descriptor(function);
                 if let Some(descriptor) = descriptor
