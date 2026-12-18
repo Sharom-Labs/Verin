@@ -10,6 +10,7 @@ from extract_cache import (
     EXTRACTIONS, ROOT, llbc_fingerprint, normalize_llbc, passed_before, record_pass,
 )
 from machine_lock import machine_lock
+from toolchain import problem as toolchain_problem
 
 
 def extract(step, flags, transform, description):
@@ -19,6 +20,8 @@ def extract(step, flags, transform, description):
     args = parser.parse_args()
     if args.gate_cache is not None and not args.check:
         parser.error("--gate-cache requires --check")
+    if (wrong := toolchain_problem()) is not None:
+        parser.exit(1, f"toolchain: {wrong}\n")
     package, _, output = EXTRACTIONS[step]
     output = ROOT / output
     cwd = ROOT / "crates" / package.removeprefix("cedar-")
