@@ -414,7 +414,7 @@ impl Engine<'_, '_, '_> {
         limits: &mut Checks,
     ) -> Result<Expr, Error> {
         let ctx = self.tools.ctx;
-        let mut next = Vec::new();
+        let mut next: [Option<(u64, Expr)>; WIDTH] = [None; WIDTH];
         for top in std::mem::take(&mut beam.next) {
             // Visit calls in preorder without accumulating a second copy of
             // the traversal. Check the local budget even between calls (e.g.
@@ -490,21 +490,32 @@ impl Engine<'_, '_, '_> {
                         return Ok(best);
                     }
                     let cost = self.tools.size(candidate)?;
-                    if !checked || cost <= ceiling.saturating_add(ceiling / 5) {
+                    let fits = cost <= ceiling.saturating_add(ceiling / 5);
+                    if !checked || fits {
                         beam.order_sensitive = true;
                     }
-                    if checked && cost <= ceiling.saturating_add(ceiling / 5) {
-                        next.push((cost, candidate));
+                    if checked && fits {
+                        // Insert after ties (first seen wins). No discarded
+                        // entry can become eligible when the ceiling falls:
+                        // every retained entry is at least as cheap.
+                        if let Some(i) = next
+                            .iter()
+                            .position(|slot| slot.is_none_or(|(old, _)| cost < old))
+                        {
+                            next[i..].rotate_right(1);
+                            next[i] = Some((cost, candidate));
+                        }
                     }
                 }
             }
         }
-        // Stable sorting: different rule orders purposefully keep different
-        // candidates on ties. Never order by a workspace handle.
         let ceiling = self.tools.size(best)?;
-        next.retain(|&(cost, _)| cost <= ceiling.saturating_add(ceiling / 5));
-        next.sort_by_key(|&(cost, _)| cost);
-        beam.next = next.into_iter().take(WIDTH).map(|(_, expr)| expr).collect();
+        beam.next = next
+            .into_iter()
+            .flatten()
+            .take_while(|&(cost, _)| cost <= ceiling.saturating_add(ceiling / 5))
+            .map(|(_, expr)| expr)
+            .collect();
         Ok(best)
     }
 
