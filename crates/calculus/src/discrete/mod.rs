@@ -227,10 +227,10 @@ fn closed_form(
     match domain {
         Domain::Range(a, b) => {
             let empty = ctx.construct_builtin(B::Less, &[b, a])?;
-            if truth(ctx, empty)? == Truth::True {
-                return int(ctx, i64::from(product)).map(Some);
-            }
-            let value = if let Some(value) = geometric::finite(ctx, body, a, b, product)? {
+            let empty_truth = truth(ctx, empty)?;
+            let value = if empty_truth == Truth::True {
+                Some(int(ctx, i64::from(product))?)
+            } else if let Some(value) = geometric::finite(ctx, body, a, b, product)? {
                 Some(value)
             } else if product {
                 rational_folds::product(ctx, body, a, b)?
@@ -242,7 +242,7 @@ fn closed_form(
             let Some(mut value) = value else {
                 return Ok(None);
             };
-            if truth(ctx, empty)? != Truth::False {
+            if empty_truth == Truth::Unknown {
                 let yes = ctx.construct_builtin(B::True, &[])?;
                 value = ctx.construct_builtin(
                     B::Piecewise,

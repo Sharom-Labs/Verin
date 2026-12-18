@@ -120,8 +120,9 @@ A derivative with respect to the same variable of a deferred automatic or
 power-rule antiderivative can return a bounded exact polynomial integrand
 without running integration. The original guards are kept. Other integrands,
 explicit budgets, and certificate recordings use the ordinary evaluation
-path. The numerical definite integral and sum row needs those operations
-first; `integrate` currently returns an antiderivative.
+path. Deferred sums have an independent certified numerical path for finite
+terms and proved geometric tails; see [discrete sums](sum.md).
+`integrate` currently returns an antiderivative.
 
 Python iteration and lazy `describe()` use the paused recording service
 also used by C `verin_step`. They do not run the operation at iterator

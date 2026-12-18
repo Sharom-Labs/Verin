@@ -102,7 +102,7 @@ def test_numeric_sum_encloses_a_prefix_with_its_independent_tail_bound(ratio, st
     k = Symbol("numeric_index")
     q = Fraction(*ratio)
     base = Rational(*ratio)
-    n = 256 if q == Fraction(7, 8) else 96
+    n = 256 if q == Fraction(7, 8) else 192
     if side == "right":
         pending = (base**k).sum(k, (start, infinity))
         first = q**start
@@ -143,3 +143,13 @@ def test_numeric_sum_uses_finite_terms_and_preserves_its_scoped_source():
     with pytest.raises(PrecisionNotReached):
         unsupported.numeric(bits=12)
     assert unsupported.is_deferred
+
+
+def test_numeric_sum_encloses_multiple_contracting_progressions():
+    from verin import Naturals, Rational
+
+    k = Symbol("mixed_numeric_index")
+    pending = (Rational(3, 5)**k - 2 * Rational(-1, 4)**k).sum(k, Naturals)
+    result = pending.numeric(bits=30)
+    assert Rational(9, 10).element_of(result.enclosure).always()
+    assert pending.is_deferred
