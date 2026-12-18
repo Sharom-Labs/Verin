@@ -13,13 +13,6 @@ def fullPreservation : Prop :=
   ∀ env expr guards output, validExpr env expr → validGuards env guards →
     translate expr guards = .ok (some output) → PreservesMeaning env expr guards output
 
-/-- Refine the real selection test: variables have their declared type;
-    casts commute with the real elementary functions. For log use the
-    intrinsic nonnegative fact and the nonzero domain condition. -/
-def valueSelection : Prop :=
-  ∀ env expr ast, validExpr env expr → sourceDefined env expr →
-    value expr .Complex = .ok ast → astValue env ast = some (.complex (sourceValue env expr))
-
 /-- Reject partial propositions; preserve relational/membership truth and
     propositional connectives for accepted guards, including real order. -/
 def guardMeaning : Prop :=

@@ -145,4 +145,15 @@ mutual
         cases op <;> simp [combine]
 end
 
+/-- On the source domain, complex emission selects the principal value,
+    including when the translator uses a real call followed by a cast. -/
+theorem valueSelection :
+    ∀ env expr ast, validExpr env expr → sourceDefined env expr →
+      value expr .Complex = .ok ast → astValue env ast = some (.complex (sourceValue env expr)) := by
+  intro env expr ast hv hd h
+  obtain ⟨_, c, _, _, hc, _, ec, _⟩ := selectValue env expr
+  obtain ⟨x, hx, he⟩ := ec hv
+  rw [← Result.ok_injective (hc.symm.trans h), ← he hd]
+  exact hx
+
 end Cedar.Verified.Translation
