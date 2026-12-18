@@ -75,6 +75,9 @@ def test_matrix_symbols_check_shape_before_forcing():
     assert (a*b).shape() == [m, m]
     assert (b*a).shape() == [Integer(2), Integer(2)]
     assert (a*b).inverse().shape() == [m, m]
+    symA, symB = a, b
+    assert eval(repr(a[0, 1])) == a[0, 1]
+    assert eval(repr((a*b).inverse())) == (a*b).inverse()
     with pytest.raises(ShapeMismatch):
         a.inverse()
     with pytest.raises(ShapeMismatch):
@@ -88,13 +91,14 @@ def test_pending_matrix_observations_and_shortcuts():
     m = Matrix([[1, 2], [0, 1]])
     v = Matrix([[1], [1]])
     inverse = m.inverse()
-    assert isinstance(inverse, (Matrix,)) and isinstance(inverse, LazyExpression)
+    assert isinstance(inverse, Matrix) and isinstance(inverse, LazyExpression)
     assert inverse.is_deferred
     assert inverse*v == m.linear_solve(v)
     assert inverse.inverse() == m
     assert inverse.determinant() == Integer(1)
     assert hash(inverse) == hash(Matrix([[1, -2], [0, 1]]))
     assert not inverse.is_deferred
+    assert eval(repr(inverse)) == inverse
     assert (m**7)[0, 1] == Integer(14)
     n = Matrix([[0, 2], [0, 0]])
     assert exp(n)*v == m*v

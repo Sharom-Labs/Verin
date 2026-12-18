@@ -26,7 +26,7 @@ verin_status verin_polynomial_ring(verin_context* ctx, const char* name, size_t 
 
 /*
  * finite_field: Returns the finite field of prime power order q.
- *   q (integer): The q.
+ *   q (integer): The order of the field, a prime power.
  * Result (expression): an expression.
  * No claim: Ring construction and evaluation define their values.
  * No certificate: No ring checker is registered.
@@ -60,7 +60,7 @@ verin_status verin_ring(verin_context* ctx, verin_expression expression, const v
  */
 typedef struct verin_polynomial_ring_apply_options {
     size_t size; /* sizeof(verin_polynomial_ring_apply_options), set by verin_polynomial_ring_apply_options_init */
-    const verin_value* variables; /* The variables. Default: absent. NULL when absent. */
+    const verin_value* variables; /* Map symbols to distinct generators. Unmapped names match exactly. Default: absent. NULL when absent. */
 } verin_polynomial_ring_apply_options;
 void verin_polynomial_ring_apply_options_init(verin_polynomial_ring_apply_options* options);
 verin_status verin_polynomial_ring_apply(verin_context* ctx, verin_expression ring, verin_expression expression, const verin_polynomial_ring_apply_options* options, verin_expression* result);

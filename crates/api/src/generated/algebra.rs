@@ -106,7 +106,7 @@ impl Default for RingOptions {
 /// Options for `polynomial_ring.apply`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PolynomialRingApplyOptions {
-    /// The variables.
+    /// Map symbols to distinct generators. Unmapped names match exactly.
     pub variables: Option<Vec<(Expr, Expr)>>,
 }
 
@@ -365,7 +365,7 @@ pub trait AlgebraOperations {
 
     /// Returns the finite field of prime power order q.
     ///
-    /// - `q`: The q.
+    /// - `q`: The order of the field, a prime power.
     ///
     /// No claim: Ring construction and evaluation define their values.
     /// No certificate: No ring checker is registered.

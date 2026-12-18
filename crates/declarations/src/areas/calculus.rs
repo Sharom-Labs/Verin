@@ -234,7 +234,11 @@ pub const OPERATIONS: &[Operation] = &[
         area: Area::Calculus,
         style: CallStyle::Method,
         parameters: &[
-            Parameter::required("series", Type::Expression, "A series expansion."),
+            Parameter::required(
+                "series",
+                Type::Expression,
+                "A series expansion or polynomial.",
+            ),
             Parameter::required(
                 "power",
                 Type::Expression,

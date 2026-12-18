@@ -227,6 +227,9 @@ fn imports(operations: &[&Operation], stub: bool) -> String {
                 && operation.lazy == verin_declarations::LazyForm::Yes
         {
             classes.insert("LazyExpression");
+            if deferred_matrix(operation) {
+                classes.insert("Matrix");
+            }
         }
         let types = operation
             .parameters
@@ -345,6 +348,13 @@ fn names(kind: Type, typing: &mut BTreeSet<&'static str>, classes: &mut BTreeSet
     }
 }
 
+fn deferred_matrix(operation: &Operation) -> bool {
+    matches!(
+        operation.name,
+        "matrix_power" | "inverse" | "cofactor_matrix" | "adjugate"
+    )
+}
+
 fn write_function(out: &mut String, operation: &Operation, method: bool, indent: &str, stub: bool) {
     let mut parameters = Vec::new();
     let mut arguments = Vec::new();
@@ -408,7 +418,11 @@ fn write_function(out: &mut String, operation: &Operation, method: bool, indent:
         name,
         parameters.join(", "),
         if operation.lazy == verin_declarations::LazyForm::DeferredByDefault {
-            "LazyExpression".to_owned()
+            if deferred_matrix(operation) {
+                "LazyExpression[Matrix]".to_owned()
+            } else {
+                "LazyExpression[Expression]".to_owned()
+            }
         } else if operation.name == "characters" {
             "list[Character]".to_owned()
         } else if operation.result == Type::Truth && operation.area == Area::Conditions {

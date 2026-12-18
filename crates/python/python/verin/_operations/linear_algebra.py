@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 from verin import _verin
 
 if TYPE_CHECKING:
-    from verin import Condition, Expression, LazyExpression
+    from verin import Condition, Expression, LazyExpression, Matrix
 
 
 class LinearAlgebraMethods:
@@ -81,11 +81,11 @@ class LinearAlgebraMethods:
         """Returns the sum of the diagonal entries of a square matrix."""
         return _verin.call("trace", self)
 
-    def determinant(self) -> LazyExpression:
+    def determinant(self) -> LazyExpression[Expression]:
         """Deferred. Returns the determinant of a square matrix."""
         return _verin._defer("determinant", self)
 
-    def inverse(self) -> LazyExpression:
+    def inverse(self) -> LazyExpression[Matrix]:
         """Deferred. Returns the inverse of a square matrix, guarded by a nonzero determinant when symbolic; raises SingularMatrix when exactly singular."""
         return _verin._defer("inverse", self)
 
@@ -121,7 +121,7 @@ class LinearAlgebraMethods:
         """
         return _verin.call("characteristic_polynomial", self, variable)
 
-    def matrix_power(self, exponent: int) -> LazyExpression:
+    def matrix_power(self, exponent: int) -> LazyExpression[Matrix]:
         """Deferred. Returns the integer power of a square matrix; a negative exponent inverts, guarded by a nonzero determinant.
 
         Args:
@@ -150,11 +150,11 @@ class LinearAlgebraMethods:
         """
         return _verin.call("cofactor", self, row, column)
 
-    def cofactor_matrix(self) -> LazyExpression:
+    def cofactor_matrix(self) -> LazyExpression[Matrix]:
         """Deferred. Returns the matrix of cofactors of a square matrix (the transpose of its adjugate)."""
         return _verin._defer("cofactor_matrix", self)
 
-    def adjugate(self) -> LazyExpression:
+    def adjugate(self) -> LazyExpression[Matrix]:
         """Deferred. Returns the adjugate (classical adjoint) of a square matrix."""
         return _verin._defer("adjugate", self)
 
@@ -168,7 +168,7 @@ EXPRESSION_METHODS = (LinearAlgebraMethods,)
 CONDITION_METHODS = ()
 
 
-def exp(expression: Expression) -> LazyExpression:
+def exp(expression: Expression) -> LazyExpression[Expression]:
     """Deferred. Returns the exponential of a scalar or a square matrix.
 
     Args:

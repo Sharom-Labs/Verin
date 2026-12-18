@@ -156,7 +156,7 @@ verin_status verin_general_term(verin_context* ctx, verin_expression series, con
 
 /*
  * coefficient_of: Returns the coefficient of `power` in this series expansion: zero for a power below the remainder that does not occur; raises for a power at or beyond the remainder, where the coefficient is not known.
- *   series (expression): A series expansion.
+ *   series (expression): A series expansion or polynomial.
  *   power (expression): A power of the expansion variable `t`, such as `x**3`, `x**Rational(1, 2)`, or `1` (with `t = x - a` at a point `a`).
  * Result (expression): an expression.
  * No claim: Reads part of a series value that `series_expansion` produced; the value's own claim covers it.

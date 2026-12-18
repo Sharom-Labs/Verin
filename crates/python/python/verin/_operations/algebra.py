@@ -16,7 +16,7 @@ class AlgebraMethods:
 
     __slots__ = ()
 
-    def expand(self) -> LazyExpression:
+    def expand(self) -> LazyExpression[Expression]:
         """Deferred. Returns this expression with products and nonnegative integer powers of sums multiplied out."""
         return _verin._defer("expand", self)
 
@@ -87,7 +87,7 @@ class AlgebraPolynomialRingMethods:
 
         Args:
             expression: The expression.
-            variables: The variables.
+            variables: Map symbols to distinct generators. Unmapped names match exactly.
         """
         if variables is not None and not isinstance(variables, dict):
             variables = {variables: _verin.construct("Indeterminate", self)}
@@ -133,7 +133,7 @@ def finite_field(q: int) -> Expression:
     """Returns the finite field of prime power order q.
 
     Args:
-        q: The q.
+        q: The order of the field, a prime power.
     """
     return _verin.call("finite_field", q)
 

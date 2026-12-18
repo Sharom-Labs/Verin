@@ -344,7 +344,7 @@ pub unsafe extern "C" fn verin_ring(
 pub struct verin_polynomial_ring_apply_options {
     /// The struct's size, set by the init function.
     pub size: usize,
-    /// The variables.
+    /// Map symbols to distinct generators. Unmapped names match exactly.
     pub variables: *const Value,
 }
 

@@ -8,6 +8,7 @@ x = Symbol("x")
 """
 
 from dataclasses import dataclass
+from typing import Generic as _Generic, TypeVar as _TypeVar
 
 from verin import _verin
 from verin._characters import Character
@@ -61,7 +62,10 @@ class Field(Ring):
 Ring.register(PolynomialRing)
 
 
-class LazyExpression(Expression, _ABC):
+_T = _TypeVar("_T", bound=Expression)
+
+
+class LazyExpression(Expression, _ABC, _Generic[_T]):
     """An expression computed on observation, or explicitly by evaluate()."""
 
 

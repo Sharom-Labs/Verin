@@ -13,6 +13,71 @@ pub(crate) fn write(
     let Some(desc) = ctx.registry().function_descriptor(f) else {
         return Ok(false);
     };
+    // Symbolic matrix operators use the public notation, not the internal
+    // names of the registered calls. Keep products in their original order.
+    let form = if code { Form::Code } else { Form::OneLine };
+    match (desc.name.as_str(), args) {
+        ("matrix", rows) if code => {
+            out.push_str("Matrix([");
+            for (i, &row) in rows.iter().enumerate() {
+                if i != 0 {
+                    out.push_str(", ")
+                }
+                if let NodeView::Call { arguments, .. } = ctx.view(row)? {
+                    out.push('[');
+                    for (column, &item) in arguments.iter().enumerate() {
+                        if column != 0 {
+                            out.push_str(", ")
+                        }
+                        write_text(ctx, item, form, out)?;
+                    }
+                    out.push(']');
+                }
+            }
+            out.push_str("])");
+            return Ok(true);
+        }
+        ("matrix_exp", [a]) => {
+            out.push_str("exp(");
+            write_text(ctx, *a, form, out)?;
+            out.push(')');
+            return Ok(true);
+        }
+        (op @ ("matrix_add" | "matrix_multiply" | "matrix_power"), [a, b]) => {
+            out.push('(');
+            write_text(ctx, *a, form, out)?;
+            out.push_str(match op {
+                "matrix_add" => " + ",
+                "matrix_multiply" if code => " * ",
+                "matrix_multiply" => "·",
+                _ if code => "**",
+                _ => "^",
+            });
+            write_text(ctx, *b, form, out)?;
+            out.push(')');
+            return Ok(true);
+        }
+        (op @ ("trace" | "determinant" | "transpose" | "inverse"), [a]) if code => {
+            write_text(ctx, *a, form, out)?;
+            out.push('.');
+            out.push_str(op);
+            out.push_str("()");
+            if matches!(op, "inverse" | "determinant") {
+                out.push_str(".evaluate()")
+            }
+            return Ok(true);
+        }
+        ("entry", [a, i, j]) if code => {
+            write_text(ctx, *a, form, out)?;
+            out.push('[');
+            write_text(ctx, *i, Form::OneLine, out)?;
+            out.push_str(", ");
+            write_text(ctx, *j, Form::OneLine, out)?;
+            out.push(']');
+            return Ok(true);
+        }
+        _ => {}
+    }
     let (r, cs) = match (desc.name.as_str(), args) {
         ("PolynomialRing", a) => (a, None),
         ("Indeterminate" | "ring_element", [r, cs @ ..]) => {
@@ -48,7 +113,6 @@ pub(crate) fn write(
         };
         name.push(c)
     }
-    let form = if code { Form::Code } else { Form::OneLine };
     let mut ring = format!("PolynomialRing({name:?}, coefficient_domain=");
     write_text(ctx, *domain, form, &mut ring)?;
     ring.push(')');

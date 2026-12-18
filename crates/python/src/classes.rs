@@ -159,6 +159,11 @@ impl SetExpression {
 
 /// An explicit matrix: `Matrix([[1, 2], [3, 4]])` (its constructor is set
 /// from Python). `*` is the matrix product.
+///
+/// Deferred operations
+/// -------------------
+/// `inverse()`, `determinant()`, `exp(A)` and integer powers defer work.
+/// Shapes are checked immediately; `evaluate()` forces a result now.
 #[pyclass(module = "verin", name = "Matrix", extends = Expression, subclass, frozen)]
 pub(crate) struct Matrix {}
 

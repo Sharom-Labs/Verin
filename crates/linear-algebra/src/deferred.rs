@@ -396,6 +396,27 @@ fn propagate(ctx: &Ctx<'_>, a: Expr, b: Expr) -> Result<Option<Expr>, Error> {
     if m.rows > 32 {
         return Ok(None);
     }
+    // A scalar shift can turn a Jordan block into a nilpotent matrix.
+    // exp(d I + N)b = exp(d) exp(N)b; the recursive call has zero diagonal.
+    if m.rows > 0
+        && let d = m.entries[0]
+        && matches!(ctx.view(d)?,NodeView::Integer(n) if !n.is_zero())
+        && (1..m.rows).all(|i| m.entry(i, i) == d)
+    {
+        let mut entries = m.entries.clone();
+        for i in 0..m.rows {
+            entries[i * (m.rows + 1)] = integer(ctx, 0)?;
+        }
+        let shifted = matrix::build(ctx, m.rows, m.rows, &entries)?;
+        if let Some(action) = propagate(ctx, shifted, b)? {
+            return invoke(
+                ctx,
+                "matrix_multiply",
+                &[ctx.construct_builtin(F::Exp, &[d])?, action],
+            )
+            .map(Some);
+        }
+    }
     let mut term = b;
     let mut out = b;
     for k in 1..=m.rows {
