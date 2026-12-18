@@ -350,24 +350,40 @@ fn simplify_report_surfaces_the_result_and_exact_evidence_to_c() {
 
 #[test]
 fn simplify_components_can_be_selected_from_c() {
+    simplify_with_method(c"components", "sqrt(z*conjugate(z))", "abs(z)");
+}
+
+#[test]
+fn simplify_piecewise_can_be_selected_from_c() {
+    simplify_with_method(
+        c"piecewise",
+        "Piecewise((x, x > 1), otherwise=3) + Piecewise((3, x > 1), otherwise=2)",
+        "Piecewise((x + 3, x > 1), otherwise=5)",
+    );
+}
+
+fn simplify_with_method(method: &std::ffi::CStr, source: &str, expected: &str) {
     let session = Session::new();
-    let input = session.parse("sqrt(z*conjugate(z))");
-    let (mut name, mut method, mut result) = (std::ptr::null_mut(), std::ptr::null_mut(), 0);
+    let input = session.parse(source);
+    let (mut name, mut methods, mut result) = (std::ptr::null_mut(), std::ptr::null_mut(), 0);
     unsafe {
         assert_eq!(
-            verin_value_new_text(c"components".as_ptr(), 10, &mut name),
+            verin_value_new_text(method.as_ptr(), method.to_bytes().len(), &mut name),
             OK
         );
-        assert_eq!(verin_value_new_list(&name.cast_const(), 1, &mut method), OK);
+        assert_eq!(
+            verin_value_new_list(&name.cast_const(), 1, &mut methods),
+            OK
+        );
         verin_value_free(name);
         let mut options = MaybeUninit::<verin_simplify_options>::uninit();
         verin_simplify_options_init(options.as_mut_ptr());
         let mut options = options.assume_init();
-        options.method = method;
+        options.method = methods;
         let status = verin_simplify(session.ctx, input, &options, &mut result);
-        verin_value_free(method);
+        verin_value_free(methods);
         assert_eq!(status, OK, "{}", session.message());
-        assert_eq!(result, session.parse("abs(z)"));
+        assert_eq!(result, session.parse(expected));
     }
 }
 

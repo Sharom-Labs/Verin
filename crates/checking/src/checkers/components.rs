@@ -3,17 +3,7 @@
 
 use verin_kernel::{BuiltinFunction as B, Ctx, Error, Expr, NodeView};
 
-pub(super) fn identity(ctx: &Ctx<'_>, input: Expr, output: Expr) -> Result<bool, Error> {
-    let NodeView::Call {
-        function,
-        arguments: [z],
-    } = ctx.view(output)?
-    else {
-        return Ok(false);
-    };
-    if function != B::Magnitude.id() {
-        return Ok(false);
-    }
+pub(super) fn norm_identity(ctx: &Ctx<'_>, input: Expr, z: Expr) -> Result<bool, Error> {
     let NodeView::Call {
         function,
         arguments: [radicand, exponent],
@@ -37,9 +27,9 @@ pub(super) fn identity(ctx: &Ctx<'_>, input: Expr, output: Expr) -> Result<bool,
     if function != B::Multiply.id() {
         return Ok(false);
     }
-    let other = if a == z {
+    let other = if *a == z {
         *b
-    } else if b == z {
+    } else if *b == z {
         *a
     } else {
         return Ok(false);
@@ -48,7 +38,7 @@ pub(super) fn identity(ctx: &Ctx<'_>, input: Expr, output: Expr) -> Result<bool,
     // are strict and the nonnegative real radicand includes zero.
     Ok(
         matches!(ctx.view(other)?, NodeView::Call { function, arguments: [w] }
-        if w == z && Some(function) == ctx.registry().function("conjugate"))
-            && ctx.facts(*z)?.is_finite_scalar(),
+        if *w == z && Some(function) == ctx.registry().function("conjugate"))
+            && ctx.facts(z)?.is_finite_scalar(),
     )
 }

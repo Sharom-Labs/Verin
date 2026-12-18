@@ -297,3 +297,39 @@ def test_components_search_can_rewrite_a_locally_tied_child(strategy):
     options = dict(method="components", cost=lambda form: int(form != target))
     assert expression.simplify(**options) == expression
     assert expression.simplify(strategy=strategy, **options) == target
+
+
+@pytest.mark.parametrize(("operator", "first", "otherwise"), [("+", "x + 3", "5"), ("*", "3*x", "6")])
+def test_piecewise_zip_keeps_the_order_and_the_definedness(operator, first, otherwise):
+    from random import Random
+
+    parse = Expression.parse
+    x = parse("x")
+    left = "Piecewise((x, x > 1), (2, 1/x > 0), otherwise=3)"
+    right = "Piecewise((3, x > 1), (4, 1/x > 0), otherwise=2)"
+    original = parse(f"{left} {operator} {right}")
+    middle = "6" if operator == "+" else "8"
+    expected = parse(f"Piecewise(({first}, x > 1), ({middle}, 1/x > 0), otherwise={otherwise})")
+    report = original.simplify.report(method="piecewise", minimum_evidence="proved")
+    assert report.result == expected
+    assert sum(step.size_before - step.size_after for step in report.steps if step.accepted) > 0
+    rng = Random(734)
+    for point in [-1, 1, 2, *[rng.randint(1, 20) for _ in range(8)]]:
+        mapping = {x: point}
+        assert original.substitute(mapping) == report.result.substitute(mapping)
+    from verin import Undefined
+
+    for form in (original, report.result):
+        with pytest.raises(Undefined):
+            form.substitute({x: 0}).evaluate()
+    mismatched = parse(f"{left} {operator} " + right.replace("x > 1", "x > 2"))
+    assert mismatched.simplify(method="piecewise") == mismatched
+
+
+@pytest.mark.parametrize("strategy", ["search", "portfolio"])
+def test_piecewise_search_can_zip_a_locally_tied_child(strategy):
+    expression = Expression.parse("2*(Piecewise((x, x > 1), otherwise=3) + Piecewise((3, x > 1), otherwise=2))")
+    target = Expression.parse("2*Piecewise((x + 3, x > 1), otherwise=5)")
+    options = dict(method="piecewise", cost=lambda form: int(form != target))
+    assert expression.simplify(**options) == expression
+    assert expression.simplify(strategy=strategy, **options) == target

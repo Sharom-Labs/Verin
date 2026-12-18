@@ -11,6 +11,7 @@ mod components;
 mod fu;
 mod fu_chains;
 mod logs;
+mod piecewise;
 mod powers;
 mod rational;
 pub(crate) mod search;
@@ -23,6 +24,15 @@ use verin_kernel::{BuiltinFunction as B, Ctx, Error, Expr, FunctionId};
 
 use crate::measure::Measure;
 use crate::rewrite::Rewrite;
+
+// The pass checks on entry. Wide scans also have to observe the same Run
+// from inside a single proposal, including the shared RSS limit.
+fn checkpoint(ctx: &Ctx<'_>, index: usize) -> Result<(), Error> {
+    if index != 0 && index.is_multiple_of(64) {
+        ctx.check()?;
+    }
+    Ok(())
+}
 
 type Applicability = fn(&Tools<'_, '_>, FunctionId, &[Expr]) -> Result<bool, Error>;
 
@@ -58,6 +68,7 @@ pub const FAMILIES: &[&str] = &[
     "terms",
     "uncommon_trig",
     "components",
+    "piecewise",
 ];
 
 /// Every built-in method, in the order they run (the order of a selection
@@ -134,6 +145,14 @@ pub static METHODS: &[Method] = &[
         run: components::simplify,
         heads: &[B::Power],
         applies: None,
+    },
+    Method {
+        name: "piecewise",
+        family: "piecewise",
+        description: "Zip sums and products of piecewise values with identical ordered tests.",
+        run: piecewise::simplify,
+        heads: &[B::Add, B::Multiply],
+        applies: Some(piecewise::applies),
     },
     Method {
         name: "terms",

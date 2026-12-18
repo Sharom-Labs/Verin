@@ -191,7 +191,21 @@ fn check_simplify(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<Evi
     if polynomial::square_instance(ctx, *expression, *result)?
         || polynomial::exact_identity(ctx, *expression, *result)?
         || polynomial::euler::identity(ctx, *expression, *result)?
-        || components::identity(ctx, *expression, *result)?
+        || match ctx.view(*result)? {
+            NodeView::Call {
+                function,
+                arguments: [z],
+            } if function == BuiltinFunction::Magnitude.id() => {
+                components::norm_identity(ctx, *expression, *z)?
+            }
+            NodeView::Call {
+                function,
+                arguments,
+            } if function == BuiltinFunction::Piecewise.id() => {
+                piecewise::zipped_identity(ctx, *expression, arguments)?
+            }
+            _ => false,
+        }
     {
         return Ok(EvidenceLevel::VerinProved);
     }

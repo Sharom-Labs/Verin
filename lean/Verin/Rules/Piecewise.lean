@@ -221,4 +221,20 @@ theorem piecewiseChoose {α : Type} (pre post : List (Option Prop × Option α))
 example := piecewiseOtherwiseOnly (some (1 : ℕ))
 example := piecewiseMergeAdjacent ([] : List (Option Prop × Option ℕ)) [] True False (some 1)
 
+/-- Pointwise branch arithmetic on two values with the same ordered tests.
+    `f` is lifted strictly: a failed test or an undefined selected operand
+    cannot expose a later branch in the result. -/
+theorem piecewiseZipStrict {α β γ : Type} (f : α → β → γ)
+    (branches : List (Option Prop × Option α × Option β)) :
+    choose (branches.map fun (k, a, b) => (k, a.bind fun x => b.map (f x))) =
+      (choose (branches.map fun (k, a, _) => (k, a))).bind fun x =>
+        (choose (branches.map fun (k, _, b) => (k, b))).map (f x) := by
+  induction branches with
+  | nil => rfl
+  | cons branch rest ih =>
+    obtain ⟨k, a, b⟩ := branch
+    cases k with
+    | none => rfl
+    | some c => by_cases hc : c <;> simp [choose, hc, ih]
+
 end Verin.Rules

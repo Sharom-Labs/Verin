@@ -542,7 +542,7 @@ fn checked_proposal(
     let proposal = (method.run)(tools, input, root);
     if !matches!(
         method.name,
-        "trig" | "trig.fu" | "uncommon_trig" | "components"
+        "trig" | "trig.fu" | "uncommon_trig" | "components" | "piecewise"
     ) {
         return proposal;
     }
@@ -553,7 +553,7 @@ fn checked_proposal(
         return Ok(None);
     };
     use verin_kernel::EvidenceLevel as E;
-    let minimum = if matches!(method.name, "trig" | "components") {
+    let minimum = if matches!(method.name, "trig" | "components" | "piecewise") {
         E::VerinProved
     } else {
         E::NumericallyChecked

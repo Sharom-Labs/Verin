@@ -69,13 +69,15 @@ module and a line.
 | `logs` | built; local search moves | `c·log a + c·log b → c·log(a·b)` when every argument but one is a positive real; `exp(Σ cᵢ log xᵢ + r) → Π xᵢ^cᵢ · exp(r)`, with `xᵢ ≠ 0` as a guard unless the facts prove it | `simplifyLogAddPositive`, `simplifyExpLog` |
 | `rational` | built; whole-tree pass and local distribution moves | rational normalization of a whole arithmetic tree: `cancel` where it divides (holes kept as guards), `factor` for a sum without division | none (ring identities) |
 | `components` | built; initial rule set for review | `√(z·conjugate(z)) → abs(z)` for finite scalar `z`, including zero; neither side drops the argument’s definedness | `simplifyConjugateNorm` |
+| `piecewise` | built; initial rule set for review | Zip binary sums and products with identical ordered piecewise tests, using strict scalar arithmetic on corresponding branches. Leave unmatched tests and unproved instances in place; never form a cross-product of branches. | `piecewiseZipStrict` |
 | `terms` | **proposed** | collect terms sharing a factor: `a·x + b·x + c → c + x·(a + b)` | none (ring identity) |
 
-All theorems are in `lean/Verin/Rules/Simplification.lean`, proved against
+Simplify theorems are in `lean/Verin/Rules/Simplification.lean` and
+`lean/Verin/Rules/Piecewise.lean`, proved against
 Mathlib (the file compiles; it was checked with Lean v4.36.0 and the
 project's Mathlib). The bounded Fu implementation is not a transcription of
 all published Fu chains. Other unbuilt work includes `radicals.*`, `gamma.*`,
-`bessel`, `kronecker`, and `piecewise`.
+`bessel` and `kronecker`.
 
 Examples (`crates/simplification/tests/simplification/methods.rs`):
 
@@ -113,7 +115,12 @@ three operations instead of one. `cost=` can override per-function weights
 or supply a callable returning a nonnegative integer for each expression it
 measures.
 The same measure must still decrease on an accepted pass. Callable costs and
-explicit time or memory budgets are not memoized as operation results. A workspace limit
+explicit time or memory budgets are not memoized as operation results.
+The shared workspace `memory_limit` is the same sampled process resident
+memory cap used by other operations, independent of the simplify-local
+tracked-engine budget. Long scans check the enclosing run inside a rule,
+so the shared time, memory and cancellation limits need not wait for a
+whole proposal to complete. A workspace limit
 interrupts even when the operation budget expires at the same moment. An
 interrupted `.lazy()` call can be forced again; the duration is per attempt.
 Completed passes store the current best expression without a work counter.
@@ -186,6 +193,13 @@ and 0.991× (portfolio); the largest per-input medians were 1.015×,
 budget changed. Fixed-head method masks avoid visiting unrelated methods
 in passes, and search skips an inert pair of bare powers when the only
 move would reproduce their already combined power.
+
+The piecewise/limits batch was measured with the same paired protocol.
+All 27 results still agree in every strategy. Median ratios were 0.998×,
+1.000×, and 1.000×; maximum per-case medians were 1.015×, 1.025×,
+and 1.017× (within measurement variation). One shared output-head check
+routes both exact component and piecewise checks; unrelated candidates
+never enter the piecewise checker. Portfolio ordering is unchanged.
 
 ## Custom methods
 

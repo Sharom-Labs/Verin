@@ -146,3 +146,23 @@ fn a_conjugate_product_root_is_the_magnitude_not_the_argument() {
         Ok(())
     });
 }
+
+#[test]
+fn piecewise_zips_only_the_same_ordered_partition() {
+    with_ctx(|ctx| {
+        let a = "Piecewise((x, x > 1), otherwise=3)";
+        let b = "Piecewise((3, x > 1), otherwise=2)";
+        let input = parse(ctx, &format!("{a} + {b}"));
+        let options = SimplifyOptions {
+            method: methods(&["piecewise"]),
+            strategy: SimplifyStrategy::Portfolio,
+            ..Default::default()
+        };
+        let result = ctx.simplify(input, options.clone())?;
+        assert_eq!(result, parse(ctx, "Piecewise((x + 3, x > 1), otherwise=5)"));
+        assert!(verin_simplification::size(ctx, result)? < verin_simplification::size(ctx, input)?);
+        let mismatched = parse(ctx, &format!("{a} + {}", b.replace("x > 1", "x > 2")));
+        assert_eq!(ctx.simplify(mismatched, options)?, mismatched);
+        Ok(())
+    });
+}

@@ -378,6 +378,7 @@ pub const KNOWN_THEOREMS: &[&str] = &[
     "Verin.Rules.piecewiseOtherwiseOnly",
     "Verin.Rules.piecewiseSpliceLast",
     "Verin.Rules.piecewiseSpliceTotal",
+    "Verin.Rules.piecewiseZipStrict",
     "Verin.Rules.positiveClosure",
     "Verin.Rules.positiveDomain",
     "Verin.Rules.positiveIntegerPart",

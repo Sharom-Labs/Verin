@@ -28,7 +28,8 @@ impl Move {
                     moves.push(Self::Guarded(method));
                 }
             }
-            "trig.matching" | "powers.combine" | "powers.denest" | "logs" | "components" => {
+            "trig.matching" | "powers.combine" | "powers.denest" | "logs" | "components"
+            | "piecewise" => {
                 moves.push(Self::Guarded(method));
                 if method.name == "logs" {
                     moves.extend([Self::LogOfExp, Self::LogOfPower]);

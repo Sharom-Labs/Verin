@@ -29,7 +29,7 @@ pub(crate) fn rational(
         return Ok(None);
     }
     let mut candidates = Vec::new();
-    if divides(tools, node)? {
+    if divides(ctx, node, &mut 0)? {
         candidates.push(Rewrite::new(operation(tools, "cancel", node)?, &[]));
     } else if is_sum && !(tools.measure.is_default() && primitive_affine_sum(ctx, arguments)?) {
         candidates.push(Rewrite::new(operation(tools, "factor", node)?, &[]));
@@ -93,8 +93,9 @@ fn operation(tools: &Tools<'_, '_>, name: &str, e: Expr) -> Result<Expr, Error> 
 }
 
 /// Whether a negative integer power occurs in the arithmetic tree.
-fn divides(tools: &Tools<'_, '_>, e: Expr) -> Result<bool, Error> {
-    let ctx = tools.ctx;
+fn divides(ctx: &Ctx<'_>, e: Expr, visited: &mut usize) -> Result<bool, Error> {
+    super::checkpoint(ctx, *visited)?;
+    *visited += 1;
     let NodeView::Call {
         function,
         arguments,
@@ -105,12 +106,12 @@ fn divides(tools: &Tools<'_, '_>, e: Expr) -> Result<bool, Error> {
     if function == B::Power.id() {
         return Ok(
             matches!(ctx.view(arguments[1])?, NodeView::Integer(n) if n.is_negative())
-                || divides(tools, arguments[0])?,
+                || divides(ctx, arguments[0], visited)?,
         );
     }
     if function == B::Add.id() || function == B::Multiply.id() {
         for &argument in arguments {
-            if divides(tools, argument)? {
+            if divides(ctx, argument, visited)? {
                 return Ok(true);
             }
         }
