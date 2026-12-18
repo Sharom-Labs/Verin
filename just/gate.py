@@ -44,6 +44,7 @@ object per gate, beside the test runner's baselines: never committed
 """
 
 import argparse
+import contextlib
 import json
 import os
 import platform
@@ -56,7 +57,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from extract_cache import EXTRACTIONS, Fingerprints, passed_before, record_pass
-from machine_lock import held_elsewhere
+from machine_lock import held_elsewhere, machine_lock
 
 ROOT = Path(__file__).resolve().parent.parent
 RECENT = 9  # gates the trend's median is over
@@ -520,14 +521,11 @@ def gate_steps(
         failed, output = "lean-preflight", problem
         print("  lean-preflight ... FAILED", flush=True)
         recorded.append({"name": failed, "seconds": 0.0, "ok": False})
-    elif arguments.lean_build is not None:
-        # Build the gated commit's Lean files, not whatever DIR has checked out.
-        commit = git("rev-parse", "HEAD")
-        subprocess.run(["git", "checkout", "-q", "--detach", commit], cwd=arguments.lean_build, check=True)
     report = target_directory() / "test-runner" / "report.json"
     environ = environment(arguments.jobs)
     common = common_directory()
     onto = landing["branch"] if landing else None
+    lean_lock = contextlib.ExitStack()
     for name, command, directory in [] if failed else steps(
         arguments.jobs, arguments.lean_build, report, onto, arguments.restart_baselines
     ):
@@ -545,6 +543,15 @@ def gate_steps(
             command = [*command, "--gate-cache", str(common)]
         if name in EXTRACTIONS and held_elsewhere("extract"):
             print(f"  {name}: another extraction holds the machine lock; waiting for it")
+        if name == "lean-build":
+            # Every gate shares DIR. Hold the clone-wide lock from checking out
+            # the gated commit until this gate's Lean steps end, so another
+            # gate cannot switch DIR to its own commit in between.
+            if held_elsewhere("lean-build"):
+                print("  lean-build: another gate holds the Lean checkout; waiting for it")
+            lean_lock.enter_context(machine_lock("lean-build"))
+            commit = git("rev-parse", "HEAD")
+            subprocess.run(["git", "checkout", "-q", "--detach", commit], cwd=arguments.lean_build, check=True)
         print(f"  {name} ...", end="", flush=True)
         step_environment = environ
         if name == "lean-translation-test":
@@ -570,6 +577,7 @@ def gate_steps(
         if result.returncode != 0:
             failed, output = name, result.stdout
             break
+    lean_lock.close()
     built = any(s["name"] == "lean-build" and s["ok"] and not s.get("skipped") for s in recorded)
     if lean_required and failed is None and not built:
         # A positive requirement: the build must have run, not merely been asked for.
