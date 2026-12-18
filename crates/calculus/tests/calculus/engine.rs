@@ -44,7 +44,7 @@ pub fn registry() -> Arc<Registry> {
                 verin_calculus::OPERATIONS,
                 verin_rewriting::OPERATION_NAMES,
                 verin_simplification::OPERATIONS,
-                &["to_text"],
+                verin_printing::OPERATIONS,
                 verin_parsing::OPERATIONS,
             ]
             .concat();

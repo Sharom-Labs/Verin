@@ -25,6 +25,13 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         ],
         result: c"text",
     },
+    OperationInfo {
+        name: c"to_python",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+        ],
+        result: c"text",
+    },
 ];
 
 /// Options for `to_text`. Start from `verin_to_text_options_init`.
@@ -97,6 +104,60 @@ pub unsafe extern "C" fn verin_to_text(
             let expression = Expr::from_bits(expression);
             let options = to_text_options(ctx, options)?;
             ctx.to_text(expression, options)
+        })
+    }
+}
+
+/// Options for `to_python`. Start from `verin_to_python_options_init`.
+#[repr(C)]
+pub struct verin_to_python_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_to_python_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_to_python_options_init(options: *mut verin_to_python_options) {
+    let defaults = verin_to_python_options {
+        size: size_of::<verin_to_python_options>(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_to_python_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_to_python_options` of at least its `size` bytes.
+unsafe fn to_python_options(ctx: &Ctx<'_>, options: *const verin_to_python_options) -> Result<ToPythonOptions, Error> {
+    let _ = (ctx, options);
+    Ok(ToPythonOptions::default())
+}
+
+/// Returns a self-contained Python script assigning the exact value to `result`, including the definitions of its symbols.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_to_python(
+    ctx: *const Context,
+    expression: u64,
+    options: *const verin_to_python_options,
+    result: *mut *mut c_char,
+    result_length: *mut usize,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::text(ctx, result, result_length, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let options = to_python_options(ctx, options)?;
+            ctx.to_python(expression, options)
         })
     }
 }

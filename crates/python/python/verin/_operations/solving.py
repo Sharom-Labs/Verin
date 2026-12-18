@@ -6,9 +6,10 @@ from __future__ import annotations
 from typing import Literal, TYPE_CHECKING
 
 from verin import _verin
+from verin._predicates import _WithLazy
 
 if TYPE_CHECKING:
-    from verin import Condition, Expression, Truth
+    from verin import Condition, Expression, LazyExpression, Solution, Truth
 
 
 class SolvingMethods:
@@ -16,14 +17,26 @@ class SolvingMethods:
 
     __slots__ = ()
 
-    def solve(self, unknowns: list[Expression], *, method: Literal["auto", "gauss", "groebner", "polynomial", "inverse"] = "auto") -> Expression:
+    @_WithLazy
+    def solve(self, *unknowns: Expression, method: Literal["auto", "gauss", "groebner", "polynomial", "inverse"] = "auto") -> Solution:
         """Returns every solution of the equations for the unknowns: a Solution whose cases cover every parameter value, the part no method solves left as the unevaluated solve(...).
 
         Args:
             unknowns: The symbols to solve for, in the order of each solution's values; other symbols are parameters. Empty when the equations have exactly one symbol.
             method: How to solve: `"auto"` picks a method; `"gauss"` eliminates a linear system (Gauss–Jordan); `"groebner"` solves a polynomial system through a lexicographic Gröbner basis; `"polynomial"` finds the roots of one polynomial in one unknown; `"inverse"` inverts one function of the unknown (`exp`, `log`, `sin`, `cos`, `tan`) with every branch. A method that does not apply leaves the equations unsolved.
         """
-        return _verin.call("solve", self, unknowns, method)
+        return _verin.call("solve", self, list(unknowns), method)
+
+    @solve._deferred
+    def solve(self, *unknowns: Expression, method: Literal["auto", "gauss", "groebner", "polynomial", "inverse"] = "auto") -> LazyExpression[Solution]:
+        """[deferred] Deferred: computed when observed.
+        Returns every solution of the equations for the unknowns: a Solution whose cases cover every parameter value, the part no method solves left as the unevaluated solve(...).
+
+        Args:
+            unknowns: The symbols to solve for, in the order of each solution's values; other symbols are parameters. Empty when the equations have exactly one symbol.
+            method: How to solve: `"auto"` picks a method; `"gauss"` eliminates a linear system (Gauss–Jordan); `"groebner"` solves a polynomial system through a lexicographic Gröbner basis; `"polynomial"` finds the roots of one polynomial in one unknown; `"inverse"` inverts one function of the unknown (`exp`, `log`, `sin`, `cos`, `tan`) with every branch. A method that does not apply leaves the equations unsolved.
+        """
+        return _verin._defer("solve", self, list(unknowns), method)
 
     def when(self, condition: Condition) -> Expression:
         """Returns the cases of this solution compatible with `condition`.

@@ -14,12 +14,12 @@ pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
-    crate::OperationSignature { name: "magnitude", parameters: &[crate::ParameterType::Expression] },
-    crate::OperationSignature { name: "conjugate", parameters: &[crate::ParameterType::Expression] },
-    crate::OperationSignature { name: "real_part", parameters: &[crate::ParameterType::Expression] },
-    crate::OperationSignature { name: "imaginary_part", parameters: &[crate::ParameterType::Expression] },
-    crate::OperationSignature { name: "sign", parameters: &[crate::ParameterType::Expression] },
-    crate::OperationSignature { name: "phase", parameters: &[crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "magnitude", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "conjugate", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "real_part", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "imaginary_part", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "sign", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "phase", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
 ];
 
 static MAGNITUDE: OperationCache = OperationCache::new("magnitude");

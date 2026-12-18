@@ -6,6 +6,7 @@ from verin import Expression
 
 class PrintingMethods:
     def to_text(self, form: Literal["pretty", "latex", "code"] | None = None) -> str: ...
+    def to_python(self) -> str: ...
 
 
 EXPRESSION_METHODS: tuple[type, ...] = (PrintingMethods,)

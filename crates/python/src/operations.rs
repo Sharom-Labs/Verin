@@ -87,7 +87,7 @@ fn invoke(
         Vec::new()
     };
     // Resolved before the engine call, so the name is not copied.
-    let operation = workspace.registry().operation(name);
+    let operation = verin::registry().operation(name);
     let unknown = operation.is_none().then(|| name.to_owned());
     let home = workspace.clone();
     let result = engine::run(py, &workspace, move |ctx| {
@@ -104,14 +104,9 @@ fn invoke(
             .collect::<Result<Vec<_>, _>>()?;
         let value = match (operation, unknown) {
             (Some(operation), _) if defer => {
-                verin::Value::Expr(ctx.pending(verin::PendingSpec {
-                    operation,
-                    arguments: values,
-                    settings: ctx.settings().clone(),
-                    facts: Default::default(),
-                })?)
+                verin::Value::Expr(ctx.defer_operation(operation, values)?)
             }
-            (Some(operation), _) => ctx.call(operation, &values)?,
+            (Some(operation), _) => ctx.call_observing(operation, values)?,
             // Raises with "did you mean" suggestions.
             (None, name) => ctx.call_named(&name.unwrap_or_default(), &values)?,
         };

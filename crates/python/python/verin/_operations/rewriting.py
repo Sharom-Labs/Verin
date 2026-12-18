@@ -6,9 +6,10 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from verin import _verin
+from verin._predicates import _WithLazy
 
 if TYPE_CHECKING:
-    from verin import Condition, Expression, Rule
+    from verin import Condition, Expression, LazyExpression, Rule
 
 
 class RewritingMethods:
@@ -16,6 +17,7 @@ class RewritingMethods:
 
     __slots__ = ()
 
+    @_WithLazy
     def replace_matching(self, pattern: Expression | list[Rule], *, becomes: Expression | None = None, where: Condition | None = None) -> Expression:
         """Returns this expression with every match of the rules rewritten, recording one step per rewrite.
 
@@ -25,6 +27,18 @@ class RewritingMethods:
             where: With `becomes`: replace only where this is proved.
         """
         return _verin.call("replace_matching", self, pattern, becomes, where)
+
+    @replace_matching._deferred
+    def replace_matching(self, pattern: Expression | list[Rule], *, becomes: Expression | None = None, where: Condition | None = None) -> LazyExpression[Expression]:
+        """[deferred] Deferred: computed when observed.
+        Returns this expression with every match of the rules rewritten, recording one step per rewrite.
+
+        Args:
+            pattern: Rules tried in order, or one pattern when `becomes` is given.
+            becomes: With a pattern in `pattern`: what each match is replaced by.
+            where: With `becomes`: replace only where this is proved.
+        """
+        return _verin._defer("replace_matching", self, pattern, becomes, where)
 
     def free_symbols(self) -> list[Expression]:
         """Returns the symbols this expression depends on, in canonical order, leaving out those bound by `for_all` and `exists`."""
@@ -42,6 +56,7 @@ class RewritingMethods:
         """
         return _verin.call("operation_count", self, unique)
 
+    @_WithLazy
     def substitute(self, replacements: dict[Expression, Expression]) -> Expression:
         """Returns this expression with symbols (or calls of undefined functions) replaced by values, all at once, so `{x: y, y: x}` swaps.
 
@@ -50,6 +65,17 @@ class RewritingMethods:
         """
         return _verin.call("substitute", self, replacements)
 
+    @substitute._deferred
+    def substitute(self, replacements: dict[Expression, Expression]) -> LazyExpression[Expression]:
+        """[deferred] Deferred: computed when observed.
+        Returns this expression with symbols (or calls of undefined functions) replaced by values, all at once, so `{x: y, y: x}` swaps.
+
+        Args:
+            replacements: Symbols, or calls of undefined functions or their derivatives such as `f(t)` and `f′(t)` (each replaced whole), and the values that replace them, all at once.
+        """
+        return _verin._defer("substitute", self, replacements)
+
+    @_WithLazy
     def substitute_exact(self, replacements: dict[Expression, Expression]) -> Expression:
         """Returns this expression with exact subexpressions replaced by values, all at once, with no algebraic matching.
 
@@ -57,6 +83,16 @@ class RewritingMethods:
             replacements: Subexpressions, matched literally as nodes, and the values that replace them, all at once.
         """
         return _verin.call("substitute_exact", self, replacements)
+
+    @substitute_exact._deferred
+    def substitute_exact(self, replacements: dict[Expression, Expression]) -> LazyExpression[Expression]:
+        """[deferred] Deferred: computed when observed.
+        Returns this expression with exact subexpressions replaced by values, all at once, with no algebraic matching.
+
+        Args:
+            replacements: Subexpressions, matched literally as nodes, and the values that replace them, all at once.
+        """
+        return _verin._defer("substitute_exact", self, replacements)
 
     def lift_repeated(self) -> list[Expression]:
         """Returns this expression with every repeated subexpression (and part of a sum or product shared by several) named by a fresh symbol, as the reduced expression followed by the definitions in dependency order."""

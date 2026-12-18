@@ -4,7 +4,7 @@ there is no ``@``. The operations themselves are generated methods.
 """
 
 from verin import _verin
-from verin._verin import Matrix
+from verin._verin import Expression, Matrix
 
 
 def _matrix(cls: type, rows: "list[list[object]]") -> Matrix:
@@ -41,6 +41,12 @@ def _negate(self: Matrix) -> object:
     return _verin.call("matrix_multiply", -1, self)
 
 
+def _power(self: Matrix, exponent: int, modulo: None = None) -> Expression:
+    if modulo is not None:
+        return NotImplemented
+    return self.matrix_power(exponent)
+
+
 def _item(self: Matrix, index: "tuple[int, int]") -> object:
     row, column = index
     return _verin.call("entry", self, row, column)
@@ -55,6 +61,7 @@ Matrix.__rmul__ = _multiply_right  # type: ignore[method-assign]
 Matrix.__add__ = _add  # type: ignore[method-assign]
 Matrix.__sub__ = _subtract  # type: ignore[method-assign]
 Matrix.__neg__ = _negate  # type: ignore[method-assign]
+Matrix.__pow__ = _power  # type: ignore[method-assign]
 Matrix.__getitem__ = _item  # type: ignore[method-assign]
 
 __all__ = ["Matrix"]

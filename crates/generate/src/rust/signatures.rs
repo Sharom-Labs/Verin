@@ -20,9 +20,14 @@ pub(super) fn table(operations: &[&Operation]) -> String {
             .collect();
         writeln!(
             out,
-            "    crate::OperationSignature {{ name: {:?}, parameters: &[{}] }},",
+            "    crate::OperationSignature {{ name: {:?}, parameters: &[{}], pending_class: {} }},",
             operation.name,
-            parameters.join(", ")
+            parameters.join(", "),
+            match operation.result {
+                Type::Matrix => "crate::PendingClass::Matrix",
+                Type::Solution => "crate::PendingClass::Solution",
+                _ => "crate::PendingClass::Expression",
+            },
         )
         .unwrap();
     }
@@ -34,6 +39,8 @@ fn parameter_type(kind: Type) -> String {
     let prefix = "crate::ParameterType::";
     match kind {
         Type::Expression
+        | Type::Matrix
+        | Type::Solution
         | Type::Operator
         | Type::Float
         | Type::Approximation

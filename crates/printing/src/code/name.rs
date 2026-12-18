@@ -16,7 +16,7 @@ const KEYWORDS: [&str; 35] = [
 ];
 
 /// A name Python reads as a plain identifier (ASCII only, to stay readable).
-fn is_python_name(name: &str) -> bool {
+pub(super) fn is_python_name(name: &str) -> bool {
     let mut chars = name.chars();
     matches!(chars.next(), Some(c) if c.is_ascii_alphabetic() || c == '_')
         && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
@@ -72,7 +72,7 @@ fn write_constructor(kind: &str, name: &str, decorations: &Decorations, out: &mu
     out.push(')');
 }
 
-fn write_decorations(decorations: &Decorations, out: &mut String) {
+pub(super) fn write_decorations(decorations: &Decorations, out: &mut String) {
     out.push_str("Decorations(");
     let mut first = true;
     let mut field = |out: &mut String, name: &str| {

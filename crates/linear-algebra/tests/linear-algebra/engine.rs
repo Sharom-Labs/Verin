@@ -42,7 +42,7 @@ pub fn registry() -> Arc<Registry> {
                 verin_linear_algebra::OPERATIONS,
                 verin_rewriting::OPERATION_NAMES,
                 verin_simplification::OPERATIONS,
-                &["to_text"],
+                verin_printing::OPERATIONS,
                 verin_parsing::OPERATIONS,
             ]
             .concat();

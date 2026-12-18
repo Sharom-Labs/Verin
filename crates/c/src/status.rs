@@ -34,10 +34,6 @@ pub fn status_name(status: Status) -> Option<&'static std::ffi::CStr> {
 }
 
 /// An error kind's number and its name (the Python class name).
-#[allow(
-    unreachable_patterns,
-    reason = "bridge the removal of the retired NoLimit variant"
-)]
 pub fn kind(kind: &ErrorKind) -> (i32, &'static std::ffi::CStr) {
     match kind {
         ErrorKind::Undefined { .. } => (101, c"Undefined"),
@@ -63,7 +59,7 @@ pub fn kind(kind: &ErrorKind) -> (i32, &'static std::ffi::CStr) {
         ErrorKind::InvalidArgument { .. } => (506, c"InvalidArgument"),
         ErrorKind::UnknownName { .. } => (507, c"UnknownName"),
         ErrorKind::ClaimRefuted { .. } => (601, c"ClaimRefuted"),
-        _ => (600, c"InternalError"),
+        ErrorKind::Internal => (600, c"InternalError"),
     }
 }
 

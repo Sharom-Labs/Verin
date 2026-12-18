@@ -8,10 +8,11 @@ from typing import Callable, Iterable, Literal, TYPE_CHECKING
 from datetime import timedelta
 
 from verin import _verin
+from verin._predicates import _WithLazy
 from verin._reports import Report, with_report
 
 if TYPE_CHECKING:
-    from verin import Expression, Function
+    from verin import Expression, Function, LazyExpression
 
 
 class SimplificationMethods:
@@ -19,6 +20,7 @@ class SimplificationMethods:
 
     __slots__ = ()
 
+    @_WithLazy
     def simplify(self, *, method: list[str] | None = None, method_exclude: list[str] | None = None, strategy: Literal["passes", "portfolio", "search"] = "passes", budget: timedelta | dict[str, int | timedelta] | None = None, cost: dict[Function, int] | Callable[[Expression], int] | None = None, method_custom: dict[str, Iterable[Expression] | Callable[[Expression], Expression | None]] | None = None, checked: bool = False) -> Expression:
         """Returns a simpler expression equal to this one.
 
@@ -32,6 +34,22 @@ class SimplificationMethods:
             checked: Require independent exact checking of each custom rewrite; otherwise the result is conditional on the custom methods it used.
         """
         return _verin.call("simplify", self, method, method_exclude, strategy, budget, cost, method_custom, checked)
+
+    @simplify._deferred
+    def simplify(self, *, method: list[str] | None = None, method_exclude: list[str] | None = None, strategy: Literal["passes", "portfolio", "search"] = "passes", budget: timedelta | dict[str, int | timedelta] | None = None, cost: dict[Function, int] | Callable[[Expression], int] | None = None, method_custom: dict[str, Iterable[Expression] | Callable[[Expression], Expression | None]] | None = None, checked: bool = False) -> LazyExpression[Expression]:
+        """[deferred] Deferred: computed when observed.
+        Returns a simpler expression equal to this one.
+
+        Args:
+            method: The methods to use: family names (`"rational"`, `"terms"`, `"powers"`, `"logs"`, `"trig"`) select every method of the family, dotted names (`"trig.matching"`) one. Absent, or `"auto"`, selects every built-in method. Order and overlap do not matter.
+            method_exclude: Methods to remove from the selection, named as in `method`; the exclusion wins.
+            strategy: `"passes"` repeats cheap passes until nothing shrinks (idempotent); `"portfolio"` compares bounded beams in different rule orders; `"search"` explores a bounded e-graph of checked rewrites.
+            budget: A timedelta or a dict with time and memory limits (memory is tracked engine bytes; in C, pass time in seconds). If supplied and reached, returns the best form found so far. Otherwise the strategy runs to its own stopping rule.
+            cost: Nonnegative per-function weights merged with the operation count, or a callable giving a nonnegative integer cost for the whole expression.
+            method_custom: Per-call named rule sets or candidate functions. Names are prefixed with `custom.`. In C, pass ordered rule sets only.
+            checked: Require independent exact checking of each custom rewrite; otherwise the result is conditional on the custom methods it used.
+        """
+        return _verin._defer("simplify", self, method, method_exclude, strategy, budget, cost, method_custom, checked)
 
     def simplify_report(self, *, method: list[str] | None = None, method_exclude: list[str] | None = None, strategy: Literal["passes", "portfolio", "search"] = "passes", budget: timedelta | dict[str, int | timedelta] | None = None, cost: dict[Function, int] | Callable[[Expression], int] | None = None, minimum_evidence: Literal["proved", "checked", "inconclusive", "unsupported"] | None = None, method_custom: dict[str, Iterable[Expression] | Callable[[Expression], Expression | None]] | None = None, checked: bool = False) -> Report:
         """Simplify and report the steps, the budget outcome, and optionally independent evidence.

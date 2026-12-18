@@ -14,18 +14,18 @@ pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["assume"];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
-    crate::OperationSignature { name: "equal_to", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression] },
-    crate::OperationSignature { name: "not_equal_to", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression] },
-    crate::OperationSignature { name: "less_than", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression] },
-    crate::OperationSignature { name: "less_than_or_equal_to", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression] },
-    crate::OperationSignature { name: "greater_than", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression] },
-    crate::OperationSignature { name: "greater_than_or_equal_to", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression] },
-    crate::OperationSignature { name: "element_of", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression] },
-    crate::OperationSignature { name: "implies", parameters: &[crate::ParameterType::Condition, crate::ParameterType::Condition] },
-    crate::OperationSignature { name: "always", parameters: &[crate::ParameterType::Condition] },
-    crate::OperationSignature { name: "sometimes", parameters: &[crate::ParameterType::Condition] },
-    crate::OperationSignature { name: "allows", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Condition] },
-    crate::OperationSignature { name: "assume", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Condition, crate::ParameterType::Bool] },
+    crate::OperationSignature { name: "equal_to", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "not_equal_to", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "less_than", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "less_than_or_equal_to", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "greater_than", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "greater_than_or_equal_to", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "element_of", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "implies", parameters: &[crate::ParameterType::Condition, crate::ParameterType::Condition], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "always", parameters: &[crate::ParameterType::Condition], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "sometimes", parameters: &[crate::ParameterType::Condition], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "allows", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Condition], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "assume", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Condition, crate::ParameterType::Bool], pending_class: crate::PendingClass::Expression },
 ];
 
 static EQUAL_TO: OperationCache = OperationCache::new("equal_to");

@@ -11,10 +11,11 @@ use pyo3::basic::CompareOp;
 use pyo3::prelude::*;
 use verin::{
     BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, NodeKind, PrintingOperations,
-    ToTextForm, ToTextOptions, Workspace,
+    ToTextForm, ToTextOptions,
 };
 
 use crate::conversion;
+use crate::workspaces::Workspace;
 use crate::{engine, errors};
 
 /// Every mathematical object. Values are immutable and interned, so `==`
@@ -88,7 +89,8 @@ impl Expression {
         };
         let own = self.handle;
         engine::run_constructed_attached(py, &self.workspace, move |ctx| {
-            let other = other.resolve(ctx)?;
+            let own = ctx.force_tree(own)?;
+            let other = ctx.force_tree(other.resolve(ctx)?)?;
             let (a, b) = if reflected {
                 (other, own)
             } else {
@@ -110,7 +112,8 @@ impl Expression {
         };
         let own = self.handle;
         engine::run_constructed_attached(py, &self.workspace, move |ctx| {
-            let other = other.resolve(ctx)?;
+            let own = ctx.force_tree(own)?;
+            let other = ctx.force_tree(other.resolve(ctx)?)?;
             build(ctx, relation, own, other)
         })
     }
@@ -120,6 +123,21 @@ impl Expression {
         engine::run(py, &self.workspace, move |ctx| {
             ctx.to_text(e, ToTextOptions { form })
         })
+    }
+}
+
+impl Expression {
+    fn observed(&self, py: Python<'_>) -> PyResult<Expr> {
+        let e = self.handle;
+        let pending = self
+            .workspace
+            .read()
+            .has_pending(e)
+            .map_err(|error| errors::to_python(py, error))?;
+        if !pending {
+            return Ok(e);
+        }
+        engine::run(py, &self.workspace, move |ctx| ctx.force_tree(e))
     }
 }
 
@@ -214,7 +232,12 @@ impl Expression {
     fn __neg__(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
         let e = self.handle;
         engine::run_constructed_attached(py, &self.workspace, move |ctx| {
-            build(ctx, BuiltinFunction::Multiply, minus_one(ctx)?, e)
+            build(
+                ctx,
+                BuiltinFunction::Multiply,
+                minus_one(ctx)?,
+                ctx.force_tree(e)?,
+            )
         })
     }
 
@@ -226,8 +249,14 @@ impl Expression {
         })
     }
 
-    fn __pos__(slf: Py<Self>) -> Py<Self> {
-        slf
+    fn __pos__(slf: Py<Self>, py: Python<'_>) -> PyResult<Py<Self>> {
+        let expression = slf.get();
+        expression
+            .workspace
+            .read()
+            .has_pending(expression.handle)
+            .map_err(|error| errors::to_python(py, error))?;
+        Ok(slf)
     }
 
     /// `==` and `!=` are structural: handles are interned, so equal
@@ -244,7 +273,7 @@ impl Expression {
                 let Ok(other) = other.cast::<Expression>() else {
                     return Ok(py.NotImplemented());
                 };
-                let equal = self.handle == other.get().handle;
+                let equal = self.observed(py)? == other.get().observed(py)?;
                 return (equal == matches!(op, CompareOp::Eq)).into_py_any(py);
             }
             CompareOp::Lt => BuiltinFunction::Less,
@@ -256,20 +285,27 @@ impl Expression {
     }
 
     /// From the content hash: the same on every run for the same build.
-    fn __hash__(&self) -> u64 {
+    fn __hash__(&self, py: Python<'_>) -> PyResult<u64> {
+        let e = self.observed(py)?;
         let stored = self.hash.load(Ordering::Relaxed);
         if stored != 0 {
-            return stored;
+            return Ok(stored);
         }
-        // A handle that is not valid in its workspace (never expected)
-        // hashes by its bits, consistent with `==`. Zero means "not yet".
-        let hash = match self.workspace.content_hash(self.handle) {
-            Ok(hash) => (hash as u64) ^ ((hash >> 64) as u64),
-            Err(_) => self.handle.to_bits(),
-        }
-        .max(1);
+        let hash = self
+            .workspace
+            .read()
+            .content_hash(e)
+            .map_err(|error| errors::to_python(py, error))?;
+        let hash = ((hash as u64) ^ ((hash >> 64) as u64)).max(1);
         self.hash.store(hash, Ordering::Relaxed);
-        hash
+        Ok(hash)
+    }
+
+    /// Whether the computation is still pending, without computing it.
+    #[getter]
+    fn is_deferred(&self, py: Python<'_>) -> PyResult<bool> {
+        let e = self.handle;
+        engine::run_attached(py, &self.workspace, move |ctx| ctx.is_deferred(e))
     }
 
     /// The readable one-line form.

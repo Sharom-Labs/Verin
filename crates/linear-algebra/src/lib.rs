@@ -62,29 +62,58 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
     builder.operation("matrix", construction::matrix_operation)?;
     builder.operation("identity_matrix", construction::identity_matrix_operation)?;
     builder.operation("zero_matrix", construction::zero_matrix_operation)?;
-    builder.operation("shape", construction::shape_operation)?;
+    builder.operation_with_structural_query("shape", construction::shape_operation)?;
     builder.operation("entry", construction::entry_operation)?;
     builder.operation("transpose", construction::transpose_operation)?;
     builder.operation("matrix_add", arithmetic::matrix_add_operation)?;
     builder.operation("matrix_multiply", arithmetic::matrix_multiply_operation)?;
     builder.operation("trace", arithmetic::trace_operation)?;
-    builder.operation("determinant", determinant::determinant_operation)?;
-    builder.operation("inverse", inverse::inverse_operation)?;
-    builder.operation("linear_solve", solve::linear_solve_operation)?;
-    builder.operation("row_reduce", reduction::row_reduce_operation)?;
+    builder.operation_with_pending_facts(
+        "determinant",
+        determinant::determinant_operation,
+        operations::pending::facts,
+    )?;
+    builder.operation_with_pending_facts(
+        "inverse",
+        inverse::inverse_operation,
+        operations::pending::facts,
+    )?;
+    builder.operation_with_pending_facts(
+        "linear_solve",
+        solve::linear_solve_operation,
+        operations::pending::facts,
+    )?;
+    builder.operation_with_pending_facts(
+        "row_reduce",
+        reduction::row_reduce_operation,
+        operations::pending::facts,
+    )?;
     builder.operation("pivot_columns", reduction::pivot_columns_operation)?;
     builder.operation("rank", reduction::rank_operation)?;
     builder.operation("null_space", reduction::null_space_operation)?;
-    builder.operation(
+    builder.operation_with_pending_facts(
         "characteristic_polynomial",
         characteristic::characteristic_polynomial_operation,
+        operations::pending::facts,
     )?;
-    builder.operation("matrix_power", power::matrix_power_operation)?;
+    builder.operation_with_pending_facts(
+        "matrix_power",
+        power::matrix_power_operation,
+        operations::pending::facts,
+    )?;
     builder.operation("echelon_form", echelon::echelon_form_operation)?;
     builder.operation("row_space", echelon::row_space_operation)?;
     builder.operation("column_space", echelon::column_space_operation)?;
     builder.operation("cofactor", cofactor::cofactor_operation)?;
-    builder.operation("cofactor_matrix", cofactor::cofactor_matrix_operation)?;
-    builder.operation("adjugate", cofactor::adjugate_operation)?;
+    builder.operation_with_pending_facts(
+        "cofactor_matrix",
+        cofactor::cofactor_matrix_operation,
+        operations::pending::facts,
+    )?;
+    builder.operation_with_pending_facts(
+        "adjugate",
+        cofactor::adjugate_operation,
+        operations::pending::facts,
+    )?;
     builder.operation("is_nilpotent", nilpotent::is_nilpotent_operation)
 }

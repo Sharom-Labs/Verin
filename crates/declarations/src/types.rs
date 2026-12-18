@@ -15,6 +15,10 @@
 pub enum Type {
     /// Any expression: `Value::Expr`.
     Expression,
+    /// A matrix, represented by `Value::Expr`.
+    Matrix,
+    /// A solution set with coverage and cases, represented by `Value::Expr`.
+    Solution,
     Float,
     Approximation,
     NoLimit,
@@ -94,6 +98,8 @@ impl Type {
         matches!(
             self,
             Type::Expression
+                | Type::Matrix
+                | Type::Solution
                 | Type::Float
                 | Type::Approximation
                 | Type::NoLimit
