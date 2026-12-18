@@ -94,4 +94,91 @@ theorem scaledCanonical {C R : Type} [CommRing R] [NoZeroDivisors R] {read : C �
     rw [ra.2.1, rb.2.1, add_comm (power n b.1), add_comm (power n a.1)]
     exact lt_shift _ lab
 
+private theorem zScaleLoop (n : Nat) (i : Usize) (mo : Order) (v : alloc.vec.Vec (M × Z)) (m : M) (c : Z)
+    (run : Exec) (prod : zProductPartial run) (hm : validMonomial n m) (hc : valid c)
+    (src : ∀ t ∈ v.val, validMonomial n t.1 ∧ valid t.2)
+    (terms : alloc.vec.Vec (M × Z)) (idx : Usize) (out : ZS)
+    (h : integer.core.MultivariateIntegerPolynomial.multiply_by_term_loop i mo v m c run terms idx =
+      ok (.Ok out)) :
+    out.variable_count = i ∧ out.order = mo ∧ ∃ rest, out.terms.val = terms.val ++ rest ∧
+      List.Forall₂ (scaled value valid n m (value c)) (v.val.drop idx.val) rest := by
+  unfold integer.core.MultivariateIntegerPolynomial.multiply_by_term_loop at h
+  rw [loop] at h
+  simp only [integer.core.MultivariateIntegerPolynomial.multiply_by_term_loop.body] at h
+  by_cases hi : idx < alloc.vec.Vec.len v
+  · have hi' : idx.val < v.val.length := by scalar_tac
+    simp only [hi, ite_true, vecRead v idx hi', bind_ok] at h
+    have ht := src _ (List.getElem_mem hi')
+    have hd := List.drop_eq_getElem_cons hi'
+    generalize v.val[idx.val] = t at h ht hd
+    rcases t with ⟨tm, tc⟩
+    simp only [Aeneas.Std.uncurry] at h
+    simp only [Std.bind_assoc] at h
+    obtain ⟨r, hr, h⟩ := bindOk h
+    cases r with
+    | Err e =>
+      simp [core.result.Result.Insts.CoreOpsTry.branch,
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual] at h
+    | Ok mu =>
+      simp only [core.result.Result.Insts.CoreOpsTry.branch, bind_ok, Std.bind_assoc] at h
+      obtain ⟨r1, hr1, h⟩ := bindOk h
+      cases r1 with
+      | Err e =>
+        simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+          cedar_polynomials.error.PolynomialError.Insts.CoreConvertFromInterrupt.from] at h
+      | Ok z =>
+        simp only [bind_ok, Std.bind_assoc] at h
+        obtain ⟨terms1, hp, h⟩ := bindOk h
+        obtain ⟨j, hj, h⟩ := bindOk h
+        have hj' : j.val = idx.val + 1 := by
+          have e := UScalar.add_equiv idx 1#usize
+          rw [hj] at e
+          simpa using e.2.1
+        have mm := monomialMultiply n _ m ht.1 hm mu hr
+        have pz := prod _ c z ht.2 hc hr1
+        obtain ⟨e1, e2, rest, er, fr⟩ := zScaleLoop n i mo v m c run prod hm hc src terms1 j out (by
+          unfold integer.core.MultivariateIntegerPolynomial.multiply_by_term_loop
+          simpa only [integer.core.MultivariateIntegerPolynomial.multiply_by_term_loop.body, bind_ok,
+            core.result.Result.Insts.CoreOpsTry.branch, Std.bind_assoc] using h)
+        refine ⟨e1, e2, (mu, z) :: rest, by rw [er, pushOk hp]; simp, ?_⟩
+        rw [hd]
+        rw [hj'] at fr
+        exact .cons ⟨mm.1, mm.2, pz.1, pz.2⟩ fr
+  · have hi' : v.val.length ≤ idx.val := by scalar_tac
+    simp only [hi, ite_false, bind_ok, integer.core.MultivariateIntegerPolynomial.with_terms] at h
+    have e := core.result.Result.Ok.inj (Result.ok_injective h)
+    subst e
+    exact ⟨rfl, rfl, [], by simp, by simp [List.drop_eq_nil_of_le hi']⟩
+termination_by v.val.length - idx.val
+decreasing_by omega
+
+/-- Single-term multiplication over ℤ meets its contract, given only partial
+correctness of the integer product. -/
+theorem zScaleOfProduct (n : Nat) (o : Order) (a : ZS) (m : M) (c : Z) (run : Exec)
+    (prod : zProductPartial run) : zScaleSpec n o a m c run := by
+  intro ha hm hc out h
+  unfold integer.core.MultivariateIntegerPolynomial.multiply_by_term at h
+  obtain ⟨k, hk, h⟩ := bindOk h
+  by_cases hne : (k != a.variable_count) = true
+  · simp [hne] at h
+  simp only [hne, Bool.false_eq_true, ite_false, zero_eq c hc, bind_ok] at h
+  by_cases hz : value c = 0
+  · simp only [hz, decide_true, ite_true, integer.core.MultivariateIntegerPolynomial.with_terms,
+      bind_ok] at h
+    have e := core.result.Result.Ok.inj (Result.ok_injective h)
+    subst e
+    simp only [hz, MvPolynomial.monomial_zero, mul_zero]
+    exact ⟨ha.1, ha.2.1, by simp [canonical], by simp [zValue, sparse]⟩
+  · simp only [hz, decide_false, Bool.false_eq_true, ite_false] at h
+    obtain ⟨e1, e2, rest, er, fr⟩ := zScaleLoop n _ _ a.terms m c run prod hm hc
+      (fun t ht => ⟨(ha.2.2.1.1 t ht).1, (ha.2.2.1.1 t ht).2.1⟩) _ 0#usize out h
+    simp only [alloc.vec.Vec.with_capacity] at er
+    have fr' : List.Forall₂ (scaled value valid n m (value c)) a.terms.val rest := by simpa using fr
+    have er' : out.terms.val = rest := by simpa using er
+    refine ⟨by rw [e1]; exact ha.1, by rw [e2]; exact ha.2.1, ?_, ?_⟩
+    · rw [er']
+      exact scaledCanonical hz fr' ha.2.2.1
+    · simp only [zValue, er']
+      exact scaledSum fr'
+
 end Cedar.Verified.Poly.Multivariate
