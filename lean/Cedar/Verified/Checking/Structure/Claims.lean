@@ -202,7 +202,7 @@ theorem minimal_replay_sound {z : ℂ} {box : Set ℂ} {p q r : ℚ[X]} {m : ℕ
 identify the minimal polynomial; no winding-count verdict is needed. -/
 theorem minimal_tower_replay_sound {e : ClosedKind} {z : ℂ} {p : cedar_checking.core.isolation.Coeffs}
     {w : Usize} {c : cedar_checking.core.solutions.Combination}
-    (table : Table env lits) (valid : Claim.Valid e) (value : Claim.source env e = .number z)
+    (table : Table env lits) (valid : Checking.Valid e) (value : Checking.source env e = .number z)
     (relations : Solutions.OnCase env c)
     (zero : cedar_checking.core.isolation.annuls w p e c lits run = ok (.Ok true))
     (replay : RationalReplay (Isolation.rationalPoly env p)) :
