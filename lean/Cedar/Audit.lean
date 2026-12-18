@@ -252,6 +252,7 @@ import all Cedar.Verified.Normalize
 import all Cedar.Verified.Pieces
 import all Cedar.Verified.Poly.Accumulation
 import all Cedar.Verified.Poly.Bounds
+import all Cedar.Verified.Poly.Coefficients
 import all Cedar.Verified.Poly.Construct
 import all Cedar.Verified.Poly.Degree
 import all Cedar.Verified.Poly.Dense
