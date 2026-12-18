@@ -61,6 +61,13 @@
       },
       "quiet": false,
       "description": "Series workloads, measured by the series lane (just/measure_series.py): each expansion measured both as symrs.series(e, a, 0, n) and as rs_series(e, a, n) from Python, in a fresh process per sample after a warm-up expansion, retired instructions read around the call with proc_pid_rusage (input built before), median of 5; the reference is the cheaper of the two (rs_series on every workload). The extension build in that checkout may predate its HEAD commit."
+    },
+    "mathematica-15.0-multivariate-gcd-trial-2026-12-17": {
+      "system": "mathematica",
+      "version": "Wolfram Engine 15.0",
+      "date": "2026-12-17",
+      "quiet": false,
+      "description": "Cedar Mathematica comparison trial: median of six PolynomialGCD calls on the expanded products, input setup excluded, empty-region floor already subtracted."
     }
   }
 }

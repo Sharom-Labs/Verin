@@ -1,0 +1,88 @@
+{
+ "format": 1,
+ "description": "Multivariate gcd: the Mathematica trial and a coefficient-height sweep for the modular algorithm.",
+ "workloads": [
+  {
+   "id": "cedar:gcd:mathematica-trial",
+   "title": "Mathematica trial: dense degree-eight inputs",
+   "source": {
+    "kind": "cedar",
+    "pointer": "crates/benchmarks/src/programs/modular_gcd.rs",
+    "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+    "redistributable": true
+   },
+   "program": {
+    "language": "rust",
+    "function": "modular_gcd::mathematica_trial"
+   },
+   "translation": "Inputs have the form g*h and g*(h+1); the cofactors differ by 1, so the expanded g is the exact gcd with positive leading coefficient. Input expansion and result verification are outside the measured region.",
+   "expected": {
+    "text": "verified gcd"
+   },
+   "references": {
+    "mathematica": {
+     "run": "mathematica-15.0-multivariate-gcd-trial-2026-12-17",
+     "instructions": 22393812,
+     "seconds": 0.0041715
+    }
+   }
+  },
+  {
+   "id": "cedar:gcd:height-small",
+   "title": "Modular multivariate gcd: degree three",
+   "source": {
+    "kind": "cedar",
+    "pointer": "crates/benchmarks/src/programs/modular_gcd.rs",
+    "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+    "redistributable": true
+   },
+   "program": {
+    "language": "rust",
+    "function": "modular_gcd::height_small"
+   },
+   "translation": "Inputs have the form g*h and g*(h+1); the cofactors differ by 1, so the expanded g is the exact gcd with positive leading coefficient. Input expansion and result verification are outside the measured region.",
+   "expected": {
+    "text": "verified gcd"
+   },
+   "references": {}
+  },
+  {
+   "id": "cedar:gcd:height-medium",
+   "title": "Modular multivariate gcd: degree five",
+   "source": {
+    "kind": "cedar",
+    "pointer": "crates/benchmarks/src/programs/modular_gcd.rs",
+    "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+    "redistributable": true
+   },
+   "program": {
+    "language": "rust",
+    "function": "modular_gcd::height_medium"
+   },
+   "translation": "Inputs have the form g*h and g*(h+1); the cofactors differ by 1, so the expanded g is the exact gcd with positive leading coefficient. Input expansion and result verification are outside the measured region.",
+   "expected": {
+    "text": "verified gcd"
+   },
+   "references": {}
+  },
+  {
+   "id": "cedar:gcd:height-large",
+   "title": "Modular multivariate gcd: degree eight",
+   "source": {
+    "kind": "cedar",
+    "pointer": "crates/benchmarks/src/programs/modular_gcd.rs",
+    "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+    "redistributable": true
+   },
+   "program": {
+    "language": "rust",
+    "function": "modular_gcd::height_large"
+   },
+   "translation": "Inputs have the form g*h and g*(h+1); the cofactors differ by 1, so the expanded g is the exact gcd with positive leading coefficient. Input expansion and result verification are outside the measured region.",
+   "expected": {
+    "text": "verified gcd"
+   },
+   "references": {}
+  }
+ ]
+}

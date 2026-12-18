@@ -1,6 +1,7 @@
 //! Greatest common divisors of multivariate integer polynomials.
 
 use cedar_arithmetic::Integer;
+use cedar_execution::{CancelToken, Clock, EngineMemory, InterruptKind, Limits, Run};
 use cedar_polynomials::{Monomial, MonomialOrder, MultivariateIntegerPolynomial, PolynomialError};
 
 use crate::support::{CASES, Generator, expired_run, integer, product, run, sparse};
@@ -249,4 +250,60 @@ fn many_variables_of_one_monomial() {
     assert_eq!(g, d);
     assert_eq!(left, shifted(3));
     assert_eq!(right, shifted(-3));
+}
+
+fn modular_inputs() -> (Polynomial, Polynomial, Polynomial) {
+    let linear = sparse(3, "1+x+y+z");
+    let four = product(&[&linear, &linear, &linear, &linear]);
+    let big = Integer::ONE.shift_left(6400);
+    let common = four
+        .add(&Polynomial::constant(3, four.order(), big))
+        .unwrap();
+    let left = sparse(3, "1+x+y");
+    let right = sparse(3, "2+x+y");
+    (common, left, right)
+}
+
+#[test]
+#[ignore = "slow: dense Brown reconstruction at three thread counts"]
+fn modular_images_return_identical_gcd_and_cofactors() {
+    let (common, left, right) = modular_inputs();
+    let a = product(&[&common, &left]);
+    let b = product(&[&common, &right]);
+    let expected = (common, left, right);
+    for threads in [1, 2, 4] {
+        let run = Run::new(
+            Limits::default(),
+            Clock::system(),
+            CancelToken::new(),
+            EngineMemory::new(),
+            threads,
+        );
+        assert_eq!(a.gcd(&b, &run).unwrap(), expected);
+    }
+}
+
+#[test]
+#[ignore = "slow: interrupt a large modular gcd from another thread"]
+fn modular_images_observe_host_cancellation() {
+    let (common, left, right) = modular_inputs();
+    let a = product(&[&common, &left]);
+    let b = product(&[&common, &right]);
+    let token = CancelToken::new();
+    let run = Run::new(
+        Limits::default(),
+        Clock::system(),
+        token.clone(),
+        EngineMemory::new(),
+        4,
+    );
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            token.cancel();
+        });
+        assert!(
+            matches!(a.gcd(&b, &run), Err(PolynomialError::Interrupted(interrupt)) if interrupt.kind == InterruptKind::Cancelled)
+        );
+    });
 }

@@ -15,7 +15,7 @@
 
 use std::cmp::Ordering;
 
-use cedar_execution::Run;
+use cedar_execution::{Interrupt, Run, map_in_order};
 use cedar_number_theory::Modulus;
 
 use crate::multivariate::modular::{ModularMultivariate, compare_lexicographic};
@@ -23,6 +23,17 @@ use crate::{ModularPolynomial, PolynomialError};
 
 /// Evaluation points tried per level before giving the prime up.
 const MAXIMUM_POINTS: u64 = 1 << 16;
+
+/// Grain is independent of the thread count. Neither a prime task nor a
+/// point task starts another map: only one axis of Brown runs in parallel.
+pub(super) const IMAGE_BATCH: usize = 4;
+const POINT_BATCH_WORK: usize = 1 << 13;
+
+type Image = (
+    ModularMultivariate,
+    ModularMultivariate,
+    ModularMultivariate,
+);
 
 /// A polynomial in `x_0..x_v` as coefficients in `Z/p[x_v]`, keyed by the
 /// exponent vector with `x_v` zeroed, in decreasing order.
@@ -57,14 +68,17 @@ pub(crate) fn modular_gcd(
     b: &ModularMultivariate,
     level: usize,
     run: &Run,
-) -> Result<
-    Option<(
-        ModularMultivariate,
-        ModularMultivariate,
-        ModularMultivariate,
-    )>,
-    PolynomialError,
-> {
+) -> Result<Option<Image>, PolynomialError> {
+    modular_image(a, b, level, true, run)
+}
+
+pub(super) fn modular_image(
+    a: &ModularMultivariate,
+    b: &ModularMultivariate,
+    level: usize,
+    batch_points: bool,
+    run: &Run,
+) -> Result<Option<Image>, PolynomialError> {
     run.check()?;
     let count = a.variable_count;
     if level <= 1 {
@@ -91,22 +105,51 @@ pub(crate) fn modular_gcd(
     let left_bound = gamma_degree + degree(&left);
     let right_bound = gamma_degree + degree(&right);
     let mut state: Option<Interpolation> = None;
+    let minimum_points = left_bound.max(right_bound) + 1;
+    let limit = MAXIMUM_POINTS.min(modulus.value());
+    let parallel = batch_points
+        && minimum_points >= IMAGE_BATCH
+        && point_work(&left, &right, variable).saturating_mul(IMAGE_BATCH) >= POINT_BATCH_WORK;
+    let point = |index| -> Result<_, PolynomialError> {
+        let alpha = evaluation_point(modulus, index);
+        if left_lead.evaluate(alpha) == 0 || right_lead.evaluate(alpha) == 0 {
+            return Ok((alpha, None));
+        }
+        let left = evaluate(&left, alpha, modulus, count);
+        let right = evaluate(&right, alpha, modulus, count);
+        let image = modular_image(&left, &right, level - 1, false, run)?;
+        Ok((alpha, Some(image)))
+    };
+    let mut pending = Vec::new().into_iter();
     let mut index = 0;
     loop {
         run.check()?;
-        if index >= MAXIMUM_POINTS {
+        let points = state.as_ref().map_or(0, |state| state.points);
+        let sample = if let Some(sample) = pending.next() {
+            sample
+        } else if index == limit {
             return Ok(None);
-        }
-        let alpha = evaluation_point(modulus, index);
-        index += 1;
-        if left_lead.evaluate(alpha) == 0 || right_lead.evaluate(alpha) == 0 {
+        } else if parallel
+            && minimum_points.saturating_sub(points) >= IMAGE_BATCH
+            && limit - index >= IMAGE_BATCH as u64
+        {
+            let indices = std::array::from_fn::<_, IMAGE_BATCH, _>(|i| index + i as u64);
+            // The parent consumes results in point order, including unusable
+            // images and errors. A later failed image must not win the race.
+            let batch = map_in_order(run, &indices, |_, &index| Ok::<_, Interrupt>(point(index)))?;
+            index += IMAGE_BATCH as u64;
+            pending = batch.into_iter();
+            pending.next().expect("nonempty point batch")
+        } else {
+            let sample = point(index);
+            index += 1;
+            sample
+        };
+        let (alpha, image) = sample?;
+        let Some(image) = image else {
             continue;
-        }
-        let left_image = evaluate(&left, alpha, modulus, count);
-        let right_image = evaluate(&right, alpha, modulus, count);
-        let Some((gcd, left_cofactor, right_cofactor)) =
-            modular_gcd(&left_image, &right_image, level - 1, run)?
-        else {
+        };
+        let Some((gcd, left_cofactor, right_cofactor)) = image else {
             return Ok(None);
         };
         let lead = gcd.terms[0].0.clone();
@@ -139,6 +182,23 @@ pub(crate) fn modular_gcd(
         count,
         run,
     )
+}
+
+/// Work of an image: Horner terms times the interpolation grid in the
+/// remaining variables. Saturate on large degrees; this only selects grain.
+fn point_work(left: &Recursive, right: &Recursive, variables: usize) -> usize {
+    let terms = left.iter().chain(right);
+    let coefficients = terms
+        .clone()
+        .fold(0usize, |n, (_, p)| n.saturating_add(p.coefficients().len()));
+    (0..variables).fold(coefficients, |work, i| {
+        let degree = terms
+            .clone()
+            .map(|(powers, _)| powers[i] as usize)
+            .max()
+            .unwrap_or(0);
+        work.saturating_mul(degree.saturating_add(1))
+    })
 }
 
 /// From the interpolated `H`, `A`, `B` with `H * A = gamma * a'`: the gcd
@@ -278,7 +338,27 @@ fn newton(
             }
         };
         let delta = modulus.multiply(modulus.subtract(value, previous.evaluate(alpha)), inverse);
-        let next = previous.add(&vanishing.scale(delta))?;
+        let next = if delta == 0 {
+            previous.clone()
+        } else {
+            // Fuse scale and add: the growing vanishing polynomial is
+            // shared, and each interpolant needs just one new buffer.
+            // The previous degree is lower than the degree of the monic
+            // vanishing polynomial, so its top coefficient is delta.
+            debug_assert!(previous.coefficients().len() < vanishing.coefficients().len());
+            let coefficients = vanishing
+                .coefficients()
+                .iter()
+                .enumerate()
+                .map(|(i, &c)| {
+                    modulus.add(
+                        previous.coefficients().get(i).copied().unwrap_or(0),
+                        modulus.multiply(c, delta),
+                    )
+                })
+                .collect();
+            ModularPolynomial::from_normalized(modulus, coefficients)
+        };
         if !next.is_zero() {
             result.push((key.clone(), next));
         }

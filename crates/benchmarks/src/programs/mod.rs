@@ -18,6 +18,7 @@ mod matrix_power;
 mod matrix_solve;
 mod matrix_spaces;
 mod minimal;
+mod modular_gcd;
 mod polys;
 mod printing;
 mod pydy;
@@ -86,6 +87,7 @@ const MODULES: &[Programs] = &[
     matrix_solve::programs,
     matrix_spaces::programs,
     minimal::programs,
+    modular_gcd::programs,
     polys::programs,
     printing::programs,
     pydy::programs,

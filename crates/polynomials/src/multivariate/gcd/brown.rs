@@ -1,6 +1,6 @@
 //! Brown's modular gcd over the integers (Geddes, Czapor, and Labahn,
 //! algorithm 7.1): gcds and cofactors modulo 63-bit primes (see
-//! [`modular_gcd`]), scaled so the gcd's leading coefficient is
+//! [`modular_image`]), scaled so the gcd's leading coefficient is
 //! `gamma = gcd(lc a, lc b)`, combined by the Chinese remainder theorem.
 //! Primes whose gcd image has a larger leading monomial are unlucky and
 //! skipped; a smaller one restarts the combination. When the combined
@@ -10,12 +10,12 @@
 use std::cmp::Ordering;
 
 use cedar_arithmetic::Integer;
-use cedar_execution::Run;
+use cedar_execution::{Interrupt, Run, map_in_order};
 use cedar_number_theory::{Modulus, remainder_u64};
 
-use super::modular::modular_gcd;
+use super::modular::{IMAGE_BATCH, modular_image};
 use crate::multivariate::modular::{ModularMultivariate, compare_lexicographic};
-use crate::multivariate::variables::{divide_coefficients, leading_coefficient, scale};
+use crate::multivariate::variables::{degrees, divide_coefficients, leading_coefficient, scale};
 use crate::primes::{FIRST_PRIME_CANDIDATE, previous_prime};
 use crate::{Monomial, MonomialOrder, MultivariateIntegerPolynomial, PolynomialError};
 
@@ -44,17 +44,51 @@ pub(crate) fn brown_gcd(
     let gamma = left_lead.gcd(&right_lead, run)?;
     let mut candidate = FIRST_PRIME_CANDIDATE;
     let mut state: Option<Combination> = None;
-    loop {
-        run.check()?;
-        let prime = previous_prime(&mut candidate);
-        if remainder_u64(&left_lead, prime) == 0 || remainder_u64(&right_lead, prime) == 0 {
-            continue;
+    let mut pending = Vec::new().into_iter();
+    let height = maximum_bits(a).min(maximum_bits(b));
+    let batch_primes = height >= 126 * IMAGE_BATCH as u64
+        && prime_work(a, b).saturating_mul(IMAGE_BATCH) >= PRIME_BATCH_WORK;
+    let mut examined = 0u64;
+    let next_prime = |candidate: &mut u64| -> Result<u64, PolynomialError> {
+        loop {
+            run.check()?;
+            let prime = previous_prime(candidate);
+            if remainder_u64(&left_lead, prime) != 0 && remainder_u64(&right_lead, prime) != 0 {
+                return Ok(prime);
+            }
         }
+    };
+    let image = |prime, batch_points| {
         let modulus = Modulus::new(prime).expect("a prime is a modulus");
         let left = ModularMultivariate::from_integer(a, modulus);
         let right = ModularMultivariate::from_integer(b, modulus);
-        let Some((gcd, left_cofactor, right_cofactor)) = modular_gcd(&left, &right, count, run)?
-        else {
+        modular_image(&left, &right, count, batch_points, run)
+    };
+    loop {
+        run.check()?;
+        let (prime, residues) = if let Some(result) = pending.next() {
+            result
+        } else if batch_primes
+            && state.is_some()
+            && height / 126 >= examined.saturating_add(IMAGE_BATCH as u64)
+        {
+            // Batch only while both inputs' heights predict several more
+            // primes. Near reconstruction, do not speculate on extra primes.
+            let mut primes = [0; IMAGE_BATCH];
+            for prime in &mut primes {
+                *prime = next_prime(&mut candidate)?;
+            }
+            pending = map_in_order(run, &primes, |_, &prime| {
+                Ok::<_, Interrupt>((prime, image(prime, false)))
+            })?
+            .into_iter();
+            pending.next().expect("nonempty prime batch")
+        } else {
+            let prime = next_prime(&mut candidate)?;
+            (prime, image(prime, true))
+        };
+        examined = examined.saturating_add(1);
+        let Some((gcd, left_cofactor, right_cofactor)) = residues? else {
             continue;
         };
         let lead = gcd.terms[0].0.clone();
@@ -86,6 +120,23 @@ pub(crate) fn brown_gcd(
         }
         state = Some(next);
     }
+}
+
+const PRIME_BATCH_WORK: usize = 1 << 13;
+
+fn maximum_bits(poly: &MultivariateIntegerPolynomial) -> u64 {
+    poly.terms()
+        .iter()
+        .map(|(_, c)| c.bit_length())
+        .max()
+        .unwrap_or(0)
+}
+
+fn prime_work(a: &MultivariateIntegerPolynomial, b: &MultivariateIntegerPolynomial) -> usize {
+    degrees(a).into_iter().zip(degrees(b)).fold(
+        a.terms().len().saturating_add(b.terms().len()),
+        |work, (a, b)| work.saturating_mul((a.max(b) as usize).saturating_add(1)),
+    )
 }
 
 fn start(
@@ -214,6 +265,14 @@ pub(crate) fn combine(
         };
         // current + modulus * t ≡ residue (mod prime).
         let difference = prime.subtract(residue, remainder_u64(&current, prime_value));
+        if difference == 0 {
+            // The residue agrees and current is already centered in the
+            // smaller interval, so no big-integer update is needed.
+            if !current.is_zero() {
+                terms.push((Monomial::new(exponents.to_vec()), current));
+            }
+            continue;
+        }
         let t = prime.multiply(difference, inverse);
         let mut value = current.add(&modulus.multiply(&Integer::from_u64(t), run)?);
         if value > half {
