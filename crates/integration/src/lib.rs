@@ -16,6 +16,7 @@ mod dependence;
 mod field;
 mod function;
 mod operation;
+mod pending;
 mod polynomial;
 mod power_rule;
 mod rational;
@@ -35,7 +36,19 @@ pub const OPERATIONS: &[&str] = &["integrate"];
 /// results.
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     function::register(builder)?;
-    builder.operation("integrate", operation::integrate_operation)
+    builder.fact_slot(verin_kernel::FactSlotDescriptor {
+        name: pending::BODY.into(),
+        hook: |_, _| Ok(None),
+    })?;
+    builder.fact_slot(verin_kernel::FactSlotDescriptor {
+        name: pending::VARIABLE.into(),
+        hook: |_, _| Ok(None),
+    })?;
+    builder.operation_with_pending_facts(
+        "integrate",
+        operation::integrate_operation,
+        pending::facts,
+    )
 }
 
 pub(crate) fn invalid(parameter: &str, message: impl Into<String>) -> Error {

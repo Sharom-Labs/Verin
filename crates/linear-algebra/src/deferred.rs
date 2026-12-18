@@ -139,7 +139,17 @@ fn put(ctx: &Ctx<'_>, facts: &mut Facts, slot: &str, v: Expr) {
     }
 }
 fn get(ctx: &Ctx<'_>, e: Expr, slot: &str) -> Result<Option<Expr>, Error> {
-    if !matches!(ctx.view(e)?, NodeView::Pending(_)) {
+    let operation = match slot {
+        DET => "determinant",
+        INVERSE => "inverse",
+        EXP => "exp",
+        POWER | INDEX => "matrix_power",
+        _ => return Ok(None),
+    };
+    if !ctx
+        .pending_operation(e)?
+        .is_some_and(|id| ctx.registry().operation_name(id) == operation)
+    {
         return Ok(None);
     }
     let id = ctx.fact_slot(slot);
@@ -194,6 +204,14 @@ fn invoke(ctx: &Ctx<'_>, op: &str, args: &[Expr]) -> Result<Expr, Error> {
         _ => Err(invalid("matrix", "expected a matrix operation result")),
     }
 }
+fn finite_entries(ctx: &Ctx<'_>, a: Expr) -> Result<bool, Error> {
+    let facts = ctx.facts(a)?;
+    Ok(
+        facts.domain.standard.0 & verin_kernel::StandardDomain::FINITE != 0
+            && !facts.bits.contains(FactBits::HAS_INFINITY),
+    )
+}
+
 fn det_guard(ctx: &Ctx<'_>, a: Expr) -> Result<(Expr, Vec<Expr>), Error> {
     let (d, mut g) = split_guards(ctx, invoke(ctx, "determinant", &[a])?)?;
     if is_zero(ctx, d)? {
@@ -216,7 +234,9 @@ pub(super) fn shortcut(ctx: &Ctx<'_>, op: &str, args: &[Value]) -> Result<Option
         return Ok(None);
     }
     if matches!(op, "inverse" | "determinant") {
-        if let Some(base) = get(ctx, a, INVERSE)? {
+        if let Some(base) = get(ctx, a, INVERSE)?
+            && finite_entries(ctx, base)?
+        {
             let (d, g) = det_guard(ctx, base)?;
             let value = if op == "inverse" {
                 ctx.force(base)?
@@ -225,7 +245,9 @@ pub(super) fn shortcut(ctx: &Ctx<'_>, op: &str, args: &[Value]) -> Result<Option
             };
             return Ok(Some(with_guards(ctx, value, &g)?));
         }
-        if let Some(base) = get(ctx, a, EXP)? {
+        if let Some(base) = get(ctx, a, EXP)?
+            && finite_entries(ctx, base)?
+        {
             let value = if op == "determinant" {
                 ctx.construct_builtin(F::Exp, &[invoke(ctx, "trace", &[base])?])?
             } else {
@@ -280,7 +302,9 @@ pub(super) fn shortcut(ctx: &Ctx<'_>, op: &str, args: &[Value]) -> Result<Option
     if op == "matrix_multiply" {
         let b = expression(op, args, 1)?;
         if shape(ctx, b)?.is_some() {
-            if let Some(base) = get(ctx, a, INVERSE)? {
+            if let Some(base) = get(ctx, a, INVERSE)?
+                && finite_entries(ctx, base)?
+            {
                 // linear_solve also accepts singular systems; an inverse never does.
                 let (_, g) = det_guard(ctx, base)?;
                 return Ok(Some(with_guards(

@@ -23,7 +23,7 @@ use crate::scopes;
 /// A Python workspace outlives its generations. Calls hold a read lock;
 /// restart is nonblocking and replaces the store only between calls.
 pub(crate) struct Generation {
-    workspace: verin::Workspace,
+    workspace: Arc<verin::Workspace>,
     epoch: u16,
 }
 
@@ -40,7 +40,7 @@ pub(crate) struct Workspace(RwLock<Generation>);
 impl Workspace {
     pub(crate) fn new(workspace: verin::Workspace) -> Self {
         Self(RwLock::new(Generation {
-            workspace,
+            workspace: Arc::new(workspace),
             epoch: 0,
         }))
     }
@@ -51,6 +51,10 @@ impl Workspace {
         self.0
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    pub(crate) fn computation_workspace(&self) -> Arc<verin::Workspace> {
+        self.read().workspace.clone()
     }
 
     fn restart(&self) -> Result<(), Error> {
@@ -70,7 +74,9 @@ impl Workspace {
             .epoch
             .checked_add(1)
             .ok_or_else(|| invalid("generation exhausted; create a new workspace"))?;
-        generation.workspace.restart();
+        Arc::get_mut(&mut generation.workspace)
+            .ok_or_else(|| invalid("finish or close the stepped computation before restart"))?
+            .restart();
         generation.epoch = epoch;
         Ok(())
     }

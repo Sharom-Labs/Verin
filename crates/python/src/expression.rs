@@ -67,7 +67,13 @@ fn apply_arithmetic(
     if let Some(value) = verin::matrix_binary(ctx, operation, a, b)? {
         return Ok((value, ctx.node_kind(value)?));
     }
-    let (a, b) = (ctx.force(a)?, ctx.force(b)?);
+    let (forced_a, forced_b) = (ctx.force_tree(a)?, ctx.force_tree(b)?);
+    if (forced_a, forced_b) != (a, b)
+        && let Some(value) = verin::matrix_binary(ctx, operation, forced_a, forced_b)?
+    {
+        return Ok((value, ctx.node_kind(value)?));
+    }
+    let (a, b) = (forced_a, forced_b);
     if let Some(value) = verin::rounded_binary(ctx, operation, a, b)? {
         return Ok((value, ctx.node_kind(value)?));
     }
@@ -93,8 +99,7 @@ impl Expression {
         };
         let own = self.handle;
         engine::run_constructed_attached(py, &self.workspace, move |ctx| {
-            let own = ctx.force_tree(own)?;
-            let other = ctx.force_tree(other.resolve(ctx)?)?;
+            let other = other.resolve(ctx)?;
             let (a, b) = if reflected {
                 (other, own)
             } else {

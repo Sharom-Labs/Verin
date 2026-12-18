@@ -187,6 +187,11 @@ static void lazy(verin_workspace *ws, Context *ctx) {
     verin_value_free(v);
     OK(verin_evaluate(ctx, pending, &forced));
     assert(forced == expected);
+    /* A memoized result can still be observed as a computation. */
+    OK(verin_step(ctx, pending, &v));
+    assert(field(v, "step"));
+    verin_value_free(v);
+    OK(verin_step_close(ctx));
     OK(verin_expand_lazy(ctx, parse(ctx, "(x+3)^4"), NULL, &pending));
     OK(verin_step(ctx, pending, &v));
     assert(field(v, "step"));

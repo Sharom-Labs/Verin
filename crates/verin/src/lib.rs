@@ -47,7 +47,7 @@ pub fn matrix_binary(
                 Default::default(),
             )?,
             Arithmetic::Power => {
-                let NodeView::Integer(n) = ctx.view(b)? else {
+                let NodeView::Integer(n) = ctx.view(ctx.force_tree(b)?)? else {
                     return Err(Error::new(
                         ErrorKind::InvalidArgument {
                             parameter: "exponent".into(),

@@ -115,9 +115,21 @@ handle equality is not a mathematical equality test.
   symbol substitution and bounded formal zero testing. Failure to find a
   counterexample does not establish a polynomial identity.
 
-The numerical definite integral and sum row needs those operations first;
-`integrate` currently takes an integrand and a variable for an antiderivative.
-The general step iterator and `describe` are separate work.
+A derivative with respect to the same variable of a deferred automatic or
+power-rule antiderivative can return a bounded exact polynomial integrand
+without running integration. The original guards are kept. Other integrands,
+explicit budgets, and certificate recordings use the ordinary evaluation
+path. The numerical definite integral and sum row needs those operations
+first; `integrate` currently returns an antiderivative.
+
+Python iteration and lazy `describe()` use the paused recording service
+also used by C `verin_step`. They do not run the operation at iterator
+creation, and each advance waits for the next recorded step or the result.
+`describe()` returns the steps as a tuple; eager `describe()` still returns
+the text diagnostic. Tracing a memoized pending result observes its root
+invocation again (a memoized value alone is not a trace). Releasing a paused
+iterator cancels it and releases the workspace; restart while it is paused
+raises. A trace preserves captured result settings and grants no new evidence.
 ## As built: Python parity
 
 Generated methods and functions expose `.lazy(...)` wherever the operation
