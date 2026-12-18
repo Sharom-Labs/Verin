@@ -345,7 +345,9 @@ proposition ASTs elaborate to independently written reference terms.
 - Every regularly run test stays under 1 ms, enforced by the runner: a
   regular-tier test whose median over a few repeats exceeds 1 ms fails unless
   it is moved to a slower tier. Only tests over budget on the first run are
-  repeated.
+  repeated. A miss is contention, not failure, when the test was within budget
+  at its baseline and its instruction count has not grown: a loaded machine
+  slows sub-millisecond tests without changing their work.
 - Each test knows its typical cost: wall time on this machine, and hardware
   instruction count where the platform exposes counters. Baselines are
   recorded automatically (new tests on their first runs) and updated as a
