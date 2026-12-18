@@ -49,7 +49,14 @@ impl Client {
     }
 
     fn receive(&self) -> Value {
-        let line = self.output.recv_timeout(WAIT).expect("one prompt response");
+        self.receive_within(WAIT)
+    }
+
+    fn receive_within(&self, deadline: Duration) -> Value {
+        let line = self
+            .output
+            .recv_timeout(deadline)
+            .expect("one prompt response");
         assert!(
             line.len() < 1 << 20,
             "oracle response exceeded the client frame limit"
@@ -456,6 +463,35 @@ fn the_process_memory_budget_is_enforced() {
             .as_str()
             .unwrap_or_default()
             .contains("memory limit of 1048576 bytes"),
+        "{reply}"
+    );
+    error(reply, "resource_limit");
+    client.close();
+}
+
+#[test]
+#[ignore = "slow: exercises the default eight-second deadline"]
+fn default_deadline_leaves_time_to_reply_before_the_client_times_out() {
+    let mut client = Client::spawn(&[]);
+    client.hello();
+    // Dividing the x term has many steps; each preserves the larger y
+    // terms. This takes time without requiring a huge working polynomial.
+    let mut goal = vec![json!(["1", [[0, 900_000]]])];
+    goal.extend((1_000_000..1_004_000).map(|e| json!(["1", [[1, e]]])));
+    let message = request(
+        "default deadline",
+        json!({"variables":2,"goal":goal,
+        "hypotheses":[[["-1",[]],["1",[[0,1]]]]]}),
+    );
+    client.send(format!("{message}\n").as_bytes());
+    let reply = client.receive_within(Duration::from_secs(10));
+    assert_eq!(reply["id"], message["id"]);
+    assert_eq!(reply["kind"], KIND);
+    assert!(
+        reply["error"]["message"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("time limit of 8s"),
         "{reply}"
     );
     error(reply, "resource_limit");
