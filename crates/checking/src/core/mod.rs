@@ -3,6 +3,7 @@
 pub(crate) mod algebra;
 pub(crate) mod claim;
 pub mod closed;
+pub(crate) mod euler;
 pub mod gaussian;
 pub mod identity;
 pub(crate) mod lifted;

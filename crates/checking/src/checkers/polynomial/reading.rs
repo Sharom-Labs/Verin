@@ -295,29 +295,6 @@ fn flatten(fraction: Fraction<Polynomial>) -> Reading {
     }
 }
 
-fn fraction(reading: Reading) -> Fraction<Polynomial> {
-    let mut restrictions = Restrictions::Empty;
-    for p in reading.nonzero.into_iter().rev() {
-        restrictions = Restrictions::Nonzero(p, Box::new(restrictions));
-    }
-    Fraction {
-        numerator: reading.numerator,
-        denominator: reading.denominator,
-        restrictions,
-    }
-}
-
-// Euler coordinates still have their own (Stage 4a) tree adapter. They use
-// the same fraction rules, not a second native implementation of those rules.
-pub(super) fn power_reading(
-    ctx: &Ctx<'_>,
-    base: Reading,
-    power: i64,
-) -> Result<Option<Reading>, Error> {
-    let algebra = ReadingPolynomials(base.numerator.width());
-    Ok(reading::raised(&algebra, fraction(base), power, ctx.run())?.map(flatten))
-}
-
 pub(super) fn is_arithmetic(function: cedar_kernel::FunctionId) -> bool {
     function == BuiltinFunction::Add.id()
         || function == BuiltinFunction::Multiply.id()
@@ -345,20 +322,6 @@ pub(super) fn integer_exponent(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<Opti
             .filter(|n| n.unsigned_abs() <= MAXIMUM_EXPONENT),
         _ => None,
     })
-}
-
-pub(super) fn add(ctx: &Ctx<'_>, left: Reading, right: Reading) -> Result<Option<Reading>, Error> {
-    let algebra = ReadingPolynomials(left.numerator.width());
-    Ok(reading::sum(&algebra, fraction(left), fraction(right), ctx.run())?.map(flatten))
-}
-
-pub(super) fn multiply(
-    ctx: &Ctx<'_>,
-    left: Reading,
-    right: Reading,
-) -> Result<Option<Reading>, Error> {
-    let algebra = ReadingPolynomials(left.numerator.width());
-    Ok(reading::product(&algebra, fraction(left), fraction(right), ctx.run())?.map(flatten))
 }
 
 /// Whether `target` occurs in `e` (in arguments, heads, guards, or bodies).

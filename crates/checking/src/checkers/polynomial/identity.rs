@@ -7,23 +7,11 @@ use cedar_polynomials::{
     Monomial, MonomialOrder::Lexicographic, MultivariateRationalPolynomial as Q, PolynomialError,
 };
 
-use super::{Polynomial, Reading};
+use super::Polynomial;
 use crate::core::{
-    algebra::CertificateAlgebra,
-    gaussian::Gaussian,
-    identity::{self, GaussianPolynomial as Pair, Obstruction},
+    algebra::CertificateAlgebra, gaussian::Gaussian, identity::GaussianPolynomial as Pair,
     reading::ReadingAlgebra,
 };
-
-/// Size limits and failure to find a divisibility witness decline a proof.
-/// Cancellation of the run must still propagate to the caller.
-fn accepted(answer: Result<bool, PolynomialError>) -> Result<bool, Error> {
-    match answer {
-        Ok(result) => Ok(result),
-        Err(PolynomialError::Interrupted(i)) => Err(i.into()),
-        Err(_) => Ok(false),
-    }
-}
 
 fn pair(ctx: &Ctx<'_>, width: usize, p: &Polynomial) -> Result<Pair, PolynomialError> {
     let mut re = Vec::new();
@@ -117,59 +105,4 @@ impl CertificateAlgebra<Pair> for CertificatePolynomials {
     fn equal(&self, a: &Pair, b: &Pair) -> bool {
         a.real == b.real && a.imaginary == b.imaginary
     }
-}
-
-pub(super) fn crosses(
-    ctx: &Ctx<'_>,
-    width: usize,
-    left: &Reading,
-    right: &Reading,
-) -> Result<bool, Error> {
-    let p = |a| pair(ctx, width, a);
-    accepted((|| {
-        identity::cross_products(
-            &p(&left.numerator)?,
-            &p(&left.denominator)?,
-            &p(&right.numerator)?,
-            &p(&right.denominator)?,
-            ctx.run(),
-        )
-    })())
-}
-
-/// Append an obstruction, rejecting the everywhere-false condition before
-/// removing nonzero constants. The maximum degree is only a witness hint.
-pub(super) fn push(out: &mut Vec<Obstruction>, p: Pair) -> bool {
-    let Some(exponent) = p.real.total_degree().max(p.imaginary.total_degree()) else {
-        return false;
-    };
-    if exponent != 0 {
-        out.push(Obstruction {
-            polynomial: p,
-            exponent,
-        });
-    }
-    true
-}
-
-pub(super) fn restrictions(
-    ctx: &Ctx<'_>,
-    width: usize,
-    values: &[Polynomial],
-    out: &mut Vec<Obstruction>,
-) -> Result<bool, Error> {
-    for value in values {
-        if value.is_zero() {
-            return Ok(false);
-        }
-        if !value.is_constant() && !accepted(pair(ctx, width, value).map(|p| push(out, p)))? {
-            return Ok(false);
-        }
-    }
-    Ok(true)
-}
-
-pub(super) fn domains(ctx: &Ctx<'_>, l: &[Obstruction], r: &[Obstruction]) -> Result<bool, Error> {
-    Ok(accepted(identity::vanish_together(l, r, ctx.run()))?
-        && accepted(identity::vanish_together(r, l, ctx.run()))?)
 }

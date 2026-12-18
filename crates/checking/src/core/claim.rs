@@ -14,7 +14,7 @@ use cedar_polynomials::{
 
 type Checked<T> = Result<T, ArithmeticError>;
 
-fn checked<T>(x: Result<T, PolynomialError>) -> Checked<T> {
+pub(super) fn checked<T>(x: Result<T, PolynomialError>) -> Checked<T> {
     match x {
         Ok(v) => Ok(v),
         Err(PolynomialError::Interrupted(i)) => Err(ArithmeticError::Interrupted(i)),
@@ -22,7 +22,7 @@ fn checked<T>(x: Result<T, PolynomialError>) -> Checked<T> {
     }
 }
 
-struct Ring(usize);
+pub(super) struct Ring(pub(super) usize);
 
 impl ReadingAlgebra<Pair> for Ring {
     fn constant(&self, g: Gaussian) -> Pair {
@@ -99,7 +99,7 @@ fn value(s: &Subject) -> &Kind {
     }
 }
 
-fn collect(rs: &Restrictions<Pair>, acc: Pair, run: &Run) -> Checked<Pair> {
+pub(super) fn collect(rs: &Restrictions<Pair>, acc: Pair, run: &Run) -> Checked<Pair> {
     match rs {
         Restrictions::Empty => Ok(acc),
         Restrictions::Both(l, r) => collect(r, collect(l, acc, run)?, run),
@@ -148,7 +148,7 @@ fn inspect(ring: &Ring, s: &Subject, other: &Kind, lits: &[Rational], run: &Run)
     }
 }
 
-fn factor(p: Pair) -> Obstruction {
+pub(super) fn factor(p: Pair) -> Obstruction {
     let a = p.real.witness_exponent();
     let b = p.imaginary.witness_exponent();
     Obstruction {

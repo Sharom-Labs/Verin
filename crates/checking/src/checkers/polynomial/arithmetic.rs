@@ -45,40 +45,12 @@ impl Polynomial {
         }
     }
 
-    /// On the torus, common powers of the exponential coordinates are
-    /// units. Remove just those powers, never powers of ordinary symbols.
-    pub(super) fn remove_units(self, from: usize) -> Polynomial {
-        let mut minima = vec![u32::MAX; self.width - from];
-        for powers in self.terms.keys() {
-            for (minimum, &power) in minima.iter_mut().zip(&powers[from..]) {
-                *minimum = (*minimum).min(power);
-            }
-        }
-        Polynomial {
-            terms: self
-                .terms
-                .into_iter()
-                .map(|(mut powers, value)| {
-                    for (power, minimum) in powers[from..].iter_mut().zip(&minima) {
-                        *power -= minimum;
-                    }
-                    (powers, value)
-                })
-                .collect(),
-            width: self.width,
-        }
-    }
-
     pub(crate) fn atom(width: usize, index: usize) -> Polynomial {
         let mut exponents = vec![0; width];
         exponents[index] = 1;
         let mut terms = BTreeMap::new();
         terms.insert(exponents, Gaussian::ONE);
         Polynomial { width, terms }
-    }
-
-    pub(super) fn width(&self) -> usize {
-        self.width
     }
 
     pub(crate) fn is_zero(&self) -> bool {
