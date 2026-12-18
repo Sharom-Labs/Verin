@@ -185,7 +185,7 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   `Interval(start, end, left_open, right_open)`; claim kind `restriction` for `assume`.
 - **Names from arithmetic (proposed, unapproved):** `Dyadic`, `Ball`, `Float`, `Rounding`
   (`Nearest`, `TowardZero`, `TowardPositiveInfinity`, `TowardNegativeInfinity`).
-- **Python exceptions (proposed):** `StaleExpression`, `InvalidArgument`, `UnknownName`; base
+- **Python exceptions (proposed):** `StaleExpression`, `InvalidArgument`, `UnknownName`;
   base classes `NotFound(NotImplementedError)`, `UsageError(ValueError)`, `Undefined(ArithmeticError,
   ValueError)`; strict `Integer(1) != 1`.
 - **Design questions:** should a guard on one operand reach the other operands
