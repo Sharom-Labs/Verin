@@ -128,6 +128,30 @@ fn a_limit_that_found_no_method_can_be_inspected() {
 }
 
 #[test]
+fn describe_reports_the_current_domain_and_guard() {
+    with_ctx(|ctx| {
+        let x = ctx.symbol(
+            "describe_x",
+            SymbolOptions {
+                domain: Some(ctx.parse("PositiveReals", Default::default())?),
+                ..Default::default()
+            },
+        )?;
+        let guard = ctx.less_than(x, integer(ctx, 10)?, Default::default())?;
+        let guarded = ctx.assume(x, guard, Default::default())?;
+        let description = ctx.describe(guarded, Default::default())?;
+        let condition = ctx.to_text(guard, Default::default())?;
+        assert!(description.contains("PositiveReals"));
+        assert!(
+            description
+                .split_once("Guards:")
+                .is_some_and(|(_, text)| text.contains(&condition))
+        );
+        Ok(())
+    });
+}
+
+#[test]
 fn resource_exhaustion_preserves_typed_incomplete_results() {
     with_ctx(|ctx| {
         let x = symbol(ctx, "x")?;

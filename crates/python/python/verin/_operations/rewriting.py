@@ -71,7 +71,7 @@ class RewritingMethods:
         return result if isinstance(result, _verin.Expression) else [_IncompletePart(*row) for row in result]
 
     def describe(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> str | Expression:
-        """Describes this answer, including each incomplete part, its reason, and what to try next.
+        """Describes this value as it is now: its kind, known domain and facts, guards, and any incomplete parts. This does not replay its history or certify it.
 
         Args:
             budget: Time and/or process memory caps for this call.

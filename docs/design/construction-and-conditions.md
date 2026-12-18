@@ -179,3 +179,9 @@ holds. The general `.evaluate()` that releases all holds is not built.
 facts, its guards, and its evidence level. This matches the approved
 `describe()` on sequences and operators. History comes from recording (see
 [certification](certification.md)).
+
+
+**Status.** The shared Rust, Python and C operation returns the value and its
+current kind, known domain and facts, outer guards, and any incomplete parts.
+It labels the absence of attached evidence without judging a separate
+operation report or granting a proof claim.

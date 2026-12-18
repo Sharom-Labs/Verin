@@ -234,3 +234,15 @@ def test_a_decisive_prefix_does_not_require_a_defined_suffix():
     zero = x.equal_to(0)
     c = zero | (1 / x > 0)
     assert c.assume(zero, refine=True).sometimes() is True
+
+
+def test_describe_reports_a_values_domain_facts_and_guard():
+    from verin import PositiveReals, Symbol
+
+    x = Symbol("describe_condition_x", domain=PositiveReals)
+    condition = x < 10
+    description = x.assume(condition).describe()
+    assert str(PositiveReals) in description
+    assert "positive" in description
+    assert str(condition) in description.split("Guards:", 1)[1]
+    assert "no evidence attached" in description

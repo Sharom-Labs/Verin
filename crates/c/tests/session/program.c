@@ -118,6 +118,10 @@ static void structure_and_assume(Context *ctx) {
     assert(expression(item(field(v, "arguments"), 0)) == x);
     assert(expression(item(field(v, "arguments"), 1)) == condition);
     verin_value_free(v);
+    char *description;
+    OK(verin_describe(ctx, guarded, NULL, &description, NULL));
+    assert(strstr(description, "Guards:") && strstr(description, "no evidence attached"));
+    verin_text_free(description);
     verin_truth answer;
     OK(verin_always(ctx, condition, NULL, &answer));
     assert(answer == VERIN_FALSE);
