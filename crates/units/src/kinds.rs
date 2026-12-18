@@ -47,7 +47,7 @@ const fn grouped(name: &'static str, exponents: [i32; 7], group: Group) -> Kind 
     }
 }
 
-pub(crate) static KINDS: [Kind; 32] = [
+pub(crate) static KINDS: [Kind; 35] = [
     kind("length", [1, 0, 0, 0, 0, 0, 0]),
     nonnegative("mass", [0, 1, 0, 0, 0, 0, 0]),
     kind("time", [0, 0, 1, 0, 0, 0, 0]),
@@ -66,7 +66,7 @@ pub(crate) static KINDS: [Kind; 32] = [
     grouped("frequency", [0, 0, -1, 0, 0, 0, 0], Group::Frequency),
     kind("force", [1, 1, -2, 0, 0, 0, 0]),
     kind("pressure", [-1, 1, -2, 0, 0, 0, 0]),
-    kind("energy", [2, 1, -2, 0, 0, 0, 0]),
+    grouped("energy", [2, 1, -2, 0, 0, 0, 0], Group::Energy),
     kind("power", [2, 1, -3, 0, 0, 0, 0]),
     kind("electric_charge", [0, 0, 1, 1, 0, 0, 0]),
     kind("electric_potential", [2, 1, -3, -1, 0, 0, 0]),
@@ -96,6 +96,16 @@ pub(crate) static KINDS: [Kind; 32] = [
     kind("volume", [3, 0, 0, 0, 0, 0, 0]),
     kind("velocity", [1, 0, -1, 0, 0, 0, 0]),
     kind("acceleration", [1, 0, -2, 0, 0, 0, 0]),
+    grouped("torque", [2, 1, -2, 0, 0, 0, 0], Group::Torque),
+    Kind {
+        radians: 1,
+        ..kind("angular_frequency", [0, 0, -1, 0, 0, 0, 0])
+    },
+    grouped(
+        "temperature.difference",
+        [0, 0, 0, 0, 1, 0, 0],
+        Group::TemperatureDifference,
+    ),
 ];
 
 pub(crate) fn from_code(code: i64) -> Option<&'static Kind> {

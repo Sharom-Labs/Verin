@@ -9,9 +9,14 @@ use crate::names::{choice_enum, options_struct};
 /// The `verin-kernel` types a signature with this type needs imported.
 pub(super) fn kernel_names(kind: Type, names: &mut BTreeSet<&'static str>) {
     match kind {
-        Type::Expression | Type::Condition | Type::Operator => {
+        Type::Expression
+        | Type::Condition
+        | Type::Operator
+        | Type::OffsetScale
+        | Type::QuantityKind => {
             names.insert("Expr");
         }
+        Type::UnitTarget => {}
         Type::Truth => {
             names.insert("Truth");
         }
@@ -85,11 +90,16 @@ pub(super) fn result_type(kind: Type) -> String {
 
 pub(super) fn plain_type(kind: Type) -> &'static str {
     match kind {
-        Type::Expression | Type::Condition | Type::Operator => "Expr",
+        Type::Expression
+        | Type::Condition
+        | Type::Operator
+        | Type::OffsetScale
+        | Type::QuantityKind => "Expr",
         Type::Bool => "bool",
         Type::Truth => "Truth",
         Type::Integer => "Integer",
         Type::Text => "String",
+        Type::UnitTarget => "Value",
         Type::Certificate => "Certificate",
         Type::Nothing => "()",
         Type::Choice(_) => unreachable!("choice results are rejected by validation"),

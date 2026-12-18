@@ -190,3 +190,36 @@ fn operators_apply_and_compose_through_the_c_api() {
         assert_eq!(linear, 1);
     }
 }
+
+#[test]
+fn system_and_affine_unit_targets_work_from_c() {
+    let session = Session::new();
+    let value = session.parse("3 [km]");
+    let (mut si, mut output) = (std::ptr::null_mut(), 0);
+    unsafe {
+        assert_eq!(verin_value_new_text(c"si".as_ptr(), 2, &mut si), OK);
+        let status = verin_convert_units(session.ctx, value, si, std::ptr::null(), &mut output);
+        verin_value_free(si);
+        assert_eq!(status, OK, "{}", session.message());
+        assert_eq!(output, session.parse("3000 [m]"));
+        let celsius = session.parse("[celsius]");
+        let mut absolute = 0;
+        let number = session.integer(20);
+        assert_eq!(
+            verin_temperature_at(
+                session.ctx,
+                celsius,
+                number,
+                std::ptr::null(),
+                &mut absolute
+            ),
+            OK
+        );
+        let target = verin_value_new_expression(celsius);
+        let status =
+            verin_convert_units(session.ctx, absolute, target, std::ptr::null(), &mut output);
+        verin_value_free(target);
+        assert_eq!(status, OK, "{}", session.message());
+        assert_eq!(session.text(output), "20 °C");
+    }
+}

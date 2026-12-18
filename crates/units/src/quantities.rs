@@ -55,6 +55,9 @@ pub(crate) fn kind_set(ctx: &Ctx<'_>, kind: &Kind, difference: bool) -> Result<E
 
 /// A kind by name: `"mass"`, or `"mass.difference"` for its signed partner.
 pub(crate) fn kind_set_named(ctx: &Ctx<'_>, name: &str) -> Result<Expr, Error> {
+    if name == "temperature.difference" {
+        return kind_set(ctx, kinds::lookup(name)?, false);
+    }
     match name.strip_suffix(".difference") {
         Some(base) => kind_set(ctx, kinds::lookup(base)?, true),
         None => kind_set(ctx, kinds::lookup(name)?, false),

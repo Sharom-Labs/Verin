@@ -103,7 +103,7 @@ pub(crate) static ENTRIES: [Entry; 44] = [
     grouped("Hz", PER_TIME, Group::Frequency),
     coherent("N", [1, 1, -2, 0, 0, 0, 0]),
     coherent("Pa", [-1, 1, -2, 0, 0, 0, 0]),
-    coherent("J", ENERGY),
+    grouped("J", ENERGY, Group::Energy),
     coherent("W", [2, 1, -3, 0, 0, 0, 0]),
     coherent("C", [0, 0, 1, 1, 0, 0, 0]),
     coherent("V", [2, 1, -3, -1, 0, 0, 0]),
@@ -143,12 +143,15 @@ pub(crate) static ENTRIES: [Entry; 44] = [
         scale: Scale::Measured,
         ..coherent("Da", MASS)
     },
-    scaled(
-        "eV",
-        ENERGY,
-        exact(1_602_176_634, 10_000_000_000_000_000_000_000_000_000),
-        true,
-    ),
+    Entry {
+        group: Group::Energy,
+        ..scaled(
+            "eV",
+            ENERGY,
+            exact(1_602_176_634, 10_000_000_000_000_000_000_000_000_000),
+            true,
+        )
+    },
     // A plain dimensionless ratio, in `si` by the design.
     scaled("percent", [0; 7], exact(1, 100), false),
     // One full turn, exactly 2π rad (`units.angle.cycle` in the design).

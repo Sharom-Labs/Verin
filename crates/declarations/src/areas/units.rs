@@ -65,8 +65,8 @@ pub const OPERATIONS: &[Operation] = &[
             Parameter::required("expression", Type::Expression, "The quantity to convert."),
             Parameter::required(
                 "target",
-                Type::Expression,
-                "A unit or a product of units of the same dimension and kind, such as `m/s`.",
+                Type::UnitTarget,
+                "A unit, a product of units such as `m/s`, or the system module `units.si`.",
             ),
         ],
         result: Type::Expression,
@@ -80,6 +80,87 @@ pub const OPERATIONS: &[Operation] = &[
             kind: "unit_conversion",
             checker: "unit_conversion",
         },
-        documentation: "Returns the quantity as an exact coefficient times `target`, within SI; converting across kinds that share a dimension (Hz and Bq, Hz and rad/s) raises.",
+        documentation: "Converts exactly within SI, accepting an explicit unit, a coherent system target, or Celsius for display; incompatible dimensions and kinds raise.",
+    },
+    Operation {
+        name: "as_kind",
+        area: Area::Units,
+        style: CallStyle::Method,
+        parameters: &[
+            Parameter::required(
+                "expression",
+                Type::Expression,
+                "A quantity of the matching dimension.",
+            ),
+            Parameter::required(
+                "kind",
+                Type::QuantityKind,
+                "The intended kind, such as `units.torque`.",
+            ),
+        ],
+        result: Type::Expression,
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::None {
+            reason: "Attaching a kind does not change the quantity's value.",
+        },
+        certificate: Certification::None {
+            reason: "There is no claim to certify.",
+        },
+        documentation: "States the kind of a quantity of matching dimension whose kind is not already known, without changing its value.",
+    },
+    Operation {
+        name: "temperature_at",
+        area: Area::Units,
+        style: CallStyle::Method,
+        parameters: &[
+            Parameter::required(
+                "scale",
+                Type::OffsetScale,
+                "The offset scale, such as `units.temperature.celsius`.",
+            ),
+            Parameter::required(
+                "value",
+                Type::Expression,
+                "The numerical reading on that scale.",
+            ),
+        ],
+        result: Type::Expression,
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::None {
+            reason: "Constructing a reading states no mathematical claim.",
+        },
+        certificate: Certification::None {
+            reason: "There is no claim to certify.",
+        },
+        documentation: "Constructs an absolute temperature in kelvin.",
+    },
+    Operation {
+        name: "temperature_difference",
+        area: Area::Units,
+        style: CallStyle::Method,
+        parameters: &[
+            Parameter::required(
+                "scale",
+                Type::OffsetScale,
+                "The offset scale, such as `units.temperature.celsius`.",
+            ),
+            Parameter::required(
+                "value",
+                Type::Expression,
+                "The numerical reading on that scale.",
+            ),
+        ],
+        result: Type::Expression,
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::None {
+            reason: "Constructing a reading states no mathematical claim.",
+        },
+        certificate: Certification::None {
+            reason: "There is no claim to certify.",
+        },
+        documentation: "Constructs a temperature difference in kelvin.",
     },
 ];

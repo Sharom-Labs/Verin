@@ -404,6 +404,9 @@ dependencies = [
 [[package]]
 name = "verin-execution"
 version = "0.0.0"
+dependencies = [
+ "libc",
+]
 
 [[package]]
 name = "verin-format"
@@ -558,6 +561,7 @@ dependencies = [
  "verin",
  "verin-session",
  "verin-storage",
+ "verin-units",
 ]
 
 [[package]]
@@ -671,6 +675,7 @@ dependencies = [
  "verin-kernel",
  "verin-parsing",
  "verin-printing",
+ "verin-rewriting",
  "verin-sets",
  "verin-test-support",
 ]

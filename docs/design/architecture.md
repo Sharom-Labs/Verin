@@ -61,6 +61,10 @@ direction.
 - **The foundation is frozen after the bones.** `execution`, `arithmetic`, and
   `kernel` rebuild nearly everything when edited. The kernel's interface is
   designed first, kept narrow and opaque, and each change to it lands alone.
+  The gate checks the three crate trees against `just/foundation-freeze.json`.
+  An intentional change needs a reviewed update to that crate’s Git tree ID
+  (`git rev-parse HEAD:crates/<crate>`), in a landing of its own. The check
+  rejects uncommitted foundation inputs and bundled repins.
 - **Tests follow behavior, not compilation.** Through `ctx`, a change can alter
   another crate's results without rebuilding it, so the gate selects tests
   from compile-time dependents and `ctx` callers (found in the source).
@@ -84,6 +88,11 @@ head's declared domain (`Functions(codomain, arity)`); before, applications
 had no facts at all (not even scalar). The hook's presence is part of the
 registry fingerprint. Nothing else in the kernel changed: declared functions
 are symbols.
+
+**As built (presentation views):** a plug-in can mark a call as a view of
+its first argument, with distinct printing data. Ordinary construction and
+forcing consume the underlying value; printing can retain the view. The
+kernel does not know which units, if any, use it.
 
 **As built (2026-12-17):** `storage` depends on `kernel`, `execution`, and
 `format` (the shared format header and value encoding, split out of
@@ -381,9 +390,10 @@ puts a test in the slow tier. Instruction counts and per-thread allocation
 counts work on Apple Silicon; Linux gets wall time until perf counters are added.
 Baselines are machine-specific and live in the shared git directory (a window
 of 9 samples; only `main` moves them; `--baselines-file PATH` points a run at a
-copy for experiments). One audited exception to the no-unsafe rule: the
-dev-only `test-counters` crate (counting allocator, one `proc_pid_rusage`
-call, and reading the executable's pages). Provisional defaults: regressions
+copy for experiments). The dev-only `test-counters` crate is an audited
+exception to the no-unsafe rule (counting allocator, one `proc_pid_rusage`
+call, and reading the executable's pages). The other exception is the
+macOS `proc_pidinfo` call in `execution`, for current resident memory. Provisional defaults: regressions
 are flagged but do not fail until baselines settle (`--fail-on-regression`
 opts in); instruction tolerance 10% plus 50,000; 16 MiB ceiling for heap and
 engine memory; doc tests are not run (tests live in `tests/`). Edit-to-test
@@ -470,7 +480,7 @@ paired A/B, an A/A noise floor, references never rerun, disk cache off).
   long results). Each run gets a fresh workspace, so nothing interned earlier
   makes it cheaper; no result cache is attached and children run with
   `VERIN_CACHE=off`.
-- **Counting reuses the test runner.** `verin-test-counters` (the audited unsafe
+- **Counting reuses the test runner.** `verin-test-counters` (the audited test-only
   crate, now also reporting cycles, for an instructions-per-cycle column) gives
   the counts; the empty region's cost (about 5,740 instructions on macOS) is
   measured per process and subtracted. The harness does not link

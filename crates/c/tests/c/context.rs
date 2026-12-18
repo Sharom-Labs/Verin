@@ -105,6 +105,29 @@ fn the_engine_memory_limit_is_checked() {
     }
 }
 
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[test]
+fn a_workspace_call_returns_the_process_memory_limit_as_an_error() {
+    let session = Session::new();
+    let x = session.symbol("x");
+    let mut result = 0;
+    unsafe {
+        assert_eq!(verin_context_set_memory_limit(session.ctx, 1), OK);
+        assert_eq!(
+            verin_expand(session.ctx, x, std::ptr::null(), &mut result),
+            LIMIT_REACHED
+        );
+        assert_eq!(session.kind(), 302);
+        assert!(session.message().contains("process uses"));
+        assert_eq!(verin_context_set_memory_limit(session.ctx, 0), OK);
+        assert_eq!(
+            verin_expand(session.ctx, x, std::ptr::null(), &mut result),
+            OK
+        );
+        assert_eq!(result, x);
+    }
+}
+
 #[test]
 fn cancelling_with_no_call_running_does_nothing() {
     let session = Session::new();
