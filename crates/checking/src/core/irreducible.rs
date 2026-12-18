@@ -1,5 +1,8 @@
 //! Arithmetic replay for rational irreducibility certificates.
 
+pub(crate) mod frobenius;
+pub(crate) mod lifted;
+pub(crate) mod prime;
 pub(crate) mod traversal;
 
 /// Check that the discriminant is negative or strictly between two

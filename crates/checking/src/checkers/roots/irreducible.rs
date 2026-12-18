@@ -3,7 +3,9 @@
 //! modular product, square-freeness and each Frobenius test, then rule
 //! out every possible proper integral divisor up to half degree.
 use super::internal;
+use crate::core::irreducible::frobenius::{self as replay, Frobenius};
 use crate::core::irreducible::traversal::{self, Recombination};
+use crate::core::irreducible::{lifted, prime};
 use cedar_arithmetic::Integer;
 use cedar_execution::Run;
 use cedar_kernel::{Ctx, Error};
@@ -34,11 +36,7 @@ pub fn modulus(f: &Poly, field: Modulus, run: &Run) -> Result<Integer, Error> {
 }
 
 pub fn centered(f: &Poly, m: &Integer, run: &Run) -> Result<Poly, Error> {
-    let mut c = Vec::new();
-    for x in f.coefficients() {
-        c.push(crate::core::irreducible::centered_coefficient(x, m, run)?);
-    }
-    Ok(Poly::new(c))
+    Ok(lifted::centered(f, m, run)?)
 }
 
 /// Extended Euclid proposes a unit identity; only the replay decides it.
@@ -55,35 +53,31 @@ fn multiply_reduce(a: &Mod, b: &Mod, f: &Mod, run: &Run) -> Result<Option<Mod>, 
     Ok(matches.then_some(r))
 }
 
+struct FieldTest<'a> {
+    modulus: &'a Mod,
+    run: &'a Run,
+}
+
+impl Frobenius<Mod, PolynomialError> for FieldTest<'_> {
+    fn product(&self, left: &Mod, right: &Mod) -> Result<Option<Mod>, PolynomialError> {
+        multiply_reduce(left, right, self.modulus, self.run)
+    }
+
+    fn coprime_difference(&self, power: &Mod, variable: &Mod) -> Result<bool, PolynomialError> {
+        coprime_modular(self.modulus, &power.subtract(variable)?, self.run)
+    }
+}
+
 /// No factor of degree i ≤ n/2: any such irreducible factor divides
 /// X^(p^i)−X. Work modulo f at every step.
 fn frobenius(f: &Mod, run: &Run) -> Result<bool, PolynomialError> {
-    let x = Mod::variable(f.modulus());
-    let mut power = x.clone();
-    for _ in 0..f.degree().unwrap_or(0) / 2 {
-        let mut a = power;
-        let mut k = f.modulus().value();
-        power = Mod::constant(f.modulus(), 1);
-        while k > 0 {
-            if k & 1 != 0 {
-                let Some(next) = multiply_reduce(&power, &a, f, run)? else {
-                    return Ok(false);
-                };
-                power = next;
-            }
-            k >>= 1;
-            if k > 0 {
-                let Some(next) = multiply_reduce(&a, &a, f, run)? else {
-                    return Ok(false);
-                };
-                a = next;
-            }
-        }
-        if !coprime_modular(f, &power.subtract(&x)?, run)? {
-            return Ok(false);
-        }
-    }
-    Ok(true)
+    replay::accepts(
+        &FieldTest { modulus: f, run },
+        &Mod::constant(f.modulus(), 1),
+        &Mod::variable(f.modulus()),
+        f.modulus().value(),
+        f.degree().unwrap_or(0) / 2,
+    )
 }
 
 struct Exclusion<'a> {
@@ -103,12 +97,7 @@ impl Recombination<Poly, Error> for Exclusion<'_> {
     }
 
     fn extend_and_exclude(&self, product: &Poly, part: &Poly) -> Result<Option<Poly>, Error> {
-        let candidate = centered(&product.multiply(part, self.run)?, self.m, self.run)?;
-        let (_, remainder) = self
-            .f
-            .pseudo_divide(&candidate, self.run)
-            .map_err(internal)?;
-        Ok((!remainder.is_zero()).then_some(candidate))
+        lifted::extend_and_exclude(self.f, product, part, self.m, self.run).map_err(internal)
     }
 }
 
@@ -121,7 +110,12 @@ pub(crate) fn check(ctx: &Ctx<'_>, f: &Poly, p: u64, parts: &[Poly]) -> Result<b
     if n == 1 {
         return Ok(p == 0 && parts.is_empty());
     }
-    if !is_prime_u64(p)
+    let is_prime = if p <= 1_000_000 {
+        prime::small_prime(p)
+    } else {
+        is_prime_u64(p)
+    };
+    if !is_prime
         || parts.is_empty()
         || parts
             .iter()
@@ -144,7 +138,7 @@ pub(crate) fn check(ctx: &Ctx<'_>, f: &Poly, p: u64, parts: &[Poly]) -> Result<b
         if !frobenius(&Mod::from_integer_polynomial(g, field), run).map_err(internal)? {
             return Ok(false);
         }
-        product = centered(&product.multiply(g, run)?, &m, run)?;
+        product = lifted::centered_product(&product, g, &m, run).map_err(internal)?;
     }
     if product != *f {
         return Ok(false);

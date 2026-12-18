@@ -32,6 +32,8 @@ def link(text):
             continue
         block = block.replace("core.slice.raw.from_ref", "cedar_polynomials.core.slice.raw.from_ref")
         block = block.replace("cedar_execution.", "cedar_arithmetic.cedar_execution.")
+        block = block.replace("cedar_polynomials.univariate.integer.IntegerPolynomial.coefficients",
+                              "cedar_polynomials.univariate.integer.IntegerPolynomial.impl.coefficients")
         block = block.replace("cedar_arithmetic.rational.Rational.numerator", "cedar_arithmetic.rational.Rational.impl.numerator")
         block = block.replace("cedar_arithmetic.rational.Rational.denominator", "cedar_arithmetic.rational.Rational.impl.denominator")
         block = block.replace("cedar_polynomials.multivariate.monomial.Monomial.exponents ",

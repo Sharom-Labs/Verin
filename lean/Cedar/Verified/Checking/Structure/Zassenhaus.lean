@@ -1,6 +1,7 @@
 module
 public import Cedar.Verified.Checking.Structure.Hensel
 public import Cedar.Verified.Checking.Structure.Traversal
+public import Mathlib.Data.ZMod.Units
 
 @[expose] public noncomputable section
 namespace Cedar.Verified.Checking.Structure
@@ -152,6 +153,29 @@ theorem zassenhaus_subset_coverage {P E A : Type} {ops : Recombination A P E} {a
   congr 1
   exact List.map_congr_left fun q hq => (represented q (subs.subset hq)).2.2
 
+/-- A unit leading residue modulo the prime stays a unit at every lift. -/
+theorem lift_leading_unit {p k : ℕ} [Fact p.Prime] {a : ℤ} (good : (a : ZMod p) ≠ 0) :
+    IsUnit (a : ZMod (p^k)) := by
+  have h := (ZMod.isUnit_intCast_iff_isCoprime a p).mp (isUnit_iff_ne_zero.mpr good)
+  apply (ZMod.isUnit_intCast_iff_isCoprime a (p^k)).mpr
+  simpa only [Nat.cast_pow] using h.pow_left (m := k)
+
+/-- It is enough to verify the product modulo the lift. The same
+congruence over the prime field follows without another product check. -/
+theorem prime_power_product {p k : ℕ} (positive : 0 < k) {f g : ℤ[X]}
+    (lifted : f.map (Int.castRingHom (ZMod (p^k))) = g.map (Int.castRingHom (ZMod (p^k)))) :
+    ∀ m ∈ [p, p^k], f.map (Int.castRingHom (ZMod m)) = g.map (Int.castRingHom (ZMod m)) := by
+  intro m mem
+  simp only [List.mem_cons, List.mem_nil_iff, or_false] at mem
+  rcases mem with hm | hm
+  · subst m
+    let down := ZMod.castHom (dvd_pow_self p (Nat.ne_of_gt positive)) (ZMod p)
+    have h := congrArg (Polynomial.map down) lifted
+    ext i
+    have eq := congrArg (fun x : (ZMod p)[X] => x.coeff i) h
+    simpa only [coeff_map, Int.coe_castRingHom, map_intCast] using eq
+  · subst m; exact lifted
+
 open Aeneas Std Result cedar_checking.core.irreducible.traversal in
 /-- An accepted traversal discharges the last premise of the Zassenhaus
 criterion from the arithmetic meaning of the adapter's operations. -/
@@ -169,8 +193,8 @@ theorem zassenhaus_of_traversal {p k : ℕ} [Fact p.Prime] (hk : 0 < k)
     (monic : ∀ q ∈ parts.val, (poly q).Monic)
     (frobenius : ∀ q ∈ parts.val, Irreducible ((poly q).map (Int.castRingHom (ZMod p))))
     (separable : (f.map (Int.castRingHom (ZMod p))).Separable)
-    (prod : ∀ m ∈ [p, p^k], (C f.leadingCoeff * (parts.val.map poly).prod).map (Int.castRingHom (ZMod m)) =
-      f.map (Int.castRingHom (ZMod m)))
+    (prod : (C f.leadingCoeff * (parts.val.map poly).prod).map (Int.castRingHom (ZMod (p^k))) =
+      f.map (Int.castRingHom (ZMod (p^k))))
     (enough : 2 * (2^(f.natDegree / 2) * coefficientL1 f) < p^k)
     (checked : excludes ops a parts init half 0#usize = ok (.Ok true))
     (candidateSpec : ∀ c, spec.excluded c →
@@ -178,7 +202,8 @@ theorem zassenhaus_of_traversal {p k : ℕ} [Fact p.Prime] (hk : 0 < k)
         (∀ i, -(↑(p^k : ℕ) : ℤ) < 2*(poly c).coeff i ∧ 2*(poly c).coeff i ≤ ↑(p^k : ℕ)) ∧
         ¬ (poly c).map (Int.castRingHom ℚ) ∣ f.map (Int.castRingHom ℚ)) :
     Irreducible (f.map (Int.castRingHom ℚ)) := by
-  refine zassenhaus_of_replay hk primitive positive lc (parts.val.map poly) ?_ ?_ separable prod enough ?_
+  refine zassenhaus_of_replay hk primitive positive lc (parts.val.map poly) ?_ ?_ separable
+    (prime_power_product hk prod) enough ?_
   · intro q mem
     obtain ⟨r,hr,rfl⟩ := List.mem_map.mp mem
     exact monic r hr
