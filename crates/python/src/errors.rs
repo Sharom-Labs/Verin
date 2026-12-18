@@ -13,10 +13,13 @@ use crate::workspaces;
 use crate::workspaces::Workspace;
 
 /// The `verin.errors` class for an error kind.
+#[allow(
+    unreachable_patterns,
+    reason = "bridge the removal of the retired NoLimit variant"
+)]
 fn class_name(kind: &ErrorKind) -> &'static str {
     match kind {
         ErrorKind::Undefined { .. } => "Undefined",
-        ErrorKind::NoLimit => "NoLimit",
         ErrorKind::SingularMatrix => "SingularMatrix",
         ErrorKind::NotDiagonalizable => "NotDiagonalizable",
         ErrorKind::SolutionNotFound => "SolutionNotFound",
@@ -39,7 +42,7 @@ fn class_name(kind: &ErrorKind) -> &'static str {
         ErrorKind::InvalidArgument { .. } => "InvalidArgument",
         ErrorKind::UnknownName { .. } => "UnknownName",
         ErrorKind::ClaimRefuted { .. } => "ClaimRefuted",
-        ErrorKind::Internal => "InternalError",
+        _ => "InternalError",
     }
 }
 

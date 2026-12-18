@@ -44,6 +44,8 @@ pub fn argument(kind: Type) -> Argument {
         | Type::Operator
         | Type::Float
         | Type::Approximation
+        | Type::NoLimit
+        | Type::Rule
         | Type::OffsetScale
         | Type::QuantityKind => Argument::Expression { optional: false },
         Type::Integer => Argument::Integer,
@@ -62,6 +64,8 @@ pub fn argument(kind: Type) -> Argument {
             | Type::Operator
             | Type::Float
             | Type::Approximation
+            | Type::NoLimit
+            | Type::Rule
             | Type::OffsetScale
             | Type::QuantityKind => Argument::Expression { optional: true },
             Type::Text => Argument::Text { optional: true },
@@ -107,6 +111,8 @@ pub fn output(kind: Type) -> Output {
         | Type::Operator
         | Type::Float
         | Type::Approximation
+        | Type::NoLimit
+        | Type::Rule
         | Type::OffsetScale
         | Type::QuantityKind => Output::Expression {
             optional: false,
@@ -124,6 +130,8 @@ pub fn output(kind: Type) -> Output {
             | Type::Operator
             | Type::Float
             | Type::Approximation
+            | Type::NoLimit
+            | Type::Rule
             | Type::OffsetScale
             | Type::QuantityKind,
         ) => Output::Expression {
@@ -158,6 +166,8 @@ pub fn spelling(kind: Type) -> String {
         Type::Text => "text".to_owned(),
         Type::Float => "float".to_owned(),
         Type::Approximation => "approximation".to_owned(),
+        Type::Rule => "rule".to_owned(),
+        Type::NoLimit => "no_limit".to_owned(),
         Type::OffsetScale => "offset_scale".to_owned(),
         Type::QuantityKind => "quantity_kind".to_owned(),
         Type::UnitTarget => "unit_target".to_owned(),

@@ -1,5 +1,9 @@
 # Errors
 
+A proved nonexistence result from a limit, sum, or product is a
+[`NoLimit` expression](limits.md#outcomes), not an exception. An undecided
+limit is an unevaluated value. Invalid inputs still raise.
+
 Approved 2026-12-16.
 
 ```
@@ -7,7 +11,6 @@ VerinError                          root (renamed with the project)
 ├── MathematicalError               the answer provably doesn't exist
 │   ├── Undefined                   x/0 exact, infinity - infinity, a guard proved false,
 │   │                               a value outside a function's domain
-│   ├── NoLimit
 │   ├── SingularMatrix
 │   └── NotDiagonalizable
 ├── NotFound                        the engine couldn't find it; it may exist

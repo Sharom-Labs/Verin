@@ -4,10 +4,10 @@
 
 use verin_kernel::{Ctx, Error, Expr, Value};
 
-use crate::{OperationCache, into_expression};
+use crate::{OperationCache, into_expression, into_list, into_text};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["parse"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["parse", "characters"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
@@ -15,9 +15,12 @@ pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "parse", parameters: &[crate::ParameterType::Text, crate::ParameterType::Bool], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "characters", parameters: &[crate::ParameterType::Optional(&crate::ParameterType::Text), crate::ParameterType::Optional(&crate::ParameterType::Text)], pending_class: crate::PendingClass::Expression },
 ];
 
 static PARSE: OperationCache = OperationCache::new("parse");
+
+static CHARACTERS: OperationCache = OperationCache::new("characters");
 
 /// Options for `parse`.
 #[derive(Clone, Debug, PartialEq)]
@@ -34,6 +37,24 @@ impl Default for ParseOptions {
     }
 }
 
+/// Options for `characters`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CharactersOptions {
+    /// An exact character group, or None for every group.
+    pub group: Option<String>,
+    /// Case-insensitive text in the name, LaTeX, or meaning.
+    pub search: Option<String>,
+}
+
+impl Default for CharactersOptions {
+    fn default() -> CharactersOptions {
+        CharactersOptions {
+            group: None,
+            search: None,
+        }
+    }
+}
+
 /// Operations owned by `verin-parsing`, as methods on [`Ctx`].
 pub trait ParsingOperations {
     /// Reads math text into an expression, resolving names in the workspace.
@@ -43,6 +64,12 @@ pub trait ParsingOperations {
     /// No claim: The text is the specification, so reading it states nothing to prove.
     /// No certificate: There is no claim to certify; that parsing the one-line form of any expression gives it back is a tested property.
     fn parse(&self, text: &str, options: ParseOptions) -> Result<Expr, Error>;
+
+    /// Lists the special characters accepted by the parser, optionally filtered by group and search text.
+    ///
+    /// No claim: Lists the character table rather than computing a mathematical result.
+    /// No certificate: There is no mathematical claim to certify.
+    fn characters(&self, options: CharactersOptions) -> Result<Vec<Vec<String>>, Error>;
 }
 
 macro_rules! methods { () => {
@@ -53,6 +80,15 @@ macro_rules! methods { () => {
             Value::Bool(hold),
         ])?;
         into_expression("parse", result)
+    }
+
+    fn characters(&self, options: CharactersOptions) -> Result<Vec<Vec<String>>, Error> {
+        let CharactersOptions { group, search } = options;
+        let result = self.call(CHARACTERS.resolve(self)?, &[
+            match group { Some(value) => Value::Text(value), None => Value::Nothing },
+            match search { Some(value) => Value::Text(value), None => Value::Nothing },
+        ])?;
+        into_list("characters", result)?.into_iter().map(|item| into_list("characters", item)?.into_iter().map(|item| into_text("characters", item)).collect()).collect()
     }
 } }
 

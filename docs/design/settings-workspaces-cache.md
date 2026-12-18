@@ -60,7 +60,10 @@ Python's own handler still runs. Operator fast paths keep the GIL and see Ctrl-C
 
 - **On by default,** in the platform cache folder (`~/Library/Caches/verin`,
   `~/.cache/verin`, `%LOCALAPPDATA%\verin`, browser storage for WebAssembly).
-- SQLite, data only, with a 1 GB default cap and least-recently-used eviction.
+- **File store (approved 2026-12-18):** one checksummed file per entry in
+  sharded directories. Writers atomically rename a temporary file into
+  place; access updates file modification time for least-recently-used
+  eviction. The default cap is 1 GB. There is no SQLite dependency.
 - **Keys** are content hashes of the operation, its canonical inputs, the
   settings that affect the result, and the engine build. An upgrade never
   serves a stale answer.
@@ -106,7 +109,7 @@ Python's own handler still runs. Operator fast paths keep the GIL and see Ctrl-C
   says so), because an edited development build could otherwise serve answers
   from the code before the edit. `just test-python` builds are stamped; release
   wheels must be.
-- **Store: files, not SQLite** (proposed). One file per entry,
+- **Store: files, not SQLite** (approved 2026-12-18). One file per entry,
   `entries-v3/<first key byte>/<key>.entry`, written to a temporary file and
   renamed into place. No dependency (SQLite would add a C build to a crate
   every binding links), no shared index to corrupt or lock, atomic under

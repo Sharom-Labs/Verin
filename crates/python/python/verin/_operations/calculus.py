@@ -9,7 +9,7 @@ from verin import _verin
 from verin._predicates import _WithLazy
 
 if TYPE_CHECKING:
-    from verin import Expression, LazyExpression, Matrix
+    from verin import Expression, LazyExpression, Matrix, NoLimit
 
 
 class CalculusMethods:
@@ -135,4 +135,28 @@ EXPRESSION_METHODS = (CalculusMethods,)
 
 CONDITION_METHODS = ()
 
-__all__ = ["CalculusMethods"]
+
+class CalculusNoLimitMethods:
+    """`NoLimit` methods owned by `verin-calculus`."""
+
+    __slots__ = ()
+
+    @property
+    def left(self) -> Expression | None:
+        """The limit from the left, or None without one-sided evidence."""
+        return _verin.call("no_limit.left", self)
+
+    @property
+    def right(self) -> Expression | None:
+        """The limit from the right, or None without one-sided evidence."""
+        return _verin.call("no_limit.right", self)
+
+    @property
+    def bounds(self) -> list[Expression] | None:
+        """The lower and upper oscillation bounds, or None without oscillation evidence."""
+        return _verin.call("no_limit.bounds", self)
+
+
+NOLIMIT_METHODS = (CalculusNoLimitMethods,)
+
+__all__ = ["CalculusMethods", "CalculusNoLimitMethods"]

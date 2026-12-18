@@ -45,6 +45,25 @@ Approved 2026-12-16 unless noted.
   own table.
 - LaTeX input: pending.
 
+### Character catalogue
+
+Result shape and grouping chosen by the orchestrator on 2026-12-18 as a
+convenience feature, revisable by the user. `characters(group=None, *, search=None)`
+returns a list of `Character` records and prints as a table. Each record has
+`.character`, `.name`, `.latex`, `.meaning` and `.group`.
+
+```python
+from verin import characters
+
+print(characters("relations", search="equal"))
+```
+
+Groups come from the meanings in the parser table: `operators`, `relations`,
+`letters`, `names`, `superscripts`, `subscripts`, `accents`, `primes`. The group
+must match exactly; a misspelling raises with the closest suggestion.
+`search` matches case-insensitive text in the name, LaTeX or meaning. The
+same generated Rust and C call returns the five text fields per row.
+
 ## Decorations
 
 Symbols, functions, and operators take
@@ -75,8 +94,7 @@ c14 = Symbol("C", decorations=Decorations(left_superscript="14", left_subscript=
 ## As built (2026-12-17, details pending approval)
 
 `verin-printing` registers `to_text`; `verin-parsing` registers `parse` and
-exposes the character table (`CHARACTERS`) that `characters()` will be built
-from. The lexer reads every non-ASCII character only through that table.
+`characters()` over its character table (`CHARACTERS`). The lexer reads every non-ASCII character only through that table.
 
 - **One-line form:** `·` between factors, superscripts for nonnegative integer
   exponents, `√`, `∛`, `∜` for exponents 1/2, 1/3, 1/4, otherwise `x^y` with

@@ -44,6 +44,8 @@ fn parameter_type(kind: Type) -> String {
         | Type::Operator
         | Type::Float
         | Type::Approximation
+        | Type::NoLimit
+        | Type::Rule
         | Type::OffsetScale
         | Type::QuantityKind => {
             format!("{prefix}Expression")

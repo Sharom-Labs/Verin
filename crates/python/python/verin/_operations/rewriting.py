@@ -3,13 +3,13 @@
 
 from __future__ import annotations
 
-from typing import Literal, TYPE_CHECKING
+from typing import TYPE_CHECKING
 
 from verin import _verin
 from verin._predicates import _WithLazy
 
 if TYPE_CHECKING:
-    from verin import Condition, Expression, LazyExpression
+    from verin import Condition, Expression, LazyExpression, Rule
 
 
 class RewritingMethods:
@@ -17,38 +17,28 @@ class RewritingMethods:
 
     __slots__ = ()
 
-    def as_equation(self) -> Condition:
-        """Returns the conditional equation the rule stands for, for all values of its placeholders."""
-        return _verin.call("as_equation", self)
-
     @_WithLazy
-    def replace_matching(self, rules: list[Expression], *, becomes: Expression | None = None, condition: Condition | None = None, repeat: bool = False, order: Literal["outermost", "innermost"] = "outermost", maximum_steps: int = 10000) -> Expression:
+    def replace_matching(self, pattern: Expression | list[Rule], *, becomes: Expression | None = None, where: Condition | None = None) -> Expression:
         """Returns this expression with every match of the rules rewritten, recording one step per rewrite.
 
         Args:
-            rules: Rules tried in order, or one pattern when `becomes` is given.
-            becomes: With a pattern in `rules`: what each match is replaced by.
-            condition: With `becomes`: replace only where this is proved (`where=` in Python).
-            repeat: Repeat passes until nothing changes.
-            order: Try the whole first, or the parts first.
-            maximum_steps: The most rewrites in one call; more raises.
+            pattern: Rules tried in order, or one pattern when `becomes` is given.
+            becomes: With a pattern in `pattern`: what each match is replaced by.
+            where: With `becomes`: replace only where this is proved.
         """
-        return _verin.call("replace_matching", self, rules, becomes, condition, repeat, order, maximum_steps)
+        return _verin.call("replace_matching", self, pattern, becomes, where)
 
     @replace_matching._deferred
-    def replace_matching(self, rules: list[Expression], *, becomes: Expression | None = None, condition: Condition | None = None, repeat: bool = False, order: Literal["outermost", "innermost"] = "outermost", maximum_steps: int = 10000) -> LazyExpression[Expression]:
+    def replace_matching(self, pattern: Expression | list[Rule], *, becomes: Expression | None = None, where: Condition | None = None) -> LazyExpression[Expression]:
         """[deferred] Deferred: computed when observed.
         Returns this expression with every match of the rules rewritten, recording one step per rewrite.
 
         Args:
-            rules: Rules tried in order, or one pattern when `becomes` is given.
-            becomes: With a pattern in `rules`: what each match is replaced by.
-            condition: With `becomes`: replace only where this is proved (`where=` in Python).
-            repeat: Repeat passes until nothing changes.
-            order: Try the whole first, or the parts first.
-            maximum_steps: The most rewrites in one call; more raises.
+            pattern: Rules tried in order, or one pattern when `becomes` is given.
+            becomes: With a pattern in `pattern`: what each match is replaced by.
+            where: With `becomes`: replace only where this is proved.
         """
-        return _verin._defer("replace_matching", self, rules, becomes, condition, repeat, order, maximum_steps)
+        return _verin._defer("replace_matching", self, pattern, becomes, where)
 
     def free_symbols(self) -> list[Expression]:
         """Returns the symbols this expression depends on, in canonical order, leaving out those bound by `for_all` and `exists`."""
@@ -114,6 +104,29 @@ EXPRESSION_METHODS = (RewritingMethods,)
 CONDITION_METHODS = ()
 
 
+class RewritingRuleMethods:
+    """`Rule` methods owned by `verin-rewriting`."""
+
+    __slots__ = ()
+
+    def __new__(cls, pattern: Expression, *, becomes: Expression, where: Condition | None = None) -> Rule:
+        """Returns the rule that rewrites `pattern` to `becomes` under the given condition.
+
+        Args:
+            pattern: What the rule matches; its placeholders are bound by the rule.
+            becomes: What a match is replaced by.
+            where: The rule fires only where this is proved.
+        """
+        return _verin.call("rule", pattern, becomes, where)
+
+    def as_equation(self) -> Condition:
+        """Returns the conditional equation the rule stands for, for all values of its placeholders."""
+        return _verin.call("as_equation", self)
+
+
+RULE_METHODS = (RewritingRuleMethods,)
+
+
 def hold(expression: Expression) -> Expression:
     """Marks a piece to leave uncombined, without changing its mathematical value.
 
@@ -146,15 +159,4 @@ def pattern_variables(names: str, *, domain: Expression | None = None, matches: 
     """
     return _verin.call("pattern_variables", names, domain, matches, default)
 
-
-def rule(pattern: Expression, becomes: Expression, *, condition: Condition | None = None) -> Expression:
-    """Returns the rule that rewrites `pattern` to `becomes` where `condition` holds.
-
-    Args:
-        pattern: What the rule matches; its placeholders are bound by the rule.
-        becomes: What a match is replaced by.
-        condition: The rule fires only where this is proved (`where=` in Python).
-    """
-    return _verin.call("rule", pattern, becomes, condition)
-
-__all__ = ["RewritingMethods", "hold", "pattern_variable", "pattern_variables", "rule"]
+__all__ = ["RewritingMethods", "RewritingRuleMethods", "hold", "pattern_variable", "pattern_variables"]
