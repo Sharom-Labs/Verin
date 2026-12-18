@@ -1,6 +1,5 @@
-//! Gröbner basis results check: recorded certificates (with cofactors) at
-//! `CedarProved`, the operation checker (no cofactors) at `Inconclusive`,
-//! and wrong bases are refuted.
+//! Successful diagnostics are not proofs, even with cofactors. Bad
+//! witnesses and wrong answers must still be refuted.
 
 use cedar_checking::{RecordedStep, check_certificate, record};
 use cedar_kernel::*;
@@ -60,33 +59,33 @@ fn certificate_level(
     })
 }
 
-fn assert_basis_proved(order: &str) {
+fn assert_basis_inconclusive(order: &str) {
     let level = certificate_level("groebner_basis", |ctx| {
         groebner_arguments(ctx, "x*y - 2*y, 2*y**2 - x**2", "x, y", order)
     });
-    assert_eq!(level, EvidenceLevel::CedarProved, "{order}");
+    assert_eq!(level, EvidenceLevel::Inconclusive, "{order}");
 }
 
 #[test]
-fn recorded_lexicographic_bases_are_proved_with_their_cofactors() {
-    assert_basis_proved("lexicographic");
+fn recorded_lexicographic_bases_are_inconclusive_with_their_cofactors() {
+    assert_basis_inconclusive("lexicographic");
 }
 
 #[test]
-fn recorded_graded_bases_are_proved_with_their_cofactors() {
-    assert_basis_proved("graded_reverse_lexicographic");
+fn recorded_graded_bases_are_inconclusive_with_their_cofactors() {
+    assert_basis_inconclusive("graded_reverse_lexicographic");
 }
 
 #[test]
-fn recorded_bases_of_rational_inputs_are_proved() {
+fn recorded_bases_of_rational_inputs_are_inconclusive() {
     let level = certificate_level("groebner_basis", |ctx| {
         groebner_arguments(ctx, "x/2 + y, x*y - 1", "x, y", "lexicographic")
     });
-    assert_eq!(level, EvidenceLevel::CedarProved);
+    assert_eq!(level, EvidenceLevel::Inconclusive);
 }
 
 #[test]
-fn recorded_reductions_are_proved() {
+fn recorded_reductions_are_inconclusive() {
     let reduce = certificate_level("reduce", |ctx| {
         vec![
             Value::Expr(parse(ctx, "x**2*y + x*y**2 + y**2")),
@@ -96,10 +95,10 @@ fn recorded_reductions_are_proved() {
             Value::Nothing,
         ]
     });
-    assert_eq!(reduce, EvidenceLevel::CedarProved);
+    assert_eq!(reduce, EvidenceLevel::Inconclusive);
 }
 
-fn assert_membership_proved(e: &str) {
+fn assert_membership_inconclusive(e: &str) {
     let membership = certificate_level("is_in_ideal", |ctx| {
         vec![
             Value::Expr(parse(ctx, e)),
@@ -108,21 +107,21 @@ fn assert_membership_proved(e: &str) {
             Value::Nothing,
         ]
     });
-    assert_eq!(membership, EvidenceLevel::CedarProved, "{e}");
+    assert_eq!(membership, EvidenceLevel::Inconclusive, "{e}");
 }
 
 #[test]
-fn recorded_membership_is_proved() {
-    assert_membership_proved("2*y**2 - 1");
+fn recorded_membership_is_inconclusive() {
+    assert_membership_inconclusive("2*y**2 - 1");
 }
 
 #[test]
-fn recorded_non_membership_is_proved() {
-    assert_membership_proved("y**2 - 1");
+fn recorded_non_membership_is_inconclusive() {
+    assert_membership_inconclusive("y**2 - 1");
 }
 
 #[test]
-fn recorded_dimension_is_proved() {
+fn recorded_dimension_is_inconclusive() {
     let dimension = certificate_level("is_zero_dimensional", |ctx| {
         vec![
             list(ctx, "x**2 + y**2 - 1, x*y - 2"),
@@ -130,7 +129,7 @@ fn recorded_dimension_is_proved() {
             Value::Nothing,
         ]
     });
-    assert_eq!(dimension, EvidenceLevel::CedarProved);
+    assert_eq!(dimension, EvidenceLevel::Inconclusive);
 }
 
 /// The operation checker's verdict on `basis` as the result.
@@ -237,7 +236,7 @@ fn wrong_cofactors_are_refuted() {
         };
         assert_eq!(
             check_certificate(ctx, &certificate(&right)?)?,
-            EvidenceLevel::CedarProved
+            EvidenceLevel::Inconclusive
         );
         assert!(refuted(check_certificate(ctx, &certificate(&wrong)?)));
         Ok(())
@@ -256,7 +255,7 @@ fn remainders_are_divided_again_and_wrong_ones_refuted() {
         ];
         let output = ctx.call_named("reduce", &inputs)?;
         let checker = ctx.registry().checkers(ctx.operation("reduce").unwrap())[0];
-        assert_eq!(checker(ctx, &inputs, &output)?, EvidenceLevel::CedarProved);
+        assert_eq!(checker(ctx, &inputs, &output)?, EvidenceLevel::Inconclusive);
         let wrong = Value::Expr(parse(ctx, "x + y + 2"));
         let verdict = checker(ctx, &inputs, &wrong);
         assert!(refuted(verdict.clone()), "{verdict:?}");

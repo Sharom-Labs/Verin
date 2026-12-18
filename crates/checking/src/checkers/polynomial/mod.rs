@@ -13,6 +13,7 @@
 //! points instead (`NumericallyChecked`, or `ClaimRefuted`).
 
 pub(crate) mod arithmetic;
+mod bezout;
 mod content;
 mod coprime;
 mod degree;

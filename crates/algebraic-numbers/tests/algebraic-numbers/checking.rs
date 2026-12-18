@@ -91,11 +91,7 @@ fn algebraic_claims_need_the_right_factor_and_conjugate() {
         ] {
             assert_eq!(
                 check(ctx, name, &inputs, &Value::Expr(right))?,
-                if name == "to_root" {
-                    EvidenceLevel::CedarProved
-                } else {
-                    EvidenceLevel::Inconclusive
-                }
+                EvidenceLevel::CedarProved
             );
             assert!(matches!(
                 check(ctx, name, &inputs, &Value::Expr(wrong)),

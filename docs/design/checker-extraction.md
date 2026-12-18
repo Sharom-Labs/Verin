@@ -1,5 +1,7 @@
 # Checker extraction (proposed 2026-12-17)
 
+See the [code-derived trust inventory](trust-inventory.md) for exact evidence by operation and certificate kind, including the remaining trusted adapters.
+
 **Staged plan.** Stage 1, [Stage 2a](#stage-2a-as-built-numbers-only-matrices) and [Stage 2b](#stage-2b-as-built-exact-evaluation-of-closed-claims) are implemented. The inventory and risks below describe the original baseline. This is the plan for extracting the exact checkers in
 `crates/checking` into Lean with Aeneas and proving them sound. Afterwards
 `cedar_proved` means "checked by code proved correct in Lean", not "checked by
@@ -612,9 +614,10 @@ factor directly (e.g. some dependent radicals) is not a proof of inequality.
 identify the monic normalization with `minpoly`. The shared interface to
 the factor-structure work is the **same** constant-first primitive positive
 integer vector and its irreducibility verdict, not the modular search or
-`IntegerPolynomial::factor`. On the current base only degree one is enabled
-(`linear_minimal`); nonlinear minimality stays inconclusive pending that
-shared verdict. `to_root` needs no irreducibility. `Bounds.lean` checks
+`IntegerPolynomial::factor`. `minimal_tower_replay_sound` now composes the
+shared bounded irreducibility replay with the annihilation proof. Direct
+`to_root` equality needs no irreducibility, though the `algebraic_value`
+payload must also validate its irreducibility witness. `Bounds.lean` checks
 rational endpoint sums, all four product corners, reciprocal endpoint
 products away from zero, and nonnegative square-root bounds by squaring.
 `Enclosed.sound` composes them. `to_root_sound` proves equality by two
@@ -956,6 +959,67 @@ part of `factor`, `factorization` and `cancel`, not irreducibility,
 square-freeness or lowest terms. Independent rewrite steps, radical
 reductions and Euler identities are not inputs to this theorem. This is
 not a change to `lean_certified` or to the separate proof exporter.
+
+The R3 structure replay is separate. `bezout_sound` verifies a unit
+Bézout identity; `local_bezout_sound` verifies a nonzero linear combination
+independent of the selected variable. A local identity in every variable is
+enough for coprimality (for example `x` and `y`), without requiring the
+polynomials to generate the unit ideal. Fraction-free search proposes the
+multipliers but is not part of the proof. `partial_sound` checks formal
+partial derivatives term by term, including missing/extra terms and the
+Gaussian coefficient. Local Bézout replay against the derivatives rules
+out any repeated nonconstant divisor. Positive exponents come from the
+presented product, not from recomputing a factorization. The distinct
+presented bases must also be pairwise coprime, so a repeated factor
+cannot be hidden across two square-free bases.
+
+`factor_sound`, `factorization_sound`, and `cancel_sound` compose these
+verdicts with `expand_sound`. Their trusted inputs include the expression
+reader's atom/coordinate correspondence and the product decomposition
+from the presented syntax. Integer content normalization is still an
+adapter check. The univariate branch proves linear irreducibility and
+bounded quadratic irreducibility by checking a negative discriminant or
+a discriminant strictly between consecutive integer squares. For a monic
+quartic the extracted shift checker can verify a bounded integer translation
+to `x^4 + b*x^2 + c`. One quadratic check rules out linear factors and a
+product of even quadratics. Another rules out a common constant term if
+`c` is nonsquare; when `c` is a square, two checks handle the two possible
+signs of that term. Neither shift search nor square-root search is trusted.
+For other univariate cases, the checker can replay a Zassenhaus witness.
+`ZassenhausReplay.sound` proves irreducibility over ℚ and feeds the same
+`RationalReplay` used by `factor_sound`, `factorization_sound` and
+`minimal_replay_sound`. The extracted code checks a prime by bounded trial
+division, matches the coefficient images (including implicit zeros), and
+checks that the degree is preserved and the reduction is separable. It
+checks irreducibility of each monic lifted factor's residue by running all
+Frobenius tests through half its degree. The hint producer's division and
+extended GCD outputs are checked for canonical representation and size,
+then used only if their modular product and Bézout identities replay.
+
+The modulus replay computes an exact prime power strictly above twice
+the scaled Mignotte bound. `lifted_accepts_sound` checks the scaled product
+congruence and replays the centered products of every nonempty ordered
+subset through half the input degree. A nonzero pseudo-remainder excludes
+rational divisibility. The Mignotte bound, uniqueness of the centered
+representative and of the Hensel lift, and ordered-subset coverage show
+that this cannot miss a proper rational factor. Recombination uses the
+checked prime and prime power; the Hensel iterations that produce a hint
+do not have to be trusted.
+
+The bounded general path currently admits primes at most 1,000,000,
+input degree at most 32 on 64-bit indices (20 on 32-bit indices), and
+input coefficients at most 2,048 bits. Per-call storage checks cover
+intermediate products and pseudo-division. The expression adapter still
+reads dense polynomials, connects the degree and monicity checks to those
+readings, and supplies the field constants and the run context. For an
+operation without lifts, the checker searches primes through 251 for
+hints; it returns `Inconclusive` if it cannot prove the answer. A minimal
+polynomial can still be *proposed* by the engine's factorization, but only
+replay can establish its irreducibility. Minimality also needs checked
+quotient annihilation (`minimal_tower_replay_sound`); proving the proposed
+polynomial irreducible is not enough to identify an unsupported root.
+The existing separately proved
+linear, quadratic and shifted-even quartic paths do not require a lift.
 
 The trusted boundary is decoding kernel objects, which the extracted
 code cannot inspect. The registry binds an operation's arguments or
@@ -1300,9 +1364,36 @@ excludes the cut, so a matching cut guard on the answer is justified.
 This does not extend to a composite or a real path along the cut.
 
 Both operations and their bound certificates use these checks. The
-`taylor_at_points` fallback (including higher orders, matrices, `log|u|`,
+`taylor_at_points` fallback (including higher orders, guarded matrices, `log|u|`,
 and unsupported powers) can refute but cannot award `cedar_proved`.
-Jacobians remain separate. This does not change `lean_certified`.
+This does not change `lean_certified`.
+
+### First matrix derivatives and Jacobians
+
+The same extracted `core/derivative.rs` now checks an entire rectangular
+`Grid`. `derivatives::exact_grid` lowers unguarded entries in row-major
+order. For a Jacobian the source must be a vector, either orientation;
+row `i` uses function `i` and column `j` varies the `j`th declared symbol.
+For the derivative of a matrix the source has the same shape and every
+entry varies the same symbol. Each cell has its own coordinates, with
+that symbol at slot one. No engine derivative is used to check a cell.
+
+`Derivative/Grid.lean` proves `grid_sound`: success requires precisely
+rows times columns entries, each correct. Checked multiplication and
+countdown reject overflow, missing and extra entries. `cut_free` discharges
+only trees with no slit obligation. `Presents` is the decoder contract:
+at a source point the selected slot denotes the requested coordinate, the
+input represents the appropriate slice wherever defined, and a value of
+the encoded answer represents the corresponding result entry. It does not
+assume any answer is defined. `jacobian_sound` gives every partial along
+`Function.update x j z`; `matrix_derivative_sound` gives `HasDerivAt` of
+the whole matrix-valued map in the product norm. Neither needs to infer a
+total derivative from mere existence of partials.
+
+The proof path accepts 1–128 cells (a recursion bound). A guard on the
+matrix, a logarithmic slit, an applied variable, or any unsupported cell
+leaves the entire claim to the numerical fallback. A mismatched rectangle
+fails. Both the operation checker and bound certificate use this path.
 
 ### Stage 6 as built: series and limit jets
 
