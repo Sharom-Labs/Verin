@@ -76,25 +76,37 @@ fn collecting_terms() {
     assert_eq!(simplified(&[], "a*x + b*x + c"), "c + x·(a + b)");
 }
 
-#[test]
-fn fu_contracts_circular_but_not_hyperbolic_angles() {
+fn assert_fu(input: &str, expected: &str) {
     with_ctx(|ctx| {
-        for (input, expected) in [
-            ("3*sin(x) - 4*sin(x)^3", "sin(3*x)"),
-            ("sin(x)^4 - cos(x)^4 + cos(x)^2", "sin(x)^2"),
-            ("cos(x)*cos(y) + sin(x)*sin(y)", "cos(x-y)"),
-            ("cosh(x)^2 - sinh(x)^2", "cosh(x)^2 - sinh(x)^2"),
-        ] {
-            let options = SimplifyOptions {
-                method: methods(&["trig.fu"]),
-                ..Default::default()
-            };
-            assert_eq!(
-                ctx.simplify(parse(ctx, input), options)?,
-                parse(ctx, expected),
-                "{input}"
-            );
-        }
+        let options = SimplifyOptions {
+            method: methods(&["trig.fu"]),
+            ..Default::default()
+        };
+        assert_eq!(
+            ctx.simplify(parse(ctx, input), options)?,
+            parse(ctx, expected)
+        );
         Ok(())
     });
+}
+
+#[test]
+fn fu_contracts_triple_angles() {
+    assert_fu("3*sin(x) - 4*sin(x)^3", "sin(3*x)");
+}
+
+#[test]
+fn fu_chains_can_reduce_quartic_powers() {
+    assert_fu("sin(x)^4 - cos(x)^4 + cos(x)^2", "sin(x)^2");
+}
+
+#[test]
+fn fu_contracts_circular_angle_differences() {
+    assert_fu("cos(x)*cos(y) + sin(x)*sin(y)", "cos(x-y)");
+}
+
+#[test]
+fn fu_leaves_hyperbolic_functions_unchanged() {
+    let input = "cosh(x)^2 - sinh(x)^2";
+    assert_fu(input, input);
 }
