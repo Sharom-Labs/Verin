@@ -191,7 +191,9 @@ fn coefficient(ctx: &Ctx<'_>, value: Expr, scale: Expr) -> Result<Expr, Error> {
     use crate::conversion::Signature;
     let kelvin = atoms::atom(ctx, catalogue::lookup("K")?)?;
     let signature = Signature::of(ctx, value)?;
-    signature.require_compatible(&Signature::of(ctx, kelvin)?)?;
+    if !super::checks::is_zero(ctx, value)? {
+        signature.require_compatible(&Signature::of(ctx, kelvin)?)?;
+    }
     if signature.group == super::catalogue::Group::TemperatureDifference {
         return Err(super::checks::mismatch(
             "a temperature difference is not an absolute Celsius reading; convert it to kelvin"

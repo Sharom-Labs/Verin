@@ -30,6 +30,9 @@ pub fn convert_units(ctx: &Ctx<'_>, value: Expr, target: Expr) -> Result<Expr, E
     require_unit_product(ctx, target)?;
     let from = Signature::of(ctx, value)?;
     let to = Signature::of(ctx, target)?;
+    if crate::checks::is_zero(ctx, value)? {
+        return Ok(value);
+    }
     from.require_compatible(&to)?;
     if value == target {
         return Ok(value);

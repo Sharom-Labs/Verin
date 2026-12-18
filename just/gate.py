@@ -531,7 +531,7 @@ def gate_steps(
     lean_lock = contextlib.ExitStack()
     for name, command, directory in [] if failed else steps(
         arguments.jobs, arguments.lean_build, report, onto, arguments.restart_baselines,
-        lean_base(landing),
+        landing["before"] if landing else None,
     ):
         fingerprint = None
         begun = time.perf_counter()

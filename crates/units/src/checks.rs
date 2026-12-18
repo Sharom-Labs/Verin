@@ -152,7 +152,10 @@ fn call(
     arguments: &[Expr],
 ) -> Result<Option<FactValue>, Error> {
     use BuiltinFunction as B;
-    if crate::tag::is_head(ctx, function) || crate::offset::is_display(ctx, function) {
+    if crate::offset::is_display(ctx, function) {
+        return fact(Dimension::base(4));
+    }
+    if crate::tag::is_head(ctx, function) {
         return fact(dimension_of(ctx, arguments[0])?.unwrap_or_default());
     }
     use crate::conversion::Signature;
