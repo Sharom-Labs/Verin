@@ -290,13 +290,11 @@ impl Checkpoints for DiskCheckpoint {
             &self.arguments,
             WriteOutcome::Checkpoint(state),
             None,
-        ) {
-            if store
-                .write(self.key, &bytes, &|| ctx.check().is_err())
-                .is_ok()
-            {
-                remember(&self.keys, self.key);
-            }
+        ) && store
+            .write(self.key, &bytes, &|| ctx.check().is_err())
+            .is_ok()
+        {
+            remember(&self.keys, self.key);
         }
     }
 }
