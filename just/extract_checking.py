@@ -2,7 +2,7 @@
 # requires-python = ">=3.10"
 # dependencies = []
 # ///
-"""Extract Gaussian arithmetic and closed claims and link the proved arithmetic model."""
+"""Extract Gaussian arithmetic, closed claims and matrices and link the proved arithmetic model."""
 
 import re
 
@@ -34,4 +34,5 @@ def link(text):
 if __name__ == "__main__":
     extract("extract-checking", (
         "--start-from=crate::core::gaussian", "--start-from=crate::core::closed",
+        "--start-from=crate::core::matrix",
     ), link, __doc__)

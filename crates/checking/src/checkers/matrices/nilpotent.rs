@@ -35,10 +35,7 @@ pub(crate) fn check(ctx: &Ctx<'_>, matrix: Expr, condition: Expr) -> Result<Evid
             Truth::False => false,
             Truth::Unknown => return Ok(Verdict::Skip),
         };
-        let mut power = a.clone();
-        for _ in 1..a.rows {
-            power = power.multiply(&a, run)?;
-        }
+        let power = a.power(a.rows, run)?;
         Ok(holds(claimed == power.is_zero()))
     })?;
     super::super::finish(ctx, outcome, &roots, claim, "nilpotency")

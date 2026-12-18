@@ -166,6 +166,9 @@ fn matrix_at(evaluator: &mut Evaluator<'_, '_>, e: Expr) -> Result<AtPoint, Erro
         return Ok(AtPoint::Unsupported);
     };
     let columns = rows.first().map_or(0, |row| row.len());
+    if rows.iter().any(|row| row.len() != columns) {
+        return Ok(AtPoint::Unsupported);
+    }
     let mut entries = Vec::with_capacity(rows.len() * columns);
     for row in &rows {
         for &entry in row.iter() {
@@ -341,10 +344,12 @@ fn check_inverse(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<Evid
             let run = evaluator.ctx.run();
             let a = take!(input_at(evaluator, matrix));
             let r = take!(output_at(evaluator, result));
-            if (r.rows, r.columns) != (a.rows, a.columns) {
+            if a.rows != a.columns || (r.rows, r.columns) != (a.rows, a.columns) {
                 return Ok(Verdict::Fails);
             }
-            Ok(holds(a.multiply(&r, run)? == PointMatrix::identity(a.rows)))
+            Ok(holds(
+                a.multiply(&r, run)? == a.identity(run)?,
+            ))
         },
     )
 }
