@@ -135,6 +135,24 @@ def test_divergence_reports_a_singular_endpoint_and_never_a_principal_value(sour
     assert eval(repr(answer), {"Expression": Expression}) == answer
 
 
+def test_an_undecided_improper_integral_keeps_its_path():
+    from verin import infinity
+
+    integrand = Expression.parse("exp(-r²)")
+    pending = integrand.integrate(r, over=(0, infinity))
+    answer = pending.evaluate()
+    assert not answer.is_complete()
+    assert answer == pending
+
+
+def test_a_definite_integral_respects_the_coordinate_domain():
+    from verin import Integer, PositiveReals
+
+    coordinate = Symbol("positive_coordinate", domain=PositiveReals)
+    assert coordinate.integrate(coordinate, over=(0, 2)).evaluate() == Integer(2)
+    assert not coordinate.integrate(coordinate, over=(-1, 2)).evaluate().is_complete()
+
+
 @pytest.mark.parametrize("bounds, sign", [((1, 2), 1), ((2, 1), -1)])
 def test_definite_integral_carries_parameter_cases_to_the_endpoints(bounds, sign):
     parameter = Symbol("integral_power", domain=Reals)
