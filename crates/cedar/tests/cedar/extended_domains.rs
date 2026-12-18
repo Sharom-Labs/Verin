@@ -338,7 +338,10 @@ mod regressions {
             for text in ["x/x", "(x**2 - 1)/(x - 1)"] {
                 // Before: 1 (x ≠ 0) and x + 1.
                 let e = parse(ctx, text)?;
-                assert!(is_refusal(&forced(ctx, ctx.cancel(e, CancelOptions::default()))));
+                assert!(is_refusal(&forced(
+                    ctx,
+                    ctx.cancel(e, CancelOptions::default())
+                )));
             }
             Ok(())
         });
