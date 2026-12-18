@@ -14,7 +14,7 @@ from nightly import environment, prepare, report, run_step
 
 class NightlyTests(unittest.TestCase):
     def setUp(self):
-        self.directory = Path(self.enterContext(TemporaryDirectory())).resolve()
+        self.directory = Path(self.enterContext(TemporaryDirectory(prefix="verin nightly "))).resolve()
 
     def test_nightly_does_not_share_build_or_verdict_caches(self):
         from unittest.mock import patch

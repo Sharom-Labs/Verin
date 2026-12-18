@@ -169,7 +169,10 @@ def run_step(
 
 def run_checks(steps: list[Step], worktree: Path, env: dict[str, str], logs: Path) -> None:
     lean = worktree / "lean"
-    slow = ["just", "test-slow", "--workers", "1", "--baselines", "never"]
+    # Pass paths as argv, not through a variadic recipe's shell interpolation
+    # (the checkout path can contain spaces, especially under Windows homes).
+    slow = ["cargo", "run", "--quiet", "--package", "verin-test-runner", "--",
+            "--tier", "slow", "--workers", "1", "--baselines", "never"]
 
     def check(name: str, command: list[str], where: Path = worktree, **options) -> bool:
         return run_step(steps, name, command, where, env, logs, **options)
@@ -193,7 +196,8 @@ def run_checks(steps: list[Step], worktree: Path, env: dict[str, str], logs: Pat
         check("rust-slow", slow + [arg for name in names for arg in ("-p", name)] +
               ["--report", str(logs / "rust-slow.json")])
     report = logs / "python-slow.xml"
-    check("python-slow", ["just", "test-python", "-m", "slow", "--junitxml", str(report)], pytest_report=report)
+    check("python-slow", ["uv", "run", "--offline", "just/python.py", "test",
+                          "-m", "slow", "--junitxml", str(report)], pytest_report=report)
     for name in EXTRACTIONS:
         check(name, ["just", name, "--check"])
 
