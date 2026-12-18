@@ -40,6 +40,10 @@ impl MultivariateRationalPolynomial {
         if coefficient.is_zero() {
             return Ok(self.with_terms(Vec::new()));
         }
+        if *coefficient == Rational::ONE && monomial.total_degree() == 0 {
+            run.check()?;
+            return Ok(self.clone());
+        }
         let mut terms = Vec::with_capacity(self.terms.len());
         let mut index = 0;
         while index < self.terms.len() {
@@ -169,8 +173,17 @@ impl MultivariateRationalPolynomial {
     ) -> Result<MultivariateRationalPolynomial, PolynomialError> {
         self.check_ring(other)?;
         run.check()?;
-        let mut result = self.with_terms(Vec::new());
-        let mut index = 0;
+        if self.is_zero() || other.is_zero() {
+            return Ok(self.with_terms(Vec::new()));
+        }
+        // A single sorted row needs no merge. In particular the exact
+        // checker frequently multiplies a whole polynomial by one.
+        if let [(monomial, coefficient)] = other.terms.as_slice() {
+            return self.multiply_by_term(monomial, coefficient, run);
+        }
+        let (monomial, coefficient) = &self.terms[0];
+        let mut result = other.multiply_by_term(monomial, coefficient, run)?;
+        let mut index = 1;
         while index < self.terms.len() {
             result = schoolbook_row(result, &self.terms[index], other, run)?;
             index += 1;
