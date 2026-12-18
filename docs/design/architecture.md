@@ -267,8 +267,10 @@ subtraction are unconditional. The integer product is proved correct whenever
 it returns, for any run, but still under the limb-count bound
 `limbs x + limbs y < Usize.max`. Still open: dropping that bound, the rational
 sum, difference, and product (whose proofs also assume the `workspace` bound),
-and that the extracted division loop produces a division trace (the leading
-term of a canonical list is proved to be its head).
+and that the extracted division loop produces a division trace. Toward the
+trace: the leading term of a canonical list is its head, and the integer
+divisor search returns the first divisor that can reduce the current term
+(the contract's `canReduce`), given partial correctness of floor division.
 
 The model links Cedar's integers, rationals, errors, and checkpoints to the
 existing arithmetic model. Its remaining library glue is definitional:
