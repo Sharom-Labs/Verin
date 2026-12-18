@@ -43,13 +43,18 @@ pub(crate) fn implications(
         f if f == BuiltinFunction::LessOrEqual.id() => relation(false, left, right)?,
         f if f == BuiltinFunction::Greater.id() => relation(true, right, left)?,
         f if f == BuiltinFunction::GreaterOrEqual.id() => relation(false, right, left)?,
-        f if f == BuiltinFunction::Element.id() => match ctx.domain_facts(right)? {
-            Some(facts) => vec![Implication {
+        f if f == BuiltinFunction::Element.id() => match ctx.domain_facts(right) {
+            Err(Error {
+                kind: verin_kernel::ErrorKind::InvalidArgument { .. },
+                ..
+            }) => Vec::new(),
+            Err(error) => return Err(error),
+            Ok(Some(facts)) => vec![Implication {
                 key: left,
                 known: Known::of(&facts),
                 exact: false,
             }],
-            None => Vec::new(),
+            Ok(None) => Vec::new(),
         },
         _ => Vec::new(),
     })

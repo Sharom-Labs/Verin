@@ -22,6 +22,7 @@ from verin._verin import (
     FunctionCall,
     InfiniteValue,
     Integer,
+    LazyExpression,
     Matrix,
     Number,
     Operator,
@@ -40,6 +41,7 @@ from verin._operations import (
 )
 from verin import errors as _errors
 from verin.errors import *  # noqa: F403
+from verin._predicates import Unknown
 from verin import _interrupts
 from verin._reports import Evidence, Report, Step
 
@@ -158,6 +160,8 @@ __all__ = [
     "FunctionCall",
     "InfiniteValue",
     "Integer",
+    "LazyExpression",
+    "Unknown",
     "Matrix",
     "Number",
     "Operator",

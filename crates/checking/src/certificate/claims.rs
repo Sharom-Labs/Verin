@@ -26,7 +26,16 @@ pub fn claim(
         | ("simplify", [Value::Expr(expression), ..], Value::Expr(result)) => {
             equal(*expression, *result)
         }
-        ("assume", [Value::Expr(expression), Value::Expr(condition)], Value::Expr(result)) => {
+        (
+            "assume",
+            [Value::Expr(expression), Value::Expr(condition)]
+            | [
+                Value::Expr(expression),
+                Value::Expr(condition),
+                Value::Bool(_),
+            ],
+            Value::Expr(result),
+        ) => {
             let equation = equal(*expression, *result)?;
             ctx.construct_builtin(BuiltinFunction::Implies, &[*condition, equation])
         }

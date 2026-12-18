@@ -84,3 +84,16 @@ fn sums_products_and_powers_print_in_both_forms() {
         Ok(())
     });
 }
+
+#[test]
+fn a_counterexample_does_not_discard_a_parameter_region() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x")?;
+        let nz = ctx.not_equal_to(x, integer(ctx, 0)?, Default::default())?;
+        assert_eq!(ctx.always(nz, Default::default())?, Truth::False);
+        assert_eq!(ctx.sometimes(nz, Default::default())?, Truth::True);
+        // Integration must split on a symbolic slope, not treat it as zero.
+        assert_eq!(verin_rewriting::decide_condition(ctx, nz)?, Truth::Unknown);
+        Ok(())
+    });
+}

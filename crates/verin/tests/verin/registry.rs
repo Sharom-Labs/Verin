@@ -57,7 +57,11 @@ fn every_declared_operation_has_a_signature_for_bindings() {
     let assume = verin::operation_signature("assume").unwrap();
     assert_eq!(
         assume.parameters,
-        &[ParameterType::Expression, ParameterType::Condition]
+        &[
+            ParameterType::Expression,
+            ParameterType::Condition,
+            ParameterType::Bool
+        ]
     );
     assert!(verin::operation_signature("simplfy").is_none());
 }
