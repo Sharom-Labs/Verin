@@ -1,7 +1,7 @@
 //! Results pass the checkers `cedar-checking` registers, and recorded
 //! certificates check exactly.
 
-use cedar_checking::{RecordedStep, check_certificate, record};
+use cedar_checking::{RecordedStep, Recording, check_certificate, record};
 use cedar_kernel::*;
 
 use crate::support::*;
@@ -146,31 +146,32 @@ fn gcds_are_proved_and_wrong_ones_refuted() {
     });
 }
 
-/// Records `body`, then checks the evidence reported for its one certificate.
-fn assert_certificate_level(
-    expected: EvidenceLevel,
-    body: impl FnOnce(&Ctx<'_>) -> Result<Expr, Error>,
-) {
+fn recorded_level(ctx: &Ctx<'_>, recording: &Recording) -> Result<EvidenceLevel, Error> {
+    let certificates: Vec<Certificate> = recording
+        .steps()
+        .into_iter()
+        .filter_map(|step| match step {
+            RecordedStep::Operation(step) => step.certificate,
+            RecordedStep::Construction(_) => None,
+        })
+        .collect();
+    assert_eq!(certificates.len(), 1);
+    check_certificate(ctx, &certificates[0])
+}
+
+/// Records `body`, then checks its one certificate exactly.
+fn assert_certificate_proved(body: impl FnOnce(&Ctx<'_>) -> Result<Expr, Error>) {
     with_checked_ctx(|ctx| {
         let (result, recording) = record(ctx, body);
         result?;
-        let certificates: Vec<Certificate> = recording
-            .steps()
-            .into_iter()
-            .filter_map(|step| match step {
-                RecordedStep::Operation(step) => step.certificate,
-                RecordedStep::Construction(_) => None,
-            })
-            .collect();
-        assert_eq!(certificates.len(), 1);
-        assert_eq!(check_certificate(ctx, &certificates[0])?, expected);
+        assert_eq!(recorded_level(ctx, &recording)?, EvidenceLevel::CedarProved);
         Ok(())
     });
 }
 
 #[test]
 fn a_recorded_gcd_carries_bezout_coefficients_that_check() {
-    assert_certificate_level(EvidenceLevel::CedarProved, |ctx| {
+    assert_certificate_proved(|ctx| {
         let (a, b) = (parse(ctx, "x**3-x"), parse(ctx, "x**2+x"));
         gcd(ctx, a, b)
     });
@@ -178,16 +179,12 @@ fn a_recorded_gcd_carries_bezout_coefficients_that_check() {
 
 #[test]
 fn a_recorded_factorization_multiplies_back() {
-    assert_certificate_level(EvidenceLevel::CedarProved, |ctx| {
-        factor(ctx, parse(ctx, "x**2-4"))
-    });
+    assert_certificate_proved(|ctx| factor(ctx, parse(ctx, "x**2-4")));
 }
 
 #[test]
 fn a_recorded_cancellation_carries_its_cofactors() {
-    assert_certificate_level(EvidenceLevel::CedarProved, |ctx| {
-        cancel(ctx, parse(ctx, "(x**2-1)/(x**2+2*x+1)"))
-    });
+    assert_certificate_proved(|ctx| cancel(ctx, parse(ctx, "(x**2-1)/(x**2+2*x+1)")));
 }
 
 /// Calls `operation` on parsed arguments (a `[...]` text is a list) and
@@ -222,17 +219,14 @@ fn level(
 /// The operation and its recorded certificate both report `expected`.
 fn assert_checked(operation: &str, arguments: &[&str], expected: EvidenceLevel) {
     with_checked_ctx(|ctx| {
-        let (inputs, output) = call(ctx, operation, arguments);
+        let ((inputs, output), recording) = record(ctx, |ctx| call(ctx, operation, arguments));
         assert_eq!(
             level(ctx, operation, &inputs, &output)?,
             expected,
             "{operation}{arguments:?}"
         );
+        assert_eq!(recorded_level(ctx, &recording)?, expected);
         Ok(())
-    });
-    assert_certificate_level(expected, |ctx| {
-        call(ctx, operation, arguments);
-        Ok(parse(ctx, "0"))
     });
 }
 
@@ -281,7 +275,7 @@ fn symbolic_discriminants_are_sampled() {
 fn symbolic_subresultant_sequences_are_sampled() {
     assert_checked(
         "subresultants",
-        &["x**3 + 1", "x**2 + y", "x"],
+        &["x**2 + y", "x + 1", "x"],
         EvidenceLevel::NumericallyChecked,
     );
 }

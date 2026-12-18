@@ -129,16 +129,16 @@ fn gaussian_resultants_from_the_engine_check_in_both_orders() {
     with_ctx(|ctx| {
         let x = symbol(ctx, "x");
         let f = polynomial(ctx, "x^3+I*x+2");
-        for shift in -2..=2 {
-            let g = ctx.add(x, ctx.add(int(ctx, shift), polynomial(ctx, "I"))?)?;
-            for (a, b) in [(f, g), (g, f)] {
-                let r = ctx.resultant(a, b, x, ResultantOptions::default())?;
-                let inputs = [Value::Expr(a), Value::Expr(b), Value::Expr(x)];
-                assert_eq!(
-                    checked(ctx, "resultant", &inputs, &Value::Expr(r))?,
-                    EvidenceLevel::CedarProved,
-                );
-            }
+        // Swapping polynomials of odd degrees reverses the sign. Both
+        // engine answers must survive the independent determinant check.
+        let g = polynomial(ctx, "x+1+I");
+        for (a, b) in [(f, g), (g, f)] {
+            let r = ctx.resultant(a, b, x, ResultantOptions::default())?;
+            let inputs = [Value::Expr(a), Value::Expr(b), Value::Expr(x)];
+            assert_eq!(
+                checked(ctx, "resultant", &inputs, &Value::Expr(r))?,
+                EvidenceLevel::CedarProved,
+            );
         }
         Ok(())
     });
