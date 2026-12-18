@@ -150,7 +150,7 @@ impl Taylor {
             NodeView::Guarded { value, conditions } => Ok(match evaluator.all(conditions)? {
                 Truth::True => self.jet(evaluator, value)?,
                 Truth::False => self.filled(Evaluation::Undefined),
-                Truth::Unknown => self.filled(Evaluation::Unknown),
+                _ => self.filled(Evaluation::Unknown),
             }),
             NodeView::Call {
                 function,

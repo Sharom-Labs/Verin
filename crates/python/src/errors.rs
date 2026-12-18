@@ -21,13 +21,6 @@ fn class_name(kind: &ErrorKind) -> &'static str {
         ErrorKind::SolutionNotFound => "SolutionNotFound",
         ErrorKind::IntegralNotFound => "IntegralNotFound",
         ErrorKind::RewriteNotFound => "RewriteNotFound",
-        ErrorKind::LimitReached { interrupt, .. } => match interrupt.kind {
-            InterruptKind::TimeLimit { .. } => "TimeLimitReached",
-            InterruptKind::MemoryLimit { .. } | InterruptKind::EngineMemoryLimit { .. } => {
-                "MemoryLimitReached"
-            }
-            InterruptKind::Cancelled => "Cancelled",
-        },
         ErrorKind::PrecisionNotReached => "PrecisionNotReached",
         ErrorKind::InsufficientEvidence => "InsufficientEvidence",
         ErrorKind::NameConflict { .. } => "NameConflict",
@@ -40,6 +33,17 @@ fn class_name(kind: &ErrorKind) -> &'static str {
         ErrorKind::UnknownName { .. } => "UnknownName",
         ErrorKind::ClaimRefuted { .. } => "ClaimRefuted",
         ErrorKind::Internal => "InternalError",
+        other => match other
+            .interruption()
+            .expect("error kind must have a binding translation")
+            .kind
+        {
+            InterruptKind::TimeLimit { .. } => "TimeLimitReached",
+            InterruptKind::MemoryLimit { .. } | InterruptKind::EngineMemoryLimit { .. } => {
+                "MemoryLimitReached"
+            }
+            InterruptKind::Cancelled => "Cancelled",
+        },
     }
 }
 
@@ -86,7 +90,7 @@ fn build(py: Python<'_>, error: Error, workspace: &Arc<Workspace>) -> PyResult<P
             exception.setattr("suggestions", suggestions)?;
         }
         // Lazy computations are not exposed yet, so there is nothing to resume.
-        ErrorKind::LimitReached { .. } => exception.setattr("resume", py.None())?,
+        ref kind if kind.interruption().is_some() => exception.setattr("resume", py.None())?,
         ErrorKind::ClaimRefuted {
             claim,
             counterexample,

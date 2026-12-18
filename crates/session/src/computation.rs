@@ -72,13 +72,9 @@ struct Journal {
 }
 
 fn limited<T>(result: &Result<T, Error>) -> bool {
-    matches!(
-        result,
-        Err(Error {
-            kind: ErrorKind::LimitReached { .. },
-            ..
-        })
-    )
+    result
+        .as_ref()
+        .is_err_and(|error| error.kind.interruption().is_some())
 }
 
 impl Journal {

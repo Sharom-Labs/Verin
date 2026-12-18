@@ -209,13 +209,10 @@ pub(crate) fn session_call(
             let result = state
                 .session
                 .run(ctx, |ctx, s| body(ctx, s, &generation.workspace));
-            if matches!(
-                &result,
-                Err(Error {
-                    kind: ErrorKind::LimitReached { .. },
-                    ..
-                })
-            ) {
+            if result
+                .as_ref()
+                .is_err_and(|error| error.kind.interruption().is_some())
+            {
                 pending = state.session.pending(ctx, |name| {
                     crate::operations::by_name(name).is_some_and(|info| {
                         matches!(info.result.to_bytes(), b"expression" | b"condition")

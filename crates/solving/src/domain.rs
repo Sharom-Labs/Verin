@@ -96,7 +96,7 @@ pub(crate) fn restrict(
                         Some(condition) => match build::decide(ctx, condition)? {
                             Truth::True => members.push(member),
                             Truth::False => {}
-                            Truth::Unknown => undecided.push((member, condition)),
+                            _ => undecided.push((member, condition)),
                         },
                         None => unsolved = true,
                     }
