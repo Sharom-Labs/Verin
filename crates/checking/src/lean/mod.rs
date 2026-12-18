@@ -17,11 +17,17 @@
 //!
 //! - `gcd`, basis, reduction and membership claims: polynomials over ℚ.
 //! - Root isolation and algebraic values: real intervals, complex rectangles,
-//!   ordered roots, minimal polynomials and conversion identities.
+//!   ordered roots, minimal polynomials of the result in normal form, and
+//!   conversion identities.
 //! - Series and limits: guarded, weighted remainders and convergence.
-//! - Solutions: substitute into the original equations, under each case.
+//! - Solutions: substitute into the original equations, under each case,
+//!   and completeness where Lean can prove it.
 //!
-//! Unsupported fragments yield `InvalidArgument`, not a weaker theorem.
+//! Unsupported fragments yield `InvalidArgument`, not a weaker theorem. A
+//! theorem stated from the payload requires the claim to be what the
+//! payload proves; one that proves only part of the claim (a solution set
+//! without completeness) is marked so, and Lean's acceptance of it raises
+//! no level (see [`lean_certify`]).
 
 mod basis;
 mod limits;

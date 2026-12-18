@@ -96,8 +96,8 @@ stating the result's own claim, generated from its certificate
 | `polynomial_reduction` | `reduce` | multiply-back and normal remainder | sparse support |
 | `ideal_membership` | `is_in_ideal` | membership iff zero remainder, and the actual verdict | `idealMembershipCertificate` |
 | `root_isolation` | `root_of`, `all_roots`, `real_roots` | ordered isolated roots and multiplicities | Sturm, winding and polynomial identities |
-| `algebraic_value` | `minimal_polynomial`, `to_root` | monic normalization is the minimal polynomial; for conversion, equality of values | `minimalPolynomialCertificate`, `toRootCertificate` |
-| `solution_set` | `solve` | substitution, including definedness, under exhaustive disjoint cases | β reduction, `ring1`, `field_simp`, `grind` |
+| `algebraic_value` | `minimal_polynomial`, `to_root` | the result, as a polynomial function, is a primitive integer polynomial with positive leading coefficient whose monic normalization is the minimal polynomial; for conversion, equality of values | `minimalPolynomialCertificate`, `toRootCertificate`, Bézout for the content |
+| `solution_set` | `solve` | substitution, including definedness, under exhaustive disjoint cases; completeness (`∀ x, equation x → x = r₁ ∨ …`) where Lean can prove it | β reduction, `ring1`, `field_simp`, `grind`; `linear_combination` for completeness |
 
 - **Exact, no junk values.** Each side's definedness is spelled out: every
   power `b^a` needs `Cedar.Rules.PowerDefined b a` (for a number `a < 0`:
@@ -109,6 +109,14 @@ stating the result's own claim, generated from its certificate
   when needed. The principal log of a negative or possibly negative real
   argument stays complex. Domain facts come from declarations, not from
   scoped assumptions that would escape the claim being proved.
+- **Only for the whole claim (2026-12-17):** Lean's acceptance raises a
+  certificate to `lean_certified` only when the theorem implies the whole
+  claim. A theorem stated from the payload exists only when the claim is
+  the statement the payload proves (the same binding Cedar's checker
+  requires): an `expansion` claiming `x = x + 1` with the payload
+  `[x(x+1), x²+x]` has no theorem. A certificate Cedar's checker failed is
+  never raised. A theorem that proves only part of the claim (a solution
+  set without completeness) raises nothing.
 - **Never claimed unless Lean said so:** `lean_certified` only when Lean
   exited 0 on a file holding the theorem, and `#print axioms` lists only
   `propext`, `Classical.choice`, and `Quot.sound` (as `Audit.lean`). Claims
@@ -128,7 +136,8 @@ stating the result's own claim, generated from its certificate
   `minimum_evidence` is `lean_certified`; otherwise nothing changes (one
   comparison). The Lean project is named by `CEDAR_LEAN_PROJECT` (proposed);
   without it, `InsufficientEvidence` with the instructions. The Rust entry
-  point for many certificates at once is `lean_certify`.
+  point for many certificates at once is `lean_certify`
+  (`lean_certify_with` takes the Lean check as a function).
 - **Measured** (loaded machine: lanes running): one claim alone, 2.1 s
   cold (13 s when Mathlib's files are not in the OS cache), almost all of
   it Lean and Mathlib loading; ten more in one run, 3.0 s (about 0.1 s per
@@ -141,7 +150,10 @@ stating the result's own claim, generated from its certificate
 
 `crates/checking/src/lean/` emits the data; `lean/Cedar/Replay/` supplies
 proofs used by the generated theorem. These are not extra trusted checks.
-The same runner and axiom policy apply. For non-expression results (lists
+The same runner and axiom policy apply. The theorems for `gcd`, Gröbner bases,
+rational limits and root isolation state the inputs as Cedar's polynomial
+reading (`checkers/polynomial/reading.rs`) normalizes them, not as the
+claimed expressions, so for those labels that reading is trusted too. For non-expression results (lists
 and booleans), pass the recorded operation step's certificate to
 `lean_certify`. A refused translation or rejected theorem cannot upgrade
 the original evidence.
@@ -168,7 +180,9 @@ the original evidence.
   Real intervals use signed Euclidean remainders with quotient, degree
   and endpoint sign proofs. A single square-free all-real factor can also
   have formal indexed root nodes: an increasing list of witnesses fills
-  the degree, with the exact multiset of roots. For a monic quadratic
+  the degree, with the exact multiset of roots, and each listed
+  `root(p, j)` is stated as the `j`th witness, so the listed order is part
+  of the theorem. For a monic quadratic
   off the real axis each horizontal or vertical edge has linear imaginary
   part `p`, and real part `q` quadratic in the same coordinate. The chain
   `p, q, −p, −r` ends at a nonzero constant. Four variation drops prove
@@ -185,12 +199,21 @@ the original evidence.
   irreducibility test. For quadratic conversion the rational enclosure is
   only a candidate: Lean proves containment for both expressions and
   excludes the other root throughout the rectangle.
-- `solution_set` replays the substitution claim, not completeness of the
-  solving algorithm. Substituting into the original expression in Lean
-  retains denominators even if Cedar would cancel them. Unknown-domain
-  facts are obligations. Empty-only and unsolved sets, and identities
-  needing further algebraic relations or non-arithmetic functions, may
-  have no proof.
+- `solution_set`: a solve result claims the complete solution set, so
+  `lean_certified` for `solve` means Lean proved both that every listed
+  solution solves the equations (under its case) and that there are no
+  others. Completeness is in the theorem for one polynomial equation with
+  rational coefficients in one unknown, without parameters, guards or
+  cases, whose listed solutions are distinct rationals that split it
+  (`p = c ∏ (x − rᵢ)^mᵢ`; the proof turns `p(x) = 0` into
+  `(∏ (x − rᵢ))^M = 0`). Anywhere else Lean proves only the substitution,
+  and the level stays what Cedar's checker reached: `cedar_proved` at
+  most, which proves completeness only as its own checker says
+  (`checkers/solutions.rs`). Substituting into the original expression in
+  Lean retains denominators even if Cedar would cancel them.
+  Unknown-domain facts are obligations. Empty-only and unsolved sets, and
+  identities needing further algebraic relations or non-arithmetic
+  functions, may have no proof.
 
 Other gaps:
 
