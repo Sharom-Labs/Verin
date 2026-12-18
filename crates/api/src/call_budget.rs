@@ -4,7 +4,9 @@
 use std::time::Duration;
 
 use verin_execution::InterruptKind;
-use verin_kernel::{Ctx, Error, ErrorKind, Expr, Integer, OperationId, PendingSpec, Value};
+use verin_kernel::{
+    Ctx, Error, ErrorKind, Expr, FactValue, Integer, OperationId, PendingSpec, Value,
+};
 
 use crate::incomplete::{Resource, interrupted_call};
 
@@ -159,18 +161,27 @@ pub fn capture_interrupt(
     match result {
         Ok(value) => Ok(CallOutcome::Value(value)),
         Err(error) => {
-            let resource = match &error.kind {
-                ErrorKind::Interrupted { interrupt, .. } => match interrupt.kind {
-                    InterruptKind::TimeLimit { .. } => Resource::Time,
-                    InterruptKind::MemoryLimit { .. } | InterruptKind::EngineMemoryLimit { .. } => {
-                        Resource::Memory
-                    }
-                    InterruptKind::Cancelled => return Err(error),
-                },
-                _ => return Err(error),
+            if let ErrorKind::Incomplete { expression, .. } = error.kind {
+                return Ok(CallOutcome::Incomplete(expression));
+            }
+            let Some(resource) = resource_stop(&error) else {
+                return Err(error);
             };
             interrupted_call(ctx, name, args, resource).map(CallOutcome::Incomplete)
         }
+    }
+}
+
+fn resource_stop(error: &Error) -> Option<Resource> {
+    let ErrorKind::Interrupted { interrupt, .. } = &error.kind else {
+        return None;
+    };
+    match interrupt.kind {
+        InterruptKind::TimeLimit { .. } => Some(Resource::Time),
+        InterruptKind::MemoryLimit { .. } | InterruptKind::EngineMemoryLimit { .. } => {
+            Some(Resource::Memory)
+        }
+        InterruptKind::Cancelled => None,
     }
 }
 
@@ -222,51 +233,81 @@ fn create_pending(
     if budget == CallBudget::default() {
         return Ok(original);
     }
-    let facts = ctx.facts(original)?.into_owned();
-    let (operation, arguments) = {
-        let mut limits = Vec::new();
-        let pair = |key: &str, value| {
-            Value::List(vec![
-                Value::Text(key.into()),
-                Value::Integer(Integer::from_i128(value)),
-            ])
-        };
-        if let Some(time) = budget.time {
-            limits.push(pair("time", time.as_nanos() as i128));
-        }
-        if let Some(memory) = budget.memory {
-            limits.push(pair("memory", i128::from(memory)));
-        }
-        (
-            ctx.operation(RESUME_BUDGETED)
-                .ok_or_else(|| pending_error("missing registry entry"))?,
-            vec![
-                Value::Text(ctx.registry().operation_name(operation).into()),
-                Value::List(args.to_vec()),
-                Value::List(limits),
-            ],
-        )
+    let mut facts = ctx.facts(original)?.into_owned();
+    let slot = ctx
+        .fact_slot(BUDGET_SOURCE)
+        .ok_or_else(|| pending_error("missing source slot"))?;
+    facts.slots.push((slot, FactValue(original.to_bits())));
+    let mut limits = Vec::new();
+    let pair = |key: &str, value: i128| {
+        Value::List(vec![
+            Value::Text(key.into()),
+            Value::Integer(Integer::from_i128(value)),
+        ])
     };
+    if let Some(time) = budget.time {
+        limits.push(pair("time", time.as_nanos() as i128));
+    }
+    if let Some(memory) = budget.memory {
+        limits.push(pair("memory", i128::from(memory)));
+    }
+    let operation = ctx
+        .operation(RESUME_BUDGETED)
+        .ok_or_else(|| pending_error("missing registry entry"))?;
     ctx.pending(PendingSpec {
         operation,
-        arguments,
+        arguments: vec![Value::Expr(original), Value::List(limits)],
         settings: ctx.settings().clone(),
         facts,
     })
 }
 
+pub(crate) const BUDGET_SOURCE: &str = "budget.source";
+
+/// The original invocation behind one budgeted pending call. The source
+/// keeps its captured result settings but runs with the retry's scope caps.
+#[doc(hidden)]
+pub fn pending_budget_source(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
+    if let Some(slot) = ctx.fact_slot(BUDGET_SOURCE)
+        && let Some(operation) = ctx.operation(RESUME_BUDGETED)
+        && ctx.pending_operation(e)? == Some(operation)
+        && let Some((_, source)) = ctx.facts(e)?.slots.iter().find(|(id, _)| *id == slot)
+    {
+        return Ok(Expr::from_bits(source.0));
+    }
+    Ok(e)
+}
+
 pub(crate) fn pending_body(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
-    let [Value::Text(name), Value::List(args), budget] = args else {
+    let [Value::Expr(source), budget] = args else {
         return Err(pending_error("invalid arguments"));
     };
-    let operation = ctx
-        .operation(name)
-        .filter(|_| name != RESUME_BUDGETED)
-        .ok_or_else(|| pending_error("unknown operation"))?;
-    match run_observing_operation(ctx, operation, args, CallBudget::from_value(budget)?)? {
-        CallOutcome::Incomplete(e) => Ok(Value::Expr(e)),
-        CallOutcome::Value(value) => Ok(value),
-    }
+    let budget = CallBudget::from_value(budget)?;
+    ctx.with_call_budget(budget.time, budget.memory, |inner| {
+        inner.check()?;
+        inner.force_tree(*source).map(Value::Expr)
+    })
+    .map_err(|error| {
+        // Keep stopped work on the error path so it cannot be memoized.
+        // The enclosing binding can still expose the diagnostic as a value.
+        let Some(resource) = resource_stop(&error) else {
+            return error;
+        };
+        if ctx.check().is_err() {
+            return error;
+        }
+        let Ok(Some(id)) = ctx.pending_operation(*source) else {
+            return error;
+        };
+        interrupted_call(
+            ctx,
+            ctx.registry().operation_name(id),
+            &[Value::Expr(*source)],
+            resource,
+        )
+        .and_then(|part| crate::incomplete_error(ctx, part))
+        .unwrap_or(error)
+    })
 }
 
 fn pending_error(message: &str) -> Error {

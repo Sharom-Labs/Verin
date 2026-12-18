@@ -347,7 +347,7 @@ fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
         NodeKind::Slot => Kind::Expression,
         NodeKind::Pending if ctx.facts(e)?.domain.shape.is_some() => Kind::LazyMatrix,
         NodeKind::Pending => match ctx
-            .pending_operation(e)?
+            .pending_operation(verin::pending_budget_source(ctx, e)?)?
             .and_then(|id| verin::operation_signature(ctx.registry().operation_name(id)))
             .map(|signature| signature.pending_class)
         {

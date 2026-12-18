@@ -341,6 +341,70 @@ pub(crate) fn matrix(
     ring.result(&d, guards)
 }
 
+/// Reject a known nonunit at construction, in the matrix's own ring. Keep
+/// preflight bounded: no deferred operands, symbolic entries or large integers.
+pub(crate) fn check_tiny_inverse(ctx: &Ctx<'_>, e: Expr) -> Result<(), Error> {
+    let (e, _) = split_guards(ctx, e)?;
+    let (Some(domain), body) = explicit(ctx, e)? else {
+        return Ok(());
+    };
+    let NodeView::Call {
+        arguments: rows, ..
+    } = ctx.view(body)?
+    else {
+        return Ok(());
+    };
+    if !(1..=2).contains(&rows.len()) {
+        return Ok(());
+    }
+    let mut small = Vec::with_capacity(rows.len() * rows.len());
+    for &row in rows {
+        let Some(entries) = super::row_entries(ctx, row)? else {
+            return Ok(());
+        };
+        for &entry in entries {
+            let NodeView::Integer(n) = ctx.view(entry)? else {
+                return Ok(());
+            };
+            let Some(n) = n.to_i64() else { return Ok(()) };
+            small.push(i128::from(n));
+        }
+    }
+    let det = match small.as_slice() {
+        [a] => *a,
+        [a, b, c, d] => a * d - b * c,
+        _ => return Ok(()),
+    };
+    // The value was normalized on construction. Only the standard integer
+    // ring and a finite field need an extra check for these integer entries.
+    match CoefficientDomain::of(ctx, domain) {
+        Ok(CoefficientDomain::Standard(verin_kernel::StandardDomain::INTEGERS)) => {
+            if det == 0 {
+                return Err(crate::operations::inverse::singular());
+            }
+            if det != 1 && det != -1 {
+                return Err(invalid(
+                    "entry_domain",
+                    "an integer matrix is invertible over Integers only when its determinant is 1 or -1",
+                ));
+            }
+        }
+        Ok(field @ CoefficientDomain::Finite(_)) => {
+            let det = field.coefficient(ctx, ctx.integer(Integer::from_i128(det))?)?;
+            if ctx.facts(det)?.bits.contains(FactBits::ZERO) {
+                return Err(crate::operations::inverse::singular());
+            }
+        }
+        Ok(CoefficientDomain::Standard(_)) if det == 0 => {
+            return Err(crate::operations::inverse::singular());
+        }
+        Ok(_) => {}
+        Err(e) if matches!(e.kind, ErrorKind::InvalidArgument { .. }) => {}
+        Err(e) => return Err(e),
+    }
+    Ok(())
+}
+
 /// Intercept only explicit entry rings. Ordinary matrices retain their
 /// inference, deferred shortcuts, and existing certificate paths.
 pub(crate) fn dispatch(ctx: &Ctx<'_>, op: &str, args: &[Value]) -> Result<Option<Value>, Error> {

@@ -257,7 +257,7 @@ pub const OPERATIONS: &[Operation] = &[
         certificate: Certification::None {
             reason: "Reports the parts observed in the answer.",
         },
-        documentation: "Describes this answer, including each incomplete part, its reason, and what to try next.",
+        documentation: "Describes this value as it is now: its kind, known domain and facts, guards, and any incomplete parts. This does not replay its history or certify it.",
     },
     Operation {
         name: "operation_count",

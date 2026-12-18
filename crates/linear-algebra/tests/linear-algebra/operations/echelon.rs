@@ -87,3 +87,18 @@ fn entries_outside_the_domain_use_the_reduced_form() {
         Ok(())
     });
 }
+
+#[test]
+fn a_rectangular_lazy_echelon_has_shape_before_observation() {
+    with_ctx(|ctx| {
+        let a = integers(ctx, &[&[0, 1, 2], &[0, 2, 4]]);
+        let pending = ctx.lazy().echelon_form(a, Default::default())?;
+        assert_eq!(
+            ctx.shape(pending, Default::default())?,
+            ctx.shape(a, Default::default())?
+        );
+        assert!(ctx.is_deferred(pending)?);
+        assert_eq!(ctx.force(pending)?, echelon_form(ctx, a)?);
+        Ok(())
+    });
+}

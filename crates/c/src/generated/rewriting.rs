@@ -807,7 +807,7 @@ unsafe fn describe_options(ctx: &Ctx<'_>, options: *const verin_describe_options
     Ok(chosen)
 }
 
-/// Describes this answer, including each incomplete part, its reason, and what to try next.
+/// Describes this value as it is now: its kind, known domain and facts, guards, and any incomplete parts. This does not replay its history or certify it.
 ///
 /// # Safety
 ///

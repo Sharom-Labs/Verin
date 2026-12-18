@@ -132,6 +132,18 @@ impl RegistryBuilder {
         self.register_operation(name, implementation, None, None, false)
     }
 
+    /// A deferred operation whose implementation can also use the first
+    /// operand's pending metadata before deciding whether to evaluate it.
+    #[doc(hidden)]
+    pub fn operation_with_pending_query(
+        &mut self,
+        name: &str,
+        implementation: Implementation,
+        facts: super::PendingFacts,
+    ) -> Result<(), RegistrationError> {
+        self.register_operation(name, implementation, None, Some(facts), false)
+    }
+
     fn register_operation(
         &mut self,
         name: &str,
