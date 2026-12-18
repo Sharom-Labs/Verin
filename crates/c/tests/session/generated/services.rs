@@ -170,7 +170,7 @@ unsafe extern "C" fn cedar_certificate_fields(ctx: *const Context, v: *const Val
 #[unsafe(no_mangle)]
 unsafe extern "C" fn cedar_save(ctx: *const Context, path: *const c_char, length: usize, labels: *const Value, include_cache: bool, result: *mut *mut Value) -> Status {
     // SAFETY: pointers meet the header contract.
-    unsafe { session_value(ctx, result, |ctx, s, w| cedar_session::save(ctx, raw::text(path, length, "path")?, raw::object(labels).ok_or_else(|| raw::invalid("labels", "pass a list of labels"))?, include_cache)) }
+    unsafe { session_value(ctx, result, |ctx, s, w| s.save(ctx, raw::text(path, length, "path")?, raw::object(labels).ok_or_else(|| raw::invalid("labels", "pass a list of labels"))?, include_cache)) }
 }
 
 /// # Safety
@@ -178,5 +178,5 @@ unsafe extern "C" fn cedar_save(ctx: *const Context, path: *const c_char, length
 #[unsafe(no_mangle)]
 unsafe extern "C" fn cedar_load_into(ctx: *const Context, path: *const c_char, length: usize, result: *mut *mut Value) -> Status {
     // SAFETY: pointers meet the header contract.
-    unsafe { session_value(ctx, result, |ctx, s, w| cedar_session::load(ctx, raw::text(path, length, "path")?)) }
+    unsafe { session_value(ctx, result, |ctx, s, w| s.load(ctx, raw::text(path, length, "path")?)) }
 }

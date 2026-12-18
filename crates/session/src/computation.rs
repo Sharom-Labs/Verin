@@ -42,12 +42,12 @@ impl Generation {
     }
 }
 
-#[derive(Clone)]
 enum Request {
     Force(Expr),
     Call(OperationId, Vec<Value>),
+    Save(String, Value, bool),
+    Load(String),
 }
-#[derive(Clone)]
 struct Invocation {
     request: Request,
     settings: Arc<Settings>,
@@ -57,13 +57,17 @@ impl Invocation {
         ctx.with_settings(self.settings.clone(), |ctx| match &self.request {
             Request::Force(e) => ctx.force(*e).map(Value::Expr),
             Request::Call(id, args) => ctx.call(*id, args),
+            Request::Save(path, labels, include_cache) => {
+                crate::save(ctx, path, labels, *include_cache)
+            }
+            Request::Load(path) => crate::load(ctx, path),
         })
     }
 }
 #[derive(Default)]
 struct Journal {
     trace: Recording,
-    interrupted: Mutex<Option<Request>>,
+    interrupted: Mutex<Option<Invocation>>,
 }
 impl Recorder for Journal {
     fn record(&self, s: Step) {
@@ -75,8 +79,27 @@ impl Recorder for Journal {
     fn flush(&self) {
         self.trace.flush()
     }
-    fn interrupted(&self, id: OperationId, args: &[Value]) {
-        *self.interrupted.lock().unwrap() = Some(Request::Call(id, args.to_vec()));
+    fn interrupted(&self, ctx: &Ctx<'_>, id: OperationId, args: &[Value]) {
+        self.save(ctx, Request::Call(id, args.to_vec()));
+    }
+}
+
+fn limited<T>(result: &Result<T, Error>) -> bool {
+    matches!(
+        result,
+        Err(Error {
+            kind: ErrorKind::LimitReached { .. },
+            ..
+        })
+    )
+}
+
+impl Journal {
+    fn save(&self, ctx: &Ctx<'_>, request: Request) {
+        *self.interrupted.lock().unwrap() = Some(Invocation {
+            request,
+            settings: ctx.settings().clone(),
+        });
     }
 }
 
@@ -104,19 +127,9 @@ impl Session {
         let journal = self.journal.clone();
         let result = ctx.with_recorder(journal.clone(), |ctx| body(ctx, self));
         let interrupted = journal.interrupted.lock().unwrap().take();
-        if let Some(request) = interrupted
-            && matches!(
-                &result,
-                Err(Error {
-                    kind: ErrorKind::LimitReached { .. },
-                    ..
-                })
-            )
-        {
-            self.resume = Some(Invocation {
-                request,
-                settings: ctx.settings().clone(),
-            });
+        if limited(&result) {
+            // Never attach an older invocation to an unrelated limit.
+            self.resume = interrupted;
         }
         result
     }
@@ -140,36 +153,43 @@ impl Session {
     pub fn resume(&mut self, ctx: &Ctx<'_>) -> Result<Value, Error> {
         let invocation = self
             .resume
-            .clone()
+            .take()
             .ok_or_else(|| invalid("resume", "run a computation up to a limit first"))?;
         let result = invocation.execute(ctx);
-        // The outer request, not a nested call, is the continuation.
-        self.journal.interrupted.lock().unwrap().take();
-        if !matches!(
-            &result,
-            Err(Error {
-                kind: ErrorKind::LimitReached { .. },
-                ..
-            })
-        ) {
-            self.resume = None;
+        if limited(&result) {
+            // Keep the original request and captured settings across retries,
+            // rather than the inner operation that happened to hit the limit.
+            *self.journal.interrupted.lock().unwrap() = Some(invocation);
         }
         result
     }
     pub fn evaluate(&mut self, ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
         let result = ctx.force(e);
-        if matches!(
-            &result,
-            Err(Error {
-                kind: ErrorKind::LimitReached { .. },
-                ..
-            })
-        ) {
-            self.journal.interrupted.lock().unwrap().take();
-            self.resume = Some(Invocation {
-                request: Request::Force(e),
-                settings: ctx.settings().clone(),
-            });
+        if limited(&result) {
+            self.journal.save(ctx, Request::Force(e));
+        }
+        result
+    }
+    pub fn save(
+        &mut self,
+        ctx: &Ctx<'_>,
+        path: &str,
+        labels: &Value,
+        include_cache: bool,
+    ) -> Result<Value, Error> {
+        let result = crate::save(ctx, path, labels, include_cache);
+        if limited(&result) {
+            self.journal.save(
+                ctx,
+                Request::Save(path.to_owned(), labels.clone(), include_cache),
+            );
+        }
+        result
+    }
+    pub fn load(&mut self, ctx: &Ctx<'_>, path: &str) -> Result<Value, Error> {
+        let result = crate::load(ctx, path);
+        if limited(&result) {
+            self.journal.save(ctx, Request::Load(path.to_owned()));
         }
         result
     }
@@ -200,17 +220,8 @@ impl Session {
             }
             Ok(Event::Done(result)) => {
                 self.close();
-                if matches!(
-                    &result,
-                    Err(Error {
-                        kind: ErrorKind::LimitReached { .. },
-                        ..
-                    })
-                ) {
-                    self.resume = Some(Invocation {
-                        request: Request::Force(e),
-                        settings: ctx.settings().clone(),
-                    });
+                if limited(&result) {
+                    self.journal.save(ctx, Request::Force(e));
                 }
                 Ok(fields([("result", Value::Expr(result?))]))
             }

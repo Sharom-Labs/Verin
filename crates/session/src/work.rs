@@ -22,6 +22,7 @@ pub fn save(
     labels: &Value,
     include_cache: bool,
 ) -> Result<Value, Error> {
+    ctx.check()?;
     let expected = || invalid("labels", "pass a list of [name, value] pairs");
     let Value::List(labels) = labels else {
         return Err(expected());
@@ -46,6 +47,9 @@ pub fn save(
     )?;
     static SERIAL: AtomicU64 = AtomicU64::new(0);
     let path = Path::new(path);
+    if path.file_name().is_none() {
+        return Err(invalid("path", "supply the name of a save file"));
+    }
     let tmp = path.with_file_name(format!(
         ".work-{}-{}",
         std::process::id(),
@@ -78,6 +82,7 @@ fn value(item: &SavedItem) -> Value {
 /// The destination is always explicit; use a new context on a new workspace
 /// for isolation, or the existing one to merge (rejects conflicting symbols).
 pub fn load(ctx: &Ctx<'_>, path: &str) -> Result<Value, Error> {
+    ctx.check()?;
     let saved = cedar_storage::load(ctx, &fs::read(path).map_err(io_error)?)?;
     Ok(fields([
         (

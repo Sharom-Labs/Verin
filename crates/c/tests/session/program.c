@@ -218,10 +218,13 @@ static void persistence(Context *ctx) {
     OK(cedar_value_new_text("poly", N, &name));
     OK(cedar_value_new_list((const Value*[]){name,e}, 2, &pair));
     OK(cedar_value_new_list((const Value*[]){pair}, 1, &labels));
-    OK(cedar_save(ctx, path, N, labels, false, &report));
+    OK(cedar_context_set_memory_limit_engine(ctx, 1));
+    assert(cedar_save(ctx, path, N, labels, false, &report) == CEDAR_LIMIT_REACHED && !report);
+    cedar_value_free(labels);
+    OK(cedar_context_set_memory_limit_engine(ctx, 0));
+    OK(cedar_resume(ctx, &report));
     assert(equal(item(field(report, "captured"), 0), "poly"));
     cedar_value_free(report);
-    cedar_value_free(labels);
     cedar_value_free(pair);
     cedar_value_free(name);
     cedar_value_free(e);

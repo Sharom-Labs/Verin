@@ -23,7 +23,7 @@ impl<'w> Ctx<'w> {
             && self.assumed.is_none()
             && let Some(recorder) = &self.recorder
         {
-            recorder.interrupted(operation, arguments);
+            recorder.interrupted(self, operation, arguments);
         }
         result
     }

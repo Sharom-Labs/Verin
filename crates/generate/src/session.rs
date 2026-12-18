@@ -219,9 +219,9 @@ fn service(name: &str, kind: Service, rust: &mut String, c: &mut String) {
                     r#"cedar_session::certificate(ctx, raw::object(v).ok_or_else(|| raw::invalid("certificate", "pass a certificate"))?)"#
                 }
                 "save" => {
-                    r#"cedar_session::save(ctx, raw::text(path, length, "path")?, raw::object(labels).ok_or_else(|| raw::invalid("labels", "pass a list of labels"))?, include_cache)"#
+                    r#"s.save(ctx, raw::text(path, length, "path")?, raw::object(labels).ok_or_else(|| raw::invalid("labels", "pass a list of labels"))?, include_cache)"#
                 }
-                "load_into" => r#"cedar_session::load(ctx, raw::text(path, length, "path")?)"#,
+                "load_into" => r#"s.load(ctx, raw::text(path, length, "path")?)"#,
                 _ => unreachable!(),
             };
             (
