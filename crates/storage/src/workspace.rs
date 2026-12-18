@@ -2,6 +2,7 @@
 //! for cacheable operations, and the keys the workspace produced or used
 //! (which a save file carries).
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -136,7 +137,7 @@ impl ResultCache for WorkspaceCache {
         }
         self.disk.count_miss();
         let start = ctx.run().clock().elapsed();
-        let (output, steps) = match recorder {
+        let (output, steps, resumed) = match recorder {
             None => {
                 let mut hash = Hasher::new();
                 hash.bytes(b"checkpoint");
@@ -149,8 +150,10 @@ impl ResultCache for WorkspaceCache {
                     operation,
                     arguments: arguments.to_vec(),
                     last_write: Mutex::new(start),
+                    resumed: AtomicBool::new(false),
                 });
-                (ctx.with_checkpoints(checkpoint, compute), None)
+                let output = ctx.with_checkpoints(checkpoint.clone(), compute);
+                (output, None, checkpoint.resumed.load(Ordering::Relaxed))
             }
             Some(recorder) => {
                 let collector = Arc::new(Collector {
@@ -159,11 +162,11 @@ impl ResultCache for WorkspaceCache {
                 });
                 let output = ctx.with_recorder(collector.clone(), |ctx| compute(ctx));
                 let steps = std::mem::take(&mut *lock(&collector.steps));
-                (output, Some(steps))
+                (output, Some(steps), false)
             }
         };
         let elapsed = ctx.run().clock().elapsed().saturating_sub(start);
-        if elapsed >= opened.minimum_work {
+        if resumed || elapsed >= opened.minimum_work {
             self.store(
                 ctx, &opened, key, identity, operation, arguments, &output, steps,
             );
@@ -235,6 +238,7 @@ struct DiskCheckpoint {
     operation: OperationId,
     arguments: Vec<Value>,
     last_write: Mutex<Duration>,
+    resumed: AtomicBool,
 }
 
 impl Checkpoints for DiskCheckpoint {
@@ -262,6 +266,7 @@ impl Checkpoints for DiskCheckpoint {
             }) => {
                 store.touch(self.key);
                 remember(&self.keys, self.key);
+                self.resumed.store(true, Ordering::Relaxed);
                 Ok(Some(state))
             }
             Found::Damaged => {

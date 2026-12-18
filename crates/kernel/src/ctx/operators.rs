@@ -69,6 +69,7 @@ impl Ctx<'_> {
     }
 
     /// `left * right`: first apply `right`, then `left`.
+    #[doc(hidden)]
     pub fn compose_operators(&self, left: Expr, right: Expr) -> Result<Expr, Error> {
         let formula = |e| match self.view(e)? {
             NodeView::Operator { formula, .. } => Ok(formula),
@@ -105,8 +106,14 @@ impl Ctx<'_> {
     /// Unknown is not evidence of linearity.
     #[doc(hidden)]
     pub fn operator_linearity(&self, operator: Expr) -> Result<Truth, Error> {
-        let NodeView::Operator { formula, .. } = self.view(operator)? else {
-            return Err(invalid("operator", "linearity takes an operator"));
+        let formula = match self.view(operator)? {
+            NodeView::Operator { formula, .. } => formula,
+            NodeView::Guarded { value, .. }
+                if matches!(self.view(value)?, NodeView::Operator { .. }) =>
+            {
+                return Ok(Truth::Unknown);
+            }
+            _ => return Err(invalid("operator", "linearity takes an operator")),
         };
         let steps = self.operator_steps(&formula)?;
         if let [step] = steps {

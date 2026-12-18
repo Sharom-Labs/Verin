@@ -1,6 +1,6 @@
 //! Dispatch adapters for the shared operator schema.
 
-use cedar_kernel::{Ctx, Error, NodeKind, RegistrationError, RegistryBuilder, Value};
+use cedar_kernel::{Ctx, Error, NodeView, RegistrationError, RegistryBuilder, Value};
 
 pub(super) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     builder.operation("operator.from_formula", from_formula)?;
@@ -30,11 +30,18 @@ fn apply(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
             "an operator and one function are required",
         ));
     };
-    if ctx.node_kind(*operator)? != NodeKind::Operator {
-        return Err(crate::functions::invalid(
-            "operator",
-            "the receiver must be an operator",
-        ));
+    let mut head = *operator;
+    loop {
+        match ctx.view(head)? {
+            NodeView::Operator { .. } => break,
+            NodeView::Guarded { value, .. } => head = value,
+            _ => {
+                return Err(crate::functions::invalid(
+                    "operator",
+                    "the receiver must be an operator",
+                ));
+            }
+        }
     }
     ctx.apply(*operator, &[*f]).map(Value::Expr)
 }

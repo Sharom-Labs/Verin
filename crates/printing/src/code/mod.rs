@@ -8,7 +8,7 @@
 
 mod name;
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, Integer, NodeView};
+use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, IdSet, Integer, NodeView};
 
 use crate::numbers::{small, write_integer};
 use crate::operators::{Operator, Relation, classify};
@@ -37,7 +37,7 @@ pub(crate) fn write(ctx: &Ctx<'_>, e: Expr, out: &mut String) -> Result<(), Erro
         scratch: Scratch::default(),
         units: units::anywhere(ctx, e)?,
         wrap_integer: false,
-        operator_parameter: false,
+        operator_parameter: None,
     };
     printer.wrap_integer = printer.is_numeric(e)?;
     printer.expression(e, level::OR)
@@ -51,7 +51,54 @@ struct Printer<'c, 'w> {
     units: bool,
     /// Write the next integer as `Integer(n)`, if nothing else comes first.
     wrap_integer: bool,
-    operator_parameter: bool,
+    operator_parameter: Option<String>,
+}
+
+/// Pick a binder that cannot capture any symbol or head printed by the
+/// formula. Prefix extension keeps the usual spelling short and predictable.
+fn operator_parameter(ctx: &Ctx<'_>, body: Expr) -> Result<String, Error> {
+    const BASE: &str = "_operator_input";
+    let mut length = BASE.len();
+    let mut avoid = |name: &str| {
+        if let Some(suffix) = name.strip_prefix(BASE)
+            && suffix.bytes().all(|byte| byte == b'_')
+        {
+            length = length.max(name.len() + 1);
+        }
+    };
+    let mut stack = vec![body];
+    let mut seen = IdSet::default();
+    while let Some(e) = stack.pop() {
+        let e = ctx.force(e)?;
+        if !seen.insert(e) {
+            continue;
+        }
+        ctx.check()?;
+        match ctx.view(e)? {
+            NodeView::Symbol(id) => avoid(ctx.symbol_definition(id)?.name),
+            NodeView::Function(id) => avoid(&name::descriptor(ctx, id)?.name),
+            NodeView::Call {
+                function,
+                arguments,
+            } => {
+                avoid(&name::descriptor(ctx, function)?.name);
+                stack.extend_from_slice(arguments);
+            }
+            NodeView::Apply { head, arguments } => {
+                stack.push(head);
+                stack.extend_from_slice(arguments);
+            }
+            NodeView::Guarded { value, conditions } => {
+                stack.push(value);
+                stack.extend_from_slice(conditions);
+            }
+            NodeView::Lambda { body, .. } | NodeView::Operator { formula: body, .. } => {
+                stack.push(body)
+            }
+            _ => {}
+        }
+    }
+    Ok(format!("{BASE}{}", "_".repeat(length - BASE.len())))
 }
 
 impl<'w> Printer<'_, 'w> {
@@ -169,19 +216,28 @@ impl<'w> Printer<'_, 'w> {
             }
             NodeView::Symbol(id) => name::write_symbol(self.ctx, id, self.out)?,
             NodeView::Function(id) => name::write_function(self.ctx, id, self.out)?,
-            NodeView::Slot(0) if self.operator_parameter => self.out.push_str("_operator_input"),
+            NodeView::Slot(0) if self.operator_parameter.is_some() => {
+                self.out
+                    .push_str(self.operator_parameter.as_deref().unwrap());
+            }
             NodeView::Slot(index) => {
                 self.out.push_str("Slot(");
                 crate::numbers::write_unsigned(self.out, u64::from(index));
                 self.out.push(')');
             }
             NodeView::Lambda { arity, body } => {
+                if self.operator_parameter.is_some() {
+                    let mut math = String::new();
+                    crate::one_line::write(self.ctx, e, &mut math)?;
+                    self.out.push_str("Expression.parse(");
+                    name::write_string(&math, self.out);
+                    self.out.push(')');
+                    return Ok(());
+                }
                 self.out.push_str("Lambda(");
                 crate::numbers::write_unsigned(self.out, u64::from(arity));
                 self.out.push_str(", ");
-                let previous = std::mem::replace(&mut self.operator_parameter, false);
                 self.expression(body, level::OR)?;
-                self.operator_parameter = previous;
                 self.out.push(')');
             }
             NodeView::Call {
@@ -233,8 +289,11 @@ impl<'w> Printer<'_, 'w> {
             name::write_string(label, self.out);
             self.out.push_str(", ");
         }
-        self.out.push_str("lambda _operator_input: ");
-        let previous = std::mem::replace(&mut self.operator_parameter, true);
+        let parameter = operator_parameter(self.ctx, body)?;
+        self.out.push_str("lambda ");
+        self.out.push_str(&parameter);
+        self.out.push_str(": ");
+        let previous = self.operator_parameter.replace(parameter);
         self.expression(body, level::OR)?;
         self.operator_parameter = previous;
         self.out.push(')');

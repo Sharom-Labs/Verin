@@ -164,3 +164,18 @@ def test_operator_save_load_preserves_type_and_application(tmp_path):
         assert isinstance(work["second"], Operator)
         assert work["derivative"] == Operator.from_formula("D", lambda f: derivative_of(f, 1))
         assert work["second"](f) == derivative_of(derivative_of(f, 1), 1)
+
+
+def test_operator_linearity_and_code_for_constant_maps():
+    from cedar import Operator
+
+    zero = Expression.parse("(#1 ↦ 0)")
+    one = Expression.parse("(#1 ↦ 1)")
+    assert Operator.from_formula(lambda f: zero).is_linear is True
+    constant = Operator.from_formula(lambda f: one)
+    assert constant.is_linear is False
+    assert eval(repr(constant)) == constant
+    _operator_input = Function("_operator_input", arity=1)
+    captured = Operator.from_formula(lambda f: _operator_input)
+    assert captured(q1) == _operator_input
+    assert eval(repr(captured)) == captured
