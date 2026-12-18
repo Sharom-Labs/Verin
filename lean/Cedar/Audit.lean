@@ -172,10 +172,14 @@ import all Cedar.Verified.Checking.Claim.Seeds
 import all Cedar.Verified.Checking.Claim.Semantics
 import all Cedar.Verified.Checking.Claims
 import all Cedar.Verified.Checking.Comparison
+import all Cedar.Verified.Checking.ComplexIsolation.Answer
 import all Cedar.Verified.Checking.ComplexIsolation.Complete
 import all Cedar.Verified.Checking.ComplexIsolation.Contraction
 import all Cedar.Verified.Checking.ComplexIsolation.Jet
+import all Cedar.Verified.Checking.ComplexIsolation.Layout
+import all Cedar.Verified.Checking.ComplexIsolation.Order
 import all Cedar.Verified.Checking.ComplexIsolation.Rectangle
+import all Cedar.Verified.Checking.ComplexIsolation.Value
 import all Cedar.Verified.Checking.Derivative.Calculus
 import all Cedar.Verified.Checking.Derivative.Identity
 import all Cedar.Verified.Checking.Derivative.Log

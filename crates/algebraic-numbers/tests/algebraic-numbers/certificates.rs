@@ -86,6 +86,34 @@ fn complex_nodes_are_proved() {
 }
 
 #[test]
+#[ignore = "slow: exhausts the contraction proposals for a false box"]
+fn a_disjoint_complex_box_cannot_replace_an_isolating_box() {
+    let level = certificate_level(
+        false,
+        |ctx| {
+            ctx.all_roots(
+                parse(ctx, "x^2 + 1"),
+                parse(ctx, "x"),
+                AllRootsOptions::default(),
+            )?;
+            Ok(())
+        },
+        |ctx, payload| {
+            let NodeView::Call { arguments, .. } = ctx.view(payload[4])? else {
+                panic!("factor tuple");
+            };
+            let mut factor = arguments.to_vec();
+            // Move the positive rectangle beyond its root i.
+            let ends = ["-1/2", "1/2", "2", "3"].map(|s| parse(ctx, s));
+            factor[3] = ctx.construct_builtin(BuiltinFunction::Tuple, &ends)?;
+            payload[4] = ctx.construct_builtin(BuiltinFunction::Tuple, &factor)?;
+            Ok(())
+        },
+    );
+    assert_eq!(level, EvidenceLevel::Failed);
+}
+
+#[test]
 fn radicals_are_proved() {
     // Roots (1 ± √5)/2.
     assert_eq!(

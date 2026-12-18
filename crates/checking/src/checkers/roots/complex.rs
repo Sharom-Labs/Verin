@@ -135,17 +135,14 @@ pub(super) fn singleton(
         return Ok(Some(original.clone()));
     }
     for bits in [12, 24, 48, 96] {
-        if let Some(a) = attempt(recenter(p, original, bits, run))?
+        if let Some(a) = proposal(p.refine_complex_root(original, bits, run))?
             && replay(&a)?
         {
             return Ok(Some(a));
         }
-    }
-    for bits in [12, 24, 48, 96] {
-        let Some(a) = proposal(p.refine_complex_root(original, bits, run))? else {
-            return Ok(None);
-        };
-        if replay(&a)? {
+        if let Some(a) = attempt(recenter(p, original, bits, run))?
+            && replay(&a)?
+        {
             return Ok(Some(a));
         }
     }

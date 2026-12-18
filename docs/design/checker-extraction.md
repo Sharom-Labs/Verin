@@ -542,8 +542,8 @@ Restructuring follows the shared roots:
 
 | # | Path | Proof-level verdict | Lower levels |
 |---|---|---|---|
-| 8 | `root_isolation` | `core/isolation.rs::verify`, `root_isolation_sound` and `identifies` for a full list of real boxes | Complex rectangles require per-claim Lean replay. Without a certificate `root_counts` checks enclosures, not equality. |
-| 9 | `minimal_polynomial`, `to_root` | `annuls`, `minimal_sound`, `to_root_sound` and `identifies` | No proved irreducibility ⇒ no minimality verdict. No certified common singleton ⇒ no conversion verdict. |
+| 8 | `root_isolation` | Extracted Sturm intervals and `core/isolation/complex.rs::isolate` (Gaussian-rational Newton contraction), composed with degree, order, and multiplicities | A declined certificate can still use independent per-claim Lean replay. Without a certificate `root_counts` checks enclosures, not equality. |
+| 9 | `minimal_polynomial`, `to_root` | `annuls`, `minimal_sound`, and singleton identification in real or complex boxes, for supported quotient towers and irreducibility witnesses | Result enclosures and a winding count alone give no proof of equality. |
 
 #### Stage 6 as built: real isolation and algebraic values
 
@@ -583,23 +583,57 @@ index after multiplicity expansion). This proof covers `real_roots` only
 when **all** boxes are real. The separate operation sampler rereads the
 original expression by the Stage 3 identity core, without engine expansion.
 
-**Projection ties.** The full winding/rectangle computation is not
-extracted. In the diagnostic path, `ties::transition` checks a proposed
-pair-sum polynomial `s` by the identity
-`(X−Y)·s(X+Y) ∈ (p(X),p(Y))` for each factor. `projection_sound` uses the
-extracted cofactor check at a nonreal root and its conjugate, where the
-difference cannot vanish. `transition_sound` uses the extracted Sturm test
-in the doubled hull and strict imaginary magnitude order. `mirror_sound`
-handles negative-before-positive conjugates. These implications require
-actual isolating rectangles: **neither** a matching projection nor the old
-Rust winding test grants `cedar_proved`. The independent per-claim Lean
-replay can prove supported complex cases, including ties.
+**Complex rectangles.** The extracted check in `core/isolation/complex.rs`
+uses a Newton contraction, rather than formalizing the winding algorithm.
+Mathlib's contraction-mapping theorem supplies a fixed point on a closed
+ball, and the same strict Lipschitz bound excludes another fixed point in
+the checked closed rectangle. This needs only rational arithmetic and a
+Horner recurrence, not a proof of the search, boundary crossings or the
+argument principle.
+
+For the proposed Gaussian-rational center `c`, radius `r`, and multiplier
+`s`, the extracted Horner fold computes `p(c)`, a slope `d`, and an upper
+bound `E` on the two-point linearization defect divided by `|x−y|` in
+the rectangle. The taxicab norm bounds the complex norm from above. The
+check requires `2·(||1−s·d||₁ + ||s||₁·E) < 1`,
+`2·||s·p(c)||₁ < r`, and strict margins for the ball in both coordinates.
+`ComplexIsolation.isolate_sound` interprets those exact operations and
+proves one interior root, with none on the checked boundary. A proposed
+subrectangle is allowed only if both inclusions pass the extracted interval
+checker (`refined_root`). Rational Newton iterates and the ordinary isolator
+may propose subrectangles; a winding count, successful or not, is not a
+premise of this theorem. Conjugation can supply the mirrored cell.
+
+`cover_sound` accounts for all roots of a factor: every cell supplies a
+root in its inner region, the regions separate those roots, and the
+number of cells equals the degree. In particular, the original closed
+complex rectangles each contain one root of multiplicity one and no
+boundary root, even if existence used a smaller rectangle. Mixed layouts
+use the same checked Sturm intervals for real cells. The extracted product
+and distinct count bind the factors to the input, and
+`ComplexIsolation.root_isolation_sound` combines their root multisets with
+order, multiplicity expansion and the all/real/indexed selection.
+`indexed_solution_sound` combines an exhaustive factor layout with the
+extracted residual identity for finite `solve` answers of indexed nodes
+from a common square-free polynomial.
+
+**Projection ties.** An overlapping real projection is not evidence of an
+equal real part. `ties::transition` checks a proposed pair-sum polynomial
+`s` by the identity `(X−Y)·s(X+Y) ∈ (p(X),p(Y))` for each factor.
+`projection_sound` applies that check at a nonreal root and its conjugate;
+`transition_sound` uses the extracted Sturm test in the doubled hull and
+strict imaginary-magnitude order. A mirror pair is negative first. The
+independent per-claim Lean replay still checks its own winding-based
+witness; it neither supplies premises to, nor is required by, the extracted
+contraction path. If the exact path declines, legacy diagnostics may
+refute a payload or validate it for that independent replay, but cannot
+promote it to `cedar_proved`.
 
 **Quotient tower.** `roots/tower.rs` presents each extension by a new
 slot and its defining equation. Repeated occurrences share slots. For a
 principal rational power `y=x^(n/d)`, the relation is `y^d−x^n`; it does
 not select a branch by itself. An inverse requires a certified nonzero
-base and `xy−1`; an indexed real root requires the ordered list proof
+base and `xy−1`; an indexed root requires the ordered list proof
 above. Instead of trusting dense basis arithmetic, the polynomial library
 proposes cofactors for `q(e)` in the triangular ideal. `annuls_sound`
 checks the actual Horner tree after simultaneous substitution and the
@@ -612,14 +646,16 @@ factor directly (e.g. some dependent radicals) is not a proof of inequality.
 identify the monic normalization with `minpoly`. The shared interface to
 the factor-structure work is the **same** constant-first primitive positive
 integer vector and its irreducibility verdict, not the modular search or
-`IntegerPolynomial::factor`. On the current base only degree one is enabled
-(`linear_minimal`); nonlinear minimality stays inconclusive pending that
-shared verdict. `to_root` needs no irreducibility. `Bounds.lean` checks
+`IntegerPolynomial::factor`. If no supported irreducibility witness passes,
+minimality stays inconclusive. `to_root` needs no irreducibility. `Bounds.lean` checks
 rational endpoint sums, all four product corners, reciprocal endpoint
 products away from zero, and nonnegative square-root bounds by squaring.
 `Enclosed.sound` composes them. `to_root_sound` proves equality by two
 zeros in one certified interval, or `identifies` matches a zero to a
-certified indexed root. Proximity alone never suffices.
+certified indexed root. `ComplexIsolation.Value` uses the same extracted
+real bounds on each coordinate, with exact principal-branch lemmas for
+supported radicals. A complex indexed generator comes from the same
+exhaustive layout as the root-list checker. Proximity alone never suffices.
 
 **Boundary.** Rust binds the claim, decodes the kernel syntax and literal
 slots, normalizes integer content/sign, checks the local indices, block
@@ -627,8 +663,10 @@ layout, multiplicity permutation and selection, and associates generator
 slots and enclosure traces with that syntax. Witness generation, including
 ball proposals, cannot authorize a proof. The old annihilator, modular,
 box and winding checks may still reject invalid payloads. Search limits
-include degree 48 on the real path, 12 tower generators, 128 visits and
-depth 32, and degree 5 per factor for the diagnostic projection identity.
+include degree 48 on the proved isolation paths, 12 tower generators,
+128 visits and depth 32, and degree 5 per factor for the projection
+identity. Unsuccessful contraction proposals and unsupported order or
+identification witnesses decline rather than assuming a root.
 These checks do not replace or require the [per-claim Lean replay](certification.md).
 
 ### Calculus (`checkers/derivatives/`, `checkers/limits/`)
