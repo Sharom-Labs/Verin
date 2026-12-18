@@ -146,8 +146,11 @@ fn gcds_are_proved_and_wrong_ones_refuted() {
     });
 }
 
-/// Records `body`, then checks its one certificate exactly.
-fn assert_certificate_proved(body: impl FnOnce(&Ctx<'_>) -> Result<Expr, Error>) {
+/// Records `body`, then checks the evidence reported for its one certificate.
+fn assert_certificate_level(
+    expected: EvidenceLevel,
+    body: impl FnOnce(&Ctx<'_>) -> Result<Expr, Error>,
+) {
     with_checked_ctx(|ctx| {
         let (result, recording) = record(ctx, body);
         result?;
@@ -160,17 +163,14 @@ fn assert_certificate_proved(body: impl FnOnce(&Ctx<'_>) -> Result<Expr, Error>)
             })
             .collect();
         assert_eq!(certificates.len(), 1);
-        assert_eq!(
-            check_certificate(ctx, &certificates[0])?,
-            EvidenceLevel::CedarProved
-        );
+        assert_eq!(check_certificate(ctx, &certificates[0])?, expected);
         Ok(())
     });
 }
 
 #[test]
 fn a_recorded_gcd_carries_bezout_coefficients_that_check() {
-    assert_certificate_proved(|ctx| {
+    assert_certificate_level(EvidenceLevel::CedarProved, |ctx| {
         let (a, b) = (parse(ctx, "x**3-x"), parse(ctx, "x**2+x"));
         gcd(ctx, a, b)
     });
@@ -178,12 +178,16 @@ fn a_recorded_gcd_carries_bezout_coefficients_that_check() {
 
 #[test]
 fn a_recorded_factorization_multiplies_back() {
-    assert_certificate_proved(|ctx| factor(ctx, parse(ctx, "x**2-4")));
+    assert_certificate_level(EvidenceLevel::CedarProved, |ctx| {
+        factor(ctx, parse(ctx, "x**2-4"))
+    });
 }
 
 #[test]
 fn a_recorded_cancellation_carries_its_cofactors() {
-    assert_certificate_proved(|ctx| cancel(ctx, parse(ctx, "(x**2-1)/(x**2+2*x+1)")));
+    assert_certificate_level(EvidenceLevel::CedarProved, |ctx| {
+        cancel(ctx, parse(ctx, "(x**2-1)/(x**2+2*x+1)"))
+    });
 }
 
 /// Calls `operation` on parsed arguments (a `[...]` text is a list) and
@@ -215,8 +219,7 @@ fn level(
     checker(ctx, inputs, output)
 }
 
-/// `operation(arguments)` passes its checker at `expected`, and its
-/// recorded certificate checks at `CedarProved`.
+/// The operation and its recorded certificate both report `expected`.
 fn assert_checked(operation: &str, arguments: &[&str], expected: EvidenceLevel) {
     with_checked_ctx(|ctx| {
         let (inputs, output) = call(ctx, operation, arguments);
@@ -227,7 +230,7 @@ fn assert_checked(operation: &str, arguments: &[&str], expected: EvidenceLevel) 
         );
         Ok(())
     });
-    assert_certificate_proved(|ctx| {
+    assert_certificate_level(expected, |ctx| {
         call(ctx, operation, arguments);
         Ok(parse(ctx, "0"))
     });
@@ -248,11 +251,11 @@ fn pseudo_remainders_are_proved() {
 }
 
 #[test]
-fn resultants_are_proved() {
+fn symbolic_resultants_are_sampled() {
     assert_checked(
         "resultant",
         &["x**2*y + 1", "x**2 + y", "x"],
-        EvidenceLevel::CedarProved,
+        EvidenceLevel::NumericallyChecked,
     );
 }
 
@@ -266,20 +269,20 @@ fn gaussian_resultants_are_proved() {
 }
 
 #[test]
-fn discriminants_are_proved() {
+fn symbolic_discriminants_are_sampled() {
     assert_checked(
         "discriminant",
         &["a*x**2 + b*x + c", "x"],
-        EvidenceLevel::CedarProved,
+        EvidenceLevel::NumericallyChecked,
     );
 }
 
 #[test]
-fn subresultant_sequences_are_proved() {
+fn symbolic_subresultant_sequences_are_sampled() {
     assert_checked(
         "subresultants",
         &["x**3 + 1", "x**2 + y", "x"],
-        EvidenceLevel::CedarProved,
+        EvidenceLevel::NumericallyChecked,
     );
 }
 
@@ -366,21 +369,31 @@ fn a_wrong_subresultant_is_refuted_with_a_counterexample() {
 }
 
 #[test]
-fn results_keeping_their_inputs_guards_are_proved() {
+fn results_keeping_their_inputs_guards_are_checked() {
     with_checked_ctx(|ctx| {
         let guarded = cancel(ctx, parse(ctx, "(x**2 - 1)/(x - 1)"))?;
-        let inputs = [
-            Value::Expr(guarded),
-            Value::Expr(parse(ctx, "x**2 + y")),
-            Value::Expr(parse(ctx, "x")),
-        ];
-        for operation in ["subresultants", "resultant", "pseudo_remainder"] {
-            let output = ctx.call_named(operation, &inputs)?;
-            assert_eq!(
-                level(ctx, operation, &inputs, &output)?,
-                EvidenceLevel::CedarProved,
-                "{operation}"
-            );
+        for (other, expected) in [
+            ("x**2 + 2", EvidenceLevel::CedarProved),
+            ("x**2 + y", EvidenceLevel::NumericallyChecked),
+        ] {
+            let inputs = [
+                Value::Expr(guarded),
+                Value::Expr(parse(ctx, other)),
+                Value::Expr(parse(ctx, "x")),
+            ];
+            for operation in ["subresultants", "resultant", "pseudo_remainder"] {
+                let output = ctx.call_named(operation, &inputs)?;
+                let expected = if operation == "pseudo_remainder" {
+                    EvidenceLevel::CedarProved
+                } else {
+                    expected
+                };
+                assert_eq!(
+                    level(ctx, operation, &inputs, &output)?,
+                    expected,
+                    "{operation}"
+                );
+            }
         }
         Ok(())
     });
@@ -388,34 +401,52 @@ fn results_keeping_their_inputs_guards_are_proved() {
 
 #[test]
 #[ignore = "slow: four checked operations on a dozen pairs, defective and Gaussian ones included"]
-fn varied_eliminants_are_proved() {
+fn varied_eliminants_are_checked() {
+    use EvidenceLevel::{CedarProved as Exact, NumericallyChecked as Sampled};
+    // The determinant paths are exact only for Gaussian coefficient data.
     let pairs = [
-        ("x**4 + x**3 - y*x + 1", "2*x**3 + y*x**2 - 1"),
-        ("x**2 + y", "x**5 + 2"),
-        ("x**6 + x**4 - 2*x + 1", "x**3 - 1"),
-        ("(x - 1)**2*(x + y)", "(x - 1)*(x**2 + 3)"),
-        ("x**3 + I*x + 1", "x**2 - I"),
-        ("3*x**2/2 + y/3", "x/5 - 1"),
-        ("y*x**3 + x", "y*x**2 + 1"),
+        (
+            "x**4 + x**3 - y*x + 1",
+            "2*x**3 + y*x**2 - 1",
+            Sampled,
+            Some(Sampled),
+        ),
+        ("x**2 + y", "x**5 + 2", Sampled, Some(Sampled)),
+        ("x**6 + x**4 - 2*x + 1", "x**3 - 1", Exact, Some(Exact)),
+        (
+            "(x - 1)**2*(x + y)",
+            "(x - 1)*(x**2 + 3)",
+            Sampled,
+            Some(Sampled),
+        ),
+        ("x**3 + I*x + 1", "x**2 - I", Exact, Some(Exact)),
+        ("3*x**2/2 + y/3", "x/5 - 1", Sampled, Some(Sampled)),
+        ("y*x**3 + x", "y*x**2 + 1", Sampled, Some(Sampled)),
         (
             "x**8 + x**6 - 3*x**4 - 3*x**3 + 8*x**2 + 2*x - 5",
             "3*x**6 + 5*x**4 - 4*x**2 - 9*x + 21",
+            Exact,
+            Some(Exact),
         ),
-        ("x**2 + 1", "7"),
-        ("5", "x**2 + 1"),
-        ("x**2*z + y", "z*x + y**2"),
+        ("x**2 + 1", "7", Exact, Some(Exact)),
+        ("5", "x**2 + 1", Exact, None),
+        ("x**2*z + y", "z*x + y**2", Sampled, Some(Sampled)),
     ];
     with_checked_ctx(|ctx| {
-        for (a, b) in pairs {
-            for operation in ["resultant", "subresultants", "pseudo_remainder"] {
+        for (a, b, sylvester, discriminant) in pairs {
+            for (operation, expected) in [
+                ("resultant", sylvester),
+                ("subresultants", sylvester),
+                ("pseudo_remainder", Exact),
+            ] {
                 let (inputs, output) = call(ctx, operation, &[a, b, "x"]);
                 let found = level(ctx, operation, &inputs, &output)?;
-                assert_eq!(found, EvidenceLevel::CedarProved, "{operation}({a}, {b})");
+                assert_eq!(found, expected, "{operation}({a}, {b})");
             }
-            if a != "5" {
+            if let Some(expected) = discriminant {
                 let (inputs, output) = call(ctx, "discriminant", &[a, "x"]);
                 let found = level(ctx, "discriminant", &inputs, &output)?;
-                assert_eq!(found, EvidenceLevel::CedarProved, "discriminant({a})");
+                assert_eq!(found, expected, "discriminant({a})");
             }
         }
         Ok(())

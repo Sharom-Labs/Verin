@@ -7,19 +7,16 @@
 //! every element must be the determinantal subresultant `S_j` (the
 //! determinant of the Sylvester submatrix with a polynomial last column),
 //! and the next one after the last element must vanish. Exactly when the
-//! determinants are small enough (`CedarProved`), otherwise at sample
+//! determinants have small Gaussian coefficient arrays (`CedarProved`), otherwise at sample
 //! points, the main variable included (`NumericallyChecked`).
 
 use cedar_arithmetic::Integer;
 use cedar_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, Value};
 
-use super::super::gaussian::Gaussian;
 use super::arithmetic::Polynomial;
 use super::resultant::at;
 use super::split;
-use super::sylvester::{
-    constant_subresultant, exact_determinant, exact_square, point_determinant, rows,
-};
+use super::sylvester::{constant_subresultant, point_determinant};
 use super::variable::{Expected, InVariable, decide, refuted_exactly};
 
 /// `subresultants(a, b, variable) = [elements...]`.
@@ -134,24 +131,20 @@ fn check(
     }
     let (fc, gc) = (reading.coefficients(f), reading.coefficients(g));
     let width = reading.width();
-    let zero = Polynomial::constant(width, Gaussian::ZERO);
-    let mut exact = Some(vec![f.clone(), g.clone()]);
-    for &j in &indices {
-        let Some(list) = exact.as_mut() else { break };
-        if let Some(coefficients) = constant_subresultant(&fc, &gc, j, ctx)? {
+    let exact = (|| -> Result<Option<Vec<Polynomial>>, Error> {
+        let mut list = vec![f.clone(), g.clone()];
+        for &j in &indices {
+            let Some(coefficients) = constant_subresultant(&fc, &gc, j, ctx)? else {
+                return Ok(None);
+            };
             let coefficients: Vec<_> = coefficients
                 .into_iter()
                 .map(|g| Polynomial::constant(width, g))
                 .collect();
             list.push(reading.join(&coefficients, ctx)?);
-            continue;
         }
-        let square = exact_square(rows(&fc, &gc, j, &zero), reading.variable, ctx)?;
-        match exact_determinant(square, width, ctx)? {
-            Some(determinant) => list.push(determinant),
-            None => exact = None,
-        }
-    }
+        Ok(Some(list))
+    })()?;
     let mut results = elements.to_vec();
     if indices.len() > claimed.len() - 2 {
         // The subresultant after the last element is zero (under the

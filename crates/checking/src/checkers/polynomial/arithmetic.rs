@@ -191,14 +191,6 @@ impl Polynomial {
         Ok((result.terms.len() <= MAXIMUM_TERMS).then_some(result))
     }
 
-    pub(crate) fn power(
-        &self,
-        exponent: u64,
-        ctx: &cedar_kernel::Ctx<'_>,
-    ) -> Result<Option<Polynomial>, Error> {
-        Ok(self.power_in(exponent, ctx.run())?)
-    }
-
     fn power_in(&self, exponent: u64, run: &Run) -> Result<Option<Polynomial>, ArithmeticError> {
         if exponent == 0 || self.is_one() {
             return Ok(Some(Polynomial::constant(self.width, Gaussian::ONE)));
@@ -238,19 +230,6 @@ impl Polynomial {
             }
         }
         Ok(Some(result))
-    }
-
-    /// Whether `self` divides `dividend` exactly, by division with one
-    /// divisor in the lexicographic order (exact division leaves no
-    /// remainder). `None` past the size limit. `self` must be nonzero.
-    pub(crate) fn divides(
-        &self,
-        dividend: &Polynomial,
-        ctx: &cedar_kernel::Ctx<'_>,
-    ) -> Result<Option<bool>, Error> {
-        Ok(self
-            .divide(dividend, ctx)?
-            .map(|(_, remainder)| remainder.is_zero()))
     }
 
     /// `(quotient, remainder)` of `dividend` by `self`, stopping at the
@@ -479,11 +458,5 @@ impl RadicalAlgebra<Polynomial> for ReadingPolynomials {
             terms,
             width: self.0,
         })
-    }
-}
-
-impl crate::core::algebra::CertificateAlgebra<Polynomial> for ReadingPolynomials {
-    fn equal(&self, a: &Polynomial, b: &Polynomial) -> bool {
-        a == b
     }
 }

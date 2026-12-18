@@ -8,6 +8,7 @@ mod closed;
 mod cost;
 mod format;
 mod gaussian;
+mod identity;
 
 mod lean;
 mod matrix;

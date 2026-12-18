@@ -20,6 +20,7 @@ pub(super) mod euler;
 mod factored;
 mod gcd;
 pub(crate) mod groebner;
+mod identity;
 mod nonzero;
 pub(crate) mod reading;
 mod remainder;
@@ -473,13 +474,7 @@ pub(crate) fn exact_identity(ctx: &Ctx<'_>, input: Expr, result: Expr) -> Result
     ) else {
         return Ok(false);
     };
-    let (Some(cross_left), Some(cross_right)) = (
-        left.numerator.multiply(&right.denominator, ctx)?,
-        right.numerator.multiply(&left.denominator, ctx)?,
-    ) else {
-        return Ok(false);
-    };
-    if cross_left != cross_right {
+    if !identity::crosses(ctx, atoms.list.len(), &left, &right)? {
         return Ok(false);
     }
     let Some(left_zeros) = zeros(ctx, &atoms, &left, &input_guards, &result_guards)? else {
@@ -488,8 +483,7 @@ pub(crate) fn exact_identity(ctx: &Ctx<'_>, input: Expr, result: Expr) -> Result
     let Some(right_zeros) = zeros(ctx, &atoms, &right, &result_guards, &input_guards)? else {
         return Ok(false);
     };
-    Ok(vanish_together(ctx, &left_zeros, &right_zeros)?
-        && vanish_together(ctx, &right_zeros, &left_zeros)?)
+    identity::domains(ctx, &left_zeros, &right_zeros)
 }
 
 fn split(ctx: &Ctx<'_>, e: Expr) -> Result<(Expr, Vec<Expr>), Error> {
@@ -518,9 +512,18 @@ fn zeros(
     reading: &Reading,
     own_guards: &[Expr],
     other_guards: &[Expr],
-) -> Result<Option<Vec<Polynomial>>, Error> {
-    let mut list = vec![reading.denominator.clone()];
-    list.extend(reading.nonzero.iter().cloned());
+) -> Result<Option<Vec<crate::core::identity::Obstruction>>, Error> {
+    let mut list = Vec::new();
+    let width = atoms.list.len();
+    let append = |r: &Reading, out: &mut Vec<_>| -> Result<bool, Error> {
+        Ok(
+            identity::restrictions(ctx, width, std::slice::from_ref(&r.denominator), out)?
+                && identity::restrictions(ctx, width, &r.nonzero, out)?,
+        )
+    };
+    if !append(reading, &mut list)? {
+        return Ok(None);
+    }
     for &guard in own_guards {
         if other_guards.contains(&guard) {
             continue;
@@ -531,56 +534,12 @@ fn zeros(
         let (Some(a), Some(b)) = (atoms.read(ctx, left)?, atoms.read(ctx, right)?) else {
             return Ok(None);
         };
-        let (Some(x), Some(y)) = (
-            a.numerator.multiply(&b.denominator, ctx)?,
-            b.numerator.multiply(&a.denominator, ctx)?,
-        ) else {
+        if !identity::difference(ctx, width, &a, &b, &mut list)?
+            || !append(&a, &mut list)?
+            || !append(&b, &mut list)?
+        {
             return Ok(None);
-        };
-        list.push(x.add(&y.negate(), ctx)?);
-        list.push(a.denominator);
-        list.push(b.denominator);
-        list.extend(a.nonzero);
-        list.extend(b.nonzero);
-    }
-    // A zero obligation (a guard `a ≠ b` with `a - b` identically zero)
-    // makes the side undefined everywhere; dropping it as a constant
-    // would lose that (B1 in docs/design/checker-extraction.md).
-    if list.iter().any(Polynomial::is_zero) {
-        return Ok(None);
-    }
-    Ok(Some(
-        list.into_iter().filter(|p| !p.is_constant()).collect(),
-    ))
-}
-
-/// Whether every zero of each polynomial in `these` is a zero of the
-/// product of `those`: each divides a power of the product.
-fn vanish_together(
-    ctx: &Ctx<'_>,
-    these: &[Polynomial],
-    those: &[Polynomial],
-) -> Result<bool, Error> {
-    if these.is_empty() {
-        return Ok(true);
-    }
-    let Some((first, rest)) = those.split_first() else {
-        return Ok(false);
-    };
-    let mut product = first.clone();
-    for polynomial in rest {
-        let Some(next) = product.multiply(polynomial, ctx)? else {
-            return Ok(false);
-        };
-        product = next;
-    }
-    for polynomial in these {
-        let Some(power) = product.power(polynomial.total_degree(), ctx)? else {
-            return Ok(false);
-        };
-        if polynomial.divides(&power, ctx)? != Some(true) {
-            return Ok(false);
         }
     }
-    Ok(true)
+    Ok(Some(list))
 }

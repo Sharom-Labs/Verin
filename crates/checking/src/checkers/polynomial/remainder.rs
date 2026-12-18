@@ -10,7 +10,8 @@
 use cedar_kernel::{Ctx, Error, EvidenceLevel, Expr, Value};
 
 use super::super::gaussian::Gaussian;
-use super::arithmetic::{Polynomial, ReadingPolynomials};
+use super::arithmetic::Polynomial;
+use super::identity::CertificatePolynomials;
 use super::split;
 use super::variable::{Expected, InVariable, decide, refuted_exactly};
 use crate::core::algebra::{self, Pseudo};
@@ -85,18 +86,7 @@ fn check(
         }
         let answer = match m {
             Some(m) if m >= n => by_quotient(ctx, &reading, &pa, &pb, r_value, q, (m, n))?,
-            _ => match (
-                reading.polynomial(ctx, r_value)?,
-                reading.polynomial(ctx, q)?,
-            ) {
-                (Some(pr), Some(pq)) => Some(algebra::short_pseudo(
-                    &ReadingPolynomials(reading.width()),
-                    &pa,
-                    &pr,
-                    &pq,
-                )),
-                _ => None,
-            },
+            _ => short_quotient(ctx, &reading, &pa, r_value, q)?,
         };
         return match answer {
             Some(true) => Ok(EvidenceLevel::CedarProved),
@@ -155,6 +145,27 @@ fn check(
     )
 }
 
+fn short_quotient(
+    ctx: &Ctx<'_>,
+    reading: &InVariable,
+    a: &Polynomial,
+    r: Expr,
+    q: Expr,
+) -> Result<Option<bool>, Error> {
+    let (Some(r), Some(q)) = (reading.polynomial(ctx, r)?, reading.polynomial(ctx, q)?) else {
+        return Ok(None);
+    };
+    let algebra = CertificatePolynomials(reading.width());
+    let (Some(a), Some(r), Some(q)) = (
+        algebra.pack(ctx, a)?,
+        algebra.pack(ctx, &r)?,
+        algebra.pack(ctx, &q)?,
+    ) else {
+        return Ok(None);
+    };
+    Ok(Some(algebra::short_pseudo(&algebra, &a, &r, &q)))
+}
+
 /// `lc(b)^e a = q b + r` and `deg r < deg b`, exactly; `None` when too
 /// large or `r` is not a polynomial.
 fn by_quotient(
@@ -175,21 +186,28 @@ fn by_quotient(
     let Some(lead) = reading.coefficients(b).pop() else {
         return Ok(None);
     };
+    let remainder_degree = reading.degree(&pr).map(|d| d as u64);
+    let algebra = CertificatePolynomials(reading.width());
+    let (Some(a), Some(b), Some(lead), Some(pr), Some(pq)) = (
+        algebra.pack(ctx, a)?,
+        algebra.pack(ctx, b)?,
+        algebra.pack(ctx, &lead)?,
+        algebra.pack(ctx, &pr)?,
+        algebra.pack(ctx, &pq)?,
+    ) else {
+        return Ok(None);
+    };
     let claim = Pseudo {
-        dividend: a,
-        divisor: b,
+        dividend: &a,
+        divisor: &b,
         leading: &lead,
         remainder: &pr,
         quotient: &pq,
         dividend_degree: m as u64,
         divisor_degree: n as u64,
-        remainder_degree: reading.degree(&pr).map(|d| d as u64),
+        remainder_degree,
     };
-    Ok(algebra::pseudo_division(
-        &ReadingPolynomials(reading.width()),
-        claim,
-        ctx.run(),
-    )?)
+    Ok(algebra::pseudo_division(&algebra, claim, ctx.run())?)
 }
 
 /// What pseudo-division needs of a coefficient ring.

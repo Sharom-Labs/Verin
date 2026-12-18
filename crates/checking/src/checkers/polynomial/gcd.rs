@@ -20,9 +20,10 @@ use cedar_arithmetic::Rational;
 use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, EvidenceLevel, Expr, Value};
 
 use super::super::gaussian::Gaussian;
-use super::arithmetic::{Polynomial, ReadingPolynomials};
+use super::arithmetic::Polynomial;
 use super::content;
 use super::coprime::coprime;
+use super::identity::CertificatePolynomials;
 use super::reading::Atoms;
 use super::split;
 use crate::core::algebra::{self, Cofactors};
@@ -98,24 +99,28 @@ pub(crate) fn check_gcd_payload(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Evide
         read.push(p);
     }
     let (pa, pb, pg, pca, pcb) = (&read[0], &read[1], &read[2], &read[3], &read[4]);
-    let witness = match bezout {
-        Some([]) => None,
-        Some([_, _]) => Some((&read[5], &read[6])),
+    let has_witness = match bezout {
+        Some([]) => false,
+        Some([_, _]) => true,
         _ => return Ok(EvidenceLevel::Failed),
     };
+    let algebra = CertificatePolynomials(atoms.list.len());
+    let mut packed = Vec::with_capacity(read.len());
+    for p in &read {
+        let Some(p) = algebra.pack(ctx, p)? else {
+            return Ok(EvidenceLevel::Inconclusive);
+        };
+        packed.push(p);
+    }
     let cofactors = Cofactors {
-        a: pa,
-        b: pb,
-        gcd: pg,
-        a_cofactor: pca,
-        b_cofactor: pcb,
+        a: &packed[0],
+        b: &packed[1],
+        gcd: &packed[2],
+        a_cofactor: &packed[3],
+        b_cofactor: &packed[4],
     };
-    match algebra::gcd_cofactors(
-        &ReadingPolynomials(atoms.list.len()),
-        cofactors,
-        witness,
-        ctx.run(),
-    )? {
+    let witness = has_witness.then(|| (&packed[5], &packed[6]));
+    match algebra::gcd_cofactors(&algebra, cofactors, witness, ctx.run())? {
         Some(true) => {}
         Some(false) => {
             return Err(refuted(
@@ -128,7 +133,7 @@ pub(crate) fn check_gcd_payload(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Evide
         }
         None => return Ok(EvidenceLevel::Inconclusive),
     }
-    if witness.is_some() {
+    if has_witness {
         return normalized(ctx, &atoms, [pa, pb, pg, pca, pcb], || {
             refuted(ctx, a, b, g, "the result is not normalized")
         });

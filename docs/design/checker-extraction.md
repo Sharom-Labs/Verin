@@ -744,6 +744,58 @@ Parallelism summary: stage 0 runs alone. Stage 1 runs alone. Then 2a ∥ 2b, the
 `poly-contract-proofs` lane's open contracts (multivariate `add`, single-term
 multiplication, and the division loop trace) are on the critical path for 3a.
 
+### Stage 3a as built: Gaussian polynomial identities
+
+`crates/checking/src/core/identity.rs` accepts `GaussianPolynomial { real,
+imaginary }`. Both fields are canonical `MultivariateRationalPolynomial`s
+in the **same** ring: width `n`, one monomial order (the adapter uses
+`Lexicographic`), and atom index `i` denoting variable `i` in every value
+and guard on both sides. Each field has its own sparse support. The
+meaning is `map(real) + C(I) * map(imaginary)`; `I` is a coefficient, not
+an extra variable. The order is an implementation choice, not a premise
+about variable values. The pair operations return `PolynomialError` on
+failure. A size refusal is `Undecided`, not an assertion of inequality.
+
+The reader provides numerator and denominator pairs and **all** nonzero
+obligations, not just poles still visible after cancellation. Compare
+`a/b` and `c/d` with `cross_products(a,b,c,d,run)`. For an unshared
+`a/b ≠ c/d` guard, append `cross_difference(a,b,c,d,run)` and keep both
+fractions' denominator and inherited restrictions. A zero obligation
+must decline the proof **before** discarding nonzero constants. Supply
+`Obstruction { polynomial, exponent }` for each remaining restriction;
+`exponent` is a positive witness hint, usually total degree. Check
+`vanish_together(left,right,run)` and the reverse. None of this compares
+atom definedness: the reader must separately account for partial atoms
+that disappeared from the polynomial. Shared guards can be left on both
+sides. Stage 3b owns tree traversal, not the coefficient representation.
+
+The theorems in `Cedar.Verified.Checking.Identity` apply to returning
+calls of the extracted Rust, not to an idealized test. `Valid` requires
+both canonical rational coordinates at one arity and order. `poly` embeds
+them in Mathlib's `MvPolynomial (Fin n) ℚ(i)` (`Dense.QI`). `divideExact`
+proves multiply-back and a nonzero divisor, using coefficient conjugation
+without conjugating the variables. `crossProducts` proves both denominators
+are nonzero polynomials and the cross products equal. `differenceNonzero`
+justifies the guard test where both denominators evaluate nonzero.
+`vanishTogether` proves one inclusion for every ring homomorphism into ℂ:
+if all factors on the right evaluate nonzero, the product is nonzero,
+so a divisor of its power cannot vanish. `identity_sound` combines the
+three successful checks. It makes no claim about a refused witness.
+
+`readerIdentity` composes this with Stage 3b's `reading_spec` for equality
+of guarded partial tree denotations. Its interface names the assumptions:
+the reader's algebra laws, correct literal tables and trees, preservation
+of numerator and denominator values by packing, accurate restriction lists
+and matching atom definedness. The native `exact_identity` path now uses
+the extracted cross and domain checks to grant `CedarProved`. No public
+operation consists of Stage 3a alone. For `expand`, `factor`, `cancel`,
+`together`, exact `simplify`, `expansion` and `factorization` certificates
+and the exact ending of `rewrite_chain`, the reader's `ReadingPolynomials`
+dictionary still uses the reference map, converted to pairs at the boundary.
+That dictionary, packing and guard collection are not verified by this
+composition. Structural checks, radical or Euler reductions, and sampling
+are separate from the theorem. No change to `lean_certified`.
+
 ### Stage 2a as built: numbers-only matrices
 
 `just extract-checking` now takes `core/matrix.rs` through the same locked
@@ -897,9 +949,9 @@ the coefficient expansion. The trigonometric and hyperbolic reductions are
 not part of this theorem.
 
 The contracts are parameterized by polynomial evaluation and the returning
-operations in `AlgebraSpec` and `ShiftSpec`. Until Stage 3a discharges these
-laws for the runtime representation, polynomial arithmetic, coefficient
-extraction, cross products and comparison of zero sets remain trusted.
+operations in `AlgebraSpec` and `ShiftSpec`. Stage 3a proves the pair operations,
+cross products and comparison of zero sets. The reference-map dictionary
+and coefficient extraction for radicals remain trusted.
 The kernel adapter is still trusted to lower handles, bind literal and atom
 indices, and pass the right guards and domain checks. Stage 4a's Euler
 adapter shares the fraction operations but not the tree-level proof. This
@@ -931,8 +983,11 @@ stage changes neither evidence levels nor the meaning of `lean_certified`.
   identities, the Bézout identity when supplied, and the scaled division
   identity with its strict remainder bound. The short division case checks
   that the quotient is zero. The Lean theorems use Stage 3b's `AlgebraSpec`
-  plus sound formal equality. They do not equate an opaque atom with an
-  independent symbol. Integral content and the leading quadrant (R2), or the
+  plus sound formal equality. The adapter packs the operands with the Stage
+  3a atom numbering and uses its extracted Gaussian-pair arithmetic for sums,
+  products, and positive powers. It attests that packing and canonical storage
+  equality preserve formal polynomials; it does not equate an opaque atom
+  with an independent symbol. Integral content and the leading quadrant (R2), or the
   separate coprimality decision when no Bézout witness is supplied, are still
   adapter obligations. The division adapter supplies the actual input degrees,
   the leading coefficient and the output guard set; the formal remainder degree
@@ -950,16 +1005,15 @@ stage changes neither evidence levels nor the meaning of `lean_certified`.
   dense canonical Gaussian coefficient data, and checks the output and guards.
   Agreement at finitely many sample points still gives numerical evidence only.
 
-The degree and lifted operations are marked `verified`. The Gaussian
-Sylvester subcases use the proved core; the existing symbolic Bareiss path
-is not claimed as Lean-verified. It still needs a polynomial representation
-and exact division/equality laws from Stage 3a, and a proof (or replacement)
-of the symbolic determinant path. No whole-operation `verified` flag is
-set for resultant, discriminant, subresultants, or the legacy gcd and
-remainder checkers. The generic certificate theorems do not discharge the
-Stage 3a interface for the old Rust polynomial implementation. Legacy exact
-verdicts outside this extracted scope retain their Stage 0 trust status;
-none is upgraded by this stage.
+The degree and lifted operations are marked `verified`. Gaussian Sylvester
+checks use the proved core. Nontrivial symbolic determinants are sampled
+instead of granting `CedarProved` from the old, unproved Bareiss routine.
+Proving a symbolic path still needs a determinant argument over polynomial or
+fraction-field entries; the Stage 3a arithmetic proofs alone do not prove that
+algorithm. No whole-operation `verified` flag is set for resultant,
+discriminant, subresultants, or the legacy standalone gcd and remainder
+checkers. Legacy exact verdicts for those standalone checkers are outside the
+scope of the `gcd_cofactors` and `pseudo_division` certificate theorems.
 
 ## Risks
 

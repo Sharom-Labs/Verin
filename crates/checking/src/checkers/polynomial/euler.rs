@@ -9,7 +9,7 @@ use cedar_kernel::{
 use super::super::gaussian::Gaussian;
 use super::arithmetic::Polynomial;
 use super::reading::{self, Reading};
-use super::{not_equal, split, vanish_together};
+use super::{not_equal, split};
 
 // Limits on this optional fast check: leave larger expressions to the
 // existing fallback. The polynomial reader has its own term limits.
@@ -522,13 +522,7 @@ fn exact(
     let (Some(l), Some(r)) = (coordinates.read(ctx, left)?, coordinates.read(ctx, right)?) else {
         return Ok(false);
     };
-    let (Some(a), Some(b)) = (
-        l.numerator.multiply(&r.denominator, ctx)?,
-        r.numerator.multiply(&l.denominator, ctx)?,
-    ) else {
-        return Ok(false);
-    };
-    if a != b {
+    if !super::identity::crosses(ctx, coordinates.width(), &l, &r)? {
         return Ok(false);
     }
     let (Some(l), Some(r)) = (
@@ -537,7 +531,12 @@ fn exact(
     ) else {
         return Ok(false);
     };
-    Ok(l == r || (vanish_together(ctx, &l, &r)? && vanish_together(ctx, &r, &l)?))
+    let (mut left, mut right) = (Vec::new(), Vec::new());
+    Ok(
+        super::identity::restrictions(ctx, coordinates.width(), &l, &mut left)?
+            && super::identity::restrictions(ctx, coordinates.width(), &r, &mut right)?
+            && super::identity::domains(ctx, &left, &right)?,
+    )
 }
 
 pub(in crate::checkers) fn identity(ctx: &Ctx<'_>, left: Expr, right: Expr) -> Result<bool, Error> {

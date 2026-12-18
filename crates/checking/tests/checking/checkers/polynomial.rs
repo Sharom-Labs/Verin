@@ -97,13 +97,13 @@ fn certificate(ctx: &Ctx<'_>, kind: &str, payload: &[&str]) -> Result<EvidenceLe
 }
 
 #[test]
-fn resultants_are_proved_and_a_wrong_sign_refuted() {
+fn symbolic_resultants_are_sampled_and_a_wrong_sign_refuted() {
     with_ctx(|ctx| {
         // res(x^2 + y, x - 1) = (1 + y), x - 1 being monic and linear.
         let inputs = ["x^2+y", "x+-1", "x"];
         assert_eq!(
             level(ctx, "resultant", &inputs, "y+1")?,
-            EvidenceLevel::CedarProved
+            EvidenceLevel::NumericallyChecked
         );
         assert!(refuted_at_a_point(level(
             ctx,
@@ -118,7 +118,7 @@ fn resultants_are_proved_and_a_wrong_sign_refuted() {
         let payload = ["x^2+y", "x+-1", "x", "y+1"];
         assert_eq!(
             certificate(ctx, "resultant", &payload)?,
-            EvidenceLevel::CedarProved
+            EvidenceLevel::NumericallyChecked
         );
         Ok(())
     });
@@ -145,12 +145,12 @@ fn gaussian_resultants_from_the_engine_check_in_both_orders() {
 }
 
 #[test]
-fn discriminants_are_proved_and_a_wrong_sign_refuted() {
+fn discriminant_evidence_depends_on_the_coefficient_ring() {
     with_ctx(|ctx| {
         let inputs = ["x^2+b*x+c", "x"];
         assert_eq!(
             level(ctx, "discriminant", &inputs, "b^2+-4*c")?,
-            EvidenceLevel::CedarProved
+            EvidenceLevel::NumericallyChecked
         );
         assert!(refuted_at_a_point(level(
             ctx,
@@ -165,7 +165,7 @@ fn discriminants_are_proved_and_a_wrong_sign_refuted() {
         // a x^3 + d: -27 a^2 d^2.
         assert_eq!(
             level(ctx, "discriminant", &["a*x^3+d", "x"], "-27*a^2*d^2")?,
-            EvidenceLevel::CedarProved
+            EvidenceLevel::NumericallyChecked
         );
         Ok(())
     });
@@ -186,11 +186,17 @@ fn pseudo_remainders_are_proved_and_wrong_ones_refuted() {
             &inputs,
             "4"
         )));
-        let payload = ["x^2+1", "2*x+1", "x", "5", "2*x+-1"];
-        assert_eq!(
-            certificate(ctx, "pseudo_division", &payload)?,
-            EvidenceLevel::CedarProved
-        );
+        for payload in [
+            ["x^2+1", "2*x+1", "x", "5", "2*x+-1"],
+            // I²(x² + 1) = (Ix − 1)(Ix + 1): both the scale and
+            // multiply-back use the imaginary coordinate.
+            ["x^2+1", "I*x+1", "x", "0", "I*x+-1"],
+        ] {
+            assert_eq!(
+                certificate(ctx, "pseudo_division", &payload)?,
+                EvidenceLevel::CedarProved
+            );
+        }
         let wrong_quotient = ["x^2+1", "2*x+1", "x", "5", "2*x+1"];
         assert!(is_refuted(certificate(
             ctx,
@@ -214,7 +220,7 @@ fn pseudo_remainders_are_proved_and_wrong_ones_refuted() {
 }
 
 #[test]
-fn subresultant_sequences_are_proved_and_wrong_ones_refuted() {
+fn subresultant_sequences_check_every_member_and_termination() {
     with_ctx(|ctx| {
         let inputs = expressions(ctx, &["x^2", "x+y", "x"]);
         let sequence = |items: &[&str]| Value::List(expressions(ctx, items));
@@ -222,7 +228,7 @@ fn subresultant_sequences_are_proved_and_wrong_ones_refuted() {
         let right = sequence(&["x^2", "x+y", "y^2"]);
         assert_eq!(
             checked(ctx, "subresultants", &inputs, &right)?,
-            EvidenceLevel::CedarProved
+            EvidenceLevel::NumericallyChecked
         );
         let negated = sequence(&["x^2", "x+y", "-1*y^2"]);
         assert!(refuted_at_a_point(checked(
