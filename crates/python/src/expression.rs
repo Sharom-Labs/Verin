@@ -6,13 +6,13 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use pyo3::IntoPyObjectExt;
+use pyo3::basic::CompareOp;
+use pyo3::prelude::*;
 use verin::{
     BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, NodeKind, PrintingOperations,
     ToTextForm, ToTextOptions, Workspace,
 };
-use pyo3::IntoPyObjectExt;
-use pyo3::basic::CompareOp;
-use pyo3::prelude::*;
 
 use crate::conversion;
 use crate::{engine, errors};

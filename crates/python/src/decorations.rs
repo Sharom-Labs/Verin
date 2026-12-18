@@ -2,9 +2,9 @@
 //! Mark names come from a fixed list; a misspelling raises with a
 //! suggestion.
 
-use verin::{Decorations, Error, ErrorKind, Mark};
 use pyo3::prelude::*;
 use pyo3::types::PyString;
+use verin::{Decorations, Error, ErrorKind, Mark};
 
 use crate::errors;
 

@@ -24,9 +24,9 @@
 
 use std::sync::{Arc, OnceLock};
 
-use verin::{BuiltinFunction, Ctx, Error, Expr, FunctionId, NodeKind, NodeView, Workspace};
 use pyo3::PyClassInitializer;
 use pyo3::prelude::*;
+use verin::{BuiltinFunction, Ctx, Error, Expr, FunctionId, NodeKind, NodeView, Workspace};
 
 use crate::expression::Expression;
 

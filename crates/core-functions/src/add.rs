@@ -1,10 +1,10 @@
 use crate::buffer::Buffer;
 use crate::{INLINE_KEYS, KEY_START, exact, facts, finish, guards, has_duplicate, mix_key};
+use std::cmp::Ordering;
 use verin_arithmetic::{Integer, Rational};
 use verin_kernel::{
     BuiltinFunction, Construction, Ctx, Error, Expr, FactBits, NodeKind, NodeView, RuleOutcome,
 };
-use std::cmp::Ordering;
 
 /// The most terms `Construction::added_to_settled` reports.
 const MAX_ADDED: usize = 4;

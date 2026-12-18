@@ -50,9 +50,6 @@ mod value;
 mod workspace;
 
 pub use cache::{Checkpoints, Compute, ResultCache};
-/// Re-exported so generated API code can name them without depending on
-/// `verin-arithmetic` directly.
-pub use verin_arithmetic::{Integer, ParseIntegerError, Rational};
 pub use construction::{Construction, RuleOutcome};
 pub use ctx::Ctx;
 pub use decorations::{Decorations, Mark};
@@ -80,4 +77,7 @@ pub use registry::{
 pub use settings::{Rounding, Settings};
 pub use symbol::{FreshOrigin, SymbolDefinition, SymbolId, SymbolOptions};
 pub use value::{Truth, Value};
+/// Re-exported so generated API code can name them without depending on
+/// `verin-arithmetic` directly.
+pub use verin_arithmetic::{Integer, ParseIntegerError, Rational};
 pub use workspace::Workspace;

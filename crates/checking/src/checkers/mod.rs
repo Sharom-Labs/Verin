@@ -38,11 +38,11 @@ use verin_kernel::{
 use crate::certificate::{
     REWRITE_CHAIN, claim, rewrite_chain, rewrite_chain_steps, step_conditions,
 };
-use verin_format::theorems::is_known_theorem;
 use closed::Request;
 use compare::{Agreement, agreement};
 use evaluate::{Evaluation, Evaluator};
 use sampling::{Outcome, Verdict, check_property, refuted};
+use verin_format::theorems::is_known_theorem;
 
 /// Checks a certificate of one kind: its payload, and its claim where the
 /// payload alone does not state it.

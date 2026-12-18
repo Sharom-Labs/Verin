@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::Command;
 
-use verin_test_runner::statistics::median;
 use serde_json::{Value, json};
+use verin_test_runner::statistics::median;
 
 /// What one measured region cost.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

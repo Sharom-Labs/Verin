@@ -13,10 +13,10 @@ mod radicals;
 mod settled;
 mod slots;
 
+use std::sync::Arc;
 use verin_arithmetic::{Integer, Rational};
 use verin_execution::Run;
 use verin_kernel::*;
-use std::sync::Arc;
 
 fn with_context(body: fn(&Ctx<'_>) -> Result<(), Error>) {
     let mut builder = RegistryBuilder::new();

@@ -14,8 +14,8 @@
 
 use std::sync::{Arc, LazyLock};
 
-use verin::{Ctx, Error, ErrorKind, Expr, NodeView, Workspace};
 use pyo3::prelude::*;
+use verin::{Ctx, Error, ErrorKind, Expr, NodeView, Workspace};
 
 use crate::scopes;
 

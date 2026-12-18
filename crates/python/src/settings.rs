@@ -5,10 +5,10 @@
 use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
-use verin::{Error, ErrorKind, EvidenceLevel, Rounding, Settings};
 use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{PyBool, PyFloat, PyInt};
+use verin::{Error, ErrorKind, EvidenceLevel, Rounding, Settings};
 
 use crate::{errors, scopes};
 

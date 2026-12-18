@@ -2,7 +2,7 @@ use crate::engine::*;
 use crate::support::*;
 use verin_checking::{RecordedStep, check_certificate, record};
 
-use EvidenceLevel::{VerinProved, NumericallyChecked};
+use EvidenceLevel::{NumericallyChecked, VerinProved};
 
 fn certified(expected: EvidenceLevel, inputs: &[&str]) {
     for &s in inputs {

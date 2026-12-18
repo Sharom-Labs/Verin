@@ -5,11 +5,11 @@
 //! calling any `Function` builds a call (`q1(t)`, `sin(x)`); a
 //! `FunctionCall` has `.function` and `.arguments`.
 
-use verin::{Ctx, Error, Expr, Integer as ExactInteger, NodeView, SymbolOptions};
 use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
 use pyo3::types::PyTuple;
 use pyo3::{IntoPyObjectExt, PyClassInitializer};
+use verin::{Ctx, Error, Expr, Integer as ExactInteger, NodeView, SymbolOptions};
 
 use crate::classes::{Function, FunctionCall};
 use crate::conversion::{Handle, Operand, operand, python_integer};

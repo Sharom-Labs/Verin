@@ -1,11 +1,11 @@
 //! Translate the wire format into the rational polynomial API. The oracle
 //! only proposes cofactors; the client checks the identity in Lean.
+use serde_json::Value;
 use verin_arithmetic::{ArithmeticError, Integer, ParseIntegerError, Rational};
 use verin_execution::{Interrupt, Run};
 use verin_polynomials::{
     Monomial, MonomialOrder, MultivariateRationalPolynomial as Poly, PolynomialError,
 };
-use serde_json::Value;
 
 use crate::{FRAME_LIMIT, protocol::Failure};
 
