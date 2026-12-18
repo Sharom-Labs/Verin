@@ -184,3 +184,38 @@ def test_expansion_queries_use_the_compact_polynomial():
     assert small + 1 == expected + 1
     assert expected.coefficient_of(x**2) == Integer(1)
     assert ((x+1)**2 - expected).expand().equal_to(0).always() is True
+
+
+def test_several_ring_variables_are_ordered_and_evaluated_by_key():
+    from collections import UserDict
+    from verin import InvalidArgument, PolynomialRing, Rationals
+
+    ring, y, x = PolynomialRing("y", "x", coefficient_domain=Rationals)
+    assert (ring, y, x) == PolynomialRing(("y", "x"), coefficient_domain=Rationals)
+    p = y**2 + 3*x
+    assert p(UserDict({x: 2, y: 5})) == Integer(31)
+    assert p({y: 5}).ring == ring
+    assert eval(repr(p)) == p
+    with pytest.raises(InvalidArgument, match="y, x"):
+        p({Symbol("x"): 2})
+    with pytest.raises(InvalidArgument, match="mapping"):
+        p(2)
+    with pytest.raises(TypeError, match="mapping"):
+        p(2, 5)
+    with pytest.raises(InvalidArgument, match="whitespace"):
+        PolynomialRing("x y", coefficient_domain=Rationals)
+
+
+@pytest.mark.parametrize("a,b,u,v", [(2, 3, 4, -1), (0, -1, 2, 0), (-3, 1, -2, 4)])
+def test_ring_arithmetic_commutes_with_conversion_and_evaluation(a, b, u, v):
+    from verin import PolynomialRing, Rationals
+
+    s, t = Symbol("a"), Symbol("b")
+    ring, x, y = PolynomialRing("x", "y", coefficient_domain=Rationals)
+    mapping = {s: x, t: y}
+    f, g = s**2 + a*t, b*s + 1
+    expression = f*g + g**2
+    p = ring(f, variables=mapping)*ring(g, variables=mapping) + ring(g, variables=mapping)**2
+    assert p == ring(expression, variables=mapping)
+    assert p({x: u, y: v}) == expression.substitute({s: u, t: v})
+    assert p({x: u})({y: v})({x: u}) == p({x: u, y: v})

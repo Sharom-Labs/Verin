@@ -20,7 +20,7 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
     OperationInfo {
         name: c"polynomial_ring",
         parameters: &[
-            ParameterInfo { name: c"name", kind: c"text", default: None },
+            ParameterInfo { name: c"names", kind: c"ring_names", default: None },
             ParameterInfo { name: c"coefficient_domain", kind: c"expression", default: None },
         ],
         result: c"list[expression]",
@@ -52,7 +52,7 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         name: c"polynomial_ring.evaluate",
         parameters: &[
             ParameterInfo { name: c"expression", kind: c"expression", default: None },
-            ParameterInfo { name: c"values", kind: c"expression", default: None },
+            ParameterInfo { name: c"values", kind: c"ring_values", default: None },
         ],
         result: c"expression",
     },
@@ -208,7 +208,7 @@ unsafe fn polynomial_ring_options(ctx: &Ctx<'_>, options: *const verin_polynomia
     Ok(PolynomialRingOptions::default())
 }
 
-/// Returns a polynomial ring and its scoped indeterminate.
+/// Returns a polynomial ring followed by its scoped indeterminates in order.
 ///
 /// # Safety
 ///
@@ -216,8 +216,7 @@ unsafe fn polynomial_ring_options(ctx: &Ctx<'_>, options: *const verin_polynomia
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn verin_polynomial_ring(
     ctx: *const Context,
-    name: *const c_char,
-    name_length: usize,
+    names: *const Value,
     coefficient_domain: u64,
     options: *const verin_polynomial_ring_options,
     result: *mut *mut Value,
@@ -225,10 +224,10 @@ pub unsafe extern "C" fn verin_polynomial_ring(
     // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
     unsafe {
         calls::value(ctx, result, |ctx| {
-            let name = raw::text(name, name_length, "name")?;
+            let names = required_from::<Value>(ctx, raw::object(names), "names")?;
             let coefficient_domain = Expr::from_bits(coefficient_domain);
             let options = polynomial_ring_options(ctx, options)?;
-            Ok(ctx.polynomial_ring(name, coefficient_domain, options)?.into_value())
+            Ok(ctx.polynomial_ring(names, coefficient_domain, options)?.into_value())
         })
     }
 }
@@ -433,7 +432,7 @@ unsafe fn polynomial_ring_evaluate_options(ctx: &Ctx<'_>, options: *const verin_
     Ok(PolynomialRingEvaluateOptions::default())
 }
 
-/// Evaluates this ring expression at the supplied value.
+/// Evaluates this ring expression at the supplied points, retaining its ring for a partial mapping.
 ///
 /// # Safety
 ///
@@ -442,7 +441,7 @@ unsafe fn polynomial_ring_evaluate_options(ctx: &Ctx<'_>, options: *const verin_
 pub unsafe extern "C" fn verin_polynomial_ring_evaluate(
     ctx: *const Context,
     expression: u64,
-    values: u64,
+    values: *const Value,
     options: *const verin_polynomial_ring_evaluate_options,
     result: *mut u64,
 ) -> Status {
@@ -450,7 +449,7 @@ pub unsafe extern "C" fn verin_polynomial_ring_evaluate(
     unsafe {
         calls::expression(ctx, result, |ctx| {
             let expression = Expr::from_bits(expression);
-            let values = Expr::from_bits(values);
+            let values = required_from::<Value>(ctx, raw::object(values), "values")?;
             let options = polynomial_ring_evaluate_options(ctx, options)?;
             ctx.polynomial_ring_evaluate(expression, values, options)
         })

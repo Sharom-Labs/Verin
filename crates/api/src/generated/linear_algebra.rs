@@ -15,7 +15,7 @@ pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["determinant", "inverse", "li
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "exp", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "matrix", parameters: &[crate::ParameterType::List(&crate::ParameterType::List(&crate::ParameterType::Expression))], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "matrix", parameters: &[crate::ParameterType::MatrixInput, crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression },
     crate::OperationSignature { name: "identity_matrix", parameters: &[crate::ParameterType::Integer], pending_class: crate::PendingClass::Expression },
     crate::OperationSignature { name: "zero_matrix", parameters: &[crate::ParameterType::Integer, crate::ParameterType::Integer], pending_class: crate::PendingClass::Expression },
     crate::OperationSignature { name: "shape", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
@@ -106,11 +106,16 @@ impl Default for ExpOptions {
 
 /// Options for `matrix`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct MatrixOptions {}
+pub struct MatrixOptions {
+    /// The explicit entry ring; omitted for ordinary inference.
+    pub entry_domain: Option<Expr>,
+}
 
 impl Default for MatrixOptions {
     fn default() -> MatrixOptions {
-        MatrixOptions {}
+        MatrixOptions {
+            entry_domain: None,
+        }
     }
 }
 
@@ -366,13 +371,13 @@ pub trait LinearAlgebraOperations {
     /// Deferred: returns a pending value, computed when observed.
     fn exp(&self, expression: Expr, options: ExpOptions) -> Result<Expr, Error>;
 
-    /// Returns the explicit matrix with these rows.
+    /// Returns an explicit matrix, optionally in a specified entry ring.
     ///
-    /// - `rows`: The rows, each a list of entries of one common length.
+    /// - `rows`: An existing matrix, or rows of one common length.
     ///
     /// No claim: Construction states its own value.
     /// No certificate: There is no claim to certify.
-    fn matrix(&self, rows: &[Vec<Expr>], options: MatrixOptions) -> Result<Expr, Error>;
+    fn matrix(&self, rows: impl crate::MatrixInput, options: MatrixOptions) -> Result<Expr, Error>;
 
     /// Returns the identity matrix of this size.
     ///
@@ -593,9 +598,12 @@ macro_rules! methods { () => {
         lazy_call(self, &EXP, vec![Value::Expr(expression)])
     }
 
-    fn matrix(&self, rows: &[Vec<Expr>], options: MatrixOptions) -> Result<Expr, Error> {
-        let MatrixOptions {} = options;
-        let result = self.call(MATRIX.resolve(self)?, &[Value::List(rows.iter().map(|item| Value::List(item.iter().map(|item| Value::Expr(*item)).collect())).collect())])?;
+    fn matrix(&self, rows: impl crate::MatrixInput, options: MatrixOptions) -> Result<Expr, Error> {
+        let MatrixOptions { entry_domain } = options;
+        let result = self.call(MATRIX.resolve(self)?, &[
+            rows.into_value(),
+            match entry_domain { Some(value) => Value::Expr(value), None => Value::Nothing },
+        ])?;
         into_expression("matrix", result)
     }
 

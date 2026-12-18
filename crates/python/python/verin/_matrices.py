@@ -7,8 +7,10 @@ from verin import _verin
 from verin._verin import Expression, Matrix, Symbol
 
 
-def _matrix(cls: type, rows: "list[list[object]]") -> Matrix:
-    return _verin.call("matrix", [list(row) for row in rows])
+def _matrix(cls: type, rows: "Matrix | list[list[object]]", *, entry_domain=None) -> Matrix:
+    if not isinstance(rows, Expression):
+        rows = [list(row) for row in rows]
+    return _verin.call("matrix", rows, entry_domain)
 
 
 def _identity(size: int) -> Matrix:

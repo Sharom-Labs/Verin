@@ -203,6 +203,9 @@ fn check_type(kind: Type, is_result: bool, report: &mut impl FnMut(String)) {
         Type::DecimalLiteral | Type::FloatInput if is_result => {
             report("a literal input is only a parameter type".to_owned())
         }
+        Type::RingNames | Type::RingValues | Type::MatrixInput if is_result => {
+            report("input alternatives are only supported as parameters".to_owned());
+        }
         Type::UnitTarget if is_result => {
             report("a unit target is only a parameter type".to_owned())
         }

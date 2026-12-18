@@ -27,7 +27,8 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
     OperationInfo {
         name: c"matrix",
         parameters: &[
-            ParameterInfo { name: c"rows", kind: c"list[list[expression]]", default: None },
+            ParameterInfo { name: c"rows", kind: c"matrix_input", default: None },
+            ParameterInfo { name: c"entry_domain", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
         ],
         result: c"expression",
     },
@@ -293,6 +294,8 @@ pub unsafe extern "C" fn verin_exp_lazy(
 pub struct verin_matrix_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    /// The explicit entry ring; omitted for ordinary inference.
+    pub entry_domain: u64,
 }
 
 /// Fills `options` with the declared defaults.
@@ -304,6 +307,7 @@ pub struct verin_matrix_options {
 pub unsafe extern "C" fn verin_matrix_options_init(options: *mut verin_matrix_options) {
     let defaults = verin_matrix_options {
         size: size_of::<verin_matrix_options>(),
+        entry_domain: 0,
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -315,11 +319,17 @@ pub unsafe extern "C" fn verin_matrix_options_init(options: *mut verin_matrix_op
 ///
 /// `options` is null or an initialized `verin_matrix_options` of at least its `size` bytes.
 unsafe fn matrix_options(ctx: &Ctx<'_>, options: *const verin_matrix_options) -> Result<MatrixOptions, Error> {
-    let _ = (ctx, options);
-    Ok(MatrixOptions::default())
+    let mut chosen = MatrixOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_matrix_options, entry_domain)) { chosen.entry_domain = optional_expression(bits); }
+    }
+    Ok(chosen)
 }
 
-/// Returns the explicit matrix with these rows.
+/// Returns an explicit matrix, optionally in a specified entry ring.
 ///
 /// # Safety
 ///
@@ -334,9 +344,9 @@ pub unsafe extern "C" fn verin_matrix(
     // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
     unsafe {
         calls::expression(ctx, result, |ctx| {
-            let rows = required_from::<Vec<Vec<Expr>>>(ctx, raw::object(rows), "rows")?;
+            let rows = required_from::<Value>(ctx, raw::object(rows), "rows")?;
             let options = matrix_options(ctx, options)?;
-            ctx.matrix(&rows, options)
+            ctx.matrix(rows, options)
         })
     }
 }

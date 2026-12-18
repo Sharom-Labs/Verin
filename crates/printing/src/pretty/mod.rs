@@ -222,6 +222,13 @@ impl<'w> Printer<'_, 'w> {
         let descriptor = crate::latex::name::descriptor(self.ctx, function)?;
         if descriptor.decorations.is_empty() {
             match (descriptor.name.as_str(), args) {
+                ("matrix_in_ring", [domain, body]) => {
+                    return Ok(L::line([
+                        self.expression(*body, level::ATOM)?,
+                        L::text(" over "),
+                        self.expression(*domain, level::ATOM)?,
+                    ]));
+                }
                 ("matrix", _) => {
                     if let Some(rows) = crate::structure::matrix_rows(self.ctx, args)? {
                         let cells = rows

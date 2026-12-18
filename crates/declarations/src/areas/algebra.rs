@@ -8,7 +8,7 @@ pub const OPERATIONS: &[Operation] = &[
         area: Area::Algebra,
         style: CallStyle::Function,
         parameters: &[
-            Parameter::required("name", Type::Text, "The name."),
+            Parameter::required("names", Type::RingNames, "The ordered indeterminate names."),
             Parameter::required(
                 "coefficient_domain",
                 Type::Expression,
@@ -24,7 +24,7 @@ pub const OPERATIONS: &[Operation] = &[
         certificate: Certification::None {
             reason: "No ring checker is registered.",
         },
-        documentation: "Returns a polynomial ring and its scoped indeterminate.",
+        documentation: "Returns a polynomial ring followed by its scoped indeterminates in order.",
     },
     Operation {
         name: "finite_field",
@@ -97,7 +97,11 @@ pub const OPERATIONS: &[Operation] = &[
         style: CallStyle::Callable,
         parameters: &[
             Parameter::required("expression", Type::Expression, "The expression."),
-            Parameter::required("values", Type::Expression, "The values."),
+            Parameter::required(
+                "values",
+                Type::RingValues,
+                "A mapping from indeterminates to values, or a single point for a one-variable ring.",
+            ),
         ],
         result: Type::Expression,
         lazy: LazyForm::No,
@@ -108,7 +112,7 @@ pub const OPERATIONS: &[Operation] = &[
         certificate: Certification::None {
             reason: "No ring checker is registered.",
         },
-        documentation: "Evaluates this ring expression at the supplied value.",
+        documentation: "Evaluates this ring expression at the supplied points, retaining its ring for a partial mapping.",
     },
     Operation {
         name: "expand",

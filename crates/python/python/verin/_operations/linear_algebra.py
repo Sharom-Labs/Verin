@@ -18,13 +18,14 @@ class LinearAlgebraMethods:
     __slots__ = ()
 
     @staticmethod
-    def matrix(rows: list[list[Expression]]) -> Expression:
-        """Returns the explicit matrix with these rows.
+    def matrix(rows: Expression | list[list[Expression]], *, entry_domain: Expression | None = None) -> Expression:
+        """Returns an explicit matrix, optionally in a specified entry ring.
 
         Args:
-            rows: The rows, each a list of entries of one common length.
+            rows: An existing matrix, or rows of one common length.
+            entry_domain: The explicit entry ring; omitted for ordinary inference.
         """
-        return _verin.call("matrix", rows)
+        return _verin.call("matrix", rows, entry_domain)
 
     @staticmethod
     def identity_matrix(size: int) -> Expression:

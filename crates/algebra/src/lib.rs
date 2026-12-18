@@ -17,6 +17,9 @@ mod guards;
 mod operations;
 mod ring;
 mod scoped;
+
+#[doc(hidden)]
+pub use scoped::Domain as CoefficientDomain;
 #[doc(hidden)]
 pub use scoped::ring_equality;
 

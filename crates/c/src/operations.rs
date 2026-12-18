@@ -126,7 +126,30 @@ fn convert(
     parameter: &ParameterInfo,
     name: &str,
 ) -> Result<Value, Error> {
+    const EXPRESSION: ParameterType = ParameterType::Expression;
+    const ROW: ParameterType = ParameterType::List(&EXPRESSION);
     let converted = match (kind, value) {
+        (ParameterType::RingNames, Value::Text(_)) => value.clone(),
+        (ParameterType::RingNames, Value::List(_)) => convert(
+            ctx,
+            value,
+            ParameterType::List(&ParameterType::Text),
+            parameter,
+            name,
+        )?,
+        (ParameterType::RingValues, Value::List(_)) => convert(
+            ctx,
+            value,
+            ParameterType::Mapping(&EXPRESSION, &EXPRESSION),
+            parameter,
+            name,
+        )?,
+        (ParameterType::MatrixInput, Value::List(_)) => {
+            convert(ctx, value, ParameterType::List(&ROW), parameter, name)?
+        }
+        (ParameterType::RingValues | ParameterType::MatrixInput, _) => {
+            convert(ctx, value, EXPRESSION, parameter, name)?
+        }
         (ParameterType::Expression | ParameterType::Condition, Value::Expr(_))
         | (ParameterType::Integer, Value::Integer(_))
         | (ParameterType::Bool, Value::Bool(_))
