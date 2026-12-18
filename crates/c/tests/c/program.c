@@ -19,6 +19,34 @@ static int failures = 0;
         }                                                                   \
     } while (0)
 
+/* Typed printing and parsing. See docs/design/printing-and-parsing.md. */
+static void printing_example(verin_context* ctx) {
+    verin_expression original = VERIN_NO_EXPRESSION, rebuilt = VERIN_NO_EXPRESSION;
+    char* text = NULL;
+    size_t length = 0;
+    CHECK(verin_parse(ctx, "x/2", VERIN_NUL_TERMINATED, NULL, &original) == VERIN_OK);
+    CHECK(verin_to_text(ctx, original, NULL, &text, &length) == VERIN_OK);
+    if (text != NULL) {
+        CHECK(verin_parse(ctx, text, length, NULL, &rebuilt) == VERIN_OK);
+        CHECK(original == rebuilt);
+    }
+    verin_text_free(text);
+
+    verin_to_text_options options;
+    verin_to_text_options_init(&options);
+    options.form = VERIN_TO_TEXT_FORM_PRETTY;
+    text = NULL;
+    CHECK(verin_to_text(ctx, original, &options, &text, &length) == VERIN_OK);
+    CHECK(text != NULL && strcmp(text, "x\n─\n2") == 0 && length == strlen(text));
+    verin_text_free(text);
+
+    options.form = VERIN_TO_TEXT_FORM_LATEX;
+    text = NULL;
+    CHECK(verin_to_text(ctx, original, &options, &text, &length) == VERIN_OK);
+    CHECK(text != NULL && strcmp(text, "\\frac{x}{2}") == 0 && length == strlen(text));
+    verin_text_free(text);
+}
+
 /* Prints an expression and checks the text. */
 static void check_text(verin_context* ctx, verin_expression e, const char* expected) {
     char* text = NULL;
@@ -49,6 +77,8 @@ int main(void) {
     verin_context* ctx = NULL;
     CHECK(verin_workspace_new(&workspace) == VERIN_OK);
     CHECK(verin_context_new(workspace, &ctx) == VERIN_OK);
+
+    printing_example(ctx);
 
     /* Build x + 2 and print it. */
     verin_expression x, two, sum;

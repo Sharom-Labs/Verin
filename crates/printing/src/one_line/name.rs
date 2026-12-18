@@ -24,7 +24,7 @@ pub(super) fn write_symbol(ctx: &Ctx<'_>, id: SymbolId, out: &mut String) -> Res
 }
 
 #[inline(never)]
-pub(super) fn write_function(ctx: &Ctx<'_>, id: FunctionId, out: &mut String) -> Result<(), Error> {
+pub(crate) fn write_function(ctx: &Ctx<'_>, id: FunctionId, out: &mut String) -> Result<(), Error> {
     // `-∞` is one atom, printed as the negation it reads back as.
     if id == BuiltinFunction::NegativeInfinity.id() {
         out.push_str("-∞");

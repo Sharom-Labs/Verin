@@ -47,6 +47,14 @@ def test_method():
         e.integrate(x, method="hermit")
 
 
+def test_unevaluated_integral_keeps_the_integrand_and_differential_in_pretty():
+    e = Expression.parse("(x + 1)^2").integrate(x, method="power_rule")
+    upper, baseline = e.to_text("pretty").splitlines()
+    assert upper.strip() == "2"
+    assert baseline == "∫ (x + 1)  dx"
+    assert e.to_latex() == r"\int \left(x + 1\right)^{2}\,\mathrm{d}x"
+
+
 def test_transcendental_method():
     e = Expression.parse("x * exp(x)")
     assert e.integrate(x, method="risch") == Expression.parse("(x - 1)*exp(x)")

@@ -1,8 +1,8 @@
 //! Printing: the one-line Unicode form (`str`), the code form (`repr`), and
-//! LaTeX source, behind the `to_text` operation. The 2-D layout is pending.
+//! LaTeX source, and two-dimensional terminal layout, behind `to_text`.
 //!
-//! Every form writes into one `String` in a single walk; output depends only
-//! on structure. Holds print transparently except in the code form, and
+//! The one-line, code, and LaTeX forms append to one `String`; the pretty
+//! form composes terminal cells. Output depends on structure. Holds print transparently except in the code form, and
 //! pending values are forced.
 
 mod code;
@@ -15,6 +15,7 @@ mod numeric_value;
 mod one_line;
 mod operators;
 mod piecewise;
+mod pretty;
 mod rings;
 mod structure;
 mod units;
@@ -32,6 +33,14 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
     builder.operation("to_python", to_python_operation)
 }
 
+/// Marks the bundled registry so missing LaTeX for any of its registered
+/// heads is an error, not a fallback. Custom registries use `register`.
+#[doc(hidden)]
+pub fn register_standard(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
+    builder.property_key(latex::REQUIRE_SPELLING);
+    register(builder)
+}
+
 /// Appends `expression` in `form` to `out`. The fast path for bindings that
 /// print without going through the dispatch table.
 pub fn write_text(
@@ -45,12 +54,7 @@ pub fn write_text(
         Form::OneLine => one_line::write(ctx, expression, out),
         Form::Code => code::write(ctx, expression, out),
         Form::Latex => latex::write(ctx, expression, out),
-        Form::Pretty => Err(Error::new(
-            ErrorKind::InvalidArgument {
-                parameter: "form".into(),
-            },
-            "the 'pretty' (2-D) form is not implemented yet; leave the form out for the one-line form, or use 'latex' or 'code'",
-        )),
+        Form::Pretty => pretty::write(ctx, expression, out),
     }
 }
 
