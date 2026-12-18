@@ -28,25 +28,35 @@ pub(crate) fn has_unplaced_error(output: &str, file: &str) -> bool {
         .any(|line| line.contains("error") && !line.starts_with(file) && line.contains("error:"))
 }
 
-/// Whether Lean reported that `name` depends on standard axioms only.
-pub(crate) fn standard_axioms_only(output: &str, name: &str) -> bool {
-    let report = format!("'{name}' depends on axioms: [");
-    let none = format!("'{name}' does not depend on any axioms");
+/// Whether Lean's `output` holds exactly one `#print axioms` report for
+/// `name`, and that report lists standard axioms only (`propext`,
+/// `Classical.choice`, `Quot.sound`).
+///
+/// Every line that starts with `'name' ` counts as a report for `name`, well
+/// formed or not: a second one (such as a forged line in a neighbouring
+/// claim's message) rejects the claim instead of lending it acceptance.
+/// Public so tests can check the parser on forged output; [`check`](crate::check)
+/// is what uses it.
+pub fn standard_axioms_only(output: &str, name: &str) -> bool {
+    let quoted = format!("'{name}' ");
     // Lean prints the report at the start of a line; claims may not print
     // anything themselves (see `FORBIDDEN`).
-    output.lines().any(|line| {
-        if line.trim_end() == none {
-            return true;
-        }
-        let Some(list) = line
-            .strip_prefix(&report)
-            .and_then(|rest| rest.trim_end().strip_suffix(']'))
-        else {
-            return false;
-        };
-        list.split(',')
-            .all(|axiom| STANDARD_AXIOMS.contains(&axiom.trim()))
-    })
+    let mut reports = output
+        .lines()
+        .filter_map(|line| line.trim_end().strip_prefix(&quoted));
+    let (Some(report), None) = (reports.next(), reports.next()) else {
+        return false;
+    };
+    if report == "does not depend on any axioms" {
+        return true;
+    }
+    report
+        .strip_prefix("depends on axioms: [")
+        .and_then(|rest| rest.strip_suffix(']'))
+        .is_some_and(|list| {
+            list.split(',')
+                .all(|axiom| STANDARD_AXIOMS.contains(&axiom.trim()))
+        })
 }
 
 /// Lean's error messages from lines `first` to `last` (inclusive), for a
