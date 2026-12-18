@@ -4,7 +4,7 @@ from typing import Protocol
 from datetime import timedelta
 
 from verin._incomplete import _IncompletePart
-from verin import Condition, Expression, LazyExpression, Rule
+from verin import Condition, Expression, LazyExpression, Matrix, Rule
 
 
 class _ReplaceMatchingCall(Protocol):
@@ -50,7 +50,7 @@ RULE_METHODS: tuple[type, ...] = (RewritingRuleMethods,)
 def hold(expression: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
 
 
-def pattern_variable(name: str, *, domain: Expression | None = None, matches: Expression | None = None, default: Expression | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
+def pattern_variable(name: str, *, domain: Expression | None = None, matches: Expression | type[Matrix] | None = None, default: Expression | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
 
 
-def pattern_variables(names: str, *, domain: Expression | None = None, matches: Expression | None = None, default: Expression | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression] | Expression: ...
+def pattern_variables(names: str, *, domain: Expression | None = None, matches: Expression | type[Matrix] | None = None, default: Expression | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression] | Expression: ...

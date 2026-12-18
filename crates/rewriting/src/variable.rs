@@ -12,8 +12,8 @@ pub struct PatternVariableOptions {
     /// means `Complexes`, as for a symbol, unless `matches` is given; then
     /// it means no domain restriction.
     pub domain: Option<Expr>,
-    /// Restricts by head: a function value, such as `sin`, matches only
-    /// calls of that function.
+    /// Restricts by head (`sin`) or kind (`matrix`, the function value, for
+    /// any matrix-shaped expression).
     pub matches: Option<Expr>,
     /// Proposed (not in the design yet): the value the placeholder takes
     /// when its piece is absent, as Rubi's `a_.` needs. In a sum or product
@@ -82,7 +82,7 @@ pub(crate) fn build(
             ErrorKind::InvalidArgument {
                 parameter: "matches".into(),
             },
-            "matches= takes a function, such as sin; kinds such as Matrix are not supported yet",
+            "matches= takes a function such as sin or a supported kind such as Matrix",
         ));
     }
     ctx.construct(

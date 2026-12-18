@@ -58,6 +58,11 @@ fn invoke(
             }
             Some(ParameterType::DecimalLiteral) => conversion::literal_argument(&argument, false),
             Some(ParameterType::FloatInput) => conversion::literal_argument(&argument, true),
+            Some(ParameterType::Optional(ParameterType::PatternMatch))
+                if argument.is(py.get_type::<crate::classes::Matrix>()) =>
+            {
+                Ok(Argument::Function("matrix"))
+            }
             Some(ParameterType::UnitTarget) => {
                 const SYSTEMS: &[&str] = &["si", "imperial", "us_customary", "astronomical", "cgs"];
                 if let Ok(module) = argument.cast::<PyModule>() {

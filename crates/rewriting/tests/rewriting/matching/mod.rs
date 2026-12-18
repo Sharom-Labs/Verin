@@ -125,3 +125,25 @@ fn a_default_lets_an_ordered_call_be_absent() {
         Ok(())
     });
 }
+
+#[test]
+fn associative_ordered_matching_binds_contiguous_parts_without_reversing_them() {
+    with_ctx(|ctx| {
+        let (a, b) = (placeholder(ctx, "a"), placeholder(ctx, "b"));
+        let (x, y, z) = (symbol(ctx, "x"), symbol(ctx, "y"), symbol(ctx, "z"));
+        let subject = call(ctx, "chain", &[x, y, z]);
+        let pattern = call(ctx, "chain", &[a, b]);
+        assert_eq!(
+            all_matches(ctx, pattern, subject, 10),
+            vec![
+                vec![x, call(ctx, "chain", &[y, z])],
+                vec![call(ctx, "chain", &[x, y]), z],
+            ]
+        );
+        assert!(all_matches(ctx, call(ctx, "chain", &[z, a]), subject, 10).is_empty());
+        assert!(
+            all_matches(ctx, call(ctx, "chain", &[a, y, b]), subject, 10).contains(&vec![x, z])
+        );
+        Ok(())
+    });
+}

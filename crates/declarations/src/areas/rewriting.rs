@@ -8,9 +8,9 @@ const DOMAIN: Parameter = Parameter::keyword(
 );
 const MATCHES: Parameter = Parameter::keyword(
     "matches",
-    Type::Optional(&Type::Expression),
+    Type::Optional(&Type::PatternMatch),
     DefaultValue::Nothing,
-    "Restricts by head: a function such as `sin` matches only its calls.",
+    "Restricts by head (such as `sin`) or kind (such as `Matrix`). Native calls use the `matrix` function value for the matrix kind.",
 );
 const DEFAULT: Parameter = Parameter::keyword(
     "default",

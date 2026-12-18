@@ -184,6 +184,9 @@ fn keys(p: &Pattern, variables: &[Variable], out: &mut Vec<Edge>) {
                         keys(argument, variables, out);
                     }
                 }
+                // Argument count is not fixed. The signature already
+                // requires the head, so a wildcard here cannot miss a split.
+                CallKind::AssociativeOrdered => out.push(Edge::Any),
                 _ => out.push(Edge::Key(Key::Commutative(
                     *function,
                     representative(arguments, variables),

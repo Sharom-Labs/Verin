@@ -12,7 +12,7 @@ from verin._predicates import _WithLazy
 from verin._incomplete import _IncompletePart
 
 if TYPE_CHECKING:
-    from verin import Condition, Expression, LazyExpression, Rule
+    from verin import Condition, Expression, LazyExpression, Matrix, Rule
 
 
 class RewritingMethods:
@@ -181,26 +181,26 @@ def hold(expression: Expression, *, budget: timedelta | dict[str, int | timedelt
     return _verin.call("hold", expression, budget=budget)
 
 
-def pattern_variable(name: str, *, domain: Expression | None = None, matches: Expression | None = None, default: Expression | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+def pattern_variable(name: str, *, domain: Expression | None = None, matches: Expression | type[Matrix] | None = None, default: Expression | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
     """Returns a placeholder for patterns, never registered as a workspace name.
 
     Args:
         name: The placeholder's name, unique within a rule.
         domain: The placeholder matches only pieces provably in this set; `Complexes` unless `matches` is given.
-        matches: Restricts by head: a function such as `sin` matches only its calls.
+        matches: Restricts by head (such as `sin`) or kind (such as `Matrix`). Native calls use the `matrix` function value for the matrix kind.
         default: The value taken when the piece is absent, as in Rubi's `a_.`.
         budget: Time and/or process memory caps for this call.
     """
     return _verin.call("pattern_variable", name, domain, matches, default, budget=budget)
 
 
-def pattern_variables(names: str, *, domain: Expression | None = None, matches: Expression | None = None, default: Expression | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression] | Expression:
+def pattern_variables(names: str, *, domain: Expression | None = None, matches: Expression | type[Matrix] | None = None, default: Expression | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression] | Expression:
     """Returns several placeholders at once, all with the same options.
 
     Args:
         names: Names separated by spaces or commas, such as `a b`.
         domain: The placeholder matches only pieces provably in this set; `Complexes` unless `matches` is given.
-        matches: Restricts by head: a function such as `sin` matches only its calls.
+        matches: Restricts by head (such as `sin`) or kind (such as `Matrix`). Native calls use the `matrix` function value for the matrix kind.
         default: The value taken when the piece is absent, as in Rubi's `a_.`.
         budget: Time and/or process memory caps for this call.
     """

@@ -474,7 +474,14 @@ impl<'w> Printer<'_, 'w> {
                             self.out.push_str(", ");
                             self.out.push_str(option);
                             self.out.push('=');
-                            self.expression(*part, level::OR)?;
+                            if option == "matches"
+                                && let NodeView::Function(function) = self.ctx.view(*part)?
+                                && Some(function) == self.ctx.registry().function("matrix")
+                            {
+                                self.out.push_str("Matrix");
+                            } else {
+                                self.expression(*part, level::OR)?;
+                            }
                         }
                     }
                     self.out.push_str(")[0]");

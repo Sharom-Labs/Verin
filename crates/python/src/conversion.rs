@@ -201,6 +201,7 @@ pub(crate) enum Argument {
     Integer(Integer),
     List(Vec<Argument>),
     CostFunction(Py<PyAny>),
+    Function(&'static str),
 }
 
 impl Argument {
@@ -232,6 +233,15 @@ impl Argument {
     ) -> Result<Value, Error> {
         Ok(match self {
             Argument::Ready(value) => value,
+            Argument::Function(name) => {
+                let function = ctx.registry().function(name).ok_or_else(|| {
+                    Error::new(
+                        verin::ErrorKind::Internal,
+                        format!("missing function '{name}'"),
+                    )
+                })?;
+                Value::Expr(ctx.function_value(function)?)
+            }
             Argument::CostFunction(callable) => {
                 let workspace = home.clone();
                 verin::Cost::measure(move |ctx, e| {

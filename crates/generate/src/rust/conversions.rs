@@ -9,6 +9,7 @@ use verin_declarations::{Operation, Type};
 pub(super) fn result_helpers(kind: Type, names: &mut BTreeSet<&'static str>) {
     match kind {
         Type::Expression
+        | Type::PatternMatch
         | Type::Matrix
         | Type::Solution
         | Type::Condition
@@ -118,6 +119,7 @@ pub(super) fn to_value(kind: Type, expression: &str, place: Place) -> String {
     let reference = matches!(place, Place::Reference);
     match kind {
         Type::Expression
+        | Type::PatternMatch
         | Type::Matrix
         | Type::Solution
         | Type::Condition
@@ -189,6 +191,7 @@ pub(super) fn from_value(operation: &Operation, kind: Type, expression: &str) ->
     let name = format!("{:?}", operation.name);
     match kind {
         Type::Expression
+        | Type::PatternMatch
         | Type::Matrix
         | Type::Solution
         | Type::Condition

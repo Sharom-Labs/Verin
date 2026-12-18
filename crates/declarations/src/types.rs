@@ -42,6 +42,8 @@ pub enum Type {
     QuantityKind,
     /// A unit expression or an exact system identifier (`Value::Text`).
     UnitTarget,
+    /// A function head or supported expression kind, represented by an expression.
+    PatternMatch,
     /// An expression that is a condition: `Value::Expr`.
     Condition,
     /// An operator, represented by `Value::Expr`.

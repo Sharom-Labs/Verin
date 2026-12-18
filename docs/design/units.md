@@ -235,3 +235,13 @@ instructions:
 No SymPy units workload is in `benchmarks/blocked.json` (its physics items
 are mechanics and second quantization), so none was unblocked and there is
 no speed against symrs to report yet.
+
+### Exact catalogue follow-up
+
+Paired `just bench --compare main --threads 1 --baselines never` against
+`167450f0775f`, 445 measured workloads: B/A geometric mean 0.9996 and median
+absolute log ratio 0.0023; `Add_thousands` 1.0000 and matrix entry workloads
+unchanged within spread. Four GCD workloads were flagged 2.0–3.1% slower;
+no printing workload was flagged slower. Seven integration workloads failed
+reference checks on both builds, so the command returned nonzero and excluded
+those rows from the ratios.

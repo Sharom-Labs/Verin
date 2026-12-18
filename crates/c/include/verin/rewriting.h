@@ -34,7 +34,7 @@ verin_status verin_hold(verin_context* ctx, verin_expression expression, const v
 typedef struct verin_pattern_variable_options {
     size_t size; /* sizeof(verin_pattern_variable_options), set by verin_pattern_variable_options_init */
     verin_expression domain; /* The placeholder matches only pieces provably in this set; `Complexes` unless `matches` is given. Default: absent. VERIN_NO_EXPRESSION when absent. */
-    verin_expression matches; /* Restricts by head: a function such as `sin` matches only its calls. Default: absent. VERIN_NO_EXPRESSION when absent. */
+    verin_expression matches; /* Restricts by head (such as `sin`) or kind (such as `Matrix`). Native calls use the `matrix` function value for the matrix kind. Default: absent. VERIN_NO_EXPRESSION when absent. */
     verin_expression default_value; /* The value taken when the piece is absent, as in Rubi's `a_.`. Default: absent. VERIN_NO_EXPRESSION when absent. */
     const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_pattern_variable_options;
@@ -51,7 +51,7 @@ verin_status verin_pattern_variable(verin_context* ctx, const char* name, size_t
 typedef struct verin_pattern_variables_options {
     size_t size; /* sizeof(verin_pattern_variables_options), set by verin_pattern_variables_options_init */
     verin_expression domain; /* The placeholder matches only pieces provably in this set; `Complexes` unless `matches` is given. Default: absent. VERIN_NO_EXPRESSION when absent. */
-    verin_expression matches; /* Restricts by head: a function such as `sin` matches only its calls. Default: absent. VERIN_NO_EXPRESSION when absent. */
+    verin_expression matches; /* Restricts by head (such as `sin`) or kind (such as `Matrix`). Native calls use the `matrix` function value for the matrix kind. Default: absent. VERIN_NO_EXPRESSION when absent. */
     verin_expression default_value; /* The value taken when the piece is absent, as in Rubi's `a_.`. Default: absent. VERIN_NO_EXPRESSION when absent. */
     const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_pattern_variables_options;
