@@ -23,10 +23,6 @@ class Undefined(MathematicalError, ValueError):
     condition = None
 
 
-class NoLimit(MathematicalError):
-    pass
-
-
 class SingularMatrix(MathematicalError):
     pass
 

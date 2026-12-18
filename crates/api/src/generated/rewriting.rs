@@ -19,7 +19,7 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "pattern_variables", parameters: &[crate::ParameterType::Text, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)] },
     crate::OperationSignature { name: "rule", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Condition)] },
     crate::OperationSignature { name: "as_equation", parameters: &[crate::ParameterType::Expression] },
-    crate::OperationSignature { name: "replace_matching", parameters: &[crate::ParameterType::Expression, crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Condition), crate::ParameterType::Bool, crate::ParameterType::Choice(&["outermost", "innermost"]), crate::ParameterType::Integer] },
+    crate::OperationSignature { name: "replace_matching", parameters: &[crate::ParameterType::Expression, crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Condition)] },
     crate::OperationSignature { name: "free_symbols", parameters: &[crate::ParameterType::Expression] },
     crate::OperationSignature { name: "is_complete", parameters: &[crate::ParameterType::Expression] },
     crate::OperationSignature { name: "operation_count", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Bool] },
@@ -107,14 +107,14 @@ impl Default for PatternVariablesOptions {
 /// Options for `rule`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RuleOptions {
-    /// The rule fires only where this is proved (`where=` in Python).
-    pub condition: Option<Expr>,
+    /// The rule fires only where this is proved.
+    pub r#where: Option<Expr>,
 }
 
 impl Default for RuleOptions {
     fn default() -> RuleOptions {
         RuleOptions {
-            condition: None,
+            r#where: None,
         }
     }
 }
@@ -129,55 +129,20 @@ impl Default for AsEquationOptions {
     }
 }
 
-/// The choices for `replace_matching`'s `order`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum ReplaceMatchingOrder {
-    Outermost,
-    Innermost,
-}
-
-impl ReplaceMatchingOrder {
-    /// The exact name the engine receives.
-    pub fn name(self) -> &'static str {
-        match self {
-            ReplaceMatchingOrder::Outermost => "outermost",
-            ReplaceMatchingOrder::Innermost => "innermost",
-        }
-    }
-
-    /// The choice with this exact name.
-    pub fn from_name(name: &str) -> Option<Self> {
-        match name {
-            "outermost" => Some(ReplaceMatchingOrder::Outermost),
-            "innermost" => Some(ReplaceMatchingOrder::Innermost),
-            _ => None,
-        }
-    }
-}
-
 /// Options for `replace_matching`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ReplaceMatchingOptions {
-    /// With a pattern in `rules`: what each match is replaced by.
+    /// With a pattern in `pattern`: what each match is replaced by.
     pub becomes: Option<Expr>,
-    /// With `becomes`: replace only where this is proved (`where=` in Python).
-    pub condition: Option<Expr>,
-    /// Repeat passes until nothing changes.
-    pub repeat: bool,
-    /// Try the whole first, or the parts first.
-    pub order: ReplaceMatchingOrder,
-    /// The most rewrites in one call; more raises.
-    pub maximum_steps: Integer,
+    /// With `becomes`: replace only where this is proved.
+    pub r#where: Option<Expr>,
 }
 
 impl Default for ReplaceMatchingOptions {
     fn default() -> ReplaceMatchingOptions {
         ReplaceMatchingOptions {
             becomes: None,
-            condition: None,
-            repeat: false,
-            order: ReplaceMatchingOrder::Outermost,
-            maximum_steps: Integer::from_i64(10000),
+            r#where: None,
         }
     }
 }
@@ -273,7 +238,7 @@ pub trait RewritingOperations {
     /// No certificate: There is no claim to certify.
     fn pattern_variables(&self, names: &str, options: PatternVariablesOptions) -> Result<Vec<Expr>, Error>;
 
-    /// Returns the rule that rewrites `pattern` to `becomes` where `condition` holds.
+    /// Returns the rule that rewrites `pattern` to `becomes` under the given condition.
     ///
     /// - `pattern`: What the rule matches; its placeholders are bound by the rule.
     /// - `becomes`: What a match is replaced by.
@@ -293,11 +258,11 @@ pub trait RewritingOperations {
     /// Returns this expression with every match of the rules rewritten, recording one step per rewrite.
     ///
     /// - `expression`: The expression to rewrite.
-    /// - `rules`: Rules tried in order, or one pattern when `becomes` is given.
+    /// - `pattern`: Rules tried in order, or one pattern when `becomes` is given.
     ///
-    /// Claim (`equivalence_given_rules`): The result equals `expression` wherever `expression` is defined, given the equations of the rules in `rules`.
+    /// Claim (`equivalence_given_rules`): The result equals `expression` wherever `expression` is defined, given the equations of the rules in `pattern`.
     /// Certificate: `rewrite_chain`, checked by `rewrite_chain`.
-    fn replace_matching(&self, expression: Expr, rules: &[Expr], options: ReplaceMatchingOptions) -> Result<Expr, Error>;
+    fn replace_matching(&self, expression: Expr, pattern: &[Expr], options: ReplaceMatchingOptions) -> Result<Expr, Error>;
 
     /// Returns the symbols this expression depends on, in canonical order, leaving out those bound by `for_all` and `exists`.
     ///
@@ -380,11 +345,11 @@ macro_rules! methods { () => {
     }
 
     fn rule(&self, pattern: Expr, becomes: Expr, options: RuleOptions) -> Result<Expr, Error> {
-        let RuleOptions { condition } = options;
+        let RuleOptions { r#where } = options;
         let result = self.call(RULE.resolve(self)?, &[
             Value::Expr(pattern),
             Value::Expr(becomes),
-            match condition { Some(value) => Value::Expr(value), None => Value::Nothing },
+            match r#where { Some(value) => Value::Expr(value), None => Value::Nothing },
         ])?;
         into_expression("rule", result)
     }
@@ -395,16 +360,13 @@ macro_rules! methods { () => {
         into_expression("as_equation", result)
     }
 
-    fn replace_matching(&self, expression: Expr, rules: &[Expr], options: ReplaceMatchingOptions) -> Result<Expr, Error> {
-        let ReplaceMatchingOptions { becomes, condition, repeat, order, maximum_steps } = options;
+    fn replace_matching(&self, expression: Expr, pattern: &[Expr], options: ReplaceMatchingOptions) -> Result<Expr, Error> {
+        let ReplaceMatchingOptions { becomes, r#where } = options;
         let result = self.call(REPLACE_MATCHING.resolve(self)?, &[
             Value::Expr(expression),
-            Value::List(rules.iter().map(|item| Value::Expr(*item)).collect()),
+            Value::List(pattern.iter().map(|item| Value::Expr(*item)).collect()),
             match becomes { Some(value) => Value::Expr(value), None => Value::Nothing },
-            match condition { Some(value) => Value::Expr(value), None => Value::Nothing },
-            Value::Bool(repeat),
-            Value::Text(order.name().to_owned()),
-            Value::Integer(maximum_steps),
+            match r#where { Some(value) => Value::Expr(value), None => Value::Nothing },
         ])?;
         into_expression("replace_matching", result)
     }
@@ -462,16 +424,13 @@ impl Lazy<'_, '_> {
     /// Like [`RewritingOperations::replace_matching`], but returns a pending value that is computed when observed.
     ///
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
-    pub fn replace_matching(&self, expression: Expr, rules: &[Expr], options: ReplaceMatchingOptions) -> Result<Expr, Error> {
-        let ReplaceMatchingOptions { becomes, condition, repeat, order, maximum_steps } = options;
+    pub fn replace_matching(&self, expression: Expr, pattern: &[Expr], options: ReplaceMatchingOptions) -> Result<Expr, Error> {
+        let ReplaceMatchingOptions { becomes, r#where } = options;
         lazy_call(self.ctx, &REPLACE_MATCHING, vec![
             Value::Expr(expression),
-            Value::List(rules.iter().map(|item| Value::Expr(*item)).collect()),
+            Value::List(pattern.iter().map(|item| Value::Expr(*item)).collect()),
             match becomes { Some(value) => Value::Expr(value), None => Value::Nothing },
-            match condition { Some(value) => Value::Expr(value), None => Value::Nothing },
-            Value::Bool(repeat),
-            Value::Text(order.name().to_owned()),
-            Value::Integer(maximum_steps),
+            match r#where { Some(value) => Value::Expr(value), None => Value::Nothing },
         ])
     }
 

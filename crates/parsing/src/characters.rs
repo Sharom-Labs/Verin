@@ -1109,3 +1109,147 @@ pub fn character(c: char) -> Option<&'static Character> {
         .ok()
         .map(|index| &CHARACTERS[index])
 }
+
+const GROUPS: &[&str] = &[
+    "operators",
+    "relations",
+    "letters",
+    "names",
+    "superscripts",
+    "subscripts",
+    "accents",
+    "primes",
+];
+
+impl Character {
+    fn group(self) -> &'static str {
+        use Operator::{Element, GreaterOrEqual, LessOrEqual, NotEqual};
+        match self.meaning {
+            Meaning::Operator(Element | GreaterOrEqual | LessOrEqual | NotEqual) => "relations",
+            Meaning::Operator(_) => "operators",
+            Meaning::Letter(_) => "letters",
+            Meaning::Name(_) => "names",
+            Meaning::Superscript(_) => "superscripts",
+            Meaning::Subscript(_) => "subscripts",
+            Meaning::Above(_) | Meaning::Below(_) => "accents",
+            Meaning::Prime(_) => "primes",
+        }
+    }
+
+    fn meaning_text(self) -> String {
+        use Operator::*;
+        match self.meaning {
+            Meaning::Operator(operator) => match operator {
+                Subtract => "subtract or negate",
+                Multiply => "multiply",
+                Divide => "divide",
+                NotEqual => "not equal",
+                LessOrEqual => "less than or equal",
+                GreaterOrEqual => "greater than or equal",
+                Element => "is an element of",
+                And => "logical and",
+                Or => "logical or",
+                Not => "logical not",
+                Implies => "implies",
+                MapsTo => "maps to",
+                Approaches => "approaches",
+                SquareRoot => "square root",
+                CubeRoot => "cube root",
+                FourthRoot => "fourth root",
+                Partial => "partial derivative",
+            }
+            .to_owned(),
+            Meaning::Letter(name) | Meaning::Name(name) => name.to_owned(),
+            Meaning::Superscript(c) => format!("superscript {c}: power or left script"),
+            Meaning::Subscript(c) => format!("subscript {c}: name decoration"),
+            Meaning::Above(_) | Meaning::Below(_) => self.name.to_owned(),
+            Meaning::Prime(count) => format!("{count} prime mark(s) on a name"),
+        }
+    }
+}
+
+/// Distance to an ASCII group name. Memory stays bounded by that name, not
+/// by arbitrary user input. Ties use the order in `GROUPS`.
+fn distance(input: &str, group: &str) -> usize {
+    let mut row: Vec<_> = (0..=group.len()).collect();
+    for (index, c) in input.chars().enumerate() {
+        let mut diagonal = row[0];
+        row[0] = index + 1;
+        for (i, byte) in group.bytes().enumerate() {
+            let old = row[i + 1];
+            row[i + 1] = (old.min(row[i]) + 1)
+                .min(diagonal + usize::from(!c.eq_ignore_ascii_case(&char::from(byte))));
+            diagonal = old;
+        }
+    }
+    row[group.len()]
+}
+
+pub(crate) fn catalogue(
+    _ctx: &verin_kernel::Ctx<'_>,
+    arguments: &[verin_kernel::Value],
+) -> Result<verin_kernel::Value, verin_kernel::Error> {
+    use verin_kernel::{Error, ErrorKind, Value};
+    let invalid = |parameter: &str, message| {
+        Error::new(
+            ErrorKind::InvalidArgument {
+                parameter: parameter.into(),
+            },
+            message,
+        )
+    };
+    let [group, search] = arguments else {
+        return Err(invalid(
+            "group",
+            "characters takes group and search options".to_owned(),
+        ));
+    };
+    let text = |parameter, value: &Value| match value {
+        Value::Nothing => Ok(None),
+        Value::Text(text) => Ok(Some(text.clone())),
+        _ => Err(invalid(parameter, "expected text or None".to_owned())),
+    };
+    let group = text("group", group)?;
+    if let Some(group) = group.as_deref().filter(|group| !GROUPS.contains(group)) {
+        let closest = GROUPS
+            .iter()
+            .min_by_key(|name| distance(group, name))
+            .expect("character groups");
+        return Err(invalid(
+            "group",
+            format!("unknown character group {group:?}; did you mean {closest:?}?"),
+        ));
+    }
+    let search = text("search", search)?.map(|text| text.to_lowercase());
+    Ok(Value::List(
+        CHARACTERS
+            .iter()
+            .filter_map(|entry| {
+                let category = entry.group();
+                if group.as_deref().is_some_and(|group| group != category) {
+                    return None;
+                }
+                let meaning = entry.meaning_text();
+                if let Some(search) = search.as_deref()
+                    && ![entry.name, entry.latex, meaning.as_str()]
+                        .iter()
+                        .any(|field| field.to_lowercase().contains(search))
+                {
+                    return None;
+                }
+                Some(Value::List(
+                    [
+                        entry.character.to_string(),
+                        entry.name.to_owned(),
+                        entry.latex.to_owned(),
+                        meaning,
+                        category.to_owned(),
+                    ]
+                    .into_iter()
+                    .map(Value::Text)
+                    .collect(),
+                ))
+            })
+            .collect(),
+    ))
+}

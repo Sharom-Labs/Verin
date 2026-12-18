@@ -5,7 +5,7 @@ use verin_kernel::{
     BuiltinFunction, Ctx, Error, ErrorKind, Expr, RegistrationError, RegistryBuilder, Value,
 };
 
-use crate::replace::{Order, ReplaceOptions, replace_matching};
+use crate::replace::{ReplaceOptions, replace_matching};
 use crate::rule::{as_equation, is_rule, rule};
 use crate::rule_set::RuleSet;
 use crate::variable::{PatternVariableOptions, pattern_variable, pattern_variables};
@@ -60,6 +60,16 @@ fn optional(value: &Value, parameter: &str) -> Result<Option<Expr>, Error> {
     }
 }
 
+fn where_condition(value: &Value) -> Result<Option<Expr>, Error> {
+    if matches!(value, Value::Bool(_)) {
+        return Err(invalid(
+            "where",
+            "give a condition such as a.equal_to(b); Python's a == b already returns a bool",
+        ));
+    }
+    optional(value, "where")
+}
+
 fn text<'v>(value: &'v Value, parameter: &str) -> Result<&'v str, Error> {
     match value {
         Value::Text(text) => Ok(text),
@@ -106,14 +116,14 @@ fn rule_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     let [pattern, becomes, condition] = arguments else {
         return Err(invalid(
             "pattern",
-            "rule takes a pattern, becomes, and a condition",
+            "use Rule(pattern, becomes=..., where=...)",
         ));
     };
     let e = rule(
         ctx,
         expression(pattern, "pattern")?,
         expression(becomes, "becomes")?,
-        optional(condition, "condition")?,
+        where_condition(condition)?,
     )?;
     Ok(Value::Expr(e))
 }
@@ -126,25 +136,22 @@ fn as_equation_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Er
 }
 
 fn replace_matching_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    let [e, rules, becomes, condition, repeat, order, maximum_steps] = arguments else {
-        return Err(invalid("rules", "replace_matching takes seven arguments"));
+    let [e, rules, becomes, condition] = arguments else {
+        return Err(invalid("pattern", "replace_matching takes four arguments"));
     };
     let e = expression(e, "expression")?;
     let mut list = match rules {
         Value::List(items) => items
             .iter()
-            .map(|item| expression(item, "rules"))
+            .map(|item| expression(item, "pattern"))
             .collect::<Result<Vec<Expr>, Error>>()?,
-        other => vec![expression(other, "rules")?],
+        other => vec![expression(other, "pattern")?],
     };
-    match (
-        optional(becomes, "becomes")?,
-        optional(condition, "condition")?,
-    ) {
+    match (optional(becomes, "becomes")?, where_condition(condition)?) {
         (Some(becomes), condition) => {
             let [pattern] = list[..] else {
                 return Err(invalid(
-                    "rules",
+                    "pattern",
                     "with becomes=, give one pattern, such as e.replace_matching(log(a * b), becomes=log(a) + log(b))",
                 ));
             };
@@ -152,8 +159,8 @@ fn replace_matching_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Valu
         }
         (None, Some(_)) => {
             return Err(invalid(
-                "condition",
-                "a condition needs becomes=; or put it in the rule: Rule(pattern, becomes=..., where=...)",
+                "where",
+                "where= needs becomes=; or put it in the rule: Rule(pattern, becomes=..., where=...)",
             ));
         }
         (None, None) => {}
@@ -161,42 +168,16 @@ fn replace_matching_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Valu
     for &item in &list {
         if !is_rule(ctx, item)? {
             return Err(invalid(
-                "rules",
+                "pattern",
                 "expected rules; to replace a pattern, also pass becomes=",
             ));
         }
     }
-    let Value::Bool(repeat) = repeat else {
-        return Err(invalid("repeat", "expected true or false"));
-    };
-    let order = match text(order, "order")? {
-        "outermost" => Order::Outermost,
-        "innermost" => Order::Innermost,
-        other => {
-            return Err(invalid(
-                "order",
-                &format!("'{other}' is not an order; did you mean 'outermost' or 'innermost'?"),
-            ));
-        }
-    };
-    let Value::Integer(maximum_steps) = maximum_steps else {
-        return Err(invalid("maximum_steps", "expected an integer"));
-    };
-    let maximum_steps = match maximum_steps.to_i64() {
-        Some(steps) if steps >= 0 => steps as u64,
-        _ if maximum_steps.is_negative() => {
-            return Err(invalid(
-                "maximum_steps",
-                "the step bound cannot be negative",
-            ));
-        }
-        _ => u64::MAX,
-    };
     let rules = RuleSet::from_rules(ctx, &list)?;
-    let options = ReplaceOptions {
-        repeat: *repeat,
-        maximum_steps,
-        order,
-    };
-    Ok(Value::Expr(replace_matching(ctx, e, &rules, options)?))
+    Ok(Value::Expr(replace_matching(
+        ctx,
+        e,
+        &rules,
+        ReplaceOptions::default(),
+    )?))
 }

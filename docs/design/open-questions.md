@@ -16,7 +16,7 @@
   `date`, `cache_entries`, `cache_entries_imported`), `CacheStatus` (`state`,
   `directory`, `reason`, `hits`, `misses`, `writes`), `load(..., merge=True)`,
   the environment variables `VERIN_CACHE` and `VERIN_CACHE_DIRECTORY`, the
-  declaration field `cacheable`, and the file layout `entries-v1/`.
+  declaration field `cacheable`, and the 100 MB cap on cache entries in saves.
 
 ## Deferred decisions
 
@@ -115,9 +115,6 @@ Built on the `symbolic-solve-speed` branch; measurements in
 
 ## Storage (2026-12-17)
 
-- The approved design says SQLite; the build uses one file per entry (see
-  [settings, workspaces, and the cache](settings-workspaces-cache.md)). Needs
-  approval.
 - Unstamped builds (plain `cargo build` without `VERIN_SOURCE_STAMP`) have no
   disk cache. Alternative: identify unstamped builds by a hash of their own
   library file at run time.
@@ -219,7 +216,6 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   Multivariate*Polynomial, Monomial, MonomialOrder, PrattCertificate, U64Factorization, ...).
 - **Names from rewriting (proposed):** `default=` on placeholders; `replace_matching(repeat=,
   order="outermost"|"innermost", maximum_steps=10000)`; claim kind `equivalence_given_rules`;
-  the declaration spells `where=` as `condition` (reserved word) — Python maps `where=`;
   Rust `RuleSet`, `RuleEntry`, `Rewrite`, `Order`, `ReplaceOptions`. Question: should rules
   keep placeholder names for printing (needs a kernel text node)?
 - **Names from elementary functions (proposed):** glyphs `ℯ` (for `E`) and `ⅈ` (for `I`),
@@ -244,9 +240,7 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   `atan2`, `asinh`, ... be "did you mean" hints (the hints crate is empty so far)? Should
   `sinh(iπ/2) = i` and `2πi`-periodicity of the hyperbolic functions fold (needs the `sin`
   table through `i`)? Should `arctan2` get a complex extension?
-- **Storage (2026-12-17):** the approved design says SQLite; storage built one file per entry
-  (sharded folders, atomic rename, checksum, LRU by modification time; no dependency, no shared
-  index to lock or corrupt). Needs approval. Unstamped dev builds have no cache (the build
+- **Storage names and settings (2026-12-17):** unstamped dev builds have no cache (the build
   identity includes a source hash from `just/source_stamp.py`). Proposed names: `SaveReport`,
   `SavedWork`, `CacheStatus`, `load(path, merge=True)`, `VERIN_CACHE=on|off`,
   `VERIN_CACHE_DIRECTORY`, declaration field `cacheable`, 100 MB cap on cache entries in saves.
@@ -984,27 +978,16 @@ approved symrs page: `e.limit(variable, to, side="both")`, `to`/`side` by
 keyword, sequence limits from an integer variable's domain, parameter cases,
 "outcomes stay distinct", no interval values.
 
-**Reversal question (flagged separately): `NoLimit` as a value, not an
-exception.** The approved `NoLimit` page raises when a limit provably does
-not exist. Following "fewer exceptions are good" (the integration and solve
-decisions), Verin returns the value `no_limit(e, x, to[, side], evidence)`
-with the approved evidence (`one_sided_limits(left, right)` for `.left` and
-`.right`, `oscillation_bounds(low, high)` for `.bounds`). Reasons: a case
-split can contain it (a parameter value with no limit), it is a complete
-answer, it prints, parses, and certifies, and it can't be confused with the
-unevaluated `limit(...)`. Rejected: keeping the exception (loses case splits),
-the set of limit points as a value, a bare "does not exist" atom (no
-evidence). Proposal: keep the approved class name `NoLimit` for the Python
-class of the value (not built; it prints as the call), and remove the unused
-`ErrorKind::NoLimit` (kernel change, not made here). The same question
-applies to `sum` and `product`, whose approved pages raise `NoLimit` too.
+**Approved 2026-12-18: `NoLimit` is a value.** The previous exception
+contract is superseded for limits, [sums](sum.md) and [products](product.md).
+See [limits](limits.md#outcomes) for the evidence on the value. Removing the
+unused kernel error variant is separate foundation work.
 
 Names and choices to approve:
 
 1. *Heads:* `limit(e, x, to)` / `limit(e, x, to, side)` for the unevaluated
    limit (same name as the operation, like `solve`; side `1` right, `-1`
-   left, absent for both sides), `no_limit(...)`, `one_sided_limits(left,
-   right)`, `oscillation_bounds(low, high)`. A prettier print
+   left, absent for both sides). A prettier print
    (`lim_{x→0⁺}`) is not built.
 2. *`to=` vs `at=`:* the approved limit page says `to=`; `series_expansion`
    says `at=` for the point. Minimum surprise would use one name; `to`
@@ -1042,7 +1025,7 @@ Names and choices to approve:
    yet.
 11. *Not built:* multivariable limits (paths), limits at `complex_infinity`,
    squeeze (`sin(x)/x` at `∞`), special functions (`gamma`, `binomial`), the
-   `NoLimit` Python class, and `.suggestions` from the symrs page.
+   `.suggestions` from the symrs page.
 12. *Signs of constants by enclosures in the engine* (`limit/enclosure.rs`):
    Gruntz needs the sign of constants such as `log 5 − log 3`; the engine
    now reads it from guaranteed enclosures (the functions' own hooks, ball

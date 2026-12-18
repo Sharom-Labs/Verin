@@ -25,6 +25,14 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         ],
         result: c"expression",
     },
+    OperationInfo {
+        name: c"characters",
+        parameters: &[
+            ParameterInfo { name: c"group", kind: c"optional[text]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"search", kind: c"optional[text]", default: Some(DefaultValue::Nothing) },
+        ],
+        result: c"list[list[text]]",
+    },
 ];
 
 /// Options for `parse`. Start from `verin_parse_options_init`.
@@ -86,6 +94,74 @@ pub unsafe extern "C" fn verin_parse(
             let text = raw::text(text, text_length, "text")?;
             let options = parse_options(ctx, options)?;
             ctx.parse(text, options)
+        })
+    }
+}
+
+/// Options for `characters`. Start from `verin_characters_options_init`.
+#[repr(C)]
+pub struct verin_characters_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    /// An exact character group, or None for every group.
+    pub group: *const c_char,
+    pub group_length: usize,
+    /// Case-insensitive text in the name, LaTeX, or meaning.
+    pub search: *const c_char,
+    pub search_length: usize,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_characters_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_characters_options_init(options: *mut verin_characters_options) {
+    let defaults = verin_characters_options {
+        size: size_of::<verin_characters_options>(),
+        group: std::ptr::null(),
+        group_length: 0,
+        search: std::ptr::null(),
+        search_length: 0,
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_characters_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_characters_options` of at least its `size` bytes.
+unsafe fn characters_options(ctx: &Ctx<'_>, options: *const verin_characters_options) -> Result<CharactersOptions, Error> {
+    let mut chosen = CharactersOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let (Some(text), Some(length)) = (raw::field::<_, *const c_char>(options, size, offset_of!(verin_characters_options, group)), raw::field::<_, usize>(options, size, offset_of!(verin_characters_options, group_length))) { chosen.group = raw::optional_text(text, length, "group")?.map(str::to_owned); }
+        if let (Some(text), Some(length)) = (raw::field::<_, *const c_char>(options, size, offset_of!(verin_characters_options, search)), raw::field::<_, usize>(options, size, offset_of!(verin_characters_options, search_length))) { chosen.search = raw::optional_text(text, length, "search")?.map(str::to_owned); }
+    }
+    Ok(chosen)
+}
+
+/// Lists the special characters accepted by the parser, optionally filtered by group and search text.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_characters(
+    ctx: *const Context,
+    options: *const verin_characters_options,
+    result: *mut *mut Value,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::value(ctx, result, |ctx| {
+            let options = characters_options(ctx, options)?;
+            Ok(ctx.characters(options)?.into_value())
         })
     }
 }

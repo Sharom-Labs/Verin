@@ -145,7 +145,8 @@ fn check_parameter(parameter: &Parameter, report: &mut impl FnMut(String)) {
     if !is_snake_case(name) {
         report(format!("parameter `{name}` must be snake-case words"));
     }
-    if RESERVED.contains(&name) {
+    // `where` is an approved keyword in Python and C; Rust uses `r#where`.
+    if RESERVED.contains(&name) && name != "where" {
         report(format!(
             "parameter `{name}` is a reserved word in Rust or Python"
         ));
@@ -158,28 +159,20 @@ fn check_parameter(parameter: &Parameter, report: &mut impl FnMut(String)) {
     check_type(parameter.kind, false, &mut |message| {
         report(format!("parameter `{name}`: {message}"))
     });
-    match parameter.default {
-        Some(default) => {
-            if !parameter.kind.accepts(default) {
-                report(format!(
-                    "parameter `{name}`: the default {default:?} does not fit {:?}",
-                    parameter.kind
-                ));
-            }
-            if let DefaultValue::Text(text) = default
-                && text.contains(['"', '\\', '\n'])
-            {
-                report(format!(
-                    "parameter `{name}`: a default text cannot contain quotes, backslashes, or newlines"
-                ));
-            }
-        }
-        None if parameter.keyword_only => {
+    if let Some(default) = parameter.default {
+        if !parameter.kind.accepts(default) {
             report(format!(
-                "parameter `{name}` is required, so it cannot be keyword-only"
+                "parameter `{name}`: the default {default:?} does not fit {:?}",
+                parameter.kind
             ));
         }
-        None => {}
+        if let DefaultValue::Text(text) = default
+            && text.contains(['"', '\\', '\n'])
+        {
+            report(format!(
+                "parameter `{name}`: a default text cannot contain quotes, backslashes, or newlines"
+            ));
+        }
     }
 }
 

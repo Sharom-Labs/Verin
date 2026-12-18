@@ -92,22 +92,26 @@ pub const OPERATIONS: &[Operation] = &[
     Operation {
         name: "rule",
         area: Area::Rewriting,
-        style: CallStyle::Function,
+        style: CallStyle::Constructor { on: Type::Rule },
         parameters: &[
             Parameter::required(
                 "pattern",
                 Type::Expression,
                 "What the rule matches; its placeholders are bound by the rule.",
             ),
-            Parameter::required("becomes", Type::Expression, "What a match is replaced by."),
+            Parameter::required_keyword(
+                "becomes",
+                Type::Expression,
+                "What a match is replaced by.",
+            ),
             Parameter::keyword(
-                "condition",
+                "where",
                 Type::Optional(&Type::Condition),
                 DefaultValue::Nothing,
-                "The rule fires only where this is proved (`where=` in Python).",
+                "The rule fires only where this is proved.",
             ),
         ],
-        result: Type::Expression,
+        result: Type::Rule,
         lazy: LazyForm::No,
         cacheable: false,
         claim: Claim::None {
@@ -116,7 +120,7 @@ pub const OPERATIONS: &[Operation] = &[
         certificate: Certification::None {
             reason: "There is no claim to certify; applying the rule makes results conditional on it.",
         },
-        documentation: "Returns the rule that rewrites `pattern` to `becomes` where `condition` holds.",
+        documentation: "Returns the rule that rewrites `pattern` to `becomes` under the given condition.",
     },
     Operation {
         name: "as_equation",
@@ -124,7 +128,7 @@ pub const OPERATIONS: &[Operation] = &[
         style: CallStyle::Method,
         parameters: &[Parameter::required(
             "rule",
-            Type::Expression,
+            Type::Rule,
             "The rule to state.",
         )],
         result: Type::Condition,
@@ -145,7 +149,7 @@ pub const OPERATIONS: &[Operation] = &[
         parameters: &[
             Parameter::required("expression", Type::Expression, "The expression to rewrite."),
             Parameter::required(
-                "rules",
+                "pattern",
                 Type::List(&Type::Expression),
                 "Rules tried in order, or one pattern when `becomes` is given.",
             ),
@@ -153,31 +157,13 @@ pub const OPERATIONS: &[Operation] = &[
                 "becomes",
                 Type::Optional(&Type::Expression),
                 DefaultValue::Nothing,
-                "With a pattern in `rules`: what each match is replaced by.",
+                "With a pattern in `pattern`: what each match is replaced by.",
             ),
             Parameter::keyword(
-                "condition",
+                "where",
                 Type::Optional(&Type::Condition),
                 DefaultValue::Nothing,
-                "With `becomes`: replace only where this is proved (`where=` in Python).",
-            ),
-            Parameter::keyword(
-                "repeat",
-                Type::Bool,
-                DefaultValue::Bool(false),
-                "Repeat passes until nothing changes.",
-            ),
-            Parameter::keyword(
-                "order",
-                Type::Choice(&["outermost", "innermost"]),
-                DefaultValue::Choice("outermost"),
-                "Try the whole first, or the parts first.",
-            ),
-            Parameter::keyword(
-                "maximum_steps",
-                Type::Integer,
-                DefaultValue::Integer(10000),
-                "The most rewrites in one call; more raises.",
+                "With `becomes`: replace only where this is proved.",
             ),
         ],
         result: Type::Expression,
@@ -185,7 +171,7 @@ pub const OPERATIONS: &[Operation] = &[
         cacheable: false,
         claim: Claim::Kind {
             kind: "equivalence_given_rules",
-            statement: "The result equals `expression` wherever `expression` is defined, given the equations of the rules in `rules`.",
+            statement: "The result equals `expression` wherever `expression` is defined, given the equations of the rules in `pattern`.",
         },
         certificate: Certification::Kind {
             kind: "rewrite_chain",

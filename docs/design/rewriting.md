@@ -107,18 +107,21 @@ awaiting approval (marked).
   `Verin.Rules.*` theorem). Its claim is
   `implies(and(rule equations), equal(expression, result))`; the checker never
   raises `ClaimRefuted` for a false user rule.
+- **Public spelling (2026-12-18):** Python uses `Rule(pattern, becomes=…,
+  where=…)` and `replace_matching(pattern, becomes=…, where=…)`, or a rule or
+  ordered list of rules without `becomes`. The generated Rust option is
+  `r#where` and the generated C option is `where` (their constructors use
+  the regular `ctx.rule`/`verin_rule` naming convention). There is no
+  lowercase Python constructor, `condition=` alias, or public pass-order,
+  repetition or step-count keyword.
 - **Proposed, pending approval:** the placeholder option `default=` (Rubi's
-  `a_.`; also lets `x^n` with `n` defaulting to 1 match `x`); the
-  `replace_matching` options `repeat=` (passes to a fixed point),
-  `order="outermost" | "innermost"`, and `maximum_steps=` (default 10,000);
-  the parameter name `condition` for `where=` (a reserved word in Rust, so the
-  declarations cannot spell it; the Python layer must map `where=`); the free
-  functions `pattern_variable` and `rule` behind the `PatternVariable` and
-  `Rule` classes.
+  `a_.`; also lets `x^n` with `n` defaulting to 1 match `x`); a public
+  fixed-point or innermost rewrite mode and its step limit. The internal
+  matcher still supports these controls for engine callers.
 - **Not yet:** deferred operations on placeholders, `Function.from_table` and
   `from_python`, `matches=` for kinds (`Matrix`), sequence placeholders,
-  associative matching for non-commutative functions, the teaching error for
-  `where=a == b`, and printing placeholders by name.
+  associative matching for non-commutative functions, and preserving the
+  original placeholder names when printing an alpha-normalized rule.
 
 ## Structural operations (as built, 2026-12-17, `verin-rewriting`)
 

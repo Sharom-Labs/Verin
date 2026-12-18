@@ -49,14 +49,14 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         parameters: &[
             ParameterInfo { name: c"pattern", kind: c"expression", default: None },
             ParameterInfo { name: c"becomes", kind: c"expression", default: None },
-            ParameterInfo { name: c"condition", kind: c"optional[condition]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"where", kind: c"optional[condition]", default: Some(DefaultValue::Nothing) },
         ],
-        result: c"expression",
+        result: c"rule",
     },
     OperationInfo {
         name: c"as_equation",
         parameters: &[
-            ParameterInfo { name: c"rule", kind: c"expression", default: None },
+            ParameterInfo { name: c"rule", kind: c"rule", default: None },
         ],
         result: c"condition",
     },
@@ -64,12 +64,9 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         name: c"replace_matching",
         parameters: &[
             ParameterInfo { name: c"expression", kind: c"expression", default: None },
-            ParameterInfo { name: c"rules", kind: c"list[expression]", default: None },
+            ParameterInfo { name: c"pattern", kind: c"list[expression]", default: None },
             ParameterInfo { name: c"becomes", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
-            ParameterInfo { name: c"condition", kind: c"optional[condition]", default: Some(DefaultValue::Nothing) },
-            ParameterInfo { name: c"repeat", kind: c"bool", default: Some(DefaultValue::Bool(false)) },
-            ParameterInfo { name: c"order", kind: c"choice[outermost, innermost]", default: Some(DefaultValue::Text("outermost")) },
-            ParameterInfo { name: c"maximum_steps", kind: c"integer", default: Some(DefaultValue::Integer(10000)) },
+            ParameterInfo { name: c"where", kind: c"optional[condition]", default: Some(DefaultValue::Nothing) },
         ],
         result: c"expression",
     },
@@ -320,8 +317,8 @@ pub unsafe extern "C" fn verin_pattern_variables(
 pub struct verin_rule_options {
     /// The struct's size, set by the init function.
     pub size: usize,
-    /// The rule fires only where this is proved (`where=` in Python).
-    pub condition: u64,
+    /// The rule fires only where this is proved.
+    pub r#where: u64,
 }
 
 /// Fills `options` with the declared defaults.
@@ -333,7 +330,7 @@ pub struct verin_rule_options {
 pub unsafe extern "C" fn verin_rule_options_init(options: *mut verin_rule_options) {
     let defaults = verin_rule_options {
         size: size_of::<verin_rule_options>(),
-        condition: 0,
+        r#where: 0,
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -350,12 +347,12 @@ unsafe fn rule_options(ctx: &Ctx<'_>, options: *const verin_rule_options) -> Res
     // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
     unsafe {
         let size = raw::options_size(options);
-        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_rule_options, condition)) { chosen.condition = optional_expression(bits); }
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_rule_options, r#where)) { chosen.r#where = optional_expression(bits); }
     }
     Ok(chosen)
 }
 
-/// Returns the rule that rewrites `pattern` to `becomes` where `condition` holds.
+/// Returns the rule that rewrites `pattern` to `becomes` under the given condition.
 ///
 /// # Safety
 ///
@@ -437,16 +434,10 @@ pub unsafe extern "C" fn verin_as_equation(
 pub struct verin_replace_matching_options {
     /// The struct's size, set by the init function.
     pub size: usize,
-    /// With a pattern in `rules`: what each match is replaced by.
+    /// With a pattern in `pattern`: what each match is replaced by.
     pub becomes: u64,
-    /// With `becomes`: replace only where this is proved (`where=` in Python).
-    pub condition: u64,
-    /// Repeat passes until nothing changes.
-    pub repeat: bool,
-    /// Try the whole first, or the parts first.
-    pub order: i32,
-    /// The most rewrites in one call; more raises.
-    pub maximum_steps: i64,
+    /// With `becomes`: replace only where this is proved.
+    pub r#where: u64,
 }
 
 /// Fills `options` with the declared defaults.
@@ -459,10 +450,7 @@ pub unsafe extern "C" fn verin_replace_matching_options_init(options: *mut verin
     let defaults = verin_replace_matching_options {
         size: size_of::<verin_replace_matching_options>(),
         becomes: 0,
-        condition: 0,
-        repeat: false,
-        order: 1,
-        maximum_steps: 10000,
+        r#where: 0,
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -480,22 +468,9 @@ unsafe fn replace_matching_options(ctx: &Ctx<'_>, options: *const verin_replace_
     unsafe {
         let size = raw::options_size(options);
         if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_replace_matching_options, becomes)) { chosen.becomes = optional_expression(bits); }
-        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_replace_matching_options, condition)) { chosen.condition = optional_expression(bits); }
-        if let Some(byte) = raw::field::<_, u8>(options, size, offset_of!(verin_replace_matching_options, repeat)) { chosen.repeat = byte != 0; }
-        if let Some(number) = raw::field::<_, i32>(options, size, offset_of!(verin_replace_matching_options, order)) { chosen.order = required(replace_matching_order(number, "order")?, "order")?; }
-        if let Some(value) = raw::field::<_, i64>(options, size, offset_of!(verin_replace_matching_options, maximum_steps)) { chosen.maximum_steps = Integer::from_i64(value); }
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_replace_matching_options, r#where)) { chosen.r#where = optional_expression(bits); }
     }
     Ok(chosen)
-}
-
-/// `verin_replace_matching_order` as a choice of `replace_matching`'s `order` (0: absent).
-fn replace_matching_order(number: i32, parameter: &str) -> Result<Option<ReplaceMatchingOrder>, Error> {
-    match number {
-        0 => Ok(None),
-        1 => Ok(Some(ReplaceMatchingOrder::Outermost)),
-        2 => Ok(Some(ReplaceMatchingOrder::Innermost)),
-        other => Err(raw::invalid(parameter, format!("`{parameter}` is {other}, not one of the VERIN_REPLACE_MATCHING_ORDER_* constants"))),
-    }
 }
 
 /// Returns this expression with every match of the rules rewritten, recording one step per rewrite.
@@ -507,7 +482,7 @@ fn replace_matching_order(number: i32, parameter: &str) -> Result<Option<Replace
 pub unsafe extern "C" fn verin_replace_matching(
     ctx: *const Context,
     expression: u64,
-    rules: *const Value,
+    pattern: *const Value,
     options: *const verin_replace_matching_options,
     result: *mut u64,
 ) -> Status {
@@ -515,9 +490,9 @@ pub unsafe extern "C" fn verin_replace_matching(
     unsafe {
         calls::expression(ctx, result, |ctx| {
             let expression = Expr::from_bits(expression);
-            let rules = required_from::<Vec<Expr>>(ctx, raw::object(rules), "rules")?;
+            let pattern = required_from::<Vec<Expr>>(ctx, raw::object(pattern), "pattern")?;
             let options = replace_matching_options(ctx, options)?;
-            ctx.replace_matching(expression, &rules, options)
+            ctx.replace_matching(expression, &pattern, options)
         })
     }
 }
@@ -533,7 +508,7 @@ pub unsafe extern "C" fn verin_replace_matching(
 pub unsafe extern "C" fn verin_replace_matching_lazy(
     ctx: *const Context,
     expression: u64,
-    rules: *const Value,
+    pattern: *const Value,
     options: *const verin_replace_matching_options,
     result: *mut u64,
 ) -> Status {
@@ -541,9 +516,9 @@ pub unsafe extern "C" fn verin_replace_matching_lazy(
     unsafe {
         calls::expression(ctx, result, |ctx| {
             let expression = Expr::from_bits(expression);
-            let rules = required_from::<Vec<Expr>>(ctx, raw::object(rules), "rules")?;
+            let pattern = required_from::<Vec<Expr>>(ctx, raw::object(pattern), "pattern")?;
             let options = replace_matching_options(ctx, options)?;
-            ctx.lazy().replace_matching(expression, &rules, options)
+            ctx.lazy().replace_matching(expression, &pattern, options)
         })
     }
 }

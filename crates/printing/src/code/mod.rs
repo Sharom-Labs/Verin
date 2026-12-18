@@ -10,7 +10,7 @@ mod name;
 
 use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, IdSet, Integer, NodeView};
 
-use crate::numbers::{small, write_integer};
+use crate::numbers::{small, write_integer, write_unsigned};
 use crate::numeric_value::{self, Number};
 use crate::operators::{Operator, Relation, classify};
 use crate::structure::{
@@ -432,6 +432,48 @@ impl<'w> Printer<'_, 'w> {
                 if let Some(value) = numeric_value::read(self.ctx, &descriptor.name, arguments)? {
                     return self.numeric(value);
                 }
+                if descriptor.name == "rule"
+                    && let [lambda] = arguments
+                    && let NodeView::Lambda { body, .. } = self.ctx.view(*lambda)?
+                    && let NodeView::Call {
+                        function: head,
+                        arguments: [pattern, becomes, condition],
+                    } = self.ctx.view(body)?
+                    && head == BuiltinFunction::Tuple.id()
+                {
+                    return self.rule(*pattern, *becomes, *condition);
+                }
+                if descriptor.name == "pattern_variable"
+                    && let [name, domain, matches, default] = arguments
+                    && let NodeView::Slot(slot) = self.ctx.view(*name)?
+                {
+                    self.out.push_str("pattern_variables(\"a");
+                    write_unsigned(self.out, u64::from(slot));
+                    self.out.push('"');
+                    for (option, part) in [
+                        ("domain", domain),
+                        ("matches", matches),
+                        ("default", default),
+                    ] {
+                        if !matches!(self.ctx.view(*part)?, NodeView::Call { function, arguments: [] } if function == BuiltinFunction::Tuple.id())
+                        {
+                            self.out.push_str(", ");
+                            self.out.push_str(option);
+                            self.out.push('=');
+                            self.expression(*part, level::OR)?;
+                        }
+                    }
+                    self.out.push_str(")[0]");
+                    return Ok(());
+                }
+                if descriptor.name == "no_limit" {
+                    let mut text = String::new();
+                    crate::one_line::write(self.ctx, e, &mut text)?;
+                    self.out.push_str("Expression.parse(");
+                    name::write_string(&text, self.out);
+                    self.out.push(')');
+                    return Ok(());
+                }
                 name::write_function(self.ctx, function, self.out)?;
                 let nullary = descriptor.arity == Some(0);
                 if !(nullary && arguments.is_empty()) {
@@ -440,6 +482,21 @@ impl<'w> Printer<'_, 'w> {
                 Ok(())
             }
         }
+    }
+
+    #[cold]
+    fn rule(&mut self, pattern: Expr, becomes: Expr, condition: Expr) -> Result<(), Error> {
+        self.out.push_str("Rule(");
+        self.expression(pattern, level::OR)?;
+        self.out.push_str(", becomes=");
+        self.expression(becomes, level::OR)?;
+        if !matches!(self.ctx.view(condition)?, NodeView::Call { function, arguments: [] } if function == BuiltinFunction::True.id())
+        {
+            self.out.push_str(", where=");
+            self.expression(condition, level::OR)?;
+        }
+        self.out.push(')');
+        Ok(())
     }
 
     /// `Piecewise((1, x.not_equal_to(0)), otherwise=0)`.

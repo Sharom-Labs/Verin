@@ -6,10 +6,8 @@ As built 2026-12-17 in `verin-calculus` (`crates/calculus/src/limit/`) on the
 variable's domain deciding sequence limits, cases for parameters, "outcomes
 stay distinct", no interval values) and Verin's decisions that failures and
 partial answers live in the value ([integration](integration.md), the
-solve decision in [open questions](open-questions.md)). Everything else is
-**proposed** (see [open questions](open-questions.md#limits-2026-12-17)),
-including one **reversal**: a limit proved not to exist is a value, not the
-approved `NoLimit` exception.
+solve decision in [open questions](open-questions.md)). On 2026-12-18 the user approved `NoLimit` as a value instead of an exception.
+Other proposals are listed in [open questions](open-questions.md#limits-2026-12-17).
 
 ## Operation
 
@@ -47,32 +45,30 @@ approved `NoLimit` exception.
 Invalid input (not a symbol, no `to`, a misspelled side, a side at `±∞`, an
 integer variable at a finite point) raises `InvalidArgument`.
 
-**Proposed: proved nonexistence is a value.** The approved design raises
-`NoLimit`. Verin has since decided "fewer exceptions are good": partial and
-failed answers are values (`integral(...)`, unsolved `solve(...)` cases).
-A proved nonexistence is a decided mathematical answer, so it is a value
-too, and it keeps the approved evidence:
+**Approved 2026-12-18: proved nonexistence is a value.** It is a complete
+answer, distinct from an undecided `limit(...)`. It can appear in a piecewise
+branch, be printed, parsed and saved. Python exposes it as `NoLimit`, an
+`Expression`, not an exception:
 
-- `no_limit(e, x, to[, side], one_sided_limits(left, right))`: the
-  approved `NoLimit.left` and `.right`;
-- `no_limit(e, x, to[, side], oscillation_bounds(low, high))`: the approved
-  `.bounds` (every value between them is approached arbitrarily close to the
-  point);
-- paths for multivariable limits when those exist.
+- `no_limit(e, x, to[, side], one_sided_limits(left, right))` gives
+  `result.left` and `result.right`; `result.bounds` is `None`.
+- `no_limit(e, x, to[, side], oscillation_bounds(low, high))` gives
+  `result.bounds` as `[low, high]`; `result.left` and `result.right` are
+  `None`. The interval describes the oscillation, not a limit value.
 
-Why a value: it composes (`Piecewise` branches can be "no limit" for some
-parameters, as `(1/x**a).limit(...)` will need; with an exception the whole
-case split would be lost), it is complete (`is_complete()` is true: the
-question is answered), it prints, parses, saves, and certifies like any
-answer, and it can never be confused with the unevaluated `limit(...)`
-("outcomes stay distinct"). Alternatives considered: the approved
-exception (keeps the approved page; loses case splits and costs a
-try/except on every call); the set of limit points as a value
-(`{-∞, ∞}`, `Interval(-1, 1)`: mathematically clean, but a set where a
-number is expected, and harder to compute than a nonexistence proof); a
-"does not exist" atom (loses the evidence). The Python class for the value
-(`NoLimit` with `.left`, `.right`, `.bounds`, the approved names) is not
-built yet: it prints as the call.
+```python
+from verin import Expression, NoLimit, Reals, Symbol
+
+x = Symbol("x", domain=Reals)
+result = (1 / x).limit(x, to=0)
+assert isinstance(result, NoLimit)
+assert result.left == Expression.parse("-∞")
+assert result.right == Expression.parse("∞")
+```
+
+The same outcome applies to [sums](sum.md) and [products](product.md). Paths
+for multivariable limits are not built. The existing checker still determines
+which limit results have evidence; the value class does not promote it.
 
 `no_limit(...)` has no facts, so arithmetic keeps it as built
 (`no_limit(...) + 1` stays a sum), as the unevaluated integral does.

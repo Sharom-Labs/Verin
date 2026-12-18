@@ -6,6 +6,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from verin import _verin
+from verin._characters import Character
+from verin._characters import _character_table
 
 if TYPE_CHECKING:
     from verin import Expression
@@ -31,4 +33,14 @@ EXPRESSION_METHODS = (ParsingMethods,)
 
 CONDITION_METHODS = ()
 
-__all__ = ["ParsingMethods"]
+
+def characters(group: str | None = None, *, search: str | None = None) -> list[Character]:
+    """Lists the special characters accepted by the parser, optionally filtered by group and search text.
+
+    Args:
+        group: An exact character group, or None for every group.
+        search: Case-insensitive text in the name, LaTeX, or meaning.
+    """
+    return _character_table(_verin.call("characters", group, search))
+
+__all__ = ["ParsingMethods", "characters"]

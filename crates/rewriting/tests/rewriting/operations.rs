@@ -9,7 +9,7 @@ fn absent() -> Value {
 }
 
 #[test]
-fn replace_matching_takes_a_pattern_with_becomes() {
+fn replace_matching_takes_a_pattern_with_becomes_in_one_pass() {
     with_ctx(|ctx| {
         let a = placeholder(ctx, "a");
         let x = symbol(ctx, "x");
@@ -18,12 +18,9 @@ fn replace_matching_takes_a_pattern_with_becomes() {
             Value::List(vec![Value::Expr(call(ctx, "f", &[a]))]),
             Value::Expr(call(ctx, "g", &[a])),
             absent(),
-            Value::Bool(true),
-            Value::Text("outermost".into()),
-            Value::Integer(Integer::from_i64(100)),
         ];
         let result = ctx.call_named("replace_matching", &arguments)?;
-        assert_eq!(result, Value::Expr(call(ctx, "g", &[call(ctx, "g", &[x])])));
+        assert_eq!(result, Value::Expr(call(ctx, "g", &[call(ctx, "f", &[x])])));
         Ok(())
     });
 }
@@ -33,27 +30,27 @@ fn replace_matching_explains_its_mistakes() {
     with_ctx(|ctx| {
         let a = placeholder(ctx, "a");
         let x = symbol(ctx, "x");
-        let base = |rules: Value, order: &str| {
-            vec![
-                Value::Expr(x),
-                rules,
-                absent(),
-                absent(),
-                Value::Bool(false),
-                Value::Text(order.into()),
-                Value::Integer(Integer::from_i64(100)),
-            ]
-        };
         let pattern = Value::List(vec![Value::Expr(call(ctx, "f", &[a]))]);
         let error = ctx
-            .call_named("replace_matching", &base(pattern, "outermost"))
+            .call_named(
+                "replace_matching",
+                &[Value::Expr(x), pattern, absent(), absent()],
+            )
             .unwrap_err();
         assert!(error.message.contains("becomes="), "{}", error.message);
         let rules = Value::List(vec![Value::Expr(rule(ctx, a, a))]);
+        let condition = ctx.construct_builtin(BuiltinFunction::True, &[])?;
         let error = ctx
-            .call_named("replace_matching", &base(rules, "outer"))
+            .call_named(
+                "replace_matching",
+                &[Value::Expr(x), rules, absent(), Value::Expr(condition)],
+            )
             .unwrap_err();
-        assert!(error.message.contains("outermost"), "{}", error.message);
+        assert!(
+            error.message.contains("where= needs becomes="),
+            "{}",
+            error.message
+        );
         Ok(())
     });
 }

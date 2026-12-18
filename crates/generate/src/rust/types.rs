@@ -14,6 +14,8 @@ pub(super) fn kernel_names(kind: Type, names: &mut BTreeSet<&'static str>) {
         | Type::Operator
         | Type::Float
         | Type::Approximation
+        | Type::NoLimit
+        | Type::Rule
         | Type::OffsetScale
         | Type::QuantityKind => {
             names.insert("Expr");
@@ -100,6 +102,8 @@ pub(super) fn plain_type(kind: Type) -> &'static str {
         | Type::Operator
         | Type::Float
         | Type::Approximation
+        | Type::NoLimit
+        | Type::Rule
         | Type::OffsetScale
         | Type::QuantityKind => "Expr",
         Type::Bool => "bool",

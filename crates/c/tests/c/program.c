@@ -83,6 +83,48 @@ int main(void) {
     check_text(ctx, held_sum, "x + x");
     CHECK(held_sum == parse(ctx, "hold(x) + x"));
 
+    /* Proved nonexistence is a successful limit call with inspectable evidence. */
+    verin_symbol_options real;
+    verin_symbol_options_init(&real);
+    real.domain = parse(ctx, "ℝ");
+    verin_expression t, no_limit, left, right;
+    CHECK(verin_symbol(ctx, "t", 1, &real, &t) == VERIN_OK);
+    verin_limit_options approach;
+    verin_limit_options_init(&approach);
+    approach.to = parse(ctx, "0");
+    CHECK(verin_limit(ctx, parse(ctx, "1/t"), t, &approach, &no_limit) == VERIN_OK);
+    CHECK(verin_no_limit_left(ctx, no_limit, NULL, &left) == VERIN_OK);
+    CHECK(verin_no_limit_right(ctx, no_limit, NULL, &right) == VERIN_OK);
+    CHECK(left == parse(ctx, "-∞"));
+    CHECK(right == parse(ctx, "∞"));
+
+    /* Query the parser's own character catalogue. */
+    verin_characters_options catalogue;
+    verin_characters_options_init(&catalogue);
+    catalogue.group = "relations";
+    catalogue.group_length = VERIN_NUL_TERMINATED;
+    catalogue.search = "NEQ";
+    catalogue.search_length = VERIN_NUL_TERMINATED;
+    verin_value* characters = NULL;
+    CHECK(verin_characters(ctx, &catalogue, &characters) == VERIN_OK);
+    CHECK(verin_value_list_length(characters) == 1);
+    verin_value_free(characters);
+
+    /* A typed rule uses `where` in C and requests a rewrite only if true. */
+    verin_rule_options rule_options;
+    verin_rule_options_init(&rule_options);
+    rule_options.where = parse(ctx, "false");
+    verin_expression rule, rewritten;
+    CHECK(verin_rule(ctx, x, two, &rule_options, &rule) == VERIN_OK);
+    verin_value* rules = NULL;
+    verin_value* item = verin_value_new_expression(rule);
+    const verin_value* entries[] = {item};
+    CHECK(verin_value_new_list(entries, 1, &rules) == VERIN_OK);
+    CHECK(verin_replace_matching(ctx, x, rules, NULL, &rewritten) == VERIN_OK);
+    CHECK(rewritten == x);
+    verin_value_free(rules);
+    verin_value_free(item);
+
     /* A typed operation with options. */
     verin_expression cube = parse(ctx, "(x + 1)^3"), expanded, derivative;
     CHECK(verin_expand(ctx, cube, NULL, &expanded) == VERIN_OK);
