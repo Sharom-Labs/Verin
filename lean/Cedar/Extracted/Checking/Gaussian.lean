@@ -5114,7 +5114,7 @@ def core.identity.GaussianPolynomial.scale
       cedar_polynomials.error.PolynomialError) residual
 
 /-- [cedar_checking::core::irreducible::quadratic]:
-    Source: 'crates/checking/src/core/irreducible.rs', lines 5:0-24:1 -/
+    Source: 'crates/checking/src/core/irreducible.rs', lines 6:0-25:1 -/
 def core.irreducible.quadratic
   (a : Std.I64) (b : Std.I64) (c : Std.I64) (k : Std.I64) : Result Bool := do
   if a = 0#i64

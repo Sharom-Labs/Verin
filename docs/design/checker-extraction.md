@@ -839,8 +839,15 @@ evidence. Outside the replay fragment the whole structure claim remains
 inconclusive. `irreducible_of_frobenius` and
 `irreducible_rat_of_reduction` prove the mathematical finite-field and
 reduction criteria, not the existing Rust modular and Zassenhaus execution.
-In particular the lifted-subset coverage and Mignotte bound do not yet
-justify `CedarProved`.
+The mathematical recombination proof covers the scaled Mignotte bound
+(`mignotte_scaled_factor`), uniqueness of the centered representative
+(`centered_unique` and `recover_candidate`), selection of an ordered subset
+over the residue field (`monic_subset`), and uniqueness of a two-factor
+Hensel lift (`hensel_unique`). `irreducible_of_recombination` reduces
+irreducibility to coverage of those residues by actual candidates and
+nondivisibility over ℚ. Connecting the Rust subset traversal, modular product,
+primality, Frobenius/GCD and pseudo-division checks to those premises is still
+required before that path can grant `CedarProved`.
 
 The trusted boundary is decoding kernel objects, which the extracted
 code cannot inspect. The registry binds an operation's arguments or
