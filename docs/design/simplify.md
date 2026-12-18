@@ -146,7 +146,9 @@ Completed passes store the current best expression without a work counter.
   budget stops the computation. There is no public tuning class.
 - **Candidate checking and reports**: use the existing independent checker
   (exact arithmetic and Euler identities first, sampling otherwise).
-  Samples aren't promoted to proof. Speculative steps with changed explicit
+  A plain call does not recheck a rebuilt whole form that cannot win or
+  enter a beam by cost; local equalities and every eligible whole form
+  are still checked. Samples aren't promoted to proof. Speculative steps with changed explicit
   obstructions need an exact verdict. The report's existing steps identify
   competitors and their costs, including which portfolio order proposed
   them. Only the winning path exposes a result; rejected steps have no

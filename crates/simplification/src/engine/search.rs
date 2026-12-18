@@ -471,8 +471,16 @@ impl Engine<'_, '_, '_> {
         let ctx = self.tools.ctx;
         let started = self.diagnostic.then(|| ctx.run().clock().elapsed());
         let cost = self.tools.size(candidate)?;
-        let checked = self.check_candidate(baseline, candidate, limits)?;
-        let wins = checked && cost < self.tools.size(best)?;
+        let best_cost = self.tools.size(best)?;
+        let improves = cost < best_cost;
+        let fits_beam = strategy == "portfolio" && cost <= best_cost.saturating_add(best_cost / 5);
+        // Independent local checks have already admitted these rewrites.
+        // A rebuilt whole form that cannot win or enter a beam has no
+        // additional equality claim to certify. Diagnostic calls still
+        // inspect the same competitors as before.
+        let checked = (improves || fits_beam || self.diagnostic)
+            && self.check_candidate(baseline, candidate, limits)?;
+        let wins = checked && improves;
         if let Some(started) = started {
             let elapsed = ctx.run().clock().elapsed().saturating_sub(started);
             self.report.trace.push(ReportStep {
