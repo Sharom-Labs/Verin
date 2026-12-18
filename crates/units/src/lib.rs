@@ -17,11 +17,13 @@ mod certify;
 pub mod checks;
 mod conversion;
 pub mod dimension;
+mod hooks;
 mod kinds;
 mod offset;
 mod operations;
 mod quantities;
 mod suggest;
+mod tag;
 
 use verin_kernel::{Ctx, Error, Expr, RegistrationError, RegistryBuilder};
 
@@ -31,14 +33,25 @@ pub use dimension::Dimension;
 pub use offset::{temperature_at, temperature_difference};
 
 /// The operations this crate implements, by exact name.
-pub const OPERATIONS: &[&str] = &["unit", "quantity_kind", "unit_catalogue", "convert_units"];
+pub const OPERATIONS: &[&str] = &[
+    "unit",
+    "quantity_kind",
+    "unit_catalogue",
+    "convert_units",
+    "as_kind",
+    "temperature_at",
+    "temperature_difference",
+];
 
 /// Registers the dimension slot, the unit and quantity-set functions, and
 /// the units operations.
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     checks::register(builder)?;
-    atoms::register(builder)?;
+    let carrier = atoms::register(builder)?;
+    hooks::register(builder, carrier)?;
     quantities::register(builder)?;
+    tag::register(builder)?;
+    offset::register(builder)?;
     operations::register(builder)?;
     certify::register(builder)
 }
@@ -54,4 +67,10 @@ pub fn unit(ctx: &Ctx<'_>, name: &str) -> Result<Expr, Error> {
 /// `"mass.difference"` is the signed kind, whose values are all reals.
 pub fn quantity_kind(ctx: &Ctx<'_>, name: &str) -> Result<Expr, Error> {
     quantities::kind_set_named(ctx, name)
+}
+
+/// Whether this expression is an affine scale rather than a multiplicative unit.
+pub fn is_offset_scale(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
+    Ok(atoms::unit_of(ctx, e)?
+        .is_some_and(|unit| matches!(unit.entry.scale, catalogue::Scale::Offset { .. })))
 }

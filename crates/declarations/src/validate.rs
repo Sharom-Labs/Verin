@@ -183,6 +183,9 @@ fn check_type(kind: Type, is_result: bool, report: &mut impl FnMut(String)) {
         Type::Report if !is_result => report("a report is only a result type".to_owned()),
         Type::Cost if is_result => report("a cost is only a parameter type".to_owned()),
         Type::Budget if is_result => report("a budget is only a parameter type".to_owned()),
+        Type::UnitTarget if is_result => {
+            report("a unit target is only a parameter type".to_owned())
+        }
         Type::Nothing if !is_result => report("`Nothing` is only a result type".to_owned()),
         Type::List(inner) => match inner {
             Type::Nothing | Type::Optional(_) => {

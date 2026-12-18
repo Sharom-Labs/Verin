@@ -3,7 +3,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use verin_execution::{
     CancelToken, Clock, DEFAULT_THREADS, EngineMemory, InterruptKind, Limits, Run,
-    process_resident_memory,
 };
 
 use crate::support::{fake_run, seconds};
@@ -113,7 +112,7 @@ fn process_memory_limit_uses_the_sampled_resident_size() {
         ..Limits::default()
     };
     let (run, _, _) = fake_run(tiny, 1);
-    if process_resident_memory().is_some() {
+    if cfg!(any(target_os = "linux", target_os = "macos")) {
         let interrupt = run.check().unwrap_err();
         assert!(matches!(
             interrupt.kind,

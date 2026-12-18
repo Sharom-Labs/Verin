@@ -86,10 +86,13 @@ fn kinds_that_share_a_dimension_do_not_convert() {
         assert!(convert(ctx, unit(ctx, "Hz"), unit(ctx, "Bq")).is_err());
         assert!(convert(ctx, unit(ctx, "Gy"), unit(ctx, "Sv")).is_err());
         let per_second = ctx.power(unit(ctx, "s"), int(ctx, -1))?;
+        let hertz = unit(ctx, "Hz");
+        let in_seconds = convert(ctx, unit(ctx, "kHz"), per_second)?;
         assert_eq!(
-            convert(ctx, unit(ctx, "kHz"), per_second)?,
-            ctx.multiply(int(ctx, 1000), per_second)?
+            convert(ctx, in_seconds, hertz)?,
+            ctx.multiply(int(ctx, 1000), hertz)?
         );
+        assert!(convert(ctx, in_seconds, unit(ctx, "Bq")).is_err());
         Ok(())
     });
 }

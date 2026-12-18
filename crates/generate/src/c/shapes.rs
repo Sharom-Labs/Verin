@@ -37,9 +37,11 @@ pub enum Argument {
 
 pub fn argument(kind: Type) -> Argument {
     match kind {
-        Type::Expression | Type::Condition | Type::Operator => {
-            Argument::Expression { optional: false }
-        }
+        Type::Expression
+        | Type::Condition
+        | Type::Operator
+        | Type::OffsetScale
+        | Type::QuantityKind => Argument::Expression { optional: false },
         Type::Integer => Argument::Integer,
         Type::Bool => Argument::Bool,
         Type::Truth => Argument::Truth,
@@ -49,9 +51,11 @@ pub fn argument(kind: Type) -> Argument {
             choices,
         },
         Type::Optional(inner) => match *inner {
-            Type::Expression | Type::Condition | Type::Operator => {
-                Argument::Expression { optional: true }
-            }
+            Type::Expression
+            | Type::Condition
+            | Type::Operator
+            | Type::OffsetScale
+            | Type::QuantityKind => Argument::Expression { optional: true },
             Type::Text => Argument::Text { optional: true },
             Type::Choice(choices) => Argument::Choice {
                 optional: true,
@@ -65,7 +69,8 @@ pub fn argument(kind: Type) -> Argument {
         | Type::List(_)
         | Type::Mapping(..)
         | Type::Certificate
-        | Type::Nothing => Argument::Value { optional: false },
+        | Type::Nothing
+        | Type::UnitTarget => Argument::Value { optional: false },
     }
 }
 
@@ -87,7 +92,11 @@ pub enum Output {
 
 pub fn output(kind: Type) -> Output {
     match kind {
-        Type::Expression | Type::Condition | Type::Operator => Output::Expression {
+        Type::Expression
+        | Type::Condition
+        | Type::Operator
+        | Type::OffsetScale
+        | Type::QuantityKind => Output::Expression {
             optional: false,
             integer: false,
         },
@@ -95,7 +104,13 @@ pub fn output(kind: Type) -> Output {
             optional: false,
             integer: true,
         },
-        Type::Optional(Type::Expression | Type::Condition | Type::Operator) => Output::Expression {
+        Type::Optional(
+            Type::Expression
+            | Type::Condition
+            | Type::Operator
+            | Type::OffsetScale
+            | Type::QuantityKind,
+        ) => Output::Expression {
             optional: true,
             integer: false,
         },
@@ -125,6 +140,9 @@ pub fn spelling(kind: Type) -> String {
         Type::Cost => "cost".to_owned(),
         Type::Budget => "budget".to_owned(),
         Type::Text => "text".to_owned(),
+        Type::OffsetScale => "offset_scale".to_owned(),
+        Type::QuantityKind => "quantity_kind".to_owned(),
+        Type::UnitTarget => "unit_target".to_owned(),
         Type::Certificate => "certificate".to_owned(),
         Type::Nothing => "nothing".to_owned(),
         Type::List(inner) => format!("list[{}]", spelling(*inner)),

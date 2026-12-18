@@ -34,6 +34,7 @@ mod rule;
 mod rule_set;
 mod structure;
 mod substitute;
+pub mod unit_hooks;
 mod variable;
 
 use verin_kernel::{RegistrationError, RegistryBuilder};

@@ -85,12 +85,24 @@ impl<'w> Ctx<'w> {
     }
 
     /// Computes a pending value (with the settings it captured) and returns
-    /// the result; other values are returned unchanged. The result is kept,
+    /// the result; a presentation view exposes its underlying value. Other
+    /// values are returned unchanged. The result is kept,
     /// so forcing again does not recompute.
     pub fn force(&self, e: Expr) -> Result<Expr, Error> {
         let mut current = e;
         loop {
-            let NodeView::Pending(id) = self.view(current)? else {
+            let record = self.record_of(current)?;
+            let view = record.node.view();
+            if record.facts.bits.contains(FactBits::PRESENTATION)
+                && let NodeView::Call {
+                    arguments: [value, ..],
+                    ..
+                } = view
+            {
+                current = *value;
+                continue;
+            }
+            let NodeView::Pending(id) = view else {
                 return Ok(current);
             };
             let entry = self
