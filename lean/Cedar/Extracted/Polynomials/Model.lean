@@ -2848,6 +2848,15 @@ def
       multivariate.rational.MultivariateRationalPolynomial
       (core.convert.FromSame error.PolynomialError) residual
 
+/-- [cedar_polynomials::multivariate::rational::core::{cedar_polynomials::multivariate::rational::MultivariateRationalPolynomial}::term_count]:
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 286:4-288:5
+    Visibility: public -/
+def multivariate.rational.core.MultivariateRationalPolynomial.term_count
+  (self : multivariate.rational.MultivariateRationalPolynomial) :
+  Result Std.Usize
+  := do
+  ok (alloc.vec.Vec.len self.terms)
+
 /-- [cedar_polynomials::univariate::integer::arithmetic::PRODUCTS_PER_CHECK]
     Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs', lines 10:0-10:39 -/
 @[global_simps, irreducible]

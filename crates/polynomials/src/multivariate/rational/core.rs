@@ -279,3 +279,11 @@ fn push_nonzero(
         result.push((monomial.clone(), coefficient));
     }
 }
+
+impl MultivariateRationalPolynomial {
+    /// Size guard for clients of the extracted arithmetic. Unlike a slice of
+    /// terms this does not expose the coefficient buffer across the boundary.
+    pub fn term_count(&self) -> usize {
+        self.terms.len()
+    }
+}
