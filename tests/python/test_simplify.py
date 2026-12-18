@@ -72,3 +72,23 @@ def test_report_explains_rejected_search_without_exposing_its_candidate():
     (step,) = report.steps
     assert step.before == expression and step.size_after > step.size_before
     assert not step.accepted and step.after is None and step.evidence is None
+
+
+@pytest.mark.parametrize(("source", "expected"), [
+    ("cosh(trig_u)+sinh(trig_u)", "exp(trig_u)"),
+    ("exp(trig_u)-sinh(trig_u)", "cosh(trig_u)"),
+    ("sinh(trig_u)*cosh(trig_v)-cosh(trig_u)*sinh(trig_v)", "sinh(trig_u-trig_v)"),
+    ("cosh(trig_u+trig_v)-cosh(trig_u)*cosh(trig_v)", "sinh(trig_u)*sinh(trig_v)"),
+    ("8*cos(trig_u)^4-8*cos(trig_u)^2+1", "cos(4*trig_u)"),
+])
+def test_trig_umbrella_supplies_the_checked_real_angle_contractions(source, expected):
+    from verin import Reals, Symbol
+
+    Symbol("trig_u", domain=Reals)
+    Symbol("trig_v", domain=Reals)
+    expression = Expression.parse(source)
+    explicit = Expression.parse(expected)
+    report = expression.simplify.report(method="trig", minimum_evidence="proved")
+    assert report.result == explicit
+    assert expression.simplify(method=["trig.fu", "trig.matching"]) == explicit
+    assert expression.simplify(method="trig.matching") != explicit

@@ -14,6 +14,7 @@ mod powers;
 mod rational;
 mod terms;
 mod trig;
+mod trig_checked;
 mod uncommon;
 
 use verin_kernel::{Ctx, Error, Expr, FunctionId};
@@ -60,6 +61,14 @@ pub static METHODS: &[Method] = &[
         run: trig::matching,
         heavy: false,
         applies: None,
+    },
+    Method {
+        name: "trig",
+        family: "trig",
+        description: "Checked angle contractions supplied by the trig umbrella.",
+        run: trig_checked::simplify,
+        heavy: false,
+        applies: Some(trig_checked::applies),
     },
     Method {
         name: "trig.fu",

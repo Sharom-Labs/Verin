@@ -251,9 +251,14 @@ fn expand_angle(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
     }
 }
 
-/// Apply the angle moves to circular calls in a bounded arithmetic tree;
-/// leave other heads opaque. TR3/4 happen in ordinary construction.
-fn angles(ctx: &Ctx<'_>, e: Expr, left: &mut usize) -> Result<Expr, Error> {
+/// Apply a Fu move throughout a bounded arithmetic tree, leaving other
+/// heads opaque. TR1, TR3 and TR4 already happen in ordinary construction.
+fn map_waves(
+    ctx: &Ctx<'_>,
+    e: Expr,
+    left: &mut usize,
+    transform: fn(&Ctx<'_>, Expr) -> Result<Expr, Error>,
+) -> Result<Expr, Error> {
     if *left == 0 {
         return Ok(e);
     }
@@ -265,22 +270,63 @@ fn angles(ctx: &Ctx<'_>, e: Expr, left: &mut usize) -> Result<Expr, Error> {
     else {
         return Ok(e);
     };
-    if [B::Add, B::Multiply, B::Power]
+    let rebuilt = if [B::Add, B::Multiply, B::Power]
         .iter()
         .any(|b| function == b.id())
     {
         let a = arguments
             .iter()
-            .map(|&x| angles(ctx, x, left))
+            .map(|&x| map_waves(ctx, x, left, transform))
             .collect::<Result<Vec<_>, _>>()?;
         if a == arguments {
-            Ok(e)
+            e
         } else {
-            ctx.construct(function, &a)
+            ctx.construct(function, &a)?
         }
     } else {
-        expand_angle(ctx, e)
+        e
+    };
+    transform(ctx, rebuilt)
+}
+
+/// TR2. Both forms retain the same cosine obstruction.
+fn tangent_ratio(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
+    let Some(u) = argument_of(ctx, e, B::Tan.id())? else {
+        return Ok(e);
+    };
+    divide(ctx, Wave::Sin.call(ctx, u)?, Wave::Cos.call(ctx, u)?)
+}
+
+/// TR5/TR6: a nonnegative literal exponent through four; keep the
+/// unpaired wave in the odd case. No fractional-power branch is changed.
+fn switch_square(ctx: &Ctx<'_>, e: Expr, from: Wave, to: Wave) -> Result<Expr, Error> {
+    let (base, Some(exponent)) = power_parts(ctx, e)? else {
+        return Ok(e);
+    };
+    let Some(n @ 2..=4) = small_integer(ctx, exponent)? else {
+        return Ok(e);
+    };
+    let Some((kind, angle)) = wave(ctx, base)? else {
+        return Ok(e);
+    };
+    if kind != from {
+        return Ok(e);
     }
+    let square = ctx.power(to.call(ctx, angle)?, integer(ctx, 2)?)?;
+    let replacement = ctx.power(minus(ctx, integer(ctx, 1)?, square)?, integer(ctx, n / 2)?)?;
+    if n % 2 == 0 {
+        Ok(replacement)
+    } else {
+        ctx.multiply(base, replacement)
+    }
+}
+
+fn switch_sine_square(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
+    switch_square(ctx, e, Wave::Sin, Wave::Cos)
+}
+
+fn switch_cosine_square(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
+    switch_square(ctx, e, Wave::Cos, Wave::Sin)
 }
 
 fn morrie(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
@@ -312,16 +358,24 @@ fn morrie(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
             continue;
         }
         let denominator = Wave::Sin.call(ctx, angle)?;
-        // The displayed quotient would remove the removable zeros from
-        // the domain. Never introduce it without proof they are excluded.
-        if !nonzero(ctx, denominator)? {
-            continue;
+        let mut sine_factor = false;
+        for (j, &part) in parts.iter().enumerate() {
+            if chosen & (1 << j) == 0 && part == denominator {
+                chosen |= 1 << j;
+                sine_factor = true;
+                break;
+            }
         }
-        let value = divide(
-            ctx,
-            Wave::Sin.call(ctx, next)?,
-            scale(ctx, denominator, factor)?,
-        )?;
+        // Use the multiplied identity directly if the sine is present. The
+        // quotient alone creates holes, so require a nonvanishing sine.
+        let divisor = if sine_factor {
+            integer(ctx, factor)?
+        } else if nonzero(ctx, denominator)? {
+            scale(ctx, denominator, factor)?
+        } else {
+            continue;
+        };
+        let value = divide(ctx, Wave::Sin.call(ctx, next)?, divisor)?;
         let mut terms: Vec<_> = parts
             .iter()
             .enumerate()
@@ -364,9 +418,21 @@ pub(super) fn propose(
     if products != parts {
         alternatives.push(sum(ctx, &products)?);
     }
-    let angular = angles(ctx, e, &mut 64)?;
+    let angular = map_waves(ctx, e, &mut 64, expand_angle)?;
     if angular != e {
         alternatives.push(angular);
+    }
+    let quotients = map_waves(ctx, e, &mut 64, tangent_ratio)?;
+    if quotients != e {
+        alternatives.push(quotients);
+    }
+    if parts.len() > 1 {
+        for switch in [switch_sine_square, switch_cosine_square] {
+            let reduced = map_waves(ctx, e, &mut 64, switch)?;
+            if reduced != e {
+                alternatives.push(reduced);
+            }
+        }
     }
     let contracted = sum_to_product(ctx, e)?;
     if contracted != e {

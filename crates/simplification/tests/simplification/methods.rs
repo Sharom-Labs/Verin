@@ -110,3 +110,8 @@ fn fu_leaves_hyperbolic_functions_unchanged() {
     let input = "cosh(x)^2 - sinh(x)^2";
     assert_fu(input, input);
 }
+
+#[test]
+fn fu_contracts_morrie_products_without_introducing_poles() {
+    assert_fu("sin(x)*cos(x)*cos(2*x)*cos(4*x)", "sin(8*x)/8");
+}

@@ -66,6 +66,18 @@ impl Options {
                     chosen[index] = true;
                 }
             }
+            if ["trig.matching", "trig.fu"].iter().all(|name| {
+                METHODS
+                    .iter()
+                    .enumerate()
+                    .any(|(i, m)| m.name == *name && chosen[i])
+            }) {
+                for (i, method) in METHODS.iter().enumerate() {
+                    if method.name == "trig" {
+                        chosen[i] = true;
+                    }
+                }
+            }
             options.methods = (0..METHODS.len()).filter(|&i| chosen[i]).collect();
         }
         if let Some(exclude) = arguments.get(1)
@@ -74,6 +86,12 @@ impl Options {
             for name in &names {
                 let removed = resolve("method_exclude", name)?;
                 options.methods.retain(|index| !removed.contains(index));
+            }
+            if !["trig.matching", "trig.fu"]
+                .iter()
+                .all(|name| options.methods.iter().any(|&i| METHODS[i].name == *name))
+            {
+                options.methods.retain(|&i| METHODS[i].name != "trig");
             }
             if options.methods.is_empty() {
                 return Err(invalid(

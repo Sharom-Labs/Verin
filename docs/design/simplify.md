@@ -49,9 +49,10 @@ module and a line.
 
 | Name | Status | What it does | Lean theorems (`Verin.Rules.`) |
 |---|---|---|---|
+| `trig` | built | Includes both members below and fixed-shape contractions for real angles (cosine quadruple angle and hyperbolic exponential and angle identities). The extra contractions require exact checking. | Euler-coordinate checking |
 | `trig.matching` | approved name | `sin² = 1 − cos²` and the reverse (any even power, multiplied out), the same for `sinh`/`cosh`, power reduction `sin², cos² → cos 2u`, `sin·cos → sin(2u)/2` (also hyperbolic), `sin·cos⁻¹ → tan` | `simplifySinSquare`, `simplifyCosSquare`, `simplifySinSquareHalf`, `simplifyCosSquareHalf`, `simplifySinhSquare`, `simplifyCoshSquare`, `simplifySinCos`, `simplifySinhCosh`, `simplifyTan` |
 | `trig.fu` | built; bounded chains | Circular square reduction, double and triple angles, angle-sum contraction and expansion, product-to-sum and sum-to-product, and a guarded Morrie contraction. Intermediate forms may grow; the final candidate must shrink and pass an independent check. Does not transform hyperbolic functions. | Euler-coordinate checking for affine angles, otherwise sampled agreement |
-| `uncommon_trig` | built | Unfolds supported haversine-family definitions when the result is smaller and passes the same independent checks. Does not introduce uncommon functions. | Euler-coordinate or sampled checking |
+| `uncommon_trig` | built | Unfolds haversine-family definitions when the result is smaller and passes the same independent checks. Does not introduce uncommon functions. | Euler-coordinate or sampled checking |
 | `powers.combine` | approved name | `exp(a)^m·exp(b)^n → exp(m·a + n·b)` (integers `m`, `n`); `x^a·y^a → (x·y)^a` for nonnegative real `x`, `y` | `simplifyExpAdd`, `simplifyMultiplyPower` |
 | `powers.denest` | approved name | `(x^a)^b → x^(a·b)` for positive real `x`, real `a`; `√(x²) → |x|` for real `x` | `simplifyPowerPower`, `simplifySquareRootSquare` |
 | `logs` | approved name | `c·log a + c·log b → c·log(a·b)` when every argument but one is a positive real; `exp(Σ cᵢ log xᵢ + r) → Π xᵢ^cᵢ · exp(r)`, with `xᵢ ≠ 0` as a guard unless the facts prove it | `simplifyLogAddPositive`, `simplifyExpLog` |
@@ -95,11 +96,15 @@ defined).
 "Simpler" is Verin's operation count per occurrence (`operation_count`,
 see [rewriting](rewriting.md)): a guarded value counts its value only. A
 rewrite is kept only when it makes this whole number strictly smaller, so
-the passes stop. The default gives uncommon trigonometric heads the cost
-of their definitions. `cost=` can override per-function weights or supply a
-callable returning a nonnegative integer for each expression it measures.
+the passes stop. The default counts each uncommon trigonometric call as
+three operations instead of one. `cost=` can override per-function weights
+or supply a callable returning a nonnegative integer for each expression it
+measures.
 The same measure must still decrease on an accepted pass. Callable costs and
-wall-clock budgets are not memoized as operation results.
+wall-clock budgets are not memoized as operation results. A workspace limit
+interrupts even when the operation budget expires at the same moment. An
+interrupted `.lazy()` call can be forced again; the duration is per attempt.
+The existing stored checkpoints for deterministic work budgets are unchanged.
 
 ## Strategies and the budget
 

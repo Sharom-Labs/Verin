@@ -539,7 +539,7 @@ fn checked_proposal(
     root: bool,
 ) -> Result<Option<crate::rewrite::Rewrite>, Error> {
     let proposal = (method.run)(tools, input, root);
-    if !matches!(method.name, "trig.fu" | "uncommon_trig") {
+    if !matches!(method.name, "trig" | "trig.fu" | "uncommon_trig") {
         return proposal;
     }
     let Some(proposal) = (match proposal {
@@ -553,6 +553,11 @@ fn checked_proposal(
     let Some(operation) = ctx.operation("simplify") else {
         return Ok(None);
     };
+    let minimum = if method.name == "trig" {
+        E::VerinProved
+    } else {
+        E::NumericallyChecked
+    };
     let mut evidence = E::Unsupported;
     for check in ctx.registry().checkers(operation) {
         match check(ctx, &[Value::Expr(input)], &Value::Expr(proposal.output)) {
@@ -565,5 +570,5 @@ fn checked_proposal(
             Err(error) => return Err(error),
         }
     }
-    Ok((evidence <= E::NumericallyChecked).then_some(proposal))
+    Ok((evidence <= minimum).then_some(proposal))
 }
