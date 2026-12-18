@@ -38,7 +38,7 @@ if __name__ == "__main__":
         "--start-from=crate::core::gaussian", "--start-from=crate::core::closed",
         "--start-from=crate::core::matrix",
         "--start-from=crate::core::identity",
-        "--start-from=crate::core::claim",
+        "--start-from=crate::core::claim", "--start-from=crate::core::euler",
         "--start-from=crate::core::reading", "--start-from=crate::core::radical",
         "--start-from=crate::core::algebra", "--start-from=crate::core::lifted",
         "--start-from=crate::core::sylvester",

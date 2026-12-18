@@ -395,7 +395,7 @@ def core.claim.checked
         (cedar_arithmetic.error.ArithmeticError.Interrupted i))
 
 /-- [cedar_checking::core::claim::Ring]
-    Source: 'crates/checking/src/core/claim.rs', lines 25:0-25:19 -/
+    Source: 'crates/checking/src/core/claim.rs', lines 25:0-25:41 -/
 @[reducible]
 def core.claim.Ring := Std.Usize
 
@@ -3101,6 +3101,562 @@ def core.closed.sine_cosine
     ok (some (g, g1))
   else ok none
 
+/-- [cedar_checking::core::euler::Linear]
+    Source: 'crates/checking/src/core/euler.rs', lines 17:0-21:1 -/
+@[discriminant isize]
+inductive core.euler.Linear where
+| Basis : Std.Usize → core.euler.Linear
+| Sum : core.euler.Linear → core.euler.Linear → core.euler.Linear
+| Scale : core.gaussian.Gaussian → core.euler.Linear → core.euler.Linear
+
+/-- [cedar_checking::core::euler::Wave]
+    Source: 'crates/checking/src/core/euler.rs', lines 23:0-31:1 -/
+@[discriminant isize]
+inductive core.euler.Wave where
+| Exp : core.euler.Wave
+| Sin : core.euler.Wave
+| Cos : core.euler.Wave
+| Tan : core.euler.Wave
+| Sinh : core.euler.Wave
+| Cosh : core.euler.Wave
+| Tanh : core.euler.Wave
+
+/-- [cedar_checking::core::euler::Term]
+    Source: 'crates/checking/src/core/euler.rs', lines 33:0-40:1 -/
+@[discriminant isize]
+inductive core.euler.Term where
+| Constant : core.gaussian.Gaussian → core.euler.Term
+| Symbol : Std.Usize → core.euler.Term
+| Wave : core.euler.Wave → core.euler.Linear → core.euler.Term
+| Add : core.euler.Term → core.euler.Term → core.euler.Term
+| Multiply : core.euler.Term → core.euler.Term → core.euler.Term
+| Power : core.euler.Term → Std.I64 → core.euler.Term
+
+/-- [cedar_checking::core::euler::Side]
+    Source: 'crates/checking/src/core/euler.rs', lines 42:0-45:1 -/
+@[discriminant isize]
+inductive core.euler.Side where
+| Value : core.euler.Term → core.euler.Side
+| UnlessEqual :
+  core.euler.Side →
+  core.euler.Term →
+  core.euler.Term →
+  core.euler.Side
+
+/-- [cedar_checking::core::euler::Ratio]
+    Source: 'crates/checking/src/core/euler.rs', lines 47:0-50:1 -/
+structure core.euler.Ratio where
+  p : core.identity.GaussianPolynomial
+  q : core.identity.GaussianPolynomial
+
+/-- [cedar_checking::core::euler::Reading]
+    Source: 'crates/checking/src/core/euler.rs', lines 51:0-54:1 -/
+structure core.euler.Reading where
+  f : core.reading.Fraction core.identity.GaussianPolynomial
+  unit : core.identity.GaussianPolynomial
+
+/-- [cedar_checking::core::euler::Form]
+    Source: 'crates/checking/src/core/euler.rs', lines 55:0-60:1 -/
+structure core.euler.Form where
+  top : core.identity.GaussianPolynomial
+  bottom : core.identity.GaussianPolynomial
+  domain : core.identity.GaussianPolynomial
+  unit : core.identity.GaussianPolynomial
+
+/-- [cedar_checking::core::euler::one]:
+    Source: 'crates/checking/src/core/euler.rs', lines 62:0-64:1 -/
+def core.euler.one
+  (r : core.claim.Ring) : Result core.identity.GaussianPolynomial := do
+  let g ← core.gaussian.Gaussian.ONE
+  core.claim.Ring.Insts.Cedar_checkingCoreReadingReadingAlgebraGaussianPolynomial.constant
+    r g
+
+/-- [cedar_checking::core::euler::var]:
+    Source: 'crates/checking/src/core/euler.rs', lines 65:0-70:1 -/
+def core.euler.var
+  (r : core.claim.Ring) (i : Std.Usize) :
+  Result (core.result.Result core.identity.GaussianPolynomial
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let o ←
+    core.claim.Ring.Insts.Cedar_checkingCoreReadingReadingAlgebraGaussianPolynomial.variable
+      r i
+  match o with
+  | none =>
+    ok (core.result.Result.Err
+      cedar_arithmetic.error.ArithmeticError.NotDetermined)
+  | some x => ok (core.result.Result.Ok x)
+
+/-- [cedar_checking::core::euler::mul]:
+    Source: 'crates/checking/src/core/euler.rs', lines 71:0-73:1 -/
+def core.euler.mul
+  (a : core.identity.GaussianPolynomial) (b : core.identity.GaussianPolynomial)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result core.identity.GaussianPolynomial
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r ← core.identity.GaussianPolynomial.multiply a b run
+  core.claim.checked r
+
+/-- [cedar_checking::core::euler::mode]:
+    Source: 'crates/checking/src/core/euler.rs', lines 75:0-100:1 -/
+def core.euler.mode
+  (r : core.claim.Ring) (i : Std.Usize)
+  (k : cedar_arithmetic.rational.Rational) (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result core.euler.Ratio
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let i1 ← cedar_arithmetic.rational.Rational.impl.denominator k
+  let o ← cedar_arithmetic.integer.Integer.to_i64 i1
+  match o with
+  | none =>
+    ok (core.result.Result.Err
+      cedar_arithmetic.error.ArithmeticError.NotDetermined)
+  | some i2 =>
+    match i2 with
+    | 1#iscalar =>
+      let i3 ← cedar_arithmetic.rational.Rational.impl.numerator k
+      let o1 ← cedar_arithmetic.integer.Integer.to_i64 i3
+      match o1 with
+      | none =>
+        ok (core.result.Result.Err
+          cedar_arithmetic.error.ArithmeticError.NotDetermined)
+      | some n =>
+        if n = 0#i64
+        then
+          let gp ← core.euler.one r
+          ok (core.result.Result.Ok { p := gp, q := gp })
+        else
+          let r1 ← core.euler.var r i
+          let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+          match cf with
+          | core.ops.control_flow.ControlFlow.Continue val =>
+            if n > 0#i64
+            then
+              let i4 ← lift (IScalar.hcast .U64 n)
+              let r2 ←
+                core.identity.GaussianPolynomial.positive_power val i4 run
+              let r3 ← core.claim.checked r2
+              let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r3
+              match cf1 with
+              | core.ops.control_flow.ControlFlow.Continue val1 =>
+                let gp ← core.euler.one r
+                ok (core.result.Result.Ok { p := val1, q := gp })
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  core.euler.Ratio (core.convert.FromSame
+                  cedar_arithmetic.error.ArithmeticError) residual
+            else
+              if n >= (-4096)#i64
+              then
+                let gp ← core.euler.one r
+                let i4 ← -. n
+                let i5 ← lift (IScalar.hcast .U64 i4)
+                let r2 ←
+                  core.identity.GaussianPolynomial.positive_power val i5 run
+                let r3 ← core.claim.checked r2
+                let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r3
+                match cf1 with
+                | core.ops.control_flow.ControlFlow.Continue val1 =>
+                  ok (core.result.Result.Ok { p := gp, q := val1 })
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                    core.euler.Ratio (core.convert.FromSame
+                    cedar_arithmetic.error.ArithmeticError) residual
+              else
+                ok (core.result.Result.Err
+                  cedar_arithmetic.error.ArithmeticError.NotDetermined)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              core.euler.Ratio (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+    | _ =>
+      ok (core.result.Result.Err
+        cedar_arithmetic.error.ArithmeticError.NotDetermined)
+
+/-- [cedar_checking::core::euler::join]:
+    Source: 'crates/checking/src/core/euler.rs', lines 101:0-106:1 -/
+def core.euler.join
+  (a : core.euler.Ratio) (b : core.euler.Ratio) (run : cedar_arithmetic.cedar_execution.run.Run)
+  :
+  Result (core.result.Result core.euler.Ratio
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r ← core.euler.mul a.p b.p run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let r1 ← core.euler.mul a.q b.q run
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      ok (core.result.Result.Ok { p := val, q := val1 })
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        core.euler.Ratio (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      core.euler.Ratio (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_checking::core::euler::linear]:
+    Source: 'crates/checking/src/core/euler.rs', lines 107:0-117:1 -/
+def core.euler.linear
+  (r : core.claim.Ring) (x : core.euler.Linear) (k : core.gaussian.Gaussian)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result core.euler.Ratio
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  match x with
+  | core.euler.Linear.Basis i =>
+    let i1 ← 3#usize * i
+    let i2 ← i1 + 1#usize
+    let r1 ← core.euler.mode r i2 k.real run
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let i3 ← i1 + 2#usize
+      let r2 ← core.euler.mode r i3 k.imaginary run
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r2
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        core.euler.join val val1 run
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          core.euler.Ratio (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        core.euler.Ratio (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+  | core.euler.Linear.Sum a b =>
+    let r1 ← core.euler.linear r a k run
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let r2 ← core.euler.linear r b k run
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r2
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        core.euler.join val val1 run
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          core.euler.Ratio (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        core.euler.Ratio (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+  | core.euler.Linear.Scale c a =>
+    let r1 ← core.gaussian.Gaussian.multiply k c run
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      core.euler.linear r a val run
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        core.euler.Ratio (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+partial_fixpoint
+
+/-- [cedar_checking::core::euler::fraction]:
+    Source: 'crates/checking/src/core/euler.rs', lines 118:0-130:1 -/
+def core.euler.fraction
+  (p : core.identity.GaussianPolynomial) (q : core.identity.GaussianPolynomial)
+  (unit : core.identity.GaussianPolynomial) :
+  Result (core.result.Result core.euler.Reading
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let b ← core.identity.GaussianPolynomial.is_zero q
+  if b
+  then
+    ok (core.result.Result.Err
+      cedar_arithmetic.error.ArithmeticError.NotDetermined)
+  else
+    ok (core.result.Result.Ok
+      {
+        f :=
+          {
+            numerator := p,
+            denominator := q,
+            restrictions := core.reading.Restrictions.Empty
+          },
+        unit
+      })
+
+/-- [cedar_checking::core::gaussian::{cedar_checking::core::gaussian::Gaussian}::UNIT]
+    Source: 'crates/checking/src/core/gaussian.rs', lines 42:4-45:6
+    Visibility: public -/
+@[global_simps, irreducible]
+def core.gaussian.Gaussian.UNIT : Result core.gaussian.Gaussian := do
+  let r ← cedar_arithmetic.rational.Rational.ZERO
+  let r1 ← cedar_arithmetic.rational.Rational.ONE
+  ok { real := r, imaginary := r1 }
+
+/-- [cedar_checking::core::euler::wave]:
+    Source: 'crates/checking/src/core/euler.rs', lines 131:0-156:1 -/
+def core.euler.wave
+  (r : core.claim.Ring) (d : core.gaussian.Gaussian) (w : core.euler.Wave)
+  (x : core.euler.Linear) (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result core.euler.Reading
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let circular ←
+    match w with
+    | core.euler.Wave.Exp => ok false
+    | core.euler.Wave.Sin => ok true
+    | core.euler.Wave.Cos => ok true
+    | core.euler.Wave.Tan => ok true
+    | core.euler.Wave.Sinh => ok false
+    | core.euler.Wave.Cosh => ok false
+    | core.euler.Wave.Tanh => ok false
+  if circular
+  then
+    let g ← core.gaussian.Gaussian.UNIT
+    let r1 ← core.gaussian.Gaussian.multiply d g run
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let r2 ← core.euler.linear r x val run
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r2
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let r3 ← core.euler.mul val1.p val1.q run
+        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r3
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val2 =>
+          let b ←
+            match w with
+            | core.euler.Wave.Exp => ok true
+            | core.euler.Wave.Sin => ok false
+            | core.euler.Wave.Cos => ok false
+            | core.euler.Wave.Tan => ok false
+            | core.euler.Wave.Sinh => ok false
+            | core.euler.Wave.Cosh => ok false
+            | core.euler.Wave.Tanh => ok false
+          if b
+          then core.euler.fraction val1.p val1.q val2
+          else
+            let r4 ← core.euler.mul val1.p val1.p run
+            let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r4
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val3 =>
+              let r5 ← core.euler.mul val1.q val1.q run
+              let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r5
+              match cf4 with
+              | core.ops.control_flow.ControlFlow.Continue val4 =>
+                let r6 ← core.identity.GaussianPolynomial.add val3 val4 run
+                let r7 ← core.claim.checked r6
+                let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r7
+                match cf5 with
+                | core.ops.control_flow.ControlFlow.Continue val5 =>
+                  let r8 ←
+                    core.identity.GaussianPolynomial.subtract val3 val4 run
+                  let r9 ← core.claim.checked r8
+                  let cf6 ← core.result.Result.Insts.CoreOpsTry.branch r9
+                  match cf6 with
+                  | core.ops.control_flow.ControlFlow.Continue val6 =>
+                    let i ←
+                      core.claim.Ring.Insts.Cedar_checkingCoreReadingReadingAlgebraGaussianPolynomial.constant
+                        r g
+                    let r10 ←
+                      core.identity.GaussianPolynomial.add val2 val2 run
+                    let r11 ← core.claim.checked r10
+                    let cf7 ← core.result.Result.Insts.CoreOpsTry.branch r11
+                    match cf7 with
+                    | core.ops.control_flow.ControlFlow.Continue val7 =>
+                      match w with
+                      | core.euler.Wave.Exp =>
+                        ok (core.result.Result.Err
+                          cedar_arithmetic.error.ArithmeticError.NotDetermined)
+                      | core.euler.Wave.Sin =>
+                        let r12 ← core.euler.mul val7 i run
+                        let cf8 ←
+                          core.result.Result.Insts.CoreOpsTry.branch r12
+                        match cf8 with
+                        | core.ops.control_flow.ControlFlow.Continue val8 =>
+                          core.euler.fraction val6 val8 val2
+                        | core.ops.control_flow.ControlFlow.Break residual =>
+                          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                            core.euler.Reading (core.convert.FromSame
+                            cedar_arithmetic.error.ArithmeticError) residual
+                      | core.euler.Wave.Cos =>
+                        core.euler.fraction val5 val7 val2
+                      | core.euler.Wave.Tan =>
+                        let r12 ← core.euler.mul val5 i run
+                        let cf8 ←
+                          core.result.Result.Insts.CoreOpsTry.branch r12
+                        match cf8 with
+                        | core.ops.control_flow.ControlFlow.Continue val8 =>
+                          core.euler.fraction val6 val8 val2
+                        | core.ops.control_flow.ControlFlow.Break residual =>
+                          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                            core.euler.Reading (core.convert.FromSame
+                            cedar_arithmetic.error.ArithmeticError) residual
+                      | core.euler.Wave.Sinh =>
+                        core.euler.fraction val6 val7 val2
+                      | core.euler.Wave.Cosh =>
+                        core.euler.fraction val5 val7 val2
+                      | core.euler.Wave.Tanh =>
+                        core.euler.fraction val6 val5 val2
+                    | core.ops.control_flow.ControlFlow.Break residual =>
+                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                        core.euler.Reading (core.convert.FromSame
+                        cedar_arithmetic.error.ArithmeticError) residual
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                      core.euler.Reading (core.convert.FromSame
+                      cedar_arithmetic.error.ArithmeticError) residual
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                    core.euler.Reading (core.convert.FromSame
+                    cedar_arithmetic.error.ArithmeticError) residual
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  core.euler.Reading (core.convert.FromSame
+                  cedar_arithmetic.error.ArithmeticError) residual
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                core.euler.Reading (core.convert.FromSame
+                cedar_arithmetic.error.ArithmeticError) residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            core.euler.Reading (core.convert.FromSame
+            cedar_arithmetic.error.ArithmeticError) residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          core.euler.Reading (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        core.euler.Reading (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+  else
+    let r1 ← core.euler.linear r x d run
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let r2 ← core.euler.mul val.p val.q run
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r2
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let b ←
+          match w with
+          | core.euler.Wave.Exp => ok true
+          | core.euler.Wave.Sin => ok false
+          | core.euler.Wave.Cos => ok false
+          | core.euler.Wave.Tan => ok false
+          | core.euler.Wave.Sinh => ok false
+          | core.euler.Wave.Cosh => ok false
+          | core.euler.Wave.Tanh => ok false
+        if b
+        then core.euler.fraction val.p val.q val1
+        else
+          let r3 ← core.euler.mul val.p val.p run
+          let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r3
+          match cf2 with
+          | core.ops.control_flow.ControlFlow.Continue val2 =>
+            let r4 ← core.euler.mul val.q val.q run
+            let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r4
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val3 =>
+              let r5 ← core.identity.GaussianPolynomial.add val2 val3 run
+              let r6 ← core.claim.checked r5
+              let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r6
+              match cf4 with
+              | core.ops.control_flow.ControlFlow.Continue val4 =>
+                let r7 ←
+                  core.identity.GaussianPolynomial.subtract val2 val3 run
+                let r8 ← core.claim.checked r7
+                let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r8
+                match cf5 with
+                | core.ops.control_flow.ControlFlow.Continue val5 =>
+                  let g ← core.gaussian.Gaussian.UNIT
+                  let i ←
+                    core.claim.Ring.Insts.Cedar_checkingCoreReadingReadingAlgebraGaussianPolynomial.constant
+                      r g
+                  let r9 ← core.identity.GaussianPolynomial.add val1 val1 run
+                  let r10 ← core.claim.checked r9
+                  let cf6 ← core.result.Result.Insts.CoreOpsTry.branch r10
+                  match cf6 with
+                  | core.ops.control_flow.ControlFlow.Continue val6 =>
+                    match w with
+                    | core.euler.Wave.Exp =>
+                      ok (core.result.Result.Err
+                        cedar_arithmetic.error.ArithmeticError.NotDetermined)
+                    | core.euler.Wave.Sin =>
+                      let r11 ← core.euler.mul val6 i run
+                      let cf7 ←
+                        core.result.Result.Insts.CoreOpsTry.branch r11
+                      match cf7 with
+                      | core.ops.control_flow.ControlFlow.Continue val7 =>
+                        core.euler.fraction val5 val7 val1
+                      | core.ops.control_flow.ControlFlow.Break residual =>
+                        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                          core.euler.Reading (core.convert.FromSame
+                          cedar_arithmetic.error.ArithmeticError) residual
+                    | core.euler.Wave.Cos => core.euler.fraction val4 val6 val1
+                    | core.euler.Wave.Tan =>
+                      let r11 ← core.euler.mul val4 i run
+                      let cf7 ←
+                        core.result.Result.Insts.CoreOpsTry.branch r11
+                      match cf7 with
+                      | core.ops.control_flow.ControlFlow.Continue val7 =>
+                        core.euler.fraction val5 val7 val1
+                      | core.ops.control_flow.ControlFlow.Break residual =>
+                        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                          core.euler.Reading (core.convert.FromSame
+                          cedar_arithmetic.error.ArithmeticError) residual
+                    | core.euler.Wave.Sinh =>
+                      core.euler.fraction val5 val6 val1
+                    | core.euler.Wave.Cosh =>
+                      core.euler.fraction val4 val6 val1
+                    | core.euler.Wave.Tanh =>
+                      core.euler.fraction val5 val4 val1
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                      core.euler.Reading (core.convert.FromSame
+                      cedar_arithmetic.error.ArithmeticError) residual
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                    core.euler.Reading (core.convert.FromSame
+                    cedar_arithmetic.error.ArithmeticError) residual
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  core.euler.Reading (core.convert.FromSame
+                  cedar_arithmetic.error.ArithmeticError) residual
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                core.euler.Reading (core.convert.FromSame
+                cedar_arithmetic.error.ArithmeticError) residual
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              core.euler.Reading (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          core.euler.Reading (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        core.euler.Reading (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_checking::core::euler::finish]:
+    Source: 'crates/checking/src/core/euler.rs', lines 157:0-162:1 -/
+def core.euler.finish
+  (f : Option (core.reading.Fraction core.identity.GaussianPolynomial))
+  (unit : core.identity.GaussianPolynomial) :
+  Result (core.result.Result core.euler.Reading
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  match f with
+  | none =>
+    ok (core.result.Result.Err
+      cedar_arithmetic.error.ArithmeticError.NotDetermined)
+  | some f1 => ok (core.result.Result.Ok { f := f1, unit })
+
 /-- [cedar_checking::core::gaussian::{impl core::clone::Clone for cedar_checking::core::gaussian::Gaussian}::clone]:
     Source: 'crates/checking/src/core/gaussian.rs', lines 12:9-12:14
     Visibility: public -/
@@ -3112,6 +3668,341 @@ def core.gaussian.Gaussian.Insts.CoreCloneClone.clone
     cedar_arithmetic.rational.Rational.Insts.CoreCloneClone.clone
       self.imaginary
   ok { real := r, imaginary := r1 }
+
+/-- [cedar_checking::core::euler::read]:
+    Source: 'crates/checking/src/core/euler.rs', lines 163:0-186:1 -/
+def core.euler.read
+  (r : core.claim.Ring) (d : core.gaussian.Gaussian) (e : core.euler.Term)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result core.euler.Reading
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  match e with
+  | core.euler.Term.Constant g =>
+    let g1 ← core.gaussian.Gaussian.Insts.CoreCloneClone.clone g
+    let gp ←
+      core.claim.Ring.Insts.Cedar_checkingCoreReadingReadingAlgebraGaussianPolynomial.constant
+        r g1
+    let gp1 ← core.euler.one r
+    core.euler.fraction gp gp1 gp1
+  | core.euler.Term.Symbol i =>
+    let i1 ← 3#usize * i
+    let r1 ← core.euler.var r i1
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let gp ← core.euler.one r
+      core.euler.fraction val gp gp
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        core.euler.Reading (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+  | core.euler.Term.Wave w x => core.euler.wave r d w x run
+  | core.euler.Term.Add l b =>
+    let r1 ← core.euler.read r d l run
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let r2 ← core.euler.read r d b run
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r2
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let r3 ←
+          core.reading.sum
+            core.claim.Ring.Insts.Cedar_checkingCoreReadingReadingAlgebraGaussianPolynomial
+            r val.f val1.f run
+        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r3
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val2 =>
+          let r4 ← core.euler.mul val.unit val1.unit run
+          let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r4
+          match cf3 with
+          | core.ops.control_flow.ControlFlow.Continue val3 =>
+            core.euler.finish val2 val3
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              core.euler.Reading (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            core.euler.Reading (core.convert.FromSame
+            cedar_arithmetic.error.ArithmeticError) residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          core.euler.Reading (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        core.euler.Reading (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+  | core.euler.Term.Multiply l b =>
+    let r1 ← core.euler.read r d l run
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let r2 ← core.euler.read r d b run
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r2
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let r3 ←
+          core.reading.product
+            core.claim.Ring.Insts.Cedar_checkingCoreReadingReadingAlgebraGaussianPolynomial
+            r val.f val1.f run
+        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r3
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val2 =>
+          let r4 ← core.euler.mul val.unit val1.unit run
+          let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r4
+          match cf3 with
+          | core.ops.control_flow.ControlFlow.Continue val3 =>
+            core.euler.finish val2 val3
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              core.euler.Reading (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            core.euler.Reading (core.convert.FromSame
+            cedar_arithmetic.error.ArithmeticError) residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          core.euler.Reading (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        core.euler.Reading (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+  | core.euler.Term.Power base k =>
+    let r1 ← core.euler.read r d base run
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let r2 ←
+        core.reading.raised
+          core.claim.Ring.Insts.Cedar_checkingCoreReadingReadingAlgebraGaussianPolynomial
+          r val.f k run
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r2
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        core.euler.finish val1 val.unit
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          core.euler.Reading (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        core.euler.Reading (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+partial_fixpoint
+
+/-- [cedar_checking::core::euler::form]:
+    Source: 'crates/checking/src/core/euler.rs', lines 187:0-196:1 -/
+def core.euler.form
+  (r : core.claim.Ring) (d : core.gaussian.Gaussian) (e : core.euler.Term)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result core.euler.Form
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r1 ← core.euler.read r d e run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let gp ←
+      core.identity.GaussianPolynomial.Insts.CoreCloneClone.clone
+        val.f.denominator
+    let r2 ← core.claim.collect val.f.restrictions gp run
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r2
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      ok (core.result.Result.Ok
+        {
+          top := val.f.numerator,
+          bottom := val.f.denominator,
+          domain := val1,
+          unit := val.unit
+        })
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        core.euler.Form (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      core.euler.Form (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_checking::core::euler::inspect]:
+    Source: 'crates/checking/src/core/euler.rs', lines 197:0-218:1 -/
+def core.euler.inspect
+  (r : core.claim.Ring) (d : core.gaussian.Gaussian) (s : core.euler.Side)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result core.euler.Form
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  match s with
+  | core.euler.Side.Value e => core.euler.form r d e run
+  | core.euler.Side.UnlessEqual inner l b =>
+    let r1 ← core.euler.inspect r d inner run
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let r2 ← core.euler.form r d l run
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r2
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let r3 ← core.euler.form r d b run
+        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r3
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val2 =>
+          let r4 ←
+            core.identity.cross_difference val1.top val1.bottom val2.top
+              val2.bottom run
+          let r5 ← core.claim.checked r4
+          let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r5
+          match cf3 with
+          | core.ops.control_flow.ControlFlow.Continue val3 =>
+            let r6 ← core.euler.mul val1.domain val2.domain run
+            let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r6
+            match cf4 with
+            | core.ops.control_flow.ControlFlow.Continue val4 =>
+              let r7 ← core.euler.mul val4 val3 run
+              let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r7
+              match cf5 with
+              | core.ops.control_flow.ControlFlow.Continue val5 =>
+                let r8 ← core.euler.mul val.domain val5 run
+                let cf6 ← core.result.Result.Insts.CoreOpsTry.branch r8
+                match cf6 with
+                | core.ops.control_flow.ControlFlow.Continue val6 =>
+                  let r9 ← core.euler.mul val1.unit val2.unit run
+                  let cf7 ← core.result.Result.Insts.CoreOpsTry.branch r9
+                  match cf7 with
+                  | core.ops.control_flow.ControlFlow.Continue val7 =>
+                    let r10 ← core.euler.mul val.unit val7 run
+                    let cf8 ← core.result.Result.Insts.CoreOpsTry.branch r10
+                    match cf8 with
+                    | core.ops.control_flow.ControlFlow.Continue val8 =>
+                      ok (core.result.Result.Ok
+                        { val with domain := val6, unit := val8 })
+                    | core.ops.control_flow.ControlFlow.Break residual =>
+                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                        core.euler.Form (core.convert.FromSame
+                        cedar_arithmetic.error.ArithmeticError) residual
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                      core.euler.Form (core.convert.FromSame
+                      cedar_arithmetic.error.ArithmeticError) residual
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                    core.euler.Form (core.convert.FromSame
+                    cedar_arithmetic.error.ArithmeticError) residual
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  core.euler.Form (core.convert.FromSame
+                  cedar_arithmetic.error.ArithmeticError) residual
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                core.euler.Form (core.convert.FromSame
+                cedar_arithmetic.error.ArithmeticError) residual
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              core.euler.Form (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            core.euler.Form (core.convert.FromSame
+            cedar_arithmetic.error.ArithmeticError) residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          core.euler.Form (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        core.euler.Form (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+partial_fixpoint
+
+/-- [cedar_checking::core::euler::proves]:
+    Source: 'crates/checking/src/core/euler.rs', lines 221:0-240:1 -/
+def core.euler.proves
+  (width : Std.Usize) (d : core.gaussian.Gaussian) (l : core.euler.Side)
+  (r : core.euler.Side) (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result Bool cedar_arithmetic.error.ArithmeticError)
+  := do
+  let b ← core.gaussian.Gaussian.is_zero d
+  if b
+  then ok (core.result.Result.Ok false)
+  else
+    let r1 ← core.euler.inspect width d l run
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let r2 ← core.euler.inspect width d r run
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r2
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let r3 ←
+          core.identity.cross_products val.top val.bottom val1.top val1.bottom
+            run
+        let r4 ← core.claim.checked r3
+        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r4
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val2 =>
+          if val2
+          then
+            let r5 ← core.euler.mul val.unit val1.unit run
+            let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r5
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val3 =>
+              let r6 ← core.euler.mul val.domain val3 run
+              let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r6
+              match cf4 with
+              | core.ops.control_flow.ControlFlow.Continue val4 =>
+                let x ← core.claim.factor val4
+                let r7 ← core.euler.mul val1.domain val3 run
+                let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r7
+                match cf5 with
+                | core.ops.control_flow.ControlFlow.Continue val5 =>
+                  let y ← core.claim.factor val5
+                  let left ← cedar_polynomials.core.slice.raw.from_ref x
+                  let right ← cedar_polynomials.core.slice.raw.from_ref y
+                  let r8 ← core.identity.vanish_together left right run
+                  let r9 ← core.claim.checked r8
+                  let cf6 ← core.result.Result.Insts.CoreOpsTry.branch r9
+                  match cf6 with
+                  | core.ops.control_flow.ControlFlow.Continue val6 =>
+                    if val6
+                    then
+                      let r10 ← core.identity.vanish_together right left run
+                      core.claim.checked r10
+                    else ok (core.result.Result.Ok false)
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                      Bool (core.convert.FromSame
+                      cedar_arithmetic.error.ArithmeticError) residual
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                    Bool (core.convert.FromSame
+                    cedar_arithmetic.error.ArithmeticError) residual
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  Bool (core.convert.FromSame
+                  cedar_arithmetic.error.ArithmeticError) residual
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                Bool (core.convert.FromSame
+                cedar_arithmetic.error.ArithmeticError) residual
+          else ok (core.result.Result.Ok false)
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            Bool (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+            residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          Bool (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+          residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        Bool (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+        residual
 
 /-- Trait implementation: [cedar_checking::core::gaussian::{impl core::clone::Clone for cedar_checking::core::gaussian::Gaussian}]
     Source: 'crates/checking/src/core/gaussian.rs', lines 12:9-12:14 -/
@@ -3222,15 +4113,6 @@ def core.gaussian.PowerResult.Insts.CoreCmpEq : core.cmp.Eq
   assert_fields_are_eq :=
     core.gaussian.PowerResult.Insts.CoreCmpEq.assert_fields_are_eq
 }
-
-/-- [cedar_checking::core::gaussian::{cedar_checking::core::gaussian::Gaussian}::UNIT]
-    Source: 'crates/checking/src/core/gaussian.rs', lines 42:4-45:6
-    Visibility: public -/
-@[global_simps, irreducible]
-def core.gaussian.Gaussian.UNIT : Result core.gaussian.Gaussian := do
-  let r ← cedar_arithmetic.rational.Rational.ZERO
-  let r1 ← cedar_arithmetic.rational.Rational.ONE
-  ok { real := r, imaginary := r1 }
 
 /-- [cedar_checking::core::gaussian::{cedar_checking::core::gaussian::Gaussian}::from_i64]:
     Source: 'crates/checking/src/core/gaussian.rs', lines 54:4-56:5
