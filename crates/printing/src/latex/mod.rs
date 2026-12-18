@@ -24,6 +24,7 @@ pub(crate) fn write(ctx: &Ctx<'_>, e: Expr, out: &mut String) -> Result<(), Erro
         ctx,
         out,
         scratch: Scratch::default(),
+        scope: crate::bound::Scope::new(e),
         slots: Vec::new(),
         units: units::anywhere(ctx, e)?,
     }
@@ -34,6 +35,7 @@ struct Printer<'c, 'w> {
     ctx: &'c Ctx<'w>,
     out: &'c mut String,
     scratch: Scratch,
+    scope: crate::bound::Scope<'w>,
     slots: Vec<String>,
     /// Whether the printed expression holds units at all.
     units: bool,
@@ -114,7 +116,7 @@ impl<'w> Printer<'_, 'w> {
                 }
             }
             NodeView::Lambda { arity, body } => {
-                let names = crate::bound::fresh(self.ctx, body, arity, &self.slots)?;
+                let names = self.scope.fresh(self.ctx, arity, &self.slots)?;
                 self.out.push_str(r"\left(");
                 if arity != 1 {
                     self.out.push('(');
@@ -495,7 +497,7 @@ impl<'w> Printer<'_, 'w> {
                 (name @ ("sum" | "product" | "integral"), [lambda, over, ..]) => {
                     if let NodeView::Lambda { arity: 1, body } = self.ctx.view(*lambda)? {
                         return self.grouped(required, |p| {
-                            let names = crate::bound::fresh(p.ctx, body, 1, &p.slots)?;
+                            let names = p.scope.fresh(p.ctx, 1, &p.slots)?;
                             p.out.push_str(match name {
                                 "sum" => r"\sum_{",
                                 "product" => r"\prod_{",

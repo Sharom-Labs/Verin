@@ -16,32 +16,21 @@ use crate::structure::{
 use crate::units;
 
 pub(crate) fn write(ctx: &Ctx<'_>, e: Expr, out: &mut String) -> Result<(), Error> {
-    write_with_slots(ctx, e, out, &[])
+    write_with_scope(ctx, e, out, &crate::bound::Scope::new(e), &[], false)
 }
 
-pub(crate) fn write_with_slots(
-    ctx: &Ctx<'_>,
+pub(crate) fn write_with_scope<'w>(
+    ctx: &Ctx<'w>,
     e: Expr,
     out: &mut String,
-    slots: &[String],
-) -> Result<(), Error> {
-    write_form(ctx, e, out, slots, false)
-}
-
-pub(crate) fn write_reconstruction(ctx: &Ctx<'_>, e: Expr, out: &mut String) -> Result<(), Error> {
-    write_form(ctx, e, out, &[], true)
-}
-
-fn write_form(
-    ctx: &Ctx<'_>,
-    e: Expr,
-    out: &mut String,
+    scope: &crate::bound::Scope<'w>,
     slots: &[String],
     reconstruct: bool,
 ) -> Result<(), Error> {
     Printer {
         ctx,
         out,
+        scope,
         scratch: Scratch::default(),
         slots: slots.to_vec(),
         units: units::anywhere(ctx, e)?,
@@ -57,6 +46,7 @@ struct Printer<'c, 'w> {
     out: &'c mut String,
     scratch: Scratch,
     slots: Vec<String>,
+    scope: &'c crate::bound::Scope<'w>,
     /// Whether the printed expression holds units at all.
     units: bool,
     /// Inside `[...]`: unit atoms print as bare symbols.
@@ -160,7 +150,7 @@ impl<'w> Printer<'_, 'w> {
                 }
             }
             NodeView::Lambda { arity, body } => {
-                let names = crate::bound::fresh(self.ctx, body, arity, &self.slots)?;
+                let names = self.scope.fresh(self.ctx, arity, &self.slots)?;
                 self.out.push('(');
                 if arity != 1 {
                     self.out.push('(');

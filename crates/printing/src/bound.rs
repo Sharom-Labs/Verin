@@ -118,18 +118,55 @@ fn displayed_names(ctx: &Ctx<'_>, body: Expr, names: &[Expr]) -> Result<Vec<Expr
     }).collect()
 }
 
-/// Names for a nameless lambda. The enclosing names and all printed free
-/// names in the body are reserved, so a nested lambda cannot capture either.
-pub(crate) fn fresh(
-    ctx: &Ctx<'_>,
-    body: Expr,
-    arity: u32,
-    enclosing: &[String],
-) -> Result<Vec<String>, Error> {
-    use std::collections::HashSet;
-    let mut occupied: HashSet<&str> = enclosing.iter().map(String::as_str).collect();
+/// Reuse one free-name scan across all lexical binders in a printout.
+/// Keeping visible names outside the immediate binder reserved also avoids
+/// confusing a dummy root variable with the surrounding expression's x.
+pub(crate) struct Scope<'w> {
+    root: Expr,
+    reserved: std::cell::RefCell<Option<std::collections::HashSet<&'w str>>>,
+}
+
+impl<'w> Scope<'w> {
+    pub(crate) fn new(root: Expr) -> Self {
+        Self {
+            root,
+            reserved: Default::default(),
+        }
+    }
+
+    pub(crate) fn fresh(
+        &self,
+        ctx: &Ctx<'w>,
+        arity: u32,
+        enclosing: &[String],
+    ) -> Result<Vec<String>, Error> {
+        if arity == 0 {
+            return Ok(Vec::new());
+        }
+        let mut reserved = self.reserved.borrow_mut();
+        if reserved.is_none() {
+            *reserved = Some(occupied(ctx, self.root)?);
+        }
+        let names = reserved.as_ref().expect("names collected");
+        let candidates = ["t", "u", "v", "w"]
+            .into_iter()
+            .map(str::to_owned)
+            .chain((1..).map(|i| format!("t{i}")));
+        Ok(candidates
+            .filter(|n| {
+                !names.contains(n.as_str())
+                    && !enclosing.contains(n)
+                    && ctx.registry().function(n).is_none()
+            })
+            .take(arity as usize)
+            .collect())
+    }
+}
+
+fn occupied<'w>(ctx: &Ctx<'w>, root: Expr) -> Result<std::collections::HashSet<&'w str>, Error> {
+    let mut occupied = std::collections::HashSet::new();
     let mut seen = IdSet::default();
-    let mut stack = vec![body];
+    let mut stack = vec![root];
     while let Some(e) = stack.pop() {
         if !seen.insert(e) {
             continue;
@@ -169,12 +206,5 @@ pub(crate) fn fresh(
             _ => {}
         }
     }
-    let candidates = ["t", "u", "v", "w"]
-        .into_iter()
-        .map(str::to_owned)
-        .chain((1..).map(|i| format!("t{i}")));
-    Ok(candidates
-        .filter(|n| !occupied.contains(n.as_str()) && ctx.registry().function(n).is_none())
-        .take(arity as usize)
-        .collect())
+    Ok(occupied)
 }

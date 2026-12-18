@@ -37,6 +37,7 @@ pub(crate) fn write(ctx: &Ctx<'_>, e: Expr, out: &mut String) -> Result<(), Erro
         ctx,
         out,
         scratch: Scratch::default(),
+        scope: crate::bound::Scope::new(e),
         units: units::anywhere(ctx, e)?,
         wrap_integer: false,
         operator_parameter: None,
@@ -49,6 +50,7 @@ struct Printer<'c, 'w> {
     ctx: &'c Ctx<'w>,
     out: &'c mut String,
     scratch: Scratch,
+    scope: crate::bound::Scope<'w>,
     /// Whether the printed expression holds units at all.
     units: bool,
     /// Write the next integer as `Integer(n)`, if nothing else comes first.
@@ -229,7 +231,7 @@ impl<'w> Printer<'_, 'w> {
             }
             NodeView::Lambda { .. } => {
                 let mut math = String::new();
-                crate::one_line::write(self.ctx, e, &mut math)?;
+                crate::one_line::write_with_scope(self.ctx, e, &mut math, &self.scope, &[], true)?;
                 self.out.push_str("Expression.parse(");
                 name::write_string(&math, self.out);
                 self.out.push(')');
@@ -336,7 +338,7 @@ impl<'w> Printer<'_, 'w> {
             || verin_incomplete::view(self.ctx, e, function, arguments)?.is_some()
         {
             let mut text = String::new();
-            crate::one_line::write_reconstruction(self.ctx, e, &mut text)?;
+            crate::one_line::write_with_scope(self.ctx, e, &mut text, &self.scope, &[], true)?;
             self.out.push_str("Expression.parse(");
             name::write_string(&text, self.out);
             self.out.push(')');

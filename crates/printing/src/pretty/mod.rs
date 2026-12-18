@@ -17,6 +17,7 @@ pub(crate) fn write(ctx: &Ctx<'_>, e: Expr, out: &mut String) -> Result<(), Erro
     Printer {
         ctx,
         scratch: Scratch::default(),
+        scope: crate::bound::Scope::new(e),
         slots: Vec::new(),
         units: crate::units::anywhere(ctx, e)?,
     }
@@ -28,6 +29,7 @@ pub(crate) fn write(ctx: &Ctx<'_>, e: Expr, out: &mut String) -> Result<(), Erro
 struct Printer<'c, 'w> {
     ctx: &'c Ctx<'w>,
     scratch: Scratch,
+    scope: crate::bound::Scope<'w>,
     slots: Vec<String>,
     units: bool,
 }
@@ -85,11 +87,13 @@ impl<'w> Printer<'_, 'w> {
                     // Applied derivatives have a useful prime/partial spelling.
                     let mut text = String::new();
                     if let Some(count) = partials.primes(arguments.len()) {
-                        crate::one_line::write_with_slots(
+                        crate::one_line::write_with_scope(
                             self.ctx,
                             partials.base,
                             &mut text,
+                            &self.scope,
                             &self.slots,
+                            false,
                         )?;
                         crate::derivatives::write_primes(count, &mut text);
                     } else {
@@ -101,11 +105,13 @@ impl<'w> Printer<'_, 'w> {
                                 crate::names::subscript_digit,
                             );
                         }
-                        crate::one_line::write_with_slots(
+                        crate::one_line::write_with_scope(
                             self.ctx,
                             partials.base,
                             &mut text,
+                            &self.scope,
                             &self.slots,
+                            false,
                         )?;
                     }
                     L::text(text)
@@ -123,7 +129,7 @@ impl<'w> Printer<'_, 'w> {
                 L::text(self.slots[self.slots.len() - 1 - index as usize].clone())
             }
             NodeView::Lambda { arity, body } => {
-                let names = crate::bound::fresh(self.ctx, body, arity, &self.slots)?;
+                let names = self.scope.fresh(self.ctx, arity, &self.slots)?;
                 let head = names.join(", ");
                 let depth = self.slots.len();
                 self.slots.extend(names.into_iter().rev());
@@ -158,7 +164,7 @@ impl<'w> Printer<'_, 'w> {
 
     fn one_line(&self, e: Expr) -> Result<L, Error> {
         let mut text = String::new();
-        crate::one_line::write_with_slots(self.ctx, e, &mut text, &self.slots)?;
+        crate::one_line::write_with_scope(self.ctx, e, &mut text, &self.scope, &self.slots, false)?;
         Ok(L::text(text))
     }
 
@@ -225,7 +231,7 @@ impl<'w> Printer<'_, 'w> {
             } else {
                 "∏"
             };
-            let names = crate::bound::fresh(self.ctx, body, 1, &self.slots)?;
+            let names = self.scope.fresh(self.ctx, 1, &self.slots)?;
             let bounds = L::line([
                 L::text(format!("{} ∈ ", names[0])),
                 self.expression(*over, level::GUARD)?,

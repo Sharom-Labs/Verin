@@ -193,11 +193,14 @@ def test_numeric_improper_integral_uses_a_certified_tail():
     assert (1 / r**2).integrate(r, over=(1, infinity)).numeric(bits=40).enclosure == Expression.parse("Interval(1, 1, false, false)")
 
 
-def test_algebraic_residue_binders_in_an_antiderivative_are_readable():
-    result = (1 / (x**5 + 1)).integrate(x)
+@pytest.mark.parametrize("coordinate, dummy", [("x", "t"), ("t", "u")])
+def test_algebraic_residue_binders_in_an_antiderivative_are_readable(coordinate, dummy):
+    variable = Symbol(coordinate)
+    result = (1 / (variable**5 + 1)).integrate(variable)
     for text in (str(result), repr(result), result.to_latex(), result.to_text("pretty")):
         assert "#1" not in text
-    assert "root((t ↦" in str(result)
+    assert f"root(({dummy} ↦" in str(result)
+    assert f"root(({dummy} ↦" in repr(result)
     assert Expression.parse(str(result)) == result
 
 
