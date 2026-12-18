@@ -369,13 +369,18 @@ fn reduce_relations(
             NodeView::Rational(v) => v.clone(),
             _ => continue,
         });
-        let mut c = difference.coefficients_in(index);
-        for i in (d..=degree).rev() {
-            c[i - d] = c[i - d].add(&c[i].scale(&a, ctx)?, ctx)?;
-        }
-        difference = c[0].clone();
-        for (i, part) in c[1..d].iter().enumerate() {
-            difference = difference.add(&part.shift(index, i as u32 + 1), ctx)?;
+        let coefficients = difference.coefficients_in(index);
+        if let Some(reduced) = crate::core::radical::reduce(
+            &arithmetic::ReadingPolynomials(atoms.list.len()),
+            &coefficients,
+            index,
+            // The degree checks above bound d by 4096. Reduced rational
+            // denominators are strictly positive.
+            d as u32,
+            &a,
+            ctx.run(),
+        )? {
+            difference = reduced;
         }
     }
     // Antiderivative replay: reduce paired waves by C² = 1 ± S².
