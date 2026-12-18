@@ -132,6 +132,7 @@ impl Gaussian {
     }
 
     /// An integer power. A negative exponent requires a nonzero base.
+    #[allow(clippy::manual_range_contains)] // Keep range traits out of extraction.
     pub fn integer_power(&self, exponent: i64, run: &Run) -> Result<PowerResult, ArithmeticError> {
         if exponent == 0 {
             return Ok(PowerResult::Value(Gaussian::ONE));

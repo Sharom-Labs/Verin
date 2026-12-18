@@ -659,7 +659,7 @@ def core.gaussian.Gaussian.natural_power
   core.gaussian.Gaussian.natural_power_loop self run n result
 
 /-- [cedar_checking::core::gaussian::{cedar_checking::core::gaussian::Gaussian}::integer_power]:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 135:4-156:5
+    Source: 'crates/checking/src/core/gaussian.rs', lines 136:4-157:5
     Visibility: public -/
 def core.gaussian.Gaussian.integer_power
   (self : core.gaussian.Gaussian) (exponent : Std.I64)
@@ -723,7 +723,7 @@ def core.gaussian.Gaussian.integer_power
                 cedar_arithmetic.error.ArithmeticError) residual
 
 /-- [cedar_checking::core::gaussian::{cedar_checking::core::gaussian::Gaussian}::valid_root]:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 219:4-225:5 -/
+    Source: 'crates/checking/src/core/gaussian.rs', lines 220:4-226:5 -/
 def core.gaussian.Gaussian.valid_root
   (self : core.gaussian.Gaussian) (degree : Std.I64)
   (root : cedar_arithmetic.rational.Rational) (run : cedar_arithmetic.cedar_execution.run.Run) :
@@ -757,7 +757,7 @@ def core.gaussian.Gaussian.valid_root
           residual
 
 /-- [cedar_checking::core::gaussian::{cedar_checking::core::gaussian::Gaussian}::real_power]:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 191:4-217:5 -/
+    Source: 'crates/checking/src/core/gaussian.rs', lines 192:4-218:5 -/
 def core.gaussian.Gaussian.real_power
   (self : core.gaussian.Gaussian) (numerator : Std.I64) (degree : Std.I64)
   (candidate : Option cedar_arithmetic.rational.Rational)
@@ -819,7 +819,7 @@ def core.gaussian.Gaussian.real_power
           cedar_arithmetic.error.ArithmeticError) residual
 
 /-- [cedar_checking::core::gaussian::{cedar_checking::core::gaussian::Gaussian}::power_with_root]:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 162:4-189:5
+    Source: 'crates/checking/src/core/gaussian.rs', lines 163:4-190:5
     Visibility: public -/
 def core.gaussian.Gaussian.power_with_root
   (self : core.gaussian.Gaussian) (numerator : Std.I64) (degree : Std.I64)
