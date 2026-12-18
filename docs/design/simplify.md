@@ -158,7 +158,7 @@ The existing stored checkpoints for deterministic work budgets are unchanged.
 ## Custom methods
 
 `method_custom={name: method}` is per call. A method is an ordered iterable
-of symbolic `rule(...)` expressions or a function taking an expression and
+of symbolic `Rule(pattern, becomes=...)` expressions or a function taking an expression and
 returning a candidate expression (or `None`). C accepts the data form, as
 an ordered list of rule expressions for each name. In Python the same
 keywords can be bound once with `e.simplify.with_options(...)`.

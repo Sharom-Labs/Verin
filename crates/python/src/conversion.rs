@@ -359,7 +359,7 @@ pub(crate) fn custom_methods(object: &Bound<'_, PyAny>) -> PyResult<Argument> {
                     .map(|rule| {
                         let rule = rule?;
                         let rule = rule.cast::<Expression>().map_err(|_| {
-                            PyTypeError::new_err("create each custom rule with verin.rule")
+                            PyTypeError::new_err("create each custom rule with verin.Rule")
                         })?;
                         let rule = rule.get();
                         Ok(Argument::Expression(rule.handle, rule.workspace.clone()))

@@ -133,12 +133,12 @@ def test_work_limited_search_is_independent_of_threads_and_construction_order(st
 
 
 def test_named_custom_rules_are_scoped_to_the_call_and_named_in_evidence():
-    from verin import InsufficientEvidence, pattern_variable, rule
+    from verin import InsufficientEvidence, Rule, pattern_variable
 
     e = Expression.parse("sin(x)")
     x = Expression.parse("x")
     u = pattern_variable("u")
-    r = rule(Expression.parse("sin")(u), u)
+    r = Rule(Expression.parse("sin")(u), becomes=u)
     custom = {"trig.identity": (candidate for candidate in [r])}
     report = e.simplify.report(method="custom.trig", method_custom=custom)
     assert report.result == x
