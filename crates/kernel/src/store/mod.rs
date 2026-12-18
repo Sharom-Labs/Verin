@@ -97,13 +97,13 @@ pub(crate) struct UnboundedPending {
 pub(crate) struct Store {
     nodes: Arena<NodeRecord>,
     intern: InternTable,
-    symbols: Arena<SymbolRecord>,
+    symbols: Arena<SymbolRecord, { arena::SPARSE }>,
     /// Keyed by user-supplied names and content keys of user-supplied
     /// arguments: keeps the standard library's randomly seeded hasher
     /// (not [`IdMap`](crate::IdMap)) against collision flooding.
     symbol_index: Mutex<HashMap<SymbolKey, Expr>>,
     operators: Mutex<HashMap<String, Expr>>,
-    pendings: Arena<PendingEntry>,
+    pendings: Arena<PendingEntry, { arena::SPARSE }>,
     /// As `symbol_index`.
     pending_index: Mutex<HashMap<u128, Expr>>,
     memory: EngineMemory,
