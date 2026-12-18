@@ -347,4 +347,55 @@ theorem monomialCompare (n : Nat) (o : Order) (a b : M) : monomialCompareSpec n 
     · exact this
     · exact .inr ⟨same.symm, this⟩
 
+private theorem okOfSpec {α : Type} {x : Result α} {p : α → Prop} (s : x ⦃ p ⦄) {y : α}
+    (h : x = ok y) : p y := by
+  rw [h] at s
+  simpa [WP.spec_ok] using s
+
+private theorem zerosBack {n : Usize} {p : M} (hp : monomial.Monomial.zeros n = ok p)
+    {s : Aeneas.Std.Slice U32} {back : Aeneas.Std.Slice U32 → M}
+    (h : monomial.Monomial.exponents_mut p = ok (s, back)) :
+    s.val.length = n.val ∧ ∀ s' : Aeneas.Std.Slice U32, s'.val.length = n.val →
+      validMonomial n.val (back s') ∧ exponents (back s') = s'.val := by
+  unfold monomial.Monomial.zeros at hp
+  split at hp
+  · rename_i big
+    obtain ⟨v, hv, hp⟩ := bindOk hp
+    simp only [ok.injEq] at hp
+    subst hp
+    have lv := okOfSpec (alloc.vec.from_elem_global_spec core.clone.CloneU32 0#u32 n (by rfl)) hv
+    simp only [monomial.Monomial.exponents_mut, lift, alloc.vec.Vec.deref_mut, bind_ok] at h
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Result.ok_injective h)
+    have big' : 7 < n.val := by simpa [monomial.INLINE] using big
+    refine ⟨by have := congrArg List.length lv.1; simpa [alloc.vec.Vec.val] using this, ?_⟩
+    intro s' hs'
+    exact ⟨⟨by simpa [exponents, alloc.vec.Vec.val] using hs', big'⟩, by simp [exponents, alloc.vec.Vec.val]⟩
+  · rename_i small
+    simp only [lift, bind_ok, ok.injEq] at hp
+    subst hp
+    simp only [monomial.Monomial.exponents_mut, lift, bind_ok] at h
+    obtain ⟨⟨s0, b0⟩, hb, h⟩ := bindOk h
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Result.ok_injective h)
+    have small' : n.val ≤ 7 := by
+      have : ¬ 7 < n.val := by simpa [monomial.INLINE] using small
+      omega
+    have cn : (UScalar.cast UScalarTy.U8 n).val = n.val := by
+      rw [UScalar.cast_val_eq]; exact Nat.mod_eq_of_lt (by simp; omega)
+    have cn' : (UScalar.cast UScalarTy.Usize (UScalar.cast UScalarTy.U8 n)).val = n.val := by
+      rw [U8.cast_Usize_val_eq, cn]
+    have spec := okOfSpec (Array.index_mut_SliceIndexRangeToUsizeSlice _ _
+      (by simp only [UScalar.le_equiv, cn']; simpa using small')) hb
+    simp only [WP.uncurry', cn'] at spec
+    obtain ⟨_, len, back⟩ := spec
+    refine ⟨len, fun s' hs' => ?_⟩
+    have e : exponents ⟨.Inline (UScalar.cast UScalarTy.U8 n) (b0 s')⟩ = s'.val := by
+      simp only [exponents, back, cn, Array.repeat_val, List.setSlice!]
+      have m : min s'.val.length (7#usize : Usize).val = s'.val.length :=
+        Nat.min_eq_left (by simp; omega)
+      simp only [List.take_zero, List.nil_append, List.length_replicate, Nat.sub_zero, m,
+        Nat.zero_add]
+      rw [← hs', List.take_length]
+      exact List.take_left' rfl
+    exact ⟨⟨by rw [e, hs'], by simp only [cn]; exact small'⟩, e⟩
+
 end Cedar.Verified.Poly.Multivariate
