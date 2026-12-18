@@ -61,7 +61,7 @@ pub fn all() -> &'static [&'static OperationInfo] {
     })
 }
 
-fn by_name(name: &str) -> Option<&'static OperationInfo> {
+pub(crate) fn by_name(name: &str) -> Option<&'static OperationInfo> {
     static BY_NAME: OnceLock<HashMap<&'static str, &'static OperationInfo>> = OnceLock::new();
     BY_NAME
         .get_or_init(|| {

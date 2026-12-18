@@ -16,14 +16,50 @@ minimum_evidence: Option<&str>,
 let mut changes=Changes::default();
 let mut text=Vec::new();
 if digits.is_some() && bits.is_some(){return Err(PyValueError::new_err("give digits or bits, not both: bits = digits × log2(10)"));}
-if let Some(v)=digits {let x=positive(v,"digits")?;changes.digits=Some(x);text.push(format!("digits={}",x));}
-if let Some(v)=bits {let x=positive(v,"bits")?;changes.bits=Some(x);text.push(format!("bits={}",x));}
-if let Some(v)=rounding {let x=exact(py,"rounding",v,ROUNDING)?;changes.rounding=Some(x);text.push(format!("rounding={}",format_args!("{v:?}")));}
-if let Some(v)=time_limit {let x=duration(v)?;changes.time_limit=Some(Some(x));text.push(format!("time_limit={}",v.repr()?.to_str()?));}
-if let Some(v)=memory_limit {let x=positive(v,"memory_limit")?;changes.memory_limit=Some(Some(x));text.push(format!("memory_limit={}",x));}
-if let Some(v)=memory_limit_engine {let x=positive(v,"memory_limit_engine")?;changes.memory_limit_engine=Some(Some(x));text.push(format!("memory_limit_engine={}",x));}
-if let Some(v)=threads {let x=positive(v,"threads")?;changes.threads=Some(x);text.push(format!("threads={}",x));}
-if let Some(v)=recording {let x=v;changes.recording=Some(x);text.push(format!("recording={}",if x {"True"} else {"False"}));}
-if let Some(v)=minimum_evidence {let x=exact(py,"minimum_evidence",v,MINIMUM_EVIDENCE)?;changes.minimum_evidence=Some(Some(x));text.push(format!("minimum_evidence={}",format_args!("{v:?}")));}
+    if let Some(v) = digits {
+        let x = positive(v,"digits")?;
+        changes.digits = Some(x);
+        text.push(format!("digits={}", x));
+    }
+    if let Some(v) = bits {
+        let x = positive(v,"bits")?;
+        changes.bits = Some(x);
+        text.push(format!("bits={}", x));
+    }
+    if let Some(v) = rounding {
+        let x = exact(py, "rounding", v, ROUNDING)?;
+        changes.rounding = Some(x);
+        text.push(format!("rounding={}", format_args!("{v:?}")));
+    }
+    if let Some(v) = time_limit {
+        let x = duration(v)?;
+        changes.time_limit = Some(Some(x));
+        text.push(format!("time_limit={}", v.repr()?.to_str()?));
+    }
+    if let Some(v) = memory_limit {
+        let x = positive(v,"memory_limit")?;
+        changes.memory_limit = Some(Some(x));
+        text.push(format!("memory_limit={}", x));
+    }
+    if let Some(v) = memory_limit_engine {
+        let x = positive(v,"memory_limit_engine")?;
+        changes.memory_limit_engine = Some(Some(x));
+        text.push(format!("memory_limit_engine={}", x));
+    }
+    if let Some(v) = threads {
+        let x = positive(v,"threads")?;
+        changes.threads = Some(x);
+        text.push(format!("threads={}", x));
+    }
+    if let Some(v) = recording {
+        let x = v;
+        changes.recording = Some(x);
+        text.push(format!("recording={}", if x {"True"} else {"False"}));
+    }
+    if let Some(v) = minimum_evidence {
+        let x = exact(py, "minimum_evidence", v, MINIMUM_EVIDENCE)?;
+        changes.minimum_evidence = Some(Some(x));
+        text.push(format!("minimum_evidence={}", format_args!("{v:?}")));
+    }
 Ok(PythonSettings{changes,text:text.join(", ")})
 }

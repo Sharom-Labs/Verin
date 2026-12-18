@@ -32,33 +32,42 @@ pub fn outputs() -> Vec<OutputFile> {
         write!(signature, ", {name}=None").unwrap();
         writeln!(args, "{name}: Option<{python}>,").unwrap();
         let (ty,ffi,ct,convert,show,read)=match kind {
- Digits|Bits|Threads|Bytes=>("u64","u64","uint64_t",format!("positive(v,\"{name}\")?"),"x","v".to_string()),
- Flag=>("bool","bool","bool","v".into(),"if x {\"True\"} else {\"False\"}","v".into()),
- Seconds=>("Duration","f64","double","duration(v)?".into(),"v.repr()?.to_str()?","context::time_limit(v).map_err(|()|raw::invalid(\"time_limit\",\"use nonnegative finite seconds\"))?".into()),
- Choice(ty,options)=>{
- writeln!(native,"pub const {key}: &[(&str,{ty})] = &[").unwrap();
- for (i,(label,variant)) in options.iter().enumerate(){
- writeln!(native,"(\"{label}\", {ty}::{variant}),").unwrap();
- writeln!(c,"#define CEDAR_{key}_{} {}",label.to_ascii_uppercase(),i+1).unwrap();
- }
- native.push_str("];\n");
- (ty,"i32","int32_t",format!("exact(py,\"{name}\",v,{key})?"),"format_args!(\"{v:?}\")",format!("settings::{key}.get(v.wrapping_sub(1) as usize).ok_or_else(||raw::invalid(\"{name}\",\"use a CEDAR_{key}_* constant\"))?.1"))
- }
- };
-        writeln!(body,"if let Some(v)={name} {{let x={convert};changes.{name}=Some(x);text.push(format!(\"{name}={{}}\",{show}));}}").unwrap();
+            Digits|Bits|Threads|Bytes=> (
+                "u64","u64","uint64_t",format!("positive(v,\"{name}\")?"),"x","v".to_string(),
+            ),
+            Flag=>("bool","bool","bool","v".into(),"if x {\"True\"} else {\"False\"}","v".into()),
+            Seconds=>(
+                "Duration","f64","double","duration(v)?".into(),"v.repr()?.to_str()?",
+                "context::time_limit(v).map_err(|()|raw::invalid(\"time_limit\",\"use nonnegative finite seconds\"))?".into(),
+            ),
+            Choice(ty,options)=>{
+                writeln!(native,"pub const {key}: &[(&str, {ty})] = &[").unwrap();
+                for (i,(label,variant)) in options.iter().enumerate(){
+                    writeln!(native,"    (\"{label}\", {ty}::{variant}),").unwrap();
+                    writeln!(c,"#define CEDAR_{key}_{} {}",label.to_ascii_uppercase(),i+1).unwrap();
+                }
+                native.push_str("];\n");
+                let read=format!("settings::{key}.get(v.wrapping_sub(1) as usize)\n            .ok_or_else(|| raw::invalid(\"{name}\", \"use a CEDAR_{key}_* constant\"))?.1");
+                (ty,"i32","int32_t",format!("exact(py, \"{name}\", v, {key})?"),"format_args!(\"{v:?}\")",read)
+            }
+        };
         let optional = matches!(kind, Seconds | Bytes) || name == "minimum_evidence";
         let field = if optional {
             format!("Option<{ty}>")
         } else {
             ty.to_string()
         };
-        writeln!(changes, "pub {name}:Option<{field}>,").unwrap();
-        if optional {
-            body = body.replace(
-                &format!("changes.{name}=Some(x)"),
-                &format!("changes.{name}=Some(Some(x))"),
-            );
-        }
+        let value = if optional { "Some(x)" } else { "x" };
+        writeln!(changes, "    pub {name}: Option<{field}>,").unwrap();
+        writeln!(
+            body,
+            r#"    if let Some(v) = {name} {{
+        let x = {convert};
+        changes.{name} = Some({value});
+        text.push(format!("{name}={{}}", {show}));
+    }}"#
+        )
+        .unwrap();
         let assign = match kind {
             Digits => "precision_bits=(x as f64*std::f64::consts::LOG2_10).ceil() as u32".into(),
             Bits => "precision_bits=u32::try_from(x).unwrap_or(u32::MAX)".into(),
@@ -81,11 +90,28 @@ pub fn outputs() -> Vec<OutputFile> {
             _ => read,
         };
         let check = if matches!(kind, Digits | Bits | Threads) {
-            format!("if v==0 {{return Err(raw::invalid(\"{name}\",\"use a positive count\"));}}")
+            format!(
+                "if v==0 {{return Err(raw::invalid(\"{name}\",\"use a positive count\"));}}\n        "
+            )
         } else {
             String::new()
         };
-        writeln!(out,"/// Set {name} for subsequent calls.\n/// # Safety\n/// Null or a live context, per the header.\n#[unsafe(no_mangle)]\npub unsafe extern \"C\" fn cedar_context_set_{name}(ctx:*const Context,v:{ffi})->Status {{\n// SAFETY: null or live per the contract.\nlet Some(ctx)=(unsafe {{raw::object(ctx)}}) else {{return status::USAGE_ERROR}};\nctx.change(||{{{check}Ok(settings::Changes{{{name}:Some({rhs}),..Default::default()}})}})\n}}").unwrap();
+        writeln!(
+            out,
+            r#"
+/// Set {name} for subsequent calls.
+/// # Safety
+/// Null or a live context, per the header.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_context_set_{name}(ctx: *const Context, v: {ffi}) -> Status {{
+    // SAFETY: null or live per the contract.
+    let Some(ctx) = (unsafe {{ raw::object(ctx) }}) else {{ return status::USAGE_ERROR }};
+    ctx.change(|| {{
+        {check}Ok(settings::Changes {{ {name}: Some({rhs}), ..Default::default() }})
+    }})
+}}"#
+        )
+        .unwrap();
         let value = match kind {
             Digits => continue,
             Bits => "number(s.precision_bits as usize)".into(),
@@ -132,32 +158,90 @@ pub fn outputs() -> Vec<OutputFile> {
 
 fn service(name: &str, kind: Service, rust: &mut String, c: &mut String) {
     use Service::*;
-    let (params,inputs,code)=match kind {
- Restart=>("cedar_workspace*","workspace:*const WorkspaceHandle","restart(raw::object(workspace))".to_string()),
- Close=>("cedar_context*","ctx:*const Context","context::session_call(raw::object(ctx),|_,s,_|{s.close(); Ok(())})".into()),
- Evaluate=>("cedar_context*, cedar_expression, cedar_expression*","ctx:*const Context,e:u64,result:*mut u64", "raw::clear(result,0);context::session_call(raw::object(ctx),|ctx,s,_|{if result.is_null(){return Err(raw::invalid(\"result\",\"pass a writable output\"));} let value=s.evaluate(ctx,Expr::from_bits(e))?;raw::write(result,value.to_bits(),\"result\")})".into()),
- _=>{
- let (params,inputs)=match kind{
- Read=>("cedar_context*, cedar_value**","ctx:*const Context,result:*mut *mut Value"),
- Inspect=>("cedar_context*, cedar_expression, cedar_value**","ctx:*const Context,e:u64,result:*mut *mut Value"),
- Value=>("cedar_context*, const cedar_value*, cedar_value**","ctx:*const Context,v:*const Value,result:*mut *mut Value"),
- Save=>("cedar_context*, const char*, size_t, const cedar_value*, bool, cedar_value**","ctx:*const Context,path:*const c_char,length:usize,labels:*const Value,include_cache:bool,result:*mut *mut Value"),
- Load=>("cedar_context*, const char*, size_t, cedar_value**","ctx:*const Context,path:*const c_char,length:usize,result:*mut *mut Value"),
- _=>unreachable!()};
- let invoke=match name {
- "context_settings"=>"Ok(settings::snapshot(ctx.settings()))",
- "step"=>"s.next(ctx,w,Expr::from_bits(e))",
- "resume"=>"s.resume(ctx)",
- "structure"=>"cedar_session::structure(ctx,Expr::from_bits(e))",
- "recorded_steps"=>"s.steps(ctx)",
- "certificate"=>"s.certificate(ctx,Expr::from_bits(e))",
- "certificate_fields"=>"cedar_session::certificate(ctx,raw::object(v).ok_or_else(||raw::invalid(\"certificate\",\"pass a certificate\"))?)",
- "save"=>"cedar_session::save(ctx,raw::text(path,length,\"path\")?,raw::object(labels).ok_or_else(||raw::invalid(\"labels\",\"pass a list of labels\"))?,include_cache)",
- "load_into"=>"cedar_session::load(ctx,raw::text(path,length,\"path\")?)",
- _=>unreachable!()};
- (params,inputs,format!("session_value(ctx,result,|ctx,s,w|{invoke})"))
- }
- };
-    writeln!(c, "cedar_status cedar_{name}({params});").unwrap();
-    writeln!(rust,"/// # Safety\n/// All pointers null or valid per the C contract.\n#[unsafe(no_mangle)]\nunsafe extern \"C\" fn cedar_{name}({inputs})->Status {{\n// SAFETY: pointers meet the header contract.\nunsafe {{ {code} }}\n}}").unwrap();
+    let (output, result) = if matches!(kind, ErrorResume) {
+        ("cedar_expression", "u64")
+    } else {
+        ("cedar_status", "Status")
+    };
+    let (params, inputs, code) = match kind {
+        ErrorResume => (
+            "const cedar_error*",
+            "error: *const crate::ErrorRecord",
+            "raw::object(error).and_then(|r| r.resume).map_or(0, Expr::to_bits)".to_string(),
+        ),
+        Restart => (
+            "cedar_workspace*",
+            "workspace: *const WorkspaceHandle",
+            "restart(raw::object(workspace))".into(),
+        ),
+        Close => (
+            "cedar_context*",
+            "ctx: *const Context",
+            "context::session_call(raw::object(ctx), |_, s, _| { s.close(); Ok(()) })".into(),
+        ),
+        Evaluate => (
+            "cedar_context*, cedar_expression, cedar_expression*",
+            "ctx: *const Context, e: u64, result: *mut u64",
+            "evaluate(ctx, Expr::from_bits(e), result)".into(),
+        ),
+        _ => {
+            let (params, inputs) = match kind {
+                Read => (
+                    "cedar_context*, cedar_value**",
+                    "ctx: *const Context, result: *mut *mut Value",
+                ),
+                Inspect => (
+                    "cedar_context*, cedar_expression, cedar_value**",
+                    "ctx: *const Context, e: u64, result: *mut *mut Value",
+                ),
+                Value => (
+                    "cedar_context*, const cedar_value*, cedar_value**",
+                    "ctx: *const Context, v: *const Value, result: *mut *mut Value",
+                ),
+                Save => (
+                    "cedar_context*, const char*, size_t, const cedar_value*, bool, cedar_value**",
+                    "ctx: *const Context, path: *const c_char, length: usize, labels: *const Value, include_cache: bool, result: *mut *mut Value",
+                ),
+                Load => (
+                    "cedar_context*, const char*, size_t, cedar_value**",
+                    "ctx: *const Context, path: *const c_char, length: usize, result: *mut *mut Value",
+                ),
+                _ => unreachable!(),
+            };
+            let invoke = match name {
+                "context_settings" => "Ok(settings::snapshot(ctx.settings()))",
+                "step" => "s.next(ctx, w, Expr::from_bits(e))",
+                "resume" => "s.resume(ctx)",
+                "structure" => "cedar_session::structure(ctx, Expr::from_bits(e))",
+                "recorded_steps" => "s.steps(ctx)",
+                "certificate" => "s.certificate(ctx, Expr::from_bits(e))",
+                "certificate_fields" => {
+                    r#"cedar_session::certificate(ctx, raw::object(v).ok_or_else(|| raw::invalid("certificate", "pass a certificate"))?)"#
+                }
+                "save" => {
+                    r#"cedar_session::save(ctx, raw::text(path, length, "path")?, raw::object(labels).ok_or_else(|| raw::invalid("labels", "pass a list of labels"))?, include_cache)"#
+                }
+                "load_into" => r#"cedar_session::load(ctx, raw::text(path, length, "path")?)"#,
+                _ => unreachable!(),
+            };
+            (
+                params,
+                inputs,
+                format!("session_value(ctx, result, |ctx, s, w| {invoke})"),
+            )
+        }
+    };
+    writeln!(c, "{output} cedar_{name}({params});").unwrap();
+    writeln!(
+        rust,
+        r#"
+/// # Safety
+/// All pointers null or valid per the C contract.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn cedar_{name}({inputs}) -> {result} {{
+    // SAFETY: pointers meet the header contract.
+    unsafe {{ {code} }}
+}}"#
+    )
+    .unwrap();
 }

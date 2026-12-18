@@ -10,6 +10,7 @@ use crate::status::{self, Status};
 /// What a failed call left in its context, until the next call on it.
 pub struct ErrorRecord {
     pub error: Error,
+    pub(crate) resume: Option<Expr>,
     pub message: CString,
     pub name: Option<CString>,
     pub parameter: Option<CString>,
@@ -37,6 +38,7 @@ impl ErrorRecord {
             _ => (None, None, Vec::new()),
         };
         ErrorRecord {
+            resume: None,
             message: c_string(&error.message),
             error,
             name,

@@ -3,7 +3,7 @@
 //!
 //! A workspace holds every expression (handles are plain 64-bit values,
 //! never freed one by one). A context is one thread's way into a workspace:
-//! it holds the settings for its calls (limits so far), the cancellation
+//! it holds the scoped settings for its calls, the cancellation
 //! flag another thread may set, and the last error. Each engine call enters
 //! [`call`], which builds the [`Run`], catches panics, and records errors.
 
@@ -195,12 +195,27 @@ pub(crate) fn session_call(
         }
     };
     context.call.store(RUNNING, Ordering::SeqCst);
+    let mut pending = None;
     let outcome = panics::catch(|| {
         state.session.enter(generation.epoch);
         generation.workspace.run(settings, run, |ctx| {
-            state
+            let result = state
                 .session
-                .run(ctx, |ctx, s| body(ctx, s, &generation.workspace))
+                .run(ctx, |ctx, s| body(ctx, s, &generation.workspace));
+            if matches!(
+                &result,
+                Err(Error {
+                    kind: ErrorKind::LimitReached { .. },
+                    ..
+                })
+            ) {
+                pending = state.session.pending(ctx, |name| {
+                    crate::operations::by_name(name).is_some_and(|info| {
+                        matches!(info.result.to_bytes(), b"expression" | b"condition")
+                    })
+                });
+            }
+            result
         })
     });
     if context.call.swap(IDLE, Ordering::SeqCst) == INTERRUPTED {
@@ -211,7 +226,11 @@ pub(crate) fn session_call(
         }
         context.cancelled.store(false, Ordering::SeqCst);
     }
-    finish(state, outcome)
+    let status = finish(state, outcome);
+    if let Some(error) = &mut state.error {
+        error.resume = pending;
+    }
+    status
 }
 fn finish(state: &mut State, outcome: Result<Result<(), Error>, String>) -> Status {
     let error = match outcome {

@@ -48,7 +48,7 @@ enum Request {
     Call(OperationId, Vec<Value>),
 }
 #[derive(Clone)]
-pub struct Invocation {
+struct Invocation {
     request: Request,
     settings: Arc<Settings>,
 }
@@ -61,8 +61,8 @@ impl Invocation {
     }
 }
 #[derive(Default)]
-pub struct Journal {
-    pub trace: Recording,
+struct Journal {
+    trace: Recording,
     interrupted: Mutex<Option<Request>>,
 }
 impl Recorder for Journal {
@@ -83,7 +83,7 @@ impl Recorder for Journal {
 #[derive(Default)]
 pub struct Session {
     epoch: u16,
-    pub journal: Arc<Journal>,
+    journal: Arc<Journal>,
     resume: Option<Invocation>,
     cursor: Option<Cursor>,
 }
@@ -119,6 +119,23 @@ impl Session {
             });
         }
         result
+    }
+    /// Reify an interrupted expression as an ordinary pending handle. The
+    /// generic continuation also covers results that cannot be expressions.
+    pub fn pending(&self, ctx: &Ctx<'_>, expression: impl FnOnce(&str) -> bool) -> Option<Expr> {
+        let invocation = self.resume.as_ref()?;
+        match &invocation.request {
+            Request::Force(e) => Some(*e),
+            Request::Call(id, args) if expression(ctx.registry().operation_name(*id)) => ctx
+                .pending(cedar::PendingSpec {
+                    operation: *id,
+                    arguments: args.clone(),
+                    settings: invocation.settings.clone(),
+                    facts: Default::default(),
+                })
+                .ok(),
+            _ => None,
+        }
     }
     pub fn resume(&mut self, ctx: &Ctx<'_>) -> Result<Value, Error> {
         let invocation = self

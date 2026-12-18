@@ -21,6 +21,7 @@ cedar_status cedar_evaluate(cedar_context*, cedar_expression, cedar_expression*)
 cedar_status cedar_step(cedar_context*, cedar_expression, cedar_value**);
 cedar_status cedar_step_close(cedar_context*);
 cedar_status cedar_resume(cedar_context*, cedar_value**);
+cedar_expression cedar_error_resume(const cedar_error*);
 cedar_status cedar_structure(cedar_context*, cedar_expression, cedar_value**);
 cedar_status cedar_recorded_steps(cedar_context*, cedar_value**);
 cedar_status cedar_certificate(cedar_context*, cedar_expression, cedar_value**);

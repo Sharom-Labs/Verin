@@ -41,3 +41,16 @@ mod proposed {
     use super::*;
     include!("generated/services.rs");
 }
+
+unsafe fn evaluate(ctx: *const Context, e: Expr, result: *mut u64) -> Status {
+    // SAFETY: null or live context and writable output per the C contract.
+    unsafe {
+        raw::clear(result, 0);
+        context::session_call(raw::object(ctx), |ctx, s, _| {
+            if result.is_null() {
+                return Err(raw::invalid("result", "pass a writable output"));
+            }
+            raw::write(result, s.evaluate(ctx, e)?.to_bits(), "result")
+        })
+    }
+}

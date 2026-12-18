@@ -173,6 +173,8 @@ static void resume(Context *ctx) {
                                        : cedar_expand(ctx, input, NULL, &out);
         assert(status == CEDAR_LIMIT_REACHED && !out);
         assert(cedar_error_kind(cedar_context_error(ctx)) == CEDAR_ERROR_MEMORY_LIMIT_REACHED);
+        Expr retry = cedar_error_resume(cedar_context_error(ctx));
+        assert(retry == pending);
         assert(cedar_resume(ctx, &v) == CEDAR_LIMIT_REACHED && !v);
         OK(cedar_context_set_memory_limit_engine(ctx, 0));
         OK(cedar_resume(ctx, &v));
@@ -180,6 +182,11 @@ static void resume(Context *ctx) {
         assert(expression(v) == out);
         cedar_value_free(v);
         assert(cedar_resume(ctx, &v) == CEDAR_USAGE_ERROR && !v);
+        if (lazy_call) {
+            Expr saved;
+            OK(cedar_evaluate(ctx, retry, &saved));
+            assert(saved == out);
+        }
     }
 }
 

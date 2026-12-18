@@ -49,6 +49,7 @@ pub const SETTINGS: &[(&str, Setting)] = &[
 
 #[derive(Clone, Copy)]
 pub enum Service {
+    ErrorResume,
     Restart,
     Close,
     Read,
@@ -67,6 +68,7 @@ pub const PROPOSALS: &[(&str, Service)] = &[
     ("step", Inspect),
     ("step_close", Close),
     ("resume", Read),
+    ("error_resume", ErrorResume),
     ("structure", Inspect),
     ("recorded_steps", Read),
     ("certificate", Inspect),
