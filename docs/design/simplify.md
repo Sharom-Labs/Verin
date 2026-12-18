@@ -120,9 +120,8 @@ The existing stored checkpoints for deterministic work budgets are unchanged.
   until one no longer shrinks the whole; a sweep that does not shrink the
   whole is discarded with its steps. The result is a fixed point:
   `simplify(simplify(e)) = simplify(e)` (property test).
-- **Search**: after the passes, seed a bounded e-graph with the input and
-  the passes' result. Apply local checked rules admitted by the selected
-  methods and rebuild equivalent parents through congruence. The graph
+- **Search**: after the passes, seed a bounded e-graph with the passes'
+  result. Apply local checked rules admitted by the selected methods and rebuild equivalent parents through congruence. The graph
   keeps growing alternatives but only a smaller, independently checked
   representative may beat the passes. It never calls the heavy pass
   algorithms: even distribution is one local rule, not `expand`. Built
@@ -130,14 +129,15 @@ The existing stored checkpoints for deterministic work budgets are unchanged.
   trig, power and log identities, and bounded ring distributivity. Caps:
   20,000 e-nodes, 200,000 visits, 2,000 distinct rule subjects, 512 rule
   applications, and a 30-second watchdog. Hitting a cap keeps the best
-  checked result found so far. Only `passes` promises its ordinary fixed
-  point without a budget stop; a later e-graph search can improve again.
+  checked result found so far. Unlike `passes`, a later e-graph search can
+  improve again.
 - **Portfolio**: run two fixed complementary orders of the local rules
   with small whole-expression beams, interleaving their steps. Each keeps
   the three cheapest distinct forms within 20% of the best cost; first
   seen breaks ties within each order. After improvement, restart both
-  beams from the winner until neither can improve it or the budget stops
-  the computation. This implementation has no public tuning class.
+  beams from the winner. After a beam win, run the cheap passes again to
+  close under both phases, until neither can improve the result or the
+  budget stops the computation. There is no public tuning class.
 - **Candidate checking and reports**: use the existing independent checker
   (exact arithmetic and Euler identities first, sampling otherwise).
   Samples aren't promoted to proof. Speculative steps with changed explicit

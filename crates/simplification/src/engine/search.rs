@@ -30,6 +30,7 @@ struct Limits {
     visits: usize,
     applications: usize,
     subjects: usize,
+    checks: IdMap<(Expr, Expr), bool>,
 }
 
 impl Limits {
@@ -134,12 +135,7 @@ impl Graph {
 }
 
 impl Engine<'_, '_, '_> {
-    pub(super) fn explore(
-        &mut self,
-        input: Expr,
-        baseline: Expr,
-        strategy: Strategy,
-    ) -> Result<Expr, Error> {
+    pub(super) fn explore(&mut self, baseline: Expr, strategy: Strategy) -> Result<Expr, Error> {
         if self.tools.size(baseline)? == 0 || self.methods.is_empty() || !self.spend(0) {
             return Ok(baseline);
         }
@@ -160,7 +156,7 @@ impl Engine<'_, '_, '_> {
                 .saturating_add(WATCHDOG),
         );
         let result = match strategy {
-            Strategy::Search => self.saturate(input, baseline, &moves),
+            Strategy::Search => self.saturate(baseline, &moves),
             Strategy::Portfolio => self.portfolio(baseline, &moves),
             Strategy::Passes => unreachable!(),
         };
@@ -168,7 +164,7 @@ impl Engine<'_, '_, '_> {
         result
     }
 
-    fn saturate(&mut self, input: Expr, baseline: Expr, moves: &[Move]) -> Result<Expr, Error> {
+    fn saturate(&mut self, baseline: Expr, moves: &[Move]) -> Result<Expr, Error> {
         let ctx = self.tools.ctx;
         let mut graph = Graph::default();
         let mut limits = Limits::default();
@@ -176,14 +172,6 @@ impl Engine<'_, '_, '_> {
         let Some(root) = graph.add(self, baseline)? else {
             return Ok(best);
         };
-        // The direct pass proof path remains the fallback. A seed joins its
-        // class only when independently checked.
-        if input != baseline
-            && let Some(seed) = graph.add(self, input)?
-            && self.check_candidate(input, baseline)?
-        {
-            graph.union(root, seed);
-        }
         if graph.nodes.len() > SUBJECT_LIMIT {
             self.report.budget_exhausted = true;
             return Ok(best);
@@ -211,7 +199,7 @@ impl Engine<'_, '_, '_> {
                     if !limits.visit(self) {
                         break 'round;
                     }
-                    let Some(output) = self.propose(rule, expr)? else {
+                    let Some(output) = self.propose(rule, expr, &mut limits)? else {
                         continue;
                     };
                     if !limits.applied(self) {
@@ -222,7 +210,9 @@ impl Engine<'_, '_, '_> {
                     };
                     changed |= graph.union(id, other);
                     if graph.class(id) == graph.class(root) && seen.insert(output) {
-                        best = self.compete("search", rule.name(), baseline, best, output)?;
+                        best = self
+                            .compete("search", rule.name(), baseline, best, output, &mut limits)?
+                            .0;
                     }
                 }
             }
@@ -258,8 +248,16 @@ impl Engine<'_, '_, '_> {
                             };
                             changed |= graph.union(id, new);
                             if graph.class(id) == graph.class(root) && seen.insert(rebuilt) {
-                                best =
-                                    self.compete("search", "congruence", baseline, best, rebuilt)?;
+                                best = self
+                                    .compete(
+                                        "search",
+                                        "congruence",
+                                        baseline,
+                                        best,
+                                        rebuilt,
+                                        &mut limits,
+                                    )?
+                                    .0;
                             }
                         }
                     }
@@ -269,7 +267,9 @@ impl Engine<'_, '_, '_> {
             for &id in &graph.nodes[class].members {
                 let expr = graph.nodes[id].expr;
                 if expr != baseline && seen.insert(expr) {
-                    best = self.compete("search", "e-graph", baseline, best, expr)?;
+                    best = self
+                        .compete("search", "e-graph", baseline, best, expr, &mut limits)?
+                        .0;
                 }
             }
             if self.report.budget_exhausted
@@ -350,7 +350,7 @@ impl Engine<'_, '_, '_> {
                     if !limits.visit(self) {
                         break 'parts;
                     }
-                    let Some(out) = self.propose(rule, part)? else {
+                    let Some(out) = self.propose(rule, part, limits)? else {
                         continue;
                     };
                     if !limits.applied(self) {
@@ -366,13 +366,12 @@ impl Engine<'_, '_, '_> {
                     if !self.spend(1) {
                         break 'parts;
                     }
-                    let prior = best;
-                    best = self.compete("portfolio", label, baseline, best, candidate)?;
+                    let (winner, checked) =
+                        self.compete("portfolio", label, baseline, best, candidate, limits)?;
+                    best = winner;
                     let cost = self.tools.size(candidate)?;
                     let ceiling = self.tools.size(best)?;
-                    if cost <= ceiling.saturating_add(ceiling / 5)
-                        && (best != prior || self.check_candidate(baseline, candidate)?)
-                    {
+                    if checked && cost <= ceiling.saturating_add(ceiling / 5) {
                         next.push((cost, candidate));
                     }
                 }
@@ -380,12 +379,19 @@ impl Engine<'_, '_, '_> {
         }
         // Stable sorting: different rule orders purposefully keep different
         // candidates on ties. Never order by a workspace handle.
+        let ceiling = self.tools.size(best)?;
+        next.retain(|&(cost, _)| cost <= ceiling.saturating_add(ceiling / 5));
         next.sort_by_key(|&(cost, _)| cost);
         beam.next = next.into_iter().take(WIDTH).map(|(_, expr)| expr).collect();
         Ok(best)
     }
 
-    fn propose(&mut self, rule: Move, input: Expr) -> Result<Option<Expr>, Error> {
+    fn propose(
+        &mut self,
+        rule: Move,
+        input: Expr,
+        limits: &mut Limits,
+    ) -> Result<Option<Expr>, Error> {
         let ctx = self.tools.ctx;
         if !rule.applies(ctx, input)? || !self.spend(1) {
             return Ok(None);
@@ -408,18 +414,26 @@ impl Engine<'_, '_, '_> {
         let Some(output) = self.completed(attempt)? else {
             return Ok(None);
         };
-        if input == output || !self.check_candidate(input, output)? {
+        if input == output || !self.check_candidate(input, output, limits)? {
             return Ok(None);
         }
         Ok(Some(output))
     }
 
-    fn check_candidate(&mut self, input: Expr, output: Expr) -> Result<bool, Error> {
+    fn check_candidate(
+        &mut self,
+        input: Expr,
+        output: Expr,
+        limits: &mut Limits,
+    ) -> Result<bool, Error> {
         if input == output {
             return Ok(true);
         }
         if !self.spend(1) {
             return Ok(false);
+        }
+        if let Some(&verdict) = limits.checks.get(&(input, output)) {
+            return Ok(verdict);
         }
         let ctx = self.tools.ctx;
         let attempt = ctx.with_time_budget(self.remaining().unwrap_or(WATCHDOG), |bounded| {
@@ -430,12 +444,6 @@ impl Engine<'_, '_, '_> {
         let Some(verdict) = self.completed(attempt)? else {
             return Ok(false);
         };
-        if verdict <= EvidenceLevel::VerinProved {
-            return Ok(true);
-        }
-        if verdict != EvidenceLevel::NumericallyChecked {
-            return Ok(false);
-        }
         // Samples alone must not admit a change in explicit obstructions.
         let guards = |expr| {
             Ok::<_, Error>(match ctx.view(expr)? {
@@ -443,7 +451,10 @@ impl Engine<'_, '_, '_> {
                 _ => &[][..],
             })
         };
-        Ok(guards(input)? == guards(output)?)
+        let checked = verdict <= EvidenceLevel::VerinProved
+            || (verdict == EvidenceLevel::NumericallyChecked && guards(input)? == guards(output)?);
+        limits.checks.insert((input, output), checked);
+        Ok(checked)
     }
 
     fn compete(
@@ -453,14 +464,16 @@ impl Engine<'_, '_, '_> {
         baseline: Expr,
         best: Expr,
         candidate: Expr,
-    ) -> Result<Expr, Error> {
+        limits: &mut Limits,
+    ) -> Result<(Expr, bool), Error> {
         if candidate == baseline || candidate == best {
-            return Ok(best);
+            return Ok((best, true));
         }
         let ctx = self.tools.ctx;
         let started = self.diagnostic.then(|| ctx.run().clock().elapsed());
         let cost = self.tools.size(candidate)?;
-        let wins = cost < self.tools.size(best)? && self.check_candidate(baseline, candidate)?;
+        let checked = self.check_candidate(baseline, candidate, limits)?;
+        let wins = checked && cost < self.tools.size(best)?;
         if let Some(started) = started {
             let elapsed = ctx.run().clock().elapsed().saturating_sub(started);
             self.report.trace.push(ReportStep {
@@ -476,7 +489,7 @@ impl Engine<'_, '_, '_> {
                 evidence: None,
             });
         }
-        if wins { Ok(candidate) } else { Ok(best) }
+        Ok((if wins { candidate } else { best }, checked))
     }
 
     fn record_winner(&mut self, method: &'static str, baseline: Expr, winner: Expr) {

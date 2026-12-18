@@ -110,11 +110,18 @@ pub(crate) fn simplify_impl(
         engine.report.work = work;
     }
     let mut current = engine.passes(start, resumable)?;
-    if options.strategy != Strategy::Passes && !engine.report.budget_exhausted {
-        current = engine.explore(value, current, options.strategy)?;
+    while options.strategy != Strategy::Passes && !engine.report.budget_exhausted {
+        let winner = engine.explore(current, options.strategy)?;
+        if options.strategy != Strategy::Portfolio || winner == current {
+            current = winner;
+            break;
+        }
+        // A beam win can expose a cheap pass. Close under both phases before
+        // declaring a fixed point, without resetting the caller's budget.
+        current = engine.passes(winner, false)?;
     }
-    ctx.check()?;
     if !options.custom.is_empty() && !engine.report.budget_exhausted {
+        ctx.check()?;
         current = engine.apply_custom(current, &options.custom, options.checked)?;
     }
     ctx.check()?;

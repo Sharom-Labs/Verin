@@ -181,3 +181,60 @@ fn workspace_timeout_is_not_swallowed_as_an_operation_budget() {
     drop(workspace);
     test.finish();
 }
+
+#[test]
+fn an_expired_exploration_does_not_publish_its_candidate() {
+    use std::{sync::Arc, time::Duration};
+
+    let test = verin_test_support::start();
+    let workspace = Workspace::new(verin::registry());
+    test.track_engine_memory(workspace.engine_memory());
+    let deadline = Duration::from_secs(1);
+    for strategy in [
+        SimplifyReportStrategy::Search,
+        SimplifyReportStrategy::Portfolio,
+    ] {
+        let Clock::Fake(clock) = Clock::Fake(Default::default()) else {
+            unreachable!()
+        };
+        let run = Run::new(
+            Limits::default(),
+            Clock::Fake(clock.clone()),
+            CancelToken::new(),
+            workspace.engine_memory().clone(),
+            1,
+        );
+        workspace
+            .run(Arc::new(Settings::default()), &run, |ctx| {
+                let input = parse(ctx, "sin(2*x)/(sin(x)*cos(x))");
+                let cost = Cost::measure(move |ctx, expr| {
+                    if matches!(ctx.view(expr)?, NodeView::Guarded { .. }) {
+                        clock.advance(deadline);
+                    }
+                    verin_simplification::size(ctx, expr)
+                });
+                let report = ctx.simplify_report(
+                    input,
+                    SimplifyReportOptions {
+                        method: methods(&["trig"]),
+                        budget: Some(Budget::Time(deadline)),
+                        cost: Some(cost),
+                        strategy,
+                        ..Default::default()
+                    },
+                )?;
+                assert!(report.budget_exhausted);
+                assert_eq!(report.result, input);
+                assert!(
+                    report
+                        .steps
+                        .iter()
+                        .all(|step| !step.accepted && step.after.is_none())
+                );
+                Ok::<_, Error>(())
+            })
+            .unwrap();
+    }
+    drop(workspace);
+    test.finish();
+}
