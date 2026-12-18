@@ -248,4 +248,25 @@ EXPRESSION_METHODS = (LinearAlgebraMethods,)
 
 CONDITION_METHODS = ()
 
-__all__ = ["LinearAlgebraMethods"]
+
+@_WithLazy
+def exp(expression: Expression) -> LazyExpression[Expression]:
+    """[deferred] Deferred: computed when observed.
+    Returns the exponential of a scalar or a square matrix.
+
+    Args:
+        expression: A scalar or square matrix.
+    """
+    return _verin._defer("exp", expression)
+
+@exp._deferred
+def exp(expression: Expression) -> LazyExpression[Expression]:
+    """[deferred] Deferred: computed when observed.
+    Returns the exponential of a scalar or a square matrix.
+
+    Args:
+        expression: A scalar or square matrix.
+    """
+    return _verin._defer("exp", expression)
+
+__all__ = ["LinearAlgebraMethods", "exp"]

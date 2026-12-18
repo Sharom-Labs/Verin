@@ -32,7 +32,7 @@ pub fn expand_nothing_to_do(session: &Session<'_, '_>) -> Result<String, Error> 
             product(ctx, &[x, power(ctx, y, 4)?])?,
         ],
     )?;
-    let result = session.measure(|| ctx.expand(p, ExpandOptions::default()))?;
+    let result = session.measure(|| ctx.force(ctx.expand(p, ExpandOptions::default())?))?;
     text(ctx, result)
 }
 
@@ -42,12 +42,13 @@ pub fn expand_products(session: &Session<'_, '_>) -> Result<String, Error> {
     let ctx = session.ctx();
     let (x, y, z) = (symbol(ctx, "x")?, symbol(ctx, "y")?, symbol(ctx, "z")?);
     let (first, second) = session.measure(|| {
-        let first = ctx.expand(ctx.multiply(ctx.add(x, y)?, z)?, ExpandOptions::default())?;
+        let first =
+            ctx.force(ctx.expand(ctx.multiply(ctx.add(x, y)?, z)?, ExpandOptions::default())?)?;
         let x_z = ctx.add(x, z)?;
         let x_y = ctx.add(x, y)?;
         let y_z = ctx.add(y, z)?;
         let three = ctx.multiply(ctx.multiply(x_z, x_y)?, y_z)?;
-        let second = ctx.expand(three, ExpandOptions::default())?;
+        let second = ctx.force(ctx.expand(three, ExpandOptions::default())?)?;
         Ok::<_, Error>((first, second))
     })?;
     Ok(format!("{}; {}", text(ctx, first)?, text(ctx, second)?))

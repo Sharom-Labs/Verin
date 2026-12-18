@@ -8,16 +8,16 @@ use crate::session::{Program, Session};
 fn gcd(session: &Session<'_, '_>, common: &str, cofactor: &str) -> Result<String, Error> {
     let ctx = session.ctx();
     let expanded = |s: &str| {
-        ctx.expand(
+        ctx.force(ctx.expand(
             ctx.parse(s, ParseOptions::default())?,
             ExpandOptions::default(),
-        )
+        )?)
     };
     let a = expanded(&format!("({common})*({cofactor})"))?;
     let b = expanded(&format!("({common})*(({cofactor}) + 1)"))?;
     let expected = expanded(common)?;
     let result = session.measure(|| ctx.force(ctx.gcd(a, b, GcdOptions::default())?))?;
-    if ctx.expand(result, ExpandOptions::default())? != expected {
+    if ctx.force(ctx.expand(result, ExpandOptions::default())?)? != expected {
         return Err(Error::new(ErrorKind::Internal, "wrong multivariate gcd"));
     }
     Ok("verified gcd".into())

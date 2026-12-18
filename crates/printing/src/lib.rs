@@ -16,6 +16,7 @@ mod one_line;
 mod operators;
 mod piecewise;
 mod pretty;
+mod rings;
 mod structure;
 mod units;
 

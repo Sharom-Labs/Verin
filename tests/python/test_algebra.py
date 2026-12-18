@@ -129,3 +129,58 @@ def test_reduce_and_ideal_membership_are_methods():
     assert (2 * y**2 - 1).is_in_ideal(ideal, [x, y])
     assert not (y**2 - 1).is_in_ideal(ideal, [x, y])
     assert is_zero_dimensional(ideal, [x, y])
+
+
+def test_ring_scope_conversion_and_evaluation():
+    from verin import PolynomialRing, Rationals, Indeterminate, InvalidArgument, Ring, Field
+    ring, t = PolynomialRing("t", coefficient_domain=Rationals)
+    ordinary, s = Symbol("t"), Symbol("ring_source")
+    assert isinstance(Rationals, Field) and isinstance(ring, Ring)
+    assert isinstance(t, Indeterminate) and t.ring is ring and t != ordinary
+    p = ring((ordinary + 1)**2)
+    assert p == ring((s + 1)**2, variables=s) == (t + 1)**2
+    assert p.degree(variables=t) == 2 and p(3) == Integer(16)
+    assert p.expand() == p and p.coefficient_of(t) == Integer(2)
+    assert p/ring(2) == p*Rational(1,2)
+    assert (p-p).expand().equal_to(0).always() is True
+    assert (p-p).ring == ring and (p-p)(4) == Integer(0)
+    assert eval(repr(p)) == p
+    with pytest.raises(InvalidArgument):
+        ring(ordinary+s, variables={s:t})
+    with pytest.raises(InvalidArgument):
+        ring(s)
+    with pytest.raises(InvalidArgument):
+        ring(ordinary/ordinary)
+
+
+def test_no_implicit_ring_extension():
+    from verin import PolynomialRing, Rationals, Integers, InvalidArgument, FiniteField
+    _, a = PolynomialRing("a", coefficient_domain=Integers)
+    _, b = PolynomialRing("a", coefficient_domain=Rationals)
+    with pytest.raises(InvalidArgument):
+        a + b
+    with pytest.raises(InvalidArgument):
+        a + Rational(1, 2)
+    assert (b + Rational(1, 2))(2) == Rational(5, 2)
+    _, u = PolynomialRing("u", coefficient_domain=FiniteField(9))
+    assert (u+1)**3 == u**3 + 1
+    with pytest.raises(InvalidArgument):
+        FiniteField(6)
+
+
+def test_expansion_queries_use_the_compact_polynomial():
+    x = Symbol("compact_x")
+    p = ((1 + x)**1000).expand()
+    assert p.is_deferred
+    assert p.degree(variables=x) == 1000
+    assert p.coefficient_of(x**2) == Integer(499500)
+    assert p.substitute({x: 0}) == Integer(1)
+    assert p.equal_to(0).always() is False
+    small = ((x+1)**2).expand()
+    expected = x**2 + 2*x + 1
+    assert str(small) == str(expected)
+    assert hash(small) == hash(expected)
+    assert small == expected == small.evaluate()
+    assert small + 1 == expected + 1
+    assert expected.coefficient_of(x**2) == Integer(1)
+    assert ((x+1)**2 - expected).expand().equal_to(0).always() is True

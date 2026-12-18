@@ -5,7 +5,7 @@ from verin import Expression, LazyExpression
 
 
 class _ExpandCall(Protocol):
-    def __call__(self) -> Expression: ...
+    def __call__(self) -> LazyExpression[Expression]: ...
     def lazy(self) -> LazyExpression[Expression]: ...
 
 
@@ -55,7 +55,7 @@ class AlgebraMethods:
     cancel: _CancelCall
     together: _TogetherCall
     discriminant: _DiscriminantCall
-    def degree(self, variables: list[Expression]) -> int: ...
+    def degree(self, variables: list[Expression] | Expression) -> int: ...
     reduce: _ReduceCall
     def is_in_ideal(self, polynomials: list[Expression], variables: list[Expression], *, modulus: int | None = None) -> bool: ...
 
@@ -63,6 +63,28 @@ class AlgebraMethods:
 EXPRESSION_METHODS: tuple[type, ...] = (AlgebraMethods,)
 
 CONDITION_METHODS: tuple[type, ...] = ()
+
+
+class AlgebraPolynomialRingMethods:
+    def __call__(self, expression: Expression, *, variables: dict[Expression, Expression] | None | Expression = None) -> Expression: ...
+
+
+POLYNOMIALRING_METHODS: tuple[type, ...] = (AlgebraPolynomialRingMethods,)
+
+
+class Algebra_RingElementMethods:
+    @property
+    def ring(self) -> Expression: ...
+    def __call__(self, values: Expression) -> Expression: ...
+
+
+_RINGELEMENT_METHODS: tuple[type, ...] = (Algebra_RingElementMethods,)
+
+
+def polynomial_ring(name: str, coefficient_domain: Expression) -> list[Expression]: ...
+
+
+def finite_field(q: int) -> Expression: ...
 
 
 gcd: _GcdCall

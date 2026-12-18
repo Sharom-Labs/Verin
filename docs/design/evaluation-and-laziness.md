@@ -65,6 +65,36 @@ Deferred operations are marked in three places: their return type is
 whether a value is still pending. The `Matrix` page has a "Deferred
 operations" section.
 
+
+## Implemented shortcuts
+
+**Status (2026-12-18).** Typed Rust and C and generated Python now defer
+matrix inverse, determinant, exponential, powers and `expand`. Cofactor
+matrix and adjugate retain their declared deferral. Scalar `exp` is eager.
+Python marks the calls in docstrings and annotations and exposes
+`is_deferred` and `evaluate()`. The flag reflects the shared kernel memo. Rust and C callers observe
+handles with `ctx.force` and `verin_evaluate` before comparing them; raw
+handle equality is not a mathematical equality test.
+
+- The inverse identities and solve shortcut preserve invertibility rather
+  than accidentally returning a solution family for a singular matrix.
+- Integer determinant comparisons use exact row norm bounds, a zero row,
+  strict diagonal dominance or exclusion modulo a prime. A zero modular
+  image does not prove singularity. Triangular rational determinants use
+  the diagonal. Undecided cases can force the determinant.
+- Exponential actions use exact terminating propagation, including scalar
+  shifts. A nonzero remainder is not rounded away: unsupported cases stay
+  symbolic. Determinant and inverse can use the trace and negation identities.
+- Small positive powers act by repeated products. A single numeric entry
+  can use binary powers applied to one basis vector. Other cases use the
+  existing matrix-power implementation.
+- Compact polynomial questions use truncated convolution, degree rules,
+  symbol substitution and bounded formal zero testing. Failure to find a
+  counterexample does not establish a polynomial identity.
+
+The numerical definite integral and sum row needs those operations first;
+`integrate` currently takes an integrand and a variable for an antiderivative.
+The general step iterator and `describe` are separate work.
 ## As built: Python parity
 
 Generated methods and functions expose `.lazy(...)` wherever the operation
@@ -90,9 +120,6 @@ B.shape()      # does not form the power
 B[0, 1]        # observes the value
 ```
 
-The full structural-shortcut table above is not yet implemented. Expand,
-matrix exponentials and definite integrals and sums do not gain default
-laziness until their implementations can answer the intended shortcut
-queries. Stepping and lazy `.describe()` remain outside Python parity for
-now. Pending calls capture result settings; the current run supplies the
-execution budget and cancellation, as for Rust and C.
+For structural queries, see [implemented shortcuts](#implemented-shortcuts).
+Pending calls capture result settings; the current run supplies the execution
+budget and cancellation, as for Rust and C.

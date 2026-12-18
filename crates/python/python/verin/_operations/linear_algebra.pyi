@@ -49,6 +49,11 @@ class _AdjugateCall(Protocol):
     def lazy(self) -> LazyExpression[Matrix]: ...
 
 
+class _ExpCall(Protocol):
+    def __call__(self, expression: Expression) -> LazyExpression[Expression]: ...
+    def lazy(self, expression: Expression) -> LazyExpression[Expression]: ...
+
+
 class LinearAlgebraMethods:
     @staticmethod
     def matrix(rows: list[list[Expression]]) -> Expression: ...
@@ -83,3 +88,6 @@ class LinearAlgebraMethods:
 EXPRESSION_METHODS: tuple[type, ...] = (LinearAlgebraMethods,)
 
 CONDITION_METHODS: tuple[type, ...] = ()
+
+
+exp: _ExpCall

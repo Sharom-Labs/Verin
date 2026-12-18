@@ -246,3 +246,48 @@ fn echelon_forms_are_row_equivalent() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: seeded comparisons of eager, deferred and structural matrix paths"]
+fn deferred_observations_and_actions_agree_with_eager_matrices() {
+    let mut random = Random(0x17682);
+    with_plain_ctx(|ctx| {
+        for _ in 0..20 {
+            let m = integers(ctx, &[&[1, random.small()], &[0, 1]]);
+            let b = random.integers(ctx, 2, 1);
+            for op in [
+                "inverse",
+                "determinant",
+                "matrix_power",
+                "exp",
+                "adjugate",
+                "cofactor_matrix",
+            ] {
+                let mut args = vec![Value::Expr(m)];
+                if op == "matrix_power" {
+                    args.push(Value::Integer(Integer::from_i64(random.small().abs())))
+                }
+                let pending = deferred_call(ctx, ctx.operation(op).unwrap(), args.clone())?;
+                let Value::Expr(eager) = ctx.call_named(op, &args)? else {
+                    panic!()
+                };
+                if op != "determinant" {
+                    assert_eq!(
+                        ctx.shape(pending, Default::default())?,
+                        ctx.shape(eager, Default::default())?
+                    );
+                    assert_eq!(
+                        product(ctx, pending, b)?,
+                        product(ctx, eager, b)?,
+                        "{op}: {} * {}",
+                        text(ctx, m),
+                        text(ctx, b)
+                    );
+                }
+                assert_eq!(text(ctx, pending), text(ctx, eager));
+                assert_eq!(ctx.force(pending)?, eager);
+            }
+        }
+        Ok(())
+    });
+}

@@ -7,13 +7,18 @@ use verin_kernel::{Ctx, Error, Expr, Integer, Value};
 use crate::{Lazy, OperationCache, into_bool, into_expression, into_integer, into_list, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["expand", "factor", "cancel", "together", "gcd", "pseudo_remainder", "subresultants", "resultant", "discriminant", "degree", "groebner_basis", "reduce", "is_in_ideal", "is_zero_dimensional"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["polynomial_ring", "finite_field", "ring", "polynomial_ring.apply", "polynomial_ring.evaluate", "expand", "factor", "cancel", "together", "gcd", "pseudo_remainder", "subresultants", "resultant", "discriminant", "degree", "groebner_basis", "reduce", "is_in_ideal", "is_zero_dimensional"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["expand", "factor", "cancel", "together", "gcd", "pseudo_remainder", "subresultants", "resultant", "discriminant", "degree", "groebner_basis", "reduce", "is_in_ideal", "is_zero_dimensional"];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
+    crate::OperationSignature { name: "polynomial_ring", parameters: &[crate::ParameterType::Text, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "finite_field", parameters: &[crate::ParameterType::Integer], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "ring", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "polynomial_ring.apply", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Mapping(&crate::ParameterType::Expression, &crate::ParameterType::Expression))], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "polynomial_ring.evaluate", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
     crate::OperationSignature { name: "expand", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
     crate::OperationSignature { name: "factor", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
     crate::OperationSignature { name: "cancel", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
@@ -29,6 +34,16 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "is_in_ideal", parameters: &[crate::ParameterType::Expression, crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Integer)], pending_class: crate::PendingClass::Expression },
     crate::OperationSignature { name: "is_zero_dimensional", parameters: &[crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Integer)], pending_class: crate::PendingClass::Expression },
 ];
+
+static POLYNOMIAL_RING: OperationCache = OperationCache::new("polynomial_ring");
+
+static FINITE_FIELD: OperationCache = OperationCache::new("finite_field");
+
+static RING: OperationCache = OperationCache::new("ring");
+
+static POLYNOMIAL_RING_APPLY: OperationCache = OperationCache::new("polynomial_ring.apply");
+
+static POLYNOMIAL_RING_EVALUATE: OperationCache = OperationCache::new("polynomial_ring.evaluate");
 
 static EXPAND: OperationCache = OperationCache::new("expand");
 
@@ -57,6 +72,61 @@ static REDUCE: OperationCache = OperationCache::new("reduce");
 static IS_IN_IDEAL: OperationCache = OperationCache::new("is_in_ideal");
 
 static IS_ZERO_DIMENSIONAL: OperationCache = OperationCache::new("is_zero_dimensional");
+
+/// Options for `polynomial_ring`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PolynomialRingOptions {}
+
+impl Default for PolynomialRingOptions {
+    fn default() -> PolynomialRingOptions {
+        PolynomialRingOptions {}
+    }
+}
+
+/// Options for `finite_field`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FiniteFieldOptions {}
+
+impl Default for FiniteFieldOptions {
+    fn default() -> FiniteFieldOptions {
+        FiniteFieldOptions {}
+    }
+}
+
+/// Options for `ring`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RingOptions {}
+
+impl Default for RingOptions {
+    fn default() -> RingOptions {
+        RingOptions {}
+    }
+}
+
+/// Options for `polynomial_ring.apply`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PolynomialRingApplyOptions {
+    /// Map symbols to distinct generators. Unmapped names match exactly.
+    pub variables: Option<Vec<(Expr, Expr)>>,
+}
+
+impl Default for PolynomialRingApplyOptions {
+    fn default() -> PolynomialRingApplyOptions {
+        PolynomialRingApplyOptions {
+            variables: None,
+        }
+    }
+}
+
+/// Options for `polynomial_ring.evaluate`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PolynomialRingEvaluateOptions {}
+
+impl Default for PolynomialRingEvaluateOptions {
+    fn default() -> PolynomialRingEvaluateOptions {
+        PolynomialRingEvaluateOptions {}
+    }
+}
 
 /// Options for `expand`.
 #[derive(Clone, Debug, PartialEq)]
@@ -284,12 +354,57 @@ impl Default for IsZeroDimensionalOptions {
 
 /// Operations owned by `verin-algebra`, as methods on [`Ctx`].
 pub trait AlgebraOperations {
+    /// Returns a polynomial ring and its scoped indeterminate.
+    ///
+    /// - `name`: The name.
+    /// - `coefficient_domain`: The coefficient domain.
+    ///
+    /// No claim: Ring construction and evaluation define their values.
+    /// No certificate: No ring checker is registered.
+    fn polynomial_ring(&self, name: &str, coefficient_domain: Expr, options: PolynomialRingOptions) -> Result<Vec<Expr>, Error>;
+
+    /// Returns the finite field of prime power order q.
+    ///
+    /// - `q`: The order of the field, a prime power.
+    ///
+    /// No claim: Ring construction and evaluation define their values.
+    /// No certificate: No ring checker is registered.
+    fn finite_field(&self, q: &Integer, options: FiniteFieldOptions) -> Result<Expr, Error>;
+
+    /// Returns the polynomial ring of this indeterminate or ring expression.
+    ///
+    /// - `expression`: The expression.
+    ///
+    /// No claim: Ring construction and evaluation define their values.
+    /// No certificate: No ring checker is registered.
+    fn ring(&self, expression: Expr, options: RingOptions) -> Result<Expr, Error>;
+
+    /// Converts an expression into this ring, completing the variable map by exact name.
+    ///
+    /// - `ring`: The ring.
+    /// - `expression`: The expression.
+    ///
+    /// No claim: Ring construction and evaluation define their values.
+    /// No certificate: No ring checker is registered.
+    fn polynomial_ring_apply(&self, ring: Expr, expression: Expr, options: PolynomialRingApplyOptions) -> Result<Expr, Error>;
+
+    /// Evaluates this ring expression at the supplied value.
+    ///
+    /// - `expression`: The expression.
+    /// - `values`: The values.
+    ///
+    /// No claim: Ring construction and evaluation define their values.
+    /// No certificate: No ring checker is registered.
+    fn polynomial_ring_evaluate(&self, expression: Expr, values: Expr, options: PolynomialRingEvaluateOptions) -> Result<Expr, Error>;
+
     /// Returns this expression with products and nonnegative integer powers of sums multiplied out.
     ///
     /// - `expression`: The expression to expand.
     ///
     /// Claim (`equivalence`): The result equals `expression` wherever `expression` is defined, and is undefined (by its guards) wherever `expression` is.
     /// Certificate: `expansion`, checked by `polynomial_identity`.
+    ///
+    /// Deferred: returns a pending value, computed when observed.
     fn expand(&self, expression: Expr, options: ExpandOptions) -> Result<Expr, Error>;
 
     /// Returns this expression as a product of powers of polynomials over the rationals.
@@ -413,10 +528,49 @@ pub trait AlgebraOperations {
 }
 
 macro_rules! methods { () => {
+    fn polynomial_ring(&self, name: &str, coefficient_domain: Expr, options: PolynomialRingOptions) -> Result<Vec<Expr>, Error> {
+        let PolynomialRingOptions {} = options;
+        let result = self.call(POLYNOMIAL_RING.resolve(self)?, &[
+            Value::Text(name.to_owned()),
+            Value::Expr(coefficient_domain),
+        ])?;
+        into_list("polynomial_ring", result)?.into_iter().map(|item| into_expression("polynomial_ring", item)).collect()
+    }
+
+    fn finite_field(&self, q: &Integer, options: FiniteFieldOptions) -> Result<Expr, Error> {
+        let FiniteFieldOptions {} = options;
+        let result = self.call(FINITE_FIELD.resolve(self)?, &[Value::Integer(q.clone())])?;
+        into_expression("finite_field", result)
+    }
+
+    fn ring(&self, expression: Expr, options: RingOptions) -> Result<Expr, Error> {
+        let RingOptions {} = options;
+        let result = self.call(RING.resolve(self)?, &[Value::Expr(expression)])?;
+        into_expression("ring", result)
+    }
+
+    fn polynomial_ring_apply(&self, ring: Expr, expression: Expr, options: PolynomialRingApplyOptions) -> Result<Expr, Error> {
+        let PolynomialRingApplyOptions { variables } = options;
+        let result = self.call(POLYNOMIAL_RING_APPLY.resolve(self)?, &[
+            Value::Expr(ring),
+            Value::Expr(expression),
+            match variables { Some(value) => Value::List(value.into_iter().map(|(key, value)| Value::List(vec![Value::Expr(key), Value::Expr(value)])).collect()), None => Value::Nothing },
+        ])?;
+        into_expression("polynomial_ring.apply", result)
+    }
+
+    fn polynomial_ring_evaluate(&self, expression: Expr, values: Expr, options: PolynomialRingEvaluateOptions) -> Result<Expr, Error> {
+        let PolynomialRingEvaluateOptions {} = options;
+        let result = self.call(POLYNOMIAL_RING_EVALUATE.resolve(self)?, &[
+            Value::Expr(expression),
+            Value::Expr(values),
+        ])?;
+        into_expression("polynomial_ring.evaluate", result)
+    }
+
     fn expand(&self, expression: Expr, options: ExpandOptions) -> Result<Expr, Error> {
         let ExpandOptions {} = options;
-        let result = self.call(EXPAND.resolve(self)?, &[Value::Expr(expression)])?;
-        into_expression("expand", result)
+        lazy_call(self, &EXPAND, vec![Value::Expr(expression)])
     }
 
     fn factor(&self, expression: Expr, options: FactorOptions) -> Result<Expr, Error> {
