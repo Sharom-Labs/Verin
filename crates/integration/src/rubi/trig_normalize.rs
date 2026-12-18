@@ -1,14 +1,16 @@
 //! Alternate spelling for circular integrands after ordinary profile search.
 //! Only use pointwise identities: tangent as a ratio, and the Pythagorean
 //! complement. In particular, keep outer (possibly fractional) powers intact.
-use super::{Agenda, Rubi, pattern};
+use super::{Agenda, Rubi};
 use crate::reading::integer_exponent;
-use verin_kernel::{BuiltinFunction as F, Ctx, Error, Expr, Integer, NodeView, StandardDomain};
+use verin_kernel::{
+    BuiltinFunction as F, Ctx, Error, Expr, FunctionId, Integer, NodeView, StandardDomain,
+};
 
-pub(super) fn call_bits() -> u32 {
-    ["sin", "cos", "tan"]
-        .into_iter()
-        .fold(0, |mask, name| mask | pattern::call_bits("transc1", name))
+pub(super) fn has_circular_call(calls: &[FunctionId]) -> bool {
+    calls
+        .iter()
+        .any(|&f| f == F::Sin.id() || f == F::Cos.id() || f == F::Tan.id())
 }
 
 struct Normalizer<'c, 'w> {
@@ -35,7 +37,6 @@ impl Normalizer<'_, '_> {
         let &[a, b] = terms else { return Ok(None) };
         let ctx = self.ctx;
         for (constant, scaled) in [(a, b), (b, a)] {
-            let negative = ctx.multiply(self.minus_one, constant)?;
             let factors = match ctx.view(scaled)? {
                 NodeView::Call {
                     function,
@@ -83,7 +84,13 @@ impl Normalizer<'_, '_> {
                         ctx.construct_builtin(F::Multiply, &parts)?
                     }
                 };
-                if coefficient == if tangent { constant } else { negative } {
+                if coefficient
+                    == if tangent {
+                        constant
+                    } else {
+                        ctx.multiply(self.minus_one, constant)?
+                    }
+                {
                     let base = ctx.construct_builtin(other, &[u])?;
                     let exponent = if tangent {
                         self.pole(base);
@@ -223,7 +230,11 @@ impl Normalizer<'_, '_> {
                 // A rewrite of a sibling can also cancel this denominator.
                 self.pole(*base);
             }
-            return ctx.power(replaced, *n).map(Some);
+            return if replaced == *base {
+                Ok(Some(e))
+            } else {
+                ctx.power(replaced, *n).map(Some)
+            };
         }
         if function != F::Add.id() && function != F::Multiply.id() {
             return Ok(Some(e));
@@ -236,14 +247,26 @@ impl Normalizer<'_, '_> {
         if arguments.len() > self.remaining as usize {
             return Ok(None);
         }
-        let mut parts = Vec::with_capacity(arguments.len());
-        for &part in arguments {
+        // Probe the original children first. No alternative spelling means
+        // no allocation or canonical reconstruction at this node.
+        let mut parts = None;
+        for (i, &part) in arguments.iter().enumerate() {
             let Some(value) = self.read(part, depth + 1)? else {
                 return Ok(None);
             };
-            parts.push(value);
+            if let Some(parts) = &mut parts {
+                Vec::push(parts, value);
+            } else if value != part {
+                let mut changed = Vec::with_capacity(arguments.len());
+                changed.extend_from_slice(&arguments[..i]);
+                changed.push(value);
+                parts = Some(changed);
+            }
         }
-        ctx.construct(function, &parts).map(Some)
+        match parts {
+            Some(parts) => ctx.construct(function, &parts).map(Some),
+            None => Ok(Some(e)),
+        }
     }
 }
 

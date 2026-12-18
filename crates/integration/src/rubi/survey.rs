@@ -115,6 +115,7 @@ impl<'r> Survey<'r> {
                     bindings: vec![None; rule.names.len()],
                     budget: MATCH_BUDGET,
                     allow_neutral: false,
+                    used_neutral: false,
                 };
                 match_pattern(&mut state, &rule.pattern, f, &mut |s| {
                     let b = TermBuilder {
