@@ -6,8 +6,8 @@
 //!   ([`BuildIdentity`]). Attached to a workspace, it is consulted by
 //!   `Ctx::call`; a damaged entry or an unusable disk is a miss, never an
 //!   answer. Layout and robustness: [`disk`](crate::disk) (`src/disk/mod.rs`).
-//! - **Save files** ([`save`], [`load`]) hold values by name, the symbols
-//!   they use, and optionally the workspace's cache entries.
+//! - **Save files** ([`save`], [`load`]) hold values by name, the published symbol
+//!   registry, and optionally the workspace's cache entries.
 //!
 //! Formats: `CACH` (one cache entry, `src/entry.rs`) and `WORK` (a save
 //! file, `src/save/format.rs`), both on the shared header and value

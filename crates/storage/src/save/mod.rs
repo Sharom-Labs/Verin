@@ -1,6 +1,6 @@
 //! Saving values by name, and loading them back as a read-only mapping.
 //!
-//! A save file holds the values, every symbol they use (re-created by
+//! A save file holds the values, the complete published symbol registry (re-created by
 //! name, decorations, and domain in the loading workspace, so a different
 //! definition there raises `NameConflict`), and optionally the cache
 //! entries the workspace produced or used. Other engine builds ignore those
@@ -119,6 +119,7 @@ pub fn save(
     let contents = format::Contents {
         engine_version: ENGINE_VERSION.to_string(),
         saved_at: options.clock.seconds(),
+        symbols: ctx.workspace_symbols(),
         items,
         cache_entries: entries[..kept].iter().map(Vec::as_slice).collect(),
     };
@@ -139,6 +140,7 @@ pub fn encode_expression(ctx: &Ctx<'_>, e: Expr) -> Result<Vec<u8>, Error> {
         &format::Contents {
             engine_version: ENGINE_VERSION.to_owned(),
             saved_at: 0,
+            symbols: Vec::new(),
             items: vec![("value".into(), value)],
             cache_entries: Vec::new(),
         },
@@ -151,7 +153,9 @@ pub fn decode_expression(ctx: &Ctx<'_>, bytes: &[u8]) -> Result<Expr, Error> {
     let contents = format::read(ctx, bytes)?;
     match contents.items.as_slice() {
         [(name, SavedItem::Value(Value::Expr(e)))]
-            if name == "value" && contents.cache_entries.is_empty() =>
+            if name == "value"
+                && contents.cache_entries.is_empty()
+                && contents.symbols.is_empty() =>
         {
             Ok(*e)
         }

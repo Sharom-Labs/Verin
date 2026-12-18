@@ -6,6 +6,8 @@ from datetime import datetime
 import pytest
 
 from verin import (
+    Integer,
+
     NameConflict,
     Reals,
     SavedWork,
@@ -80,6 +82,22 @@ def test_merging_shares_symbols_and_raises_on_a_conflict(tmp_path):
         with pytest.raises(NameConflict):
             load(tmp_path / "t.verin", merge=True)
         assert str(load(tmp_path / "t.verin")["value"]) == "t + 1"
+
+
+
+def test_unlabelled_symbol_declarations_survive_save_and_merge(tmp_path):
+    path = tmp_path / "registry.work"
+    with Workspace():
+        Symbol("unlabelled_real", domain=Reals)
+        save(path, value=Integer(42), include_cache=False)
+    with Workspace():
+        assert load(path, merge=True).names == ("value",)
+        with pytest.raises(NameConflict):
+            Symbol("unlabelled_real")
+    with Workspace():
+        Symbol("unlabelled_real")
+        with pytest.raises(NameConflict):
+            load(path, merge=True)
 
 
 def test_a_damaged_file_raises(tmp_path):
