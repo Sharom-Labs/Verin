@@ -196,3 +196,9 @@ def test_decisions_fail_closed_under_evidence_requirements():
             (x > 0).sometimes()
         with pytest.raises(InsufficientEvidence, match="domain facts"):
             x.equal_to(x).always()
+
+
+def test_a_decisive_prefix_does_not_require_a_defined_suffix():
+    zero = x.equal_to(0)
+    c = zero | (1 / x > 0)
+    assert c.assume(zero, refine=True).sometimes() is True

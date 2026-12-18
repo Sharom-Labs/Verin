@@ -64,6 +64,44 @@ impl<'k> Rebuild<'k> {
             NodeView::Call {
                 function,
                 arguments,
+            } if function == F::And.id()
+                || function == F::Or.id()
+                || function == F::Implies.id() =>
+            {
+                // An undefined suffix does not make a short-circuited
+                // connective undefined. Keep the suffix under the guard
+                // when reaching it depends on a still unknown prefix.
+                let mut result = Vec::new();
+                let mut conditional = false;
+                let stop = if function == F::Or.id() {
+                    Truth::True
+                } else {
+                    Truth::False
+                };
+                for (i, &arg) in arguments.iter().enumerate() {
+                    let part = match self.run(ctx, arg) {
+                        Err(Error {
+                            kind: ErrorKind::Undefined { .. },
+                            ..
+                        }) if conditional => {
+                            result.extend_from_slice(&arguments[i..]);
+                            break;
+                        }
+                        r => r?,
+                    };
+                    result.push(part);
+                    let truth = verin_core_functions::decide(ctx, part)?;
+                    if truth == stop {
+                        result.extend_from_slice(&arguments[i + 1..]);
+                        break;
+                    }
+                    conditional |= truth == Truth::Unknown;
+                }
+                ctx.construct(function, &result)?
+            }
+            NodeView::Call {
+                function,
+                arguments,
             } if !holds_arguments(ctx, function) => {
                 let arguments = self.all(ctx, arguments)?;
                 let result = ctx.construct(function, &arguments)?;

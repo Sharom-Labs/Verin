@@ -170,8 +170,14 @@ fn rebuild_under(
                     if matches!(
                         ctx.view(literal)?,
                         NodeView::Integer(_) | NodeView::Rational(_)
-                    ) && matches!(ctx.view(key)?, NodeView::Symbol(_) | NodeView::Call { .. })
-                        && ctx.facts(key)?.is_finite_scalar()
+                    ) && match ctx.view(key)? {
+                        NodeView::Symbol(_) => true,
+                        NodeView::Call { function, .. } => ctx
+                            .registry()
+                            .function_descriptor(function)
+                            .is_some_and(|f| !f.properties.holds_arguments),
+                        _ => false,
+                    } && ctx.facts(key)?.is_finite_scalar()
                     {
                         keys.insert(key);
                         replacements.insert(key, literal);

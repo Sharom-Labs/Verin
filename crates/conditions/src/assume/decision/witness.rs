@@ -40,6 +40,9 @@ pub(super) fn find(
                 symbols.push((e, domain));
             }
             NodeView::Integer(_) | NodeView::Rational(_) => {
+                if !number(ctx, e)? {
+                    return Ok(false);
+                }
                 if points.len() < 4 {
                     points.push(e)
                 }
@@ -51,7 +54,9 @@ pub(super) fn find(
                 interval_points(ctx, arguments[1], &mut points)?;
                 pending.push(arguments[0]);
             }
-            NodeView::Call { arguments, .. } => pending.extend_from_slice(arguments),
+            NodeView::Call { arguments, .. } if arguments.len() <= 128 => {
+                pending.extend_from_slice(arguments)
+            }
             _ => return Ok(false),
         }
     }
@@ -163,10 +168,15 @@ fn member(ctx: &Ctx<'_>, p: Expr, set: Expr) -> Result<bool, Error> {
 }
 
 fn number(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
-    Ok(matches!(
-        ctx.view(e)?,
-        NodeView::Integer(_) | NodeView::Rational(_)
-    ))
+    // Bound intermediate growth too: a small DAG can repeat squaring.
+    const BITS: u64 = 4096;
+    Ok(match ctx.view(e)? {
+        NodeView::Integer(n) => n.bit_length() <= BITS,
+        NodeView::Rational(q) => {
+            q.numerator().bit_length() <= BITS && q.denominator().bit_length() <= BITS
+        }
+        _ => false,
+    })
 }
 
 /// No opaque calls: even a known sign does not imply definedness. Only
@@ -235,6 +245,17 @@ fn evaluate(ctx: &Ctx<'_>, e: Expr, memo: &mut IdMap<Expr, Expr>) -> Result<Opti
         let Some(v) = evaluate(ctx, arg, memo)? else {
             return Ok(None);
         };
+        if is(F::And) || is(F::Or) || is(F::Implies) {
+            let truth = decide(ctx, v)?;
+            if (is(F::And) && truth == Truth::False)
+                || (is(F::Or) && truth == Truth::True)
+                || (is(F::Implies) && args.is_empty() && truth == Truth::False)
+            {
+                return ctx
+                    .construct_builtin(if is(F::And) { F::False } else { F::True }, &[])
+                    .map(Some);
+            }
+        }
         args.push(v);
     }
     if is(F::Power)
