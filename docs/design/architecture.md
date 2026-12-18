@@ -280,11 +280,14 @@ power. It refuses partial operands in guards rather than letting Lean's
 arithmetic totalization change a proposition's meaning.
 
 `just extract-lean-translation --check` checks the extract used by
-`Cedar.Verified.Translation`. Constants, sums and products have a proved
-meaning-preservation theorem (including definedness). The general
-preservation statement and the outstanding obligations are in
-[`lean/ProofGoals/Translation.lean`](../../lean/ProofGoals/Translation.lean),
-outside the modules imported by the audit. Certificate-specific goal and
+`Cedar.Verified.Translation`. The [preservation proof](../../lean/Cedar/Verified/Translation/Preservation.lean)
+shows that the extracted core returns on every finite input. Under the
+[adapter contract](../../lean/Cedar/Verified/Translation/Semantics.lean),
+successful translation produces well-typed obligations whose conjunction
+is equivalent to the source domain, including guards. On that domain the
+value agrees, so the two partial denotations are equal. This theorem covers
+the core, not the adapter that supplies the facts or the AST printer.
+Certificate-specific goal and
 tactic assembly remain in `cedar-checking`.
 
 The small printer is trusted separately. It needs exact signed decimal

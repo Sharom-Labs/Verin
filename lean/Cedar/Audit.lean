@@ -296,6 +296,8 @@ import all Cedar.Verified.Submul
 import all Cedar.Verified.Top
 import all Cedar.Verified.Translation.Algebra
 import all Cedar.Verified.Translation.Domains
+import all Cedar.Verified.Translation.Guards
+import all Cedar.Verified.Translation.Preservation
 import all Cedar.Verified.Translation.Semantics
 import all Cedar.Verified.Translation.Values
 import all Cedar.Verified.Trig.Atan
