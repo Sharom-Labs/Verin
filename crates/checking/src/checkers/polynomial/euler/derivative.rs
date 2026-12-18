@@ -1,12 +1,20 @@
 //! Decode the source without invoking the differentiator. The candidate
 //! uses the ordinary Euler reader, including its disequality guards.
 use super::{B, Coordinates, Input, MAX_DEPTH, finite_symbol, reading, split};
-use crate::core::derivative::{self, Function, Input as Source, Needs};
+use crate::core::derivative::{self, Input as Source, Needs, Oscillation};
 use crate::core::gaussian::Gaussian;
 use cedar_arithmetic::ArithmeticError;
 use cedar_kernel::{Ctx, Error, Expr, FactBits, NodeView};
 
 impl Coordinates {
+    fn slot(&mut self, e: Expr) -> usize {
+        if let Some(i) = self.symbols.iter().position(|x| *x == e) {
+            return i + 1;
+        }
+        self.symbols.push(e);
+        self.symbols.len()
+    }
+
     fn source(&mut self, ctx: &Ctx<'_>, e: Expr, depth: usize) -> Result<Option<Source>, Error> {
         if !self.visit(depth) {
             return Ok(None);
@@ -65,13 +73,7 @@ impl Coordinates {
                 let Some(a) = self.source(ctx, arg, depth + 1)? else {
                     return Ok(None);
                 };
-                let slot = match self.symbols.iter().position(|x| *x == e) {
-                    Some(i) => i + 1,
-                    None => {
-                        self.symbols.push(e);
-                        self.symbols.len()
-                    }
-                };
+                let slot = self.slot(e);
                 Ok(Some(Source::Log(slot, Box::new(a))))
             }
             NodeView::Call {
@@ -79,18 +81,21 @@ impl Coordinates {
                 arguments: &[arg],
             } => {
                 let f = if function == B::Exp.id() {
-                    Function::Exp
+                    Oscillation::Exp
                 } else if function == B::Sin.id() {
-                    Function::Sin
+                    Oscillation::Sin
                 } else if function == B::Cos.id() {
-                    Function::Cos
+                    Oscillation::Cos
                 } else {
                     return Ok(None);
                 };
-                let Some(x) = self.linear(ctx, arg, depth + 1)? else {
+                if let Some(x) = self.linear(ctx, arg, depth + 1)? {
+                    return Ok(self.propose(&x, 1).then_some(Source::Wave(f, x)));
+                }
+                let Some(a) = self.source(ctx, arg, depth + 1)? else {
                     return Ok(None);
                 };
-                Ok(self.propose(&x, 1).then_some(Source::Wave(f, x)))
+                Ok(Some(Source::Chain(f, self.slot(arg), Box::new(a))))
             }
             _ => Ok(None),
         }
@@ -98,10 +103,12 @@ impl Coordinates {
 
     // Positivity is sufficient, not necessary. Never substitute a mere
     // nonzero fact: the negative real axis is part of the cut.
-    fn discharge(&self, ctx: &Ctx<'_>, needs: &Needs) -> Result<bool, Error> {
+    fn discharge(&self, ctx: &Ctx<'_>, guards: &[Expr], needs: &Needs) -> Result<bool, Error> {
         match needs {
             Needs::None => Ok(true),
-            Needs::Both(a, b) => Ok(self.discharge(ctx, a)? && self.discharge(ctx, b)?),
+            Needs::Both(a, b) => {
+                Ok(self.discharge(ctx, guards, a)? && self.discharge(ctx, guards, b)?)
+            }
             Needs::Slit(i, tail) => {
                 let Some(&slot) = self.symbols.get(i.wrapping_sub(1)) else {
                     return Ok(false);
@@ -114,11 +121,57 @@ impl Coordinates {
                     return Ok(false);
                 };
                 Ok(function == B::Log.id()
-                    && ctx.stored_facts(arg)?.bits.contains(FactBits::POSITIVE)
-                    && self.discharge(ctx, tail)?)
+                    && off_cut(ctx, arg, guards)?
+                    && self.discharge(ctx, guards, tail)?)
             }
         }
     }
+}
+
+// Only source assumptions may discharge a slit. An extra condition on
+// the answer could remove points where the derivative really exists.
+fn off_cut(ctx: &Ctx<'_>, u: Expr, guards: &[Expr]) -> Result<bool, Error> {
+    if ctx.stored_facts(u)?.bits.contains(FactBits::POSITIVE) {
+        return Ok(true);
+    }
+    for &g in guards {
+        if let NodeView::Call {
+            function,
+            arguments: &[member],
+        } = ctx.view(g)?
+            && function == B::Not.id()
+            && let NodeView::Call {
+                function,
+                arguments: &[arg, set],
+            } = ctx.view(member)?
+            && function == B::Element.id()
+            && arg == u
+            && let NodeView::Call {
+                function,
+                arguments: &[],
+            } = ctx.view(set)?
+            && Some(function) == ctx.registry().function("NonpositiveReals")
+        {
+            return Ok(true);
+        }
+        if let NodeView::Call {
+            function,
+            arguments: &[l, r],
+        } = ctx.view(g)?
+        {
+            let z = if function == B::Greater.id() && l == u {
+                r
+            } else if function == B::Less.id() && r == u {
+                l
+            } else {
+                continue;
+            };
+            if matches!(ctx.view(z)?,NodeView::Integer(n) if n.to_i64()==Some(0)) {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
 }
 
 pub(in crate::checkers) fn exact(
@@ -143,10 +196,10 @@ pub(in crate::checkers) fn exact(
         3 * (c.symbols.len() + 1),
         &Gaussian::from_i64(c.denominator),
         &input,
-        &result,
+        result,
         ctx.run(),
     ) {
-        Ok(Some(needs)) => c.discharge(ctx, &needs),
+        Ok(Some(needs)) => c.discharge(ctx, &ag, &needs),
         Err(ArithmeticError::Interrupted(i)) => Err(i.into()),
         _ => Ok(false),
     }

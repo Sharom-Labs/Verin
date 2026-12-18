@@ -6,7 +6,7 @@ use super::gaussian::Gaussian;
 use cedar_arithmetic::ArithmeticError;
 use cedar_execution::Run;
 
-pub(crate) enum Function {
+pub(crate) enum Oscillation {
     Exp,
     Sin,
     Cos,
@@ -14,7 +14,8 @@ pub(crate) enum Function {
 pub(crate) enum Input {
     Constant(Gaussian),
     Symbol(usize),
-    Wave(Function, Linear),
+    Wave(Oscillation, Linear),
+    Chain(Oscillation, usize, Box<Input>),
     Log(usize, Box<Input>),
     Add(Box<Input>, Box<Input>),
     Product(Box<Input>, Box<Input>),
@@ -35,7 +36,7 @@ fn needs(e: &Input) -> Needs {
         Input::Add(a, b) | Input::Product(a, b) | Input::Quotient(a, b) => {
             Needs::Both(Box::new(needs(a)), Box::new(needs(b)))
         }
-        Input::Power(u, _) => needs(u),
+        Input::Chain(_, _, u) | Input::Power(u, _) => needs(u),
         _ => Needs::None,
     }
 }
@@ -75,18 +76,29 @@ fn rate(x: &Linear) -> Term {
         Linear::Sum(a, b) => add(rate(a), rate(b)),
     }
 }
+fn wave(f: &Oscillation, x: Linear) -> Term {
+    Term::Wave(
+        match f {
+            Oscillation::Exp => Wave::Exp,
+            Oscillation::Sin => Wave::Sin,
+            Oscillation::Cos => Wave::Cos,
+        },
+        x,
+    )
+}
+fn wave_slope(f: &Oscillation, x: Linear) -> Term {
+    match f {
+        Oscillation::Exp => Term::Wave(Wave::Exp, x),
+        Oscillation::Sin => Term::Wave(Wave::Cos, x),
+        Oscillation::Cos => neg(Term::Wave(Wave::Sin, x)),
+    }
+}
 fn value(e: &Input) -> Term {
     match e {
         Input::Constant(c) => Term::Constant(c.clone()),
         Input::Symbol(i) | Input::Log(i, _) => Term::Symbol(*i),
-        Input::Wave(f, x) => Term::Wave(
-            match f {
-                Function::Exp => Wave::Exp,
-                Function::Sin => Wave::Sin,
-                Function::Cos => Wave::Cos,
-            },
-            copy(x),
-        ),
+        Input::Wave(f, x) => wave(f, copy(x)),
+        Input::Chain(f, i, _) => wave(f, Linear::Basis(*i)),
         Input::Add(a, b) => add(value(a), value(b)),
         Input::Product(a, b) => mul(value(a), value(b)),
         Input::Quotient(a, b) => div(value(a), value(b)),
@@ -97,14 +109,8 @@ fn slope(e: &Input) -> Term {
     match e {
         Input::Constant(_) => Term::Constant(Gaussian::ZERO),
         Input::Symbol(i) => seed(*i),
-        Input::Wave(f, x) => mul(
-            match f {
-                Function::Exp => Term::Wave(Wave::Exp, copy(x)),
-                Function::Sin => Term::Wave(Wave::Cos, copy(x)),
-                Function::Cos => neg(Term::Wave(Wave::Sin, copy(x))),
-            },
-            rate(x),
-        ),
+        Input::Wave(f, x) => mul(wave_slope(f, copy(x)), rate(x)),
+        Input::Chain(f, i, u) => mul(wave_slope(f, Linear::Basis(*i)), slope(u)),
         Input::Log(_, a) => div(slope(a), value(a)),
         Input::Add(a, b) => add(slope(a), slope(b)),
         Input::Product(a, b) => add(mul(slope(a), value(b)), mul(value(a), slope(b))),
@@ -132,10 +138,18 @@ pub(crate) fn check(
     width: usize,
     d: &Gaussian,
     e: &Input,
-    answer: &Side,
+    answer: Side,
     run: &Run,
 ) -> Result<Option<Needs>, ArithmeticError> {
-    if euler::proves(width, d, &Side::Value(slope(e)), answer, run)? {
+    // Compare on the slope domain: its value is defined at every regular
+    // source point, but the answer may extend across a cancelled hole.
+    // Strict zeroth power keeps exactly those poles (including 0^0 = 1).
+    let restricted = Side::UnlessEqual(
+        Box::new(answer),
+        pow(slope(e), 0),
+        Term::Constant(Gaussian::ZERO),
+    );
+    if euler::proves(width, d, &Side::Value(slope(e)), &restricted, run)? {
         Ok(Some(needs(e)))
     } else {
         Ok(None)

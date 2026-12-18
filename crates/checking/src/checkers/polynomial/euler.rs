@@ -278,7 +278,12 @@ impl Coordinates {
                     return Ok(None);
                 };
                 let Some(x) = self.linear(ctx, arg, depth + 1)? else {
-                    return Ok(None);
+                    // Only derivative sources register non-affine arguments.
+                    return Ok(self
+                        .symbols
+                        .iter()
+                        .position(|x| *x == arg)
+                        .map(|i| Term::Wave(w, Linear::Basis(i + 1))));
                 };
                 self.waves = true;
                 Ok(self.propose(&x, 1).then_some(Term::Wave(w, x)))
