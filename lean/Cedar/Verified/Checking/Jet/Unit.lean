@@ -116,3 +116,38 @@ theorem Reads.generalPower (a : Reads s j e D f) (b : Reads s (-j) d B (Complex.
   intro h
   filter_upwards [r.exp h,nz] with x hx n
   exact ⟨hx.1,by rw [Complex.cpow_def_of_ne_zero n];exact hx.2⟩
+
+/-- The tangent lowering checks the cosine as a unit before inversion. -/
+theorem Reads.tan {d : Germ} (a : Reads s 0 e D (Complex.sin ∘ f))
+    (b : Reads s 0 d D (Complex.cos ∘ f)) (hu : denote u = -1) :
+    Reads s 0 (.Mul e (.Compose false (scale u (unitLog u d))))
+      (fun x => D x ∧ Complex.cos (f x) ≠ 0) (Complex.tan ∘ f) := by
+  intro h
+  filter_upwards [a h.1,(normalized b one_ne_zero (u := u) (by simpa using hu) h.2.1.2).2] with x hx hy
+  have hz : Complex.cos (f x) ≠ 0 := hy.2.1
+  have eq : value s (unitLog u d) x = Complex.log (Complex.cos (f x)) := by simpa using hy.2.2
+  refine ⟨⟨hx.1,hz⟩,?_⟩
+  simp [shifted] at hx
+  rw [shifted,value,value,value_scale]
+  simp [Complex.tan_eq_sin_div_cos,hx.2,outer,hu,eq,Complex.exp_neg,Complex.exp_log hz,div_eq_mul_inv]
+
+/-- Tick arithmetic behind the adapter's exact denominator check. -/
+theorem tick {t : F α} {q : Filter α} {r : ℝ} (ht : Tendsto t q (𝓝[≠] 0)) (hr : 0 < r)
+    (a : ℂ) (i : ℤ) (ex : (r:ℂ) * i = c * denote p) :
+    let s := chart ht hr a
+    ∀ᶠ x in q, s.z x ^ i = Complex.exp (c * s.L x * denote p) := by
+  filter_upwards [ht.eventually self_mem_nhdsWithin] with x hx
+  change (t x ^ (r:ℂ)) ^ i = Complex.exp (c * Complex.log (t x) * denote p)
+  rw [← Complex.cpow_mul_int,ex,Complex.cpow_def_of_ne_zero hx]; congr 1; ring
+
+theorem ray {t : F α} {q : Filter α} {r : ℝ} (ht : Tendsto t q (𝓝[≠] 0)) (hr : 0 < r)
+    (a : ℂ) (pos : ∀ᶠ x in q, ∃ y : ℝ, 0 < y ∧ t x = ↑y) (j : ℤ) :
+    Split (chart ht hr a) j f ((r:ℂ) * j) := by
+  apply Split.ray
+  filter_upwards [pos] with x hx
+  obtain ⟨y,hy,ey⟩ := hx
+  refine ⟨y ^ (r * (j:ℝ)),Real.rpow_pos_of_pos hy _,?_,?_⟩
+  · change (t x ^ (r:ℂ)) ^ j = _
+    rw [ey,← Complex.cpow_mul_int,Complex.ofReal_cpow hy.le,Complex.ofReal_mul,Complex.ofReal_intCast]
+  · change _ = _ * Complex.log (t x)
+    rw [ey,Real.log_rpow hy,Complex.ofReal_mul,Complex.ofReal_mul,Complex.ofReal_intCast,Complex.ofReal_log hy.le]
