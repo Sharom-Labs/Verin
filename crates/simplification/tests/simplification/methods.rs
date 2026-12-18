@@ -1,7 +1,7 @@
 //! What each method simplifies, and what it leaves alone because a fact
 //! is missing.
 use crate::support::*;
-use verin::{SimplificationOperations, SimplifyOptions};
+use verin::{SimplificationOperations, SimplifyOptions, SimplifyStrategy};
 
 #[test]
 fn pythagorean_identities() {
@@ -107,8 +107,22 @@ fn fu_contracts_circular_angle_differences() {
 
 #[test]
 fn fu_leaves_hyperbolic_functions_unchanged() {
-    let input = "cosh(x)^2 - sinh(x)^2";
-    assert_fu(input, input);
+    with_ctx(|ctx| {
+        let input = parse(ctx, "cosh(x)^2 - sinh(x)^2");
+        for strategy in [
+            SimplifyStrategy::Passes,
+            SimplifyStrategy::Search,
+            SimplifyStrategy::Portfolio,
+        ] {
+            let options = SimplifyOptions {
+                method: methods(&["trig.fu"]),
+                strategy,
+                ..Default::default()
+            };
+            assert_eq!(ctx.simplify(input, options)?, input, "{strategy:?}");
+        }
+        Ok(())
+    });
 }
 
 #[test]

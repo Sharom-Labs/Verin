@@ -10,7 +10,7 @@
 use std::time::Duration;
 
 use verin_kernel::{
-    Ctx, Error, ErrorKind, EvidenceLevel, Expr, IdMap, IdSet, NodeView, ReportStep,
+    BuiltinFunction, Ctx, Error, ErrorKind, EvidenceLevel, Expr, IdMap, IdSet, NodeView, ReportStep,
 };
 
 use super::{Engine, enters};
@@ -169,6 +169,15 @@ impl Engine<'_, '_, '_> {
             && self.tools.measure.is_default()
             && matches!(self.methods, [method] if METHODS[*method].name == "trig.fu")
             && super::stop::at_fu_wave_floor(self.tools.ctx, input, baseline)?
+        {
+            self.room();
+            return Ok(baseline);
+        }
+        if (strategy == Strategy::Portfolio || input == baseline)
+            && cost <= 8
+            && self.tools.measure.is_default()
+            && matches!(self.methods, [method] if METHODS[*method].name == "trig.fu")
+            && !may_have_circular_wave(self.tools.ctx, baseline, 16)?
         {
             self.room();
             return Ok(baseline);
@@ -706,6 +715,39 @@ impl Beam {
     fn has_next(&self) -> bool {
         self.next[0].is_some()
     }
+}
+
+/// Every local Fu move needs a circular wave in the expression it visits.
+/// This shortcut is only an applicability test; if walking a deep tree
+/// would be costly, decline the shortcut and run the full strategy.
+fn may_have_circular_wave(ctx: &Ctx<'_>, e: Expr, depth: usize) -> Result<bool, Error> {
+    if depth == 0 {
+        return Ok(true);
+    }
+    let args = match ctx.view(e)? {
+        NodeView::Call {
+            function,
+            arguments,
+        } if enters(ctx, function) => {
+            let circular = [
+                BuiltinFunction::Sin,
+                BuiltinFunction::Cos,
+                BuiltinFunction::Tan,
+            ];
+            if circular.iter().any(|b| b.id() == function) {
+                return Ok(true);
+            }
+            arguments
+        }
+        NodeView::Apply { arguments, .. } => arguments,
+        _ => return Ok(false),
+    };
+    for &arg in args {
+        if may_have_circular_wave(ctx, arg, depth - 1)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 fn children<'w>(ctx: &Ctx<'w>, e: Expr) -> Result<&'w [Expr], Error> {
