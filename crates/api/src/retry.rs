@@ -10,8 +10,17 @@ use crate::{CallOutcome, RewritingOperations, run_operation};
 /// with their arguments checked by the normal operation dispatch.
 #[doc(hidden)]
 pub fn retry_incomplete(ctx: &Ctx<'_>, value: Expr) -> Result<Expr, Error> {
+    let parts = if ctx.recording() {
+        let mut settings = ctx.settings().clone();
+        std::sync::Arc::make_mut(&mut settings).recording = false;
+        ctx.with_settings(settings, |ctx| {
+            ctx.incomplete_parts(value, Default::default())
+        })?
+    } else {
+        ctx.incomplete_parts(value, Default::default())?
+    };
     let mut replacements = Vec::new();
-    for entry in ctx.incomplete_parts(value, Default::default())? {
+    for entry in parts {
         let NodeView::Call {
             function,
             arguments,
@@ -46,7 +55,9 @@ pub fn retry_incomplete(ctx: &Ctx<'_>, value: Expr) -> Result<Expr, Error> {
         };
         match run_operation(ctx, id, &args, Default::default())? {
             CallOutcome::Value(Value::Expr(result)) | CallOutcome::Incomplete(result) => {
-                replacements.push((entry.part, result));
+                if result != entry.part {
+                    replacements.push((entry.part, result));
+                }
             }
             _ => continue,
         }
@@ -55,5 +66,16 @@ pub fn retry_incomplete(ctx: &Ctx<'_>, value: Expr) -> Result<Expr, Error> {
         Ok(value)
     } else {
         ctx.substitute_exact(value, &replacements, Default::default())
+    }
+}
+
+/// Evaluate a deferred value once, or explicitly continue a value that
+/// was already stopped when the caller requested evaluation.
+#[doc(hidden)]
+pub fn evaluate_incomplete(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
+    if ctx.is_deferred(e)? {
+        ctx.force_tree(e)
+    } else {
+        retry_incomplete(ctx, ctx.force_tree(e)?)
     }
 }

@@ -320,7 +320,7 @@ impl Expression {
                 "evaluate",
                 &[verin::Value::Expr(handle)],
                 Default::default(),
-                |ctx| verin::retry_incomplete(ctx, ctx.force_tree(handle)?).map(verin::Value::Expr),
+                |ctx| verin::evaluate_incomplete(ctx, handle).map(verin::Value::Expr),
             )?;
             match outcome {
                 verin::CallOutcome::Value(verin::Value::Expr(e))
