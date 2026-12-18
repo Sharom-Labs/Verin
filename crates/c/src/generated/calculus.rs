@@ -18,6 +18,24 @@ use crate::{calls, raw};
 /// The operations' descriptions, for `verin_operation_call` and `verin_declared_operation_*`.
 pub(crate) const OPERATIONS: &[OperationInfo] = &[
     OperationInfo {
+        name: c"sum",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+            ParameterInfo { name: c"variables", kind: c"expression_or_tuple", default: None },
+            ParameterInfo { name: c"over", kind: c"expression_or_tuple", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"product",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+            ParameterInfo { name: c"variables", kind: c"expression_or_tuple", default: None },
+            ParameterInfo { name: c"over", kind: c"expression_or_tuple", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
         name: c"no_limit.left",
         parameters: &[
             ParameterInfo { name: c"answer", kind: c"no_limit", default: None },
@@ -113,6 +131,196 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         result: c"expression",
     },
 ];
+
+/// Options for `sum`. Start from `verin_sum_options_init`.
+#[repr(C)]
+pub struct verin_sum_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_sum_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_sum_options_init(options: *mut verin_sum_options) {
+    let defaults = verin_sum_options {
+        size: size_of::<verin_sum_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_sum_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_sum_options` of at least its `size` bytes.
+unsafe fn sum_options(ctx: &Ctx<'_>, options: *const verin_sum_options) -> Result<SumOptions, Error> {
+    let mut chosen = SumOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_sum_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Sums this expression over a countable set or inclusive integer range.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_sum(
+    ctx: *const Context,
+    expression: u64,
+    variables: *const Value,
+    over: *const Value,
+    options: *const verin_sum_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let variables = required_from::<Value>(ctx, raw::object(variables), "variables")?;
+            let over = required_from::<Value>(ctx, raw::object(over), "over")?;
+            let options = sum_options(ctx, options)?;
+            ctx.sum(expression, variables, over, options)
+        })
+    }
+}
+
+/// Sums this expression over a countable set or inclusive integer range.
+///
+/// The lazy form: returns a pending value, computed when observed.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_sum_lazy(
+    ctx: *const Context,
+    expression: u64,
+    variables: *const Value,
+    over: *const Value,
+    options: *const verin_sum_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let variables = required_from::<Value>(ctx, raw::object(variables), "variables")?;
+            let over = required_from::<Value>(ctx, raw::object(over), "over")?;
+            let options = sum_options(ctx, options)?;
+            ctx.lazy().sum(expression, variables, over, options)
+        })
+    }
+}
+
+/// Options for `product`. Start from `verin_product_options_init`.
+#[repr(C)]
+pub struct verin_product_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_product_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_product_options_init(options: *mut verin_product_options) {
+    let defaults = verin_product_options {
+        size: size_of::<verin_product_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_product_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_product_options` of at least its `size` bytes.
+unsafe fn product_options(ctx: &Ctx<'_>, options: *const verin_product_options) -> Result<ProductOptions, Error> {
+    let mut chosen = ProductOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_product_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Multiplies this expression over a countable set or inclusive integer range.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_product(
+    ctx: *const Context,
+    expression: u64,
+    variables: *const Value,
+    over: *const Value,
+    options: *const verin_product_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let variables = required_from::<Value>(ctx, raw::object(variables), "variables")?;
+            let over = required_from::<Value>(ctx, raw::object(over), "over")?;
+            let options = product_options(ctx, options)?;
+            ctx.product(expression, variables, over, options)
+        })
+    }
+}
+
+/// Multiplies this expression over a countable set or inclusive integer range.
+///
+/// The lazy form: returns a pending value, computed when observed.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_product_lazy(
+    ctx: *const Context,
+    expression: u64,
+    variables: *const Value,
+    over: *const Value,
+    options: *const verin_product_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let variables = required_from::<Value>(ctx, raw::object(variables), "variables")?;
+            let over = required_from::<Value>(ctx, raw::object(over), "over")?;
+            let options = product_options(ctx, options)?;
+            ctx.lazy().product(expression, variables, over, options)
+        })
+    }
+}
 
 /// Options for `no_limit.left`. Start from `verin_no_limit_left_options_init`.
 #[repr(C)]

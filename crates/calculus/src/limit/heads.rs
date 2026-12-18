@@ -42,7 +42,9 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
     let limit = plain(builder, LIMIT, None)?;
     let key = builder.property_key(UNEVALUATED_OPERATION);
     builder.function_property(limit, key, PropertyValue::Flag(true))?;
-    plain(builder, NO_LIMIT, None)?;
+    let no_limit = plain(builder, NO_LIMIT, None)?;
+    let complete = builder.property_key(verin_rewriting::COMPLETE_OUTCOME);
+    builder.function_property(no_limit, complete, PropertyValue::Flag(true))?;
     plain(builder, ONE_SIDED_LIMITS, Some(2))?;
     plain(builder, OSCILLATION_BOUNDS, Some(2))?;
     builder.operation("no_limit.left", |ctx, args| side_evidence(ctx, args, 0))?;
@@ -123,7 +125,7 @@ fn evidence_parts(ctx: &Ctx<'_>, args: &[Value], kind: &str) -> Result<Option<[E
             NodeView::Guarded { value, .. } => answer = value,
             NodeView::Call {
                 function: head,
-                arguments: [_, _, _, evidence] | [_, _, _, _, evidence],
+                arguments: [_, evidence] | [_, _, _, evidence] | [_, _, _, _, evidence],
             } if head == function(ctx, NO_LIMIT)? => break *evidence,
             _ => return Err(invalid()),
         }

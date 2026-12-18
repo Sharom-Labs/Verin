@@ -101,6 +101,8 @@ pub(super) fn head(name: &str) -> Option<&'static str> {
         "uncomputed" => r"\operatorname{Uncomputed}",
         "one_sided_limits" => r"\operatorname{OneSidedLimits}",
         "oscillation_bounds" => r"\operatorname{OscillationBounds}",
+        "sum" => r"\operatorname{sum}",
+        "product" => r"\operatorname{product}",
         "factorial" => r"\operatorname{factorial}",
         "truncated_series" => r"\operatorname{TruncatedSeries}",
         "series_from_parts" => r"\operatorname{SeriesFromParts}",

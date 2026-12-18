@@ -394,6 +394,22 @@ impl<'w> Printer<'_, 'w> {
                 ("ImageSet", [element, variables @ ..]) => {
                     return self.image_set(*element, variables);
                 }
+                (name @ ("sum" | "product"), [lambda, over]) => {
+                    if let NodeView::Lambda { arity: 1, body } = self.ctx.view(*lambda)? {
+                        return self.grouped(required, |p| {
+                            p.out.push_str(if name == "sum" {
+                                r"\sum_{\#1\,\in\,"
+                            } else {
+                                r"\prod_{\#1\,\in\,"
+                            });
+                            p.expression(*over, level::GUARD)?;
+                            p.out.push_str(r"}\left(");
+                            p.expression(body, level::GUARD)?;
+                            p.out.push_str(r"\right)");
+                            Ok(())
+                        });
+                    }
+                }
                 ("integral", [integrand, variable]) => {
                     return self.grouped(required, |p| p.integral(*integrand, *variable));
                 }

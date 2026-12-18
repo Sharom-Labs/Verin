@@ -34,6 +34,7 @@ pub enum Type {
     RingValues,
     /// An existing matrix expression or its rows.
     MatrixInput,
+    ExpressionOrTuple,
     NoLimit,
     Rule,
     /// An affine unit expression, with the methods that construct its values.

@@ -518,6 +518,7 @@ name = "verin-numeric"
 version = "0.0.0"
 dependencies = [
  "verin-arithmetic",
+ "verin-calculus",
  "verin-checking",
  "verin-kernel",
 ]

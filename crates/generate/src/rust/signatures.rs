@@ -79,6 +79,7 @@ fn parameter_type(kind: Type) -> String {
         Type::RingNames => format!("{prefix}RingNames"),
         Type::RingValues => format!("{prefix}RingValues"),
         Type::MatrixInput => format!("{prefix}MatrixInput"),
+        Type::ExpressionOrTuple => format!("{prefix}ExpressionOrTuple"),
         Type::UnitTarget => format!("{prefix}UnitTarget"),
         Type::Certificate => format!("{prefix}Certificate"),
         Type::Nothing => format!("{prefix}Nothing"),

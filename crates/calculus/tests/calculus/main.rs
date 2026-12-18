@@ -8,6 +8,7 @@ mod certificates;
 mod complex_parts;
 mod cuts;
 mod derivative;
+mod discrete;
 mod jacobian;
 mod limit;
 mod named;
