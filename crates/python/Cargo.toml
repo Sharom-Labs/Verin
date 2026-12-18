@@ -12,6 +12,7 @@ crate-type = ["cdylib"]
 test = false
 
 [dependencies]
+cedar-session.workspace = true
 cedar.workspace = true
 cedar-storage.workspace = true
 pyo3 = { version = "0.30", features = ["abi3-py311"] }

@@ -1,0 +1,294 @@
+//! A paused computation owns its worker and a reference to the generation.
+//! The rendezvous stops the worker *inside* the recorder, not after force.
+use crate::{fields, invalid, step};
+use cedar::{
+    CancelToken, ConstructionRecord, Ctx, Error, ErrorKind, Expr, NodeView, OperationId, Recorder,
+    Settings, Step, Value, Workspace,
+};
+use cedar_checking::{RecordedStep, Recording};
+use std::sync::{
+    Arc, Mutex, RwLock,
+    mpsc::{self, Receiver, SyncSender},
+};
+use std::thread::JoinHandle;
+
+pub type Shared = Arc<RwLock<Generation>>;
+pub struct Generation {
+    pub workspace: Arc<Workspace>,
+    pub epoch: u16,
+}
+impl Generation {
+    pub fn shared(workspace: Arc<Workspace>) -> Shared {
+        Arc::new(RwLock::new(Self {
+            workspace,
+            epoch: 0,
+        }))
+    }
+    pub fn restart(&mut self) -> Result<(), Error> {
+        let epoch = self
+            .epoch
+            .checked_add(1)
+            .ok_or_else(|| invalid("workspace", "generation exhausted; create a new workspace"))?;
+        Arc::get_mut(&mut self.workspace)
+            .ok_or_else(|| {
+                invalid(
+                    "workspace",
+                    "finish or close the stepped computation before restart",
+                )
+            })?
+            .restart();
+        self.epoch = epoch;
+        Ok(())
+    }
+}
+
+#[derive(Clone)]
+enum Request {
+    Force(Expr),
+    Call(OperationId, Vec<Value>),
+}
+#[derive(Clone)]
+pub struct Invocation {
+    request: Request,
+    settings: Arc<Settings>,
+}
+impl Invocation {
+    fn execute(&self, ctx: &Ctx<'_>) -> Result<Value, Error> {
+        ctx.with_settings(self.settings.clone(), |ctx| match &self.request {
+            Request::Force(e) => ctx.force(*e).map(Value::Expr),
+            Request::Call(id, args) => ctx.call(*id, args),
+        })
+    }
+}
+#[derive(Default)]
+pub struct Journal {
+    pub trace: Recording,
+    interrupted: Mutex<Option<Request>>,
+}
+impl Recorder for Journal {
+    fn record(&self, s: Step) {
+        self.trace.record(s)
+    }
+    fn record_construction(&self, c: &ConstructionRecord<'_>) {
+        self.trace.record_construction(c)
+    }
+    fn flush(&self) {
+        self.trace.flush()
+    }
+    fn interrupted(&self, id: OperationId, args: &[Value]) {
+        *self.interrupted.lock().unwrap() = Some(Request::Call(id, args.to_vec()));
+    }
+}
+
+#[derive(Default)]
+pub struct Session {
+    epoch: u16,
+    pub journal: Arc<Journal>,
+    resume: Option<Invocation>,
+    cursor: Option<Cursor>,
+}
+impl Session {
+    pub fn enter(&mut self, epoch: u16) {
+        if self.epoch != epoch {
+            *self = Self {
+                epoch,
+                ..Default::default()
+            };
+        }
+    }
+    pub fn run<T>(
+        &mut self,
+        ctx: &Ctx<'_>,
+        body: impl FnOnce(&Ctx<'_>, &mut Self) -> Result<T, Error>,
+    ) -> Result<T, Error> {
+        let journal = self.journal.clone();
+        let result = ctx.with_recorder(journal.clone(), |ctx| body(ctx, self));
+        let interrupted = journal.interrupted.lock().unwrap().take();
+        if let Some(request) = interrupted
+            && matches!(
+                &result,
+                Err(Error {
+                    kind: ErrorKind::LimitReached { .. },
+                    ..
+                })
+            )
+        {
+            self.resume = Some(Invocation {
+                request,
+                settings: ctx.settings().clone(),
+            });
+        }
+        result
+    }
+    pub fn resume(&mut self, ctx: &Ctx<'_>) -> Result<Value, Error> {
+        let invocation = self
+            .resume
+            .clone()
+            .ok_or_else(|| invalid("resume", "run a computation up to a limit first"))?;
+        let result = invocation.execute(ctx);
+        // The outer request, not a nested call, is the continuation.
+        self.journal.interrupted.lock().unwrap().take();
+        if !matches!(
+            &result,
+            Err(Error {
+                kind: ErrorKind::LimitReached { .. },
+                ..
+            })
+        ) {
+            self.resume = None;
+        }
+        result
+    }
+    pub fn evaluate(&mut self, ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
+        let result = ctx.force(e);
+        if matches!(
+            &result,
+            Err(Error {
+                kind: ErrorKind::LimitReached { .. },
+                ..
+            })
+        ) {
+            self.journal.interrupted.lock().unwrap().take();
+            self.resume = Some(Invocation {
+                request: Request::Force(e),
+                settings: ctx.settings().clone(),
+            });
+        }
+        result
+    }
+    pub fn close(&mut self) {
+        self.cursor = None;
+    }
+    pub fn next(
+        &mut self,
+        ctx: &Ctx<'_>,
+        workspace: &Arc<Workspace>,
+        e: Expr,
+    ) -> Result<Value, Error> {
+        if !matches!(ctx.view(e)?, NodeView::Pending(_)) {
+            return Err(invalid("expression", "pass a lazy expression"));
+        }
+        if let Some(cursor) = &self.cursor {
+            if cursor.expression != e {
+                return Err(invalid("expression", "close the current computation first"));
+            }
+            let _ = cursor.advance.send(());
+        } else {
+            self.cursor = Some(Cursor::start(ctx, workspace.clone(), e)?);
+        }
+        match self.cursor.as_ref().unwrap().events.recv() {
+            Ok(Event::Yield(s)) => {
+                self.journal.append(&s);
+                Ok(fields([("step", step(ctx, &s)?)]))
+            }
+            Ok(Event::Done(result)) => {
+                self.close();
+                if matches!(
+                    &result,
+                    Err(Error {
+                        kind: ErrorKind::LimitReached { .. },
+                        ..
+                    })
+                ) {
+                    self.resume = Some(Invocation {
+                        request: Request::Force(e),
+                        settings: ctx.settings().clone(),
+                    });
+                }
+                Ok(fields([("result", Value::Expr(result?))]))
+            }
+            Err(_) => {
+                self.close();
+                Err(Error::new(
+                    ErrorKind::Internal,
+                    "step worker failed; please report this bug",
+                ))
+            }
+        }
+    }
+}
+impl Journal {
+    fn append(&self, s: &RecordedStep) {
+        match s {
+            RecordedStep::Operation(op) => self.record(op.clone()),
+            RecordedStep::Construction(c) => self.record_construction(&c.as_record()),
+        }
+    }
+}
+enum Event {
+    Yield(Box<RecordedStep>),
+    Done(Result<Expr, Error>),
+}
+struct Pause {
+    events: SyncSender<Event>,
+    advance: Mutex<Receiver<()>>,
+}
+impl Pause {
+    fn emit(&self, s: RecordedStep) {
+        let wait = self.advance.lock().unwrap();
+        if self.events.send(Event::Yield(Box::new(s))).is_ok() {
+            let _ = wait.recv();
+        }
+    }
+}
+impl Recorder for Pause {
+    fn record(&self, s: Step) {
+        self.emit(RecordedStep::Operation(s))
+    }
+    fn record_construction(&self, c: &ConstructionRecord<'_>) {
+        self.emit(RecordedStep::Construction(c.to_step()))
+    }
+}
+struct Cursor {
+    expression: Expr,
+    advance: mpsc::Sender<()>,
+    events: Receiver<Event>,
+    stop: CancelToken,
+    worker: Option<JoinHandle<()>>,
+}
+impl Cursor {
+    fn start(ctx: &Ctx<'_>, workspace: Arc<Workspace>, expression: Expr) -> Result<Self, Error> {
+        let (run, stop) = ctx.run().child();
+        let (send, events) = mpsc::sync_channel(0);
+        let (advance, wait) = mpsc::channel();
+        let settings = Arc::new(Settings {
+            recording: true,
+            ..ctx.settings().as_ref().clone()
+        });
+        let worker = std::thread::Builder::new()
+            .spawn(move || {
+                let pause = Arc::new(Pause {
+                    events: send.clone(),
+                    advance: Mutex::new(wait),
+                });
+                let result = workspace.run(settings, &run, |ctx| {
+                    ctx.with_recorder(pause, |ctx| ctx.force(expression))
+                });
+                let _ = send.send(Event::Done(result));
+            })
+            .map_err(|err| {
+                invalid(
+                    "threads",
+                    format!("cannot start step worker: {err}; free resources and retry"),
+                )
+            })?;
+        Ok(Self {
+            expression,
+            advance,
+            events,
+            stop,
+            worker: Some(worker),
+        })
+    }
+}
+impl Drop for Cursor {
+    fn drop(&mut self) {
+        self.stop.cancel();
+        // Disconnect both directions before joining, even midway through a yield.
+        self.events = mpsc::channel().1;
+        self.advance = mpsc::channel().0;
+        if let Some(worker) = self.worker.take() {
+            let _ = worker.join();
+        }
+    }
+}

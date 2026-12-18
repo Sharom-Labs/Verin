@@ -31,6 +31,7 @@ cedar-parsing = { path = "crates/parsing" }
 cedar-polynomials = { path = "crates/polynomials" }
 cedar-printing = { path = "crates/printing" }
 cedar-rewriting = { path = "crates/rewriting" }
+cedar-session = { path = "crates/session" }
 cedar-sets = { path = "crates/sets" }
 cedar-simplification = { path = "crates/simplification" }
 cedar-solving = { path = "crates/solving" }

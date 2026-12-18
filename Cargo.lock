@@ -114,6 +114,7 @@ version = "0.0.0"
 dependencies = [
  "cedar",
  "cedar-format",
+ "cedar-session",
  "cedar-storage",
  "cedar-test-counters",
  "cedar-test-support",
@@ -378,6 +379,7 @@ name = "cedar-python"
 version = "0.0.0"
 dependencies = [
  "cedar",
+ "cedar-session",
  "cedar-storage",
  "pyo3",
 ]
@@ -392,6 +394,15 @@ dependencies = [
  "cedar-sets",
  "cedar-test-counters",
  "cedar-test-support",
+]
+
+[[package]]
+name = "cedar-session"
+version = "0.0.0"
+dependencies = [
+ "cedar",
+ "cedar-checking",
+ "cedar-storage",
 ]
 
 [[package]]

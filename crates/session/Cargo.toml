@@ -1,0 +1,18 @@
+[package]
+name = "cedar-session"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Internal session services for language bindings"
+
+[lib]
+test = false
+
+[dependencies]
+cedar.workspace = true
+cedar-checking.workspace = true
+cedar-storage.workspace = true
+
+[lints]
+workspace = true
