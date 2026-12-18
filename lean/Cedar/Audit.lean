@@ -268,6 +268,7 @@ import all Cedar.Verified.Poly.Invariant
 import all Cedar.Verified.Poly.Loops
 import all Cedar.Verified.Poly.ModProduct
 import all Cedar.Verified.Poly.ModSum
+import all Cedar.Verified.Poly.Monomial
 import all Cedar.Verified.Poly.Multivariate
 import all Cedar.Verified.Poly.PowerIndex
 import all Cedar.Verified.Poly.Product

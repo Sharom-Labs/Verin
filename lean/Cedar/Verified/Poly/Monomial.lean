@@ -398,4 +398,80 @@ private theorem zerosBack {n : Usize} {p : M} (hp : monomial.Monomial.zeros n = 
       exact List.take_left' rfl
     exact ⟨⟨by rw [e, hs'], by simp only [cn]; exact small'⟩, e⟩
 
+private theorem multiplyLoop (back : Aeneas.Std.Slice U32 → M) (l r : Aeneas.Std.Slice U32) (n : Nat)
+    (hl : l.val.length = n) (hr : r.val.length = n)
+    (backOk : ∀ s' : Aeneas.Std.Slice U32, s'.val.length = n →
+      validMonomial n (back s') ∧ exponents (back s') = s'.val)
+    (s : Aeneas.Std.Slice U32) (hs : s.val.length = n) (i : Usize)
+    (pre : ∀ j < i.val, entry s.val j = entry l.val j + entry r.val j) (m : M)
+    (h : monomial.Monomial.multiply_loop back l r s i = ok (.Ok m)) :
+    validMonomial n m ∧ ∀ j < n, entry (exponents m) j = entry l.val j + entry r.val j := by
+  unfold monomial.Monomial.multiply_loop at h
+  rw [loop] at h
+  simp only [monomial.Monomial.multiply_loop.body] at h
+  by_cases hi : i < Slice.len l
+  · simp only [hi, ite_true, Std.bind_assoc] at h
+    obtain ⟨x, hx, h⟩ := bindOk h
+    obtain ⟨y, hy, h⟩ := bindOk h
+    obtain ⟨_, ex⟩ := readSlice hx
+    obtain ⟨hin, ey⟩ := readSlice hy
+    simp only [lift, bind_ok] at h
+    have sum := U32.checked_add_bv_spec x y
+    cases hc : U32.checked_add x y with
+    | none => simp [hc] at h
+    | some z =>
+      rw [hc] at sum
+      simp only [hc, Std.bind_assoc] at h
+      obtain ⟨s', hs', h⟩ := bindOk h
+      obtain ⟨j, hj, h⟩ := bindOk h
+      have hj' : j.val = i.val + 1 := by simpa using addOk hj
+      have upd := okOfSpec (Slice.update_spec s i z (by simp; omega)) hs'
+      subst upd
+      have len : (s.set i z).val.length = n := by simp [Slice.set_val_eq, hs]
+      refine multiplyLoop back l r n hl hr backOk _ len j ?_ m (by
+        unfold monomial.Monomial.multiply_loop
+        simpa only [monomial.Monomial.multiply_loop.body, lift, bind_ok] using h)
+      intro k hk
+      rcases Nat.lt_or_ge k i.val with hk' | hk'
+      · rw [← pre k hk']
+        simp [entry, Slice.set_val_eq, Nat.ne_of_gt hk']
+      · have : k = i.val := by omega
+        subst this
+        have iln : i.val < n := by omega
+        rw [ex, ey, ← sum.2.1]
+        simp [entry, Slice.set_val_eq, hs, iln]
+  · simp only [hi, ite_false, bind_ok] at h
+    have e := Result.ok_injective h
+    simp only [core.result.Result.Ok.injEq] at e
+    subst e
+    obtain ⟨valid, ex⟩ := backOk s hs
+    refine ⟨valid, fun j hj => ?_⟩
+    rw [ex]
+    exact pre j (by scalar_tac)
+termination_by n - i.val
+decreasing_by omega
+
+/-- The extracted monomial product adds exponents and keeps the
+representation valid; exponent overflow is reported as an error. -/
+theorem monomialMultiply (n : Nat) (a b : M) : monomialMultiplySpec n a b := by
+  intro ha hb out h
+  unfold monomial.Monomial.multiply at h
+  obtain ⟨l, hl, h⟩ := bindOk h
+  obtain ⟨r, hr, h⟩ := bindOk h
+  have el := implExponents hl
+  have er := implExponents hr
+  have ll : l.val.length = n := by rw [el]; exact ha.1
+  have lr : r.val.length = n := by rw [er]; exact hb.1
+  have same : Slice.len l = Slice.len r := by scalar_tac
+  simp only [same, bne_self_eq_false, Bool.false_eq_true, ite_false] at h
+  obtain ⟨p, hp, h⟩ := bindOk h
+  obtain ⟨⟨s, back⟩, hb', h⟩ := bindOk h
+  have z := zerosBack hp hb'
+  have lenr : (Slice.len r).val = n := by simp [lr]
+  rw [lenr] at z
+  obtain ⟨valid, entries⟩ := multiplyLoop back l r n ll lr z.2 s z.1 0#usize
+    (fun j hj => by simp at hj) out h
+  refine ⟨valid, Finsupp.ext fun i => ?_⟩
+  rw [Finsupp.add_apply, powerEntry, powerEntry, powerEntry, entries i.val i.2, el, er]
+
 end Cedar.Verified.Poly.Multivariate
