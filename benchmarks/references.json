@@ -62,6 +62,13 @@
       "quiet": false,
       "description": "Series workloads, measured by the series lane (just/measure_series.py): each expansion measured both as symrs.series(e, a, 0, n) and as rs_series(e, a, n) from Python, in a fresh process per sample after a warm-up expansion, retired instructions read around the call with proc_pid_rusage (input built before), median of 5; the reference is the cheaper of the two (rs_series on every workload). The extension build in that checkout may predate its HEAD commit."
     },
+    "mathematica-15.0.0-multivariate-gcd-height-2026-12-18": {
+      "system": "mathematica",
+      "version": "Wolfram Engine 15.0.0 for Mac OS X ARM (64-bit) (May 26, 2026)",
+      "date": "2026-12-18",
+      "quiet": false,
+      "description": "Coefficient-height sweep: median of six PolynomialGCD calls after one warm-up, expanded inputs prepared outside the measured region, system cache cleared per sample and empty-region instruction floor subtracted. Each result was checked against the expanded common factor."
+    },
     "mathematica-15.0-multivariate-gcd-trial-2026-12-17": {
       "system": "mathematica",
       "version": "Wolfram Engine 15.0",
