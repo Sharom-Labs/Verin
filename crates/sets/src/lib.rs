@@ -16,7 +16,7 @@ mod functions;
 mod interval;
 mod standard;
 
-use cedar_kernel::{RegistrationError, RegistryBuilder};
+use verin_kernel::{RegistrationError, RegistryBuilder};
 
 /// Registers the standard sets, `Interval`, `Functions`, `derivative_of`
 /// (the head of a partial derivative of a function), and the

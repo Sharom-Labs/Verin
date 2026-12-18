@@ -8,9 +8,9 @@
 //! cross the negative real axis; a box reaching that axis from above
 //! (`y >= 0`) takes `π` there.
 
-use cedar_arithmetic::Ball;
-use cedar_execution::Run;
-use cedar_kernel::Error;
+use verin_arithmetic::Ball;
+use verin_execution::Run;
+use verin_kernel::Error;
 
 use super::balls::{GUARD, scale};
 use super::complex::Complex;
@@ -71,7 +71,7 @@ fn choose(y: &Ball, x: &Ball) -> Result<Axis> {
     if up || down {
         return Ok(Axis::Vertical(up));
     }
-    Err(cedar_arithmetic::ArithmeticError::NotDetermined)
+    Err(verin_arithmetic::ArithmeticError::NotDetermined)
 }
 
 /// `arctan2(y, x) = arg(x + iy)` for real `y` and `x`, not both zero.
@@ -90,7 +90,7 @@ pub(crate) fn arctan2(
     }
     if !is_real(y) || !is_real(x) {
         return Err(Error::from(
-            cedar_arithmetic::ArithmeticError::NotDetermined,
+            verin_arithmetic::ArithmeticError::NotDetermined,
         ));
     }
     let angle = point_angle(&y.real, &x.real, precision + GUARD, run)?;

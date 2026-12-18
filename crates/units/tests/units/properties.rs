@@ -1,6 +1,6 @@
 //! Dimension algebra laws and conversion round trips on generated cases.
 
-use cedar_units::Dimension;
+use verin_units::Dimension;
 
 use crate::support::*;
 
@@ -14,7 +14,7 @@ fn random_dimension(random: &mut Random) -> Dimension {
 
 #[test]
 fn dimensions_form_an_abelian_group() {
-    let _test = cedar_test_support::start();
+    let _test = verin_test_support::start();
     let mut random = Random::new(0x5eed);
     for _ in 0..64 {
         let (a, b, c) = (
@@ -70,8 +70,8 @@ fn conversions_round_trip_exactly() {
             let from = unit(ctx, family[random.below(family.len() as u64) as usize]);
             let to = unit(ctx, family[random.below(family.len() as u64) as usize]);
             let value = ctx.multiply(int(ctx, random.below(1000) as i64 + 1), from)?;
-            let there = cedar_units::convert_units(ctx, value, to)?;
-            let back = cedar_units::convert_units(ctx, there, from)?;
+            let there = verin_units::convert_units(ctx, value, to)?;
+            let back = verin_units::convert_units(ctx, there, from)?;
             assert_eq!(back, value);
         }
         Ok(())

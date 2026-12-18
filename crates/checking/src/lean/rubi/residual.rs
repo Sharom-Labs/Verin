@@ -1,7 +1,7 @@
-//! A residual solved by Cedar's algebraic algorithms is a witness, not an
+//! A residual solved by Verin's algebraic algorithms is a witness, not an
 //! OSR theorem. Prove its derivative directly using the calculus rules.
 
-use cedar_kernel::{BuiltinFunction as B, Error, Expr, NodeView};
+use verin_kernel::{BuiltinFunction as B, Error, Expr, NodeView};
 
 use super::{Domain, Real, T, unsupported};
 
@@ -39,7 +39,7 @@ pub(super) fn differentiate(terms: &mut Real<'_, '_>, value: Expr) -> Result<Str
         let base = differentiate(terms, base)?;
         return Ok(if n.is_negative() {
             format!(
-                "(hasDerivAt_zpow ({n} : ℤ) {at} (by left; cedar_osr_conditions)).comp {T} ({base})"
+                "(hasDerivAt_zpow ({n} : ℤ) {at} (by left; verin_osr_conditions)).comp {T} ({base})"
             )
         } else {
             format!("({base}).pow ({n} : ℕ)")
@@ -67,10 +67,10 @@ pub(super) fn differentiate(terms: &mut Real<'_, '_>, value: Expr) -> Result<Str
                 {
                     let inner = differentiate(terms, inner)?;
                     return Ok(format!(
-                        "Cedar.Rules.antiderivativeLogAbs ({inner}) (by cedar_osr_conditions)"
+                        "Verin.Rules.antiderivativeLogAbs ({inner}) (by verin_osr_conditions)"
                     ));
                 }
-                "log (by cedar_osr_conditions)"
+                "log (by verin_osr_conditions)"
             }
             _ => {
                 return Err(unsupported(format!(

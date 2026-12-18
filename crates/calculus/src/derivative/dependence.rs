@@ -2,7 +2,7 @@
 //! once per node and shared by every derivative of one call (a Jacobian's
 //! columns read the same masks).
 
-use cedar_kernel::{Ctx, Error, Expr, IdMap, NodeView};
+use verin_kernel::{Ctx, Error, Expr, IdMap, NodeView};
 
 /// How many variables one mask holds.
 pub(crate) const VARIABLES_PER_MASK: usize = 64;

@@ -25,7 +25,7 @@ fn the_first_rule_in_order_wins() {
 fn a_rule_set_rejects_what_is_not_a_rule() {
     with_ctx(|ctx| {
         let x = symbol(ctx, "x");
-        assert!(cedar_rewriting::RuleSet::from_rules(ctx, &[x]).is_err());
+        assert!(verin_rewriting::RuleSet::from_rules(ctx, &[x]).is_err());
         Ok(())
     });
 }

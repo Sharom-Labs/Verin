@@ -1,7 +1,7 @@
 //! Division.
 
-use cedar_arithmetic::Integer;
-use cedar_polynomials::{IntegerPolynomial, PolynomialError};
+use verin_arithmetic::Integer;
+use verin_polynomials::{IntegerPolynomial, PolynomialError};
 
 use crate::support::{CASES, Generator, polynomial, run};
 

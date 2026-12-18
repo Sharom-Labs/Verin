@@ -18,8 +18,8 @@
 //! limit. Anything not listed (undefined functions, piecewise values,
 //! guards that mention the variable, infinities) ends the fast path.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, FactBits, IdMap, Integer, NodeView};
-use cedar_rewriting::substitute_exact;
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, FactBits, IdMap, Integer, NodeView};
+use verin_rewriting::substitute_exact;
 
 use crate::derivative::named::{Named, NamedFunctions, one_plus_square};
 
@@ -262,7 +262,7 @@ impl Walk<'_, '_> {
 pub(crate) fn off_cut_condition(ctx: &Ctx<'_>, w: Expr) -> Result<Expr, Error> {
     let set = ctx.registry().function("NonpositiveReals").ok_or_else(|| {
         Error::new(
-            cedar_kernel::ErrorKind::Internal,
+            verin_kernel::ErrorKind::Internal,
             "internal error: the set 'NonpositiveReals' is not registered; please report this bug",
         )
     })?;

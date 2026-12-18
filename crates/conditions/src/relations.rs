@@ -3,7 +3,7 @@
 //! `greater_than_or_equal_to`, `element_of`, and `implies`. Each builds its
 //! condition without deciding it.
 
-use cedar_kernel::{
+use verin_kernel::{
     BuiltinFunction, Ctx, Error, ErrorKind, RegistrationError, RegistryBuilder, Value,
 };
 

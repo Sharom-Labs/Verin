@@ -31,7 +31,7 @@
 //! no enclosure of their own and check the claims' `sinh`, `cosh`, and
 //! `tanh` values (evaluated through those enclosures) independently.
 
-use cedar_kernel::{Ctx, Error, FunctionId};
+use verin_kernel::{Ctx, Error, FunctionId};
 
 use super::{Jet, Taylor, number, rational};
 use crate::checkers::evaluate::{Evaluation, Evaluator};

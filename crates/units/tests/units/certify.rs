@@ -1,4 +1,4 @@
-use cedar_kernel::*;
+use verin_kernel::*;
 
 use crate::support::*;
 
@@ -20,17 +20,17 @@ fn conversions_are_proved_exactly() {
             ctx.multiply(int(ctx, 3600), s)?,
         )?;
         let target = divide(ctx, m, s)?;
-        let result = cedar_units::convert_units(ctx, value, target)?;
+        let result = verin_units::convert_units(ctx, value, target)?;
         assert_eq!(
             verdict(ctx, value, target, result),
-            EvidenceLevel::CedarProved
+            EvidenceLevel::VerinProved
         );
         let degree = unit(ctx, "degree");
         let rad = unit(ctx, "rad");
-        let result = cedar_units::convert_units(ctx, degree, rad)?;
+        let result = verin_units::convert_units(ctx, degree, rad)?;
         assert_eq!(
             verdict(ctx, degree, rad, result),
-            EvidenceLevel::CedarProved
+            EvidenceLevel::VerinProved
         );
         Ok(())
     });
@@ -43,8 +43,8 @@ fn a_wrong_coefficient_is_refuted() {
         let wrong = ctx.multiply(int(ctx, 999), g)?;
         assert_eq!(verdict(ctx, kg, g, wrong), EvidenceLevel::Failed);
         let mass = quantity(ctx, "m", "mass")?;
-        let result = cedar_units::convert_units(ctx, mass, g)?;
-        assert_eq!(verdict(ctx, mass, g, result), EvidenceLevel::CedarProved);
+        let result = verin_units::convert_units(ctx, mass, g)?;
+        assert_eq!(verdict(ctx, mass, g, result), EvidenceLevel::VerinProved);
         Ok(())
     });
 }
@@ -66,11 +66,11 @@ fn fractional_powers_of_signed_values_are_not_proved() {
         let root = ctx.power(ctx.power(x, int(ctx, 2))?, half)?;
         let value = ctx.multiply(root, km)?;
         let wrong = ctx.multiply(ctx.multiply(int(ctx, 1000), x)?, m)?;
-        assert_ne!(verdict(ctx, value, m, wrong), EvidenceLevel::CedarProved);
+        assert_ne!(verdict(ctx, value, m, wrong), EvidenceLevel::VerinProved);
         // sqrt(x*y)*m -> sqrt(x)*sqrt(y)*m is false at x = y = -1.
         let value = ctx.multiply(ctx.power(ctx.multiply(x, y)?, half)?, m)?;
         let split = ctx.multiply(ctx.multiply(ctx.power(x, half)?, ctx.power(y, half)?)?, m)?;
-        assert_ne!(verdict(ctx, value, m, split), EvidenceLevel::CedarProved);
+        assert_ne!(verdict(ctx, value, m, split), EvidenceLevel::VerinProved);
         Ok(())
     });
 }
@@ -81,10 +81,10 @@ fn fractional_powers_of_signed_values_are_not_proved() {
 fn a_result_not_in_the_target_unit_is_not_proved() {
     with_ctx(|ctx| {
         let (km, m) = (unit(ctx, "km"), unit(ctx, "m"));
-        assert_ne!(verdict(ctx, km, m, km), EvidenceLevel::CedarProved);
+        assert_ne!(verdict(ctx, km, m, km), EvidenceLevel::VerinProved);
         let squared = divide(ctx, ctx.power(km, int(ctx, 2))?, m)?;
         let odd = ctx.multiply(fraction(ctx, 1, 1000), squared)?;
-        assert_ne!(verdict(ctx, km, m, odd), EvidenceLevel::CedarProved);
+        assert_ne!(verdict(ctx, km, m, odd), EvidenceLevel::VerinProved);
         Ok(())
     });
 }
@@ -102,7 +102,7 @@ fn fractional_powers_of_nonnegative_quantities_keep_exact_evidence() {
         let root = ctx.power(ctx.power(mass, int(ctx, 2))?, half)?;
         let value = ctx.multiply(root, km)?;
         let result = ctx.multiply(ctx.multiply(int(ctx, 1000), mass)?, m)?;
-        assert_eq!(verdict(ctx, value, m, result), EvidenceLevel::CedarProved);
+        assert_eq!(verdict(ctx, value, m, result), EvidenceLevel::VerinProved);
         Ok(())
     });
 }

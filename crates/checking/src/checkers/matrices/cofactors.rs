@@ -2,7 +2,7 @@
 //! point where the result's guards hold, every claimed cofactor equals the
 //! signed determinant of its minor there, by Gauss-Jordan.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, NodeView, Value};
+use verin_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, NodeView, Value};
 
 use super::super::sampling::{Verdict, check_at_points};
 use super::{holds, input_at, output_at, scalar_at};
@@ -45,8 +45,8 @@ fn check_one(
 ) -> Result<EvidenceLevel, Error> {
     let roots = [matrix, result];
     let claim = || -> Result<Expr, Error> {
-        let row = ctx.integer(cedar_kernel::Integer::from_i64(row))?;
-        let column = ctx.integer(cedar_kernel::Integer::from_i64(column))?;
+        let row = ctx.integer(verin_kernel::Integer::from_i64(row))?;
+        let column = ctx.integer(verin_kernel::Integer::from_i64(column))?;
         ctx.construct_builtin(BuiltinFunction::Tuple, &[matrix, row, column, result])
     };
     let outcome = check_at_points(ctx, &roots, |evaluator| {

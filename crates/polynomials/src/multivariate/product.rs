@@ -16,14 +16,14 @@
 //! multiplied by sorting, in parallel when the run has threads
 //! (`map_in_order`), and the partial products are merged by key, summing
 //! equal monomials. Also on one thread this beats the heap at these sizes
-//! (measured 2026-12-17, `parallel_expand` in `crates/cedar/examples`). The
+//! (measured 2026-12-17, `parallel_expand` in `crates/verin/examples`). The
 //! partial products cost memory: up to one copy of the product per chunk's
 //! share of its monomials, against one heap entry per row.
 
 use std::collections::BinaryHeap;
 
-use cedar_arithmetic::Integer;
-use cedar_execution::{Run, map_in_order};
+use verin_arithmetic::Integer;
+use verin_execution::{Run, map_in_order};
 
 use super::Monomial;
 use super::packed::Packing;

@@ -1,7 +1,7 @@
 //! Small helpers over the public `Integer` interface.
 
-use cedar_arithmetic::{ArithmeticError, Integer};
-use cedar_execution::{Interrupt, Run};
+use verin_arithmetic::{ArithmeticError, Integer};
+use verin_execution::{Interrupt, Run};
 
 /// Floor division by a divisor the caller knows is nonzero.
 pub(crate) fn divide_floor(

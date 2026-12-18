@@ -5,8 +5,8 @@
 //! The series is evaluated at the midpoint; both functions have slope at
 //! most one, so the radius of the argument is added to both radii.
 
-use cedar_arithmetic::{ArithmeticError, Ball, Dyadic, Integer};
-use cedar_execution::Run;
+use verin_arithmetic::{ArithmeticError, Ball, Dyadic, Integer};
+use verin_execution::Run;
 
 use super::balls::{GUARD, exact, one, relative_bits, top, widen};
 use super::constants::pi;

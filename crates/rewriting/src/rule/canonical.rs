@@ -11,7 +11,7 @@
 //! past it, rules with very many interchangeable placeholders can differ
 //! by renaming (never in meaning).
 
-use cedar_kernel::{Commutativity, Ctx, Error, Expr, FactBits, IdMap, NodeView};
+use verin_kernel::{Commutativity, Ctx, Error, Expr, FactBits, IdMap, NodeView};
 
 use crate::functions::Functions;
 use crate::variable;

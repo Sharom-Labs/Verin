@@ -8,7 +8,7 @@ the C API's serialized values) follows.
 ## Rules
 
 1. **One header for every binary format,** 16 bytes:
-   - bytes 0–7: the Cedar magic `89 43 45 44 41 52 0D 0A` (`\x89CEDAR\r\n`);
+   - bytes 0–7: the Verin magic `89 43 45 44 41 52 0D 0A` (`\x89VERIN\r\n`);
    - bytes 8–11: a four-letter ASCII tag naming the format (`CERT`, `STEP`);
    - bytes 12–15: the format version, a little-endian `u32`, starting at 1.
 
@@ -66,10 +66,10 @@ layouts: `crates/format/src/expressions.rs`.
 | `STEP` | 1 | recorded steps: operation calls and constructions, with values, conditions, assumed facts, and cited theorems | `crates/format/src/steps.rs` |
 | `CACH` | 1 | one disk cache entry: checksum, key, build identity, then the operation's name, its arguments, the result, and optionally the steps | `crates/storage/src/entry.rs` |
 | `WORK` | 1 | a save file: engine version, save date, named items (values, lists, tuples, mappings), and optional `CACH` entries | `crates/storage/src/save/format.rs` |
-| `VALU` | 1 | one value, for the C API's `cedar_value_serialize` (proposed) | `crates/c/src/exports/serialization.rs` |
+| `VALU` | 1 | one value, for the C API's `verin_value_serialize` (proposed) | `crates/c/src/exports/serialization.rs` |
 
 Formats in other crates build on the same header and value encoding through
-`cedar_format::{header, body, ValueWriter, ValueReader}`: one
+`verin_format::{header, body, ValueWriter, ValueReader}`: one
 expression table first, then fields in the format's own order, with values
 and steps encoded exactly as in `STEP`.
 

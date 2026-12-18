@@ -10,7 +10,7 @@ pub use exact::{Leading, exact_leading};
 pub(crate) use exact::{Path, expansion, log_scalar};
 pub(in crate::checkers) use exact::{pole_hint, scaled};
 
-use cedar_kernel::{
+use verin_kernel::{
     Ctx, Error, EvidenceLevel, Expr, IdMap, Integer, NodeView, StandardDomain, Truth, Value,
 };
 
@@ -104,7 +104,7 @@ fn read(ctx: &Ctx<'_>, series: Expr, variable: Expr) -> Result<Option<Claim>, Er
     }))
 }
 
-/// The head's name, as `cedar-calculus` registers it.
+/// The head's name, as `verin-calculus` registers it.
 const SERIES_EXPANSION_HEAD: &str = "truncated_series";
 
 pub(crate) fn check_series(
@@ -151,7 +151,7 @@ pub(crate) fn check_series_payload(
     let Ok(fields) = <[Expr; 6]>::try_from(payload) else {
         return Ok(EvidenceLevel::Failed);
     };
-    if !matches!(ctx.view(statement)?,NodeView::Call{function,arguments} if function==cedar_kernel::BuiltinFunction::Tuple.id() && arguments==payload)
+    if !matches!(ctx.view(statement)?,NodeView::Call{function,arguments} if function==verin_kernel::BuiltinFunction::Tuple.id() && arguments==payload)
     {
         return Ok(EvidenceLevel::Failed);
     }
@@ -172,7 +172,7 @@ fn check_claim(
         && let Some(s) = expansion(ctx, &fields)?
     {
         if exact::proved(ctx, expression, &s)? {
-            return Ok(EvidenceLevel::CedarProved);
+            return Ok(EvidenceLevel::VerinProved);
         }
         // A refusal is not a counterexample. The wider native algebra
         // can still compare the full symbolic prefix or refute a bad term.

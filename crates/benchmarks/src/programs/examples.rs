@@ -1,7 +1,7 @@
 //! The polynomial pairs of SymPy's `benchmarks/polys.py`, built as the
 //! original builds them (unexpanded products of powers), in setup.
 
-use cedar::*;
+use verin::*;
 
 use super::{integer, symbol};
 

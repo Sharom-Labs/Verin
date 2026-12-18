@@ -1,11 +1,11 @@
 //! The checker's own term arithmetic for Gröbner basis claims: sorted term
 //! lists over the Gaussian rationals, a monomial order written from its
 //! definition, leading-term division, and S-polynomials. Independent of
-//! `cedar-polynomials`, so a bug has to exist in both to slip through.
+//! `verin-polynomials`, so a bug has to exist in both to slip through.
 
 use std::cmp::Ordering;
 
-use cedar_kernel::{Ctx, Error, IdMap};
+use verin_kernel::{Ctx, Error, IdMap};
 
 use super::super::super::gaussian::Gaussian;
 
@@ -206,7 +206,7 @@ fn add_exponents(a: &[u32], b: &[u32]) -> Result<Vec<u32>, Error> {
         .map(|(p, q)| {
             p.checked_add(*q).ok_or_else(|| {
                 Error::new(
-                    cedar_kernel::ErrorKind::InsufficientEvidence,
+                    verin_kernel::ErrorKind::InsufficientEvidence,
                     "a Gröbner term's exponent is too large to check",
                 )
             })

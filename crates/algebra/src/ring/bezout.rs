@@ -1,8 +1,8 @@
 //! Bézout coefficients in one variable, for certificates: `s*a + t*b = g`
 //! by the extended Euclidean algorithm over the rationals.
 
-use cedar_kernel::{Ctx, Error, Rational};
-use cedar_polynomials::{
+use verin_kernel::{Ctx, Error, Rational};
+use verin_polynomials::{
     Monomial, MonomialOrder, MultivariateRationalPolynomial as Polynomial, RationalPolynomial,
 };
 

@@ -9,7 +9,7 @@
 //! cancelling sum, an `exp` of something unbounded in `ω`, or any other
 //! function of `ω` leaves the step undecided.
 
-use cedar_kernel::{BuiltinFunction, Expr, Integer, NodeView};
+use verin_kernel::{BuiltinFunction, Expr, Integer, NodeView};
 
 use super::Gruntz;
 use crate::limit::outcome::{Stop, constant_sign};
@@ -207,7 +207,7 @@ impl Gruntz<'_, '_> {
 
     /// Whether `e` mentions `ω`.
     fn contains_omega(&self, e: Expr) -> Result<bool, Stop> {
-        let mut seen = cedar_kernel::IdSet::default();
+        let mut seen = verin_kernel::IdSet::default();
         let mut stack = vec![e];
         while let Some(node) = stack.pop() {
             if node == self.omega {

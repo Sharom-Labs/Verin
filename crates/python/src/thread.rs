@@ -5,8 +5,8 @@
 use std::cell::{Cell, RefCell};
 use std::sync::{Arc, Weak};
 
-use cedar::{Run, Settings, Workspace};
 use pyo3::{Py, PyAny};
+use verin::{Run, Settings, Workspace};
 
 /// The last run built on a thread and what it was built from.
 pub(crate) struct CachedRun {

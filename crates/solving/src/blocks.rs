@@ -5,7 +5,7 @@
 //! the tuples of their product. Called only for systems that are not
 //! linear (elimination treats a linear system at once).
 
-use cedar_kernel::{Error, Expr};
+use verin_kernel::{Error, Expr};
 
 use crate::build;
 use crate::operation::Solver;
@@ -96,7 +96,7 @@ pub(crate) fn solve(
 }
 
 /// The members of a finite set, or `None` for any other set.
-fn finite(ctx: &cedar_kernel::Ctx<'_>, set: Expr) -> Result<Option<Vec<Expr>>, Error> {
+fn finite(ctx: &verin_kernel::Ctx<'_>, set: Expr) -> Result<Option<Vec<Expr>>, Error> {
     match value::union_parts(ctx, set)?.as_slice() {
         [part] => value::finite_members(ctx, *part),
         _ => Ok(None),

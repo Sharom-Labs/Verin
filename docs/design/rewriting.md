@@ -63,7 +63,7 @@ Rule(exp(a), becomes=exp(a.expand()), where=a.degree(x) <= 3)
 ## Python code
 
 Rules and patterns take only expressions; there are no Python callables in
-`becomes=`, `where=`, or `matches=`. Python code enters Cedar only through
+`becomes=`, `where=`, or `matches=`. Python code enters Verin only through
 named functions:
 
 - `Function.from_table({...})`: a function defined by a table; pure.
@@ -72,7 +72,7 @@ named functions:
   saving records its name, and it is registered again after loading; never
   sent to Lean.
 
-## As built (2026-12-17, `cedar-rewriting`)
+## As built (2026-12-17, `verin-rewriting`)
 
 Not approved design; how the approved design is realized, and proposals
 awaiting approval (marked).
@@ -104,7 +104,7 @@ awaiting approval (marked).
   trial (`docs/measurements/2026-12-17-rewriting-decision-tree.md`).
 - **`replace_matching`** makes one outermost pass by default; each rewrite is
   one recorded step (inputs: the part and the rule; library rules cite their
-  `Cedar.Rules.*` theorem). Its claim is
+  `Verin.Rules.*` theorem). Its claim is
   `implies(and(rule equations), equal(expression, result))`; the checker never
   raises `ClaimRefuted` for a false user rule.
 - **Proposed, pending approval:** the placeholder option `default=` (Rubi's
@@ -120,7 +120,7 @@ awaiting approval (marked).
   associative matching for non-commutative functions, the teaching error for
   `where=a == b`, and printing placeholders by name.
 
-## Structural operations (as built, 2026-12-17, `cedar-rewriting`)
+## Structural operations (as built, 2026-12-17, `verin-rewriting`)
 
 Not approved design; names and conventions proposed (see open questions). All
 of them visit each distinct node once (expressions are shared DAGs), so their
@@ -137,7 +137,7 @@ cost follows the number of distinct nodes, never the size written out.
   `derivative_of(q, i)` is a call too, so `q′(t)` counts 2 and `q″(t)` 3). Containers (`tuple`,
   `matrix`), `hold`, placeholders, and leaves count 0. A guarded value counts
   only its value, and a lambda counts its body. So `x - y` is 2 (`x + (-1)·y`)
-  and `x/y` is 2 (`x·y⁻¹`): Cedar counts its own canonical form, not printed
+  and `x/y` is 2 (`x·y⁻¹`): Verin counts its own canonical form, not printed
   operators as SymPy's `count_ops` does. By default every occurrence counts:
   a part used twice counts twice, exactly, as an `Integer` beyond 64 bits.
   `unique=True` counts each distinct node once.
@@ -166,7 +166,7 @@ cost follows the number of distinct nodes, never the size written out.
     `matrix`; pass several expressions as a tuple), binders, placeholders,
     lambdas, and pending values.
   - **The contract is exact:** substituting the definitions back gives the
-    input node itself. So a sum is not shared with its negation (Cedar keeps
+    input node itself. So a sum is not shared with its negation (Verin keeps
     `-(a - b)` and `b - a` apart; SymPy shares them).
   - A node whose rebuild over fresh symbols would do more than reorder its
     parts keeps its value inside. A fresh symbol is a defined value, so

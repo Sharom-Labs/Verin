@@ -4,7 +4,7 @@ methods. The behaviour is tested in Rust (crates/rewriting/tests)."""
 
 import pytest
 
-from cedar import Expression, InvalidArgument, Matrix, Symbol
+from verin import Expression, InvalidArgument, Matrix, Symbol
 
 x = Symbol("x")
 y = Symbol("y")

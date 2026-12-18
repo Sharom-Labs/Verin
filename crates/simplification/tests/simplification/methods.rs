@@ -1,7 +1,7 @@
 //! What each method simplifies, and what it leaves alone because a fact
 //! is missing.
 use crate::support::*;
-use cedar::SimplificationOperations;
+use verin::SimplificationOperations;
 
 #[test]
 fn pythagorean_identities() {
@@ -10,7 +10,7 @@ fn pythagorean_identities() {
             ("sin(x)^2 + cos(x)^2", "1"),
             ("3*sin(x)^2 + 3*cos(x)^2 + y", "y + 3"),
         ] {
-            let result = ctx.simplify(parse(ctx, input), cedar::SimplifyOptions::default())?;
+            let result = ctx.simplify(parse(ctx, input), verin::SimplifyOptions::default())?;
             assert_eq!(text(ctx, result), expected, "{input}");
         }
         Ok(())
@@ -21,7 +21,7 @@ fn pythagorean_identities() {
 fn rearranged_and_hyperbolic_pythagorean_identities() {
     with_ctx(|ctx| {
         for (input, expected) in [("1 - sin(x)^2", "cos(x)²"), ("cosh(x)^2 - sinh(x)^2", "1")] {
-            let result = ctx.simplify(parse(ctx, input), cedar::SimplifyOptions::default())?;
+            let result = ctx.simplify(parse(ctx, input), verin::SimplifyOptions::default())?;
             assert_eq!(text(ctx, result), expected, "{input}");
         }
         Ok(())

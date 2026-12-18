@@ -14,16 +14,16 @@
 //! `super_long_expr` is its first entry cubed and expanded.
 //!
 //! The Jacobian workload instead reads `eom.txt` from the local checkout
-//! `CEDAR_SYMPY_BENCHMARKS` names, with the functions already replaced by
+//! `VERIN_SYMPY_BENCHMARKS` names, with the functions already replaced by
 //! `x0` to `x11`.
 
-use cedar::*;
+use verin::*;
 
 use super::repeated::lifted_text;
 use super::{function, integer, symbol, text};
 use crate::session::{Program, Session};
 use crate::srepr::{self, expression};
-use cedar_benchmark_harness::data::read_sympy_benchmarks_file;
+use verin_benchmark_harness::data::read_sympy_benchmarks_file;
 
 const LARGE: &str = "sympy-bench:benchmarks.large_exprs:TimeLargeExpressionOperations.";
 

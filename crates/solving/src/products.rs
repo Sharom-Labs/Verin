@@ -4,7 +4,7 @@
 //! the whole product is defined there (`x·log(x) = 0` has no solution at
 //! `0`). Part of `"auto"`, for equations that are not polynomials.
 
-use cedar_kernel::{BuiltinFunction, Error, Expr, NodeView, Truth, Value};
+use verin_kernel::{BuiltinFunction, Error, Expr, NodeView, Truth, Value};
 
 use crate::build::{self, builtin_arguments, mentions};
 use crate::operation::Solver;
@@ -20,7 +20,7 @@ pub(crate) fn solve(
     let factored = match ctx.call_named("factor", &[Value::Expr(form)]) {
         Ok(Value::Expr(e)) => ctx.force(e)?,
         Ok(_) => return Ok(None),
-        Err(error) if matches!(error.kind, cedar_kernel::ErrorKind::LimitReached { .. }) => {
+        Err(error) if matches!(error.kind, verin_kernel::ErrorKind::LimitReached { .. }) => {
             return Err(error);
         }
         Err(_) => return Ok(None),

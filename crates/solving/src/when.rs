@@ -2,7 +2,7 @@
 //! A case whose condition the facts of `condition` refute is dropped; one
 //! they prove keeps `condition` as its condition; any other keeps both.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView, Value};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView, Value};
 
 use crate::build;
 use crate::value::{self, Case};
@@ -64,7 +64,7 @@ fn implied(ctx: &Ctx<'_>, given: Expr, condition: Expr) -> Result<Option<bool>, 
     let assumed = match ctx.call_named("assume", &[Value::Expr(probe), Value::Expr(given)]) {
         Ok(Value::Expr(e)) => e,
         Ok(_) => return Ok(None),
-        Err(error) if matches!(error.kind, cedar_kernel::ErrorKind::Undefined { .. }) => {
+        Err(error) if matches!(error.kind, verin_kernel::ErrorKind::Undefined { .. }) => {
             return Ok(Some(false));
         }
         Err(error) => return Err(error),

@@ -1,6 +1,6 @@
 //! Binary shifts, single bits, and square roots, for the dyadic layer.
 
-use cedar_execution::{Interrupt, Run};
+use verin_execution::{Interrupt, Run};
 
 use super::Integer;
 use crate::magnitude;

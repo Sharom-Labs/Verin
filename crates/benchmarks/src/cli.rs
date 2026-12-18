@@ -1,12 +1,12 @@
-//! The `cedar-benchmarks` command.
+//! The `verin-benchmarks` command.
 
 use std::process::ExitCode;
 
 use serde_json::json;
 
-use cedar_benchmark_harness::definitions::Expected;
-use cedar_benchmark_harness::options::{Options, USAGE};
-use cedar_benchmark_harness::runner;
+use verin_benchmark_harness::definitions::Expected;
+use verin_benchmark_harness::options::{Options, USAGE};
+use verin_benchmark_harness::runner;
 
 use crate::{child, programs, session};
 
@@ -19,7 +19,7 @@ pub fn main() -> ExitCode {
             match child::run(&arguments[2.min(arguments.len())..], repeats) {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(message) => {
-                    eprintln!("cedar-benchmarks child: {message}");
+                    eprintln!("verin-benchmarks child: {message}");
                     ExitCode::FAILURE
                 }
             }
@@ -47,18 +47,18 @@ pub fn main() -> ExitCode {
                 Ok(options) => options,
                 Err(message) => {
                     if !message.is_empty() {
-                        eprintln!("cedar-benchmarks: {message}\n");
+                        eprintln!("verin-benchmarks: {message}\n");
                     }
                     eprint!("{USAGE}");
                     return ExitCode::from(2);
                 }
             };
             let ids: Vec<String> = programs::programs().into_iter().map(|(id, _)| id).collect();
-            match runner::run(&options, &ids, cedar::Settings::default().threads) {
+            match runner::run(&options, &ids, verin::Settings::default().threads) {
                 Ok(false) => ExitCode::SUCCESS,
                 Ok(true) => ExitCode::FAILURE,
                 Err(message) => {
-                    eprintln!("cedar-benchmarks: {message}");
+                    eprintln!("verin-benchmarks: {message}");
                     ExitCode::from(2)
                 }
             }

@@ -1,7 +1,7 @@
-use cedar_osr::format::compact;
-use cedar_osr::format::openmath::write_term;
-use cedar_osr::term::Term;
 use serde_json::{Value, json};
+use verin_osr::format::compact;
+use verin_osr::format::openmath::write_term;
+use verin_osr::term::Term;
 
 /// A term from the compact notation.
 pub fn term(text: &str) -> Term {

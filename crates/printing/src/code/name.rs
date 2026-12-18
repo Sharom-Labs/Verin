@@ -1,7 +1,7 @@
 //! Names in the code form: plain Python names where possible, otherwise
 //! `Symbol("x", decorations=Decorations(over="hat"))`.
 
-use cedar_kernel::{
+use verin_kernel::{
     BuiltinFunction, Ctx, Decorations, Error, ErrorKind, FunctionDescriptor, FunctionId, SymbolId,
 };
 

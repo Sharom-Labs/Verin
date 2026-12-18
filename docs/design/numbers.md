@@ -5,7 +5,7 @@ Approved 2026-12-16.
 ## Layers
 
 - **Exact:** `Integer`, `Rational`. `exact("0.1")` is 1/10.
-- **`Float`:** Cedar's own correctly rounded floating point (MPFR semantics),
+- **`Float`:** Verin's own correctly rounded floating point (MPFR semantics),
   built on the guaranteed layer. The mpmath port in symrs is an algorithm
   reference only.
 - **`Approximation`:** a number known to guaranteed digits. `.enclosure` gives
@@ -83,7 +83,7 @@ run only on that skip path, so construction without infinities does the same
 work as before (measured: `just bench --compare`, see the hand-in).
 
 **Arithmetic at construction** (`crates/core-functions/src/infinite`; Lean
-`Cedar.Rules.Infinities`, counterexamples `Cedar.MustFail.Infinities`):
+`Verin.Rules.Infinities`, counterexamples `Verin.MustFail.Infinities`):
 
 | Input | Result | Lean |
 |---|---|---|
@@ -112,7 +112,7 @@ would make the canonical form depend on the order terms arrive, and the
 settled-sum fast path (construction and conditions) must agree with the full
 rule. Kept sums stay kept when a finite term is added.
 
-**Elementary functions** (Lean `Cedar.Rules.InfiniteFunctions`, limits along
+**Elementary functions** (Lean `Verin.Rules.InfiniteFunctions`, limits along
 the reals): `exp(∞) = ∞`, `exp(-∞) = 0`, `log(∞) = ∞`, `arctan(±∞) = ±π/2`,
 `tanh(±∞) = ±1`, `sinh(±∞) = ±∞`, `cosh(±∞) = ∞`, `|v| = ∞` for every
 infinite `v`, `sqrt(∞) = ∞` (a power). `sin`, `cos`, and `tan` at `±∞` or
@@ -152,8 +152,8 @@ separate operation.
 `complex_infinity`; LaTeX `\infty`, `-\infty`, `\tilde{\infty}`; code form
 `infinity`, `-infinity`, `complex_infinity`. Everything printed parses back.
 
-**Python and C.** `cedar.infinity` and `cedar.complex_infinity`; the class
-`InfiniteValue` (a sibling of `Number`). In C, `cedar_construct` with the
+**Python and C.** `verin.infinity` and `verin.complex_infinity`; the class
+`InfiniteValue` (a sibling of `Number`). In C, `verin_construct` with the
 names `infinity`, `negative_infinity`, `complex_infinity`.
 
 ## Large exact values

@@ -217,7 +217,7 @@ pub(super) fn integrate(
                 .facts(t)?
                 .domain
                 .standard
-                .contains(cedar_kernel::StandardDomain::REALS));
+                .contains(verin_kernel::StandardDomain::REALS));
     let tower = Tower {
         k,
         b: Builder {

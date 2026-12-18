@@ -1,6 +1,6 @@
 use std::fs;
 
-use cedar_generate::{Mode, OutputFile, synchronize};
+use verin_generate::{Mode, OutputFile, synchronize};
 
 use crate::support::*;
 
@@ -13,7 +13,7 @@ fn seed_files() -> Vec<OutputFile> {
             contents: "// one\n".to_owned(),
         },
         OutputFile {
-            path: "crates/python/python/cedar/_operations/__init__.py".to_owned(),
+            path: "crates/python/python/verin/_operations/__init__.py".to_owned(),
             contents: "# two\n".to_owned(),
         },
     ]
@@ -108,7 +108,7 @@ fn other_tools_files_in_generated_directories_are_left_alone() {
     let root = TemporaryRoot::new();
     let files = seed_files();
     synchronize(root.path(), &files, Mode::Write).unwrap();
-    let cache = root.join("crates/python/python/cedar/_operations/__pycache__");
+    let cache = root.join("crates/python/python/verin/_operations/__pycache__");
     fs::create_dir_all(&cache).unwrap();
     fs::write(cache.join("printing.cpython-313.pyc"), b"").unwrap();
     fs::write(root.join("crates/api/src/generated/.DS_Store"), b"").unwrap();

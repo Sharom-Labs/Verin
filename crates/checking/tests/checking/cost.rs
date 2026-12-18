@@ -1,10 +1,10 @@
 //! Recording cost, in retired instructions (release build, macOS):
-//! `cargo test --release -p cedar-checking --test checking recording_cost -- --ignored --nocapture`
+//! `cargo test --release -p verin-checking --test checking recording_cost -- --ignored --nocapture`
 
 use std::sync::Arc;
 
-use cedar_checking::{Recording, record};
-use cedar_kernel::*;
+use verin_checking::{Recording, record};
+use verin_kernel::*;
 
 use crate::support::*;
 use crate::workload::construction_workload;
@@ -18,13 +18,13 @@ fn instructions(mut body: impl FnMut(&Ctx<'_>)) -> u64 {
     let mut counts = Vec::new();
     for _ in 0..REPEATS {
         let workspace = Workspace::new(registry());
-        let run = cedar_execution::Run::unlimited();
+        let run = verin_execution::Run::unlimited();
         workspace.run(Arc::new(Settings::default()), &run, |ctx| {
-            let before = cedar_test_counters::process_counters()
+            let before = verin_test_counters::process_counters()
                 .instructions
                 .unwrap_or(0);
             body(ctx);
-            let after = cedar_test_counters::process_counters()
+            let after = verin_test_counters::process_counters()
                 .instructions
                 .unwrap_or(0);
             counts.push(after - before);

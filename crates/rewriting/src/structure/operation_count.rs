@@ -15,7 +15,7 @@
 //! cost after lifting every repeated part. Both take one visit per
 //! distinct node.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, IdMap, IdSet, Integer, NodeView};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, IdMap, IdSet, Integer, NodeView};
 
 use super::Heads;
 

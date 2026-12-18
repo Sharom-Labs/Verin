@@ -15,10 +15,10 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use cedar_test_runner::environment;
-use cedar_test_runner::report::thousands;
-use cedar_test_runner::statistics::median;
 use serde_json::{Value, json};
+use verin_test_runner::environment;
+use verin_test_runner::report::thousands;
+use verin_test_runner::statistics::median;
 
 use crate::definitions::{self, Workload};
 use crate::measurement::{self, Aggregate, ChildRun};
@@ -152,10 +152,10 @@ fn prepare_and_build(root: &Path, commit: &str, directory: &Path) -> Result<Path
                 match overlay {
                     Overlay::Everything => {}
                     Overlay::KeepTheirPrograms => eprintln!(
-                        "cedar-benchmarks: A uses its own programs (this checkout's need API it lacks); workloads it doesn't have are unmeasured"
+                        "verin-benchmarks: A uses its own programs (this checkout's need API it lacks); workloads it doesn't have are unmeasured"
                     ),
                     Overlay::Nothing => eprintln!(
-                        "cedar-benchmarks: WARNING: A uses its own harness, so measurement code may differ between A and B; workloads it doesn't have are unmeasured"
+                        "verin-benchmarks: WARNING: A uses its own harness, so measurement code may differ between A and B; workloads it doesn't have are unmeasured"
                     ),
                 }
                 return Ok(binary);
@@ -169,7 +169,7 @@ fn prepare_and_build(root: &Path, commit: &str, directory: &Path) -> Result<Path
 /// Builds the harness in `directory` (release) and returns its binary.
 fn build(directory: &Path) -> Result<PathBuf, String> {
     eprintln!(
-        "cedar-benchmarks: building the comparison in {}",
+        "verin-benchmarks: building the comparison in {}",
         directory.display()
     );
     let status = Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_string()))
@@ -179,7 +179,7 @@ fn build(directory: &Path) -> Result<PathBuf, String> {
             "--release",
             "--quiet",
             "--package",
-            "cedar-benchmarks",
+            "verin-benchmarks",
         ])
         .env("CARGO_TARGET_DIR", directory.join("target"))
         .status()
@@ -193,7 +193,7 @@ fn build(directory: &Path) -> Result<PathBuf, String> {
     let binary = directory
         .join("target")
         .join("release")
-        .join(format!("cedar-benchmarks{}", std::env::consts::EXE_SUFFIX));
+        .join(format!("verin-benchmarks{}", std::env::consts::EXE_SUFFIX));
     Ok(binary)
 }
 
@@ -262,7 +262,7 @@ pub fn run(
     let mut quiet = machine_quiet();
     for round in 0..options.rounds() {
         eprintln!(
-            "cedar-benchmarks: round {} of {} (A = {}, B = this checkout)",
+            "verin-benchmarks: round {} of {} (A = {}, B = this checkout)",
             round + 1,
             options.rounds(),
             &full[..12]
@@ -372,7 +372,7 @@ pub fn run(
     let machine = environment::machine_key();
     let result: Value = json!({
         "format": definitions::FORMAT,
-        "kind": "cedar-benchmark-comparison",
+        "kind": "verin-benchmark-comparison",
         "a": full,
         "b": current,
         "b_uncommitted_changes": dirty,
@@ -388,8 +388,8 @@ pub fn run(
         root,
         &["rev-parse", "--path-format=absolute", "--git-common-dir"],
     ) {
-        Some(common) => PathBuf::from(common).join("cedar-benchmark-results"),
-        None => root.join("target").join("cedar-benchmark-results"),
+        Some(common) => PathBuf::from(common).join("verin-benchmark-results"),
+        None => root.join("target").join("verin-benchmark-results"),
     }
     .join(&machine);
     std::fs::create_dir_all(&directory).map_err(|error| error.to_string())?;

@@ -6,7 +6,7 @@
 //! `x / y` multiplies by `y**-1`, and a Python integer becomes an engine
 //! integer inside the measured call, as the binding converts it there.
 
-use cedar::*;
+use verin::*;
 
 use super::{integer, symbol, text};
 use crate::session::Session;

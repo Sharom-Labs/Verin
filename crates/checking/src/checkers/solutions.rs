@@ -11,8 +11,8 @@ use crate::core::{
     solutions::{self as core, Members},
 };
 use EvidenceLevel::{NumericallyChecked, Unsupported};
-use cedar_arithmetic::{ArithmeticError, Integer, Rational};
-use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, EvidenceLevel, Expr, NodeView, Value};
+use verin_arithmetic::{ArithmeticError, Integer, Rational};
+use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, EvidenceLevel, Expr, NodeView, Value};
 
 use super::compare::{Agreement, agreement};
 use super::evaluate::Evaluator;
@@ -218,7 +218,7 @@ fn complete(
                 && matches!(ctx.view(r)?,NodeView::Integer(z) if z.is_zero())),
         _ => false,
     };
-    Ok((same && proved).then_some(EvidenceLevel::CedarProved))
+    Ok((same && proved).then_some(EvidenceLevel::VerinProved))
 }
 
 fn verified_member(
@@ -308,7 +308,7 @@ fn sample(
         roots.push(form);
     }
     let outcome = super::sampling::check_at_points(ctx, &roots, |ev| {
-        if ev.truth(condition)? != cedar_kernel::Truth::True {
+        if ev.truth(condition)? != verin_kernel::Truth::True {
             return Ok(Verdict::Skip);
         }
 
@@ -365,16 +365,16 @@ fn in_unknown_domain(ctx: &Ctx<'_>, unknown: Expr, member: Expr) -> Result<bool,
     }
     // This path is numerical only. Membership must hold for the whole
     // enclosure, not just its midpoint (e.g. a real irrational root).
-    let point = cedar_kernel::IdMap::default();
+    let point = verin_kernel::IdMap::default();
     let mut evaluator = Evaluator::new(ctx, &point, Some(128), 0);
-    Ok(evaluator.truth(condition)? == cedar_kernel::Truth::True)
+    Ok(evaluator.truth(condition)? == verin_kernel::Truth::True)
 }
 
 fn worse(a: EvidenceLevel, b: EvidenceLevel) -> EvidenceLevel {
     fn rank(level: EvidenceLevel) -> u8 {
         match level {
             EvidenceLevel::LeanCertified => 0,
-            EvidenceLevel::CedarProved => 1,
+            EvidenceLevel::VerinProved => 1,
             EvidenceLevel::NumericallyChecked => 2,
             EvidenceLevel::Inconclusive => 3,
             EvidenceLevel::Unsupported => 4,

@@ -1,7 +1,7 @@
 //! Baillie–PSW beyond 2^64, against stored values.
 
-use cedar_arithmetic::Integer;
-use cedar_number_theory::{Primality, is_prime_u64, primality};
+use verin_arithmetic::Integer;
+use verin_number_theory::{Primality, is_prime_u64, primality};
 
 use crate::support::{CASES, Generator, expired_run, integer, mersenne, parse, run};
 

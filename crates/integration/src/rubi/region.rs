@@ -1,6 +1,6 @@
 //! Where a rule's theorem speaks: an OSR rule holds near every point near
 //! which its pattern is defined in the registry's sense (V1-R-004,
-//! `defined_pattern`). Cedar's functions are defined on more (a real
+//! `defined_pattern`). Verin's functions are defined on more (a real
 //! variable's `log(x)` has complex values for `x < 0`), so an answer built
 //! from a rule carries that region as guards: proved conditions are
 //! dropped, and a condition proved false refuses the rule.
@@ -8,8 +8,8 @@
 //! "Defined near the point" asks for an open set, so closed domains give
 //! strict conditions (`√u` needs `u > 0` over ℝ).
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, NodeView, StandardDomain, Truth};
-use cedar_osr::{Domain, Term};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, NodeView, StandardDomain, Truth};
+use verin_osr::{Domain, Term};
 
 use super::build::TermBuilder;
 
@@ -39,7 +39,7 @@ fn off_cut(ctx: &Ctx<'_>, u: Expr) -> Result<Option<Expr>, Error> {
 
 /// The conditions under which every operation of `pattern` (built with the
 /// match) is defined near the point, in `domain`; `None` when one is
-/// proved false or has no Cedar form.
+/// proved false or has no Verin form.
 pub(crate) fn conditions(
     builder: &TermBuilder<'_, '_, '_>,
     domain: Domain,
@@ -54,7 +54,7 @@ pub(crate) fn conditions(
     let ctx = builder.ctx;
     let mut kept = Vec::new();
     for condition in found {
-        match cedar_rewriting::decide_condition(ctx, condition)? {
+        match verin_rewriting::decide_condition(ctx, condition)? {
             Truth::True => {}
             Truth::False => return Ok(None),
             Truth::Unknown => {
@@ -157,7 +157,7 @@ fn collect(
     };
     let pushed = match (head.cd.as_str(), head.name.as_str(), built.as_slice()) {
         ("arith1", "power", [base, exponent]) => {
-            // Provisional Cedar semantics (not OSR). For mixed real
+            // Provisional Verin semantics (not OSR). For mixed real
             // reductions the Regular lemma shifts integer powers as well:
             // require nonzero, not positivity, for those factors.
             if fractional {

@@ -16,7 +16,7 @@
     "language": "rust",
     "function": "repeated::baby_example"
    },
-   "translation": "cse(y) for y = (sin(x1/x2) + x1/x2 - exp(x2))*(x1/x2 - exp(x2)); the shared sum x1/x2 - exp(x2) inside the three-term sum is found as a group, as in SymPy (x0 = x1/x2, x3 = x0 - exp(x2); Cedar's fresh symbols print _0, _1).",
+   "translation": "cse(y) for y = (sin(x1/x2) + x1/x2 - exp(x2))*(x1/x2 - exp(x2)); the shared sum x1/x2 - exp(x2) inside the three-term sum is found as a group, as in SymPy (x0 = x1/x2, x3 = x0 - exp(x2); Verin's fresh symbols print _0, _1).",
    "expected": {
     "text": "_0 = x1/x2; _1 = _0 - exp(x2); _1·(_1 + sin(_0))"
    },
@@ -78,7 +78,7 @@
     "language": "rust",
     "function": "repeated::alternating_2_8"
    },
-   "translation": "cse(exprs) with exprs the suite's _get_args_exprs(2, 8); the list is lifted as one tuple, which is never lifted itself. Cedar does not share a sum with its negation (-(a - b) and b - a are different canonical nodes; sharing them would break the exact round trip), so where SymPy names x8 and returns [x8, -x8], Cedar finds nothing to lift.",
+   "translation": "cse(exprs) with exprs the suite's _get_args_exprs(2, 8); the list is lifted as one tuple, which is never lifted itself. Verin does not share a sum with its negation (-(a - b) and b - a are different canonical nodes; sharing them would break the exact round trip), so where SymPy names x8 and returns [x8, -x8], Verin finds nothing to lift.",
    "expected": {
     "text": "(x0 + x2 + x4 + x6 - x1 - x3 - x5 - x7, x1 + x3 + x5 + x7 - x0 - x2 - x4 - x6)"
    },
@@ -171,7 +171,7 @@
     "language": "rust",
     "function": "repeated::alternating_2_9"
    },
-   "translation": "cse(exprs) with exprs the suite's _get_args_exprs(2, 9), lifted as one tuple; nothing repeats in Cedar's canonical form (see time_cse[0]).",
+   "translation": "cse(exprs) with exprs the suite's _get_args_exprs(2, 9), lifted as one tuple; nothing repeats in Verin's canonical form (see time_cse[0]).",
    "expected": {
     "text": "(x0 + x2 + x4 + x6 + x8 - x1 - x3 - x5 - x7, x1 + x3 + x5 + x7 - x0 - x2 - x4 - x6 - x8)"
    },
@@ -202,7 +202,7 @@
     "language": "rust",
     "function": "repeated::alternating_2_10"
    },
-   "translation": "cse(exprs) with exprs the suite's _get_args_exprs(2, 10), lifted as one tuple; nothing repeats in Cedar's canonical form (see time_cse[0]).",
+   "translation": "cse(exprs) with exprs the suite's _get_args_exprs(2, 10), lifted as one tuple; nothing repeats in Verin's canonical form (see time_cse[0]).",
    "expected": {
     "text": "(x0 + x2 + x4 + x6 + x8 - x1 - x3 - x5 - x7 - x9, x1 + x3 + x5 + x7 + x9 - x0 - x2 - x4 - x6 - x8)"
    },
@@ -233,7 +233,7 @@
     "language": "rust",
     "function": "repeated::alternating_2_11"
    },
-   "translation": "cse(exprs) with exprs the suite's _get_args_exprs(2, 11), lifted as one tuple; nothing repeats in Cedar's canonical form (see time_cse[0]).",
+   "translation": "cse(exprs) with exprs the suite's _get_args_exprs(2, 11), lifted as one tuple; nothing repeats in Verin's canonical form (see time_cse[0]).",
    "expected": {
     "text": "(x0 + x10 + x2 + x4 + x6 + x8 - x1 - x3 - x5 - x7 - x9, x1 + x3 + x5 + x7 + x9 - x0 - x10 - x2 - x4 - x6 - x8)"
    },
@@ -295,7 +295,7 @@
     "language": "rust",
     "function": "repeated::baby_jacobian"
    },
-   "translation": "cse(G) for G = y.diff(Matrix([x1, x2])), the 2 x 1 column of derivatives, built in setup with Cedar's derivative (its form may differ from SymPy's, equal as functions); only the lifting is measured.",
+   "translation": "cse(G) for G = y.diff(Matrix([x1, x2])), the 2 x 1 column of derivatives, built in setup with Verin's derivative (its form may differ from SymPy's, equal as functions); only the lifting is measured.",
    "expected": {
     "text": "_0 = -exp(x2); _1 = 1/x2; _2 = x1·_1; _3 = _0 + _2; _4 = cos(_2); _5 = _3 + sin(_2); _6 = -x1/x2²; _7 = _0 + _6; matrix((_1·_5 + _3·(_1·_4 + _1),), (_5·_7 + _3·(_4·_6 + _7),))"
    },
@@ -359,7 +359,7 @@
     "language": "rust",
     "function": "repeated::lighthouse_jacobian"
    },
-   "translation": "cse(G) for G = y.jacobian(Matrix([nu, gamma, omega, t])), the 2 x 4 Jacobian, built in setup with Cedar's jacobian (its form may differ from SymPy's, equal as functions); only the lifting is measured.",
+   "translation": "cse(G) for G = y.jacobian(Matrix([nu, gamma, omega, t])), the 2 x 4 Jacobian, built in setup with Verin's jacobian (its form may differ from SymPy's, equal as functions); only the lifting is measured.",
    "expected": {
     "fnv1a64": "977cf7b66103b082",
     "length": 323,

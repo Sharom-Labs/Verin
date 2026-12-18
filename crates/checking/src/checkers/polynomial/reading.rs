@@ -3,8 +3,8 @@
 //! products, and integer powers is an opaque atom, keyed by its canonical
 //! handle.
 
-use cedar_arithmetic::Rational;
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, IdMap, IdSet, NodeView};
+use verin_arithmetic::Rational;
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, IdMap, IdSet, NodeView};
 
 use super::super::gaussian::Gaussian;
 use super::arithmetic::{Polynomial, ReadingPolynomials};
@@ -295,7 +295,7 @@ fn flatten(fraction: Fraction<Polynomial>) -> Reading {
     }
 }
 
-pub(super) fn is_arithmetic(function: cedar_kernel::FunctionId) -> bool {
+pub(super) fn is_arithmetic(function: verin_kernel::FunctionId) -> bool {
     function == BuiltinFunction::Add.id()
         || function == BuiltinFunction::Multiply.id()
         || function == BuiltinFunction::Power.id()
@@ -385,7 +385,7 @@ fn lower_subject(
 
 pub(super) fn prove_identity(ctx: &Ctx<'_>, input: Expr, result: Expr) -> Result<bool, Error> {
     use crate::core::claim::{Subject, proves};
-    use cedar_arithmetic::ArithmeticError;
+    use verin_arithmetic::ArithmeticError;
     let answer = if input == result {
         // The exact same handle can be represented by a single partial atom,
         // including trees too large to traverse or outside the scalar fragment.

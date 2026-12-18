@@ -1,17 +1,17 @@
 //! The engine boundary: one `Run` per call, built from the settings in
-//! effect, with the GIL released. Errors become Cedar exceptions, panics
+//! effect, with the GIL released. Errors become Verin exceptions, panics
 //! become `InternalError`, and a Ctrl-C on the main thread becomes
 //! `Cancelled`.
 
 use std::cell::Ref;
 use std::sync::Arc;
 
-use cedar::{
+use pyo3::exceptions::PyKeyboardInterrupt;
+use pyo3::prelude::*;
+use verin::{
     CancelToken, Clock, Ctx, Error, ErrorKind, Expr, InterruptKind, Limits, NodeKind, Run,
     Settings, Workspace,
 };
-use pyo3::exceptions::PyKeyboardInterrupt;
-use pyo3::prelude::*;
 
 use crate::classes;
 use crate::thread::{CachedRun, STATE, ThreadState};

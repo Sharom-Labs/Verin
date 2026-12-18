@@ -9,7 +9,7 @@
 //!
 //! Members are functions, not numbers: they have no number facts.
 
-use cedar_kernel::{
+use verin_kernel::{
     BuiltinFunction, Construction, Ctx, Decorations, Error, ErrorKind, Expr, Facts,
     FunctionDescriptor, FunctionProperties, NodeView, RegistrationError, RegistryBuilder,
     RuleOutcome,

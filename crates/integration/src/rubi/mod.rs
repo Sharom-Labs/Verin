@@ -1,19 +1,19 @@
 //! `method="rubi"` (name proposed): Rubi's integration rules as
-//! OpenSymbolicRules publishes them (OSR v1, `cedar-osr`'s pinned data),
+//! OpenSymbolicRules publishes them (OSR v1, `verin-osr`'s pinned data),
 //! restricted to the rules Lean certifies in the variable's domain.
 //!
 //! - **Which rules.** A real variable uses the rules certified over ℝ; a
-//!   complex one those certified over ℂ. A Cedar proof can cover a
+//!   complex one those certified over ℂ. A Verin proof can cover a
 //!   specialization not proved by OSR; refuted rules are never used.
 //! - **When a rule applies.** Its pattern matches the integrand modulo
 //!   associativity and commutativity and the match rebuilds to the
 //!   integrand exactly; each rule variable bound to a part is free of the
 //!   variable where the rule says so (V1-R-005b), real-valued over ℝ, and
-//!   an integer in exponents unless a separate Cedar proof covers this
+//!   an integer in exponents unless a separate Verin proof covers this
 //!   domain (`fractional`); every condition is checked (V1-R-005).
 //! - **Order.** Rules in profile order; the first that applies wins.
 //!   Sums are integrated term by term and factors free of the variable
-//!   are pulled out first (Cedar's own linearity, checked like any step).
+//!   are pulled out first (Verin's own linearity, checked like any step).
 //! - **Residual integrals** are integrated by the same method, then
 //!   evaluated at their argument; a rule whose residual integral is not
 //!   found is not used.
@@ -42,11 +42,11 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::OnceLock;
 
-use cedar_kernel::{
+use verin_kernel::{
     BuiltinFunction, Ctx, Error, ErrorKind, Expr, FunctionId, NodeView, StandardDomain, Truth,
 };
-use cedar_osr::data::Entry;
-use cedar_osr::{Domain, Rule, Term};
+use verin_osr::data::Entry;
+use verin_osr::{Domain, Rule, Term};
 
 use crate::dependence::Dependence;
 use crate::operation::Integrator;
@@ -147,7 +147,7 @@ fn collect_exponents<'t>(term: &'t Term, out: &mut Vec<&'t Term>) {
 /// the first time an integrand could match it.
 struct Slot {
     entry: &'static Entry,
-    /// The Cedar functions the pattern calls (all of them must be in the
+    /// The Verin functions the pattern calls (all of them must be in the
     /// integrand, and when every rule variable is free of `x`, every call
     /// on `x` in the integrand must be one of them).
     calls: u32,
@@ -179,7 +179,7 @@ fn rules(domain: Domain) -> &'static [Slot] {
         &COMPLEX
     };
     cell.get_or_init(|| {
-        use cedar_osr::data::{integration_certified, integration_entries, integration_position};
+        use verin_osr::data::{integration_certified, integration_entries, integration_position};
         // Index extensions by profile position, not by testing every rule
         // ID against every extension. Merge the two sorted lists so an
         // extension neither repeats a certified rule nor changes its order.
@@ -359,7 +359,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
 
     fn integer_powers(&self, f: Expr) -> Result<bool, Error> {
         let ctx = self.ctx();
-        let mut seen = cedar_kernel::IdSet::default();
+        let mut seen = verin_kernel::IdSet::default();
         let mut pending = vec![f];
         while let Some(e) = pending.pop() {
             if !seen.insert(e) {
@@ -392,7 +392,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
     pub(crate) fn search(&self, f: Expr) -> Result<Option<Expr>, Error> {
         let complete = |found: Option<Expr>| -> Result<bool, Error> {
             match found {
-                Some(value) => cedar_rewriting::is_complete(self.ctx(), value),
+                Some(value) => verin_rewriting::is_complete(self.ctx(), value),
                 None => Ok(false),
             }
         };
@@ -409,7 +409,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         self.step_limit.set(self.most_steps);
         let found = found?;
         // Do not spend a second search on noninteger powers (which only
-        // selected Cedar specializations handle).
+        // selected Verin specializations handle).
         if complete(found)? || self.exhausted() || !integer {
             return Ok(found);
         }
@@ -419,7 +419,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         let mut kept = HashMap::new();
         for (key, entry) in self.memo.take() {
             if let Some((value, _)) = &entry
-                && cedar_rewriting::is_complete(self.ctx(), *value)?
+                && verin_rewriting::is_complete(self.ctx(), *value)?
             {
                 kept.insert(key, entry);
             }
@@ -494,7 +494,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         let remembered = match found {
             Some(value)
                 if self.cutoffs.get() == cutoffs
-                    || cedar_rewriting::is_complete(self.ctx(), value)? =>
+                    || verin_rewriting::is_complete(self.ctx(), value)? =>
             {
                 Some(Some((value, self.citations.borrow()[mark..].to_vec())))
             }
@@ -641,7 +641,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
                 self.apply(agenda, rule, f, depth).await?
             };
             match found {
-                Some(result) if cedar_rewriting::is_complete(ctx, result)? => {
+                Some(result) if verin_rewriting::is_complete(ctx, result)? => {
                     return Ok(Some(result));
                 }
                 Some(result) => {
@@ -681,20 +681,20 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
             let mut dependence = Dependence::new(self.variable());
             if crate::reading::parameters(ctx, &mut dependence, bare)?.is_some()
                 && let Some(value) = self.algorithms(f)?
-                && cedar_rewriting::is_complete(ctx, value)?
+                && verin_rewriting::is_complete(ctx, value)?
             {
                 return Ok(Some(value));
             }
         }
         let mark = self.citations.borrow().len();
         if let Some(found) = agenda.solve(f, depth).await?
-            && cedar_rewriting::is_complete(self.ctx(), found)?
+            && verin_rewriting::is_complete(self.ctx(), found)?
         {
             return Ok(Some(found));
         }
         self.citations.borrow_mut().truncate(mark);
         match self.algorithms(f)? {
-            Some(found) if cedar_rewriting::is_complete(self.ctx(), found)? => Ok(Some(found)),
+            Some(found) if verin_rewriting::is_complete(self.ctx(), found)? => Ok(Some(found)),
             _ => Ok(None),
         }
     }
@@ -850,7 +850,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
             let Some(condition) = builder.build(term, &mut no_residuals)? else {
                 return Ok(None);
             };
-            match cedar_rewriting::decide_condition(ctx, condition)? {
+            match verin_rewriting::decide_condition(ctx, condition)? {
                 Truth::True => {}
                 Truth::False => return Ok(None),
                 Truth::Unknown => match self.nonzero_parameter(condition)? {
@@ -902,7 +902,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
                 .iter()
                 .position(|s| s == "c")
                 .and_then(|i| bindings[i])
-                == Some(ctx.integer(cedar_kernel::Integer::ONE)?)
+                == Some(ctx.integer(verin_kernel::Integer::ONE)?)
         {
             return Ok(None);
         }
@@ -914,7 +914,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
                 .iter()
                 .position(|s| s == "p")
                 .and_then(|i| bindings[i]);
-            if p != Some(ctx.integer(cedar_kernel::Integer::ONE)?) {
+            if p != Some(ctx.integer(verin_kernel::Integer::ONE)?) {
                 return Ok(None);
             }
         }
@@ -965,7 +965,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
                     return None;
                 }
                 Some(Rc::new(ReplayStep {
-                    rule: cedar_osr::data::integration_position(&rule.rule.id)?,
+                    rule: verin_osr::data::integration_position(&rule.rule.id)?,
                     integrand: f,
                     result: answer,
                     bindings: bindings.iter().copied().collect::<Option<Vec<_>>>()?,
@@ -1038,7 +1038,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
             answers.push(if at == self.variable() {
                 primitive
             } else {
-                cedar_rewriting::substitute(ctx, primitive, &[(self.variable(), at)])?
+                verin_rewriting::substitute(ctx, primitive, &[(self.variable(), at)])?
             });
         }
     }

@@ -6,7 +6,7 @@
 //! symbolic pivot is nonzero, so those conditions (and any `cancel`
 //! attached) are returned as guards.
 
-use cedar_kernel::{Ctx, Error, Expr};
+use verin_kernel::{Ctx, Error, Expr};
 
 use super::{cancel, divide, integer, is_number, is_zero, nonzero_condition, subtract};
 

@@ -6,8 +6,8 @@
 
 use std::cmp::Ordering;
 
-use cedar_arithmetic::{Ball, Dyadic, Integer};
-use cedar_kernel::{
+use verin_arithmetic::{Ball, Dyadic, Integer};
+use verin_kernel::{
     BuiltinFunction, Ctx, Error, ErrorKind, FunctionId, Implementation, PropertyKey, PropertyValue,
     Value,
 };
@@ -105,7 +105,7 @@ impl<'c, 'w> Enclosures<'c, 'w> {
     pub(crate) fn call_constant(
         &self,
         hook: Implementation,
-        call: cedar_kernel::Expr,
+        call: verin_kernel::Expr,
         precision: u64,
     ) -> Result<ComplexBox, Error> {
         let values = [
@@ -151,7 +151,7 @@ impl<'c, 'w> Enclosures<'c, 'w> {
         })
     }
 
-    /// The principal power `base^exponent` on boxes, by Cedar's power
+    /// The principal power `base^exponent` on boxes, by Verin's power
     /// semantics: `x^0 = 1`, integer powers by multiplication, and
     /// otherwise `exp(exponent · log base)` (Mathlib's `cpow`, argument in
     /// `(-π, π]`) for a base that excludes zero. `exponent_integer` is the

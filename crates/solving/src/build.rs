@@ -1,7 +1,7 @@
 //! Building and reading the expressions `solve` works with: arithmetic
 //! through `ctx`, conditions, sets, and calls of other areas' operations.
 
-use cedar_kernel::{
+use verin_kernel::{
     BuiltinFunction, Ctx, Error, Expr, FunctionId, Integer, NodeView, Rational, Truth, Value,
 };
 
@@ -142,12 +142,12 @@ pub(crate) fn expand(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
 pub(crate) fn simplify_value(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
     match expand(ctx, e) {
         Ok(value) => return Ok(value),
-        Err(error) if matches!(error.kind, cedar_kernel::ErrorKind::NotPolynomial) => {}
+        Err(error) if matches!(error.kind, verin_kernel::ErrorKind::NotPolynomial) => {}
         Err(error) => return Err(error),
     }
     match operation(ctx, "to_root", &[Value::Expr(e)]) {
         Ok(value) => Ok(value),
-        Err(error) if matches!(error.kind, cedar_kernel::ErrorKind::LimitReached { .. }) => {
+        Err(error) if matches!(error.kind, verin_kernel::ErrorKind::LimitReached { .. }) => {
             Err(error)
         }
         // Outside what `to_root` reads, or past its budget: as built.
@@ -218,7 +218,7 @@ pub(crate) fn mentions(ctx: &Ctx<'_>, e: Expr, symbols: &[Expr]) -> Result<bool,
     if let Some(found) = mentions_directly(ctx, e, symbols, &mut budget)? {
         return Ok(found);
     }
-    let free = cedar_rewriting::free_symbols(ctx, e)?;
+    let free = verin_rewriting::free_symbols(ctx, e)?;
     Ok(free.iter().any(|symbol| symbols.contains(symbol)))
 }
 
@@ -230,7 +230,7 @@ pub(crate) fn symbols(ctx: &Ctx<'_>, e: Expr) -> Result<Vec<Expr>, Error> {
     if collect_directly(ctx, e, &mut found, &mut budget)? {
         return Ok(found);
     }
-    cedar_rewriting::free_symbols(ctx, e)
+    verin_rewriting::free_symbols(ctx, e)
 }
 
 fn collect_directly(
@@ -266,7 +266,7 @@ fn collect_directly(
     })
 }
 
-fn is_arithmetic(function: cedar_kernel::FunctionId) -> bool {
+fn is_arithmetic(function: verin_kernel::FunctionId) -> bool {
     function == BuiltinFunction::Add.id()
         || function == BuiltinFunction::Multiply.id()
         || function == BuiltinFunction::Power.id()
@@ -310,9 +310,9 @@ pub(crate) fn substitute(
     e: Expr,
     replacements: &[(Expr, Expr)],
 ) -> Result<Option<Expr>, Error> {
-    match cedar_rewriting::substitute(ctx, e, replacements) {
+    match verin_rewriting::substitute(ctx, e, replacements) {
         Ok(value) => Ok(Some(value)),
-        Err(error) if matches!(error.kind, cedar_kernel::ErrorKind::Undefined { .. }) => Ok(None),
+        Err(error) if matches!(error.kind, verin_kernel::ErrorKind::Undefined { .. }) => Ok(None),
         Err(error) => Err(error),
     }
 }

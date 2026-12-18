@@ -1,7 +1,7 @@
 //! Berkowitz's characteristic polynomial over the entry domain: the same
 //! steps as `exact::berkowitz`, on polynomials.
 
-use cedar_kernel::Error;
+use verin_kernel::Error;
 
 use super::polynomial::{Arithmetic, Polynomial};
 

@@ -7,8 +7,8 @@ use super::identity::GaussianPolynomial as Pair;
 use super::reading::ReadingAlgebra;
 use super::solutions::{Coeffs, Dual, ExactRing, horner};
 use ArithmeticError::NotDetermined as No;
-use cedar_arithmetic::{ArithmeticError, Rational as Q};
-use cedar_execution::Run;
+use verin_arithmetic::{ArithmeticError, Rational as Q};
+use verin_execution::Run;
 type Check<T> = Result<T, ArithmeticError>;
 
 pub(crate) enum Chain {

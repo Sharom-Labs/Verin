@@ -2,8 +2,8 @@
 //! B = 2^(64 k), multiply the two integers (Karatsuba in the arithmetic
 //! layer), and read the product's coefficients back as signed base-B digits.
 
-use cedar_arithmetic::Integer;
-use cedar_execution::{Interrupt, Run};
+use verin_arithmetic::Integer;
+use verin_execution::{Interrupt, Run};
 
 /// The product of two nonempty coefficient lists, not normalized.
 pub(super) fn multiply(

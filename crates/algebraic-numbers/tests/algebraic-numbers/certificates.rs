@@ -1,7 +1,7 @@
 //! Real certificates prove isolation; complex boxes need separate Lean replay.
 
 use crate::engine::*;
-use cedar_checking::{RecordedStep, check_certificate, record};
+use verin_checking::{RecordedStep, check_certificate, record};
 
 use crate::support::*;
 
@@ -47,16 +47,16 @@ fn certificate_level(
             }
         }
         for t in &certificate.cites {
-            assert!(cedar_format::theorems::is_known_theorem(&t.0));
+            assert!(verin_format::theorems::is_known_theorem(&t.0));
         }
         let cited = |name: &str| certificate.cites.iter().any(|t| t.0 == name);
-        assert_eq!(cited("Cedar.Rules.realRootIsolationCertificate"), real);
+        assert_eq!(cited("Verin.Rules.realRootIsolationCertificate"), real);
         assert_eq!(
-            cited("Cedar.Rules.complexRootIsolationCertificate"),
+            cited("Verin.Rules.complexRootIsolationCertificate"),
             complex
         );
-        assert_eq!(cited("Cedar.Rules.conjugatePairSum"), ties);
-        assert_eq!(cited("Cedar.Rules.equalRealPartOrder"), ties);
+        assert_eq!(cited("Verin.Rules.conjugatePairSum"), ties);
+        assert_eq!(cited("Verin.Rules.equalRealPartOrder"), ties);
         tamper(ctx, &mut certificate.payload)?;
         // Exercise the checker, not the unrelated claim-binding guard.
         certificate.claim = ctx.construct_builtin(BuiltinFunction::Tuple, &certificate.payload)?;
@@ -90,7 +90,7 @@ fn radicals_are_proved() {
     // Roots (1 ± √5)/2.
     assert_eq!(
         all_roots_level("x^2 - x - 1", false),
-        EvidenceLevel::CedarProved
+        EvidenceLevel::VerinProved
     );
 }
 
@@ -171,14 +171,14 @@ fn irrational_projections_need_replay() {
 fn repeated_real_factors_give_the_ordered_multiset() {
     assert_eq!(
         all_roots_level("(2*x-1)*(x^2-2)^2", false),
-        EvidenceLevel::CedarProved
+        EvidenceLevel::VerinProved
     );
 }
 #[test]
 fn all_real_cubic_nodes_are_proved() {
     assert_eq!(
         all_roots_level("x^3-3*x+1", false),
-        EvidenceLevel::CedarProved
+        EvidenceLevel::VerinProved
     );
 }
 
@@ -210,7 +210,7 @@ fn intervals(p: &'static str, boxes: &[(&str, &str)]) -> EvidenceLevel {
 fn strict_boxes_can_touch_at_a_zero_of_the_derivative() {
     assert_eq!(
         intervals("x^2-2", &[("-2", "0"), ("0", "2")]),
-        EvidenceLevel::CedarProved
+        EvidenceLevel::VerinProved
     );
 }
 

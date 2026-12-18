@@ -1,6 +1,6 @@
 use super::properties::Generator;
 use super::*;
-use cedar_core_functions::infinite::{Infinite, infinite, value};
+use verin_core_functions::infinite::{Infinite, infinite, value};
 
 fn atom(ctx: &Ctx<'_>, which: Infinite) -> Expr {
     value(ctx, which).unwrap()

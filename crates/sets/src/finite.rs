@@ -14,7 +14,7 @@
 //!   integer symbol `n`). It binds the `nᵢ`, so guards on the element stay
 //!   on it.
 
-use cedar_kernel::{
+use verin_kernel::{
     Construction, Decorations, Error, ErrorKind, Expr, FunctionDescriptor, FunctionProperties,
     NodeView, RegistrationError, RegistryBuilder, RuleOutcome,
 };

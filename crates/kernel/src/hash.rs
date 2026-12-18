@@ -13,7 +13,7 @@
 //!
 //! Changing anything here changes every cache key: bump the cache format.
 
-use cedar_arithmetic::Integer;
+use verin_arithmetic::Integer;
 
 use crate::store::SymbolKey;
 use crate::{Decorations, Settings};

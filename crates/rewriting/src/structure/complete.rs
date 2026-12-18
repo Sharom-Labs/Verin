@@ -7,7 +7,7 @@
 //! with such a branch; the walk enters every branch, every guard, and
 //! every argument, and forces pending values.
 
-use cedar_kernel::{Ctx, Error, Expr, IdSet, NodeView};
+use verin_kernel::{Ctx, Error, Expr, IdSet, NodeView};
 
 /// The registry property that marks a function whose calls are an
 /// operation's unevaluated result.

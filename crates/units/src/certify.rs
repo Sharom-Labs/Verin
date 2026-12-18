@@ -15,9 +15,9 @@
 //! coherent SI units (scale one) left in `c`, never `kilometer` for a
 //! conversion to meters.
 
-use cedar_checking::core::units::{self, MonomialKind, Node};
+use verin_checking::core::units::{self, MonomialKind, Node};
 
-use cedar_kernel::{
+use verin_kernel::{
     BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, FactBits, Integer, NodeView, Rational,
     RegistrationError, RegistryBuilder, Value,
 };
@@ -69,7 +69,7 @@ fn check(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<EvidenceLeve
             return Ok(EvidenceLevel::Failed);
         }
     }
-    Ok(EvidenceLevel::CedarProved)
+    Ok(EvidenceLevel::VerinProved)
 }
 
 /// Whether `unit` is a coherent SI unit: its scale, prefix included, is
@@ -109,7 +109,7 @@ fn units_in(ctx: &Ctx<'_>, e: Expr) -> Result<Option<Units>, Error> {
     Ok(Some(units))
 }
 
-type Units = cedar_kernel::IdMap<Expr, Rational>;
+type Units = verin_kernel::IdMap<Expr, Rational>;
 
 fn collect_units(
     ctx: &Ctx<'_>,
@@ -186,7 +186,7 @@ fn mentions_unit(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
 #[derive(Default)]
 struct Reader {
     nodes: Vec<Node>,
-    atoms: cedar_kernel::IdMap<Expr, usize>,
+    atoms: verin_kernel::IdMap<Expr, usize>,
 }
 
 impl Reader {

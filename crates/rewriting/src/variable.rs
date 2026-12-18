@@ -1,6 +1,6 @@
 //! Pattern variables (placeholders): construction and reading.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, NodeView};
+use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, NodeView};
 
 use crate::functions::{Functions, is_absent};
 use crate::names;
@@ -100,7 +100,7 @@ fn complexes(ctx: &Ctx<'_>) -> Result<Expr, Error> {
     let function = ctx.registry().function("Complexes").ok_or_else(|| {
         Error::new(
             ErrorKind::Internal,
-            "the set Complexes is not registered; register cedar-sets",
+            "the set Complexes is not registered; register verin-sets",
         )
     })?;
     ctx.construct(function, &[])

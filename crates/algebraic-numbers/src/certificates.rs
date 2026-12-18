@@ -14,17 +14,17 @@
 //!   interval as `tuple(lower, upper)`, a complex box as `tuple(real lower,
 //!   real upper, imaginary lower, imaginary upper)`.
 //!
-//! The checker (in `cedar-checking`) confirms all of it exactly: the
+//! The checker (in `verin-checking`) confirms all of it exactly: the
 //! product, square-free and coprime factors, one root per box by Sturm and
 //! winding counts, the order from separated boxes, and each value as the
 //! root it stands for.
 
-use cedar_kernel::{
+use verin_kernel::{
     BuiltinFunction, Certificate, Ctx, Error, Expr, IdMap, Integer, Rational, RuleTheorem, Step,
     Value,
 };
 
-use cedar_polynomials::{ComplexBox, IntegerPolynomial, RootLocation, compare_roots};
+use verin_polynomials::{ComplexBox, IntegerPolynomial, RootLocation, compare_roots};
 
 use crate::order::ordered_roots;
 use crate::polynomial_error;
@@ -129,20 +129,20 @@ fn payload(
     let mut cites = Vec::new();
     if order.distinct.windows(2).any(|pair| matches!((&pair[0].2, &pair[1].2),
         (RootLocation::Complex(a),RootLocation::Complex(b)) if a.imaginary_lower > Rational::ZERO && a.real_upper > b.real_lower)) {
-        cites.push(RuleTheorem("Cedar.Rules.conjugatePairSum".into()));
-        cites.push(RuleTheorem("Cedar.Rules.equalRealPartOrder".into()));
+        cites.push(RuleTheorem("Verin.Rules.conjugatePairSum".into()));
+        cites.push(RuleTheorem("Verin.Rules.equalRealPartOrder".into()));
     }
     if complex {
         cites.push(RuleTheorem(
-            "Cedar.Rules.complexRootIsolationCertificate".into(),
+            "Verin.Rules.complexRootIsolationCertificate".into(),
         ));
-        cites.push(RuleTheorem("Cedar.Rules.rectangleRootCount".into()));
+        cites.push(RuleTheorem("Verin.Rules.rectangleRootCount".into()));
     }
     if real {
         cites.push(RuleTheorem(
-            "Cedar.Rules.realRootIsolationCertificate".into(),
+            "Verin.Rules.realRootIsolationCertificate".into(),
         ));
-        cites.push(RuleTheorem("Cedar.Rules.sturmVariations".into()));
+        cites.push(RuleTheorem("Verin.Rules.sturmVariations".into()));
     }
     Ok((payload, cites))
 }

@@ -2,8 +2,8 @@
 //! coefficients in r (low to high); no numerical root or branch choice is
 //! used by this core. Each exponent k = q*d + s becomes a^q * r^s.
 
-use cedar_arithmetic::ArithmeticError;
-use cedar_execution::Run;
+use verin_arithmetic::ArithmeticError;
+use verin_execution::Run;
 
 use super::gaussian::Gaussian;
 use super::reading::ReadingAlgebra;

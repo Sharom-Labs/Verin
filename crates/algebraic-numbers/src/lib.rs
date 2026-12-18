@@ -28,7 +28,7 @@ mod order;
 mod radicals;
 mod reading;
 
-use cedar_kernel::{Error, ErrorKind, RegistrationError, RegistryBuilder};
+use verin_kernel::{Error, ErrorKind, RegistrationError, RegistryBuilder};
 
 pub use function::ROOT;
 
@@ -69,11 +69,11 @@ pub(crate) fn invalid(parameter: &str, message: impl Into<String>) -> Error {
     )
 }
 
-/// A polynomial error as a Cedar error.
-pub(crate) fn polynomial_error(error: cedar_polynomials::PolynomialError) -> Error {
+/// A polynomial error as a Verin error.
+pub(crate) fn polynomial_error(error: verin_polynomials::PolynomialError) -> Error {
     match error {
-        cedar_polynomials::PolynomialError::Interrupted(interrupt) => interrupt.into(),
-        cedar_polynomials::PolynomialError::Undecided => Error::new(
+        verin_polynomials::PolynomialError::Interrupted(interrupt) => interrupt.into(),
+        verin_polynomials::PolynomialError::Undecided => Error::new(
             ErrorKind::PrecisionNotReached,
             "the root search could not order two roots within its refinement limit",
         ),

@@ -3,7 +3,7 @@
 **Prove the direct formulas as well as the popular reductions.** The first
 seven real rules below cover 277 distinct misses, but all seven introduce
 residual integrals. The first is a change of variable; at the default scale
-1 it would just ask the original question again. Cedar skips that identity.
+1 it would just ask the original question again. Verin skips that identity.
 By contrast, `rubi_1_1_3_2_r3_nondegenerate` integrates
 `x^(n−1) (a+b x^n)^p` directly, including `x/√(3−x²)` on its guarded
 region. It has only five hits. Hits are not estimated new completions.
@@ -42,7 +42,7 @@ region. It has only five hits. Hits are not estimated new completions.
   benchmark miss and every newly proved real rule with hits. “All hits”
   also counts successful problems. The commands below recover the long tail.
 
-## Fractional powers — provisional Cedar semantics, not part of OSR
+## Fractional powers — provisional Verin semantics, not part of OSR
 
 325 rules hit 685 sample misses and five panel misses (1,434 rule-problem
 pairs). A dash means no real extension proof here; it says nothing about
@@ -89,7 +89,7 @@ integer coverage under OSR v1.
 | `power_log_linear_nondegenerate` | 0 | 1 | 1 | 1 | `powerLogLinearNondeg_real` |
 | `rubi_6_7_8_r5` | 0 | 1 | 1 | 1 | — |
 
-Names in the last column are relative to `Cedar.Rules.Rubi`. The same
+Names in the last column are relative to `Verin.Rules.Rubi`. The same
 suffix with `_complex` also exists for `power`, `linearPowerNondeg`,
 `rubi1132r83Nondeg`, `rubi1132r3Nondeg`, `rubi1132r6Nondeg` and `linLinPow`.
 The seventh complex theorem, `rubi312r5Nondeg_complex`, is specifically
@@ -156,7 +156,7 @@ an unsound match as evidence. No counterexample is accepted by the engine.
 
 ## Coverage on the same inputs
 
-| 3,384 Rubi problems | Before | With Cedar proofs | Change |
+| 3,384 Rubi problems | Before | With Verin proofs | Change |
 |---|---:|---:|---:|
 | Rubi complete | 212 | 220 | +8 |
 | Auto complete | 337 | 343 | +6 |
@@ -181,23 +181,23 @@ with no refutations. The new answer is `x^(4/3) log x`, with primitive
 pass exact differentiation. `just bench --only 26930 --baselines never`
 measured 605,729 instructions (three processes, nine repeats each) against
 977,188,029 in the stored symrs reference: **1,613× fewer instructions**.
-This is a corpus comparison, not a like-for-like speedup: Cedar times the
+This is a corpus comparison, not a like-for-like speedup: Verin times the
 indefinite integral, while the source test also runs `heurisch` and a
 definite integral. Wall timing was withheld on the busy machine.
 
 ## Reproduction
 
-Use absolute paths. `CEDAR_RUBI_PROBLEMS` names a TSV with no header:
-problem id, space-separated parameter names (empty if none), Cedar input.
+Use absolute paths. `VERIN_RUBI_PROBLEMS` names a TSV with no header:
+problem id, space-separated parameter names (empty if none), Verin input.
 Run coverage on the baseline and again with the extension. Run the survey
 only on the new checkout. Repeat with the benchmark panel as the TSV.
 
 ```sh
-export CARGO_BUILD_JOBS=2 LEAN_NUM_THREADS=2 CEDAR_RUBI_SECONDS=2
-export CEDAR_RUBI_PROBLEMS=/path/to/sample.tsv
-export CEDAR_RUBI_CATALOGUE=/path/to/Integration/v1/integration.osr.json
-cargo test --release -p cedar-integration --test integration coverage_on_rubi_problems -- --ignored --nocapture > coverage.txt
-cargo test --release -p cedar-integration --test integration survey_on_rubi_problems -- --ignored --nocapture > survey.txt
+export CARGO_BUILD_JOBS=2 LEAN_NUM_THREADS=2 VERIN_RUBI_SECONDS=2
+export VERIN_RUBI_PROBLEMS=/path/to/sample.tsv
+export VERIN_RUBI_CATALOGUE=/path/to/Integration/v1/integration.osr.json
+cargo test --release -p verin-integration --test integration coverage_on_rubi_problems -- --ignored --nocapture > coverage.txt
+cargo test --release -p verin-integration --test integration survey_on_rubi_problems -- --ignored --nocapture > survey.txt
 ```
 
 For the full rankings, pass alternating **baseline** coverage and survey

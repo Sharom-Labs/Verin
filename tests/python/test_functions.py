@@ -4,7 +4,7 @@ mathematics is tested in Rust (crates/calculus/tests)."""
 
 import pytest
 
-from cedar import (
+from verin import (
     Complexes,
     Expression,
     Function,
@@ -90,7 +90,7 @@ def test_substituting_calls():
 
 
 def test_saving_and_loading(tmp_path):
-    path = tmp_path / "work.cedar"
+    path = tmp_path / "work.verin"
     with Workspace() as workspace:
         p = Function("p", arity=1, codomain=Reals)
         s = Symbol("s")

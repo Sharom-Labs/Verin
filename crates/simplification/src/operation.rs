@@ -1,6 +1,6 @@
 //! The `simplify` operation: arguments, the engine, and recording.
 
-use cedar_kernel::{Ctx, Error, Value};
+use verin_kernel::{Ctx, Error, Value};
 
 use crate::engine::simplify_with_report;
 use crate::invalid;

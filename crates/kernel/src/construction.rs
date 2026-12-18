@@ -127,8 +127,8 @@ impl<'c, 'w> Construction<'c, 'w> {
         self.guards.push(condition);
     }
 
-    /// Reports that this rule's decision relies on a theorem of Cedar's Lean
-    /// library, by full name (`Cedar.Rules.exponentOne`). When recording is
+    /// Reports that this rule's decision relies on a theorem of Verin's Lean
+    /// library, by full name (`Verin.Rules.exponentOne`). When recording is
     /// on, the construction is recorded as one step citing every theorem its
     /// rule cited; otherwise this is a single branch and nothing is kept.
     #[inline]

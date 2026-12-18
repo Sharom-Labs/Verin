@@ -2,8 +2,8 @@
 
 use std::cmp::Ordering;
 
-use cedar_arithmetic::{ArithmeticError, Ball, Dyadic, Rational};
-use cedar_execution::Run;
+use verin_arithmetic::{ArithmeticError, Ball, Dyadic, Rational};
+use verin_execution::Run;
 
 use super::{ball, ball_with_points};
 use crate::support::{CASES, FEW_CASES, Generator, MANY_CASES, rational, run};

@@ -1,4 +1,4 @@
-use cedar_kernel::*;
+use verin_kernel::*;
 
 use crate::support::*;
 
@@ -40,7 +40,7 @@ fn write_text_appends_to_a_string() {
     with_ctx(|ctx| {
         let x = symbol(ctx, "x");
         let mut out = String::from("e = ");
-        cedar_printing::write_text(ctx, x, cedar_printing::Form::OneLine, &mut out)?;
+        verin_printing::write_text(ctx, x, verin_printing::Form::OneLine, &mut out)?;
         assert_eq!(out, "e = x");
         Ok(())
     });

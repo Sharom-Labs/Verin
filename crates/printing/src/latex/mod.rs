@@ -3,7 +3,7 @@
 
 mod name;
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, Integer, NodeView};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, Integer, NodeView};
 
 use crate::numbers::{small, write_integer, write_unsigned};
 use crate::operators::{Operator, Relation, classify, level};

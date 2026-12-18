@@ -1,6 +1,6 @@
 //! Deterministic primality for machine words, against stored values.
 
-use cedar_number_theory::is_prime_u64;
+use verin_number_theory::is_prime_u64;
 
 use crate::support::{Generator, MANY_CASES};
 

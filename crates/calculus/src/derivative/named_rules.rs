@@ -18,7 +18,7 @@
 //! `-1/√3`). Each inverse function and `arctan2` holds off its cut only, a
 //! guard (see [`super::cuts`]).
 
-use cedar_kernel::{Error, Expr, Integer, Rational};
+use verin_kernel::{Error, Expr, Integer, Rational};
 
 use super::Differentiator;
 use super::named::{Named, one_plus_square};
@@ -80,20 +80,20 @@ impl Differentiator<'_, '_> {
             None => false,
         };
         self.cite(match function {
-            Named::Arcsin if real => "Cedar.Rules.derivativeArcsinRealPath",
-            Named::Arccos if real => "Cedar.Rules.derivativeArccosRealPath",
-            Named::Artanh if real => "Cedar.Rules.derivativeArtanhRealPath",
-            Named::Arcosh if real => "Cedar.Rules.derivativeArcoshRealPath",
-            Named::Arcsin => "Cedar.Rules.derivativeArcsinOffCut",
-            Named::Arccos => "Cedar.Rules.derivativeArccosOffCut",
-            Named::Artanh => "Cedar.Rules.derivativeArtanhOffCut",
-            Named::Arcosh => "Cedar.Rules.derivativeArcoshOffCut",
+            Named::Arcsin if real => "Verin.Rules.derivativeArcsinRealPath",
+            Named::Arccos if real => "Verin.Rules.derivativeArccosRealPath",
+            Named::Artanh if real => "Verin.Rules.derivativeArtanhRealPath",
+            Named::Arcosh if real => "Verin.Rules.derivativeArcoshRealPath",
+            Named::Arcsin => "Verin.Rules.derivativeArcsinOffCut",
+            Named::Arccos => "Verin.Rules.derivativeArccosOffCut",
+            Named::Artanh => "Verin.Rules.derivativeArtanhOffCut",
+            Named::Arcosh => "Verin.Rules.derivativeArcoshOffCut",
             // The imaginary-axis cuts never meet a real path.
-            Named::Arctan => "Cedar.Rules.derivativeArctanOffCut",
-            Named::Arsinh => "Cedar.Rules.derivativeArsinhOffCut",
-            Named::Sinh => "Cedar.Rules.derivativeSinh",
-            Named::Cosh => "Cedar.Rules.derivativeCosh",
-            Named::Tanh => "Cedar.Rules.derivativeTanh",
+            Named::Arctan => "Verin.Rules.derivativeArctanOffCut",
+            Named::Arsinh => "Verin.Rules.derivativeArsinhOffCut",
+            Named::Sinh => "Verin.Rules.derivativeSinh",
+            Named::Cosh => "Verin.Rules.derivativeCosh",
+            Named::Tanh => "Verin.Rules.derivativeTanh",
             Named::Arctan2 => unreachable!(),
         });
         let mut factors = outer;
@@ -126,7 +126,7 @@ impl Differentiator<'_, '_> {
         if numerator != self.zero {
             self.arctan2_cut(y, x)?;
         } else {
-            self.cite("Cedar.Rules.derivativeArctan2ZeroRate");
+            self.cite("Verin.Rules.derivativeArctan2ZeroRate");
         }
         self.multiply(&[numerator, self.reciprocal(squares)?])
     }

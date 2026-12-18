@@ -18,9 +18,9 @@
 //! exactly, so a box decides its side exactly; `Re(s t)`, `Re s`, `Re t` are
 //! nonnegative.
 
-use cedar_arithmetic::{Ball, Dyadic};
-use cedar_execution::Run;
-use cedar_kernel::Error;
+use verin_arithmetic::{Ball, Dyadic};
+use verin_execution::Run;
+use verin_kernel::Error;
 
 use super::balls::{GUARD, exact, one, relative_bits, scale};
 use super::complex::Complex;

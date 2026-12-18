@@ -4,7 +4,7 @@
 
 use std::ffi::c_char;
 
-use cedar::{Ctx, Error, Expr, Truth, Value};
+use verin::{Ctx, Error, Expr, Truth, Value};
 
 use crate::context::{self, Context};
 use crate::exports::text_buffer;
@@ -33,7 +33,7 @@ pub unsafe fn expression(
     }
 }
 
-/// A call whose result may be absent: 0 (`CEDAR_NO_EXPRESSION`) if so.
+/// A call whose result may be absent: 0 (`VERIN_NO_EXPRESSION`) if so.
 ///
 /// # Safety
 ///
@@ -75,7 +75,7 @@ pub unsafe fn bool(
     }
 }
 
-/// A call whose result is a truth value (`cedar_truth`).
+/// A call whose result is a truth value (`verin_truth`).
 ///
 /// # Safety
 ///
@@ -96,8 +96,8 @@ pub unsafe fn truth(
     }
 }
 
-/// A call whose result is text: Cedar-allocated, NUL-terminated, freed
-/// with `cedar_text_free`; `length` (optional) receives its byte length.
+/// A call whose result is text: Verin-allocated, NUL-terminated, freed
+/// with `verin_text_free`; `length` (optional) receives its byte length.
 ///
 /// # Safety
 ///
@@ -124,7 +124,7 @@ pub unsafe fn text(
     }
 }
 
-/// A call whose result is a `cedar_value`, freed with `cedar_value_free`.
+/// A call whose result is a `verin_value`, freed with `verin_value_free`.
 ///
 /// # Safety
 ///

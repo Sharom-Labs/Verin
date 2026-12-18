@@ -27,14 +27,14 @@ fn exported(directory: &Path, names: &mut BTreeSet<String>) {
                 names.extend(
                     names_after(&text, marker)
                         .into_iter()
-                        .filter(|name| name.starts_with("cedar_")),
+                        .filter(|name| name.starts_with("verin_")),
                 );
             }
             // The arithmetic exports are written through a macro:
-            // `cedar_add, |ctx, a, b| ...`.
+            // `verin_add, |ctx, a, b| ...`.
             for line in text.lines() {
                 let line = line.trim();
-                if line.starts_with("cedar_") && line.contains(", |ctx") {
+                if line.starts_with("verin_") && line.contains(", |ctx") {
                     names.extend(line.split(',').next().map(str::to_owned));
                 }
             }
@@ -46,8 +46,8 @@ fn exported(directory: &Path, names: &mut BTreeSet<String>) {
 #[ignore = "slow: reads the header and every source file (several milliseconds)"]
 fn the_header_declares_every_export_and_nothing_else() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let mut header = fs::read_to_string(root.join("include/cedar.h")).unwrap();
-    for entry in fs::read_dir(root.join("include/cedar")).unwrap() {
+    let mut header = fs::read_to_string(root.join("include/verin.h")).unwrap();
+    for entry in fs::read_dir(root.join("include/verin")).unwrap() {
         header.push_str(&fs::read_to_string(entry.unwrap().path()).unwrap());
     }
     let declared: BTreeSet<String> = header
@@ -62,7 +62,7 @@ fn the_header_declares_every_export_and_nothing_else() {
         .filter_map(|line| {
             let before = line.split('(').next()?;
             let name = before.rsplit([' ', '*']).next()?;
-            (name.starts_with("cedar_") && line.contains('(')).then(|| name.to_owned())
+            (name.starts_with("verin_") && line.contains('(')).then(|| name.to_owned())
         })
         .collect();
     let mut exports = BTreeSet::new();

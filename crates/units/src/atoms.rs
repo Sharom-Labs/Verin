@@ -2,7 +2,7 @@
 //! dimension as a build-time fact. A quantity is an ordinary expression
 //! with unit factors (`3·kg`), so every operation works on it unchanged.
 
-use cedar_kernel::{
+use verin_kernel::{
     Construction, Ctx, Decorations, DomainFact, Error, ErrorKind, Expr, FactBits, Facts,
     FunctionDescriptor, FunctionId, FunctionProperties, Integer, NodeView, PropertyValue,
     RegistrationError, RegistryBuilder, RuleOutcome, StandardDomain, Value,
@@ -20,7 +20,7 @@ pub(crate) const NAME: &str = "Unit";
 pub(crate) const UNIT_NAME_PROPERTY: &str = "unit_name";
 
 /// Set by core functions' callers on total functions (see
-/// `cedar_core_functions::TOTAL`): a unit is defined everywhere, so
+/// `verin_core_functions::TOTAL`): a unit is defined everywhere, so
 /// `0·kg` is `0` with nothing to guard.
 const TOTAL: &str = "total";
 
@@ -50,7 +50,7 @@ pub(crate) fn atom(ctx: &Ctx<'_>, unit: Unit) -> Result<Expr, Error> {
 pub(crate) fn not_registered() -> Error {
     Error::new(
         ErrorKind::Internal,
-        "units are not registered in this registry; link and register cedar-units",
+        "units are not registered in this registry; link and register verin-units",
     )
 }
 
@@ -98,7 +98,7 @@ fn invalid_code() -> Error {
         ErrorKind::InvalidArgument {
             parameter: "code".into(),
         },
-        "Unit takes a catalogue code; get units by name with unit(\"kg\") or from cedar.units.si",
+        "Unit takes a catalogue code; get units by name with unit(\"kg\") or from verin.units.si",
     )
 }
 

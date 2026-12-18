@@ -13,7 +13,7 @@ mod functions;
 
 use std::cmp::Ordering;
 
-use cedar_execution::Run;
+use verin_execution::Run;
 
 use crate::dyadic::Scaled;
 use crate::magnitude::is_equal;

@@ -1,4 +1,4 @@
-use cedar_test_support::{Measurement, start};
+use verin_test_support::{Measurement, start};
 
 #[test]
 fn measurements_serialize_as_one_json_line() {

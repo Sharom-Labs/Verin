@@ -15,7 +15,7 @@
 //! once per rule set; a lookup costs about one hash probe per subject node
 //! plus the size of the candidate list, instead of one match per rule.
 
-use cedar_kernel::{Commutativity, Ctx, Error, Expr, FunctionId, IdMap, NodeView};
+use verin_kernel::{Commutativity, Ctx, Error, Expr, FunctionId, IdMap, NodeView};
 
 use super::signature::{mandatory, skippable};
 use crate::matching::{CallKind, Pattern, Variable};
@@ -197,7 +197,7 @@ fn keys(p: &Pattern, variables: &[Variable], out: &mut Vec<Edge>) {
 /// subject: a call that cannot be skipped (preferring heads other than
 /// `power`, which is everywhere) or a part without placeholders.
 fn representative(arguments: &[Pattern], variables: &[Variable]) -> Option<Part> {
-    let power = cedar_kernel::BuiltinFunction::Power.id();
+    let power = verin_kernel::BuiltinFunction::Power.id();
     let mut best: Option<(u8, Part)> = None;
     for argument in arguments {
         let candidate = match argument {

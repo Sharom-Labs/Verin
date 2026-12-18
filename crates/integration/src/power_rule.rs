@@ -3,7 +3,7 @@
 //! `n = −1`. A symbolic `n` gives the complete case split
 //! `Piecewise((c x^(n+1)/(n+1), n ≠ −1), otherwise=c log(x))`.
 
-use cedar_kernel::{BuiltinFunction, Error, Expr, NodeView};
+use verin_kernel::{BuiltinFunction, Error, Expr, NodeView};
 
 use crate::dependence::Dependence;
 use crate::operation::Integrator;

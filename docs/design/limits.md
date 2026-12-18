@@ -1,10 +1,10 @@
 # Limits
 
-As built 2026-12-17 in `cedar-calculus` (`crates/calculus/src/limit/`) on the
+As built 2026-12-17 in `verin-calculus` (`crates/calculus/src/limit/`) on the
 `limits` branch. Approved and followed: the symrs `Expression.limit` page
 (`e.limit(variable, to, side="both")`, `to` and `side` by keyword, the
 variable's domain deciding sequence limits, cases for parameters, "outcomes
-stay distinct", no interval values) and Cedar's decisions that failures and
+stay distinct", no interval values) and Verin's decisions that failures and
 partial answers live in the value ([integration](integration.md), the
 solve decision in [open questions](open-questions.md)). Everything else is
 **proposed** (see [open questions](open-questions.md#limits-2026-12-17)),
@@ -48,7 +48,7 @@ Invalid input (not a symbol, no `to`, a misspelled side, a side at `±∞`, an
 integer variable at a finite point) raises `InvalidArgument`.
 
 **Proposed: proved nonexistence is a value.** The approved design raises
-`NoLimit`. Cedar has since decided "fewer exceptions are good": partial and
+`NoLimit`. Verin has since decided "fewer exceptions are good": partial and
 failed answers are values (`integral(...)`, unsolved `solve(...)` cases).
 A proved nonexistence is a decided mathematical answer, so it is a value
 too, and it keeps the approved evidence:
@@ -156,7 +156,7 @@ Cheapest first (`limit/mod.rs`):
   coefficients must not cancel; `exp(u)` needs `e ≥ 0` for `u`; `log` gives
   `log c + e·log ω`. Anything else (another function of `ω`, a cancelling
   sum, an order it can't decide) is undecided. It cites
-  `Cedar.Rules.limitGeneralizedLeadingTerm`.
+  `Verin.Rules.limitGeneralizedLeadingTerm`.
 - **Signs of constants** (`limit/enclosure.rs`): from exact values and
   facts, then from guaranteed enclosures. Ball arithmetic for sums,
   products, and powers, and the functions' own enclosure hooks for calls,
@@ -188,9 +188,9 @@ covers inputs without parameters and results without guards:
 
 | Answer | Check (built) | Level |
 |---|---|---|
-| unevaluated `limit(...)` | claims nothing | `cedar_proved` |
-| at a finite point: continuity, removable singularities, poles (`jets.rs`) | [Stage 6](checker-extraction.md#stage-6-as-built-series-and-limit-jets): compare the germ to the closed answer, or verify the proposed pole after scaling by the local coordinate to the pole order. Both real sides are checked independently for a two-sided pole. The older forward-mode quotient jets are a numerical fallback. | `cedar_proved` on extracted success; at most `numerically_checked` on fallback (including boxes such as `log(x)` at `2`) |
-| rational function at `±∞` (`rational.rs`) | degrees and leading coefficients propose an answer; the extracted checker rechecks it in the signed reciprocal chart | `cedar_proved` on extracted success; at most `numerically_checked` otherwise |
+| unevaluated `limit(...)` | claims nothing | `verin_proved` |
+| at a finite point: continuity, removable singularities, poles (`jets.rs`) | [Stage 6](checker-extraction.md#stage-6-as-built-series-and-limit-jets): compare the germ to the closed answer, or verify the proposed pole after scaling by the local coordinate to the pole order. Both real sides are checked independently for a two-sided pole. The older forward-mode quotient jets are a numerical fallback. | `verin_proved` on extracted success; at most `numerically_checked` on fallback (including boxes such as `log(x)` at `2`) |
+| rational function at `±∞` (`rational.rs`) | degrees and leading coefficients propose an answer; the extracted checker rechecks it in the signed reciprocal chart | `verin_proved` on extracted success; at most `numerically_checked` otherwise |
 | Other methods, e.g. `x·log x`, `x^x` at `0⁺`, `exp(−1/x)` | outside the O(t) residual test or no regular jet | `unsupported` |
 | `no_limit` by oscillation | (engine) the sub-limit `u → ±∞` and continuity of `u` on a tail (an exp-log `u`) | `unsupported` in the checker |
 
@@ -212,9 +212,9 @@ Evaluating `f` along a sequence approaching the point is evidence, not
 proof: at most `numerically_checked`, and never used to decide.
 
 **Lean.** The existing series rules apply to the expansions the limit reads
-(`Cedar.Rules.seriesRealPath`, `seriesSlitPlane`, `seriesSplitPositive`,
+(`Verin.Rules.seriesRealPath`, `seriesSlitPlane`, `seriesSplitPositive`,
 `seriesSplitNearPositiveAxis`, `seriesPowerAsExponential`; see
-[series](series.md#certification)). The limit rules in `lean/Cedar/Rules/` prove the following
+[series](series.md#certification)). The limit rules in `lean/Verin/Rules/` prove the following
 implications; citing one does not prove its hypotheses.
 
 - `Limits.lean`: `limitContinuous` and `limitContinuousWithin` restrict
@@ -237,7 +237,7 @@ implications; citing one does not prove its hypotheses.
 - `LimitOscillation.lean`: `limitOscillationBounds` and `limitOscillation`
   require continuity on a tail **as well as** divergence to either infinity.
   The sub-limit alone is insufficient:
-  `2π⌊x⌋` skips whole periods (see `Cedar/MustFail/Limits.lean`).
+  `2π⌊x⌋` skips whole periods (see `Verin/MustFail/Limits.lean`).
 - `gruntzRewrite` uses the implementation's `ω = exp(G)` and exponent `c`;
   `gruntzRewriteNeg` uses `ω = exp(−G)` and exponent `−c`. The Hardy-field
   comparability and eventual-nonzero steps (`limitGruntz`,
@@ -262,11 +262,11 @@ blocked limit items (`test_issue_10801`, `test_issue_16722`) need `binomial`
 and `gamma` asymptotics.
 
 Wall time per item before 8.5, 8.12, and 8.14 were decided, 2026-12-17, on
-a loaded machine (not a benchmark: no instruction counts). Cedar: a release test build, with a fresh workspace
+a loaded machine (not a benchmark: no instruction counts). Verin: a release test build, with a fresh workspace
 and parsing included. symrs: `gruntz(e, x, oo)` on built expressions, median
 of five. symrs agrees with every stated value.
 
-| Thesis item | Cedar | symrs | Cedar is |
+| Thesis item | Verin | symrs | Verin is |
 |---|---:|---:|---|
 | 8.2 | 927 µs | 11,643 µs | 13× faster |
 | 8.3 | 651 µs | 24,866 µs | 38× faster |
@@ -287,8 +287,8 @@ of five. symrs agrees with every stated value.
 ## Relation to SymPy
 
 `limit(e, x, 0)` is `e.limit(x, to=0)`, but SymPy's default direction is
-from the right (`dir="+"`), Cedar's is both sides. `dir="-"` is
+from the right (`dir="+"`), Verin's is both sides. `dir="-"` is
 `side="left"`, `"+-"` is `"both"`. SymPy returns `AccumBounds(-1, 1)` for
-`limit(sin(x), x, oo)` and `oo` for `limit(1/x, x, 0)`; Cedar returns
+`limit(sin(x), x, oo)` and `oo` for `limit(1/x, x, 0)`; Verin returns
 `no_limit(...)` values with the evidence. `gruntz(e, x, oo)` is
 `e.limit(x, to=infinity)`; `limit_seq` is an integer variable.

@@ -5,10 +5,10 @@
 use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
-use cedar::{Error, ErrorKind, EvidenceLevel, Rounding, Settings};
 use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{PyBool, PyFloat, PyInt};
+use verin::{Error, ErrorKind, EvidenceLevel, Rounding, Settings};
 
 use crate::{errors, scopes};
 
@@ -36,7 +36,7 @@ const ROUNDINGS: &[(&str, Rounding)] = &[
 
 const EVIDENCE: &[(&str, EvidenceLevel)] = &[
     ("lean_certified", EvidenceLevel::LeanCertified),
-    ("cedar_proved", EvidenceLevel::CedarProved),
+    ("verin_proved", EvidenceLevel::VerinProved),
     ("numerically_checked", EvidenceLevel::NumericallyChecked),
     ("inconclusive", EvidenceLevel::Inconclusive),
     ("unsupported", EvidenceLevel::Unsupported),
@@ -89,7 +89,7 @@ impl Changes {
 
 /// Settings for a `with` block, made by `settings(...)`. Immutable: the
 /// same value can be entered any number of times, from any thread.
-#[pyclass(module = "cedar", name = "Settings", frozen)]
+#[pyclass(module = "verin", name = "Settings", frozen)]
 pub(crate) struct PythonSettings {
     changes: Changes,
     /// The arguments as given, for `repr`.

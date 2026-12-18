@@ -1,7 +1,7 @@
 //! Contents and primitive parts, between rational and integer coefficients.
 
-use cedar_kernel::{Ctx, Error, Integer, Rational};
-use cedar_polynomials::{MonomialOrder, MultivariateRationalPolynomial as RationalPolynomial};
+use verin_kernel::{Ctx, Error, Integer, Rational};
+use verin_polynomials::{MonomialOrder, MultivariateRationalPolynomial as RationalPolynomial};
 
 use super::IntegerPolynomial;
 use crate::error::from_polynomial;
@@ -94,7 +94,7 @@ pub(crate) fn integer_constant(count: usize, value: Integer) -> IntegerPolynomia
     let terms = if value.is_zero() {
         Vec::new()
     } else {
-        vec![(cedar_polynomials::Monomial::one(count), value)]
+        vec![(verin_polynomials::Monomial::one(count), value)]
     };
     IntegerPolynomial::new(count, MonomialOrder::Lexicographic, terms)
         .unwrap_or_else(|_| IntegerPolynomial::zero(count, MonomialOrder::Lexicographic))

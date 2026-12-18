@@ -4,7 +4,7 @@ derivatives, and the completeness query. The behaviour is tested in Rust
 
 import pytest
 
-from cedar import Condition, Expression, Integer, Piecewise, Symbol, Undefined
+from verin import Condition, Expression, Integer, Piecewise, Symbol, Undefined
 
 x = Symbol("x")
 y = Symbol("y")
@@ -55,8 +55,8 @@ def test_conditions_must_be_conditions():
 
 
 def test_saved_and_loaded(tmp_path):
-    from cedar import load, save
+    from verin import load, save
 
     e = Piecewise((x / x, y.greater_than(0)), (x, y.equal_to(0)), otherwise=y)
-    save(tmp_path / "piecewise.cedar", value=e, include_cache=False)
-    assert load(tmp_path / "piecewise.cedar", merge=True)["value"] == e
+    save(tmp_path / "piecewise.verin", value=e, include_cache=False)
+    assert load(tmp_path / "piecewise.verin", merge=True)["value"] == e

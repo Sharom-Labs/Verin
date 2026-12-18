@@ -10,11 +10,11 @@
 //!   operation's unevaluated result (`is_complete` reads the registry
 //!   property): what a case holds where no method found the solutions.
 
-use cedar_kernel::{
+use verin_kernel::{
     Ctx, Decorations, Error, Expr, FunctionDescriptor, FunctionProperties, PropertyValue,
     RegistrationError, RegistryBuilder,
 };
-use cedar_rewriting::UNEVALUATED_OPERATION;
+use verin_rewriting::UNEVALUATED_OPERATION;
 
 /// The function of a solution value (name proposed).
 pub const SOLUTION: &str = "solution";

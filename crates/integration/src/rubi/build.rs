@@ -1,14 +1,14 @@
-//! OSR terms to Cedar expressions, through construction: a rule's pattern
+//! OSR terms to Verin expressions, through construction: a rule's pattern
 //! instance (to confirm a match), its replacement, and its conditions.
 //!
 //! The mapping is exact on the region an OSR rule speaks about: there each
-//! OpenMath function's registry interpretation and Cedar's function agree
+//! OpenMath function's registry interpretation and Verin's function agree
 //! (`ln` is `log` on the positive reals over ℝ and off zero over ℂ, `root`
 //! with 2 is `t^(1/2)` where `t ≥ 0` over ℝ and off the negative reals over
 //! ℂ, integer powers are powers); see docs/design/osr.md.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer};
-use cedar_osr::Term;
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer};
+use verin_osr::Term;
 
 use super::pattern::function_name;
 
@@ -37,7 +37,7 @@ impl TermBuilder<'_, '_, '_> {
         self.ctx.integer(Integer::from_i64(n))
     }
 
-    /// `term` as a Cedar expression; `None` when it has no Cedar form or a
+    /// `term` as a Verin expression; `None` when it has no Verin form or a
     /// residual integral is refused.
     pub(crate) fn build(
         &self,
@@ -82,7 +82,7 @@ impl TermBuilder<'_, '_, '_> {
                     ("set1", "in", [_, _]) => builtin(BuiltinFunction::Element)?,
                     (cd, name, [a]) => match function_name(cd, name) {
                         Some(f) => self.call(f, &[*a])?,
-                        // sec, csc, cot, sech, csch, coth: Cedar's spellings.
+                        // sec, csc, cot, sech, csch, coth: Verin's spellings.
                         None if cd == "transc1" => self.call(name, &[*a])?,
                         None => None,
                     },

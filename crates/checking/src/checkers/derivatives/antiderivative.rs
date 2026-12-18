@@ -10,7 +10,7 @@
 //!   nothing (`F` may extend continuously), as does one where `F` is not
 //!   differentiable.
 
-use cedar_kernel::{Ctx, Error, EvidenceLevel, Expr, NodeView, StandardDomain, Value};
+use verin_kernel::{Ctx, Error, EvidenceLevel, Expr, NodeView, StandardDomain, Value};
 
 use super::super::compare::{Agreement, agreement};
 use super::super::evaluate::Evaluation;
@@ -89,7 +89,7 @@ fn check(
         variable,
         integrand,
     )? {
-        return Ok(EvidenceLevel::CedarProved);
+        return Ok(EvidenceLevel::VerinProved);
     }
     let roots = [integrand, variable, result];
     let outcome = check_at_points(ctx, &roots, |evaluator| {

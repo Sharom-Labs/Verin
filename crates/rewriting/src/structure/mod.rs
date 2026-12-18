@@ -24,7 +24,7 @@ mod operation_count;
 mod repeated;
 mod substitution;
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, NodeView};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, NodeView};
 
 use crate::functions::Functions;
 

@@ -4,8 +4,8 @@
 //! The final comparison checks power k as well, including its log degree.
 use super::gaussian::Gaussian;
 use ArithmeticError::NotDetermined as Decline;
-use cedar_arithmetic::ArithmeticError;
-use cedar_execution::Run;
+use verin_arithmetic::ArithmeticError;
+use verin_execution::Run;
 
 type Check<T> = Result<T, ArithmeticError>;
 
@@ -193,7 +193,7 @@ pub(crate) fn check(source: &Germ, claimed: &Germ, k: usize, l: usize, run: &Run
 }
 
 use super::closed::{self, Comparison, Exact, Kind};
-use cedar_arithmetic::Rational;
+use verin_arithmetic::Rational;
 
 /// The proposed value is not supplied by a Taylor jet or by a sampler.
 /// It must denote a finite number in the extracted closed evaluator.

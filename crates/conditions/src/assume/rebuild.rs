@@ -2,7 +2,7 @@
 //! bottom up through construction, so rules run again on the facts in
 //! effect.
 
-use cedar_kernel::{Ctx, Error, Expr, IdMap, IdSet, NodeView};
+use verin_kernel::{Ctx, Error, Expr, IdMap, IdSet, NodeView};
 
 pub(crate) struct Rebuild<'k> {
     keys: &'k IdSet<Expr>,
@@ -84,7 +84,7 @@ impl<'k> Rebuild<'k> {
     }
 }
 
-fn holds_arguments(ctx: &Ctx<'_>, function: cedar_kernel::FunctionId) -> bool {
+fn holds_arguments(ctx: &Ctx<'_>, function: verin_kernel::FunctionId) -> bool {
     ctx.registry()
         .function_descriptor(function)
         .is_none_or(|descriptor| descriptor.properties.holds_arguments)

@@ -1,11 +1,11 @@
 use std::sync::Arc;
 
-use cedar::*;
+use verin::*;
 
 /// Runs `body` in a fresh, measured workspace on the process registry.
 pub fn with_ctx<R>(body: impl FnOnce(&Ctx<'_>) -> Result<R, Error>) -> R {
-    let test = cedar_test_support::start();
-    let workspace = Workspace::new(cedar::registry());
+    let test = verin_test_support::start();
+    let workspace = Workspace::new(verin::registry());
     test.track_engine_memory(workspace.engine_memory());
     let run = Run::unlimited();
     let result = workspace

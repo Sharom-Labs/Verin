@@ -4,7 +4,7 @@ mod arithmetic;
 mod division;
 mod gcd;
 
-use cedar_polynomials::ModularPolynomial;
+use verin_polynomials::ModularPolynomial;
 
 use crate::support::{Generator, LARGE_PRIME, hash_of, modulus, polynomial};
 

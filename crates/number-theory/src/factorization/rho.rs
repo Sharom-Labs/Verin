@@ -1,6 +1,6 @@
 //! Pollard's rho method with Brent's cycle detection (Brent 1980).
 
-use cedar_execution::{Interrupt, Run};
+use verin_execution::{Interrupt, Run};
 
 use crate::extended_gcd::gcd_u64;
 use crate::modular::Montgomery;

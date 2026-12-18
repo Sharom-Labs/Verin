@@ -1,6 +1,6 @@
 //! Division with remainder over a field.
 
-use cedar_polynomials::{PolynomialError, RationalPolynomial};
+use verin_polynomials::{PolynomialError, RationalPolynomial};
 
 use crate::support::{CASES, Generator, rational, rational_polynomial, run};
 

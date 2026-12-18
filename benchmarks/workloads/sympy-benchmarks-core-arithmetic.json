@@ -378,7 +378,7 @@
         "language": "rust",
         "function": "core_arithmetic::power_products_compare"
       },
-      "translation": "SymPy's x and y here are the module's commutative symbols; Python == and != compare canonical forms, which in Cedar is handle equality. Result: the first comparison (!=) is false, the second (==) true.",
+      "translation": "SymPy's x and y here are the module's commutative symbols; Python == and != compare canonical forms, which in Verin is handle equality. Result: the first comparison (!=) is false, the second (==) true.",
       "expected": {
         "text": "false true"
       },

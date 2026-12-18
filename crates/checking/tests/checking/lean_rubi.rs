@@ -2,17 +2,17 @@
 
 use std::sync::Arc;
 
-use cedar_api::{IsCompleteOptions, RewritingOperations};
-use cedar_checking::lean::{lean_certify, lean_claim};
-use cedar_checking::{Recording, record};
-use cedar_kernel::*;
-use cedar_lean::{LeanProject, Verdict, check};
+use verin_api::{IsCompleteOptions, RewritingOperations};
+use verin_checking::lean::{lean_certify, lean_claim};
+use verin_checking::{Recording, record};
+use verin_kernel::*;
+use verin_lean::{LeanProject, Verdict, check};
 
 use crate::support::{member, with_ctx};
 
 fn recorded(ctx: &Ctx<'_>, input: &str) -> Result<(Expr, Arc<Recording>), Error> {
     let x = member(ctx, "x", "Reals");
-    let e = cedar_parsing::parse(ctx, input, false)?;
+    let e = verin_parsing::parse(ctx, input, false)?;
     let (answer, trace) = record(ctx, |ctx| {
         let Value::Expr(answer) = ctx.call_named(
             "integrate",
@@ -34,7 +34,7 @@ fn certificate(ctx: &Ctx<'_>, input: &str) -> Result<Certificate, Error> {
 #[test]
 #[ignore = "slow: loads the pinned Rubi rules and uses the optional OSR Lean project"]
 fn rubi_answers_reach_lean_certified() {
-    if std::env::var_os("CEDAR_OSR_LEAN").is_none_or(|v| v.is_empty()) {
+    if std::env::var_os("VERIN_OSR_LEAN").is_none_or(|v| v.is_empty()) {
         return;
     }
     with_ctx(|ctx| {
@@ -70,7 +70,7 @@ fn rubi_answers_reach_lean_certified() {
         };
         wider.payload[2] = value;
         wider.claim = ctx.construct_builtin(BuiltinFunction::Tuple, &wider.payload[..3])?;
-        let previous = cedar_checking::check_certificate(ctx, &wider)?;
+        let previous = verin_checking::check_certificate(ctx, &wider)?;
         samples.push(wider);
         let checked = lean_certify(ctx, &samples, &project, None)?;
         assert_eq!(checked.levels[inputs.len()], previous);
@@ -110,10 +110,10 @@ fn rubi_answers_reach_lean_certified() {
 }
 
 #[test]
-#[ignore = "slow: checks the opt-in project named by CEDAR_LEAN_PROJECT"]
+#[ignore = "slow: checks the opt-in project named by VERIN_LEAN_PROJECT"]
 fn rubi_recording_honours_minimum_lean_evidence() {
-    if std::env::var_os("CEDAR_OSR_LEAN").is_none_or(|v| v.is_empty())
-        || std::env::var_os("CEDAR_LEAN_PROJECT").is_none_or(|v| v.is_empty())
+    if std::env::var_os("VERIN_OSR_LEAN").is_none_or(|v| v.is_empty())
+        || std::env::var_os("VERIN_LEAN_PROJECT").is_none_or(|v| v.is_empty())
     {
         return;
     }
@@ -132,23 +132,23 @@ fn rubi_recording_honours_minimum_lean_evidence() {
 
 /// TSV format and per-input budget match the integration coverage survey.
 #[test]
-#[ignore = "measurement: requires CEDAR_RUBI_PROBLEMS and the opt-in Lean project"]
+#[ignore = "measurement: requires VERIN_RUBI_PROBLEMS and the opt-in Lean project"]
 fn lean_coverage_on_rubi_problems() {
-    use cedar_execution::{CancelToken, Clock, EngineMemory, Limits, Run};
-    use cedar_lean::VerdictCache;
     use std::time::Duration;
+    use verin_execution::{CancelToken, Clock, EngineMemory, Limits, Run};
+    use verin_lean::VerdictCache;
     let (Some(path), Some(project)) = (
-        std::env::var_os("CEDAR_RUBI_PROBLEMS"),
-        std::env::var_os("CEDAR_LEAN_PROJECT"),
+        std::env::var_os("VERIN_RUBI_PROBLEMS"),
+        std::env::var_os("VERIN_LEAN_PROJECT"),
     ) else {
         return;
     };
-    if std::env::var_os("CEDAR_OSR_LEAN").is_none_or(|v| v.is_empty()) {
+    if std::env::var_os("VERIN_OSR_LEAN").is_none_or(|v| v.is_empty()) {
         return;
     }
     let project = LeanProject::at(std::path::Path::new(&project)).unwrap();
     let cache = VerdictCache::from_environment();
-    let seconds = std::env::var("CEDAR_RUBI_SECONDS")
+    let seconds = std::env::var("VERIN_RUBI_SECONDS")
         .ok()
         .and_then(|s| s.parse().ok())
         .unwrap_or(2);
@@ -194,7 +194,7 @@ fn lean_coverage_on_rubi_problems() {
                     if !ctx.is_complete(answer, IsCompleteOptions::default())? {
                         return Ok(None);
                     }
-                    let level = cedar_checking::check_certificate(ctx, &c)?;
+                    let level = verin_checking::check_certificate(ctx, &c)?;
                     let claim = lean_claim(ctx, &c);
                     Ok(Some((level, claim)))
                 })

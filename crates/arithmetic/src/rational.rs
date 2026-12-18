@@ -3,7 +3,7 @@
 use std::cmp::Ordering;
 use std::fmt;
 
-use cedar_execution::{Interrupt, Run};
+use verin_execution::{Interrupt, Run};
 
 use crate::{ArithmeticError, Integer};
 

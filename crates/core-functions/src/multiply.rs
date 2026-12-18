@@ -1,8 +1,8 @@
 use crate::buffer::Buffer;
 use crate::power::radical;
 use crate::{INLINE_KEYS, exact, facts, finish, guards, has_duplicate};
-use cedar_arithmetic::{Integer, Rational};
-use cedar_kernel::{
+use verin_arithmetic::{Integer, Rational};
+use verin_kernel::{
     BuiltinFunction, Construction, Ctx, Error, Expr, FactBits, NodeView, RuleOutcome,
 };
 
@@ -205,8 +205,8 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
             if number.numerator().is_zero() {
                 let arguments = construction.arguments().to_vec();
                 return Ok(if guards::preserve(construction, &arguments)? {
-                    construction.cite("Cedar.Rules.zeroProduct");
-                    construction.cite("Cedar.Rules.eraseProduct");
+                    construction.cite("Verin.Rules.zeroProduct");
+                    construction.cite("Verin.Rules.eraseProduct");
                     RuleOutcome::Replace(argument)
                 } else {
                     RuleOutcome::Keep
@@ -230,7 +230,7 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
         if exact::fits(&product) && numbers.iter().all(|(_, number)| exact::fits(number)) {
             if numbers.len() > 1 {
                 changed = true;
-                construction.cite("Cedar.Rules.rationalMultiply");
+                construction.cite("Verin.Rules.rationalMultiply");
             }
             if product != exact::integer(1) {
                 // Keep the rational coefficient separate even in 2 * sqrt(2).
@@ -299,7 +299,7 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
         // sum no longer witnesses the domain of a negative summand.
         if negative && !ctx.facts(sum)?.bits.contains(FactBits::NEGATIVE) {
             guards::require_nonzero(construction, base)?;
-            construction.cite("Cedar.Rules.retainedPole");
+            construction.cite("Verin.Rules.retainedPole");
         }
         if construction.recording() {
             cite_merge(construction, group, base, negative, sum)?;
@@ -308,7 +308,7 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
         changed = true;
     }
     if result.is_empty() {
-        construction.cite("Cedar.Rules.emptyProduct");
+        construction.cite("Verin.Rules.emptyProduct");
         return Ok(RuleOutcome::Replace(one));
     }
     finish(result.as_slice(), changed)
@@ -324,23 +324,23 @@ fn cite_merge(
 ) -> Result<(), Error> {
     let ctx = construction.ctx();
     if group.iter().all(|factor| factor.original == base) {
-        construction.cite("Cedar.Rules.squareFactor");
+        construction.cite("Verin.Rules.squareFactor");
         return Ok(());
     }
     if group.iter().any(|factor| factor.original == base) {
-        construction.cite("Cedar.Rules.mergeFactor");
+        construction.cite("Verin.Rules.mergeFactor");
     }
     if negative {
-        construction.cite("Cedar.Rules.negativeMergeDomain");
+        construction.cite("Verin.Rules.negativeMergeDomain");
     } else if !facts::nonzero(ctx.facts(base)?.bits) {
-        construction.cite("Cedar.Rules.mergePositive");
-        construction.cite("Cedar.Rules.positiveSum");
-        construction.cite("Cedar.Rules.mergeDomain");
+        construction.cite("Verin.Rules.mergePositive");
+        construction.cite("Verin.Rules.positiveSum");
+        construction.cite("Verin.Rules.mergeDomain");
     }
-    construction.cite("Cedar.Rules.mergePowers");
-    construction.cite("Cedar.Rules.mergeList");
+    construction.cite("Verin.Rules.mergePowers");
+    construction.cite("Verin.Rules.mergeList");
     if ctx.facts(sum)?.bits.contains(FactBits::ZERO) {
-        construction.cite("Cedar.Rules.cancelInverse");
+        construction.cite("Verin.Rules.cancelInverse");
     }
     Ok(())
 }

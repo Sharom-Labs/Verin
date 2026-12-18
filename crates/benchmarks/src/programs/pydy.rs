@@ -16,10 +16,10 @@
 //!   `j ≥ max(i, k)`, `l(a-1)·l(b-1)·mj·(sin(qi)·cos(qk) - sin(qk)·cos(qi))·ui²`.
 //!
 //! Every solve method of the original (`LUsolve`, `cholesky_solve`,
-//! `LDLsolve`, `linsolve`, and `solve` of `M·x - F`) is one Cedar
+//! `LDLsolve`, `linsolve`, and `solve` of `M·x - F`) is one Verin
 //! `linear_solve`: the unique solution, guarded by `det M ≠ 0`.
 
-use cedar::*;
+use verin::*;
 
 use super::{function, integer, symbol, text};
 use crate::session::{Program, Session};

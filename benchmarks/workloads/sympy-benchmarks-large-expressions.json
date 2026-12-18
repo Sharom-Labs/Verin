@@ -16,7 +16,7 @@
     "language": "rust",
     "function": "large_expressions::operation_count_of_cube"
    },
-   "translation": "super_long_expr.count_ops() as operation_count(): Cedar's convention (n - 1 per sum or product of n arguments, one per power or call, per occurrence) differs from SymPy's, which counts the printed operators (SUB, DIV, NEG); the count was checked by an independent count of the same convention over SymPy's expansion.",
+   "translation": "super_long_expr.count_ops() as operation_count(): Verin's convention (n - 1 per sum or product of n arguments, one per power or call, per occurrence) differs from SymPy's, which counts the printed operators (SUB, DIV, NEG); the count was checked by an independent count of the same convention over SymPy's expansion.",
    "expected": {
     "text": "7824"
    },
@@ -80,7 +80,7 @@
     "language": "rust",
     "function": "large_expressions::free_symbols_of_cube"
    },
-   "translation": "super_long_expr.free_symbols, super_long_expr = expand(sym_matrix[0, 0]**3) built in setup; Cedar returns the symbols in canonical order.",
+   "translation": "super_long_expr.free_symbols, super_long_expr = expand(sym_matrix[0, 0]**3) built in setup; Verin returns the symbols in canonical order.",
    "expected": {
     "text": "l0, l1, l2, l3, l4, m1, m2, m3, m4, m5, x1, x10, x11, x2, x3, x4, x5, x7, x8, x9"
    },

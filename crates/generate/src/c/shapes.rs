@@ -2,17 +2,17 @@
 //!
 //! | Declared | C argument | C result |
 //! |---|---|---|
-//! | expression, condition | `cedar_expression` | `cedar_expression*` |
-//! | integer | `int64_t` | `cedar_expression*` (an integer expression, exact) |
+//! | expression, condition | `verin_expression` | `verin_expression*` |
+//! | integer | `int64_t` | `verin_expression*` (an integer expression, exact) |
 //! | bool | `bool` | `bool*` |
-//! | truth | `cedar_truth` | `cedar_truth*` |
-//! | text | `const char*` and `size_t` length | `char**` and `size_t*` (freed with `cedar_text_free`) |
+//! | truth | `verin_truth` | `verin_truth*` |
+//! | text | `const char*` and `size_t` length | `char**` and `size_t*` (freed with `verin_text_free`) |
 //! | choice | an `int32_t` constant per choice, from 1 | (not allowed) |
-//! | optional expression, condition | `cedar_expression`, 0 when absent | the same |
+//! | optional expression, condition | `verin_expression`, 0 when absent | the same |
 //! | optional text, choice | null text, choice 0 when absent | a value |
-//! | anything else | `const cedar_value*` (null when optional and absent) | `cedar_value**` |
+//! | anything else | `const verin_value*` (null when optional and absent) | `verin_value**` |
 
-use cedar_declarations::Type;
+use verin_declarations::Type;
 
 /// The C shape of an argument or option.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

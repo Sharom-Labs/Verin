@@ -224,7 +224,7 @@ impl<'w> Ctx<'w> {
 }
 
 /// The content hash of a rational's node.
-pub(crate) fn rational_hash(value: &cedar_arithmetic::Rational) -> u128 {
+pub(crate) fn rational_hash(value: &verin_arithmetic::Rational) -> u128 {
     let mut hasher = ContentHasher::new(tag::RATIONAL);
     hasher.integer(value.numerator());
     hasher.integer(value.denominator());

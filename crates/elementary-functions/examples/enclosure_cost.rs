@@ -4,7 +4,7 @@
 //! Arguments are rationals with full-length mantissas (as the checker's
 //! sample points are), rounded to balls at the working precision plus 32.
 //!
-//! Run with `cargo run --release -p cedar-elementary-functions --example
+//! Run with `cargo run --release -p verin-elementary-functions --example
 //! enclosure_cost` (release) or without `--release` (the dev profile that
 //! test builds use). Needs hardware instruction counters (macOS on Apple
 //! Silicon).
@@ -12,10 +12,10 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use cedar_arithmetic::{Ball, Integer, Rational};
-use cedar_execution::Run;
-use cedar_kernel::*;
-use cedar_test_counters::process_counters;
+use verin_arithmetic::{Ball, Integer, Rational};
+use verin_execution::Run;
+use verin_kernel::*;
+use verin_test_counters::process_counters;
 
 const ROUNDS: usize = 5;
 
@@ -31,12 +31,12 @@ fn first() -> u64 {
 
 fn registry() -> Arc<Registry> {
     let mut builder = RegistryBuilder::new();
-    cedar_core_functions::register(&mut builder).unwrap();
-    cedar_sets::register(&mut builder).unwrap();
-    cedar_elementary_functions::register(&mut builder).unwrap();
+    verin_core_functions::register(&mut builder).unwrap();
+    verin_sets::register(&mut builder).unwrap();
+    verin_elementary_functions::register(&mut builder).unwrap();
     Arc::new(
         builder
-            .finish(cedar_elementary_functions::OPERATIONS)
+            .finish(verin_elementary_functions::OPERATIONS)
             .unwrap(),
     )
 }

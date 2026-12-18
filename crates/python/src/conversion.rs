@@ -2,11 +2,11 @@
 
 use std::sync::Arc;
 
-use cedar::{Ctx, Error, Expr, Integer, Truth, Value, Workspace};
 use pyo3::IntoPyObjectExt;
 use pyo3::exceptions::{PyNotImplementedError, PyTypeError};
 use pyo3::prelude::*;
 use pyo3::types::{PyBool, PyDict, PyInt, PyList, PyString, PyTuple};
+use verin::{Ctx, Error, Expr, Integer, Truth, Value, Workspace};
 
 use crate::classes::Described;
 use crate::expression::Expression;
@@ -225,7 +225,7 @@ pub(crate) fn argument(object: &Bound<'_, PyAny>) -> PyResult<Argument> {
     }
     let accepted: Vec<&str> = CONVERTERS.iter().map(|(name, _)| *name).collect();
     Err(PyTypeError::new_err(format!(
-        "cannot pass a {} to Cedar; accepted: {}",
+        "cannot pass a {} to Verin; accepted: {}",
         object.get_type().name()?,
         accepted.join(", ")
     )))

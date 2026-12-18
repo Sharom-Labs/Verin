@@ -1,24 +1,24 @@
 # OpenSymbolicRules (OSR) and Rubi
 
 Proposed 2026-12-17. The fractional-power direction is approved; the
-Cedar interpretation below is provisional. Built on the `osr`
-branch: the crate `cedar-osr` (reading OSR v1 files, the reference rewriter,
-the pinned Rubi rules) and `integrate(method="rubi")` in `cedar-integration`.
+Verin interpretation below is provisional. Built on the `osr`
+branch: the crate `verin-osr` (reading OSR v1 files, the reference rewriter,
+the pinned Rubi rules) and `integrate(method="rubi")` in `verin-integration`.
 
 OpenSymbolicRules publishes symbolic rewrite rules as data, each with a Lean 4
 proof against Mathlib per domain (ℝ and ℂ). Its Integration rule set is Rubi
 (Rule-based integration, 4.17.3.0 and a later maintenance revision) restated
 in OSR's v1 fragment: 4,096 rules, of which Lean certifies 1,800 over ℝ and
-419 over ℂ. Cedar's certification page already says "Rubi builds on
+419 over ℂ. Verin's certification page already says "Rubi builds on
 OpenSymbolicRules"; this page says how.
 
 ## Decisions for the user, in priority order
 
 Each is one question; the recommendation comes first, then why.
 
-1. **The Lean version mismatch** (Cedar: Lean v4.36.0 and Mathlib `fc4f59e`;
+1. **The Lean version mismatch** (Verin: Lean v4.36.0 and Mathlib `fc4f59e`;
    OSR: Lean v4.35.0 and Mathlib `56a0058`). *Recommendation:* ask OSR's
-   author (you, personally) whether OSR can follow Cedar's pin, or both follow
+   author (you, personally) whether OSR can follow Verin's pin, or both follow
    Mathlib's tagged releases on a shared cadence. Until then, OSR citations
    are recorded but never reach `lean_certified`. *Why:* one Lean environment
    is the only arrangement in which "Lean's kernel only" stays true for a
@@ -65,7 +65,7 @@ Each is one question; the recommendation comes first, then why.
    smaller region than its guard claims.
 7. **Names** (see [open questions](open-questions.md#opensymbolicrules-2026-12-17-proposed)):
    `method="rubi"`; `RuleTheorem` holding external theorem names (`OSR.…`);
-   the crate `cedar-osr`; `just osr-import` and `just osr-conformance`.
+   the crate `verin-osr`; `just osr-import` and `just osr-conformance`.
 8. **Conformance in the gate.** *Recommendation:* not in the gate (the suites
    live in the OSR clone, 75 MB for Integration); run `just
    osr-conformance` when the pinned data or the reader changes, and vendor
@@ -104,7 +104,7 @@ changes and nothing else does.
   proved with reviewed or formally related symbols, an unproved one carries
   no theorem, axioms are within `propext`, `Classical.choice`, and
   `Quot.sound` (V1-V-002, -003, -006); profiles reference existing rules once.
-- **`compact.rs`** is Cedar's own notation for the fields Cedar uses (ids,
+- **`compact.rs`** is Verin's own notation for the fields Verin uses (ids,
   priorities, variables, independence, pattern, replacement, conditions,
   records), a tenth of the JSON's size: `arith1#times($a,arith1#power($x,-1))`,
   `fns1#lambda[$x](…)`, `(calculus1#int(…))($g)` for a residual integral.
@@ -131,28 +131,28 @@ read it all; the index costs nothing at run time).
 ### Errata
 
 The Integration repository's `editions/rubi-4.17.3.0/errata.json` corrects
-the **v0.1** edition (the Mathematica-derived rules). Cedar does not load
+the **v0.1** edition (the Mathematica-derived rules). Verin does not load
 v0.1: its rules have no proofs and use Rubi's predicates (`PosQ`, `EqQ` by
 `Simplify`, …), which have no exact semantics. The v1 file is generated from
 Lean (V1-P-002), and corrections reach it as their own rules (`corrected`,
 `strengthened`, `generalized` variants, V1-R-005e to -g) with their own
 proofs; the refuted originals stay in the file with their counterexamples
-and are never applied. So there is nothing to apply. If Cedar ever loads v0.1
+and are never applied. So there is nothing to apply. If Verin ever loads v0.1
 (it should not for computation), the errata must be matched by revision,
 file, local rule id, and payload digest, as the edition's notes say.
 
-## Terms and Cedar expressions
+## Terms and Verin expressions
 
 ### Heads
 
-| OpenMath (OSR v1) | Cedar | Agreement (registry definedness) |
+| OpenMath (OSR v1) | Verin | Agreement (registry definedness) |
 |---|---|---|
 | `arith1#plus`, `times` (binary, left-nested) | `add`, `multiply` (n-ary) | everywhere |
-| `arith1#power(b, k)` | `b^k` | OSR reads only integer `k` (and `b ≠ 0` when `k < 0`); Cedar's integer powers are the same (`0^0 = 1` in both) |
+| `arith1#power(b, k)` | `b^k` | OSR reads only integer `k` (and `b ≠ 0` when `k < 0`); Verin's integer powers are the same (`0^0 = 1` in both) |
 | `arith1#root(t, 2)` | `sqrt(t)` = `t^(1/2)` | ℝ: `t ≥ 0`; ℂ: off the negative reals (`OSR.FnC.sqrt`, provisional) |
 | `transc1#ln` | `log` | ℝ: `x > 0` (`Real.log`); ℂ: `z ≠ 0` (`Complex.log`, same principal branch) |
 | `exp`, `sin`, `cos`, `tan` | the built-ins | everywhere (`tan`: `cos ≠ 0`) |
-| `sec`, `csc`, `cot`, `sech`, `csch`, `coth` | Cedar's spellings: `cos^-1`, `sin^-1`, `cos·sin^-1`, … | where the denominator is nonzero |
+| `sec`, `csc`, `cot`, `sech`, `csch`, `coth` | Verin's spellings: `cos^-1`, `sin^-1`, `cos·sin^-1`, … | where the denominator is nonzero |
 | `arcsin`, `arccos`, `arctan`, `sinh`, `cosh`, `tanh` | same names | ℝ: on the registry's domains (`arcsin` on `[-1, 1]`) |
 | `arcsinh`, `arccosh`, `arctanh` | `arsinh`, `arcosh`, `artanh` | ℝ: `arcosh` on `x ≥ 1`, `artanh` on `(-1, 1)` |
 | `arith1#abs` (ℝ only) | `abs` | everywhere on ℝ |
@@ -161,15 +161,15 @@ file, local rule id, and payload digest, as the edition's notes say.
 
 The mapping is exact on the region a rule speaks about: OSR's rules hold
 where the pattern is defined in the registry's sense (V1-R-004), and there
-each Lean function and Cedar's function agree (Lean's junk values, such as
-`Real.log (-x) = log x`, lie outside that region). Outside it, Cedar's
+each Lean function and Verin's function agree (Lean's junk values, such as
+`Real.log (-x) = log x`, lie outside that region). Outside it, Verin's
 functions keep their own (complex) values and the rule says nothing; the
 answer's guards then come from its own derivative (below).
 
 Rules whose terms use a symbol outside this table are not used (none in the
 pinned data).
 
-### Fractional powers (Cedar provisional extension, not part of OSR)
+### Fractional powers (Verin provisional extension, not part of OSR)
 
 The user approved extending Rubi locally on 2026-12-17. V1-E-005 is
 unchanged. In particular, a v1 proof on `defined_pattern` gives **no**
@@ -193,9 +193,9 @@ complex formulas using `cpow_const` can require the slit for those factors
 too. A pure integer match keeps v1's guards and citation.
 
 The adapter `crates/integration/src/rubi/fractional.rs` pairs pinned ids
-and domains with theorems under `lean/Cedar/Rules/Rubi/`. No family-wide
+and domains with theorems under `lean/Verin/Rules/Rubi/`. No family-wide
 permission follows from proving one recurrence. `accept` requires a named
-Cedar proof for an extended instance; refuted records are excluded. For the
+Verin proof for an extended instance; refuted records are excluded. For the
 complex logarithm recurrence only `p = 1` was proved: its residual is just
 the power, and the logarithm's argument must also avoid the cut. This is
 an independent proof of a specialization of an **unproved** complex record,
@@ -204,7 +204,7 @@ use `HasDerivAt` of each residual primitive at the substitution point.
 For example r83 changes coordinate to `c*x` without distributing a
 fractional power over a product. The identity scale is skipped.
 
-`Cedar.MustFail.Rubi` checks why a negative real base, zero for the
+`Verin.MustFail.Rubi` checks why a negative real base, zero for the
 inverse square root, and the two lips of the complex cut cannot simply be
 admitted. See the [proof queue](osr-proof-queue.md) for priorities and
 measurements. A citation identifies a rule proof; the **answer** still
@@ -240,9 +240,9 @@ them are not certified there.
 - The **reference engine** decides a condition only when it is closed:
   integers with `+`, `-`, `×`, `÷`, unary minus, and integer powers, by exact
   rational arithmetic (V1-R-005d). Anything else is undecided and the rule is
-  not applied. Cedar's reference engine computes in 128-bit fractions and
+  not applied. Verin's reference engine computes in 128-bit fractions and
   treats an overflow as undecided (the safe direction).
-- **Rubi in Cedar** builds the condition with the match substituted and
+- **Rubi in Verin** builds the condition with the match substituted and
   decides it as a rule's `where=` is decided (`decide_condition`): by the
   `always` operation when registered, otherwise from facts. Only `True` fires.
   This decides more than closed arithmetic (`a > 0` for a positive symbol),
@@ -253,7 +253,7 @@ them are not certified there.
 
 ### The reference strategy (conformance)
 
-`cedar_osr::reference` implements V1-T-002 exactly, on OSR terms: rules in
+`verin_osr::reference` implements V1-T-002 exactly, on OSR terms: rules in
 profile order, the root first, then arguments left to right, then a
 binding's body; one rewrite per step; syntactic matching (a repeated variable
 matches equal terms, integers by value, a pattern binder binds the input's
@@ -261,15 +261,15 @@ bound variable); refuted rules never; only certified rules; conditional rules
 only for calculus heads, with conditions decided as above; no rule with
 residual integrals (the reference does not rewrite inside them, V1-R-005c).
 
-### Rubi in Cedar: `integrate(method="rubi")`
+### Rubi in Verin: `integrate(method="rubi")`
 
 The reference strategy is the contract for conformance, not a way to
 integrate: 1,657 of the 1,800 rules certified over ℝ reduce to residual
-integrals, which the reference never applies. Cedar's Rubi engine
+integrals, which the reference never applies. Verin's Rubi engine
 (`crates/integration/src/rubi/`) therefore differs in five ways, each sound
 because every match is an instance of the rule's theorem:
 
-1. **Matching modulo associativity and commutativity**, against Cedar's
+1. **Matching modulo associativity and commutativity**, against Verin's
    canonical forms. OSR patterns are compiled once per process (no workspace
    handles): sums and products flattened with their numeric part split off
    (`-3x` matches `-b·x` with `b = 3`), reciprocal spellings respelled
@@ -282,23 +282,23 @@ because every match is an instance of the rule's theorem:
    wrong one.
 2. **Checks per match:** independence; over ℝ every bound part provably real;
    every exponent of a pattern power provably an integer for OSR v1, or
-   a separate Cedar proof under the extension above; every condition
+   a separate Verin proof under the extension above; every condition
    decided or covered by the parameter split below.
 3. **Residual integrals are integrated** (V1-R-005c requires an engine to
    continue inside them before applying such a rule): first by Rubi, then by
-   Cedar's algorithms. A substitution that leaves a rational function is
+   Verin's algorithms. A substitution that leaves a rational function is
    tried by the rational algorithm first, in the new coordinate. The
    antiderivative and its guards are evaluated at the residual's argument. A rule whose residual integral stays unsolved is
    not used (the next match, then the next rule, is tried). The rule's
    theorem holds for *every* antiderivative of the residual integrands, so
    who finds them does not matter.
 4. **Linearity first:** sums term by term, factors free of the variable
-   pulled out (Cedar's own steps, checked like the rest).
+   pulled out (Verin's own steps, checked like the rest).
 5. **The theorem's region becomes guards.** A rule holds only where its
    pattern is defined (registry definedness: `ln u` needs `u > 0` over ℝ and
    `u ≠ 0` over ℂ, `√u` needs `u > 0` over ℝ, `tan u` needs `cos u ≠ 0`,
    negative integer powers a nonzero base, …, with strict bounds because
-   "defined near the point" asks for an open set). Cedar's functions are
+   "defined near the point" asks for an open set). Verin's functions are
    defined on more, so each step's answer is guarded by these conditions
    (proved ones dropped; one proved false refuses the rule). Without this,
    `∫ 1/(x log x)` over real `x` gave `log|log x|` unguarded, which is not
@@ -351,7 +351,7 @@ guards cannot turn a held integral into a complete answer.
 
 ### Case splits on undecided conditions
 
-A condition `u ≠ 0` on the parameters (free of `x`) that Cedar can neither
+A condition `u ≠ 0` on the parameters (free of `x`) that Verin can neither
 prove nor refute does not stop the rule. Its generic path carries `u ≠ 0`
 into residual searches, which need not split on the same condition again.
 The premise does not carry over to a branch where a parameter is replaced.
@@ -376,7 +376,7 @@ would not end.
 OSR proves the reference strategy terminates for its profile
 (`OSR.Calculus.rewrite_result`: no rule applies to a rule's result) only
 because it never enters residual integrals. With recursion, Rubi's
-termination is Rubi's design plus Cedar's budgets and loop check, never a
+termination is Rubi's design plus Verin's budgets and loop check, never a
 proof; a budget hit means no answer by Rubi, never a wrong one.
 
 ## Domains: which rules for which variable
@@ -384,14 +384,14 @@ proof; a budget hit means no answer by Rubi, never a wrong one.
 | Variable | Rules used | Rule variables must be |
 |---|---|---|
 | real (`Reals` or narrower) | certified over ℝ (1,800) | provably real |
-| complex (Cedar's default) | certified over ℂ (419) | any |
+| complex (Verin's default) | certified over ℂ (419) | any |
 
 - **Refuted** rules (2,296 over ℝ, 1,821 over ℂ) are never used: Lean proves
   them false in that domain (most are Rubi's `log(x)` where only `log|x|` is a
   real antiderivative, or branch-cut failures over ℂ).
 - **Proved but not certified** over ℂ (381: a provisional symbol mapping such
   as `arctan`) and **unproved** (1,468 over ℂ) do not supply OSR citations. The
-  Cedar extension requires its own proof even for proved v1 records.
+  Verin extension requires its own proof even for proved v1 records.
 - **Proposal for an opt-in** (not built; decision 6): one name for every
   rule-based method, such as `settings(rules="certified" | "proved" |
   "unrefuted")`. A step using a rule below `certified` would cite
@@ -409,12 +409,12 @@ rule applied (in order of first use, each once), such as
 `OSR.Integration.power_real` or `OSR.IntegrationRec300.rubi33r1Nondeg_complex`.
 For supported real matches the payload also records the rule, environment,
 and residual integrals as witnesses for replay. An `OSR.` citation cannot
-raise evidence in Cedar's regular Lean project.
+raise evidence in Verin's regular Lean project.
 
 ### What certifies the answer today
 
 The existing checker: differentiate `F` and compare with `f`, exactly where it
-can (`cedar_proved`), else at sample points (`numerically_checked`). This is
+can (`verin_proved`), else at sample points (`numerically_checked`). This is
 independent of the rules: a rule bug, a matcher bug, or a mapping bug would
 have to agree with the derivative checker to pass.
 
@@ -434,7 +434,7 @@ have to agree with the derivative checker to pass.
    pinned commit, its type is `OSR.Calculus.CRule.Holds <rule> <domain>` for
    the rule as exported (the exporter checks this too, V1-V-002), and its
    axioms are the accepted three. Cached by theorem and OSR commit.
-2. **Instantiation:** per step, instantiate the statement at Cedar's match:
+2. **Instantiation:** per step, instantiate the statement at Verin's match:
    `env` maps each rule variable to the bound value (a real or complex term),
    and OSR's `eval`/`Defined` unfold to that term (`simp` with OSR's `eval`
    lemmas); the definedness hypothesis becomes the guard of the step's region.
@@ -442,10 +442,10 @@ have to agree with the derivative checker to pass.
    domain facts.
 3. **Composition:** linearity (`HasDerivAt.add`, `.const_mul`), residual
    integrals evaluated at `g` (`HasDerivAt.comp`; OSR's `AntiderivSubstHolds`
-   already quantifies over every antiderivative), and Cedar's construction
-   rewrites (`Cedar.Rules.*`, as the rewrite-chain replay does).
+   already quantifies over every antiderivative), and Verin's construction
+   rewrites (`Verin.Rules.*`, as the rewrite-chain replay does).
 4. **The claim:** `F′ = f` on the intersection of the steps' regions. Where
-   Cedar's guard claims more, the certificate must say which part Lean
+   Verin's guard claims more, the certificate must say which part Lean
    proves; the rest keeps the checker's level. For example, the principal
    `log(x)` of negative real `x` is complex. A proof about `Real.log` on
    the positive ray cannot upgrade that claim on the negative ray.
@@ -457,24 +457,24 @@ as a witness. Lean instantiates `CRule.Holds`, checks the conditions and
 local definedness, verifies the residual derivatives (at their actual
 substitution points), and checks the construction equalities against the
 original integrand and returned primitive. The cached verdict depends on
-the bridge, Cedar's Lean library, and the pinned OSR revision.
+the bridge, Verin's Lean library, and the pinned OSR revision.
 
 The whole proof must establish the rule regions from the answer's domain;
 it cannot add a premise and still upgrade the result. For example, where
-Cedar's principal logarithm may have complex values, a theorem for only
+Verin's principal logarithm may have complex values, a theorem for only
 its positive real branch is reported separately. Complex rules, piecewise
-answers and terms outside the real printer still use Cedar's checker.
+answers and terms outside the real printer still use Verin's checker.
 
 ### The Lean versions
 
 | Option | Cost | Trust | Verdict |
 |---|---|---|---|
-| **A. OSR moves to Cedar's pin** (or both follow Mathlib's tagged releases) | a conversation (the user's), then OSR rebuilds | one kernel | **recommended** |
-| B. Build OSR at its own pin as a second Lean project; check citations there; vendor OSR's semantic core (`Expr`, `eval`, `Defined`, `CRule.Holds`) into Cedar's project so the statements also exist at 4.36; compose with the OSR statements as hypotheses | a second Mathlib build (hours of CPU, about 5 GB; or Mathlib's cache, which needs the network), and a text check that the two cores are identical | two kernels plus a textual bridge: not "Lean's kernel only" | interim at best; would need its own evidence label |
-| C. Vendor OSR's proofs into Cedar's project and build them at 4.36 | 81 MB of Lean source; proofs may break on a newer Mathlib; every OSR update is a port | one kernel | only for a small, used subset |
-| D. Cedar moves to OSR's pin | Cedar's library and lane D's replay work move back a version | one kernel | no: OSR would pin Cedar's toolchain |
+| **A. OSR moves to Verin's pin** (or both follow Mathlib's tagged releases) | a conversation (the user's), then OSR rebuilds | one kernel | **recommended** |
+| B. Build OSR at its own pin as a second Lean project; check citations there; vendor OSR's semantic core (`Expr`, `eval`, `Defined`, `CRule.Holds`) into Verin's project so the statements also exist at 4.36; compose with the OSR statements as hypotheses | a second Mathlib build (hours of CPU, about 5 GB; or Mathlib's cache, which needs the network), and a text check that the two cores are identical | two kernels plus a textual bridge: not "Lean's kernel only" | interim at best; would need its own evidence label |
+| C. Vendor OSR's proofs into Verin's project and build them at 4.36 | 81 MB of Lean source; proofs may break on a newer Mathlib; every OSR update is a port | one kernel | only for a small, used subset |
+| D. Verin moves to OSR's pin | Verin's library and lane D's replay work move back a version | one kernel | no: OSR would pin Verin's toolchain |
 
-Option A now works against the local OSR fork at Cedar's Lean pin. The
+Option A now works against the local OSR fork at Verin's Lean pin. The
 regular gate does not build it; publishing the fork is the user's decision.
 
 ## `method="rubi"` and `method="auto"`
@@ -494,7 +494,7 @@ regular gate does not build it; publishing the fork is the user's decision.
 
 `just osr-conformance SUITES...` runs OSR's Conformance suites (each
 `<suite>.cases.json` with its own rule set; digests must agree) against
-`cedar_osr::reference`: a case passes when the result, the trace of rule ids,
+`verin_osr::reference`: a case passes when the result, the trace of rule ids,
 and normality equal the case's (V1-T-005). At Conformance `70349ef`:
 
 | Suite | Cases | Applying a rule | Passed |
@@ -506,16 +506,16 @@ and normality equal the case's (V1-T-005). At Conformance `70349ef`:
 | trigonometry | 84 | 33 | 84 |
 
 The integration suite applies a rule in only 8 cases, because the reference
-does not apply rules with residual integrals. Cedar's Rubi engine is outside
+does not apply rules with residual integrals. Verin's Rubi engine is outside
 V1-T-005's claim (V1-T-005 allows other strategies), so it is tested by its
 own contract tests and by Rubi's test problems.
 
 ## Coverage
 
 Measured 2026-12-17 on every 20th of Rubi's 67,683 test problems that
-convert to Cedar's syntax (3,384), real `x` and real parameters, 2 s per
+convert to Verin's syntax (3,384), real `x` and real parameters, 2 s per
 problem (the ignored test `coverage_on_rubi_problems`, with
-`CEDAR_RUBI_PROBLEMS` and `CEDAR_RUBI_SECONDS`). "Before" is the first
+`VERIN_RUBI_PROBLEMS` and `VERIN_RUBI_SECONDS`). "Before" is the first
 build (osr); "after" adds case splits on undecided `≠ 0` conditions, `auto`'s
 Rubi fallback, remembered sub-integrals, and `sec(u)^n` matching
 `cos(u)^(-n)`:
@@ -528,7 +528,7 @@ Rubi fallback, remembered sub-integrals, and `sec(u)^n` matching
 | Either | 251 (7.4%) | 329 (9.7%) |
 | Out of time (2 s) | 83 | 92 |
 | Refuted by the checker | 0 | 0 |
-| Rubi answers `cedar_proved` / `numerically_checked` / inconclusive | 103 / 34 / 1 | 97 / 107 / 1 |
+| Rubi answers `verin_proved` / `numerically_checked` / inconclusive | 103 / 34 / 1 | 97 / 107 / 1 |
 
 No problem either method completed before is lost; 10 that failed quickly
 before now run out of time in the larger case-split searches. More answers are only
@@ -536,7 +536,7 @@ numerically checked because a Piecewise answer's branches are checked at
 points rather than proved. Rubi answers take 3.4 ms at the median, 0.9 s at
 most.
 
-Rubi's `E^u` converts to Cedar's `E^u`. Cedar kept that apart from
+Rubi's `E^u` converts to Verin's `E^u`. Verin kept that apart from
 `exp(u)` at first, and neither Rubi's rules (they say `exp`) nor the
 algorithms integrated it. Since 2026-12-17 `E^u` constructs `exp(u)`
 ([elementary rules](elementary-function-rules.md)), and the same sample gives
@@ -560,7 +560,7 @@ with `E^u` read as `exp(u)`, by the first reason the search met):
 | Step budget or loop check | 1 |
 
 So 62% was the integer restriction (fractional and symbolic exponents)
-before the Cedar extension. Undecided `= 0` conditions (a rule's special
+before the Verin extension. Undecided `= 0` conditions (a rule's special
 case, `b c − a d = 0`) are not split: the generic rule follows and covers
 them as its own guard. Sign conditions are not split either: in the
 v1-certified rules `>` and `≥` only bound exponents.
@@ -578,7 +578,7 @@ and the algorithms don't do it either. `∫ (d + e x)/√(quadratic)` and
 `∫ 1/(quadratic)^(5/2)` need fractional powers. The numeric
 `∫ 1/√(3x² + 2x + 1)` works.
 
-### After the Cedar extension
+### After the Verin extension
 
 See the [measured coverage and rankings](osr-proof-queue.md). In the
 symbolic inverse square root above, the `c = 0` branch now splits at
@@ -589,7 +589,7 @@ indefinite integral, checked by exact differentiation.
 ### Residual agenda depth
 
 On the same 3,384 Rubi problems, a release build of the heap agenda ran both
-methods on each row with a shared two-second limit. `CEDAR_RUBI_DEPTH` sets
+methods on each row with a shared two-second limit. `VERIN_RUBI_DEPTH` sets
 the depth in `coverage_on_rubi_problems`; `unbounded` removes only the
 depth cap, not the application, work, matching, or time limits.
 
@@ -613,14 +613,14 @@ are single-run observations, not a speedup claim.
   an index built at compile time, each rule read on first use), and the `osr-rules` tool (`import`,
   `conformance`). Depends only on `serde_json` (already in the workspace).
 - `crates/integration/src/rubi`: `pattern` (compiling OSR patterns for
-  Cedar's forms), `matching` (AC matching with defaults, by continuation),
-  `build` (OSR terms to Cedar expressions, conditions included), `region`
-  (the theorems' regions as guards), `fractional` (Cedar proof mapping),
+  Verin's forms), `matching` (AC matching with defaults, by continuation),
+  `build` (OSR terms to Verin expressions, conditions included), `region`
+  (the theorems' regions as guards), `fractional` (Verin proof mapping),
   `survey` (match reporting and coverage settings), `cases` (splits on
   undecided `u ≠ 0`), `agenda` (schedules residual and other child goals),
   `mod` (the engine, the rule prefilter, budgets, remembered
   sub-integrals, citations).
-- `cedar-rewriting` exports `decide_condition` (how `where=` is decided).
+- `verin-rewriting` exports `decide_condition` (how `where=` is decided).
 - Not yet: Lean replay of OSR citations, the opt-in for uncertified rules,
-  and OSR's other rule sets (Algebra, Trigonometry, Calculus, Logic) as Cedar
+  and OSR's other rule sets (Algebra, Trigonometry, Calculus, Logic) as Verin
   `Rule`s for `simplify` and `derivative`.

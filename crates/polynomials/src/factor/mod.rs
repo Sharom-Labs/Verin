@@ -6,8 +6,8 @@ mod prime;
 mod recombine;
 
 use crate::{IntegerPolynomial, PolynomialError, RationalPolynomial};
-use cedar_arithmetic::{Integer, Rational};
-use cedar_execution::Run;
+use verin_arithmetic::{Integer, Rational};
+use verin_execution::Run;
 
 /// How the search concluded irreducibility, not a checked certificate.
 #[derive(Clone, Debug, PartialEq, Eq)]

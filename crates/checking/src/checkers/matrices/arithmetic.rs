@@ -1,6 +1,6 @@
 //! Adapter for the owned elimination state.
-use cedar_execution::Run;
-use cedar_kernel::Error;
+use verin_execution::Run;
+use verin_kernel::Error;
 
 use crate::core::matrix::{self, PointReduction};
 

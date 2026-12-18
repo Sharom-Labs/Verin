@@ -9,7 +9,7 @@
 //! constant). Each equation keeps one factor per distinct base, without
 //! numbers or exponents: a product vanishes where one of its bases does.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView, Value};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView, Value};
 
 use super::{expression, matrix_argument, not_square, rational_matrix};
 use crate::domain::nilpotent::Vanishing;

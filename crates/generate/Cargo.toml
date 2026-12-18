@@ -1,5 +1,5 @@
 [package]
-name = "cedar-generate"
+name = "verin-generate"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,12 +10,12 @@ publish = false
 test = false
 
 [[bin]]
-name = "cedar-generate"
+name = "verin-generate"
 path = "src/main.rs"
 test = false
 
 [dependencies]
-cedar-declarations.workspace = true
+verin-declarations.workspace = true
 
 [lints]
 workspace = true

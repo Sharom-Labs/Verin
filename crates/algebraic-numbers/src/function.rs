@@ -1,11 +1,11 @@
 //! The `root` function: construction (canonical form) and registration.
 
-use cedar_kernel::{
+use verin_kernel::{
     Construction, Ctx, Decorations, Error, ErrorKind, Expr, FunctionDescriptor, FunctionId,
     FunctionProperties, Integer, NodeView, PropertyValue, RegistrationError, RegistryBuilder,
     RuleOutcome,
 };
-use cedar_polynomials::{IntegerPolynomial, RootLocation};
+use verin_polynomials::{IntegerPolynomial, RootLocation};
 
 use crate::reading::{integer_form, lambda_of, lambda_polynomial};
 use crate::{CONSTANT_ENCLOSURE, cache, invalid, order, polynomial_error, radicals};

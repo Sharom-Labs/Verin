@@ -2,8 +2,8 @@
 
 mod commutative;
 
-use cedar_kernel::*;
-use cedar_rewriting::{PatternVariableOptions, pattern_variable};
+use verin_kernel::*;
+use verin_rewriting::{PatternVariableOptions, pattern_variable};
 
 use crate::support::*;
 

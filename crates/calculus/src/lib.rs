@@ -3,7 +3,7 @@
 //! Differentiation is one memoized pass over the input DAG (see
 //! [`derivative`](crate)); results are canonical through ordinary
 //! construction and keep the input's guards plus any definedness that
-//! dropping terms would lose. `cedar-checking` confirms results with an
+//! dropping terms would lose. `verin-checking` confirms results with an
 //! independent algorithm: forward-mode Taylor arithmetic on the input at
 //! sample points.
 
@@ -14,7 +14,7 @@ mod limit;
 mod matrices;
 mod series;
 
-use cedar_kernel::{Error, ErrorKind, RegistrationError, RegistryBuilder};
+use verin_kernel::{Error, ErrorKind, RegistrationError, RegistryBuilder};
 
 /// The operations [`register`] adds, for registries built from a subset of
 /// crates (tests): pass them to `RegistryBuilder::finish`.
@@ -37,7 +37,7 @@ pub const SERIES_FROM_PARTS: &str = series::reading::SERIES_FROM_PARTS;
 pub use limit::heads::{LIMIT, NO_LIMIT, ONE_SIDED_LIMITS, OSCILLATION_BOUNDS};
 
 /// Registers this area's operations (`derivative_of`, the head of a
-/// derivative of an undefined function, is registered by `cedar-sets`).
+/// derivative of an undefined function, is registered by `verin-sets`).
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     builder.operation("derivative", derivative::derivative_operation)?;
     builder.operation("jacobian", jacobian::jacobian_operation)?;

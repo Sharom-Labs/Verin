@@ -1,8 +1,8 @@
 //! Nonpositive real bases: `(-y)^a = y^a (-1)^a` for real `y ≥ 0` on the
 //! principal branch (`arg(-y) = π`), so the power of -1 can reduce.
 
-use cedar_arithmetic::Integer;
-use cedar_kernel::{Construction, Error, Expr, RuleOutcome};
+use verin_arithmetic::Integer;
+use verin_kernel::{Construction, Error, Expr, RuleOutcome};
 
 use crate::facts;
 
@@ -16,9 +16,9 @@ pub fn split(
     exponent: Expr,
 ) -> Result<RuleOutcome, Error> {
     let ctx = construction.ctx();
-    construction.cite("Cedar.Rules.negativeBase");
+    construction.cite("Verin.Rules.negativeBase");
     if !facts::nonzero(ctx.facts(base)?.bits) {
-        construction.cite("Cedar.Rules.negativeBaseDomain");
+        construction.cite("Verin.Rules.negativeBaseDomain");
     }
     let minus_one = ctx.integer(Integer::from_i64(-1))?;
     let sign = ctx.power(minus_one, exponent)?;

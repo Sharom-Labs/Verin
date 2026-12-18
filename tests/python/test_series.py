@@ -4,7 +4,7 @@ The mathematics is tested in Rust (crates/calculus/tests/calculus/series)."""
 
 import pytest
 
-from cedar import Expression, InvalidArgument, Symbol
+from verin import Expression, InvalidArgument, Symbol
 
 x = Symbol("x")
 

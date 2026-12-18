@@ -22,4 +22,4 @@ pub(crate) use primitive::{
 pub(crate) use square_free::square_free_decomposition;
 pub(crate) use univariate::{as_univariate, from_univariate, only_variable};
 
-pub(crate) use cedar_polynomials::MultivariateIntegerPolynomial as IntegerPolynomial;
+pub(crate) use verin_polynomials::MultivariateIntegerPolynomial as IntegerPolynomial;

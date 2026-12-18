@@ -13,10 +13,10 @@
 //! | `conjugate(conjugate z) → z` | always | `conjugateInvolutive` |
 //!
 //! Not `log` or non-integer powers of other bases: they differ on the
-//! negative real axis (`Cedar.MustFail.conjugateLogOnCut`,
+//! negative real axis (`Verin.MustFail.conjugateLogOnCut`,
 //! `conjugatePowerOnCut`).
 
-use cedar_kernel::{BuiltinFunction, Construction, Error, Integer, NodeView, RuleOutcome};
+use verin_kernel::{BuiltinFunction, Construction, Error, Integer, NodeView, RuleOutcome};
 
 use super::gaussian;
 use super::{Component, build, part_of};
@@ -33,11 +33,11 @@ pub(crate) fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleO
         return Ok(RuleOutcome::Keep);
     }
     if real(&facts) {
-        construction.cite("Cedar.Rules.conjugateReal");
+        construction.cite("Verin.Rules.conjugateReal");
         return Ok(RuleOutcome::Replace(argument));
     }
     if let Some(value) = gaussian::read(ctx, argument)? {
-        construction.cite("Cedar.Rules.conjugateGaussian");
+        construction.cite("Verin.Rules.conjugateGaussian");
         return Ok(RuleOutcome::Replace(gaussian::build(
             ctx,
             &value.real,
@@ -53,17 +53,17 @@ pub(crate) fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleO
     };
     let is = |builtin: BuiltinFunction| function == builtin.id();
     let distributes = if is(BuiltinFunction::Add) {
-        Some((BuiltinFunction::Add, "Cedar.Rules.conjugateAdd"))
+        Some((BuiltinFunction::Add, "Verin.Rules.conjugateAdd"))
     } else if is(BuiltinFunction::Multiply) {
-        Some((BuiltinFunction::Multiply, "Cedar.Rules.conjugateMultiply"))
+        Some((BuiltinFunction::Multiply, "Verin.Rules.conjugateMultiply"))
     } else if is(BuiltinFunction::Exp) {
-        Some((BuiltinFunction::Exp, "Cedar.Rules.conjugateExp"))
+        Some((BuiltinFunction::Exp, "Verin.Rules.conjugateExp"))
     } else if is(BuiltinFunction::Sin) {
-        Some((BuiltinFunction::Sin, "Cedar.Rules.conjugateSin"))
+        Some((BuiltinFunction::Sin, "Verin.Rules.conjugateSin"))
     } else if is(BuiltinFunction::Cos) {
-        Some((BuiltinFunction::Cos, "Cedar.Rules.conjugateCos"))
+        Some((BuiltinFunction::Cos, "Verin.Rules.conjugateCos"))
     } else if is(BuiltinFunction::Tan) {
-        Some((BuiltinFunction::Tan, "Cedar.Rules.conjugateTan"))
+        Some((BuiltinFunction::Tan, "Verin.Rules.conjugateTan"))
     } else {
         None
     };
@@ -84,20 +84,20 @@ pub(crate) fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleO
         };
         let exponent_facts = ctx.facts(*exponent)?;
         if integral(&exponent_facts) && eligible(&*ctx.facts(*base)?) {
-            construction.cite("Cedar.Rules.conjugateIntegerPower");
+            construction.cite("Verin.Rules.conjugateIntegerPower");
             let conjugated = build(ctx, Component::Conjugate, *base)?;
             return Ok(RuleOutcome::Replace(ctx.power(conjugated, *exponent)?));
         }
         let minus_one = matches!(ctx.view(*base)?, NodeView::Integer(n) if n.to_i64() == Some(-1));
         if minus_one && real(&exponent_facts) {
-            construction.cite("Cedar.Rules.conjugateMinusOnePower");
+            construction.cite("Verin.Rules.conjugateMinusOnePower");
             let negated = ctx.multiply(ctx.integer(Integer::from_i64(-1))?, *exponent)?;
             return Ok(RuleOutcome::Replace(ctx.power(*base, negated)?));
         }
         return Ok(RuleOutcome::Keep);
     }
     if part_of(ctx, function) == Some(Component::Conjugate) {
-        construction.cite("Cedar.Rules.conjugateInvolutive");
+        construction.cite("Verin.Rules.conjugateInvolutive");
         return Ok(RuleOutcome::Replace(arguments[0]));
     }
     Ok(RuleOutcome::Keep)

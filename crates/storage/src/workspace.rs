@@ -4,8 +4,8 @@
 
 use std::sync::{Arc, Mutex};
 
-use cedar_format::RecordedStep;
-use cedar_kernel::{
+use verin_format::RecordedStep;
+use verin_kernel::{
     Compute, ConstructionRecord, Ctx, Error, ErrorKind, OperationId, Recorder, ResultCache, Step,
     Value,
 };

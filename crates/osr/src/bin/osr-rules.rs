@@ -10,8 +10,8 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::ExitCode;
 
-use cedar_osr::format::{compact, ruleset};
-use cedar_osr::model::RuleSet;
+use verin_osr::format::{compact, ruleset};
+use verin_osr::model::RuleSet;
 
 fn import(source: &Path, output: &Path, header: &[String]) -> Result<(), String> {
     let text = std::fs::read_to_string(source).map_err(|e| e.to_string())?;
@@ -76,7 +76,7 @@ fn import(source: &Path, output: &Path, header: &[String]) -> Result<(), String>
 fn conformance(paths: &[String]) -> Result<bool, String> {
     let mut all_passed = true;
     for path in paths {
-        let report = cedar_osr::conformance::run_suite(Path::new(path))
+        let report = verin_osr::conformance::run_suite(Path::new(path))
             .map_err(|e| format!("{path}: {e}"))?;
         println!(
             "{}: {} of {} cases pass ({} apply a rule)",

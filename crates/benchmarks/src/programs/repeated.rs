@@ -1,9 +1,9 @@
 //! SymPy's benchmark suite: `benchmarks/cse.py`, common subexpression
 //! elimination (`lift_repeated`). A list of expressions is lifted as one
-//! `tuple`, which is never lifted itself; a SymPy `Matrix` is a Cedar
+//! `tuple`, which is never lifted itself; a SymPy `Matrix` is a Verin
 //! `matrix`. Only the lifting is measured.
 
-use cedar::*;
+use verin::*;
 
 use super::{integer, symbol, text};
 use crate::session::{Program, Session};

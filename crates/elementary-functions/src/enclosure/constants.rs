@@ -12,8 +12,8 @@
 
 use std::sync::Mutex;
 
-use cedar_arithmetic::{ArithmeticError, Ball, Integer};
-use cedar_execution::Run;
+use verin_arithmetic::{ArithmeticError, Ball, Integer};
+use verin_execution::Run;
 
 use super::balls::GUARD;
 use super::fixed::{Result, power_of_two, shift_left, shift_right, to_ball};

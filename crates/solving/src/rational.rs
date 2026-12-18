@@ -3,7 +3,7 @@
 //! free of the unknowns says where the equations are defined: `d ≠ 0` is
 //! recorded beside the answer (a guard on the solution), not as a case.
 
-use cedar_kernel::{Error, Expr, Truth};
+use verin_kernel::{Error, Expr, Truth};
 
 use crate::build::{self, mentions};
 use crate::operation::Solver;

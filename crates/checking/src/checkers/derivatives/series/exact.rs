@@ -2,8 +2,8 @@ mod chart;
 use super::jet::Stop::Unsupported;
 use super::jet::{Check, Jet, Key, Outer, Stop, int};
 use crate::checkers::{gaussian::Gaussian as G, roots::reading::number};
-use cedar_kernel::{BuiltinFunction as B, Ctx, Error, Expr, NodeView, Rational as Q};
 pub(in crate::checkers) use chart::{proved, scaled};
+use verin_kernel::{BuiltinFunction as B, Ctx, Error, Expr, NodeView, Rational as Q};
 
 pub(super) fn optional<T>(v: Check<T>) -> Result<Option<T>, Error> {
     match v {

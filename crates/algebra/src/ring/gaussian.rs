@@ -2,8 +2,8 @@
 //! generator `t` is reduced by `t**2 = -1`, and polynomials with `I` go
 //! to and from the core's Gaussian-integer polynomials.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, NodeView, Rational};
-use cedar_polynomials::{
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, NodeView, Rational};
+use verin_polynomials::{
     Monomial, MonomialOrder, MultivariateGaussianPolynomial as GaussianPolynomial,
     MultivariateRationalPolynomial as RationalPolynomial,
 };

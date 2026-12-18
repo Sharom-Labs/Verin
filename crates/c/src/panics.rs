@@ -1,7 +1,7 @@
 //! Panics never cross into C. Every exported function runs its body under
-//! [`catch`]; a panic there (a bug in Cedar) becomes `InternalError` with
+//! [`catch`]; a panic there (a bug in Verin) becomes `InternalError` with
 //! the panic's message, and the hook keeps the message instead of printing
-//! it. Panics outside Cedar's calls go to the previous hook as before.
+//! it. Panics outside Verin's calls go to the previous hook as before.
 
 use std::any::Any;
 use std::cell::{Cell, RefCell};

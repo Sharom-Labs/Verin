@@ -1,10 +1,10 @@
 //! Reading the checker's inputs: polynomials from expressions and lambdas,
 //! and balls as rational bounds.
 
-use cedar_arithmetic::{Ball, Integer, Rational};
-use cedar_execution::Run;
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView};
-use cedar_polynomials::IntegerPolynomial;
+use verin_arithmetic::{Ball, Integer, Rational};
+use verin_execution::Run;
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView};
+use verin_polynomials::IntegerPolynomial;
 
 fn dyadic(mantissa: &Integer, exponent: i64, run: &Run) -> Result<Rational, Error> {
     run.check()?;
@@ -164,7 +164,7 @@ fn add_at(
     coefficients: &mut Vec<Rational>,
     power: usize,
     value: &Rational,
-    run: &cedar_execution::Run,
+    run: &verin_execution::Run,
 ) -> Result<(), Error> {
     if coefficients.len() <= power {
         coefficients.resize(power + 1, Rational::ZERO);

@@ -3,9 +3,9 @@
 //! Newton sums give this polynomial even when some sums coincide. The
 //! conjugate of each nonreal root is a different root, so 2 Re z occurs.
 use super::internal;
-use cedar_arithmetic::Integer;
-use cedar_kernel::{Ctx, Error};
-use cedar_polynomials::{ComplexBox, IntegerPolynomial as Poly};
+use verin_arithmetic::Integer;
+use verin_kernel::{Ctx, Error};
+use verin_polynomials::{ComplexBox, IntegerPolynomial as Poly};
 
 fn pair_sums(ctx: &Ctx<'_>, p: &Poly) -> Result<Poly, Error> {
     let run = ctx.run();
@@ -109,9 +109,9 @@ fn projects(ctx: &Ctx<'_>, p: &Poly, s: &Poly) -> Result<bool, Error> {
         closed::{Kind, Op},
         solutions::{horner, residual, substitute},
     };
-    use cedar_polynomials::RationalPolynomial as P;
+    use verin_polynomials::RationalPolynomial as P;
     let run = ctx.run();
-    let mut lits = vec![cedar_arithmetic::Rational::ONE.negate()];
+    let mut lits = vec![verin_arithmetic::Rational::ONE.negate()];
     let mut tree = |p: &Poly| {
         let a = pack(&P::from_integer_polynomial(p), &mut lits);
         attempt(horner(&a, true, &lits, run))
@@ -146,7 +146,7 @@ pub(super) fn transition(
 ) -> Result<bool, Error> {
     use crate::checkers::solutions::attempt;
     use crate::core::isolation::{Interval, separated};
-    use cedar_arithmetic::Rational as Q;
+    use verin_arithmetic::Rational as Q;
     if !matches!(p.degree(), Some(2..=5))
         || !matches!(q.degree(), Some(2..=5))
         || a.imaginary_lower <= Q::ZERO

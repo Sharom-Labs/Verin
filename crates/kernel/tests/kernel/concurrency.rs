@@ -1,8 +1,8 @@
 use std::sync::Arc;
 use std::thread;
 
-use cedar_execution::Run;
-use cedar_kernel::*;
+use verin_execution::Run;
+use verin_kernel::*;
 
 use crate::support::*;
 

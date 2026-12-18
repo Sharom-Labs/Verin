@@ -1,6 +1,6 @@
 //! Tokens: what the lexer produces and the grammar reads.
 
-use cedar_kernel::Decorations;
+use verin_kernel::Decorations;
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Kind {

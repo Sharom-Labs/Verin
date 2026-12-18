@@ -2,7 +2,7 @@
 //! Integration I*, §2.2): `a/d = (g)' + h` with `g` rational and `h` over
 //! the square-free part of `d`.
 
-use cedar_kernel::Error;
+use verin_kernel::Error;
 
 use crate::field::Field;
 use crate::polynomial::{self, Pair, Polynomial};

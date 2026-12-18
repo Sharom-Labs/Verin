@@ -3,8 +3,8 @@
 //! fixed-point enclosures against. Real functions only; complex ones are
 //! built from these with the textbook formulas in the sweep.
 
-use cedar_arithmetic::{ArithmeticError, Ball, Dyadic, Integer};
-use cedar_execution::Run;
+use verin_arithmetic::{ArithmeticError, Ball, Dyadic, Integer};
+use verin_execution::Run;
 
 type Result<T> = std::result::Result<T, ArithmeticError>;
 

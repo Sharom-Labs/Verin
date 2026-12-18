@@ -11,8 +11,8 @@
 //! with the whole `L` instead. The lifted factors are still checked by
 //! multiplying back, so a wrong distribution costs time, never correctness.
 
-use cedar_arithmetic::Integer;
-use cedar_execution::Run;
+use verin_arithmetic::Integer;
+use verin_execution::Run;
 
 use super::wang::evaluate_others;
 use crate::multivariate::square_free::coefficients_in;

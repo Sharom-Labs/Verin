@@ -1,7 +1,7 @@
 //! Greatest common divisors.
 
-use cedar_arithmetic::Integer;
-use cedar_execution::InterruptKind;
+use verin_arithmetic::Integer;
+use verin_execution::InterruptKind;
 
 use crate::support::{CASES, Generator, MANY_CASES, expired_run, integer, parse, run};
 

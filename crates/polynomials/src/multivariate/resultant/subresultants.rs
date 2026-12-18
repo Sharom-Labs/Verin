@@ -10,8 +10,8 @@
 //! The principal coefficients come out alongside: the last one is the
 //! resultant when the sequence ends in a nonzero constant.
 
-use cedar_arithmetic::Integer;
-use cedar_execution::Run;
+use verin_arithmetic::Integer;
+use verin_execution::Run;
 
 use super::pseudo_division::pseudo_divide;
 use super::recursive::{Coefficients, degree, divide, leading, power, scale};

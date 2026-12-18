@@ -1,7 +1,7 @@
 //! Integer roots and perfect powers.
 
-use cedar_arithmetic::Integer;
-use cedar_number_theory::{
+use verin_arithmetic::Integer;
+use verin_number_theory::{
     NumberTheoryError, integer_root, integer_square_root, perfect_power, perfect_power_u64,
     square_root_u64,
 };

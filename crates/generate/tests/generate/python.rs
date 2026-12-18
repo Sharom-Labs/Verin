@@ -1,11 +1,11 @@
-use cedar_generate::generate;
+use verin_generate::generate;
 
 use crate::support::*;
 
-fn python(operations: &[&'static cedar_declarations::Operation], file_name: &str) -> String {
+fn python(operations: &[&'static verin_declarations::Operation], file_name: &str) -> String {
     file(
         &generate(operations).unwrap(),
-        &format!("crates/python/python/cedar/_operations/{file_name}"),
+        &format!("crates/python/python/verin/_operations/{file_name}"),
     )
     .to_owned()
 }
@@ -17,7 +17,7 @@ fn methods_call_the_one_native_entry_point_with_every_argument() {
     assert!(printing.contains(
         "    def to_text(self, form: Literal[\"pretty\", \"latex\", \"code\"] | None = None) -> str:"
     ));
-    assert!(printing.contains("        return _cedar.call(\"to_text\", self, form)"));
+    assert!(printing.contains("        return _verin.call(\"to_text\", self, form)"));
 }
 
 #[test]
@@ -26,7 +26,7 @@ fn static_methods_and_keyword_only_options() {
     assert!(parsing.contains(
         "    @staticmethod\n    def parse(text: str, *, hold: bool = False) -> Expression:"
     ));
-    assert!(parsing.contains("return _cedar.call(\"parse\", text, hold)"));
+    assert!(parsing.contains("return _verin.call(\"parse\", text, hold)"));
 }
 
 #[test]
@@ -43,9 +43,9 @@ fn docstrings_carry_the_documentation() {
 #[test]
 fn stubs_have_the_same_signatures_without_bodies() {
     let stub = python(&seed(), "conditions.pyi");
-    assert!(stub.contains("from cedar import Condition, Expression"));
+    assert!(stub.contains("from verin import Condition, Expression"));
     assert!(stub.contains("    def equal_to(self, other: Expression) -> Condition: ..."));
-    assert!(!stub.contains("_cedar"));
+    assert!(!stub.contains("_verin"));
 }
 
 #[test]
@@ -55,7 +55,7 @@ fn free_functions_are_module_level() {
         "\ndef sample_rich(text: str, variables: list[Expression], flag: bool, method: Literal[\"fast\", \"careful_search\"] = \"fast\", limit: Expression | None = None, *, names: list[str] | None = None, label: str = \"plain\") -> list[Condition]:"
     ));
     assert!(algebra.contains(
-        "return _cedar.call(\"sample.rich\", text, variables, flag, method, limit, names, label)"
+        "return _verin.call(\"sample.rich\", text, variables, flag, method, limit, names, label)"
     ));
     assert!(algebra.contains("__all__ = [\"sample_rich\"]"));
 }

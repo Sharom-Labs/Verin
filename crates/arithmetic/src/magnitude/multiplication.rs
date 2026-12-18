@@ -1,4 +1,4 @@
-use cedar_execution::{Interrupt, Run};
+use verin_execution::{Interrupt, Run};
 
 use super::{add, checkpoint, copy_range, subtract, trim, zeroed};
 

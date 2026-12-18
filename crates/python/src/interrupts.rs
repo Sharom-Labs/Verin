@@ -2,7 +2,7 @@
 //!
 //! Python runs signal handlers only on the main thread, between bytecodes,
 //! so while the main thread is inside the engine (with the GIL released) a
-//! SIGINT would wait for the call to finish. `cedar/_interrupts.py` listens
+//! SIGINT would wait for the call to finish. `verin/_interrupts.py` listens
 //! on Python's signal wakeup file descriptor from a watcher thread, which
 //! can run while the main thread computes, and calls [`interrupt`]. That
 //! sets a flag every main-thread run's cancellation token reads, so the
@@ -14,9 +14,9 @@ use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant};
 
-use cedar::CancelToken;
 use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
+use verin::CancelToken;
 
 use crate::thread::STATE;
 
@@ -33,7 +33,7 @@ const INTERRUPTED: u8 = 2;
 static CALL: AtomicU8 = AtomicU8::new(IDLE);
 
 /// Marks the calling thread as Python's main thread (the one Ctrl-C
-/// interrupts). Called once by `cedar/_interrupts.py`.
+/// interrupts). Called once by `verin/_interrupts.py`.
 #[pyfunction]
 pub(crate) fn _mark_main_thread() {
     STATE.with(|state| state.main.set(true));

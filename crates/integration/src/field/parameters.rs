@@ -11,8 +11,8 @@
 
 use std::cell::{Cell, RefCell};
 
-use cedar_kernel::{Ctx, Error, Integer, Rational};
-use cedar_polynomials::{Monomial, MonomialOrder, MultivariateIntegerPolynomial as Polynomial};
+use verin_kernel::{Ctx, Error, Integer, Rational};
+use verin_polynomials::{Monomial, MonomialOrder, MultivariateIntegerPolynomial as Polynomial};
 
 use super::Field;
 use crate::polynomial_error;

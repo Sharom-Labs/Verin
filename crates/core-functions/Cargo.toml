@@ -1,5 +1,5 @@
 [package]
-name = "cedar-core-functions"
+name = "verin-core-functions"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,12 +10,12 @@ publish = false
 test = false
 
 [dependencies]
-cedar-kernel.workspace = true
-cedar-arithmetic.workspace = true
-cedar-number-theory.workspace = true
+verin-kernel.workspace = true
+verin-arithmetic.workspace = true
+verin-number-theory.workspace = true
 
 [lints]
 workspace = true
 
 [dev-dependencies]
-cedar-execution.workspace = true
+verin-execution.workspace = true

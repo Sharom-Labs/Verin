@@ -14,11 +14,11 @@ pub fn integrate_at_depth(
     depth: Option<u32>,
 ) -> Result<Expr, Error> {
     let args = [
-        cedar_kernel::Value::Expr(f),
-        cedar_kernel::Value::Expr(variable),
-        cedar_kernel::Value::Text(method.into()),
+        verin_kernel::Value::Expr(f),
+        verin_kernel::Value::Expr(variable),
+        verin_kernel::Value::Text(method.into()),
     ];
-    let cedar_kernel::Value::Expr(value) = crate::operation::integrate_at_depth(ctx, &args, depth)?
+    let verin_kernel::Value::Expr(value) = crate::operation::integrate_at_depth(ctx, &args, depth)?
     else {
         unreachable!("integration returns an expression");
     };
@@ -29,7 +29,7 @@ pub fn integrate_at_depth(
 pub struct Survey<'r>(Vec<(u32, CompiledRule<'r>)>);
 
 impl<'r> Survey<'r> {
-    pub fn new(data: &'r cedar_osr::RuleSet) -> Self {
+    pub fn new(data: &'r verin_osr::RuleSet) -> Self {
         Self(
             data.rules
                 .iter()

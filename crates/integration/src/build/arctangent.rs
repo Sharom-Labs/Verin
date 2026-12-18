@@ -3,7 +3,7 @@
 //! `2 arctan(A/B)` (Bronstein, *Symbolic Integration I*, §2.8,
 //! `LogToAtan`).
 
-use cedar_kernel::{Error, Expr};
+use verin_kernel::{Error, Expr};
 
 use super::Builder;
 use crate::field::Field;

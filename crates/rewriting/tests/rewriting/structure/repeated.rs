@@ -1,5 +1,5 @@
-use cedar_kernel::*;
-use cedar_rewriting::{LiftedExpression, lift_repeated};
+use verin_kernel::*;
+use verin_rewriting::{LiftedExpression, lift_repeated};
 
 use super::{divide, subtract, tuple};
 use crate::support::*;

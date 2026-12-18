@@ -61,7 +61,7 @@ fn cancel_agrees_with_the_input_wherever_it_is_defined() {
             let top = random.polynomial(&["x"]);
             let bottom = random.polynomial(&["x"]);
             let input = format!("(({common})*({top}))/(({common})*({bottom}))");
-            let parsed = cedar_api::ParsingOperations::parse(ctx, &input, Default::default());
+            let parsed = verin_api::ParsingOperations::parse(ctx, &input, Default::default());
             let Ok(result) = parsed.and_then(|e| cancel(ctx, e)) else {
                 continue;
             };
@@ -73,8 +73,8 @@ fn cancel_agrees_with_the_input_wherever_it_is_defined() {
             for point in -4..=4 {
                 let at = |source: &str| {
                     let text = source.replace('x', &format!("({point})"));
-                    let options = cedar_api::ParseOptions::default();
-                    cedar_api::ParsingOperations::parse(ctx, &text, options).ok()
+                    let options = verin_api::ParseOptions::default();
+                    verin_api::ParsingOperations::parse(ctx, &text, options).ok()
                 };
                 // Guards `a ≠ b` with numbers on both sides: false when equal.
                 let defined = guards
@@ -179,7 +179,7 @@ fn integer_and_rational_readings_agree() {
 #[test]
 #[ignore = "slow: property test over many random nested expressions"]
 fn pseudo_remainders_read_both_ways_agree() {
-    use cedar_api::{AlgebraOperations, PseudoRemainderOptions};
+    use verin_api::{AlgebraOperations, PseudoRemainderOptions};
     let mut random = Random(0x9e_a1);
     with_plain_ctx(|ctx| {
         let x = parse(ctx, "x");

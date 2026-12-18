@@ -3,7 +3,7 @@
 mod name;
 mod series;
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, NodeView};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, NodeView};
 
 use crate::derivatives;
 use crate::names::{subscript_digit, superscript_digit};

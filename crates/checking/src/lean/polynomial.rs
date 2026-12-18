@@ -2,8 +2,8 @@
 //! Each distinct symbol is an indeterminate, indexed in a fixed order.
 use super::terms::unsupported;
 use crate::checkers::polynomial::reading::Atoms;
-use cedar_kernel::{BuiltinFunction, Certificate, Ctx, Error, Expr, NodeView, Rational};
-use cedar_lean::LeanClaim;
+use verin_kernel::{BuiltinFunction, Certificate, Ctx, Error, Expr, NodeView, Rational};
+use verin_lean::LeanClaim;
 
 pub(super) fn tuple<'w>(ctx: &Ctx<'w>, e: Expr) -> Result<&'w [Expr], Error> {
     match ctx.view(e)? {

@@ -1,10 +1,10 @@
 //! Series values, `truncated_series(x, a, side, start, order, logs, c₀, …)`
-//! (registered by `cedar-calculus`; see its `series::node`): the terms in
+//! (registered by `verin-calculus`; see its `series::node`): the terms in
 //! the order they matter as the point is approached, ascending powers of
 //! `t` (`x - a`, `a - x` on the left, `1/x` at `∞`), then the remainder,
 //! `1 + x + x²/2 + O(x³)`.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, Integer, NodeView, Rational};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, Integer, NodeView, Rational};
 
 use super::Printer;
 use crate::operators::level;

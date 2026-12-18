@@ -6,7 +6,7 @@
 //! space is the echelon form's nonzero rows (`1 × n` matrices), and the
 //! column space the input's columns at the pivot columns (`n × 1`).
 
-use cedar_kernel::{Ctx, Error, Expr, Value};
+use verin_kernel::{Ctx, Error, Expr, Value};
 
 use super::reduction::reduce;
 use super::{expression, matrix_argument};

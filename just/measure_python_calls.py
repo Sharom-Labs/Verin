@@ -2,7 +2,7 @@
 measure` inside .venv, after a release build). Reads the process's retired
 instruction count from the operating system: macOS on Apple Silicon only.
 
-Compares the generic entry point `_cedar.call` with the fixed native fast
+Compares the generic entry point `_verin.call` with the fixed native fast
 paths doing the same engine work (`str(e)` against `to_text`), and shows the
 floors: a native method that does not enter the engine (`==`), and one that
 enters it for a trivial lookup (`hash`).
@@ -12,7 +12,7 @@ import ctypes
 import statistics
 import sys
 
-from cedar import Symbol, _cedar
+from verin import Symbol, _verin
 
 CALLS = 20_000
 ROUNDS = 15
@@ -48,17 +48,17 @@ def measure(statement: str, names: dict) -> float:
 def main() -> None:
     x, y = Symbol("x"), Symbol("y")
     s = x + y
-    names = {"x": x, "y": y, "s": s, "_cedar": _cedar}
+    names = {"x": x, "y": y, "s": s, "_verin": _verin}
     loop = measure("pass", names)
     rows = [
         ("x == y (native, no engine call)", "x == y"),
         ("hash(x) (native, trivial engine call)", "hash(x)"),
         ("x + y (fixed fast path)", "x + y"),
         ("x + 1 (fixed fast path, int operand)", "x + 1"),
-        ("_cedar.call('simplify', x) (generic)", "_cedar.call('simplify', x)"),
+        ("_verin.call('simplify', x) (generic)", "_verin.call('simplify', x)"),
         ("x.simplify() (generated method, generic)", "x.simplify()"),
         ("str(s) (fixed fast path)", "str(s)"),
-        ("_cedar.call('to_text', s, None) (generic)", "_cedar.call('to_text', s, None)"),
+        ("_verin.call('to_text', s, None) (generic)", "_verin.call('to_text', s, None)"),
         ("s.to_text() (generated method, generic)", "s.to_text()"),
     ]
     print(f"instructions per call (median of {ROUNDS} rounds of {CALLS}; loop {loop:.0f} subtracted)")

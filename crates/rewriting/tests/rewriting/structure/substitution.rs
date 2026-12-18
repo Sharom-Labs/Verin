@@ -1,5 +1,5 @@
-use cedar_kernel::*;
-use cedar_rewriting::{substitute, substitute_exact};
+use verin_kernel::*;
+use verin_rewriting::{substitute, substitute_exact};
 
 use super::{applied, divide, tuple};
 use crate::support::*;

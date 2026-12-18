@@ -1,6 +1,6 @@
 //! Pratt primality certificates.
 
-use cedar_number_theory::{PrattCertificate, is_prime_u64};
+use verin_number_theory::{PrattCertificate, is_prime_u64};
 
 use crate::support::{CASES, Generator, run};
 

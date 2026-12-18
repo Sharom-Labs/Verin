@@ -14,7 +14,7 @@
 //! (masses, lengths) have such a monomial factor, which made every
 //! irreducibility test of the whole determinant fail.
 
-use cedar_kernel::Error;
+use verin_kernel::Error;
 
 use super::irreducible::is_irreducible;
 use super::lowest_terms::Ring;

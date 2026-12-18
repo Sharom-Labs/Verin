@@ -8,8 +8,8 @@
 //! (both refuse boxes touching zero; `phase` also boxes crossing the
 //! negative real axis).
 
-use cedar_arithmetic::{Ball, Dyadic, Integer};
-use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, PropertyValue, Value};
+use verin_arithmetic::{Ball, Dyadic, Integer};
+use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, PropertyValue, Value};
 
 /// A complex box: real and imaginary balls.
 struct Complex {

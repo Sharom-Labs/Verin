@@ -1,6 +1,6 @@
 use crate::engine::*;
 use crate::support::*;
-use cedar_checking::{RecordedStep, check_certificate, record};
+use verin_checking::{RecordedStep, check_certificate, record};
 
 fn certified(
     ctx: &Ctx<'_>,
@@ -27,7 +27,7 @@ fn certified(
         })
         .unwrap();
     for cite in &cert.cites {
-        assert!(cedar_format::theorems::is_known_theorem(&cite.0))
+        assert!(verin_format::theorems::is_known_theorem(&cite.0))
     }
     assert_eq!(
         check_certificate(ctx, &cert)?,
@@ -65,7 +65,7 @@ fn algebraic_examples() {
                         | "sqrt(2+sqrt(2))"
                         | "sqrt(2)*sqrt(3)+sqrt(6)"
                 ) {
-                EvidenceLevel::CedarProved
+                EvidenceLevel::VerinProved
             } else {
                 EvidenceLevel::Inconclusive
             };
@@ -74,7 +74,7 @@ fn algebraic_examples() {
             let mp_level = if matches!(s, "(-1)^(2/7)" | "root((#1 ↦ #1^3-#1-1), 0)+1") {
                 EvidenceLevel::Inconclusive
             } else {
-                EvidenceLevel::CedarProved
+                EvidenceLevel::VerinProved
             };
             let (mp, _) = certified(ctx, e, false, mp_level)?;
             assert_eq!(mp, parse(ctx, p), "{s}: {}", text(ctx, mp));
@@ -85,7 +85,7 @@ fn algebraic_examples() {
             ) {
                 EvidenceLevel::Inconclusive
             } else {
-                EvidenceLevel::CedarProved
+                EvidenceLevel::VerinProved
             };
             assert_eq!(certified(ctx, r, false, root_mp_level)?.0, mp);
         }
@@ -95,7 +95,7 @@ fn algebraic_examples() {
             ctx,
             parse(ctx, "2^(1/3)"),
             false,
-            EvidenceLevel::CedarProved,
+            EvidenceLevel::VerinProved,
         )?;
         assert_eq!(mp, parse(ctx, "x^3-2"));
         Ok(())
@@ -119,7 +119,7 @@ fn independent_square_classes() {
             let (p, q) = (primes[i], primes[j]);
             let (a, b, c) = (1 + draw(8), 1 + draw(8), draw(17) as i32 - 8);
             let e = parse(ctx, &format!("{a}*sqrt({p})-{b}*sqrt({q})+({c})"));
-            let (mp, _) = certified(ctx, e, false, EvidenceLevel::CedarProved)?;
+            let (mp, _) = certified(ctx, e, false, EvidenceLevel::VerinProved)?;
             // The two independent sign changes give four distinct conjugates.
             assert_eq!(
                 ctx.degree(mp, &[x], DegreeOptions::default())?,
@@ -128,12 +128,12 @@ fn independent_square_classes() {
             assert_eq!(ctx.factor(mp, FactorOptions::default())?, mp);
             let at = ctx.substitute(mp, &[(x, e)], SubstituteOptions::default())?;
             assert_eq!(ctx.expand(at, ExpandOptions::default())?, parse(ctx, "0"));
-            let (r, _) = certified(ctx, e, true, EvidenceLevel::CedarProved)?;
+            let (r, _) = certified(ctx, e, true, EvidenceLevel::VerinProved)?;
             // Two distinct roots of the same quartic, opposite sign changes.
             let negative = ctx.multiply(parse(ctx, "-1"), r)?;
             let shifted = ctx.add(negative, parse(ctx, &(2 * c).to_string()))?;
             assert_eq!(
-                certified(ctx, shifted, false, EvidenceLevel::CedarProved)?.0,
+                certified(ctx, shifted, false, EvidenceLevel::VerinProved)?.0,
                 mp
             );
         }
@@ -146,11 +146,11 @@ fn independent_square_classes() {
 fn rejects_wrong_conjugate_and_fake_irreducibility() {
     with_ctx(|ctx| {
         let e = parse(ctx, "sqrt(2)");
-        let (_, mut cert) = certified(ctx, e, true, EvidenceLevel::CedarProved)?;
+        let (_, mut cert) = certified(ctx, e, true, EvidenceLevel::VerinProved)?;
         cert.payload[2] = parse(ctx, "-sqrt(2)");
         cert.claim = ctx.construct_builtin(BuiltinFunction::Tuple, &cert.payload)?;
         assert_eq!(check_certificate(ctx, &cert)?, EvidenceLevel::Failed);
-        let (_, mut cert) = certified(ctx, e, false, EvidenceLevel::CedarProved)?;
+        let (_, mut cert) = certified(ctx, e, false, EvidenceLevel::VerinProved)?;
         // A genuine annihilator, with a single reducible modular factor.
         let fake = parse(ctx, "(#1 ↦ #1^4-5*#1^2+6)");
         cert.payload[2] = parse(ctx, "x^4-5*x^2+6");
@@ -185,7 +185,7 @@ fn rejects_wrong_conjugate_and_fake_irreducibility() {
 fn rational_minimal_polynomial_is_primitive() {
     with_ctx(|ctx| {
         let e = parse(ctx, "-3/5");
-        let (mp, _) = certified(ctx, e, false, EvidenceLevel::CedarProved)?;
+        let (mp, _) = certified(ctx, e, false, EvidenceLevel::VerinProved)?;
         assert_eq!(mp, parse(ctx, "5*x+3"));
         assert!(
             ctx.minimal_polynomial(e, e, MinimalPolynomialOptions::default())

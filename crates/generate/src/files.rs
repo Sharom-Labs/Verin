@@ -43,10 +43,10 @@ impl Report {
 /// generated, and any file it no longer produces is stale.
 pub const GENERATED_DIRECTORIES: &[&str] = &[
     "crates/api/src/generated",
-    "crates/python/python/cedar/_operations",
+    "crates/python/python/verin/_operations",
     "crates/c/src/generated",
     "crates/c/include",
-    "crates/c/include/cedar",
+    "crates/c/include/verin",
 ];
 
 /// Brings the files under `root` in line with `files`, rewriting only

@@ -13,17 +13,17 @@ def link(text):
     # Keep every local declaration. Arithmetic and Run are already extracted;
     # the unused kernel error payload is a type parameter, not a new axiom.
     header, dependencies = text.split("/-- [core::time::Duration]", 1)
-    marker = "/-- [cedar_elementary_functions::"
+    marker = "/-- [verin_elementary_functions::"
     external, local = dependencies.split(marker, 1)
-    if "def enclosure." in external or local.count("cedar_kernel.") != 1:
+    if "def enclosure." in external or local.count("verin_kernel.") != 1:
         raise ValueError("Review changed enclosure dependencies")
-    header = header.replace("public import Aeneas", "public import Cedar.Extracted.Arithmetic.Model")
-    local = local.replace("cedar_execution.", "cedar_arithmetic.cedar_execution.")
+    header = header.replace("public import Aeneas", "public import Verin.Extracted.Arithmetic.Model")
+    local = local.replace("verin_execution.", "verin_arithmetic.verin_execution.")
     local = local.replace("(_precision :", "(KernelError : Type) (_precision :")
-    local = local.replace("cedar_kernel.error.Error", "KernelError")
+    local = local.replace("verin_kernel.error.Error", "KernelError")
     for path in ("dyadic.Dyadic.mantissa", "dyadic.Dyadic.exponent", "ball.Ball.midpoint", "ball.Ball.radius"):
         owner, field = path.rsplit(".", 1)
-        local = local.replace(f"cedar_arithmetic.{path}", f"cedar_arithmetic.{owner}.impl.{field}")
+        local = local.replace(f"verin_arithmetic.{path}", f"verin_arithmetic.{owner}.impl.{field}")
     # Abstract over the mutexes and untrusted tuning suggestions.
     # Bind parameters at their extracted types; no oracle axiom or replacement
     # body. The proof must work for arbitrary suggestions and a valid cache.

@@ -20,7 +20,7 @@ mod parts;
 mod phase;
 mod sign;
 
-use cedar_kernel::{
+use verin_kernel::{
     BuiltinFunction, ConstructRule, Ctx, Error, ErrorKind, Expr, FactsRule, FunctionId,
     Implementation, PropertyKey, PropertyValue, RegistrationError, RegistryBuilder,
 };

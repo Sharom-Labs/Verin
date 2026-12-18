@@ -11,7 +11,7 @@
 //! univariate factorizer in one variable, its Wang-style evaluation and
 //! Hensel lifting in several. Both multiply back before returning.
 
-use cedar_kernel::{Ctx, Error, Expr, Integer, Rational, Value};
+use verin_kernel::{Ctx, Error, Expr, Integer, Rational, Value};
 
 use super::guarded_operation;
 use crate::convert::{Generators, Mode, product, to_expression, to_fraction};

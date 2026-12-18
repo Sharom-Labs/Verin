@@ -1,6 +1,6 @@
 //! A condition contradicting what the value carries raises.
 
-use cedar_kernel::*;
+use verin_kernel::*;
 
 use crate::support::*;
 

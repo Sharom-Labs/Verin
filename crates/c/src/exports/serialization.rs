@@ -1,14 +1,14 @@
 //! Serialized values: the `VALU` format, version 1.
 //!
-//! After the 16-byte header every Cedar format shares (docs/design/formats.md),
-//! a value body (`cedar_format::ValueWriter`): the expression
+//! After the 16-byte header every Verin format shares (docs/design/formats.md),
+//! a value body (`verin_format::ValueWriter`): the expression
 //! table, then exactly one value, encoded as in `STEP`. Expressions are
 //! written by structure and names, never handles, so the bytes mean the same
 //! in any workspace and process, and the same value always gives the same
 //! bytes. Pending values and fresh symbols cannot be written (version 1).
 
-use cedar::Value;
-use cedar_format::{ValueReader, ValueWriter, body, header};
+use verin::Value;
+use verin_format::{ValueReader, ValueWriter, body, header};
 
 use crate::calls;
 use crate::context::Context;
@@ -18,14 +18,14 @@ use crate::status::Status;
 pub const VALUE_TAG: [u8; 4] = *b"VALU";
 pub const VALUE_VERSION: u32 = 1;
 
-/// Writes `value` as bytes: Cedar-allocated, freed with `cedar_bytes_free`.
+/// Writes `value` as bytes: Verin-allocated, freed with `verin_bytes_free`.
 ///
 /// # Safety
 ///
 /// `ctx` and `value` are null or live; `bytes` and `length` are null or
 /// writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_value_serialize(
+pub unsafe extern "C" fn verin_value_serialize(
     ctx: *const Context,
     value: *const Value,
     bytes: *mut *mut u8,
@@ -51,7 +51,7 @@ pub unsafe extern "C" fn cedar_value_serialize(
     }
 }
 
-/// Reads bytes written by `cedar_value_serialize` into the context's
+/// Reads bytes written by `verin_value_serialize` into the context's
 /// workspace (symbols are made again by name, so a symbol defined
 /// differently there is a `NameConflict`). Other formats, versions, and
 /// damaged bytes are `InvalidArgument`.
@@ -61,7 +61,7 @@ pub unsafe extern "C" fn cedar_value_serialize(
 /// `ctx` is null or live; `bytes` is null or valid for `length` bytes;
 /// `result` is null or writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_value_deserialize(
+pub unsafe extern "C" fn verin_value_deserialize(
     ctx: *const Context,
     bytes: *const u8,
     length: usize,

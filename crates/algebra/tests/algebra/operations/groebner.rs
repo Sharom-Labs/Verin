@@ -1,6 +1,6 @@
 //! `groebner_basis`, `reduce`, `is_in_ideal`, and `is_zero_dimensional`.
 
-use cedar_kernel::{Ctx, Error, ErrorKind, Integer, Value};
+use verin_kernel::{Ctx, Error, ErrorKind, Integer, Value};
 
 use crate::support::*;
 

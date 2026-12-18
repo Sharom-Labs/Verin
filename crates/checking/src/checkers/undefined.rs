@@ -11,8 +11,8 @@
 //! integer, and a value that misses the codomain's sign facts makes the
 //! point say nothing.
 
-use cedar_arithmetic::{Integer, Rational};
-use cedar_kernel::{Ctx, Error, Expr, FactBits, Facts, NodeView, StandardDomain};
+use verin_arithmetic::{Integer, Rational};
+use verin_kernel::{Ctx, Error, Expr, FactBits, Facts, NodeView, StandardDomain};
 
 use super::gaussian::Gaussian;
 use super::truth::satisfies;

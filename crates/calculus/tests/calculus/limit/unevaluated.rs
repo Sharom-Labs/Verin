@@ -95,7 +95,7 @@ fn the_checker_accepts_unevaluated_limits() {
         ];
         let unevaluated = parse(ctx, "limit(sin(x)/x, x, 0)");
         let level = checkers[0](ctx, &inputs, &Value::Expr(unevaluated))?;
-        assert_eq!(level, EvidenceLevel::CedarProved);
+        assert_eq!(level, EvidenceLevel::VerinProved);
         Ok(())
     });
 }

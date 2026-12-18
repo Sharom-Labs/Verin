@@ -7,8 +7,8 @@
 //! Along a complex variable none of them is differentiable (unless
 //! constant), so their jets are unknown there and the point is skipped.
 
-use cedar_arithmetic::{Ball, Dyadic, Integer, Rational};
-use cedar_kernel::{BuiltinFunction, Ctx, Error, FunctionId};
+use verin_arithmetic::{Ball, Dyadic, Integer, Rational};
+use verin_kernel::{BuiltinFunction, Ctx, Error, FunctionId};
 
 use super::taylor::{Jet, Taylor};
 use crate::checkers::boxes::ComplexBox;

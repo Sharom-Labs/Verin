@@ -1,5 +1,5 @@
 use crate::engine::Rational;
-use cedar_linear_algebra::exact::rational::{
+use verin_linear_algebra::exact::rational::{
     RationalMatrix, determinant, inverse, null_space, row_reduce,
 };
 
@@ -7,7 +7,7 @@ use super::{integer_matrix, rational, rational_matrix, run};
 
 #[test]
 fn row_reduction_gives_pivots_and_a_transform() {
-    let _test = cedar_test_support::start();
+    let _test = verin_test_support::start();
     let run = run();
     let a = integer_matrix(3, 4, &[1, 2, 1, 0, 2, 4, 0, 2, 3, 6, 1, 2]);
     let reduction = row_reduce(&a, true, &run).unwrap();
@@ -22,7 +22,7 @@ fn row_reduction_gives_pivots_and_a_transform() {
 
 #[test]
 fn inverse_of_a_rational_matrix() {
-    let _test = cedar_test_support::start();
+    let _test = verin_test_support::start();
     let run = run();
     let a = rational_matrix(2, 2, &[(1, 2), (1, 3), (1, 4), (1, 5)]);
     let inverse = inverse(&a, &run).unwrap().unwrap();
@@ -38,14 +38,14 @@ fn inverse_of_a_rational_matrix() {
 
 #[test]
 fn singular_matrices_have_no_inverse() {
-    let _test = cedar_test_support::start();
+    let _test = verin_test_support::start();
     let a = integer_matrix(2, 2, &[1, 2, 2, 4]);
     assert!(inverse(&a, &run()).unwrap().is_none());
 }
 
 #[test]
 fn null_space_vectors_are_read_off_the_free_columns() {
-    let _test = cedar_test_support::start();
+    let _test = verin_test_support::start();
     let run = run();
     let a = integer_matrix(2, 3, &[1, 2, 3, 2, 4, 6]);
     let reduction = row_reduce(&a, false, &run).unwrap();
@@ -61,7 +61,7 @@ fn null_space_vectors_are_read_off_the_free_columns() {
 
 #[test]
 fn determinants_clear_denominators_by_row() {
-    let _test = cedar_test_support::start();
+    let _test = verin_test_support::start();
     let a = rational_matrix(2, 2, &[(1, 2), (1, 3), (1, 4), (1, 5)]);
     assert_eq!(determinant(&a, &run()).unwrap(), rational(1, 60));
 }

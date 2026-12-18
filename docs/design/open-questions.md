@@ -10,12 +10,12 @@
 
 ## Names not yet approved
 
-- The project's final name (Cedar is a placeholder).
+- The project's final name (Verin is a placeholder).
 - The declarations and generator crate names.
 - Storage (2026-12-17): `SaveReport`, `SavedWork` (and its `engine_version`,
   `date`, `cache_entries`, `cache_entries_imported`), `CacheStatus` (`state`,
   `directory`, `reason`, `hits`, `misses`, `writes`), `load(..., merge=True)`,
-  the environment variables `CEDAR_CACHE` and `CEDAR_CACHE_DIRECTORY`, the
+  the environment variables `VERIN_CACHE` and `VERIN_CACHE_DIRECTORY`, the
   declaration field `cacheable`, and the file layout `entries-v1/`.
 
 ## Deferred decisions
@@ -28,7 +28,7 @@
 - What counts as a "fast" check: measured once the engine exists.
 - Evidence in depth: the levels may still change.
 - C ABI stability: the rule exists, but nothing is promised yet (the C API
-  has `CEDAR_ABI_VERSION` 1 and size-prefixed options structs; see
+  has `VERIN_ABI_VERSION` 1 and size-prefixed options structs; see
   [the C API](c-api.md)).
 
 ## Lean replay (2026-12-17, proposed)
@@ -36,14 +36,14 @@
 Built on the `lean-replay` branch; see [certification](certification.md#as-built-lean-replay-2026-12-17).
 To approve:
 
-1. *Environment variable* `CEDAR_LEAN_PROJECT`: the built Lean project to check claims in
-   (Cedar's `lean/` after `lake build`). The approved `lean.install(allow_internet=True)`
+1. *Environment variable* `VERIN_LEAN_PROJECT`: the built Lean project to check claims in
+   (Verin's `lean/` after `lake build`). The approved `lean.install(allow_internet=True)`
    would set it up; until then, the variable.
 2. *Trigger:* `minimum_evidence="lean_certified"` makes `certify` run Lean (approved names,
    new behaviour). Alternative: a `level=` argument on `.certify` (not proposed: it would
    duplicate the setting).
-3. *Rust names:* `cedar_checking::lean::{lean_claim, lean_certify, LeanCertification}`,
-   `cedar_lean::{LeanClaim, LeanProject, VerdictCache, Verdict, Checked, check}`, the cache
+3. *Rust names:* `verin_checking::lean::{lean_claim, lean_certify, LeanCertification}`,
+   `verin_lean::{LeanClaim, LeanProject, VerdictCache, Verdict, Checked, check}`, the cache
    folder `lean-verdicts-v1/`.
 4. *Statement form:* claims with guards are stated as `guards → left defined → right defined
    ∧ left = right`; `expansion`/`factorization` payloads as equal partial values (`(L ↔ R) ∧
@@ -52,9 +52,9 @@ To approve:
    session); `lean --server` or a REPL would make a lone claim cost milliseconds instead of
    seconds.
 
-Questions: should a Lean rejection of a claim Cedar proved (a tactic gap) be reported to the
-user, or only kept in the reasons? Should verdicts move into `cedar-storage`'s cache (today a
-separate folder, because `cedar-storage` depends on `cedar-checking`)?
+Questions: should a Lean rejection of a claim Verin proved (a tactic gap) be reported to the
+user, or only kept in the reasons? Should verdicts move into `verin-storage`'s cache (today a
+separate folder, because `verin-storage` depends on `verin-checking`)?
 
 ## Piecewise values (2026-12-17)
 
@@ -118,7 +118,7 @@ Built on the `symbolic-solve-speed` branch; measurements in
 - The approved design says SQLite; the build uses one file per entry (see
   [settings, workspaces, and the cache](settings-workspaces-cache.md)). Needs
   approval.
-- Unstamped builds (plain `cargo build` without `CEDAR_SOURCE_STAMP`) have no
+- Unstamped builds (plain `cargo build` without `VERIN_SOURCE_STAMP`) have no
   disk cache. Alternative: identify unstamped builds by a hash of their own
   library file at run time.
 - Negative results, checkpoints of long computations, and seeds derived from
@@ -132,7 +132,7 @@ Built on the `symbolic-solve-speed` branch; measurements in
 
 ## Toolchain findings (2026-12-17)
 
-- Aeneas and Charon work on this Mac (smoke test proved a lemma end to end). Cedar's
+- Aeneas and Charon work on this Mac (smoke test proved a lemma end to end). Verin's
   Lean project pins `leanprover/lean4:v4.36.0` and Mathlib `v4.36.0` to match the
   Aeneas Lean backend.
 - Anneal only verifies on x86_64 Linux: its MIR capture refuses other systems and
@@ -153,9 +153,9 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   `Pretty`, `Latex`, `Code`), `LazyCalls`/`Lazy` for `ctx.lazy()`,
   `declared_operations()`; `equal_to(other)` for the second parameter; claim kind
   `equivalence` and certificate kind `rewrite_chain` for `simplify`.
-- **Names from the test runner (proposed, unapproved):** crates `cedar-test-counters`,
-  `cedar-test-support`, `cedar-test-runner`; `cedar_test_support::start()` returning
-  `RunningTest`; `CEDAR_TEST_MEASUREMENTS`; the tier word `"slow"`; recipes
+- **Names from the test runner (proposed, unapproved):** crates `verin-test-counters`,
+  `verin-test-support`, `verin-test-runner`; `verin_test_support::start()` returning
+  `RunningTest`; `VERIN_TEST_MEASUREMENTS`; the tier word `"slow"`; recipes
   `test`, `test-slow`, `test-changed`.
 - **Names from the arithmetic guaranteed layer (proposed, unapproved, 2026-12-17):**
   `Dyadic` (exact `mantissa * 2^exponent`, odd mantissa, `i64` exponent; Lean core has
@@ -198,12 +198,12 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
 - **Names from the Python binding, round 2 (proposed, unapproved, 2026-12-17):** relation
   methods `not_equal_to`, `less_than`, `less_than_or_equal_to`, `greater_than`,
   `greater_than_or_equal_to`, `element_of`, `implies` (declared operations in
-  `cedar-conditions`; `<`, `<=`, `>`, `>=` build the same conditions); classes `Number`,
+  `verin-conditions`; `<`, `<=`, `>`, `>=` build the same conditions); classes `Number`,
   `Integer`, `Rational`, `Symbol`, `Function`, `FunctionCall`, `Condition`, `SetExpression`
   as Python classes (from the approved tree); `Settings` (the class of `settings(...)`
   values); `Interval(start, end, left_open=False, right_open=False)` with Python `bool`s or
   `Condition.true`/`Condition.false`; `Cancelled` also a `KeyboardInterrupt`; Rust
-  `CancelToken::from_flag`, `cedar_api::operation_signature`, `OperationSignature`,
+  `CancelToken::from_flag`, `verin_api::operation_signature`, `OperationSignature`,
   `ParameterType`.
 - **Binding design questions (2026-12-17):** sums, products, and powers are plain
   `Expression`s, not `FunctionCall`s — right? A guarded value takes its value's class
@@ -237,7 +237,7 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   the hyperbolic inverses ISO 80000-2 and Mathlib (`Real.arsinh`, `Real.arcosh`,
   `Real.artanh`) write `ar-` (area, not arc); the alternative is NumPy's and Mathematica's
   `arcsinh`/`arccosh`/`arctanh`, more familiar to programmers but mathematically a misnomer.
-  Proposed: Mathlib's, since Cedar follows Mathlib's conventions. `arctan2(y, x)`: NumPy's name
+  Proposed: Mathlib's, since Verin follows Mathlib's conventions. `arctan2(y, x)`: NumPy's name
   and the universal `atan2` argument order; rejected a two-argument `arctan` because
   Mathematica's `ArcTan[x, y]` reverses the order (see
   [elementary function rules](elementary-function-rules.md)). Questions: should `asin`,
@@ -248,8 +248,8 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   (sharded folders, atomic rename, checksum, LRU by modification time; no dependency, no shared
   index to lock or corrupt). Needs approval. Unstamped dev builds have no cache (the build
   identity includes a source hash from `just/source_stamp.py`). Proposed names: `SaveReport`,
-  `SavedWork`, `CacheStatus`, `load(path, merge=True)`, `CEDAR_CACHE=on|off`,
-  `CEDAR_CACHE_DIRECTORY`, declaration field `cacheable`, 100 MB cap on cache entries in saves.
+  `SavedWork`, `CacheStatus`, `load(path, merge=True)`, `VERIN_CACHE=on|off`,
+  `VERIN_CACHE_DIRECTORY`, declaration field `cacheable`, 100 MB cap on cache entries in saves.
 - **Speed round 2 (2026-12-17):** proposed names `NodeKind`, `Ctx::node_kind`,
   `Ctx::construct_with_kind`, `ConstructionRecord`, `Recorder::flush`. Recording now costs
   +7.7% (was +15.8%): is that low enough to be on by default (certification.md says "a few
@@ -260,7 +260,7 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   `greatest_common_divisor`; certificate kinds `expansion` and `factorization` (payload
   `[input, result]`) and `gcd_cofactors` (`[a, b, g, a/g, b/g]` plus optional Bézout
   `[s, t]`); checker names `polynomial_identity` and `gcd_cofactors`; Rust
-  `cedar_algebra::OPERATIONS`. No options yet; proposed next: `variables=` (generators to
+  `verin_algebra::OPERATIONS`. No options yet; proposed next: `variables=` (generators to
   treat as polynomial variables, the rest as coefficients), `extension=` / `modulus=` on
   `factor` and `gcd`, `deep=` on `expand`. Questions: the design lists `expand` as deferred
   by default, but it is eager for now (no `coefficient_of`/`degree` shortcuts exist, and a
@@ -274,14 +274,14 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   Question: should box checks deliberately aim sample points near branch cuts and periods?
 - **Benchmarks (2026-12-17):** stored symrs numbers come from a 2026-12-13 screening run with
   an inferred commit; re-store against a recorded current symrs main build? Should Python
-  workloads join the harness (Cedar's Python layer), fast SymPy-suite tests come in as Cedar-only
+  workloads join the harness (Verin's Python layer), fast SymPy-suite tests come in as Verin-only
   regression items, and allocation counts get an opt-in run? sympy_benchmarks has no license, so
   only pointers are stored.
-- **Enclosure speed follow-ups (2026-12-17):** `Ball` operations in cedar-arithmetic cost
+- **Enclosure speed follow-ups (2026-12-17):** `Ball` operations in verin-arithmetic cost
   10–50k instructions each (allocations in `Scaled::round`) and now dominate the checker's box
   time — to fix after lane D's arithmetic proofs land (it touches the frozen crate). Should the
   new fixed-point limb code (`elementary-functions/src/enclosure/limbs.rs`) move into
-  cedar-arithmetic and be verified?
+  verin-arithmetic and be verified?
 - **Multivariate polynomials (2026-12-17):** proposed names `MultivariateIntegerPolynomial::{gcd,
   factor, square_free_decomposition, content_in}`, `MultivariateIntegerFactorization`,
   `MultivariateIrreducibilityEvidence::{Univariate, Linear, Evaluation}`. Zippel sparse gcd for
@@ -337,11 +337,11 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   Hermitian clauses, checked by `matrix_at_points`. The slow `TimeIsPositiveDefinite*`
   items (`method='CH'`, `'LDL'`, `'eigen'`) failed in both SymPy and symrs and stay
   blocked; the method choice would be an internal algorithm, not an option.
-- **Registry coupling (found 2026-12-17):** `cedar_checking::register` attaches claims to
+- **Registry coupling (found 2026-12-17):** `verin_checking::register` attaches claims to
   operations by name, so any test registry with checking must also register every area checking
   knows (algebra's tests broke when linear algebra landed). Fixed the same day:
   `RegistryBuilder::checker_if_registered` (name to approve) keeps a checker only if its operation
-  is implemented; a `cedar` test makes sure the full registry keeps every checker.
+  is implemented; a `verin` test makes sure the full registry keeps every checker.
 - **Registry build cost (2026-12-17, `docs/measurements/2026-12-17-registry-build.md`):**
   the build is now about 181,000 instructions in release (1.2 million in the debug test
   runner), about 520 per function and 780 per operation, linear except `finish`'s name
@@ -351,15 +351,15 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
     `&'static str` (or `Cow<'static, str>` if a runtime-named function ever appears) the
     92 name allocations, most of the 147 left, and their frees on drop would go.
   - *Debug builds:* the test runner's count is a debug build, where generic code
-    (`finish`'s sort, hashing) costs 5–10x release; `[profile.dev.package.cedar-kernel]
+    (`finish`'s sort, hashing) costs 5–10x release; `[profile.dev.package.verin-kernel]
     opt-level = 1` would cut every test's kernel cost at some kernel compile time. Not
     measured here.
-  - *Import time:* the registry is under 1% of a release `import cedar` (109 million
+  - *Import time:* the registry is under 1% of a release `import verin` (109 million
     instructions, about 13 ms); `-X importtime` puts Python's `dataclasses` (with
     `inspect` and `re`) at about half of it.
 - **Allocation in the verified arithmetic (2026-12-17):** 30–40% of heuristic-gcd time and most
   of the checker's ball time is `malloc`, because every `Integer`/`Ball` operation allocates.
-  In-place operations in cedar-arithmetic are the next big win, but the crate is now fully
+  In-place operations in verin-arithmetic are the next big win, but the crate is now fully
   proved in Lean: changing it means re-proving the touched functions (lane D can). Also to
   review: the new hand-written soundness arguments for the heuristic gcd's smaller evaluation
   point and cofactor route (`crates/polynomials/src/multivariate/gcd/heuristic/mod.rs`) —
@@ -372,14 +372,14 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   `resultant`, `discriminant` (method; raises for constants where SymPy returns 0), `degree`
   (total degree in listed variables), core `MultivariateGaussianPolynomial`. Benchmark mapping:
   SymPy's `Poly(x, xs)` / `.is_linear` items map to `degree(...)` / `degree(...) <= 1` since
-  Cedar has no expression-level polynomial type — confirm. Checkers for these not built yet.
+  Verin has no expression-level polynomial type — confirm. Checkers for these not built yet.
 - **Resultant checkers (2026-12-17):** built; certificate kinds `pseudo_division`, `resultant`,
   `discriminant`, `subresultant_sequence`, `degree`; checkers `pseudo_division`,
   `sylvester_determinants`, `degree_count`. `degree` with a repeated variable now raises
   `InvalidArgument` (it counted the variable twice; the checker caught it).
 - **Canonical powers (2026-12-17):** positive rational bases are now canonical (`12^(1/2) →
   2·3^(1/2)`, `4^(1/4) → 2^(1/2)`, `√2·√3 → √6`, rationalized denominators; unique by
-  `Cedar.Rules.radicalUnique`, up to the factorization budget). Still open: `(c·z)^b = c^b·z^b` for `c > 0`; splitting
+  `Verin.Rules.radicalUnique`, up to the factorization budget). Still open: `(c·z)^b = c^b·z^b` for `c > 0`; splitting
   `exp(z + qπi)`; `log(c·(-1)^f) = log c + fπi`; `log` of a negative rational; and
   `(-2)^x`. Relations between roots of unity (`(-1)^(2/3) - (-1)^(1/3) + 1 = 0`) are not reduced.
 - **Kernel trust for canonical terms (2026-12-17):** after polynomial reading, about 54% of
@@ -404,7 +404,7 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   form stays `matrix((a, b), (c, d))` — or `[[a, b], [c, d]]` (the parser would then need to
   read it)? Is `matrix_power` the name, or should `**` on matrices reach it through `Power`
   construction (as for `matrix_multiply`)? Positive definiteness is not built: symbols default
-  to `Complexes` and Cedar has no `conjugate`/`real_part`, so the Hermitian part SymPy tests,
+  to `Complexes` and Verin has no `conjugate`/`real_part`, so the Hermitian part SymPy tests,
   `(M + Mᴴ)/2`, can't be written for symbolic entries — needs `conjugate` first, or a decision
   to define it only for Hermitian (or real-domain) matrices. Large-coefficient powers run
   modulo primes `p ≡ 3 (mod 4)` below `2^31` with Garner recombination, from a 1-norm bound
@@ -425,8 +425,8 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   or raise? (5) Undefined functions: built 2026-12-17; their proposals are listed below.
 - **Benchmark data by pointer (2026-12-17):** workloads may name a data file of a
   non-redistributable source (`program.data`, a path inside a sympy_benchmarks checkout
-  named by `CEDAR_SYMPY_BENCHMARKS`); without the checkout they are skipped with a note.
-  Names to approve: `data`, `CEDAR_SYMPY_BENCHMARKS`. Setup reads SymPy `srepr` text with
+  named by `VERIN_SYMPY_BENCHMARKS`); without the checkout they are skipped with a note.
+  Names to approve: `data`, `VERIN_SYMPY_BENCHMARKS`. Setup reads SymPy `srepr` text with
   a small reader in the harness (`crates/benchmarks/src/srepr.rs`).
 - **Gait2D (2026-12-17):** `slow_benchmarks.core.diff:Gait2DDerivatives` needs `Abs` (156
   calls on symbolic arguments) and so stays blocked on `elementary-functions`. Its symbols
@@ -449,7 +449,7 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
     there be a free function over several expressions?
   - Should a sum be shared with its negation, as SymPy does (`x0` and `-x0`)? That breaks the
     exact round trip unless `-(a - b)` distributes in construction.
-  - Should `operation_count` follow Cedar's form (today: `x - y` is 2) or the printed operators
+  - Should `operation_count` follow Verin's form (today: `x - y` is 2) or the printed operators
     like SymPy?
   - ~~Python has no way yet to build a call of an undefined function~~: `Function("q")(t)`
     built 2026-12-17 (below).
@@ -459,7 +459,7 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   over `lift_repeated`'s definitions (the straight-line program), a numeric argument
   convention, and a design for the Python-facing function object.
 
-- **Algebraic numbers (approved direction 2026-12-17):** Cedar gets a first-class exact value
+- **Algebraic numbers (approved direction 2026-12-17):** Verin gets a first-class exact value
   for "the k-th root of an integer polynomial p", certified by a proved isolating interval or
   box (like SymPy's `CRootOf` and Mathematica's `Root`). The user will review the specifics
   (radical preference by degree, root order and indexing, the name, arithmetic representation)
@@ -468,7 +468,7 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
 - **Undefined functions (built 2026-12-17; proposals for review).** `Function("q1")(t)` per
   the approved syntax; details proposed, with reasons:
   - **Representation:** a declared function is the symbol `q1` with domain
-    `Functions(codomain, arity)` (a new set in `cedar-sets`; any arity is `tuple()`). Reason: it
+    `Functions(codomain, arity)` (a new set in `verin-sets`; any arity is `tuple()`). Reason: it
     reuses the symbol table (identity by name and decorations, `NameConflict`, cache keys,
     saving) with one kernel hook and no new node kind. Consequence: `Symbol("q1")` and
     `Function("q1")` clash. Names to approve: the set `Functions(codomain, arity)`, the Python
@@ -479,7 +479,7 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
     arity is declared. Alternative: allow it (SymPy allows `f(x)` and `f(x, y)` for one
     `Function('f')`, which is what `arity=None` gives).
   - **Totality:** a declared function is total on its arguments (Lean's `f : ℂ → ℂ`), so
-    `q1(t) - q1(t)` is `0` with no guard (new theorem `Cedar.Rules.applicationDomain`). A
+    `q1(t) - q1(t)` is `0` with no guard (new theorem `Verin.Rules.applicationDomain`). A
     plain symbol applied as a head (what the parser built for `f(t)` with an unknown `f`
     before) keeps no facts and does not cancel; should the parser instead raise for an
     unknown call, as the approved parsing design says ("an unknown call raises")? Today an
@@ -532,24 +532,24 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
      value (no Cardano/Ferrari). Open: fold other radical products (cyclotomic factors, e.g.
      `(-1)^(2/7)`), which today have two forms.
   3. *Order and index:* real ascending, then real part, then |imaginary part|, negative
-     imaginary first (conjugates adjacent); index from 0 (SymPy, Cedar's `entry`), with
+     imaginary first (conjugates adjacent); index from 0 (SymPy, Verin's `entry`), with
      multiplicity.
   4. *Arithmetic:* sums/products of roots stay expressions; explicit
      `minimal_polynomial(expression, variable)` and `to_root(expression)` by quotient elimination
      (built, names still proposed).
   5. *Names:* function `root`; methods `root_of(variable, index)`, `all_roots(variable)`,
      `real_roots(variable)`; certificate kind `root_isolation`; checker `root_counts`; registry
-     property `constant_enclosure`; crate `cedar-algebraic-numbers` and area `AlgebraicNumbers`
+     property `constant_enclosure`; crate `verin-algebraic-numbers` and area `AlgebraicNumbers`
      (a new crate beyond the approved 31; could merge into `algebra`); polynomial API
      `IntegerPolynomial::{isolate_real_roots, isolate_roots, refine_real_root,
      refine_complex_root, real_root_count, complex_root_count, sign_at}`, `compare_roots`,
      `RealInterval`, `ComplexBox`, `RootIsolation`, `RootLocation`, `PolynomialError::Undecided`.
   6. *Built since (2026-12-17, second round):* Newton refinement checked by one count; the
      exact tie test for irrational equal real parts (pair-sum resultants
-     `Res_x(p(x), p(y − x))`); `cedar_proved` `root_isolation` certificates (payload
+     `Res_x(p(x), p(y − x))`); `verin_proved` `root_isolation` certificates (payload
      `[p, selection, values, order, factor...]`, selection `-1` all / `-2` real / `n` index);
      Lean lemmas `signChangeRoot`, `descartesAtMostOne`, `isolatedRoot`, `sturmCommonRoot`,
-     `sturmChainStart` (module `Cedar.Rules.RootIsolation`) and must-fail
+     `sturmChainStart` (module `Verin.Rules.RootIsolation`) and must-fail
      `signChangeNotIsolating`; parsing of slots `#n` and lambdas `(#1 ↦ body)` (new
      character `↦`, token names `Slot`, `MapsTo`).
   7. *Follow-ups built:* certify cross-pair ties by unordered Newton sums and Sturm;
@@ -562,7 +562,7 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
 Built on the `series` branch; see [series expansions](series.md). Approved in
 the symrs design and followed: `series_expansion(x, at=, up_to=, side=)`,
 inclusive `up_to`, `without_big_o`, `big_o`, `up_to`, `coefficient_of`,
-printing most significant term first. Cedar's rule that an unbounded
+printing most significant term first. Verin's rule that an unbounded
 expansion raises replaces symrs's default `up_to=5`. To approve:
 
 1. *Head* `truncated_series(x, a, side, start, order, logs, c₀, …)` (dense,
@@ -615,12 +615,12 @@ expansion raises replaces symrs's default `up_to=5`. To approve:
 Built in `crates/c`, described in [the C API](c-api.md). Everything below needs
 approval.
 
-- **A context object** (`cedar_context`, closed with `cedar_context_free`):
+- **A context object** (`verin_context`, closed with `verin_context_free`):
   the approved design says only workspaces and stepped lazy computations need
   closing; a C function cannot take the Rust call-scope closure, so the
   context is that scope made explicit (settings, cancellation, last error). OK?
-- **Options structs start with `size_t size`** (set by `cedar_<name>_options_init`),
-  and Cedar reads only the fields it covers, so adding an option never breaks a
+- **Options structs start with `size_t size`** (set by `verin_<name>_options_init`),
+  and Verin reads only the fields it covers, so adding an option never breaks a
   published signature; NULL options are all defaults. The brief asked for a
   struct-free ABI, the approved design for options structs with init
   functions: this keeps the structs and makes them extensible. Alternative:
@@ -631,48 +631,48 @@ approval.
   but `entry(m, 0, 1)` needs two extra calls in C), or `int64_t` both ways
   (results would need an overflow error).
 - **Choices are `int32_t` constants numbered from 1, 0 meaning absent**
-  (`CEDAR_TO_TEXT_FORM_LATEX`, `CEDAR_TO_TEXT_FORM_ABSENT`).
+  (`VERIN_TO_TEXT_FORM_LATEX`, `VERIN_TO_TEXT_FORM_ABSENT`).
 - **Error object owned by the context,** valid until its next call; statuses are
-  the six categories (`CEDAR_OK` 0, `CEDAR_MATHEMATICAL_ERROR` 1 ...
-  `CEDAR_INTERNAL_ERROR` 6); kinds numbered `category * 100 + n`
-  (`CEDAR_ERROR_UNDEFINED` 101, `CEDAR_ERROR_STALE_EXPRESSION` 503 (Python's
-  name for the kernel's `StaleHandle`), `CEDAR_ERROR_INTERNAL_ERROR` 600, ...).
-- **Strings:** pointer and byte length in (`CEDAR_NUL_TERMINATED` = `SIZE_MAX`
+  the six categories (`VERIN_OK` 0, `VERIN_MATHEMATICAL_ERROR` 1 ...
+  `VERIN_INTERNAL_ERROR` 6); kinds numbered `category * 100 + n`
+  (`VERIN_ERROR_UNDEFINED` 101, `VERIN_ERROR_STALE_EXPRESSION` 503 (Python's
+  name for the kernel's `StaleHandle`), `VERIN_ERROR_INTERNAL_ERROR` 600, ...).
+- **Strings:** pointer and byte length in (`VERIN_NUL_TERMINATED` = `SIZE_MAX`
   for C literals); owned, NUL-terminated, length-out results freed with
-  `cedar_text_free`; bytes with `cedar_bytes_free`.
-- **`cedar_value`** (owned values for lists, mappings, certificates, optionals,
-  and the generic entry point), kinds `CEDAR_VALUE_EXPRESSION` 1 ...
-  `CEDAR_VALUE_NOTHING` 8; constructors `cedar_value_new_*`, readers
-  `cedar_value_<kind>`, `cedar_value_list_length`, `cedar_value_list_item`
-  (borrowed), `cedar_value_free`.
-- **Names:** `cedar_workspace_new`/`_free`, `cedar_context_new`/`_free`/`_error`/
+  `verin_text_free`; bytes with `verin_bytes_free`.
+- **`verin_value`** (owned values for lists, mappings, certificates, optionals,
+  and the generic entry point), kinds `VERIN_VALUE_EXPRESSION` 1 ...
+  `VERIN_VALUE_NOTHING` 8; constructors `verin_value_new_*`, readers
+  `verin_value_<kind>`, `verin_value_list_length`, `verin_value_list_item`
+  (borrowed), `verin_value_free`.
+- **Names:** `verin_workspace_new`/`_free`, `verin_context_new`/`_free`/`_error`/
   `_cancel`/`_set_time_limit`/`_set_memory_limit`/`_set_memory_limit_engine`
-  (0 removes a limit; seconds as `double`), `cedar_use_cache`,
-  `cedar_symbol` with `cedar_symbol_options` (`domain`), `cedar_integer`,
-  `cedar_integer_from_text`, `cedar_rational`, `cedar_integer_to_int64`,
-  `cedar_add`, `cedar_subtract`, `cedar_multiply`, `cedar_divide`,
-  `cedar_power`, `cedar_negate`, `cedar_construct` (a function by name),
-  `cedar_error_category`/`_kind`/`_kind_name`/`_message`/`_name`/`_parameter`/
+  (0 removes a limit; seconds as `double`), `verin_use_cache`,
+  `verin_symbol` with `verin_symbol_options` (`domain`), `verin_integer`,
+  `verin_integer_from_text`, `verin_rational`, `verin_integer_to_int64`,
+  `verin_add`, `verin_subtract`, `verin_multiply`, `verin_divide`,
+  `verin_power`, `verin_negate`, `verin_construct` (a function by name),
+  `verin_error_category`/`_kind`/`_kind_name`/`_message`/`_name`/`_parameter`/
   `_suggestion_count`/`_suggestion`/`_condition`/`_claim`/`_counterexample`,
-  `cedar_live_objects`, `cedar_abi_version`, `cedar_version`,
-  `cedar_status_name`, `CEDAR_NO_EXPRESSION`, `cedar_truth` with `CEDAR_FALSE`,
-  `CEDAR_TRUE`, `CEDAR_UNKNOWN`.
-- **Generated names:** `cedar_<name>`, `cedar_<name>_lazy`,
-  `cedar_<name>_options`, `cedar_<name>_options_init`, `cedar_<name>_<parameter>`
+  `verin_live_objects`, `verin_abi_version`, `verin_version`,
+  `verin_status_name`, `VERIN_NO_EXPRESSION`, `verin_truth` with `VERIN_FALSE`,
+  `VERIN_TRUE`, `VERIN_UNKNOWN`.
+- **Generated names:** `verin_<name>`, `verin_<name>_lazy`,
+  `verin_<name>_options`, `verin_<name>_options_init`, `verin_<name>_<parameter>`
   for choice types; reserved C/C++ words get `_value` (`default_value`);
   `result` and `result_length` for outputs.
-- **The generic entry point and descriptions:** `cedar_operation_call`
+- **The generic entry point and descriptions:** `verin_operation_call`
   (approved name) fills trailing defaults and checks types;
-  `cedar_declared_operation_count`/`_name`/`_result_type`/`_parameter_count`/
+  `verin_declared_operation_count`/`_name`/`_result_type`/`_parameter_count`/
   `_parameter_name`/`_parameter_type`/`_parameter_default`, with type
   spellings `list[expression]`, `mapping[a, b]`, `optional[...]`,
-  `choice[a, b]`. (`cedar_operation_count` was taken: `operation_count` is a
+  `choice[a, b]`. (`verin_operation_count` was taken: `operation_count` is a
   declared operation.)
-- **The `VALU` format** (version 1) for `cedar_value_serialize` and
-  `cedar_value_deserialize`.
-- **Headers:** `cedar.h` plus one generated `cedar/<area>.h` per area (the brief
+- **The `VALU` format** (version 1) for `verin_value_serialize` and
+  `verin_value_deserialize`.
+- **Headers:** `verin.h` plus one generated `verin/<area>.h` per area (the brief
   said one header; this keeps "adding an operation rewrites only its area"
-  true for C too). Programs include only `cedar.h`.
+  true for C too). Programs include only `verin.h`.
 - **Disk cache:** a C workspace attaches the process cache, as in Python. Should
   C default to off instead (hosts may not expect files written)?
 - **Shared arithmetic:** subtract, divide, and negate are defined in each binding
@@ -682,8 +682,8 @@ approval.
 - **Not built:** workspace restart, stepping lazy computations, settings beyond
   limits, `.resume` after a limit, reading expression structure, decorations,
   `.assume`, steps and certificates, saving and loading, cache status.
-- **C context (approved 2026-12-17):** an explicit `cedar_context` closed with
-  `cedar_context_free` (settings, cancellation, last error). The other C conventions in
+- **C context (approved 2026-12-17):** an explicit `verin_context` closed with
+  `verin_context_free` (settings, cancellation, last error). The other C conventions in
   `c-api.md` still need review.
 - **Branch cuts (decided 2026-12-17):** guards on formulas valid only off a cut, for
   `derivative` and `integrate` (see integration.md). Supersedes derivative open question 2.
@@ -705,7 +705,7 @@ approval.
   Mathematica's `GroebnerBasis`; the full name says what it returns), the method
   `e.reduce(polynomials, variables, order=, modulus=)` returning only the remainder (SymPy's
   `reduced` and `GroebnerBasis.reduce` return `(quotients, remainder)`, Mathematica's
-  `PolynomialReduce` both: should Cedar return both, or add `quotients=` later?), the method
+  `PolynomialReduce` both: should Verin return both, or add `quotients=` later?), the method
   `e.is_in_ideal(polynomials, variables, modulus=)` (SymPy: `GroebnerBasis.contains`), the
   function `is_zero_dimensional(polynomials, variables, modulus=)` (SymPy's name); order names
   `"lexicographic"`, `"graded_lexicographic"`, `"graded_reverse_lexicographic"` (full words, the
@@ -735,11 +735,11 @@ Built on the `construction-fixes` branch. Two user-visible changes, proposed:
 
 1. *Registry property* `total` (a flag, name to approve): a function defined wherever its
    arguments are (Lean's `f : ℂ → ℂ`). The erasure check `D(t)` now recurses into such calls
-   (citing the generic `Cedar.Rules.applicationDomain`) instead of vetoing every call it did
+   (citing the generic `Verin.Rules.applicationDomain`) instead of vetoing every call it did
    not know. Carried by `exp`, `sin`, `cos`, `sinh`, `cosh`, `arcsin`, `arccos`, `arsinh`,
    `arcosh`, `pi`, `E`, `abs`, `conjugate`, `real_part`, `imaginary_part`, and `sign`; not by
    `log`, `tan`, `tanh`, `arctan`, `artanh`, `arctan2`, or `phase`
-   (`Cedar.MustFail.logNotTotal`). Changed results: `exp(x)·exp(x)⁻¹` is `1` (was `exp(x)⁰`;
+   (`Verin.MustFail.logNotTotal`). Changed results: `exp(x)·exp(x)⁻¹` is `1` (was `exp(x)⁰`;
    `exp` is nonzero by its facts, so no guard), `sin(x)·sin(x)⁻¹` is `1  (sin(x) ≠ 0)`,
    `sin(x)⁰`, `π·π⁻¹` are `1`, `0·sin(x)` and `cosh(x) - cosh(x)` are `0`; the derivative of
    `exp(ⅈ(t² - π))^t` for real `t` loses its factor `exp((t² - π)·ⅈ)⁰`.
@@ -798,13 +798,13 @@ Names to approve:
 
 1. `integrate(method="rubi")`: Rubi's rules certified in Lean in the
    variable's domain. Alternatives: `"rules"`, `"osr"`.
-2. The crate `cedar-osr` and its tool `osr-rules` (`import`, `conformance`).
+2. The crate `verin-osr` and its tool `osr-rules` (`import`, `conformance`).
 3. The recipes `just osr-import CLONE [--check]` and `just osr-conformance
    SUITES...`.
 4. `RuleTheorem` holding external theorem names (`OSR.…`), so certificates
-   cite OSR's Lean theorems beside `Cedar.Rules.…`; or a separate citation
+   cite OSR's Lean theorems beside `Verin.Rules.…`; or a separate citation
    kind carrying the library and its pin.
-5. `cedar_rewriting::decide_condition` (the Rust name for how `where=` is
+5. `verin_rewriting::decide_condition` (the Rust name for how `where=` is
    decided, now public).
 6. If an opt-in for uncertified rules is wanted: `settings(rules="certified" |
    "proved" | "unrefuted")`, and the citation `osr-unproved:<rule id>`.
@@ -812,32 +812,32 @@ Names to approve:
 ## Units (2026-12-17)
 
 Built on the `units` branch; see [units](units.md). The symrs units design (approved
-2026-12-11) is followed; where Cedar's approved designs differ, the Cedar-consistent option was
+2026-12-11) is followed; where Verin's approved designs differ, the Verin-consistent option was
 built and the conflict is listed here for a decision.
 
 Conflicts with the symrs design:
 
 1. *Where the units bit lives.* symrs: unit atoms are kernel atoms with a flag bit in the
-   kernel's child-flag pass. Cedar: units never in the kernel; plug-ins register fact slots.
-   Built: a `dimension` fact slot registered by `cedar-units`. The slot alone cost unit-free
+   kernel's child-flag pass. Verin: units never in the kernel; plug-ins register fact slots.
+   Built: a `dimension` fact slot registered by `verin-units`. The slot alone cost unit-free
    work up to 16% (84 of 380 rows slower), so the kernel gained one generic contains bit,
    `HAS_SLOT_VALUE`: hooks run only on symbols and above slot values. The kernel still knows
    nothing about units. Question: is that kernel change acceptable?
 2. *How a symbol carries its kind.* symrs: `quantity=` is a separate symbol property.
-   Cedar: a symbol is a value in its domain, and the symbol table keys identity on the
+   Verin: a symbol is a value in its domain, and the symbol table keys identity on the
    domain. Built: the kind is the domain, `Quantities(kind, values)`; `domain=` with
    `quantity=` narrows the values. `units.mass` is the set of masses, and
    `units.mass.difference` is `Quantities(mass, Reals)`.
-3. *Printing.* symrs: units print upright with a thin space, `3 kg·m/s²`. Cedar: the one-line
+3. *Printing.* symrs: units print upright with a thin space, `3 kg·m/s²`. Verin: the one-line
    form must parse back (`Expression.parse(str(e)) == e`), and the approved text syntax for
    units is brackets, `3 [kg m/s^2]`. Built: the one-line form prints `3 [m·kg/s²]` (canonical
    factor order) and parses back; LaTeX keeps upright units.
-4. *The error.* symrs: a "dimension error". Cedar's error tree has no such leaf. Built:
+4. *The error.* symrs: a "dimension error". Verin's error tree has no such leaf. Built:
    `InvalidArgument` with `parameter="dimension"` (a `UsageError`). Proposed: a
    `DimensionMismatch` leaf under `UsageError` (a kernel `ErrorKind` change, so not built).
-5. *Where the checker lives.* Cedar: checkers and certificate kinds live in `checking`. The
+5. *Where the checker lives.* Verin: checkers and certificate kinds live in `checking`. The
    `unit_conversion` checker needs the catalogue's scales, which `checking` cannot see.
-   Built: the kind is registered by `checking`, the checker by `cedar-units`. Question:
+   Built: the kind is registered by `checking`, the checker by `verin-units`. Question:
    do plug-ins own their checkers?
 
 Decisions taken in the build, to confirm:
@@ -856,10 +856,10 @@ Decisions taken in the build, to confirm:
 
 Names to approve (everything not approved in the symrs design):
 
-- Operations: `unit(name)` (a free function: a string has no Cedar value to call a method on),
+- Operations: `unit(name)` (a free function: a string has no Verin value to call a method on),
   `quantity_kind(name)`, `unit_catalogue()` (for bindings that build the namespaces); Rust
-  `cedar_units::temperature_at` and `temperature_difference` behind the approved Python
-  `.at(...)` and `.difference(...)`, `cedar_units::dimension_of`, `Dimension`.
+  `verin_units::temperature_at` and `temperature_difference` behind the approved Python
+  `.at(...)` and `.difference(...)`, `verin_units::dimension_of`, `Dimension`.
 - Heads and registry names: `Unit(code)`, `Quantities(kind, values)`, the fact slot
   `dimension`, the property keys `unit_name` and `member_facts_from`, the certificate kind and
   checker `unit_conversion`.
@@ -873,14 +873,14 @@ Names to approve (everything not approved in the symrs design):
   `arcsecond`, `celsius`, `percent`, `cycle`; `L` for the litre (not `l`).
 - Printing: `[m·kg/s²]` in the one-line form, `units.si.kg` in the code form, `\mathrm{kg}`
   in LaTeX.
-- Python: `cedar.units`, `cedar.units.si`, the class `QuantityKind` with `.name`, `.set`, and
+- Python: `verin.units`, `verin.units.si`, the class `QuantityKind` with `.name`, `.set`, and
   `.difference`; `Symbol(..., quantity=)` takes a kind or its set; the kind text form
   `"mass.difference"` for `quantity_kind`.
 - Kernel: the fact bit `HAS_SLOT_VALUE`.
 
 ## Solve: failures inside `Solution` (decided 2026-12-17)
 
-The user decided: Cedar's `solve` keeps the approved symrs `Solution` value
+The user decided: Verin's `solve` keeps the approved symrs `Solution` value
 (cases with conditions, solution sets, free unknowns, `is_complete`) but has
 no `SolutionNotFound` exception and no `partial_result`. A region the solver
 could not handle becomes an unsolved case whose answer is the unevaluated
@@ -925,7 +925,7 @@ Built on the `solve` branch; see [solving](solving.md). Every name below is a
 - **Shape errors** are `InvalidArgument` until the approved
   `SolutionShapeError` exists in the kernel's error kinds.
 - **`SolutionNotFound`** is still in the kernel's `ErrorKind`, Python's
-  `cedar.errors`, and [errors](errors.md), unused by `solve`. Proposal: remove
+  `verin.errors`, and [errors](errors.md), unused by `solve`. Proposal: remove
   it (kernel change, not made on this branch).
 - **`is_complete`** is a method on every expression but a property on
   `Solution` (as the approved page says). Same name, two call styles.
@@ -941,13 +941,13 @@ here is unapproved. Details and the arithmetic table: [numbers](numbers.md).
 
 - **Names (proposed):** the registered name `negative_infinity` of the `-∞`
   atom (users write `-infinity`; the name appears only when parsing it
-  directly and in the C `cedar_construct`); kernel `BuiltinFunction::Infinity`,
+  directly and in the C `verin_construct`); kernel `BuiltinFunction::Infinity`,
   `NegativeInfinity`, `ComplexInfinity` (identifiers 21-23) and the fact bit
-  `FactBits::HAS_INFINITY`; Rust `cedar_core_functions::infinite::{Infinite,
+  `FactBits::HAS_INFINITY`; Rust `verin_core_functions::infinite::{Infinite,
   infinite, value, contains_infinity}`; Python class `InfiniteValue` (in the
   approved tree; its place beside `Number` is as built); 41 Lean theorem names
-  in `Cedar.Rules.Infinities`, `Cedar.Rules.InfiniteFunctions`, and
-  `Cedar.MustFail.Infinities`.
+  in `Verin.Rules.Infinities`, `Verin.Rules.InfiniteFunctions`, and
+  `Verin.MustFail.Infinities`.
 - **Printing (proposed):** `complex_infinity` prints by its name in the
   one-line form (a parseable word, no new character); LaTeX `\tilde{\infty}`.
   Alternative: a character such as `∞̃`, which would need a parser entry.
@@ -956,7 +956,7 @@ here is unapproved. Details and the arithmetic table: [numbers](numbers.md).
   must not read it as the indeterminate form `∞⁰`. Mathematica gives
   `Indeterminate`, SymPy `1`.
 - **Undefined vs. staying as built (question).** The approved design raises
-  `Undefined` for `∞ - ∞` and `0·∞`; built so. Cedar has since preferred values
+  `Undefined` for `∞ - ∞` and `0·∞`; built so. Verin has since preferred values
   over exceptions (solve's unsolved cases, "fewer exceptions are good"), and
   guards at construction. Should `∞ - ∞` stay an exception, or become a value
   (an unevaluated form, or a guard that is false)? An exception is what makes
@@ -964,8 +964,8 @@ here is unapproved. Details and the arithmetic table: [numbers](numbers.md).
   limit is the separate operation that answers it.
 - **Kept forms (question).** `ⅈ·∞`, `x·∞` (unknown sign), `x + ∞` (complex
   `x`), `log(-∞)`, `arcsin(∞)`, `(-∞)^(1/2)` stay as built: their limits are
-  directed infinities Cedar cannot name (Mathematica's `DirectedInfinity[z]`).
-  Should Cedar have directed infinities, collapse them to `complex_infinity`
+  directed infinities Verin cannot name (Mathematica's `DirectedInfinity[z]`).
+  Should Verin have directed infinities, collapse them to `complex_infinity`
   (the Riemann sphere's answer), or raise?
 - **Oscillating limits (question).** `sin(∞)` raises `Undefined`. Mathematica
   and SymPy return the range `[-1, 1]` (`Interval`, `AccumBounds`); a range
@@ -988,7 +988,7 @@ keyword, sequence limits from an integer variable's domain, parameter cases,
 **Reversal question (flagged separately): `NoLimit` as a value, not an
 exception.** The approved `NoLimit` page raises when a limit provably does
 not exist. Following "fewer exceptions are good" (the integration and solve
-decisions), Cedar returns the value `no_limit(e, x, to[, side], evidence)`
+decisions), Verin returns the value `no_limit(e, x, to[, side], evidence)`
 with the approved evidence (`one_sided_limits(left, right)` for `.left` and
 `.right`, `oscillation_bounds(low, high)` for `.bounds`). Reasons: a case
 split can contain it (a parameter value with no limit), it is a complete
@@ -1034,7 +1034,7 @@ Names and choices to approve:
 9. *Certificate kind* `limit` (payload `[expression, variable, to, side,
    result]`) and the proposed checker `limit_leading_terms`: analytic
    quotients by jets at finite points and rational functions at `±∞`
-   (`cedar_proved`, or `numerically_checked` for values only boxes reach);
+   (`verin_proved`, or `numerically_checked` for values only boxes reach);
    Gruntz and log-series answers are `unsupported` (see
    [limits](limits.md#certification)).
 10. *Lean rule names* cited by the steps (`limitContinuous`,
@@ -1049,7 +1049,7 @@ Names and choices to approve:
    now reads it from guaranteed enclosures (the functions' own hooks, ball
    arithmetic), only when the ball excludes zero. Numeric, but never a
    guess: a sign is proved or the step is undecided. Should this move to a
-   shared place (a kernel or `cedar-numeric` "sign of a constant") so
+   shared place (a kernel or `verin-numeric` "sign of a constant") so
    solving and simplification decide the same way? `sign(log(5) − log(3))`
    itself still stays unevaluated at construction.
 13. *`log u` is defined where `u ≠ 0`* (core-functions `guards::preserve`):
@@ -1068,7 +1068,7 @@ See [parallelism](parallelism.md).
 - *Default `threads` (the user):* "for now default to 2 simply so we can
   test parallelism while keeping things under control". 2 everywhere:
   Python, Rust, C, the test runner, and `just bench`
-  (`cedar_execution::DEFAULT_THREADS`). For now: revisit (performance cores
+  (`verin_execution::DEFAULT_THREADS`). For now: revisit (performance cores
   for Python?) once parallel paths have been exercised.
 - *Technical:* a per-process thread budget with the caller working too,
   `std` only (no rayon); the smallest position wins in "first success"
@@ -1083,7 +1083,7 @@ Still open, most important first:
    Rust. A persistent pool needs one audited `unsafe` block (lifetime
    erasure, as inside rayon and crossbeam). Recommended: decide after
    quiet-machine measurements of thread start against real workloads.
-2. *Environment variable* `CEDAR_THREADS` (proposed name) to override the
+2. *Environment variable* `VERIN_THREADS` (proposed name) to override the
    default.
 3. *Kernel change (lands alone):* `Ctx::map_in_order(items, |task, index, item| ...)`
    (proposed Rust name) with task contexts forked from the caller, and the
@@ -1094,7 +1094,7 @@ Still open, most important first:
    cancelled. Recommended; "fastest wins" breaks the approved rule.
 6. *`just bench --threads N`* (proposed flag): wall time, CPU time,
    instructions, cycles, and parallel efficiency per workload; the default
-   stays 1. CPU time needs `cedar-test-counters` to expose user and system
+   stays 1. CPU time needs `verin-test-counters` to expose user and system
    time (it reads them already).
 7. *`settings(threads=...)` inside an engine call:* today a nested scope
    changes `Settings.threads` but not `Run::threads()`. Make the `Run` the
@@ -1110,15 +1110,15 @@ Built on the `simplify` branch; see [simplify](simplify.md). Decisions for
 the user, in priority order:
 
 1. **Default method name: `"auto"` or `"all"`?** symrs approved `"all"`
-   (2026-12-09); Cedar's later convention (integration, 2026-12-17) is
+   (2026-12-09); Verin's later convention (integration, 2026-12-17) is
    `method="auto"` by default. *Recommendation:* `"auto"`, with `method`
    absent meaning the same, and no `"all"` (one name per concept). Built
    that way. Separate question because it reverses an approved symrs name.
 2. **`rational` cancels with a guard.** symrs's `"rational"` refused to
    cancel unless every denominator was known positive (no hole filling).
-   Cedar's construction keeps lost definedness as a guard (`x/x` is
+   Verin's construction keeps lost definedness as a guard (`x/x` is
    `1  (x ≠ 0)`), so simplify cancels and keeps the hole: `(x² − 1)/(x − 1)`
-   gives `x + 1  (x ≠ 1)`. *Recommendation:* follow Cedar (built). Separate
+   gives `x + 1  (x ≠ 1)`. *Recommendation:* follow Verin (built). Separate
    question because it reverses an approved symrs behavior.
 3. **`method` and `method_exclude` types.** Declared as an optional list of
    names (a single string also accepted by the engine); Rust
@@ -1130,9 +1130,9 @@ the user, in priority order:
 5. **Budget unit:** one method tried on one part (heavy methods more).
    *Recommendation:* keep; time budgets (`timedelta`) wait for a duration
    type in the declarations.
-6. **Rust names:** `cedar_simplification::{simplify_with_report, Options,
+6. **Rust names:** `verin_simplification::{simplify_with_report, Options,
    Strategy, Report, SimplifyStep, size}`, `Report.budget_exhausted`,
-   `Report.work`, `Report.budget`; theorem names `Cedar.Rules.simplify*`.
+   `Report.work`, `Report.budget`; theorem names `Verin.Rules.simplify*`.
    in input order. Needed before any expression-level parallel site.
 4. *Rust names (proposed):* `ThreadBudget` (`process`, `new`, `limit`,
    `available`, `map_in_order`, `first_in_order`), `first_in_order`,

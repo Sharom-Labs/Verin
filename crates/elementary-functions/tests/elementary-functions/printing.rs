@@ -5,7 +5,7 @@ use super::*;
 
 fn latex(ctx: &Ctx<'_>, e: Expr) -> String {
     let mut out = String::new();
-    cedar_printing::write_text(ctx, e, cedar_printing::Form::Latex, &mut out).unwrap();
+    verin_printing::write_text(ctx, e, verin_printing::Form::Latex, &mut out).unwrap();
     out
 }
 

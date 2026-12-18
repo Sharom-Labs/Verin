@@ -1,10 +1,10 @@
 //! Reduction by a list of divisors and zero-dimensionality.
 
-use cedar_polynomials::{
+use verin_polynomials::{
     MonomialOrder, MultivariateIntegerPolynomial, MultivariateRationalPolynomial, PolynomialError,
     is_zero_dimensional,
 };
-use cedar_test_support::start;
+use verin_test_support::start;
 
 use super::{parse, parse_all, to_rational};
 use crate::support::{modulus, run};

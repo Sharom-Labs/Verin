@@ -14,8 +14,8 @@
 
 use std::sync::{Arc, LazyLock};
 
-use cedar::{Ctx, Error, ErrorKind, Expr, NodeView, Workspace};
 use pyo3::prelude::*;
+use verin::{Ctx, Error, ErrorKind, Expr, NodeView, Workspace};
 
 use crate::scopes;
 
@@ -32,7 +32,7 @@ pub(crate) fn current(py: Python<'_>) -> PyResult<Arc<Workspace>> {
 
 /// An isolated workspace: `with Workspace():` makes new values there.
 /// Values made inside keep working after the block ends.
-#[pyclass(module = "cedar", name = "Workspace", frozen)]
+#[pyclass(module = "verin", name = "Workspace", frozen)]
 pub(crate) struct PythonWorkspace {
     inner: Arc<Workspace>,
 }

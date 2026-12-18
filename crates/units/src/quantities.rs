@@ -10,7 +10,7 @@
 //! kind is taken, so a binding builds `quantity=` with `domain=` as
 //! `Quantities(kind_set, domain)`.
 
-use cedar_kernel::{
+use verin_kernel::{
     Construction, Ctx, Decorations, Error, ErrorKind, Expr, FunctionDescriptor, FunctionId,
     FunctionProperties, Integer, NodeView, PropertyValue, RegistrationError, RegistryBuilder,
     RuleOutcome,
@@ -91,7 +91,7 @@ fn standard_set(ctx: &Ctx<'_>, name: &str) -> Result<Expr, Error> {
     let function = ctx.registry().function(name).ok_or_else(|| {
         Error::new(
             ErrorKind::Internal,
-            "quantity kinds need the standard sets; register cedar-sets",
+            "quantity kinds need the standard sets; register verin-sets",
         )
     })?;
     ctx.construct(function, &[])

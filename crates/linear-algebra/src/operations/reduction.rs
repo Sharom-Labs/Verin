@@ -2,7 +2,7 @@
 //! elimination: exact over the rationals for numbers-only matrices, over
 //! rational functions otherwise (guarded by its symbolic pivots).
 
-use cedar_kernel::{Ctx, Error, Expr, Integer, Value};
+use verin_kernel::{Ctx, Error, Expr, Integer, Value};
 
 use super::{
     expression, from_rational, integer_value, matrix_argument, rational_expression, rational_matrix,
@@ -193,7 +193,7 @@ pub(crate) fn full_rank_modulo_prime(
     ctx: &Ctx<'_>,
     matrix: &RationalMatrix,
 ) -> Result<bool, Error> {
-    let Some(modulus) = cedar_number_theory::Modulus::new(RANK_PRIME) else {
+    let Some(modulus) = verin_number_theory::Modulus::new(RANK_PRIME) else {
         return Ok(false);
     };
     let (integers, _) = clear_denominators(matrix, ctx.run())?;

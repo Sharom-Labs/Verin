@@ -9,10 +9,10 @@ use crate::core::{
     isolation::{self, Chain, Interval, Rows},
     solutions::{horner, substitute},
 };
-use cedar_arithmetic::Rational as Q;
-use cedar_execution::Run;
-use cedar_kernel::{Ctx, Error};
-use cedar_polynomials::{IntegerPolynomial as Poly, PolynomialError, RationalPolynomial as P};
+use verin_arithmetic::Rational as Q;
+use verin_execution::Run;
+use verin_kernel::{Ctx, Error};
+use verin_polynomials::{IntegerPolynomial as Poly, PolynomialError, RationalPolynomial as P};
 
 fn suffix(p: P, q: P, lits: &mut Vec<Q>, run: &Run) -> Result<Chain, PolynomialError> {
     if q.is_zero() {

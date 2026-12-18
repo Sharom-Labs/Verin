@@ -1,12 +1,12 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use cedar_test_runner::aggregation::{observe, take_cheapest_instructions};
-use cedar_test_runner::cargo::TestBinary;
-use cedar_test_runner::execution::{JobResult, TestRun};
-use cedar_test_runner::libtest::Outcome;
-use cedar_test_runner::measurement::GuardRecord;
-use cedar_test_support::start;
+use verin_test_runner::aggregation::{observe, take_cheapest_instructions};
+use verin_test_runner::cargo::TestBinary;
+use verin_test_runner::execution::{JobResult, TestRun};
+use verin_test_runner::libtest::Outcome;
+use verin_test_runner::measurement::GuardRecord;
+use verin_test_support::start;
 
 fn run(wall: u64, instructions: u64) -> TestRun {
     TestRun {
@@ -38,7 +38,7 @@ fn result(group: usize, run: TestRun) -> JobResult {
 
 fn binary() -> TestBinary {
     TestBinary {
-        package: "cedar-area".into(),
+        package: "verin-area".into(),
         target: "area".into(),
         executable: PathBuf::new(),
         directory: PathBuf::new(),

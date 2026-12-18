@@ -1,9 +1,9 @@
 //! SymPy's `benchmarks/polys.py`, `TimePolyManyGens`: `Poly(x, xs)` and
-//! `.is_linear` for one generator `x` of `xs = x0, ..., x(n-1)`. Cedar has
+//! `.is_linear` for one generator `x` of `xs = x0, ..., x(n-1)`. Verin has
 //! no polynomial type at the expression level; the closest operation that
 //! reads an expression as a polynomial in given generators is `degree`.
 
-use cedar::*;
+use verin::*;
 
 use super::symbol;
 use crate::session::Session;

@@ -1,9 +1,9 @@
-//! The native Python extension `cedar._cedar`: one generic entry point
+//! The native Python extension `verin._verin`: one generic entry point
 //! ([`call`](operations::call)) plus a small fixed set of fast paths
 //! (operators, comparisons, construction, printing), the class tree, and
 //! the settings and workspace scopes. The rest of the Python API is the
-//! generated layer in `python/cedar/_operations/`, copied onto the classes
-//! by `cedar/__init__.py`.
+//! generated layer in `python/verin/_operations/`, copied onto the classes
+//! by `verin/__init__.py`.
 //!
 //! Every engine call goes through [`engine::run`]: it builds a `Run` from
 //! the settings in effect, releases the GIL, and maps errors, panics, and
@@ -31,7 +31,7 @@ mod workspaces;
 use pyo3::prelude::*;
 
 #[pymodule]
-fn _cedar(module: &Bound<'_, PyModule>) -> PyResult<()> {
+fn _verin(module: &Bound<'_, PyModule>) -> PyResult<()> {
     panics::install();
     module.add_class::<expression::Expression>()?;
     module.add_class::<classes::Number>()?;

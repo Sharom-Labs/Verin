@@ -1,8 +1,8 @@
 //! Assumed facts as conditions: a step made inside an `.assume` rebuild
 //! holds only where the facts the rebuild assumed hold.
 
-use cedar_arithmetic::Integer;
-use cedar_kernel::{
+use verin_arithmetic::Integer;
+use verin_kernel::{
     BuiltinFunction, ConstructionStep, Ctx, Error, Expr, FactBits, Facts, IdSet, NodeView,
     StandardDomain,
 };

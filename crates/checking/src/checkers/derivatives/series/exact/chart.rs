@@ -7,7 +7,7 @@ use crate::core::{
     closed::Exact,
     jet::{self, Germ as E, Mono},
 };
-use cedar_kernel::{BuiltinFunction as B, Ctx, Error, Expr, NodeView};
+use verin_kernel::{BuiltinFunction as B, Ctx, Error, Expr, NodeView};
 
 struct Chart<'a, 'w> {
     ctx: &'a Ctx<'w>,
@@ -264,7 +264,7 @@ impl Chart<'_, '_> {
         let base = a.0.min(b.0).min(k);
         let n = bounded(k - base)? as usize;
         match jet::check(&a.at(base)?, &b.at(base)?, n, logs, self.ctx.run()) {
-            Err(cedar_arithmetic::ArithmeticError::NotDetermined) => Err(Unsupported),
+            Err(verin_arithmetic::ArithmeticError::NotDetermined) => Err(Unsupported),
             v => Ok(v?),
         }
     }

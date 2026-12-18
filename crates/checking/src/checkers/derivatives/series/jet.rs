@@ -4,9 +4,9 @@
 //! order before comparing its log degree. Never infer precision from the
 //! last nonzero coefficient, even after complete cancellation.
 use crate::checkers::gaussian::{Gaussian as G, PowerResult};
-use cedar_execution::{Interrupt, Run};
-use cedar_kernel::{Error, Integer, Rational as Q};
 use std::collections::BTreeMap;
+use verin_execution::{Interrupt, Run};
+use verin_kernel::{Error, Integer, Rational as Q};
 
 pub(super) enum Stop {
     Unsupported,
@@ -23,8 +23,8 @@ impl From<Interrupt> for Stop {
         Self::Error(e.into())
     }
 }
-impl From<cedar_arithmetic::ArithmeticError> for Stop {
-    fn from(e: cedar_arithmetic::ArithmeticError) -> Self {
+impl From<verin_arithmetic::ArithmeticError> for Stop {
+    fn from(e: verin_arithmetic::ArithmeticError) -> Self {
         Self::Error(e.into())
     }
 }

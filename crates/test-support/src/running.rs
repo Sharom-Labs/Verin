@@ -2,8 +2,8 @@ use std::cell::RefCell;
 use std::sync::Once;
 use std::time::Instant;
 
-use cedar_execution::EngineMemory;
-use cedar_test_counters::{
+use verin_execution::EngineMemory;
+use verin_test_counters::{
     ThreadAllocations, load_executable_pages, process_counters, process_live_bytes,
     thread_allocations,
 };
@@ -14,7 +14,7 @@ use crate::Measurement;
 ///
 /// The first call in a process first loads every page of the executable, so
 /// the one-time page-in cost lands on no test (see
-/// [`cedar_test_counters::load_executable_pages`]).
+/// [`verin_test_counters::load_executable_pages`]).
 pub fn start() -> RunningTest {
     static LOADED: Once = Once::new();
     LOADED.call_once(|| {

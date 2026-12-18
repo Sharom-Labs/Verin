@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use cedar_execution::DEFAULT_THREADS;
+use verin_execution::DEFAULT_THREADS;
 
 use crate::EvidenceLevel;
 

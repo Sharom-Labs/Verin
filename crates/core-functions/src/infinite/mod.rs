@@ -19,7 +19,7 @@ pub use power::power;
 pub use product::product;
 pub use sum::sum;
 
-use cedar_kernel::{
+use verin_kernel::{
     BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, Facts, FunctionId, NodeView,
     StandardDomain,
 };

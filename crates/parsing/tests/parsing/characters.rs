@@ -1,4 +1,4 @@
-use cedar_parsing::{CHARACTERS, Meaning, character};
+use verin_parsing::{CHARACTERS, Meaning, character};
 
 use crate::support::*;
 

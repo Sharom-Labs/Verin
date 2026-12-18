@@ -2,7 +2,7 @@
 //! defined, the condition holds exactly when the matrix's `n`-th power is
 //! zero there.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, Truth, Value};
+use verin_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, Truth, Value};
 
 use super::super::sampling::{Verdict, check_at_points};
 use super::{holds, input_at};

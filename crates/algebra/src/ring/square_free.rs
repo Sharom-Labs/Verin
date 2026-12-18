@@ -1,7 +1,7 @@
 //! Square-free decomposition over the integers (the polynomial core's Yun
 //! algorithm in the first variable, contents decomposed recursively).
 
-use cedar_kernel::{Ctx, Error, Integer};
+use verin_kernel::{Ctx, Error, Integer};
 
 use super::IntegerPolynomial;
 use crate::error::from_polynomial;

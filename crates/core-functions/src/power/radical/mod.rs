@@ -4,14 +4,14 @@
 //! `2^(1/2)·3^(1/2) → 6^(1/2)`. See [`canonical`] for the form.
 //!
 //! All rewrites hold on the principal branch for positive real bases
-//! (`Cedar.Rules.positiveProductPower`, `Cedar.Rules.positiveInversePower`,
-//! `Cedar.Rules.positiveTower`, `Cedar.Rules.positiveIntegerPart`).
+//! (`Verin.Rules.positiveProductPower`, `Verin.Rules.positiveInversePower`,
+//! `Verin.Rules.positiveTower`, `Verin.Rules.positiveIntegerPart`).
 
 mod atoms;
 mod canonical;
 
-use cedar_arithmetic::Rational;
-use cedar_kernel::{BuiltinFunction, Construction, Ctx, Error, Expr, NodeView, RuleOutcome};
+use verin_arithmetic::Rational;
+use verin_kernel::{BuiltinFunction, Construction, Ctx, Error, Expr, NodeView, RuleOutcome};
 
 use crate::exact;
 use canonical::{Canonical, canonical};
@@ -72,8 +72,8 @@ pub fn distribute(
     let Some(form) = canonical(ctx, exact::integer(1), &radicals)? else {
         return Ok(None);
     };
-    construction.cite("Cedar.Rules.positiveProductPower");
-    construction.cite("Cedar.Rules.positiveTower");
+    construction.cite("Verin.Rules.positiveProductPower");
+    construction.cite("Verin.Rules.positiveTower");
     cite(construction, &radicals);
     Ok(Some(RuleOutcome::Replace(build(ctx, form)?)))
 }
@@ -109,8 +109,8 @@ pub fn product(
     let Some(form) = canonical(ctx, exact::integer(1), radicals)? else {
         return Ok(None);
     };
-    construction.cite("Cedar.Rules.positiveProductPower");
-    construction.cite("Cedar.Rules.mergePowers");
+    construction.cite("Verin.Rules.positiveProductPower");
+    construction.cite("Verin.Rules.mergePowers");
     cite(construction, radicals);
     let mut powers = Vec::with_capacity(form.powers.len());
     for (base, exponent) in form.powers {
@@ -123,14 +123,14 @@ fn cite(construction: &Construction<'_, '_>, radicals: &[(Rational, Rational)]) 
     if !construction.recording() {
         return;
     }
-    construction.cite("Cedar.Rules.positiveProductPower");
-    construction.cite("Cedar.Rules.positiveTower");
-    construction.cite("Cedar.Rules.positiveIntegerPart");
+    construction.cite("Verin.Rules.positiveProductPower");
+    construction.cite("Verin.Rules.positiveTower");
+    construction.cite("Verin.Rules.positiveIntegerPart");
     if radicals
         .iter()
         .any(|(base, exponent)| !base.is_integer() || exponent.signum() < 0)
     {
-        construction.cite("Cedar.Rules.positiveInversePower");
+        construction.cite("Verin.Rules.positiveInversePower");
     }
 }
 
@@ -143,7 +143,7 @@ fn build(ctx: &Ctx<'_>, form: Canonical) -> Result<Expr, Error> {
         factors.push(ctx.power(ctx.integer(base)?, ctx.rational(exponent)?)?);
     }
     match factors.as_slice() {
-        [] => ctx.integer(cedar_arithmetic::Integer::ONE),
+        [] => ctx.integer(verin_arithmetic::Integer::ONE),
         [only] => Ok(*only),
         _ => ctx.construct_builtin(BuiltinFunction::Multiply, &factors),
     }

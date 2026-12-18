@@ -1,6 +1,6 @@
 //! The symbols an expression depends on.
 
-use cedar_kernel::{Ctx, Error, Expr, IdSet, NodeView};
+use verin_kernel::{Ctx, Error, Expr, IdSet, NodeView};
 
 use super::Heads;
 

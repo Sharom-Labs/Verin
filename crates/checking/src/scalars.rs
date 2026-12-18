@@ -2,7 +2,7 @@
 //! the Lean adapter. A domain that merely contains finite numbers (such
 //! as ExtendedReals) is not evidence that every member is finite.
 
-use cedar_kernel::{Ctx, Error, Expr, FactBits, IdMap, IdSet, NodeView, StandardDomain};
+use verin_kernel::{Ctx, Error, Expr, FactBits, IdMap, IdSet, NodeView, StandardDomain};
 
 pub(crate) fn finite_symbol(ctx: &Ctx<'_>, symbol: Expr) -> Result<bool, Error> {
     let facts = ctx.stored_facts(symbol)?;

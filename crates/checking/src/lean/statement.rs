@@ -2,7 +2,7 @@
 //! Lean's junk values: each side's definedness is spelled out.
 //!
 //! An expression is defined where every power `b ^ a` in it is
-//! (`Cedar.Rules.PowerDefined b a`: `b ≠ 0`, `a = 0`, or `0 < Re a`; for a
+//! (`Verin.Rules.PowerDefined b a`: `b ≠ 0`, `a = 0`, or `0 < Re a`; for a
 //! number `a` this is `b ≠ 0` when `a < 0` and nothing otherwise),
 //! each `log x` needs `x ≠ 0`, each `tan x` needs `cos x ≠ 0`, and
 //! every guard must hold. Two statement forms:
@@ -21,7 +21,7 @@
 pub(crate) struct Side {
     pub(crate) term: String,
     pub(crate) defined: Vec<String>,
-    /// Whether a definedness condition needs `Cedar.Rules.PowerDefined`.
+    /// Whether a definedness condition needs `Verin.Rules.PowerDefined`.
     pub(crate) uses_power_defined: bool,
 }
 
@@ -74,9 +74,9 @@ pub(crate) fn conditions_tactic() -> String {
     )
 }
 
-/// Introduces `cedar_<prefix>1 …` for `count` hypotheses.
+/// Introduces `verin_<prefix>1 …` for `count` hypotheses.
 pub(crate) fn names(prefix: &str, count: usize) -> Vec<String> {
-    (1..=count).map(|i| format!("cedar_{prefix}{i}")).collect()
+    (1..=count).map(|i| format!("verin_{prefix}{i}")).collect()
 }
 
 /// `⟨a, b, …⟩` (or the single name, or `trivial`).

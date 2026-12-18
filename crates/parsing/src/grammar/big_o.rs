@@ -14,7 +14,7 @@
 //! series value (side codes as stored: `0`, `1`, `-1`, and `2`, `-2` for
 //! `∞`, `-∞` with the point `0`).
 
-use cedar_kernel::{Decorations, Error, Expr, Integer};
+use verin_kernel::{Decorations, Error, Expr, Integer};
 
 use super::Parser;
 use crate::token::Kind;
@@ -125,7 +125,7 @@ impl<'w> Parser<'_, 'w, '_> {
         let terms = match others.as_slice() {
             [] => self.ctx.integer(Integer::ZERO)?,
             [only] => *only,
-            _ => self.construct(cedar_kernel::BuiltinFunction::Add, &others)?,
+            _ => self.construct(verin_kernel::BuiltinFunction::Add, &others)?,
         };
         let mut arguments = vec![terms];
         arguments.extend(big_o.parts);

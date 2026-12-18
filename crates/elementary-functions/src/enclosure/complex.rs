@@ -5,9 +5,9 @@
 use std::cell::RefCell;
 use std::cmp::Ordering;
 
-use cedar_arithmetic::{ArithmeticError, Ball};
-use cedar_execution::Run;
-use cedar_kernel::{Error, ErrorKind};
+use verin_arithmetic::{ArithmeticError, Ball};
+use verin_execution::Run;
+use verin_kernel::{Error, ErrorKind};
 
 use super::balls::{one, scale, zero};
 use super::constants::pi_ball as pi;

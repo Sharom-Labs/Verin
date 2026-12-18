@@ -51,7 +51,7 @@ have n{i} : {t} ≠ 0 := by intro z; rw [z,Polynomial.degree_zero] at d{i}; cont
     }
     writeln!(
         out,
-        "exact .last n{}\nnorm_num [List.signVariations,Cedar.Replay.sign] <;> decide",
+        "exact .last n{}\nnorm_num [List.signVariations,Verin.Replay.sign] <;> decide",
         polys.len() - 1
     )
     .unwrap();
@@ -142,7 +142,7 @@ fn interval(ctx: &Ctx<'_>, entry: &Entry, facts: &mut Facts) -> Result<(), Error
     };
     facts.push((
         format!("∃! y, {}", cond("y")),
-        format!("apply Cedar.Rules.realRootIsolationCertificate\n{proof}"),
+        format!("apply Verin.Rules.realRootIsolationCertificate\n{proof}"),
     ));
     Ok(())
 }
@@ -164,24 +164,24 @@ fn complex(entry: &Entry, x: &str, v: &Values, facts: &mut Facts) -> Result<usiz
         ));
     }
     let endpoints = entry.area.iter().map(q).collect::<Vec<_>>().join(" ");
-    let rect = format!("(Cedar.Theory.Winding.Rect.mk {endpoints} (by norm_num) (by norm_num))");
+    let rect = format!("(Verin.Theory.Winding.Rect.mk {endpoints} (by norm_num) (by norm_num))");
     let poly = format!(
-        "(Cedar.Replay.quad {} {})",
+        "(Verin.Replay.quad {} {})",
         q(&entry.p.coefficient(1)),
         q(&entry.p.coefficient(0))
     );
-    facts.push((format!("∃! z, {rect}.inside z ∧ {poly}.eval z = 0"),"apply Cedar.Replay.rectangle <;> norm_num [Cedar.Replay.horizontal,Cedar.Replay.vertical,Cedar.Replay.jump]".into()));
+    facts.push((format!("∃! z, {rect}.inside z ∧ {poly}.eval z = 0"),"apply Verin.Replay.rectangle <;> norm_num [Verin.Replay.horizontal,Verin.Replay.vertical,Verin.Replay.jump]".into()));
     facts.push((
         format!("{rect}.inside {x}"),
         format!(
-            "unfold Cedar.Theory.Winding.Rect.inside\nrefine ⟨?_,?_,?_,?_⟩\nall_goals {}",
+            "unfold Verin.Theory.Winding.Rect.inside\nrefine ⟨?_,?_,?_,?_⟩\nall_goals {}",
             v.arithmetic()
         ),
     ));
     let i = facts.len();
     facts.push((
         format!("{poly}.eval {x} = 0"),
-        format!("unfold Cedar.Replay.quad; {EVAL}"),
+        format!("unfold Verin.Replay.quad; {EVAL}"),
     ));
     Ok(i)
 }
@@ -194,7 +194,7 @@ fn witness(ctx: &Ctx<'_>, e: &Entry) -> Result<Expr, Error> {
     }
     let c = |i| e.p.coefficient(i);
     let run = ctx.run();
-    let num = |k| Rational::from_integer(cedar_kernel::Integer::from_i64(k));
+    let num = |k| Rational::from_integer(verin_kernel::Integer::from_i64(k));
     match e.p.degree() {
         Some(1) => ctx.rational(c(0).negate().divide(&c(1), run)?),
         Some(2) => {
@@ -276,7 +276,7 @@ have hi{i} : y{i} < {} := lt_of_le_of_ne box{i}.2 (by intro h; rw [h] at z{i}; n
   simp [List.pairwise_cons]; (repeat' apply And.intro) <;> linarith
 have deg : {f}.natDegree = {list}.length := by simp only [List.length_cons,List.length_nil]; compute_degree!
 have nz : {f} ≠ 0 := by intro h; rw [h] at deg; simp at deg
-have complete := Cedar.Replay.complete nz deg asc (by
+have complete := Verin.Replay.complete nz deg asc (by
   intro u hu
   simp only [List.mem_cons,List.not_mem_nil] at hu
   rcases hu with {} | h
@@ -354,7 +354,7 @@ pub(super) fn claim(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<LeanClaim, Error>
                     (
                         format!("{prev}.re = {z}.re ∧ |{prev}.im| < |{z}.im|"),
                         format!(
-                            "refine Cedar.Replay.tie fact{i} fact{j} ?_ ?_ ⟨{sep},?_,?_⟩\nall_goals {}",
+                            "refine Verin.Replay.tie fact{i} fact{j} ?_ ?_ ⟨{sep},?_,?_⟩\nall_goals {}",
                             v.arithmetic()
                         ),
                     )

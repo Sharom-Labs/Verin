@@ -9,9 +9,9 @@
 
 use std::cmp::Ordering;
 
-use cedar_arithmetic::Integer;
-use cedar_execution::{Interrupt, Run, map_in_order};
-use cedar_number_theory::{Modulus, remainder_u64};
+use verin_arithmetic::Integer;
+use verin_execution::{Interrupt, Run, map_in_order};
+use verin_number_theory::{Modulus, remainder_u64};
 
 use super::modular::{IMAGE_BATCH, modular_image};
 use crate::multivariate::modular::{ModularMultivariate, compare_lexicographic};
@@ -122,7 +122,7 @@ pub(crate) fn brown_gcd(
     }
 }
 
-// Instruction sweep (`cedar:gcd:height-*`): dispatch at degree five
+// Instruction sweep (`verin:gcd:height-*`): dispatch at degree five
 // added work; keep prime batches for the degree-eight-sized grids.
 const PRIME_BATCH_WORK: usize = 1 << 17;
 

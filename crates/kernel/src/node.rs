@@ -1,4 +1,4 @@
-use cedar_arithmetic::{Integer, Rational};
+use verin_arithmetic::{Integer, Rational};
 
 use crate::store::SymbolKey;
 use crate::{Expr, FunctionId, PendingId, SymbolId};

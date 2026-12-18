@@ -12,8 +12,8 @@
 
 use std::cmp::Ordering;
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, NodeKind, Rational};
-use cedar_polynomials::{
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, NodeKind, Rational};
+use verin_polynomials::{
     Monomial, MultivariateIntegerPolynomial as IntegerPolynomial,
     MultivariateRationalPolynomial as Polynomial,
 };

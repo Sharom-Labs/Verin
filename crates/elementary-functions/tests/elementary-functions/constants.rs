@@ -72,7 +72,7 @@ fn constants_print_and_parse() {
         assert_eq!(parse(ctx, "3 + 4*I"), parse(ctx, "4·ⅈ + 3"));
         assert_eq!(parse(ctx, "pi"), pi(ctx));
         assert_eq!(parse(ctx, "E"), constant(ctx, "E"));
-        // `E^u` is `exp(u)` (`Cedar.Rules.eulerPower`), however it is written.
+        // `E^u` is `exp(u)` (`Verin.Rules.eulerPower`), however it is written.
         for text in ["ℯ^x", "E^x", "E**x"] {
             assert_eq!(parse(ctx, text), parse(ctx, "exp(x)"), "{text}");
         }

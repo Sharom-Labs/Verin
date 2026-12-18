@@ -60,7 +60,7 @@ fn linear_solutions_substitute_back() {
         // A count proves a univariate answer; a system only has member
         // evidence, and an empty system answer has no member to check.
         let expected = if size == 1 {
-            EvidenceLevel::CedarProved
+            EvidenceLevel::VerinProved
         } else if empty {
             EvidenceLevel::Unsupported
         } else {
@@ -82,7 +82,7 @@ fn polynomial_solutions_substitute_back_and_count_the_distinct_roots() {
         assert!(
             matches!(
                 level,
-                EvidenceLevel::CedarProved | EvidenceLevel::NumericallyChecked
+                EvidenceLevel::VerinProved | EvidenceLevel::NumericallyChecked
             ),
             "{polynomial}: {level:?}"
         );

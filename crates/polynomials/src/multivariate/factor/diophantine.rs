@@ -5,7 +5,7 @@
 //! one power of `y_s` at a time; in `x` alone the solution comes from the
 //! partial fractions of `1 / Π a_i`.
 
-use cedar_execution::Run;
+use verin_execution::Run;
 
 use crate::multivariate::modular::ModularMultivariate;
 use crate::{ModularPolynomial, PolynomialError};

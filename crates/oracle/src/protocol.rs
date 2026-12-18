@@ -1,14 +1,14 @@
 use std::time::Duration;
 
-use cedar_execution::{CancelToken, Clock, EngineMemory, Limits, Run};
 use serde_json::{Value, json};
+use verin_execution::{CancelToken, Clock, EngineMemory, Limits, Run};
 
 use crate::{membership, memory};
 
 const PROTOCOL: &str = "angreal/0";
 const MEMBERSHIP: &str = "ideal_membership";
 // Bump when certificate encoding or answers change, including engine changes.
-const VERSION: &str = concat!("2+cedar-", env!("CARGO_PKG_VERSION"));
+const VERSION: &str = concat!("2+verin-", env!("CARGO_PKG_VERSION"));
 
 pub(crate) struct Session {
     ready: bool,

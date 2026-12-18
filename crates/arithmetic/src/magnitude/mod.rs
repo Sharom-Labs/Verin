@@ -21,7 +21,7 @@ pub(crate) use square_root::floor_square_root;
 
 use std::cmp::Ordering;
 
-use cedar_execution::{Interrupt, Run};
+use verin_execution::{Interrupt, Run};
 
 /// 2^64 as a double-width value.
 pub(crate) const LIMB_BASE: u128 = 1 << 64;

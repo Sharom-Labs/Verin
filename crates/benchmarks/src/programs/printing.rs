@@ -1,7 +1,7 @@
 //! SymPy's benchmark suite, `benchmarks/printing.py`: one-line text
 //! (`str`) and LaTeX of deep and wide expressions, and of `n × n` matrices.
 
-use cedar::*;
+use verin::*;
 
 use super::{integer, symbol};
 use crate::session::Session;
@@ -18,7 +18,7 @@ fn nested_logarithm(ctx: &Ctx<'_>, depth: usize) -> Result<Expr, Error> {
 
 /// `atan2(atan2(...), atan2(...))`, `depth` times with both arguments the
 /// previous expression (a DAG that prints as a tree of `2^depth` leaves),
-/// built in setup. `arctan2` is Cedar's `atan2` (same argument order).
+/// built in setup. `arctan2` is Verin's `atan2` (same argument order).
 fn nested_arctan2(ctx: &Ctx<'_>, depth: usize) -> Result<Expr, Error> {
     let arctan2 = ctx.registry().function("arctan2").ok_or_else(|| {
         Error::new(

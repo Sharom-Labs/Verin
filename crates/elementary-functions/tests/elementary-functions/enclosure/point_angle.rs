@@ -1,7 +1,7 @@
 //! `arctan2(y, x) = arg(x + iy)`: every quadrant, the axes, the cut, and
 //! the refusals.
 
-use cedar_arithmetic::{Ball, Dyadic};
+use verin_arithmetic::{Ball, Dyadic};
 
 use super::boxes::*;
 use crate::*;

@@ -4,7 +4,7 @@
 
 use crate::engine::*;
 use crate::support::*;
-use cedar_checking::{RecordedStep, record};
+use verin_checking::{RecordedStep, record};
 
 const REAL: &[(&str, &str)] = &[("x", "Reals"), ("a", "Reals"), ("b", "Reals")];
 
@@ -61,13 +61,13 @@ fn real_answers_differentiate_back_and_cite_the_osr_theorems() {
         let (found, level, cites) = certified(REAL, input);
         assert_eq!(found, answer, "{input}");
         assert!(
-            matches!(level, EvidenceLevel::CedarProved),
+            matches!(level, EvidenceLevel::VerinProved),
             "{input}: {level:?}"
         );
         assert!(
             cites
                 .iter()
-                .any(|c| c == "Cedar.Rules.antiderivativeCertificate")
+                .any(|c| c == "Verin.Rules.antiderivativeCertificate")
         );
         assert!(
             cites
@@ -98,7 +98,7 @@ fn a_missing_factor_can_be_a_zero_power_in_a_certified_reduction() {
         Ok(())
     });
     let (_, level, cites) = certified(REAL, input);
-    assert_eq!(level, EvidenceLevel::CedarProved);
+    assert_eq!(level, EvidenceLevel::VerinProved);
     assert!(
         cites
             .iter()
@@ -112,7 +112,7 @@ fn a_residual_chain_keeps_its_domain_and_theorems() {
     // Reduction of a log power repeats the same rule and terminates at a
     // different one. The chain applies on the positive real axis only.
     let (answer, level, cites) = certified(REAL, "log(x)^5");
-    assert_eq!(level, EvidenceLevel::CedarProved);
+    assert_eq!(level, EvidenceLevel::VerinProved);
     assert!(!answer.contains("integral("), "{answer}");
     assert!(answer.contains("x > 0"), "{answer}");
     assert!(
@@ -192,7 +192,7 @@ fn a_complex_variable_uses_only_rules_certified_over_the_complex_numbers() {
     // over ℂ leads to an answer that carries the cut as a guard.
     let (answer, level, cites) = certified(&[], "log(x)");
     assert_eq!(answer, "x·(log(x) - 1)  (¬(x ∈ NonpositiveReals), x ≠ 0)");
-    assert_eq!(level, EvidenceLevel::CedarProved);
+    assert_eq!(level, EvidenceLevel::VerinProved);
     let osr: Vec<&String> = cites.iter().filter(|c| c.starts_with("OSR.")).collect();
     assert!(
         !osr.is_empty() && osr.iter().all(|c| c.ends_with("_complex")),
@@ -277,7 +277,7 @@ fn an_expensive_reduction_does_not_starve_a_quartic_substitution() {
         with_plain_ctx(|ctx| {
             declare(ctx, symbols);
             let e = parse(ctx, "(a+b*x^2+c*x^4)^3/x");
-            let answer = cedar_integration::rubi_survey::integrate_at_depth(
+            let answer = verin_integration::rubi_survey::integrate_at_depth(
                 ctx,
                 e,
                 parse(ctx, "x"),
@@ -298,29 +298,29 @@ fn an_expensive_reduction_does_not_starve_a_quartic_substitution() {
 }
 
 /// Coverage over Rubi's own test problems (not a test: a measurement).
-/// `CEDAR_RUBI_PROBLEMS` names a file of `id<TAB>symbols<TAB>integrand`
+/// `VERIN_RUBI_PROBLEMS` names a file of `id<TAB>symbols<TAB>integrand`
 /// lines (symbols real, `x` real); prints one line per problem and a summary.
-/// `CEDAR_RUBI_SECONDS` sets the time limit per problem (default 2).
+/// `VERIN_RUBI_SECONDS` sets the time limit per problem (default 2).
 #[test]
-#[ignore = "measurement: run by hand with CEDAR_RUBI_PROBLEMS"]
+#[ignore = "measurement: run by hand with VERIN_RUBI_PROBLEMS"]
 fn coverage_on_rubi_problems() {
     use std::time::{Duration, Instant};
-    let Ok(path) = std::env::var("CEDAR_RUBI_PROBLEMS") else {
+    let Ok(path) = std::env::var("VERIN_RUBI_PROBLEMS") else {
         return;
     };
     let problems = std::fs::read_to_string(path).unwrap();
-    let seconds = std::env::var("CEDAR_RUBI_SECONDS")
+    let seconds = std::env::var("VERIN_RUBI_SECONDS")
         .ok()
         .and_then(|s| s.parse().ok())
         .unwrap_or(2);
-    let depth = std::env::var("CEDAR_RUBI_DEPTH").ok().map(|depth| {
+    let depth = std::env::var("VERIN_RUBI_DEPTH").ok().map(|depth| {
         if depth == "unbounded" {
             None
         } else {
             Some(
                 depth
                     .parse()
-                    .expect("CEDAR_RUBI_DEPTH is an integer or unbounded"),
+                    .expect("VERIN_RUBI_DEPTH is an integer or unbounded"),
             )
         }
     });
@@ -369,7 +369,7 @@ fn coverage_on_rubi_problems() {
             [IntegrateMethod::Rubi, IntegrateMethod::Auto].map(|method| {
                 let started = Instant::now();
                 let answer = match depth {
-                    Some(depth) => cedar_integration::rubi_survey::integrate_at_depth(
+                    Some(depth) => verin_integration::rubi_survey::integrate_at_depth(
                         ctx,
                         e,
                         x,
@@ -481,14 +481,14 @@ fn an_answer_is_guarded_to_the_region_its_theorems_speak_for() {
 #[ignore = "local OSR catalogue and coverage corpus"]
 fn survey_on_rubi_problems() {
     let (Ok(file), Ok(path)) = (
-        std::env::var("CEDAR_RUBI_CATALOGUE"),
-        std::env::var("CEDAR_RUBI_PROBLEMS"),
+        std::env::var("VERIN_RUBI_CATALOGUE"),
+        std::env::var("VERIN_RUBI_PROBLEMS"),
     ) else {
         return;
     };
     let data =
-        cedar_osr::format::ruleset::read_ruleset(&std::fs::read_to_string(file).unwrap()).unwrap();
-    let survey = cedar_integration::rubi_survey::Survey::new(&data);
+        verin_osr::format::ruleset::read_ruleset(&std::fs::read_to_string(file).unwrap()).unwrap();
+    let survey = verin_integration::rubi_survey::Survey::new(&data);
     for line in std::fs::read_to_string(path).unwrap().lines() {
         let mut parts = line.split('\t');
         let id = parts.next().unwrap();
@@ -505,7 +505,7 @@ fn survey_on_rubi_problems() {
                 let r = data.rule(name).unwrap();
                 println!(
                     "hit\t{id}\t{name}\t{fractional}\t{}",
-                    r.is_refuted(cedar_osr::Domain::Real)
+                    r.is_refuted(verin_osr::Domain::Real)
                 );
             }
             Ok(())
@@ -551,9 +551,9 @@ fn fractional_primitives_differentiate_on_the_cited_domain() {
             EvidenceLevel::NumericallyChecked,
             "{answer} {cites:?}"
         );
-        let name = format!("Cedar.Rules.Rubi.{proof}");
+        let name = format!("Verin.Rules.Rubi.{proof}");
         assert!(
-            cites.contains(&name) && cedar_format::theorems::is_known_theorem(&name),
+            cites.contains(&name) && verin_format::theorems::is_known_theorem(&name),
             "{cites:?}"
         );
     }
@@ -583,7 +583,7 @@ fn mixed_powers_keep_each_base_and_parameter_case() {
             "{level:?} {answer}"
         );
         assert!(
-            cites.contains(&format!("Cedar.Rules.Rubi.{proof}")),
+            cites.contains(&format!("Verin.Rules.Rubi.{proof}")),
             "{answer} {cites:?}"
         );
     }
@@ -596,7 +596,7 @@ fn an_integer_recurrence_does_not_certify_a_fractional_match() {
     // instance cannot borrow that citation even though p itself is integral.
     let (answer, _, cites) = certified(&[], "x^(4/3)*log(x)^2");
     assert!(answer.starts_with("integral("), "{answer} {cites:?}");
-    assert!(!cites.iter().any(|c| c.starts_with("Cedar.Rules.Rubi.")));
+    assert!(!cites.iter().any(|c| c.starts_with("Verin.Rules.Rubi.")));
 }
 
 #[test]
@@ -608,7 +608,7 @@ fn a_deep_reduction_returns_on_a_worker_stack() {
             let input = parse(ctx, "(1+b*log(a*x))^60");
             // An unevaluated remainder is allowed; exhausting the worker
             // stack before returning either answer is not.
-            cedar_integration::rubi_survey::integrate_at_depth(
+            verin_integration::rubi_survey::integrate_at_depth(
                 ctx,
                 input,
                 parse(ctx, "x"),

@@ -1,4 +1,4 @@
-use cedar_c::*;
+use verin_c::*;
 
 use crate::support::Session;
 
@@ -10,19 +10,19 @@ fn symbols_numbers_and_arithmetic() {
     assert_eq!(session.symbol("x"), x, "one name is one symbol");
     let mut result = 0;
     unsafe {
-        assert_eq!(cedar_add(session.ctx, x, two, &mut result), OK);
+        assert_eq!(verin_add(session.ctx, x, two, &mut result), OK);
         assert_eq!(result, session.parse("x + 2"));
-        assert_eq!(cedar_subtract(session.ctx, x, two, &mut result), OK);
+        assert_eq!(verin_subtract(session.ctx, x, two, &mut result), OK);
         assert_eq!(result, session.parse("x - 2"));
-        assert_eq!(cedar_multiply(session.ctx, x, two, &mut result), OK);
+        assert_eq!(verin_multiply(session.ctx, x, two, &mut result), OK);
         assert_eq!(result, session.parse("2*x"));
-        assert_eq!(cedar_divide(session.ctx, x, two, &mut result), OK);
+        assert_eq!(verin_divide(session.ctx, x, two, &mut result), OK);
         assert_eq!(result, session.parse("x/2"));
-        assert_eq!(cedar_power(session.ctx, x, two, &mut result), OK);
+        assert_eq!(verin_power(session.ctx, x, two, &mut result), OK);
         assert_eq!(result, session.parse("x^2"));
-        assert_eq!(cedar_negate(session.ctx, x, &mut result), OK);
+        assert_eq!(verin_negate(session.ctx, x, &mut result), OK);
         assert_eq!(result, session.parse("-x"));
-        assert_eq!(cedar_rational(session.ctx, 6, -4, &mut result), OK);
+        assert_eq!(verin_rational(session.ctx, 6, -4, &mut result), OK);
         assert_eq!(result, session.parse("-3/2"));
     }
 }
@@ -35,23 +35,23 @@ fn integers_of_any_size_and_back() {
     let mut small = 0;
     unsafe {
         assert_eq!(
-            cedar_integer_from_text(session.ctx, text.as_ptr().cast(), text.len(), &mut big),
+            verin_integer_from_text(session.ctx, text.as_ptr().cast(), text.len(), &mut big),
             OK
         );
         assert_eq!(session.text(big), text);
         assert_eq!(
-            cedar_integer_to_int64(session.ctx, big, &mut small),
+            verin_integer_to_int64(session.ctx, big, &mut small),
             USAGE_ERROR
         );
         assert_eq!(session.kind(), 506);
         assert_eq!(
-            cedar_integer_to_int64(session.ctx, session.integer(-7), &mut small),
+            verin_integer_to_int64(session.ctx, session.integer(-7), &mut small),
             OK
         );
         assert_eq!(small, -7);
         let bad = "12x";
         assert_eq!(
-            cedar_integer_from_text(session.ctx, bad.as_ptr().cast(), bad.len(), &mut big),
+            verin_integer_from_text(session.ctx, bad.as_ptr().cast(), bad.len(), &mut big),
             USAGE_ERROR
         );
         assert_eq!(big, 0, "a failed call clears its result");
@@ -62,20 +62,20 @@ fn integers_of_any_size_and_back() {
 fn a_symbol_in_a_domain() {
     let session = Session::new();
     let reals = session.parse("Reals");
-    let mut options = std::mem::MaybeUninit::<cedar_symbol_options>::uninit();
+    let mut options = std::mem::MaybeUninit::<verin_symbol_options>::uninit();
     let mut t = 0;
     unsafe {
-        cedar_symbol_options_init(options.as_mut_ptr());
+        verin_symbol_options_init(options.as_mut_ptr());
         let mut options = options.assume_init();
-        assert_eq!(options.size, size_of::<cedar_symbol_options>());
+        assert_eq!(options.size, size_of::<verin_symbol_options>());
         options.domain = reals;
         assert_eq!(
-            cedar_symbol(session.ctx, c"t".as_ptr(), NUL_TERMINATED, &options, &mut t),
+            verin_symbol(session.ctx, c"t".as_ptr(), NUL_TERMINATED, &options, &mut t),
             OK
         );
         // The same name with another domain is a conflict.
         assert_eq!(
-            cedar_symbol(
+            verin_symbol(
                 session.ctx,
                 c"t".as_ptr(),
                 NUL_TERMINATED,
@@ -96,7 +96,7 @@ fn functions_by_name_through_construction() {
     unsafe {
         let name = "sin";
         assert_eq!(
-            cedar_construct(
+            verin_construct(
                 session.ctx,
                 name.as_ptr().cast(),
                 name.len(),
@@ -109,7 +109,7 @@ fn functions_by_name_through_construction() {
         assert_eq!(result, zero);
         let name = "sine";
         assert_eq!(
-            cedar_construct(
+            verin_construct(
                 session.ctx,
                 name.as_ptr().cast(),
                 name.len(),
@@ -128,7 +128,7 @@ fn division_by_zero_is_undefined() {
     let session = Session::new();
     let mut result = 0;
     unsafe {
-        let status = cedar_divide(
+        let status = verin_divide(
             session.ctx,
             session.integer(1),
             session.integer(0),
@@ -136,7 +136,7 @@ fn division_by_zero_is_undefined() {
         );
         assert_eq!(status, MATHEMATICAL_ERROR);
         assert_eq!(
-            cedar_rational(session.ctx, 1, 0, &mut result),
+            verin_rational(session.ctx, 1, 0, &mut result),
             MATHEMATICAL_ERROR
         );
     }
@@ -150,7 +150,7 @@ fn bad_text_and_null_outputs_are_usage_errors() {
     let invalid = [0x66u8, 0xff];
     let mut result = 0;
     unsafe {
-        let status = cedar_symbol(
+        let status = verin_symbol(
             session.ctx,
             invalid.as_ptr().cast(),
             2,
@@ -159,10 +159,10 @@ fn bad_text_and_null_outputs_are_usage_errors() {
         );
         assert_eq!(status, USAGE_ERROR);
         assert_eq!(
-            crate::support::borrowed(cedar_error_parameter(session.error(), std::ptr::null_mut())),
+            crate::support::borrowed(verin_error_parameter(session.error(), std::ptr::null_mut())),
             "name"
         );
-        let status = cedar_symbol(
+        let status = verin_symbol(
             session.ctx,
             std::ptr::null(),
             3,
@@ -170,13 +170,13 @@ fn bad_text_and_null_outputs_are_usage_errors() {
             &mut result,
         );
         assert_eq!(status, USAGE_ERROR);
-        let status = cedar_add(
+        let status = verin_add(
             session.ctx,
             session.integer(1),
             session.integer(2),
             std::ptr::null_mut(),
         );
         assert_eq!(status, USAGE_ERROR);
-        assert_eq!(cedar_add(session.ctx, 0, 0, &mut result), USAGE_ERROR);
+        assert_eq!(verin_add(session.ctx, 0, 0, &mut result), USAGE_ERROR);
     }
 }

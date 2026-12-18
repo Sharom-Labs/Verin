@@ -3,7 +3,7 @@
 //! and their inverses. A call is recognized by its function's undecorated
 //! name, looked up once per function met in a call (not once per node).
 
-use cedar_kernel::{Ctx, Error, ErrorKind, Expr, FunctionId, Integer};
+use verin_kernel::{Ctx, Error, ErrorKind, Expr, FunctionId, Integer};
 
 /// A named elementary function with a derivative rule.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

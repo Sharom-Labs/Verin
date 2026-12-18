@@ -1,12 +1,12 @@
 //! Adapted from SymPy 1.14.0 `polys/tests/test_ring_series.py::test_rs_series`
 //! (BSD-3-Clause): the truncated series of its expressions in `a` around 0.
-//! SymPy's precision `n` is exclusive and Cedar's `up_to` inclusive, so
+//! SymPy's precision `n` is exclusive and Verin's `up_to` inclusive, so
 //! `n = 5` is `up_to = 4`; on the grid of fifteenths of the Puiseux items,
 //! `n = 2` is `up_to = 29/15`. Inputs are built in setup; the measured
 //! region is `series_expansion` (and `without_big_o` for the whole test,
 //! which compares polynomials as `rs_series(...).as_expr()` does).
 
-use cedar::*;
+use verin::*;
 
 use super::{symbol, text};
 use crate::session::Session;

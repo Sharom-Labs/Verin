@@ -4,7 +4,7 @@
 //! `(-π, π]`), and `exp(c·log(x))` to `x^c`, the definition of the
 //! principal power, guarded by `x ≠ 0` unless the facts prove it.
 
-use cedar_kernel::{BuiltinFunction, Error, Expr, NodeView};
+use verin_kernel::{BuiltinFunction, Error, Expr, NodeView};
 
 use super::Tools;
 use crate::rewrite::{Rewrite, argument_of, factors, integer, product, relation, sign, sum, terms};
@@ -101,7 +101,7 @@ fn combine(tools: &mut Tools<'_, '_>, node: Expr) -> Result<Option<Rewrite>, Err
     if !changed {
         return Ok(None);
     }
-    let rewrite = Rewrite::new(sum(ctx, &out)?, &["Cedar.Rules.simplifyLogAddPositive"])
+    let rewrite = Rewrite::new(sum(ctx, &out)?, &["Verin.Rules.simplifyLogAddPositive"])
         .with_conditions(conditions);
     tools.best(node, vec![rewrite])
 }
@@ -144,6 +144,6 @@ fn exp_of_log(tools: &mut Tools<'_, '_>, node: Expr) -> Result<Option<Rewrite>, 
     }
     tools.best(
         node,
-        vec![Rewrite::new(output, &["Cedar.Rules.simplifyExpLog"])],
+        vec![Rewrite::new(output, &["Verin.Rules.simplifyExpLog"])],
     )
 }

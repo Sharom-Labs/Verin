@@ -2,8 +2,8 @@
 //! rational, `b·ⅈ` (a product of a rational and `(-1)^(1/2)`, or `ⅈ`
 //! alone), or a sum of one of each.
 
-use cedar_arithmetic::Rational;
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView};
+use verin_arithmetic::Rational;
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView};
 
 use crate::angles::leaf;
 use crate::constants::{imaginary, is_imaginary_unit};

@@ -15,8 +15,8 @@
 
 use std::cmp::Ordering;
 
-use cedar_execution::{Interrupt, Run, map_in_order};
-use cedar_number_theory::Modulus;
+use verin_execution::{Interrupt, Run, map_in_order};
+use verin_number_theory::Modulus;
 
 use crate::multivariate::modular::{ModularMultivariate, compare_lexicographic};
 use crate::{ModularPolynomial, PolynomialError};

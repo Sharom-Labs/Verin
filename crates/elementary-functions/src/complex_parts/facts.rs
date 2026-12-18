@@ -9,7 +9,7 @@
 //! | `real_part z`, `imaginary_part z`, `phase z` | real (`realPartIsReal`, `imaginaryPartIsReal`, `phaseIsReal`) |
 //! | `sign z` | for real `z`: an integer with `z`'s sign (`signRealInteger`, `signRealSign`); nonzero if `z` is (`signNonzero`) |
 
-use cedar_kernel::{Ctx, Expr, FactBits, Facts, FunctionId, StandardDomain};
+use verin_kernel::{Ctx, Expr, FactBits, Facts, FunctionId, StandardDomain};
 
 use super::{Component, part_of};
 use crate::facts::{eligible, nonzero, real};

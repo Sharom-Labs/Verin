@@ -10,8 +10,8 @@
 //!
 //! Verification candidate, written in the Aeneas style.
 
-use cedar_execution::Run;
-use cedar_kernel::{Error, Rational};
+use verin_execution::Run;
+use verin_kernel::{Error, Rational};
 
 use super::rational::RationalMatrix;
 

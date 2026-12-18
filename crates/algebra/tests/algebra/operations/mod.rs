@@ -7,7 +7,7 @@ pub mod groebner;
 mod resultant;
 mod together;
 
-use cedar_kernel::{Error, ErrorKind};
+use verin_kernel::{Error, ErrorKind};
 
 pub fn is_not_polynomial<T>(result: Result<T, Error>) -> bool {
     matches!(

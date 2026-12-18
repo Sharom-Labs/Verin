@@ -1,8 +1,8 @@
-//! Results pass the checkers `cedar-checking` registers, and recorded
+//! Results pass the checkers `verin-checking` registers, and recorded
 //! certificates check exactly.
 
-use cedar_checking::{RecordedStep, Recording, check_certificate, record};
-use cedar_kernel::*;
+use verin_checking::{RecordedStep, Recording, check_certificate, record};
+use verin_kernel::*;
 
 use crate::support::*;
 
@@ -18,7 +18,7 @@ fn checked(
     checker(ctx, &inputs, &Value::Expr(output))
 }
 
-/// `operation(input)` passes its registered checker at `CedarProved`.
+/// `operation(input)` passes its registered checker at `VerinProved`.
 fn assert_proved(operation: &str, input: &str) {
     with_checked_ctx(|ctx| {
         let e = parse(ctx, input);
@@ -27,7 +27,7 @@ fn assert_proved(operation: &str, input: &str) {
         };
         assert_eq!(
             checked(ctx, operation, &[e], result)?,
-            EvidenceLevel::CedarProved,
+            EvidenceLevel::VerinProved,
             "{operation}({input})"
         );
         Ok(())
@@ -48,7 +48,7 @@ fn factorizations_are_proved_exactly() {
 fn reciprocal_quartic_structure_requires_all_three_quadratic_checks() {
     with_checked_ctx(|ctx| {
         for (input, expected) in [
-            ("x**4 - 10*x**2 + 1", EvidenceLevel::CedarProved),
+            ("x**4 - 10*x**2 + 1", EvidenceLevel::VerinProved),
             // Factors as (x² + x - 1)(x² - x - 1), despite being rootless.
             ("x**4 - 3*x**2 + 1", EvidenceLevel::Inconclusive),
         ] {
@@ -129,7 +129,7 @@ fn a_dropped_guard_is_not_proved() {
         let wrong = parse(ctx, "x+1");
         assert_ne!(
             checked(ctx, "cancel", &[e], wrong)?,
-            EvidenceLevel::CedarProved
+            EvidenceLevel::VerinProved
         );
         Ok(())
     });
@@ -156,13 +156,13 @@ fn gcds_are_proved_and_wrong_ones_refuted() {
     with_checked_ctx(|ctx| {
         let (a, b) = (parse(ctx, "x**2-1"), parse(ctx, "x**2+2*x+1"));
         let g = gcd(ctx, a, b)?;
-        assert_eq!(checked(ctx, "gcd", &[a, b], g)?, EvidenceLevel::CedarProved);
+        assert_eq!(checked(ctx, "gcd", &[a, b], g)?, EvidenceLevel::VerinProved);
         let one = parse(ctx, "1");
         assert!(checked(ctx, "gcd", &[a, b], one).is_err());
         let (c, d) = (parse(ctx, "x**2*y+x*y"), parse(ctx, "x*y**2+y**2"));
         // Several variables: coprime cofactors by specialization.
         let h = gcd(ctx, c, d)?;
-        assert_eq!(checked(ctx, "gcd", &[c, d], h)?, EvidenceLevel::CedarProved);
+        assert_eq!(checked(ctx, "gcd", &[c, d], h)?, EvidenceLevel::VerinProved);
         Ok(())
     });
 }
@@ -185,7 +185,7 @@ fn assert_certificate_proved(body: impl FnOnce(&Ctx<'_>) -> Result<Expr, Error>)
     with_checked_ctx(|ctx| {
         let (result, recording) = record(ctx, body);
         result?;
-        assert_eq!(recorded_level(ctx, &recording)?, EvidenceLevel::CedarProved);
+        assert_eq!(recorded_level(ctx, &recording)?, EvidenceLevel::VerinProved);
         Ok(())
     });
 }
@@ -256,12 +256,12 @@ fn pseudo_remainders_are_proved() {
     assert_checked(
         "pseudo_remainder",
         &["x*y**2 + 1", "2*y + x", "y"],
-        EvidenceLevel::CedarProved,
+        EvidenceLevel::VerinProved,
     );
     assert_checked(
         "pseudo_remainder",
         &["x + y", "x**2", "x"],
-        EvidenceLevel::CedarProved,
+        EvidenceLevel::VerinProved,
     );
 }
 
@@ -270,7 +270,7 @@ fn symbolic_resultants_are_proved() {
     assert_checked(
         "resultant",
         &["x**2*y + 1", "x**2 + y", "x"],
-        EvidenceLevel::CedarProved,
+        EvidenceLevel::VerinProved,
     );
 }
 
@@ -279,7 +279,7 @@ fn gaussian_resultants_are_proved() {
     assert_checked(
         "resultant",
         &["x**2 - 2", "x - I", "x"],
-        EvidenceLevel::CedarProved,
+        EvidenceLevel::VerinProved,
     );
 }
 
@@ -288,7 +288,7 @@ fn symbolic_discriminants_are_proved() {
     assert_checked(
         "discriminant",
         &["a*x**2 + b*x + c", "x"],
-        EvidenceLevel::CedarProved,
+        EvidenceLevel::VerinProved,
     );
 }
 
@@ -297,7 +297,7 @@ fn symbolic_subresultant_sequences_are_proved() {
     assert_checked(
         "subresultants",
         &["x**2 + y", "x + 1", "x"],
-        EvidenceLevel::CedarProved,
+        EvidenceLevel::VerinProved,
     );
 }
 
@@ -306,13 +306,13 @@ fn degrees_are_proved() {
     assert_checked(
         "degree",
         &["x**2*y + y**3*z", "[x,y]"],
-        EvidenceLevel::CedarProved,
+        EvidenceLevel::VerinProved,
     );
 }
 
 #[test]
 fn gaussian_gcds_are_proved() {
-    assert_checked("gcd", &["x**2 + 1", "x - I"], EvidenceLevel::CedarProved);
+    assert_checked("gcd", &["x**2 + 1", "x - I"], EvidenceLevel::VerinProved);
 }
 
 fn refuted_at_a_point(result: Result<EvidenceLevel, Error>) -> bool {
@@ -397,7 +397,7 @@ fn results_keeping_their_inputs_guards_are_checked() {
                 let output = ctx.call_named(operation, &inputs)?;
                 assert_eq!(
                     level(ctx, operation, &inputs, &output)?,
-                    EvidenceLevel::CedarProved,
+                    EvidenceLevel::VerinProved,
                     "{operation}"
                 );
             }
@@ -409,7 +409,7 @@ fn results_keeping_their_inputs_guards_are_checked() {
 #[test]
 #[ignore = "slow: four checked operations on a dozen pairs, defective and Gaussian ones included"]
 fn varied_eliminants_are_checked() {
-    use EvidenceLevel::CedarProved as Exact;
+    use EvidenceLevel::VerinProved as Exact;
     let pairs = [
         (
             "x**4 + x**3 - y*x + 1",

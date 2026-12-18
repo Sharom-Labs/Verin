@@ -1,9 +1,9 @@
 //! End-to-end replay of recorded simplifications, and mutations checked by
-//! Lean itself rather than by Cedar's numerical checker.
+//! Lean itself rather than by Verin's numerical checker.
 
-use cedar_checking::{lean::*, rewrite_chain, rewrite_chain_steps};
-use cedar_kernel::*;
-use cedar_lean::Verdict;
+use verin_checking::{lean::*, rewrite_chain, rewrite_chain_steps};
+use verin_kernel::*;
+use verin_lean::Verdict;
 
 use super::{certified, lean_project};
 use crate::support::*;
@@ -136,7 +136,7 @@ fn elementary_simplifications_reach_lean_certified() {
                 steps.iter().any(|step| step
                     .theorems
                     .iter()
-                    .any(|theorem| theorem.0.starts_with("Cedar.Rules.simplify"))),
+                    .any(|theorem| theorem.0.starts_with("Verin.Rules.simplify"))),
                 "{name}"
             );
             names.push(name);
@@ -203,7 +203,7 @@ fn lean_rejects_a_wrong_step_and_a_dropped_log_guard() {
             lean_claim(ctx, &missing_guard)?,
         ])
     });
-    let checked = cedar_lean::check(&project, &claims, None).unwrap();
+    let checked = verin_lean::check(&project, &claims, None).unwrap();
     assert_eq!(checked.verdicts[0], Verdict::Accepted);
     for verdict in &checked.verdicts[1..] {
         assert!(

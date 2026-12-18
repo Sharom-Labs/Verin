@@ -1,11 +1,11 @@
 use std::fmt;
 
-use cedar_arithmetic::ArithmeticError;
-use cedar_execution::Interrupt;
+use verin_arithmetic::ArithmeticError;
+use verin_execution::Interrupt;
 
 use crate::{Expr, PendingId};
 
-/// Every error Cedar raises. Mirrors the public hierarchy; each also maps to
+/// Every error Verin raises. Mirrors the public hierarchy; each also maps to
 /// the matching Python built-in exception in the binding.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Error {
@@ -51,7 +51,7 @@ pub enum ErrorKind {
         name: String,
         suggestions: Vec<String>,
     },
-    // InternalError: a bug in Cedar.
+    // InternalError: a bug in Verin.
     ClaimRefuted {
         claim: Expr,
         counterexample: Option<Expr>,

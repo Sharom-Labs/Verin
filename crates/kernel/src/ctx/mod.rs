@@ -11,7 +11,7 @@ mod pending;
 use std::cmp::Ordering;
 use std::sync::Arc;
 
-use cedar_execution::{Interrupt, Run};
+use verin_execution::{Interrupt, Run};
 
 use crate::store::{NodeRecord, Store};
 use crate::{

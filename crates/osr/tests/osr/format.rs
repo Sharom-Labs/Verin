@@ -1,8 +1,8 @@
-use cedar_osr::format::compact;
-use cedar_osr::format::openmath::{read_term, write_term};
-use cedar_osr::format::ruleset::read_ruleset_value;
-use cedar_osr::{Domain, Status, Term};
 use serde_json::json;
+use verin_osr::format::compact;
+use verin_osr::format::openmath::{read_term, write_term};
+use verin_osr::format::ruleset::read_ruleset_value;
+use verin_osr::{Domain, Status, Term};
 
 use crate::support::*;
 

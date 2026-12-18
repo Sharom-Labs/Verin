@@ -16,7 +16,7 @@
     "language": "rust",
     "function": "solving::cubic_fit"
    },
-   "translation": "solve(eqs, *c): the equations are built in setup, as the original builds them in setup; Cedar solves the conjunction of the equations for c_0, \u2026, c_3 (method \"auto\") and returns every case.",
+   "translation": "solve(eqs, *c): the equations are built in setup, as the original builds them in setup; Verin solves the conjunction of the equations for c_0, \u2026, c_3 (method \"auto\") and returns every case.",
    "expected": {
     "fnv1a64": "31eb62b0db105b99",
     "length": 1248,
@@ -49,7 +49,7 @@
     "language": "rust",
     "function": "solving::rational_1"
    },
-   "translation": "solve(eqs, xs): the equations Mn\u00b7(x, 1) = 0 are built in setup; Cedar's solve with method \"auto\".",
+   "translation": "solve(eqs, xs): the equations Mn\u00b7(x, 1) = 0 are built in setup; Verin's solve with method \"auto\".",
    "expected": {
     "text": "solution((43\u00b7x0 + 5 = 0,), (x0,), FiniteSet(-5/43))"
    },
@@ -80,7 +80,7 @@
     "language": "rust",
     "function": "solving::rational_gauss_1"
    },
-   "translation": "linsolve(eqs, xs): Cedar's solve with method \"gauss\" (the equations built in setup).",
+   "translation": "linsolve(eqs, xs): Verin's solve with method \"gauss\" (the equations built in setup).",
    "expected": {
     "text": "solution((43\u00b7x0 + 5 = 0,), (x0,), FiniteSet(-5/43))"
    },
@@ -111,7 +111,7 @@
     "language": "rust",
     "function": "solving::rational_3"
    },
-   "translation": "solve(eqs, xs): the equations Mn\u00b7(x, 1) = 0 are built in setup; Cedar's solve with method \"auto\".",
+   "translation": "solve(eqs, xs): the equations Mn\u00b7(x, 1) = 0 are built in setup; Verin's solve with method \"auto\".",
    "expected": {
     "text": "solution((5\u00b7x1 + 36\u00b7x2 + 43\u00b7x0 = 0, 4\u00b7x0 + 75\u00b7x2 + 94\u00b7x1 + 67 = 0, 52\u00b7x0 + 70\u00b7x1 + 97\u00b7x2 + 65 = 0), (x0, x1, x2), FiniteSet((14810/4499, 11558/4499, -19295/4499)))"
    },
@@ -142,7 +142,7 @@
     "language": "rust",
     "function": "solving::rational_gauss_3"
    },
-   "translation": "linsolve(eqs, xs): Cedar's solve with method \"gauss\" (the equations built in setup).",
+   "translation": "linsolve(eqs, xs): Verin's solve with method \"gauss\" (the equations built in setup).",
    "expected": {
     "text": "solution((5\u00b7x1 + 36\u00b7x2 + 43\u00b7x0 = 0, 4\u00b7x0 + 75\u00b7x2 + 94\u00b7x1 + 67 = 0, 52\u00b7x0 + 70\u00b7x1 + 97\u00b7x2 + 65 = 0), (x0, x1, x2), FiniteSet((14810/4499, 11558/4499, -19295/4499)))"
    },
@@ -173,7 +173,7 @@
     "language": "rust",
     "function": "solving::rational_5"
    },
-   "translation": "solve(eqs, xs): the equations Mn\u00b7(x, 1) = 0 are built in setup; Cedar's solve with method \"auto\".",
+   "translation": "solve(eqs, xs): the equations Mn\u00b7(x, 1) = 0 are built in setup; Verin's solve with method \"auto\".",
    "expected": {
     "fnv1a64": "f1c0d9ad7d3f8f84",
     "length": 379,
@@ -206,7 +206,7 @@
     "language": "rust",
     "function": "solving::rational_gauss_5"
    },
-   "translation": "linsolve(eqs, xs): Cedar's solve with method \"gauss\" (the equations built in setup).",
+   "translation": "linsolve(eqs, xs): Verin's solve with method \"gauss\" (the equations built in setup).",
    "expected": {
     "fnv1a64": "f1c0d9ad7d3f8f84",
     "length": 379,
@@ -239,7 +239,7 @@
     "language": "rust",
     "function": "solving::rational_10"
    },
-   "translation": "solve(eqs, xs): the equations Mn\u00b7(x, 1) = 0 are built in setup; Cedar's solve with method \"auto\".",
+   "translation": "solve(eqs, xs): the equations Mn\u00b7(x, 1) = 0 are built in setup; Verin's solve with method \"auto\".",
    "expected": {
     "fnv1a64": "8120999e095d7d35",
     "length": 1387,
@@ -272,7 +272,7 @@
     "language": "rust",
     "function": "solving::rational_gauss_10"
    },
-   "translation": "linsolve(eqs, xs): Cedar's solve with method \"gauss\" (the equations built in setup).",
+   "translation": "linsolve(eqs, xs): Verin's solve with method \"gauss\" (the equations built in setup).",
    "expected": {
     "fnv1a64": "8120999e095d7d35",
     "length": 1387,
@@ -305,7 +305,7 @@
     "language": "rust",
     "function": "solving::rational_symbol_1"
    },
-   "translation": "solve(eqs, xs) with each equation times the symbol y; Cedar also gives the case y = 0 (every value solves), which SymPy drops.",
+   "translation": "solve(eqs, xs) with each equation times the symbol y; Verin also gives the case y = 0 (every value solves), which SymPy drops.",
    "expected": {
     "text": "solution((y\u00b7(43\u00b7x0 + 5) = 0,), (x0,), Piecewise((FiniteSet(-5/43), y \u2260 0), (ImageSet(x0, x0), y = 0)))"
    },
@@ -336,7 +336,7 @@
     "language": "rust",
     "function": "solving::rational_symbol_gauss_1"
    },
-   "translation": "linsolve(eqs, xs) with each equation times y: Cedar's solve with method \"gauss\"; it also gives the case y = 0, which SymPy drops.",
+   "translation": "linsolve(eqs, xs) with each equation times y: Verin's solve with method \"gauss\"; it also gives the case y = 0, which SymPy drops.",
    "expected": {
     "text": "solution((y\u00b7(43\u00b7x0 + 5) = 0,), (x0,), Piecewise((FiniteSet(-5/43), y \u2260 0), (ImageSet(x0, x0), y = 0)))"
    },
@@ -367,7 +367,7 @@
     "language": "rust",
     "function": "solving::rational_symbol_3"
    },
-   "translation": "solve(eqs, xs) with each equation times the symbol y; Cedar also gives the case y = 0 (every value solves), which SymPy drops.",
+   "translation": "solve(eqs, xs) with each equation times the symbol y; Verin also gives the case y = 0 (every value solves), which SymPy drops.",
    "expected": {
     "fnv1a64": "0db6a303a46bd81f",
     "length": 254,
@@ -400,7 +400,7 @@
     "language": "rust",
     "function": "solving::rational_symbol_gauss_3"
    },
-   "translation": "linsolve(eqs, xs) with each equation times y: Cedar's solve with method \"gauss\"; it also gives the case y = 0, which SymPy drops.",
+   "translation": "linsolve(eqs, xs) with each equation times y: Verin's solve with method \"gauss\"; it also gives the case y = 0, which SymPy drops.",
    "expected": {
     "fnv1a64": "0db6a303a46bd81f",
     "length": 254,
@@ -433,7 +433,7 @@
     "language": "rust",
     "function": "solving::rational_symbol_5"
    },
-   "translation": "solve(eqs, xs) with each equation times the symbol y; Cedar also gives the case y = 0 (every value solves), which SymPy drops.",
+   "translation": "solve(eqs, xs) with each equation times the symbol y; Verin also gives the case y = 0 (every value solves), which SymPy drops.",
    "expected": {
     "fnv1a64": "cdc7579f890923d9",
     "length": 487,
@@ -466,7 +466,7 @@
     "language": "rust",
     "function": "solving::rational_symbol_gauss_5"
    },
-   "translation": "linsolve(eqs, xs) with each equation times y: Cedar's solve with method \"gauss\"; it also gives the case y = 0, which SymPy drops.",
+   "translation": "linsolve(eqs, xs) with each equation times y: Verin's solve with method \"gauss\"; it also gives the case y = 0, which SymPy drops.",
    "expected": {
     "fnv1a64": "cdc7579f890923d9",
     "length": 487,
@@ -499,7 +499,7 @@
     "language": "rust",
     "function": "solving::sparse_10"
    },
-   "translation": "solve(eqs, syms): Cedar's solve with method \"auto\" (the equations built in setup).",
+   "translation": "solve(eqs, syms): Verin's solve with method \"auto\" (the equations built in setup).",
    "expected": {
     "fnv1a64": "b8f50496779efe98",
     "length": 515,
@@ -532,7 +532,7 @@
     "language": "rust",
     "function": "solving::sparse_gauss_10"
    },
-   "translation": "linsolve(eqs, syms): Cedar's solve with method \"gauss\".",
+   "translation": "linsolve(eqs, syms): Verin's solve with method \"gauss\".",
    "expected": {
     "fnv1a64": "b8f50496779efe98",
     "length": 515,
@@ -565,7 +565,7 @@
     "language": "rust",
     "function": "solving::sparse_20"
    },
-   "translation": "solve(eqs, syms): Cedar's solve with method \"auto\" (the equations built in setup).",
+   "translation": "solve(eqs, syms): Verin's solve with method \"auto\" (the equations built in setup).",
    "expected": {
     "fnv1a64": "354a4c58259d2392",
     "length": 1065,
@@ -598,7 +598,7 @@
     "language": "rust",
     "function": "solving::sparse_gauss_20"
    },
-   "translation": "linsolve(eqs, syms): Cedar's solve with method \"gauss\".",
+   "translation": "linsolve(eqs, syms): Verin's solve with method \"gauss\".",
    "expected": {
     "fnv1a64": "354a4c58259d2392",
     "length": 1065,
@@ -631,7 +631,7 @@
     "language": "rust",
     "function": "solving::sparse_30"
    },
-   "translation": "solve(eqs, syms): Cedar's solve with method \"auto\" (the equations built in setup).",
+   "translation": "solve(eqs, syms): Verin's solve with method \"auto\" (the equations built in setup).",
    "expected": {
     "fnv1a64": "fe45c469d92fbe04",
     "length": 1615,
@@ -664,7 +664,7 @@
     "language": "rust",
     "function": "solving::sparse_gauss_30"
    },
-   "translation": "linsolve(eqs, syms): Cedar's solve with method \"gauss\".",
+   "translation": "linsolve(eqs, syms): Verin's solve with method \"gauss\".",
    "expected": {
     "fnv1a64": "fe45c469d92fbe04",
     "length": 1615,
@@ -697,7 +697,7 @@
     "language": "rust",
     "function": "solving::sparse_polynomial_1"
    },
-   "translation": "solve(eqs, syms): Cedar's solve with method \"auto\"; the solutions are complex.",
+   "translation": "solve(eqs, syms): Verin's solve with method \"auto\"; the solutions are complex.",
    "expected": {
     "text": "solution((x0\u00b2 + y0\u00b2 - 1 = 0, x0 + y0 - 2 = 0), (x0, y0), FiniteSet((\u2148\u00b7\u221a2/2 + 1, -\u2148\u00b7\u221a2/2 + 1), (-\u2148\u00b7\u221a2/2 + 1, \u2148\u00b7\u221a2/2 + 1)))"
    },
@@ -728,7 +728,7 @@
     "language": "rust",
     "function": "solving::sparse_polynomial_2"
    },
-   "translation": "solve(eqs, syms): Cedar's solve with method \"auto\"; the solutions are complex.",
+   "translation": "solve(eqs, syms): Verin's solve with method \"auto\"; the solutions are complex.",
    "expected": {
     "fnv1a64": "b0a79d23424e993b",
     "length": 403,
@@ -761,7 +761,7 @@
     "language": "rust",
     "function": "solving::sparse_polynomial_3"
    },
-   "translation": "solve(eqs, syms): Cedar's solve with method \"auto\"; the solutions are complex.",
+   "translation": "solve(eqs, syms): Verin's solve with method \"auto\"; the solutions are complex.",
    "expected": {
     "fnv1a64": "dcaa0fc8255f17b1",
     "length": 1017,

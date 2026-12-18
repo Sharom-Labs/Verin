@@ -1,8 +1,8 @@
 //! Exact monomial reading for a unit conversion. The adapter supplies
 //! catalogue scales, axis numbers, and scalar facts; no expression is built.
 
-use cedar_arithmetic::{ArithmeticError, Rational};
-use cedar_execution::Run;
+use verin_arithmetic::{ArithmeticError, Rational};
+use verin_execution::Run;
 
 use super::gaussian::{Gaussian, PowerResult};
 

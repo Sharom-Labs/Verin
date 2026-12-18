@@ -1,8 +1,8 @@
 //! Signs at rational points and Sturm sequences: the independent count of
 //! real roots in an interval, and the Cauchy index used on rectangle edges.
 
-use cedar_arithmetic::{Integer, Rational};
-use cedar_execution::Run;
+use verin_arithmetic::{Integer, Rational};
+use verin_execution::Run;
 
 use crate::{IntegerPolynomial, PolynomialError};
 

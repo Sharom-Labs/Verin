@@ -3,7 +3,7 @@
 //! differentiation are deliberately outside the measured region.
 use super::{symbol, text};
 use crate::session::Session;
-use cedar::*;
+use verin::*;
 
 fn run(
     session: &Session<'_, '_>,
@@ -25,7 +25,7 @@ fn run(
     for (&f, &v) in fs.iter().zip(&solutions) {
         if !ctx.is_complete(v, IsCompleteOptions::default())?
             || check(ctx, &[Value::Expr(f), Value::Expr(x)], &Value::Expr(v))?
-                != EvidenceLevel::CedarProved
+                != EvidenceLevel::VerinProved
         {
             return Err(Error::new(
                 ErrorKind::Internal,

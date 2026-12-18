@@ -35,7 +35,7 @@ mod univariate;
 mod value;
 mod when;
 
-use cedar_kernel::{Error, ErrorKind, RegistrationError, RegistryBuilder};
+use verin_kernel::{Error, ErrorKind, RegistrationError, RegistryBuilder};
 
 pub use function::{SOLUTION, UNSOLVED};
 

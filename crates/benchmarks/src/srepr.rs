@@ -1,9 +1,9 @@
 //! Reads SymPy's `srepr` text (`Add(Mul(Symbol('x'), Integer(2)), ...)`,
-//! `MutableDenseMatrix([[...], ...])`) into Cedar expressions, for
+//! `MutableDenseMatrix([[...], ...])`) into Verin expressions, for
 //! workloads whose originals load expressions from data files in setup.
 //! Harness code: setup only, never measured.
 
-use cedar::*;
+use verin::*;
 
 /// What a piece of `srepr` text denotes.
 #[derive(Clone, Debug)]
@@ -210,7 +210,7 @@ impl Reader<'_, '_, '_, '_> {
                 let id = ctx
                     .registry()
                     .function(&lower)
-                    .ok_or_else(|| format!("no Cedar function for {function}"))?;
+                    .ok_or_else(|| format!("no Verin function for {function}"))?;
                 ctx.construct(id, &expressions()?).map_err(error)?
             }
         };

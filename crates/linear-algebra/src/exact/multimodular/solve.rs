@@ -6,9 +6,9 @@
 //! norms of `[A | B]`, so the prime count is known in advance and no
 //! rational reconstruction or check is needed.
 
-use cedar_execution::{Interrupt, Run, map_in_order};
-use cedar_kernel::{Error, Integer};
-use cedar_number_theory::{Modulus, remainder_u64};
+use verin_execution::{Interrupt, Run, map_in_order};
+use verin_kernel::{Error, Integer};
+use verin_number_theory::{Modulus, remainder_u64};
 
 use super::garner::Garner;
 use super::{PRIME_BITS, bound_bits, determinant, select_primes};

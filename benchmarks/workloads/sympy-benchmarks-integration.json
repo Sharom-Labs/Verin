@@ -235,7 +235,7 @@
     "language": "rust",
     "function": "integration::rational_quadratic"
    },
-   "translation": "manualintegrate(1/(a + b*x**2), x) with complex symbols a, b, x maps to integrate(x) with the default method. Cedar's answer is a complete case split (b = 0, a = 0, otherwise the generic logarithms with their branch-cut guards); SymPy's manualintegrate returns a Piecewise over the sign of a/b. Expected result verified by differentiation: the integrate checker (taylor_at_points) confirms each branch at sample points (slow test parameters::several_parameters and certificates).",
+   "translation": "manualintegrate(1/(a + b*x**2), x) with complex symbols a, b, x maps to integrate(x) with the default method. Verin's answer is a complete case split (b = 0, a = 0, otherwise the generic logarithms with their branch-cut guards); SymPy's manualintegrate returns a Piecewise over the sign of a/b. Expected result verified by differentiation: the integrate checker (taylor_at_points) confirms each branch at sample points (slow test parameters::several_parameters and certificates).",
    "expected": {
     "text": "Piecewise((x/a, b = 0), (-1/(b·x), a = 0), otherwise=(-log(x - 2·a·√(-1/(4·a·b)))·√(-1/(4·a·b)) + log(x + 2·a·√(-1/(4·a·b)))·√(-1/(4·a·b))  (¬(x - 2·a·√(-1/(4·a·b)) ∈ NonpositiveReals), ¬(x + 2·a·√(-1/(4·a·b)) ∈ NonpositiveReals))))"
    },

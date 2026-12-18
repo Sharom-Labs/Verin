@@ -2,9 +2,9 @@
 //! the same rational polynomial ring, including the order and atom numbering.
 //! A failed test or a size refusal is not evidence of inequality.
 
-use cedar_arithmetic::Rational;
-use cedar_execution::Run;
-use cedar_polynomials::{Monomial, MultivariateRationalPolynomial as Q, PolynomialError};
+use verin_arithmetic::Rational;
+use verin_execution::Run;
+use verin_polynomials::{Monomial, MultivariateRationalPolynomial as Q, PolynomialError};
 
 type Checked<T> = Result<T, PolynomialError>;
 

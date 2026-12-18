@@ -6,8 +6,8 @@
 //! argument enters at the end through `|exp(m ± r) - exp(m)| <= exp(m)
 //! (e^r - 1)`.
 
-use cedar_arithmetic::{ArithmeticError, Ball, Dyadic, Integer};
-use cedar_execution::Run;
+use verin_arithmetic::{ArithmeticError, Ball, Dyadic, Integer};
+use verin_execution::Run;
 
 use super::balls::{GUARD, hull, one, top, widen};
 use super::constants::{CONSTANT_ERROR, logarithm_of_two};

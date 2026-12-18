@@ -5,7 +5,7 @@ mod multimodular;
 mod rational;
 
 use crate::engine::{Integer, Rational, Run};
-use cedar_linear_algebra::exact::rational::RationalMatrix;
+use verin_linear_algebra::exact::rational::RationalMatrix;
 
 pub fn run() -> Run {
     Run::unlimited()

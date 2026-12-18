@@ -5,7 +5,7 @@ invalid input. The methods are tested in Rust
 
 import pytest
 
-from cedar import Expression, InvalidArgument, Reals, Symbol, Workspace, infinity
+from verin import Expression, InvalidArgument, Reals, Symbol, Workspace, infinity
 
 x = Symbol("x")
 

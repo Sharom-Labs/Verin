@@ -5,7 +5,7 @@
 /// from the content, so equal claims share a cache entry.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct LeanClaim {
-    /// Modules to import (`Mathlib.Tactic.Ring`, `Cedar.Rules.Domains`).
+    /// Modules to import (`Mathlib.Tactic.Ring`, `Verin.Rules.Domains`).
     pub imports: Vec<String>,
     /// Binders, hypotheses, and the proposition, as after the theorem's
     /// name: `(x : ℂ) : x + 0 = x`.
@@ -78,12 +78,12 @@ const FORBIDDEN: &[&str] = &[
 
 impl LeanClaim {
     /// Why this claim may not be sent to Lean, if it may not: an import
-    /// outside Mathlib and Cedar, or a forbidden word.
+    /// outside Mathlib and Verin, or a forbidden word.
     pub fn refusal(&self) -> Option<String> {
         for module in &self.imports {
             let allowed = (module.starts_with("Mathlib.")
-                || module.starts_with("Cedar.")
-                || module == "CedarOSR.Replay")
+                || module.starts_with("Verin.")
+                || module == "VerinOSR.Replay")
                 && module
                     .chars()
                     .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '_');

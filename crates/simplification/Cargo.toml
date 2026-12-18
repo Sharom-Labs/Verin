@@ -1,5 +1,5 @@
 [package]
-name = "cedar-simplification"
+name = "verin-simplification"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,12 +10,12 @@ publish = false
 test = false
 
 [dependencies]
-cedar-kernel.workspace = true
+verin-kernel.workspace = true
 
 [dev-dependencies]
-cedar.workspace = true
-cedar-checking.workspace = true
-cedar-test-support.workspace = true
+verin.workspace = true
+verin-checking.workspace = true
+verin-test-support.workspace = true
 
 [lints]
 workspace = true

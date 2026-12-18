@@ -3,9 +3,9 @@
 //!
 //! An Aeneas verification target: code here is plain monomorphic Rust with
 //! simple loops, no outside crates, and no `unsafe`. Expensive operations take
-//! a [`Run`](cedar_execution::Run) so they can be cancelled.
+//! a [`Run`](verin_execution::Run) so they can be cancelled.
 //!
-//! Number theory lives in `cedar-number-theory`; each function's
+//! Number theory lives in `verin-number-theory`; each function's
 //! guaranteed-precision algorithms live in the crate that owns the function.
 
 mod ball;

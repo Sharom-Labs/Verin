@@ -1,13 +1,13 @@
 //! Construction fast paths: `Symbol(...)` and `Integer(...)` (native
 //! constructors), `Rational(...)` (which can give an `Integer`, so its
-//! `__new__` is set from Python), and `_cedar.construct` for registered
+//! `__new__` is set from Python), and `_verin.construct` for registered
 //! functions by exact name (the standard sets, `Interval`, `Condition.true`).
 
-use cedar::{Error, ErrorKind, Integer as ExactInteger, Rational as ExactRational, SymbolOptions};
 use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
 use pyo3::types::PyTuple;
 use pyo3::{IntoPyObjectExt, PyClassInitializer};
+use verin::{Error, ErrorKind, Integer as ExactInteger, Rational as ExactRational, SymbolOptions};
 
 use crate::classes::{Integer, Number, Symbol};
 use crate::conversion::{Handle, Operand, operand, python_integer};
@@ -77,10 +77,10 @@ fn kind_set<'py>(object: &Bound<'py, PyAny>) -> PyResult<PyRef<'py, Expression>>
 /// The domain of a `quantity=` symbol: the kind's set, with its values
 /// narrowed to `domain` when one is given (`Quantities(kind, domain)`).
 fn quantity_domain(
-    ctx: &cedar::Ctx<'_>,
-    kind: cedar::Expr,
-    domain: Option<cedar::Expr>,
-) -> Result<cedar::Expr, Error> {
+    ctx: &verin::Ctx<'_>,
+    kind: verin::Expr,
+    domain: Option<verin::Expr>,
+) -> Result<verin::Expr, Error> {
     let Some(domain) = domain else {
         return Ok(kind);
     };
@@ -144,7 +144,7 @@ pub(crate) fn rational(
     })
 }
 
-/// `_cedar.construct(name, *arguments)`: the registered function `name`
+/// `_verin.construct(name, *arguments)`: the registered function `name`
 /// applied to expressions or Python ints, through construction. Private:
 /// the public names (`Reals`, `Interval`, ...) are built on it in Python.
 #[pyfunction(signature = (name, *arguments))]
@@ -199,8 +199,8 @@ pub(crate) fn construct(
     .and_then(|value| value.into_py_any(py))
 }
 
-/// `_cedar._panic(message)`: panics inside an engine call, to test that a
-/// bug in Cedar surfaces as `InternalError` without printing to stderr.
+/// `_verin._panic(message)`: panics inside an engine call, to test that a
+/// bug in Verin surfaces as `InternalError` without printing to stderr.
 #[pyfunction]
 pub(crate) fn _panic(py: Python<'_>, message: String) -> PyResult<()> {
     let workspace = workspaces::current(py)?;

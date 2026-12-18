@@ -4,8 +4,8 @@
 //! (primes, within the budget) each occur once. Per atom the exponents add;
 //! the integer part goes to the coefficient and the fraction picks the group.
 
-use cedar_arithmetic::{Integer, Rational};
-use cedar_kernel::{Ctx, Error};
+use verin_arithmetic::{Integer, Rational};
+use verin_kernel::{Ctx, Error};
 
 use super::atoms::{Atom, Atoms};
 use crate::exact;

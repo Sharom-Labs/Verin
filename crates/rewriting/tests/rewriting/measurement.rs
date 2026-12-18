@@ -2,12 +2,12 @@
 //! Rubi-shaped rule sets, with the decision tree and by linear trial. A
 //! micro-benchmark of the matcher, not a workload benchmark.
 //!
-//! `cargo test --release -p cedar-rewriting --test rewriting decision_tree_cost -- --ignored --nocapture --test-threads 1`
+//! `cargo test --release -p verin-rewriting --test rewriting decision_tree_cost -- --ignored --nocapture --test-threads 1`
 
 use std::sync::Arc;
 
-use cedar_execution::Run;
-use cedar_kernel::*;
+use verin_execution::Run;
+use verin_kernel::*;
 
 use crate::support::*;
 
@@ -37,7 +37,7 @@ fn family(ctx: &Ctx<'_>, count: usize) -> Vec<Expr> {
 }
 
 fn instructions() -> u64 {
-    cedar_test_counters::process_counters()
+    verin_test_counters::process_counters()
         .instructions
         .unwrap_or(0)
 }

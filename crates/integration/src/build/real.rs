@@ -1,10 +1,10 @@
 //! LogToReal over the real algebraic numbers. Work with conjugate roots
-//! in Cedar order (negative imaginary part, then positive). Take exact
+//! in Verin order (negative imaginary part, then positive). Take exact
 //! projections before applying the polynomial Euclidean algorithm: in
 //! particular, a zero leading coefficient must be recognized as zero.
 use super::{Builder, arctangent};
 use crate::{field::Field, polynomial::Polynomial};
-use cedar_kernel::{Ctx, Error, Expr, NodeView, Value};
+use verin_kernel::{Ctx, Error, Expr, NodeView, Value};
 
 struct RealAlgebraics<'a, 'c, 'w> {
     b: &'a Builder<'c, 'w>,

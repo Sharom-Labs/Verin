@@ -1,10 +1,10 @@
 //! Building blocks for formats defined in other crates (save files and the
-//! disk cache in `cedar-storage`): a body that starts with one expression
+//! disk cache in `verin-storage`): a body that starts with one expression
 //! table, followed by fields the caller writes in its own order. Values and
 //! steps are encoded exactly as in `STEP`, so every format shares one
 //! encoding of expressions, values, certificates, and steps.
 
-use cedar_kernel::{Ctx, Error, Expr, Value};
+use verin_kernel::{Ctx, Error, Expr, Value};
 
 use super::expressions::{ExpressionReader, ExpressionWriter};
 use super::primitives::{Decoder, Encoder};

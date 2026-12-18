@@ -1,8 +1,8 @@
 //! Local Bézout identities and formal partial derivative replay.
 
-use cedar_arithmetic::{Integer, Rational};
-use cedar_execution::Run;
-use cedar_polynomials::{Monomial, PolynomialError};
+use verin_arithmetic::{Integer, Rational};
+use verin_execution::Run;
+use verin_polynomials::{Monomial, PolynomialError};
 
 use super::identity::GaussianPolynomial as Pair;
 

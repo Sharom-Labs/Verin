@@ -19,7 +19,7 @@ mod expression;
 mod fraction;
 mod polynomial;
 
-use cedar_kernel::{Ctx, Error, Expr, IdHasher, IdMap, IdSet, Integer, Rational};
+use verin_kernel::{Ctx, Error, Expr, IdHasher, IdMap, IdSet, Integer, Rational};
 
 pub(crate) use expression::{Builder, product, sum, to_expression};
 pub(crate) use fraction::{Fraction, to_fraction};
@@ -33,7 +33,7 @@ pub(crate) fn read_primitive(
     ctx: &Ctx<'_>,
     generators: &Generators,
     expressions: &[Expr],
-) -> Result<Vec<(Rational, cedar_polynomials::MultivariateIntegerPolynomial)>, Error> {
+) -> Result<Vec<(Rational, verin_polynomials::MultivariateIntegerPolynomial)>, Error> {
     let mut parts = Vec::with_capacity(expressions.len());
     if let Some(polynomials) = to_integer_polynomials(ctx, generators, expressions)? {
         for polynomial in polynomials {
@@ -155,7 +155,7 @@ impl Generators {
         // `order` is a multiple of `denominator` by construction.
         let exponent = numerator * (u64::from(order) / denominator);
         let exponent = u32::try_from(exponent).map_err(|_| {
-            crate::error::from_polynomial(cedar_polynomials::PolynomialError::ExponentOverflow)
+            crate::error::from_polynomial(verin_polynomials::PolynomialError::ExponentOverflow)
         })?;
         Ok((index, exponent))
     }
@@ -175,7 +175,7 @@ impl Generators {
         let mut targets = Vec::new();
         for &index in indices {
             let variable = self.expressions[index];
-            if matches!(ctx.view(variable)?, cedar_kernel::NodeView::Symbol(_)) {
+            if matches!(ctx.view(variable)?, verin_kernel::NodeView::Symbol(_)) {
                 targets.push(variable);
             }
         }
@@ -188,7 +188,7 @@ impl Generators {
             }
             if mentions(ctx, generator, &targets)? {
                 return Err(Error::new(
-                    cedar_kernel::ErrorKind::NotPolynomial,
+                    verin_kernel::ErrorKind::NotPolynomial,
                     format!(
                         "{operation} needs polynomials in its variables, but a non-polynomial part of the expression depends on them (such as sin(x) when x is a variable)"
                     ),
@@ -201,7 +201,7 @@ impl Generators {
 
 /// Whether `e` contains one of the symbols `targets`.
 fn mentions(ctx: &Ctx<'_>, e: Expr, targets: &[Expr]) -> Result<bool, Error> {
-    use cedar_kernel::NodeView;
+    use verin_kernel::NodeView;
     let mut pending = vec![e];
     let mut seen: IdSet<Expr> = Default::default();
     while let Some(next) = pending.pop() {
@@ -257,7 +257,7 @@ pub(crate) enum Exponent {
 }
 
 pub(crate) fn exponent(ctx: &Ctx<'_>, e: Expr) -> Result<Exponent, Error> {
-    use cedar_kernel::NodeView;
+    use verin_kernel::NodeView;
     Ok(match ctx.view(e)? {
         NodeView::Integer(value) => match value.to_i64() {
             Some(n) if n >= 0 => Exponent::Natural(n as u64),

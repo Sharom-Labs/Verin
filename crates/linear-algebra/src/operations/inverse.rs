@@ -7,7 +7,7 @@
 //! terms has `q` dividing the determinant, so it is defined wherever the
 //! determinant guard holds.
 
-use cedar_kernel::{Ctx, Error, ErrorKind, Expr, Value};
+use verin_kernel::{Ctx, Error, ErrorKind, Expr, Value};
 
 use super::{from_rational, matrix_argument, not_square, rational_matrix};
 use crate::exact;

@@ -1,0 +1,70 @@
+"""The standard sets, ``Interval``, and ``Functions``, as values.
+
+The sets have no symbols, so they mean the same in every workspace: using
+one inside ``with Workspace():`` copies it in.
+"""
+
+from verin import _verin
+from verin._verin import Condition, Expression, SetExpression
+
+Naturals: SetExpression = _verin.construct("Naturals")
+"""The natural numbers ℕ, including 0 (as in Lean)."""
+Integers: SetExpression = _verin.construct("Integers")
+Rationals: SetExpression = _verin.construct("Rationals")
+Reals: SetExpression = _verin.construct("Reals")
+Complexes: SetExpression = _verin.construct("Complexes")
+"""The finite complex numbers: the default domain of a symbol."""
+ExtendedReals: SetExpression = _verin.construct("ExtendedReals")
+"""The reals with the two infinities (Lean's ``EReal``)."""
+ExtendedComplexes: SetExpression = _verin.construct("ExtendedComplexes")
+PositiveReals: SetExpression = _verin.construct("PositiveReals")
+NonnegativeReals: SetExpression = _verin.construct("NonnegativeReals")
+NegativeReals: SetExpression = _verin.construct("NegativeReals")
+NonpositiveReals: SetExpression = _verin.construct("NonpositiveReals")
+
+
+def _flag(value: "bool | Condition", parameter: str) -> Condition:
+    if value is True:
+        return Condition.true
+    if value is False:
+        return Condition.false
+    if isinstance(value, Condition):
+        return value
+    raise TypeError(f"{parameter} must be True or False, not {type(value).__name__}")
+
+
+def Interval(
+    start: "Expression | int",
+    end: "Expression | int",
+    left_open: "bool | Condition" = False,
+    right_open: "bool | Condition" = False,
+) -> SetExpression:
+    """The real interval from ``start`` to ``end``, closed unless an end is
+    open. Empty (not an error) when ``start > end``, as in Lean."""
+    return _verin.construct(
+        "Interval", start, end, _flag(left_open, "left_open"), _flag(right_open, "right_open")
+    )
+
+
+def Functions(codomain: SetExpression = Complexes, arity: "int | None" = None) -> SetExpression:
+    """The functions of ``arity`` arguments (any number for ``None``) with
+    values in ``codomain``: the domain of a ``Function("f")``."""
+    any_arity = _verin.construct("tuple")
+    return _verin.construct("Functions", codomain, any_arity if arity is None else arity)
+
+
+__all__ = [
+    "Complexes",
+    "Functions",
+    "ExtendedComplexes",
+    "ExtendedReals",
+    "Integers",
+    "Interval",
+    "Naturals",
+    "NegativeReals",
+    "NonnegativeReals",
+    "NonpositiveReals",
+    "PositiveReals",
+    "Rationals",
+    "Reals",
+]

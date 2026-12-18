@@ -3,8 +3,8 @@
 
 pub(in crate::checkers) mod derivative;
 
-use cedar_arithmetic::{ArithmeticError, Rational};
-use cedar_kernel::{
+use verin_arithmetic::{ArithmeticError, Rational};
+use verin_kernel::{
     BuiltinFunction as B, Ctx, Error, Expr, FactBits, FunctionId, NodeView, StandardDomain,
 };
 

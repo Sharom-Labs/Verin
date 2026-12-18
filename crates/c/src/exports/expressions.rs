@@ -6,7 +6,7 @@
 
 use std::ffi::c_char;
 
-use cedar::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, Rational, SymbolOptions};
+use verin::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, Rational, SymbolOptions};
 
 use crate::calls;
 use crate::context::Context;
@@ -14,13 +14,13 @@ use crate::raw::{self, invalid};
 use crate::status::Status;
 use crate::values::{integer_of, optional_expression};
 
-/// Options for `cedar_symbol`. Start from `cedar_symbol_options_init`.
+/// Options for `verin_symbol`. Start from `verin_symbol_options_init`.
 #[repr(C)]
 #[allow(non_camel_case_types)]
-pub struct cedar_symbol_options {
-    /// `sizeof(cedar_symbol_options)`, set by the init function.
+pub struct verin_symbol_options {
+    /// `sizeof(verin_symbol_options)`, set by the init function.
     pub size: usize,
-    /// The set the symbol belongs to; 0 (`CEDAR_NO_EXPRESSION`) for
+    /// The set the symbol belongs to; 0 (`VERIN_NO_EXPRESSION`) for
     /// `Complexes`.
     pub domain: u64,
 }
@@ -29,11 +29,11 @@ pub struct cedar_symbol_options {
 ///
 /// # Safety
 ///
-/// `options` is null or valid for one write of `cedar_symbol_options`.
+/// `options` is null or valid for one write of `verin_symbol_options`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_symbol_options_init(options: *mut cedar_symbol_options) {
-    let defaults = cedar_symbol_options {
-        size: size_of::<cedar_symbol_options>(),
+pub unsafe extern "C" fn verin_symbol_options_init(options: *mut verin_symbol_options) {
+    let defaults = verin_symbol_options {
+        size: size_of::<verin_symbol_options>(),
         domain: 0,
     };
     // SAFETY: null or writable, per the contract.
@@ -46,14 +46,14 @@ pub unsafe extern "C" fn cedar_symbol_options_init(options: *mut cedar_symbol_op
 /// # Safety
 ///
 /// `ctx` is null or live; `name` is valid for `name_length` bytes (or
-/// NUL-terminated for `CEDAR_NUL_TERMINATED`); `options` is null or an
-/// initialized `cedar_symbol_options`; `result` is null or writable.
+/// NUL-terminated for `VERIN_NUL_TERMINATED`); `options` is null or an
+/// initialized `verin_symbol_options`; `result` is null or writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_symbol(
+pub unsafe extern "C" fn verin_symbol(
     ctx: *const Context,
     name: *const c_char,
     name_length: usize,
-    options: *const cedar_symbol_options,
+    options: *const verin_symbol_options,
     result: *mut u64,
 ) -> Status {
     // SAFETY: every pointer is null or valid for its use, per the contract.
@@ -64,7 +64,7 @@ pub unsafe extern "C" fn cedar_symbol(
             let domain = raw::field::<_, u64>(
                 options,
                 size,
-                std::mem::offset_of!(cedar_symbol_options, domain),
+                std::mem::offset_of!(verin_symbol_options, domain),
             )
             .and_then(optional_expression);
             ctx.symbol(
@@ -84,7 +84,7 @@ pub unsafe extern "C" fn cedar_symbol(
 ///
 /// `ctx` is null or live; `result` is null or writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_integer(
+pub unsafe extern "C" fn verin_integer(
     ctx: *const Context,
     value: i64,
     result: *mut u64,
@@ -98,9 +98,9 @@ pub unsafe extern "C" fn cedar_integer(
 ///
 /// # Safety
 ///
-/// As for `cedar_symbol`, with `text` for `name`.
+/// As for `verin_symbol`, with `text` for `name`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_integer_from_text(
+pub unsafe extern "C" fn verin_integer_from_text(
     ctx: *const Context,
     text: *const c_char,
     text_length: usize,
@@ -130,7 +130,7 @@ pub unsafe extern "C" fn cedar_integer_from_text(
 ///
 /// `ctx` is null or live; `result` is null or writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_rational(
+pub unsafe extern "C" fn verin_rational(
     ctx: *const Context,
     numerator: i64,
     denominator: i64,
@@ -150,13 +150,13 @@ pub unsafe extern "C" fn cedar_rational(
 }
 
 /// The value of an integer expression, if it fits in 64 bits (otherwise
-/// `InvalidArgument`: read it as text with `cedar_to_text`).
+/// `InvalidArgument`: read it as text with `verin_to_text`).
 ///
 /// # Safety
 ///
 /// `ctx` is null or live; `result` is null or writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_integer_to_int64(
+pub unsafe extern "C" fn verin_integer_to_int64(
     ctx: *const Context,
     expression: u64,
     result: *mut i64,
@@ -169,7 +169,7 @@ pub unsafe extern "C" fn cedar_integer_to_int64(
             let small = value.to_i64().ok_or_else(|| {
                 invalid(
                     "expression",
-                    format!("{value} does not fit in 64 bits; read it with cedar_to_text"),
+                    format!("{value} does not fit in 64 bits; read it with verin_to_text"),
                 )
             })?;
             raw::write(result, small, "result")
@@ -209,27 +209,27 @@ macro_rules! binary {
 
 binary!(
     /// `a + b`.
-    cedar_add,
+    verin_add,
     |ctx, a, b| ctx.add(a, b)
 );
 binary!(
     /// `a - b`: `a + (-1) * b`.
-    cedar_subtract,
+    verin_subtract,
     |ctx, a, b| ctx.add(a, ctx.multiply(minus_one(ctx)?, b)?)
 );
 binary!(
     /// `a * b`.
-    cedar_multiply,
+    verin_multiply,
     |ctx, a, b| ctx.multiply(a, b)
 );
 binary!(
     /// `a / b`: `a * b^-1`; exact division by zero is `Undefined`.
-    cedar_divide,
+    verin_divide,
     |ctx, a, b| divide(ctx, a, b)
 );
 binary!(
     /// `a ^ b`.
-    cedar_power,
+    verin_power,
     |ctx, a, b| ctx.power(a, b)
 );
 
@@ -239,7 +239,7 @@ binary!(
 ///
 /// `ctx` is null or live; `result` is null or writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_negate(ctx: *const Context, a: u64, result: *mut u64) -> Status {
+pub unsafe extern "C" fn verin_negate(ctx: *const Context, a: u64, result: *mut u64) -> Status {
     // SAFETY: the pointers are null or valid, per the contract.
     unsafe {
         calls::expression(ctx, result, |ctx| {
@@ -256,10 +256,10 @@ pub unsafe extern "C" fn cedar_negate(ctx: *const Context, a: u64, result: *mut 
 ///
 /// # Safety
 ///
-/// `ctx` is null or live; `name` as in `cedar_symbol`; `arguments` is null
+/// `ctx` is null or live; `name` as in `verin_symbol`; `arguments` is null
 /// or valid for `count` handles; `result` is null or writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_construct(
+pub unsafe extern "C" fn verin_construct(
     ctx: *const Context,
     name: *const c_char,
     name_length: usize,

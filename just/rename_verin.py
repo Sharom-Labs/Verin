@@ -8,6 +8,8 @@ Run `just rename-verin`, then regenerate the Lean models (`just extract-*`),
 Lean audit (`just lean-theorems`) and API bindings (`just generate`). Run
 `just rename-verin --check` to detect unfinished source moves or regeneration.
 No files outside the worktree and no ignored build outputs are touched.
+Temporary lane migration: keep this tool until the orchestrator confirms
+that the other lanes have merged the renamed main.
 """
 
 import argparse
@@ -24,7 +26,6 @@ ROOT = Path(__file__).resolve().parent.parent
 # Identifiers (including embedded prefixes), product names, and paths share
 # these spellings. Match once; replacement text is never rescanned.
 SPELLINGS = {"cedar": "verin", "Cedar": "Verin", "CEDAR": "VERIN"}
-EVIDENCE = ("cedar_proved", "CedarProved", "CEDAR_PROVED")
 # Existing state and lock keys are shared by the still-unrenamed lanes. In
 # particular, changing the extraction lock now would allow concurrent builds.
 SHARED_STATE = (
@@ -56,7 +57,7 @@ GENERATED_MODELS = {
     "Checking/Gaussian.lean": "extract-checking",
 }
 MATCH = re.compile(
-    "|".join(map(re.escape, (*EVIDENCE, *SHARED_STATE, *SPELLINGS))), re.ASCII
+    "|".join(map(re.escape, (*SHARED_STATE, *SPELLINGS))), re.ASCII
 )
 UNMAPPED = re.compile(r"cedar", re.IGNORECASE | re.ASCII)
 

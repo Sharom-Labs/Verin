@@ -379,7 +379,7 @@
     "language": "rust",
     "function": "matrix_entries::entries"
    },
-   "translation": "m[i, j] for every i, j of the 5 \u00d7 5 MutableDenseMatrix.zeros(5, 5) is entry(m, i, j) for each; Cedar has one immutable matrix, so the four classes run the same program. The matrix is built in setup, as the original's setup builds it.",
+   "translation": "m[i, j] for every i, j of the 5 \u00d7 5 MutableDenseMatrix.zeros(5, 5) is entry(m, i, j) for each; Verin has one immutable matrix, so the four classes run the same program. The matrix is built in setup, as the original's setup builds it.",
    "expected": {
     "text": "25 entries, 25 zero"
    },
@@ -410,7 +410,7 @@
     "language": "rust",
     "function": "matrix_entries::entries"
    },
-   "translation": "m[i, j] for every i, j of the 5 \u00d7 5 ImmutableDenseMatrix.zeros(5, 5) is entry(m, i, j) for each; Cedar has one immutable matrix, so the four classes run the same program. The matrix is built in setup, as the original's setup builds it.",
+   "translation": "m[i, j] for every i, j of the 5 \u00d7 5 ImmutableDenseMatrix.zeros(5, 5) is entry(m, i, j) for each; Verin has one immutable matrix, so the four classes run the same program. The matrix is built in setup, as the original's setup builds it.",
    "expected": {
     "text": "25 entries, 25 zero"
    },
@@ -441,7 +441,7 @@
     "language": "rust",
     "function": "matrix_entries::entries"
    },
-   "translation": "m[i, j] for every i, j of the 5 \u00d7 5 MutableSparseMatrix.zeros(5, 5) is entry(m, i, j) for each; Cedar has one immutable matrix, so the four classes run the same program. The matrix is built in setup, as the original's setup builds it.",
+   "translation": "m[i, j] for every i, j of the 5 \u00d7 5 MutableSparseMatrix.zeros(5, 5) is entry(m, i, j) for each; Verin has one immutable matrix, so the four classes run the same program. The matrix is built in setup, as the original's setup builds it.",
    "expected": {
     "text": "25 entries, 25 zero"
    },
@@ -472,7 +472,7 @@
     "language": "rust",
     "function": "matrix_entries::entries"
    },
-   "translation": "m[i, j] for every i, j of the 5 \u00d7 5 ImmutableSparseMatrix.zeros(5, 5) is entry(m, i, j) for each; Cedar has one immutable matrix, so the four classes run the same program. The matrix is built in setup, as the original's setup builds it.",
+   "translation": "m[i, j] for every i, j of the 5 \u00d7 5 ImmutableSparseMatrix.zeros(5, 5) is entry(m, i, j) for each; Verin has one immutable matrix, so the four classes run the same program. The matrix is built in setup, as the original's setup builds it.",
    "expected": {
     "text": "25 entries, 25 zero"
    },

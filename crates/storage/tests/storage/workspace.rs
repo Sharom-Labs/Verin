@@ -4,10 +4,10 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use cedar_checking::{RecordedStep, record};
-use cedar_execution::FakeClock;
-use cedar_kernel::*;
-use cedar_storage::CacheConfig;
+use verin_checking::{RecordedStep, record};
+use verin_execution::FakeClock;
+use verin_kernel::*;
+use verin_storage::CacheConfig;
 
 use crate::support::*;
 
@@ -77,7 +77,7 @@ fn different_arguments_or_result_settings_are_different_entries() {
 fn quick_results_failures_and_fresh_symbols_are_not_stored() {
     let directory = TemporaryDirectory::new();
     let clock = FakeClock::new();
-    let cache = cedar_storage::DiskCache::new(CacheConfig {
+    let cache = verin_storage::DiskCache::new(CacheConfig {
         minimum_work: Duration::from_secs(1),
         ..config(directory.path(), &clock)
     });

@@ -1,14 +1,14 @@
 //! `arcsin`, `arccos`, `arctan`, `arsinh`, `arcosh`, and `artanh`: exact
 //! values at the special points, parity, and the poles of `arctan` and
 //! `artanh`; `arctan2` in [`arctan2`]. Principal branches (Kahan's
-//! formulas): see lean/Cedar/Rules/InverseTrigonometric.lean and
+//! formulas): see lean/Verin/Rules/InverseTrigonometric.lean and
 //! Hyperbolic.lean.
 
 mod arctan2;
 mod table;
 
-use cedar_arithmetic::Integer;
-use cedar_kernel::{BuiltinFunction, Construction, Ctx, Error, Expr, FactBits, RuleOutcome};
+use verin_arithmetic::Integer;
+use verin_kernel::{BuiltinFunction, Construction, Ctx, Error, Expr, FactBits, RuleOutcome};
 
 pub(crate) use arctan2::construct as construct_arctan2;
 
@@ -30,7 +30,7 @@ pub(crate) fn construct(
     let argument = *argument;
     let facts = ctx.facts(argument)?;
     if !eligible(&facts) {
-        if facts.bits.contains(cedar_kernel::FactBits::HAS_INFINITY) {
+        if facts.bits.contains(verin_kernel::FactBits::HAS_INFINITY) {
             return crate::infinite::at_infinity(
                 construction,
                 crate::infinite::Function::Named(named),
@@ -55,10 +55,10 @@ pub(crate) fn construct(
     match named {
         Named::Arcsin | Named::Arctan | Named::Arsinh | Named::Artanh => {
             construction.cite(match named {
-                Named::Arcsin => "Cedar.Rules.arcsinNegate",
-                Named::Arctan => "Cedar.Rules.arctanNegate",
-                Named::Arsinh => "Cedar.Rules.arsinhNegate",
-                _ => "Cedar.Rules.artanhNegate",
+                Named::Arcsin => "Verin.Rules.arcsinNegate",
+                Named::Arctan => "Verin.Rules.arctanNegate",
+                Named::Arsinh => "Verin.Rules.arsinhNegate",
+                _ => "Verin.Rules.artanhNegate",
             });
             Ok(RuleOutcome::Replace(negate(
                 ctx,
@@ -73,7 +73,7 @@ pub(crate) fn construct(
             // arccos(-x) = π - arccos(x) for negative numbers only: a
             // symbolic `arccos(-x)` stays.
             if named == Named::Arccos && number(ctx, argument)?.is_some() {
-                construction.cite("Cedar.Rules.arccosNegate");
+                construction.cite("Verin.Rules.arccosNegate");
                 let reflected = negate(ctx, named.call(ctx, &[positive])?)?;
                 return Ok(RuleOutcome::Replace(ctx.add(pi(ctx)?, reflected)?));
             }
@@ -84,8 +84,8 @@ pub(crate) fn construct(
 }
 
 /// `arctan(±i)` and `artanh(±1)` raise `Undefined`: the logarithmic
-/// singularities (Cedar.Rules.rejectArctanImaginaryUnit,
-/// Cedar.Rules.rejectArtanhOne).
+/// singularities (Verin.Rules.rejectArctanImaginaryUnit,
+/// Verin.Rules.rejectArtanhOne).
 fn reject_pole(ctx: &Ctx<'_>, named: Named, argument: Expr) -> Result<(), Error> {
     match named {
         Named::Arctan if plus_or_minus(ctx, argument, is_imaginary_unit)? => Err(undefined(

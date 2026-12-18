@@ -6,7 +6,7 @@
 //! `h → ±∞` can be most rapidly varying: `log(u)` varies at most as fast as
 //! `u`, and powers with `y` in the exponent are read as `exp(w·log b)`.
 
-use cedar_kernel::{BuiltinFunction, Expr, NodeView};
+use verin_kernel::{BuiltinFunction, Expr, NodeView};
 
 use super::Gruntz;
 use crate::limit::outcome::{Outcome, Stop};
@@ -149,14 +149,14 @@ impl Gruntz<'_, '_> {
             })
         };
         let (numerator, denominator) = (logarithm(f)?, logarithm(g)?);
-        let minus_one = ctx.integer(cedar_kernel::Integer::from_i64(-1))?;
+        let minus_one = ctx.integer(verin_kernel::Integer::from_i64(-1))?;
         let ratio = ctx.multiply(numerator, ctx.power(denominator, minus_one)?)?;
         Ok(match self.limit(ratio)? {
             Outcome::PositiveInfinity | Outcome::NegativeInfinity | Outcome::ComplexInfinity => {
                 Comparison::Faster
             }
             Outcome::Value(c) => {
-                let nonzero = ctx.facts(c)?.bits.contains(cedar_kernel::FactBits::NONZERO);
+                let nonzero = ctx.facts(c)?.bits.contains(verin_kernel::FactBits::NONZERO);
                 if nonzero || crate::limit::outcome::constant_sign(ctx, c)? != 0 {
                     Comparison::Same
                 } else {

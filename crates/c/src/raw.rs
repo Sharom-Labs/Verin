@@ -3,23 +3,23 @@
 //! The header states the contract these functions rely on: a pointer
 //! argument is null or valid for its documented use (reads of `length`
 //! bytes of text, reads of `count` handles, one write of a result), and an
-//! object pointer (`cedar_context*`, `cedar_value*`, ...) is null or a live
-//! object Cedar returned and the caller has not freed. Null is always
+//! object pointer (`verin_context*`, `verin_value*`, ...) is null or a live
+//! object Verin returned and the caller has not freed. Null is always
 //! detected and reported; a dangling pointer cannot be, which is why the
 //! functions here are `unsafe` and the exports call them under that contract.
 
 use std::ffi::{CStr, c_char};
 use std::ptr;
 
-use cedar::{Error, ErrorKind};
+use verin::{Error, ErrorKind};
 
 use crate::live;
 
 /// Text arguments whose length is this value are NUL-terminated
-/// (`CEDAR_NUL_TERMINATED` in the header).
+/// (`VERIN_NUL_TERMINATED` in the header).
 pub const NUL_TERMINATED: usize = usize::MAX;
 
-/// Bytes before each Cedar-allocated buffer: its length, little-endian.
+/// Bytes before each Verin-allocated buffer: its length, little-endian.
 const PREFIX: usize = 8;
 
 pub fn invalid(parameter: &str, message: impl Into<String>) -> Error {
@@ -211,7 +211,7 @@ pub unsafe fn field<O, T: Copy>(options: *const O, size: usize, offset: usize) -
     })
 }
 
-/// A Cedar-allocated buffer holding `bytes` and a NUL byte after them,
+/// A Verin-allocated buffer holding `bytes` and a NUL byte after them,
 /// freed with [`free_buffer`]. Its length is stored just before it.
 pub fn buffer(bytes: &[u8]) -> *mut u8 {
     let mut stored = Vec::with_capacity(PREFIX + bytes.len() + 1);

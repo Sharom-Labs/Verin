@@ -25,7 +25,7 @@
 //! identity), and products with arguments that do not commute (matrices,
 //! where `Commutativity::AmongScalars` keeps their order).
 
-use cedar_kernel::{Commutativity, Error, Expr, FactBits, FunctionId, NodeView};
+use verin_kernel::{Commutativity, Error, Expr, FactBits, FunctionId, NodeView};
 
 use super::pattern::skippable;
 use super::{Matcher, Next, Pattern};
@@ -283,7 +283,7 @@ impl<'c, 'w> Matcher<'c, 'w> {
 
 /// Whether some argument in `remaining` is a call of `head`.
 fn has_head(
-    ctx: &cedar_kernel::Ctx<'_>,
+    ctx: &verin_kernel::Ctx<'_>,
     elements: &[Expr],
     remaining: u64,
     head: FunctionId,

@@ -4,8 +4,8 @@
 
 use std::cmp::Ordering;
 
-use cedar_arithmetic::{ArithmeticError, Dyadic, Integer, Rational, Rounding};
-use cedar_execution::Run;
+use verin_arithmetic::{ArithmeticError, Dyadic, Integer, Rational, Rounding};
+use verin_execution::Run;
 
 use crate::reference::{ROUNDINGS, assert_correctly_rounded, floor_log2, power_of_two};
 use crate::support::{FEW_CASES, Generator, MANY_CASES, integer, rational, run};

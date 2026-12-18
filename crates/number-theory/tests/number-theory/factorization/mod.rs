@@ -2,7 +2,7 @@
 
 mod pratt;
 
-use cedar_number_theory::{NumberTheoryError, U64Factorization, factor_u64};
+use verin_number_theory::{NumberTheoryError, U64Factorization, factor_u64};
 
 use crate::support::{CASES, Generator, MANY_CASES, run};
 

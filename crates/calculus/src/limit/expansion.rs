@@ -19,7 +19,7 @@
 //! real one, an even integer `e` keeps one sign and an odd one flips it, so
 //! the one-sided limits differ and the limit does not exist.
 
-use cedar_kernel::{Ctx, Expr};
+use verin_kernel::{Ctx, Expr};
 
 use super::outcome::{Evidence, Outcome, Stop, attempt, constant_sign, is_real};
 use crate::series::leading::{Leading, leading_term};
@@ -41,13 +41,13 @@ pub(crate) fn from_expansion(
     let term = match found.leading {
         Leading::Vanishes => {
             return Ok(Some((
-                Outcome::Value(ctx.integer(cedar_kernel::Integer::ZERO)?),
+                Outcome::Value(ctx.integer(verin_kernel::Integer::ZERO)?),
                 found.guards,
             )));
         }
         Leading::Term(term) => term,
     };
-    let zero = || ctx.integer(cedar_kernel::Integer::ZERO);
+    let zero = || ctx.integer(verin_kernel::Integer::ZERO);
     if term.numerator > 0 {
         return Ok(Some((Outcome::Value(zero()?), found.guards)));
     }
@@ -110,12 +110,12 @@ fn directed(ctx: &Ctx<'_>, c: Expr, k: u32) -> Result<Outcome, Stop> {
 /// Requires `c` to be provably nonzero.
 fn nonzero(ctx: &Ctx<'_>, c: Expr) -> Result<(), Stop> {
     let facts = ctx.facts(c)?;
-    if facts.bits.contains(cedar_kernel::FactBits::NONZERO) {
+    if facts.bits.contains(verin_kernel::FactBits::NONZERO) {
         return Ok(());
     }
     match ctx.view(c)? {
-        cedar_kernel::NodeView::Integer(n) if n.signum() != 0 => Ok(()),
-        cedar_kernel::NodeView::Rational(q) if q.signum() != 0 => Ok(()),
+        verin_kernel::NodeView::Integer(n) if n.signum() != 0 => Ok(()),
+        verin_kernel::NodeView::Rational(q) if q.signum() != 0 => Ok(()),
         _ => {
             // A real parameter: its sign decides (zero included).
             constant_sign(ctx, c).map(|_| ())

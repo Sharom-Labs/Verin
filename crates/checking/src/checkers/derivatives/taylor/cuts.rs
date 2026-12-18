@@ -14,7 +14,7 @@
 
 use std::cmp::Ordering;
 
-use cedar_kernel::{Ctx, Error, Expr, NodeView, StandardDomain};
+use verin_kernel::{Ctx, Error, Expr, NodeView, StandardDomain};
 
 use super::{Jet, Taylor};
 use crate::checkers::compare::sign;

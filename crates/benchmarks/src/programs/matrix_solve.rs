@@ -9,7 +9,7 @@
 //!
 //! Matrices are built in setup, as the originals build them in `setup`.
 
-use cedar::*;
+use verin::*;
 
 use super::{integer, symbol, text};
 use crate::session::{Program, Session};
@@ -290,7 +290,7 @@ pub(crate) fn programs() -> Vec<(String, Program)> {
             ));
         }
     }
-    // `params = ['GE', 'LU', 'ADJ']`: one Cedar solve for every method.
+    // `params = ['GE', 'LU', 'ADJ']`: one Verin solve for every method.
     for index in 0..3 {
         all.push((
             format!("{FAST}TimeMatrixSolve.time_solve[{index}]"),

@@ -1,6 +1,6 @@
 //! The claim each certified operation makes, as a condition.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, Value};
+use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, Value};
 
 /// The claim of `operation` called on `inputs` with result `output`:
 /// `simplify`, `expand`, `factor`, `cancel`, `together`:

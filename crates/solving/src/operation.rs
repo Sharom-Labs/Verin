@@ -3,7 +3,7 @@
 
 use std::cell::RefCell;
 
-use cedar_kernel::{Ctx, Error, Expr, NodeView, Truth, Value};
+use verin_kernel::{Ctx, Error, Expr, NodeView, Truth, Value};
 
 use crate::build::{self, mentions};
 use crate::polynomial::{self, Polynomial};
@@ -122,7 +122,7 @@ fn unknown_arguments(
     if result.is_empty() {
         let mut symbols = Vec::new();
         for &form in forms {
-            for symbol in cedar_rewriting::free_symbols(ctx, form)? {
+            for symbol in verin_rewriting::free_symbols(ctx, form)? {
                 if !symbols.contains(&symbol) {
                     symbols.push(symbol);
                 }
@@ -226,7 +226,7 @@ impl Solver<'_, '_> {
         }
         let all = build::conjunction(ctx, conditions)?
             .ok_or_else(|| crate::internal("undecided conditions were decided"))?;
-        let otherwise = ctx.construct_builtin(cedar_kernel::BuiltinFunction::Not, &[all])?;
+        let otherwise = ctx.construct_builtin(verin_kernel::BuiltinFunction::Not, &[all])?;
         cases.push(Case {
             condition: otherwise,
             set: value::empty_set(ctx)?,
@@ -381,13 +381,13 @@ fn has_negative_power(ctx: &Ctx<'_>, e: Expr, seen: &mut Vec<Expr>) -> Result<bo
             function,
             arguments,
         } => {
-            if function == cedar_kernel::BuiltinFunction::Power.id()
+            if function == verin_kernel::BuiltinFunction::Power.id()
                 && let NodeView::Integer(n) = ctx.view(arguments[1])?
                 && n.is_negative()
             {
                 return Ok(true);
             }
-            if function == cedar_kernel::BuiltinFunction::Power.id()
+            if function == verin_kernel::BuiltinFunction::Power.id()
                 && let NodeView::Rational(r) = ctx.view(arguments[1])?
                 && r.signum() < 0
             {

@@ -1,8 +1,8 @@
 //! Euler-coordinate checking through the public operation and certificate APIs.
 
-use cedar_checking::{check_step, record};
-use cedar_kernel::*;
-use cedar_parsing::parse;
+use verin_checking::{check_step, record};
+use verin_kernel::*;
+use verin_parsing::parse;
 
 use crate::support::*;
 
@@ -28,10 +28,10 @@ fn exact_simplification(ctx: &Ctx<'_>, input: Expr, expected: Expr) -> Result<()
     };
     assert_eq!(
         checker(ctx, &[Value::Expr(input)], &Value::Expr(result))?,
-        EvidenceLevel::CedarProved
+        EvidenceLevel::VerinProved
     );
     let (_, level) = recording.certify(ctx, result)?;
-    assert_eq!(level, EvidenceLevel::CedarProved);
+    assert_eq!(level, EvidenceLevel::VerinProved);
     Ok(())
 }
 
@@ -76,7 +76,7 @@ fn tangent_poles_cannot_be_dropped() {
         let guard = relation(ctx, BuiltinFunction::NotEqual, c, int(ctx, 0));
         assert_eq!(
             check_step(ctx, &product_step(vec![t, c], ctx.guarded(s, &[guard])?))?,
-            EvidenceLevel::CedarProved
+            EvidenceLevel::VerinProved
         );
         Ok(())
     });
@@ -94,7 +94,7 @@ fn hyperbolic_tangent_matches_its_ratio_with_the_same_poles() {
         let inverse = ctx.power(c, int(ctx, -1))?;
         assert_eq!(
             check_step(ctx, &product_step(vec![s, inverse], t))?,
-            EvidenceLevel::CedarProved
+            EvidenceLevel::VerinProved
         );
         Ok(())
     });
@@ -108,7 +108,7 @@ fn nonvanishing_exponentials_are_units() {
         let inverse = unary(ctx, "exp", minus(ctx, u)?)?;
         assert_eq!(
             check_step(ctx, &product_step(vec![ex, inverse], int(ctx, 1)))?,
-            EvidenceLevel::CedarProved
+            EvidenceLevel::VerinProved
         );
         Ok(())
     });
@@ -127,7 +127,7 @@ fn product_step(arguments: Vec<Expr>, output: Expr) -> ConstructionStep {
 
 fn assert_not_exact(result: Result<EvidenceLevel, Error>) {
     match result {
-        Ok(level) => assert_ne!(level, EvidenceLevel::CedarProved),
+        Ok(level) => assert_ne!(level, EvidenceLevel::VerinProved),
         Err(error) => assert!(
             matches!(error.kind, ErrorKind::ClaimRefuted { .. }),
             "{error:?}"
@@ -163,7 +163,7 @@ fn trig_polynomial_property(seed: u64, perturbed: bool) {
         if perturbed {
             assert_not_exact(check);
         } else {
-            assert_eq!(check?, EvidenceLevel::CedarProved);
+            assert_eq!(check?, EvidenceLevel::VerinProved);
         }
         Ok(())
     });
@@ -196,7 +196,7 @@ fn imaginary_argument_links_circular_and_hyperbolic_coordinates() {
             function: BuiltinFunction::Sin.id(),
             ..product_step(vec![imaginary_argument], output)
         };
-        assert_eq!(check_step(ctx, &step)?, EvidenceLevel::CedarProved);
+        assert_eq!(check_step(ctx, &step)?, EvidenceLevel::VerinProved);
         Ok(())
     });
 }
@@ -215,7 +215,7 @@ fn zero_power_retains_the_base_domain() {
         assert_not_exact(check_step(ctx, &step));
         let guard = relation(ctx, BuiltinFunction::NotEqual, c, zero);
         step.output = ctx.guarded(one, &[guard])?;
-        assert_eq!(check_step(ctx, &step)?, EvidenceLevel::CedarProved);
+        assert_eq!(check_step(ctx, &step)?, EvidenceLevel::VerinProved);
         Ok(())
     });
 }
@@ -253,7 +253,7 @@ fn nested_scales_and_a_constant_share_the_exponential_lattice() {
         let expected = parse(ctx, "exp(x/2 + 1)", false)?;
         assert_eq!(
             check_step(ctx, &product_step(vec![wave, wave], expected))?,
-            EvidenceLevel::CedarProved
+            EvidenceLevel::VerinProved
         );
         let wrong = parse(ctx, "exp(x + 1)", false)?;
         assert_not_exact(check_step(ctx, &product_step(vec![wave, wave], wrong)));

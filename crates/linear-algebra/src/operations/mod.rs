@@ -12,7 +12,7 @@ pub(crate) mod power;
 pub(crate) mod reduction;
 pub(crate) mod solve;
 
-use cedar_kernel::{Ctx, Error, ErrorKind, Expr, Integer, NodeView, Rational, Value};
+use verin_kernel::{Ctx, Error, ErrorKind, Expr, Integer, NodeView, Rational, Value};
 
 use crate::exact::rational::RationalMatrix;
 use crate::matrix::{Dense, read_dense, split_guards};

@@ -1,6 +1,6 @@
 //! `where=`: a rule fires only when its condition is proved.
 
-use cedar_kernel::*;
+use verin_kernel::*;
 
 use crate::support::*;
 

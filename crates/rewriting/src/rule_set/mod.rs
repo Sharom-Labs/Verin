@@ -4,7 +4,7 @@
 mod net;
 pub(crate) mod signature;
 
-use cedar_kernel::{Ctx, Error, ErrorKind, Expr, RuleTheorem, Truth};
+use verin_kernel::{Ctx, Error, ErrorKind, Expr, RuleTheorem, Truth};
 
 use crate::conditions::decide;
 use crate::functions::Functions;
@@ -15,8 +15,8 @@ use crate::variable;
 use net::Net;
 pub(crate) use signature::Signatures;
 
-/// A rule and, for library rules, the theorem of Cedar's Lean library that
-/// proves it (`Cedar.Rules.*`). Steps that apply a rule with a theorem cite
+/// A rule and, for library rules, the theorem of Verin's Lean library that
+/// proves it (`Verin.Rules.*`). Steps that apply a rule with a theorem cite
 /// it; steps that apply a rule without one are conditional on the rule.
 #[derive(Clone, Debug)]
 pub struct RuleEntry {
@@ -227,7 +227,7 @@ fn compile(ctx: &Ctx<'_>, functions: Functions, entry: RuleEntry) -> Result<Comp
         })
         .collect::<Result<_, _>>()?;
     let signature = signature::of_pattern(ctx, &pattern, &variables);
-    let truth = ctx.construct_builtin(cedar_kernel::BuiltinFunction::True, &[])?;
+    let truth = ctx.construct_builtin(verin_kernel::BuiltinFunction::True, &[])?;
     Ok(CompiledRule {
         entry,
         pattern,

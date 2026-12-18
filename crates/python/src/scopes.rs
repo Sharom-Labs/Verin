@@ -14,9 +14,9 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use cedar::{Settings, Workspace};
 use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
+use verin::{Settings, Workspace};
 
 /// Set once any scope has been entered; never cleared.
 static USED: AtomicBool = AtomicBool::new(false);
@@ -29,7 +29,7 @@ pub(crate) enum Scope {
 
 /// One entered scope: the settings in effect inside it (already merged with
 /// the enclosing ones), or its workspace.
-#[pyclass(module = "cedar._cedar", frozen)]
+#[pyclass(module = "verin._verin", frozen)]
 pub(crate) struct ScopeNode {
     settings: Option<Arc<Settings>>,
     workspace: Option<Arc<Workspace>>,
@@ -40,8 +40,8 @@ fn variable(py: Python<'_>, scope: Scope) -> PyResult<&Bound<'_, PyAny>> {
     static SETTINGS: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
     static WORKSPACE: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
     let (cell, name) = match scope {
-        Scope::Settings => (&SETTINGS, "cedar.settings"),
-        Scope::Workspace => (&WORKSPACE, "cedar.workspace"),
+        Scope::Settings => (&SETTINGS, "verin.settings"),
+        Scope::Workspace => (&WORKSPACE, "verin.workspace"),
     };
     cell.get_or_try_init(py, || {
         let class = py.import("contextvars")?.getattr("ContextVar")?;

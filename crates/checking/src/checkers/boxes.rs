@@ -6,9 +6,9 @@
 //! points of its input boxes. A box too wide to decide a result raises
 //! `PrecisionNotReached`; an exact zero divisor raises `Undefined`.
 
-use cedar_arithmetic::{ArithmeticError, Ball, Dyadic};
-use cedar_execution::Run;
-use cedar_kernel::Error;
+use verin_arithmetic::{ArithmeticError, Ball, Dyadic};
+use verin_execution::Run;
+use verin_kernel::Error;
 
 use super::gaussian::Gaussian;
 

@@ -40,7 +40,7 @@ class RenameVerin(unittest.TestCase):
             status = rename_verin.main()
         return status, out.getvalue() + err.getvalue()
 
-    def test_renames_local_source_preserving_evidence_line_endings_and_index(self):
+    def test_renames_local_source_and_evidence_preserving_line_endings_and_index(self):
         staged = self.put(f"crates/{OLD}/Cargo.toml", f'name = "{OLD}"\r\n'.encode())
         self.git("add", ".")
         index = self.git("ls-files", "-s", "-z")
@@ -55,7 +55,7 @@ class RenameVerin(unittest.TestCase):
             b'name = "verin"\r\n# unrelated local edit\r\n',
         )
         self.assertEqual((self.root / "crates/verin/src/local.rs").read_bytes(),
-                         f"verin_value {TITLE}Proved\r\n".encode())
+                         b"verin_value VerinProved\r\n")
         self.assertFalse((self.root / f"crates/{OLD}").exists())
         self.assertEqual(self.rename("--check")[0], 0)
         self.assertEqual(self.rename()[0], 0)

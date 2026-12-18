@@ -2,7 +2,7 @@
 //! that decorations add. The parser's character table reads all of these
 //! back; a round-trip test keeps the two in step.
 
-use cedar_kernel::Mark;
+use verin_kernel::Mark;
 
 /// (name, letter, LaTeX). Capitals without a LaTeX command of their own use
 /// the Latin letter they look like.

@@ -2,9 +2,9 @@
 //! mixed-radix method), with the constants that depend only on the primes
 //! computed once, so many entries reconstruct cheaply.
 
-use cedar_execution::{Interrupt, Run};
-use cedar_kernel::Integer;
-use cedar_number_theory::Modulus;
+use verin_execution::{Interrupt, Run};
+use verin_kernel::Integer;
+use verin_number_theory::Modulus;
 
 /// The primes, `(p_0 ⋯ p_{i-1})⁻¹ mod p_i` for each `i`, and their product.
 pub(crate) struct Garner {

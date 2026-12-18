@@ -1,12 +1,12 @@
 use crate::engine::Integer;
-use cedar_linear_algebra::exact::modular::{ModularMatrix, reduce};
-use cedar_number_theory::Modulus;
+use verin_linear_algebra::exact::modular::{ModularMatrix, reduce};
+use verin_number_theory::Modulus;
 
 use super::integer_entries;
 
 #[test]
 fn rank_and_determinant_modulo_a_prime() {
-    let _test = cedar_test_support::start();
+    let _test = verin_test_support::start();
     let modulus = Modulus::new(7).unwrap();
     let full = ModularMatrix::reduce(2, 2, &integer_entries(&[1, 2, 3, 4]), &modulus);
     let reduction = reduce(&full, &modulus);

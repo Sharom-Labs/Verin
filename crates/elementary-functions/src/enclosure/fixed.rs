@@ -6,8 +6,8 @@
 //! arithmetic per term (one integer operation instead of several rounded
 //! dyadic ones), and the error analysis lives next to each series.
 
-use cedar_arithmetic::{ArithmeticError, Ball, Dyadic, Integer};
-use cedar_execution::Run;
+use verin_arithmetic::{ArithmeticError, Ball, Dyadic, Integer};
+use verin_execution::Run;
 
 pub(crate) type Result<T> = std::result::Result<T, ArithmeticError>;
 

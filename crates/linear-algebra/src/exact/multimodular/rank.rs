@@ -6,9 +6,9 @@
 //! them, and the largest modular rank is the rank. A full modular rank
 //! decides at once.
 
-use cedar_execution::{Interrupt, Run, map_in_order};
-use cedar_kernel::{Error, Integer};
-use cedar_number_theory::Modulus;
+use verin_execution::{Interrupt, Run, map_in_order};
+use verin_kernel::{Error, Integer};
+use verin_number_theory::Modulus;
 
 use super::{LARGEST_PRIME, PRIME_BITS, bound_bits, select_primes};
 use crate::exact::modular::{self, ModularMatrix};

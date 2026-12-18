@@ -2,8 +2,8 @@
 
 mod core;
 
-use cedar_arithmetic::{Integer, Rational};
-use cedar_execution::{Interrupt, Run};
+use verin_arithmetic::{Integer, Rational};
+use verin_execution::{Interrupt, Run};
 
 use super::{Monomial, MonomialOrder};
 use crate::PolynomialError;

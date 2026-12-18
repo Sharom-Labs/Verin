@@ -4,19 +4,19 @@
 //!
 //! The suite's `dis_eom.txt` and `partials.txt` have no license and are
 //! not copied: setup reads them (`srepr`) from the local checkout named by
-//! `CEDAR_SYMPY_BENCHMARKS`. Every symbol is read as real: they are the
+//! `VERIN_SYMPY_BENCHMARKS`. Every symbol is read as real: they are the
 //! model's generalized coordinates, speeds, torques, time step, and
 //! physical constants, which the Gait2D model (and its generated C code)
 //! treats as real numbers; the 156 `Abs` calls are the ground-contact
 //! terms `|q| - q`, meaningful only for real `q`. Over the complex
 //! numbers `|q|` has no derivative at all.
 
-use cedar::*;
+use verin::*;
 
 use super::text;
 use crate::session::Session;
 use crate::srepr::{self, Item, expression};
-use cedar_benchmark_harness::data::read_sympy_benchmarks_file;
+use verin_benchmark_harness::data::read_sympy_benchmarks_file;
 
 fn setup_error(message: String) -> Error {
     Error::new(ErrorKind::Internal, message)
