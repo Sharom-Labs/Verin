@@ -152,6 +152,9 @@ import all Cedar.Verified.Box.Examples
 import all Cedar.Verified.Box.Log
 import all Cedar.Verified.Cancellation
 import all Cedar.Verified.Capacity
+import all Cedar.Verified.Checking.Algebra.Certificates
+import all Cedar.Verified.Checking.Algebra.Lifted
+import all Cedar.Verified.Checking.Algebra.Sylvester
 import all Cedar.Verified.Checking.Arithmetic
 import all Cedar.Verified.Checking.Bases
 import all Cedar.Verified.Checking.Binary

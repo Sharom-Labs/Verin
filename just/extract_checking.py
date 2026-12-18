@@ -27,8 +27,9 @@ def link(text):
         block = block.replace("cedar_arithmetic.rational.Rational.denominator", "cedar_arithmetic.rational.Rational.impl.denominator")
         result.append(block)
     model = "\n".join(line.rstrip() for line in "".join(result).splitlines()).rstrip() + "\n"
-    if re.search(r"^\s*axiom\b|\bsorry\b", model, re.M):
-        raise SystemExit("Unlinked checker dependency; review the generated declarations")
+    unlinked = re.findall(r"^\s*axiom\s+[\w.]+|^.*\bsorry\b.*$", model, re.M)
+    if unlinked:
+        raise SystemExit("Unlinked checker dependencies:\n" + "\n".join(unlinked))
     return model
 
 
@@ -39,4 +40,6 @@ if __name__ == "__main__":
         "--start-from=crate::core::identity",
         "--start-from=crate::core::claim",
         "--start-from=crate::core::reading", "--start-from=crate::core::radical",
+        "--start-from=crate::core::algebra", "--start-from=crate::core::lifted",
+        "--start-from=crate::core::sylvester",
     ), link, __doc__)

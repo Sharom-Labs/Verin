@@ -52,12 +52,18 @@ use crate::certificate::{
     SUBRESULTANT_SEQUENCE,
 };
 
-/// The algebra's operations and certificate kinds (Gröbner bases apart).
+/// The extracted order check; the adapter attests actual coefficient nonvanishing.
+pub(crate) const DEGREE_CHECKS: Checks = Checks {
+    verified: true,
+    operations: &[("degree", DEGREE_COUNT, Some(check_degree))],
+    certificates: &[(DEGREE, Some(|ctx, c| check_degree_payload(ctx, &c.payload)))],
+};
+
+/// The algebra's remaining operations and certificate kinds (Gröbner bases apart).
 pub(crate) const CHECKS: Checks = Checks {
     verified: false,
     operations: &[
         ("cancel", POLYNOMIAL_IDENTITY, Some(check_cancel)),
-        ("degree", DEGREE_COUNT, Some(check_degree)),
         (
             "discriminant",
             SYLVESTER_DETERMINANTS,
@@ -80,7 +86,6 @@ pub(crate) const CHECKS: Checks = Checks {
         ("together", POLYNOMIAL_IDENTITY, Some(check_together)),
     ],
     certificates: &[
-        (DEGREE, Some(|ctx, c| check_degree_payload(ctx, &c.payload))),
         (
             DISCRIMINANT,
             Some(|ctx, c| check_discriminant_payload(ctx, &c.payload)),

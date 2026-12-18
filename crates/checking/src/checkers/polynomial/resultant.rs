@@ -1,13 +1,12 @@
 //! The `resultant` and `discriminant` checkers and certificates: the
-//! Sylvester determinant, exactly when it is small enough (`CedarProved`),
-//! otherwise at sample points of the other atoms (`NumericallyChecked`).
+//! Sylvester determinant, exactly for small Gaussian coefficient arrays
+//! (`CedarProved`), otherwise at sample points (`NumericallyChecked`).
 //!
 //! `res(a, b)` is the determinant of the Sylvester matrix of `a` (degree
 //! `m`) and `b` (degree `n`), `a`'s rows first, and zero when either is
 //! zero. `disc(f)` for degree `m >= 1` satisfies
 //! `lc(f) disc(f) = (-1)^(m (m - 1) / 2) res(f, f')`, with `f'` of formal
-//! degree `m - 1`: checked in that form, so no division is needed (points
-//! where `lc(f)` vanishes are skipped).
+//! degree `m - 1`. Points where `lc(f)` vanishes are skipped.
 
 use cedar_arithmetic::Integer;
 use cedar_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, Value};
@@ -15,8 +14,9 @@ use cedar_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, Value};
 use super::super::gaussian::Gaussian;
 use super::arithmetic::Polynomial;
 use super::split;
-use super::sylvester::{exact_determinant, exact_square, point_determinant, point_square, rows};
+use super::sylvester::{constant_resultant, point_determinant};
 use super::variable::{Expected, InVariable, decide};
+use crate::core::sylvester::discriminant_value;
 
 /// `resultant(a, b, variable) = result`.
 pub(crate) fn check_resultant(
@@ -100,13 +100,7 @@ fn resultant(
     }
     let (f, g) = (reading.coefficients(&pa), reading.coefficients(&pb));
     let width = reading.width();
-    let exact = if f.is_empty() || g.is_empty() {
-        Some(Polynomial::constant(width, Gaussian::ZERO))
-    } else {
-        let zero = Polynomial::constant(width, Gaussian::ZERO);
-        let square = exact_square(rows(&f, &g, 0, &zero), reading.variable, ctx)?;
-        exact_determinant(square, width, ctx)?
-    };
+    let exact = constant_resultant(&f, &g, ctx)?.map(|value| Polynomial::constant(width, value));
     let claimed = Expected {
         reading: &reading,
         results: vec![result],
@@ -118,12 +112,8 @@ fn resultant(
         &claimed,
         exact.map(|p| vec![p]),
         |values| {
-            if f.is_empty() || g.is_empty() {
-                return Ok(Some(vec![Gaussian::ZERO]));
-            }
             let (f, g) = (at(&f, values, ctx)?, at(&g, values, ctx)?);
-            let square = point_square(rows(&f, &g, 0, &Gaussian::ZERO), &Gaussian::ZERO, ctx)?;
-            Ok(Some(vec![point_determinant(&square, ctx)?]))
+            Ok(point_determinant(f, g, 0, Gaussian::ZERO, ctx)?.map(|d| vec![d]))
         },
         claim,
         "a resultant",
@@ -152,25 +142,19 @@ fn discriminant(
     let Some(m) = coefficients.len().checked_sub(1).filter(|&m| m >= 1) else {
         return Ok(EvidenceLevel::Unsupported);
     };
-    let negative = (m * (m - 1) / 2) % 2 == 1;
     let width = reading.width();
     let mut derivative = Vec::with_capacity(m);
     for (power, coefficient) in coefficients.iter().enumerate().skip(1) {
         derivative.push(coefficient.scale(&count(power), ctx)?);
     }
     let lead = coefficients[m].clone();
-    let zero = Polynomial::constant(width, Gaussian::ZERO);
-    let square = exact_square(rows(&coefficients, &derivative, 0, &zero), 0, ctx)?;
-    let exact = match exact_determinant(square, width, ctx)? {
-        Some(determinant) => match lead.divide(&determinant, ctx)? {
-            Some((quotient, remainder)) if remainder.is_zero() => Some(if negative {
-                quotient.negate()
-            } else {
-                quotient
-            }),
-            _ => None,
-        },
-        None => None,
+    let exact = if let (Some(value), Some(leader)) = (
+        constant_resultant(&coefficients, &derivative, ctx)?,
+        lead.constant_value(),
+    ) {
+        discriminant_value(&value, &leader, m, ctx.run())?.map(|d| Polynomial::constant(width, d))
+    } else {
+        None
     };
     let claimed = Expected {
         reading: &reading,
@@ -189,13 +173,12 @@ fn discriminant(
                 return Ok(None);
             }
             let derivative = at(&derivative, values, ctx)?;
-            let square = point_square(
-                rows(&f, &derivative, 0, &Gaussian::ZERO),
-                &Gaussian::ZERO,
-                ctx,
-            )?;
-            let value = point_determinant(&square, ctx)?.divide(&f[m], run)?;
-            Ok(Some(vec![if negative { value.negate() } else { value }]))
+            let leader = f[m].clone();
+            let Some(determinant) = point_determinant(f, derivative, 0, Gaussian::ZERO, ctx)?
+            else {
+                return Ok(None);
+            };
+            Ok(discriminant_value(&determinant, &leader, m, run)?.map(|value| vec![value]))
         },
         claim,
         "a discriminant",

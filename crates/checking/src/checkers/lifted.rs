@@ -1,19 +1,24 @@
 //! The `substitute_back` checker of `lift_repeated`: substituting the
 //! definitions back into the reduced expression must give the input node
-//! exactly. An exact, cheap check, written independently of the code that
-//! lifts (one memoized rebuild through construction).
+//! modulo commutative argument order and associative grouping, without construction.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, IdMap, NodeView, Value};
+use std::cmp::Ordering;
+use std::collections::BTreeMap;
+
+use cedar_kernel::{
+    BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, FactBits, FunctionId, IdMap, NodeView, Value,
+};
 
 use super::Checks;
 use super::polynomial::refuted_exactly;
 use crate::certificate::LIFTED_DEFINITIONS;
+use crate::core::lifted::{self, LiftTree, OrderTrees};
 
 /// The checker's name, as the declarations spell it.
 pub const SUBSTITUTE_BACK: &str = "substitute_back";
 
 pub(crate) const CHECKS: Checks = Checks {
-    verified: false,
+    verified: true,
     operations: &[("lift_repeated", SUBSTITUTE_BACK, Some(check_lift_repeated))],
     certificates: &[(
         LIFTED_DEFINITIONS,
@@ -52,84 +57,205 @@ pub(crate) fn check_lifted_payload(
     if definitions.len() % 2 != 0 {
         return Ok(EvidenceLevel::Failed);
     }
-    let mut values: IdMap<Expr, Expr> = IdMap::default();
-    for &[symbol, value] in definitions.as_chunks::<2>().0 {
+    let mut indices = IdMap::default();
+    for (index, &[symbol, _]) in definitions.as_chunks::<2>().0.iter().enumerate() {
         let NodeView::Symbol(id) = ctx.view(symbol)? else {
             return Ok(EvidenceLevel::Failed);
         };
-        if ctx.symbol_definition(id)?.fresh.is_none() || values.contains_key(&symbol) {
+        if ctx.symbol_definition(id)?.fresh.is_none() || indices.insert(symbol, index).is_some() {
             return Ok(EvidenceLevel::Failed);
         }
-        // Only earlier symbols are known here, so a value using a later
-        // one keeps it and cannot give the input back.
-        let expanded = Back::new(&values).run(ctx, value)?;
-        values.insert(symbol, expanded);
     }
-    if Back::new(&values).run(ctx, *reduced)? == *input {
-        Ok(EvidenceLevel::CedarProved)
+    let mut lower = Lower {
+        ctx,
+        indices,
+        leaves: IdMap::default(),
+        tags: BTreeMap::new(),
+        remaining: 32768,
+        scope: 0,
+        out_of_scope: false,
+        scalar_definitions: true,
+    };
+    // A fresh symbol's ordinary scalar fact must not be used to permute
+    // matrix factors after expanding a definition of that symbol.
+    for &[_, value] in definitions.as_chunks::<2>().0 {
+        lower.scalar_definitions &= ctx.facts(value)?.bits.contains(FactBits::SCALAR);
+    }
+    let Some(left) = lower.tree(*input, 128)? else {
+        return Ok(EvidenceLevel::Inconclusive);
+    };
+    lower.scope = lower.indices.len();
+    let Some(right) = lower.tree(*reduced, 128)? else {
+        return Ok(EvidenceLevel::Inconclusive);
+    };
+    let mut values = Vec::new();
+    for (i, &[_, value]) in definitions.as_chunks::<2>().0.iter().enumerate() {
+        lower.scope = i;
+        let Some(value) = lower.tree(value, 128)? else {
+            return Ok(EvidenceLevel::Inconclusive);
+        };
+        values.push(value);
+    }
+    let answer = if lower.out_of_scope {
+        Some(false)
     } else {
-        let claim = ctx.construct_builtin(BuiltinFunction::Tuple, payload)?;
-        Err(refuted_exactly(claim, "lifted definitions"))
+        lifted::check(&Lexical, &left, &right, &values)
+    };
+    match answer {
+        Some(true) => Ok(EvidenceLevel::CedarProved),
+        Some(false) => {
+            let claim = ctx.construct_builtin(BuiltinFunction::Tuple, payload)?;
+            Err(refuted_exactly(claim, "lifted definitions"))
+        }
+        None => Ok(EvidenceLevel::Inconclusive),
     }
 }
 
-struct Back<'v> {
-    values: &'v IdMap<Expr, Expr>,
-    memo: IdMap<Expr, Expr>,
+struct Lexical;
+
+impl OrderTrees for Lexical {
+    fn before(&self, a: &LiftTree, b: &LiftTree) -> bool {
+        compare(a, b).is_lt()
+    }
 }
 
-impl<'v> Back<'v> {
-    fn new(values: &'v IdMap<Expr, Expr>) -> Back<'v> {
-        Back {
-            values,
-            memo: IdMap::default(),
+// The core checks equality structurally; this order only arranges the
+// commutative children the same way in independent normalizations.
+fn compare(a: &LiftTree, b: &LiftTree) -> Ordering {
+    fn key(t: &LiftTree) -> (u8, usize, usize) {
+        match t {
+            LiftTree::Leaf(i) => (0, *i, 0),
+            LiftTree::Reference(i, leaf) => (1, *i, *leaf),
+            LiftTree::Ordered(tag, _) => (2, *tag, 0),
+            LiftTree::Commutative(tag, _) => (3, *tag, 0),
+            LiftTree::Associative(tag, _) => (4, *tag, 0),
+            LiftTree::Cons(_, _) => (5, 0, 0),
+            LiftTree::Nil => (6, 0, 0),
+        }
+    }
+    key(a).cmp(&key(b)).then_with(|| match (a, b) {
+        (LiftTree::Ordered(_, a), LiftTree::Ordered(_, b))
+        | (LiftTree::Commutative(_, a), LiftTree::Commutative(_, b))
+        | (LiftTree::Associative(_, a), LiftTree::Associative(_, b)) => compare(a, b),
+        (LiftTree::Cons(a, t), LiftTree::Cons(b, u)) => compare(a, b).then_with(|| compare(t, u)),
+        _ => Ordering::Equal,
+    })
+}
+
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+enum Tag {
+    Call(FunctionId),
+    Apply,
+    Guarded,
+    Conditions,
+}
+
+struct Lower<'a, 'w> {
+    ctx: &'a Ctx<'w>,
+    indices: IdMap<Expr, usize>,
+    leaves: IdMap<Expr, usize>,
+    tags: BTreeMap<Tag, usize>,
+    remaining: usize,
+    scope: usize,
+    out_of_scope: bool,
+    scalar_definitions: bool,
+}
+
+enum Order {
+    Ordered,
+    Commutative,
+    Associative,
+}
+
+impl Lower<'_, '_> {
+    fn node(&mut self, tag: Tag, children: LiftTree, order: Order) -> LiftTree {
+        let i = self.tags.len();
+        let id = *self.tags.entry(tag).or_insert(i);
+        let children = Box::new(children);
+        match order {
+            Order::Ordered => LiftTree::Ordered(id, children),
+            Order::Commutative => LiftTree::Commutative(id, children),
+            Order::Associative => LiftTree::Associative(id, children),
         }
     }
 
-    fn run(&mut self, ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
-        if let Some(&value) = self.values.get(&e) {
-            return Ok(value);
+    fn tree(&mut self, e: Expr, depth: usize) -> Result<Option<LiftTree>, Error> {
+        if depth == 0 || self.remaining == 0 {
+            return Ok(None);
         }
-        if let Some(&done) = self.memo.get(&e) {
-            return Ok(done);
-        }
-        let result = match ctx.view(e)? {
+        self.remaining -= 1;
+        self.ctx.check()?;
+        Ok(Some(match self.ctx.view(e)? {
             NodeView::Call {
                 function,
                 arguments,
             } => {
-                let new = self.all(ctx, arguments)?;
-                if new == arguments {
-                    e
+                let Some(args) = self.children(arguments, depth - 1)? else {
+                    return Ok(None);
+                };
+                let associative = function == BuiltinFunction::Add.id()
+                    || (function == BuiltinFunction::Multiply.id()
+                        && self.scalar_definitions
+                        && self.ctx.facts(e)?.bits.contains(FactBits::SCALAR));
+                let order = if associative {
+                    Order::Associative
                 } else {
-                    ctx.construct(function, &new)?
-                }
+                    Order::Ordered
+                };
+                self.node(Tag::Call(function), args, order)
             }
             NodeView::Apply { head, arguments } => {
-                let new_head = self.run(ctx, head)?;
-                let new = self.all(ctx, arguments)?;
-                if new_head == head && new == arguments {
-                    e
-                } else {
-                    ctx.apply(new_head, &new)?
-                }
+                let Some(head) = self.tree(head, depth - 1)? else {
+                    return Ok(None);
+                };
+                let Some(args) = self.children(arguments, depth - 1)? else {
+                    return Ok(None);
+                };
+                self.node(Tag::Apply, cons(head, args), Order::Ordered)
             }
             NodeView::Guarded { value, conditions } => {
-                let new_value = self.run(ctx, value)?;
-                let new = self.all(ctx, conditions)?;
-                if new_value == value && new == conditions {
-                    e
+                let Some(value) = self.tree(value, depth - 1)? else {
+                    return Ok(None);
+                };
+                let Some(conditions) = self.children(conditions, depth - 1)? else {
+                    return Ok(None);
+                };
+                let conditions = self.node(Tag::Conditions, conditions, Order::Commutative);
+                self.node(
+                    Tag::Guarded,
+                    cons(value, cons(conditions, LiftTree::Nil)),
+                    Order::Ordered,
+                )
+            }
+            _ => {
+                let i = self.leaves.len();
+                let leaf = *self.leaves.entry(e).or_insert(i);
+                if let Some(&index) = self.indices.get(&e) {
+                    self.out_of_scope |= index >= self.scope;
+                    LiftTree::Reference(index, leaf)
                 } else {
-                    ctx.guarded(new_value, &new)?
+                    LiftTree::Leaf(leaf)
                 }
             }
-            _ => e,
-        };
-        self.memo.insert(e, result);
-        Ok(result)
+        }))
     }
 
-    fn all(&mut self, ctx: &Ctx<'_>, parts: &[Expr]) -> Result<Vec<Expr>, Error> {
-        parts.iter().map(|&part| self.run(ctx, part)).collect()
+    fn children(&mut self, args: &[Expr], depth: usize) -> Result<Option<LiftTree>, Error> {
+        // The core and destructors both traverse the linked argument list.
+        if args.len() >= 128 {
+            return Ok(None);
+        }
+        let mut children = LiftTree::Nil;
+        for &arg in args.iter().rev() {
+            let Some(arg) = self.tree(arg, depth)? else {
+                return Ok(None);
+            };
+            children = cons(arg, children);
+        }
+        Ok(Some(children))
     }
+}
+
+fn cons(head: LiftTree, tail: LiftTree) -> LiftTree {
+    LiftTree::Cons(Box::new(head), Box::new(tail))
 }

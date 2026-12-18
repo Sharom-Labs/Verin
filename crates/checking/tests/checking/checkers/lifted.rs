@@ -1,5 +1,6 @@
 //! The `substitute_back` checker of `lift_repeated`.
 
+use cedar_api::{LinearAlgebraOperations, MatrixOptions};
 use cedar_kernel::*;
 
 use super::is_refuted;
@@ -55,6 +56,72 @@ fn a_wrong_value_or_a_later_symbol_is_refuted() {
             &[call(ctx, "f", &[s0]), s0, ctx.add(x, s1)?, s1, y],
         );
         assert!(is_refuted(out_of_order));
+        // Even an unused definition must depend only on earlier definitions.
+        let unused = checked(ctx, input, &[input, s0, s1, s1, y]);
+        assert!(is_refuted(unused));
+
+        Ok(())
+    });
+}
+
+#[test]
+fn substitution_reorders_sums_but_not_function_arguments() {
+    with_ctx(|ctx| {
+        let (x, y) = (symbol(ctx, "x"), symbol(ctx, "y"));
+        let s = fresh(ctx, 0);
+        let t = fresh(ctx, 1);
+        let input = call(ctx, "f", &[ctx.add(x, y)?, y]);
+        let reduced = call(ctx, "f", &[ctx.add(s, t)?, s]);
+        assert_eq!(
+            checked(ctx, input, &[reduced, s, y, t, x])?,
+            EvidenceLevel::CedarProved
+        );
+        let wrong = call(ctx, "f", &[s, ctx.add(s, t)?]);
+        assert!(is_refuted(checked(ctx, input, &[wrong, s, y, t, x])));
+        Ok(())
+    });
+}
+
+#[test]
+fn matrix_product_factors_are_ordered() {
+    with_ctx(|ctx| {
+        let (zero, one) = (int(ctx, 0), int(ctx, 1));
+        let a = ctx.matrix(
+            &[vec![zero, one], vec![zero, zero]],
+            MatrixOptions::default(),
+        )?;
+        let b = ctx.matrix(
+            &[vec![zero, zero], vec![one, zero]],
+            MatrixOptions::default(),
+        )?;
+        let input = ctx.multiply(a, b)?;
+        let reversed = ctx.multiply(b, a)?;
+        assert!(is_refuted(checked(ctx, input, &[reversed])));
+        Ok(())
+    });
+}
+
+#[test]
+fn shared_parts_of_flat_sums_substitute_back() {
+    with_ctx(|ctx| {
+        let (a, b, c, d) = (
+            symbol(ctx, "a"),
+            symbol(ctx, "b"),
+            symbol(ctx, "c"),
+            symbol(ctx, "d"),
+        );
+        let part = ctx.add(a, b)?;
+        let input = ctx.construct_builtin(
+            BuiltinFunction::Tuple,
+            &[ctx.add(part, c)?, ctx.add(part, d)?],
+        )?;
+        let s = fresh(ctx, 0);
+        let reduced =
+            ctx.construct_builtin(BuiltinFunction::Tuple, &[ctx.add(s, c)?, ctx.add(s, d)?])?;
+        assert_eq!(
+            checked(ctx, input, &[reduced, s, part])?,
+            EvidenceLevel::CedarProved
+        );
         Ok(())
     });
 }

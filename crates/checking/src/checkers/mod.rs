@@ -85,6 +85,7 @@ const ALL: &[&Checks] = &[
     &matrices::CHARACTERISTIC,
     &matrices::EXACT,
     &polynomial::CHECKS,
+    &polynomial::DEGREE_CHECKS,
     &polynomial::groebner::CHECKS,
     &roots::CHECKS,
     &roots::minimal::CHECKS,

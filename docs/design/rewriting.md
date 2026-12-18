@@ -172,7 +172,9 @@ cost follows the number of distinct nodes, never the size written out.
     parts keeps its value inside. A fresh symbol is a defined value, so
     `-s + s` cancels where `-t + t`, with `t` possibly undefined, does not.
   - The checker `substitute_back` (certificate kind `lifted_definitions`)
-    rebuilds the input from the definitions independently.
+    substitutes the definitions in a bounded tree without invoking construction.
+    It compares arguments modulo permutation and grouping for sums and scalar
+    products, not for ordered function arguments or matrix products.
   - **Fresh symbols** print `_0`, `_1`, ... and are numbered from one past
     the largest fresh symbol already in the input. They depend only on the
     expression, never on workspace names.

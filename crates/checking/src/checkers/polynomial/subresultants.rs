@@ -7,17 +7,16 @@
 //! every element must be the determinantal subresultant `S_j` (the
 //! determinant of the Sylvester submatrix with a polynomial last column),
 //! and the next one after the last element must vanish. Exactly when the
-//! determinants are small enough (`CedarProved`), otherwise at sample
+//! determinants have small Gaussian coefficient arrays (`CedarProved`), otherwise at sample
 //! points, the main variable included (`NumericallyChecked`).
 
 use cedar_arithmetic::Integer;
 use cedar_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, Value};
 
-use super::super::gaussian::Gaussian;
 use super::arithmetic::Polynomial;
 use super::resultant::at;
 use super::split;
-use super::sylvester::{exact_determinant, exact_square, point_determinant, point_square, rows};
+use super::sylvester::{constant_subresultant, point_determinant};
 use super::variable::{Expected, InVariable, decide, refuted_exactly};
 
 /// `subresultants(a, b, variable) = [elements...]`.
@@ -98,8 +97,13 @@ fn check(
     let (Some(m), Some(n)) = (reading.degree(pa), reading.degree(pb)) else {
         // One argument zero: the other alone, or nothing.
         let expected: Vec<&Polynomial> = [pa, pb].into_iter().filter(|p| !p.is_zero()).collect();
-        let same =
+        let mut same =
             expected.len() == claimed.len() && expected.iter().zip(claimed).all(|(e, c)| *e == c);
+        for &element in elements {
+            let (_, guards) = split(ctx, element)?;
+            same &= guards.iter().all(|g| given.contains(g))
+                && given.iter().all(|g| guards.contains(g));
+        }
         return if same {
             Ok(EvidenceLevel::CedarProved)
         } else {
@@ -127,16 +131,20 @@ fn check(
     }
     let (fc, gc) = (reading.coefficients(f), reading.coefficients(g));
     let width = reading.width();
-    let zero = Polynomial::constant(width, Gaussian::ZERO);
-    let mut exact = Some(vec![f.clone(), g.clone()]);
-    for &j in &indices {
-        let Some(list) = exact.as_mut() else { break };
-        let square = exact_square(rows(&fc, &gc, j, &zero), reading.variable, ctx)?;
-        match exact_determinant(square, width, ctx)? {
-            Some(determinant) => list.push(determinant),
-            None => exact = None,
+    let exact = (|| -> Result<Option<Vec<Polynomial>>, Error> {
+        let mut list = vec![f.clone(), g.clone()];
+        for &j in &indices {
+            let Some(coefficients) = constant_subresultant(&fc, &gc, j, ctx)? else {
+                return Ok(None);
+            };
+            let coefficients: Vec<_> = coefficients
+                .into_iter()
+                .map(|g| Polynomial::constant(width, g))
+                .collect();
+            list.push(reading.join(&coefficients, ctx)?);
         }
-    }
+        Ok(Some(list))
+    })()?;
     let mut results = elements.to_vec();
     if indices.len() > claimed.len() - 2 {
         // The subresultant after the last element is zero (under the
@@ -164,8 +172,12 @@ fn check(
             let mut expected = vec![f.evaluate(values, ctx)?, g.evaluate(values, ctx)?];
             let (fv, gv) = (at(&fc, values, ctx)?, at(&gc, values, ctx)?);
             for &j in &indices {
-                let square = point_square(rows(&fv, &gv, j, &Gaussian::ZERO), &values[x], ctx)?;
-                expected.push(point_determinant(&square, ctx)?);
+                let Some(det) =
+                    point_determinant(fv.clone(), gv.clone(), j, values[x].clone(), ctx)?
+                else {
+                    return Ok(None);
+                };
+                expected.push(det);
             }
             Ok(Some(expected))
         },

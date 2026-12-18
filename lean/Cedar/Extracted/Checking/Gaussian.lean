@@ -24,6 +24,340 @@ noncomputable section
 
 namespace cedar_checking
 
+/-- [cedar_checking::core::gaussian::Gaussian]
+    Source: 'crates/checking/src/core/gaussian.rs', lines 13:0-16:1
+    Visibility: public -/
+structure core.gaussian.Gaussian where
+  real : cedar_arithmetic.rational.Rational
+  imaginary : cedar_arithmetic.rational.Rational
+
+/-- Trait declaration: [cedar_checking::core::reading::ReadingAlgebra]
+    Source: 'crates/checking/src/core/reading.rs', lines 15:0-23:1 -/
+structure core.reading.ReadingAlgebra (Self : Type _) (P : Type _) where
+  constant : Self → core.gaussian.Gaussian → Result P
+  «variable» : Self → Std.Usize → Result (Option P)
+  zero_polynomial : Self → P → Result Bool
+  one_polynomial : Self → P → Result Bool
+  sum : Self → P → P → cedar_arithmetic.cedar_execution.run.Run → Result
+    (core.result.Result P cedar_arithmetic.error.ArithmeticError)
+  product : Self → P → P → cedar_arithmetic.cedar_execution.run.Run → Result
+    (core.result.Result (Option P) cedar_arithmetic.error.ArithmeticError)
+  natural_power : Self → P → Std.U64 → cedar_arithmetic.cedar_execution.run.Run → Result
+    (core.result.Result (Option P) cedar_arithmetic.error.ArithmeticError)
+
+/-- Trait declaration: [cedar_checking::core::algebra::CertificateAlgebra]
+    Source: 'crates/checking/src/core/algebra.rs', lines 11:0-13:1 -/
+structure core.algebra.CertificateAlgebra (Self : Type _) (P : Type _) where
+  readingReadingAlgebraInst : core.reading.ReadingAlgebra Self P
+  equal : Self → P → P → Result Bool
+
+/-- [cedar_checking::core::algebra::degree]: loop body 0:
+    Source: 'crates/checking/src/core/algebra.rs', lines 19:4-24:5 -/
+@[rust_loop_body]
+def core.algebra.degree_loop.body
+  (orders : Slice Std.U64) (d : Std.U64) (i : Std.Usize) :
+  Result (ControlFlow (Std.U64 × Std.Usize) Std.U64)
+  := do
+  let i1 := Slice.len orders
+  if i < i1
+  then
+    let i2 ← Slice.index_usize orders i
+    let d1 ← if i2 > d
+               then ok i2
+               else ok d
+    let i3 ← i + 1#usize
+    ok (cont (d1, i3))
+  else ok (done d)
+
+/-- [cedar_checking::core::algebra::degree]: loop 0:
+    Source: 'crates/checking/src/core/algebra.rs', lines 19:4-24:5 -/
+@[rust_loop]
+def core.algebra.degree_loop
+  (orders : Slice Std.U64) (d : Std.U64) (i : Std.Usize) : Result Std.U64 := do
+  loop
+    (fun (d1, i1) => core.algebra.degree_loop.body orders d1 i1)
+    (d, i)
+
+/-- [cedar_checking::core::algebra::degree]:
+    Source: 'crates/checking/src/core/algebra.rs', lines 16:0-26:1 -/
+@[reducible]
+def core.algebra.degree (orders : Slice Std.U64) : Result Std.U64 := do
+  core.algebra.degree_loop orders 0#u64 0#usize
+
+/-- [cedar_checking::core::algebra::degree_certificate]:
+    Source: 'crates/checking/src/core/algebra.rs', lines 30:0-36:1 -/
+def core.algebra.degree_certificate
+  (orders : Slice Std.U64) (witness : Option Std.U64) (claimed : Std.U64) :
+  Result Bool
+  := do
+  match witness with
+  | none => ok false
+  | some witness1 =>
+    if witness1 = claimed
+    then let i ← core.algebra.degree orders
+         ok (i = claimed)
+    else ok false
+
+/-- [cedar_checking::core::algebra::Cofactors]
+    Source: 'crates/checking/src/core/algebra.rs', lines 38:0-44:1 -/
+structure core.algebra.Cofactors (P : Type _) where
+  a : P
+  b : P
+  gcd : P
+  a_cofactor : P
+  b_cofactor : P
+
+/-- [cedar_checking::core::algebra::gcd_cofactors]:
+    Source: 'crates/checking/src/core/algebra.rs', lines 48:0-74:1 -/
+def core.algebra.gcd_cofactors
+  {P : Type _} {A : Type _} (CertificateAlgebraInst :
+  core.algebra.CertificateAlgebra A P) (algebra : A)
+  (claim : core.algebra.Cofactors P) (bezout : Option (P × P))
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result (Option Bool)
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r ←
+    CertificateAlgebraInst.readingReadingAlgebraInst.product algebra
+      claim.gcd claim.a_cofactor run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none => ok (core.result.Result.Ok none)
+    | some a =>
+      let r1 ←
+        CertificateAlgebraInst.readingReadingAlgebraInst.product algebra
+          claim.gcd claim.b_cofactor run
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        match val1 with
+        | none => ok (core.result.Result.Ok none)
+        | some b =>
+          let b1 ← CertificateAlgebraInst.equal algebra a claim.a
+          if b1
+          then
+            let b2 ← CertificateAlgebraInst.equal algebra b claim.b
+            if b2
+            then
+              match bezout with
+              | none => ok (core.result.Result.Ok (some true))
+              | some p =>
+                let (s, t) := p
+                let r2 ←
+                  CertificateAlgebraInst.readingReadingAlgebraInst.product
+                    algebra s claim.a run
+                let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+                match cf2 with
+                | core.ops.control_flow.ControlFlow.Continue val2 =>
+                  match val2 with
+                  | none => ok (core.result.Result.Ok none)
+                  | some sa =>
+                    let r3 ←
+                      CertificateAlgebraInst.readingReadingAlgebraInst.product
+                        algebra t claim.b run
+                    let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+                    match cf3 with
+                    | core.ops.control_flow.ControlFlow.Continue val3 =>
+                      match val3 with
+                      | none => ok (core.result.Result.Ok none)
+                      | some tb =>
+                        let r4 ←
+                          CertificateAlgebraInst.readingReadingAlgebraInst.sum
+                            algebra sa tb run
+                        let cf4 ←
+                          core.result.Result.Insts.CoreOpsTry.branch r4
+                        match cf4 with
+                        | core.ops.control_flow.ControlFlow.Continue val4 =>
+                          let b3 ←
+                            CertificateAlgebraInst.equal algebra val4 claim.gcd
+                          ok (core.result.Result.Ok (some b3))
+                        | core.ops.control_flow.ControlFlow.Break residual =>
+                          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                            (Option Bool) (core.convert.FromSame
+                            cedar_arithmetic.error.ArithmeticError) residual
+                    | core.ops.control_flow.ControlFlow.Break residual =>
+                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                        (Option Bool) (core.convert.FromSame
+                        cedar_arithmetic.error.ArithmeticError) residual
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                    (Option Bool) (core.convert.FromSame
+                    cedar_arithmetic.error.ArithmeticError) residual
+            else ok (core.result.Result.Ok (some false))
+          else ok (core.result.Result.Ok (some false))
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          (Option Bool) (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      (Option Bool) (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_checking::core::algebra::Pseudo]
+    Source: 'crates/checking/src/core/algebra.rs', lines 76:0-86:1 -/
+structure core.algebra.Pseudo (P : Type _) where
+  dividend : P
+  divisor : P
+  leading : P
+  remainder : P
+  quotient : P
+  dividend_degree : Std.U64
+  divisor_degree : Std.U64
+  remainder_degree : Option Std.U64
+
+/-- [cedar_checking::core::algebra::pseudo_division]:
+    Source: 'crates/checking/src/core/algebra.rs', lines 90:0-116:1 -/
+def core.algebra.pseudo_division
+  {P : Type _} {A : Type _} (CertificateAlgebraInst :
+  core.algebra.CertificateAlgebra A P) (algebra : A)
+  (claim : core.algebra.Pseudo P) (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result (Option Bool)
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  match claim.remainder_degree with
+  | none =>
+    if claim.dividend_degree < claim.divisor_degree
+    then ok (core.result.Result.Ok none)
+    else
+      if claim.dividend_degree > 16777216#u64
+      then ok (core.result.Result.Ok none)
+      else
+        let i ← claim.dividend_degree - claim.divisor_degree
+        let exponent ← i + 1#u64
+        let r ←
+          CertificateAlgebraInst.readingReadingAlgebraInst.natural_power
+            algebra claim.leading exponent run
+        let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+        match cf with
+        | core.ops.control_flow.ControlFlow.Continue val =>
+          match val with
+          | none => ok (core.result.Result.Ok none)
+          | some scale =>
+            let r1 ←
+              CertificateAlgebraInst.readingReadingAlgebraInst.product algebra
+                scale claim.dividend run
+            let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+            match cf1 with
+            | core.ops.control_flow.ControlFlow.Continue val1 =>
+              match val1 with
+              | none => ok (core.result.Result.Ok none)
+              | some left =>
+                let r2 ←
+                  CertificateAlgebraInst.readingReadingAlgebraInst.product
+                    algebra claim.quotient claim.divisor run
+                let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+                match cf2 with
+                | core.ops.control_flow.ControlFlow.Continue val2 =>
+                  match val2 with
+                  | none => ok (core.result.Result.Ok none)
+                  | some qb =>
+                    let r3 ←
+                      CertificateAlgebraInst.readingReadingAlgebraInst.sum
+                        algebra qb claim.remainder run
+                    let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+                    match cf3 with
+                    | core.ops.control_flow.ControlFlow.Continue val3 =>
+                      let b ← CertificateAlgebraInst.equal algebra left val3
+                      ok (core.result.Result.Ok (some b))
+                    | core.ops.control_flow.ControlFlow.Break residual =>
+                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                        (Option Bool) (core.convert.FromSame
+                        cedar_arithmetic.error.ArithmeticError) residual
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                    (Option Bool) (core.convert.FromSame
+                    cedar_arithmetic.error.ArithmeticError) residual
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                (Option Bool) (core.convert.FromSame
+                cedar_arithmetic.error.ArithmeticError) residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            (Option Bool) (core.convert.FromSame
+            cedar_arithmetic.error.ArithmeticError) residual
+  | some r =>
+    if r >= claim.divisor_degree
+    then ok (core.result.Result.Ok none)
+    else
+      if claim.dividend_degree < claim.divisor_degree
+      then ok (core.result.Result.Ok none)
+      else
+        if claim.dividend_degree > 16777216#u64
+        then ok (core.result.Result.Ok none)
+        else
+          let i ← claim.dividend_degree - claim.divisor_degree
+          let exponent ← i + 1#u64
+          let r1 ←
+            CertificateAlgebraInst.readingReadingAlgebraInst.natural_power
+              algebra claim.leading exponent run
+          let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+          match cf with
+          | core.ops.control_flow.ControlFlow.Continue val =>
+            match val with
+            | none => ok (core.result.Result.Ok none)
+            | some scale =>
+              let r2 ←
+                CertificateAlgebraInst.readingReadingAlgebraInst.product
+                  algebra scale claim.dividend run
+              let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r2
+              match cf1 with
+              | core.ops.control_flow.ControlFlow.Continue val1 =>
+                match val1 with
+                | none => ok (core.result.Result.Ok none)
+                | some left =>
+                  let r3 ←
+                    CertificateAlgebraInst.readingReadingAlgebraInst.product
+                      algebra claim.quotient claim.divisor run
+                  let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r3
+                  match cf2 with
+                  | core.ops.control_flow.ControlFlow.Continue val2 =>
+                    match val2 with
+                    | none => ok (core.result.Result.Ok none)
+                    | some qb =>
+                      let r4 ←
+                        CertificateAlgebraInst.readingReadingAlgebraInst.sum
+                          algebra qb claim.remainder run
+                      let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r4
+                      match cf3 with
+                      | core.ops.control_flow.ControlFlow.Continue val3 =>
+                        let b ←
+                          CertificateAlgebraInst.equal algebra left val3
+                        ok (core.result.Result.Ok (some b))
+                      | core.ops.control_flow.ControlFlow.Break residual =>
+                        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                          (Option Bool) (core.convert.FromSame
+                          cedar_arithmetic.error.ArithmeticError) residual
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                      (Option Bool) (core.convert.FromSame
+                      cedar_arithmetic.error.ArithmeticError) residual
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  (Option Bool) (core.convert.FromSame
+                  cedar_arithmetic.error.ArithmeticError) residual
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              (Option Bool) (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_checking::core::algebra::short_pseudo]:
+    Source: 'crates/checking/src/core/algebra.rs', lines 120:0-127:1 -/
+def core.algebra.short_pseudo
+  {P : Type _} {A : Type _} (CertificateAlgebraInst :
+  core.algebra.CertificateAlgebra A P) (algebra : A) (dividend : P)
+  (remainder : P) (quotient : P) :
+  Result Bool
+  := do
+  let b ← CertificateAlgebraInst.equal algebra dividend remainder
+  if b
+  then
+    CertificateAlgebraInst.readingReadingAlgebraInst.zero_polynomial algebra
+      quotient
+  else ok false
+
 /-- [cedar_checking::core::claim::checked]:
     Source: 'crates/checking/src/core/claim.rs', lines 17:0-23:1 -/
 def core.claim.checked
@@ -64,27 +398,6 @@ def core.claim.checked
     Source: 'crates/checking/src/core/claim.rs', lines 25:0-25:19 -/
 @[reducible]
 def core.claim.Ring := Std.Usize
-
-/-- [cedar_checking::core::gaussian::Gaussian]
-    Source: 'crates/checking/src/core/gaussian.rs', lines 13:0-16:1
-    Visibility: public -/
-structure core.gaussian.Gaussian where
-  real : cedar_arithmetic.rational.Rational
-  imaginary : cedar_arithmetic.rational.Rational
-
-/-- Trait declaration: [cedar_checking::core::reading::ReadingAlgebra]
-    Source: 'crates/checking/src/core/reading.rs', lines 15:0-23:1 -/
-structure core.reading.ReadingAlgebra (Self : Type _) (P : Type _) where
-  constant : Self → core.gaussian.Gaussian → Result P
-  «variable» : Self → Std.Usize → Result (Option P)
-  zero_polynomial : Self → P → Result Bool
-  one_polynomial : Self → P → Result Bool
-  sum : Self → P → P → cedar_arithmetic.cedar_execution.run.Run → Result
-    (core.result.Result P cedar_arithmetic.error.ArithmeticError)
-  product : Self → P → P → cedar_arithmetic.cedar_execution.run.Run → Result
-    (core.result.Result (Option P) cedar_arithmetic.error.ArithmeticError)
-  natural_power : Self → P → Std.U64 → cedar_arithmetic.cedar_execution.run.Run → Result
-    (core.result.Result (Option P) cedar_arithmetic.error.ArithmeticError)
 
 /-- [cedar_checking::core::identity::GaussianPolynomial]
     Source: 'crates/checking/src/core/identity.rs', lines 12:0-15:1
@@ -3036,6 +3349,317 @@ def core.identity.GaussianPolynomial.scale
       core.identity.GaussianPolynomial (core.convert.FromSame
       cedar_polynomials.error.PolynomialError) residual
 
+/-- [cedar_checking::core::lifted::LiftTree]
+    Source: 'crates/checking/src/core/lifted.rs', lines 7:0-16:1 -/
+@[discriminant isize]
+inductive core.lifted.LiftTree where
+| Leaf : Std.Usize → core.lifted.LiftTree
+| Reference : Std.Usize → Std.Usize → core.lifted.LiftTree
+| Ordered : Std.Usize → core.lifted.LiftTree → core.lifted.LiftTree
+| Commutative : Std.Usize → core.lifted.LiftTree → core.lifted.LiftTree
+| Associative : Std.Usize → core.lifted.LiftTree → core.lifted.LiftTree
+| Cons : core.lifted.LiftTree → core.lifted.LiftTree → core.lifted.LiftTree
+| Nil : core.lifted.LiftTree
+
+/-- Trait declaration: [cedar_checking::core::lifted::OrderTrees]
+    Source: 'crates/checking/src/core/lifted.rs', lines 20:0-22:1 -/
+structure core.lifted.OrderTrees (Self : Type _) where
+  before : Self → core.lifted.LiftTree → core.lifted.LiftTree → Result
+    Bool
+
+/-- [cedar_checking::core::lifted::insert]:
+    Source: 'crates/checking/src/core/lifted.rs', lines 24:0-34:1 -/
+def core.lifted.insert
+  {A : Type _} (OrderTreesInst : core.lifted.OrderTrees A) (order : A)
+  (a : core.lifted.LiftTree) (xs : core.lifted.LiftTree) :
+  Result core.lifted.LiftTree
+  := do
+  match xs with
+  | core.lifted.LiftTree.Leaf _ => ok (core.lifted.LiftTree.Cons a xs)
+  | core.lifted.LiftTree.Reference _ _ => ok (core.lifted.LiftTree.Cons a xs)
+  | core.lifted.LiftTree.Ordered _ _ => ok (core.lifted.LiftTree.Cons a xs)
+  | core.lifted.LiftTree.Commutative _ _ => ok (core.lifted.LiftTree.Cons a xs)
+  | core.lifted.LiftTree.Associative _ _ => ok (core.lifted.LiftTree.Cons a xs)
+  | core.lifted.LiftTree.Cons x tail =>
+    let b ← OrderTreesInst.before order x a
+    if b
+    then
+      let lt ← core.lifted.insert OrderTreesInst order a tail
+      ok (core.lifted.LiftTree.Cons x lt)
+    else ok (core.lifted.LiftTree.Cons a xs)
+  | core.lifted.LiftTree.Nil =>
+    ok (core.lifted.LiftTree.Cons a core.lifted.LiftTree.Nil)
+partial_fixpoint
+
+/-- [cedar_checking::core::lifted::sort]:
+    Source: 'crates/checking/src/core/lifted.rs', lines 36:0-42:1 -/
+def core.lifted.sort
+  {A : Type _} (OrderTreesInst : core.lifted.OrderTrees A) (order : A)
+  (xs : core.lifted.LiftTree) :
+  Result core.lifted.LiftTree
+  := do
+  match xs with
+  | core.lifted.LiftTree.Leaf _ => ok xs
+  | core.lifted.LiftTree.Reference _ _ => ok xs
+  | core.lifted.LiftTree.Ordered _ _ => ok xs
+  | core.lifted.LiftTree.Commutative _ _ => ok xs
+  | core.lifted.LiftTree.Associative _ _ => ok xs
+  | core.lifted.LiftTree.Cons x tail =>
+    let lt ← core.lifted.sort OrderTreesInst order tail
+    core.lifted.insert OrderTreesInst order x lt
+  | core.lifted.LiftTree.Nil => ok core.lifted.LiftTree.Nil
+partial_fixpoint
+
+/-- [cedar_checking::core::lifted::push]:
+    Source: 'crates/checking/src/core/lifted.rs', lines 46:0-52:1 -/
+def core.lifted.push
+  (a : core.lifted.LiftTree) (tail : core.lifted.LiftTree) (room : Std.Usize) :
+  Result (Option (core.lifted.LiftTree × Std.Usize))
+  := do
+  if room = 0#usize
+  then ok none
+  else let i ← room - 1#usize
+       ok (some (core.lifted.LiftTree.Cons a tail, i))
+
+/-- [cedar_checking::core::lifted::prepend]:
+    Source: 'crates/checking/src/core/lifted.rs', lines 54:0-65:1 -/
+def core.lifted.prepend
+  (xs : core.lifted.LiftTree) (tail : core.lifted.LiftTree) (room : Std.Usize)
+  :
+  Result (Option (core.lifted.LiftTree × Std.Usize))
+  := do
+  match xs with
+  | core.lifted.LiftTree.Leaf _ => core.lifted.push xs tail room
+  | core.lifted.LiftTree.Reference _ _ => core.lifted.push xs tail room
+  | core.lifted.LiftTree.Ordered _ _ => core.lifted.push xs tail room
+  | core.lifted.LiftTree.Commutative _ _ => core.lifted.push xs tail room
+  | core.lifted.LiftTree.Associative _ _ => core.lifted.push xs tail room
+  | core.lifted.LiftTree.Cons a rest =>
+    let o ← core.lifted.prepend rest tail room
+    match o with
+    | none => ok none
+    | some p => let (tail1, r) := p
+                core.lifted.push a tail1 r
+  | core.lifted.LiftTree.Nil => ok (some (tail, room))
+partial_fixpoint
+
+/-- [cedar_checking::core::lifted::regroup]:
+    Source: 'crates/checking/src/core/lifted.rs', lines 67:0-79:1 -/
+def core.lifted.regroup
+  (tag : Std.Usize) (xs : core.lifted.LiftTree) (room : Std.Usize) :
+  Result (Option (core.lifted.LiftTree × Std.Usize))
+  := do
+  match xs with
+  | core.lifted.LiftTree.Leaf _ => ok (some (xs, room))
+  | core.lifted.LiftTree.Reference _ _ => ok (some (xs, room))
+  | core.lifted.LiftTree.Ordered _ _ => ok (some (xs, room))
+  | core.lifted.LiftTree.Commutative _ _ => ok (some (xs, room))
+  | core.lifted.LiftTree.Associative _ _ => ok (some (xs, room))
+  | core.lifted.LiftTree.Cons x rest =>
+    let o ← core.lifted.regroup tag rest room
+    match o with
+    | none => ok none
+    | some p =>
+      let (tail, r) := p
+      match x with
+      | core.lifted.LiftTree.Leaf _ => core.lifted.push x tail r
+      | core.lifted.LiftTree.Reference _ _ => core.lifted.push x tail r
+      | core.lifted.LiftTree.Ordered _ _ => core.lifted.push x tail r
+      | core.lifted.LiftTree.Commutative _ _ => core.lifted.push x tail r
+      | core.lifted.LiftTree.Associative t children =>
+        if t = tag
+        then core.lifted.prepend children tail r
+        else core.lifted.push x tail r
+      | core.lifted.LiftTree.Cons _ _ => core.lifted.push x tail r
+      | core.lifted.LiftTree.Nil =>
+        core.lifted.push core.lifted.LiftTree.Nil tail r
+  | core.lifted.LiftTree.Nil => ok (some (core.lifted.LiftTree.Nil, room))
+partial_fixpoint
+
+/-- [cedar_checking::core::lifted::normalize]:
+    Source: 'crates/checking/src/core/lifted.rs', lines 83:0-140:1 -/
+def core.lifted.normalize
+  {A : Type _} (OrderTreesInst : core.lifted.OrderTrees A) (order : A)
+  (tree : core.lifted.LiftTree) (definitions : Slice core.lifted.LiftTree)
+  (scope : Std.Usize) (fuel : Std.Usize) (depth : Std.Usize) :
+  Result (Option (core.lifted.LiftTree × Std.Usize))
+  := do
+  if fuel = 0#usize
+  then ok none
+  else
+    if depth = 0#usize
+    then ok none
+    else
+      let remaining ← fuel - 1#usize
+      let depth1 ← depth - 1#usize
+      match tree with
+      | core.lifted.LiftTree.Leaf _ => ok (some (tree, remaining))
+      | core.lifted.LiftTree.Reference i leaf =>
+        if i < scope
+        then
+          let i1 := Slice.len definitions
+          if i < i1
+          then
+            let lt ← Slice.index_usize definitions i
+            core.lifted.normalize OrderTreesInst order lt definitions i
+              remaining depth1
+          else ok (some (core.lifted.LiftTree.Leaf leaf, remaining))
+        else ok (some (core.lifted.LiftTree.Leaf leaf, remaining))
+      | core.lifted.LiftTree.Ordered tag children =>
+        let o ←
+          core.lifted.normalize OrderTreesInst order children definitions scope
+            remaining depth1
+        match o with
+        | none => ok none
+        | some p =>
+          let (tail, r) := p
+          ok (some (core.lifted.LiftTree.Ordered tag tail, r))
+      | core.lifted.LiftTree.Commutative tag children =>
+        let o ←
+          core.lifted.normalize OrderTreesInst order children definitions scope
+            remaining depth1
+        match o with
+        | none => ok none
+        | some p =>
+          let (tail, r) := p
+          let lt ← core.lifted.sort OrderTreesInst order tail
+          ok (some (core.lifted.LiftTree.Commutative tag lt, r))
+      | core.lifted.LiftTree.Associative tag children =>
+        let o ←
+          core.lifted.normalize OrderTreesInst order children definitions scope
+            remaining depth1
+        match o with
+        | none => ok none
+        | some p =>
+          let (tail, r) := p
+          let o1 ← core.lifted.regroup tag tail 128#usize
+          match o1 with
+          | none => ok none
+          | some p1 =>
+            let (flat, _) := p1
+            let lt ← core.lifted.sort OrderTreesInst order flat
+            ok (some (core.lifted.LiftTree.Associative tag lt, r))
+      | core.lifted.LiftTree.Cons a b =>
+        let o ←
+          core.lifted.normalize OrderTreesInst order a definitions scope
+            remaining depth1
+        match o with
+        | none => ok none
+        | some p =>
+          let (a1, r) := p
+          let o1 ←
+            core.lifted.normalize OrderTreesInst order b definitions scope r
+              depth1
+          match o1 with
+          | none => ok none
+          | some p1 =>
+            let (b1, r1) := p1
+            ok (some (core.lifted.LiftTree.Cons a1 b1, r1))
+      | core.lifted.LiftTree.Nil =>
+        ok (some (core.lifted.LiftTree.Nil, remaining))
+partial_fixpoint
+
+/-- [cedar_checking::core::lifted::same]:
+    Source: 'crates/checking/src/core/lifted.rs', lines 142:0-154:1 -/
+def core.lifted.same
+  (a : core.lifted.LiftTree) (b : core.lifted.LiftTree) : Result Bool := do
+  match a with
+  | core.lifted.LiftTree.Leaf a1 =>
+    match b with
+    | core.lifted.LiftTree.Leaf b1 => ok (a1 = b1)
+    | core.lifted.LiftTree.Reference _ _ => ok false
+    | core.lifted.LiftTree.Ordered _ _ => ok false
+    | core.lifted.LiftTree.Commutative _ _ => ok false
+    | core.lifted.LiftTree.Associative _ _ => ok false
+    | core.lifted.LiftTree.Cons _ _ => ok false
+    | core.lifted.LiftTree.Nil => ok false
+  | core.lifted.LiftTree.Reference _ _ => ok false
+  | core.lifted.LiftTree.Ordered a1 as_ =>
+    match b with
+    | core.lifted.LiftTree.Leaf _ => ok false
+    | core.lifted.LiftTree.Reference _ _ => ok false
+    | core.lifted.LiftTree.Ordered b1 bs_ =>
+      if a1 = b1
+      then core.lifted.same as_ bs_
+      else ok false
+    | core.lifted.LiftTree.Commutative _ _ => ok false
+    | core.lifted.LiftTree.Associative _ _ => ok false
+    | core.lifted.LiftTree.Cons _ _ => ok false
+    | core.lifted.LiftTree.Nil => ok false
+  | core.lifted.LiftTree.Commutative a1 as_ =>
+    match b with
+    | core.lifted.LiftTree.Leaf _ => ok false
+    | core.lifted.LiftTree.Reference _ _ => ok false
+    | core.lifted.LiftTree.Ordered _ _ => ok false
+    | core.lifted.LiftTree.Commutative b1 bs_ =>
+      if a1 = b1
+      then core.lifted.same as_ bs_
+      else ok false
+    | core.lifted.LiftTree.Associative _ _ => ok false
+    | core.lifted.LiftTree.Cons _ _ => ok false
+    | core.lifted.LiftTree.Nil => ok false
+  | core.lifted.LiftTree.Associative a1 as_ =>
+    match b with
+    | core.lifted.LiftTree.Leaf _ => ok false
+    | core.lifted.LiftTree.Reference _ _ => ok false
+    | core.lifted.LiftTree.Ordered _ _ => ok false
+    | core.lifted.LiftTree.Commutative _ _ => ok false
+    | core.lifted.LiftTree.Associative b1 bs_ =>
+      if a1 = b1
+      then core.lifted.same as_ bs_
+      else ok false
+    | core.lifted.LiftTree.Cons _ _ => ok false
+    | core.lifted.LiftTree.Nil => ok false
+  | core.lifted.LiftTree.Cons a1 as_ =>
+    match b with
+    | core.lifted.LiftTree.Leaf _ => ok false
+    | core.lifted.LiftTree.Reference _ _ => ok false
+    | core.lifted.LiftTree.Ordered _ _ => ok false
+    | core.lifted.LiftTree.Commutative _ _ => ok false
+    | core.lifted.LiftTree.Associative _ _ => ok false
+    | core.lifted.LiftTree.Cons b1 bs_ =>
+      let b2 ← core.lifted.same a1 b1
+      if b2
+      then core.lifted.same as_ bs_
+      else ok false
+    | core.lifted.LiftTree.Nil => ok false
+  | core.lifted.LiftTree.Nil =>
+    match b with
+    | core.lifted.LiftTree.Leaf _ => ok false
+    | core.lifted.LiftTree.Reference _ _ => ok false
+    | core.lifted.LiftTree.Ordered _ _ => ok false
+    | core.lifted.LiftTree.Commutative _ _ => ok false
+    | core.lifted.LiftTree.Associative _ _ => ok false
+    | core.lifted.LiftTree.Cons _ _ => ok false
+    | core.lifted.LiftTree.Nil => ok true
+partial_fixpoint
+
+/-- [cedar_checking::core::lifted::check]:
+    Source: 'crates/checking/src/core/lifted.rs', lines 156:0-171:1 -/
+def core.lifted.check
+  {A : Type _} (OrderTreesInst : core.lifted.OrderTrees A) (order : A)
+  (input : core.lifted.LiftTree) (reduced : core.lifted.LiftTree)
+  (definitions : Slice core.lifted.LiftTree) :
+  Result (Option Bool)
+  := do
+  let o ←
+    core.lifted.normalize OrderTreesInst order input definitions 0#usize
+      32768#usize 256#usize
+  match o with
+  | none => ok none
+  | some p =>
+    let (input1, _) := p
+    let i := Slice.len definitions
+    let o1 ←
+      core.lifted.normalize OrderTreesInst order reduced definitions i
+        32768#usize 256#usize
+    match o1 with
+    | none => ok none
+    | some p1 =>
+      let (candidate, _) := p1
+      let b ← core.lifted.same input1 candidate
+      ok (some b)
+
 /-- [cedar_checking::core::matrix::PointMatrix]
     Source: 'crates/checking/src/core/matrix.rs', lines 8:0-12:1
     Visibility: public -/
@@ -4122,5 +4746,408 @@ def core.radical.reduce
       let factor ← core.gaussian.Gaussian.ONE
       core.radical.reduce_loop RadicalAlgebraInst algebra coefficients
         «variable» degree radicand run total factor 0#u32 0#usize
+
+/-- [cedar_checking::core::sylvester::LastColumn]
+    Source: 'crates/checking/src/core/sylvester.rs', lines 10:0-13:1 -/
+@[discriminant isize]
+inductive core.sylvester.LastColumn where
+| At : core.gaussian.Gaussian → core.sylvester.LastColumn
+| Coefficient : Std.Usize → core.sylvester.LastColumn
+
+/-- [cedar_checking::core::sylvester::Sylvester]
+    Source: 'crates/checking/src/core/sylvester.rs', lines 15:0-20:1 -/
+structure core.sylvester.Sylvester where
+  first_rows : Std.Usize
+  width : Std.Usize
+  last : Std.Usize
+  mode : core.sylvester.LastColumn
+
+/-- [cedar_checking::core::sylvester::entry]:
+    Source: 'crates/checking/src/core/sylvester.rs', lines 22:0-30:1 -/
+def core.sylvester.entry
+  (a : core.matrix.PointMatrix) (leading_column : Std.Usize)
+  (column : Std.Usize) :
+  Result core.gaussian.Gaussian
+  := do
+  if column >= leading_column
+  then
+    let offset ← column - leading_column
+    if offset < a.rows
+    then
+      let i ← a.rows - 1#usize
+      let i1 ← i - offset
+      let g ← core.matrix.PointMatrix.at a i1 0#usize
+      core.gaussian.Gaussian.Insts.CoreCloneClone.clone g
+    else core.gaussian.Gaussian.ZERO
+  else core.gaussian.Gaussian.ZERO
+
+/-- [cedar_checking::core::sylvester::{cedar_checking::core::sylvester::Sylvester}::coefficient]:
+    Source: 'crates/checking/src/core/sylvester.rs', lines 33:4-39:5 -/
+def core.sylvester.Sylvester.coefficient
+  (self : core.sylvester.Sylvester) (a : core.matrix.PointMatrix)
+  (b : core.matrix.PointMatrix) (i : Std.Usize) (j : Std.Usize) :
+  Result core.gaussian.Gaussian
+  := do
+  if i < self.first_rows
+  then core.sylvester.entry a i j
+  else let i1 ← i - self.first_rows
+       core.sylvester.entry b i1 j
+
+/-- [cedar_checking::core::sylvester::{impl cedar_checking::core::matrix::Grid for cedar_checking::core::sylvester::Sylvester}::cell]: loop body 0:
+    Source: 'crates/checking/src/core/sylvester.rs', lines 58:16-69:5 -/
+@[rust_loop_body]
+def core.sylvester.Sylvester.Insts.Cedar_checkingCoreMatrixGrid.cell_loop.body
+  (i : Std.Usize) (i1 : Std.Usize) (column : Std.Usize)
+  (x : core.gaussian.Gaussian) (a : core.matrix.PointMatrix)
+  (b : core.matrix.PointMatrix) (i2 : Std.Usize)
+  (run : cedar_arithmetic.cedar_execution.run.Run) (column1 : Std.Usize)
+  (sum : core.gaussian.Gaussian) :
+  Result (ControlFlow (Std.Usize × core.gaussian.Gaussian) (core.result.Result
+    core.gaussian.Gaussian cedar_arithmetic.error.ArithmeticError))
+  := do
+  if column1 < i1
+  then
+    let term ←
+      core.sylvester.Sylvester.coefficient
+        {
+          first_rows := i,
+          width := i1,
+          last := column,
+          mode := (core.sylvester.LastColumn.At x)
+        } a b i2 column1
+    let r ← core.gaussian.Gaussian.multiply sum x run
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let r1 ← core.gaussian.Gaussian.add val term run
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let column2 ← column1 + 1#usize
+        ok (cont (column2, val1))
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r2 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            core.gaussian.Gaussian (core.convert.FromSame
+            cedar_arithmetic.error.ArithmeticError) residual
+        ok (done r2)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r1 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          core.gaussian.Gaussian (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+      ok (done r1)
+  else ok (done (core.result.Result.Ok sum))
+
+/-- [cedar_checking::core::sylvester::{impl cedar_checking::core::matrix::Grid for cedar_checking::core::sylvester::Sylvester}::cell]: loop 0:
+    Source: 'crates/checking/src/core/sylvester.rs', lines 58:16-69:5 -/
+@[rust_loop]
+def core.sylvester.Sylvester.Insts.Cedar_checkingCoreMatrixGrid.cell_loop
+  (i : Std.Usize) (i1 : Std.Usize) (column : Std.Usize)
+  (x : core.gaussian.Gaussian) (a : core.matrix.PointMatrix)
+  (b : core.matrix.PointMatrix) (i2 : Std.Usize)
+  (run : cedar_arithmetic.cedar_execution.run.Run) (column1 : Std.Usize)
+  (sum : core.gaussian.Gaussian) :
+  Result (core.result.Result core.gaussian.Gaussian
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  loop
+    (fun (column2, sum1) =>
+      core.sylvester.Sylvester.Insts.Cedar_checkingCoreMatrixGrid.cell_loop.body
+      i i1 column x a b i2 run column2 sum1)
+    (column1, sum)
+
+/-- [cedar_checking::core::sylvester::{impl cedar_checking::core::matrix::Grid for cedar_checking::core::sylvester::Sylvester}::cell]:
+    Source: 'crates/checking/src/core/sylvester.rs', lines 43:4-69:5 -/
+def core.sylvester.Sylvester.Insts.Cedar_checkingCoreMatrixGrid.cell
+  (self : core.sylvester.Sylvester) (a : core.matrix.PointMatrix)
+  (b : core.matrix.PointMatrix) (i : Std.Usize) (j : Std.Usize)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result core.gaussian.Gaussian
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  if j != self.last
+  then
+    let g ← core.sylvester.Sylvester.coefficient self a b i j
+    ok (core.result.Result.Ok g)
+  else
+    match self.mode with
+    | core.sylvester.LastColumn.At x =>
+      let sum ← core.gaussian.Gaussian.ZERO
+      core.sylvester.Sylvester.Insts.Cedar_checkingCoreMatrixGrid.cell_loop
+        self.first_rows self.width self.last x a b i run self.last sum
+    | core.sylvester.LastColumn.Coefficient power =>
+      let i1 ← self.width - 1#usize
+      let i2 ← i1 - power
+      let g ← core.sylvester.Sylvester.coefficient self a b i i2
+      ok (core.result.Result.Ok g)
+
+/-- Trait implementation: [cedar_checking::core::sylvester::{impl cedar_checking::core::matrix::Grid for cedar_checking::core::sylvester::Sylvester}]
+    Source: 'crates/checking/src/core/sylvester.rs', lines 42:0-70:1 -/
+@[reducible]
+def core.sylvester.Sylvester.Insts.Cedar_checkingCoreMatrixGrid :
+  core.matrix.Grid core.sylvester.Sylvester := {
+  cell := core.sylvester.Sylvester.Insts.Cedar_checkingCoreMatrixGrid.cell
+}
+
+/-- [cedar_checking::core::sylvester::determinant]:
+    Source: 'crates/checking/src/core/sylvester.rs', lines 78:0-117:1 -/
+def core.sylvester.determinant
+  (a : core.matrix.PointMatrix) (b : core.matrix.PointMatrix) (j : Std.Usize)
+  (mode : core.sylvester.LastColumn) (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result (Option core.gaussian.Gaussian)
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  if a.rows = 0#usize
+  then
+    if j = 0#usize
+    then
+      let g ← core.gaussian.Gaussian.ZERO
+      ok (core.result.Result.Ok (some g))
+    else ok (core.result.Result.Ok none)
+  else
+    if b.rows = 0#usize
+    then
+      if j = 0#usize
+      then
+        let g ← core.gaussian.Gaussian.ZERO
+        ok (core.result.Result.Ok (some g))
+      else ok (core.result.Result.Ok none)
+    else
+      if a.columns != 1#usize
+      then ok (core.result.Result.Ok none)
+      else
+        if b.columns != 1#usize
+        then ok (core.result.Result.Ok none)
+        else
+          if a.rows > 129#usize
+          then ok (core.result.Result.Ok none)
+          else
+            if b.rows > 129#usize
+            then ok (core.result.Result.Ok none)
+            else
+              let m ← a.rows - 1#usize
+              let n ← b.rows - 1#usize
+              if j > m
+              then ok (core.result.Result.Ok none)
+              else
+                if j > n
+                then ok (core.result.Result.Ok none)
+                else
+                  if j != 0#usize
+                  then
+                    if j = n
+                    then ok (core.result.Result.Ok none)
+                    else
+                      match mode with
+                      | core.sylvester.LastColumn.At _ =>
+                        let i ← m + n
+                        let width ← i - j
+                        let size ← width - j
+                        if size = 0#usize
+                        then
+                          let g ← core.gaussian.Gaussian.ONE
+                          ok (core.result.Result.Ok (some g))
+                        else
+                          let i1 ← n - j
+                          let i2 ← size - 1#usize
+                          let r ←
+                            core.matrix.build
+                              core.sylvester.Sylvester.Insts.Cedar_checkingCoreMatrixGrid
+                              { first_rows := i1, width, last := i2, mode } a b
+                              size size run
+                          let cf ←
+                            core.result.Result.Insts.CoreOpsTry.branch r
+                          match cf with
+                          | core.ops.control_flow.ControlFlow.Continue val =>
+                            let r1 ← core.matrix.row_reduce val run
+                            let cf1 ←
+                              core.result.Result.Insts.CoreOpsTry.branch r1
+                            match cf1 with
+                            | core.ops.control_flow.ControlFlow.Continue val1
+                              =>
+                              ok (core.result.Result.Ok (some
+                                val1.determinant))
+                            | core.ops.control_flow.ControlFlow.Break residual
+                              =>
+                              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                                (Option core.gaussian.Gaussian)
+                                (core.convert.FromSame
+                                cedar_arithmetic.error.ArithmeticError)
+                                residual
+                          | core.ops.control_flow.ControlFlow.Break residual =>
+                            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                              (Option core.gaussian.Gaussian)
+                              (core.convert.FromSame
+                              cedar_arithmetic.error.ArithmeticError) residual
+                      | core.sylvester.LastColumn.Coefficient power =>
+                        if power > j
+                        then ok (core.result.Result.Ok none)
+                        else
+                          let i ← m + n
+                          let width ← i - j
+                          let size ← width - j
+                          if size = 0#usize
+                          then
+                            let g ← core.gaussian.Gaussian.ONE
+                            ok (core.result.Result.Ok (some g))
+                          else
+                            let i1 ← n - j
+                            let i2 ← size - 1#usize
+                            let r ←
+                              core.matrix.build
+                                core.sylvester.Sylvester.Insts.Cedar_checkingCoreMatrixGrid
+                                { first_rows := i1, width, last := i2, mode } a
+                                b size size run
+                            let cf ←
+                              core.result.Result.Insts.CoreOpsTry.branch r
+                            match cf with
+                            | core.ops.control_flow.ControlFlow.Continue val =>
+                              let r1 ← core.matrix.row_reduce val run
+                              let cf1 ←
+                                core.result.Result.Insts.CoreOpsTry.branch r1
+                              match cf1 with
+                              | core.ops.control_flow.ControlFlow.Continue val1
+                                =>
+                                ok (core.result.Result.Ok (some
+                                  val1.determinant))
+                              | core.ops.control_flow.ControlFlow.Break
+                                residual =>
+                                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                                  (Option core.gaussian.Gaussian)
+                                  (core.convert.FromSame
+                                  cedar_arithmetic.error.ArithmeticError)
+                                  residual
+                            | core.ops.control_flow.ControlFlow.Break residual
+                              =>
+                              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                                (Option core.gaussian.Gaussian)
+                                (core.convert.FromSame
+                                cedar_arithmetic.error.ArithmeticError)
+                                residual
+                  else
+                    match mode with
+                    | core.sylvester.LastColumn.At _ =>
+                      let i ← m + n
+                      let width ← i - j
+                      let size ← width - j
+                      if size = 0#usize
+                      then
+                        let g ← core.gaussian.Gaussian.ONE
+                        ok (core.result.Result.Ok (some g))
+                      else
+                        let i1 ← n - j
+                        let i2 ← size - 1#usize
+                        let r ←
+                          core.matrix.build
+                            core.sylvester.Sylvester.Insts.Cedar_checkingCoreMatrixGrid
+                            { first_rows := i1, width, last := i2, mode } a b
+                            size size run
+                        let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+                        match cf with
+                        | core.ops.control_flow.ControlFlow.Continue val =>
+                          let r1 ← core.matrix.row_reduce val run
+                          let cf1 ←
+                            core.result.Result.Insts.CoreOpsTry.branch r1
+                          match cf1 with
+                          | core.ops.control_flow.ControlFlow.Continue val1 =>
+                            ok (core.result.Result.Ok (some val1.determinant))
+                          | core.ops.control_flow.ControlFlow.Break residual =>
+                            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                              (Option core.gaussian.Gaussian)
+                              (core.convert.FromSame
+                              cedar_arithmetic.error.ArithmeticError) residual
+                        | core.ops.control_flow.ControlFlow.Break residual =>
+                          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                            (Option core.gaussian.Gaussian)
+                            (core.convert.FromSame
+                            cedar_arithmetic.error.ArithmeticError) residual
+                    | core.sylvester.LastColumn.Coefficient power =>
+                      if power > j
+                      then ok (core.result.Result.Ok none)
+                      else
+                        let i ← m + n
+                        let width ← i - j
+                        let size ← width - j
+                        if size = 0#usize
+                        then
+                          let g ← core.gaussian.Gaussian.ONE
+                          ok (core.result.Result.Ok (some g))
+                        else
+                          let i1 ← n - j
+                          let i2 ← size - 1#usize
+                          let r ←
+                            core.matrix.build
+                              core.sylvester.Sylvester.Insts.Cedar_checkingCoreMatrixGrid
+                              { first_rows := i1, width, last := i2, mode } a b
+                              size size run
+                          let cf ←
+                            core.result.Result.Insts.CoreOpsTry.branch r
+                          match cf with
+                          | core.ops.control_flow.ControlFlow.Continue val =>
+                            let r1 ← core.matrix.row_reduce val run
+                            let cf1 ←
+                              core.result.Result.Insts.CoreOpsTry.branch r1
+                            match cf1 with
+                            | core.ops.control_flow.ControlFlow.Continue val1
+                              =>
+                              ok (core.result.Result.Ok (some
+                                val1.determinant))
+                            | core.ops.control_flow.ControlFlow.Break residual
+                              =>
+                              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                                (Option core.gaussian.Gaussian)
+                                (core.convert.FromSame
+                                cedar_arithmetic.error.ArithmeticError)
+                                residual
+                          | core.ops.control_flow.ControlFlow.Break residual =>
+                            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                              (Option core.gaussian.Gaussian)
+                              (core.convert.FromSame
+                              cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_checking::core::sylvester::discriminant_value]:
+    Source: 'crates/checking/src/core/sylvester.rs', lines 121:0-137:1 -/
+def core.sylvester.discriminant_value
+  (resultant : core.gaussian.Gaussian) (leading : core.gaussian.Gaussian)
+  (degree : Std.Usize) (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result (Option core.gaussian.Gaussian)
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  if degree = 0#usize
+  then ok (core.result.Result.Ok none)
+  else
+    if degree > 128#usize
+    then ok (core.result.Result.Ok none)
+    else
+      let b ← core.gaussian.Gaussian.is_zero leading
+      if b
+      then ok (core.result.Result.Ok none)
+      else
+        let r ← core.gaussian.Gaussian.reciprocal leading run
+        let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+        match cf with
+        | core.ops.control_flow.ControlFlow.Continue val =>
+          let r1 ← core.gaussian.Gaussian.multiply resultant val run
+          let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+          match cf1 with
+          | core.ops.control_flow.ControlFlow.Continue val1 =>
+            let i ← degree - 1#usize
+            let i1 ← degree * i
+            let i2 ← i1 / 2#usize
+            let i3 ← i2 % 2#usize
+            if i3 = 1#usize
+            then
+              let g ← core.gaussian.Gaussian.negate val1
+              ok (core.result.Result.Ok (some g))
+            else ok (core.result.Result.Ok (some val1))
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              (Option core.gaussian.Gaussian) (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            (Option core.gaussian.Gaussian) (core.convert.FromSame
+            cedar_arithmetic.error.ArithmeticError) residual
 
 end cedar_checking

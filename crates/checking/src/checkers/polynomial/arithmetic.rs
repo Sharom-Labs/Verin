@@ -191,14 +191,6 @@ impl Polynomial {
         Ok((result.terms.len() <= MAXIMUM_TERMS).then_some(result))
     }
 
-    pub(crate) fn power(
-        &self,
-        exponent: u64,
-        ctx: &cedar_kernel::Ctx<'_>,
-    ) -> Result<Option<Polynomial>, Error> {
-        Ok(self.power_in(exponent, ctx.run())?)
-    }
-
     fn power_in(&self, exponent: u64, run: &Run) -> Result<Option<Polynomial>, ArithmeticError> {
         if exponent == 0 || self.is_one() {
             return Ok(Some(Polynomial::constant(self.width, Gaussian::ONE)));
@@ -318,15 +310,6 @@ impl Polynomial {
                 .cloned()
                 .unwrap_or(Gaussian::ZERO),
         )
-    }
-
-    /// The largest total degree of a term in the atoms `indices`.
-    pub(crate) fn total_degree_in(&self, indices: &[usize]) -> u64 {
-        self.terms
-            .keys()
-            .map(|exponents| indices.iter().map(|&k| u64::from(exponents[k])).sum())
-            .max()
-            .unwrap_or(0)
     }
 
     /// The degree in atom `index`; `None` for zero.
