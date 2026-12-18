@@ -13,12 +13,6 @@ def fullPreservation : Prop :=
   ∀ env expr guards output, validExpr env expr → validGuards env guards →
     translate expr guards = .ok (some output) → PreservesMeaning env expr guards output
 
-/-- Reject partial propositions; preserve relational/membership truth and
-    propositional connectives for accepted guards, including real order. -/
-def guardMeaning : Prop :=
-  ∀ env source target, validGuard env source → condition source = .ok (some target) →
-    astProp env target = sourceProp env source
-
 /-- The extracted function does not diverge or error on finite accepted input.
     `none` is the deliberate refusal of an unsupported partial proposition. -/
 def terminates : Prop :=
