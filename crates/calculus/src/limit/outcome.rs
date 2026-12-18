@@ -51,7 +51,7 @@ impl From<Error> for Stop {
 pub(crate) fn is_fatal(error: &Error) -> bool {
     matches!(
         error.kind,
-        ErrorKind::LimitReached { .. }
+        ErrorKind::Interrupted { .. }
             | ErrorKind::Internal
             | ErrorKind::ClaimRefuted { .. }
             | ErrorKind::WorkspaceMismatch

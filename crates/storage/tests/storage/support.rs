@@ -93,12 +93,33 @@ fn resumable_sum(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     Ok(Value::Integer(Integer::from_i64(sum)))
 }
 
+/// The candidate already equals the answer; checking for further improvements
+/// costs two fake seconds and may exhaust the scope before settling the result.
+fn best_before_stop(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    let [Value::Expr(best)] = arguments else {
+        unreachable!()
+    };
+    if let Clock::Fake(clock) = ctx.run().clock() {
+        clock.advance(Duration::from_secs(2));
+    }
+    if let Err(stop) = ctx.check() {
+        if matches!(stop.kind, verin_execution::InterruptKind::TimeLimit { .. }) {
+            return ctx
+                .incomplete_best("test.best", *best, IncompleteLimit::Time)
+                .map(Value::Expr);
+        }
+        return Err(stop.into());
+    }
+    Ok(Value::Expr(*best))
+}
+
 pub const CACHEABLE: &[&str] = &[
     "test.double",
     "test.quick",
     "test.fresh",
     "test.failing",
     "test.sum",
+    "test.best",
 ];
 
 fn build(extra: Option<&'static str>) -> Registry {
@@ -110,6 +131,8 @@ fn build(extra: Option<&'static str>) -> Registry {
     builder.operation("test.fresh", fresh).unwrap();
     builder.operation("test.failing", failing).unwrap();
     builder.operation("test.sum", resumable_sum).unwrap();
+    builder.operation("test.best", best_before_stop).unwrap();
+    register_incomplete_best(&mut builder, "test.best", "Retry with a larger limit.").unwrap();
     builder.operation("test.plain", quick_identity).unwrap();
     let mut declared: Vec<&str> = CACHEABLE.to_vec();
     declared.push("test.plain");

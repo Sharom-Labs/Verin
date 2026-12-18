@@ -187,16 +187,19 @@ fn area_file(area: Area, operations: &[&Operation]) -> String {
         if operation.lazy == LazyForm::DeferredByDefault {
             writeln!(
                 out,
-                "        lazy_call(self, &{}, vec!{arguments})",
-                cache_static(operation)
+                "        lazy_call(self, &{}, vec!{arguments}, {})",
+                cache_static(operation),
+                budget(operation)
             )
             .unwrap();
         } else {
             writeln!(
                 out,
-                "        let result = self.call({}.resolve(self)?, &{})?;",
+                "        let result = self.typed_call(&{}, &{}, {}, {})?;",
                 cache_static(operation),
-                arguments
+                arguments,
+                budget(operation),
+                signatures::result_kind(operation.result),
             )
             .unwrap();
             writeln!(
@@ -238,9 +241,10 @@ fn area_file(area: Area, operations: &[&Operation]) -> String {
             destructure_options(&mut out, operation);
             writeln!(
                 out,
-                "        lazy_call(self.ctx, &{}, vec!{})",
+                "        lazy_call(self.ctx, &{}, vec!{}, {})",
                 cache_static(operation),
-                arguments(operation)
+                arguments(operation),
+                budget(operation)
             )
             .unwrap();
             out.push_str("    }\n");
@@ -252,7 +256,13 @@ fn area_file(area: Area, operations: &[&Operation]) -> String {
 
 fn imports(operations: &[&Operation]) -> String {
     let mut kernel = BTreeSet::from(["Ctx", "Error", "Value"]);
-    let mut local = BTreeSet::from(["OperationCache"]);
+    let mut local = BTreeSet::from(["CallBudget", "OperationCache"]);
+    if operations
+        .iter()
+        .any(|op| op.lazy != LazyForm::DeferredByDefault)
+    {
+        local.insert("TypedCall");
+    }
     for operation in operations {
         let types = operation
             .parameters
@@ -325,7 +335,8 @@ fn options_definition(out: &mut String, operation: &Operation) {
     let options: Vec<&Parameter> = operation.options().collect();
     writeln!(out, "\n/// Options for `{}`.", operation.name).unwrap();
     out.push_str("#[derive(Clone, Debug, PartialEq)]\n");
-    if options.is_empty() {
+    let shared_budget = operation.has_call_budget();
+    if options.is_empty() && !shared_budget {
         writeln!(out, "pub struct {name} {{}}").unwrap();
     } else {
         writeln!(out, "pub struct {name} {{").unwrap();
@@ -339,11 +350,16 @@ fn options_definition(out: &mut String, operation: &Operation) {
             )
             .unwrap();
         }
+        if shared_budget {
+            out.push_str(
+                "    /// Time and memory caps for this call.\n    pub budget: CallBudget,\n",
+            );
+        }
         out.push_str("}\n");
     }
     writeln!(out, "\nimpl Default for {name} {{").unwrap();
     writeln!(out, "    fn default() -> {name} {{").unwrap();
-    if options.is_empty() {
+    if options.is_empty() && !shared_budget {
         writeln!(out, "        {name} {{}}").unwrap();
     } else {
         writeln!(out, "        {name} {{").unwrap();
@@ -356,6 +372,9 @@ fn options_definition(out: &mut String, operation: &Operation) {
                 default_value(operation, parameter, default)
             )
             .unwrap();
+        }
+        if shared_budget {
+            out.push_str("            budget: CallBudget::default(),\n");
         }
         out.push_str("        }\n");
     }
@@ -441,11 +460,22 @@ fn signature(operation: &Operation) -> String {
     )
 }
 
+fn budget(operation: &Operation) -> &'static str {
+    if operation.has_call_budget() {
+        "budget"
+    } else {
+        "CallBudget::default()"
+    }
+}
+
 fn destructure_options(out: &mut String, operation: &Operation) {
-    let fields: Vec<&str> = operation
+    let mut fields: Vec<&str> = operation
         .options()
         .map(|parameter| crate::names::rust_parameter(parameter.name))
         .collect();
+    if operation.has_call_budget() {
+        fields.push("budget");
+    }
     if fields.is_empty() {
         writeln!(
             out,

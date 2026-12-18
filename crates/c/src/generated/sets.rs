@@ -50,6 +50,7 @@ pub struct verin_operator_from_formula_options {
     /// The optional name of the operator.
     pub name: *const c_char,
     pub name_length: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -63,6 +64,7 @@ pub unsafe extern "C" fn verin_operator_from_formula_options_init(options: *mut 
         size: size_of::<verin_operator_from_formula_options>(),
         name: std::ptr::null(),
         name_length: 0,
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -80,6 +82,9 @@ unsafe fn operator_from_formula_options(ctx: &Ctx<'_>, options: *const verin_ope
     unsafe {
         let size = raw::options_size(options);
         if let (Some(text), Some(length)) = (raw::field::<_, *const c_char>(options, size, offset_of!(verin_operator_from_formula_options, name)), raw::field::<_, usize>(options, size, offset_of!(verin_operator_from_formula_options, name_length))) { chosen.name = raw::optional_text(text, length, "name")?.map(str::to_owned); }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_operator_from_formula_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
     }
     Ok(chosen)
 }
@@ -111,6 +116,7 @@ pub unsafe extern "C" fn verin_operator_from_formula(
 pub struct verin_operator_apply_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -122,6 +128,7 @@ pub struct verin_operator_apply_options {
 pub unsafe extern "C" fn verin_operator_apply_options_init(options: *mut verin_operator_apply_options) {
     let defaults = verin_operator_apply_options {
         size: size_of::<verin_operator_apply_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -133,8 +140,16 @@ pub unsafe extern "C" fn verin_operator_apply_options_init(options: *mut verin_o
 ///
 /// `options` is null or an initialized `verin_operator_apply_options` of at least its `size` bytes.
 unsafe fn operator_apply_options(ctx: &Ctx<'_>, options: *const verin_operator_apply_options) -> Result<OperatorApplyOptions, Error> {
-    let _ = (ctx, options);
-    Ok(OperatorApplyOptions::default())
+    let mut chosen = OperatorApplyOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_operator_apply_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Applies the operator to a function.
@@ -166,6 +181,7 @@ pub unsafe extern "C" fn verin_operator_apply(
 pub struct verin_operator_is_linear_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -177,6 +193,7 @@ pub struct verin_operator_is_linear_options {
 pub unsafe extern "C" fn verin_operator_is_linear_options_init(options: *mut verin_operator_is_linear_options) {
     let defaults = verin_operator_is_linear_options {
         size: size_of::<verin_operator_is_linear_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -188,8 +205,16 @@ pub unsafe extern "C" fn verin_operator_is_linear_options_init(options: *mut ver
 ///
 /// `options` is null or an initialized `verin_operator_is_linear_options` of at least its `size` bytes.
 unsafe fn operator_is_linear_options(ctx: &Ctx<'_>, options: *const verin_operator_is_linear_options) -> Result<OperatorIsLinearOptions, Error> {
-    let _ = (ctx, options);
-    Ok(OperatorIsLinearOptions::default())
+    let mut chosen = OperatorIsLinearOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_operator_is_linear_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Reports whether the formula decides linearity, or unknown if it does not.

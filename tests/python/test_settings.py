@@ -7,15 +7,19 @@ from datetime import timedelta
 
 import pytest
 
-from verin import Rational, Settings, TimeLimitReached, UnknownName, settings
-from verin.errors import LimitReached
+from verin import Expression, Rational, Settings, UnknownName, settings
 
 
-def slow_operands(bits=2_000_000):
-    """Two coprime-looking odd integers whose gcd (reducing the fraction)
-    takes far longer than any limit used here."""
-    generator = random.Random(bits)
-    return generator.getrandbits(bits) | 1, generator.getrandbits(bits) | 1
+def rational_operands():
+    generator = random.Random(7)
+    return generator.getrandbits(32_000) | 1, generator.getrandbits(32_000) | 1
+
+
+def assert_time_limit(result):
+    assert not result.is_complete()
+    (part,) = result.incomplete_parts()
+    assert part.reason == "time_limit"
+    assert "larger" in part.hint
 
 
 def test_settings_are_immutable_values_with_a_readable_repr():
@@ -24,48 +28,47 @@ def test_settings_are_immutable_values_with_a_readable_repr():
     assert repr(precise) == "settings(digits=50, time_limit=2)"
 
 
-def test_a_time_limit_raises_time_limit_reached():
-    numerator, denominator = slow_operands()
-    with pytest.raises(TimeLimitReached) as raised:
-        with settings(time_limit=0.02):
-            Rational(numerator, denominator)
-    error = raised.value
-    assert isinstance(error, LimitReached)
-    assert isinstance(error, TimeoutError)
-    assert "time_limit" in str(error)
+def test_zero_call_time_budget_returns_an_incomplete_rational():
+    stopped = Rational(2, 3, budget={"time": timedelta(0)})
+    assert_time_limit(stopped)
+    assert Expression.parse(str(stopped)) == stopped
+    assert eval(repr(stopped), {"Expression": Expression}) == stopped
+    assert "time_limit" in stopped._repr_markdown_().split("\n\n", 1)[1]
+    assert Rational(2, 3, budget={"time": timedelta(seconds=1)}).is_complete()
 
 
 def test_a_time_limit_ends_with_its_block():
-    numerator, denominator = slow_operands(4_000)
-    with settings(time_limit=timedelta(seconds=10)):
-        pass
-    assert Rational(numerator, denominator) is not None
+    operands = rational_operands()
+    with settings(time_limit=timedelta(microseconds=1)):
+        result = Rational(*operands, budget={"time": timedelta(seconds=1)})
+    assert_time_limit(result)
+    assert Rational(2, 3).is_complete()
 
 
 def test_scopes_are_per_thread():
-    numerator, denominator = slow_operands()
+    operands = rational_operands()
     seen = []
 
     def other_thread():
         seen.append(Rational(3, 6))
 
-    with pytest.raises(TimeLimitReached):
-        with settings(time_limit=0.02):
-            worker = threading.Thread(target=other_thread)
-            worker.start()
-            worker.join()
-            Rational(numerator, denominator)
+    with settings(time_limit=0.000001):
+        worker = threading.Thread(target=other_thread)
+        worker.start()
+        worker.join()
+        result = Rational(*operands)
+    assert_time_limit(result)
     assert seen == [Rational(1, 2)]
 
 
 def test_scopes_are_per_async_task():
-    numerator, denominator = slow_operands()
+    operands = rational_operands()
 
     async def limited():
-        with settings(time_limit=0.02):
-            await asyncio.sleep(0.01)
-            with pytest.raises(TimeLimitReached):
-                Rational(numerator, denominator)
+        with settings(time_limit=0.000001):
+            await asyncio.sleep(0)
+            result = Rational(*operands)
+        assert_time_limit(result)
 
     async def unlimited():
         await asyncio.sleep(0)
@@ -78,11 +81,11 @@ def test_scopes_are_per_async_task():
 
 
 def test_nested_scopes_combine():
-    numerator, denominator = slow_operands()
-    with settings(time_limit=0.02):
+    operands = rational_operands()
+    with settings(time_limit=0.000001):
         with settings(digits=30):
-            with pytest.raises(TimeLimitReached):
-                Rational(numerator, denominator)
+            result = Rational(*operands)
+    assert_time_limit(result)
 
 
 def test_misspelled_choices_suggest_the_closest():

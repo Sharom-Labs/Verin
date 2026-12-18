@@ -57,7 +57,7 @@ pub(crate) fn conditions(
         match verin_rewriting::decide_condition(ctx, condition)? {
             Truth::True => {}
             Truth::False => return Ok(None),
-            Truth::Unknown => {
+            Truth::Unknown | Truth::UnknownWith(_) => {
                 if !kept.contains(&condition) {
                     kept.push(condition);
                 }

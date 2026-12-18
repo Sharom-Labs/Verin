@@ -19,6 +19,7 @@ extern "C" {
  */
 typedef struct verin_hold_options {
     size_t size; /* sizeof(verin_hold_options), set by verin_hold_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_hold_options;
 void verin_hold_options_init(verin_hold_options* options);
 verin_status verin_hold(verin_context* ctx, verin_expression expression, const verin_hold_options* options, verin_expression* result);
@@ -35,6 +36,7 @@ typedef struct verin_pattern_variable_options {
     verin_expression domain; /* The placeholder matches only pieces provably in this set; `Complexes` unless `matches` is given. Default: absent. VERIN_NO_EXPRESSION when absent. */
     verin_expression matches; /* Restricts by head: a function such as `sin` matches only its calls. Default: absent. VERIN_NO_EXPRESSION when absent. */
     verin_expression default_value; /* The value taken when the piece is absent, as in Rubi's `a_.`. Default: absent. VERIN_NO_EXPRESSION when absent. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_pattern_variable_options;
 void verin_pattern_variable_options_init(verin_pattern_variable_options* options);
 verin_status verin_pattern_variable(verin_context* ctx, const char* name, size_t name_length, const verin_pattern_variable_options* options, verin_expression* result);
@@ -51,6 +53,7 @@ typedef struct verin_pattern_variables_options {
     verin_expression domain; /* The placeholder matches only pieces provably in this set; `Complexes` unless `matches` is given. Default: absent. VERIN_NO_EXPRESSION when absent. */
     verin_expression matches; /* Restricts by head: a function such as `sin` matches only its calls. Default: absent. VERIN_NO_EXPRESSION when absent. */
     verin_expression default_value; /* The value taken when the piece is absent, as in Rubi's `a_.`. Default: absent. VERIN_NO_EXPRESSION when absent. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_pattern_variables_options;
 void verin_pattern_variables_options_init(verin_pattern_variables_options* options);
 verin_status verin_pattern_variables(verin_context* ctx, const char* names, size_t names_length, const verin_pattern_variables_options* options, verin_value** result);
@@ -66,6 +69,7 @@ verin_status verin_pattern_variables(verin_context* ctx, const char* names, size
 typedef struct verin_rule_options {
     size_t size; /* sizeof(verin_rule_options), set by verin_rule_options_init */
     verin_expression where; /* The rule fires only where this is proved. Default: absent. VERIN_NO_EXPRESSION when absent. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_rule_options;
 void verin_rule_options_init(verin_rule_options* options);
 verin_status verin_rule(verin_context* ctx, verin_expression pattern, verin_expression becomes, const verin_rule_options* options, verin_expression* result);
@@ -79,6 +83,7 @@ verin_status verin_rule(verin_context* ctx, verin_expression pattern, verin_expr
  */
 typedef struct verin_as_equation_options {
     size_t size; /* sizeof(verin_as_equation_options), set by verin_as_equation_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_as_equation_options;
 void verin_as_equation_options_init(verin_as_equation_options* options);
 verin_status verin_as_equation(verin_context* ctx, verin_expression rule, const verin_as_equation_options* options, verin_expression* result);
@@ -95,6 +100,7 @@ typedef struct verin_replace_matching_options {
     size_t size; /* sizeof(verin_replace_matching_options), set by verin_replace_matching_options_init */
     verin_expression becomes; /* With a pattern in `pattern`: what each match is replaced by. Default: absent. VERIN_NO_EXPRESSION when absent. */
     verin_expression where; /* With `becomes`: replace only where this is proved. Default: absent. VERIN_NO_EXPRESSION when absent. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_replace_matching_options;
 void verin_replace_matching_options_init(verin_replace_matching_options* options);
 verin_status verin_replace_matching(verin_context* ctx, verin_expression expression, const verin_value* pattern, const verin_replace_matching_options* options, verin_expression* result);
@@ -109,6 +115,7 @@ verin_status verin_replace_matching_lazy(verin_context* ctx, verin_expression ex
  */
 typedef struct verin_free_symbols_options {
     size_t size; /* sizeof(verin_free_symbols_options), set by verin_free_symbols_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_free_symbols_options;
 void verin_free_symbols_options_init(verin_free_symbols_options* options);
 verin_status verin_free_symbols(verin_context* ctx, verin_expression expression, const verin_free_symbols_options* options, verin_value** result);
@@ -122,9 +129,38 @@ verin_status verin_free_symbols(verin_context* ctx, verin_expression expression,
  */
 typedef struct verin_is_complete_options {
     size_t size; /* sizeof(verin_is_complete_options), set by verin_is_complete_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_is_complete_options;
 void verin_is_complete_options_init(verin_is_complete_options* options);
 verin_status verin_is_complete(verin_context* ctx, verin_expression expression, const verin_is_complete_options* options, bool* result);
+
+/*
+ * incomplete_parts: Lists each incomplete part, why it is incomplete, and what to try next.
+ *   expression (expression): The answer to inspect.
+ * Result (list[incomplete_part]): a verin_value, freed with verin_value_free.
+ * No claim: This is structural inspection, not a mathematical claim.
+ * No certificate: Reports the parts observed in the answer.
+ */
+typedef struct verin_incomplete_parts_options {
+    size_t size; /* sizeof(verin_incomplete_parts_options), set by verin_incomplete_parts_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_incomplete_parts_options;
+void verin_incomplete_parts_options_init(verin_incomplete_parts_options* options);
+verin_status verin_incomplete_parts(verin_context* ctx, verin_expression expression, const verin_incomplete_parts_options* options, verin_value** result);
+
+/*
+ * describe: Describes this answer, including each incomplete part, its reason, and what to try next.
+ *   expression (expression): The answer to describe.
+ * Result (text): text, freed with verin_text_free.
+ * No claim: This is structural inspection, not a mathematical claim.
+ * No certificate: Reports the parts observed in the answer.
+ */
+typedef struct verin_describe_options {
+    size_t size; /* sizeof(verin_describe_options), set by verin_describe_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_describe_options;
+void verin_describe_options_init(verin_describe_options* options);
+verin_status verin_describe(verin_context* ctx, verin_expression expression, const verin_describe_options* options, char** result, size_t* result_length);
 
 /*
  * operation_count: Returns the number of arithmetic operations and function calls in this expression: `n - 1` for a sum of `n` terms or a product of `n` factors, one for each power or other call.
@@ -136,6 +172,7 @@ verin_status verin_is_complete(verin_context* ctx, verin_expression expression, 
 typedef struct verin_operation_count_options {
     size_t size; /* sizeof(verin_operation_count_options), set by verin_operation_count_options_init */
     bool unique; /* Count each distinct subexpression once instead of every occurrence. Default: false. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_operation_count_options;
 void verin_operation_count_options_init(verin_operation_count_options* options);
 verin_status verin_operation_count(verin_context* ctx, verin_expression expression, const verin_operation_count_options* options, verin_expression* result);
@@ -150,6 +187,7 @@ verin_status verin_operation_count(verin_context* ctx, verin_expression expressi
  */
 typedef struct verin_substitute_options {
     size_t size; /* sizeof(verin_substitute_options), set by verin_substitute_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_substitute_options;
 void verin_substitute_options_init(verin_substitute_options* options);
 verin_status verin_substitute(verin_context* ctx, verin_expression expression, const verin_value* replacements, const verin_substitute_options* options, verin_expression* result);
@@ -165,6 +203,7 @@ verin_status verin_substitute_lazy(verin_context* ctx, verin_expression expressi
  */
 typedef struct verin_substitute_exact_options {
     size_t size; /* sizeof(verin_substitute_exact_options), set by verin_substitute_exact_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_substitute_exact_options;
 void verin_substitute_exact_options_init(verin_substitute_exact_options* options);
 verin_status verin_substitute_exact(verin_context* ctx, verin_expression expression, const verin_value* replacements, const verin_substitute_exact_options* options, verin_expression* result);
@@ -179,6 +218,7 @@ verin_status verin_substitute_exact_lazy(verin_context* ctx, verin_expression ex
  */
 typedef struct verin_lift_repeated_options {
     size_t size; /* sizeof(verin_lift_repeated_options), set by verin_lift_repeated_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_lift_repeated_options;
 void verin_lift_repeated_options_init(verin_lift_repeated_options* options);
 verin_status verin_lift_repeated(verin_context* ctx, verin_expression expression, const verin_lift_repeated_options* options, verin_value** result);

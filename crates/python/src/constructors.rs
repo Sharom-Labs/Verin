@@ -121,26 +121,46 @@ impl Integer {
 /// `Rational(numerator, denominator)`: an exact rational in lowest terms,
 /// an `Integer` when the denominator divides the numerator. A zero
 /// denominator raises `Undefined`. Reducing huge values can take a while;
-/// it respects every limit and Ctrl-C.
-#[pyfunction]
+/// time or memory exhaustion leaves the call unevaluated, and Ctrl-C raises.
+#[pyfunction(signature=(numerator, denominator, *, budget=None))]
 pub(crate) fn rational(
     py: Python<'_>,
     numerator: &Bound<'_, PyAny>,
     denominator: &Bound<'_, PyAny>,
+    budget: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<Py<PyAny>> {
     let numerator = exact_integer(numerator, "numerator")?;
     let denominator = exact_integer(denominator, "denominator")?;
+    let budget = crate::conversion::call_budget(budget)?;
     let workspace = workspaces::current(py)?;
     engine::run_expression(py, &workspace, move |ctx| {
-        if denominator.is_zero() {
-            // Construction raises `Undefined` with the failed condition.
-            let numerator = ctx.integer(numerator)?;
-            let denominator = ctx.integer(denominator)?;
-            let reciprocal = ctx.power(denominator, ctx.integer(ExactInteger::from_i64(-1))?)?;
-            return ctx.multiply(numerator, reciprocal);
+        let arguments = [
+            verin::Value::Integer(numerator),
+            verin::Value::Integer(denominator),
+        ];
+        match verin::run_intrinsic(ctx, "rational", &arguments, budget, |ctx| {
+            let [
+                verin::Value::Integer(numerator),
+                verin::Value::Integer(denominator),
+            ] = &arguments
+            else {
+                unreachable!("rational arguments are exact integers");
+            };
+            if denominator.is_zero() {
+                // Construction raises `Undefined` with the failed condition.
+                let numerator = ctx.integer(numerator.clone())?;
+                let denominator = ctx.integer(denominator.clone())?;
+                let reciprocal =
+                    ctx.power(denominator, ctx.integer(ExactInteger::from_i64(-1))?)?;
+                return ctx.multiply(numerator, reciprocal).map(verin::Value::Expr);
+            }
+            let value = ExactRational::new(numerator.clone(), denominator.clone(), ctx.run())?;
+            ctx.rational(value).map(verin::Value::Expr)
+        })? {
+            verin::CallOutcome::Value(verin::Value::Expr(expression))
+            | verin::CallOutcome::Incomplete(expression) => Ok(expression),
+            _ => unreachable!("rational returns a mathematical expression"),
         }
-        let value = ExactRational::new(numerator, denominator, ctx.run())?;
-        ctx.rational(value)
     })
 }
 

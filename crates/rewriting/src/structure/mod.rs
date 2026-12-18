@@ -28,6 +28,7 @@ use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, NodeView};
 
 use crate::functions::Functions;
 
+pub(crate) use complete::incomplete_parts;
 pub use complete::{UNEVALUATED_OPERATION, is_complete};
 pub use free_symbols::free_symbols;
 pub use operation_count::operation_count;

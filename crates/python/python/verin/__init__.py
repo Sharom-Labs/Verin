@@ -92,8 +92,12 @@ def _mix_in(target: type, mixins: tuple[type, ...]) -> None:
             setattr(target, name, value)
 
 
+from verin._incomplete import _expression_html, _expression_markdown
+
 _mix_in(Workspace, (WorkspaceMethods,))
 _mix_in(Expression, EXPRESSION_METHODS)
+Expression._repr_html_ = _expression_html
+Expression._repr_markdown_ = _expression_markdown
 _mix_in(Condition, CONDITION_METHODS)
 _mix_in(Float, FLOAT_METHODS)
 _mix_in(Approximation, APPROXIMATION_METHODS)
@@ -116,8 +120,8 @@ _FREE_FUNCTIONS = [
 globals().update({name: getattr(_operations, name) for name in _FREE_FUNCTIONS})
 
 
-def _rational(cls: type, numerator: int, denominator: int) -> "Rational | Integer":
-    return _verin.rational(numerator, denominator)
+def _rational(cls: type, numerator: int, denominator: int, *, budget=None) -> Expression:
+    return _verin.rational(numerator, denominator, budget=budget)
 
 
 # `Rational(4, 2)` is the Integer 2, so its constructor is set here: a

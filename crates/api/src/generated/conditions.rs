@@ -4,7 +4,7 @@
 
 use verin_kernel::{Ctx, Error, Expr, Truth, Value};
 
-use crate::{Lazy, OperationCache, into_expression, into_truth, lazy_call};
+use crate::{CallBudget, Lazy, OperationCache, TypedCall, into_expression, into_truth, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
 pub(crate) const OPERATION_NAMES: &[&str] = &["equal_to", "not_equal_to", "less_than", "less_than_or_equal_to", "greater_than", "greater_than_or_equal_to", "element_of", "implies", "always", "sometimes", "allows", "assume"];
@@ -14,18 +14,18 @@ pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["assume"];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
-    crate::OperationSignature { name: "equal_to", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "not_equal_to", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "less_than", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "less_than_or_equal_to", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "greater_than", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "greater_than_or_equal_to", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "element_of", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "implies", parameters: &[crate::ParameterType::Condition, crate::ParameterType::Condition], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "always", parameters: &[crate::ParameterType::Condition], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "sometimes", parameters: &[crate::ParameterType::Condition], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "allows", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Condition], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "assume", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Condition, crate::ParameterType::Bool], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "equal_to", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "not_equal_to", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "less_than", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "less_than_or_equal_to", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "greater_than", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "greater_than_or_equal_to", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "element_of", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "implies", parameters: &[crate::ParameterType::Condition, crate::ParameterType::Condition], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "always", parameters: &[crate::ParameterType::Condition], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Truth },
+    crate::OperationSignature { name: "sometimes", parameters: &[crate::ParameterType::Condition], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Truth },
+    crate::OperationSignature { name: "allows", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Condition], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Truth },
+    crate::OperationSignature { name: "assume", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Condition, crate::ParameterType::Bool], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
 ];
 
 static EQUAL_TO: OperationCache = OperationCache::new("equal_to");
@@ -54,111 +54,166 @@ static ASSUME: OperationCache = OperationCache::new("assume");
 
 /// Options for `equal_to`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct EqualToOptions {}
+pub struct EqualToOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for EqualToOptions {
     fn default() -> EqualToOptions {
-        EqualToOptions {}
+        EqualToOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `not_equal_to`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct NotEqualToOptions {}
+pub struct NotEqualToOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for NotEqualToOptions {
     fn default() -> NotEqualToOptions {
-        NotEqualToOptions {}
+        NotEqualToOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `less_than`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct LessThanOptions {}
+pub struct LessThanOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for LessThanOptions {
     fn default() -> LessThanOptions {
-        LessThanOptions {}
+        LessThanOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `less_than_or_equal_to`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct LessThanOrEqualToOptions {}
+pub struct LessThanOrEqualToOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for LessThanOrEqualToOptions {
     fn default() -> LessThanOrEqualToOptions {
-        LessThanOrEqualToOptions {}
+        LessThanOrEqualToOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `greater_than`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct GreaterThanOptions {}
+pub struct GreaterThanOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for GreaterThanOptions {
     fn default() -> GreaterThanOptions {
-        GreaterThanOptions {}
+        GreaterThanOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `greater_than_or_equal_to`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct GreaterThanOrEqualToOptions {}
+pub struct GreaterThanOrEqualToOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for GreaterThanOrEqualToOptions {
     fn default() -> GreaterThanOrEqualToOptions {
-        GreaterThanOrEqualToOptions {}
+        GreaterThanOrEqualToOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `element_of`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct ElementOfOptions {}
+pub struct ElementOfOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for ElementOfOptions {
     fn default() -> ElementOfOptions {
-        ElementOfOptions {}
+        ElementOfOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `implies`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct ImpliesOptions {}
+pub struct ImpliesOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for ImpliesOptions {
     fn default() -> ImpliesOptions {
-        ImpliesOptions {}
+        ImpliesOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `always`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct AlwaysOptions {}
+pub struct AlwaysOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for AlwaysOptions {
     fn default() -> AlwaysOptions {
-        AlwaysOptions {}
+        AlwaysOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `sometimes`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct SometimesOptions {}
+pub struct SometimesOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for SometimesOptions {
     fn default() -> SometimesOptions {
-        SometimesOptions {}
+        SometimesOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `allows`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct AllowsOptions {}
+pub struct AllowsOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for AllowsOptions {
     fn default() -> AllowsOptions {
-        AllowsOptions {}
+        AllowsOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
@@ -167,12 +222,15 @@ impl Default for AllowsOptions {
 pub struct AssumeOptions {
     /// Also apply targeted rewrites enabled by the new facts.
     pub refine: bool,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
 }
 
 impl Default for AssumeOptions {
     fn default() -> AssumeOptions {
         AssumeOptions {
             refine: false,
+            budget: CallBudget::default(),
         }
     }
 }
@@ -288,105 +346,105 @@ pub trait ConditionsOperations {
 
 macro_rules! methods { () => {
     fn equal_to(&self, expression: Expr, other: Expr, options: EqualToOptions) -> Result<Expr, Error> {
-        let EqualToOptions {} = options;
-        let result = self.call(EQUAL_TO.resolve(self)?, &[
+        let EqualToOptions { budget } = options;
+        let result = self.typed_call(&EQUAL_TO, &[
             Value::Expr(expression),
             Value::Expr(other),
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("equal_to", result)
     }
 
     fn not_equal_to(&self, expression: Expr, other: Expr, options: NotEqualToOptions) -> Result<Expr, Error> {
-        let NotEqualToOptions {} = options;
-        let result = self.call(NOT_EQUAL_TO.resolve(self)?, &[
+        let NotEqualToOptions { budget } = options;
+        let result = self.typed_call(&NOT_EQUAL_TO, &[
             Value::Expr(expression),
             Value::Expr(other),
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("not_equal_to", result)
     }
 
     fn less_than(&self, expression: Expr, other: Expr, options: LessThanOptions) -> Result<Expr, Error> {
-        let LessThanOptions {} = options;
-        let result = self.call(LESS_THAN.resolve(self)?, &[
+        let LessThanOptions { budget } = options;
+        let result = self.typed_call(&LESS_THAN, &[
             Value::Expr(expression),
             Value::Expr(other),
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("less_than", result)
     }
 
     fn less_than_or_equal_to(&self, expression: Expr, other: Expr, options: LessThanOrEqualToOptions) -> Result<Expr, Error> {
-        let LessThanOrEqualToOptions {} = options;
-        let result = self.call(LESS_THAN_OR_EQUAL_TO.resolve(self)?, &[
+        let LessThanOrEqualToOptions { budget } = options;
+        let result = self.typed_call(&LESS_THAN_OR_EQUAL_TO, &[
             Value::Expr(expression),
             Value::Expr(other),
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("less_than_or_equal_to", result)
     }
 
     fn greater_than(&self, expression: Expr, other: Expr, options: GreaterThanOptions) -> Result<Expr, Error> {
-        let GreaterThanOptions {} = options;
-        let result = self.call(GREATER_THAN.resolve(self)?, &[
+        let GreaterThanOptions { budget } = options;
+        let result = self.typed_call(&GREATER_THAN, &[
             Value::Expr(expression),
             Value::Expr(other),
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("greater_than", result)
     }
 
     fn greater_than_or_equal_to(&self, expression: Expr, other: Expr, options: GreaterThanOrEqualToOptions) -> Result<Expr, Error> {
-        let GreaterThanOrEqualToOptions {} = options;
-        let result = self.call(GREATER_THAN_OR_EQUAL_TO.resolve(self)?, &[
+        let GreaterThanOrEqualToOptions { budget } = options;
+        let result = self.typed_call(&GREATER_THAN_OR_EQUAL_TO, &[
             Value::Expr(expression),
             Value::Expr(other),
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("greater_than_or_equal_to", result)
     }
 
     fn element_of(&self, expression: Expr, set: Expr, options: ElementOfOptions) -> Result<Expr, Error> {
-        let ElementOfOptions {} = options;
-        let result = self.call(ELEMENT_OF.resolve(self)?, &[
+        let ElementOfOptions { budget } = options;
+        let result = self.typed_call(&ELEMENT_OF, &[
             Value::Expr(expression),
             Value::Expr(set),
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("element_of", result)
     }
 
     fn implies(&self, condition: Expr, other: Expr, options: ImpliesOptions) -> Result<Expr, Error> {
-        let ImpliesOptions {} = options;
-        let result = self.call(IMPLIES.resolve(self)?, &[
+        let ImpliesOptions { budget } = options;
+        let result = self.typed_call(&IMPLIES, &[
             Value::Expr(condition),
             Value::Expr(other),
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("implies", result)
     }
 
     fn always(&self, condition: Expr, options: AlwaysOptions) -> Result<Truth, Error> {
-        let AlwaysOptions {} = options;
-        let result = self.call(ALWAYS.resolve(self)?, &[Value::Expr(condition)])?;
+        let AlwaysOptions { budget } = options;
+        let result = self.typed_call(&ALWAYS, &[Value::Expr(condition)], budget, crate::CallResultKind::Truth)?;
         into_truth("always", result)
     }
 
     fn sometimes(&self, condition: Expr, options: SometimesOptions) -> Result<Truth, Error> {
-        let SometimesOptions {} = options;
-        let result = self.call(SOMETIMES.resolve(self)?, &[Value::Expr(condition)])?;
+        let SometimesOptions { budget } = options;
+        let result = self.typed_call(&SOMETIMES, &[Value::Expr(condition)], budget, crate::CallResultKind::Truth)?;
         into_truth("sometimes", result)
     }
 
     fn allows(&self, expression: Expr, condition: Expr, options: AllowsOptions) -> Result<Truth, Error> {
-        let AllowsOptions {} = options;
-        let result = self.call(ALLOWS.resolve(self)?, &[
+        let AllowsOptions { budget } = options;
+        let result = self.typed_call(&ALLOWS, &[
             Value::Expr(expression),
             Value::Expr(condition),
-        ])?;
+        ], budget, crate::CallResultKind::Truth)?;
         into_truth("allows", result)
     }
 
     fn assume(&self, expression: Expr, condition: Expr, options: AssumeOptions) -> Result<Expr, Error> {
-        let AssumeOptions { refine } = options;
-        let result = self.call(ASSUME.resolve(self)?, &[
+        let AssumeOptions { refine, budget } = options;
+        let result = self.typed_call(&ASSUME, &[
             Value::Expr(expression),
             Value::Expr(condition),
             Value::Bool(refine),
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("assume", result)
     }
 } }
@@ -399,11 +457,11 @@ impl Lazy<'_, '_> {
     ///
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn assume(&self, expression: Expr, condition: Expr, options: AssumeOptions) -> Result<Expr, Error> {
-        let AssumeOptions { refine } = options;
+        let AssumeOptions { refine, budget } = options;
         lazy_call(self.ctx, &ASSUME, vec![
             Value::Expr(expression),
             Value::Expr(condition),
             Value::Bool(refine),
-        ])
+        ], budget)
     }
 }

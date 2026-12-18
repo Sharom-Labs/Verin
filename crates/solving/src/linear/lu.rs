@@ -39,7 +39,7 @@ pub(super) fn reduce(ctx: &Ctx<'_>, rows: &[Row], n: usize) -> Result<Option<Red
                     break;
                 }
                 Truth::False => {}
-                Truth::Unknown => undecided = true,
+                _ => undecided = true,
             }
         }
         let Some(pivot) = found else {
@@ -77,8 +77,8 @@ pub(super) fn reduce(ctx: &Ctx<'_>, rows: &[Row], n: usize) -> Result<Option<Red
     for &r in &rhs[pivots.len()..] {
         match build::decide(ctx, build::equal(ctx, r, zero)?)? {
             Truth::False => return Ok(Some((vec![vec![(n, one)]], vec![]))),
-            Truth::Unknown => return Ok(None),
             Truth::True => {}
+            _ => return Ok(None),
         }
     }
     // Back-substitute U against z and each free column, returning the

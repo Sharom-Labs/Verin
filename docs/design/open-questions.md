@@ -18,6 +18,13 @@
   the environment variables `VERIN_CACHE` and `VERIN_CACHE_DIRECTORY`, the
   declaration field `cacheable`, and the 100 MB cap on cache entries in saves.
 
+## Resolved: budget exhaustion and incompleteness (2026-12-18)
+
+`budget=` is per-call time and memory, with scoped defaults. The work unit
+is deferred; there is no `work_limit` setting. Resource exhaustion is an
+incomplete result; cancellation still raises. The result inspection API and reasons are in
+[evaluation and laziness](evaluation-and-laziness.md#incomplete-results).
+
 ## Deferred decisions
 
 - FLINT: opt-in, or on by default in published wheels; licensing and packaging
@@ -191,9 +198,8 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   `Interval(start, end, left_open, right_open)`; claim kind `restriction` for `assume`.
 - **Names from arithmetic (proposed, unapproved):** `Dyadic`, `Ball`, `Float`, `Rounding`
   (`Nearest`, `TowardZero`, `TowardPositiveInfinity`, `TowardNegativeInfinity`).
-- **Python exceptions (proposed):** `StaleExpression`, `InvalidArgument`, `UnknownName`; base
-  classes `TimeLimitReached(TimeoutError)`, `MemoryLimitReached(MemoryError)`,
-  `NotFound(NotImplementedError)`, `UsageError(ValueError)`, `Undefined(ArithmeticError,
+- **Python exceptions (proposed):** `StaleExpression`, `InvalidArgument`, `UnknownName`;
+  base classes `NotFound(NotImplementedError)`, `UsageError(ValueError)`, `Undefined(ArithmeticError,
   ValueError)`; strict `Integer(1) != 1`.
 - **Design questions:** should a guard on one operand reach the other operands
   (`sqrt(t**2).assume(t >= 0) + sqrt(t**2)` keeps the second root today)? Should a
@@ -1118,9 +1124,10 @@ the user, in priority order:
 4. **New family `terms`** (collect terms with a common factor).
    *Recommendation:* approve the name; symrs had no collecting method in
    `simplify`.
-5. **Budget unit:** one method tried on one part (heavy methods more).
-   *Recommendation:* keep. The duration and combined budget forms are built;
-   see [Simplify](simplify.md#the-operation).
+5. **Budget (decided 2026-12-18):** no public work unit or default numeric
+   work bound for `simplify`. The common operation budget limits time and
+   memory only. Removing the existing simplifier-specific work bound is
+   separate from the shared call limit change.
 6. **Rust names:** `verin_simplification::{simplify_with_report, Options,
    Strategy, Report, SimplifyStep, size}`, `Report.budget_exhausted`,
    `Report.work`, `Report.budget`; theorem names `Verin.Rules.simplify*`.

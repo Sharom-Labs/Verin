@@ -1,27 +1,47 @@
-//! Whether an expression is a complete answer: no part of it is the
-//! unevaluated result of an operation that found no method (`integrate`
-//! returning its integral unevaluated, `solve` its remaining equations).
-//!
-//! Such results are calls of functions registered with the property
-//! [`UNEVALUATED_OPERATION`]. A partial answer is usually a piecewise value
-//! with such a branch; the walk enters every branch, every guard, and
-//! every argument, and forces pending values.
+//! Structural completeness of answers, including unevaluated subparts of a
+//! piecewise answer. The same walk serves the predicate and diagnostics.
 
-use verin_kernel::{Ctx, Error, Expr, IdSet, NodeView};
+use std::ops::ControlFlow;
+
+use verin_kernel::{Ctx, Error, Expr, IdSet, IncompletePart, NodeView, PropertyValue};
 
 /// The registry property that marks a function whose calls are an
 /// operation's unevaluated result.
 pub const UNEVALUATED_OPERATION: &str = "unevaluated_operation";
 
-/// `true` when no part of `e` is an unevaluated operation result. Each
-/// distinct node is visited once.
+/// `true` when no part of `e` is an unevaluated operation result.
 pub fn is_complete(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
+    Ok(visit(ctx, e, |_, _, _| ControlFlow::Break(()))?.is_continue())
+}
+
+pub(crate) const NO_METHOD: &str = "no_method";
+pub(crate) const NO_METHOD_HINT: &str =
+    "Try supplying assumptions or reformulating the unevaluated part.";
+
+/// Each distinct incomplete part, in expression order, with its reason and hint.
+pub(crate) fn incomplete_parts(ctx: &Ctx<'_>, e: Expr) -> Result<Vec<IncompletePart>, Error> {
+    let mut parts = Vec::new();
+    let _ = visit(ctx, e, |part, reason, hint| {
+        parts.push(IncompletePart {
+            part,
+            reason: reason.into(),
+            hint: hint.into(),
+        });
+        ControlFlow::Continue(())
+    })?;
+    Ok(parts)
+}
+
+fn visit(
+    ctx: &Ctx<'_>,
+    root: Expr,
+    mut incomplete: impl FnMut(Expr, &str, &str) -> ControlFlow<()>,
+) -> Result<ControlFlow<()>, Error> {
     let Some(key) = ctx.registry().property_key(UNEVALUATED_OPERATION) else {
-        // No area registers an unevaluated operation result.
-        return Ok(true);
+        return Ok(ControlFlow::Continue(()));
     };
     let mut seen = IdSet::default();
-    let mut stack = vec![e];
+    let mut stack = vec![root];
     while let Some(e) = stack.pop() {
         if !seen.insert(e) {
             continue;
@@ -34,18 +54,39 @@ pub fn is_complete(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
                 function,
                 arguments,
             } => {
-                if ctx.registry().property(function, key).is_some() {
-                    return Ok(false);
+                if let Some(property) = ctx.registry().property(function, key) {
+                    if let Some(best) = ctx.incomplete_best_info(e)? {
+                        if incomplete(e, best.reason, best.hint).is_break() {
+                            return Ok(ControlFlow::Break(()));
+                        }
+                        // The operation published one sound, unfinished answer.
+                        // Its internal structure is not a list of failed attempts.
+                        continue;
+                    }
+                    let (reason, hint) = match property {
+                        PropertyValue::Text(reason) if reason == "time_limit" => (
+                            "time_limit",
+                            "Try the call again with a larger time budget or scope time limit.",
+                        ),
+                        PropertyValue::Text(reason) if reason == "memory_limit" => (
+                            "memory_limit",
+                            "Try the call again with a larger memory budget or scope memory limit.",
+                        ),
+                        _ => (NO_METHOD, NO_METHOD_HINT),
+                    };
+                    if incomplete(e, reason, hint).is_break() {
+                        return Ok(ControlFlow::Break(()));
+                    }
                 }
-                stack.extend_from_slice(arguments);
+                stack.extend(arguments.iter().rev().copied());
             }
             NodeView::Apply { head, arguments } => {
+                stack.extend(arguments.iter().rev().copied());
                 stack.push(head);
-                stack.extend_from_slice(arguments);
             }
             NodeView::Guarded { value, conditions } => {
+                stack.extend(conditions.iter().rev().copied());
                 stack.push(value);
-                stack.extend_from_slice(conditions);
             }
             NodeView::Lambda { body, .. } | NodeView::Operator { formula: body, .. } => {
                 stack.push(body)
@@ -58,5 +99,5 @@ pub fn is_complete(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
             | NodeView::Slot(_) => {}
         }
     }
-    Ok(true)
+    Ok(ControlFlow::Continue(()))
 }

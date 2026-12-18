@@ -5,6 +5,8 @@ from __future__ import annotations
 
 from typing import Literal, TYPE_CHECKING
 
+from datetime import timedelta
+
 from verin import _verin
 
 if TYPE_CHECKING:
@@ -16,17 +18,22 @@ class PrintingMethods:
 
     __slots__ = ()
 
-    def to_text(self, form: Literal["pretty", "latex", "code"] | None = None) -> str:
+    def to_text(self, form: Literal["pretty", "latex", "code"] | None = None, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> str | Expression:
         """Returns the expression as text in the chosen form (the engine side of str, print, and to_latex).
 
         Args:
             form: The one-line form when absent, or a 2-D layout, LaTeX source, or code.
+            budget: Time and/or process memory caps for this call.
         """
-        return _verin.call("to_text", self, form)
+        return _verin.call("to_text", self, form, budget=budget)
 
-    def to_python(self) -> str:
-        """Returns a self-contained Python script assigning the exact value to `result`, including the definitions of its symbols."""
-        return _verin.call("to_python", self)
+    def to_python(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> str | Expression:
+        """Returns a self-contained Python script assigning the exact value to `result`, including the definitions of its symbols.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("to_python", self, budget=budget)
 
 
 EXPRESSION_METHODS = (PrintingMethods,)

@@ -20,6 +20,7 @@ extern "C" {
 typedef struct verin_parse_options {
     size_t size; /* sizeof(verin_parse_options), set by verin_parse_options_init */
     bool hold; /* Keeps the expression exactly as written. Default: false. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_parse_options;
 void verin_parse_options_init(verin_parse_options* options);
 verin_status verin_parse(verin_context* ctx, const char* text, size_t text_length, const verin_parse_options* options, verin_expression* result);
@@ -36,6 +37,7 @@ typedef struct verin_characters_options {
     size_t group_length;
     const char* search; /* Case-insensitive text in the name, LaTeX, or meaning. Default: absent. NULL when absent. */
     size_t search_length;
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_characters_options;
 void verin_characters_options_init(verin_characters_options* options);
 verin_status verin_characters(verin_context* ctx, const verin_characters_options* options, verin_value** result);

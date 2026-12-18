@@ -163,6 +163,9 @@ fn options_definition(out: &mut String, operation: &Operation) {
             writeln!(out, "    pub {field}: {kind},").unwrap();
         }
     }
+    if operation.has_call_budget() {
+        out.push_str("    pub budget: *const crate::CallBudget,\n");
+    }
     out.push_str("}\n");
 
     writeln!(out, "\n/// Fills `options` with the declared defaults.\n///\n/// # Safety\n///\n/// `options` is null or valid for one write of `{name}`.").unwrap();
@@ -180,6 +183,9 @@ fn options_definition(out: &mut String, operation: &Operation) {
             writeln!(out, "        {field}: {value},").unwrap();
         }
     }
+    if operation.has_call_budget() {
+        out.push_str("        budget: std::ptr::null(),\n");
+    }
     out.push_str("    };\n");
     out.push_str(
         "    // SAFETY: `options` is null or writable, as the header's contract requires.\n",
@@ -196,7 +202,7 @@ fn options_definition(out: &mut String, operation: &Operation) {
     )
     .unwrap();
     let options: Vec<&Parameter> = operation.options().collect();
-    if options.is_empty() {
+    if options.is_empty() && !operation.has_call_budget() {
         out.push_str("    let _ = (ctx, options);\n");
         writeln!(out, "    Ok({}::default())\n}}", rust_options(operation)).unwrap();
         return;
@@ -217,6 +223,10 @@ fn options_definition(out: &mut String, operation: &Operation) {
     out.push_str("    unsafe {\n        let size = raw::options_size(options);\n");
     for parameter in options {
         option_reader(out, operation, parameter, &name);
+    }
+    if operation.has_call_budget() {
+        writeln!(out, "        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!({name}, budget)) {{").unwrap();
+        out.push_str("            chosen.budget = crate::CallBudget::read(budget)?;\n        }\n");
     }
     out.push_str("    }\n    Ok(chosen)\n}\n");
 }

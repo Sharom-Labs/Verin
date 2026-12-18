@@ -61,10 +61,11 @@ typedef int32_t verin_status;
 #define VERIN_OK 0
 #define VERIN_MATHEMATICAL_ERROR 1 /* the answer provably doesn't exist */
 #define VERIN_NOT_FOUND 2          /* the engine couldn't find it; it may exist */
-#define VERIN_LIMIT_REACHED 3      /* a resource ran out, or the call was cancelled */
+#define VERIN_CANCELLED 3      /* the call was cancelled */
 #define VERIN_EVIDENCE_ERROR 4     /* the answer can't be vouched for as asked */
 #define VERIN_USAGE_ERROR 5        /* a mistake in how something was called */
 #define VERIN_INTERNAL_ERROR 6     /* a bug in Verin */
+#define VERIN_INCOMPLETE 7         /* use the error information to inspect the unevaluated call */
 
 /* The status's name ("UsageError"), or NULL: a static string. */
 const char* verin_status_name(verin_status status);
@@ -77,8 +78,7 @@ const char* verin_status_name(verin_status status);
 #define VERIN_ERROR_SOLUTION_NOT_FOUND 201
 #define VERIN_ERROR_INTEGRAL_NOT_FOUND 202
 #define VERIN_ERROR_REWRITE_NOT_FOUND 203
-#define VERIN_ERROR_TIME_LIMIT_REACHED 301
-#define VERIN_ERROR_MEMORY_LIMIT_REACHED 302
+/* 301 and 302 are reserved (retired resource-limit errors). */
 #define VERIN_ERROR_CANCELLED 303
 #define VERIN_ERROR_PRECISION_NOT_REACHED 401
 #define VERIN_ERROR_INSUFFICIENT_EVIDENCE 402
@@ -90,6 +90,7 @@ const char* verin_status_name(verin_status status);
 #define VERIN_ERROR_INVALID_ARGUMENT 506
 #define VERIN_ERROR_UNKNOWN_NAME 507
 #define VERIN_ERROR_INTERNAL_ERROR 600
+#define VERIN_ERROR_INCOMPLETE 701
 #define VERIN_ERROR_CLAIM_REFUTED 601
 
 /* A failed call's error, owned by its context. Every accessor accepts NULL;
@@ -155,7 +156,8 @@ void verin_context_free(verin_context* ctx);
 const verin_error* verin_context_error(const verin_context* ctx);
 
 /* Limits for later calls on this context; 0 removes a limit. A call that
- * reaches one returns VERIN_LIMIT_REACHED. The time limit is in seconds;
+ * reaches one returns an incomplete result (or VERIN_INCOMPLETE when the
+ * output cannot hold an expression). The time limit is in seconds;
  * memory_limit is the whole process's (sampled where calls check for
  * cancellation), memory_limit_engine the memory the engine tracks itself. */
 verin_status verin_context_set_time_limit(verin_context* ctx, double seconds);
@@ -163,7 +165,7 @@ verin_status verin_context_set_memory_limit(verin_context* ctx, uint64_t bytes);
 verin_status verin_context_set_memory_limit_engine(verin_context* ctx, uint64_t bytes);
 
 /* Cancels the call running on this context, if any: it stops at its next
- * check and returns VERIN_LIMIT_REACHED (kind VERIN_ERROR_CANCELLED). Safe
+ * check and returns VERIN_CANCELLED (kind VERIN_ERROR_CANCELLED). Safe
  * from any thread and from a signal handler. Returns whether a call was
  * running. */
 bool verin_context_cancel(verin_context* ctx);
@@ -277,6 +279,16 @@ void verin_bytes_free(uint8_t* bytes);
  * contexts, values, text, bytes): 0 once everything is freed. */
 uint64_t verin_live_objects(void);
 
+/* Per-call caps. Include the corresponding flag to set a cap, including 0.
+ * A missing cap inherits the enclosing context limit. */
+#define VERIN_BUDGET_TIME 1u
+#define VERIN_BUDGET_MEMORY 2u
+typedef struct verin_call_budget {
+    uint32_t flags;
+    uint64_t time_nanoseconds;
+    uint64_t memory_bytes;
+} verin_call_budget;
+
 /* ---- Every operation, by name ----------------------------------------- */
 
 /* Calls the declared operation `name` with `count` arguments in declaration
@@ -287,6 +299,11 @@ uint64_t verin_live_objects(void);
 verin_status verin_operation_call(verin_context* ctx, const char* name, size_t name_length,
                                   const verin_value* const* arguments, size_t count,
                                   verin_value** result);
+
+/* As above, with explicit per-call resource caps. NULL inherits the context's limits. */
+verin_status verin_operation_call_budgeted(verin_context* ctx, const char* name, size_t name_length,
+                                           const verin_value* const* arguments, size_t count,
+                                           const verin_call_budget* budget, verin_value** result);
 
 /* The declared operations, for wrapping Verin from another language. Names
  * and type spellings ("expression", "list[expression]",
@@ -305,7 +322,9 @@ verin_status verin_declared_operation_parameter_default(size_t operation, size_t
 /* Session settings and computation services. Counts are positive; minimum
  * evidence accepts only the three thresholds below or zero to clear.
  * One step cursor per context, closed by completion, step_close or context_free.
- * error_resume returns a pending expression or 0; resume retries under new limits.
+ * For VERIN_INCOMPLETE, error_resume returns the diagnostic expression. Pass it
+ * to the incomplete-parts operation for its reasons and hints. Resume retries the original
+ * invocation under the current limits, not by evaluating the diagnostic expression.
  * Value outputs are owned. Records are lists of [text key, value] pairs;
  * step yields a record with either "step" or "result". Save takes path and
  * length, labels (a record), include_cache, then the report output. Load into
@@ -329,6 +348,8 @@ verin_status verin_evaluate(verin_context*, verin_expression, verin_expression*)
 verin_status verin_step(verin_context*, verin_expression, verin_value**);
 verin_status verin_step_close(verin_context*);
 verin_status verin_resume(verin_context*, verin_value**);
+/* The interrupted call or pending expression. For VERIN_INCOMPLETE, copy
+ * this handle before the next call and inspect it with the incomplete-parts operation. */
 verin_expression verin_error_resume(const verin_error*);
 verin_status verin_structure(verin_context*, verin_expression, verin_value**);
 verin_status verin_recorded_steps(verin_context*, verin_value**);

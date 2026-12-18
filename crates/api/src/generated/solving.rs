@@ -4,7 +4,7 @@
 
 use verin_kernel::{Ctx, Error, Expr, Integer, Truth, Value};
 
-use crate::{Lazy, OperationCache, into_expression, into_list, into_truth, lazy_call};
+use crate::{CallBudget, Lazy, OperationCache, TypedCall, into_expression, into_list, into_truth, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
 pub(crate) const OPERATION_NAMES: &[&str] = &["solve", "explicit", "when", "solution_cases", "solution_values", "solution_unknowns", "solution_set", "solution_is_finite", "solution_free_unknowns", "solution_introduced_symbols", "solution_general", "solution_definedness"];
@@ -14,18 +14,18 @@ pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["solve"];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
-    crate::OperationSignature { name: "solve", parameters: &[crate::ParameterType::Expression, crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::Choice(&["auto", "gauss", "groebner", "polynomial", "inverse", "lu", "resultant", "separable"]), crate::ParameterType::Optional(&crate::ParameterType::Mapping(&crate::ParameterType::Expression, &crate::ParameterType::Expression)), crate::ParameterType::Optional(&crate::ParameterType::Mapping(&crate::ParameterType::Expression, &crate::ParameterType::Expression)), crate::ParameterType::Optional(&crate::ParameterType::Mapping(&crate::ParameterType::Expression, &crate::ParameterType::Expression)), crate::ParameterType::Optional(&crate::ParameterType::Integer), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::List(&crate::ParameterType::Text))], pending_class: crate::PendingClass::Solution },
-    crate::OperationSignature { name: "explicit", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Solution },
-    crate::OperationSignature { name: "when", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Condition], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "solution_cases", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "solution_values", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "solution_unknowns", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "solution_set", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "solution_is_finite", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "solution_free_unknowns", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "solution_introduced_symbols", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "solution_general", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "solution_definedness", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "solve", parameters: &[crate::ParameterType::Expression, crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::Choice(&["auto", "gauss", "groebner", "polynomial", "inverse", "lu", "resultant", "separable"]), crate::ParameterType::Optional(&crate::ParameterType::Mapping(&crate::ParameterType::Expression, &crate::ParameterType::Expression)), crate::ParameterType::Optional(&crate::ParameterType::Mapping(&crate::ParameterType::Expression, &crate::ParameterType::Expression)), crate::ParameterType::Optional(&crate::ParameterType::Mapping(&crate::ParameterType::Expression, &crate::ParameterType::Expression)), crate::ParameterType::Optional(&crate::ParameterType::Integer), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::List(&crate::ParameterType::Text))], pending_class: crate::PendingClass::Solution, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "explicit", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Solution, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "when", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Condition], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "solution_cases", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "solution_values", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "solution_unknowns", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "solution_set", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "solution_is_finite", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Truth },
+    crate::OperationSignature { name: "solution_free_unknowns", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "solution_introduced_symbols", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "solution_general", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "solution_definedness", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
 ];
 
 static SOLVE: OperationCache = OperationCache::new("solve");
@@ -113,6 +113,8 @@ pub struct SolveOptions {
     pub for_all: Option<Expr>,
     /// Methods to remove after selection. Exclusion wins.
     pub method_exclude: Option<Vec<String>>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
 }
 
 impl Default for SolveOptions {
@@ -125,117 +127,173 @@ impl Default for SolveOptions {
             modulus: None,
             for_all: None,
             method_exclude: None,
+            budget: CallBudget::default(),
         }
     }
 }
 
 /// Options for `explicit`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct ExplicitOptions {}
+pub struct ExplicitOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for ExplicitOptions {
     fn default() -> ExplicitOptions {
-        ExplicitOptions {}
+        ExplicitOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `when`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct WhenOptions {}
+pub struct WhenOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for WhenOptions {
     fn default() -> WhenOptions {
-        WhenOptions {}
+        WhenOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `solution_cases`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct SolutionCasesOptions {}
+pub struct SolutionCasesOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for SolutionCasesOptions {
     fn default() -> SolutionCasesOptions {
-        SolutionCasesOptions {}
+        SolutionCasesOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `solution_values`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct SolutionValuesOptions {}
+pub struct SolutionValuesOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for SolutionValuesOptions {
     fn default() -> SolutionValuesOptions {
-        SolutionValuesOptions {}
+        SolutionValuesOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `solution_unknowns`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct SolutionUnknownsOptions {}
+pub struct SolutionUnknownsOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for SolutionUnknownsOptions {
     fn default() -> SolutionUnknownsOptions {
-        SolutionUnknownsOptions {}
+        SolutionUnknownsOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `solution_set`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct SolutionSetOptions {}
+pub struct SolutionSetOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for SolutionSetOptions {
     fn default() -> SolutionSetOptions {
-        SolutionSetOptions {}
+        SolutionSetOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `solution_is_finite`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct SolutionIsFiniteOptions {}
+pub struct SolutionIsFiniteOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for SolutionIsFiniteOptions {
     fn default() -> SolutionIsFiniteOptions {
-        SolutionIsFiniteOptions {}
+        SolutionIsFiniteOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `solution_free_unknowns`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct SolutionFreeUnknownsOptions {}
+pub struct SolutionFreeUnknownsOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for SolutionFreeUnknownsOptions {
     fn default() -> SolutionFreeUnknownsOptions {
-        SolutionFreeUnknownsOptions {}
+        SolutionFreeUnknownsOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `solution_introduced_symbols`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct SolutionIntroducedSymbolsOptions {}
+pub struct SolutionIntroducedSymbolsOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for SolutionIntroducedSymbolsOptions {
     fn default() -> SolutionIntroducedSymbolsOptions {
-        SolutionIntroducedSymbolsOptions {}
+        SolutionIntroducedSymbolsOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `solution_general`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct SolutionGeneralOptions {}
+pub struct SolutionGeneralOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for SolutionGeneralOptions {
     fn default() -> SolutionGeneralOptions {
-        SolutionGeneralOptions {}
+        SolutionGeneralOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `solution_definedness`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct SolutionDefinednessOptions {}
+pub struct SolutionDefinednessOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for SolutionDefinednessOptions {
     fn default() -> SolutionDefinednessOptions {
-        SolutionDefinednessOptions {}
+        SolutionDefinednessOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
@@ -342,8 +400,8 @@ pub trait SolvingOperations {
 
 macro_rules! methods { () => {
     fn solve(&self, expression: Expr, unknowns: &[Expr], options: SolveOptions) -> Result<Expr, Error> {
-        let SolveOptions { method, domain, given, over, modulus, for_all, method_exclude } = options;
-        let result = self.call(SOLVE.resolve(self)?, &[
+        let SolveOptions { method, domain, given, over, modulus, for_all, method_exclude, budget } = options;
+        let result = self.typed_call(&SOLVE, &[
             Value::Expr(expression),
             Value::List(unknowns.iter().map(|item| Value::Expr(*item)).collect()),
             Value::Text(method.name().to_owned()),
@@ -353,76 +411,76 @@ macro_rules! methods { () => {
             match modulus { Some(value) => Value::Integer(value), None => Value::Nothing },
             match for_all { Some(value) => Value::Expr(value), None => Value::Nothing },
             match method_exclude { Some(value) => Value::List(value.into_iter().map(|item| Value::Text(item)).collect()), None => Value::Nothing },
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("solve", result)
     }
 
     fn explicit(&self, expression: Expr, options: ExplicitOptions) -> Result<Expr, Error> {
-        let ExplicitOptions {} = options;
-        let result = self.call(EXPLICIT.resolve(self)?, &[Value::Expr(expression)])?;
+        let ExplicitOptions { budget } = options;
+        let result = self.typed_call(&EXPLICIT, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
         into_expression("explicit", result)
     }
 
     fn when(&self, expression: Expr, condition: Expr, options: WhenOptions) -> Result<Expr, Error> {
-        let WhenOptions {} = options;
-        let result = self.call(WHEN.resolve(self)?, &[
+        let WhenOptions { budget } = options;
+        let result = self.typed_call(&WHEN, &[
             Value::Expr(expression),
             Value::Expr(condition),
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("when", result)
     }
 
     fn solution_cases(&self, expression: Expr, options: SolutionCasesOptions) -> Result<Vec<Vec<Expr>>, Error> {
-        let SolutionCasesOptions {} = options;
-        let result = self.call(SOLUTION_CASES.resolve(self)?, &[Value::Expr(expression)])?;
+        let SolutionCasesOptions { budget } = options;
+        let result = self.typed_call(&SOLUTION_CASES, &[Value::Expr(expression)], budget, crate::CallResultKind::Other)?;
         into_list("solution_cases", result)?.into_iter().map(|item| into_list("solution_cases", item)?.into_iter().map(|item| into_expression("solution_cases", item)).collect()).collect()
     }
 
     fn solution_values(&self, expression: Expr, options: SolutionValuesOptions) -> Result<Vec<Vec<Expr>>, Error> {
-        let SolutionValuesOptions {} = options;
-        let result = self.call(SOLUTION_VALUES.resolve(self)?, &[Value::Expr(expression)])?;
+        let SolutionValuesOptions { budget } = options;
+        let result = self.typed_call(&SOLUTION_VALUES, &[Value::Expr(expression)], budget, crate::CallResultKind::Other)?;
         into_list("solution_values", result)?.into_iter().map(|item| into_list("solution_values", item)?.into_iter().map(|item| into_expression("solution_values", item)).collect()).collect()
     }
 
     fn solution_unknowns(&self, expression: Expr, options: SolutionUnknownsOptions) -> Result<Vec<Expr>, Error> {
-        let SolutionUnknownsOptions {} = options;
-        let result = self.call(SOLUTION_UNKNOWNS.resolve(self)?, &[Value::Expr(expression)])?;
+        let SolutionUnknownsOptions { budget } = options;
+        let result = self.typed_call(&SOLUTION_UNKNOWNS, &[Value::Expr(expression)], budget, crate::CallResultKind::Other)?;
         into_list("solution_unknowns", result)?.into_iter().map(|item| into_expression("solution_unknowns", item)).collect()
     }
 
     fn solution_set(&self, expression: Expr, options: SolutionSetOptions) -> Result<Expr, Error> {
-        let SolutionSetOptions {} = options;
-        let result = self.call(SOLUTION_SET.resolve(self)?, &[Value::Expr(expression)])?;
+        let SolutionSetOptions { budget } = options;
+        let result = self.typed_call(&SOLUTION_SET, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
         into_expression("solution_set", result)
     }
 
     fn solution_is_finite(&self, expression: Expr, options: SolutionIsFiniteOptions) -> Result<Truth, Error> {
-        let SolutionIsFiniteOptions {} = options;
-        let result = self.call(SOLUTION_IS_FINITE.resolve(self)?, &[Value::Expr(expression)])?;
+        let SolutionIsFiniteOptions { budget } = options;
+        let result = self.typed_call(&SOLUTION_IS_FINITE, &[Value::Expr(expression)], budget, crate::CallResultKind::Truth)?;
         into_truth("solution_is_finite", result)
     }
 
     fn solution_free_unknowns(&self, expression: Expr, options: SolutionFreeUnknownsOptions) -> Result<Vec<Expr>, Error> {
-        let SolutionFreeUnknownsOptions {} = options;
-        let result = self.call(SOLUTION_FREE_UNKNOWNS.resolve(self)?, &[Value::Expr(expression)])?;
+        let SolutionFreeUnknownsOptions { budget } = options;
+        let result = self.typed_call(&SOLUTION_FREE_UNKNOWNS, &[Value::Expr(expression)], budget, crate::CallResultKind::Other)?;
         into_list("solution_free_unknowns", result)?.into_iter().map(|item| into_expression("solution_free_unknowns", item)).collect()
     }
 
     fn solution_introduced_symbols(&self, expression: Expr, options: SolutionIntroducedSymbolsOptions) -> Result<Vec<Expr>, Error> {
-        let SolutionIntroducedSymbolsOptions {} = options;
-        let result = self.call(SOLUTION_INTRODUCED_SYMBOLS.resolve(self)?, &[Value::Expr(expression)])?;
+        let SolutionIntroducedSymbolsOptions { budget } = options;
+        let result = self.typed_call(&SOLUTION_INTRODUCED_SYMBOLS, &[Value::Expr(expression)], budget, crate::CallResultKind::Other)?;
         into_list("solution_introduced_symbols", result)?.into_iter().map(|item| into_expression("solution_introduced_symbols", item)).collect()
     }
 
     fn solution_general(&self, expression: Expr, options: SolutionGeneralOptions) -> Result<Vec<Vec<Expr>>, Error> {
-        let SolutionGeneralOptions {} = options;
-        let result = self.call(SOLUTION_GENERAL.resolve(self)?, &[Value::Expr(expression)])?;
+        let SolutionGeneralOptions { budget } = options;
+        let result = self.typed_call(&SOLUTION_GENERAL, &[Value::Expr(expression)], budget, crate::CallResultKind::Other)?;
         into_list("solution_general", result)?.into_iter().map(|item| into_list("solution_general", item)?.into_iter().map(|item| into_expression("solution_general", item)).collect()).collect()
     }
 
     fn solution_definedness(&self, expression: Expr, options: SolutionDefinednessOptions) -> Result<Expr, Error> {
-        let SolutionDefinednessOptions {} = options;
-        let result = self.call(SOLUTION_DEFINEDNESS.resolve(self)?, &[Value::Expr(expression)])?;
+        let SolutionDefinednessOptions { budget } = options;
+        let result = self.typed_call(&SOLUTION_DEFINEDNESS, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
         into_expression("solution_definedness", result)
     }
 } }
@@ -435,7 +493,7 @@ impl Lazy<'_, '_> {
     ///
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn solve(&self, expression: Expr, unknowns: &[Expr], options: SolveOptions) -> Result<Expr, Error> {
-        let SolveOptions { method, domain, given, over, modulus, for_all, method_exclude } = options;
+        let SolveOptions { method, domain, given, over, modulus, for_all, method_exclude, budget } = options;
         lazy_call(self.ctx, &SOLVE, vec![
             Value::Expr(expression),
             Value::List(unknowns.iter().map(|item| Value::Expr(*item)).collect()),
@@ -446,6 +504,6 @@ impl Lazy<'_, '_> {
             match modulus { Some(value) => Value::Integer(value), None => Value::Nothing },
             match for_all { Some(value) => Value::Expr(value), None => Value::Nothing },
             match method_exclude { Some(value) => Value::List(value.into_iter().map(|item| Value::Text(item)).collect()), None => Value::Nothing },
-        ])
+        ], budget)
     }
 }

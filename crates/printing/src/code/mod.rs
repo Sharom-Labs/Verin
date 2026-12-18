@@ -477,7 +477,11 @@ impl<'w> Printer<'_, 'w> {
                     self.out.push_str(")[0]");
                     return Ok(());
                 }
-                if descriptor.name == "no_limit" {
+                if matches!(
+                    descriptor.name.as_str(),
+                    "no_limit" | "time_limit" | "memory_limit" | "uncomputed"
+                ) {
+                    // These inert heads have no corresponding Python callable.
                     let mut text = String::new();
                     crate::one_line::write(self.ctx, e, &mut text)?;
                     self.out.push_str("Expression.parse(");

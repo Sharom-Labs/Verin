@@ -5,6 +5,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from datetime import timedelta
+
 from verin import _verin
 from types import ModuleType
 
@@ -20,21 +22,23 @@ class UnitsMethods:
 
     __slots__ = ()
 
-    def convert_units(self, target: Expression | ModuleType) -> Expression:
+    def convert_units(self, target: Expression | ModuleType, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
         """Converts exactly within SI, accepting an explicit unit, a coherent system target, or Celsius for display; incompatible dimensions and kinds raise.
 
         Args:
             target: A unit, a product of units such as `m/s`, or the system module `units.si`.
+            budget: Time and/or process memory caps for this call.
         """
-        return _verin.call("convert_units", self, target)
+        return _verin.call("convert_units", self, target, budget=budget)
 
-    def as_kind(self, kind: QuantityKind | Expression) -> Expression:
+    def as_kind(self, kind: QuantityKind | Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
         """States the kind of a quantity of matching dimension whose kind is not already known, without changing its value.
 
         Args:
             kind: The intended kind, such as `units.torque`.
+            budget: Time and/or process memory caps for this call.
         """
-        return _verin.call("as_kind", self, getattr(kind, "set", kind))
+        return _verin.call("as_kind", self, getattr(kind, "set", kind), budget=budget)
 
 
 EXPRESSION_METHODS = (UnitsMethods,)
@@ -47,46 +51,54 @@ class UnitsOffsetScaleMethods:
 
     __slots__ = ()
 
-    def at(self, value: Expression) -> Expression:
+    def at(self, value: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
         """Constructs an absolute temperature in kelvin.
 
         Args:
             value: The numerical reading on that scale.
+            budget: Time and/or process memory caps for this call.
         """
-        return _verin.call("temperature_at", self, value)
+        return _verin.call("temperature_at", self, value, budget=budget)
 
-    def difference(self, value: Expression) -> Expression:
+    def difference(self, value: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
         """Constructs a temperature difference in kelvin.
 
         Args:
             value: The numerical reading on that scale.
+            budget: Time and/or process memory caps for this call.
         """
-        return _verin.call("temperature_difference", self, value)
+        return _verin.call("temperature_difference", self, value, budget=budget)
 
 
 OFFSETSCALE_METHODS = (UnitsOffsetScaleMethods,)
 
 
-def unit(name: str) -> Expression:
+def unit(name: str, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
     """Returns the SI unit (or unit accepted for use with the SI) with this exact symbol, prefixes included.
 
     Args:
         name: The exact unit symbol, such as `km`, `μs`, or `kg`.
+        budget: Time and/or process memory caps for this call.
     """
-    return _verin.call("unit", name)
+    return _verin.call("unit", name, budget=budget)
 
 
-def quantity_kind(name: str) -> Expression:
+def quantity_kind(name: str, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
     """Returns the set of quantities of the kind with this exact name, with the kind's default values: the domain of a `quantity=` symbol.
 
     Args:
         name: The exact kind name, such as `mass` or `electric_charge`.
+        budget: Time and/or process memory caps for this call.
     """
-    return _verin.call("quantity_kind", name)
+    return _verin.call("quantity_kind", name, budget=budget)
 
 
-def unit_catalogue() -> list[list[str]]:
-    """Returns every unit symbol paired with the kind whose namespace lists it (empty for none), then every kind paired with an empty symbol."""
-    return _verin.call("unit_catalogue")
+def unit_catalogue(*, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[list[str]] | Expression:
+    """Returns every unit symbol paired with the kind whose namespace lists it (empty for none), then every kind paired with an empty symbol.
+
+    Args:
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("unit_catalogue", budget=budget)
 
 __all__ = ["UnitsMethods", "UnitsOffsetScaleMethods", "unit", "quantity_kind", "unit_catalogue"]

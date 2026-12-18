@@ -119,7 +119,7 @@ fn an_interrupted_force_names_the_value_to_resume() {
         let error = ctx.force(p).unwrap_err();
         assert!(matches!(
             error.kind,
-            ErrorKind::LimitReached { resume: Some(resume), .. } if resume == id
+            ErrorKind::Interrupted { resume: Some(resume), .. } if resume == id
         ));
     });
 }

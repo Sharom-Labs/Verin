@@ -266,6 +266,23 @@ int main(void) {
     CHECK(left == parse(ctx, "-∞"));
     CHECK(right == parse(ctx, "∞"));
 
+    /* Undecided limit results have inspectable parts and a next step. */
+    approach.to = parse(ctx, "∞");
+    verin_expression undecided, part;
+    CHECK(verin_limit(ctx, parse(ctx, "exp(q*t)"), t, &approach, &undecided) == VERIN_OK);
+    verin_value* incomplete = NULL;
+    CHECK(verin_incomplete_parts(ctx, undecided, NULL, &incomplete) == VERIN_OK);
+    CHECK(verin_value_list_length(incomplete) == 1);
+    const verin_value* first_part = verin_value_list_item(incomplete, 0);
+    CHECK(verin_value_expression(verin_value_list_item(first_part, 0), &part) == VERIN_OK);
+    CHECK(part == undecided);
+    char* description = NULL;
+    size_t description_length = 0;
+    CHECK(verin_describe(ctx, undecided, NULL, &description, &description_length) == VERIN_OK);
+    CHECK(strstr(description, "no_method") != NULL);
+    verin_text_free(description);
+    verin_value_free(incomplete);
+
     /* Query the parser's own character catalogue. */
     verin_characters_options catalogue;
     verin_characters_options_init(&catalogue);

@@ -4,7 +4,7 @@
 
 use verin_kernel::{Ctx, Error, Expr, Integer, Value};
 
-use crate::{Lazy, OperationCache, into_expression, into_integer, into_list, lazy_call};
+use crate::{CallBudget, Lazy, OperationCache, TypedCall, into_expression, into_integer, into_list, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
 pub(crate) const OPERATION_NAMES: &[&str] = &["exp", "matrix", "identity_matrix", "zero_matrix", "shape", "entry", "transpose", "matrix_add", "matrix_multiply", "trace", "determinant", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power", "echelon_form", "row_space", "column_space", "cofactor", "cofactor_matrix", "adjugate", "is_nilpotent"];
@@ -14,32 +14,32 @@ pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["determinant", "inverse", "li
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
-    crate::OperationSignature { name: "exp", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "matrix", parameters: &[crate::ParameterType::MatrixInput, crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "identity_matrix", parameters: &[crate::ParameterType::Integer], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "zero_matrix", parameters: &[crate::ParameterType::Integer, crate::ParameterType::Integer], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "shape", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "entry", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Integer, crate::ParameterType::Integer], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "transpose", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "matrix_add", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "matrix_multiply", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "trace", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "determinant", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "inverse", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix },
-    crate::OperationSignature { name: "linear_solve", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix },
-    crate::OperationSignature { name: "row_reduce", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix },
-    crate::OperationSignature { name: "pivot_columns", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "rank", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "null_space", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "characteristic_polynomial", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "matrix_power", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Integer], pending_class: crate::PendingClass::Matrix },
-    crate::OperationSignature { name: "echelon_form", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix },
-    crate::OperationSignature { name: "row_space", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "column_space", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "cofactor", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Integer, crate::ParameterType::Integer], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "cofactor_matrix", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix },
-    crate::OperationSignature { name: "adjugate", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix },
-    crate::OperationSignature { name: "is_nilpotent", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "exp", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "matrix", parameters: &[crate::ParameterType::MatrixInput, crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "identity_matrix", parameters: &[crate::ParameterType::Integer], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "zero_matrix", parameters: &[crate::ParameterType::Integer, crate::ParameterType::Integer], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "shape", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "entry", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Integer, crate::ParameterType::Integer], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "transpose", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "matrix_add", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "matrix_multiply", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "trace", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "determinant", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "inverse", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "linear_solve", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "row_reduce", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "pivot_columns", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "rank", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "null_space", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "characteristic_polynomial", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "matrix_power", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Integer], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "echelon_form", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "row_space", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "column_space", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "cofactor", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Integer, crate::ParameterType::Integer], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "cofactor_matrix", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "adjugate", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "is_nilpotent", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
 ];
 
 static EXP: OperationCache = OperationCache::new("exp");
@@ -96,11 +96,16 @@ static IS_NILPOTENT: OperationCache = OperationCache::new("is_nilpotent");
 
 /// Options for `exp`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct ExpOptions {}
+pub struct ExpOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for ExpOptions {
     fn default() -> ExpOptions {
-        ExpOptions {}
+        ExpOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
@@ -109,253 +114,376 @@ impl Default for ExpOptions {
 pub struct MatrixOptions {
     /// The explicit entry ring; omitted for ordinary inference.
     pub entry_domain: Option<Expr>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
 }
 
 impl Default for MatrixOptions {
     fn default() -> MatrixOptions {
         MatrixOptions {
             entry_domain: None,
+            budget: CallBudget::default(),
         }
     }
 }
 
 /// Options for `identity_matrix`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct IdentityMatrixOptions {}
+pub struct IdentityMatrixOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for IdentityMatrixOptions {
     fn default() -> IdentityMatrixOptions {
-        IdentityMatrixOptions {}
+        IdentityMatrixOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `zero_matrix`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct ZeroMatrixOptions {}
+pub struct ZeroMatrixOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for ZeroMatrixOptions {
     fn default() -> ZeroMatrixOptions {
-        ZeroMatrixOptions {}
+        ZeroMatrixOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `shape`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct ShapeOptions {}
+pub struct ShapeOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for ShapeOptions {
     fn default() -> ShapeOptions {
-        ShapeOptions {}
+        ShapeOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `entry`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct EntryOptions {}
+pub struct EntryOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for EntryOptions {
     fn default() -> EntryOptions {
-        EntryOptions {}
+        EntryOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `transpose`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct TransposeOptions {}
+pub struct TransposeOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for TransposeOptions {
     fn default() -> TransposeOptions {
-        TransposeOptions {}
+        TransposeOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `matrix_add`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct MatrixAddOptions {}
+pub struct MatrixAddOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for MatrixAddOptions {
     fn default() -> MatrixAddOptions {
-        MatrixAddOptions {}
+        MatrixAddOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `matrix_multiply`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct MatrixMultiplyOptions {}
+pub struct MatrixMultiplyOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for MatrixMultiplyOptions {
     fn default() -> MatrixMultiplyOptions {
-        MatrixMultiplyOptions {}
+        MatrixMultiplyOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `trace`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct TraceOptions {}
+pub struct TraceOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for TraceOptions {
     fn default() -> TraceOptions {
-        TraceOptions {}
+        TraceOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `determinant`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct DeterminantOptions {}
+pub struct DeterminantOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for DeterminantOptions {
     fn default() -> DeterminantOptions {
-        DeterminantOptions {}
+        DeterminantOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `inverse`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct InverseOptions {}
+pub struct InverseOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for InverseOptions {
     fn default() -> InverseOptions {
-        InverseOptions {}
+        InverseOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `linear_solve`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct LinearSolveOptions {}
+pub struct LinearSolveOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for LinearSolveOptions {
     fn default() -> LinearSolveOptions {
-        LinearSolveOptions {}
+        LinearSolveOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `row_reduce`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct RowReduceOptions {}
+pub struct RowReduceOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for RowReduceOptions {
     fn default() -> RowReduceOptions {
-        RowReduceOptions {}
+        RowReduceOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `pivot_columns`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct PivotColumnsOptions {}
+pub struct PivotColumnsOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for PivotColumnsOptions {
     fn default() -> PivotColumnsOptions {
-        PivotColumnsOptions {}
+        PivotColumnsOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `rank`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct RankOptions {}
+pub struct RankOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for RankOptions {
     fn default() -> RankOptions {
-        RankOptions {}
+        RankOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `null_space`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct NullSpaceOptions {}
+pub struct NullSpaceOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for NullSpaceOptions {
     fn default() -> NullSpaceOptions {
-        NullSpaceOptions {}
+        NullSpaceOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `characteristic_polynomial`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct CharacteristicPolynomialOptions {}
+pub struct CharacteristicPolynomialOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for CharacteristicPolynomialOptions {
     fn default() -> CharacteristicPolynomialOptions {
-        CharacteristicPolynomialOptions {}
+        CharacteristicPolynomialOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `matrix_power`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct MatrixPowerOptions {}
+pub struct MatrixPowerOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for MatrixPowerOptions {
     fn default() -> MatrixPowerOptions {
-        MatrixPowerOptions {}
+        MatrixPowerOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `echelon_form`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct EchelonFormOptions {}
+pub struct EchelonFormOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for EchelonFormOptions {
     fn default() -> EchelonFormOptions {
-        EchelonFormOptions {}
+        EchelonFormOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `row_space`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct RowSpaceOptions {}
+pub struct RowSpaceOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for RowSpaceOptions {
     fn default() -> RowSpaceOptions {
-        RowSpaceOptions {}
+        RowSpaceOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `column_space`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct ColumnSpaceOptions {}
+pub struct ColumnSpaceOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for ColumnSpaceOptions {
     fn default() -> ColumnSpaceOptions {
-        ColumnSpaceOptions {}
+        ColumnSpaceOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `cofactor`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct CofactorOptions {}
+pub struct CofactorOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for CofactorOptions {
     fn default() -> CofactorOptions {
-        CofactorOptions {}
+        CofactorOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `cofactor_matrix`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct CofactorMatrixOptions {}
+pub struct CofactorMatrixOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for CofactorMatrixOptions {
     fn default() -> CofactorMatrixOptions {
-        CofactorMatrixOptions {}
+        CofactorMatrixOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `adjugate`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct AdjugateOptions {}
+pub struct AdjugateOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for AdjugateOptions {
     fn default() -> AdjugateOptions {
-        AdjugateOptions {}
+        AdjugateOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `is_nilpotent`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct IsNilpotentOptions {}
+pub struct IsNilpotentOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for IsNilpotentOptions {
     fn default() -> IsNilpotentOptions {
-        IsNilpotentOptions {}
+        IsNilpotentOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
@@ -594,181 +722,181 @@ pub trait LinearAlgebraOperations {
 
 macro_rules! methods { () => {
     fn exp(&self, expression: Expr, options: ExpOptions) -> Result<Expr, Error> {
-        let ExpOptions {} = options;
-        lazy_call(self, &EXP, vec![Value::Expr(expression)])
+        let ExpOptions { budget } = options;
+        lazy_call(self, &EXP, vec![Value::Expr(expression)], budget)
     }
 
     fn matrix(&self, rows: impl crate::MatrixInput, options: MatrixOptions) -> Result<Expr, Error> {
-        let MatrixOptions { entry_domain } = options;
-        let result = self.call(MATRIX.resolve(self)?, &[
+        let MatrixOptions { entry_domain, budget } = options;
+        let result = self.typed_call(&MATRIX, &[
             rows.into_value(),
             match entry_domain { Some(value) => Value::Expr(value), None => Value::Nothing },
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("matrix", result)
     }
 
     fn identity_matrix(&self, size: &Integer, options: IdentityMatrixOptions) -> Result<Expr, Error> {
-        let IdentityMatrixOptions {} = options;
-        let result = self.call(IDENTITY_MATRIX.resolve(self)?, &[Value::Integer(size.clone())])?;
+        let IdentityMatrixOptions { budget } = options;
+        let result = self.typed_call(&IDENTITY_MATRIX, &[Value::Integer(size.clone())], budget, crate::CallResultKind::Expression)?;
         into_expression("identity_matrix", result)
     }
 
     fn zero_matrix(&self, rows: &Integer, columns: &Integer, options: ZeroMatrixOptions) -> Result<Expr, Error> {
-        let ZeroMatrixOptions {} = options;
-        let result = self.call(ZERO_MATRIX.resolve(self)?, &[
+        let ZeroMatrixOptions { budget } = options;
+        let result = self.typed_call(&ZERO_MATRIX, &[
             Value::Integer(rows.clone()),
             Value::Integer(columns.clone()),
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("zero_matrix", result)
     }
 
     fn shape(&self, matrix: Expr, options: ShapeOptions) -> Result<Vec<Expr>, Error> {
-        let ShapeOptions {} = options;
-        let result = self.call(SHAPE.resolve(self)?, &[Value::Expr(matrix)])?;
+        let ShapeOptions { budget } = options;
+        let result = self.typed_call(&SHAPE, &[Value::Expr(matrix)], budget, crate::CallResultKind::Other)?;
         into_list("shape", result)?.into_iter().map(|item| into_expression("shape", item)).collect()
     }
 
     fn entry(&self, matrix: Expr, row: &Integer, column: &Integer, options: EntryOptions) -> Result<Expr, Error> {
-        let EntryOptions {} = options;
-        let result = self.call(ENTRY.resolve(self)?, &[
+        let EntryOptions { budget } = options;
+        let result = self.typed_call(&ENTRY, &[
             Value::Expr(matrix),
             Value::Integer(row.clone()),
             Value::Integer(column.clone()),
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("entry", result)
     }
 
     fn transpose(&self, matrix: Expr, options: TransposeOptions) -> Result<Expr, Error> {
-        let TransposeOptions {} = options;
-        let result = self.call(TRANSPOSE.resolve(self)?, &[Value::Expr(matrix)])?;
+        let TransposeOptions { budget } = options;
+        let result = self.typed_call(&TRANSPOSE, &[Value::Expr(matrix)], budget, crate::CallResultKind::Expression)?;
         into_expression("transpose", result)
     }
 
     fn matrix_add(&self, matrix: Expr, other: Expr, options: MatrixAddOptions) -> Result<Expr, Error> {
-        let MatrixAddOptions {} = options;
-        let result = self.call(MATRIX_ADD.resolve(self)?, &[
+        let MatrixAddOptions { budget } = options;
+        let result = self.typed_call(&MATRIX_ADD, &[
             Value::Expr(matrix),
             Value::Expr(other),
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("matrix_add", result)
     }
 
     fn matrix_multiply(&self, matrix: Expr, other: Expr, options: MatrixMultiplyOptions) -> Result<Expr, Error> {
-        let MatrixMultiplyOptions {} = options;
-        let result = self.call(MATRIX_MULTIPLY.resolve(self)?, &[
+        let MatrixMultiplyOptions { budget } = options;
+        let result = self.typed_call(&MATRIX_MULTIPLY, &[
             Value::Expr(matrix),
             Value::Expr(other),
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("matrix_multiply", result)
     }
 
     fn trace(&self, matrix: Expr, options: TraceOptions) -> Result<Expr, Error> {
-        let TraceOptions {} = options;
-        let result = self.call(TRACE.resolve(self)?, &[Value::Expr(matrix)])?;
+        let TraceOptions { budget } = options;
+        let result = self.typed_call(&TRACE, &[Value::Expr(matrix)], budget, crate::CallResultKind::Expression)?;
         into_expression("trace", result)
     }
 
     fn determinant(&self, matrix: Expr, options: DeterminantOptions) -> Result<Expr, Error> {
-        let DeterminantOptions {} = options;
-        lazy_call(self, &DETERMINANT, vec![Value::Expr(matrix)])
+        let DeterminantOptions { budget } = options;
+        lazy_call(self, &DETERMINANT, vec![Value::Expr(matrix)], budget)
     }
 
     fn inverse(&self, matrix: Expr, options: InverseOptions) -> Result<Expr, Error> {
-        let InverseOptions {} = options;
-        lazy_call(self, &INVERSE, vec![Value::Expr(matrix)])
+        let InverseOptions { budget } = options;
+        lazy_call(self, &INVERSE, vec![Value::Expr(matrix)], budget)
     }
 
     fn linear_solve(&self, matrix: Expr, right_side: Expr, options: LinearSolveOptions) -> Result<Expr, Error> {
-        let LinearSolveOptions {} = options;
-        let result = self.call(LINEAR_SOLVE.resolve(self)?, &[
+        let LinearSolveOptions { budget } = options;
+        let result = self.typed_call(&LINEAR_SOLVE, &[
             Value::Expr(matrix),
             Value::Expr(right_side),
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("linear_solve", result)
     }
 
     fn row_reduce(&self, matrix: Expr, options: RowReduceOptions) -> Result<Expr, Error> {
-        let RowReduceOptions {} = options;
-        let result = self.call(ROW_REDUCE.resolve(self)?, &[Value::Expr(matrix)])?;
+        let RowReduceOptions { budget } = options;
+        let result = self.typed_call(&ROW_REDUCE, &[Value::Expr(matrix)], budget, crate::CallResultKind::Expression)?;
         into_expression("row_reduce", result)
     }
 
     fn pivot_columns(&self, matrix: Expr, options: PivotColumnsOptions) -> Result<Vec<Integer>, Error> {
-        let PivotColumnsOptions {} = options;
-        let result = self.call(PIVOT_COLUMNS.resolve(self)?, &[Value::Expr(matrix)])?;
+        let PivotColumnsOptions { budget } = options;
+        let result = self.typed_call(&PIVOT_COLUMNS, &[Value::Expr(matrix)], budget, crate::CallResultKind::Other)?;
         into_list("pivot_columns", result)?.into_iter().map(|item| into_integer("pivot_columns", item)).collect()
     }
 
     fn rank(&self, matrix: Expr, options: RankOptions) -> Result<Integer, Error> {
-        let RankOptions {} = options;
-        let result = self.call(RANK.resolve(self)?, &[Value::Expr(matrix)])?;
+        let RankOptions { budget } = options;
+        let result = self.typed_call(&RANK, &[Value::Expr(matrix)], budget, crate::CallResultKind::Other)?;
         into_integer("rank", result)
     }
 
     fn null_space(&self, matrix: Expr, options: NullSpaceOptions) -> Result<Vec<Expr>, Error> {
-        let NullSpaceOptions {} = options;
-        let result = self.call(NULL_SPACE.resolve(self)?, &[Value::Expr(matrix)])?;
+        let NullSpaceOptions { budget } = options;
+        let result = self.typed_call(&NULL_SPACE, &[Value::Expr(matrix)], budget, crate::CallResultKind::Other)?;
         into_list("null_space", result)?.into_iter().map(|item| into_expression("null_space", item)).collect()
     }
 
     fn characteristic_polynomial(&self, matrix: Expr, variable: Expr, options: CharacteristicPolynomialOptions) -> Result<Expr, Error> {
-        let CharacteristicPolynomialOptions {} = options;
-        let result = self.call(CHARACTERISTIC_POLYNOMIAL.resolve(self)?, &[
+        let CharacteristicPolynomialOptions { budget } = options;
+        let result = self.typed_call(&CHARACTERISTIC_POLYNOMIAL, &[
             Value::Expr(matrix),
             Value::Expr(variable),
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("characteristic_polynomial", result)
     }
 
     fn matrix_power(&self, matrix: Expr, exponent: &Integer, options: MatrixPowerOptions) -> Result<Expr, Error> {
-        let MatrixPowerOptions {} = options;
+        let MatrixPowerOptions { budget } = options;
         lazy_call(self, &MATRIX_POWER, vec![
             Value::Expr(matrix),
             Value::Integer(exponent.clone()),
-        ])
+        ], budget)
     }
 
     fn echelon_form(&self, matrix: Expr, options: EchelonFormOptions) -> Result<Expr, Error> {
-        let EchelonFormOptions {} = options;
-        let result = self.call(ECHELON_FORM.resolve(self)?, &[Value::Expr(matrix)])?;
+        let EchelonFormOptions { budget } = options;
+        let result = self.typed_call(&ECHELON_FORM, &[Value::Expr(matrix)], budget, crate::CallResultKind::Expression)?;
         into_expression("echelon_form", result)
     }
 
     fn row_space(&self, matrix: Expr, options: RowSpaceOptions) -> Result<Vec<Expr>, Error> {
-        let RowSpaceOptions {} = options;
-        let result = self.call(ROW_SPACE.resolve(self)?, &[Value::Expr(matrix)])?;
+        let RowSpaceOptions { budget } = options;
+        let result = self.typed_call(&ROW_SPACE, &[Value::Expr(matrix)], budget, crate::CallResultKind::Other)?;
         into_list("row_space", result)?.into_iter().map(|item| into_expression("row_space", item)).collect()
     }
 
     fn column_space(&self, matrix: Expr, options: ColumnSpaceOptions) -> Result<Vec<Expr>, Error> {
-        let ColumnSpaceOptions {} = options;
-        let result = self.call(COLUMN_SPACE.resolve(self)?, &[Value::Expr(matrix)])?;
+        let ColumnSpaceOptions { budget } = options;
+        let result = self.typed_call(&COLUMN_SPACE, &[Value::Expr(matrix)], budget, crate::CallResultKind::Other)?;
         into_list("column_space", result)?.into_iter().map(|item| into_expression("column_space", item)).collect()
     }
 
     fn cofactor(&self, matrix: Expr, row: &Integer, column: &Integer, options: CofactorOptions) -> Result<Expr, Error> {
-        let CofactorOptions {} = options;
-        let result = self.call(COFACTOR.resolve(self)?, &[
+        let CofactorOptions { budget } = options;
+        let result = self.typed_call(&COFACTOR, &[
             Value::Expr(matrix),
             Value::Integer(row.clone()),
             Value::Integer(column.clone()),
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("cofactor", result)
     }
 
     fn cofactor_matrix(&self, matrix: Expr, options: CofactorMatrixOptions) -> Result<Expr, Error> {
-        let CofactorMatrixOptions {} = options;
-        lazy_call(self, &COFACTOR_MATRIX, vec![Value::Expr(matrix)])
+        let CofactorMatrixOptions { budget } = options;
+        lazy_call(self, &COFACTOR_MATRIX, vec![Value::Expr(matrix)], budget)
     }
 
     fn adjugate(&self, matrix: Expr, options: AdjugateOptions) -> Result<Expr, Error> {
-        let AdjugateOptions {} = options;
-        lazy_call(self, &ADJUGATE, vec![Value::Expr(matrix)])
+        let AdjugateOptions { budget } = options;
+        lazy_call(self, &ADJUGATE, vec![Value::Expr(matrix)], budget)
     }
 
     fn is_nilpotent(&self, matrix: Expr, options: IsNilpotentOptions) -> Result<Expr, Error> {
-        let IsNilpotentOptions {} = options;
-        let result = self.call(IS_NILPOTENT.resolve(self)?, &[Value::Expr(matrix)])?;
+        let IsNilpotentOptions { budget } = options;
+        let result = self.typed_call(&IS_NILPOTENT, &[Value::Expr(matrix)], budget, crate::CallResultKind::Expression)?;
         into_expression("is_nilpotent", result)
     }
 } }
@@ -781,88 +909,88 @@ impl Lazy<'_, '_> {
     ///
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn exp(&self, expression: Expr, options: ExpOptions) -> Result<Expr, Error> {
-        let ExpOptions {} = options;
-        lazy_call(self.ctx, &EXP, vec![Value::Expr(expression)])
+        let ExpOptions { budget } = options;
+        lazy_call(self.ctx, &EXP, vec![Value::Expr(expression)], budget)
     }
 
     /// Like [`LinearAlgebraOperations::determinant`], but returns a pending value that is computed when observed.
     ///
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn determinant(&self, matrix: Expr, options: DeterminantOptions) -> Result<Expr, Error> {
-        let DeterminantOptions {} = options;
-        lazy_call(self.ctx, &DETERMINANT, vec![Value::Expr(matrix)])
+        let DeterminantOptions { budget } = options;
+        lazy_call(self.ctx, &DETERMINANT, vec![Value::Expr(matrix)], budget)
     }
 
     /// Like [`LinearAlgebraOperations::inverse`], but returns a pending value that is computed when observed.
     ///
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn inverse(&self, matrix: Expr, options: InverseOptions) -> Result<Expr, Error> {
-        let InverseOptions {} = options;
-        lazy_call(self.ctx, &INVERSE, vec![Value::Expr(matrix)])
+        let InverseOptions { budget } = options;
+        lazy_call(self.ctx, &INVERSE, vec![Value::Expr(matrix)], budget)
     }
 
     /// Like [`LinearAlgebraOperations::linear_solve`], but returns a pending value that is computed when observed.
     ///
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn linear_solve(&self, matrix: Expr, right_side: Expr, options: LinearSolveOptions) -> Result<Expr, Error> {
-        let LinearSolveOptions {} = options;
+        let LinearSolveOptions { budget } = options;
         lazy_call(self.ctx, &LINEAR_SOLVE, vec![
             Value::Expr(matrix),
             Value::Expr(right_side),
-        ])
+        ], budget)
     }
 
     /// Like [`LinearAlgebraOperations::row_reduce`], but returns a pending value that is computed when observed.
     ///
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn row_reduce(&self, matrix: Expr, options: RowReduceOptions) -> Result<Expr, Error> {
-        let RowReduceOptions {} = options;
-        lazy_call(self.ctx, &ROW_REDUCE, vec![Value::Expr(matrix)])
+        let RowReduceOptions { budget } = options;
+        lazy_call(self.ctx, &ROW_REDUCE, vec![Value::Expr(matrix)], budget)
     }
 
     /// Like [`LinearAlgebraOperations::characteristic_polynomial`], but returns a pending value that is computed when observed.
     ///
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn characteristic_polynomial(&self, matrix: Expr, variable: Expr, options: CharacteristicPolynomialOptions) -> Result<Expr, Error> {
-        let CharacteristicPolynomialOptions {} = options;
+        let CharacteristicPolynomialOptions { budget } = options;
         lazy_call(self.ctx, &CHARACTERISTIC_POLYNOMIAL, vec![
             Value::Expr(matrix),
             Value::Expr(variable),
-        ])
+        ], budget)
     }
 
     /// Like [`LinearAlgebraOperations::matrix_power`], but returns a pending value that is computed when observed.
     ///
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn matrix_power(&self, matrix: Expr, exponent: &Integer, options: MatrixPowerOptions) -> Result<Expr, Error> {
-        let MatrixPowerOptions {} = options;
+        let MatrixPowerOptions { budget } = options;
         lazy_call(self.ctx, &MATRIX_POWER, vec![
             Value::Expr(matrix),
             Value::Integer(exponent.clone()),
-        ])
+        ], budget)
     }
 
     /// Like [`LinearAlgebraOperations::echelon_form`], but returns a pending value that is computed when observed.
     ///
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn echelon_form(&self, matrix: Expr, options: EchelonFormOptions) -> Result<Expr, Error> {
-        let EchelonFormOptions {} = options;
-        lazy_call(self.ctx, &ECHELON_FORM, vec![Value::Expr(matrix)])
+        let EchelonFormOptions { budget } = options;
+        lazy_call(self.ctx, &ECHELON_FORM, vec![Value::Expr(matrix)], budget)
     }
 
     /// Like [`LinearAlgebraOperations::cofactor_matrix`], but returns a pending value that is computed when observed.
     ///
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn cofactor_matrix(&self, matrix: Expr, options: CofactorMatrixOptions) -> Result<Expr, Error> {
-        let CofactorMatrixOptions {} = options;
-        lazy_call(self.ctx, &COFACTOR_MATRIX, vec![Value::Expr(matrix)])
+        let CofactorMatrixOptions { budget } = options;
+        lazy_call(self.ctx, &COFACTOR_MATRIX, vec![Value::Expr(matrix)], budget)
     }
 
     /// Like [`LinearAlgebraOperations::adjugate`], but returns a pending value that is computed when observed.
     ///
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn adjugate(&self, matrix: Expr, options: AdjugateOptions) -> Result<Expr, Error> {
-        let AdjugateOptions {} = options;
-        lazy_call(self.ctx, &ADJUGATE, vec![Value::Expr(matrix)])
+        let AdjugateOptions { budget } = options;
+        lazy_call(self.ctx, &ADJUGATE, vec![Value::Expr(matrix)], budget)
     }
 }

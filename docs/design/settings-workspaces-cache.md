@@ -30,8 +30,18 @@ changed.
 - `memory_limit` limits the whole process’s current resident memory (Linux and macOS), sampled at the points where
   cancellation is checked.
 - `memory_limit_engine` limits memory the engine allocates and tracks itself.
-- Hitting a limit raises an error that says which limit was hit and what was
-  measured, and carries the computation for resuming (see [errors](errors.md)).
+- **Approved 2026-12-18:** per-call limits are `budget=` on operations, with
+  time and memory only. Scope `time_limit` and `memory_limit` supply defaults;
+  there is no `work_limit` setting and no shared work unit. An exhausted budget
+  returns an incomplete value, not an exception; Ctrl-C still raises
+  `Cancelled`. See [finding incomplete parts](evaluation-and-laziness.md#incomplete-results).
+- Retrying with a larger budget resumes from the disk-cache checkpoint when
+  one exists. The budget does not change the mathematical inputs to the cache.
+
+For a time-only cap, pass `budget=timedelta(seconds=1)`. To cap both resources,
+pass `budget={"time": timedelta(seconds=1), "memory": 500_000_000}`. The
+shared memory cap is in process bytes; it does not replace the engine-memory
+scope setting. An explicit per-call cap cannot relax an enclosing cap.
 
 ## Workspaces
 

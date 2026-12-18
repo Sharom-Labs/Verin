@@ -14,6 +14,8 @@ mod structure;
 
 pub(crate) const NAMES: &[&str] = &[
     "as_equation",
+    "describe",
+    "incomplete_parts",
     "free_symbols",
     "hold",
     "is_complete",

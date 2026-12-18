@@ -5,8 +5,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from datetime import timedelta
+
 from verin import _verin
 from verin._predicates import _WithLazy
+from verin._incomplete import _IncompletePart
 
 if TYPE_CHECKING:
     from verin import Condition, Expression, LazyExpression, Rule
@@ -18,18 +21,19 @@ class RewritingMethods:
     __slots__ = ()
 
     @_WithLazy
-    def replace_matching(self, pattern: Expression | list[Rule], *, becomes: Expression | None = None, where: Condition | None = None) -> Expression:
+    def replace_matching(self, pattern: Expression | list[Rule], *, becomes: Expression | None = None, where: Condition | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
         """Returns this expression with every match of the rules rewritten, recording one step per rewrite.
 
         Args:
             pattern: Rules tried in order, or one pattern when `becomes` is given.
             becomes: With a pattern in `pattern`: what each match is replaced by.
             where: With `becomes`: replace only where this is proved.
+            budget: Time and/or process memory caps for this call.
         """
-        return _verin.call("replace_matching", self, pattern, becomes, where)
+        return _verin.call("replace_matching", self, pattern, becomes, where, budget=budget)
 
     @replace_matching._deferred
-    def replace_matching(self, pattern: Expression | list[Rule], *, becomes: Expression | None = None, where: Condition | None = None) -> LazyExpression[Expression]:
+    def replace_matching(self, pattern: Expression | list[Rule], *, becomes: Expression | None = None, where: Condition | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:
         """[deferred] Deferred: computed when observed.
         Returns this expression with every match of the rules rewritten, recording one step per rewrite.
 
@@ -37,66 +41,101 @@ class RewritingMethods:
             pattern: Rules tried in order, or one pattern when `becomes` is given.
             becomes: With a pattern in `pattern`: what each match is replaced by.
             where: With `becomes`: replace only where this is proved.
+            budget: Time and/or process memory caps for this call.
         """
-        return _verin._defer("replace_matching", self, pattern, becomes, where)
+        return _verin._defer("replace_matching", self, pattern, becomes, where, budget=budget)
 
-    def free_symbols(self) -> list[Expression]:
-        """Returns the symbols this expression depends on, in canonical order, leaving out those bound by `for_all` and `exists`."""
-        return _verin.call("free_symbols", self)
+    def free_symbols(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression] | Expression:
+        """Returns the symbols this expression depends on, in canonical order, leaving out those bound by `for_all` and `exists`.
 
-    def is_complete(self) -> bool:
-        """Returns whether this answer is complete: no part of it, in any branch of a piecewise value, is an operation's unevaluated result (such as an integral no method could find)."""
-        return _verin.call("is_complete", self)
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("free_symbols", self, budget=budget)
 
-    def operation_count(self, *, unique: bool = False) -> int:
+    def is_complete(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> bool | Expression:
+        """Returns whether this answer is complete: no part of it, in any branch of a piecewise value, is an operation's unevaluated result (such as an integral no method could find).
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("is_complete", self, budget=budget)
+
+    def incomplete_parts(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[_IncompletePart] | Expression:
+        """Lists each incomplete part, why it is incomplete, and what to try next.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        result = _verin.call("incomplete_parts", self, budget=budget)
+        return result if isinstance(result, _verin.Expression) else [_IncompletePart(*row) for row in result]
+
+    def describe(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> str | Expression:
+        """Describes this answer, including each incomplete part, its reason, and what to try next.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("describe", self, budget=budget)
+
+    def operation_count(self, *, unique: bool = False, budget: timedelta | dict[str, int | timedelta] | None = None) -> int | Expression:
         """Returns the number of arithmetic operations and function calls in this expression: `n - 1` for a sum of `n` terms or a product of `n` factors, one for each power or other call.
 
         Args:
             unique: Count each distinct subexpression once instead of every occurrence.
+            budget: Time and/or process memory caps for this call.
         """
-        return _verin.call("operation_count", self, unique)
+        return _verin.call("operation_count", self, unique, budget=budget)
 
     @_WithLazy
-    def substitute(self, replacements: dict[Expression, Expression]) -> Expression:
+    def substitute(self, replacements: dict[Expression, Expression], *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
         """Returns this expression with symbols (or calls of undefined functions) replaced by values, all at once, so `{x: y, y: x}` swaps.
 
         Args:
             replacements: Symbols, or calls of undefined functions or their derivatives such as `f(t)` and `f′(t)` (each replaced whole), and the values that replace them, all at once.
+            budget: Time and/or process memory caps for this call.
         """
-        return _verin.call("substitute", self, replacements)
+        return _verin.call("substitute", self, replacements, budget=budget)
 
     @substitute._deferred
-    def substitute(self, replacements: dict[Expression, Expression]) -> LazyExpression[Expression]:
+    def substitute(self, replacements: dict[Expression, Expression], *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:
         """[deferred] Deferred: computed when observed.
         Returns this expression with symbols (or calls of undefined functions) replaced by values, all at once, so `{x: y, y: x}` swaps.
 
         Args:
             replacements: Symbols, or calls of undefined functions or their derivatives such as `f(t)` and `f′(t)` (each replaced whole), and the values that replace them, all at once.
+            budget: Time and/or process memory caps for this call.
         """
-        return _verin._defer("substitute", self, replacements)
+        return _verin._defer("substitute", self, replacements, budget=budget)
 
     @_WithLazy
-    def substitute_exact(self, replacements: dict[Expression, Expression]) -> Expression:
+    def substitute_exact(self, replacements: dict[Expression, Expression], *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
         """Returns this expression with exact subexpressions replaced by values, all at once, with no algebraic matching.
 
         Args:
             replacements: Subexpressions, matched literally as nodes, and the values that replace them, all at once.
+            budget: Time and/or process memory caps for this call.
         """
-        return _verin.call("substitute_exact", self, replacements)
+        return _verin.call("substitute_exact", self, replacements, budget=budget)
 
     @substitute_exact._deferred
-    def substitute_exact(self, replacements: dict[Expression, Expression]) -> LazyExpression[Expression]:
+    def substitute_exact(self, replacements: dict[Expression, Expression], *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:
         """[deferred] Deferred: computed when observed.
         Returns this expression with exact subexpressions replaced by values, all at once, with no algebraic matching.
 
         Args:
             replacements: Subexpressions, matched literally as nodes, and the values that replace them, all at once.
+            budget: Time and/or process memory caps for this call.
         """
-        return _verin._defer("substitute_exact", self, replacements)
+        return _verin._defer("substitute_exact", self, replacements, budget=budget)
 
-    def lift_repeated(self) -> list[Expression]:
-        """Returns this expression with every repeated subexpression (and part of a sum or product shared by several) named by a fresh symbol, as the reduced expression followed by the definitions in dependency order."""
-        return _verin.call("lift_repeated", self)
+    def lift_repeated(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression] | Expression:
+        """Returns this expression with every repeated subexpression (and part of a sum or product shared by several) named by a fresh symbol, as the reduced expression followed by the definitions in dependency order.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("lift_repeated", self, budget=budget)
 
 
 EXPRESSION_METHODS = (RewritingMethods,)
@@ -109,34 +148,40 @@ class RewritingRuleMethods:
 
     __slots__ = ()
 
-    def __new__(cls, pattern: Expression, *, becomes: Expression, where: Condition | None = None) -> Rule:
+    def __new__(cls, pattern: Expression, *, becomes: Expression, where: Condition | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Rule | Expression:
         """Returns the rule that rewrites `pattern` to `becomes` under the given condition.
 
         Args:
             pattern: What the rule matches; its placeholders are bound by the rule.
             becomes: What a match is replaced by.
             where: The rule fires only where this is proved.
+            budget: Time and/or process memory caps for this call.
         """
-        return _verin.call("rule", pattern, becomes, where)
+        return _verin.call("rule", pattern, becomes, where, budget=budget)
 
-    def as_equation(self) -> Condition:
-        """Returns the conditional equation the rule stands for, for all values of its placeholders."""
-        return _verin.call("as_equation", self)
+    def as_equation(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Condition | Expression:
+        """Returns the conditional equation the rule stands for, for all values of its placeholders.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("as_equation", self, budget=budget)
 
 
 RULE_METHODS = (RewritingRuleMethods,)
 
 
-def hold(expression: Expression) -> Expression:
+def hold(expression: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
     """Marks a piece to leave uncombined, without changing its mathematical value.
 
     Args:
         expression: The piece to leave uncombined.
+        budget: Time and/or process memory caps for this call.
     """
-    return _verin.call("hold", expression)
+    return _verin.call("hold", expression, budget=budget)
 
 
-def pattern_variable(name: str, *, domain: Expression | None = None, matches: Expression | None = None, default: Expression | None = None) -> Expression:
+def pattern_variable(name: str, *, domain: Expression | None = None, matches: Expression | None = None, default: Expression | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
     """Returns a placeholder for patterns, never registered as a workspace name.
 
     Args:
@@ -144,11 +189,12 @@ def pattern_variable(name: str, *, domain: Expression | None = None, matches: Ex
         domain: The placeholder matches only pieces provably in this set; `Complexes` unless `matches` is given.
         matches: Restricts by head: a function such as `sin` matches only its calls.
         default: The value taken when the piece is absent, as in Rubi's `a_.`.
+        budget: Time and/or process memory caps for this call.
     """
-    return _verin.call("pattern_variable", name, domain, matches, default)
+    return _verin.call("pattern_variable", name, domain, matches, default, budget=budget)
 
 
-def pattern_variables(names: str, *, domain: Expression | None = None, matches: Expression | None = None, default: Expression | None = None) -> list[Expression]:
+def pattern_variables(names: str, *, domain: Expression | None = None, matches: Expression | None = None, default: Expression | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression] | Expression:
     """Returns several placeholders at once, all with the same options.
 
     Args:
@@ -156,7 +202,8 @@ def pattern_variables(names: str, *, domain: Expression | None = None, matches: 
         domain: The placeholder matches only pieces provably in this set; `Complexes` unless `matches` is given.
         matches: Restricts by head: a function such as `sin` matches only its calls.
         default: The value taken when the piece is absent, as in Rubi's `a_.`.
+        budget: Time and/or process memory caps for this call.
     """
-    return _verin.call("pattern_variables", names, domain, matches, default)
+    return _verin.call("pattern_variables", names, domain, matches, default, budget=budget)
 
 __all__ = ["RewritingMethods", "RewritingRuleMethods", "hold", "pattern_variable", "pattern_variables"]

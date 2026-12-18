@@ -197,7 +197,9 @@ fn check_parameter(parameter: &Parameter, report: &mut impl FnMut(String)) {
 
 fn check_type(kind: Type, is_result: bool, report: &mut impl FnMut(String)) {
     match kind {
-        Type::Report if !is_result => report("a report is only a result type".to_owned()),
+        Type::Report | Type::IncompletePart if !is_result => {
+            report("a record is only a result type".to_owned())
+        }
         Type::Cost if is_result => report("a cost is only a parameter type".to_owned()),
         Type::Budget if is_result => report("a budget is only a parameter type".to_owned()),
         Type::DecimalLiteral | Type::FloatInput if is_result => {

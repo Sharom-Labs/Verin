@@ -47,7 +47,7 @@ class SimplificationMethods:
         """
         return _verin._defer("simplify", self, method, method_exclude, strategy, budget, cost)
 
-    def simplify_report(self, *, method: list[str] | None = None, method_exclude: list[str] | None = None, strategy: Literal["passes", "search"] = "passes", budget: int | timedelta | dict[str, int | timedelta] | None = None, cost: dict[Function, int] | Callable[[Expression], int] | None = None, minimum_evidence: Literal["proved", "checked", "inconclusive", "unsupported"] | None = None) -> Report:
+    def simplify_report(self, *, method: list[str] | None = None, method_exclude: list[str] | None = None, strategy: Literal["passes", "search"] = "passes", budget: int | timedelta | dict[str, int | timedelta] | None = None, cost: dict[Function, int] | Callable[[Expression], int] | None = None, minimum_evidence: Literal["proved", "checked", "inconclusive", "unsupported"] | None = None) -> Report | Expression:
         """Simplify and report the steps, the budget outcome, and optionally independent evidence.
 
         Args:
@@ -58,7 +58,8 @@ class SimplificationMethods:
             cost: Nonnegative per-function weights merged with the operation count, or a callable giving a nonnegative integer cost for the whole expression.
             minimum_evidence: The weakest independent check to accept. Omit to return the trace without evidence.
         """
-        return Report(*_verin.call("simplify.report", self, method, method_exclude, strategy, budget, cost, minimum_evidence))
+        result = _verin.call("simplify.report", self, method, method_exclude, strategy, budget, cost, minimum_evidence)
+        return result if isinstance(result, _verin.Expression) else Report(*result)
 
     simplify = with_report(simplify, simplify_report)
 

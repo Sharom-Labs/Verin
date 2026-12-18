@@ -20,6 +20,7 @@ extern "C" {
  */
 typedef struct verin_equal_to_options {
     size_t size; /* sizeof(verin_equal_to_options), set by verin_equal_to_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_equal_to_options;
 void verin_equal_to_options_init(verin_equal_to_options* options);
 verin_status verin_equal_to(verin_context* ctx, verin_expression expression, verin_expression other, const verin_equal_to_options* options, verin_expression* result);
@@ -34,6 +35,7 @@ verin_status verin_equal_to(verin_context* ctx, verin_expression expression, ver
  */
 typedef struct verin_not_equal_to_options {
     size_t size; /* sizeof(verin_not_equal_to_options), set by verin_not_equal_to_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_not_equal_to_options;
 void verin_not_equal_to_options_init(verin_not_equal_to_options* options);
 verin_status verin_not_equal_to(verin_context* ctx, verin_expression expression, verin_expression other, const verin_not_equal_to_options* options, verin_expression* result);
@@ -48,6 +50,7 @@ verin_status verin_not_equal_to(verin_context* ctx, verin_expression expression,
  */
 typedef struct verin_less_than_options {
     size_t size; /* sizeof(verin_less_than_options), set by verin_less_than_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_less_than_options;
 void verin_less_than_options_init(verin_less_than_options* options);
 verin_status verin_less_than(verin_context* ctx, verin_expression expression, verin_expression other, const verin_less_than_options* options, verin_expression* result);
@@ -62,6 +65,7 @@ verin_status verin_less_than(verin_context* ctx, verin_expression expression, ve
  */
 typedef struct verin_less_than_or_equal_to_options {
     size_t size; /* sizeof(verin_less_than_or_equal_to_options), set by verin_less_than_or_equal_to_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_less_than_or_equal_to_options;
 void verin_less_than_or_equal_to_options_init(verin_less_than_or_equal_to_options* options);
 verin_status verin_less_than_or_equal_to(verin_context* ctx, verin_expression expression, verin_expression other, const verin_less_than_or_equal_to_options* options, verin_expression* result);
@@ -76,6 +80,7 @@ verin_status verin_less_than_or_equal_to(verin_context* ctx, verin_expression ex
  */
 typedef struct verin_greater_than_options {
     size_t size; /* sizeof(verin_greater_than_options), set by verin_greater_than_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_greater_than_options;
 void verin_greater_than_options_init(verin_greater_than_options* options);
 verin_status verin_greater_than(verin_context* ctx, verin_expression expression, verin_expression other, const verin_greater_than_options* options, verin_expression* result);
@@ -90,6 +95,7 @@ verin_status verin_greater_than(verin_context* ctx, verin_expression expression,
  */
 typedef struct verin_greater_than_or_equal_to_options {
     size_t size; /* sizeof(verin_greater_than_or_equal_to_options), set by verin_greater_than_or_equal_to_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_greater_than_or_equal_to_options;
 void verin_greater_than_or_equal_to_options_init(verin_greater_than_or_equal_to_options* options);
 verin_status verin_greater_than_or_equal_to(verin_context* ctx, verin_expression expression, verin_expression other, const verin_greater_than_or_equal_to_options* options, verin_expression* result);
@@ -104,6 +110,7 @@ verin_status verin_greater_than_or_equal_to(verin_context* ctx, verin_expression
  */
 typedef struct verin_element_of_options {
     size_t size; /* sizeof(verin_element_of_options), set by verin_element_of_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_element_of_options;
 void verin_element_of_options_init(verin_element_of_options* options);
 verin_status verin_element_of(verin_context* ctx, verin_expression expression, verin_expression set, const verin_element_of_options* options, verin_expression* result);
@@ -118,6 +125,7 @@ verin_status verin_element_of(verin_context* ctx, verin_expression expression, v
  */
 typedef struct verin_implies_options {
     size_t size; /* sizeof(verin_implies_options), set by verin_implies_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_implies_options;
 void verin_implies_options_init(verin_implies_options* options);
 verin_status verin_implies(verin_context* ctx, verin_expression condition, verin_expression other, const verin_implies_options* options, verin_expression* result);
@@ -131,6 +139,7 @@ verin_status verin_implies(verin_context* ctx, verin_expression condition, verin
  */
 typedef struct verin_always_options {
     size_t size; /* sizeof(verin_always_options), set by verin_always_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_always_options;
 void verin_always_options_init(verin_always_options* options);
 verin_status verin_always(verin_context* ctx, verin_expression condition, const verin_always_options* options, verin_truth* result);
@@ -144,6 +153,7 @@ verin_status verin_always(verin_context* ctx, verin_expression condition, const 
  */
 typedef struct verin_sometimes_options {
     size_t size; /* sizeof(verin_sometimes_options), set by verin_sometimes_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_sometimes_options;
 void verin_sometimes_options_init(verin_sometimes_options* options);
 verin_status verin_sometimes(verin_context* ctx, verin_expression condition, const verin_sometimes_options* options, verin_truth* result);
@@ -158,6 +168,7 @@ verin_status verin_sometimes(verin_context* ctx, verin_expression condition, con
  */
 typedef struct verin_allows_options {
     size_t size; /* sizeof(verin_allows_options), set by verin_allows_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_allows_options;
 void verin_allows_options_init(verin_allows_options* options);
 verin_status verin_allows(verin_context* ctx, verin_expression expression, verin_expression condition, const verin_allows_options* options, verin_truth* result);
@@ -173,6 +184,7 @@ verin_status verin_allows(verin_context* ctx, verin_expression expression, verin
 typedef struct verin_assume_options {
     size_t size; /* sizeof(verin_assume_options), set by verin_assume_options_init */
     bool refine; /* Also apply targeted rewrites enabled by the new facts. Default: false. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_assume_options;
 void verin_assume_options_init(verin_assume_options* options);
 verin_status verin_assume(verin_context* ctx, verin_expression expression, verin_expression condition, const verin_assume_options* options, verin_expression* result);

@@ -196,7 +196,9 @@ impl Rubi<'_, '_, '_> {
             match verin_rewriting::decide_condition(ctx, guard)? {
                 verin_kernel::Truth::True => {}
                 verin_kernel::Truth::False => return Ok(None),
-                verin_kernel::Truth::Unknown => guards.push(guard),
+                verin_kernel::Truth::Unknown | verin_kernel::Truth::UnknownWith(_) => {
+                    guards.push(guard)
+                }
             }
         }
         let generic = ctx.guarded(generic, &guards)?;

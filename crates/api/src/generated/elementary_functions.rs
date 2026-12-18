@@ -4,7 +4,7 @@
 
 use verin_kernel::{Ctx, Error, Expr, Value};
 
-use crate::{OperationCache, into_expression};
+use crate::{CallBudget, OperationCache, TypedCall, into_expression};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
 pub(crate) const OPERATION_NAMES: &[&str] = &["magnitude", "conjugate", "real_part", "imaginary_part", "sign", "phase"];
@@ -14,12 +14,12 @@ pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
-    crate::OperationSignature { name: "magnitude", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "conjugate", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "real_part", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "imaginary_part", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "sign", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "phase", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "magnitude", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "conjugate", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "real_part", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "imaginary_part", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "sign", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "phase", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
 ];
 
 static MAGNITUDE: OperationCache = OperationCache::new("magnitude");
@@ -36,61 +36,91 @@ static PHASE: OperationCache = OperationCache::new("phase");
 
 /// Options for `magnitude`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct MagnitudeOptions {}
+pub struct MagnitudeOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for MagnitudeOptions {
     fn default() -> MagnitudeOptions {
-        MagnitudeOptions {}
+        MagnitudeOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `conjugate`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct ConjugateOptions {}
+pub struct ConjugateOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for ConjugateOptions {
     fn default() -> ConjugateOptions {
-        ConjugateOptions {}
+        ConjugateOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `real_part`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct RealPartOptions {}
+pub struct RealPartOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for RealPartOptions {
     fn default() -> RealPartOptions {
-        RealPartOptions {}
+        RealPartOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `imaginary_part`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct ImaginaryPartOptions {}
+pub struct ImaginaryPartOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for ImaginaryPartOptions {
     fn default() -> ImaginaryPartOptions {
-        ImaginaryPartOptions {}
+        ImaginaryPartOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `sign`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct SignOptions {}
+pub struct SignOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for SignOptions {
     fn default() -> SignOptions {
-        SignOptions {}
+        SignOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `phase`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct PhaseOptions {}
+pub struct PhaseOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for PhaseOptions {
     fn default() -> PhaseOptions {
-        PhaseOptions {}
+        PhaseOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
@@ -147,38 +177,38 @@ pub trait ElementaryFunctionsOperations {
 
 macro_rules! methods { () => {
     fn magnitude(&self, expression: Expr, options: MagnitudeOptions) -> Result<Expr, Error> {
-        let MagnitudeOptions {} = options;
-        let result = self.call(MAGNITUDE.resolve(self)?, &[Value::Expr(expression)])?;
+        let MagnitudeOptions { budget } = options;
+        let result = self.typed_call(&MAGNITUDE, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
         into_expression("magnitude", result)
     }
 
     fn conjugate(&self, expression: Expr, options: ConjugateOptions) -> Result<Expr, Error> {
-        let ConjugateOptions {} = options;
-        let result = self.call(CONJUGATE.resolve(self)?, &[Value::Expr(expression)])?;
+        let ConjugateOptions { budget } = options;
+        let result = self.typed_call(&CONJUGATE, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
         into_expression("conjugate", result)
     }
 
     fn real_part(&self, expression: Expr, options: RealPartOptions) -> Result<Expr, Error> {
-        let RealPartOptions {} = options;
-        let result = self.call(REAL_PART.resolve(self)?, &[Value::Expr(expression)])?;
+        let RealPartOptions { budget } = options;
+        let result = self.typed_call(&REAL_PART, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
         into_expression("real_part", result)
     }
 
     fn imaginary_part(&self, expression: Expr, options: ImaginaryPartOptions) -> Result<Expr, Error> {
-        let ImaginaryPartOptions {} = options;
-        let result = self.call(IMAGINARY_PART.resolve(self)?, &[Value::Expr(expression)])?;
+        let ImaginaryPartOptions { budget } = options;
+        let result = self.typed_call(&IMAGINARY_PART, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
         into_expression("imaginary_part", result)
     }
 
     fn sign(&self, expression: Expr, options: SignOptions) -> Result<Expr, Error> {
-        let SignOptions {} = options;
-        let result = self.call(SIGN.resolve(self)?, &[Value::Expr(expression)])?;
+        let SignOptions { budget } = options;
+        let result = self.typed_call(&SIGN, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
         into_expression("sign", result)
     }
 
     fn phase(&self, expression: Expr, options: PhaseOptions) -> Result<Expr, Error> {
-        let PhaseOptions {} = options;
-        let result = self.call(PHASE.resolve(self)?, &[Value::Expr(expression)])?;
+        let PhaseOptions { budget } = options;
+        let result = self.typed_call(&PHASE, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
         into_expression("phase", result)
     }
 } }

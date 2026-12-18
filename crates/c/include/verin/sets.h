@@ -21,6 +21,7 @@ typedef struct verin_operator_from_formula_options {
     size_t size; /* sizeof(verin_operator_from_formula_options), set by verin_operator_from_formula_options_init */
     const char* name; /* The optional name of the operator. Default: absent. NULL when absent. */
     size_t name_length;
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_operator_from_formula_options;
 void verin_operator_from_formula_options_init(verin_operator_from_formula_options* options);
 verin_status verin_operator_from_formula(verin_context* ctx, verin_expression f, const verin_operator_from_formula_options* options, verin_expression* result);
@@ -35,6 +36,7 @@ verin_status verin_operator_from_formula(verin_context* ctx, verin_expression f,
  */
 typedef struct verin_operator_apply_options {
     size_t size; /* sizeof(verin_operator_apply_options), set by verin_operator_apply_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_operator_apply_options;
 void verin_operator_apply_options_init(verin_operator_apply_options* options);
 verin_status verin_operator_apply(verin_context* ctx, verin_expression operator_value, verin_expression f, const verin_operator_apply_options* options, verin_expression* result);
@@ -48,6 +50,7 @@ verin_status verin_operator_apply(verin_context* ctx, verin_expression operator_
  */
 typedef struct verin_operator_is_linear_options {
     size_t size; /* sizeof(verin_operator_is_linear_options), set by verin_operator_is_linear_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_operator_is_linear_options;
 void verin_operator_is_linear_options_init(verin_operator_is_linear_options* options);
 verin_status verin_operator_is_linear(verin_context* ctx, verin_expression operator_value, const verin_operator_is_linear_options* options, verin_truth* result);

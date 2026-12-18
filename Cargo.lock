@@ -262,6 +262,7 @@ dependencies = [
 name = "verin-api"
 version = "0.0.0"
 dependencies = [
+ "verin-execution",
  "verin-kernel",
 ]
 

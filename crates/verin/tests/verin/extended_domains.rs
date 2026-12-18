@@ -111,6 +111,7 @@ fn instance(ctx: &Ctx<'_>, template: &str, value: Expr) -> Result<Expr, Error> {
 fn code_form() -> ToTextOptions {
     ToTextOptions {
         form: Some(ToTextForm::Code),
+        ..Default::default()
     }
 }
 

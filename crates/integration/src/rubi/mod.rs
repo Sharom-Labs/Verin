@@ -958,13 +958,15 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
             match verin_rewriting::decide_condition(ctx, condition)? {
                 Truth::True => {}
                 Truth::False => return Ok(None),
-                Truth::Unknown => match self.nonzero_parameter(condition)? {
-                    Some(u) if self.nonzero.borrow().contains(&u) => {}
-                    Some(u) if self.splits.get() < crate::operation::DEEPEST_CASE => {
-                        nonzero.push(u)
+                Truth::Unknown | Truth::UnknownWith(_) => {
+                    match self.nonzero_parameter(condition)? {
+                        Some(u) if self.nonzero.borrow().contains(&u) => {}
+                        Some(u) if self.splits.get() < crate::operation::DEEPEST_CASE => {
+                            nonzero.push(u)
+                        }
+                        _ => return Ok(None),
                     }
-                    _ => return Ok(None),
-                },
+                }
             }
         }
         Ok(Some((fractional, nonzero)))

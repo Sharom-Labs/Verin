@@ -19,6 +19,7 @@ extern "C" {
  */
 typedef struct verin_magnitude_options {
     size_t size; /* sizeof(verin_magnitude_options), set by verin_magnitude_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_magnitude_options;
 void verin_magnitude_options_init(verin_magnitude_options* options);
 verin_status verin_magnitude(verin_context* ctx, verin_expression expression, const verin_magnitude_options* options, verin_expression* result);
@@ -32,6 +33,7 @@ verin_status verin_magnitude(verin_context* ctx, verin_expression expression, co
  */
 typedef struct verin_conjugate_options {
     size_t size; /* sizeof(verin_conjugate_options), set by verin_conjugate_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_conjugate_options;
 void verin_conjugate_options_init(verin_conjugate_options* options);
 verin_status verin_conjugate(verin_context* ctx, verin_expression expression, const verin_conjugate_options* options, verin_expression* result);
@@ -45,6 +47,7 @@ verin_status verin_conjugate(verin_context* ctx, verin_expression expression, co
  */
 typedef struct verin_real_part_options {
     size_t size; /* sizeof(verin_real_part_options), set by verin_real_part_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_real_part_options;
 void verin_real_part_options_init(verin_real_part_options* options);
 verin_status verin_real_part(verin_context* ctx, verin_expression expression, const verin_real_part_options* options, verin_expression* result);
@@ -58,6 +61,7 @@ verin_status verin_real_part(verin_context* ctx, verin_expression expression, co
  */
 typedef struct verin_imaginary_part_options {
     size_t size; /* sizeof(verin_imaginary_part_options), set by verin_imaginary_part_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_imaginary_part_options;
 void verin_imaginary_part_options_init(verin_imaginary_part_options* options);
 verin_status verin_imaginary_part(verin_context* ctx, verin_expression expression, const verin_imaginary_part_options* options, verin_expression* result);
@@ -71,6 +75,7 @@ verin_status verin_imaginary_part(verin_context* ctx, verin_expression expressio
  */
 typedef struct verin_sign_options {
     size_t size; /* sizeof(verin_sign_options), set by verin_sign_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_sign_options;
 void verin_sign_options_init(verin_sign_options* options);
 verin_status verin_sign(verin_context* ctx, verin_expression expression, const verin_sign_options* options, verin_expression* result);
@@ -84,6 +89,7 @@ verin_status verin_sign(verin_context* ctx, verin_expression expression, const v
  */
 typedef struct verin_phase_options {
     size_t size; /* sizeof(verin_phase_options), set by verin_phase_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_phase_options;
 void verin_phase_options_init(verin_phase_options* options);
 verin_status verin_phase(verin_context* ctx, verin_expression expression, const verin_phase_options* options, verin_expression* result);

@@ -1,16 +1,21 @@
 //! The structural operations: free symbols, operation counts,
 //! substitution, and lifting repeated parts.
 
-use verin_kernel::{Ctx, Error, Expr, RegistrationError, RegistryBuilder, Value};
+use std::fmt::Write as _;
+
+use verin_kernel::{Ctx, Error, ErrorKind, Expr, RegistrationError, RegistryBuilder, Value};
 
 use super::{expression, invalid};
 use crate::structure::{
-    free_symbols, is_complete, lift_repeated, operation_count, substitute, substitute_exact,
+    free_symbols, incomplete_parts, is_complete, lift_repeated, operation_count, substitute,
+    substitute_exact,
 };
 
 pub(super) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     builder.operation("free_symbols", free_symbols_operation)?;
     builder.operation("is_complete", is_complete_operation)?;
+    builder.operation("incomplete_parts", incomplete_parts_operation)?;
+    builder.operation("describe", describe_operation)?;
     builder.operation("operation_count", operation_count_operation)?;
     builder.operation_with_structural_query("substitute", substitute_operation)?;
     builder.operation("substitute_exact", substitute_exact_operation)?;
@@ -30,6 +35,51 @@ fn is_complete_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Er
         return Err(invalid("expression", "is_complete takes an expression"));
     };
     Ok(Value::Bool(is_complete(ctx, expression(e, "expression")?)?))
+}
+
+fn incomplete_parts_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    let [e] = arguments else {
+        return Err(invalid(
+            "expression",
+            "incomplete_parts takes an expression",
+        ));
+    };
+    Ok(Value::List(
+        incomplete_parts(ctx, expression(e, "expression")?)?
+            .into_iter()
+            .map(|entry| {
+                Value::List(vec![
+                    Value::Expr(entry.part),
+                    Value::Text(entry.reason),
+                    Value::Text(entry.hint),
+                ])
+            })
+            .collect(),
+    ))
+}
+
+fn describe_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    let [e] = arguments else {
+        return Err(invalid("expression", "describe takes an expression"));
+    };
+    let print = |value| match ctx.call_named("to_text", &[value, Value::Nothing])? {
+        Value::Text(text) => Ok(text),
+        _ => Err(Error::new(
+            ErrorKind::Internal,
+            "to_text did not return text",
+        )),
+    };
+    let mut text = print(e.clone())?;
+    for entry in incomplete_parts(ctx, expression(e, "expression")?)? {
+        let part = print(Value::Expr(entry.part))?;
+        write!(
+            text,
+            "\nIncomplete: {part} ({}). {}",
+            entry.reason, entry.hint
+        )
+        .expect("write to String");
+    }
+    Ok(Value::Text(text))
 }
 
 fn operation_count_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {

@@ -8,6 +8,8 @@ pub enum Truth {
     True,
     False,
     Unknown,
+    /// A resource stop could not decide the proposition. No truth is asserted.
+    UnknownWith(Expr),
 }
 
 /// An argument or result of a dispatched operation.

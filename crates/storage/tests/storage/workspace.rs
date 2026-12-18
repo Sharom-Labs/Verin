@@ -244,6 +244,54 @@ fn inside_a_recording_an_entry_without_steps_is_recomputed() {
 #[test]
 #[ignore = "slow: restart from disk checkpoints"]
 fn a_time_limit_can_resume_completed_steps_after_reopening_the_cache() {
+    assert_restart_from_checkpoint(false);
+}
+
+#[test]
+#[ignore = "slow: reopen and verify an on-disk checkpoint"]
+fn raising_the_call_budget_resumes_the_same_disk_checkpoint() {
+    assert_restart_from_checkpoint(true);
+}
+
+#[test]
+#[ignore = "slow: reopen the disk cache and run the same search again"]
+fn a_best_form_is_not_a_finished_cache_entry() {
+    let directory = TemporaryDirectory::new();
+    let clock = FakeClock::new();
+    let open = || {
+        verin_storage::DiskCache::new(CacheConfig {
+            minimum_work: Duration::ZERO,
+            ..config(directory.path(), &clock)
+        })
+    };
+    let storage = open();
+    let workspace = workspace_with(registry(), &storage);
+    run(&workspace, &clock, |ctx| {
+        let best = symbol(ctx, "x");
+        let args = [Value::Expr(best)];
+        let partial = ctx.with_call_budget(Some(Duration::from_secs(1)), None, |ctx| {
+            ctx.call_named("test.best", &args)
+        })?;
+        let Value::Expr(partial) = partial else {
+            panic!("expected a mathematical value")
+        };
+        assert_eq!(ctx.force(partial)?, best);
+        assert!(ctx.incomplete_best_info(partial)?.is_some());
+        Ok(())
+    });
+    let reopened = open();
+    let workspace = workspace_with(registry(), &reopened);
+    run(&workspace, &clock, |ctx| {
+        let best = symbol(ctx, "x");
+        assert_eq!(
+            ctx.call_named("test.best", &[Value::Expr(best)])?,
+            Value::Expr(best)
+        );
+        Ok(())
+    });
+}
+
+fn assert_restart_from_checkpoint(call_budget: bool) {
     use verin_execution::{CancelToken, Clock, EngineMemory, Limits, Run};
     let directory = TemporaryDirectory::new();
     let clock = FakeClock::new();
@@ -259,7 +307,7 @@ fn a_time_limit_can_resume_completed_steps_after_reopening_the_cache() {
         let workspace = workspace_with(registry(), &storage);
         let limited = Run::new(
             Limits {
-                time_limit: Some(Duration::from_secs(3)),
+                time_limit: (!call_budget).then_some(Duration::from_secs(3)),
                 ..Limits::default()
             },
             Clock::Fake(clock.clone()),
@@ -269,15 +317,21 @@ fn a_time_limit_can_resume_completed_steps_after_reopening_the_cache() {
         );
         let before = computed();
         let error = workspace
-            .run(Arc::new(Settings::default()), &limited, call)
+            .run(Arc::new(Settings::default()), &limited, |ctx| {
+                let time = call_budget.then_some(Duration::from_secs(3));
+                ctx.with_call_budget(time, None, call)
+            })
             .unwrap_err();
-        assert!(matches!(error.kind, ErrorKind::LimitReached { .. }));
+        assert!(matches!(error.kind, ErrorKind::Interrupted { .. }));
         assert_eq!(computed() - before, 3);
     }
     let storage = open();
     let workspace = workspace_with(registry(), &storage);
     let before = computed();
-    let resumed = run(&workspace, &clock, call);
+    let resumed = run(&workspace, &clock, |ctx| {
+        let time = call_budget.then_some(Duration::from_secs(10));
+        ctx.with_call_budget(time, None, call)
+    });
     assert_eq!(computed() - before, 4);
     assert_eq!(resumed, Value::Integer(Integer::from_i64(28)));
     storage.set_enabled(false);

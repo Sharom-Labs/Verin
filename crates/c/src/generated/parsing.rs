@@ -42,6 +42,7 @@ pub struct verin_parse_options {
     pub size: usize,
     /// Keeps the expression exactly as written.
     pub hold: bool,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -54,6 +55,7 @@ pub unsafe extern "C" fn verin_parse_options_init(options: *mut verin_parse_opti
     let defaults = verin_parse_options {
         size: size_of::<verin_parse_options>(),
         hold: false,
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -71,6 +73,9 @@ unsafe fn parse_options(ctx: &Ctx<'_>, options: *const verin_parse_options) -> R
     unsafe {
         let size = raw::options_size(options);
         if let Some(byte) = raw::field::<_, u8>(options, size, offset_of!(verin_parse_options, hold)) { chosen.hold = byte != 0; }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_parse_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
     }
     Ok(chosen)
 }
@@ -109,6 +114,7 @@ pub struct verin_characters_options {
     /// Case-insensitive text in the name, LaTeX, or meaning.
     pub search: *const c_char,
     pub search_length: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -124,6 +130,7 @@ pub unsafe extern "C" fn verin_characters_options_init(options: *mut verin_chara
         group_length: 0,
         search: std::ptr::null(),
         search_length: 0,
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -142,6 +149,9 @@ unsafe fn characters_options(ctx: &Ctx<'_>, options: *const verin_characters_opt
         let size = raw::options_size(options);
         if let (Some(text), Some(length)) = (raw::field::<_, *const c_char>(options, size, offset_of!(verin_characters_options, group)), raw::field::<_, usize>(options, size, offset_of!(verin_characters_options, group_length))) { chosen.group = raw::optional_text(text, length, "group")?.map(str::to_owned); }
         if let (Some(text), Some(length)) = (raw::field::<_, *const c_char>(options, size, offset_of!(verin_characters_options, search)), raw::field::<_, usize>(options, size, offset_of!(verin_characters_options, search_length))) { chosen.search = raw::optional_text(text, length, "search")?.map(str::to_owned); }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_characters_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
     }
     Ok(chosen)
 }

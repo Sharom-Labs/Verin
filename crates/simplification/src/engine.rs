@@ -283,7 +283,7 @@ impl Engine<'_, '_, '_> {
             Err(error)
                 if matches!(
                     &error.kind,
-                    ErrorKind::LimitReached { interrupt, .. }
+                    ErrorKind::Interrupted { interrupt, .. }
                         if matches!(interrupt.kind, verin_execution::InterruptKind::TimeLimit { .. })
                 ) =>
             {

@@ -4,7 +4,7 @@
 
 use verin_kernel::{Ctx, Error, Expr, Value};
 
-use crate::{OperationCache, into_text};
+use crate::{CallBudget, OperationCache, TypedCall, into_text};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
 pub(crate) const OPERATION_NAMES: &[&str] = &["to_text", "to_python"];
@@ -14,8 +14,8 @@ pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
-    crate::OperationSignature { name: "to_text", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Choice(&["pretty", "latex", "code"]))], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "to_python", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "to_text", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Choice(&["pretty", "latex", "code"]))], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "to_python", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
 ];
 
 static TO_TEXT: OperationCache = OperationCache::new("to_text");
@@ -56,23 +56,31 @@ impl ToTextForm {
 pub struct ToTextOptions {
     /// The one-line form when absent, or a 2-D layout, LaTeX source, or code.
     pub form: Option<ToTextForm>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
 }
 
 impl Default for ToTextOptions {
     fn default() -> ToTextOptions {
         ToTextOptions {
             form: None,
+            budget: CallBudget::default(),
         }
     }
 }
 
 /// Options for `to_python`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct ToPythonOptions {}
+pub struct ToPythonOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for ToPythonOptions {
     fn default() -> ToPythonOptions {
-        ToPythonOptions {}
+        ToPythonOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
@@ -97,17 +105,17 @@ pub trait PrintingOperations {
 
 macro_rules! methods { () => {
     fn to_text(&self, expression: Expr, options: ToTextOptions) -> Result<String, Error> {
-        let ToTextOptions { form } = options;
-        let result = self.call(TO_TEXT.resolve(self)?, &[
+        let ToTextOptions { form, budget } = options;
+        let result = self.typed_call(&TO_TEXT, &[
             Value::Expr(expression),
             match form { Some(value) => Value::Text(value.name().to_owned()), None => Value::Nothing },
-        ])?;
+        ], budget, crate::CallResultKind::Other)?;
         into_text("to_text", result)
     }
 
     fn to_python(&self, expression: Expr, options: ToPythonOptions) -> Result<String, Error> {
-        let ToPythonOptions {} = options;
-        let result = self.call(TO_PYTHON.resolve(self)?, &[Value::Expr(expression)])?;
+        let ToPythonOptions { budget } = options;
+        let result = self.typed_call(&TO_PYTHON, &[Value::Expr(expression)], budget, crate::CallResultKind::Other)?;
         into_text("to_python", result)
     }
 } }

@@ -11,7 +11,6 @@ from contextlib import contextmanager
 import pytest
 
 from verin import Cancelled, Rational, _verin
-from verin.errors import LimitReached
 
 
 def slow_operands():
@@ -47,7 +46,6 @@ def test_ctrl_c_cancels_a_long_call_promptly(interrupt):
     assert time.perf_counter() - started < 2
     error = raised.value
     assert isinstance(error, KeyboardInterrupt)
-    assert isinstance(error, LimitReached)
 
 
 def test_the_next_call_after_a_cancellation_runs_normally():

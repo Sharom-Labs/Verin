@@ -19,6 +19,7 @@ extern "C" {
  */
 typedef struct verin_no_limit_left_options {
     size_t size; /* sizeof(verin_no_limit_left_options), set by verin_no_limit_left_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_no_limit_left_options;
 void verin_no_limit_left_options_init(verin_no_limit_left_options* options);
 verin_status verin_no_limit_left(verin_context* ctx, verin_expression answer, const verin_no_limit_left_options* options, verin_expression* result);
@@ -32,6 +33,7 @@ verin_status verin_no_limit_left(verin_context* ctx, verin_expression answer, co
  */
 typedef struct verin_no_limit_right_options {
     size_t size; /* sizeof(verin_no_limit_right_options), set by verin_no_limit_right_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_no_limit_right_options;
 void verin_no_limit_right_options_init(verin_no_limit_right_options* options);
 verin_status verin_no_limit_right(verin_context* ctx, verin_expression answer, const verin_no_limit_right_options* options, verin_expression* result);
@@ -45,6 +47,7 @@ verin_status verin_no_limit_right(verin_context* ctx, verin_expression answer, c
  */
 typedef struct verin_no_limit_bounds_options {
     size_t size; /* sizeof(verin_no_limit_bounds_options), set by verin_no_limit_bounds_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_no_limit_bounds_options;
 void verin_no_limit_bounds_options_init(verin_no_limit_bounds_options* options);
 verin_status verin_no_limit_bounds(verin_context* ctx, verin_expression answer, const verin_no_limit_bounds_options* options, verin_value** result);
@@ -60,6 +63,7 @@ verin_status verin_no_limit_bounds(verin_context* ctx, verin_expression answer, 
 typedef struct verin_derivative_options {
     size_t size; /* sizeof(verin_derivative_options), set by verin_derivative_options_init */
     int64_t order; /* How many times to differentiate, at least 0. Default: 1. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_derivative_options;
 void verin_derivative_options_init(verin_derivative_options* options);
 verin_status verin_derivative(verin_context* ctx, verin_expression expression, verin_expression variable, const verin_derivative_options* options, verin_expression* result);
@@ -75,6 +79,7 @@ verin_status verin_derivative_lazy(verin_context* ctx, verin_expression expressi
  */
 typedef struct verin_jacobian_options {
     size_t size; /* sizeof(verin_jacobian_options), set by verin_jacobian_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_jacobian_options;
 void verin_jacobian_options_init(verin_jacobian_options* options);
 verin_status verin_jacobian(verin_context* ctx, verin_expression matrix, const verin_value* variables, const verin_jacobian_options* options, verin_expression* result);
@@ -97,6 +102,7 @@ typedef struct verin_series_expansion_options {
     verin_expression at; /* The point to expand around (default 0), or `infinity` or `-infinity` for an asymptotic expansion along the reals in powers of `1/variable`. Default: absent. VERIN_NO_EXPRESSION when absent. */
     verin_expression up_to; /* The highest power to keep, inclusive: an integer, or a rational for Puiseux terms. Pass `infinity` for coefficients on demand. Omitting the order raises. Default: absent. VERIN_NO_EXPRESSION when absent. */
     verin_series_expansion_side side; /* Which side of `at` the expansion holds on: "both" (a neighborhood; along the reals for a real variable), "right" (values above `at`, in powers of `x - at`), or "left" (values below `at`, in powers of `at - x`). Default: VERIN_SERIES_EXPANSION_SIDE_BOTH. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_series_expansion_options;
 void verin_series_expansion_options_init(verin_series_expansion_options* options);
 verin_status verin_series_expansion(verin_context* ctx, verin_expression expression, verin_expression variable, const verin_series_expansion_options* options, verin_expression* result);
@@ -111,6 +117,7 @@ verin_status verin_series_expansion_lazy(verin_context* ctx, verin_expression ex
  */
 typedef struct verin_without_big_o_options {
     size_t size; /* sizeof(verin_without_big_o_options), set by verin_without_big_o_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_without_big_o_options;
 void verin_without_big_o_options_init(verin_without_big_o_options* options);
 verin_status verin_without_big_o(verin_context* ctx, verin_expression series, const verin_without_big_o_options* options, verin_expression* result);
@@ -124,6 +131,7 @@ verin_status verin_without_big_o(verin_context* ctx, verin_expression series, co
  */
 typedef struct verin_big_o_options {
     size_t size; /* sizeof(verin_big_o_options), set by verin_big_o_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_big_o_options;
 void verin_big_o_options_init(verin_big_o_options* options);
 verin_status verin_big_o(verin_context* ctx, verin_expression series, const verin_big_o_options* options, verin_expression* result);
@@ -137,6 +145,7 @@ verin_status verin_big_o(verin_context* ctx, verin_expression series, const veri
  */
 typedef struct verin_up_to_options {
     size_t size; /* sizeof(verin_up_to_options), set by verin_up_to_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_up_to_options;
 void verin_up_to_options_init(verin_up_to_options* options);
 verin_status verin_up_to(verin_context* ctx, verin_expression series, const verin_up_to_options* options, verin_expression* result);
@@ -150,6 +159,7 @@ verin_status verin_up_to(verin_context* ctx, verin_expression series, const veri
  */
 typedef struct verin_general_term_options {
     size_t size; /* sizeof(verin_general_term_options), set by verin_general_term_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_general_term_options;
 void verin_general_term_options_init(verin_general_term_options* options);
 verin_status verin_general_term(verin_context* ctx, verin_expression series, const verin_general_term_options* options, verin_expression* result);
@@ -164,6 +174,7 @@ verin_status verin_general_term(verin_context* ctx, verin_expression series, con
  */
 typedef struct verin_coefficient_of_options {
     size_t size; /* sizeof(verin_coefficient_of_options), set by verin_coefficient_of_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_coefficient_of_options;
 void verin_coefficient_of_options_init(verin_coefficient_of_options* options);
 verin_status verin_coefficient_of(verin_context* ctx, verin_expression series, verin_expression power, const verin_coefficient_of_options* options, verin_expression* result);
@@ -184,6 +195,7 @@ typedef struct verin_limit_options {
     size_t size; /* sizeof(verin_limit_options), set by verin_limit_options_init */
     verin_expression to; /* The point approached: a value, `infinity`, or `-infinity`. Required. Default: absent. VERIN_NO_EXPRESSION when absent. */
     verin_limit_side side; /* Which side to approach from: "both" (the two-sided limit: along the reals for a real variable, through a punctured neighborhood for a complex one), "left" (from below), or "right" (from above). Default: VERIN_LIMIT_SIDE_BOTH. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_limit_options;
 void verin_limit_options_init(verin_limit_options* options);
 verin_status verin_limit(verin_context* ctx, verin_expression expression, verin_expression variable, const verin_limit_options* options, verin_expression* result);

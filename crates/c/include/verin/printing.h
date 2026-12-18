@@ -25,6 +25,7 @@ typedef int32_t verin_to_text_form;
 typedef struct verin_to_text_options {
     size_t size; /* sizeof(verin_to_text_options), set by verin_to_text_options_init */
     verin_to_text_form form; /* The one-line form when absent, or a 2-D layout, LaTeX source, or code. Default: absent. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_to_text_options;
 void verin_to_text_options_init(verin_to_text_options* options);
 verin_status verin_to_text(verin_context* ctx, verin_expression expression, const verin_to_text_options* options, char** result, size_t* result_length);
@@ -38,6 +39,7 @@ verin_status verin_to_text(verin_context* ctx, verin_expression expression, cons
  */
 typedef struct verin_to_python_options {
     size_t size; /* sizeof(verin_to_python_options), set by verin_to_python_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_to_python_options;
 void verin_to_python_options_init(verin_to_python_options* options);
 verin_status verin_to_python(verin_context* ctx, verin_expression expression, const verin_to_python_options* options, char** result, size_t* result_length);

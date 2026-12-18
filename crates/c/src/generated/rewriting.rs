@@ -85,6 +85,20 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         result: c"bool",
     },
     OperationInfo {
+        name: c"incomplete_parts",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+        ],
+        result: c"list[incomplete_part]",
+    },
+    OperationInfo {
+        name: c"describe",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+        ],
+        result: c"text",
+    },
+    OperationInfo {
         name: c"operation_count",
         parameters: &[
             ParameterInfo { name: c"expression", kind: c"expression", default: None },
@@ -122,6 +136,7 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
 pub struct verin_hold_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -133,6 +148,7 @@ pub struct verin_hold_options {
 pub unsafe extern "C" fn verin_hold_options_init(options: *mut verin_hold_options) {
     let defaults = verin_hold_options {
         size: size_of::<verin_hold_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -144,8 +160,16 @@ pub unsafe extern "C" fn verin_hold_options_init(options: *mut verin_hold_option
 ///
 /// `options` is null or an initialized `verin_hold_options` of at least its `size` bytes.
 unsafe fn hold_options(ctx: &Ctx<'_>, options: *const verin_hold_options) -> Result<HoldOptions, Error> {
-    let _ = (ctx, options);
-    Ok(HoldOptions::default())
+    let mut chosen = HoldOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_hold_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Marks a piece to leave uncombined, without changing its mathematical value.
@@ -181,6 +205,7 @@ pub struct verin_pattern_variable_options {
     pub matches: u64,
     /// The value taken when the piece is absent, as in Rubi's `a_.`.
     pub default_value: u64,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -195,6 +220,7 @@ pub unsafe extern "C" fn verin_pattern_variable_options_init(options: *mut verin
         domain: 0,
         matches: 0,
         default_value: 0,
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -214,6 +240,9 @@ unsafe fn pattern_variable_options(ctx: &Ctx<'_>, options: *const verin_pattern_
         if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_pattern_variable_options, domain)) { chosen.domain = optional_expression(bits); }
         if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_pattern_variable_options, matches)) { chosen.matches = optional_expression(bits); }
         if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_pattern_variable_options, default_value)) { chosen.default = optional_expression(bits); }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_pattern_variable_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
     }
     Ok(chosen)
 }
@@ -252,6 +281,7 @@ pub struct verin_pattern_variables_options {
     pub matches: u64,
     /// The value taken when the piece is absent, as in Rubi's `a_.`.
     pub default_value: u64,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -266,6 +296,7 @@ pub unsafe extern "C" fn verin_pattern_variables_options_init(options: *mut veri
         domain: 0,
         matches: 0,
         default_value: 0,
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -285,6 +316,9 @@ unsafe fn pattern_variables_options(ctx: &Ctx<'_>, options: *const verin_pattern
         if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_pattern_variables_options, domain)) { chosen.domain = optional_expression(bits); }
         if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_pattern_variables_options, matches)) { chosen.matches = optional_expression(bits); }
         if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_pattern_variables_options, default_value)) { chosen.default = optional_expression(bits); }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_pattern_variables_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
     }
     Ok(chosen)
 }
@@ -319,6 +353,7 @@ pub struct verin_rule_options {
     pub size: usize,
     /// The rule fires only where this is proved.
     pub r#where: u64,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -331,6 +366,7 @@ pub unsafe extern "C" fn verin_rule_options_init(options: *mut verin_rule_option
     let defaults = verin_rule_options {
         size: size_of::<verin_rule_options>(),
         r#where: 0,
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -348,6 +384,9 @@ unsafe fn rule_options(ctx: &Ctx<'_>, options: *const verin_rule_options) -> Res
     unsafe {
         let size = raw::options_size(options);
         if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_rule_options, r#where)) { chosen.r#where = optional_expression(bits); }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_rule_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
     }
     Ok(chosen)
 }
@@ -381,6 +420,7 @@ pub unsafe extern "C" fn verin_rule(
 pub struct verin_as_equation_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -392,6 +432,7 @@ pub struct verin_as_equation_options {
 pub unsafe extern "C" fn verin_as_equation_options_init(options: *mut verin_as_equation_options) {
     let defaults = verin_as_equation_options {
         size: size_of::<verin_as_equation_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -403,8 +444,16 @@ pub unsafe extern "C" fn verin_as_equation_options_init(options: *mut verin_as_e
 ///
 /// `options` is null or an initialized `verin_as_equation_options` of at least its `size` bytes.
 unsafe fn as_equation_options(ctx: &Ctx<'_>, options: *const verin_as_equation_options) -> Result<AsEquationOptions, Error> {
-    let _ = (ctx, options);
-    Ok(AsEquationOptions::default())
+    let mut chosen = AsEquationOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_as_equation_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the conditional equation the rule stands for, for all values of its placeholders.
@@ -438,6 +487,7 @@ pub struct verin_replace_matching_options {
     pub becomes: u64,
     /// With `becomes`: replace only where this is proved.
     pub r#where: u64,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -451,6 +501,7 @@ pub unsafe extern "C" fn verin_replace_matching_options_init(options: *mut verin
         size: size_of::<verin_replace_matching_options>(),
         becomes: 0,
         r#where: 0,
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -469,6 +520,9 @@ unsafe fn replace_matching_options(ctx: &Ctx<'_>, options: *const verin_replace_
         let size = raw::options_size(options);
         if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_replace_matching_options, becomes)) { chosen.becomes = optional_expression(bits); }
         if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_replace_matching_options, r#where)) { chosen.r#where = optional_expression(bits); }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_replace_matching_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
     }
     Ok(chosen)
 }
@@ -528,6 +582,7 @@ pub unsafe extern "C" fn verin_replace_matching_lazy(
 pub struct verin_free_symbols_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -539,6 +594,7 @@ pub struct verin_free_symbols_options {
 pub unsafe extern "C" fn verin_free_symbols_options_init(options: *mut verin_free_symbols_options) {
     let defaults = verin_free_symbols_options {
         size: size_of::<verin_free_symbols_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -550,8 +606,16 @@ pub unsafe extern "C" fn verin_free_symbols_options_init(options: *mut verin_fre
 ///
 /// `options` is null or an initialized `verin_free_symbols_options` of at least its `size` bytes.
 unsafe fn free_symbols_options(ctx: &Ctx<'_>, options: *const verin_free_symbols_options) -> Result<FreeSymbolsOptions, Error> {
-    let _ = (ctx, options);
-    Ok(FreeSymbolsOptions::default())
+    let mut chosen = FreeSymbolsOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_free_symbols_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the symbols this expression depends on, in canonical order, leaving out those bound by `for_all` and `exists`.
@@ -581,6 +645,7 @@ pub unsafe extern "C" fn verin_free_symbols(
 pub struct verin_is_complete_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -592,6 +657,7 @@ pub struct verin_is_complete_options {
 pub unsafe extern "C" fn verin_is_complete_options_init(options: *mut verin_is_complete_options) {
     let defaults = verin_is_complete_options {
         size: size_of::<verin_is_complete_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -603,8 +669,16 @@ pub unsafe extern "C" fn verin_is_complete_options_init(options: *mut verin_is_c
 ///
 /// `options` is null or an initialized `verin_is_complete_options` of at least its `size` bytes.
 unsafe fn is_complete_options(ctx: &Ctx<'_>, options: *const verin_is_complete_options) -> Result<IsCompleteOptions, Error> {
-    let _ = (ctx, options);
-    Ok(IsCompleteOptions::default())
+    let mut chosen = IsCompleteOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_is_complete_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns whether this answer is complete: no part of it, in any branch of a piecewise value, is an operation's unevaluated result (such as an integral no method could find).
@@ -629,6 +703,133 @@ pub unsafe extern "C" fn verin_is_complete(
     }
 }
 
+/// Options for `incomplete_parts`. Start from `verin_incomplete_parts_options_init`.
+#[repr(C)]
+pub struct verin_incomplete_parts_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_incomplete_parts_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_incomplete_parts_options_init(options: *mut verin_incomplete_parts_options) {
+    let defaults = verin_incomplete_parts_options {
+        size: size_of::<verin_incomplete_parts_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_incomplete_parts_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_incomplete_parts_options` of at least its `size` bytes.
+unsafe fn incomplete_parts_options(ctx: &Ctx<'_>, options: *const verin_incomplete_parts_options) -> Result<IncompletePartsOptions, Error> {
+    let mut chosen = IncompletePartsOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_incomplete_parts_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Lists each incomplete part, why it is incomplete, and what to try next.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_incomplete_parts(
+    ctx: *const Context,
+    expression: u64,
+    options: *const verin_incomplete_parts_options,
+    result: *mut *mut Value,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::value(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let options = incomplete_parts_options(ctx, options)?;
+            Ok(ctx.incomplete_parts(expression, options)?.into_value())
+        })
+    }
+}
+
+/// Options for `describe`. Start from `verin_describe_options_init`.
+#[repr(C)]
+pub struct verin_describe_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_describe_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_describe_options_init(options: *mut verin_describe_options) {
+    let defaults = verin_describe_options {
+        size: size_of::<verin_describe_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_describe_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_describe_options` of at least its `size` bytes.
+unsafe fn describe_options(ctx: &Ctx<'_>, options: *const verin_describe_options) -> Result<DescribeOptions, Error> {
+    let mut chosen = DescribeOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_describe_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Describes this answer, including each incomplete part, its reason, and what to try next.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_describe(
+    ctx: *const Context,
+    expression: u64,
+    options: *const verin_describe_options,
+    result: *mut *mut c_char,
+    result_length: *mut usize,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::text(ctx, result, result_length, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let options = describe_options(ctx, options)?;
+            ctx.describe(expression, options)
+        })
+    }
+}
+
 /// Options for `operation_count`. Start from `verin_operation_count_options_init`.
 #[repr(C)]
 pub struct verin_operation_count_options {
@@ -636,6 +837,7 @@ pub struct verin_operation_count_options {
     pub size: usize,
     /// Count each distinct subexpression once instead of every occurrence.
     pub unique: bool,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -648,6 +850,7 @@ pub unsafe extern "C" fn verin_operation_count_options_init(options: *mut verin_
     let defaults = verin_operation_count_options {
         size: size_of::<verin_operation_count_options>(),
         unique: false,
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -665,6 +868,9 @@ unsafe fn operation_count_options(ctx: &Ctx<'_>, options: *const verin_operation
     unsafe {
         let size = raw::options_size(options);
         if let Some(byte) = raw::field::<_, u8>(options, size, offset_of!(verin_operation_count_options, unique)) { chosen.unique = byte != 0; }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_operation_count_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
     }
     Ok(chosen)
 }
@@ -697,6 +903,7 @@ pub unsafe extern "C" fn verin_operation_count(
 pub struct verin_substitute_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -708,6 +915,7 @@ pub struct verin_substitute_options {
 pub unsafe extern "C" fn verin_substitute_options_init(options: *mut verin_substitute_options) {
     let defaults = verin_substitute_options {
         size: size_of::<verin_substitute_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -719,8 +927,16 @@ pub unsafe extern "C" fn verin_substitute_options_init(options: *mut verin_subst
 ///
 /// `options` is null or an initialized `verin_substitute_options` of at least its `size` bytes.
 unsafe fn substitute_options(ctx: &Ctx<'_>, options: *const verin_substitute_options) -> Result<SubstituteOptions, Error> {
-    let _ = (ctx, options);
-    Ok(SubstituteOptions::default())
+    let mut chosen = SubstituteOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_substitute_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns this expression with symbols (or calls of undefined functions) replaced by values, all at once, so `{x: y, y: x}` swaps.
@@ -778,6 +994,7 @@ pub unsafe extern "C" fn verin_substitute_lazy(
 pub struct verin_substitute_exact_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -789,6 +1006,7 @@ pub struct verin_substitute_exact_options {
 pub unsafe extern "C" fn verin_substitute_exact_options_init(options: *mut verin_substitute_exact_options) {
     let defaults = verin_substitute_exact_options {
         size: size_of::<verin_substitute_exact_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -800,8 +1018,16 @@ pub unsafe extern "C" fn verin_substitute_exact_options_init(options: *mut verin
 ///
 /// `options` is null or an initialized `verin_substitute_exact_options` of at least its `size` bytes.
 unsafe fn substitute_exact_options(ctx: &Ctx<'_>, options: *const verin_substitute_exact_options) -> Result<SubstituteExactOptions, Error> {
-    let _ = (ctx, options);
-    Ok(SubstituteExactOptions::default())
+    let mut chosen = SubstituteExactOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_substitute_exact_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns this expression with exact subexpressions replaced by values, all at once, with no algebraic matching.
@@ -859,6 +1085,7 @@ pub unsafe extern "C" fn verin_substitute_exact_lazy(
 pub struct verin_lift_repeated_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -870,6 +1097,7 @@ pub struct verin_lift_repeated_options {
 pub unsafe extern "C" fn verin_lift_repeated_options_init(options: *mut verin_lift_repeated_options) {
     let defaults = verin_lift_repeated_options {
         size: size_of::<verin_lift_repeated_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -881,8 +1109,16 @@ pub unsafe extern "C" fn verin_lift_repeated_options_init(options: *mut verin_li
 ///
 /// `options` is null or an initialized `verin_lift_repeated_options` of at least its `size` bytes.
 unsafe fn lift_repeated_options(ctx: &Ctx<'_>, options: *const verin_lift_repeated_options) -> Result<LiftRepeatedOptions, Error> {
-    let _ = (ctx, options);
-    Ok(LiftRepeatedOptions::default())
+    let mut chosen = LiftRepeatedOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_lift_repeated_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns this expression with every repeated subexpression (and part of a sum or product shared by several) named by a fresh symbol, as the reduced expression followed by the definitions in dependency order.

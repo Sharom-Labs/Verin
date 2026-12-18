@@ -20,7 +20,7 @@ pub(crate) fn solve(
     let factored = match ctx.call_named("factor", &[Value::Expr(form)]) {
         Ok(Value::Expr(e)) => ctx.force(e)?,
         Ok(_) => return Ok(None),
-        Err(error) if matches!(error.kind, verin_kernel::ErrorKind::LimitReached { .. }) => {
+        Err(error) if matches!(error.kind, verin_kernel::ErrorKind::Interrupted { .. }) => {
             return Err(error);
         }
         Err(_) => return Ok(None),
@@ -78,7 +78,10 @@ pub(crate) fn solve(
                     for member in candidates {
                         if defined_at(solver, form, unknown, member)? == Truth::True {
                             members.push(member);
-                        } else if defined_at(solver, form, unknown, member)? == Truth::Unknown {
+                        } else if matches!(
+                            defined_at(solver, form, unknown, member)?,
+                            Truth::Unknown | Truth::UnknownWith(_)
+                        ) {
                             others.push(solver.unsolved_set(&[form], &unknowns)?);
                         }
                     }

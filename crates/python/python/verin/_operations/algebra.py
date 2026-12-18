@@ -5,6 +5,8 @@ from __future__ import annotations
 
 from typing import Literal, TYPE_CHECKING
 
+from datetime import timedelta
+
 from verin import _verin
 from verin._predicates import _WithLazy
 
@@ -18,81 +20,116 @@ class AlgebraMethods:
     __slots__ = ()
 
     @_WithLazy
-    def expand(self) -> LazyExpression[Expression]:
+    def expand(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:
         """[deferred] Deferred: computed when observed.
-        Returns this expression with products and nonnegative integer powers of sums multiplied out."""
-        return _verin._defer("expand", self)
+        Returns this expression with products and nonnegative integer powers of sums multiplied out.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin._defer("expand", self, budget=budget)
 
     @expand._deferred
-    def expand(self) -> LazyExpression[Expression]:
+    def expand(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:
         """[deferred] Deferred: computed when observed.
-        Returns this expression with products and nonnegative integer powers of sums multiplied out."""
-        return _verin._defer("expand", self)
+        Returns this expression with products and nonnegative integer powers of sums multiplied out.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin._defer("expand", self, budget=budget)
 
     @_WithLazy
-    def factor(self) -> Expression:
-        """Returns this expression as a product of powers of polynomials over the rationals."""
-        return _verin.call("factor", self)
+    def factor(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+        """Returns this expression as a product of powers of polynomials over the rationals.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("factor", self, budget=budget)
 
     @factor._deferred
-    def factor(self) -> LazyExpression[Expression]:
+    def factor(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:
         """[deferred] Deferred: computed when observed.
-        Returns this expression as a product of powers of polynomials over the rationals."""
-        return _verin._defer("factor", self)
+        Returns this expression as a product of powers of polynomials over the rationals.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin._defer("factor", self, budget=budget)
 
     @_WithLazy
-    def cancel(self) -> Expression:
-        """Returns this rational function in lowest terms, keeping a guard for every zero of a cancelled factor."""
-        return _verin.call("cancel", self)
+    def cancel(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+        """Returns this rational function in lowest terms, keeping a guard for every zero of a cancelled factor.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("cancel", self, budget=budget)
 
     @cancel._deferred
-    def cancel(self) -> LazyExpression[Expression]:
+    def cancel(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:
         """[deferred] Deferred: computed when observed.
-        Returns this rational function in lowest terms, keeping a guard for every zero of a cancelled factor."""
-        return _verin._defer("cancel", self)
+        Returns this rational function in lowest terms, keeping a guard for every zero of a cancelled factor.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin._defer("cancel", self, budget=budget)
 
     @_WithLazy
-    def together(self) -> Expression:
-        """Returns this expression as one fraction over the least common denominator of its terms."""
-        return _verin.call("together", self)
+    def together(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+        """Returns this expression as one fraction over the least common denominator of its terms.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("together", self, budget=budget)
 
     @together._deferred
-    def together(self) -> LazyExpression[Expression]:
+    def together(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:
         """[deferred] Deferred: computed when observed.
-        Returns this expression as one fraction over the least common denominator of its terms."""
-        return _verin._defer("together", self)
+        Returns this expression as one fraction over the least common denominator of its terms.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin._defer("together", self, budget=budget)
 
     @_WithLazy
-    def discriminant(self, variable: Expression) -> Expression:
+    def discriminant(self, variable: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
         """Returns the discriminant of a polynomial in `variable`, which vanishes exactly when it has a repeated factor.
 
         Args:
             variable: The main variable; other symbols are coefficients.
+            budget: Time and/or process memory caps for this call.
         """
-        return _verin.call("discriminant", self, variable)
+        return _verin.call("discriminant", self, variable, budget=budget)
 
     @discriminant._deferred
-    def discriminant(self, variable: Expression) -> LazyExpression[Expression]:
+    def discriminant(self, variable: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:
         """[deferred] Deferred: computed when observed.
         Returns the discriminant of a polynomial in `variable`, which vanishes exactly when it has a repeated factor.
 
         Args:
             variable: The main variable; other symbols are coefficients.
+            budget: Time and/or process memory caps for this call.
         """
-        return _verin._defer("discriminant", self, variable)
+        return _verin._defer("discriminant", self, variable, budget=budget)
 
-    def degree(self, variables: list[Expression] | Expression) -> int:
+    def degree(self, variables: list[Expression] | Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> int | Expression:
         """Returns the total degree of a polynomial in `variables`.
 
         Args:
             variables: The variables to count; other symbols are coefficients.
+            budget: Time and/or process memory caps for this call.
         """
         if not isinstance(variables, (list, tuple)):
             variables = [variables]
-        return _verin.call("degree", self, variables)
+        return _verin.call("degree", self, variables, budget=budget)
 
     @_WithLazy
-    def reduce(self, polynomials: list[Expression], variables: list[Expression], *, order: Literal["lexicographic", "graded_lexicographic", "graded_reverse_lexicographic"] = "lexicographic", modulus: int | None = None) -> Expression:
+    def reduce(self, polynomials: list[Expression], variables: list[Expression], *, order: Literal["lexicographic", "graded_lexicographic", "graded_reverse_lexicographic"] = "lexicographic", modulus: int | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
         """Returns the remainder of this polynomial on division by a list of polynomials, every term reduced.
 
         Args:
@@ -100,11 +137,12 @@ class AlgebraMethods:
             variables: Every symbol of the polynomials, the first the largest in lexicographic order.
             order: The monomial order.
             modulus: Compute over the integers modulo this prime instead of the rationals.
+            budget: Time and/or process memory caps for this call.
         """
-        return _verin.call("reduce", self, polynomials, variables, order, modulus)
+        return _verin.call("reduce", self, polynomials, variables, order, modulus, budget=budget)
 
     @reduce._deferred
-    def reduce(self, polynomials: list[Expression], variables: list[Expression], *, order: Literal["lexicographic", "graded_lexicographic", "graded_reverse_lexicographic"] = "lexicographic", modulus: int | None = None) -> LazyExpression[Expression]:
+    def reduce(self, polynomials: list[Expression], variables: list[Expression], *, order: Literal["lexicographic", "graded_lexicographic", "graded_reverse_lexicographic"] = "lexicographic", modulus: int | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:
         """[deferred] Deferred: computed when observed.
         Returns the remainder of this polynomial on division by a list of polynomials, every term reduced.
 
@@ -113,18 +151,20 @@ class AlgebraMethods:
             variables: Every symbol of the polynomials, the first the largest in lexicographic order.
             order: The monomial order.
             modulus: Compute over the integers modulo this prime instead of the rationals.
+            budget: Time and/or process memory caps for this call.
         """
-        return _verin._defer("reduce", self, polynomials, variables, order, modulus)
+        return _verin._defer("reduce", self, polynomials, variables, order, modulus, budget=budget)
 
-    def is_in_ideal(self, polynomials: list[Expression], variables: list[Expression], *, modulus: int | None = None) -> bool:
+    def is_in_ideal(self, polynomials: list[Expression], variables: list[Expression], *, modulus: int | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> bool | Expression:
         """Returns whether this polynomial lies in the ideal generated by polynomials.
 
         Args:
             polynomials: The generators of the ideal, polynomials in `variables`.
             variables: Every symbol of the polynomials, the first the largest in lexicographic order.
             modulus: Compute over the integers modulo this prime instead of the rationals.
+            budget: Time and/or process memory caps for this call.
         """
-        return _verin.call("is_in_ideal", self, polynomials, variables, modulus)
+        return _verin.call("is_in_ideal", self, polynomials, variables, modulus, budget=budget)
 
 
 EXPRESSION_METHODS = (AlgebraMethods,)
@@ -137,16 +177,17 @@ class AlgebraPolynomialRingMethods:
 
     __slots__ = ()
 
-    def __call__(self, expression: Expression, *, variables: dict[Expression, Expression] | None | Expression = None) -> Expression:
+    def __call__(self, expression: Expression, *, variables: dict[Expression, Expression] | None | Expression = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
         """Converts an expression into this ring, completing the variable map by exact name.
 
         Args:
             expression: The expression.
             variables: Map symbols to distinct generators. Unmapped names match exactly.
+            budget: Time and/or process memory caps for this call.
         """
         if variables is not None and not isinstance(variables, dict):
             variables = {variables: _verin.construct("Indeterminate", self)}
-        return _verin.call("polynomial_ring.apply", self, expression, variables)
+        return _verin.call("polynomial_ring.apply", self, expression, variables, budget=budget)
 
 
 POLYNOMIALRING_METHODS = (AlgebraPolynomialRingMethods,)
@@ -162,72 +203,78 @@ class Algebra_RingElementMethods:
         """Returns the polynomial ring of this indeterminate or ring expression."""
         return _verin.call("ring", self)
 
-    def __call__(self, values: Expression | dict[Expression, Expression]) -> Expression:
+    def __call__(self, values: Expression | dict[Expression, Expression], *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
         """Evaluates this ring expression at the supplied points, retaining its ring for a partial mapping.
 
         Args:
             values: A mapping from indeterminates to values, or a single point for a one-variable ring.
+            budget: Time and/or process memory caps for this call.
         """
-        return _verin.call("polynomial_ring.evaluate", self, values)
+        return _verin.call("polynomial_ring.evaluate", self, values, budget=budget)
 
 
 _RINGELEMENT_METHODS = (Algebra_RingElementMethods,)
 
 
-def polynomial_ring(names: str | list[str] | tuple[str, ...], coefficient_domain: Expression) -> list[Expression]:
+def polynomial_ring(names: str | list[str] | tuple[str, ...], coefficient_domain: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression] | Expression:
     """Returns a polynomial ring followed by its scoped indeterminates in order.
 
     Args:
         names: The ordered indeterminate names.
         coefficient_domain: The coefficient domain.
+        budget: Time and/or process memory caps for this call.
     """
-    return _verin.call("polynomial_ring", names, coefficient_domain)
+    return _verin.call("polynomial_ring", names, coefficient_domain, budget=budget)
 
 
-def finite_field(q: int) -> Expression:
+def finite_field(q: int, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
     """Returns the finite field of prime power order q.
 
     Args:
         q: The order of the field, a prime power.
+        budget: Time and/or process memory caps for this call.
     """
-    return _verin.call("finite_field", q)
+    return _verin.call("finite_field", q, budget=budget)
 
 
 @_WithLazy
-def gcd(expression: Expression, other: Expression) -> Expression:
+def gcd(expression: Expression, other: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
     """Returns the greatest common divisor of two polynomials over the rationals, or over the Gaussian rationals when either contains `I`.
 
     Args:
         expression: A polynomial.
         other: Another polynomial.
+        budget: Time and/or process memory caps for this call.
     """
-    return _verin.call("gcd", expression, other)
+    return _verin.call("gcd", expression, other, budget=budget)
 
 @gcd._deferred
-def gcd(expression: Expression, other: Expression) -> LazyExpression[Expression]:
+def gcd(expression: Expression, other: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:
     """[deferred] Deferred: computed when observed.
     Returns the greatest common divisor of two polynomials over the rationals, or over the Gaussian rationals when either contains `I`.
 
     Args:
         expression: A polynomial.
         other: Another polynomial.
+        budget: Time and/or process memory caps for this call.
     """
-    return _verin._defer("gcd", expression, other)
+    return _verin._defer("gcd", expression, other, budget=budget)
 
 
 @_WithLazy
-def pseudo_remainder(expression: Expression, other: Expression, variable: Expression) -> Expression:
+def pseudo_remainder(expression: Expression, other: Expression, variable: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
     """Returns the pseudo-remainder of two polynomials in `variable`, the other symbols being coefficients.
 
     Args:
         expression: The dividend, a polynomial.
         other: The divisor, a nonzero polynomial.
         variable: The main variable; other symbols are coefficients.
+        budget: Time and/or process memory caps for this call.
     """
-    return _verin.call("pseudo_remainder", expression, other, variable)
+    return _verin.call("pseudo_remainder", expression, other, variable, budget=budget)
 
 @pseudo_remainder._deferred
-def pseudo_remainder(expression: Expression, other: Expression, variable: Expression) -> LazyExpression[Expression]:
+def pseudo_remainder(expression: Expression, other: Expression, variable: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:
     """[deferred] Deferred: computed when observed.
     Returns the pseudo-remainder of two polynomials in `variable`, the other symbols being coefficients.
 
@@ -235,34 +282,37 @@ def pseudo_remainder(expression: Expression, other: Expression, variable: Expres
         expression: The dividend, a polynomial.
         other: The divisor, a nonzero polynomial.
         variable: The main variable; other symbols are coefficients.
+        budget: Time and/or process memory caps for this call.
     """
-    return _verin._defer("pseudo_remainder", expression, other, variable)
+    return _verin._defer("pseudo_remainder", expression, other, variable, budget=budget)
 
 
-def subresultants(expression: Expression, other: Expression, variable: Expression) -> list[Expression]:
+def subresultants(expression: Expression, other: Expression, variable: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression] | Expression:
     """Returns the subresultant polynomial remainder sequence of two polynomials in `variable`.
 
     Args:
         expression: A polynomial.
         other: Another polynomial.
         variable: The main variable; other symbols are coefficients.
+        budget: Time and/or process memory caps for this call.
     """
-    return _verin.call("subresultants", expression, other, variable)
+    return _verin.call("subresultants", expression, other, variable, budget=budget)
 
 
 @_WithLazy
-def resultant(expression: Expression, other: Expression, variable: Expression) -> Expression:
+def resultant(expression: Expression, other: Expression, variable: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
     """Returns the resultant of two polynomials in `variable`, a polynomial in the other symbols that vanishes exactly when they have a common factor.
 
     Args:
         expression: A polynomial.
         other: Another polynomial.
         variable: The main variable; other symbols are coefficients.
+        budget: Time and/or process memory caps for this call.
     """
-    return _verin.call("resultant", expression, other, variable)
+    return _verin.call("resultant", expression, other, variable, budget=budget)
 
 @resultant._deferred
-def resultant(expression: Expression, other: Expression, variable: Expression) -> LazyExpression[Expression]:
+def resultant(expression: Expression, other: Expression, variable: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:
     """[deferred] Deferred: computed when observed.
     Returns the resultant of two polynomials in `variable`, a polynomial in the other symbols that vanishes exactly when they have a common factor.
 
@@ -270,11 +320,12 @@ def resultant(expression: Expression, other: Expression, variable: Expression) -
         expression: A polynomial.
         other: Another polynomial.
         variable: The main variable; other symbols are coefficients.
+        budget: Time and/or process memory caps for this call.
     """
-    return _verin._defer("resultant", expression, other, variable)
+    return _verin._defer("resultant", expression, other, variable, budget=budget)
 
 
-def groebner_basis(polynomials: list[Expression], variables: list[Expression], *, order: Literal["lexicographic", "graded_lexicographic", "graded_reverse_lexicographic"] = "lexicographic", modulus: int | None = None) -> list[Expression]:
+def groebner_basis(polynomials: list[Expression], variables: list[Expression], *, order: Literal["lexicographic", "graded_lexicographic", "graded_reverse_lexicographic"] = "lexicographic", modulus: int | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression] | Expression:
     """Returns the reduced Gröbner basis of the ideal generated by polynomials in the given variables.
 
     Args:
@@ -282,18 +333,20 @@ def groebner_basis(polynomials: list[Expression], variables: list[Expression], *
         variables: Every symbol of the polynomials, the first the largest in lexicographic order.
         order: The monomial order.
         modulus: Compute over the integers modulo this prime instead of the rationals.
+        budget: Time and/or process memory caps for this call.
     """
-    return _verin.call("groebner_basis", polynomials, variables, order, modulus)
+    return _verin.call("groebner_basis", polynomials, variables, order, modulus, budget=budget)
 
 
-def is_zero_dimensional(polynomials: list[Expression], variables: list[Expression], *, modulus: int | None = None) -> bool:
+def is_zero_dimensional(polynomials: list[Expression], variables: list[Expression], *, modulus: int | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> bool | Expression:
     """Returns whether the ideal generated by polynomials has finitely many common zeros, and at least one.
 
     Args:
         polynomials: The generators of the ideal, polynomials in `variables`.
         variables: Every symbol of the polynomials, the first the largest in lexicographic order.
         modulus: Compute over the integers modulo this prime instead of the rationals.
+        budget: Time and/or process memory caps for this call.
     """
-    return _verin.call("is_zero_dimensional", polynomials, variables, modulus)
+    return _verin.call("is_zero_dimensional", polynomials, variables, modulus, budget=budget)
 
 __all__ = ["AlgebraMethods", "AlgebraPolynomialRingMethods", "Algebra_RingElementMethods", "gcd", "pseudo_remainder", "subresultants", "resultant", "groebner_basis", "is_zero_dimensional"]
