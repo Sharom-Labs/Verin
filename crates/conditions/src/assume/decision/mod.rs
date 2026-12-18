@@ -104,23 +104,45 @@ fn query(ctx: &Ctx<'_>, args: &[Value], query: Query) -> Result<Value, Error> {
         function,
         arguments: [a, b],
     } = ctx.view(c)?
-        && function == F::Equal.id()
+        && [
+            F::Equal,
+            F::NotEqual,
+            F::Less,
+            F::LessOrEqual,
+            F::Greater,
+            F::GreaterOrEqual,
+        ]
+        .iter()
+        .any(|f| function == f.id())
+        && (matches!(ctx.view(*a)?, NodeView::Pending(_))
+            || matches!(ctx.view(*b)?, NodeView::Pending(_)))
     {
-        let mut sides = [*a, *b];
-        for i in 0..2 {
-            if matches!(ctx.view(sides[i])?, NodeView::Pending(_)) {
-                sides[i] = match verin_algebra::compact(ctx, sides[i])? {
-                    Some(e) if matches!(ctx.view(sides[1-i])?,NodeView::Integer(n) if n.is_zero()) => {
-                        e
-                    }
-                    _ => ctx.force(sides[i])?,
-                };
-            }
-        }
-        if sides != [*a, *b] {
-            strip(ctx, ctx.construct_builtin(F::Equal, &sides)?, &mut guards)?
+        if let Some(f) = ctx.registry().function("matrix")
+            && let Some(key) = ctx.registry().property_key("determinant_comparison")
+            && let Some(verin_kernel::PropertyValue::Native(hook)) = ctx.property(f, key)
+            && let Value::Expr(answer) = hook(ctx, &[Value::Expr(c)])?
+        {
+            answer
         } else {
-            c
+            let mut sides = [*a, *b];
+            for i in 0..2 {
+                if matches!(ctx.view(sides[i])?, NodeView::Pending(_)) {
+                    sides[i] = match verin_algebra::compact(ctx, sides[i])? {
+                        Some(e)
+                            if function == F::Equal.id()
+                                && matches!(ctx.view(sides[1-i])?,NodeView::Integer(n) if n.is_zero()) =>
+                        {
+                            e
+                        }
+                        _ => ctx.force(sides[i])?,
+                    };
+                }
+            }
+            if sides != [*a, *b] {
+                strip(ctx, ctx.construct(function, &sides)?, &mut guards)?
+            } else {
+                c
+            }
         }
     } else {
         c

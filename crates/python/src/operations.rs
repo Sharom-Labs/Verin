@@ -73,6 +73,7 @@ fn invoke(
         })
         .collect::<PyResult<Vec<Argument>>>()?;
     let workspace = match arguments.iter().find_map(Argument::workspace) {
+        _ if name == "polynomial_ring" => workspaces::current(py)?,
         Some(workspace) => workspace.clone(),
         None => workspaces::current(py)?,
     };

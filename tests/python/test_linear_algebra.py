@@ -100,3 +100,13 @@ def test_pending_matrix_observations_and_shortcuts():
     assert exp(n)*v == m*v
     assert exp(n).determinant() == Integer(1)
     assert exp(n).inverse() == exp(-n)
+
+
+def test_determinant_comparisons_need_more_than_one_zero_residue():
+    d = Matrix([[65537, 0], [0, 1]]).determinant()
+    assert d.equal_to(0).always() is False
+    d = Matrix([[2, 3], [4, 6]]).determinant()
+    assert d.equal_to(0).always() is True
+    d = Matrix([[-8, 1], [2, 5]]).determinant()
+    assert (d < 0).always() is True
+    assert (d > -100).always() is True

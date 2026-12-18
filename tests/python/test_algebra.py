@@ -132,10 +132,11 @@ def test_reduce_and_ideal_membership_are_methods():
 
 
 def test_ring_scope_conversion_and_evaluation():
-    from verin import PolynomialRing, Rationals, Indeterminate, InvalidArgument
+    from verin import PolynomialRing, Rationals, Indeterminate, InvalidArgument, Ring, Field
     ring, t = PolynomialRing("t", coefficient_domain=Rationals)
-    ordinary, s = Symbol("t"), Symbol("s")
-    assert isinstance(t, Indeterminate) and t.ring == ring and t != ordinary
+    ordinary, s = Symbol("t"), Symbol("ring_source")
+    assert isinstance(Rationals, Field) and isinstance(ring, Ring)
+    assert isinstance(t, Indeterminate) and t.ring is ring and t != ordinary
     p = ring((ordinary + 1)**2)
     assert p == ring((s + 1)**2, variables=s) == (t + 1)**2
     assert p.degree(variables=t) == 2 and p(3) == Integer(16)
@@ -160,3 +161,19 @@ def test_no_implicit_ring_extension():
     assert (u+1)**3 == u**3 + 1
     with pytest.raises(InvalidArgument):
         FiniteField(6)
+
+
+def test_expansion_queries_use_the_compact_polynomial():
+    x = Symbol("compact_x")
+    p = ((1 + x)**1000).expand()
+    assert p.is_deferred
+    assert p.degree(variables=x) == 1000
+    assert p.coefficient_of(x**2) == Integer(499500)
+    assert p.substitute({x: 0}) == Integer(1)
+    assert p.equal_to(0).always() is False
+    small = ((x+1)**2).expand()
+    expected = x**2 + 2*x + 1
+    assert str(small) == str(expected)
+    assert hash(small) == hash(expected)
+    assert small == expected == small.evaluate()
+    assert small + 1 == expected + 1

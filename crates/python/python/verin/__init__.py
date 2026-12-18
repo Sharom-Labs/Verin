@@ -39,7 +39,26 @@ from verin._verin import (
     settings,
     _OffsetScale,
 )
-from abc import ABC as _ABC
+from abc import ABC as _ABC, ABCMeta as _ABCMeta
+
+
+class _AlgebraicRole(_ABCMeta):
+    # Standard sets retain their concrete SetExpression type.
+    def __instancecheck__(cls, value):
+        return isinstance(value, SetExpression) and (
+            value._is_field if cls is Field else value._is_ring
+        )
+
+
+class Ring(SetExpression, metaclass=_AlgebraicRole):
+    """A set equipped with its ring operations."""
+
+
+class Field(Ring):
+    """A ring in which every nonzero element is invertible."""
+
+
+Ring.register(PolynomialRing)
 
 
 class LazyExpression(Expression, _ABC):
@@ -142,14 +161,31 @@ from verin._operations import algebra as _algebra
 from verin._operations.algebra import finite_field as FiniteField
 
 
+from weakref import WeakValueDictionary as _WeakValueDictionary
+
+
+# Preserve the Python owner while it is alive, without retaining its workspace.
+_ring_owners = _WeakValueDictionary()
+
+
+def _owner(ring):
+    key = hash(ring)
+    previous = _ring_owners.get(key)
+    if previous is not None and previous == ring:
+        return previous
+    _ring_owners[key] = ring
+    return ring
+
+
 def _polynomial_ring(cls, name, *, coefficient_domain):
-    return tuple(_algebra.polynomial_ring(name, coefficient_domain))
+    ring, x = _algebra.polynomial_ring(name, coefficient_domain)
+    return _owner(ring), x
 
 
 PolynomialRing.__new__ = staticmethod(_polynomial_ring)
 PolynomialRing.__call__ = _algebra.POLYNOMIALRING_METHODS[0].__call__
 _RingElement.__call__ = _algebra._RINGELEMENT_METHODS[0].__call__
-_RingElement.ring = _algebra._RINGELEMENT_METHODS[0].ring
+_RingElement.ring = property(lambda p: _owner(_algebra._RINGELEMENT_METHODS[0].ring.fget(p)))
 
 from verin import _matrices  # noqa: E402, F401
 from verin._piecewise import Piecewise  # noqa: E402
@@ -190,6 +226,8 @@ __all__ = [
     "LazyExpression",
     "Unknown",
     "Matrix",
+    "Ring",
+    "Field",
     "PolynomialRing",
     "Indeterminate",
     "FiniteField",

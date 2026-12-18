@@ -58,6 +58,20 @@ int main(void) {
     check_text(ctx, sum, "x + 2");
     CHECK(sum == parse(ctx, "2 + x")); /* equal expressions, equal handles */
 
+    /* Ring membership and evaluation are native, not Python wrapper state. */
+    verin_value *pair = NULL;
+    verin_expression field, ring, variable, owner, polynomial, evaluated;
+    CHECK(verin_finite_field(ctx, 3, NULL, &field) == VERIN_OK);
+    CHECK(verin_polynomial_ring(ctx, "x", 1, field, NULL, &pair) == VERIN_OK);
+    CHECK(verin_value_list_length(pair) == 2);
+    CHECK(verin_value_expression(verin_value_list_item(pair, 0), &ring) == VERIN_OK);
+    CHECK(verin_value_expression(verin_value_list_item(pair, 1), &variable) == VERIN_OK);
+    verin_value_free(pair);
+    CHECK(verin_ring(ctx, variable, NULL, &owner) == VERIN_OK && owner == ring);
+    CHECK(verin_polynomial_ring_apply(ctx, ring, sum, NULL, &polynomial) == VERIN_OK);
+    CHECK(verin_polynomial_ring_evaluate(ctx, polynomial, two, NULL, &evaluated) == VERIN_OK);
+    check_text(ctx, evaluated, "1");
+
     /* Decimal text is not first converted to a C double. */
     verin_expression tenth = VERIN_NO_EXPRESSION;
     CHECK(verin_exact(ctx, "0.1", VERIN_NUL_TERMINATED, NULL, &tenth) == VERIN_OK);

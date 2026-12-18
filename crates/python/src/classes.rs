@@ -37,6 +37,8 @@ pub(crate) enum Kind {
     LazyExpression,
     LazyMatrix,
     PolynomialRing,
+    Ring,
+    Field,
     RingElement,
     Indeterminate,
     Integer,
@@ -57,7 +59,7 @@ pub(crate) enum Kind {
     OffsetScale,
 }
 
-#[pyclass(module="verin",extends=Expression,frozen)]
+#[pyclass(module = "verin", extends = SetExpression, frozen, weakref)]
 pub(crate) struct PolynomialRing {}
 #[pyclass(module="verin",name="_RingElement",extends=Expression,subclass,frozen)]
 pub(crate) struct RingElement {}
@@ -138,8 +140,22 @@ pub(crate) struct FunctionCall {}
 pub(crate) struct Condition {}
 
 /// Any set: `Reals`, `Interval(0, 1)`, ...
-#[pyclass(module = "verin", name = "SetExpression", extends = Expression, frozen)]
-pub(crate) struct SetExpression {}
+#[pyclass(module = "verin", name = "SetExpression", extends = Expression, subclass, frozen)]
+pub(crate) struct SetExpression {
+    kind: Kind,
+}
+
+#[pymethods]
+impl SetExpression {
+    #[getter]
+    fn _is_ring(&self) -> bool {
+        matches!(self.kind, Kind::Ring | Kind::Field | Kind::PolynomialRing)
+    }
+    #[getter]
+    fn _is_field(&self) -> bool {
+        self.kind == Kind::Field
+    }
+}
 
 /// An explicit matrix: `Matrix([[1, 2], [3, 4]])` (its constructor is set
 /// from Python). `*` is the matrix product.
@@ -197,7 +213,11 @@ pub(crate) fn wrap(
     expression.pending = matches!(kind, Kind::LazyMatrix | Kind::LazyExpression);
     let base = PyClassInitializer::from(expression);
     match kind {
-        Kind::PolynomialRing => any(Py::new(py, base.add_subclass(PolynomialRing {}))),
+        Kind::PolynomialRing => any(Py::new(
+            py,
+            base.add_subclass(SetExpression { kind })
+                .add_subclass(PolynomialRing {}),
+        )),
         Kind::RingElement => any(Py::new(py, base.add_subclass(RingElement {}))),
         Kind::Indeterminate => any(Py::new(
             py,
@@ -237,7 +257,9 @@ pub(crate) fn wrap(
         )),
         Kind::FunctionCall => any(Py::new(py, base.add_subclass(FunctionCall {}))),
         Kind::Condition => any(Py::new(py, base.add_subclass(Condition {}))),
-        Kind::SetExpression => any(Py::new(py, base.add_subclass(SetExpression {}))),
+        Kind::SetExpression | Kind::Ring | Kind::Field => {
+            any(Py::new(py, base.add_subclass(SetExpression { kind })))
+        }
         Kind::Matrix => any(Py::new(py, base.add_subclass(Matrix {}))),
         Kind::Solution => any(Py::new(py, base.add_subclass(Solution {}))),
         Kind::OffsetScale => any(Py::new(py, base.add_subclass(OffsetScale {}))),
@@ -277,7 +299,8 @@ fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
             Some("PolynomialRing") => Kind::PolynomialRing,
             Some("Indeterminate") => Kind::Indeterminate,
             Some("ring_element") => Kind::RingElement,
-            Some("FiniteField") => Kind::SetExpression,
+            Some("FiniteField" | "Rationals" | "Reals" | "Complexes") => Kind::Field,
+            Some("Integers") => Kind::Ring,
             _ => call_kind(function),
         },
         NodeKind::Integer => Kind::Integer,

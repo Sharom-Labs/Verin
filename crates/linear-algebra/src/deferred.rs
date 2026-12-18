@@ -11,6 +11,8 @@ use verin_kernel::{
     RegistryBuilder, Shape, Value,
 };
 
+mod comparison;
+const DET: &str = "matrix.determinant";
 const INVERSE: &str = "matrix.inverse";
 const POWER: &str = "matrix.power";
 const EXP: &str = "matrix.exp";
@@ -20,7 +22,9 @@ pub(super) fn register(
     b: &mut RegistryBuilder,
     matrix: FunctionId,
 ) -> Result<(), RegistrationError> {
-    for name in [INVERSE, EXP, POWER, INDEX] {
+    let key = b.property_key("determinant_comparison");
+    b.function_property(matrix, key, PropertyValue::Native(comparison::decision))?;
+    for name in [INVERSE, EXP, POWER, INDEX, DET] {
         b.fact_slot(FactSlotDescriptor {
             name: name.into(),
             hook: |_, _| Ok(None),
@@ -142,7 +146,8 @@ fn pending(ctx: &Ctx<'_>, op: &str, args: &[Value]) -> Result<Value, Error> {
     if op != "determinant" {
         facts.domain.shape = Some(s)
     } else {
-        facts.bits = FactBits(FactBits::SCALAR)
+        facts.bits = FactBits(FactBits::SCALAR);
+        put(ctx, &mut facts, DET, e)
     }
     match op {
         "inverse" => {
