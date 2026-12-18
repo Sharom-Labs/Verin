@@ -180,6 +180,12 @@ impl Rubi<'_, '_, '_> {
         let Some((u, p)) = coordinate else {
             return Ok(None);
         };
+        // Collect an ordinary Laurent polynomial immediately: no change
+        // of variable, and the recurrence can otherwise produce a deeply
+        // nested primitive too large for the differentiation checker.
+        if u != b.variable && !self.last_pass.get() {
+            return Ok(None);
+        }
         let Some(base) = polynomial(&b, &mut dep, u, &mut fuel)? else {
             return Ok(None);
         };

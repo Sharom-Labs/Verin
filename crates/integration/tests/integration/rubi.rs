@@ -684,3 +684,18 @@ fn laurent_expansion_retains_poles_and_constant_phase_branches() {
         }
     }
 }
+
+#[test]
+#[ignore = "slow: loads the pinned Rubi rules"]
+fn neutral_factor_replay_survives_the_coordinate_fallback() {
+    // Rubi 1.1.1.3 #1440 has an OSR trace on the neutral-factor pass.
+    // The alternative affine expansion has no whole-trace translator.
+    with_plain_ctx(|ctx| {
+        declare(ctx, REAL);
+        let e = parse(ctx, "(1-2*x)^3/(3+5*x)^2");
+        let (result, trace) = record(ctx, |ctx| integrate_with(ctx, e, "x", "rubi"));
+        let certificate = trace.certificate(ctx, result?)?;
+        cedar_checking::lean::lean_claim(ctx, &certificate)?;
+        Ok(())
+    });
+}

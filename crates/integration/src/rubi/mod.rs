@@ -266,6 +266,8 @@ pub(crate) struct Rubi<'i, 'c, 'w> {
     work_left: Cell<u32>,
     /// Expand missing neutral factors only in the integer-power fragment.
     neutral: Cell<bool>,
+    /// Do not preempt a replayable neutral-factor rule with a change of variable.
+    last_pass: Cell<bool>,
     /// The integrands being integrated, outermost first.
     active: RefCell<Vec<Expr>>,
     pub(crate) citations: RefCell<Vec<Citation>>,
@@ -301,6 +303,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
             step_limit: Cell::new(most_steps),
             work_left: Cell::new(most_steps * WORK_PER_STEP),
             neutral: Cell::new(false),
+            last_pass: Cell::new(false),
             active: RefCell::new(Vec::new()),
             citations: RefCell::new(Vec::new()),
             splits: Cell::new(0),
@@ -406,6 +409,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         // a quarter of the applications, so a long fruitless plain search
         // cannot use up the run before neutral factors are tried.
         let integer = self.integer_powers(f)?;
+        self.last_pass.set(!integer);
         if integer {
             self.step_limit.set(self.most_steps / 4);
         }
@@ -430,6 +434,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         }
         self.memo.replace(kept);
         self.neutral.set(true);
+        self.last_pass.set(true);
         let better = Agenda::search(self, f)?;
         if better.is_some() && (found.is_none() || complete(better)?) {
             return Ok(better);
@@ -665,8 +670,10 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
             let mark = self.citations.borrow().len();
             let answer = if variable_bits == 0 && !foreign {
                 self.in_power_coordinate(agenda, f, depth).await
-            } else {
+            } else if self.last_pass.get() {
                 self.waves(agenda, f, depth).await
+            } else {
+                Ok(None)
             };
             match answer {
                 Ok(Some(answer)) if cedar_rewriting::is_complete(ctx, answer)? => {
