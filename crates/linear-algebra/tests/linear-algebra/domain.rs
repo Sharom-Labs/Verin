@@ -125,7 +125,7 @@ fn cofactor_determinant(ctx: &Ctx<'_>, m: &[Vec<Expr>]) -> Result<Expr, Error> {
 }
 
 fn expand(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
-    ctx.expand(e, ExpandOptions::default())
+    ctx.force(ctx.expand(e, ExpandOptions::default())?)
 }
 
 fn cancel(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {

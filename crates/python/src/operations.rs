@@ -79,6 +79,7 @@ fn invoke(
         })
         .collect::<PyResult<Vec<Argument>>>()?;
     let workspace = match arguments.iter().find_map(Argument::workspace) {
+        _ if name == "polynomial_ring" => workspaces::current(py)?,
         Some(workspace) => workspace.clone(),
         None => workspaces::current(py)?,
     };
@@ -106,7 +107,7 @@ fn invoke(
             .collect::<Result<Vec<_>, _>>()?;
         let value = match (operation, unknown) {
             (Some(operation), _) if defer => {
-                verin::Value::Expr(ctx.defer_operation(operation, values)?)
+                verin::Value::Expr(verin::deferred_call(ctx, operation, values)?)
             }
             (Some(operation), _) => ctx.call_observing(operation, values)?,
             // Raises with "did you mean" suggestions.

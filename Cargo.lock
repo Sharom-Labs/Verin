@@ -363,6 +363,7 @@ dependencies = [
 name = "verin-conditions"
 version = "0.0.0"
 dependencies = [
+ "verin-algebra",
  "verin-api",
  "verin-core-functions",
  "verin-execution",
@@ -575,6 +576,7 @@ dependencies = [
 name = "verin-rewriting"
 version = "0.0.0"
 dependencies = [
+ "verin-algebra",
  "verin-core-functions",
  "verin-execution",
  "verin-kernel",

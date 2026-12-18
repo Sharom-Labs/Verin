@@ -12,7 +12,7 @@ pub(super) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
     builder.operation("free_symbols", free_symbols_operation)?;
     builder.operation("is_complete", is_complete_operation)?;
     builder.operation("operation_count", operation_count_operation)?;
-    builder.operation("substitute", substitute_operation)?;
+    builder.operation_with_structural_query("substitute", substitute_operation)?;
     builder.operation("substitute_exact", substitute_exact_operation)?;
     builder.operation("lift_repeated", lift_repeated_operation)
 }
@@ -74,7 +74,18 @@ fn substitute_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Err
         ));
     };
     let e = expression(e, "expression")?;
-    Ok(Value::Expr(substitute(ctx, e, &pairs(replacements)?)?))
+    let replacements = pairs(replacements)?;
+    // A composite pattern need not survive expansion. Only substitute
+    // symbols on the compact form, expanding the (often constant) result.
+    if let Some(p) = verin_algebra::compact(ctx, e)?
+        && replacements
+            .iter()
+            .all(|(from, _)| matches!(ctx.view(*from), Ok(verin_kernel::NodeView::Symbol(_))))
+    {
+        let result = substitute(ctx, p, &replacements)?;
+        return ctx.call_named("expand", &[Value::Expr(result)]);
+    }
+    Ok(Value::Expr(substitute(ctx, ctx.force(e)?, &replacements)?))
 }
 
 fn substitute_exact_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {

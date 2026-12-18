@@ -10,6 +10,10 @@ use crate::matrix::{Dense, with_guards};
 use crate::symbolic::berkowitz::{characteristic_coefficients, determinant_from};
 
 pub(crate) fn determinant_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    if let Some(v) = crate::deferred::shortcut(ctx, "determinant", arguments)? {
+        return Ok(Value::Expr(v));
+    }
+
     let (dense, guards) = matrix_argument(ctx, "determinant", arguments, 0)?;
     if !dense.is_square() {
         return Err(not_square("determinant", &dense));
@@ -30,6 +34,28 @@ pub(crate) fn determinant_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Resul
 
 /// The determinant of a square explicit matrix, expanded.
 pub(crate) fn determinant_of(ctx: &Ctx<'_>, dense: &Dense) -> Result<Expr, Error> {
+    // Triangular rational matrices need no elimination. Check both orientations.
+    if dense
+        .entries
+        .iter()
+        .all(|&e| crate::symbolic::is_number(ctx, e) == Ok(true))
+    {
+        let mut upper = true;
+        let mut lower = true;
+        for i in 0..dense.rows {
+            for j in 0..i {
+                upper &= crate::symbolic::is_zero(ctx, dense.entry(i, j))?;
+                lower &= crate::symbolic::is_zero(ctx, dense.entry(j, i))?;
+            }
+        }
+        if upper || lower {
+            let mut d = crate::symbolic::integer(ctx, 1)?;
+            for i in 0..dense.rows {
+                d = ctx.multiply(d, dense.entry(i, i))?
+            }
+            return Ok(d);
+        }
+    }
     if let Some(matrix) = rational_matrix(ctx, dense)? {
         let value = exact::rational::determinant(&matrix, ctx.run())?;
         return rational_expression(ctx, &value);

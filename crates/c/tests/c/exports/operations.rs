@@ -34,7 +34,9 @@ fn the_generic_entry_matches_the_typed_function() {
         assert_eq!(status, OK, "{}", session.message());
         let mut generic = 0;
         assert_eq!(verin_value_expression(result, &mut generic), OK);
-        assert_eq!(generic, typed);
+        let mut observed = 0;
+        assert_eq!(verin_evaluate(session.ctx, typed, &mut observed), OK);
+        assert_eq!(generic, observed);
         verin_value_free(argument);
         verin_value_free(result);
     }

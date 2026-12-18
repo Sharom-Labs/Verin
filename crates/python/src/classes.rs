@@ -37,6 +37,11 @@ pub(crate) enum Kind {
     Expression,
     LazyExpression,
     LazyMatrix,
+    PolynomialRing,
+    Ring,
+    Field,
+    RingElement,
+    Indeterminate,
     LazySolution,
     Integer,
     Rational,
@@ -56,6 +61,13 @@ pub(crate) enum Kind {
     Solution,
     OffsetScale,
 }
+
+#[pyclass(module = "verin", extends = SetExpression, frozen, weakref)]
+pub(crate) struct PolynomialRing {}
+#[pyclass(module="verin",name="_RingElement",extends=Expression,subclass,frozen)]
+pub(crate) struct RingElement {}
+#[pyclass(module="verin",extends=RingElement,frozen)]
+pub(crate) struct Indeterminate {}
 
 // PyO3 uses single native inheritance. The public Python LazyExpression
 // marker registers these wrappers so each retains its concrete result class.
@@ -156,11 +168,30 @@ pub(crate) struct FunctionCall {}
 pub(crate) struct Condition {}
 
 /// Any set: `Reals`, `Interval(0, 1)`, ...
-#[pyclass(module = "verin", name = "SetExpression", extends = Expression, frozen)]
-pub(crate) struct SetExpression {}
+#[pyclass(module = "verin", name = "SetExpression", extends = Expression, subclass, frozen)]
+pub(crate) struct SetExpression {
+    kind: Kind,
+}
+
+#[pymethods]
+impl SetExpression {
+    #[getter]
+    fn _is_ring(&self) -> bool {
+        matches!(self.kind, Kind::Ring | Kind::Field | Kind::PolynomialRing)
+    }
+    #[getter]
+    fn _is_field(&self) -> bool {
+        self.kind == Kind::Field
+    }
+}
 
 /// An explicit matrix: `Matrix([[1, 2], [3, 4]])` (its constructor is set
 /// from Python). `*` is the matrix product.
+///
+/// Deferred operations
+/// -------------------
+/// `inverse()`, `determinant()`, `exp(A)` and integer powers defer work.
+/// Shapes are checked immediately; `evaluate()` forces a result now.
 #[pyclass(module = "verin", name = "Matrix", extends = Expression, subclass, frozen)]
 pub(crate) struct Matrix {}
 
@@ -211,8 +242,20 @@ pub(crate) fn wrap(
     handle: Expr,
     kind: Kind,
 ) -> PyResult<Py<PyAny>> {
-    let base = PyClassInitializer::from(Expression::new(handle, workspace));
+    let expression = Expression::new(handle, workspace);
+    let base = PyClassInitializer::from(expression);
     match kind {
+        Kind::PolynomialRing => any(Py::new(
+            py,
+            base.add_subclass(SetExpression { kind })
+                .add_subclass(PolynomialRing {}),
+        )),
+        Kind::RingElement => any(Py::new(py, base.add_subclass(RingElement {}))),
+        Kind::Indeterminate => any(Py::new(
+            py,
+            base.add_subclass(RingElement {})
+                .add_subclass(Indeterminate {}),
+        )),
         Kind::Expression => any(Py::new(py, base)),
         Kind::LazyExpression => any(Py::new(py, base.add_subclass(_LazyExpression {}))),
         Kind::LazyMatrix => any(Py::new(
@@ -252,7 +295,9 @@ pub(crate) fn wrap(
         )),
         Kind::FunctionCall => any(Py::new(py, base.add_subclass(FunctionCall {}))),
         Kind::Condition => any(Py::new(py, base.add_subclass(Condition {}))),
-        Kind::SetExpression => any(Py::new(py, base.add_subclass(SetExpression {}))),
+        Kind::SetExpression | Kind::Ring | Kind::Field => {
+            any(Py::new(py, base.add_subclass(SetExpression { kind })))
+        }
         Kind::Matrix => any(Py::new(py, base.add_subclass(Matrix {}))),
         Kind::Solution => any(Py::new(py, base.add_subclass(Solution {}))),
         Kind::OffsetScale => any(Py::new(py, base.add_subclass(OffsetScale {}))),
@@ -280,7 +325,22 @@ fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
         }
         NodeKind::Call(function) if Some(function) == no_limit_head() => Kind::NoLimit,
         NodeKind::Call(function) if Some(function) == rule_head() => Kind::Rule,
-        NodeKind::Call(function) => call_kind(function),
+        NodeKind::Call(function) => match ctx
+            .registry()
+            .function_descriptor(function)
+            .map(|d| d.name.as_str())
+        {
+            Some(
+                "matrix_add" | "matrix_multiply" | "matrix_exp" | "matrix_power" | "inverse"
+                | "transpose" | "linear_solve",
+            ) => Kind::Matrix,
+            Some("PolynomialRing") => Kind::PolynomialRing,
+            Some("Indeterminate") => Kind::Indeterminate,
+            Some("ring_element") => Kind::RingElement,
+            Some("FiniteField" | "Rationals" | "Reals" | "Complexes") => Kind::Field,
+            Some("Integers") => Kind::Ring,
+            _ => call_kind(function),
+        },
         NodeKind::Integer => Kind::Integer,
         NodeKind::Rational => Kind::Rational,
         NodeKind::Symbol => symbol_kind(ctx, e)?,
@@ -289,6 +349,7 @@ fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
         NodeKind::Apply => Kind::FunctionCall,
         NodeKind::Guarded => return guarded_kind(ctx, e),
         NodeKind::Slot => Kind::Expression,
+        NodeKind::Pending if ctx.facts(e)?.domain.shape.is_some() => Kind::LazyMatrix,
         NodeKind::Pending => match ctx
             .pending_operation(e)?
             .and_then(|id| verin::operation_signature(ctx.registry().operation_name(id)))

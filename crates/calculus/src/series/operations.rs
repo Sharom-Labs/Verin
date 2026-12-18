@@ -246,11 +246,23 @@ pub(crate) fn coefficient_of_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Re
             "coefficient_of takes a series expansion and a power",
         ));
     };
+    if let Some(p) = verin_algebra::compact(ctx, *series)? {
+        return verin_algebra::polynomial_coefficient(ctx, p, *power).map(Value::Expr);
+    }
     let series = ctx.force_bounded(*series)?;
     if matches!(ctx.view(series)?, NodeView::Pending(_))
         && let Some(coefficient) = infinite::coefficient(ctx, series, *power)?
     {
         return Ok(Value::Expr(coefficient));
+    }
+    let value = ctx.force(series)?;
+    let body = match ctx.view(value)? {
+        NodeView::Guarded { value, .. } => value,
+        _ => value,
+    };
+    if !matches!(ctx.view(body)?,NodeView::Call{function,..} if Some(function)==ctx.registry().function(node::TRUNCATED_SERIES))
+    {
+        return verin_algebra::polynomial_coefficient(ctx, value, *power).map(Value::Expr);
     }
     let (stored, guards) = stored(ctx, series)?;
     let (numerator, denominator) = requested_power(ctx, stored.place, *power)?;

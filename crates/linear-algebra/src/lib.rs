@@ -15,6 +15,7 @@
 //! `symbolic`).
 
 mod certificates;
+mod deferred;
 mod domain;
 pub mod exact;
 mod matrix;
@@ -29,6 +30,7 @@ use verin_kernel::{RegistrationError, RegistryBuilder};
 /// crates (tests): pass them to `RegistryBuilder::finish`.
 pub const OPERATIONS: &[&str] = &[
     "matrix",
+    "exp",
     "identity_matrix",
     "zero_matrix",
     "shape",
@@ -59,14 +61,18 @@ pub const OPERATIONS: &[&str] = &[
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     use operations::*;
     matrix::register(builder)?;
+    builder.operation_with_pending_facts("exp", deferred::exp, operations::pending::facts)?;
     builder.operation("matrix", construction::matrix_operation)?;
     builder.operation("identity_matrix", construction::identity_matrix_operation)?;
     builder.operation("zero_matrix", construction::zero_matrix_operation)?;
     builder.operation_with_structural_query("shape", construction::shape_operation)?;
-    builder.operation("entry", construction::entry_operation)?;
+    builder.operation_with_structural_query("entry", construction::entry_operation)?;
     builder.operation("transpose", construction::transpose_operation)?;
     builder.operation("matrix_add", arithmetic::matrix_add_operation)?;
-    builder.operation("matrix_multiply", arithmetic::matrix_multiply_operation)?;
+    builder.operation_with_structural_query(
+        "matrix_multiply",
+        arithmetic::matrix_multiply_operation,
+    )?;
     builder.operation("trace", arithmetic::trace_operation)?;
     builder.operation_with_pending_facts(
         "determinant",

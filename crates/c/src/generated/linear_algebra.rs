@@ -18,6 +18,13 @@ use crate::{calls, raw};
 /// The operations' descriptions, for `verin_operation_call` and `verin_declared_operation_*`.
 pub(crate) const OPERATIONS: &[OperationInfo] = &[
     OperationInfo {
+        name: c"exp",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
         name: c"matrix",
         parameters: &[
             ParameterInfo { name: c"rows", kind: c"list[list[expression]]", default: None },
@@ -203,6 +210,83 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         result: c"condition",
     },
 ];
+
+/// Options for `exp`. Start from `verin_exp_options_init`.
+#[repr(C)]
+pub struct verin_exp_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_exp_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_exp_options_init(options: *mut verin_exp_options) {
+    let defaults = verin_exp_options {
+        size: size_of::<verin_exp_options>(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_exp_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_exp_options` of at least its `size` bytes.
+unsafe fn exp_options(ctx: &Ctx<'_>, options: *const verin_exp_options) -> Result<ExpOptions, Error> {
+    let _ = (ctx, options);
+    Ok(ExpOptions::default())
+}
+
+/// Returns the exponential of a scalar or a square matrix.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_exp(
+    ctx: *const Context,
+    expression: u64,
+    options: *const verin_exp_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let options = exp_options(ctx, options)?;
+            ctx.exp(expression, options)
+        })
+    }
+}
+
+/// Returns the exponential of a scalar or a square matrix.
+///
+/// The lazy form: returns a pending value, computed when observed.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_exp_lazy(
+    ctx: *const Context,
+    expression: u64,
+    options: *const verin_exp_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let options = exp_options(ctx, options)?;
+            ctx.lazy().exp(expression, options)
+        })
+    }
+}
 
 /// Options for `matrix`. Start from `verin_matrix_options_init`.
 #[repr(C)]

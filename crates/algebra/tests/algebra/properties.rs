@@ -205,3 +205,30 @@ fn pseudo_remainders_read_both_ways_agree() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: seeded polynomial homomorphisms"]
+fn conversion_and_evaluation_preserve_products_and_sums() {
+    use verin_api::AlgebraOperations;
+    use verin_kernel::Integer;
+    let mut random = Random(0x1218121);
+    with_plain_ctx(|ctx| {
+        let q = ctx.construct(ctx.registry().function("Rationals").unwrap(), &[])?;
+        let pair = ctx.polynomial_ring("x", q, Default::default())?;
+        let import = |e| ctx.polynomial_ring_apply(pair[0], e, Default::default());
+        for _ in 0..25 {
+            let a = parse(ctx, &random.polynomial(&["x"]));
+            let b = parse(ctx, &random.polynomial(&["x"]));
+            let point = ctx.integer(Integer::from_i64(random.below(11) as i64 - 5))?;
+            let eval = |p| ctx.polynomial_ring_evaluate(p, point, Default::default());
+            let (u, v) = (import(a)?, import(b)?);
+            assert_eq!(import(ctx.multiply(a, b)?)?, ctx.multiply(u, v)?);
+            assert_eq!(eval(import(ctx.add(a, b)?)?)?, ctx.add(eval(u)?, eval(v)?)?);
+            assert_eq!(
+                eval(ctx.multiply(u, v)?)?,
+                ctx.multiply(eval(u)?, eval(v)?)?
+            );
+        }
+        Ok(())
+    });
+}
