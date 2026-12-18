@@ -97,7 +97,10 @@ pub fn build_registry() -> Result<Registry, RegistrationError> {
         builder.cacheable(operation);
     }
     let mut operations = verin_api::declared_operations();
-    operations.push(verin_api::BUDGETED_PENDING_OPERATION);
+    operations.extend([
+        verin_api::BUDGETED_PENDING_OPERATION,
+        verin_integration::ENDPOINT_DERIVATIVE,
+    ]);
     builder.finish(&operations)
 }
 

@@ -174,6 +174,18 @@ impl<'c, 'w> Differentiator<'c, 'w> {
                 // `integral(f, x)′ = f`: the unevaluated antiderivative.
                 Ok(arguments[0])
             }
+            None if self.ctx.registry().function("integral") == Some(function) => {
+                if let Some(rule) = self.ctx.operation("_definite_endpoint_derivative")
+                    && let Value::Expr(body) = self.ctx.call(
+                        rule,
+                        &[Value::Expr(e), Value::Expr(self.current_variable())],
+                    )?
+                {
+                    Ok(body)
+                } else {
+                    Err(no_rule(self.ctx, e))
+                }
+            }
             None => self.complex_part(e, function, arguments[0]),
         }
     }
@@ -359,6 +371,17 @@ pub(crate) fn derivative_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result
         .ok_or_else(|| crate::invalid("order", "the order must be a nonnegative integer"))?;
     if order == 1
         && let Some(body) = integral_derivative(ctx, *expression, variable)?
+    {
+        return Ok(Value::Expr(body));
+    }
+    if order == 1
+        && !ctx.recording()
+        && ctx
+            .pending_operation(*expression)?
+            .is_some_and(|id| ctx.registry().operation_name(id) == "integrate")
+        && let Some(rule) = ctx.operation("_definite_endpoint_derivative")
+        && let Value::Expr(body) =
+            ctx.call(rule, &[Value::Expr(*expression), Value::Expr(variable)])?
     {
         return Ok(Value::Expr(body));
     }

@@ -32,6 +32,7 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
         construct: None,
         facts: None,
     })?;
+    builder.operation(crate::ENDPOINT_DERIVATIVE, endpoint_derivative)?;
     Ok(())
 }
 
@@ -194,6 +195,82 @@ pub fn pending_integral(ctx: &Ctx<'_>, e: Expr) -> Result<Option<Expr>, Error> {
     named_node(ctx, ctx.force_tree(body)?, variable, ctx.force_tree(over)?).map(Some)
 }
 
+/// FTC for a moving bound of an unevaluated integral. Proving continuity
+/// on the whole real line is sufficient for existence and for a two-sided
+/// derivative; do not mistake a single sample or one-sided domain for it.
+fn endpoint_derivative(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    let [Value::Expr(value), Value::Expr(variable)] = args else {
+        return Ok(Value::Nothing);
+    };
+    let value = pending_integral(ctx, *value)?.unwrap_or(*value);
+    let value = binder::names(ctx, value)?.map_or(value, |(canonical, _)| canonical);
+    let Some((lambda, over, domain)) = one_dimensional(ctx, value)? else {
+        return Ok(Value::Nothing);
+    };
+    let Some(path) = path::Path::read(ctx, over)? else {
+        return Ok(Value::Nothing);
+    };
+    if path.set || !path.real(ctx)? || !matches!(ctx.view(*variable)?, NodeView::Symbol(_)) {
+        return Ok(Value::Nothing);
+    }
+    let (fixed, negative) = if path.b == *variable {
+        (path.a, false)
+    } else if path.a == *variable {
+        (path.b, true)
+    } else {
+        return Ok(Value::Nothing);
+    };
+    if path::infinity(ctx, fixed)? != 0
+        || verin_rewriting::free_symbols(ctx, fixed)?.contains(variable)
+        || verin_rewriting::free_symbols(ctx, lambda)?.contains(variable)
+    {
+        return Ok(Value::Nothing);
+    }
+    let line = path::Path {
+        a: ctx.construct_builtin(B::NegativeInfinity, &[])?,
+        b: ctx.construct_builtin(B::Infinity, &[])?,
+        set: false,
+    };
+    if !line.interior_in(ctx, domain)?
+        || !continuity::continuous(ctx, continuity::body(ctx, lambda)?, line, true)?
+    {
+        return Ok(Value::Nothing);
+    }
+    let answer = continuity::at(ctx, lambda, *variable)?;
+    Ok(Value::Expr(if negative {
+        ctx.multiply(ctx.integer(verin_kernel::Integer::from_i64(-1))?, answer)?
+    } else {
+        answer
+    }))
+}
+
+fn one_dimensional(ctx: &Ctx<'_>, e: Expr) -> Result<Option<(Expr, Expr, Option<Expr>)>, Error> {
+    let NodeView::Call {
+        function,
+        arguments: [lambda, over, extra @ ..],
+    } = ctx.view(e)?
+    else {
+        return Ok(None);
+    };
+    if ctx.registry().function(crate::INTEGRAL) != Some(function)
+        || !matches!(ctx.view(*lambda)?, NodeView::Lambda { arity: 1, .. })
+    {
+        return Ok(None);
+    }
+    let domain = match extra {
+        [] => None,
+        [domains] => match ctx.view(*domains)? {
+            NodeView::Call {
+                function,
+                arguments: [domain],
+            } if function == B::Tuple.id() => Some(*domain),
+            _ => return Ok(None),
+        },
+        _ => return Ok(None),
+    };
+    Ok(Some((*lambda, *over, domain)))
+}
+
 /// Integration data for certified quadrature, already checked against
 /// the bound variable's declared domain. Absent bounds denote infinities.
 #[doc(hidden)]
@@ -207,32 +284,12 @@ pub struct NumericPath {
 #[doc(hidden)]
 pub fn numeric_path(ctx: &Ctx<'_>, e: Expr) -> Result<Option<NumericPath>, Error> {
     let e = binder::names(ctx, e)?.map_or(e, |(value, _)| value);
-    let NodeView::Call {
-        function,
-        arguments: [lambda, over, extra @ ..],
-    } = ctx.view(e)?
-    else {
+    let Some((lambda, over, domain)) = one_dimensional(ctx, e)? else {
         return Ok(None);
     };
-    if ctx.registry().function(crate::INTEGRAL) != Some(function) {
+    let body = continuity::body(ctx, lambda)?;
+    let Some(path) = path::Path::read(ctx, over)? else {
         return Ok(None);
-    }
-    let NodeView::Lambda { arity: 1, body } = ctx.view(*lambda)? else {
-        return Ok(None);
-    };
-    let Some(path) = path::Path::read(ctx, *over)? else {
-        return Ok(None);
-    };
-    let domain = match extra {
-        [] => None,
-        [domains] => match ctx.view(*domains)? {
-            NodeView::Call {
-                function,
-                arguments: [domain],
-            } if function == B::Tuple.id() => Some(*domain),
-            _ => return Ok(None),
-        },
-        _ => return Ok(None),
     };
     let (mut a, mut b) = (path::rational(ctx, path.a)?, path::rational(ctx, path.b)?);
     let (l, r) = (path::infinity(ctx, path.a)?, path::infinity(ctx, path.b)?);

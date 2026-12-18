@@ -33,7 +33,11 @@ pub use function::INTEGRAL;
 
 /// The operations [`register`] adds, for registries built from a subset of
 /// crates (tests): pass them to `RegistryBuilder::finish`.
-pub const OPERATIONS: &[&str] = &["integrate"];
+pub const OPERATIONS: &[&str] = &["integrate", ENDPOINT_DERIVATIVE];
+
+/// Internal structural query used by calculus, not part of the native API.
+#[doc(hidden)]
+pub const ENDPOINT_DERIVATIVE: &str = "_definite_endpoint_derivative";
 
 /// Registers `integrate` and the function `integral` of its unevaluated
 /// results.

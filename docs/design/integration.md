@@ -72,7 +72,10 @@ limit returns `no_limit(integral(...), improper_endpoint(point, side,
 limit))`, where `side` is −1 (from the left), 1 (from the right), or 0
 (at infinity). Opposite divergent sides are never cancelled as a
 principal value. Unknown endpoints and unproved continuity stay
-unevaluated. Parameter cases and finite continuous partial answers retain
+unevaluated. For a continuous integrand with a moving real endpoint, an
+unevaluated definite integral can still be differentiated by the
+fundamental theorem when the engine proves continuity. Parameter cases
+and finite continuous partial answers retain
 the unsolved part. Resource stops use `incomplete(...)` with the request,
 including its bounds, so the call can be retried.
 

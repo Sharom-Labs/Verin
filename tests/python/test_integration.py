@@ -199,3 +199,13 @@ def test_algebraic_residue_binders_in_an_antiderivative_are_readable():
         assert "#1" not in text
     assert "root((t ↦" in str(result)
     assert Expression.parse(str(result)) == result
+
+
+def test_a_continuous_unevaluated_integral_differentiates_at_its_variable_endpoint():
+    upper = Symbol("gaussian_upper", domain=Reals)
+    integrand = Expression.parse("exp(-r²)")
+    pending = integrand.integrate(r, over=(0, upper))
+    assert pending.derivative(upper) == integrand.substitute({r: upper})
+    assert pending.is_deferred
+    assert pending.evaluate().derivative(upper) == integrand.substitute({r: upper})
+    assert integrand.integrate(r, over=(upper, 0)).derivative(upper) == -integrand.substitute({r: upper})
