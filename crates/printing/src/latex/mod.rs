@@ -15,9 +15,9 @@ use crate::structure::{
 };
 use crate::units;
 
-pub(crate) fn has_latex(name: &str) -> bool {
-    notation::head(name).is_some()
-}
+/// Presence of this private registry property key marks the bundled build.
+/// No per-node lookup: only the extension fallback consults it.
+pub(crate) const REQUIRE_SPELLING: &str = "verin.printing.require_latex_spelling";
 
 pub(crate) fn write(ctx: &Ctx<'_>, e: Expr, out: &mut String) -> Result<(), Error> {
     Printer {
@@ -414,7 +414,7 @@ impl<'w> Printer<'_, 'w> {
         descriptor: &verin_kernel::FunctionDescriptor,
         arguments: &'w [Expr],
     ) -> Result<(), Error> {
-        name::write_head(descriptor, self.out);
+        name::write_head(self.ctx, descriptor, self.out)?;
         if descriptor.arity != Some(0) || !arguments.is_empty() {
             self.arguments(arguments)?;
         }

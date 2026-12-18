@@ -33,19 +33,12 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
     builder.operation("to_python", to_python_operation)
 }
 
-/// Checks that the bundled registry does not silently use the extension
-/// fallback for a built-in head. Custom registries need not pass this audit.
+/// Marks the bundled registry so missing LaTeX for any of its registered
+/// heads is an error, not a fallback. Custom registries use `register`.
 #[doc(hidden)]
-pub fn audit_standard_latex(registry: &verin_kernel::Registry) -> Result<(), Error> {
-    for head in registry.function_descriptors() {
-        if !latex::has_latex(&head.name) {
-            return Err(Error::new(
-                ErrorKind::Internal,
-                format!("no LaTeX spelling for bundled head {:?}", head.name),
-            ));
-        }
-    }
-    Ok(())
+pub fn register_standard(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
+    builder.property_key(latex::REQUIRE_SPELLING);
+    register(builder)
 }
 
 /// Appends `expression` in `form` to `out`. The fast path for bindings that

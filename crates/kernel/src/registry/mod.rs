@@ -169,12 +169,6 @@ impl Registry {
         self.function_entry(id).map(|entry| &entry.descriptor)
     }
 
-    /// Engine inventory for auditing bundled head renderers.
-    #[doc(hidden)]
-    pub fn function_descriptors(&self) -> impl Iterator<Item = &FunctionDescriptor> {
-        self.functions.entries().map(|entry| &entry.descriptor)
-    }
-
     pub(crate) fn function_entry(&self, id: FunctionId) -> Option<&FunctionEntry> {
         self.functions.entry(id)
     }

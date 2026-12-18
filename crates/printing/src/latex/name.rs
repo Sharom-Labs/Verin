@@ -37,18 +37,46 @@ pub(crate) fn descriptor<'w>(
 }
 
 pub(super) fn write_function(ctx: &Ctx<'_>, id: FunctionId, out: &mut String) -> Result<(), Error> {
-    write_head(descriptor(ctx, id)?, out);
-    Ok(())
+    write_head(ctx, descriptor(ctx, id)?, out)
 }
 
-pub(super) fn write_head(descriptor: &FunctionDescriptor, out: &mut String) {
-    if descriptor.decorations.is_empty()
-        && let Some(latex) = super::notation::head(&descriptor.name)
-    {
-        out.push_str(latex);
-    } else {
-        write_name(&descriptor.name, &descriptor.decorations, true, out);
+pub(super) fn write_head(
+    ctx: &Ctx<'_>,
+    descriptor: &FunctionDescriptor,
+    out: &mut String,
+) -> Result<(), Error> {
+    if let Some(latex) = super::notation::head(&descriptor.name) {
+        if descriptor.decorations.is_empty() {
+            out.push_str(latex);
+        } else {
+            write_name(&descriptor.name, &descriptor.decorations, true, out);
+        }
+        return Ok(());
     }
+    extension_head(ctx, descriptor, out)
+}
+
+#[cold]
+fn extension_head(
+    ctx: &Ctx<'_>,
+    descriptor: &FunctionDescriptor,
+    out: &mut String,
+) -> Result<(), Error> {
+    if ctx
+        .registry()
+        .property_key(super::REQUIRE_SPELLING)
+        .is_some()
+    {
+        return Err(Error::new(
+            ErrorKind::Internal,
+            format!(
+                "no LaTeX spelling for bundled head {:?}; please report this bug",
+                descriptor.name
+            ),
+        ));
+    }
+    write_name(&descriptor.name, &descriptor.decorations, true, out);
+    Ok(())
 }
 
 pub(super) fn write_name(name: &str, decorations: &Decorations, function: bool, out: &mut String) {

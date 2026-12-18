@@ -1,6 +1,6 @@
 //! Explicit LaTeX spellings for the standard registry. An extension's own
-//! named function can still print as a named operator; the registry audit
-//! requires every bundled head to choose its spelling here.
+//! named function can still print as a named operator in a custom registry;
+//! the bundled registry requires every head to choose its spelling here.
 
 pub(super) fn head(name: &str) -> Option<&'static str> {
     if let Some((_, latex)) = crate::names::standard_character(name) {
