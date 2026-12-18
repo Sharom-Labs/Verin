@@ -84,3 +84,79 @@ pub(crate) fn split_units(ctx: &Ctx<'_>, factors: &[Expr]) -> Result<Option<Unit
     }
     Ok((!units.is_empty()).then_some(UnitSplit { scalars, units }))
 }
+
+pub(crate) struct Display {
+    pub(crate) value: Expr,
+    pub(crate) scale: Expr,
+    pub(crate) coefficient: Expr,
+}
+
+pub(crate) fn display(ctx: &Ctx<'_>, e: Expr) -> Result<Option<Display>, Error> {
+    if !ctx.facts(e)?.bits.contains(FactBits::PRESENTATION) {
+        return Ok(None);
+    }
+    let NodeView::Call {
+        function,
+        arguments: [value, scale],
+    } = ctx.view(e)?
+    else {
+        return Ok(None);
+    };
+    let coefficient = ctx
+        .registry()
+        .property_key("unit_display_coefficient")
+        .and_then(|key| ctx.property(function, key));
+    Ok(match coefficient {
+        Some(PropertyValue::Formula(read)) => Some(Display {
+            value: *value,
+            scale: *scale,
+            coefficient: read(ctx, &[*value, *scale])?,
+        }),
+        _ => None,
+    })
+}
+
+pub(crate) fn kind(ctx: &Ctx<'_>, e: Expr) -> Result<Option<(Expr, String)>, Error> {
+    let NodeView::Call {
+        function,
+        arguments: [value, _],
+    } = ctx.view(e)?
+    else {
+        return Ok(None);
+    };
+    let Some(key) = ctx.registry().property_key("unit_kind_name") else {
+        return Ok(None);
+    };
+    let Some(PropertyValue::Native(read)) = ctx.property(function, key) else {
+        return Ok(None);
+    };
+    Ok(match read(ctx, &[Value::Expr(e)])? {
+        Value::Text(name) => Some((*value, name)),
+        _ => None,
+    })
+}
+
+/// An exact terminating decimal when it fits the small-integer formatter.
+/// Otherwise use the ordinary exact rational printer, never rounding a reading.
+pub(crate) fn decimal(ctx: &Ctx<'_>, e: Expr) -> Result<Option<String>, Error> {
+    let NodeView::Rational(q) = ctx.view(e)? else {
+        return Ok(None);
+    };
+    let Some((n, d)) = q.numerator().to_i64().zip(q.denominator().to_i64()) else {
+        return Ok(None);
+    };
+    let d = u128::from(d.unsigned_abs());
+    let n_value = u128::from(n.unsigned_abs());
+    let mut rest = n_value % d;
+    let mut decimals = String::new();
+    for _ in 0..20 {
+        rest *= 10;
+        decimals.push(char::from(b'0' + (rest / d) as u8));
+        rest %= d;
+        if rest == 0 {
+            let sign = if n < 0 { "-" } else { "" };
+            return Ok(Some(format!("{sign}{}.{decimals}", n_value / d)));
+        }
+    }
+    Ok(None)
+}

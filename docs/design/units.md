@@ -1,4 +1,4 @@
-# Units (as built, 2026-12-17)
+# Units (as built for the bones)
 
 The approved design is the symrs units design (approved 2026-12-11, in the
 symrs repository: `docs/design/units.md`, tracker T0563): dimensions,
@@ -56,12 +56,13 @@ symbols and on nodes below which some slot value exists (see "Speed").
 
 | Function | Rule |
 |---|---|
-| sum, piecewise values | every term has one dimension; a unit-free term is dimensionless (so `x·m + x` raises: a symbol without `quantity=` is a plain number, as approved) |
+| sum, piecewise values | every term has one dimension and compatible kinds; a unit-free term is dimensionless (so `x·m + x` raises: a symbol without `quantity=` is a plain number, as approved) |
 | product | dimensions multiply |
 | power | a base with a dimension takes only a rational exponent (`m^(3/2)` is fine, `m^n` raises); exponents are dimensionless |
 | `=`, `≠`, `<`, `≤`, `>`, `≥` | both sides have one dimension; the integer 0 fits any (`m > 0`) |
 | `abs`, `conjugate`, `real_part`, `imaginary_part`, `hold` | keep their argument's dimension |
-| `∈`, logic, quantifiers, tuples | carry no dimension |
+| `∈`, logic, quantifiers, tuples, solution sets, `sign` and `phase` | carry no dimension |
+| unevaluated `integral(f, x)` | has the dimension of `f` times the dimension of `x` |
 | every other function (`exp`, `sin`, `log`, ...) | dimensionless arguments only; `sin(m/km)` is fine |
 | `f(t)` for an undefined `f` | may take quantities; its value counts as dimensionless (conservative: `f(t) + t` raises until functions can declare a quantity) |
 
@@ -98,9 +99,22 @@ convert into each other.
 (each unit atom replaced by its exact scale times base units), divides, and
 returns the exact coefficient times `target`, which must be a product of
 units. `(36·km/(3600·s)).convert_units(m/s)` is `10·m/s`. It raises across
-dimensions, between angles and plain numbers, between groups that share a
+dimensions, between angles and plain numbers, between known kinds that share a
 dimension, and for measured scales. A `quantity=` symbol converts by its kind:
-a mass `m` in grams is `1000·m/kg·g`.
+a mass `m` in grams is `1000·m/kg·g`. Terms of a sum are reduced to scalar
+readings before the target is factored back in, so the result can be a
+factored expression rather than a syntactically identical sum.
+
+`e.convert_units(units.si)` selects coherent SI units. Named kinds use their
+coherent unit when one exists (Hz, Bq, Gy, Sv, J, and so on); torque uses N·m,
+angular frequency uses rad/s, and other dimensions use coherent base-unit
+products. A pure ratio becomes a number. A conversion to a product of units
+keeps a known kind, even if that product alone would be ambiguous.
+
+Energy and torque cannot be added or converted into one another. A product
+such as `N * m` has the right dimension, but does not imply either kind;
+`(N * m).as_kind(units.torque)` declares it without changing its value. This
+also works for the existing same-dimension groups (Hz/Bq and Gy/Sv).
 
 **Certification.** `convert_units` declares the claim `equivalence` and the
 certificate kind `unit_conversion`. Its checker reads both sides as exact
@@ -110,7 +124,8 @@ building any expression. The extracted reader proves equality and definedness
 when it returns a match (`CedarProved`). It distributes fractional powers
 only across nonnegative factors, and declines when a negative power could
 have a zero base. Sums, opaque calls, and scales the reader cannot represent
-exactly also give `Unsupported`.
+exactly also give `Unsupported`. System targets, kind annotations, and affine
+display may give `Unsupported`; none gains stronger evidence from this build.
 
 The Lean theorem uses the catalogue equations (including the positivity of
 the base-unit axes and π) and the adapter's expression and sign facts as
@@ -141,24 +156,34 @@ import from `unit_catalogue()`, so the catalogue lives in Rust only.
 
 ## Offset scales
 
-`temperature_at(celsius, 20)` is `5863/20·K`, `temperature_difference(celsius,
-5)` is `5·K` (Rust API; the approved Python spelling is
-`units.temperature.celsius.at(20)` and `.difference(5)`, not wired yet).
-`20·celsius`, and any other arithmetic on the offset scale, raises naming
-both. Temperatures are stored in kelvin, as approved.
+`units.temperature.celsius.at(20)` constructs exactly `5863/20·K`;
+`units.temperature.celsius.difference(5)` constructs a signed change of 5 K.
+`20·celsius`, and any other arithmetic on the offset scale itself, raises
+naming both constructors. Absolute temperatures are stored in kelvin.
+`(2 * celsius.at(20)).convert_units(celsius)` displays `313.15 °C`; it is a
+view of the exact kelvin value, not an offset factor, and ordinary arithmetic
+consumes that underlying value. Code output recreates the view with
+`.convert_units(celsius)`. A temperature difference (including subtraction of
+absolute temperatures) does not accept an absolute Celsius display target.
+
+## Calculus and solving
+
+The plug-in checks a derivative's dimension against the input dimension
+quotiented by the differentiation variable's dimension to the given order.
+Integration multiplies by the variable's dimension; a result the algorithms
+cannot build with that dimension stays unevaluated. A logarithmic
+antiderivative uses a dimensionless coherent reading (for example
+`log(abs(t/s))` for a time variable). Solving checks both equation sides and
+restricts candidates by the unknowns' dimensions, kinds, and declared domains;
+for example, a positive-length root stays a length, and a negative mass is
+not a solution for an ordinary mass symbol. The areas reach these checks
+through registered properties and do not depend on the units crate.
 
 ## Not built yet
 
-- `.convert_units(units.si)` and other module targets; the kind-preserving
-  coherent choices for `units.si`.
-- Converting to `celsius` for display; `units.temperature.celsius.at(...)`
-  and `.difference(...)` in Python (the Rust functions exist).
-- Kinds that share a dimension beyond the conversion groups (torque and
-  energy, `.as_kind`), logarithmic units, and everything in stages 3 to 6 of
-  the approved design (imperial, US customary, astronomical, constants, CGS,
-  natural units).
-- Dimension checks inside `derivative`, `integrate`, and `solve` beyond what
-  construction already enforces.
+Logarithmic units, additional unit-system modules, and stages 3 to 6 of the
+approved design (imperial, US customary, astronomical, constants, CGS, and
+natural units). No new Lean proofs are part of this build.
 
 ## Speed
 

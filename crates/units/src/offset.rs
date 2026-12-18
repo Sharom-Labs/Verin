@@ -11,6 +11,7 @@ use crate::catalogue::{self, Scale};
 /// `temperature_at(celsius, 20)` is `5863/20·K`.
 pub fn temperature_at(ctx: &Ctx<'_>, scale: Expr, value: Expr) -> Result<Expr, Error> {
     let offset = offset_of(ctx, scale)?;
+    require_reading(ctx, value)?;
     let kelvin = atoms::atom(ctx, catalogue::lookup("K")?)?;
     ctx.multiply(ctx.add(value, offset)?, kelvin)
 }
@@ -19,8 +20,79 @@ pub fn temperature_at(ctx: &Ctx<'_>, scale: Expr, value: Expr) -> Result<Expr, E
 /// `temperature_difference(celsius, 5)` is `5·K`.
 pub fn temperature_difference(ctx: &Ctx<'_>, scale: Expr, value: Expr) -> Result<Expr, Error> {
     offset_of(ctx, scale)?;
+    require_reading(ctx, value)?;
     let kelvin = atoms::atom(ctx, catalogue::lookup("K")?)?;
-    ctx.multiply(value, kelvin)
+    let change = ctx.multiply(value, kelvin)?;
+    difference_kind(ctx, change)
+}
+
+fn difference_kind(ctx: &Ctx<'_>, change: Expr) -> Result<Expr, Error> {
+    if super::checks::is_zero(ctx, change)? {
+        return Ok(change);
+    }
+    super::tag::with_kind(ctx, change, super::kinds::lookup("temperature.difference")?)
+}
+
+/// An ordinary sum with one negated absolute temperature is a difference.
+/// Work on coherent readings so the subtraction cannot retain an offset or
+/// depend on the unit that two otherwise equal temperatures were written in.
+pub(crate) fn temperature_sum(
+    ctx: &Ctx<'_>,
+    arguments: &[cedar_kernel::Value],
+) -> Result<cedar_kernel::Value, Error> {
+    use super::{catalogue::Group, conversion::Signature};
+    use cedar_kernel::{BuiltinFunction, NodeView, Value};
+    let [Value::Expr(left), Value::Expr(right)] = arguments else {
+        return Ok(Value::Nothing);
+    };
+    let a = Signature::of(ctx, *left)?;
+    let b = Signature::of(ctx, *right)?;
+    if a.dimension != super::Dimension::base(4)
+        || a != b
+        || a.group != Group::Plain
+        || ctx.may_be_infinite(*left)?
+        || ctx.may_be_infinite(*right)?
+    {
+        return Ok(Value::Nothing);
+    }
+    let negative_factor = |value| -> Result<bool, Error> {
+        let NodeView::Call {
+            function,
+            arguments,
+        } = ctx.view(value)?
+        else {
+            return Ok(false);
+        };
+        if function != BuiltinFunction::Multiply.id() {
+            return Ok(false);
+        }
+        for &factor in arguments {
+            if match ctx.view(factor)? {
+                NodeView::Integer(number) => number.is_negative(),
+                NodeView::Rational(number) => number.numerator().is_negative(),
+                _ => false,
+            } {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    };
+    if negative_factor(*left)? == negative_factor(*right)? {
+        return Ok(Value::Nothing);
+    }
+    let a = super::conversion::si_coefficient(ctx, *left)?;
+    let b = super::conversion::si_coefficient(ctx, *right)?;
+    let kelvin = atoms::atom(ctx, catalogue::lookup("K")?)?;
+    Ok(Value::Expr(difference_kind(
+        ctx,
+        ctx.multiply(ctx.add(a, b)?, kelvin)?,
+    )?))
+}
+
+fn require_reading(ctx: &Ctx<'_>, value: Expr) -> Result<(), Error> {
+    let scalar = ctx.integer(Integer::ONE)?;
+    crate::conversion::Signature::of(ctx, value)?
+        .require_compatible(&crate::conversion::Signature::of(ctx, scalar)?)
 }
 
 fn offset_of(ctx: &Ctx<'_>, scale: Expr) -> Result<Expr, Error> {
@@ -40,4 +112,96 @@ fn offset_of(ctx: &Ctx<'_>, scale: Expr) -> Result<Expr, Error> {
             "only offset scales (celsius) build temperatures this way; multiply other units directly, as in 300·K",
         )),
     }
+}
+
+/// A display view is not a new temperature scale for arithmetic. Its first
+/// argument is the actual quantity; the second identifies the requested scale.
+const DISPLAY: &str = "QuantityDisplay";
+
+pub(crate) fn register(
+    builder: &mut cedar_kernel::RegistryBuilder,
+) -> Result<(), cedar_kernel::RegistrationError> {
+    use cedar_kernel::{
+        Decorations, FactBits, FunctionDescriptor, FunctionProperties, PropertyValue, RuleOutcome,
+    };
+    let id = builder.function(FunctionDescriptor {
+        name: DISPLAY.into(),
+        decorations: Decorations::default(),
+        arity: Some(2),
+        properties: FunctionProperties::default(),
+        construct: Some(|construction| {
+            let ctx = construction.ctx();
+            let [value, scale] = construction.arguments() else {
+                unreachable!("fixed arity")
+            };
+            coefficient(ctx, *value, *scale)?;
+            Ok(RuleOutcome::Keep)
+        }),
+        facts: Some(|ctx, _, args| {
+            let mut facts = ctx
+                .facts(args[0])
+                .map(|facts| facts.into_owned())
+                .unwrap_or_default();
+            facts.bits.0 |= FactBits::PRESENTATION;
+            facts
+        }),
+    })?;
+    let combine = builder.property_key("combine_slotted_sum");
+    builder.function_property(
+        cedar_kernel::BuiltinFunction::Add.id(),
+        combine,
+        PropertyValue::Native(temperature_sum),
+    )?;
+    let property = builder.property_key("unit_display_coefficient");
+    builder.function_property(id, property, PropertyValue::Formula(coefficient_formula))
+}
+
+pub(crate) fn is_display(ctx: &Ctx<'_>, function: cedar_kernel::FunctionId) -> bool {
+    ctx.registry().function(DISPLAY) == Some(function)
+}
+
+pub(crate) fn display_parts(ctx: &Ctx<'_>, e: Expr) -> Result<Option<(Expr, Expr)>, Error> {
+    if let cedar_kernel::NodeView::Call {
+        function,
+        arguments: [value, scale],
+    } = ctx.view(e)?
+        && is_display(ctx, function)
+    {
+        return Ok(Some((*value, *scale)));
+    }
+    Ok(None)
+}
+
+pub(crate) fn display(ctx: &Ctx<'_>, value: Expr, scale: Expr) -> Result<Expr, Error> {
+    let function = ctx
+        .registry()
+        .function(DISPLAY)
+        .ok_or_else(atoms::not_registered)?;
+    ctx.construct(function, &[ctx.force(value)?, scale])
+}
+
+fn coefficient_formula(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<Expr, Error> {
+    let [value, scale] = arguments else {
+        unreachable!("fixed arity")
+    };
+    coefficient(ctx, *value, *scale)
+}
+
+fn coefficient(ctx: &Ctx<'_>, value: Expr, scale: Expr) -> Result<Expr, Error> {
+    use crate::conversion::Signature;
+    let kelvin = atoms::atom(ctx, catalogue::lookup("K")?)?;
+    let signature = Signature::of(ctx, value)?;
+    signature.require_compatible(&Signature::of(ctx, kelvin)?)?;
+    if signature.group == super::catalogue::Group::TemperatureDifference {
+        return Err(super::checks::mismatch(
+            "a temperature difference is not an absolute Celsius reading; convert it to kelvin"
+                .into(),
+        ));
+    }
+    let number = crate::conversion::si_coefficient(ctx, value)?;
+    let offset = offset_of(ctx, scale)?;
+    ctx.add(
+        number,
+        ctx.multiply(ctx.integer(Integer::from_i64(-1))?, offset)?,
+    )
 }

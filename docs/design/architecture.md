@@ -89,6 +89,11 @@ had no facts at all (not even scalar). The hook's presence is part of the
 registry fingerprint. Nothing else in the kernel changed: declared functions
 are symbols.
 
+**As built (presentation views):** a plug-in can mark a call as a view of
+its first argument, with distinct printing data. Ordinary construction and
+forcing consume the underlying value; printing can retain the view. The
+kernel does not know which units, if any, use it.
+
 **As built (2026-12-17):** `storage` depends on `kernel`, `execution`, and
 `format` (the shared format header and value encoding, split out of
 `checking` so storage builds beside the checkers); the kernel

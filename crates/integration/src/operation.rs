@@ -196,9 +196,41 @@ pub(crate) const DEEPEST_CASE: u32 = 3;
 impl Integrator<'_, '_> {
     /// The antiderivative, or the unevaluated integral, or a sum of both.
     pub(crate) fn integrate(&self, e: Expr, depth: u32) -> Result<Expr, Error> {
-        match self.solve(e, depth)? {
-            Some(result) => Ok(result),
-            None => self.unevaluated(e),
+        let ctx = self.ctx;
+        let has_units = cedar_rewriting::unit_hooks::has_slots(ctx, e)?
+            || cedar_rewriting::unit_hooks::has_slots(ctx, self.variable)?;
+        let solution = self.solve(e, depth);
+        match solution {
+            Ok(Some(result)) => {
+                match cedar_rewriting::unit_hooks::check_calculus(ctx, e, self.variable, result, 1)
+                {
+                    Ok(()) => Ok(result),
+                    Err(error)
+                        if has_units && cedar_rewriting::unit_hooks::is_dimension_error(&error) =>
+                    {
+                        self.unevaluated(e)
+                    }
+                    Err(error) => Err(error),
+                }
+            }
+            Ok(None) => self.unevaluated(e),
+            Err(error) if has_units && cedar_rewriting::unit_hooks::is_dimension_error(&error) => {
+                if self.method.power_rule() {
+                    let mut dependence = Dependence::new(self.variable);
+                    if let Some(result) = power_rule::integrate(self, &mut dependence, e)? {
+                        cedar_rewriting::unit_hooks::check_calculus(
+                            ctx,
+                            e,
+                            self.variable,
+                            result,
+                            1,
+                        )?;
+                        return Ok(result);
+                    }
+                }
+                self.unevaluated(e)
+            }
+            Err(error) => Err(error),
         }
     }
 

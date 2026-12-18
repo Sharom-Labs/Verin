@@ -8,7 +8,28 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
     builder.operation("unit", unit)?;
     builder.operation("quantity_kind", quantity_kind)?;
     builder.operation("unit_catalogue", unit_catalogue)?;
-    builder.operation("convert_units", convert_units)
+    builder.operation("convert_units", convert_units)?;
+    builder.operation("as_kind", |ctx, args| {
+        Ok(Value::Expr(crate::tag::as_kind(
+            ctx,
+            expression(args, 0, "expression")?,
+            expression(args, 1, "kind")?,
+        )?))
+    })?;
+    builder.operation("temperature_at", |ctx, args| {
+        Ok(Value::Expr(crate::temperature_at(
+            ctx,
+            expression(args, 0, "scale")?,
+            expression(args, 1, "value")?,
+        )?))
+    })?;
+    builder.operation("temperature_difference", |ctx, args| {
+        Ok(Value::Expr(crate::temperature_difference(
+            ctx,
+            expression(args, 0, "scale")?,
+            expression(args, 1, "value")?,
+        )?))
+    })
 }
 
 fn text<'a>(arguments: &'a [Value], position: usize, parameter: &str) -> Result<&'a str, Error> {
@@ -56,17 +77,31 @@ fn unit_catalogue(_: &Ctx<'_>, _: &[Value]) -> Result<Value, Error> {
             Value::List(vec![Value::Text(name), Value::Text(kind.to_string())])
         })
         .collect();
-    rows.extend(kinds::KINDS.iter().map(|kind| {
-        Value::List(vec![
-            Value::Text(String::new()),
-            Value::Text(kind.name.to_string()),
-        ])
-    }));
+    rows.extend(
+        kinds::KINDS
+            .iter()
+            .filter(|kind| !kind.name.contains('.'))
+            .map(|kind| {
+                Value::List(vec![
+                    Value::Text(String::new()),
+                    Value::Text(kind.name.to_string()),
+                ])
+            }),
+    );
     Ok(Value::List(rows))
 }
 
 fn convert_units(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     let value = expression(arguments, 0, "expression")?;
-    let target = expression(arguments, 1, "target")?;
-    Ok(Value::Expr(conversion::convert_units(ctx, value, target)?))
+    let result = match arguments.get(1) {
+        Some(Value::Text(name)) if name == "si" => conversion::to_si(ctx, value)?,
+        Some(Value::Expr(target)) => conversion::convert_units(ctx, value, *target)?,
+        _ => {
+            return Err(invalid(
+                "target",
+                "use a unit expression or the units.si system as the target",
+            ));
+        }
+    };
+    Ok(Value::Expr(result))
 }

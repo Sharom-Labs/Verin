@@ -27,8 +27,9 @@ from cedar._cedar import (
     Symbol,
     Workspace,
     settings,
+    _OffsetScale,
 )
-from cedar._operations import CONDITION_METHODS, EXPRESSION_METHODS, OPERATOR_METHODS
+from cedar._operations import CONDITION_METHODS, EXPRESSION_METHODS, OPERATOR_METHODS, OFFSETSCALE_METHODS
 from cedar import errors as _errors
 from cedar.errors import *  # noqa: F403
 from cedar import _interrupts
@@ -53,6 +54,7 @@ def _mix_in(target: type, mixins: tuple[type, ...]) -> None:
 _mix_in(Expression, EXPRESSION_METHODS)
 _mix_in(Condition, CONDITION_METHODS)
 _mix_in(Operator, OPERATOR_METHODS)
+_mix_in(_OffsetScale, OFFSETSCALE_METHODS)
 
 # Generated free functions (such as `gcd`) are exported at the top level.
 from cedar import _operations  # noqa: E402

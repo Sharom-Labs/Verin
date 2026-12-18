@@ -382,6 +382,7 @@ version = "0.0.0"
 dependencies = [
  "cedar",
  "cedar-storage",
+ "cedar-units",
  "pyo3",
 ]
 
@@ -487,6 +488,7 @@ dependencies = [
  "cedar-kernel",
  "cedar-parsing",
  "cedar-printing",
+ "cedar-rewriting",
  "cedar-sets",
  "cedar-test-support",
 ]

@@ -2,7 +2,7 @@
 
 use cedar::ParameterType;
 use pyo3::prelude::*;
-use pyo3::types::PyTuple;
+use pyo3::types::{PyModule, PyTuple};
 
 use crate::conversion::{self, Argument, IntegerAs, Output};
 use crate::{engine, workspaces};
@@ -21,9 +21,29 @@ pub(crate) fn call(
     name: &str,
     arguments: &Bound<'_, PyTuple>,
 ) -> PyResult<Py<PyAny>> {
+    let declared =
+        cedar::operation_signature(name).map_or(&[][..], |signature| signature.parameters);
     let arguments = arguments
         .iter()
-        .map(|argument| conversion::argument(&argument))
+        .enumerate()
+        .map(|(index, argument)| {
+            if declared.get(index) == Some(&ParameterType::UnitTarget) {
+                if argument.is_instance_of::<PyModule>() {
+                    if argument.is(py.import("cedar.units.si")?) {
+                        return Ok(Argument::Ready(cedar::Value::Text("si".into())));
+                    }
+                    return Err(pyo3::exceptions::PyTypeError::new_err(
+                        "use a unit expression or the units.si module as the target",
+                    ));
+                }
+                if argument.is_instance_of::<pyo3::types::PyString>() {
+                    return Err(pyo3::exceptions::PyTypeError::new_err(
+                        "use a unit expression or the units.si module as the target",
+                    ));
+                }
+            }
+            conversion::argument(&argument)
+        })
         .collect::<PyResult<Vec<Argument>>>()?;
     let workspace = match arguments.iter().find_map(Argument::workspace) {
         Some(workspace) => workspace.clone(),

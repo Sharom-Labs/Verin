@@ -49,9 +49,9 @@ void cedar_unit_catalogue_options_init(cedar_unit_catalogue_options* options);
 cedar_status cedar_unit_catalogue(cedar_context* ctx, const cedar_unit_catalogue_options* options, cedar_value** result);
 
 /*
- * convert_units: Returns the quantity as an exact coefficient times `target`, within SI; converting across kinds that share a dimension (Hz and Bq, Hz and rad/s) raises.
+ * convert_units: Converts exactly within SI, accepting an explicit unit, a coherent system target, or Celsius for display; incompatible dimensions and kinds raise.
  *   expression (expression): The quantity to convert.
- *   target (expression): A unit or a product of units of the same dimension and kind, such as `m/s`.
+ *   target (unit_target): A unit, a product of units such as `m/s`, or the system module `units.si`.
  * Result (expression): an expression.
  * Claim (equivalence): The result is `c * target` for an exact coefficient `c` free of units, equal to `expression`.
  * Certificate: unit_conversion, checked by unit_conversion.
@@ -60,7 +60,49 @@ typedef struct cedar_convert_units_options {
     size_t size; /* sizeof(cedar_convert_units_options), set by cedar_convert_units_options_init */
 } cedar_convert_units_options;
 void cedar_convert_units_options_init(cedar_convert_units_options* options);
-cedar_status cedar_convert_units(cedar_context* ctx, cedar_expression expression, cedar_expression target, const cedar_convert_units_options* options, cedar_expression* result);
+cedar_status cedar_convert_units(cedar_context* ctx, cedar_expression expression, const cedar_value* target, const cedar_convert_units_options* options, cedar_expression* result);
+
+/*
+ * as_kind: States the kind of a quantity of matching dimension whose kind is not already known, without changing its value.
+ *   expression (expression): A quantity of the matching dimension.
+ *   kind (quantity_kind): The intended kind, such as `units.torque`.
+ * Result (expression): an expression.
+ * No claim: Attaching a kind does not change the quantity's value.
+ * No certificate: There is no claim to certify.
+ */
+typedef struct cedar_as_kind_options {
+    size_t size; /* sizeof(cedar_as_kind_options), set by cedar_as_kind_options_init */
+} cedar_as_kind_options;
+void cedar_as_kind_options_init(cedar_as_kind_options* options);
+cedar_status cedar_as_kind(cedar_context* ctx, cedar_expression expression, cedar_expression kind, const cedar_as_kind_options* options, cedar_expression* result);
+
+/*
+ * temperature_at: Constructs an absolute temperature in kelvin.
+ *   scale (offset_scale): The offset scale, such as `units.temperature.celsius`.
+ *   value (expression): The numerical reading on that scale.
+ * Result (expression): an expression.
+ * No claim: Constructing a reading states no mathematical claim.
+ * No certificate: There is no claim to certify.
+ */
+typedef struct cedar_temperature_at_options {
+    size_t size; /* sizeof(cedar_temperature_at_options), set by cedar_temperature_at_options_init */
+} cedar_temperature_at_options;
+void cedar_temperature_at_options_init(cedar_temperature_at_options* options);
+cedar_status cedar_temperature_at(cedar_context* ctx, cedar_expression scale, cedar_expression value, const cedar_temperature_at_options* options, cedar_expression* result);
+
+/*
+ * temperature_difference: Constructs a temperature difference in kelvin.
+ *   scale (offset_scale): The offset scale, such as `units.temperature.celsius`.
+ *   value (expression): The numerical reading on that scale.
+ * Result (expression): an expression.
+ * No claim: Constructing a reading states no mathematical claim.
+ * No certificate: There is no claim to certify.
+ */
+typedef struct cedar_temperature_difference_options {
+    size_t size; /* sizeof(cedar_temperature_difference_options), set by cedar_temperature_difference_options_init */
+} cedar_temperature_difference_options;
+void cedar_temperature_difference_options_init(cedar_temperature_difference_options* options);
+cedar_status cedar_temperature_difference(cedar_context* ctx, cedar_expression scale, cedar_expression value, const cedar_temperature_difference_options* options, cedar_expression* result);
 
 #ifdef __cplusplus
 }

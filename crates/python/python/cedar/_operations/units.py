@@ -6,6 +6,10 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from cedar import _cedar
+from types import ModuleType
+
+if TYPE_CHECKING:
+    from cedar.units import QuantityKind
 
 if TYPE_CHECKING:
     from cedar import Expression
@@ -16,18 +20,51 @@ class UnitsMethods:
 
     __slots__ = ()
 
-    def convert_units(self, target: Expression) -> Expression:
-        """Returns the quantity as an exact coefficient times `target`, within SI; converting across kinds that share a dimension (Hz and Bq, Hz and rad/s) raises.
+    def convert_units(self, target: Expression | ModuleType) -> Expression:
+        """Converts exactly within SI, accepting an explicit unit, a coherent system target, or Celsius for display; incompatible dimensions and kinds raise.
 
         Args:
-            target: A unit or a product of units of the same dimension and kind, such as `m/s`.
+            target: A unit, a product of units such as `m/s`, or the system module `units.si`.
         """
         return _cedar.call("convert_units", self, target)
+
+    def as_kind(self, kind: QuantityKind | Expression) -> Expression:
+        """States the kind of a quantity of matching dimension whose kind is not already known, without changing its value.
+
+        Args:
+            kind: The intended kind, such as `units.torque`.
+        """
+        return _cedar.call("as_kind", self, getattr(kind, "set", kind))
 
 
 EXPRESSION_METHODS = (UnitsMethods,)
 
 CONDITION_METHODS = ()
+
+
+class UnitsOffsetScaleMethods:
+    """`OffsetScale` methods owned by `cedar-units`."""
+
+    __slots__ = ()
+
+    def at(self, value: Expression) -> Expression:
+        """Constructs an absolute temperature in kelvin.
+
+        Args:
+            value: The numerical reading on that scale.
+        """
+        return _cedar.call("temperature_at", self, value)
+
+    def difference(self, value: Expression) -> Expression:
+        """Constructs a temperature difference in kelvin.
+
+        Args:
+            value: The numerical reading on that scale.
+        """
+        return _cedar.call("temperature_difference", self, value)
+
+
+OFFSETSCALE_METHODS = (UnitsOffsetScaleMethods,)
 
 
 def unit(name: str) -> Expression:
@@ -52,4 +89,4 @@ def unit_catalogue() -> list[list[str]]:
     """Returns every unit symbol paired with the kind whose namespace lists it (empty for none), then every kind paired with an empty symbol."""
     return _cedar.call("unit_catalogue")
 
-__all__ = ["UnitsMethods", "unit", "quantity_kind", "unit_catalogue"]
+__all__ = ["UnitsMethods", "UnitsOffsetScaleMethods", "unit", "quantity_kind", "unit_catalogue"]

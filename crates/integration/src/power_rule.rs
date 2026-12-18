@@ -57,7 +57,8 @@ pub(crate) fn integrate(
     let minus_one = builder.integer(-1)?;
     let logarithm = || -> Result<Expr, Error> {
         let real = integrator.is_real(x)?;
-        let value = builder.multiply(&[c, builder.logarithm(x, real)?])?;
+        let reading = cedar_rewriting::unit_hooks::coherent_reading(ctx, x)?;
+        let value = builder.multiply(&[c, builder.logarithm(reading, real)?])?;
         integrator.with_derivative_guards(value)
     };
     if exponent == minus_one {

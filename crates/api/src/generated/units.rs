@@ -7,7 +7,7 @@ use cedar_kernel::{Ctx, Error, Expr, Value};
 use crate::{OperationCache, into_expression, into_list, into_text};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["unit", "quantity_kind", "unit_catalogue", "convert_units"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["unit", "quantity_kind", "unit_catalogue", "convert_units", "as_kind", "temperature_at", "temperature_difference"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
@@ -17,7 +17,10 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "unit", parameters: &[crate::ParameterType::Text] },
     crate::OperationSignature { name: "quantity_kind", parameters: &[crate::ParameterType::Text] },
     crate::OperationSignature { name: "unit_catalogue", parameters: &[] },
-    crate::OperationSignature { name: "convert_units", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "convert_units", parameters: &[crate::ParameterType::Expression, crate::ParameterType::UnitTarget] },
+    crate::OperationSignature { name: "as_kind", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "temperature_at", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "temperature_difference", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression] },
 ];
 
 static UNIT: OperationCache = OperationCache::new("unit");
@@ -27,6 +30,12 @@ static QUANTITY_KIND: OperationCache = OperationCache::new("quantity_kind");
 static UNIT_CATALOGUE: OperationCache = OperationCache::new("unit_catalogue");
 
 static CONVERT_UNITS: OperationCache = OperationCache::new("convert_units");
+
+static AS_KIND: OperationCache = OperationCache::new("as_kind");
+
+static TEMPERATURE_AT: OperationCache = OperationCache::new("temperature_at");
+
+static TEMPERATURE_DIFFERENCE: OperationCache = OperationCache::new("temperature_difference");
 
 /// Options for `unit`.
 #[derive(Clone, Debug, PartialEq)]
@@ -68,6 +77,36 @@ impl Default for ConvertUnitsOptions {
     }
 }
 
+/// Options for `as_kind`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AsKindOptions {}
+
+impl Default for AsKindOptions {
+    fn default() -> AsKindOptions {
+        AsKindOptions {}
+    }
+}
+
+/// Options for `temperature_at`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TemperatureAtOptions {}
+
+impl Default for TemperatureAtOptions {
+    fn default() -> TemperatureAtOptions {
+        TemperatureAtOptions {}
+    }
+}
+
+/// Options for `temperature_difference`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TemperatureDifferenceOptions {}
+
+impl Default for TemperatureDifferenceOptions {
+    fn default() -> TemperatureDifferenceOptions {
+        TemperatureDifferenceOptions {}
+    }
+}
+
 /// Operations owned by `cedar-units`, as methods on [`Ctx`].
 pub trait UnitsOperations {
     /// Returns the SI unit (or unit accepted for use with the SI) with this exact symbol, prefixes included.
@@ -92,14 +131,41 @@ pub trait UnitsOperations {
     /// No certificate: There is no claim to certify.
     fn unit_catalogue(&self, options: UnitCatalogueOptions) -> Result<Vec<Vec<String>>, Error>;
 
-    /// Returns the quantity as an exact coefficient times `target`, within SI; converting across kinds that share a dimension (Hz and Bq, Hz and rad/s) raises.
+    /// Converts exactly within SI, accepting an explicit unit, a coherent system target, or Celsius for display; incompatible dimensions and kinds raise.
     ///
     /// - `expression`: The quantity to convert.
-    /// - `target`: A unit or a product of units of the same dimension and kind, such as `m/s`.
+    /// - `target`: A unit, a product of units such as `m/s`, or the system module `units.si`.
     ///
     /// Claim (`equivalence`): The result is `c * target` for an exact coefficient `c` free of units, equal to `expression`.
     /// Certificate: `unit_conversion`, checked by `unit_conversion`.
-    fn convert_units(&self, expression: Expr, target: Expr, options: ConvertUnitsOptions) -> Result<Expr, Error>;
+    fn convert_units(&self, expression: Expr, target: Value, options: ConvertUnitsOptions) -> Result<Expr, Error>;
+
+    /// States the kind of a quantity of matching dimension whose kind is not already known, without changing its value.
+    ///
+    /// - `expression`: A quantity of the matching dimension.
+    /// - `kind`: The intended kind, such as `units.torque`.
+    ///
+    /// No claim: Attaching a kind does not change the quantity's value.
+    /// No certificate: There is no claim to certify.
+    fn as_kind(&self, expression: Expr, kind: Expr, options: AsKindOptions) -> Result<Expr, Error>;
+
+    /// Constructs an absolute temperature in kelvin.
+    ///
+    /// - `scale`: The offset scale, such as `units.temperature.celsius`.
+    /// - `value`: The numerical reading on that scale.
+    ///
+    /// No claim: Constructing a reading states no mathematical claim.
+    /// No certificate: There is no claim to certify.
+    fn temperature_at(&self, scale: Expr, value: Expr, options: TemperatureAtOptions) -> Result<Expr, Error>;
+
+    /// Constructs a temperature difference in kelvin.
+    ///
+    /// - `scale`: The offset scale, such as `units.temperature.celsius`.
+    /// - `value`: The numerical reading on that scale.
+    ///
+    /// No claim: Constructing a reading states no mathematical claim.
+    /// No certificate: There is no claim to certify.
+    fn temperature_difference(&self, scale: Expr, value: Expr, options: TemperatureDifferenceOptions) -> Result<Expr, Error>;
 }
 
 impl UnitsOperations for Ctx<'_> {
@@ -122,12 +188,39 @@ impl UnitsOperations for Ctx<'_> {
         into_list("unit_catalogue", result)?.into_iter().map(|item| into_list("unit_catalogue", item)?.into_iter().map(|item| into_text("unit_catalogue", item)).collect()).collect()
     }
 
-    fn convert_units(&self, expression: Expr, target: Expr, options: ConvertUnitsOptions) -> Result<Expr, Error> {
+    fn convert_units(&self, expression: Expr, target: Value, options: ConvertUnitsOptions) -> Result<Expr, Error> {
         let ConvertUnitsOptions {} = options;
         let result = self.call(CONVERT_UNITS.resolve(self)?, &[
             Value::Expr(expression),
-            Value::Expr(target),
+            target,
         ])?;
         into_expression("convert_units", result)
+    }
+
+    fn as_kind(&self, expression: Expr, kind: Expr, options: AsKindOptions) -> Result<Expr, Error> {
+        let AsKindOptions {} = options;
+        let result = self.call(AS_KIND.resolve(self)?, &[
+            Value::Expr(expression),
+            Value::Expr(kind),
+        ])?;
+        into_expression("as_kind", result)
+    }
+
+    fn temperature_at(&self, scale: Expr, value: Expr, options: TemperatureAtOptions) -> Result<Expr, Error> {
+        let TemperatureAtOptions {} = options;
+        let result = self.call(TEMPERATURE_AT.resolve(self)?, &[
+            Value::Expr(scale),
+            Value::Expr(value),
+        ])?;
+        into_expression("temperature_at", result)
+    }
+
+    fn temperature_difference(&self, scale: Expr, value: Expr, options: TemperatureDifferenceOptions) -> Result<Expr, Error> {
+        let TemperatureDifferenceOptions {} = options;
+        let result = self.call(TEMPERATURE_DIFFERENCE.resolve(self)?, &[
+            Value::Expr(scale),
+            Value::Expr(value),
+        ])?;
+        into_expression("temperature_difference", result)
     }
 }

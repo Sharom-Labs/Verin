@@ -301,6 +301,24 @@ impl<'w> Printer<'_, 'w> {
     }
 
     fn call(&mut self, e: Expr, function: FunctionId, arguments: &'w [Expr]) -> Result<(), Error> {
+        if self.units
+            && let Some(units::Display { value, scale, .. }) = units::display(self.ctx, e)?
+        {
+            self.receiver(value)?;
+            self.out.push_str(".convert_units(");
+            self.expression(scale, level::SUM)?;
+            self.out.push(')');
+            return Ok(());
+        }
+        if self.units
+            && let Some((value, kind)) = units::kind(self.ctx, e)?
+        {
+            self.receiver(value)?;
+            self.out.push_str(".as_kind(units.");
+            self.out.push_str(&kind);
+            self.out.push(')');
+            return Ok(());
+        }
         match (classify(function), arguments) {
             (Operator::Add, _) => self.sum(arguments),
             (Operator::Multiply, _) => self.product(arguments, false),

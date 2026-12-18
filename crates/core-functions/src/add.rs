@@ -124,7 +124,7 @@ fn term_key(ctx: &Ctx<'_>, expression: Expr) -> Result<Option<u64>, Error> {
 
 /// Whether two terms have equal factors (otherwise the collection changes
 /// nothing), or `None` when a term contains an infinity.
-fn may_combine(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<Option<bool>, Error> {
+fn may_combine(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<(Option<bool>, bool), Error> {
     let mut inline = [0u64; INLINE_KEYS];
     let mut heap = Vec::new();
     let keys: &mut [u64] = if arguments.len() <= INLINE_KEYS {
@@ -134,18 +134,20 @@ fn may_combine(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<Option<bool>, Error>
         &mut heap
     };
     let mut count = 0;
+    let mut slotted_pair = arguments.len() == 2;
     for &argument in arguments {
         let facts = ctx.facts(argument)?;
+        slotted_pair &= facts.bits.contains(FactBits::HAS_SLOT_VALUE);
         if !facts::eligible(&facts) {
             if facts.bits.contains(FactBits::HAS_INFINITY) {
-                return Ok(None);
+                return Ok((None, false));
             }
         } else if let Some(key) = term_key(ctx, argument)? {
             keys[count] = key;
             count += 1;
         }
     }
-    Ok(Some(has_duplicate(&mut keys[..count])))
+    Ok((Some(has_duplicate(&mut keys[..count])), slotted_pair))
 }
 
 pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
@@ -156,11 +158,32 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
         positions[..added.len()].copy_from_slice(added);
         return add_to_settled(construction, &positions[..added.len()]);
     }
-    match may_combine(construction.ctx(), construction.arguments())? {
+    let (combine, slotted_pair) = may_combine(construction.ctx(), construction.arguments())?;
+    if slotted_pair
+        && let Some(result) = combine_slotted_pair(construction.ctx(), construction.arguments())?
+    {
+        return Ok(RuleOutcome::Replace(result));
+    }
+    match combine {
         None => crate::infinite::sum(construction),
         Some(false) => Ok(RuleOutcome::Keep),
         Some(true) => collect_all(construction),
     }
+}
+
+#[cold]
+fn combine_slotted_pair(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<Option<Expr>, Error> {
+    use cedar_kernel::{PropertyValue, Value};
+    let Some(key) = ctx.registry().property_key("combine_slotted_sum") else {
+        return Ok(None);
+    };
+    if let Some(PropertyValue::Native(combine)) = ctx.property(BuiltinFunction::Add.id(), key)
+        && let [left, right] = arguments
+        && let Value::Expr(result) = combine(ctx, &[Value::Expr(*left), Value::Expr(*right)])?
+    {
+        return Ok(Some(result));
+    }
+    Ok(None)
 }
 
 /// The rule's collection of like terms over all the arguments; terms with

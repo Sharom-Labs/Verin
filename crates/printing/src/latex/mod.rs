@@ -170,6 +170,22 @@ impl<'w> Printer<'_, 'w> {
     }
 
     fn call(&mut self, e: Expr, function: FunctionId, arguments: &'w [Expr]) -> Result<(), Error> {
+        if self.units
+            && let Some(units::Display { coefficient, .. }) = units::display(self.ctx, e)?
+        {
+            if let Some(decimal) = units::decimal(self.ctx, coefficient)? {
+                self.out.push_str(&decimal);
+            } else {
+                self.expression(coefficient, level::PRODUCT)?;
+            }
+            self.out.push_str(r"\,{}^{\circ}\mathrm{C}");
+            return Ok(());
+        }
+        if self.units
+            && let Some((value, _)) = units::kind(self.ctx, e)?
+        {
+            return self.expression(value, level::PRODUCT);
+        }
         match (classify(function), arguments) {
             (Operator::Add, _) => self.sum(arguments),
             (Operator::Multiply, _) => self.product(arguments, false),

@@ -47,6 +47,7 @@ fn _cedar(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<classes::InfiniteValue>()?;
     module.add_class::<classes::Matrix>()?;
     module.add_class::<classes::Solution>()?;
+    module.add_class::<classes::OffsetScale>()?;
     module.add_class::<settings::PythonSettings>()?;
     module.add_class::<workspaces::PythonWorkspace>()?;
     module.add_function(wrap_pyfunction!(constructors::rational, module)?)?;

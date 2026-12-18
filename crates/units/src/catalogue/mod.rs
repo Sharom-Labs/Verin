@@ -41,6 +41,9 @@ pub(crate) enum Group {
     Activity,
     AbsorbedDose,
     EquivalentDose,
+    Energy,
+    Torque,
+    TemperatureDifference,
 }
 
 /// One catalogue entry.

@@ -11,6 +11,7 @@ test = false
 
 [dependencies]
 cedar-kernel.workspace = true
+cedar-rewriting.workspace = true
 cedar-checking.workspace = true
 cedar-arithmetic.workspace = true
 
