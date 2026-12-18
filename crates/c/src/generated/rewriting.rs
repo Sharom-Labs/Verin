@@ -18,6 +18,13 @@ use crate::{calls, raw};
 /// The operations' descriptions, for `verin_operation_call` and `verin_declared_operation_*`.
 pub(crate) const OPERATIONS: &[OperationInfo] = &[
     OperationInfo {
+        name: c"hold",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
         name: c"pattern_variable",
         parameters: &[
             ParameterInfo { name: c"name", kind: c"text", default: None },
@@ -112,6 +119,59 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         result: c"list[expression]",
     },
 ];
+
+/// Options for `hold`. Start from `verin_hold_options_init`.
+#[repr(C)]
+pub struct verin_hold_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_hold_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_hold_options_init(options: *mut verin_hold_options) {
+    let defaults = verin_hold_options {
+        size: size_of::<verin_hold_options>(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_hold_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_hold_options` of at least its `size` bytes.
+unsafe fn hold_options(ctx: &Ctx<'_>, options: *const verin_hold_options) -> Result<HoldOptions, Error> {
+    let _ = (ctx, options);
+    Ok(HoldOptions::default())
+}
+
+/// Marks a piece to leave uncombined, without changing its mathematical value.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_hold(
+    ctx: *const Context,
+    expression: u64,
+    options: *const verin_hold_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let options = hold_options(ctx, options)?;
+            ctx.hold(expression, options)
+        })
+    }
+}
 
 /// Options for `pattern_variable`. Start from `verin_pattern_variable_options_init`.
 #[repr(C)]

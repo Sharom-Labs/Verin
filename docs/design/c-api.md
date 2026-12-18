@@ -322,3 +322,21 @@ crate uses the existing native APIs, not a second math dispatch table.
   explicitly reuse the destination for a merge with conflict checking.
 
 Cache status and constructing decorated symbols from C remain separate work.
+
+### Audit status before the session API landed
+
+The audit listed the following gaps before the approved additions above.
+The lock design described here was a proposal; restart now uses the shared
+generation lock.
+
+Restarting a workspace (`Workspace::restart` needs exclusive access; a C
+`verin_workspace_restart` would take the workspace's contexts' locks), lazy
+computations stepped from C, settings beyond limits (precision, rounding,
+threads, recording, minimum evidence), resuming after a limit (`.resume`),
+reading an expression's structure (kind, function, arguments), symbol
+decorations, structured recorded steps and certificates beyond passing
+them as values, workspace saving and loading, and the cache status.
+`verin_assume` already attaches a condition to one value; that is not a
+context-wide assumption scope. `verin_value_serialize` and
+`verin_value_deserialize` move individual values but do not save or load a
+workspace.

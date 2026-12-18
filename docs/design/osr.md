@@ -623,6 +623,8 @@ are single-run observations, not a speedup claim.
   `mod` (the engine, the rule prefilter, budgets, remembered
   sub-integrals, citations).
 - `verin-rewriting` exports `decide_condition` (how `where=` is decided).
-- Not yet: Lean replay of OSR citations, the opt-in for uncertified rules,
-  and OSR's other rule sets (Algebra, Trigonometry, Calculus, Logic) as Verin
-  `Rule`s for `simplify` and `derivative`.
+- Supported real chains have [opt-in Lean replay](#lean-replay-of-a-rubi-answer),
+  including checked residuals; complex and piecewise replay remain missing.
+  The opt-in for uncertified rules is only a proposal. The other rule sets
+  (Algebra, Trigonometry, Calculus, Logic) have reference conformance but
+  are not wired into Verin `simplify` and `derivative`.

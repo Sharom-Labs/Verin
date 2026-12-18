@@ -7,13 +7,14 @@ use verin_kernel::{Ctx, Error, Expr, Integer, Value};
 use crate::{Lazy, OperationCache, into_bool, into_expression, into_integer, into_list, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["pattern_variable", "pattern_variables", "rule", "as_equation", "replace_matching", "free_symbols", "is_complete", "operation_count", "substitute", "substitute_exact", "lift_repeated"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["hold", "pattern_variable", "pattern_variables", "rule", "as_equation", "replace_matching", "free_symbols", "is_complete", "operation_count", "substitute", "substitute_exact", "lift_repeated"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
+    crate::OperationSignature { name: "hold", parameters: &[crate::ParameterType::Expression] },
     crate::OperationSignature { name: "pattern_variable", parameters: &[crate::ParameterType::Text, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)] },
     crate::OperationSignature { name: "pattern_variables", parameters: &[crate::ParameterType::Text, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)] },
     crate::OperationSignature { name: "rule", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Condition)] },
@@ -26,6 +27,8 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "substitute_exact", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Mapping(&crate::ParameterType::Expression, &crate::ParameterType::Expression)] },
     crate::OperationSignature { name: "lift_repeated", parameters: &[crate::ParameterType::Expression] },
 ];
+
+static HOLD: OperationCache = OperationCache::new("hold");
 
 static PATTERN_VARIABLE: OperationCache = OperationCache::new("pattern_variable");
 
@@ -48,6 +51,16 @@ static SUBSTITUTE: OperationCache = OperationCache::new("substitute");
 static SUBSTITUTE_EXACT: OperationCache = OperationCache::new("substitute_exact");
 
 static LIFT_REPEATED: OperationCache = OperationCache::new("lift_repeated");
+
+/// Options for `hold`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HoldOptions {}
+
+impl Default for HoldOptions {
+    fn default() -> HoldOptions {
+        HoldOptions {}
+    }
+}
 
 /// Options for `pattern_variable`.
 #[derive(Clone, Debug, PartialEq)]
@@ -236,6 +249,14 @@ impl Default for LiftRepeatedOptions {
 
 /// Operations owned by `verin-rewriting`, as methods on [`Ctx`].
 pub trait RewritingOperations {
+    /// Marks a piece to leave uncombined, without changing its mathematical value.
+    ///
+    /// - `expression`: The piece to leave uncombined.
+    ///
+    /// No claim: Constructs a hold, an identity used to preserve form rather than a new mathematical result.
+    /// No certificate: This is representation only; a hold is Lean's identity function.
+    fn hold(&self, expression: Expr, options: HoldOptions) -> Result<Expr, Error>;
+
     /// Returns a placeholder for patterns, never registered as a workspace name.
     ///
     /// - `name`: The placeholder's name, unique within a rule.
@@ -330,6 +351,12 @@ pub trait RewritingOperations {
 }
 
 macro_rules! methods { () => {
+    fn hold(&self, expression: Expr, options: HoldOptions) -> Result<Expr, Error> {
+        let HoldOptions {} = options;
+        let result = self.call(HOLD.resolve(self)?, &[Value::Expr(expression)])?;
+        into_expression("hold", result)
+    }
+
     fn pattern_variable(&self, name: &str, options: PatternVariableOptions) -> Result<Expr, Error> {
         let PatternVariableOptions { domain, matches, default } = options;
         let result = self.call(PATTERN_VARIABLE.resolve(self)?, &[
