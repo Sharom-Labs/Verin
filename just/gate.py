@@ -31,7 +31,7 @@ HEAD with a note in the worktree's git directory: resolve, commit, and
 Lean: when anything under lean/ (extraction models included) differs from
 the base (the branch a landing moves, else the merge base with main), the
 gate fails unless `--lean-build` ran the Lean build and its audit. Changes
-outside lean/ need no Lean build, so those gates stay fast.
+outside lean/ need no Verin Lean build. Angreal's client test runs in every gate.
 
 An extraction check whose inputs are byte for byte those of an earlier
 passing check is skipped (see extract_cache.py). Extractions run one at a
@@ -163,6 +163,8 @@ def steps(
         # Documentation examples (the test runner builds test targets only).
         ("doc-tests", ["cargo", "test", "-q", "--doc", "--workspace"], ROOT),
         ("test-python", [*uv, "just/python.py", "test"], ROOT),
+        ("oracle-build", ["cargo", "build", "-q", "--bin", "verin-oracle"], ROOT),
+        ("angreal", [sys.executable, "just/angreal.py", str(target_directory() / "debug")], ROOT),
     ]
     if lean_build is not None:
         listed.append(("lean-build", ["lake", "build", *LEAN_TARGETS], lean_build))
