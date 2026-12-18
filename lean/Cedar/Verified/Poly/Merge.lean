@@ -428,6 +428,171 @@ theorem zSubtractOfDifference (n : Nat) (o : Order) (a b : ZS) (diff : zDifferen
     simp only [zValue] at m ⊢
     simpa [sign, sub_eq_add_neg, alloc.vec.Vec.deref, alloc.vec.Vec.val] using m.2
 
+theorem qTermClone (t : M × Q) :
+    core.clone.CloneTuple2.clone monomial.Monomial.Insts.CoreCloneClone
+      cedar_arithmetic.rational.Rational.Insts.CoreCloneClone t = ok t := by
+  rcases t with ⟨m, c⟩
+  simp [core.clone.CloneTuple2.clone, monomialClone, qclone]
+
+/-- Partial correctness of the rational sum and difference. -/
+def qSumPartial (run : Exec) : Prop :=
+  ∀ x y z, Normal x → Normal y → cedar_arithmetic.rational.Rational.add x y run = ok (.Ok z) →
+    Normal z ∧ ratValue z = ratValue x + ratValue y
+
+def qDifferencePartial (run : Exec) : Prop :=
+  ∀ x y z, Normal x → Normal y → cedar_arithmetic.rational.Rational.subtract x y run = ok (.Ok z) →
+    Normal z ∧ ratValue z = ratValue x - ratValue y
+
+theorem qMergeLoop {s : Bool} (run : Exec) (sum : s = false → qSumPartial run)
+    (diff : s = true → qDifferencePartial run)
+    (L R : Aeneas.Std.Slice (M × Q))
+    (hL : canonical ratValue Normal n o L.val) (hR : canonical ratValue Normal n o R.val)
+    (res : alloc.vec.Vec (M × Q)) (i j : Usize) (hi : i.val ≤ L.val.length) (hj : j.val ≤ R.val.length)
+    (inv : MergeInv ratValue Normal n o s L.val R.val res.val i.val j.val) (out : alloc.vec.Vec (M × Q))
+    (h : rational.core.merge_loop L R s o run res i j = ok (.Ok out)) :
+    canonical ratValue Normal n o out.val ∧
+      sparse ratValue n out.val = sparse ratValue n L.val + sign s (sparse ratValue n R.val) := by
+  unfold rational.core.merge_loop at h
+  rw [loop] at h
+  simp only [rational.core.merge_loop.body] at h
+  by_cases li : i < Slice.len L
+  · have li' : i.val < L.val.length := by scalar_tac
+    have ne : i ≠ Slice.len L := by scalar_tac
+    simp only [li, ne, ite_true, ite_false, Std.bind_assoc, bind_ok] at h
+    obtain ⟨cmp, hcmp, h⟩ := bindOk h
+    have facts : headFacts n o L.val R.val i.val j.val cmp := by
+      by_cases jR : j = Slice.len R
+      · simp only [jR, ite_true, ok.injEq] at hcmp
+        subst hcmp
+        exact ⟨li', fun hj' => by scalar_tac⟩
+      · have lj : j.val < R.val.length := by scalar_tac
+        simp only [jR, ite_false, sliceGet L i li', sliceGet R j lj, bind_ok, uncurry] at hcmp
+        have c := monomialCompare n o _ _ (hL.1 _ (List.getElem_mem li')).1
+          (hR.1 _ (List.getElem_mem lj)).1 cmp hcmp
+        cases cmp
+        · exact ⟨lj, fun _ => c⟩
+        · exact ⟨li', lj, c⟩
+        · exact ⟨li', fun _ => c⟩
+    cases cmp with
+    | lt =>
+      obtain ⟨lj, big⟩ := facts
+      simp only [sliceGet R j lj, uncurry, bind_ok, Std.bind_assoc, monomialClone] at h
+      obtain ⟨c, hc, h⟩ := bindOk h
+      have cf : Normal c ∧ ratValue c = if s then -ratValue R.val[j.val].2 else ratValue R.val[j.val].2 := by
+        have v := (hR.1 _ (List.getElem_mem lj)).2.1
+        cases s
+        · simp only [Bool.false_eq_true, ite_false, bind_ok, qclone, ok.injEq] at hc
+          subst hc; exact ⟨v, rfl⟩
+        · simp only [ite_true, bind_ok] at hc
+          have e := okOfSpec (rational_negate_spec _ v) hc
+          exact ⟨e.1.1, by simpa using e.1.2⟩
+      obtain ⟨res1, hp, h⟩ := bindOk h
+      obtain ⟨j1, hj1, h⟩ := bindOk h
+      have next := rightStep hL hR inv lj big c cf.1 cf.2
+      rw [← pushOk hp] at next
+      rw [← succOk hj1] at next
+      have e1 := succOk hj1
+      exact qMergeLoop run sum diff L R hL hR res1 i j1 hi (by rw [succOk hj1]; omega) next out (by
+        unfold rational.core.merge_loop
+        simpa only [rational.core.merge_loop.body, Std.bind_assoc, bind_ok, uncurry, monomialClone, qTermClone,
+          core.result.Result.Insts.CoreOpsTry.branch] using h)
+    | eq =>
+      obtain ⟨li2, lj, same⟩ := facts
+      simp only [sliceGet L i li', sliceGet R j lj, uncurry, bind_ok, Std.bind_assoc] at h
+      obtain ⟨r2, hr2, h⟩ := bindOk h
+      cases r2 with
+      | Err e =>
+        simp [core.result.Result.Insts.CoreOpsTry.branch,
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual] at h
+      | Ok c =>
+        simp only [core.result.Result.Insts.CoreOpsTry.branch, bind_ok, Std.bind_assoc] at h
+        have vl := (hL.1 _ (List.getElem_mem li')).2.1
+        have vr := (hR.1 _ (List.getElem_mem lj)).2.1
+        have cf : Normal c ∧ ratValue c = ratValue L.val[i.val].2 +
+            if s then -ratValue R.val[j.val].2 else ratValue R.val[j.val].2 := by
+          cases s
+          · simp only [rational.core.combine, Bool.false_eq_true, ite_false] at hr2
+            have e := sum rfl _ _ c vl vr hr2
+            exact ⟨e.1, by simpa using e.2⟩
+          · simp only [rational.core.combine, ite_true] at hr2
+            have e := diff rfl _ _ c vl vr hr2
+            exact ⟨e.1, by simp [e.2, sub_eq_add_neg]⟩
+        obtain ⟨res1, hr1, h⟩ := bindOk h
+        obtain ⟨i1, hi1, h⟩ := bindOk h
+        obtain ⟨j1, hj1, h⟩ := bindOk h
+        have next := equalStep hL hR inv li2 lj same c cf.1 cf.2
+        have eres : res1.val = if ratValue c = 0 then res.val else res.val ++ [(L.val[i.val].1, c)] := by
+          unfold rational.core.push_nonzero at hr1
+          rw [qzero c cf.1, bind_ok] at hr1
+          by_cases z : ratValue c = 0
+          · simp only [z, decide_true, ite_true, ok.injEq] at hr1 ⊢
+            rw [hr1]
+          · simp only [z, decide_false, Bool.false_eq_true, ite_false, monomialClone, bind_ok] at hr1 ⊢
+            exact pushOk hr1
+        rw [← eres] at next
+        rw [← succOk hi1, ← succOk hj1] at next
+        have e1 := succOk hi1
+        have e2 := succOk hj1
+        exact qMergeLoop run sum diff L R hL hR res1 i1 j1 (by rw [succOk hi1]; omega)
+          (by rw [succOk hj1]; omega) next out (by
+          unfold rational.core.merge_loop
+          simpa only [rational.core.merge_loop.body, Std.bind_assoc, bind_ok, uncurry, monomialClone, qTermClone,
+          core.result.Result.Insts.CoreOpsTry.branch] using h)
+    | gt =>
+      obtain ⟨li2, big⟩ := facts
+      simp only [sliceGet L i li', bind_ok, Std.bind_assoc, qTermClone] at h
+      obtain ⟨res1, hp, h⟩ := bindOk h
+      obtain ⟨i1, hi1, h⟩ := bindOk h
+      have next := leftStep hL hR inv li2 big
+      rw [← pushOk hp] at next
+      rw [← succOk hi1] at next
+      have e1 := succOk hi1
+      exact qMergeLoop run sum diff L R hL hR res1 i1 j (by rw [succOk hi1]; omega) hj next out (by
+        unfold rational.core.merge_loop
+        simpa only [rational.core.merge_loop.body, Std.bind_assoc, bind_ok, uncurry, monomialClone, qTermClone,
+          core.result.Result.Insts.CoreOpsTry.branch] using h)
+  · have ieq : i.val = L.val.length := by scalar_tac
+    simp only [li, ite_false] at h
+    by_cases lj0 : j < Slice.len R
+    · have lj' : j.val < R.val.length := by scalar_tac
+      have isL : i = Slice.len L := by scalar_tac
+      simp only [lj0, ite_true, Std.bind_assoc, bind_ok] at h
+      obtain ⟨cmp, hcmp, h⟩ := bindOk h
+      simp only [isL, ite_true, ok.injEq] at hcmp
+      subst hcmp
+      have facts : headFacts n o L.val R.val i.val j.val .lt :=
+        ⟨lj', fun hi' => absurd hi' (by omega)⟩
+      obtain ⟨lj, big⟩ := facts
+      simp only [sliceGet R j lj, uncurry, bind_ok, Std.bind_assoc, monomialClone] at h
+      obtain ⟨c, hc, h⟩ := bindOk h
+      have cf : Normal c ∧ ratValue c = if s then -ratValue R.val[j.val].2 else ratValue R.val[j.val].2 := by
+        have v := (hR.1 _ (List.getElem_mem lj)).2.1
+        cases s
+        · simp only [Bool.false_eq_true, ite_false, bind_ok, qclone, ok.injEq] at hc
+          subst hc; exact ⟨v, rfl⟩
+        · simp only [ite_true, bind_ok] at hc
+          have e := okOfSpec (rational_negate_spec _ v) hc
+          exact ⟨e.1.1, by simpa using e.1.2⟩
+      obtain ⟨res1, hp, h⟩ := bindOk h
+      obtain ⟨j1, hj1, h⟩ := bindOk h
+      have next := rightStep hL hR inv lj big c cf.1 cf.2
+      rw [← pushOk hp] at next
+      rw [← succOk hj1] at next
+      have e1 := succOk hj1
+      exact qMergeLoop run sum diff L R hL hR res1 i j1 hi (by rw [succOk hj1]; omega) next out (by
+        unfold rational.core.merge_loop
+        simpa only [rational.core.merge_loop.body, Std.bind_assoc, bind_ok, uncurry, monomialClone, qTermClone,
+          core.result.Result.Insts.CoreOpsTry.branch] using h)
+    · have jeq : j.val = R.val.length := by scalar_tac
+      simp only [lj0, ite_false, bind_ok, ok.injEq, core.result.Result.Ok.injEq] at h
+      subst h
+      obtain ⟨A, B, _, D⟩ := inv
+      rw [ieq, jeq, List.take_length, List.take_length] at D
+      exact ⟨⟨A, B⟩, D⟩
+termination_by (L.val.length - i.val) + (R.val.length - j.val)
+decreasing_by all_goals omega
+
+
 /-- Integer schoolbook multiplication meets its contract, given only partial
 correctness of the coefficient sum and product. -/
 theorem zMultiplyOfSumProduct (n : Nat) (o : Order) (a b : ZS) (run : Exec)
