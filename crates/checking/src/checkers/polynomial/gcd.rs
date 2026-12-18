@@ -1,11 +1,9 @@
 //! The `gcd` checker and the `gcd_cofactors` certificate check.
 //!
-//! A common divisor is proved by exact division (or, with a certificate,
-//! by multiplying the cofactors back). That it is the greatest needs the
-//! cofactors to be coprime: proved by a Bézout identity `s*a + t*b = g`
-//! when the certificate carries one, or by [`coprime`] (Euclid's algorithm
-//! in one symbol, specializations in several). Otherwise the level is
-//! `Inconclusive`.
+//! The native divisions, Euclidean search and specialization can refute
+//! or propose, never prove. Replay both products and a Bézout identity
+//! in the extracted checker. Nonzero cofactors with disjoint variable
+//! supports need only the products (`Algebra.gcd_disjoint`).
 //!
 //! A gcd is unique only up to a constant factor, so the claimed
 //! normalization is checked too (R2 in docs/design/checker-extraction.md):
@@ -50,7 +48,14 @@ pub(crate) fn check_gcd(
     };
     if pg.is_zero() {
         return if pa.is_zero() && pb.is_zero() {
-            Ok(EvidenceLevel::CedarProved)
+            // Both inputs and all coefficients in the identity are zero.
+            replay(
+                ctx,
+                &atoms,
+                [&pa, &pb, &pg, &pg, &pg],
+                Some((&pg, &pg)),
+                || refuted(ctx, a, b, g, "invalid zero gcd"),
+            )
         } else {
             Err(refuted(
                 ctx,
@@ -73,14 +78,8 @@ pub(crate) fn check_gcd(
             "the result does not divide both arguments",
         )?);
     }
-    Ok(match coprime(ctx, &atoms.list, &qa, &qb)? {
-        Some(true) => normalized(ctx, &atoms, [&pa, &pb, &pg, &qa, &qb], || {
-            refuted(ctx, a, b, g, "the result is not normalized")
-        })?,
-        Some(false) => {
-            return Err(refuted(ctx, a, b, g, "a larger common divisor exists")?);
-        }
-        None => EvidenceLevel::Inconclusive,
+    replay(ctx, &atoms, [&pa, &pb, &pg, &qa, &qb], None, || {
+        refuted(ctx, a, b, g, "invalid greatest common divisor")
     })
 }
 
@@ -98,19 +97,81 @@ pub(crate) fn check_gcd_payload(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Evide
         };
         read.push(p);
     }
-    let (pa, pb, pg, pca, pcb) = (&read[0], &read[1], &read[2], &read[3], &read[4]);
-    let has_witness = match bezout {
-        Some([]) => false,
-        Some([_, _]) => true,
+    let witness = match bezout {
+        Some([]) => None,
+        Some([_, _]) => Some((&read[5], &read[6])),
         _ => return Ok(EvidenceLevel::Failed),
     };
-    let algebra = CertificatePolynomials(atoms.list.len());
-    let mut packed = Vec::with_capacity(read.len());
-    for p in &read {
-        let Some(p) = algebra.pack(ctx, p)? else {
+    replay(
+        ctx,
+        &atoms,
+        [&read[0], &read[1], &read[2], &read[3], &read[4]],
+        witness,
+        || refuted(ctx, a, b, g, "invalid gcd or cofactors"),
+    )
+}
+
+/// Extended division only proposes witnesses. No termination or correctness
+/// assumption about a multivariate division order enters the verdict.
+fn propose(
+    ctx: &Ctx<'_>,
+    width: usize,
+    p: &Polynomial,
+    q: &Polynomial,
+) -> Result<Option<(Polynomial, Polynomial)>, Error> {
+    let one = Polynomial::constant(width, Gaussian::ONE);
+    let zero = Polynomial::constant(width, Gaussian::ZERO);
+    let mut u = (p.clone(), one.clone(), zero.clone());
+    let mut v = (q.clone(), zero, one);
+    for _ in 0..128 {
+        if let Some(c) = u.0.constant_value().filter(|c| !c.is_zero()) {
+            let k = Gaussian::ONE.divide(&c, ctx.run())?;
+            return Ok(Some((u.1.scale(&k, ctx)?, u.2.scale(&k, ctx)?)));
+        }
+        let Some((d, r)) = v.0.divide(&u.0, ctx)? else {
+            break;
+        };
+        let (Some(l), Some(t)) = (d.multiply(&v.1, ctx)?, d.multiply(&v.2, ctx)?) else {
+            break;
+        };
+        let w = (r, u.1.add(&l.negate(), ctx)?, u.2.add(&t.negate(), ctx)?);
+        (u, v) = (v, w);
+    }
+    Ok(None)
+}
+
+fn replay(
+    ctx: &Ctx<'_>,
+    atoms: &Atoms,
+    inputs: [&Polynomial; 5],
+    supplied: Option<(&Polynomial, &Polynomial)>,
+    invalid: impl FnOnce() -> Result<Error, Error>,
+) -> Result<EvidenceLevel, Error> {
+    let width = atoms.list.len();
+    let algebra = CertificatePolynomials(width);
+    let [_, _, _, p, q] = inputs;
+    let generated;
+    let mut all = inputs.to_vec();
+    let mut complete = true;
+    if let Some((s, t)) = supplied {
+        all.extend([s, t]);
+    } else if !atoms.only_symbols(ctx)? || p.is_zero() || q.is_zero() || {
+        let used = q.used_atoms();
+        p.used_atoms().iter().any(|i| used.contains(i))
+    } {
+        generated = propose(ctx, width, p, q)?;
+        if let Some((s, t)) = &generated {
+            all.extend([s, t]);
+        } else {
+            complete = false;
+        }
+    }
+    let mut packed = Vec::with_capacity(all.len());
+    for item in all {
+        let Some(pair) = algebra.pack(ctx, item)? else {
             return Ok(EvidenceLevel::Inconclusive);
         };
-        packed.push(p);
+        packed.push(pair);
     }
     let cofactors = Cofactors {
         a: &packed[0],
@@ -119,32 +180,13 @@ pub(crate) fn check_gcd_payload(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Evide
         a_cofactor: &packed[3],
         b_cofactor: &packed[4],
     };
-    let witness = has_witness.then(|| (&packed[5], &packed[6]));
+    let witness = (packed.len() == 7).then(|| (&packed[5], &packed[6]));
     match algebra::gcd_cofactors(&algebra, cofactors, witness, ctx.run())? {
-        Some(true) => {}
-        Some(false) => {
-            return Err(refuted(
-                ctx,
-                a,
-                b,
-                g,
-                "the multiply-back or Bézout identity fails",
-            )?);
-        }
-        None => return Ok(EvidenceLevel::Inconclusive),
+        Some(false) => Err(invalid()?),
+        Some(true) if complete => normalized(ctx, atoms, inputs, invalid),
+        Some(true) if coprime(ctx, &atoms.list, p, q)? == Some(false) => Err(invalid()?),
+        _ => Ok(EvidenceLevel::Inconclusive),
     }
-    if has_witness {
-        return normalized(ctx, &atoms, [pa, pb, pg, pca, pcb], || {
-            refuted(ctx, a, b, g, "the result is not normalized")
-        });
-    }
-    Ok(match coprime(ctx, &atoms.list, pca, pcb)? {
-        Some(true) => normalized(ctx, &atoms, [pa, pb, pg, pca, pcb], || {
-            refuted(ctx, a, b, g, "the result is not normalized")
-        })?,
-        Some(false) => return Err(refuted(ctx, a, b, g, "a larger common divisor exists")?),
-        None => EvidenceLevel::Inconclusive,
-    })
 }
 
 /// `CedarProved` when `g`, a gcd of `a` and `b` with cofactors `qa` and
