@@ -574,6 +574,24 @@ symbolic inverse square root above, the `c = 0` branch now splits at
 incomplete. SymPy `test_heurisch_issue_26930` now has a workload for its
 indefinite integral, checked by exact differentiation.
 
+### Residual agenda depth
+
+On the same 3,384 Rubi problems, a release build of the heap agenda ran both
+methods on each row with a shared two-second limit. `CEDAR_RUBI_DEPTH` sets
+the depth in `coverage_on_rubi_problems`; `unbounded` removes only the
+depth cap, not the application, work, matching, or time limits.
+
+| Depth | Rubi complete | Auto complete | Either complete | Rows timed out | Wall time |
+|---|---:|---:|---:|---:|---:|
+| 8 | 264 | 354 | 375 | 86 | 218.3 s |
+| 64 | 266 | 354 | 377 | 84 | 215.3 s |
+| Unbounded | 266 | 354 | 377 | 86 | 220.9 s |
+
+**Default: 64.** It gained three completed rows and lost one to the time
+limit compared with 8. Removing the cap completed no further rows. None
+of the runs had a checker refutation. The timings include checking and
+are single-run observations, not a speedup claim.
+
 ## As built (2026-12-17)
 
 - `crates/osr`: `term` (the fragment as data), `model` (rule sets, records),

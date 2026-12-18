@@ -55,8 +55,9 @@ use build::TermBuilder;
 use matching::{State, match_pattern};
 use pattern::Pattern;
 
-/// Default search depth, independent of the native stack.
-pub(crate) const SEARCH_DEPTH: Option<u32> = Some(8);
+/// Depth 64 matched uncapped coverage with fewer timeouts on the Rubi
+/// sample (docs/design/osr.md). It bounds search, not the native stack.
+pub(crate) const SEARCH_DEPTH: Option<u32> = Some(64);
 /// Candidate rules per application in the shared work allowance.
 const WORK_PER_STEP: u32 = 128;
 /// Rule applications per call of `method="rubi"`.
