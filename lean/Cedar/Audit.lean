@@ -156,6 +156,10 @@ import all Cedar.Verified.Checking.Algebra.Certificates
 import all Cedar.Verified.Checking.Algebra.Lifted
 import all Cedar.Verified.Checking.Algebra.Sylvester
 import all Cedar.Verified.Checking.Arithmetic
+import all Cedar.Verified.Checking.Bareiss.Determinant
+import all Cedar.Verified.Checking.Bareiss.Elimination
+import all Cedar.Verified.Checking.Bareiss.Storage
+import all Cedar.Verified.Checking.Bareiss.Sylvester
 import all Cedar.Verified.Checking.Bases
 import all Cedar.Verified.Checking.Binary
 import all Cedar.Verified.Checking.Claims

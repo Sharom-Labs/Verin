@@ -90,6 +90,33 @@ impl Polynomial {
         self.terms.iter()
     }
 
+    /// Reconstitute the reference polynomial from its two sparse coordinates.
+    pub(super) fn from_pair(
+        width: usize,
+        pair: crate::core::identity::GaussianPolynomial,
+    ) -> Option<Self> {
+        if pair.real.terms().len() + pair.imaginary.terms().len() > 2 * MAXIMUM_TERMS {
+            return None;
+        }
+        let mut terms = BTreeMap::new();
+        for (m, real) in pair.real.terms() {
+            terms.insert(
+                m.exponents().to_vec(),
+                Gaussian {
+                    real: real.clone(),
+                    imaginary: cedar_arithmetic::Rational::ZERO,
+                },
+            );
+        }
+        for (m, imaginary) in pair.imaginary.terms() {
+            terms
+                .entry(m.exponents().to_vec())
+                .or_insert(Gaussian::ZERO)
+                .imaginary = imaginary.clone();
+        }
+        Some(Self { width, terms })
+    }
+
     pub(crate) fn is_one(&self) -> bool {
         self.terms.len() == 1
             && self.terms.iter().all(|(exponents, value)| {

@@ -7,8 +7,8 @@
 //! every element must be the determinantal subresultant `S_j` (the
 //! determinant of the Sylvester submatrix with a polynomial last column),
 //! and the next one after the last element must vanish. Exactly when the
-//! determinants have small Gaussian coefficient arrays (`CedarProved`), otherwise at sample
-//! points, the main variable included (`NumericallyChecked`).
+//! bounded determinant computation succeeds (`CedarProved`), otherwise at
+//! sample points, the main variable included (`NumericallyChecked`).
 
 use cedar_arithmetic::Integer;
 use cedar_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, Value};
@@ -16,7 +16,7 @@ use cedar_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, Value};
 use super::arithmetic::Polynomial;
 use super::resultant::at;
 use super::split;
-use super::sylvester::{constant_subresultant, point_determinant};
+use super::sylvester::{exact_subresultant, point_determinant};
 use super::variable::{Expected, InVariable, decide, refuted_exactly};
 
 /// `subresultants(a, b, variable) = [elements...]`.
@@ -134,13 +134,9 @@ fn check(
     let exact = (|| -> Result<Option<Vec<Polynomial>>, Error> {
         let mut list = vec![f.clone(), g.clone()];
         for &j in &indices {
-            let Some(coefficients) = constant_subresultant(&fc, &gc, j, ctx)? else {
+            let Some(coefficients) = exact_subresultant(&fc, &gc, j, width, ctx)? else {
                 return Ok(None);
             };
-            let coefficients: Vec<_> = coefficients
-                .into_iter()
-                .map(|g| Polynomial::constant(width, g))
-                .collect();
             list.push(reading.join(&coefficients, ctx)?);
         }
         Ok(Some(list))

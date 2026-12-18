@@ -1005,15 +1005,27 @@ stage changes neither evidence levels nor the meaning of `lean_certified`.
   dense canonical Gaussian coefficient data, and checks the output and guards.
   Agreement at finitely many sample points still gives numerical evidence only.
 
-The degree and lifted operations are marked `verified`. Gaussian Sylvester
-checks use the proved core. Nontrivial symbolic determinants are sampled
-instead of granting `CedarProved` from the old, unproved Bareiss routine.
-Proving a symbolic path still needs a determinant argument over polynomial or
-fraction-field entries; the Stage 3a arithmetic proofs alone do not prove that
-algorithm. No whole-operation `verified` flag is set for resultant,
-discriminant, subresultants, or the legacy standalone gcd and remainder
-checkers. Legacy exact verdicts for those standalone checkers are outside the
-scope of the `gcd_cofactors` and `pseudo_division` certificate theorems.
+- **Symbolic Sylvester certificates.** `Bareiss.determinant_spec` proves
+  the extracted fraction-free elimination against Mathlib's `Matrix.det`
+  over `MvPolynomial (Fin n) ℚ(i)`. In a trailing matrix of size `k + 1`,
+  multiply the returned answer by the previous pivot to the power `k` to
+  recover that matrix's determinant. Each successful exact division gives
+  its entry's multiplication equation from Stage 3a; the determinant of a
+  block-triangular elimination multiplier gives the induction step. The
+  proof covers the swap sign and the all-zero pivot column, and never assumes
+  a pivot polynomial is a unit. `Bareiss.sylvester_spec` connects that result
+  to the shifted coefficient rows, and `Bareiss.discriminant_spec` checks
+  the sign and exact division by the leading coefficient. The adapter still
+  supplies the atom numbering, polynomial packing, formal degrees, derivative
+  coefficients, and guard checks. The Gaussian fast path is unchanged. An
+  oversized matrix or unsuccessful bounded exact computation falls back to
+  sampling; it does not acquire exact evidence.
+
+The degree and lifted operations are marked `verified`. No whole-operation
+`verified` flag is set for resultant, discriminant, subresultants, or the
+legacy standalone gcd and remainder checkers. Legacy exact verdicts for those
+standalone checkers are outside the scope of the `gcd_cofactors` and
+`pseudo_division` certificate theorems.
 
 ## Risks
 
