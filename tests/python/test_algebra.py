@@ -198,8 +198,9 @@ def test_several_ring_variables_are_ordered_and_evaluated_by_key():
     assert partial.ring == ring
     assert eval(repr(partial))({x: 2}) == p({x: 2, y: 5})
     assert eval(repr(p)) == p
-    with pytest.raises(InvalidArgument, match="y, x"):
-        p({Symbol("x"): 2})
+    for wrong_key in (Symbol("x"), "x", object()):
+        with pytest.raises(InvalidArgument, match="y, x"):
+            p({wrong_key: 2})
     with pytest.raises(InvalidArgument, match="mapping"):
         p(2)
     with pytest.raises(TypeError, match="mapping"):

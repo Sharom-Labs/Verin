@@ -191,7 +191,10 @@ def _evaluate_polynomial(self, values, *extra):
     if extra or isinstance(values, (list, tuple)):
         raise TypeError("pass a single mapping, such as p({x: 2, y: 5})")
     if isinstance(values, Mapping):
-        values = dict(values)
+        # The engine diagnoses foreign keys with the actual ring's names.
+        # Unrepresentable Python keys are invalid keys too.
+        values = {key if isinstance(key, Expression) else None: value
+                  for key, value in values.items()}
     return _algebra._RINGELEMENT_METHODS[0].__call__(self, values)
 
 

@@ -138,7 +138,7 @@ int main(void) {
     CHECK(verin_polynomial_ring_evaluate(ctx, polynomial, point, NULL, &evaluated) == VERIN_OK);
     check_text(ctx, evaluated, "1");
 
-    verin_value *y_name = NULL, *names = NULL, *bindings = NULL, *binding_x = NULL, *binding_y = NULL;
+    verin_value *y_name = NULL, *names = NULL, *points = NULL, *binding_x = NULL, *binding_y = NULL;
     CHECK(verin_value_new_text("y", 1, &y_name) == VERIN_OK);
     const verin_value* name_items[] = {x_name, y_name};
     CHECK(verin_value_new_list(name_items, 2, &names) == VERIN_OK);
@@ -153,12 +153,12 @@ int main(void) {
     CHECK(verin_value_new_list(x_binding, 2, &binding_x) == VERIN_OK);
     CHECK(verin_value_new_list(y_binding, 2, &binding_y) == VERIN_OK);
     const verin_value* binding_items[] = {binding_x, binding_y};
-    CHECK(verin_value_new_list(binding_items, 2, &bindings) == VERIN_OK);
-    CHECK(verin_polynomial_ring_evaluate(ctx, polynomial, bindings, NULL, &evaluated) == VERIN_OK);
+    CHECK(verin_value_new_list(binding_items, 2, &points) == VERIN_OK);
+    CHECK(verin_polynomial_ring_evaluate(ctx, polynomial, points, NULL, &evaluated) == VERIN_OK);
     check_text(ctx, evaluated, "1");
     verin_value_free(binding_y);
     verin_value_free(binding_x);
-    verin_value_free(bindings);
+    verin_value_free(points);
     verin_value_free(pair);
     verin_value_free(names);
     verin_value_free(y_name);
