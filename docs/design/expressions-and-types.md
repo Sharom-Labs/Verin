@@ -175,7 +175,10 @@ and check squareness immediately. See [implemented shortcuts](evaluation-and-laz
 Inferred entry domains are not a request for strict ring arithmetic. The
 explicit constructor is implemented through the shared Rust, Python, and C
 API. Exact strict operations decline when their result cannot be represented
-in the chosen ring; they do not silently promote to a larger field.
+in the chosen ring; they do not silently promote to a larger field. A formal
+characteristic polynomial over a finite field keeps that field as its
+coefficient domain. Over a polynomial entry ring, its fresh formal variable
+follows the original generators in the result ring's variable order.
 
 ## Units
 

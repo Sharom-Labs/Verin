@@ -182,6 +182,12 @@ impl<'c, 'w> Ring<'c, 'w> {
         if self.is_zero(b)? {
             return Err(crate::operations::inverse::singular());
         }
+        if !self.known_nonzero(b)? {
+            return Err(invalid(
+                "entry_domain",
+                "division needs a provably nonzero divisor in the entry ring",
+            ));
+        }
         let inverse = self
             .ctx
             .power(b, self.ctx.integer(Integer::from_i64(-1))?)?;
@@ -441,13 +447,22 @@ pub(crate) fn dispatch(ctx: &Ctx<'_>, op: &str, args: &[Value]) -> Result<Option
                     ring.scalar(ring.cofactor(&a, i, j)?, &guards)?
                 }
                 "characteristic_polynomial" => {
-                    // The free variable need not belong to the coefficient ring.
                     let x = expression(op, args, 1)?;
                     let cs = ring.characteristic(&a)?;
-                    let mut v = cs[0];
-                    for &c in &cs[1..] {
-                        v = ctx.add(ctx.multiply(v, x)?, c)?;
-                    }
+                    let v = if matches!(ctx.view(x)?, NodeView::Symbol(_)) {
+                        if matches!(ring.coeff, Some(CoefficientDomain::Standard(_))) {
+                            cs[1..]
+                                .iter()
+                                .try_fold(cs[0], |v, &c| ctx.add(ctx.multiply(v, x)?, c))?
+                        } else {
+                            verin_algebra::formal_polynomial(ctx, domain, x, &cs)?
+                        }
+                    } else {
+                        let x = ring.coefficient(x)?;
+                        cs[1..]
+                            .iter()
+                            .try_fold(cs[0], |v, &c| ring.add(ring.mul(v, x)?, c))?
+                    };
                     ring.scalar(v, &guards)?
                 }
                 "is_nilpotent" => {

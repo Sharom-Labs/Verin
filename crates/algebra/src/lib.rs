@@ -19,9 +19,9 @@ mod ring;
 mod scoped;
 
 #[doc(hidden)]
-pub use scoped::Domain as CoefficientDomain;
-#[doc(hidden)]
 pub use scoped::ring_equality;
+#[doc(hidden)]
+pub use scoped::{Domain as CoefficientDomain, formal_polynomial};
 
 use verin_kernel::{RegistrationError, RegistryBuilder};
 

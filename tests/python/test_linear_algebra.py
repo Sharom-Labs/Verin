@@ -156,3 +156,24 @@ def test_matrix_entry_domain_stays_with_the_value():
     ring, x, y = PolynomialRing("x", "y", coefficient_domain=Rationals)
     triangular = Matrix([[1, x+y], [0, 1]], entry_domain=ring)
     assert triangular * triangular.inverse() == Matrix(Matrix.identity(2), entry_domain=ring)
+
+
+
+def test_strict_characteristic_polynomial_stays_in_characteristic_three():
+    from verin import FiniteField, PolynomialRing, Integer
+
+    f = FiniteField(3)
+    a = Matrix([[2, 0], [0, 2]], entry_domain=f)
+    ring, t = PolynomialRing("char_t", coefficient_domain=f)
+    polynomial = a.characteristic_polynomial(Symbol("char_t"))
+    assert polynomial.ring == ring
+    assert polynomial == (t + 1)**2
+    assert polynomial(2) == Integer(0)
+    assert a.characteristic_polynomial(2) == Integer(0)
+
+    base, x, y = PolynomialRing("x", "y", coefficient_domain=f)
+    enlarged, X, Y, T = PolynomialRing("x", "y", "char_t", coefficient_domain=f)
+    symbolic = Matrix([[x + y]], entry_domain=base)
+    polynomial = symbolic.characteristic_polynomial(Symbol("char_t"))
+    assert polynomial.ring == enlarged
+    assert polynomial == T-X-Y

@@ -686,6 +686,65 @@ fn evaluate(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     };
     Ok(Value::Expr(with_guards(ctx, result, &guards)?))
 }
+/// Builds a formal polynomial over a finite field or a scoped polynomial
+/// ring. For R[x, ...], R[x, ...][t] has the original ordered generators
+/// followed by the fresh formal variable t, with coefficients in R.
+pub fn formal_polynomial(
+    ctx: &Ctx<'_>,
+    domain: Expr,
+    variable: Expr,
+    coefficients: &[Expr],
+) -> Result<Expr, Error> {
+    let bad = || {
+        invalid(
+            "variable",
+            "give a fresh, undecorated symbol for the formal polynomial variable",
+        )
+    };
+    let NodeView::Symbol(id) = ctx.view(variable)? else {
+        return Err(bad());
+    };
+    let symbol = ctx.symbol_definition(id)?;
+    if !symbol.decorations.is_empty() || symbol.name.chars().any(char::is_whitespace) {
+        return Err(bad());
+    }
+    let t = label(ctx, symbol.name)?;
+    let (r, source) = if let Some([base, _]) = parts(ctx, domain, RING)? {
+        let source = Ring::new(ctx, domain)?;
+        if source.labels.contains(&t) {
+            return Err(bad());
+        }
+        let names = ctx.construct_builtin(
+            F::Tuple,
+            &source.labels.iter().copied().chain([t]).collect::<Vec<_>>(),
+        )?;
+        (call(ctx, RING, &[*base, names])?, Some(source))
+    } else {
+        (call(ctx, RING, &[domain, t])?, None)
+    };
+    let ring = Ring::new(ctx, r)?;
+    let mut p = Polynomial::new();
+    for (degree, &coefficient) in coefficients.iter().rev().enumerate() {
+        ctx.check()?;
+        let degree = u32::try_from(degree).map_err(|_| exponent_error())?;
+        if degree > DEGREE_LIMIT {
+            return Err(exponent_error());
+        }
+        if let Some(source) = &source {
+            for (mut monomial, c) in source.read(coefficient)? {
+                monomial.push(degree);
+                if monomial.iter().map(|&n| u64::from(n)).sum::<u64>() > u64::from(DEGREE_LIMIT) {
+                    return Err(exponent_error());
+                }
+                p.insert(monomial, c);
+            }
+        } else if coefficient != ring.zero {
+            p.insert(vec![degree], ring.domain.coefficient(ctx, coefficient)?);
+        }
+    }
+    ring.build(p)
+}
+
 pub(super) fn degree(ctx: &Ctx<'_>, p: Expr, vars: &[Expr]) -> Result<Option<Value>, Error> {
     let Some(r) = owner(ctx, p)? else {
         return Ok(None);
