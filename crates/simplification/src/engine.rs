@@ -20,7 +20,7 @@ pub fn simplify_with_report(
     e: Expr,
     options: &Options,
 ) -> Result<(Expr, Report), Error> {
-    simplify_impl(ctx, e, options, false)
+    simplify_impl(ctx, e, options, false, false)
 }
 
 pub(crate) fn simplify_impl(
@@ -28,6 +28,7 @@ pub(crate) fn simplify_impl(
     e: Expr,
     options: &Options,
     resumable: bool,
+    diagnostic: bool,
 ) -> Result<(Expr, Report), Error> {
     let started = ctx.run().clock().elapsed();
     ctx.check()?;
@@ -73,6 +74,7 @@ pub(crate) fn simplify_impl(
         memo: IdMap::default(),
         infinite: IdMap::default(),
         started,
+        diagnostic,
         time_budget: options.time_budget,
     };
     if !options.weights.is_empty() {
@@ -125,6 +127,7 @@ struct Engine<'c, 'w, 'o> {
     /// Whether a part may be infinite, by part (facts never change).
     infinite: IdMap<Expr, bool>,
     started: Duration,
+    diagnostic: bool,
     time_budget: Option<Duration>,
 }
 
@@ -173,6 +176,7 @@ impl Engine<'_, '_, '_> {
             return Ok(start);
         }
         let mark = self.report.steps.len();
+        let started = self.diagnostic.then(|| ctx.run().clock().elapsed());
         let expand = |ctx: &Ctx<'_>| match ctx.call_named("expand", &[Value::Expr(start)])? {
             Value::Expr(e) => ctx.force(e),
             _ => Ok(start),
@@ -195,6 +199,9 @@ impl Engine<'_, '_, '_> {
             output: expanded,
             theorems: Vec::new(),
             conditions: Vec::new(),
+            elapsed: started.map_or(Duration::ZERO, |start| {
+                ctx.run().clock().elapsed().saturating_sub(start)
+            }),
         });
         let candidate = self.passes(expanded, false)?;
         if self.tools.size(candidate)? < self.tools.size(start)? {
@@ -333,7 +340,7 @@ impl Engine<'_, '_, '_> {
             if self.may_be_infinite(value)? {
                 return Ok(node);
             }
-            let mut best: Option<(u64, usize, crate::rewrite::Rewrite)> = None;
+            let mut best: Option<(u64, usize, crate::rewrite::Rewrite, Duration)> = None;
             for &index in self.methods {
                 let method = &METHODS[index];
                 if let Some(applies) = method.applies
@@ -349,6 +356,7 @@ impl Engine<'_, '_, '_> {
                 if !self.spend(units) {
                     break;
                 }
+                let started = self.diagnostic.then(|| ctx.run().clock().elapsed());
                 let proposal = if let Some(remaining) = self.remaining() {
                     let attempt = ctx.with_time_budget(remaining, |bounded| {
                         let mut tools = Tools::new(bounded);
@@ -365,12 +373,19 @@ impl Engine<'_, '_, '_> {
                 };
                 if let Some(rewrite) = proposal {
                     let size = self.tools.size(rewrite.output)?;
-                    if best.as_ref().is_none_or(|(s, _, _)| size < *s) {
-                        best = Some((size, index, rewrite));
+                    if best.as_ref().is_none_or(|(s, _, _, _)| size < *s) {
+                        best = Some((
+                            size,
+                            index,
+                            rewrite,
+                            started.map_or(Duration::ZERO, |start| {
+                                ctx.run().clock().elapsed().saturating_sub(start)
+                            }),
+                        ));
                     }
                 }
             }
-            let Some((_, index, rewrite)) = best else {
+            let Some((_, index, rewrite, elapsed)) = best else {
                 return Ok(node);
             };
             self.report.steps.push(SimplifyStep {
@@ -379,6 +394,7 @@ impl Engine<'_, '_, '_> {
                 output: rewrite.output,
                 theorems: rewrite.theorems,
                 conditions: rewrite.conditions,
+                elapsed,
             });
             node = if guards.is_empty() {
                 rewrite.output

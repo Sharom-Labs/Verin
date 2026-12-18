@@ -38,6 +38,7 @@ fn parameter_type(kind: Type) -> String {
         Type::Bool => format!("{prefix}Bool"),
         Type::Truth => format!("{prefix}Truth"),
         Type::Integer => format!("{prefix}Integer"),
+        Type::Report => unreachable!("report parameters are rejected by validation"),
         Type::Budget => format!("{prefix}Budget"),
         Type::Text => format!("{prefix}Text"),
         Type::Certificate => format!("{prefix}Certificate"),

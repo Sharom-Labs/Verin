@@ -59,9 +59,12 @@ pub fn argument(kind: Type) -> Argument {
             },
             _ => Argument::Value { optional: true },
         },
-        Type::Budget | Type::List(_) | Type::Mapping(..) | Type::Certificate | Type::Nothing => {
-            Argument::Value { optional: false }
-        }
+        Type::Report
+        | Type::Budget
+        | Type::List(_)
+        | Type::Mapping(..)
+        | Type::Certificate
+        | Type::Nothing => Argument::Value { optional: false },
     }
 }
 
@@ -117,6 +120,7 @@ pub fn spelling(kind: Type) -> String {
         Type::Bool => "bool".to_owned(),
         Type::Truth => "truth".to_owned(),
         Type::Integer => "integer".to_owned(),
+        Type::Report => "report".to_owned(),
         Type::Budget => "budget".to_owned(),
         Type::Text => "text".to_owned(),
         Type::Certificate => "certificate".to_owned(),

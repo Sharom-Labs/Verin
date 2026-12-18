@@ -32,6 +32,7 @@ from cedar._operations import CONDITION_METHODS, EXPRESSION_METHODS, OPERATOR_ME
 from cedar import errors as _errors
 from cedar.errors import *  # noqa: F403
 from cedar import _interrupts
+from cedar._reports import Evidence, Report, Step
 
 _interrupts.install()
 
@@ -130,6 +131,9 @@ __all__ = [
     "Condition",
     "Decorations",
     "Expression",
+    "Evidence",
+    "Report",
+    "Step",
     "Function",
     "FunctionCall",
     "InfiniteValue",

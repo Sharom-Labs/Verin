@@ -27,6 +27,7 @@ pub(super) fn kernel_names(kind: Type, names: &mut BTreeSet<&'static str>) {
             kernel_names(*from, names);
             kernel_names(*to, names);
         }
+        Type::Report => {}
         Type::Budget | Type::Bool | Type::Text | Type::Nothing | Type::Choice(_) => {}
     }
 }
@@ -92,6 +93,7 @@ pub(super) fn plain_type(kind: Type) -> &'static str {
         Type::Integer => "Integer",
         Type::Text => "String",
         Type::Certificate => "Certificate",
+        Type::Report => "Report",
         Type::Nothing => "()",
         Type::Budget => unreachable!("budget results are rejected by validation"),
         Type::Choice(_) => unreachable!("choice results are rejected by validation"),

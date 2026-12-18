@@ -117,7 +117,7 @@ fn module_file(area: Area, operations: &[&Operation], stub: bool) -> String {
             .unwrap();
             out.push_str("    __slots__ = ()\n");
         }
-        for operation in members {
+        for operation in &members {
             if !stub {
                 out.push('\n');
             }
@@ -128,6 +128,18 @@ fn module_file(area: Area, operations: &[&Operation], stub: bool) -> String {
                 out.push_str("    @property\n");
             }
             write_function(&mut out, operation, !static_method, "    ", stub);
+        }
+        if !stub {
+            for operation in &members {
+                if let Some((base, "report")) = operation.name.rsplit_once('.') {
+                    writeln!(
+                        out,
+                        "\n    {base} = with_report({base}, {})",
+                        identifier(operation)
+                    )
+                    .unwrap();
+                }
+            }
         }
         writeln!(
             out,
@@ -209,6 +221,13 @@ fn imports(operations: &[&Operation], stub: bool) -> String {
     if !stub {
         out.push_str("from cedar import _cedar\n");
     }
+    if operations.iter().any(|op| op.result == Type::Report) {
+        out.push_str("from cedar._reports import Report");
+        if !stub {
+            out.push_str(", with_report");
+        }
+        out.push('\n');
+    }
     if !classes.is_empty() {
         let classes = classes.into_iter().collect::<Vec<_>>().join(", ");
         if stub {
@@ -245,7 +264,7 @@ fn names(kind: Type, typing: &mut BTreeSet<&'static str>, classes: &mut BTreeSet
             names(*from, typing, classes);
             names(*to, typing, classes);
         }
-        Type::Budget | Type::Bool | Type::Integer | Type::Text | Type::Nothing => {}
+        Type::Report | Type::Budget | Type::Bool | Type::Integer | Type::Text | Type::Nothing => {}
     }
 }
 
@@ -293,7 +312,16 @@ fn write_function(out: &mut String, operation: &Operation, method: bool, indent:
     write_docstring(out, operation, method, indent);
     let mut call = vec![format!("{:?}", operation.name)];
     call.extend(arguments);
-    writeln!(out, "{indent}    return _cedar.call({})", call.join(", ")).unwrap();
+    if operation.result == Type::Report {
+        writeln!(
+            out,
+            "{indent}    return Report(*_cedar.call({}))",
+            call.join(", ")
+        )
+        .unwrap();
+    } else {
+        writeln!(out, "{indent}    return _cedar.call({})", call.join(", ")).unwrap();
+    }
 }
 
 fn write_docstring(out: &mut String, operation: &Operation, method: bool, indent: &str) {
@@ -338,6 +366,7 @@ fn hint(kind: Type) -> String {
         Type::Bool => "bool".to_owned(),
         Type::Truth => "Truth".to_owned(),
         Type::Integer => "int".to_owned(),
+        Type::Report => "Report".to_owned(),
         Type::Budget => "int | timedelta | dict[str, int | timedelta]".to_owned(),
         Type::Text => "str".to_owned(),
         Type::Certificate => "Certificate".to_owned(),

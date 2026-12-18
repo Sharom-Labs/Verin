@@ -26,6 +26,9 @@ pub(super) fn result_helpers(kind: Type, names: &mut BTreeSet<&'static str>) {
         Type::Certificate => {
             names.insert("into_certificate");
         }
+        Type::Report => {
+            names.insert("Report");
+        }
         Type::Nothing => {
             names.insert("into_nothing");
         }
@@ -106,6 +109,7 @@ pub(super) fn to_value(kind: Type, expression: &str, place: Place) -> String {
         }
         Type::Certificate => format!("Value::Certificate(Box::new({expression}))"),
         Type::Choice(_) => format!("Value::Text({expression}.name().to_owned())"),
+        Type::Report => unreachable!("report parameters are rejected by validation"),
         Type::Budget => format!("{expression}.into_value()"),
         Type::List(inner) if reference => format!(
             "Value::List({expression}.iter().map(|item| {}).collect())",
@@ -142,6 +146,7 @@ pub(super) fn from_value(operation: &Operation, kind: Type, expression: &str) ->
         Type::Integer => format!("into_integer({name}, {expression})"),
         Type::Text => format!("into_text({name}, {expression})"),
         Type::Certificate => format!("into_certificate({name}, {expression})"),
+        Type::Report => format!("Report::from_value({name}, {expression})"),
         Type::Nothing => format!("into_nothing({name}, {expression})"),
         Type::Budget => unreachable!("budget results are rejected by validation"),
         Type::Choice(_) => unreachable!("choice results are rejected by validation"),

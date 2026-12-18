@@ -13,7 +13,7 @@ pub(crate) fn simplify_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<V
         return Err(invalid("expression", "simplify takes one expression"));
     };
     let options = Options::from_arguments(ctx, rest)?;
-    let (result, report) = simplify_impl(ctx, *expression, &options, true)?;
+    let (result, report) = simplify_impl(ctx, *expression, &options, true, false)?;
     if ctx.recording() && result != *expression {
         crate::report::record(ctx, arguments, *expression, result, &report.steps)?;
     }
@@ -27,4 +27,125 @@ pub(crate) fn deterministic(_: &Ctx<'_>, arguments: &[Value]) -> bool {
         arguments.get(4),
         None | Some(Value::Nothing | Value::Integer(_))
     )
+}
+
+/// The report is kept out of the result cache: elapsed time is an observation
+/// of this call, not a mathematical property of its result.
+pub(crate) fn report_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    use crate::measure::Measure;
+    use cedar_kernel::{ErrorKind, EvidenceLevel as E, Report, ReportEvidence, ReportStep};
+
+    let started = ctx.run().clock().elapsed();
+    let [Value::Expr(expression), rest @ ..] = arguments else {
+        return Err(invalid(
+            "expression",
+            "simplify.report takes one expression",
+        ));
+    };
+    let (options, minimum) = if let Some(minimum) = rest.get(5) {
+        (&rest[..5], minimum)
+    } else {
+        (rest, &Value::Nothing)
+    };
+    if rest.len() > 6 {
+        return Err(invalid(
+            "expression",
+            "too many arguments to simplify.report",
+        ));
+    }
+    let minimum = match minimum {
+        Value::Nothing => None,
+        Value::Text(choice) => Some(match choice.as_str() {
+            "proved" | "checked" => E::CedarProved,
+            "inconclusive" => E::Inconclusive,
+            "unsupported" => E::Unsupported,
+            _ => {
+                return Err(invalid(
+                    "minimum_evidence",
+                    "choose proved, checked, inconclusive, or unsupported",
+                ));
+            }
+        }),
+        _ => {
+            return Err(invalid(
+                "minimum_evidence",
+                "choose an evidence level by name",
+            ));
+        }
+    };
+    let options = Options::from_arguments(ctx, options)?;
+    let (result, report) = simplify_impl(ctx, *expression, &options, false, true)?;
+    let operation = ctx.operation("simplify");
+    let empty = &[][..];
+    let checkers = operation.map_or(empty, |operation| ctx.registry().checkers(operation));
+    let evidence = |before, after, require| -> Result<Option<ReportEvidence>, Error> {
+        let Some(minimum) = minimum else {
+            return Ok(None);
+        };
+        let start = ctx.run().clock().elapsed();
+        let mut level = E::Unsupported;
+        for checker in checkers {
+            let verdict = checker(ctx, &[Value::Expr(before)], &Value::Expr(after))?;
+            if verdict == E::Failed {
+                level = verdict;
+                break;
+            }
+            level = level.min(verdict);
+        }
+        if level == E::Failed || (require && level > minimum) {
+            return Err(Error::new(
+                ErrorKind::InsufficientEvidence,
+                format!("simplify.report reached {level:?}, below {minimum:?}"),
+            ));
+        }
+        let (name, method) = match level {
+            E::CedarProved | E::LeanCertified => ("proved", "exact"),
+            E::NumericallyChecked => ("inconclusive", "sampled"),
+            E::Inconclusive => ("inconclusive", "inconclusive"),
+            E::Unsupported | E::Failed => ("unsupported", "unsupported"),
+        };
+        Ok(Some(ReportEvidence {
+            level: name.to_owned(),
+            scope: "equivalence on the same domain of definition".to_owned(),
+            method: method.to_owned(),
+            elapsed: ctx.run().clock().elapsed().saturating_sub(start),
+        }))
+    };
+    let proof = if minimum.is_some() {
+        evidence(ctx.force(*expression)?, result, true)?
+    } else {
+        None
+    };
+    let mut measure = Measure::new(ctx);
+    measure.set_weights(&options.weights);
+    let steps = report
+        .steps
+        .into_iter()
+        .map(|step| {
+            Ok(ReportStep {
+                method: step.method.to_owned(),
+                rule: step
+                    .theorems
+                    .first()
+                    .map_or(step.method, |cite| &cite.0)
+                    .to_owned(),
+                before: step.subject,
+                after: Some(step.output),
+                size_before: measure.size(ctx, step.subject)?,
+                size_after: measure.size(ctx, step.output)?,
+                elapsed: step.elapsed,
+                accepted: true,
+                conditions: step.conditions,
+                evidence: evidence(step.subject, step.output, false)?,
+            })
+        })
+        .collect::<Result<_, Error>>()?;
+    Ok(Report {
+        result,
+        steps,
+        elapsed: ctx.run().clock().elapsed().saturating_sub(started),
+        budget_exhausted: report.budget_exhausted,
+        evidence: proof,
+    }
+    .into_value())
 }

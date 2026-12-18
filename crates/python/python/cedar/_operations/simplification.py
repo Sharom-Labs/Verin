@@ -8,6 +8,7 @@ from typing import Literal, TYPE_CHECKING
 from datetime import timedelta
 
 from cedar import _cedar
+from cedar._reports import Report, with_report
 
 if TYPE_CHECKING:
     from cedar import Expression
@@ -18,7 +19,7 @@ class SimplificationMethods:
 
     __slots__ = ()
 
-    def simplify(self, *, method: list[str] | None = None, method_exclude: list[str] | None = None, strategy: Literal["passes", "search"] = "passes", budget: int | timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    def simplify(self, *, method: list[str] | None = None, method_exclude: list[str] | None = None, strategy: Literal["passes", "search"] = "passes", budget: int | timedelta | dict[str, int | timedelta] | None = None, cost: dict[Expression, int] | None = None) -> Expression:
         """Returns a simpler expression equal to this one.
 
         Args:
@@ -26,8 +27,24 @@ class SimplificationMethods:
             method_exclude: Methods to remove from the selection, named as in `method`; the exclusion wins.
             strategy: `"passes"` repeats cheap passes until nothing shrinks (idempotent); `"search"` then also tries rewrites that first make the expression larger, keeping the best few forms, within the budget.
             budget: Work units, a timedelta, or a dict with work and time limits (in C, pass time in seconds). Absent, the work budget grows with the input. When either limit is reached, returns the best form found so far.
+            cost: Nonnegative per-function weights, merged with the default operation count.
         """
-        return _cedar.call("simplify", self, method, method_exclude, strategy, budget)
+        return _cedar.call("simplify", self, method, method_exclude, strategy, budget, cost)
+
+    def simplify_report(self, *, method: list[str] | None = None, method_exclude: list[str] | None = None, strategy: Literal["passes", "search"] = "passes", budget: int | timedelta | dict[str, int | timedelta] | None = None, cost: dict[Expression, int] | None = None, minimum_evidence: Literal["proved", "checked", "inconclusive", "unsupported"] | None = None) -> Report:
+        """Simplify and report the steps, the budget outcome, and optionally independent evidence.
+
+        Args:
+            method: The methods to use: family names (`"rational"`, `"terms"`, `"powers"`, `"logs"`, `"trig"`) select every method of the family, dotted names (`"trig.matching"`) one. Absent, or `"auto"`, selects every built-in method. Order and overlap do not matter.
+            method_exclude: Methods to remove from the selection, named as in `method`; the exclusion wins.
+            strategy: `"passes"` repeats cheap passes until nothing shrinks (idempotent); `"search"` then also tries rewrites that first make the expression larger, keeping the best few forms, within the budget.
+            budget: Work units, a timedelta, or a dict with work and time limits (in C, pass time in seconds). Absent, the work budget grows with the input. When either limit is reached, returns the best form found so far.
+            cost: Nonnegative per-function weights, merged with the default operation count.
+            minimum_evidence: The weakest independent check to accept. Omit to return the trace without evidence.
+        """
+        return Report(*_cedar.call("simplify.report", self, method, method_exclude, strategy, budget, cost, minimum_evidence))
+
+    simplify = with_report(simplify, simplify_report)
 
 
 EXPRESSION_METHODS = (SimplificationMethods,)

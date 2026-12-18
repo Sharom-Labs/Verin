@@ -15,6 +15,7 @@ pub struct SimplifyStep {
     pub output: Expr,
     pub theorems: Vec<RuleTheorem>,
     pub conditions: Vec<Expr>,
+    pub elapsed: std::time::Duration,
 }
 
 /// The report of one call.

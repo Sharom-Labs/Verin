@@ -44,6 +44,7 @@ mod id_map;
 mod node;
 mod pending;
 mod registry;
+mod report;
 mod settings;
 mod store;
 mod symbol;
@@ -79,6 +80,7 @@ pub use registry::{
     Checker, FormulaHook, Implementation, OperationId, PropertyKey, PropertyValue, Recorder,
     RegistrationError, Registry, RegistryBuilder,
 };
+pub use report::{Report, ReportEvidence, ReportStep};
 pub use settings::{Rounding, Settings};
 pub use symbol::{FreshOrigin, SymbolDefinition, SymbolId, SymbolOptions};
 pub use value::{Truth, Value};

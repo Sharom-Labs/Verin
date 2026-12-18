@@ -3,11 +3,13 @@ from typing import Literal
 
 from datetime import timedelta
 
+from cedar._reports import Report
 from cedar import Expression
 
 
 class SimplificationMethods:
-    def simplify(self, *, method: list[str] | None = None, method_exclude: list[str] | None = None, strategy: Literal["passes", "search"] = "passes", budget: int | timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
+    def simplify(self, *, method: list[str] | None = None, method_exclude: list[str] | None = None, strategy: Literal["passes", "search"] = "passes", budget: int | timedelta | dict[str, int | timedelta] | None = None, cost: dict[Expression, int] | None = None) -> Expression: ...
+    def simplify_report(self, *, method: list[str] | None = None, method_exclude: list[str] | None = None, strategy: Literal["passes", "search"] = "passes", budget: int | timedelta | dict[str, int | timedelta] | None = None, cost: dict[Expression, int] | None = None, minimum_evidence: Literal["proved", "checked", "inconclusive", "unsupported"] | None = None) -> Report: ...
 
 
 EXPRESSION_METHODS: tuple[type, ...] = (SimplificationMethods,)

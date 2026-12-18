@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use cedar_kernel::{Budget, Ctx, Error, FunctionId, Value};
+use cedar_kernel::{Budget, Ctx, Error, FunctionId, NodeView, Value};
 
 use crate::invalid;
 use crate::methods::{FAMILIES, METHODS};
@@ -45,7 +45,7 @@ impl Default for Options {
 
 impl Options {
     /// Reads the operation's arguments after the expression: `method`,
-    /// `method_exclude`, `strategy`, `budget`, each optional (a call with
+    /// `method_exclude`, `strategy`, `budget`, `cost`, each optional (a call with
     /// fewer arguments takes the defaults of the rest).
     pub fn from_arguments(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Options, Error> {
         let mut options = Options::default();
@@ -108,10 +108,11 @@ impl Options {
                 }
             }
         }
-        if arguments.len() > 4 {
+        options.weights = weights(ctx, arguments.get(4))?;
+        if arguments.len() > 5 {
             return Err(invalid(
                 "expression",
-                "simplify takes one expression and the options method, method_exclude, strategy, and budget",
+                "simplify takes one expression and the options method, method_exclude, strategy, budget, and cost",
             ));
         }
         Ok(options)
@@ -121,6 +122,40 @@ impl Options {
     pub fn method_names(&self) -> Vec<&'static str> {
         self.methods.iter().map(|&i| METHODS[i].name).collect()
     }
+}
+
+fn weights(ctx: &Ctx<'_>, cost: Option<&Value>) -> Result<Vec<(FunctionId, u64)>, Error> {
+    let malformed = || {
+        invalid(
+            "cost",
+            "cost takes a mapping from functions to nonnegative integer weights",
+        )
+    };
+    let pairs = match cost {
+        None | Some(Value::Nothing) => return Ok(Vec::new()),
+        Some(Value::List(pairs)) => pairs,
+        _ => return Err(malformed()),
+    };
+    let mut weights = Vec::with_capacity(pairs.len());
+    for pair in pairs {
+        let Value::List(pair) = pair else {
+            return Err(malformed());
+        };
+        let [Value::Expr(key), Value::Integer(weight)] = pair.as_slice() else {
+            return Err(malformed());
+        };
+        let NodeView::Function(f) = ctx.view(*key)? else {
+            return Err(malformed());
+        };
+        let Some(weight) = weight.to_i128().and_then(|n| u64::try_from(n).ok()) else {
+            return Err(malformed());
+        };
+        if weights.iter().any(|&(old, _)| old == f) {
+            return Err(invalid("cost", "give each function at most one weight"));
+        }
+        weights.push((f, weight));
+    }
+    Ok(weights)
 }
 
 /// A selection: absent, one name, or a list of names. A string is one name.

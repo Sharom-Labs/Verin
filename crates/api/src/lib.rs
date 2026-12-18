@@ -18,6 +18,8 @@
 #[allow(clippy::derivable_impls, clippy::redundant_closure)]
 mod generated;
 
+pub use cedar_kernel::{Report, ReportEvidence, ReportStep};
+
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 

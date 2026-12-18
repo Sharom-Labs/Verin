@@ -33,6 +33,8 @@ pub enum Type {
     List(&'static Type),
     /// `Value::Certificate`.
     Certificate,
+    /// A result and its diagnostic report. Only as a result.
+    Report,
     /// No value: `Value::Nothing`. Only as a result.
     Nothing,
     /// One of these exact names, sent as `Value::Text`. Names are full
