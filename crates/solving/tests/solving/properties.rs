@@ -1,6 +1,6 @@
 //! Properties: for random linear systems and polynomials, every solution
 //! substitutes back (the checker raises `ClaimRefuted` otherwise), and a
-//! polynomial's solutions are as many as its distinct roots.
+//! complex polynomial has no missing roots in the counted fragment.
 use crate::engine::EvidenceLevel;
 use crate::support::*;
 
@@ -56,8 +56,17 @@ fn linear_solutions_substitute_back() {
         let size = 1 + (generator.next() % 3) as usize;
         let system = generator.linear_system(size);
         let unknowns = ["x", "y", "z"][..size].join(", ");
-        let level = evidence(&[], &system, &unknowns);
-        assert_eq!(level, EvidenceLevel::CedarProved, "{system}");
+        let (level, empty) = evidence_and_empty(&[], &system, &unknowns);
+        // A count proves a univariate answer; a system only has member
+        // evidence, and an empty system answer has no member to check.
+        let expected = if size == 1 {
+            EvidenceLevel::CedarProved
+        } else if empty {
+            EvidenceLevel::Unsupported
+        } else {
+            EvidenceLevel::NumericallyChecked
+        };
+        assert_eq!(level, expected, "{system}");
     }
 }
 
@@ -86,13 +95,12 @@ fn real_solutions_are_real_roots() {
     let mut generator = Generator(11);
     for _ in 0..20 {
         let polynomial = generator.polynomial();
-        let level = evidence(&[("x", "Reals")], &polynomial, "x");
-        assert!(
-            matches!(
-                level,
-                EvidenceLevel::CedarProved | EvidenceLevel::NumericallyChecked
-            ),
-            "{polynomial}: {level:?}"
-        );
+        let (level, empty) = evidence_and_empty(&[("x", "Reals")], &polynomial, "x");
+        let expected = if empty {
+            EvidenceLevel::Unsupported
+        } else {
+            EvidenceLevel::NumericallyChecked
+        };
+        assert_eq!(level, expected, "{polynomial}");
     }
 }

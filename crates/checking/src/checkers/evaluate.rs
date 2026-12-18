@@ -77,6 +77,12 @@ impl<'c, 'w> Evaluator<'c, 'w> {
         }
     }
 
+    /// Seed a fresh evaluator with simultaneous solution values, including
+    /// enclosures. No dependent expression has been evaluated yet.
+    pub(super) fn bind(&mut self, symbol: Expr, value: Evaluation) {
+        self.memory.insert(symbol, value);
+    }
+
     /// The sample point: a value for each symbol.
     pub(crate) fn point(&self) -> &IdMap<SymbolId, Gaussian> {
         self.point

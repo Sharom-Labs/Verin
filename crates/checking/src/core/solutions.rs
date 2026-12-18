@@ -64,18 +64,28 @@ pub(crate) fn substitute(e: &Kind, values: &[Kind]) -> Kind {
     rebuild(e, values, true)
 }
 
-/// A sum of case equations times proposed cofactor trees. The final term
-/// is checked to be zero (possibly padded with zero times total symbols).
+/// A sum of case equations times proposed cofactor trees. The base is a
+/// checked zero literal, padded only with total symbol slots.
 pub(crate) enum Combination {
-    Zero(Kind),
+    Zero(usize),
+    Pad(usize, Box<Combination>),
     Plus(Kind, Kind, Box<Combination>),
 }
-fn combine(c: Combination) -> Kind {
+fn combine(c: Combination, lits: &[Rational]) -> Check<Kind> {
     match c {
-        Combination::Zero(z) => z,
-        Combination::Plus(g, q, tail) => {
-            binary(Op::Add, binary(Op::Multiply, g, q), combine(*tail))
+        Combination::Zero(i) => {
+            if coefficient(i, lits)?.is_zero() {
+                Ok(Kind::Literal(i))
+            } else {
+                Err(Decline)
+            }
         }
+        Combination::Pad(i, tail) => Ok(binary(Op::Multiply, Kind::Atom(i), combine(*tail, lits)?)),
+        Combination::Plus(g, q, tail) => Ok(binary(
+            Op::Add,
+            binary(Op::Multiply, g, q),
+            combine(*tail, lits)?,
+        )),
     }
 }
 pub(crate) fn residual(
@@ -88,7 +98,7 @@ pub(crate) fn residual(
     claim::proves(
         width,
         &Subject::Value(e),
-        &Subject::Value(combine(c)),
+        &Subject::Value(combine(c, lits)?),
         lits,
         run,
     )
@@ -248,5 +258,24 @@ pub(crate) fn members(e: &Kind, roots: &Members, lits: &[Rational], run: &Run) -
             }
             Ok(1 + members(e, tail, lits, run)?)
         }
+    }
+}
+
+/// A true verdict certifies the *set*, not just every element. Preserve
+/// the independently certified count for refuting too-short answers even
+/// when the proposed members are outside exact evaluation.
+pub(crate) fn solve(
+    e: Kind,
+    roots: &Members,
+    w: &Witness,
+    lits: &[Rational],
+    run: &Run,
+) -> Check<(usize, bool)> {
+    let found = members(&e, roots, lits, run);
+    let n = count(e, w, lits, run)?;
+    match found {
+        Ok(m) => Ok((n, m == n)),
+        Err(Decline) => Ok((n, false)),
+        Err(err) => Err(err),
     }
 }

@@ -22,7 +22,7 @@ pub(super) fn checked<T>(x: Result<T, PolynomialError>) -> Checked<T> {
     }
 }
 
-pub(super) struct Ring(pub(super) usize);
+pub(crate) struct Ring(pub(crate) usize);
 
 impl ReadingAlgebra<Pair> for Ring {
     fn constant(&self, g: Gaussian) -> Pair {
