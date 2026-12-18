@@ -55,7 +55,10 @@ fn check(seed: u64, count: usize, real: bool) {
         let input = generator.rational();
         let level = evidence(symbols, &input);
         assert!(
-            matches!(level, EvidenceLevel::NumericallyChecked),
+            matches!(
+                level,
+                EvidenceLevel::NumericallyChecked | EvidenceLevel::CedarProved
+            ),
             "{input}: {level:?}"
         );
     }
@@ -93,13 +96,16 @@ fn elementary_tower_derivatives_are_recovered() {
                     text(ctx, v)
                 );
                 let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
-                assert_eq!(
-                    check(
-                        ctx,
-                        &[Value::Expr(derivative), Value::Expr(x)],
-                        &Value::Expr(v)
-                    )?,
-                    EvidenceLevel::NumericallyChecked,
+                let level = check(
+                    ctx,
+                    &[Value::Expr(derivative), Value::Expr(x)],
+                    &Value::Expr(v),
+                )?;
+                assert!(
+                    matches!(
+                        level,
+                        EvidenceLevel::NumericallyChecked | EvidenceLevel::CedarProved
+                    ),
                     "{input}: {}",
                     text(ctx, v)
                 );

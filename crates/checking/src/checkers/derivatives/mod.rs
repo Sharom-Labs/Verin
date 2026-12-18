@@ -215,6 +215,7 @@ fn check_derivative_claim(
         _ => return Ok(EvidenceLevel::Failed),
     };
     check_claims(ctx, &[expression, variable, result], &claims, statement)
+        .map(super::sampled_evidence)
 }
 
 fn check_jacobian_claim(
@@ -287,7 +288,7 @@ fn check_claims(
         }
         Ok(combined)
     })?;
-    finish(ctx, outcome, roots, statement, "a derivative").map(super::sampled_evidence)
+    finish(ctx, outcome, roots, statement, "a derivative")
 }
 
 /// A symbol, or a call taken as an independent variable: its jet is seeded

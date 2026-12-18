@@ -173,7 +173,7 @@ fn off_cut(ctx: &Ctx<'_>, u: Expr, guards: &[Expr]) -> Result<bool, Error> {
             } else {
                 continue;
             };
-            if matches!(ctx.view(z)?,NodeView::Integer(n) if n.to_i64()==Some(0)) {
+            if matches!(ctx.view(z)?, NodeView::Integer(n) if n.to_i64() == Some(0)) {
                 return Ok(true);
             }
         }
@@ -206,7 +206,7 @@ pub(in crate::checkers) fn exact(
     // For the direct complex logarithm, differentiability itself excludes
     // the cut (direct_log_sound). Not for a composite or a real path.
     let direct = matches!(claim, Claim::Derivative)
-        && matches!(&input,Source::Log(_,u) if matches!(**u,Source::Symbol(1)))
+        && matches!(&input, Source::Log(_, u) if matches!(**u, Source::Symbol(1)))
         && !ctx
             .facts(variable)?
             .domain
@@ -231,7 +231,7 @@ pub(in crate::checkers) fn exact(
     };
     match verdict {
         Ok(Some(Needs::Slit(i, tail))) if direct => {
-            Ok(matches!(&input,Source::Log(j,_) if i==*j) && matches!(*tail, Needs::None))
+            Ok(matches!(&input, Source::Log(j, _) if i == *j) && matches!(*tail, Needs::None))
         }
         Ok(Some(needs)) => c.discharge(ctx, &given, &needs),
         Err(ArithmeticError::Interrupted(i)) => Err(i.into()),

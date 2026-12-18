@@ -61,7 +61,7 @@ fn real_answers_differentiate_back_and_cite_the_osr_theorems() {
         let (found, level, cites) = certified(REAL, input);
         assert_eq!(found, answer, "{input}");
         assert!(
-            matches!(level, EvidenceLevel::NumericallyChecked),
+            matches!(level, EvidenceLevel::CedarProved),
             "{input}: {level:?}"
         );
         assert!(
@@ -98,7 +98,7 @@ fn a_missing_factor_can_be_a_zero_power_in_a_certified_reduction() {
         Ok(())
     });
     let (_, level, cites) = certified(REAL, input);
-    assert_eq!(level, EvidenceLevel::NumericallyChecked);
+    assert_eq!(level, EvidenceLevel::CedarProved);
     assert!(
         cites
             .iter()
@@ -112,7 +112,7 @@ fn a_residual_chain_keeps_its_domain_and_theorems() {
     // Reduction of a log power repeats the same rule and terminates at a
     // different one. The chain applies on the positive real axis only.
     let (answer, level, cites) = certified(REAL, "log(x)^5");
-    assert_eq!(level, EvidenceLevel::NumericallyChecked);
+    assert_eq!(level, EvidenceLevel::CedarProved);
     assert!(!answer.contains("integral("), "{answer}");
     assert!(answer.contains("x > 0"), "{answer}");
     assert!(
@@ -192,7 +192,7 @@ fn a_complex_variable_uses_only_rules_certified_over_the_complex_numbers() {
     // over ℂ leads to an answer that carries the cut as a guard.
     let (answer, level, cites) = certified(&[], "log(x)");
     assert_eq!(answer, "x·(log(x) - 1)  (¬(x ∈ NonpositiveReals), x ≠ 0)");
-    assert_eq!(level, EvidenceLevel::NumericallyChecked);
+    assert_eq!(level, EvidenceLevel::CedarProved);
     let osr: Vec<&String> = cites.iter().filter(|c| c.starts_with("OSR.")).collect();
     assert!(
         !osr.is_empty() && osr.iter().all(|c| c.ends_with("_complex")),
