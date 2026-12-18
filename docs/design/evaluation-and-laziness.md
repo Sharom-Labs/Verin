@@ -9,6 +9,27 @@ you never need. A deferred value can't be told apart from an eager one by
 anything observed about the result: it prints, compares, hashes, and saves the
 same. A property test checks this for every deferred operation.
 
+## Incomplete results
+
+Approved 2026-12-18. If an operation reaches a time or memory limit, it
+returns an incomplete value: the unevaluated operation, an undecided truth
+value, a wider enclosure, or the best form it could justify. Invalid input
+and cancellation remain errors. Not finding a method is distinct from
+running out of resources.
+
+- `r.is_complete()` is false exactly when `r.incomplete_parts()` is nonempty.
+- Each record exposes `.part`, `.reason` (`"time_limit"`, `"memory_limit"`,
+  or `"no_method"`), and `.hint` with what to try next. `r.describe()` lists
+  them together with the current value.
+- Notebook rich display adds a note under a top-level incomplete result.
+  The plain text and code forms do not add a diagnostic note.
+- Pass a larger `budget=` to continue where a disk-cache checkpoint exists.
+
+**Implementation status:** structural diagnostics and notebook display are
+built for unevaluated expression parts with `no_method`. Time and memory
+results require the shared budgeted-call path; plain typed results do not
+yet carry an incomplete case.
+
 ## Eager by default, `.lazy()` on request
 
 - Operations are eager: `e.simplify()` returns an Expression.
