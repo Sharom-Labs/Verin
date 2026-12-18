@@ -19,9 +19,10 @@
 //!   found is not used.
 //! - **Budgets:** a shallow search with the rules as written first; only
 //!   without a complete answer, integer powers are searched again with
-//!   neutral factors, then deeper if a shallow limit blocked alternatives.
-//!   All passes share work and application budgets. An integrand met again inside its own residuals cannot run
-//!   another rule. Subproblems are remembered within a call, in their scope.
+//!   neutral factors. Both passes share work and application budgets and
+//!   have the same depth limit. An integrand met again inside its own
+//!   residuals cannot run another rule. Subproblems are remembered within
+//!   a call, in their scope.
 //!
 //! Every applied rule's Lean theorem is recorded for the certificate. The
 //! answer itself is certified like every antiderivative, by
@@ -54,7 +55,7 @@ use pattern::Pattern;
 
 // A residual level holds the matcher and replacement-builder frames live.
 // Keep both passes within the measured depth on 2 MiB debug worker stacks.
-const MAX_DEPTH: u32 = 12;
+const MAX_DEPTH: u32 = 8;
 /// Candidate rules per application in the shared work allowance.
 const WORK_PER_STEP: u32 = 128;
 /// Rule applications per call of `method="rubi"`.

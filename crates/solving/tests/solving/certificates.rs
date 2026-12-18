@@ -32,11 +32,13 @@ fn radicals_are_checked() {
 }
 
 #[test]
-#[ignore = "slow: the quadratic formula's cases are checked against the ideal of the discriminant"]
-fn the_quadratic_formula_is_checked() {
+#[ignore = "slow: checks all cases of the symbolic quadratic"]
+fn the_quadratic_formula_with_an_all_values_case_has_no_evidence() {
+    // The branch a = b = c = 0 returns all values, not a finite list
+    // that the checker can verify by substitution.
     assert_eq!(
         evidence(&[], "a*x^2 + b*x + c", "x"),
-        EvidenceLevel::NumericallyChecked
+        EvidenceLevel::Unsupported
     );
 }
 
