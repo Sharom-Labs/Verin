@@ -47,7 +47,7 @@ theorem zeroEq (x : Gaussian) (hx : Canonical x) :
   zero_test (m := max (width x.real) (width x.imaginary)) x
     ⟨⟨hx.1,Nat.le_max_left _ _⟩,⟨hx.2,Nat.le_max_right _ _⟩⟩
 
-private theorem integerOk {x : Gaussian} (hx : Canonical x) (p : I64) (run : Exec)
+theorem integerOk {x : Gaussian} (hx : Canonical x) (p : I64) (run : Exec)
     {z : PowerResult} (h : Gaussian.integer_power x p run = ok (.Ok z)) :
     powerResult (denote x) (p.val : ℂ) (.Ok z) := by
   have pzero : p = 0#i64 ↔ p.val = 0 := by scalar_tac

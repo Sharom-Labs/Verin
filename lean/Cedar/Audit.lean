@@ -196,6 +196,10 @@ import all Cedar.Verified.Checking.Staircase
 import all Cedar.Verified.Checking.Storage
 import all Cedar.Verified.Checking.Translation
 import all Cedar.Verified.Checking.Truth
+import all Cedar.Verified.Checking.Units
+import all Cedar.Verified.Checking.Units.Monomial
+import all Cedar.Verified.Checking.Units.Read
+import all Cedar.Verified.Checking.Units.Semantics
 import all Cedar.Verified.Compare
 import all Cedar.Verified.CorrectDigit
 import all Cedar.Verified.Denormalize

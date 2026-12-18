@@ -106,10 +106,16 @@ a mass `m` in grams is `1000·m/kg·g`.
 certificate kind `unit_conversion`. Its checker reads both sides as exact
 monomials (a rational coefficient times atoms to rational powers, every unit
 expanded from the catalogue with its prefix as a power of ten) without
-building any expression, and compares them exactly: `CedarProved`, or
-`Failed` for a wrong coefficient. Sums are reported `Unsupported`. The kind
-is registered by `checking`; the checker lives in `cedar-units`, which owns
-the scales (recorded as a question).
+building any expression. The extracted reader proves equality and definedness
+when it returns a match (`CedarProved`). It distributes fractional powers
+only across nonnegative factors, and declines when a negative power could
+have a zero base. Sums, opaque calls, and scales the reader cannot represent
+exactly also give `Unsupported`.
+
+The Lean theorem uses the catalogue equations (including the positivity of
+the base-unit axes and π) and the adapter's expression and sign facts as
+hypotheses. The adapter separately checks that the remaining units have the
+requested target form; that check is outside the monomial equality proof.
 
 ## Text, code, and LaTeX
 

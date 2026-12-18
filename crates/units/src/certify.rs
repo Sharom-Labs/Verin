@@ -2,7 +2,7 @@
 //! confirmation that the result equals the input.
 //!
 //! It never builds expressions. Each side is read as a monomial: an exact
-//! rational coefficient times powers of atoms (symbols, π, and other calls),
+//! rational coefficient times powers of atoms (symbols and π),
 //! and every unit atom contributes its catalogue scale (with its prefix as
 //! a power of ten) and the base-unit exponents of its dimension. The two
 //! sides agree when the coefficients are equal and every atom's exponent
@@ -15,7 +15,7 @@
 //! coherent SI units (scale one) left in `c`, never `kilometer` for a
 //! conversion to meters.
 
-use std::collections::BTreeMap;
+use cedar_checking::core::units::{self, MonomialKind, Node};
 
 use cedar_kernel::{
     BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, FactBits, Integer, NodeView, Rational,
@@ -29,31 +29,27 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
     builder.checker("convert_units", check)
 }
 
-/// A monomial: coefficient times atoms to rational powers. Unit atoms are
-/// expanded into base keys `"m"`, `"kg"`, ..., `"rad"`, `"sr"`; other atoms
-/// are keyed by their handle.
-#[derive(Debug, PartialEq)]
-struct Monomial {
-    coefficient: Rational,
-    powers: BTreeMap<Key, Rational>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-enum Key {
-    Base(usize),
-    Pi,
-    Atom(u128),
-}
-
 fn check(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<EvidenceLevel, Error> {
     let ([Value::Expr(value), Value::Expr(target)], Value::Expr(result)) = (inputs, output) else {
         return Ok(EvidenceLevel::Unsupported);
     };
-    let (Some(left), Some(right)) = (monomial(ctx, *value)?, monomial(ctx, *result)?) else {
+    let mut reader = Reader::default();
+    let Some(left) = reader.lower(ctx, *value, 0)? else {
         return Ok(EvidenceLevel::Unsupported);
     };
-    if left != right {
-        return Ok(EvidenceLevel::Failed);
+    let Some(right) = reader.lower(ctx, *result, 0)? else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
+    match units::equivalent(
+        &reader.nodes,
+        left,
+        right,
+        10 + reader.atoms.len(),
+        ctx.run(),
+    )? {
+        None => return Ok(EvidenceLevel::Unsupported),
+        Some(false) => return Ok(EvidenceLevel::Failed),
+        Some(true) => {}
     }
     // Equal is not enough: the claim is `c * target` with `c` free of
     // units, so `kilometer` is not `kilometer` converted to meters (R4 in
@@ -64,12 +60,12 @@ fn check(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<EvidenceLeve
     let (Some(wanted), Some(mut found)) = (units_in(ctx, *target)?, units_in(ctx, *result)?) else {
         return Ok(EvidenceLevel::Unsupported);
     };
-    for (key, (unit, exponent)) in wanted {
-        let entry = found.entry(key).or_insert((unit, Rational::ZERO));
-        entry.1 = entry.1.subtract(&exponent, ctx.run())?;
+    for (unit, exponent) in wanted {
+        let entry = found.entry(unit).or_insert(Rational::ZERO);
+        *entry = entry.subtract(&exponent, ctx.run())?;
     }
-    for (unit, exponent) in found.values() {
-        if !exponent.is_zero() && !coherent(ctx, *unit)? {
+    for (unit, exponent) in found {
+        if !exponent.is_zero() && !coherent(ctx, unit)? {
             return Ok(EvidenceLevel::Failed);
         }
     }
@@ -106,14 +102,14 @@ fn coherent(ctx: &Ctx<'_>, unit: Expr) -> Result<bool, Error> {
 /// The unit atoms of `e` (by content) and their exponents, when `e` is a
 /// product of unit powers and factors free of units; `None` otherwise.
 fn units_in(ctx: &Ctx<'_>, e: Expr) -> Result<Option<Units>, Error> {
-    let mut units = BTreeMap::new();
+    let mut units = Units::default();
     if !collect_units(ctx, e, &Rational::ONE, &mut units)? {
         return Ok(None);
     }
     Ok(Some(units))
 }
 
-type Units = BTreeMap<u128, (Expr, Rational)>;
+type Units = cedar_kernel::IdMap<Expr, Rational>;
 
 fn collect_units(
     ctx: &Ctx<'_>,
@@ -122,10 +118,8 @@ fn collect_units(
     into: &mut Units,
 ) -> Result<bool, Error> {
     if unit_of(ctx, e)?.is_some() {
-        let entry = into
-            .entry(ctx.content_hash(e))
-            .or_insert((e, Rational::ZERO));
-        entry.1 = entry.1.add(exponent, ctx.run())?;
+        let entry = into.entry(e).or_insert(Rational::ZERO);
+        *entry = entry.add(exponent, ctx.run())?;
         return Ok(true);
     }
     match ctx.view(e)? {
@@ -186,193 +180,165 @@ fn mentions_unit(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
     })
 }
 
-fn monomial(ctx: &Ctx<'_>, e: Expr) -> Result<Option<Monomial>, Error> {
-    let mut monomial = Monomial {
-        coefficient: Rational::ONE,
-        powers: BTreeMap::new(),
-    };
-    if accumulate(ctx, e, &Rational::ONE, &mut monomial)? {
-        monomial.powers.retain(|_, exponent| !exponent.is_zero());
-        Ok(Some(monomial))
-    } else {
-        Ok(None)
-    }
+/// The catalogue's nine axes and π have fixed numbers. All other scalar
+/// atoms use shared expression handles; no content hash collision is an
+/// equality witness.
+#[derive(Default)]
+struct Reader {
+    nodes: Vec<Node>,
+    atoms: cedar_kernel::IdMap<Expr, usize>,
 }
 
-/// Multiplies `into` by `e` to the power `exponent`; `false` if `e` is not
-/// a monomial this checker reads.
-fn accumulate(
-    ctx: &Ctx<'_>,
-    e: Expr,
-    exponent: &Rational,
-    into: &mut Monomial,
-) -> Result<bool, Error> {
-    if let Some(unit) = unit_of(ctx, e)? {
-        let Scale::Exact {
-            numerator,
-            denominator,
-            pi,
-        } = unit.entry.scale
-        else {
-            return Ok(false);
-        };
-        let Some(power) = integer_exponent(exponent) else {
-            // A fractional power of a scale need not be rational.
-            return Ok(false);
-        };
-        let scale = Rational::new(
-            Integer::from_i128(numerator),
-            Integer::from_i128(denominator),
-            ctx.run(),
-        )?;
-        let ten = Rational::from_integer(Integer::from_i64(10));
-        let prefix = ten.power(i64::from(unit.prefix_exponent()), ctx.run())?;
-        let factor = scale
-            .multiply(&prefix, ctx.run())?
-            .power(power, ctx.run())?;
-        into.coefficient = into.coefficient.multiply(&factor, ctx.run())?;
-        if pi {
-            add_power(ctx, into, Key::Pi, exponent)?;
-        }
-        let entry = unit.entry;
-        for base in 0..7 {
-            let (numerator, denominator) = entry.dimension.exponent(base);
-            if numerator != 0 {
-                let own = fraction(ctx, numerator.into(), denominator.into())?;
-                add_power(
-                    ctx,
-                    into,
-                    Key::Base(base),
-                    &own.multiply(exponent, ctx.run())?,
-                )?;
-            }
-        }
-        for (base, count) in [(7, entry.radians), (8, entry.steradians)] {
-            if count != 0 {
-                let own = fraction(ctx, count.into(), 1)?;
-                add_power(
-                    ctx,
-                    into,
-                    Key::Base(base),
-                    &own.multiply(exponent, ctx.run())?,
-                )?;
-            }
-        }
-        return Ok(true);
+impl Reader {
+    fn push(&mut self, kind: MonomialKind, nonnegative: bool, nonzero: bool) -> usize {
+        let index = self.nodes.len();
+        self.nodes.push(Node {
+            kind,
+            nonnegative,
+            nonzero,
+        });
+        index
     }
-    match ctx.view(e)? {
-        NodeView::Integer(value) => {
-            scale_by(ctx, into, Rational::from_integer(value.clone()), exponent)
-        }
-        NodeView::Rational(value) => scale_by(ctx, into, value.clone(), exponent),
-        NodeView::Call {
-            function,
-            arguments,
-        } if function == BuiltinFunction::Multiply.id() => {
-            // `(a*b)^q = a^q * b^q` needs an integer `q` or nonnegative
-            // factors (B4 in docs/design/checker-extraction.md).
-            if integer_exponent(exponent).is_none() {
-                for &argument in arguments {
-                    if !splits_under_powers(ctx, argument)? {
-                        return Ok(false);
-                    }
-                }
+
+    fn product(&mut self, children: &[usize]) -> usize {
+        match children {
+            [] => self.push(MonomialKind::Number(Rational::ONE), true, true),
+            [child] => *child,
+            _ => {
+                let (left, right) = children.split_at(children.len() / 2);
+                let l = self.product(left);
+                let r = self.product(right);
+                self.push(
+                    MonomialKind::Product(l, r),
+                    self.nodes[l].nonnegative && self.nodes[r].nonnegative,
+                    self.nodes[l].nonzero && self.nodes[r].nonzero,
+                )
             }
-            for &argument in arguments {
-                if !accumulate(ctx, argument, exponent, into)? {
-                    return Ok(false);
-                }
-            }
-            Ok(true)
         }
-        NodeView::Call {
-            function,
-            arguments: [base, power],
-        } if function == BuiltinFunction::Power.id() => {
-            let power = match ctx.view(*power)? {
-                NodeView::Integer(value) => Rational::from_integer(value.clone()),
-                NodeView::Rational(value) => value.clone(),
-                _ => return Ok(false),
+    }
+
+    fn lower(&mut self, ctx: &Ctx<'_>, e: Expr, depth: usize) -> Result<Option<usize>, Error> {
+        if depth > 128 || self.nodes.len() >= 4096 {
+            return Ok(None);
+        }
+        let facts = ctx.facts(e)?;
+        if facts.bits.contains(FactBits::HAS_INFINITY) {
+            return Ok(None);
+        }
+        let positive = facts.bits.contains(FactBits::POSITIVE);
+        let mut nonnegative = positive || facts.bits.contains(FactBits::NONNEGATIVE);
+        let mut nonzero = positive || facts.bits.contains(FactBits::NONZERO);
+        let kind = if let Some(unit) = unit_of(ctx, e)? {
+            let Scale::Exact {
+                numerator,
+                denominator,
+                pi,
+            } = unit.entry.scale
+            else {
+                return Ok(None);
             };
-            // `(b^p)^q = b^(p*q)` needs an integer `q` or a nonnegative
-            // base: `sqrt(x^2)` is `|x|`, not `x` (B4).
-            if integer_exponent(exponent).is_none() && !splits_under_powers(ctx, *base)? {
-                return Ok(false);
+            let scale = Rational::new(
+                Integer::from_i128(numerator),
+                Integer::from_i128(denominator),
+                ctx.run(),
+            )?
+            .multiply(
+                &Rational::from_integer(Integer::from_i64(10))
+                    .power(i64::from(unit.prefix_exponent()), ctx.run())?,
+                ctx.run(),
+            )?;
+            let mut axes = Vec::new();
+            for base in 0..7 {
+                let (n, d) = unit.entry.dimension.exponent(base);
+                if n != 0 {
+                    axes.push((
+                        base,
+                        Rational::new(
+                            Integer::from_i64(n.into()),
+                            Integer::from_i64(d.into()),
+                            ctx.run(),
+                        )?,
+                    ));
+                }
             }
-            accumulate(ctx, *base, &power.multiply(exponent, ctx.run())?, into)
-        }
-        NodeView::Call {
-            function,
-            arguments: [],
-        } if ctx
-            .registry()
-            .function_descriptor(function)
-            .is_some_and(|descriptor| descriptor.name == "pi") =>
-        {
-            add_power(ctx, into, Key::Pi, exponent)?;
-            Ok(true)
-        }
-        NodeView::Call { function, .. } if function == BuiltinFunction::Add.id() => Ok(false),
-        NodeView::Guarded { .. } | NodeView::Pending(_) => Ok(false),
-        _ => {
-            add_power(ctx, into, Key::Atom(ctx.content_hash(e)), exponent)?;
-            Ok(true)
-        }
+            for (base, n) in [(7, unit.entry.radians), (8, unit.entry.steradians)] {
+                if n != 0 {
+                    axes.push((base, Rational::from_integer(Integer::from_i64(n.into()))));
+                }
+            }
+            if pi {
+                axes.push((9, Rational::ONE));
+            }
+            let mut factors = vec![self.push(MonomialKind::Number(scale), true, true)];
+            for (i, power) in axes {
+                let axis = self.push(MonomialKind::Atom(i), true, true);
+                factors.push(self.push(MonomialKind::Power(axis, power), true, true));
+            }
+            return Ok(Some(self.product(&factors)));
+        } else {
+            match ctx.view(e)? {
+                NodeView::Integer(x) => MonomialKind::Number(Rational::from_integer(x.clone())),
+                NodeView::Rational(x) => MonomialKind::Number(x.clone()),
+                NodeView::Call {
+                    function,
+                    arguments,
+                } if function == BuiltinFunction::Multiply.id() => {
+                    let mut children = Vec::new();
+                    for &argument in arguments {
+                        let Some(child) = self.lower(ctx, argument, depth + 1)? else {
+                            return Ok(None);
+                        };
+                        children.push(child);
+                    }
+                    let i = self.product(&children);
+                    self.nodes[i].nonzero |= nonzero;
+                    self.nodes[i].nonnegative |= nonnegative;
+                    return Ok(Some(i));
+                }
+                NodeView::Call {
+                    function,
+                    arguments: [base, power],
+                } if function == BuiltinFunction::Power.id() => {
+                    let q = match ctx.view(*power)? {
+                        NodeView::Integer(x) => Rational::from_integer(x.clone()),
+                        NodeView::Rational(x) => x.clone(),
+                        _ => return Ok(None),
+                    };
+                    let Some(base) = self.lower(ctx, *base, depth + 1)? else {
+                        return Ok(None);
+                    };
+                    nonzero |= self.nodes[base].nonzero || q.is_zero();
+                    nonnegative |= self.nodes[base].nonnegative || q.is_zero();
+                    MonomialKind::Power(base, q)
+                }
+                NodeView::Call {
+                    function,
+                    arguments: [],
+                } if ctx
+                    .registry()
+                    .function_descriptor(function)
+                    .is_some_and(|d| d.name == "pi") =>
+                {
+                    nonnegative = true;
+                    nonzero = true;
+                    MonomialKind::Atom(9)
+                }
+                NodeView::Symbol(_) if facts.is_finite_scalar() => {
+                    let next = 10 + self.atoms.len();
+                    let i = if let Some(&i) = self.atoms.get(&e) {
+                        i
+                    } else {
+                        self.atoms.insert(e, next);
+                        next
+                    };
+                    MonomialKind::Atom(i)
+                }
+                // No totality or finiteness assumption on opaque calls.
+                // In particular, never absorb an undefined call into a unit
+                // conversion by multiplying it by a zero coefficient.
+                _ => return Ok(None),
+            }
+        };
+        Ok(Some(self.push(kind, nonnegative, nonzero)))
     }
-}
-
-/// Whether fractional powers distribute over `e`: a unit, a positive
-/// number, `pi`, or a value known to be nonnegative.
-fn splits_under_powers(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
-    if unit_of(ctx, e)?.is_some() {
-        return Ok(true);
-    }
-    match ctx.view(e)? {
-        NodeView::Integer(value) => return Ok(value.signum() >= 0),
-        NodeView::Rational(value) => return Ok(value.numerator().signum() >= 0),
-        _ => {}
-    }
-    let bits = ctx.facts(e)?.bits;
-    Ok(bits.contains(FactBits::POSITIVE) || bits.contains(FactBits::NONNEGATIVE))
-}
-
-fn scale_by(
-    ctx: &Ctx<'_>,
-    into: &mut Monomial,
-    value: Rational,
-    exponent: &Rational,
-) -> Result<bool, Error> {
-    let Some(power) = integer_exponent(exponent) else {
-        return Ok(false);
-    };
-    let factor = value.power(power, ctx.run())?;
-    into.coefficient = into.coefficient.multiply(&factor, ctx.run())?;
-    Ok(true)
-}
-
-fn integer_exponent(exponent: &Rational) -> Option<i64> {
-    if exponent.is_integer() {
-        exponent.numerator().to_i64()
-    } else {
-        None
-    }
-}
-
-fn add_power(
-    ctx: &Ctx<'_>,
-    into: &mut Monomial,
-    key: Key,
-    exponent: &Rational,
-) -> Result<(), Error> {
-    let entry = into.powers.entry(key).or_insert(Rational::ZERO);
-    *entry = entry.add(exponent, ctx.run())?;
-    Ok(())
-}
-
-fn fraction(ctx: &Ctx<'_>, numerator: i64, denominator: i64) -> Result<Rational, Error> {
-    Ok(Rational::new(
-        Integer::from_i64(numerator),
-        Integer::from_i64(denominator),
-        ctx.run(),
-    )?)
 }
