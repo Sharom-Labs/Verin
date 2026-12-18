@@ -62,7 +62,7 @@ theorem eventuallyNe {u v : ℝ → ℝ} {t : ℝ}
 /-- A small guard solver first; only use general proof search after the
     usual conjunction, sign and field side conditions have been tried. -/
 macro "cedar_osr_conditions" : tactic => `(tactic|
-  first | assumption | decide | positivity | (solve | norm_num) | (solve | grind only)
+  first | assumption | trivial | positivity | (solve | norm_num1) | (solve | grind only)
         | (norm_num at * <;> grind))
 
 /-- Use exact classical field identities only, never numeric sampling. -/
@@ -76,11 +76,14 @@ macro "cedar_osr_identity" : tactic => `(tactic|
       first
       | ring1
       | (congr 1 <;> ring1)
-      | (simp only [Real.tan_eq_sin_div_cos, Real.tanh_eq_sinh_div_cosh, Real.sin_sq,
-          Real.sq_sqrt (by positivity)] <;>
+      | (simp (disch := positivity) only [Real.tan_eq_sin_div_cos, Real.tanh_eq_sinh_div_cosh,
+          Real.sin_sq, Real.sq_sqrt] <;>
           first | ring1 | (field_simp (disch := cedar_osr_conditions) <;> ring1))
       | (field_simp (disch := cedar_osr_conditions) <;> ring1)
-      | (simp only [← Real.sqrt_eq_rpow] <;> (first | ring1 | grind only))
+      | (simp only [← Real.sqrt_eq_rpow, div_eq_mul_inv, mul_inv_rev] <;>
+          norm_num1 <;> (first | ring1 | (field_simp (disch := cedar_osr_conditions) <;> ring1)))
+      | (ring_nf (config := { recursive := true }) <;>
+          (first | rfl | (simp only [Real.sin_neg, Real.cos_neg] <;> ring1)))
       | grind only))
 
 /-- Logarithmic substitutions can exclude ±1 via a nonzero log guard. -/
@@ -105,7 +108,9 @@ theorem transport {F G : ℝ → ℝ} {a b t : ℝ} (h : HasDerivAt G a t)
 macro "cedar_osr_residual " proof:term " on " h:ident : tactic => `(tactic|
   first
   | exact $proof
-  | simpa only [zpow_natCast, zpow_neg, zpow_neg_one, neg_one_mul] using $proof
+  | simpa only [id_eq, Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.sub_apply,
+      Function.comp_apply, zpow_natCast, zpow_neg, zpow_neg_one, neg_one_mul, realRpowInt]
+      using $proof
   | (apply Cedar.OSRReplay.transport $proof
      · first
        | (filter_upwards [$h] with v hv; cedar_osr_identity)
@@ -168,7 +173,8 @@ elab "cedar_osr_reduce " citation:ident id:str loc:(location)? : tactic =>
       OSR.eval, OSR.Defined, OSR.Cond.Holds, OSR.Interp.real, Function.update,
       OSR.Calculus.recEnv, OSR.Calculus.substEnv, OSR.Calculus.substAt,
       OSR.Fn.sec, OSR.Fn.csc, OSR.Fn.sech, OSR.Fn.csch, OSR.Fn.coth,
-      zpow_natCast, zpow_neg] $[$loc]?))
+      id_eq, Pi.add_apply, Pi.sub_apply, Pi.mul_apply, Pi.div_apply, Pi.pow_apply,
+      Function.comp_apply, zpow_natCast, zpow_neg] $[$loc]?))
 
 end Cedar.OSRReplay
 

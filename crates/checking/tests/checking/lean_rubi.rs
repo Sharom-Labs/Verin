@@ -100,7 +100,26 @@ fn rubi_answers_reach_lean_certified() {
         );
         let mut changed = lean_claim(ctx, &samples[0])?;
         changed.statement = changed.statement.replace("(3 : ℕ)", "(4 : ℕ)");
-        let report = check(&project, &[bad, changed], None).unwrap();
+        let mut wrong_case = certificate(ctx, "(a+b*x)^10")?;
+        let NodeView::Call {
+            function,
+            arguments,
+        } = ctx.view(wrong_case.payload[2])?
+        else {
+            panic!("the affine power must handle b = 0 separately");
+        };
+        assert_eq!(function, BuiltinFunction::Piecewise.id());
+        let mut cases = arguments.to_vec();
+        cases[0] = wrong_case.payload[1]; // derivative 1 is not a^10 when b = 0.
+        wrong_case.payload[2] = ctx.construct_builtin(BuiltinFunction::Piecewise, &cases)?;
+        wrong_case.claim =
+            ctx.construct_builtin(BuiltinFunction::Tuple, &wrong_case.payload[..3])?;
+        let report = check(
+            &project,
+            &[bad, changed, lean_claim(ctx, &wrong_case)?],
+            None,
+        )
+        .unwrap();
         assert!(
             report
                 .verdicts

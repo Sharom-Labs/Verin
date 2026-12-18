@@ -195,8 +195,8 @@ impl Finish<'_, '_, '_, '_> {
             let test = self.terms.condition(guard, "", &mut Domain::default())?;
             writeln!(self.out, "{indent}by_cases {name} : {test}").unwrap();
             for yes in [true, false] {
-                let direction = if yes { "pos" } else { "neg" };
-                writeln!(self.out, "{indent}· simp only [if_{direction} {name}] at cedar_region ⊢\n{indent}  have cedar_point := Filter.Eventually.self_of_nhds cedar_region").unwrap();
+                let direction = if yes { "left" } else { "right" };
+                writeln!(self.out, "{indent}· simp only [ite_eq_{direction} {name}] at cedar_region ⊢\n{indent}  have cedar_point := Filter.Eventually.self_of_nhds cedar_region").unwrap();
                 let result = specialize(ctx, value, guard, yes)?;
                 self.prove(result, &format!("{indent}  "), true)?;
             }
