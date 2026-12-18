@@ -1,5 +1,7 @@
 //! Arithmetic replay for rational irreducibility certificates.
 
+pub(crate) mod traversal;
+
 /// Check that the discriminant is negative or strictly between two
 /// consecutive integer squares. The square-root search is not trusted.
 #[allow(clippy::manual_range_contains)] // Keep the extracted scalar comparisons explicit.

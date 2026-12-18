@@ -3,6 +3,7 @@
 //! modular product, square-freeness and each Frobenius test, then rule
 //! out every possible proper integral divisor up to half degree.
 use super::internal;
+use crate::core::irreducible::traversal::{self, Recombination};
 use cedar_arithmetic::Integer;
 use cedar_execution::Run;
 use cedar_kernel::{Ctx, Error};
@@ -85,29 +86,30 @@ fn frobenius(f: &Mod, run: &Run) -> Result<bool, PolynomialError> {
     Ok(true)
 }
 
-fn excludes(
-    f: &Poly,
-    parts: &[Poly],
-    product: &Poly,
-    m: &Integer,
-    run: &Run,
-) -> Result<bool, Error> {
-    for (i, part) in parts.iter().enumerate() {
-        run.check()?;
-        if product.degree().unwrap() + part.degree().unwrap() > f.degree().unwrap() / 2 {
-            continue;
-        }
-        let candidate = centered(&product.multiply(part, run)?, m, run)?;
-        if f.pseudo_divide(&candidate, run)
-            .map_err(internal)?
-            .1
-            .is_zero()
-            || !excludes(f, &parts[i + 1..], &candidate, m, run)?
-        {
-            return Ok(false);
-        }
+struct Exclusion<'a> {
+    f: &'a Poly,
+    m: &'a Integer,
+    run: &'a Run,
+}
+
+impl Recombination<Poly, Error> for Exclusion<'_> {
+    fn check(&self) -> Result<(), Error> {
+        self.run.check()?;
+        Ok(())
     }
-    Ok(true)
+
+    fn degree(&self, p: &Poly) -> usize {
+        p.degree().unwrap_or(0)
+    }
+
+    fn extend_and_exclude(&self, product: &Poly, part: &Poly) -> Result<Option<Poly>, Error> {
+        let candidate = centered(&product.multiply(part, self.run)?, self.m, self.run)?;
+        let (_, remainder) = self
+            .f
+            .pseudo_divide(&candidate, self.run)
+            .map_err(internal)?;
+        Ok((!remainder.is_zero()).then_some(candidate))
+    }
 }
 
 pub(crate) fn check(ctx: &Ctx<'_>, f: &Poly, p: u64, parts: &[Poly]) -> Result<bool, Error> {
@@ -147,7 +149,7 @@ pub(crate) fn check(ctx: &Ctx<'_>, f: &Poly, p: u64, parts: &[Poly]) -> Result<b
     if product != *f {
         return Ok(false);
     }
-    excludes(f, parts, &a, &m, run)
+    traversal::excludes(&Exclusion { f, m: &m, run }, parts, &a, n / 2, 0)
 }
 
 /// Check a quadratic using a square-root hint. Bound this untrusted

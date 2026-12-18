@@ -2,6 +2,7 @@ module
 
 import all Cedar.Extracted.Arithmetic.Model
 import all Cedar.Extracted.Checking.Gaussian
+import all Cedar.Extracted.Checking.Loop
 import all Cedar.Extracted.Elementary.Model
 import all Cedar.Extracted.Polynomials.Model
 import all Cedar.Extracted.Translation.Model
@@ -245,6 +246,7 @@ import all Cedar.Verified.Checking.Structure.PseudoReject
 import all Cedar.Verified.Checking.Structure.Quadratic
 import all Cedar.Verified.Checking.Structure.Recombination
 import all Cedar.Verified.Checking.Structure.Sparse
+import all Cedar.Verified.Checking.Structure.Traversal
 import all Cedar.Verified.Checking.Structure.Zassenhaus
 import all Cedar.Verified.Checking.Translation
 import all Cedar.Verified.Checking.Truth

@@ -114,6 +114,21 @@ fn rejects_wrong_conjugate_and_fake_irreducibility() {
         cert.payload.truncate(6);
         cert.payload.push(fake);
         assert_eq!(check_certificate(ctx, &cert)?, EvidenceLevel::Failed);
+
+        // The same reducible annihilator now has a valid separable split
+        // modulo 23 and valid lifts modulo 529. No single lift divides it
+        // over Q; the replay must reach nonadjacent pairs of lifts.
+        cert.payload[5] = parse(ctx, "23");
+        cert.payload.truncate(6);
+        for lift in [
+            "(#1 ↦ #1+156)",
+            "(#1 ↦ #1+223)",
+            "(#1 ↦ #1-156)",
+            "(#1 ↦ #1-223)",
+        ] {
+            cert.payload.push(parse(ctx, lift));
+        }
+        assert_eq!(check_certificate(ctx, &cert)?, EvidenceLevel::Failed);
         Ok(())
     });
 }

@@ -1,5 +1,6 @@
 module
 public import Cedar.Verified.Checking.Structure.Hensel
+public import Cedar.Verified.Checking.Structure.Traversal
 
 @[expose] public noncomputable section
 namespace Cedar.Verified.Checking.Structure
@@ -89,5 +90,102 @@ theorem zassenhaus_of_replay {p k : ℕ} [Fact p.Prime] (hk : 0 < k)
     omega
   have recovered := recover_candidate room centered (residue.trans lifted)
   exact excluded (scaled_factor_divides_rat eq nh recovered)
+
+/-- The degree of a product of monic parts is the sum of their degrees. -/
+private theorem monic_degree_sum {s : List ℤ[X]} (monic : ∀ q ∈ s, q.Monic) :
+    s.prod.natDegree = (s.map Polynomial.natDegree).sum := by
+  induction s with
+  | nil => simp
+  | cons q tail ih =>
+    have mq := monic q (by simp)
+    have mt : ∀ b ∈ tail, b.Monic := fun b hb => monic b (by simp [hb])
+    have mn : tail.prod.Monic := by
+      clear ih mq monic
+      induction tail with
+      | nil => exact monic_one
+      | cons r rest ih =>
+        exact (mt r (by simp)).mul (ih (fun t ht => mt t (by simp [ht])))
+    simp only [List.prod_cons,List.map_cons,List.sum_cons]
+    rw [mq.natDegree_mul mn,ih mt]
+
+open Aeneas Std Result cedar_checking.core.irreducible.traversal in
+/-- Supply the subset coverage premise of Zassenhaus from the extracted
+traversal. Arithmetic replay controls the meaning of an accepted extension,
+but neither the arithmetic adapter nor the producer supplies a coverage claim. -/
+theorem zassenhaus_subset_coverage {P E A : Type} {ops : Recombination A P E} {a : A}
+    {f : ℤ[X]} {m : ℕ} (spec : RecombinationSpec P E (ZMod m)[X] ops a)
+    (parts : Aeneas.Std.Slice P) (poly : P → ℤ[X]) (half : Usize)
+    (cap : half.val = f.natDegree / 2) {init : P} (iv : spec.valid init)
+    (initialDegree : spec.degree init = 0) (initialValue : spec.value init = C (f.leadingCoeff : ZMod m))
+    (represented : ∀ q ∈ parts.val, spec.valid q ∧ spec.degree q = (poly q).natDegree ∧
+      spec.value q = (poly q).map (Int.castRingHom (ZMod m)))
+    (monic : ∀ q ∈ parts.val, (poly q).Monic)
+    (checked : excludes ops a parts init half 0#usize = ok (.Ok true))
+    (candidateSpec : ∀ c, spec.excluded c →
+      spec.value c = (poly c).map (Int.castRingHom (ZMod m)) ∧
+        (∀ i, -(m : ℤ) < 2*(poly c).coeff i ∧ 2*(poly c).coeff i ≤ (m : ℤ)) ∧
+        ¬ (poly c).map (Int.castRingHom ℚ) ∣ f.map (Int.castRingHom ℚ)) :
+    ∀ s : List ℤ[X], s.Sublist (parts.val.map poly) → 0 < s.prod.natDegree →
+      2*s.prod.natDegree ≤ f.natDegree → ∃ c : ℤ[X],
+        (∀ i, -(m : ℤ) < 2*c.coeff i ∧ 2*c.coeff i ≤ (m : ℤ)) ∧
+        c.map (Int.castRingHom (ZMod m)) = (C f.leadingCoeff * s.prod).map (Int.castRingHom (ZMod m)) ∧
+        ¬ c.map (Int.castRingHom ℚ) ∣ f.map (Int.castRingHom ℚ) := by
+  intro s sub positive bound
+  obtain ⟨sel,subs,rfl⟩ := List.sublist_map_iff.mp sub
+  have nonempty : sel ≠ [] := by rintro rfl; simp at positive
+  have sameWeight : (sel.map spec.degree) = (sel.map poly).map Polynomial.natDegree := by
+    rw [List.map_map]
+    exact List.map_congr_left fun q hq => (represented q (subs.subset hq)).2.1
+  have sMonic : ∀ q ∈ sel.map poly, q.Monic := by
+    intro q mem
+    obtain ⟨p,hp,rfl⟩ := List.mem_map.mp mem
+    exact monic p (subs.subset hp)
+  have fits : spec.degree init + (sel.map spec.degree).sum ≤ half.val := by
+    rw [initialDegree,sameWeight,← monic_degree_sum sMonic]
+    omega
+  obtain ⟨c,why,residue⟩ := excludes_coverage spec parts (fun q hq => (represented q hq).1)
+    half iv checked subs nonempty fits
+  obtain ⟨vc,bounds,notdiv⟩ := candidateSpec c why
+  refine ⟨poly c,bounds,?_ ,notdiv⟩
+  rw [← vc,residue,initialValue,Polynomial.map_mul,map_C,Polynomial.map_list_prod,List.map_map]
+  congr 1
+  congr 1
+  exact List.map_congr_left fun q hq => (represented q (subs.subset hq)).2.2
+
+open Aeneas Std Result cedar_checking.core.irreducible.traversal in
+/-- An accepted traversal discharges the last premise of the Zassenhaus
+criterion from the arithmetic meaning of the adapter's operations. -/
+theorem zassenhaus_of_traversal {p k : ℕ} [Fact p.Prime] (hk : 0 < k)
+    {P E A : Type} {ops : Recombination A P E} {a : A} {f : ℤ[X]}
+    (primitive : f.IsPrimitive) (positive : 0 < f.natDegree)
+    (lc : (f.leadingCoeff : ZMod p) ≠ 0)
+    (spec : RecombinationSpec P E (ZMod (p^k))[X] ops a)
+    (parts : Aeneas.Std.Slice P) (poly : P → ℤ[X]) (half : Usize)
+    (cap : half.val = f.natDegree / 2) {init : P} (iv : spec.valid init)
+    (initialDegree : spec.degree init = 0)
+    (initialValue : spec.value init = C (f.leadingCoeff : ZMod (p^k)))
+    (represented : ∀ q ∈ parts.val, spec.valid q ∧ spec.degree q = (poly q).natDegree ∧
+      spec.value q = (poly q).map (Int.castRingHom (ZMod (p^k))))
+    (monic : ∀ q ∈ parts.val, (poly q).Monic)
+    (frobenius : ∀ q ∈ parts.val, Irreducible ((poly q).map (Int.castRingHom (ZMod p))))
+    (separable : (f.map (Int.castRingHom (ZMod p))).Separable)
+    (prod : ∀ m ∈ [p, p^k], (C f.leadingCoeff * (parts.val.map poly).prod).map (Int.castRingHom (ZMod m)) =
+      f.map (Int.castRingHom (ZMod m)))
+    (enough : 2 * (2^(f.natDegree / 2) * coefficientL1 f) < p^k)
+    (checked : excludes ops a parts init half 0#usize = ok (.Ok true))
+    (candidateSpec : ∀ c, spec.excluded c →
+      spec.value c = (poly c).map (Int.castRingHom (ZMod (p^k))) ∧
+        (∀ i, -(↑(p^k : ℕ) : ℤ) < 2*(poly c).coeff i ∧ 2*(poly c).coeff i ≤ ↑(p^k : ℕ)) ∧
+        ¬ (poly c).map (Int.castRingHom ℚ) ∣ f.map (Int.castRingHom ℚ)) :
+    Irreducible (f.map (Int.castRingHom ℚ)) := by
+  refine zassenhaus_of_replay hk primitive positive lc (parts.val.map poly) ?_ ?_ separable prod enough ?_
+  · intro q mem
+    obtain ⟨r,hr,rfl⟩ := List.mem_map.mp mem
+    exact monic r hr
+  · intro q mem
+    obtain ⟨r,hr,rfl⟩ := List.mem_map.mp mem
+    exact frobenius r hr
+  · exact zassenhaus_subset_coverage spec parts poly half cap iv initialDegree initialValue
+      represented monic checked candidateSpec
 
 end Cedar.Verified.Checking.Structure

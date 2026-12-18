@@ -178,4 +178,26 @@ theorem centered_natDegree {m : ℕ} (pos : 0 < m) {a b : ℤ[X]}
     rw [← e,← residue]
     exact natDegree_map_le
 
+/-- Centering a product of polynomials with unit leading residues preserves
+both the sum of the degrees and the unit invariant used to prune the
+children of this traversal node. -/
+theorem centered_product_degree {m : ℕ} (large : 1 < m) {l r out : ℤ[X]}
+    (left : IsUnit (l.leadingCoeff : ZMod m)) (right : IsUnit (r.leadingCoeff : ZMod m))
+    (bound : ∀ i, -(m : ℤ) < 2*out.coeff i ∧ 2*out.coeff i ≤ m)
+    (residue : out.map (Int.castRingHom (ZMod m)) = (l*r).map (Int.castRingHom (ZMod m))) :
+    out.natDegree = l.natDegree + r.natDegree ∧ IsUnit (out.leadingCoeff : ZMod m) := by
+  let : Nontrivial (ZMod m) := ZMod.nontrivial_iff.mpr (by omega)
+  have nzL : l ≠ 0 := fun h => left.ne_zero (by simp [h])
+  have nzR : r ≠ 0 := fun h => right.ne_zero (by simp [h])
+  have unit : IsUnit ((l*r).leadingCoeff : ZMod m) := by
+    simpa only [leadingCoeff_mul,Int.cast_mul] using left.mul right
+  have degree := centered_natDegree (by omega) bound residue unit.ne_zero
+  refine ⟨degree.trans (natDegree_mul nzL nzR),?_⟩
+  have eq := congrArg (fun p : (ZMod m)[X] => p.coeff out.natDegree) residue
+  simp only [coeff_map] at eq
+  change ((out.coeff out.natDegree : ℤ) : ZMod m) = ((l*r).coeff out.natDegree : ℤ) at eq
+  change IsUnit ((out.coeff out.natDegree : ℤ) : ZMod m)
+  rw [eq,degree]
+  exact unit
+
 end Cedar.Verified.Checking.Structure
