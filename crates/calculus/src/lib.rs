@@ -28,6 +28,9 @@ pub const OPERATIONS: &[&str] = &[
     "coefficient_of",
     "general_term",
     "limit",
+    "no_limit.left",
+    "no_limit.right",
+    "no_limit.bounds",
 ];
 
 /// The head of a series value, `truncated_series(...)` (name proposed).

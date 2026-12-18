@@ -129,9 +129,6 @@ fn a_replace_matching_claim_is_conditional_on_its_rules() {
             Value::List(vec![Value::Expr(ctx.power(a, int(ctx, 2))?)]),
             Value::Expr(ctx.power(a, int(ctx, 3))?),
             Value::Nothing,
-            Value::Bool(false),
-            Value::Text("outermost".into()),
-            Value::Integer(Integer::from_i64(100)),
         ];
         let (result, recording) = record(ctx, |ctx| {
             match ctx.call_named("replace_matching", &arguments)? {

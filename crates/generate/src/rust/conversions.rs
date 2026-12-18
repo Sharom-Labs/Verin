@@ -13,6 +13,8 @@ pub(super) fn result_helpers(kind: Type, names: &mut BTreeSet<&'static str>) {
         | Type::Operator
         | Type::Float
         | Type::Approximation
+        | Type::NoLimit
+        | Type::Rule
         | Type::OffsetScale
         | Type::QuantityKind => {
             names.insert("into_expression");
@@ -70,7 +72,11 @@ pub(super) fn arguments(operation: &Operation) -> String {
                 ) => Place::Reference,
                 (None, _) => Place::Owned,
             };
-            to_value(parameter.kind, parameter.name, place)
+            to_value(
+                parameter.kind,
+                crate::names::rust_parameter(parameter.name),
+                place,
+            )
         })
         .collect();
     match values.as_slice() {
@@ -101,6 +107,8 @@ pub(super) fn to_value(kind: Type, expression: &str, place: Place) -> String {
         | Type::Operator
         | Type::Float
         | Type::Approximation
+        | Type::NoLimit
+        | Type::Rule
         | Type::OffsetScale
         | Type::QuantityKind => format!(
             "Value::Expr({}{expression})",
@@ -159,6 +167,8 @@ pub(super) fn from_value(operation: &Operation, kind: Type, expression: &str) ->
         | Type::Operator
         | Type::Float
         | Type::Approximation
+        | Type::NoLimit
+        | Type::Rule
         | Type::OffsetScale
         | Type::QuantityKind => {
             format!("into_expression({name}, {expression})")
@@ -178,10 +188,18 @@ pub(super) fn from_value(operation: &Operation, kind: Type, expression: &str) ->
             "into_list({name}, {expression})?.into_iter().map(|item| {}).collect()",
             from_value(operation, *inner, "item")
         ),
-        Type::Optional(inner) => format!(
-            "match {expression} {{ Value::Nothing => Ok(None), value => {}.map(Some) }}",
-            from_value(operation, *inner, "value")
-        ),
+        Type::Optional(inner) => {
+            let conversion = from_value(operation, *inner, "value");
+            if matches!(inner, Type::List(_)) {
+                format!(
+                    "match {expression} {{ Value::Nothing => Ok(None), value => {{ let items: Result<Vec<_>, Error> = {conversion}; items.map(Some) }} }}"
+                )
+            } else {
+                format!(
+                    "match {expression} {{ Value::Nothing => Ok(None), value => {conversion}.map(Some) }}"
+                )
+            }
+        }
         Type::Mapping(..) => unreachable!("mapping results are rejected by validation"),
     }
 }

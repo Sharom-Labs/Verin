@@ -11,6 +11,45 @@ extern "C" {
 #endif
 
 /*
+ * no_limit.left: The limit from the left, or None without one-sided evidence.
+ *   answer (no_limit): A proved nonexistence result.
+ * Result (optional[expression]): an expression; VERIN_NO_EXPRESSION when absent.
+ * No claim: Reads evidence carried by the value.
+ * No certificate: This only reads an existing value.
+ */
+typedef struct verin_no_limit_left_options {
+    size_t size; /* sizeof(verin_no_limit_left_options), set by verin_no_limit_left_options_init */
+} verin_no_limit_left_options;
+void verin_no_limit_left_options_init(verin_no_limit_left_options* options);
+verin_status verin_no_limit_left(verin_context* ctx, verin_expression answer, const verin_no_limit_left_options* options, verin_expression* result);
+
+/*
+ * no_limit.right: The limit from the right, or None without one-sided evidence.
+ *   answer (no_limit): A proved nonexistence result.
+ * Result (optional[expression]): an expression; VERIN_NO_EXPRESSION when absent.
+ * No claim: Reads evidence carried by the value.
+ * No certificate: This only reads an existing value.
+ */
+typedef struct verin_no_limit_right_options {
+    size_t size; /* sizeof(verin_no_limit_right_options), set by verin_no_limit_right_options_init */
+} verin_no_limit_right_options;
+void verin_no_limit_right_options_init(verin_no_limit_right_options* options);
+verin_status verin_no_limit_right(verin_context* ctx, verin_expression answer, const verin_no_limit_right_options* options, verin_expression* result);
+
+/*
+ * no_limit.bounds: The lower and upper oscillation bounds, or None without oscillation evidence.
+ *   answer (no_limit): A proved nonexistence result.
+ * Result (optional[list[expression]]): a verin_value, freed with verin_value_free.
+ * No claim: Reads evidence carried by the value.
+ * No certificate: This only reads an existing value.
+ */
+typedef struct verin_no_limit_bounds_options {
+    size_t size; /* sizeof(verin_no_limit_bounds_options), set by verin_no_limit_bounds_options_init */
+} verin_no_limit_bounds_options;
+void verin_no_limit_bounds_options_init(verin_no_limit_bounds_options* options);
+verin_status verin_no_limit_bounds(verin_context* ctx, verin_expression answer, const verin_no_limit_bounds_options* options, verin_value** result);
+
+/*
  * derivative: Returns the derivative of this expression with respect to `variable`, `order` times.
  *   expression (expression): The expression to differentiate; an explicit matrix is differentiated entry by entry.
  *   variable (expression): The symbol to differentiate with respect to, or a call of an undefined function such as `q(t)` (or of its derivative), taken as an independent variable; other symbols are constants.

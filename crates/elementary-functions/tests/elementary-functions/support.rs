@@ -21,7 +21,8 @@ pub fn registry() -> Arc<Registry> {
                 builder
                     .finish(
                         &[
-                            &["parse", "to_text"],
+                            verin_parsing::OPERATIONS,
+                            &["to_text"],
                             verin_elementary_functions::OPERATIONS,
                         ]
                         .concat(),

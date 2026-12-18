@@ -56,23 +56,23 @@ void verin_pattern_variables_options_init(verin_pattern_variables_options* optio
 verin_status verin_pattern_variables(verin_context* ctx, const char* names, size_t names_length, const verin_pattern_variables_options* options, verin_value** result);
 
 /*
- * rule: Returns the rule that rewrites `pattern` to `becomes` where `condition` holds.
+ * rule: Returns the rule that rewrites `pattern` to `becomes` under the given condition.
  *   pattern (expression): What the rule matches; its placeholders are bound by the rule.
  *   becomes (expression): What a match is replaced by.
- * Result (expression): an expression.
+ * Result (rule): an expression.
  * No claim: A rule states nothing by being built; `as_equation` says what it would mean.
  * No certificate: There is no claim to certify; applying the rule makes results conditional on it.
  */
 typedef struct verin_rule_options {
     size_t size; /* sizeof(verin_rule_options), set by verin_rule_options_init */
-    verin_expression condition; /* The rule fires only where this is proved (`where=` in Python). Default: absent. VERIN_NO_EXPRESSION when absent. */
+    verin_expression where; /* The rule fires only where this is proved. Default: absent. VERIN_NO_EXPRESSION when absent. */
 } verin_rule_options;
 void verin_rule_options_init(verin_rule_options* options);
 verin_status verin_rule(verin_context* ctx, verin_expression pattern, verin_expression becomes, const verin_rule_options* options, verin_expression* result);
 
 /*
  * as_equation: Returns the conditional equation the rule stands for, for all values of its placeholders.
- *   rule (expression): The rule to state.
+ *   rule (rule): The rule to state.
  * Result (condition): an expression.
  * No claim: It states what the rule would mean without asserting that it is true.
  * No certificate: There is no claim to certify; proving the equation is the user's choice.
@@ -86,25 +86,19 @@ verin_status verin_as_equation(verin_context* ctx, verin_expression rule, const 
 /*
  * replace_matching: Returns this expression with every match of the rules rewritten, recording one step per rewrite.
  *   expression (expression): The expression to rewrite.
- *   rules (list[expression]): Rules tried in order, or one pattern when `becomes` is given.
+ *   pattern (list[expression]): Rules tried in order, or one pattern when `becomes` is given.
  * Result (expression): an expression.
- * Claim (equivalence_given_rules): The result equals `expression` wherever `expression` is defined, given the equations of the rules in `rules`.
+ * Claim (equivalence_given_rules): The result equals `expression` wherever `expression` is defined, given the equations of the rules in `pattern`.
  * Certificate: rewrite_chain, checked by rewrite_chain.
  */
-typedef int32_t verin_replace_matching_order;
-#define VERIN_REPLACE_MATCHING_ORDER_OUTERMOST 1
-#define VERIN_REPLACE_MATCHING_ORDER_INNERMOST 2
 typedef struct verin_replace_matching_options {
     size_t size; /* sizeof(verin_replace_matching_options), set by verin_replace_matching_options_init */
-    verin_expression becomes; /* With a pattern in `rules`: what each match is replaced by. Default: absent. VERIN_NO_EXPRESSION when absent. */
-    verin_expression condition; /* With `becomes`: replace only where this is proved (`where=` in Python). Default: absent. VERIN_NO_EXPRESSION when absent. */
-    bool repeat; /* Repeat passes until nothing changes. Default: false. */
-    verin_replace_matching_order order; /* Try the whole first, or the parts first. Default: VERIN_REPLACE_MATCHING_ORDER_OUTERMOST. */
-    int64_t maximum_steps; /* The most rewrites in one call; more raises. Default: 10000. */
+    verin_expression becomes; /* With a pattern in `pattern`: what each match is replaced by. Default: absent. VERIN_NO_EXPRESSION when absent. */
+    verin_expression where; /* With `becomes`: replace only where this is proved. Default: absent. VERIN_NO_EXPRESSION when absent. */
 } verin_replace_matching_options;
 void verin_replace_matching_options_init(verin_replace_matching_options* options);
-verin_status verin_replace_matching(verin_context* ctx, verin_expression expression, const verin_value* rules, const verin_replace_matching_options* options, verin_expression* result);
-verin_status verin_replace_matching_lazy(verin_context* ctx, verin_expression expression, const verin_value* rules, const verin_replace_matching_options* options, verin_expression* result);
+verin_status verin_replace_matching(verin_context* ctx, verin_expression expression, const verin_value* pattern, const verin_replace_matching_options* options, verin_expression* result);
+verin_status verin_replace_matching_lazy(verin_context* ctx, verin_expression expression, const verin_value* pattern, const verin_replace_matching_options* options, verin_expression* result);
 
 /*
  * free_symbols: Returns the symbols this expression depends on, in canonical order, leaving out those bound by `for_all` and `exists`.

@@ -1,0 +1,20 @@
+# Discrete sums
+
+Designed, not implemented. The approved `e.sum(variables, over)` design
+sums over a countable set (or an inclusive integer range given as `(a, b)`).
+The order matters for conditional convergence. Integer sets use increasing
+order; a two-sided sum requires each tail separately, not a principal
+value. Sets without a natural order require absolute convergence.
+
+## Results (decision approved 2026-12-18)
+
+A partial-sum limit may be a finite value, a signed infinity, a piecewise
+answer, or an unevaluated sum if the engine cannot decide. When it proves
+that no limit exists, the result is a [`NoLimit`](limits.md#outcomes) value
+with evidence, not an exception. For example, over the nonnegative integers,
+the partial sums of `(-1)**n` alternate between 1 and 0. The same value
+convention applies when order dependence is proved for a sum with no natural
+order. An uncountable `over` is still an invalid input, not a nonexistence
+result.
+
+See also [discrete products](product.md).

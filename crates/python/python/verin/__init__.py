@@ -10,8 +10,11 @@ x = Symbol("x")
 from dataclasses import dataclass
 
 from verin import _verin
+from verin._characters import Character
 from verin._verin import (
     Approximation,
+    NoLimit,
+    Rule,
     Condition,
     Float,
     Expression,
@@ -34,7 +37,7 @@ from verin._verin import (
 )
 from verin._operations import (
     APPROXIMATION_METHODS, CONDITION_METHODS, EXPRESSION_METHODS, FLOAT_METHODS,
-    OPERATOR_METHODS, OFFSETSCALE_METHODS,
+    OPERATOR_METHODS, OFFSETSCALE_METHODS, NOLIMIT_METHODS, RULE_METHODS,
 )
 from verin import errors as _errors
 from verin.errors import *  # noqa: F403
@@ -66,6 +69,8 @@ _mix_in(Expression, EXPRESSION_METHODS)
 _mix_in(Condition, CONDITION_METHODS)
 _mix_in(Float, FLOAT_METHODS)
 _mix_in(Approximation, APPROXIMATION_METHODS)
+_mix_in(NoLimit, NOLIMIT_METHODS)
+_mix_in(Rule, RULE_METHODS)
 _mix_in(Operator, OPERATOR_METHODS)
 _mix_in(_OffsetScale, OFFSETSCALE_METHODS)
 
@@ -142,7 +147,10 @@ class Decorations:
 
 __all__ = [
     "Approximation",
+    "NoLimit",
+    "Rule",
     "Case",
+    "Character",
     "Condition",
     "Decorations",
     "Evidence",

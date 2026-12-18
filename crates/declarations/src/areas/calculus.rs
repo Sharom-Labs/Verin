@@ -1,6 +1,50 @@
 use crate::*;
 
+const NO_LIMIT_RECEIVER: &[Parameter] = &[Parameter::required(
+    "answer",
+    Type::NoLimit,
+    "A proved nonexistence result.",
+)];
+
+const fn evidence_property(
+    name: &'static str,
+    result: Type,
+    documentation: &'static str,
+) -> Operation {
+    Operation {
+        name,
+        area: Area::Calculus,
+        style: CallStyle::Property,
+        parameters: NO_LIMIT_RECEIVER,
+        result,
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::None {
+            reason: "Reads evidence carried by the value.",
+        },
+        certificate: Certification::None {
+            reason: "This only reads an existing value.",
+        },
+        documentation,
+    }
+}
+
 pub const OPERATIONS: &[Operation] = &[
+    evidence_property(
+        "no_limit.left",
+        Type::Optional(&Type::Expression),
+        "The limit from the left, or None without one-sided evidence.",
+    ),
+    evidence_property(
+        "no_limit.right",
+        Type::Optional(&Type::Expression),
+        "The limit from the right, or None without one-sided evidence.",
+    ),
+    evidence_property(
+        "no_limit.bounds",
+        Type::Optional(&Type::List(&Type::Expression)),
+        "The lower and upper oscillation bounds, or None without oscillation evidence.",
+    ),
     Operation {
         name: "derivative",
         area: Area::Calculus,

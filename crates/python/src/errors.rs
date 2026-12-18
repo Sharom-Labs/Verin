@@ -15,7 +15,9 @@ use crate::workspaces;
 fn class_name(kind: &ErrorKind) -> &'static str {
     match kind {
         ErrorKind::Undefined { .. } => "Undefined",
-        ErrorKind::NoLimit => "NoLimit",
+        // Retained only to decode the frozen kernel variant. Public limit
+        // calls report proved nonexistence as a NoLimit value.
+        ErrorKind::NoLimit => "MathematicalError",
         ErrorKind::SingularMatrix => "SingularMatrix",
         ErrorKind::NotDiagonalizable => "NotDiagonalizable",
         ErrorKind::SolutionNotFound => "SolutionNotFound",

@@ -159,6 +159,7 @@ fn options_definition(out: &mut String, operation: &Operation) {
     for parameter in operation.options() {
         writeln!(out, "    /// {}", parameter.documentation).unwrap();
         for (field, kind) in fields(parameter) {
+            let field = crate::names::rust_parameter(&field);
             writeln!(out, "    pub {field}: {kind},").unwrap();
         }
     }
@@ -222,7 +223,8 @@ fn options_definition(out: &mut String, operation: &Operation) {
 
 fn default_fields(operation: &Operation, parameter: &Parameter) -> Vec<(String, String)> {
     let default = parameter.default.expect("options have defaults");
-    let name = &names::parameter(parameter.name);
+    let parameter_name = names::parameter(parameter.name);
+    let name = crate::names::rust_parameter(&parameter_name);
     match (shapes::argument(parameter.kind), default) {
         (Argument::Expression { .. }, _) => vec![(name.to_owned(), "0".to_owned())],
         (Argument::Integer, DefaultValue::Integer(value)) => {
@@ -257,9 +259,10 @@ fn default_fields(operation: &Operation, parameter: &Parameter) -> Vec<(String, 
 }
 
 fn option_reader(out: &mut String, operation: &Operation, parameter: &Parameter, structure: &str) {
-    let name = parameter.name;
-    let c_name = names::parameter(name);
+    let c_name = names::parameter(parameter.name);
+    let name = crate::names::rust_parameter(parameter.name);
     let field = |field: &str, kind: &str| {
+        let field = crate::names::rust_parameter(field);
         format!("raw::field::<_, {kind}>(options, size, offset_of!({structure}, {field}))")
     };
     let owned = rust_owned_type(operation, parameter, parameter.kind);

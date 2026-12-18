@@ -17,6 +17,8 @@ pub enum Type {
     Expression,
     Float,
     Approximation,
+    NoLimit,
+    Rule,
     /// An affine unit expression, with the methods that construct its values.
     OffsetScale,
     /// A quantity kind (its set crosses as `Value::Expr`).
@@ -94,6 +96,8 @@ impl Type {
             Type::Expression
                 | Type::Float
                 | Type::Approximation
+                | Type::NoLimit
+                | Type::Rule
                 | Type::Condition
                 | Type::Operator
                 | Type::OffsetScale

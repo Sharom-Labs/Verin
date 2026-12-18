@@ -334,7 +334,7 @@ fn options_definition(out: &mut String, operation: &Operation) {
             writeln!(
                 out,
                 "    pub {}: {},",
-                parameter.name,
+                crate::names::rust_parameter(parameter.name),
                 owned_type(operation, parameter, parameter.kind)
             )
             .unwrap();
@@ -352,7 +352,7 @@ fn options_definition(out: &mut String, operation: &Operation) {
             writeln!(
                 out,
                 "            {}: {},",
-                parameter.name,
+                crate::names::rust_parameter(parameter.name),
                 default_value(operation, parameter, default)
             )
             .unwrap();
@@ -428,7 +428,7 @@ fn signature(operation: &Operation) -> String {
     for parameter in operation.required() {
         parameters.push(format!(
             "{}: {}",
-            parameter.name,
+            crate::names::rust_parameter(parameter.name),
             argument_type(operation, parameter)
         ));
     }
@@ -444,7 +444,7 @@ fn signature(operation: &Operation) -> String {
 fn destructure_options(out: &mut String, operation: &Operation) {
     let fields: Vec<&str> = operation
         .options()
-        .map(|parameter| parameter.name)
+        .map(|parameter| crate::names::rust_parameter(parameter.name))
         .collect();
     if fields.is_empty() {
         writeln!(

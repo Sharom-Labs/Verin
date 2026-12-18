@@ -8,6 +8,11 @@ pub fn identifier(operation: &Operation) -> String {
     operation.name.replace('.', "_")
 }
 
+/// A declared parameter in Rust source.
+pub fn rust_parameter(name: &str) -> &str {
+    if name == "where" { "r#where" } else { name }
+}
+
 /// Snake case (with dots) to upper camel case: `equal_to` becomes `EqualTo`.
 pub fn camel(name: &str) -> String {
     let mut out = String::with_capacity(name.len());
