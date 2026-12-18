@@ -174,7 +174,7 @@ pub const OPERATIONS: &[Operation] = &[
         lazy: LazyForm::No,
         cacheable: false,
         claim: Claim::Kind {
-            kind: "predicate",
+            kind: "always",
             statement: "Whether the condition holds everywhere it is defined. False requires a counterexample. Unknown asserts nothing.",
         },
         certificate: Certification::None {
@@ -195,7 +195,7 @@ pub const OPERATIONS: &[Operation] = &[
         lazy: LazyForm::No,
         cacheable: false,
         claim: Claim::Kind {
-            kind: "predicate",
+            kind: "sometimes",
             statement: "Whether the condition holds at some point of its defined domain. True requires a witness. Unknown asserts nothing.",
         },
         certificate: Certification::None {
@@ -219,7 +219,7 @@ pub const OPERATIONS: &[Operation] = &[
         lazy: LazyForm::No,
         cacheable: false,
         claim: Claim::Kind {
-            kind: "predicate",
+            kind: "allows",
             statement: "Whether the condition can hold where this expression is defined, including its guards. Unknown asserts nothing.",
         },
         certificate: Certification::None {

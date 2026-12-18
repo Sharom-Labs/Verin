@@ -65,15 +65,28 @@ fn assume(ctx: &Ctx<'_>, expression: Expr, condition: Expr, refine: bool) -> Res
     let stored = |e: Expr| ctx.facts(e).map(|facts| Known::of(&facts).closed());
     let mut kept = Vec::with_capacity(new.len());
     for conjunct in new {
-        if verin_core_functions::decide(ctx, conjunct)? == verin_kernel::Truth::False {
-            return Err(contradiction(conjunct));
+        if proved(ctx, conjunct, &stored)? {
+            continue;
         }
-        if !proved(ctx, conjunct, &stored)? && !total_truth(ctx, conjunct, &stored)? {
-            kept.push(conjunct);
+        // Comparisons to zero are read exactly by the implication pass
+        // below. Do not build an auxiliary difference or record its steps.
+        if !sign_test(ctx, conjunct)? {
+            match verin_core_functions::decide(ctx, conjunct)? {
+                verin_kernel::Truth::False => return Err(contradiction(conjunct)),
+                verin_kernel::Truth::True if total_truth(ctx, conjunct, &stored)? => continue,
+                _ => {}
+            }
         }
+        kept.push(conjunct);
     }
     if kept.is_empty() {
         return Ok(expression);
+    }
+    if guards.is_empty() {
+        if decision::incompatible(ctx, &kept)? {
+            return Err(contradiction(condition));
+        }
+        return rebuild_under(ctx, value, &kept, &kept, refine);
     }
     // Old guards the new conditions prove are dropped, as `x != 0` once
     // `x > 0` is attached: only the new conditions (which all stay) serve as
@@ -250,6 +263,30 @@ fn conjuncts(ctx: &Ctx<'_>, condition: Expr, out: &mut Vec<Expr>) -> Result<(), 
     Ok(())
 }
 
+fn sign_test(ctx: &Ctx<'_>, part: Expr) -> Result<bool, Error> {
+    let NodeView::Call {
+        function,
+        arguments: [a, b],
+    } = ctx.view(part)?
+    else {
+        return Ok(false);
+    };
+    use BuiltinFunction as F;
+    Ok([
+        F::Equal,
+        F::NotEqual,
+        F::Less,
+        F::LessOrEqual,
+        F::Greater,
+        F::GreaterOrEqual,
+    ]
+    .iter()
+    .any(|f| f.id() == function)
+        && [a, b]
+            .iter()
+            .any(|e| matches!(ctx.view(**e),Ok(NodeView::Integer(n)) if n.is_zero())))
+}
+
 /// A decision is relative to defined inputs. Only erase a guard when
 /// its operands are independently known to be defined everywhere.
 fn total_truth(
@@ -282,8 +319,7 @@ fn total_truth(
     } else {
         return Ok(false);
     };
-    Ok(defined(ctx, operands, stored)?
-        && verin_core_functions::decide(ctx, part)? == verin_kernel::Truth::True)
+    defined(ctx, operands, stored)
 }
 
 /// Whether `facts` prove `condition`: an exact reading of it that the facts

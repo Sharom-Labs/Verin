@@ -79,6 +79,9 @@ pub(crate) fn incompatible(ctx: &Ctx<'_>, parts: &[Expr]) -> Result<bool, Error>
             continue;
         };
         for (key, op, value) in [(x, direct, y), (y, reverse, x)] {
+            if parts.len() == 1 && ctx.facts(key)?.domain.custom.is_none() {
+                continue;
+            }
             if let Some(n) = literal(ctx, value)? {
                 let entry = bounds.entry(key).or_default();
                 entry.add(op, n);

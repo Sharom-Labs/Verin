@@ -255,7 +255,7 @@ pub trait ConditionsOperations {
     ///
     /// - `condition`: The condition to decide.
     ///
-    /// Claim (`predicate`): Whether the condition holds everywhere it is defined. False requires a counterexample. Unknown asserts nothing.
+    /// Claim (`always`): Whether the condition holds everywhere it is defined. False requires a counterexample. Unknown asserts nothing.
     /// No certificate: Decisions use sufficient facts or an exact witness; there is no independent predicate checker yet.
     fn always(&self, condition: Expr, options: AlwaysOptions) -> Result<Truth, Error>;
 
@@ -263,7 +263,7 @@ pub trait ConditionsOperations {
     ///
     /// - `condition`: The condition to decide.
     ///
-    /// Claim (`predicate`): Whether the condition holds at some point of its defined domain. True requires a witness. Unknown asserts nothing.
+    /// Claim (`sometimes`): Whether the condition holds at some point of its defined domain. True requires a witness. Unknown asserts nothing.
     /// No certificate: Decisions use sufficient facts or an exact witness; there is no independent predicate checker yet.
     fn sometimes(&self, condition: Expr, options: SometimesOptions) -> Result<Truth, Error>;
 
@@ -272,7 +272,7 @@ pub trait ConditionsOperations {
     /// - `expression`: The value whose domain to restrict.
     /// - `condition`: The condition to decide.
     ///
-    /// Claim (`predicate`): Whether the condition can hold where this expression is defined, including its guards. Unknown asserts nothing.
+    /// Claim (`allows`): Whether the condition can hold where this expression is defined, including its guards. Unknown asserts nothing.
     /// No certificate: Decisions use sufficient facts or an exact witness; there is no independent predicate checker yet.
     fn allows(&self, expression: Expr, condition: Expr, options: AllowsOptions) -> Result<Truth, Error>;
 

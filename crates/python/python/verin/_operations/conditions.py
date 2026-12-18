@@ -8,9 +8,8 @@ from typing import TYPE_CHECKING
 from verin import _verin
 
 if TYPE_CHECKING:
-    from verin import Condition, Expression
+    from verin import Condition, Expression, LazyExpression
 from verin._predicates import _Unknown, _decision, _WithLazy
-from verin._verin import LazyExpression
 
 
 class ConditionsMethods:

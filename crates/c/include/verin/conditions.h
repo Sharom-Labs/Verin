@@ -126,7 +126,7 @@ verin_status verin_implies(verin_context* ctx, verin_expression condition, verin
  * always: Whether the condition holds everywhere it is defined. False requires a counterexample. Returns Unknown when undecided.
  *   condition (condition): The condition to decide.
  * Result (truth): a verin_truth.
- * Claim (predicate): Whether the condition holds everywhere it is defined. False requires a counterexample. Unknown asserts nothing.
+ * Claim (always): Whether the condition holds everywhere it is defined. False requires a counterexample. Unknown asserts nothing.
  * No certificate: Decisions use sufficient facts or an exact witness; there is no independent predicate checker yet.
  */
 typedef struct verin_always_options {
@@ -139,7 +139,7 @@ verin_status verin_always(verin_context* ctx, verin_expression condition, const 
  * sometimes: Whether the condition holds at some point of its defined domain. True requires a witness. Returns Unknown when undecided.
  *   condition (condition): The condition to decide.
  * Result (truth): a verin_truth.
- * Claim (predicate): Whether the condition holds at some point of its defined domain. True requires a witness. Unknown asserts nothing.
+ * Claim (sometimes): Whether the condition holds at some point of its defined domain. True requires a witness. Unknown asserts nothing.
  * No certificate: Decisions use sufficient facts or an exact witness; there is no independent predicate checker yet.
  */
 typedef struct verin_sometimes_options {
@@ -153,7 +153,7 @@ verin_status verin_sometimes(verin_context* ctx, verin_expression condition, con
  *   expression (expression): The value whose domain to restrict.
  *   condition (condition): The condition to decide.
  * Result (truth): a verin_truth.
- * Claim (predicate): Whether the condition can hold where this expression is defined, including its guards. Unknown asserts nothing.
+ * Claim (allows): Whether the condition can hold where this expression is defined, including its guards. Unknown asserts nothing.
  * No certificate: Decisions use sufficient facts or an exact witness; there is no independent predicate checker yet.
  */
 typedef struct verin_allows_options {

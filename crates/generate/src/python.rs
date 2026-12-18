@@ -87,7 +87,6 @@ fn module_file(area: Area, operations: &[&Operation], stub: bool) -> String {
     out.push_str(&imports(operations, stub));
     if area == Area::Conditions {
         out.push_str("from verin._predicates import _Unknown, _decision, _WithLazy\n");
-        out.push_str("from verin._verin import LazyExpression\n");
     }
 
     let mut exported = Vec::new();
@@ -182,6 +181,10 @@ fn imports(operations: &[&Operation], stub: bool) -> String {
     let mut typing = BTreeSet::new();
     let mut classes = BTreeSet::new();
     for operation in operations {
+        if operation.area == Area::Conditions && operation.lazy == verin_declarations::LazyForm::Yes
+        {
+            classes.insert("LazyExpression");
+        }
         let types = operation
             .parameters
             .iter()
