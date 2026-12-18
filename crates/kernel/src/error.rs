@@ -58,6 +58,20 @@ pub enum ErrorKind {
     Internal,
 }
 
+impl ErrorKind {
+    /// Details of an interruption from an engine poll, without depending
+    /// on the transport used to propagate it through a computation.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn interruption(&self) -> Option<&Interrupt> {
+        if let Self::LimitReached { interrupt, .. } = self {
+            Some(interrupt)
+        } else {
+            None
+        }
+    }
+}
+
 impl Error {
     pub fn new(kind: ErrorKind, message: impl Into<String>) -> Error {
         Error {
