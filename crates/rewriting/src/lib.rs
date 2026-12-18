@@ -39,9 +39,9 @@ mod variable;
 
 use verin_kernel::{RegistrationError, RegistryBuilder};
 
-/// Decides a condition as a rule's `where=` is decided: `True` only when
-/// proved (by the `always` operation when registered, otherwise from facts).
-pub use conditions::decide as decide_condition;
+/// Uniform truth on a parameter region. Unlike `always`, `False` means
+/// the condition is impossible, not merely that a counterexample exists.
+pub use conditions::from_facts as decide_condition;
 pub use replace::{Order, ReplaceOptions, replace_matching};
 pub use rule::{as_equation, is_rule, rule};
 pub use rule_set::{Rewrite, RuleEntry, RuleSet};

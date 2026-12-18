@@ -43,7 +43,7 @@ pub(crate) fn simplify_impl(
             },
         ));
     }
-    let e = ctx.force(e)?;
+    let e = verin_conditions::refine_guarded(ctx, ctx.force(e)?)?;
     let (value, guards) = match ctx.view(e)? {
         NodeView::Guarded { value, conditions } => (value, conditions.to_vec()),
         _ => (e, Vec::new()),

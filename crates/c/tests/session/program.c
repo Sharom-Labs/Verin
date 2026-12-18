@@ -118,6 +118,22 @@ static void structure_and_assume(Context *ctx) {
     assert(expression(item(field(v, "arguments"), 0)) == x);
     assert(expression(item(field(v, "arguments"), 1)) == condition);
     verin_value_free(v);
+    verin_truth answer;
+    OK(verin_always(ctx, condition, NULL, &answer));
+    assert(answer == VERIN_FALSE);
+    OK(verin_sometimes(ctx, condition, NULL, &answer));
+    assert(answer == VERIN_TRUE);
+    Expr negative, lazy, result, expected;
+    OK(verin_less_than(ctx, x, parse(ctx, "0"), NULL, &negative));
+    OK(verin_allows(ctx, guarded, negative, NULL, &answer));
+    assert(answer == VERIN_FALSE);
+    verin_assume_options options;
+    verin_assume_options_init(&options);
+    options.refine = true;
+    OK(verin_assume_lazy(ctx, root, negative, &options, &lazy));
+    OK(verin_evaluate(ctx, lazy, &result));
+    OK(verin_assume(ctx, parse(ctx, "-x"), negative, NULL, &expected));
+    assert(result == expected);
     assert(parse(ctx, "sqrt(x^2)") == root && root != x);
 }
 

@@ -2,20 +2,25 @@
 //! bottom up through construction, so rules run again on the facts in
 //! effect.
 
-use verin_kernel::{Ctx, Error, Expr, IdMap, IdSet, NodeView};
+use verin_kernel::{
+    BuiltinFunction as F, Ctx, Error, ErrorKind, Expr, FactBits, IdMap, IdSet, Integer, NodeView,
+    Truth,
+};
 
 pub(crate) struct Rebuild<'k> {
     keys: &'k IdSet<Expr>,
     mentions: IdMap<Expr, bool>,
     done: IdMap<Expr, Expr>,
+    refine: bool,
 }
 
 impl<'k> Rebuild<'k> {
-    pub fn new(keys: &'k IdSet<Expr>) -> Rebuild<'k> {
+    pub fn new(keys: &'k IdSet<Expr>, refine: bool, done: IdMap<Expr, Expr>) -> Rebuild<'k> {
         Rebuild {
             keys,
             mentions: IdMap::default(),
-            done: IdMap::default(),
+            done,
+            refine,
         }
     }
 
@@ -28,6 +33,7 @@ impl<'k> Rebuild<'k> {
         if let Some(&known) = self.mentions.get(&e) {
             return Ok(known);
         }
+        ctx.check()?;
         let mut found = self.keys.contains(&e);
         if !found {
             for child in reachable_children(ctx, e)? {
@@ -54,10 +60,56 @@ impl<'k> Rebuild<'k> {
             NodeView::Call {
                 function,
                 arguments,
+            } if function == F::Piecewise.id() => self.piecewise(ctx, arguments)?,
+            NodeView::Call {
+                function,
+                arguments,
+            } if function == F::And.id()
+                || function == F::Or.id()
+                || function == F::Implies.id() =>
+            {
+                // An undefined suffix does not make a short-circuited
+                // connective undefined. Keep the suffix under the guard
+                // when reaching it depends on a still unknown prefix.
+                let mut result = Vec::new();
+                let mut conditional = false;
+                let stop = if function == F::Or.id() {
+                    Truth::True
+                } else {
+                    Truth::False
+                };
+                for (i, &arg) in arguments.iter().enumerate() {
+                    let part = match self.run(ctx, arg) {
+                        Err(Error {
+                            kind: ErrorKind::Undefined { .. },
+                            ..
+                        }) if conditional => {
+                            result.extend_from_slice(&arguments[i..]);
+                            break;
+                        }
+                        r => r?,
+                    };
+                    result.push(part);
+                    let truth = verin_core_functions::decide(ctx, part)?;
+                    if truth == stop {
+                        result.extend_from_slice(&arguments[i + 1..]);
+                        break;
+                    }
+                    conditional |= truth == Truth::Unknown;
+                }
+                ctx.construct(function, &result)?
+            }
+            NodeView::Call {
+                function,
+                arguments,
             } if !holds_arguments(ctx, function) => {
                 let arguments = self.all(ctx, arguments)?;
-                // Even with unchanged arguments, the rule may now fire.
-                ctx.construct(function, &arguments)?
+                let result = ctx.construct(function, &arguments)?;
+                if self.refine {
+                    negative_root(ctx, result)?
+                } else {
+                    result
+                }
             }
             NodeView::Apply { head, arguments } => {
                 let head = self.run(ctx, head)?;
@@ -77,6 +129,44 @@ impl<'k> Rebuild<'k> {
         };
         self.done.insert(e, rebuilt);
         Ok(rebuilt)
+    }
+
+    /// Branch values are not strict arguments. A dead reciprocal must
+    /// never turn an otherwise defined piecewise value into an error. If a
+    /// later branch becomes undefined, leave it in place (do not fall through).
+    fn piecewise(&mut self, ctx: &Ctx<'_>, args: &[Expr]) -> Result<Expr, Error> {
+        let mut out = Vec::new();
+        for pair in args.as_chunks::<2>().0 {
+            let condition = match self.run(ctx, pair[1]) {
+                Err(Error {
+                    kind: ErrorKind::Undefined { .. },
+                    ..
+                }) if !out.is_empty() => pair[1],
+                r => r?,
+            };
+            let truth = verin_core_functions::decide(ctx, condition)?;
+            if truth == Truth::False {
+                continue;
+            }
+            let value = match self.run(ctx, pair[0]) {
+                Err(Error {
+                    kind: ErrorKind::Undefined { .. },
+                    ..
+                }) if !out.is_empty() || truth != Truth::True => pair[0],
+                r => r?,
+            };
+            out.extend([value, condition]);
+            if truth == Truth::True {
+                break;
+            }
+        }
+        if out.is_empty() {
+            return Err(Error::new(
+                ErrorKind::Undefined { condition: None },
+                "no piecewise branch holds under this assumption",
+            ));
+        }
+        ctx.construct_builtin(F::Piecewise, &out)
     }
 
     fn all(&mut self, ctx: &Ctx<'_>, items: &[Expr]) -> Result<Vec<Expr>, Error> {
@@ -109,4 +199,29 @@ fn reachable_children(ctx: &Ctx<'_>, e: Expr) -> Result<Vec<Expr>, Error> {
         }
         _ => Vec::new(),
     })
+}
+
+/// The principal square root is the nonnegative root. Construction already
+/// handles the other sign. No rewrite for a complex or infinite argument.
+fn negative_root(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
+    if let NodeView::Call {
+        function,
+        arguments: [square, half],
+    } = ctx.view(e)?
+        && function == F::Power.id()
+        && let NodeView::Rational(r) = ctx.view(*half)?
+        && r.numerator() == &Integer::ONE
+        && r.denominator() == &Integer::from_i64(2)
+        && let NodeView::Call {
+            function,
+            arguments: [base, two],
+        } = ctx.view(*square)?
+        && function == F::Power.id()
+        && matches!(ctx.view(*two)?,NodeView::Integer(n) if n==&Integer::from_i64(2))
+        && ctx.facts(*base)?.is_finite_scalar()
+        && ctx.facts(*base)?.bits.contains(FactBits::NONPOSITIVE)
+    {
+        return ctx.multiply(ctx.integer(Integer::from_i64(-1))?, *base);
+    }
+    Ok(e)
 }

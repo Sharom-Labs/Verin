@@ -7,7 +7,13 @@ use crate::support::*;
 
 #[test]
 fn generation_is_deterministic() {
-    assert_eq!(generate(&seed()).unwrap(), generate(&seed()).unwrap());
+    // Exercise all output formats and more than one area without regenerating
+    // the full declaration fixture twice.
+    let operations = [&EXTRA, &RICH];
+    assert_eq!(
+        generate(&operations).unwrap(),
+        generate(&operations).unwrap()
+    );
 }
 
 #[test]
