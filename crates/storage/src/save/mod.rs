@@ -12,7 +12,7 @@ mod item;
 
 use std::collections::HashSet;
 
-use verin_kernel::{Ctx, Error, ErrorKind};
+use verin_kernel::{Ctx, Error, ErrorKind, Expr, Value};
 
 pub use format::{WORK_TAG, WORK_VERSION};
 pub use item::SavedItem;
@@ -127,6 +127,38 @@ pub fn save(
         cache_entries: kept,
         cache_entries_left_out: entries.len() - kept,
     })
+}
+
+/// Encodes one expression for a host serializer, with no cache or unrelated
+/// workspace data. It is the same data-only WORK format used by save files.
+#[doc(hidden)]
+pub fn encode_expression(ctx: &Ctx<'_>, e: Expr) -> Result<Vec<u8>, Error> {
+    let value = SavedItem::Value(Value::Expr(ctx.force_tree(e)?));
+    format::write(
+        ctx,
+        &format::Contents {
+            engine_version: ENGINE_VERSION.to_owned(),
+            saved_at: 0,
+            items: vec![("value".into(), value)],
+            cache_entries: Vec::new(),
+        },
+    )
+}
+
+/// Reads the single-expression profile without importing disk cache entries.
+#[doc(hidden)]
+pub fn decode_expression(ctx: &Ctx<'_>, bytes: &[u8]) -> Result<Expr, Error> {
+    let contents = format::read(ctx, bytes)?;
+    match contents.items.as_slice() {
+        [(name, SavedItem::Value(Value::Expr(e)))]
+            if name == "value" && contents.cache_entries.is_empty() =>
+        {
+            Ok(*e)
+        }
+        _ => Err(crate::invalid(
+            "expected a saved expression without cache entries",
+        )),
+    }
 }
 
 /// Decodes a save file into the context's workspace. Cache entries written

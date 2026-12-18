@@ -316,6 +316,15 @@ impl Expression {
         self.text(py, None)
     }
 
+    #[allow(clippy::type_complexity)] // pickle protocol: (callable, (bytes,))
+    fn __reduce__<'py>(
+        &self,
+        py: Python<'py>,
+    ) -> PyResult<(Bound<'py, PyAny>, (Bound<'py, pyo3::types::PyBytes>,))> {
+        let restore = py.import("verin._verin")?.getattr("_unpickle_expression")?;
+        Ok((restore, (crate::storage::pickle_expression(py, self)?,)))
+    }
+
     /// Exact Python: `eval(repr(e)) == e` with your names in scope.
     fn __repr__(&self, py: Python<'_>) -> PyResult<String> {
         self.text(py, Some(ToTextForm::Code))

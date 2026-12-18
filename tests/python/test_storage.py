@@ -148,3 +148,22 @@ def test_default_deferred_observations_agree_after_save(tmp_path):
         assert pending == eager and hash(pending) == hash(eager)
         assert not read.is_deferred and str(read) == str(eager)
     assert str(restored["polynomial"](4)) == str((t+3)(4))
+
+
+@pytest.mark.parametrize("protocol", [0, 5])
+def test_pickle_loads_a_deferred_expression_into_the_current_workspace(protocol):
+    import pickle
+
+    with Workspace():
+        t = Symbol("pickle_t", domain=Reals)
+        result = (t + 1).expand.lazy()
+        payload = pickle.dumps((t, result), protocol=protocol)
+        assert not result.is_deferred
+    with Workspace():
+        restored, restored_result = pickle.loads(payload)
+        t = Symbol("pickle_t", domain=Reals)
+        assert restored == t and restored_result == t + 1
+    with Workspace():
+        Symbol("pickle_t")
+        with pytest.raises(NameConflict):
+            pickle.loads(payload)

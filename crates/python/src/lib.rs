@@ -72,6 +72,7 @@ fn _verin(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(interrupts::_set_test_interrupt, module)?)?;
     module.add_function(wrap_pyfunction!(storage::_save, module)?)?;
     module.add_function(wrap_pyfunction!(storage::_load, module)?)?;
+    module.add_function(wrap_pyfunction!(storage::_unpickle_expression, module)?)?;
     module.add_function(wrap_pyfunction!(storage::use_cache, module)?)?;
     module.add_function(wrap_pyfunction!(storage::_cache_status, module)?)?;
     Ok(())
