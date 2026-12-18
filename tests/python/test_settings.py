@@ -7,7 +7,7 @@ from datetime import timedelta
 
 import pytest
 
-from verin import Rational, Settings, UnknownName, settings
+from verin import Expression, Rational, Settings, UnknownName, settings
 
 
 def rational_operands():
@@ -29,7 +29,11 @@ def test_settings_are_immutable_values_with_a_readable_repr():
 
 
 def test_zero_call_time_budget_returns_an_incomplete_rational():
-    assert_time_limit(Rational(2, 3, budget={"time": timedelta(0)}))
+    stopped = Rational(2, 3, budget={"time": timedelta(0)})
+    assert_time_limit(stopped)
+    assert Expression.parse(str(stopped)) == stopped
+    assert eval(repr(stopped), {"Expression": Expression}) == stopped
+    assert "time_limit" in stopped._repr_markdown_().split("\n\n", 1)[1]
     assert Rational(2, 3, budget={"time": timedelta(seconds=1)}).is_complete()
 
 
