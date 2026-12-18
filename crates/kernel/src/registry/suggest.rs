@@ -11,16 +11,10 @@ pub(crate) fn suggestions<'a>(
 ) -> Vec<String> {
     let wanted: Vec<char> = name.to_lowercase().chars().collect();
     let limit = (wanted.len() / 3).max(1);
-    let mut other = Vec::new();
-    let mut row = Vec::new();
     let mut close: Vec<(usize, &str)> = candidates
         .filter_map(|candidate| {
-            other.clear();
-            other.extend(candidate.to_lowercase().chars());
-            if wanted.len().abs_diff(other.len()) > limit {
-                return None;
-            }
-            let distance = edit_distance(&wanted, &other, &mut row);
+            let other: Vec<char> = candidate.to_lowercase().chars().collect();
+            let distance = edit_distance(&wanted, &other);
             (distance <= limit).then_some((distance, candidate))
         })
         .collect();
@@ -33,18 +27,16 @@ pub(crate) fn suggestions<'a>(
 }
 
 /// Levenshtein distance: insertions, deletions, and substitutions.
-fn edit_distance(a: &[char], b: &[char], row: &mut Vec<usize>) -> usize {
-    row.clear();
-    row.extend(0..=b.len());
+fn edit_distance(a: &[char], b: &[char]) -> usize {
+    let mut previous: Vec<usize> = (0..=b.len()).collect();
+    let mut current = vec![0; b.len() + 1];
     for (i, &ca) in a.iter().enumerate() {
-        let mut diagonal = row[0];
-        row[0] = i + 1;
+        current[0] = i + 1;
         for (j, &cb) in b.iter().enumerate() {
-            let above = row[j + 1];
-            let substitution = diagonal + usize::from(ca != cb);
-            row[j + 1] = substitution.min(above + 1).min(row[j] + 1);
-            diagonal = above;
+            let substitution = previous[j] + usize::from(ca != cb);
+            current[j + 1] = substitution.min(previous[j + 1] + 1).min(current[j] + 1);
         }
+        std::mem::swap(&mut previous, &mut current);
     }
-    row[b.len()]
+    previous[b.len()]
 }

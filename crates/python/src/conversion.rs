@@ -367,10 +367,11 @@ fn plain(py: Python<'_>, value: Value) -> PyResult<Py<PyAny>> {
         Value::Certificate(_) => Err(PyNotImplementedError::new_err(
             "certificates are not exposed to Python yet",
         )),
-        Value::Expr(_) | Value::List(_) | Value::CostFunction(_) => {
-            Err(PyNotImplementedError::new_err(
-                "an expression result was not classified; a bug in the binding",
-            ))
-        }
+        Value::CostFunction(_) => Err(PyNotImplementedError::new_err(
+            "an in-process callback cannot be returned to Python",
+        )),
+        Value::Expr(_) | Value::List(_) => Err(PyNotImplementedError::new_err(
+            "an expression result was not classified; a bug in the binding",
+        )),
     }
 }

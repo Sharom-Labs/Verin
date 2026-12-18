@@ -3,9 +3,10 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from foundation_freeze import CRATES, PIN, git, problem
+from foundation_freeze import CRATES, KERNEL, PIN, git, problem
 
 
 class FoundationFreeze(unittest.TestCase):
@@ -54,3 +55,23 @@ class FoundationFreeze(unittest.TestCase):
         self.write("crates/leaf/source.rs", "unrelated change")
         self.commit()
         self.assertIn("dedicated landing", problem(self.root, self.base))
+
+    def test_callback_landing_allows_only_the_exact_adapter_transition(self):
+        adapter = "crates/c/src/values.rs"
+        self.write(adapter, "original adapter")
+        base = self.commit()
+        self.write(f"{KERNEL}/source.rs", "kernel with callback")
+        self.write(adapter, "adapter handles callbacks")
+        self.commit()
+        self.pin()
+        repin = self.commit()
+        tree_pair = tuple(self.git("rev-parse", f"{rev}:{KERNEL}") for rev in (base, repin))
+        blob_pair = tuple(self.git("rev-parse", f"{rev}:{adapter}") for rev in (base, repin))
+        self.assertIn("dedicated landing", problem(self.root, base))
+        with patch("foundation_freeze.CALLBACK_TRANSITION", tree_pair), patch(
+            "foundation_freeze.CALLBACK_ADAPTERS", {adapter: blob_pair}
+        ):
+            self.assertIsNone(problem(self.root, base))
+            self.write(adapter, "adapter with an unrelated edit")
+            self.commit()
+            self.assertIn("exactly the reviewed adapter change", problem(self.root, base))
