@@ -349,23 +349,25 @@ CONDITION_METHODS = ()
 
 
 @_WithLazy
-def exp(expression: Expression) -> LazyExpression[Expression]:
+def exp(expression: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:
     """[deferred] Deferred: computed when observed.
     Returns the exponential of a scalar or a square matrix.
 
     Args:
         expression: A scalar or square matrix.
+        budget: Time and/or process memory caps for this call.
     """
-    return _verin._defer("exp", expression)
+    return _verin._defer("exp", expression, budget=budget)
 
 @exp._deferred
-def exp(expression: Expression) -> LazyExpression[Expression]:
+def exp(expression: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:
     """[deferred] Deferred: computed when observed.
     Returns the exponential of a scalar or a square matrix.
 
     Args:
         expression: A scalar or square matrix.
+        budget: Time and/or process memory caps for this call.
     """
-    return _verin._defer("exp", expression)
+    return _verin._defer("exp", expression, budget=budget)
 
 __all__ = ["LinearAlgebraMethods", "exp"]

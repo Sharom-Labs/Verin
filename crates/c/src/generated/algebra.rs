@@ -182,6 +182,7 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
 pub struct verin_polynomial_ring_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -193,6 +194,7 @@ pub struct verin_polynomial_ring_options {
 pub unsafe extern "C" fn verin_polynomial_ring_options_init(options: *mut verin_polynomial_ring_options) {
     let defaults = verin_polynomial_ring_options {
         size: size_of::<verin_polynomial_ring_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -204,8 +206,16 @@ pub unsafe extern "C" fn verin_polynomial_ring_options_init(options: *mut verin_
 ///
 /// `options` is null or an initialized `verin_polynomial_ring_options` of at least its `size` bytes.
 unsafe fn polynomial_ring_options(ctx: &Ctx<'_>, options: *const verin_polynomial_ring_options) -> Result<PolynomialRingOptions, Error> {
-    let _ = (ctx, options);
-    Ok(PolynomialRingOptions::default())
+    let mut chosen = PolynomialRingOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_polynomial_ring_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns a polynomial ring and its scoped indeterminate.
@@ -238,6 +248,7 @@ pub unsafe extern "C" fn verin_polynomial_ring(
 pub struct verin_finite_field_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -249,6 +260,7 @@ pub struct verin_finite_field_options {
 pub unsafe extern "C" fn verin_finite_field_options_init(options: *mut verin_finite_field_options) {
     let defaults = verin_finite_field_options {
         size: size_of::<verin_finite_field_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -260,8 +272,16 @@ pub unsafe extern "C" fn verin_finite_field_options_init(options: *mut verin_fin
 ///
 /// `options` is null or an initialized `verin_finite_field_options` of at least its `size` bytes.
 unsafe fn finite_field_options(ctx: &Ctx<'_>, options: *const verin_finite_field_options) -> Result<FiniteFieldOptions, Error> {
-    let _ = (ctx, options);
-    Ok(FiniteFieldOptions::default())
+    let mut chosen = FiniteFieldOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_finite_field_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the finite field of prime power order q.
@@ -291,6 +311,7 @@ pub unsafe extern "C" fn verin_finite_field(
 pub struct verin_ring_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -302,6 +323,7 @@ pub struct verin_ring_options {
 pub unsafe extern "C" fn verin_ring_options_init(options: *mut verin_ring_options) {
     let defaults = verin_ring_options {
         size: size_of::<verin_ring_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -313,8 +335,16 @@ pub unsafe extern "C" fn verin_ring_options_init(options: *mut verin_ring_option
 ///
 /// `options` is null or an initialized `verin_ring_options` of at least its `size` bytes.
 unsafe fn ring_options(ctx: &Ctx<'_>, options: *const verin_ring_options) -> Result<RingOptions, Error> {
-    let _ = (ctx, options);
-    Ok(RingOptions::default())
+    let mut chosen = RingOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_ring_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the polynomial ring of this indeterminate or ring expression.
@@ -346,6 +376,7 @@ pub struct verin_polynomial_ring_apply_options {
     pub size: usize,
     /// Map symbols to distinct generators. Unmapped names match exactly.
     pub variables: *const Value,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -358,6 +389,7 @@ pub unsafe extern "C" fn verin_polynomial_ring_apply_options_init(options: *mut 
     let defaults = verin_polynomial_ring_apply_options {
         size: size_of::<verin_polynomial_ring_apply_options>(),
         variables: std::ptr::null(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -374,6 +406,9 @@ unsafe fn polynomial_ring_apply_options(ctx: &Ctx<'_>, options: *const verin_pol
     unsafe {
         let size = raw::options_size(options);
         if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_polynomial_ring_apply_options, variables)) { chosen.variables = optional_from::<Vec<(Expr, Expr)>>(ctx, raw::object(pointer), "variables")?; }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_polynomial_ring_apply_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
     }
     Ok(chosen)
 }
@@ -407,6 +442,7 @@ pub unsafe extern "C" fn verin_polynomial_ring_apply(
 pub struct verin_polynomial_ring_evaluate_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -418,6 +454,7 @@ pub struct verin_polynomial_ring_evaluate_options {
 pub unsafe extern "C" fn verin_polynomial_ring_evaluate_options_init(options: *mut verin_polynomial_ring_evaluate_options) {
     let defaults = verin_polynomial_ring_evaluate_options {
         size: size_of::<verin_polynomial_ring_evaluate_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -429,8 +466,16 @@ pub unsafe extern "C" fn verin_polynomial_ring_evaluate_options_init(options: *m
 ///
 /// `options` is null or an initialized `verin_polynomial_ring_evaluate_options` of at least its `size` bytes.
 unsafe fn polynomial_ring_evaluate_options(ctx: &Ctx<'_>, options: *const verin_polynomial_ring_evaluate_options) -> Result<PolynomialRingEvaluateOptions, Error> {
-    let _ = (ctx, options);
-    Ok(PolynomialRingEvaluateOptions::default())
+    let mut chosen = PolynomialRingEvaluateOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_polynomial_ring_evaluate_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Evaluates this ring expression at the supplied value.

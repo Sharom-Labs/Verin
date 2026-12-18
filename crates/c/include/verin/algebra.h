@@ -20,6 +20,7 @@ extern "C" {
  */
 typedef struct verin_polynomial_ring_options {
     size_t size; /* sizeof(verin_polynomial_ring_options), set by verin_polynomial_ring_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_polynomial_ring_options;
 void verin_polynomial_ring_options_init(verin_polynomial_ring_options* options);
 verin_status verin_polynomial_ring(verin_context* ctx, const char* name, size_t name_length, verin_expression coefficient_domain, const verin_polynomial_ring_options* options, verin_value** result);
@@ -33,6 +34,7 @@ verin_status verin_polynomial_ring(verin_context* ctx, const char* name, size_t 
  */
 typedef struct verin_finite_field_options {
     size_t size; /* sizeof(verin_finite_field_options), set by verin_finite_field_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_finite_field_options;
 void verin_finite_field_options_init(verin_finite_field_options* options);
 verin_status verin_finite_field(verin_context* ctx, int64_t q, const verin_finite_field_options* options, verin_expression* result);
@@ -46,6 +48,7 @@ verin_status verin_finite_field(verin_context* ctx, int64_t q, const verin_finit
  */
 typedef struct verin_ring_options {
     size_t size; /* sizeof(verin_ring_options), set by verin_ring_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_ring_options;
 void verin_ring_options_init(verin_ring_options* options);
 verin_status verin_ring(verin_context* ctx, verin_expression expression, const verin_ring_options* options, verin_expression* result);
@@ -61,6 +64,7 @@ verin_status verin_ring(verin_context* ctx, verin_expression expression, const v
 typedef struct verin_polynomial_ring_apply_options {
     size_t size; /* sizeof(verin_polynomial_ring_apply_options), set by verin_polynomial_ring_apply_options_init */
     const verin_value* variables; /* Map symbols to distinct generators. Unmapped names match exactly. Default: absent. NULL when absent. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_polynomial_ring_apply_options;
 void verin_polynomial_ring_apply_options_init(verin_polynomial_ring_apply_options* options);
 verin_status verin_polynomial_ring_apply(verin_context* ctx, verin_expression ring, verin_expression expression, const verin_polynomial_ring_apply_options* options, verin_expression* result);
@@ -75,6 +79,7 @@ verin_status verin_polynomial_ring_apply(verin_context* ctx, verin_expression ri
  */
 typedef struct verin_polynomial_ring_evaluate_options {
     size_t size; /* sizeof(verin_polynomial_ring_evaluate_options), set by verin_polynomial_ring_evaluate_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_polynomial_ring_evaluate_options;
 void verin_polynomial_ring_evaluate_options_init(verin_polynomial_ring_evaluate_options* options);
 verin_status verin_polynomial_ring_evaluate(verin_context* ctx, verin_expression expression, verin_expression values, const verin_polynomial_ring_evaluate_options* options, verin_expression* result);

@@ -216,6 +216,7 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
 pub struct verin_exp_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -227,6 +228,7 @@ pub struct verin_exp_options {
 pub unsafe extern "C" fn verin_exp_options_init(options: *mut verin_exp_options) {
     let defaults = verin_exp_options {
         size: size_of::<verin_exp_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -238,8 +240,16 @@ pub unsafe extern "C" fn verin_exp_options_init(options: *mut verin_exp_options)
 ///
 /// `options` is null or an initialized `verin_exp_options` of at least its `size` bytes.
 unsafe fn exp_options(ctx: &Ctx<'_>, options: *const verin_exp_options) -> Result<ExpOptions, Error> {
-    let _ = (ctx, options);
-    Ok(ExpOptions::default())
+    let mut chosen = ExpOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_exp_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the exponential of a scalar or a square matrix.

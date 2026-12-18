@@ -20,6 +20,7 @@ extern "C" {
  */
 typedef struct verin_exp_options {
     size_t size; /* sizeof(verin_exp_options), set by verin_exp_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_exp_options;
 void verin_exp_options_init(verin_exp_options* options);
 verin_status verin_exp(verin_context* ctx, verin_expression expression, const verin_exp_options* options, verin_expression* result);
