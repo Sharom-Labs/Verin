@@ -1,8 +1,9 @@
 //! The certificate of an antiderivative, recorded as a step while
 //! recording is on. Kind `antiderivative` (format version 1, owned by
-//! `cedar-checking`), payload `[integrand, variable, result]`, stated as
-//! the claim `tuple(payload...)`: wherever the result's guards hold and
-//! the result is differentiable, its derivative is the integrand.
+//! `cedar-checking`), with the claim `tuple(integrand, variable, result)`:
+//! wherever the result's guards hold and the result is differentiable, its
+//! derivative is the integrand. The payload starts with those three values;
+//! a recorded Rubi answer may append a witness for Lean replay.
 
 use cedar_kernel::{
     BuiltinFunction, Certificate, Ctx, Error, Expr, Integer, NodeView, RuleTheorem, StandardDomain,

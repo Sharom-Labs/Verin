@@ -39,7 +39,7 @@ To run the opt-in tests and the survey (the TSV has the same format as in
 [`osr-proof-queue.md`](../docs/design/osr-proof-queue.md#reproduction)):
 
 ```sh
-cargo test -p cedar-checking --test checking rubi_answers_reach_lean_certified -- --ignored
+cargo test -p cedar-checking --test checking rubi_ -- --ignored
 CEDAR_RUBI_PROBLEMS=/absolute/path/to/sample.tsv CEDAR_RUBI_SECONDS=2 \
   cargo test --release -p cedar-checking --test checking lean_coverage_on_rubi_problems \
     -- --ignored --nocapture

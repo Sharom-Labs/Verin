@@ -39,7 +39,7 @@ macro "cedar_osr_identity" : tactic => `(tactic|
   first
   | rfl
   | ring1
-  | ((try simp only [Real.log_abs, id_eq, Pi.add_apply, Pi.mul_apply, Function.comp_apply, zpow_neg_one, zpow_natCast, zpow_neg]) <;>
+  | ((try simp only [Real.log_abs, id_eq, Pi.add_apply, Pi.mul_apply, Function.comp_apply, Int.negOfNat_eq, zpow_neg_one, zpow_natCast, zpow_neg, zpow_negSucc]) <;>
       first | ring1 | (field_simp (disch := grind) <;> ring1)))
 
 macro "cedar_osr_conditions" : tactic => `(tactic|

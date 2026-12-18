@@ -2,13 +2,13 @@
 
 use cedar_api::{IsCompleteOptions, RewritingOperations};
 use cedar_checking::lean::{lean_certify, lean_claim};
-use cedar_checking::record;
+use cedar_checking::{Recording, record};
 use cedar_kernel::*;
 use cedar_lean::{LeanProject, Verdict, check};
 
 use crate::support::{member, with_ctx};
 
-fn certificate(ctx: &Ctx<'_>, input: &str) -> Result<Certificate, Error> {
+fn recorded(ctx: &Ctx<'_>, input: &str) -> Result<(Expr, Recording), Error> {
     let x = member(ctx, "x", "Reals");
     let e = cedar_parsing::parse(ctx, input, false)?;
     let (answer, trace) = record(ctx, |ctx| {
@@ -21,7 +21,12 @@ fn certificate(ctx: &Ctx<'_>, input: &str) -> Result<Certificate, Error> {
         };
         ctx.force(answer)
     });
-    trace.certificate(ctx, answer?)
+    Ok((answer?, trace))
+}
+
+fn certificate(ctx: &Ctx<'_>, input: &str) -> Result<Certificate, Error> {
+    let (answer, trace) = recorded(ctx, input)?;
+    trace.certificate(ctx, answer)
 }
 
 #[test]
@@ -43,48 +48,12 @@ fn rubi_answers_reach_lean_certified() {
             "sin(x)+3*cos(x)",
             "(1+2*x^2+3*x^4)^3/x",
             "(2+3*x)^5",
+            "(1+x^4)^3/x",
         ];
         let mut samples = inputs
             .iter()
             .map(|s| certificate(ctx, s))
             .collect::<Result<Vec<_>, _>>()?;
-        if let Some(folder) = std::env::var_os("CEDAR_RUBI_DUMP") {
-            for (i, certificate) in samples.iter().enumerate() {
-                match cedar_checking::lean::to_lean(ctx, certificate, "sample") {
-                    Ok(script) => std::fs::write(
-                        std::path::Path::new(&folder).join(format!("sample{i}.lean")),
-                        script,
-                    )
-                    .unwrap(),
-                    Err(error) => eprintln!("{}: {}", inputs[i], error.message),
-                }
-            }
-            for (i, input) in [
-                "arctan(2*x)/(1+4*x^2)^2",
-                "arcsin(x)^2*x",
-                "(1+x)^2*(2+arcsin(2*x))^2",
-                "1/sqrt(2*x^2+3*x^4)",
-                "(1+2*x^2+3*x^4)^3/(2*x)",
-                "x^2*(2+sin(x^(-2)))",
-                "(3+x^2)^2*sin(1/x^2)",
-                "(1+x^4)^3/x",
-            ]
-            .into_iter()
-            .enumerate()
-            {
-                match certificate(ctx, input)
-                    .and_then(|c| cedar_checking::lean::to_lean(ctx, &c, "sample"))
-                {
-                    Ok(script) => std::fs::write(
-                        std::path::Path::new(&folder).join(format!("probe{i}.lean")),
-                        script,
-                    )
-                    .unwrap(),
-                    Err(error) => eprintln!("probe{i} {input}: {}", error.message),
-                }
-            }
-            return Ok(());
-        }
         let project = LeanProject::at(
             &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../lean-osr"),
         )
@@ -137,6 +106,27 @@ fn rubi_answers_reach_lean_certified() {
     });
 }
 
+#[test]
+#[ignore = "slow: checks the opt-in project named by CEDAR_LEAN_PROJECT"]
+fn rubi_recording_honours_minimum_lean_evidence() {
+    if std::env::var_os("CEDAR_OSR_LEAN").is_none_or(|v| v.is_empty())
+        || std::env::var_os("CEDAR_LEAN_PROJECT").is_none_or(|v| v.is_empty())
+    {
+        return;
+    }
+    with_ctx(|ctx| {
+        let settings = std::sync::Arc::new(Settings {
+            minimum_evidence: Some(EvidenceLevel::LeanCertified),
+            ..Settings::clone(ctx.settings())
+        });
+        ctx.with_settings(settings, |ctx| {
+            let (answer, trace) = recorded(ctx, "sin(x)")?;
+            assert_eq!(trace.certify(ctx, answer)?.1, EvidenceLevel::LeanCertified);
+            Ok(())
+        })
+    });
+}
+
 /// TSV format and per-input budget match the integration coverage survey.
 #[test]
 #[ignore = "measurement: requires CEDAR_RUBI_PROBLEMS and the opt-in Lean project"]
@@ -164,7 +154,7 @@ fn lean_coverage_on_rubi_problems() {
     let mut counts = std::collections::BTreeMap::<_, usize>::new();
     // A modest batch bounds the effect of expensive Lean tactics and keeps
     // the union of distinct theorem instances manageable.
-    for rows in problems.lines().collect::<Vec<_>>().chunks(512) {
+    for rows in problems.lines().collect::<Vec<_>>().chunks(24) {
         let mut ids = Vec::new();
         let mut claims = Vec::new();
         for line in rows {
