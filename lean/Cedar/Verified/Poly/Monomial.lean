@@ -1,6 +1,7 @@
 module
 
 public import Cedar.Verified.Poly.Multivariate
+public import Mathlib.Algebra.BigOperators.Fin
 
 public section
 namespace Cedar.Verified.Poly.Multivariate
@@ -93,5 +94,144 @@ private theorem totalLoop (xs : Aeneas.Std.Slice U32) (t : U64) (i : Usize) (d :
     simp [List.drop_eq_nil_of_le this]
 termination_by xs.val.length - i.val
 decreasing_by omega
+
+private theorem sumEntries (xs : List U32) :
+    ∑ i : Fin xs.length, entry xs i.val = (xs.map UScalar.val).sum := by
+  induction xs with
+  | nil => simp
+  | cons x xs ih =>
+    rw [List.length_cons, Fin.sum_univ_succ]
+    simp [entry]
+
+theorem totalDegree {n : Nat} {m : M} {d : U64} (hm : validMonomial n m)
+    (h : monomial.Monomial.total_degree m = ok d) : d.val = degree (power n m) := by
+  unfold monomial.Monomial.total_degree at h
+  obtain ⟨s, hs, h⟩ := bindOk h
+  have e := totalLoop s 0#u64 0#usize d h
+  rw [implExponents hs] at e
+  obtain ⟨hl, _⟩ := hm
+  subst hl
+  simp only [degree, powerEntry]
+  rw [sumEntries]
+  simpa using e
+
+/-- What a three-way comparison of two exponent vectors of length `n` says
+when the first differing position decides, scanning from the left. -/
+def lexResult (f g : Nat → Nat) (n : Nat) : Ordering → Prop
+  | .lt => ∃ k < n, f k < g k ∧ ∀ j < k, f j = g j
+  | .eq => ∀ j < n, f j = g j
+  | .gt => ∃ k < n, g k < f k ∧ ∀ j < k, f j = g j
+
+private theorem lexLoop (l r : Aeneas.Std.Slice U32) (n : Nat) (hl : l.val.length = n)
+    (hr : r.val.length = n) (i : Usize) (pre : ∀ j < i.val, entry l.val j = entry r.val j)
+    (o : Ordering) (h : monomial.compare_lexicographic_loop l r i = ok o) :
+    lexResult (entry l.val) (entry r.val) n o := by
+  unfold monomial.compare_lexicographic_loop at h
+  rw [loop] at h
+  simp only [monomial.compare_lexicographic_loop.body] at h
+  by_cases hi : i < Slice.len l
+  · have hi' : i < Slice.len r := by scalar_tac
+    simp only [hi, hi', ite_true, Std.bind_assoc] at h
+    obtain ⟨x, hx, h⟩ := bindOk h
+    obtain ⟨y, hy, h⟩ := bindOk h
+    obtain ⟨_, ex⟩ := readSlice hx
+    obtain ⟨hin, ey⟩ := readSlice hy
+    have hin' : i.val < n := by omega
+    by_cases hxy : x < y
+    · simp only [hxy, ite_true, bind_ok, ok.injEq] at h
+      subst h
+      exact ⟨i.val, hin', by rw [ex, ey]; scalar_tac, pre⟩
+    by_cases hyx : x > y
+    · simp only [hxy, hyx, ite_true, ite_false, bind_ok, ok.injEq] at h
+      subst h
+      exact ⟨i.val, hin', by rw [ex, ey]; scalar_tac, pre⟩
+    simp only [hxy, hyx, ite_false, Std.bind_assoc] at h
+    obtain ⟨j, hj, h⟩ := bindOk h
+    have hj' : j.val = i.val + 1 := by simpa using addOk hj
+    have same : x.val = y.val := by scalar_tac
+    refine lexLoop l r n hl hr j ?_ o (by
+      unfold monomial.compare_lexicographic_loop
+      simpa only [monomial.compare_lexicographic_loop.body, bind_ok] using h)
+    intro k hk
+    rcases Nat.lt_or_ge k i.val with hk' | hk'
+    · exact pre k hk'
+    · have : k = i.val := by omega
+      subst this
+      rw [ex, ey, same]
+  · simp only [hi, ite_false, lift, bind_ok, ok.injEq] at h
+    subst h
+    have hi' : n ≤ i.val := by scalar_tac
+    have : l.len.val = r.len.val := by scalar_tac
+    simp only [core.cmp.impls.OrdUsize.cmp, this, compare_self, lexResult]
+    intro j hj
+    exact pre j (by omega)
+termination_by n - i.val
+decreasing_by omega
+
+/-- The same with the last differing position deciding, and the sense
+reversed: a larger exponent there makes the vector smaller. -/
+def revResult (f g : Nat → Nat) (n : Nat) : Ordering → Prop
+  | .lt => ∃ k < n, g k < f k ∧ ∀ j, k < j → j < n → f j = g j
+  | .eq => ∀ j < n, f j = g j
+  | .gt => ∃ k < n, f k < g k ∧ ∀ j, k < j → j < n → f j = g j
+
+private theorem revLoop (l r : Aeneas.Std.Slice U32) (n : Nat) (hl : l.val.length = n)
+    (hr : r.val.length = n) (res : Ordering) (i : Usize)
+    (preEq : res = .eq → ∀ j, i.val ≤ j → j < n → entry l.val j = entry r.val j)
+    (preNe : res ≠ .eq → revResult (entry l.val) (entry r.val) n res)
+    (o : Ordering) (h : monomial.Monomial.compare_loop l r res i = ok o) :
+    revResult (entry l.val) (entry r.val) n o := by
+  unfold monomial.Monomial.compare_loop at h
+  rw [loop] at h
+  simp only [monomial.Monomial.compare_loop.body] at h
+  have finish : (res = .eq → i.val = 0) → res = o → revResult (entry l.val) (entry r.val) n o := by
+    rintro zero rfl
+    by_cases e : res = .eq
+    · subst e
+      intro j hj
+      exact preEq rfl j (by simp [zero rfl]) hj
+    · exact preNe e
+  by_cases hpos : i > 0#usize
+  · cases res with
+    | lt => simp [hpos] at h; exact finish (fun e => by cases e) h
+    | gt => simp [hpos] at h; exact finish (fun e => by cases e) h
+    | eq =>
+      simp only [hpos, ite_true, Std.bind_assoc, bind_ok] at h
+      obtain ⟨k, hk, h⟩ := bindOk h
+      have hk' := subOk hk
+      obtain ⟨x, hx, h⟩ := bindOk h
+      obtain ⟨y, hy, h⟩ := bindOk h
+      obtain ⟨_, ex⟩ := readSlice hx
+      obtain ⟨hin, ey⟩ := readSlice hy
+      have hkn : k.val < n := by omega
+      have klt : k.val + 1 = i.val := by simpa using hk'.symm
+      have rest : ∀ j, k.val < j → j < n → entry l.val j = entry r.val j :=
+        fun j hj hjn => preEq rfl j (by omega) hjn
+      by_cases hxy : x < y
+      · simp only [hxy, ite_true, bind_ok] at h
+        refine revLoop l r n hl hr .gt k (fun e => by cases e) (fun _ => ?_) o (by
+          unfold monomial.Monomial.compare_loop
+          simpa only [monomial.Monomial.compare_loop.body] using h)
+        exact ⟨k.val, hkn, by rw [ex, ey]; exact hxy, rest⟩
+      by_cases hyx : x > y
+      · simp only [hxy, hyx, ite_true, ite_false, bind_ok] at h
+        refine revLoop l r n hl hr .lt k (fun e => by cases e) (fun _ => ?_) o (by
+          unfold monomial.Monomial.compare_loop
+          simpa only [monomial.Monomial.compare_loop.body] using h)
+        exact ⟨k.val, hkn, by rw [ex, ey]; exact hyx, rest⟩
+      simp only [hxy, hyx, ite_false, bind_ok] at h
+      have same : x.val = y.val := Nat.le_antisymm (Nat.not_lt.mp hyx) (Nat.not_lt.mp hxy)
+      refine revLoop l r n hl hr .eq k (fun _ j hj hjn => ?_) (fun e => absurd rfl e) o (by
+        unfold monomial.Monomial.compare_loop
+        simpa only [monomial.Monomial.compare_loop.body] using h)
+      rcases Nat.lt_or_ge k.val j with hj' | hj'
+      · exact rest j hj' hjn
+      · have : j = k.val := by omega
+        subst this
+        rw [ex, ey, same]
+  · simp only [hpos, ite_false, bind_ok] at h
+    exact finish (fun _ => by scalar_tac) (by simpa using h)
+termination_by i.val
+decreasing_by all_goals omega
 
 end Cedar.Verified.Poly.Multivariate
