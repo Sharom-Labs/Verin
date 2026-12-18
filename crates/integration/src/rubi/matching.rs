@@ -16,7 +16,6 @@ pub(crate) struct State<'c, 'w> {
     pub(crate) bindings: Vec<Option<Expr>>,
     pub(crate) budget: u32,
     pub(crate) allow_neutral: bool,
-    pub(crate) skipped_neutral: bool,
 }
 
 type Continuation<'k, 'c, 'w> = dyn FnMut(&mut State<'c, 'w>) -> Result<bool, Error> + 'k;
@@ -288,7 +287,6 @@ fn match_parts<'c, 'w>(
                 || matches!(exponent.as_ref(), Pattern::Number(n) if n.denominator == 1) =>
         {
             if !s.allow_neutral {
-                s.skipped_neutral = true;
                 return Ok(false);
             }
             let mut remaining =
@@ -303,7 +301,6 @@ fn match_parts<'c, 'w>(
                 ) =>
         {
             if !s.allow_neutral {
-                s.skipped_neutral = true;
                 return Ok(false);
             }
             let coefficient = factors

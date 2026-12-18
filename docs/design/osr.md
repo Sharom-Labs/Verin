@@ -313,12 +313,12 @@ explicitly call every function that the integrand calls on arguments
 mentioning `x`. For example, a closed pattern can match `∫ exp(x²)` only
 if it calls `exp` and no other function.
 
-The search starts at depth 12 with ordinary matches. On this pass an
-individual root rule gets at most one eighth of the rule-application budget
-so that it cannot starve other root rules. If the shallow limits or a missing
-neutral factor blocked an alternative and there is no complete answer, an
-integer-power search can continue with depth 64 and neutral-factor defaults.
-Both passes share the same allowances (2,000 rule applications, or 300 in `auto`, and a separate work
+Integer-power searches can match missing neutral factors after trying
+actual factors. The search starts at depth 12. On this pass an individual
+root rule gets at most one eighth of the rule-application budget so it
+cannot starve other root rules. If the shallow limits blocked an alternative
+and there is no complete answer, an integer-power search can continue at
+depth 64. Both passes share the same allowances (2,000 rule applications, or 300 in `auto`, and a separate work
 allowance for matching attempts and algorithm fallbacks). Each match has at
 most 4,096 visits. The inner searches check the caller's cancellation token
 and limits; none starts a fresh run. An integrand met again inside its own

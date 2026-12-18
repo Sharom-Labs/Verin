@@ -18,9 +18,8 @@
 //!   evaluated at their argument; a rule whose residual integral is not
 //!   found is not used.
 //! - **Budgets:** shallow search first, with a bounded deeper pass for
-//!   integer powers if depth or neutral factors blocked alternatives.
-//!   Both passes share work and application
-//!   budgets. An integrand met again inside its own residuals cannot run
+//!   integer powers if a shallow limit blocked alternatives. Both passes
+//!   share work and application budgets. An integrand met again inside its own residuals cannot run
 //!   another rule. Subproblems are remembered within a call, in their scope.
 //!
 //! Every applied rule's Lean theorem is recorded for the certificate. The
@@ -244,8 +243,9 @@ pub(crate) struct Rubi<'i, 'c, 'w> {
     step_limit: Cell<u32>,
     work_left: Cell<u32>,
     depth_limit: Cell<u32>,
-    /// A shallow search omitted an alternative (depth, per-rule slice,
-    /// or neutral factors).
+    /// Expand missing neutral factors only in the integer-power fragment.
+    neutral: Cell<bool>,
+    /// A shallow depth or per-rule slice cut off an alternative.
     retry: Cell<bool>,
     /// The integrands being integrated, outermost first.
     active: RefCell<Vec<Expr>>,
@@ -282,6 +282,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
             step_limit: Cell::new(most_steps),
             work_left: Cell::new(most_steps * WORK_PER_STEP),
             depth_limit: Cell::new(SHALLOW),
+            neutral: Cell::new(false),
             retry: Cell::new(false),
             active: RefCell::new(Vec::new()),
             citations: RefCell::new(Vec::new()),
@@ -374,9 +375,10 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
     }
 
     /// Find a completed chain, keeping the first shallow answer if a deeper
-    /// search does not improve it. Only retry if the shallow limits or the
-    /// absence of neutral-factor matching left an alternative unexplored.
+    /// search does not improve it. Only retry if the shallow limits
+    /// left an alternative unexplored.
     pub(crate) fn search(&self, f: Expr) -> Result<Option<Expr>, Error> {
+        self.neutral.set(self.integer_powers(f)?);
         let found = self.integrate(f, 0)?;
         if !self.retry.get()
             || self.exhausted()
@@ -390,20 +392,11 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         // Expanded matching is for the v1 integer-power fragment. Do not
         // spend a second search on noninteger powers (which only selected
         // Cedar specializations handle).
-        if !self.integer_powers(f)? {
+        if !self.neutral.get() {
             return Ok(found);
         }
         let cited = self.citations.take();
         self.depth_limit.set(DEEPEST);
-        // Exhaustive refusals and partial results in the shallow phase
-        // may improve now that more matches and depth are available.
-        for (key, entry) in self.memo.take() {
-            if let Some((value, _)) = &entry
-                && cedar_rewriting::is_complete(self.ctx(), *value)?
-            {
-                self.memo.borrow_mut().insert(key, entry);
-            }
-        }
         if let Some(value) = self.integrate(f, 0)?
             && (found.is_none() || cedar_rewriting::is_complete(self.ctx(), value)?)
         {
@@ -712,8 +705,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
             variable: self.variable(),
             bindings: vec![None; rule.names.len()],
             budget: MATCH_BUDGET,
-            allow_neutral: self.depth_limit.get() > SHALLOW,
-            skipped_neutral: false,
+            allow_neutral: self.neutral.get(),
         };
         let mut result = None;
         match_pattern(&mut state, &rule.pattern, f, &mut |s| {
@@ -741,9 +733,6 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
                 Err(error) => Err(error),
             }
         })?;
-        if state.skipped_neutral {
-            self.retry.set(true);
-        }
         if state.budget == 0 {
             self.cutoffs.set(self.cutoffs.get() + 1);
         }
