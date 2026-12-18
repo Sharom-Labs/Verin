@@ -34,7 +34,11 @@ fn registry() -> Arc<Registry> {
     builder
         .operation("bench.add", add_through_dispatch)
         .unwrap();
-    Arc::new(builder.finish(&["simplify", "bench.add"]).unwrap())
+    Arc::new(
+        builder
+            .finish(&[verin_simplification::OPERATIONS, &["bench.add"]].concat())
+            .unwrap(),
+    )
 }
 
 fn instructions() -> u64 {

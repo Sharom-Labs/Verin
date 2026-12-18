@@ -25,7 +25,7 @@ pub fn registry() -> Arc<Registry> {
             verin_checking::register(&mut builder).unwrap();
             let operations = [
                 verin_conditions::OPERATIONS,
-                &["simplify"],
+                verin_simplification::OPERATIONS,
                 verin_rewriting::OPERATION_NAMES,
                 verin_algebra::OPERATIONS,
                 verin_algebraic_numbers::OPERATIONS,
