@@ -1,0 +1,43 @@
+//! Test-only instantiation of proposed session signatures.
+use crate::{Context, Status, WorkspaceHandle, context, panics, raw, status};
+use cedar::{Ctx, Error, Expr, Value, Workspace};
+use cedar_session::{Session, settings};
+use std::{ffi::c_char, sync::Arc};
+
+fn restart(workspace: Option<&WorkspaceHandle>) -> Status {
+    let Some(w) = workspace else {
+        return status::USAGE_ERROR;
+    };
+    match panics::catch(|| {
+        w.workspace
+            .try_write()
+            .is_ok_and(|mut g| g.restart().is_ok())
+    }) {
+        Ok(true) => status::OK,
+        Ok(false) => status::USAGE_ERROR,
+        Err(_) => status::INTERNAL_ERROR,
+    }
+}
+
+unsafe fn session_value(
+    ctx: *const Context,
+    result: *mut *mut Value,
+    body: impl FnOnce(&Ctx<'_>, &mut Session, &Arc<Workspace>) -> Result<Value, Error>,
+) -> Status {
+    // SAFETY: null or live objects and writable output per the C contract.
+    unsafe {
+        raw::clear(result, std::ptr::null_mut());
+        context::session_call(raw::object(ctx), |ctx, s, w| {
+            if result.is_null() {
+                return Err(raw::invalid("result", "pass a writable output"));
+            }
+            let value = body(ctx, s, w)?;
+            raw::write(result, raw::into_raw(value), "result")
+        })
+    }
+}
+#[allow(unused_variables)]
+mod proposed {
+    use super::*;
+    include!("generated/services.rs");
+}

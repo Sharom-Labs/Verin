@@ -13,6 +13,12 @@ name = "cedar_c"
 # building this crate's tests does not link it on every edit.
 test = false
 
+[[example]]
+name = "session_contract"
+path = "src/session_contract.rs"
+crate-type = ["cdylib"]
+test = false
+
 [dependencies]
 cedar-session.workspace = true
 cedar-format.workspace = true

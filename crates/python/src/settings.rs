@@ -5,7 +5,7 @@
 use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
-use cedar::{Error, ErrorKind, EvidenceLevel, Rounding, Settings};
+use cedar::{Error, ErrorKind, Settings};
 use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{PyBool, PyFloat, PyInt};
@@ -27,65 +27,8 @@ pub(crate) fn current(py: Python<'_>) -> PyResult<Arc<Settings>> {
     Ok(scopes::settings(py)?.unwrap_or_else(|| defaults().clone()))
 }
 
-const ROUNDINGS: &[(&str, Rounding)] = &[
-    ("nearest", Rounding::Nearest),
-    ("toward_zero", Rounding::TowardZero),
-    ("toward_positive_infinity", Rounding::TowardPositiveInfinity),
-    ("toward_negative_infinity", Rounding::TowardNegativeInfinity),
-];
-
-const EVIDENCE: &[(&str, EvidenceLevel)] = &[
-    ("lean_certified", EvidenceLevel::LeanCertified),
-    ("cedar_proved", EvidenceLevel::CedarProved),
-    ("numerically_checked", EvidenceLevel::NumericallyChecked),
-    ("inconclusive", EvidenceLevel::Inconclusive),
-    ("unsupported", EvidenceLevel::Unsupported),
-    ("failed", EvidenceLevel::Failed),
-];
-
-/// The settings a scope changes; `None` keeps the enclosing value.
-#[derive(Clone, Debug, Default)]
-struct Changes {
-    precision_bits: Option<u32>,
-    rounding: Option<Rounding>,
-    time_limit: Option<Duration>,
-    memory_limit: Option<u64>,
-    memory_limit_engine: Option<u64>,
-    threads: Option<usize>,
-    recording: Option<bool>,
-    minimum_evidence: Option<EvidenceLevel>,
-}
-
-impl Changes {
-    fn apply(&self, base: &Settings) -> Settings {
-        let mut settings = base.clone();
-        if let Some(bits) = self.precision_bits {
-            settings.precision_bits = bits;
-        }
-        if let Some(rounding) = self.rounding {
-            settings.rounding = rounding;
-        }
-        if let Some(limit) = self.time_limit {
-            settings.time_limit = Some(limit);
-        }
-        if let Some(limit) = self.memory_limit {
-            settings.memory_limit = Some(limit);
-        }
-        if let Some(limit) = self.memory_limit_engine {
-            settings.memory_limit_engine = Some(limit);
-        }
-        if let Some(threads) = self.threads {
-            settings.threads = threads;
-        }
-        if let Some(recording) = self.recording {
-            settings.recording = recording;
-        }
-        if let Some(level) = self.minimum_evidence {
-            settings.minimum_evidence = Some(level);
-        }
-        settings
-    }
-}
+use cedar_session::settings::*;
+include!("generated/settings.rs");
 
 /// Settings for a `with` block, made by `settings(...)`. Immutable: the
 /// same value can be entered any number of times, from any thread.
@@ -117,93 +60,6 @@ impl PythonSettings {
     fn __repr__(&self) -> String {
         format!("settings({})", self.text)
     }
-}
-
-/// `settings(*, digits=None, bits=None, rounding=None, time_limit=None,
-/// memory_limit=None, memory_limit_engine=None, threads=None, recording=None,
-/// minimum_evidence=None)`: the named settings, for `with`. `time_limit` is
-/// in seconds (or a `timedelta`), memory limits in bytes.
-#[pyfunction]
-#[pyo3(signature = (
-    *,
-    digits=None,
-    bits=None,
-    rounding=None,
-    time_limit=None,
-    memory_limit=None,
-    memory_limit_engine=None,
-    threads=None,
-    recording=None,
-    minimum_evidence=None,
-))]
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn settings(
-    py: Python<'_>,
-    digits: Option<&Bound<'_, PyAny>>,
-    bits: Option<&Bound<'_, PyAny>>,
-    rounding: Option<&str>,
-    time_limit: Option<&Bound<'_, PyAny>>,
-    memory_limit: Option<&Bound<'_, PyAny>>,
-    memory_limit_engine: Option<&Bound<'_, PyAny>>,
-    threads: Option<&Bound<'_, PyAny>>,
-    recording: Option<bool>,
-    minimum_evidence: Option<&str>,
-) -> PyResult<PythonSettings> {
-    let mut changes = Changes::default();
-    let mut text = Vec::new();
-    if digits.is_some() && bits.is_some() {
-        return Err(PyValueError::new_err(
-            "give digits or bits, not both: bits = digits × log2(10)",
-        ));
-    }
-    if let Some(digits) = digits {
-        let digits = positive(digits, "digits")?;
-        // Enough bits for `digits` decimal digits: ceil(digits × log2 10).
-        let bits = (digits as f64 * std::f64::consts::LOG2_10).ceil();
-        changes.precision_bits = Some(bits.min(u32::MAX as f64) as u32);
-        text.push(format!("digits={digits}"));
-    }
-    if let Some(bits) = bits {
-        let bits = positive(bits, "bits")?;
-        changes.precision_bits = Some(u32::try_from(bits).unwrap_or(u32::MAX));
-        text.push(format!("bits={bits}"));
-    }
-    if let Some(name) = rounding {
-        changes.rounding = Some(exact(py, "rounding", name, ROUNDINGS)?);
-        text.push(format!("rounding={name:?}"));
-    }
-    if let Some(limit) = time_limit {
-        changes.time_limit = Some(duration(limit)?);
-        text.push(format!("time_limit={}", limit.repr()?));
-    }
-    if let Some(limit) = memory_limit {
-        changes.memory_limit = Some(positive(limit, "memory_limit")?);
-        text.push(format!("memory_limit={}", limit.repr()?));
-    }
-    if let Some(limit) = memory_limit_engine {
-        changes.memory_limit_engine = Some(positive(limit, "memory_limit_engine")?);
-        text.push(format!("memory_limit_engine={}", limit.repr()?));
-    }
-    if let Some(threads) = threads {
-        let count = positive(threads, "threads")?;
-        changes.threads = Some(usize::try_from(count).unwrap_or(usize::MAX));
-        text.push(format!("threads={count}"));
-    }
-    if let Some(recording) = recording {
-        changes.recording = Some(recording);
-        text.push(format!(
-            "recording={}",
-            if recording { "True" } else { "False" }
-        ));
-    }
-    if let Some(name) = minimum_evidence {
-        changes.minimum_evidence = Some(exact(py, "minimum_evidence", name, EVIDENCE)?);
-        text.push(format!("minimum_evidence={name:?}"));
-    }
-    Ok(PythonSettings {
-        changes,
-        text: text.join(", "),
-    })
 }
 
 /// A positive Python `int` (not a `bool`).

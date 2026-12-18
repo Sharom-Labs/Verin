@@ -292,3 +292,34 @@ impl Drop for Cursor {
         }
     }
 }
+
+impl Session {
+    pub fn steps(&self, ctx: &Ctx<'_>) -> Result<Value, Error> {
+        self.journal
+            .trace
+            .steps()
+            .iter()
+            .map(|s| step(ctx, s))
+            .collect::<Result<Vec<_>, _>>()
+            .map(Value::List)
+    }
+    pub fn certificate(&self, ctx: &Ctx<'_>, e: Expr) -> Result<Value, Error> {
+        ctx.check_handle(e)?;
+        let trace = &self.journal.trace;
+        let cert = if let Some(required) = ctx.settings().minimum_evidence {
+            let (cert, level) = trace.certify(ctx, e)?;
+            if level > required {
+                return Err(Error::new(
+                    ErrorKind::InsufficientEvidence,
+                    format!(
+                        "reached {level:?}, need {required:?}; choose a weaker minimum or another method"
+                    ),
+                ));
+            }
+            cert
+        } else {
+            trace.certificate(ctx, e)?
+        };
+        Ok(Value::Certificate(Box::new(cert)))
+    }
+}

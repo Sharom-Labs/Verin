@@ -32,3 +32,7 @@ fn fields<const N: usize>(items: [(&str, Value); N]) -> Value {
             .map(|(key, value)| list([text(key), value])),
     )
 }
+
+#[rustfmt::skip]
+#[path="generated/settings.rs"]
+pub mod settings;

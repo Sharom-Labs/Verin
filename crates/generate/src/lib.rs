@@ -12,6 +12,7 @@ mod files;
 mod names;
 mod python;
 mod rust;
+mod session;
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -46,6 +47,7 @@ pub fn generate(operations: &[&Operation]) -> Result<Vec<OutputFile>, Vec<Proble
     let mut files = rust::outputs(&areas);
     files.extend(python::outputs(&areas));
     files.extend(c::outputs(&areas));
+    files.extend(session::outputs());
     files.sort_by(|a, b| a.path.cmp(&b.path));
     Ok(files)
 }

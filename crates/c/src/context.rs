@@ -16,11 +16,12 @@ use cedar::{CancelToken, Clock, Ctx, Error, ErrorKind, Limits, Run, Settings, Wo
 use crate::errors::ErrorRecord;
 use crate::panics;
 use crate::status::{self, Status};
+use cedar_session::{Generation, Session, Shared, settings::Changes};
 
 /// `cedar_workspace`: shared by every context opened on it, so it lives
 /// until the program has freed it and every one of its contexts.
 pub struct WorkspaceHandle {
-    pub workspace: Arc<Workspace>,
+    pub workspace: Shared,
 }
 
 impl WorkspaceHandle {
@@ -29,7 +30,9 @@ impl WorkspaceHandle {
     pub fn new() -> WorkspaceHandle {
         let workspace = Arc::new(Workspace::new(cedar::registry()));
         cedar_storage::attach_process_cache(&workspace);
-        WorkspaceHandle { workspace }
+        WorkspaceHandle {
+            workspace: Generation::shared(workspace),
+        }
     }
 }
 
@@ -45,7 +48,7 @@ const INTERRUPTED: u8 = 2;
 
 /// `cedar_context`.
 pub struct Context {
-    workspace: Arc<Workspace>,
+    workspace: Shared,
     /// Idle, running a call, or running one that was cancelled.
     call: AtomicU8,
     /// Read by the run's cancellation token; set only while a call runs.
@@ -56,6 +59,7 @@ pub struct Context {
 }
 
 struct State {
+    session: Session,
     settings: Arc<Settings>,
     /// Reused between calls when there is no time limit (with one, the
     /// clock must start at each call).
@@ -65,11 +69,15 @@ struct State {
 
 impl Context {
     pub fn new(workspace: Arc<Workspace>) -> Context {
+        Self::shared(Generation::shared(workspace))
+    }
+    pub(crate) fn shared(workspace: Shared) -> Context {
         Context {
             workspace,
             call: AtomicU8::new(IDLE),
             cancelled: Arc::new(AtomicBool::new(false)),
             state: Mutex::new(State {
+                session: Session::default(),
                 settings: Arc::new(Settings::default()),
                 run: None,
                 error: None,
@@ -77,11 +85,11 @@ impl Context {
         }
     }
 
-    pub fn workspace(&self) -> &Arc<Workspace> {
+    pub fn workspace(&self) -> &Shared {
         &self.workspace
     }
 
-    fn run_for(&self, settings: &Settings) -> Run {
+    fn run_for(&self, workspace: &Workspace, settings: &Settings) -> Run {
         Run::new(
             Limits {
                 time_limit: settings.time_limit,
@@ -90,7 +98,7 @@ impl Context {
             },
             Clock::system(),
             CancelToken::from_flag(self.cancelled.clone()),
-            self.workspace.engine_memory().clone(),
+            workspace.engine_memory().clone(),
             settings.threads,
         )
     }
@@ -109,16 +117,18 @@ impl Context {
     }
 
     /// Changes the settings for later calls (not while a call runs).
-    pub fn update_settings(&self, change: impl FnOnce(&mut Settings)) -> Status {
+    pub(crate) fn change(&self, change: impl FnOnce() -> Result<Changes, Error>) -> Status {
         let Some(mut state) = self.lock() else {
             return status::USAGE_ERROR;
         };
-        let mut settings = (*state.settings).clone();
-        change(&mut settings);
-        state.settings = Arc::new(settings);
-        state.run = None;
         state.error = None;
-        status::OK
+        let outcome = panics::catch(|| {
+            let changes = change()?;
+            state.settings = Arc::new(changes.apply(&state.settings));
+            state.run = None;
+            Ok(())
+        });
+        finish(&mut state, outcome)
     }
 
     /// The last call's error; null after a call that succeeded.
@@ -148,6 +158,13 @@ impl Context {
 /// status. A null context, or one another thread is using right now, is a
 /// usage error with no error object (there is nowhere to put one).
 pub fn call(context: Option<&Context>, body: impl FnOnce(&Ctx<'_>) -> Result<(), Error>) -> Status {
+    session_call(context, |ctx, _, _| body(ctx))
+}
+
+pub(crate) fn session_call(
+    context: Option<&Context>,
+    body: impl FnOnce(&Ctx<'_>, &mut Session, &Arc<Workspace>) -> Result<(), Error>,
+) -> Status {
     let Some(context) = context else {
         return status::USAGE_ERROR;
     };
@@ -155,19 +172,37 @@ pub fn call(context: Option<&Context>, body: impl FnOnce(&Ctx<'_>) -> Result<(),
         return status::USAGE_ERROR;
     };
     state.error = None;
+    let Ok(generation) = context.workspace.try_read() else {
+        return finish(
+            &mut state,
+            Ok(Err(crate::raw::invalid(
+                "workspace",
+                "workspace restarting; retry the call",
+            ))),
+        );
+    };
     let state = &mut *state;
     let settings = state.settings.clone();
     let built;
     let run = match (&state.run, settings.time_limit) {
         (Some(run), None) => run,
-        (None, None) => state.run.insert(context.run_for(&settings)),
+        (None, None) => state
+            .run
+            .insert(context.run_for(&generation.workspace, &settings)),
         (_, Some(_)) => {
-            built = context.run_for(&settings);
+            built = context.run_for(&generation.workspace, &settings);
             &built
         }
     };
     context.call.store(RUNNING, Ordering::SeqCst);
-    let outcome = panics::catch(|| context.workspace.run(settings, run, body));
+    let outcome = panics::catch(|| {
+        state.session.enter(generation.epoch);
+        generation.workspace.run(settings, run, |ctx| {
+            state
+                .session
+                .run(ctx, |ctx, s| body(ctx, s, &generation.workspace))
+        })
+    });
     if context.call.swap(IDLE, Ordering::SeqCst) == INTERRUPTED {
         // `cancel` stores the flag right after its state change: wait for
         // it, then clear it so the next call starts uncancelled.
@@ -176,6 +211,9 @@ pub fn call(context: Option<&Context>, body: impl FnOnce(&Ctx<'_>) -> Result<(),
         }
         context.cancelled.store(false, Ordering::SeqCst);
     }
+    finish(state, outcome)
+}
+fn finish(state: &mut State, outcome: Result<Result<(), Error>, String>) -> Status {
     let error = match outcome {
         Ok(Ok(())) => return status::OK,
         Ok(Err(error)) => error,
@@ -197,6 +235,8 @@ pub fn time_limit(seconds: f64) -> Result<Option<Duration>, ()> {
         return Ok(None);
     }
     Duration::try_from_secs_f64(seconds)
+        .ok()
+        .filter(|d| !d.is_zero())
         .map(Some)
-        .map_err(|_| ())
+        .ok_or(())
 }

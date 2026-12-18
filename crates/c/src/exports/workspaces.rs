@@ -6,6 +6,7 @@ use crate::errors::ErrorRecord;
 use crate::panics;
 use crate::raw;
 use crate::status::{self, Status};
+use cedar_session::settings;
 
 /// Creates a workspace (with the process's disk cache attached). Free it
 /// with `cedar_workspace_free`.
@@ -66,7 +67,7 @@ pub unsafe extern "C" fn cedar_context_new(
         if result.is_null() {
             return status::USAGE_ERROR;
         }
-        result.write(raw::into_raw(Context::new(workspace.workspace.clone())));
+        result.write(raw::into_raw(Context::shared(workspace.workspace.clone())));
         status::OK
     }
 }
@@ -112,56 +113,4 @@ pub unsafe extern "C" fn cedar_context_cancel(ctx: *const Context) -> bool {
     unsafe { raw::object(ctx) }.is_some_and(Context::cancel)
 }
 
-/// Sets the time limit for each later call on this context, in seconds; 0
-/// removes it. A call that reaches it returns `CEDAR_LIMIT_REACHED`.
-///
-/// # Safety
-///
-/// `ctx` is null or a live context.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_context_set_time_limit(ctx: *const Context, seconds: f64) -> Status {
-    let Ok(limit) = context::time_limit(seconds) else {
-        return status::USAGE_ERROR;
-    };
-    // SAFETY: null or live, per the contract.
-    match unsafe { raw::object(ctx) } {
-        Some(context) => context.update_settings(|settings| settings.time_limit = limit),
-        None => status::USAGE_ERROR,
-    }
-}
-
-/// Sets the limit on the whole process's memory, in bytes, sampled where
-/// calls check for cancellation; 0 removes it.
-///
-/// # Safety
-///
-/// `ctx` is null or a live context.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_context_set_memory_limit(ctx: *const Context, bytes: u64) -> Status {
-    // SAFETY: null or live, per the contract.
-    match unsafe { raw::object(ctx) } {
-        Some(context) => context
-            .update_settings(|settings| settings.memory_limit = (bytes != 0).then_some(bytes)),
-        None => status::USAGE_ERROR,
-    }
-}
-
-/// Sets the limit on memory the engine allocates and tracks itself, in
-/// bytes; 0 removes it.
-///
-/// # Safety
-///
-/// `ctx` is null or a live context.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_context_set_memory_limit_engine(
-    ctx: *const Context,
-    bytes: u64,
-) -> Status {
-    // SAFETY: null or live, per the contract.
-    match unsafe { raw::object(ctx) } {
-        Some(context) => context.update_settings(|settings| {
-            settings.memory_limit_engine = (bytes != 0).then_some(bytes)
-        }),
-        None => status::USAGE_ERROR,
-    }
-}
+include!("../generated/limits.rs");

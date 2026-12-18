@@ -19,7 +19,14 @@ impl Session {
         assert_eq!(unsafe { cedar_workspace_new(&mut workspace) }, OK);
         let mut ctx = std::ptr::null_mut();
         assert_eq!(unsafe { cedar_context_new(workspace, &mut ctx) }, OK);
-        test.track_engine_memory(unsafe { &*workspace }.workspace.engine_memory());
+        test.track_engine_memory(
+            unsafe { &*workspace }
+                .workspace
+                .read()
+                .unwrap()
+                .workspace
+                .engine_memory(),
+        );
         Session {
             workspace,
             ctx,
