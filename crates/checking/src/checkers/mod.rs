@@ -368,41 +368,59 @@ pub fn first_refuted(ctx: &Ctx<'_>, steps: &[ConstructionStep]) -> Result<Option
 /// inherit its level (B9 in docs/design/checker-extraction.md). The series
 /// and obstruction checkers compare the claim themselves.
 fn claim_is_bound(ctx: &Ctx<'_>, kind: &str, certificate: &Certificate) -> Result<bool, Error> {
-    let p = certificate.payload.as_slice();
-    let claim = certificate.claim;
     if kind == derivatives::series::SERIES_EXPANSION || kind == derivatives::obstruction::KIND {
         return Ok(true);
     }
-    let tuple = |items: &[Expr]| ctx.construct_builtin(BuiltinFunction::Tuple, items);
-    if claim == tuple(p)? {
+    let p = certificate.payload.as_slice();
+    let NodeView::Call {
+        function,
+        arguments: claimed,
+    } = ctx.view(certificate.claim)?
+    else {
+        return Ok(false);
+    };
+    if function == BuiltinFunction::Equal.id() {
+        return Ok(matches!(kind, "expansion" | "factorization") && claimed == p);
+    }
+    if function != BuiltinFunction::Tuple.id() {
+        return Ok(false);
+    }
+    if claimed == p {
         return Ok(true);
     }
-    let selected: Option<Vec<Expr>> = match (kind, p) {
-        ("expansion" | "factorization", [input, result]) => {
-            return Ok(claim == ctx.construct_builtin(BuiltinFunction::Equal, &[*input, *result])?);
-        }
-        ("gcd_cofactors", [a, b, g, ..]) => Some(vec![*a, *b, *g]),
+    let selected: Vec<Expr> = match (kind, p) {
+        ("gcd_cofactors", [a, b, g, ..]) => vec![*a, *b, *g],
         ("pseudo_division", [a, b, variable, remainder, _]) => {
-            Some(vec![*a, *b, *variable, *remainder])
+            vec![*a, *b, *variable, *remainder]
         }
         ("subresultant_sequence", [a, b, variable, elements @ ..]) => {
-            Some(vec![*a, *b, *variable, tuple(elements)?])
+            let [.., last] = claimed else {
+                return Ok(false);
+            };
+            let NodeView::Call {
+                function,
+                arguments: listed,
+            } = ctx.view(*last)?
+            else {
+                return Ok(false);
+            };
+            if function != BuiltinFunction::Tuple.id() || listed != elements {
+                return Ok(false);
+            }
+            vec![*a, *b, *variable, *last]
         }
         ("groebner_basis", [polynomials, variables, _, _, basis, ..]) => {
-            Some(vec![*polynomials, *variables, *basis])
+            vec![*polynomials, *variables, *basis]
         }
         ("polynomial_reduction", [e, polynomials, variables, _, _, output, ..]) => {
-            Some(vec![*e, *polynomials, *variables, *output])
+            vec![*e, *polynomials, *variables, *output]
         }
         ("ideal_membership", [e, polynomials, variables, _, _, _, remainder, ..]) => {
-            Some(vec![*e, *polynomials, *variables, *remainder])
+            vec![*e, *polynomials, *variables, *remainder]
         }
-        _ => None,
+        _ => return Ok(false),
     };
-    Ok(match selected {
-        Some(items) => claim == tuple(&items)?,
-        None => false,
-    })
+    Ok(claimed == selected.as_slice())
 }
 
 /// Checks a certificate: its kind must be one this crate checks, every

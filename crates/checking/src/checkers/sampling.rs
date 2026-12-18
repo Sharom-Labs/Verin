@@ -5,7 +5,7 @@ use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, EvidenceLevel, Expr, 
 
 use super::evaluate::Evaluator;
 use super::gaussian::Gaussian;
-use super::points::{Sampler, applies_declared_function, symbols};
+use super::points::{Sampler, symbols, symbols_and_functions};
 
 /// Stop after this many points agree.
 const ENOUGH_POINTS: usize = 8;
@@ -53,7 +53,7 @@ pub(crate) fn check_at_points(
     roots: &[Expr],
     mut property: impl FnMut(&mut Evaluator<'_, '_>) -> Result<Verdict, Error>,
 ) -> Result<Outcome, Error> {
-    let symbols = symbols(ctx, roots)?;
+    let (symbols, functions) = symbols_and_functions(ctx, roots)?;
     let seed = roots
         .iter()
         .fold(0u128, |seed, &e| seed.rotate_left(7) ^ ctx.content_hash(e));
@@ -103,7 +103,7 @@ pub(crate) fn check_at_points(
     }
     Ok(Outcome::Level(if symbols.is_empty()
         && exactly == 1
-        && !applies_declared_function(ctx, roots)?
+        && !functions
     {
         EvidenceLevel::CedarProved
     } else if agreed >= MINIMUM_POINTS || (symbols.is_empty() && agreed == 1) {

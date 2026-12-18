@@ -133,7 +133,11 @@ impl Atoms {
     /// treat it as a coefficient (B8 in docs/design/checker-extraction.md).
     pub(crate) fn hides(&self, ctx: &Ctx<'_>, variable: Expr) -> Result<bool, Error> {
         for &atom in &self.list {
-            if atom != variable && mentions(ctx, atom, variable)? {
+            // A symbol mentions only itself.
+            if atom == variable || matches!(ctx.view(atom)?, NodeView::Symbol(_)) {
+                continue;
+            }
+            if mentions(ctx, atom, variable)? {
                 return Ok(true);
             }
         }
