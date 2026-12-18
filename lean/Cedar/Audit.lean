@@ -169,6 +169,15 @@ import all Cedar.Verified.Checking.Claims
 import all Cedar.Verified.Checking.Comparison
 import all Cedar.Verified.Checking.Echelon
 import all Cedar.Verified.Checking.Elimination
+import all Cedar.Verified.Checking.Euler.Coordinates
+import all Cedar.Verified.Checking.Euler.Guards
+import all Cedar.Verified.Checking.Euler.Identity
+import all Cedar.Verified.Checking.Euler.Linear
+import all Cedar.Verified.Checking.Euler.Modes
+import all Cedar.Verified.Checking.Euler.Ratio
+import all Cedar.Verified.Checking.Euler.Read
+import all Cedar.Verified.Checking.Euler.WaveRead
+import all Cedar.Verified.Checking.Euler.Waves
 import all Cedar.Verified.Checking.Evaluation
 import all Cedar.Verified.Checking.Gaussian
 import all Cedar.Verified.Checking.GaussianField

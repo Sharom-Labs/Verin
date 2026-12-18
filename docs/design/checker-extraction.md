@@ -983,13 +983,60 @@ not part of this theorem.
 
 The contracts are parameterized by polynomial evaluation and the returning
 operations in `AlgebraSpec` and `ShiftSpec`. Stage 3a proves the pair operations,
-cross products and comparison of zero sets. The exact identity path uses the verified pair dictionary above. Other
+cross products and comparison of zero sets. The exact identity path uses
+the verified pair dictionary above. Other
 clients of the reference-map dictionary and coefficient extraction for
 radicals remain separate.
 The kernel adapter is still trusted to lower handles, bind literal and atom
 indices, and pass the right guards and domain checks. Stage 4a's Euler
 adapter shares the fraction operations but not the tree-level proof. This
 stage changes neither evidence levels nor the meaning of `lean_certified`.
+
+### Stage 4a as built: Euler identities
+
+`core/euler.rs` is the executable part. `Cedar.Verified.Checking.Euler`
+proves two contracts for its extraction:
+
+- `euler_read_spec`: a successful `form` returns a numerator, denominator,
+  obstruction product and unit. Under the coordinate substitution, the
+  source denotes `z` exactly when the obstruction is nonzero and the
+  quotient equals `z`. On that domain the denominator cannot vanish. The
+  unit is nonzero everywhere.
+- `euler_identity_sound`: a successful `proves` returning `true` implies
+  the two guarded sides have identical partial values for **every** finite
+  complex assignment. This includes singular points, not just values at
+  which both sides are already defined. The only input validity conditions
+  are canonical Gaussian numbers in the trees and lattice proposal.
+
+Block `j` holds `x`, `exp(x/D)` and `exp(I*x/D)` at indices `3j`, `3j+1`
+and `3j+2`; block zero takes `x=1` for affine constants. `linear_ok`
+propagates a Gaussian scale through sums and nested literal multiples.
+Each signed frequency is checked as an integer after scaling; the lattice
+proposal does not have to be minimal or even right. A zero proposal or
+fractional mode cannot succeed. The two monomials represent the positive
+and negative modes, and never vanish under this substitution. `wave_ok`
+proves the actual `exp`, `sin`, `cos`, `tan`, `sinh`, `cosh` and `tanh`
+formulas, with explicit cosine and hyperbolic cosine pole conditions.
+
+The fraction rules retain inverted bases, even through a zero power.
+`inspect` includes both sides of each unshared disequality and their cross
+difference. Instead of stripping coordinate factors in the adapter, the
+core multiplies both obstruction products by the same product of wave
+units. `Identity.identity_sound` compares these products; the common
+factor is nonzero at every specialization and drops out of the resulting
+domain equivalence. Resource bounds or a missing divisibility witness can
+still decline a true identity.
+
+`checkers/polynomial/euler.rs` maps handles or a recorded call to the typed
+trees. It is trusted for finite scalar symbol facts and consistent indices,
+function tags, literals (including `I`), signed integer exponents, scalar
+regrouping and matching common guards. It proposes `D` using path products
+and least common multiples. It neither rewrites waves nor proves any
+nonvanishing assertion. The exact Euler branches of `simplify`, the
+`rewrite_chain` ending and `check_step` use the extracted verdict. The
+last proves the stronger unconditional identity, hence also the step under
+its recorded conditions. Sampling and the independent proof exporter are
+not part of these theorems.
 
 ### Stage 4b as built: algebra certificates
 
