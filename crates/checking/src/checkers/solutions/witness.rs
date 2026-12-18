@@ -13,7 +13,9 @@ use cedar_polynomials::{
     MultivariateRationalPolynomial as Q, PolynomialError, RationalPolynomial as P,
 };
 
-pub(super) fn proposal<T>(result: Result<T, PolynomialError>) -> Result<Option<T>, Error> {
+pub(in crate::checkers) fn proposal<T>(
+    result: Result<T, PolynomialError>,
+) -> Result<Option<T>, Error> {
     match result {
         Ok(t) => Ok(Some(t)),
         Err(PolynomialError::Interrupted(i)) => Err(i.into()),
@@ -25,18 +27,21 @@ fn slot(lits: &mut Vec<Rational>, q: Rational) -> usize {
     lits.push(q);
     i
 }
-fn pack(p: &P, lits: &mut Vec<Rational>) -> Coeffs {
+pub(in crate::checkers) fn pack(p: &P, lits: &mut Vec<Rational>) -> Coeffs {
     let mut out = Coeffs::Last(slot(lits, p.leading_coefficient()));
     for c in p.coefficients().iter().rev().skip(1) {
         out = Coeffs::More(slot(lits, c.clone()), Box::new(out));
     }
     out
 }
-pub(super) fn euclid(
+pub(in crate::checkers) fn euclid(
     q: &Q,
     lits: &mut Vec<Rational>,
     run: &Run,
 ) -> Result<Witness, PolynomialError> {
+    bezout(dense(q)?, lits, run)
+}
+pub(in crate::checkers) fn dense(q: &Q) -> Result<P, PolynomialError> {
     let Some(n @ 0..=48) = q.total_degree() else {
         return Err(PolynomialError::Undecided);
     };
@@ -44,7 +49,13 @@ pub(super) fn euclid(
     for (m, c) in q.terms() {
         coeffs[m.exponents()[0] as usize] = c.clone();
     }
-    let p = P::new(coeffs);
+    Ok(P::new(coeffs))
+}
+pub(in crate::checkers) fn bezout(
+    p: P,
+    lits: &mut Vec<Rational>,
+    run: &Run,
+) -> Result<Witness, PolynomialError> {
     let d = p.derivative(run)?;
     let (mut g, mut h) = (p.clone(), d.clone());
     let one = P::constant(Rational::ONE);
@@ -67,7 +78,7 @@ pub(super) fn euclid(
         t: pack(&t, lits),
     })
 }
-pub(super) fn polynomial(
+pub(in crate::checkers) fn polynomial(
     ctx: &Ctx<'_>,
     width: usize,
     e: &Kind,
@@ -125,7 +136,7 @@ fn tree(q: &Q, lits: &mut Vec<Rational>, zero: usize) -> Option<Kind> {
     }
     Some(e)
 }
-pub(super) fn combination(
+pub(in crate::checkers) fn combination(
     ctx: &Ctx<'_>,
     width: usize,
     r: &Kind,

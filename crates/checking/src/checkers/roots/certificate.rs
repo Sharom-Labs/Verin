@@ -1,4 +1,4 @@
-//! The `root_isolation` certificate, checked exactly (`cedar_proved`).
+//! The `root_isolation` certificate. Only the extracted real path proves it.
 //!
 //! Payload (format version 1, see `cedar-algebraic-numbers`'
 //! `certificates`): `[p, selection, tuple(values...), order, factor...]`.
@@ -26,6 +26,7 @@ use cedar_polynomials::{ComplexBox as RationalBox, IntegerPolynomial};
 use super::super::evaluate::{Evaluation, Evaluator};
 use super::internal;
 use super::reading::{lower, number, read_lambda, upper};
+use crate::core::isolation::Interval;
 
 /// Precisions tried when enclosing a value inside a root's box.
 const PRECISIONS: [u64; 3] = [64, 128, 256];
@@ -64,36 +65,13 @@ fn check(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Option<EvidenceLevel>, Error
         };
         parsed.push(factor);
     }
-    // 1. The factorization.
-    let mut product = IntegerPolynomial::new(vec![Integer::ONE]);
-    for factor in &parsed {
-        for _ in 0..factor.multiplicity {
-            product = product.multiply(&factor.polynomial, run)?;
-        }
-    }
-    if product != polynomial {
+    // Degree budget also bounds the multiplicity expansion of hostile
+    // certificates. No polynomial multiplication is needed to check it.
+    let degree = parsed.iter().try_fold(0usize, |n, f| {
+        n.checked_add(f.boxes.len().checked_mul(f.multiplicity)?)
+    });
+    if degree.is_none() || degree != polynomial.degree() {
         return Ok(None);
-    }
-    for (position, factor) in parsed.iter().enumerate() {
-        let slope = factor.polynomial.derivative(run)?;
-        if !coprime(&factor.polynomial, &slope, ctx)? {
-            return Ok(None);
-        }
-        for other in &parsed[..position] {
-            if !coprime(&factor.polynomial, &other.polynomial, ctx)? {
-                return Ok(None);
-            }
-        }
-    }
-    // 2. One root per box.
-    for factor in &parsed {
-        for area in &factor.boxes {
-            match one_root(&factor.polynomial, area, ctx)? {
-                Some(true) => {}
-                Some(false) => return Ok(None),
-                None => return Ok(Some(EvidenceLevel::Inconclusive)),
-            }
-        }
     }
     // 3. The order of the distinct roots.
     let Some(order) = read_order(ctx, order, &parsed)? else {
@@ -107,31 +85,79 @@ fn check(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Option<EvidenceLevel>, Error
         }
         next[factor] += 1;
     }
-    for pair in order.windows(2) {
-        let (first, second) = (&parsed[pair[0].0], &parsed[pair[1].0]);
-        let first_box = &first.boxes[pair[0].1];
-        let second_box = &second.boxes[pair[1].1];
-        match before(first_box, second_box, pair[0].0 == pair[1].0) {
-            None if !is_real(first_box) && !is_real(second_box) => {
-                // Cross-pair transition: last (positive) member to first
-                // (negative) member, with strictly increasing magnitude.
-                if first_box.imaginary_lower <= Rational::ZERO
-                    || second_box.imaginary_upper >= Rational::ZERO
-                    || first_box.imaginary_upper > second_box.imaginary_upper.negate()
-                    || !super::ties::equal(
-                        ctx,
-                        &first.polynomial,
-                        first_box,
-                        &second.polynomial,
-                        second_box,
-                    )?
-                {
-                    return Ok(Some(EvidenceLevel::Inconclusive));
+    let proved = if order.iter().all(|&(f, i)| is_real(&parsed[f].boxes[i])) {
+        let factors = parsed
+            .iter()
+            .map(|f| (&f.polynomial, f.multiplicity))
+            .collect::<Vec<_>>();
+        let rows = order
+            .iter()
+            .map(|&(f, i)| (&parsed[f].polynomial, interval(&parsed[f].boxes[i])))
+            .collect();
+        super::real::check(ctx, &polynomial, &factors, rows)?
+    } else {
+        false
+    };
+    if !proved {
+        // Legacy diagnostics may reject malformed payloads but never
+        // authorize a proof, even when the winding/tie checks succeed.
+        // 1. The factorization.
+        let mut product = IntegerPolynomial::new(vec![Integer::ONE]);
+        for factor in &parsed {
+            for _ in 0..factor.multiplicity {
+                product = product.multiply(&factor.polynomial, run)?;
+            }
+        }
+        if product != polynomial {
+            return Ok(None);
+        }
+        for (position, factor) in parsed.iter().enumerate() {
+            let slope = factor.polynomial.derivative(run)?;
+            if !coprime(&factor.polynomial, &slope, ctx)? {
+                return Ok(None);
+            }
+            for other in &parsed[..position] {
+                if !coprime(&factor.polynomial, &other.polynomial, ctx)? {
+                    return Ok(None);
                 }
             }
-            Some(true) => {}
-            Some(false) => return Ok(None),
-            None => return Ok(Some(EvidenceLevel::Inconclusive)),
+        }
+        // 2. One root per box.
+        for factor in &parsed {
+            for area in &factor.boxes {
+                match one_root(&factor.polynomial, area, ctx)? {
+                    Some(true) => {}
+                    Some(false) => return Ok(None),
+                    None => return Ok(Some(EvidenceLevel::Inconclusive)),
+                }
+            }
+        }
+        for pair in order.windows(2) {
+            let (first, second) = (&parsed[pair[0].0], &parsed[pair[1].0]);
+            let first_box = &first.boxes[pair[0].1];
+            let second_box = &second.boxes[pair[1].1];
+            match before(first_box, second_box, pair[0].0 == pair[1].0) {
+                None if !is_real(first_box) && !is_real(second_box) => {
+                    // Cross-pair transition: last (positive) member to first
+                    // (negative) member, with strictly increasing magnitude.
+                    if first_box.imaginary_lower <= Rational::ZERO
+                        || second_box.imaginary_upper >= Rational::ZERO
+                        || first_box.imaginary_upper > second_box.imaginary_upper.negate()
+                        || !super::ties::equal(
+                            ctx,
+                            &first.polynomial,
+                            first_box,
+                            &second.polynomial,
+                            second_box,
+                        )?
+                    {
+                        return Ok(Some(EvidenceLevel::Inconclusive));
+                    }
+                }
+                Some(true) => {}
+                Some(false) => return Ok(None),
+                None => return Ok(Some(EvidenceLevel::Inconclusive)),
+            }
         }
     }
     // 4. The values.
@@ -161,14 +187,34 @@ fn check(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Option<EvidenceLevel>, Error
     if values.len() != targets.len() {
         return Ok(None);
     }
+    let mut exact = proved;
     for (&value, &(factor, index)) in values.iter().zip(&targets) {
+        if exact {
+            let f = &parsed[factor];
+            if matches!(ctx.view(value)?,NodeView::Call{function,arguments:&[l,k]} if Some(function)==ctx.registry().function("root") && l==f.lambda && small(ctx,k)?==Some(index as i64))
+                || super::tower::identifies(ctx, value, &f.polynomial, &interval(&f.boxes[index]))?
+            {
+                continue;
+            }
+            exact = false;
+        }
         match stands_for(ctx, value, &parsed[factor], index)? {
             Some(true) => {}
             Some(false) => return Ok(None),
             None => return Ok(Some(EvidenceLevel::Inconclusive)),
         }
     }
-    Ok(Some(EvidenceLevel::CedarProved))
+    Ok(Some(if exact {
+        EvidenceLevel::CedarProved
+    } else {
+        EvidenceLevel::Inconclusive
+    }))
+}
+fn interval(a: &RationalBox) -> Interval {
+    Interval {
+        lo: a.real_lower.clone(),
+        hi: a.real_upper.clone(),
+    }
 }
 
 fn tuple_items(ctx: &Ctx<'_>, e: Expr) -> Result<Option<Vec<Expr>>, Error> {
@@ -457,22 +503,5 @@ fn vanishes(ctx: &Ctx<'_>, polynomial: &IntegerPolynomial, value: Expr) -> Resul
             ) => {}
         Err(e) => return Err(e),
     }
-    let mut terms = Vec::with_capacity(polynomial.coefficients().len());
-    for (power, coefficient) in polynomial.coefficients().iter().enumerate() {
-        if coefficient.is_zero() {
-            continue;
-        }
-        let constant = ctx.integer(coefficient.clone())?;
-        terms.push(match power {
-            0 => constant,
-            1 => ctx.multiply(constant, value)?,
-            _ => {
-                let raised = ctx.power(value, ctx.integer(Integer::from_i64(power as i64))?)?;
-                ctx.multiply(constant, raised)?
-            }
-        });
-    }
-    let sum = ctx.construct_builtin(BuiltinFunction::Add, &terms)?;
-    let zero = ctx.integer(Integer::ZERO)?;
-    crate::checkers::polynomial::same_rational_function(ctx, sum, zero)
+    Ok(false)
 }

@@ -3,7 +3,7 @@
 
 use cedar_arithmetic::{Ball, Integer, Rational};
 use cedar_execution::Run;
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView, Value};
+use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView};
 use cedar_polynomials::IntegerPolynomial;
 
 fn dyadic(mantissa: &Integer, exponent: i64, run: &Run) -> Result<Rational, Error> {
@@ -31,18 +31,52 @@ pub(super) fn upper(ball: &Ball, run: &Run) -> Result<Rational, Error> {
     Ok(middle.add(&radius, run)?)
 }
 
-/// The input polynomial, read independently of the operation: expanded,
-/// then a sum of rational multiples of powers of the variable.
+/// Propose a dense polynomial with the ring reader; check against the
+/// original partial tree before using it, even on the numerical path.
 pub(super) fn read_polynomial(
     ctx: &Ctx<'_>,
     polynomial: Expr,
     variable: Expr,
 ) -> Result<Option<IntegerPolynomial>, Error> {
-    let expanded = match ctx.call_named("expand", &[Value::Expr(polynomial)])? {
-        Value::Expr(expanded) => expanded,
-        _ => return Ok(None),
+    use crate::checkers::{
+        closed::solution_trees,
+        solutions::{attempt, witness},
     };
-    read_expanded(ctx, expanded, variable)
+    use crate::core::{
+        claim::{Subject, proves},
+        solutions::horner,
+    };
+    let Some(mut t) = solution_trees(ctx, &[variable], &[polynomial])? else {
+        return Ok(None);
+    };
+    if t.width != 1 {
+        return Ok(None);
+    }
+    let e = t.values.remove(0);
+    let Some(q) = witness::polynomial(ctx, 1, &e, &t.literals)? else {
+        return Ok(None);
+    };
+    let Some(p) = witness::proposal(witness::dense(&q))? else {
+        return Ok(None);
+    };
+    if !matches!(p.degree(), Some(1..)) {
+        return Ok(None);
+    }
+    let coeffs = witness::pack(&p, &mut t.literals);
+    let Some(h) = attempt(horner(&coeffs, true, &t.literals, ctx.run()))? else {
+        return Ok(None);
+    };
+    if attempt(proves(
+        1,
+        &Subject::Value(e),
+        &Subject::Value(h.tree),
+        &t.literals,
+        ctx.run(),
+    ))? != Some(true)
+    {
+        return Ok(None);
+    }
+    Ok(witness::proposal(p.content_and_primitive_part(ctx.run()))?.map(|(_, p)| p))
 }
 
 /// The polynomial of `#1 ↦ p(#1)`, its body already expanded.

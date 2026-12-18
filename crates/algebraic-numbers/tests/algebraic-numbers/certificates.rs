@@ -1,4 +1,4 @@
-//! Recorded `root_isolation` certificates check exactly.
+//! Real certificates prove isolation; complex boxes need separate Lean replay.
 
 use crate::engine::*;
 use cedar_checking::{RecordedStep, check_certificate, record};
@@ -58,6 +58,8 @@ fn certificate_level(
         assert_eq!(cited("Cedar.Rules.conjugatePairSum"), ties);
         assert_eq!(cited("Cedar.Rules.equalRealPartOrder"), ties);
         tamper(ctx, &mut certificate.payload)?;
+        // Exercise the checker, not the unrelated claim-binding guard.
+        certificate.claim = ctx.construct_builtin(BuiltinFunction::Tuple, &certificate.payload)?;
         check_certificate(ctx, &certificate)
     })
 }
@@ -76,10 +78,10 @@ fn all_roots_level(polynomial: &'static str, ties: bool) -> EvidenceLevel {
 }
 
 #[test]
-fn root_nodes_are_proved() {
+fn complex_nodes_need_replay() {
     assert_eq!(
         all_roots_level("x^3 - x - 1", false),
-        EvidenceLevel::CedarProved
+        EvidenceLevel::Inconclusive
     );
 }
 
@@ -93,7 +95,7 @@ fn radicals_are_proved() {
 }
 
 #[test]
-fn real_roots_with_multiplicity_are_proved() {
+fn real_selection_with_complex_boxes_needs_replay() {
     let level = certificate_level(
         false,
         |ctx| {
@@ -104,12 +106,12 @@ fn real_roots_with_multiplicity_are_proved() {
         },
         |_, _| Ok(()),
     );
-    assert_eq!(level, EvidenceLevel::CedarProved);
+    assert_eq!(level, EvidenceLevel::Inconclusive);
 }
 
 #[test]
 #[ignore = "slow: about 1 ms of certificate checking (budget is 1 ms)"]
-fn an_indexed_root_is_proved() {
+fn an_indexed_complex_root_needs_replay() {
     let level = certificate_level(
         false,
         |ctx| {
@@ -118,16 +120,16 @@ fn an_indexed_root_is_proved() {
         },
         |_, _| Ok(()),
     );
-    assert_eq!(level, EvidenceLevel::CedarProved);
+    assert_eq!(level, EvidenceLevel::Inconclusive);
 }
 
 #[test]
 #[ignore = "slow: about 1.1 ms in debug builds"]
-fn equal_real_parts_of_different_pairs_are_proved() {
+fn equal_real_parts_of_different_pairs_need_replay() {
     // ±ⅈ and ±2ⅈ: boxes cannot order ⅈ before -2ⅈ.
     assert_eq!(
         all_roots_level("(x^2 + 1)*(x^2 + 4)", true),
-        EvidenceLevel::CedarProved
+        EvidenceLevel::Inconclusive
     );
 }
 
@@ -157,10 +159,25 @@ fn a_swapped_value_fails() {
 
 #[test]
 #[ignore = "slow: four conjugate pairs sharing irrational real parts"]
-fn irrational_projections_are_proved() {
+fn irrational_projections_need_replay() {
     // ±√2 ± i and ±√2 ± i√2. The tie is between different quartics.
     assert_eq!(
         all_roots_level("x^8-2*x^6+25*x^4-32*x^2+144", true),
+        EvidenceLevel::Inconclusive
+    );
+}
+
+#[test]
+fn repeated_real_factors_give_the_ordered_multiset() {
+    assert_eq!(
+        all_roots_level("(2*x-1)*(x^2-2)^2", false),
+        EvidenceLevel::CedarProved
+    );
+}
+#[test]
+fn all_real_cubic_nodes_are_proved() {
+    assert_eq!(
+        all_roots_level("x^3-3*x+1", false),
         EvidenceLevel::CedarProved
     );
 }
