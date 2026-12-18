@@ -463,3 +463,13 @@ fn heap_exponent_vectors_preserve_distinct_atom_indices() {
         Ok(())
     });
 }
+
+#[test]
+fn shared_variables_do_not_require_the_cofactors_to_generate_one() {
+    with_ctx(|ctx| {
+        // x+y and x-y vanish together at the origin, but have no common factor.
+        let inputs = ["x^2+x*y", "x^2+-1*x*y"];
+        assert_eq!(level(ctx, "gcd", &inputs, "x")?, EvidenceLevel::CedarProved);
+        Ok(())
+    });
+}

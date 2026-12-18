@@ -614,9 +614,10 @@ factor directly (e.g. some dependent radicals) is not a proof of inequality.
 identify the monic normalization with `minpoly`. The shared interface to
 the factor-structure work is the **same** constant-first primitive positive
 integer vector and its irreducibility verdict, not the modular search or
-`IntegerPolynomial::factor`. On the current base only degree one is enabled
-(`linear_minimal`); nonlinear minimality stays inconclusive pending that
-shared verdict. `to_root` needs no irreducibility. `Bounds.lean` checks
+`IntegerPolynomial::factor`. `minimal_tower_replay_sound` now composes the
+shared bounded irreducibility replay with the annihilation proof. Direct
+`to_root` equality needs no irreducibility, though the `algebraic_value`
+payload must also validate its irreducibility witness. `Bounds.lean` checks
 rational endpoint sums, all four product corners, reciprocal endpoint
 products away from zero, and nonnegative square-root bounds by squaring.
 `Enclosed.sound` composes them. `to_root_sound` proves equality by two

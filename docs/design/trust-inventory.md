@@ -1,7 +1,7 @@
 # Trust inventory: exact evidence
 
 This is a map of **return paths**, not the [extraction plan](checker-extraction.md)
-or the `verified` flags. Baseline: `ab57096`, plus the fixes below. See
+or the `verified` flags. Baseline: `ab57096`, updated through main `6e3e645` and the fixes below. See
 [certification](certification.md) for how to request evidence. A certificate
 proves its **claim**, not necessarily the operation that recorded it.
 
@@ -102,6 +102,20 @@ boundary below is part of **each** row using it, including certificate rows.
   `substitute_sound`, `members_sound`, `count_sound`, `solve_sound`. The
   separate substitution sampler constructs `Element` and rebinds the old
   environment; even exact members do not prove completeness.
+- **F**: P `Structure.relative_sound`, `squarefree_sound`, `rational_sound`,
+  `ZassenhausReplay.sound`. U `factored::{factored,proper_factor,irreducible_in,
+  lowest_terms}` separates positive powers and primitive bases, checks integer
+  content and independence and visits every pair. `bezout::{search,reduce,
+  difference,local,unit,relative,square_free}` supplies cofactors and visits
+  every axis; constant-unit identities also work with dependent atoms.
+  `roots/irreducible::{special_proof,proved_with_search,in_proof_scope,check,
+  modulus,frobenius}`, `witness::{bounded_witness,reduction,split,lift}` and
+  modular polynomial division, extended Euclid and lifting propose or route
+  checks. Trust dense coefficient order, sign, leading term, degree and
+  modulus/field association, capacity bounds and coverage, not a library
+  factorization. Bounded general replay checks prime, separability, images,
+  Frobenius, lifted product and subset exclusions. No multivariate
+  irreducibility claim.
 - **Q**: U `roots/reading::{read_polynomial,read_lambda,read_expanded}`,
   `certificate::{read_factor,read_order,one_root,before,stands_for}`, integer
   content, product layout, factor indices, multiplicities and selection.
@@ -109,7 +123,7 @@ boundary below is part of **each** row using it, including certificate rows.
   division and Z witnesses; `tower::{read,bounds,inverse,vanishes,identifies,
   same}` associates generator equations, inverse nonzero witnesses and
   enclosure traces with syntax. `minimal::{canonical_polynomial,proves_root,
-  same_root,area}`, `quotient::annihilator`, `irreducible::check`, square-free
+  same_root,area}`, `quotient::annihilator`, square-free
   parts, gcd, winding, tie and ball diagnostics may reject or propose, not
   authorize C. P `root_isolation_sound`, `isolate_sound`, `annuls_sound`,
   `Enclosed.sound`, `identifies`, `to_root_sound`. `transition_sound` and
@@ -142,9 +156,9 @@ boundary below is part of **each** row using it, including certificate rows.
 | `lift_repeated` | `lifted::check_lifted_payload`, P `lifted_definitions_spec` | U `tree`, `children`, `Lexical::before`, `compare`, scope, scalar facts, commutative tags | C ordered substitutions; I unsupported trees |
 | `expand` | `polynomial::check_expand`, P I0 | `check_one`, `identity`, S | C polynomial; `expansion` |
 | `together` | `polynomial::check_together`, P I0 | `check_one`, guards and S | C rational; `expansion` |
-| `factor` | `check_factor`, P I0 + U `factored::factored` | A; `proper_factor`, primitive content, powers, `square_free`, `irreducible_in` (F5) | C on base even for native structure; `factorization` |
-| `cancel` | `check_cancel`, P I0 + U `factored::lowest_terms` | A; `coprime`, Euclid and specialization (F5) | C on base; `gcd_cofactors` only claims the internal gcd |
-| `gcd` | `polynomial/gcd::replay`, P `gcd_cofactors_spec`, `gcd_of_identities`, `gcd_disjoint` | A; divide/propose, disjoint supports, `normalized`, `content::{denominator,integral,coprime_contents,leading}` and generator order; `coprime` refutation only | C Bézout/disjoint, I otherwise |
+| `factor` | `check_factor`, P I0 + `factor_sound` | A+F; primitive content, powers, pair coverage | C supported primitive factors; I outside replay; `factorization` |
+| `cancel` | `check_cancel`, P I0 + `cancel_sound` | A+F; match presented numerator and denominator | C checked lowest terms; `gcd_cofactors` only claims the internal gcd |
+| `gcd` | `polynomial/gcd::replay`, P `gcd_cofactors_spec`, `gcd_of_identities`, `gcd_disjoint`, `gcd_relative` | A+F; division proposals, disjoint supports, `normalized`, `content::{denominator,integral,coprime_contents,leading}` and generator order; `coprime` refutation only | C Bézout/disjoint, I otherwise |
 | `degree` | `degree::check`, P `degree_spec` | A; `orders`, `shown_degree`, variable set and leading witness | C symbols; U/S hidden variable |
 | `pseudo_remainder` | `remainder::check`, P `pseudo_division_spec`, `short_pseudo_spec` | A; U `remainder` proposes quotient, `by_quotient` packs leading coefficient; S | C bounded division; N/I fallback |
 | `resultant` | `resultant::resultant`, P D | A+D, `exact_resultant`, zero convention | C small dense or symbolic; N/I large |
@@ -163,7 +177,7 @@ boundary below is part of **each** row using it, including certificate rows.
 | `all_roots` | U `roots::check_roots` | Q; `located`, `widen`, square-free count and order sample | N/I direct; `root_isolation` |
 | `real_roots` | U `roots::check_roots` | Q; same sample, not real completeness | N/I direct; `root_isolation` |
 | `root_of` | U `roots::check_roots` | Q; same sample, not index proof | N/I direct; `root_isolation` |
-| `minimal_polynomial` | `roots/minimal::operation`, P Q `linear_minimal`, `minimal_sound` | Q; sign/content and variable, irreducibility required | C rational; I nonlinear on base |
+| `minimal_polynomial` | `roots/minimal::operation`, P Q `minimal_tower_replay_sound` | Q+F; sign/content and variable, irreducibility required | C rational or supported radical; I if either check declines |
 | `to_root` | `roots/minimal::operation`, P Q `to_root_sound` | Q; common singleton, disjoint area refutation | C real radical; I complex |
 | `determinant` | P M `check_determinant`, `determinant` | scalar equality, square shape | M result |
 | `inverse` | P M `check_inverse`, `multiply`, `identity` | E `inverse_of`; square inverse criterion | M result |
@@ -196,8 +210,8 @@ producer payload, not a hand-made equation with a different kind tag.
 | `unit_conversion` | U no certificate callback | registered name only; `convert_units` uses the independent operation checker | U/S |
 | `lifted_definitions` | P `lifted::check_lifted_payload`, `lifted_definitions_spec` | earlier definitions only, original and reduced trees | C |
 | `expansion` | P `check_identity_certificate`, `expand_sound` | input and result bound to equality; R `identity_claim` | C; L polynomial |
-| `factorization` | P I0 `expand_sound` + U `check_factorization_certificate` structure | `factored` (F5); R `identity_claim` only with C | C on base; L conditional |
-| `gcd_cofactors` | P `check_gcd_payload`, `gcd_cofactors_spec`, `gcd_of_identities`, `gcd_disjoint` | first three fields; R `polynomial::gcd` needs C for normalization | C witness; L supported rational tuples |
+| `factorization` | P I0 `factorization_sound` | A+F `check_factorization_certificate`; R `identity_claim` only with C | C supported; L conditional |
+| `gcd_cofactors` | P `check_gcd_payload`, `gcd_cofactors_spec`, `gcd_of_identities`, `gcd_disjoint`, `gcd_relative` | first three fields; R `polynomial::gcd` needs C for normalization | C witness; L supported rational tuples |
 | `degree` | P `check_degree_payload`, `degree_spec` | variable tuple and claimed integer | C symbols |
 | `pseudo_division` | P `check_pseudo_division_payload`, `pseudo_division_spec`, `short_pseudo_spec` | required quotient not in claim; no fallback on bad witness | C |
 | `resultant` | P `check_resultant_payload`, D `sylvester_spec` | same variable binding | C small |
@@ -214,7 +228,7 @@ producer payload, not a hand-made equation with a different kind tag.
 | `limit` | P `limits::check`, `limit_sound`, `limit_pole_sound` | side code; R `limits::claim` or `series/leading::limit` | C simple poles; L supported paths |
 | `solution_set` | P Z `solve_sound` | R `solutions::claim` calls `ctx.force` on result and input; `equation`, `completeness`, domain binders | C complete complex polynomial; L whole sets only |
 | `root_isolation` | P Q `certificate::check`, `root_isolation_sound` | R `roots::claim`, `isolation_replay_ready`, `roots/isolation` Sturm, winding and ordering proof generation | C fully real; I mixed; L supported complex rectangles |
-| `algebraic_value` | P Q `minimal::validated`, `minimal_sound`, `to_root_sound` | R `roots::claim`, `roots/minimal`, relation, lifts, exact normal form and branch | C linear or real identification; L supported nonlinear |
+| `algebraic_value` | P Q `minimal::replay`, `minimal_tower_replay_sound`, `to_root_sound` | Q+F; unlike direct conversion, both payload modes require proved lifts or special case; R `roots::claim`, `validated`, `roots/minimal` | C supported radicals; L supported nonlinear |
 | `determinant` | P M `determinant` | `matrices::check_certificate` → same scalar | M result |
 | `inverse` | P M `multiply`, `identity` | same square product | M result |
 | `linear_solution` | P M `multiply` | same matrix/right side/candidate | M result |
@@ -244,13 +258,13 @@ producer payload, not a hand-made equation with a different kind tag.
    the characteristic variable precludes closed success.
 4. **F4 — unwitnessed division**. Both `pseudo_remainder` and `gcd` could
    grant C on native recomputation. They now recheck proposed witnesses
-   with the extracted certificate kernels. GCD also accepts two nonzero
+   with the extracted certificate kernels. GCD also uses `relative_sound` for local witnesses, or accepts two nonzero
    cofactors with disjoint symbol support, by `gcd_disjoint`. Specialization
    by itself never raises evidence. Normalization remains an adapter premise.
 5. **F5 — factor structure**. On the baseline `factor`, `factorization` and
-   `cancel` still trusted native structure after a proved identity. That also
-   matters to L because `covers_claim` relies on C. This is the separate
-   factor-structure lane, not covered by `expand_sound`.
+   `cancel` still trusted native structure after a proved identity. That mattered
+   to L because `covers_claim` relies on C. Resolved by merging main
+   `6e3e645`: the separate F proofs are required in addition to `expand_sound`.
 
 Outside the assigned factor and OSR work, the broadest everyday gap was
 first differentiation of vectors and matrices: even a polynomial Jacobian

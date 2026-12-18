@@ -2,7 +2,7 @@
 //!
 //! The native divisions, Euclidean search and specialization can refute
 //! or propose, never prove. Replay both products and a Bézout identity
-//! in the extracted checker. Nonzero cofactors with disjoint variable
+//! or replay local Bézout witnesses. Nonzero cofactors with disjoint variable
 //! supports need only the products (`Algebra.gcd_disjoint`).
 //!
 //! A gcd is unique only up to a constant factor, so the claimed
@@ -111,35 +111,6 @@ pub(crate) fn check_gcd_payload(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Evide
     )
 }
 
-/// Extended division only proposes witnesses. No termination or correctness
-/// assumption about a multivariate division order enters the verdict.
-fn propose(
-    ctx: &Ctx<'_>,
-    width: usize,
-    p: &Polynomial,
-    q: &Polynomial,
-) -> Result<Option<(Polynomial, Polynomial)>, Error> {
-    let one = Polynomial::constant(width, Gaussian::ONE);
-    let zero = Polynomial::constant(width, Gaussian::ZERO);
-    let mut u = (p.clone(), one.clone(), zero.clone());
-    let mut v = (q.clone(), zero, one);
-    for _ in 0..128 {
-        if let Some(c) = u.0.constant_value().filter(|c| !c.is_zero()) {
-            let k = Gaussian::ONE.divide(&c, ctx.run())?;
-            return Ok(Some((u.1.scale(&k, ctx)?, u.2.scale(&k, ctx)?)));
-        }
-        let Some((d, r)) = v.0.divide(&u.0, ctx)? else {
-            break;
-        };
-        let (Some(l), Some(t)) = (d.multiply(&v.1, ctx)?, d.multiply(&v.2, ctx)?) else {
-            break;
-        };
-        let w = (r, u.1.add(&l.negate(), ctx)?, u.2.add(&t.negate(), ctx)?);
-        (u, v) = (v, w);
-    }
-    Ok(None)
-}
-
 fn replay(
     ctx: &Ctx<'_>,
     atoms: &Atoms,
@@ -150,21 +121,9 @@ fn replay(
     let width = atoms.list.len();
     let algebra = CertificatePolynomials(width);
     let [_, _, _, p, q] = inputs;
-    let generated;
     let mut all = inputs.to_vec();
-    let mut complete = true;
     if let Some((s, t)) = supplied {
         all.extend([s, t]);
-    } else if !atoms.only_symbols(ctx)? || p.is_zero() || q.is_zero() || {
-        let used = q.used_atoms();
-        p.used_atoms().iter().any(|i| used.contains(i))
-    } {
-        generated = propose(ctx, width, p, q)?;
-        if let Some((s, t)) = &generated {
-            all.extend([s, t]);
-        } else {
-            complete = false;
-        }
     }
     let mut packed = Vec::with_capacity(all.len());
     for item in all {
@@ -183,9 +142,29 @@ fn replay(
     let witness = (packed.len() == 7).then(|| (&packed[5], &packed[6]));
     match algebra::gcd_cofactors(&algebra, cofactors, witness, ctx.run())? {
         Some(false) => Err(invalid()?),
-        Some(true) if complete => normalized(ctx, atoms, inputs, invalid),
-        Some(true) if coprime(ctx, &atoms.list, p, q)? == Some(false) => Err(invalid()?),
-        _ => Ok(EvidenceLevel::Inconclusive),
+        None => Ok(EvidenceLevel::Inconclusive),
+        Some(true) => {
+            if supplied.is_none() {
+                let independent = atoms.only_symbols(ctx)?;
+                let unit = |x: &Polynomial| x.is_constant() && !x.is_zero();
+                let used = q.used_atoms();
+                let disjoint = independent
+                    && !p.is_zero()
+                    && !q.is_zero()
+                    && p.used_atoms().iter().all(|i| !used.contains(i));
+                if !disjoint
+                    && !((independent || unit(p) || unit(q))
+                        && super::bezout::relative(ctx, width, p, q)?)
+                {
+                    return if coprime(ctx, &atoms.list, p, q)? == Some(false) {
+                        Err(invalid()?)
+                    } else {
+                        Ok(EvidenceLevel::Inconclusive)
+                    };
+                }
+            }
+            normalized(ctx, atoms, inputs, invalid)
+        }
     }
 }
 
