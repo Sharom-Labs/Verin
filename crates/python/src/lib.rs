@@ -35,7 +35,9 @@ use pyo3::prelude::*;
 fn _verin(module: &Bound<'_, PyModule>) -> PyResult<()> {
     panics::install();
     module.add_class::<expression::Expression>()?;
-    module.add_class::<classes::LazyExpression>()?;
+    module.add_class::<classes::_LazyExpression>()?;
+    module.add_class::<classes::_LazyMatrix>()?;
+    module.add_class::<classes::_LazySolution>()?;
     module.add_class::<classes::Number>()?;
     module.add_class::<classes::Integer>()?;
     module.add_class::<classes::Rational>()?;

@@ -14,11 +14,11 @@ pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["all_roots", "real_roots"];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
-    crate::OperationSignature { name: "root_of", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Integer] },
-    crate::OperationSignature { name: "all_roots", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression] },
-    crate::OperationSignature { name: "real_roots", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression] },
-    crate::OperationSignature { name: "minimal_polynomial", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression] },
-    crate::OperationSignature { name: "to_root", parameters: &[crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "root_of", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Integer], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "all_roots", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "real_roots", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "minimal_polynomial", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "to_root", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
 ];
 
 static ROOT_OF: OperationCache = OperationCache::new("root_of");

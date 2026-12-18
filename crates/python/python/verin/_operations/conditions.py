@@ -6,10 +6,11 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from verin import _verin
+from verin._predicates import _WithLazy
 
 if TYPE_CHECKING:
     from verin import Condition, Expression, LazyExpression
-from verin._predicates import _Unknown, _decision, _WithLazy
+from verin._predicates import _Unknown, _decision
 
 
 class ConditionsMethods:
@@ -92,7 +93,14 @@ class ConditionsMethods:
         return _verin.call("assume", self, condition, refine)
 
     @assume._deferred
-    def assume(self, condition: Condition, *, refine: bool = False) -> LazyExpression:
+    def assume(self, condition: Condition, *, refine: bool = False) -> LazyExpression[Expression]:
+        """[deferred] Deferred: computed when observed.
+        Returns this value restricted to where `condition` holds, with the rewrites the condition enables applied.
+
+        Args:
+            condition: The condition to attach, such as `x >= 0`.
+            refine: Also apply targeted rewrites enabled by the new facts.
+        """
         return _verin._defer("assume", self, condition, refine)
 
 

@@ -26,15 +26,18 @@ use std::sync::{Arc, OnceLock};
 
 use pyo3::PyClassInitializer;
 use pyo3::prelude::*;
-use verin::{BuiltinFunction, Ctx, Error, Expr, FunctionId, NodeKind, NodeView, Workspace};
+use verin::{BuiltinFunction, Ctx, Error, Expr, FunctionId, NodeKind, NodeView};
 
 use crate::expression::Expression;
+use crate::workspaces::Workspace;
 
 /// Which class wraps a value.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Kind {
     Expression,
     LazyExpression,
+    LazyMatrix,
+    LazySolution,
     Integer,
     Rational,
     Float,
@@ -51,21 +54,30 @@ pub(crate) enum Kind {
     OffsetScale,
 }
 
-/// A pending engine operation with captured settings.
-#[pyclass(module = "verin", name = "LazyExpression", extends = Expression, frozen)]
-pub(crate) struct LazyExpression {}
+// PyO3 uses single native inheritance. The public Python LazyExpression
+// marker registers these wrappers so each retains its concrete result class.
+macro_rules! lazy_class {
+    ($name:ident, $base:ty) => {
+        #[pyclass(module = "verin._verin", extends = $base, frozen)]
+        pub(crate) struct $name {}
 
-#[pymethods]
-impl LazyExpression {
-    fn evaluate(slf: PyRef<'_, Self>, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        let expression = slf.into_super();
-        let handle = expression.handle;
-        let value = crate::engine::run(py, &expression.workspace, move |ctx| {
-            Described::of(ctx, ctx.force(handle)?)
-        })?;
-        value.wrap(py, expression.workspace.clone())
-    }
+        #[pymethods]
+        impl $name {
+            /// Computes this deferred value and returns its result.
+            fn evaluate(slf: &Bound<'_, Self>, py: Python<'_>) -> PyResult<Py<PyAny>> {
+                let expression = slf.cast::<Expression>()?.get();
+                let handle = expression.handle;
+                crate::engine::run_expression(py, &expression.workspace, move |ctx| {
+                    ctx.force_tree(handle)
+                })
+            }
+        }
+    };
 }
+
+lazy_class!(_LazyExpression, Expression);
+lazy_class!(_LazyMatrix, Matrix);
+lazy_class!(_LazySolution, Solution);
 
 /// Every number.
 #[pyclass(module = "verin", name = "Number", extends = Expression, subclass, frozen)]
@@ -117,12 +129,12 @@ pub(crate) struct SetExpression {}
 
 /// An explicit matrix: `Matrix([[1, 2], [3, 4]])` (its constructor is set
 /// from Python). `*` is the matrix product.
-#[pyclass(module = "verin", name = "Matrix", extends = Expression, frozen)]
+#[pyclass(module = "verin", name = "Matrix", extends = Expression, subclass, frozen)]
 pub(crate) struct Matrix {}
 
 /// Everything `solve` returns: cases covering every parameter value, each
 /// a set of solutions (its accessors are set from Python).
-#[pyclass(module = "verin", name = "Solution", extends = Expression, frozen)]
+#[pyclass(module = "verin", name = "Solution", extends = Expression, subclass, frozen)]
 pub(crate) struct Solution {}
 
 /// Affine scale; its methods are generated from the units declarations.
@@ -170,7 +182,16 @@ pub(crate) fn wrap(
     let base = PyClassInitializer::from(Expression::new(handle, workspace));
     match kind {
         Kind::Expression => any(Py::new(py, base)),
-        Kind::LazyExpression => any(Py::new(py, base.add_subclass(LazyExpression {}))),
+        Kind::LazyExpression => any(Py::new(py, base.add_subclass(_LazyExpression {}))),
+        Kind::LazyMatrix => any(Py::new(
+            py,
+            base.add_subclass(Matrix {}).add_subclass(_LazyMatrix {}),
+        )),
+        Kind::LazySolution => any(Py::new(
+            py,
+            base.add_subclass(Solution {})
+                .add_subclass(_LazySolution {}),
+        )),
         Kind::Integer => any(Py::new(
             py,
             base.add_subclass(Number {}).add_subclass(Integer {}),
@@ -231,7 +252,15 @@ fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
         NodeKind::Apply => Kind::FunctionCall,
         NodeKind::Guarded => return guarded_kind(ctx, e),
         NodeKind::Slot => Kind::Expression,
-        NodeKind::Pending => Kind::LazyExpression,
+        NodeKind::Pending => match ctx
+            .pending_operation(e)?
+            .and_then(|id| verin::operation_signature(ctx.registry().operation_name(id)))
+            .map(|signature| signature.pending_class)
+        {
+            Some(verin::PendingClass::Matrix) => Kind::LazyMatrix,
+            Some(verin::PendingClass::Solution) => Kind::LazySolution,
+            _ => Kind::LazyExpression,
+        },
     })
 }
 

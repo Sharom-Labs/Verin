@@ -16,7 +16,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
-use verin::{Settings, Workspace};
+use verin::Settings;
+
+use crate::workspaces::Workspace;
 
 /// Set once any scope has been entered; never cleared.
 static USED: AtomicBool = AtomicBool::new(false);

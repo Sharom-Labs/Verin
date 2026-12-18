@@ -29,6 +29,19 @@ typedef struct verin_to_text_options {
 void verin_to_text_options_init(verin_to_text_options* options);
 verin_status verin_to_text(verin_context* ctx, verin_expression expression, const verin_to_text_options* options, char** result, size_t* result_length);
 
+/*
+ * to_python: Returns a self-contained Python script assigning the exact value to `result`, including the definitions of its symbols.
+ *   expression (expression): The expression to export.
+ * Result (text): text, freed with verin_text_free.
+ * No claim: An executable representation of a value is not a mathematical claim.
+ * No certificate: Round-tripping the value is tested by executing the source in Python.
+ */
+typedef struct verin_to_python_options {
+    size_t size; /* sizeof(verin_to_python_options), set by verin_to_python_options_init */
+} verin_to_python_options;
+void verin_to_python_options_init(verin_to_python_options* options);
+verin_status verin_to_python(verin_context* ctx, verin_expression expression, const verin_to_python_options* options, char** result, size_t* result_length);
+
 #ifdef __cplusplus
 }
 #endif

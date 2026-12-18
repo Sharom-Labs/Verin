@@ -14,13 +14,13 @@ pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
-    crate::OperationSignature { name: "unit", parameters: &[crate::ParameterType::Text] },
-    crate::OperationSignature { name: "quantity_kind", parameters: &[crate::ParameterType::Text] },
-    crate::OperationSignature { name: "unit_catalogue", parameters: &[] },
-    crate::OperationSignature { name: "convert_units", parameters: &[crate::ParameterType::Expression, crate::ParameterType::UnitTarget] },
-    crate::OperationSignature { name: "as_kind", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression] },
-    crate::OperationSignature { name: "temperature_at", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression] },
-    crate::OperationSignature { name: "temperature_difference", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "unit", parameters: &[crate::ParameterType::Text], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "quantity_kind", parameters: &[crate::ParameterType::Text], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "unit_catalogue", parameters: &[], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "convert_units", parameters: &[crate::ParameterType::Expression, crate::ParameterType::UnitTarget], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "as_kind", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "temperature_at", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "temperature_difference", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
 ];
 
 static UNIT: OperationCache = OperationCache::new("unit");

@@ -104,6 +104,9 @@ pub(crate) struct FunctionEntry {
 
 pub(crate) type CacheWhen = fn(&crate::Ctx<'_>, &[crate::Value]) -> bool;
 
+/// Validates a lazy call and supplies facts available without computing it.
+pub type PendingFacts = fn(&Ctx<'_>, &str, &[Value]) -> Result<crate::Facts, Error>;
+
 pub(crate) struct OperationEntry {
     pub(crate) implementation: Implementation,
     /// Where this operation's checkers are in [`Registry`]'s flat list.
@@ -111,6 +114,8 @@ pub(crate) struct OperationEntry {
     /// Calls go through the workspace's result cache, if one is attached.
     pub(crate) cacheable: bool,
     pub(crate) cache_when: Option<CacheWhen>,
+    pub(crate) pending_facts: Option<PendingFacts>,
+    pub(crate) observes_first: bool,
 }
 
 /// The frozen registry, shared by every workspace in the process.

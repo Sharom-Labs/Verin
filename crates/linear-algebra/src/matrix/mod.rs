@@ -46,7 +46,7 @@ pub(crate) fn matrix_function(ctx: &Ctx<'_>) -> Result<FunctionId, Error> {
 }
 
 /// The entries of a row argument, if it is a tuple.
-fn row_entries<'w>(ctx: &Ctx<'w>, row: Expr) -> Result<Option<&'w [Expr]>, Error> {
+pub(crate) fn row_entries<'w>(ctx: &Ctx<'w>, row: Expr) -> Result<Option<&'w [Expr]>, Error> {
     Ok(match ctx.view(row)? {
         NodeView::Call {
             function,

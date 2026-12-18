@@ -19,6 +19,13 @@ Approved 2026-12-16.
 constructor, native overlay, and C settings adapters. See [C session services](c-api.md#session-services-2026-12-18)
 for which signatures are public and how restart and save/load are tested.
 
+Python's `workspace.restart()` starts a new generation of that workspace.
+Existing scopes still refer to the same workspace; its old expressions and
+pending values raise `StaleExpression`. Restart is nonblocking and refuses
+while an engine call in the workspace is active. Other workspaces are not
+changed.
+
+
 ## Limits
 
 - `memory_limit` limits the whole process’s current resident memory (Linux and macOS), sampled at the points where

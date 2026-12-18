@@ -52,7 +52,7 @@ pub const OPERATIONS: &[Operation] = &[
                 "The symbols (or calls of undefined functions such as `q(t)`, taken as independent variables) to differentiate with respect to, one column each.",
             ),
         ],
-        result: Type::Expression,
+        result: Type::Matrix,
         lazy: LazyForm::Yes,
         cacheable: true,
         claim: Claim::Kind {

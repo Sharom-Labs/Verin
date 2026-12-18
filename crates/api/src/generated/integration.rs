@@ -14,7 +14,7 @@ pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["integrate"];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
-    crate::OperationSignature { name: "integrate", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Choice(&["auto", "power_rule", "hermite", "risch", "rubi"])] },
+    crate::OperationSignature { name: "integrate", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Choice(&["auto", "power_rule", "hermite", "risch", "rubi"])], pending_class: crate::PendingClass::Expression },
 ];
 
 static INTEGRATE: OperationCache = OperationCache::new("integrate");

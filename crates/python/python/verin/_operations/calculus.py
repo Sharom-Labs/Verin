@@ -6,9 +6,10 @@ from __future__ import annotations
 from typing import Literal, TYPE_CHECKING
 
 from verin import _verin
+from verin._predicates import _WithLazy
 
 if TYPE_CHECKING:
-    from verin import Expression
+    from verin import Expression, LazyExpression, Matrix
 
 
 class CalculusMethods:
@@ -16,6 +17,7 @@ class CalculusMethods:
 
     __slots__ = ()
 
+    @_WithLazy
     def derivative(self, variable: Expression, order: int = 1) -> Expression:
         """Returns the derivative of this expression with respect to `variable`, `order` times.
 
@@ -25,7 +27,19 @@ class CalculusMethods:
         """
         return _verin.call("derivative", self, variable, order)
 
-    def jacobian(self, variables: list[Expression]) -> Expression:
+    @derivative._deferred
+    def derivative(self, variable: Expression, order: int = 1) -> LazyExpression[Expression]:
+        """[deferred] Deferred: computed when observed.
+        Returns the derivative of this expression with respect to `variable`, `order` times.
+
+        Args:
+            variable: The symbol to differentiate with respect to, or a call of an undefined function such as `q(t)` (or of its derivative), taken as an independent variable; other symbols are constants.
+            order: How many times to differentiate, at least 0.
+        """
+        return _verin._defer("derivative", self, variable, order)
+
+    @_WithLazy
+    def jacobian(self, variables: list[Expression]) -> Matrix:
         """Returns the Jacobian matrix of this vector of expressions with respect to `variables`.
 
         Args:
@@ -33,6 +47,17 @@ class CalculusMethods:
         """
         return _verin.call("jacobian", self, variables)
 
+    @jacobian._deferred
+    def jacobian(self, variables: list[Expression]) -> LazyExpression[Matrix]:
+        """[deferred] Deferred: computed when observed.
+        Returns the Jacobian matrix of this vector of expressions with respect to `variables`.
+
+        Args:
+            variables: The symbols (or calls of undefined functions such as `q(t)`, taken as independent variables) to differentiate with respect to, one column each.
+        """
+        return _verin._defer("jacobian", self, variables)
+
+    @_WithLazy
     def series_expansion(self, variable: Expression, *, at: Expression | None = None, up_to: Expression | None = None, side: Literal["both", "left", "right"] = "both") -> Expression:
         """Returns the series expansion of this expression in `variable` around `at`, with its big-O remainder: Taylor, Laurent, and Puiseux terms through the power `up_to`.
 
@@ -43,6 +68,19 @@ class CalculusMethods:
             side: Which side of `at` the expansion holds on: "both" (a neighborhood; along the reals for a real variable), "right" (values above `at`, in powers of `x - at`), or "left" (values below `at`, in powers of `at - x`).
         """
         return _verin.call("series_expansion", self, variable, at, up_to, side)
+
+    @series_expansion._deferred
+    def series_expansion(self, variable: Expression, *, at: Expression | None = None, up_to: Expression | None = None, side: Literal["both", "left", "right"] = "both") -> LazyExpression[Expression]:
+        """[deferred] Deferred: computed when observed.
+        Returns the series expansion of this expression in `variable` around `at`, with its big-O remainder: Taylor, Laurent, and Puiseux terms through the power `up_to`.
+
+        Args:
+            variable: The symbol to expand in.
+            at: The point to expand around (default 0), or `infinity` or `-infinity` for an asymptotic expansion along the reals in powers of `1/variable`.
+            up_to: The highest power to keep, inclusive: an integer, or a rational for Puiseux terms. Pass `infinity` for coefficients on demand. Omitting the order raises.
+            side: Which side of `at` the expansion holds on: "both" (a neighborhood; along the reals for a real variable), "right" (values above `at`, in powers of `x - at`), or "left" (values below `at`, in powers of `at - x`).
+        """
+        return _verin._defer("series_expansion", self, variable, at, up_to, side)
 
     def without_big_o(self) -> Expression:
         """Returns the known terms of this series expansion as an expression, dropping its big-O remainder on purpose."""
@@ -69,6 +107,7 @@ class CalculusMethods:
         """
         return _verin.call("coefficient_of", self, power)
 
+    @_WithLazy
     def limit(self, variable: Expression, *, to: Expression | None = None, side: Literal["both", "left", "right"] = "both") -> Expression:
         """Returns the limit of this expression as `variable` approaches `to`: a value, an infinity, a piecewise value when a parameter's sign decides it, `no_limit(...)` when the limit provably does not exist, or the unevaluated `limit(...)` when no method decides it.
 
@@ -78,6 +117,18 @@ class CalculusMethods:
             side: Which side to approach from: "both" (the two-sided limit: along the reals for a real variable, through a punctured neighborhood for a complex one), "left" (from below), or "right" (from above).
         """
         return _verin.call("limit", self, variable, to, side)
+
+    @limit._deferred
+    def limit(self, variable: Expression, *, to: Expression | None = None, side: Literal["both", "left", "right"] = "both") -> LazyExpression[Expression]:
+        """[deferred] Deferred: computed when observed.
+        Returns the limit of this expression as `variable` approaches `to`: a value, an infinity, a piecewise value when a parameter's sign decides it, `no_limit(...)` when the limit provably does not exist, or the unevaluated `limit(...)` when no method decides it.
+
+        Args:
+            variable: The symbol that moves; its domain matters: a real variable approaches along the reals, an integer one gives the limit of a sequence.
+            to: The point approached: a value, `infinity`, or `-infinity`. Required.
+            side: Which side to approach from: "both" (the two-sided limit: along the reals for a real variable, through a punctured neighborhood for a complex one), "left" (from below), or "right" (from above).
+        """
+        return _verin._defer("limit", self, variable, to, side)
 
 
 EXPRESSION_METHODS = (CalculusMethods,)

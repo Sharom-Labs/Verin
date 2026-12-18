@@ -38,6 +38,8 @@ pub enum Argument {
 pub fn argument(kind: Type) -> Argument {
     match kind {
         Type::Expression
+        | Type::Matrix
+        | Type::Solution
         | Type::Condition
         | Type::Operator
         | Type::Float
@@ -54,6 +56,8 @@ pub fn argument(kind: Type) -> Argument {
         },
         Type::Optional(inner) => match *inner {
             Type::Expression
+            | Type::Matrix
+            | Type::Solution
             | Type::Condition
             | Type::Operator
             | Type::Float
@@ -97,6 +101,8 @@ pub enum Output {
 pub fn output(kind: Type) -> Output {
     match kind {
         Type::Expression
+        | Type::Matrix
+        | Type::Solution
         | Type::Condition
         | Type::Operator
         | Type::Float
@@ -112,6 +118,8 @@ pub fn output(kind: Type) -> Output {
         },
         Type::Optional(
             Type::Expression
+            | Type::Matrix
+            | Type::Solution
             | Type::Condition
             | Type::Operator
             | Type::Float
@@ -138,7 +146,7 @@ pub fn output(kind: Type) -> Output {
 /// `list[expression]`, `optional[choice[pretty, latex, code]]`.
 pub fn spelling(kind: Type) -> String {
     match kind {
-        Type::Expression => "expression".to_owned(),
+        Type::Expression | Type::Matrix | Type::Solution => "expression".to_owned(),
         Type::Condition => "condition".to_owned(),
         Type::Operator => "operator".to_owned(),
         Type::Bool => "bool".to_owned(),

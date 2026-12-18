@@ -13,7 +13,8 @@ Approved 2026-12-16 unless noted.
   (`Integer(1).assume(x.not_equal_to(0))`). A pending value is forced by
   `repr`.
 - `e.to_python()`: a self-contained script, including the symbol
-  declarations, that runs in a fresh session.
+  declarations, that runs in a fresh session. `exec(e.to_python(), names)`
+  puts the exact value in `names["result"]`. It forces a pending value.
 - `e.to_latex()`: LaTeX source.
 - `e.print(form)`: prints and returns `e` unchanged, so it fits anywhere in a
   chain. Forms: the one-line form (default), `"pretty"` (2-D layout),
@@ -134,3 +135,13 @@ from. The lexer reads every non-ASCII character only through that table.
   registered function's name, application of a non-symbol head other than
   a derivative of a function, lambdas,
   and left scripts with characters that have no super- or subscript form.
+
+### Standalone Python source
+
+`to_python()` is generated from the printing declaration. Unlike `repr`,
+it declares the symbols it uses (including decorations and domains) and
+looks up registered heads itself. The script avoids collisions with the
+original symbol names, which need not be Python identifiers. Values with
+no approved Python constructor, such as fresh symbols identified by an
+invocation, use embedded data in the standard Verin save format. The script
+has no dependencies other than Python and Verin, and needs no sidecar file.

@@ -7,6 +7,7 @@
 //! numbers starts with `Integer(n)` so Python never computes it with ints.
 
 mod name;
+pub(crate) mod script;
 
 use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, IdSet, Integer, NodeView};
 

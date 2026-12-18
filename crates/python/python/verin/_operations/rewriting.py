@@ -6,9 +6,10 @@ from __future__ import annotations
 from typing import Literal, TYPE_CHECKING
 
 from verin import _verin
+from verin._predicates import _WithLazy
 
 if TYPE_CHECKING:
-    from verin import Condition, Expression
+    from verin import Condition, Expression, LazyExpression
 
 
 class RewritingMethods:
@@ -20,6 +21,7 @@ class RewritingMethods:
         """Returns the conditional equation the rule stands for, for all values of its placeholders."""
         return _verin.call("as_equation", self)
 
+    @_WithLazy
     def replace_matching(self, rules: list[Expression], *, becomes: Expression | None = None, condition: Condition | None = None, repeat: bool = False, order: Literal["outermost", "innermost"] = "outermost", maximum_steps: int = 10000) -> Expression:
         """Returns this expression with every match of the rules rewritten, recording one step per rewrite.
 
@@ -32,6 +34,21 @@ class RewritingMethods:
             maximum_steps: The most rewrites in one call; more raises.
         """
         return _verin.call("replace_matching", self, rules, becomes, condition, repeat, order, maximum_steps)
+
+    @replace_matching._deferred
+    def replace_matching(self, rules: list[Expression], *, becomes: Expression | None = None, condition: Condition | None = None, repeat: bool = False, order: Literal["outermost", "innermost"] = "outermost", maximum_steps: int = 10000) -> LazyExpression[Expression]:
+        """[deferred] Deferred: computed when observed.
+        Returns this expression with every match of the rules rewritten, recording one step per rewrite.
+
+        Args:
+            rules: Rules tried in order, or one pattern when `becomes` is given.
+            becomes: With a pattern in `rules`: what each match is replaced by.
+            condition: With `becomes`: replace only where this is proved (`where=` in Python).
+            repeat: Repeat passes until nothing changes.
+            order: Try the whole first, or the parts first.
+            maximum_steps: The most rewrites in one call; more raises.
+        """
+        return _verin._defer("replace_matching", self, rules, becomes, condition, repeat, order, maximum_steps)
 
     def free_symbols(self) -> list[Expression]:
         """Returns the symbols this expression depends on, in canonical order, leaving out those bound by `for_all` and `exists`."""
@@ -49,6 +66,7 @@ class RewritingMethods:
         """
         return _verin.call("operation_count", self, unique)
 
+    @_WithLazy
     def substitute(self, replacements: dict[Expression, Expression]) -> Expression:
         """Returns this expression with symbols (or calls of undefined functions) replaced by values, all at once, so `{x: y, y: x}` swaps.
 
@@ -57,6 +75,17 @@ class RewritingMethods:
         """
         return _verin.call("substitute", self, replacements)
 
+    @substitute._deferred
+    def substitute(self, replacements: dict[Expression, Expression]) -> LazyExpression[Expression]:
+        """[deferred] Deferred: computed when observed.
+        Returns this expression with symbols (or calls of undefined functions) replaced by values, all at once, so `{x: y, y: x}` swaps.
+
+        Args:
+            replacements: Symbols, or calls of undefined functions or their derivatives such as `f(t)` and `f′(t)` (each replaced whole), and the values that replace them, all at once.
+        """
+        return _verin._defer("substitute", self, replacements)
+
+    @_WithLazy
     def substitute_exact(self, replacements: dict[Expression, Expression]) -> Expression:
         """Returns this expression with exact subexpressions replaced by values, all at once, with no algebraic matching.
 
@@ -64,6 +93,16 @@ class RewritingMethods:
             replacements: Subexpressions, matched literally as nodes, and the values that replace them, all at once.
         """
         return _verin.call("substitute_exact", self, replacements)
+
+    @substitute_exact._deferred
+    def substitute_exact(self, replacements: dict[Expression, Expression]) -> LazyExpression[Expression]:
+        """[deferred] Deferred: computed when observed.
+        Returns this expression with exact subexpressions replaced by values, all at once, with no algebraic matching.
+
+        Args:
+            replacements: Subexpressions, matched literally as nodes, and the values that replace them, all at once.
+        """
+        return _verin._defer("substitute_exact", self, replacements)
 
     def lift_repeated(self) -> list[Expression]:
         """Returns this expression with every repeated subexpression (and part of a sum or product shared by several) named by a fresh symbol, as the reduced expression followed by the definitions in dependency order."""

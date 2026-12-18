@@ -10,6 +10,8 @@ use crate::names::{choice_enum, options_struct};
 pub(super) fn kernel_names(kind: Type, names: &mut BTreeSet<&'static str>) {
     match kind {
         Type::Expression
+        | Type::Matrix
+        | Type::Solution
         | Type::Condition
         | Type::Operator
         | Type::Float
@@ -96,6 +98,8 @@ pub(super) fn result_type(kind: Type) -> String {
 pub(super) fn plain_type(kind: Type) -> &'static str {
     match kind {
         Type::Expression
+        | Type::Matrix
+        | Type::Solution
         | Type::Condition
         | Type::Operator
         | Type::Float

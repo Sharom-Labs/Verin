@@ -8,10 +8,10 @@
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
-use verin_declarations::{Area, CallStyle, DefaultValue, Operation, Parameter, Type};
+use verin_declarations::{Area, CallStyle, DefaultValue, LazyForm, Operation, Parameter, Type};
 
 use crate::OutputFile;
-use crate::names::{identifier, python_mixin};
+use crate::names::{camel, identifier, python_mixin};
 
 pub const DIRECTORY: &str = "crates/python/python/verin/_operations";
 
@@ -45,7 +45,30 @@ pub fn outputs(areas: &[(Area, Vec<&Operation>)]) -> Vec<OutputFile> {
         path: format!("{DIRECTORY}/__init__.py"),
         contents: package_file(areas),
     });
+    files.push(OutputFile {
+        path: "crates/python/python/verin/_operations/_types.pyi".into(),
+        contents: operation_types(areas),
+    });
     files
+}
+
+fn operation_types(areas: &[(Area, Vec<&Operation>)]) -> String {
+    let mut out = String::from(HEADER);
+    let mut mixins = Vec::new();
+    for (area, ops) in areas {
+        if ops.iter().any(|op| on(op) == Some("Expression")) {
+            let mixin = python_mixin(*area, "Expression");
+            writeln!(out, "from .{} import {mixin}", area.module_name()).unwrap();
+            mixins.push(mixin);
+        }
+    }
+    let bases = if mixins.is_empty() {
+        "".into()
+    } else {
+        format!("({})", mixins.join(", "))
+    };
+    writeln!(out, "\nclass ExpressionMethods{bases}: ...").unwrap();
+    out
 }
 
 fn package_file(areas: &[(Area, Vec<&Operation>)]) -> String {
@@ -93,9 +116,11 @@ fn module_file(area: Area, operations: &[&Operation], stub: bool) -> String {
     }
     out.push_str(&imports(operations, stub));
     if area == Area::Conditions {
-        out.push_str("from verin._predicates import _Unknown, _decision, _WithLazy\n");
+        out.push_str("from verin._predicates import _Unknown, _decision\n");
     }
 
+    let prelude = out.len();
+    let mut helpers = String::new();
     let mut exported = Vec::new();
     for receiver in RECEIVERS {
         let members: Vec<&&Operation> = operations
@@ -139,7 +164,9 @@ fn module_file(area: Area, operations: &[&Operation], stub: bool) -> String {
             }
             write_function(
                 &mut out,
+                &mut helpers,
                 operation,
+                report_variant(operations, operation),
                 !static_method && !constructor,
                 "    ",
                 stub,
@@ -171,7 +198,15 @@ fn module_file(area: Area, operations: &[&Operation], stub: bool) -> String {
         .filter(|operation| operation.style == CallStyle::Function)
     {
         out.push_str("\n\n");
-        write_function(&mut out, operation, false, "", stub);
+        write_function(
+            &mut out,
+            &mut helpers,
+            operation,
+            report_variant(operations, operation),
+            false,
+            "",
+            stub,
+        );
         exported.push(identifier(operation));
     }
 
@@ -180,6 +215,7 @@ fn module_file(area: Area, operations: &[&Operation], stub: bool) -> String {
         let quoted: Vec<String> = exported.iter().map(|name| format!("{name:?}")).collect();
         writeln!(out, "\n__all__ = [{}]", quoted.join(", ")).unwrap();
     }
+    out.insert_str(prelude, &helpers);
     out
 }
 
@@ -197,6 +233,8 @@ fn on(operation: &Operation) -> Option<&'static str> {
 fn class_name(kind: Type) -> &'static str {
     match kind {
         Type::Condition => "Condition",
+        Type::Matrix => "Matrix",
+        Type::Solution => "Solution",
         Type::Operator => "Operator",
         Type::OffsetScale => "OffsetScale",
         Type::Float => "Float",
@@ -209,9 +247,11 @@ fn imports(operations: &[&Operation], stub: bool) -> String {
     let mut typing = BTreeSet::new();
     let mut classes = BTreeSet::new();
     for operation in operations {
-        if operation.area == Area::Conditions && operation.lazy == verin_declarations::LazyForm::Yes
-        {
+        if operation.lazy != LazyForm::No {
             classes.insert("LazyExpression");
+            if stub {
+                typing.insert("Protocol");
+            }
         }
         let types = operation
             .parameters
@@ -245,6 +285,9 @@ fn imports(operations: &[&Operation], stub: bool) -> String {
     }
     if !stub {
         out.push_str("from verin import _verin\n");
+        if operations.iter().any(|op| op.lazy != LazyForm::No) {
+            out.push_str("from verin._predicates import _WithLazy\n");
+        }
     }
     if operations.iter().any(|op| op.result == Type::Report) {
         out.push_str("from verin._reports import Report");
@@ -287,7 +330,7 @@ fn names(kind: Type, typing: &mut BTreeSet<&'static str>, classes: &mut BTreeSet
         Type::Expression | Type::OffsetScale | Type::UnitTarget => {
             classes.insert("Expression");
         }
-        Type::Float | Type::Approximation => {
+        Type::Float | Type::Approximation | Type::Matrix | Type::Solution => {
             classes.insert(class_name(kind));
         }
         Type::Condition => {
@@ -324,10 +367,10 @@ fn names(kind: Type, typing: &mut BTreeSet<&'static str>, classes: &mut BTreeSet
     }
 }
 
-fn write_function(out: &mut String, operation: &Operation, method: bool, indent: &str, stub: bool) {
+fn python_parameters(operation: &Operation, method: bool) -> (Vec<String>, Vec<String>) {
+    let constructor = matches!(operation.style, CallStyle::Constructor { .. });
     let mut parameters = Vec::new();
     let mut arguments = Vec::new();
-    let constructor = matches!(operation.style, CallStyle::Constructor { .. });
     if constructor {
         parameters.push("cls".to_owned());
     }
@@ -336,6 +379,14 @@ fn write_function(out: &mut String, operation: &Operation, method: bool, indent:
         if method && index == 0 {
             parameters.push("self".to_owned());
             arguments.push("self".to_owned());
+            continue;
+        }
+        if parameter.python_variadic
+            && let Type::List(item) = parameter.kind
+        {
+            parameters.push(format!("*{}: {}", parameter.name, hint(*item)));
+            arguments.push(format!("list({})", parameter.name));
+            keyword_marker = true;
             continue;
         }
         if parameter.keyword_only && !keyword_marker {
@@ -353,6 +404,20 @@ fn write_function(out: &mut String, operation: &Operation, method: bool, indent:
             parameter.name.to_owned()
         });
     }
+    (parameters, arguments)
+}
+
+fn write_function(
+    out: &mut String,
+    helpers: &mut String,
+    operation: &Operation,
+    report: Option<&Operation>,
+    method: bool,
+    indent: &str,
+    stub: bool,
+) {
+    let constructor = matches!(operation.style, CallStyle::Constructor { .. });
+    let (parameters, arguments) = python_parameters(operation, method);
     let name = if constructor {
         "__new__".to_owned()
     } else if operation.style == CallStyle::Callable {
@@ -368,31 +433,53 @@ fn write_function(out: &mut String, operation: &Operation, method: bool, indent:
     } else {
         identifier(operation)
     };
-    let header = format!(
-        "{indent}def {}({}) -> {}:",
-        name,
-        parameters.join(", "),
-        if operation.result == Type::Truth && operation.area == Area::Conditions {
-            "bool | _Unknown".to_owned()
-        } else {
-            hint(operation.result)
-        }
-    );
-    let paired =
-        operation.area == Area::Conditions && operation.lazy == verin_declarations::LazyForm::Yes;
-    let lazy_header = header.replace(" -> Expression:", " -> LazyExpression:");
-    if paired {
-        writeln!(out, "{indent}@_WithLazy").unwrap();
-    }
+    let result = if operation.result == Type::Truth && operation.area == Area::Conditions {
+        "bool | _Unknown".to_owned()
+    } else {
+        hint(operation.result)
+    };
+    let deferred = operation.lazy == LazyForm::DeferredByDefault;
+    let paired = operation.lazy != LazyForm::No;
+    let lazy_result = format!("LazyExpression[{result}]");
+    let direct_result = if deferred { &lazy_result } else { &result };
+    let args = parameters.join(", ");
     if stub {
-        writeln!(out, "{header} ...").unwrap();
         if paired {
-            writeln!(out, "{indent}@{name}._deferred\n{lazy_header} ...").unwrap();
+            let protocol = format!("_{}Call", camel(&name));
+            let bound_args = if method {
+                args
+            } else if args.is_empty() {
+                "self".into()
+            } else {
+                format!("self, {args}")
+            };
+            writeln!(helpers, "\n\nclass {protocol}(Protocol):").unwrap();
+            writeln!(
+                helpers,
+                "    def __call__({bound_args}) -> {direct_result}: ..."
+            )
+            .unwrap();
+            writeln!(helpers, "    def lazy({bound_args}) -> {lazy_result}: ...").unwrap();
+            if let Some(report) = report {
+                let (params, _) = python_parameters(report, method);
+                writeln!(
+                    helpers,
+                    "    def report({}) -> Report: ...",
+                    params.join(", ")
+                )
+                .unwrap();
+            }
+            writeln!(out, "{indent}{name}: {protocol}").unwrap();
+        } else {
+            writeln!(out, "{indent}def {name}({args}) -> {direct_result}: ...").unwrap();
         }
         return;
     }
-    writeln!(out, "{header}").unwrap();
-    write_docstring(out, operation, method, indent);
+    if paired {
+        writeln!(out, "{indent}@_WithLazy").unwrap();
+    }
+    writeln!(out, "{indent}def {name}({args}) -> {direct_result}:").unwrap();
+    write_docstring(out, operation, method, indent, deferred);
     let mut call = vec![format!("{:?}", operation.name)];
     call.extend(arguments);
     let arguments = call.join(", ");
@@ -405,38 +492,53 @@ fn write_function(out: &mut String, operation: &Operation, method: bool, indent:
         )
         .unwrap();
     } else {
-        writeln!(out, "{indent}    return _verin.call({arguments})").unwrap();
+        let dispatch = if deferred { "_defer" } else { "call" };
+        writeln!(out, "{indent}    return _verin.{dispatch}({arguments})").unwrap();
     }
     if paired {
         writeln!(
             out,
-            "\n{indent}@{name}._deferred\n{lazy_header}\n{indent}    return _verin._defer({arguments})"
+            "\n{indent}@{name}._deferred\n{indent}def {name}({args}) -> {lazy_result}:"
         )
         .unwrap();
+        write_docstring(out, operation, method, indent, true);
+        writeln!(out, "{indent}    return _verin._defer({arguments})").unwrap();
     }
 }
 
-fn write_docstring(out: &mut String, operation: &Operation, method: bool, indent: &str) {
+fn report_variant<'a>(
+    operations: &[&'a Operation],
+    operation: &Operation,
+) -> Option<&'a Operation> {
+    operations
+        .iter()
+        .copied()
+        .find(|other| other.name.rsplit_once('.') == Some((operation.name, "report")))
+}
+
+fn write_docstring(
+    out: &mut String,
+    operation: &Operation,
+    method: bool,
+    indent: &str,
+    deferred: bool,
+) {
+    let documentation = escape(operation.documentation);
+    let documentation = if deferred {
+        format!("[deferred] Deferred: computed when observed.\n{indent}    {documentation}")
+    } else {
+        documentation
+    };
     let documented: Vec<&Parameter> = operation
         .parameters
         .iter()
         .skip(usize::from(method))
         .collect();
     if documented.is_empty() {
-        writeln!(
-            out,
-            "{indent}    \"\"\"{}\"\"\"",
-            escape(operation.documentation)
-        )
-        .unwrap();
+        writeln!(out, "{indent}    \"\"\"{}\"\"\"", documentation).unwrap();
         return;
     }
-    writeln!(
-        out,
-        "{indent}    \"\"\"{}\n",
-        escape(operation.documentation)
-    )
-    .unwrap();
+    writeln!(out, "{indent}    \"\"\"{}\n", documentation).unwrap();
     writeln!(out, "{indent}    Args:").unwrap();
     for parameter in documented {
         writeln!(
@@ -456,7 +558,9 @@ fn hint(kind: Type) -> String {
         Type::QuantityKind => "QuantityKind | Expression".to_owned(),
         Type::UnitTarget => "Expression | ModuleType".to_owned(),
         Type::Condition => "Condition".to_owned(),
-        Type::Float | Type::Approximation => class_name(kind).to_owned(),
+        Type::Float | Type::Approximation | Type::Matrix | Type::Solution => {
+            class_name(kind).to_owned()
+        }
         Type::Operator => "Operator".to_owned(),
         Type::Bool => "bool".to_owned(),
         Type::Truth => "Truth".to_owned(),

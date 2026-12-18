@@ -50,3 +50,29 @@ def test_workspaces_nest_and_restore():
         c = Symbol("a")
     assert a == c
     assert a != b
+
+
+def test_restart_rejects_old_values_and_pending_computations(tmp_path):
+    from verin import Integer, Matrix, StaleExpression
+
+    workspace = Workspace()
+    with workspace:
+        old = Symbol("k", domain=PositiveReals)
+        old_integer = Integer(2)
+        pending = Matrix([[1, 2], [3, 4]]).inverse()
+        hash(old)  # Even an already used key becomes stale.
+        workspace.restart()
+        new = Symbol("k")  # The old domain definition was discarded.
+        assert str(new + 1) == "k + 1"
+        for observe in (
+            lambda: str(old), lambda: hash(old), lambda: old == new,
+            lambda: old + 1, lambda: new + old, lambda: pending.evaluate(),
+            lambda: pending.is_deferred, lambda: new + old_integer,
+            lambda: workspace.save(tmp_path / "old.verin", stale=old),
+        ):
+            with pytest.raises(StaleExpression, match="before the workspace was restarted"):
+                observe()
+    # A stale symbol-free value is rejected even on the foreign-copy path.
+    with pytest.raises(StaleExpression):
+        x + old_integer
+    assert str(x + 1) == "x + 1"

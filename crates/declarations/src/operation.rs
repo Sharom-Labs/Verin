@@ -55,6 +55,8 @@ pub struct Parameter {
     pub default: Option<DefaultValue>,
     /// In Python, the option can only be passed by keyword.
     pub keyword_only: bool,
+    /// Python collects positional arguments into this list parameter.
+    pub python_variadic: bool,
     /// One line, ending with a period.
     pub documentation: &'static str,
 }
@@ -71,7 +73,20 @@ impl Parameter {
             kind,
             default: None,
             keyword_only: false,
+            python_variadic: false,
             documentation,
+        }
+    }
+
+    /// A list in Rust and C; zero or more positional arguments in Python.
+    pub const fn variadic(
+        name: &'static str,
+        item: &'static Type,
+        documentation: &'static str,
+    ) -> Parameter {
+        Parameter {
+            python_variadic: true,
+            ..Self::required(name, Type::List(item), documentation)
         }
     }
 
@@ -87,6 +102,7 @@ impl Parameter {
             kind,
             default: Some(default),
             keyword_only: false,
+            python_variadic: false,
             documentation,
         }
     }
@@ -103,6 +119,7 @@ impl Parameter {
             kind,
             default: Some(default),
             keyword_only: true,
+            python_variadic: false,
             documentation,
         }
     }

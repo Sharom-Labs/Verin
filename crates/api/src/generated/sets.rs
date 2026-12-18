@@ -14,9 +14,9 @@ pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
-    crate::OperationSignature { name: "operator.from_formula", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Text)] },
-    crate::OperationSignature { name: "operator.apply", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression] },
-    crate::OperationSignature { name: "operator.is_linear", parameters: &[crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "operator.from_formula", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Text)], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "operator.apply", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "operator.is_linear", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
 ];
 
 static OPERATOR_FROM_FORMULA: OperationCache = OperationCache::new("operator.from_formula");
