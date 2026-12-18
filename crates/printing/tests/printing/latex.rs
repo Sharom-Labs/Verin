@@ -136,6 +136,7 @@ fn an_unhandled_head_in_the_bundled_renderer_is_an_internal_error() -> Result<()
                 e,
                 ToTextOptions {
                     form: Some(ToTextForm::Latex),
+                    ..Default::default()
                 },
             )
             .unwrap_err();
