@@ -8,7 +8,7 @@ use verin_kernel::{BuiltinFunction, Error, Expr, FunctionId, NodeView};
 
 use super::Tools;
 use crate::rewrite::{
-    Rewrite, argument_of, call, factors, integer, power_parts, product, small_integer, sum, terms,
+    Rewrite, arguments_of, call, factor_slice, factors, integer, product, small_integer, sum,
 };
 
 pub(crate) fn matching(
@@ -58,19 +58,28 @@ const KINDS: [Kind; 4] = [Kind::Sin, Kind::Cos, Kind::Sinh, Kind::Cosh];
 /// four functions and an integer `n` (1 for `f(u)` itself).
 fn read_factor(tools: &Tools<'_, '_>, factor: Expr) -> Result<Option<(Kind, Expr, i64)>, Error> {
     let ctx = tools.ctx;
-    let (base, exponent) = power_parts(ctx, factor)?;
-    let exponent = match exponent {
-        Some(e) => match small_integer(ctx, e)? {
-            Some(n) => n,
-            None => return Ok(None),
-        },
-        None => 1,
+    let view = ctx.view(factor)?;
+    let (base, exponent) = match view {
+        NodeView::Call {
+            function,
+            arguments: [base, exponent],
+        } if function == BuiltinFunction::Power.id() => {
+            let Some(n) = small_integer(ctx, *exponent)? else {
+                return Ok(None);
+            };
+            (ctx.view(*base)?, n)
+        }
+        _ => (view, 1),
     };
-    for kind in KINDS {
-        if let Some(function) = kind.function(tools)
-            && let Some(u) = argument_of(ctx, base, function)?
-        {
-            return Ok(Some((kind, u, exponent)));
+    if let NodeView::Call {
+        function,
+        arguments: [u],
+    } = base
+    {
+        for kind in KINDS {
+            if kind.function(tools) == Some(function) {
+                return Ok(Some((kind, *u, exponent)));
+            }
         }
     }
     Ok(None)
@@ -84,11 +93,12 @@ pub(super) fn squares(
     hyperbolic: bool,
 ) -> Result<Option<Rewrite>, Error> {
     let ctx = tools.ctx;
-    let list = terms(ctx, node)?;
+    let list = arguments_of(ctx, node, BuiltinFunction::Add.id())?
+        .unwrap_or_else(|| std::slice::from_ref(&node));
     // The arguments with an even power of one of the functions, first seen first.
     let mut arguments: Vec<(bool, Expr)> = Vec::new();
-    for &term in &list {
-        for factor in factors(ctx, term)? {
+    for &term in list {
+        for &factor in factor_slice(ctx, &term)? {
             if let Some((kind, u, n)) = read_factor(tools, factor)?
                 && (hyperbolic || !kind.hyperbolic())
                 && n >= 2
@@ -134,7 +144,7 @@ pub(super) fn squares(
             ]
         };
         for &(kind, substitution, theorem) in substitutions {
-            if let Some(output) = substitute(tools, &list, kind, u, substitution)? {
+            if let Some(output) = substitute(tools, list, kind, u, substitution)? {
                 let mut theorems = vec![theorem];
                 if substitution == Substitution::Half {
                     theorems.push("Verin.Rules.simplifyCosSquareHalf");
@@ -259,10 +269,20 @@ pub(super) fn products(
     hyperbolic: bool,
 ) -> Result<Option<Rewrite>, Error> {
     let ctx = tools.ctx;
-    let parts = factors(ctx, node)?;
-    let mut read = Vec::with_capacity(parts.len());
-    for &factor in &parts {
-        read.push(read_factor(tools, factor)?);
+    let parts = factor_slice(ctx, &node)?;
+    // Nontrigonometric products are frequent. Allocate the indexed factor
+    // readings only once a wave is found.
+    let mut read = Vec::new();
+    for (i, &factor) in parts.iter().enumerate() {
+        let item = read_factor(tools, factor)?;
+        if read.is_empty() {
+            if item.is_none() {
+                continue;
+            }
+            read.reserve(parts.len());
+            read.resize(i, None);
+        }
+        read.push(item);
     }
     let mut candidates = Vec::new();
     for (i, first) in read.iter().enumerate() {
