@@ -9,7 +9,7 @@ def test_exact_decimal_is_a_rational_not_a_rounded_float():
     )
 
 
-@pytest.mark.parametrize("text", ["1 + 2", "-.", "1.2.3"])
+@pytest.mark.parametrize("text", ["1 + 2", "-.", "1.2.3", "1e", "1e+", "1e2e3", "nan"])
 def test_exact_rejects_text_that_is_not_one_literal(text):
     with pytest.raises(ValueError, match="decimal literal"):
         exact(text)
@@ -106,3 +106,108 @@ def test_arithmetic_identity_still_uses_current_precision():
     with settings(bits=3):
         assert value + 0 == Float(1)
         assert Expression.parse(f"{value} + 0") == Float(1)
+
+
+@pytest.mark.parametrize(("text", "ratio"), [
+    ("1e-5", (1, 100000)), ("2.5E3", (2500, 1)), ("-.25e+1", (-5, 2)),
+    ("+12.e-2", (3, 25)),
+])
+def test_exact_decimal_exponents(text, ratio):
+    assert exact(text) == Rational(*ratio)
+
+
+def _binary64_cases():
+    import math
+    import random
+    import struct
+    import sys
+
+    yield from [0.0, -0.0, 0.1, 0.1 + 0.2, -936.440650, sys.float_info.max,
+                sys.float_info.min, math.ulp(0.0), -math.ulp(0.0)]
+    rng = random.Random(1839)
+    for _ in range(24):
+        value, = struct.unpack(">d", rng.getrandbits(64).to_bytes(8, "big"))
+        if math.isfinite(value):
+            yield value
+
+
+@pytest.mark.parametrize("value", tuple(_binary64_cases()))
+def test_python_float_exact_repr_and_stored_round_trip(value):
+    from fractions import Fraction
+    from verin import Float
+
+    assert exact(value) == Rational(*Fraction(repr(value)).as_integer_ratio())
+    stored = Float(value, bits=53, read_as="stored")
+    assert stored == Float(Rational(*value.as_integer_ratio()), bits=53)
+    assert float(stored) == value
+
+
+def test_exact_offers_no_alternative_reading():
+    with pytest.raises(TypeError, match="read_as"):
+        exact(0.1, read_as="stored")
+
+
+@pytest.mark.parametrize("value", [0.1, "0.1"])
+def test_missing_read_as_displays_both_rounded_readings(value):
+    from verin import Float, InvalidArgument, settings
+
+    with settings(rounding="toward_zero"), pytest.raises(InvalidArgument) as raised:
+        Float(value, bits=53)
+    text = str(raised.value)
+    assert 'read_as="printed" gives 7205759403792793/72057594037927936' in text
+    assert 'read_as="stored" gives 3602879701896397/36028797018963968' in text
+    assert "53 bits" in text
+
+
+def test_float_distinguishes_single_rounding_from_double_rounding():
+    from verin import Float
+
+    assert Float("936.440650", bits=50, read_as="printed") != Float(
+        "936.440650", bits=50, read_as="stored"
+    )
+    assert Float("2.5E3", digits=5, read_as="printed") == Float(2500, digits=5)
+    assert Float("0.1", bits=53, read_as="stored") == Float(0.1, bits=53, read_as="stored")
+
+
+def test_read_as_typo_and_inapplicable_option():
+    from verin import Float, InvalidArgument, UnknownName
+
+    with pytest.raises(UnknownName) as raised:
+        Float(0.1, read_as="stord")
+    assert raised.value.suggestions == ["stored"]
+    with pytest.raises(InvalidArgument, match="does not apply"):
+        Float(exact("0.1"), read_as="printed")
+
+
+def test_arithmetic_refuses_implicit_float_with_a_conversion_hint():
+    from verin import Symbol
+
+    x = Symbol("x")
+    with pytest.raises(TypeError, match=r'Float\(.*read_as.*exact\("0\.1"\)'):
+        x + 0.1
+
+
+def test_numpy_scalar_keeps_its_original_precision():
+    np = pytest.importorskip("numpy")
+    from verin import Float, InvalidArgument
+
+    value = np.float32("0.1")
+    with pytest.raises(InvalidArgument, match="read_as"):
+        Float(value, bits=53)
+    assert Float(value, bits=53, read_as="printed") == Float(Rational(1, 10), bits=53)
+    assert Float(value, bits=53, read_as="stored") == Float(Rational(*value.as_integer_ratio()), bits=53)
+
+
+@pytest.mark.parametrize(("real", "imaginary"), [(1, 2), (0, -1), (-3, 4)])
+def test_exact_gaussian_value_has_a_point_rectangle(real, imaginary):
+    from verin import ComplexInterval, Expression, Interval
+
+    i = Expression.parse("ⅈ")
+    rectangle = (real + imaginary * i).numeric(digits=5).enclosure
+    assert isinstance(rectangle, ComplexInterval)
+    assert rectangle.real == Interval(real, real)
+    assert rectangle.imaginary == Interval(imaginary, imaginary)
+    assert rectangle == ComplexInterval(real=rectangle.real, imaginary=rectangle.imaginary)
+    names = {}
+    exec(rectangle.to_python(), names)
+    assert names["result"] == rectangle

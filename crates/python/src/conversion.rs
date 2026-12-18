@@ -5,7 +5,9 @@ use std::sync::Arc;
 use pyo3::IntoPyObjectExt;
 use pyo3::exceptions::{PyNotImplementedError, PyTypeError};
 use pyo3::prelude::*;
-use pyo3::types::{PyBool, PyDelta, PyDeltaAccess, PyDict, PyInt, PyList, PyString, PyTuple};
+use pyo3::types::{
+    PyBool, PyBytes, PyDelta, PyDeltaAccess, PyDict, PyFloat, PyInt, PyList, PyString, PyTuple,
+};
 use verin::{Ctx, Error, Expr, Integer, Truth, Value};
 
 use crate::classes::Described;
@@ -76,7 +78,86 @@ pub(crate) fn operand(
 
 #[inline(never)]
 fn integer_operand(object: &Bound<'_, PyAny>) -> PyResult<Option<Operand>> {
-    Ok(python_integer(object)?.map(Operand::Integer))
+    if let Some(value) = python_integer(object)? {
+        return Ok(Some(Operand::Integer(value)));
+    }
+    refuse_host_float(object)?;
+    Ok(None)
+}
+
+/// NumPy float scalars have `numpy.floating` in their type hierarchy.
+/// Inspect the hierarchy without importing NumPy or widening long doubles.
+fn numpy_float(object: &Bound<'_, PyAny>) -> PyResult<bool> {
+    for base in object.get_type().mro().iter() {
+        let base = base.cast::<pyo3::types::PyType>()?;
+        if base.name()?.to_str()? == "floating" && base.module()?.to_str()? == "numpy" {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+fn refuse_host_float(object: &Bound<'_, PyAny>) -> PyResult<()> {
+    if object.is_instance_of::<PyFloat>() || numpy_float(object)? {
+        return Err(PyTypeError::new_err(
+            "host floats are not implicit Verin values; use Float(value, read_as=\"printed\") or exact(\"0.1\"); choose read_as=\"stored\" to preserve the binary value",
+        ));
+    }
+    Ok(())
+}
+
+/// Normalize a built-in Python float before repr/ratio so float subclasses
+/// cannot replace Python's decimal reading. NumPy supplies its own
+/// shortest decimal and exact stored ratio, without converting to double.
+pub(crate) fn literal_argument(
+    object: &Bound<'_, PyAny>,
+    include_stored: bool,
+) -> PyResult<Argument> {
+    let py = object.py();
+    let (source, printed) = if numpy_float(object)? {
+        (object.clone(), object.str()?.to_str()?.to_owned())
+    } else if let Ok(float) = object.cast::<PyFloat>() {
+        let source = PyFloat::new(py, float.value());
+        let printed = source.repr()?.to_str()?.to_owned();
+        (source.into_any(), printed)
+    } else {
+        return argument(object);
+    };
+    if matches!(printed.as_str(), "nan" | "inf" | "-inf" | "+inf") || !include_stored {
+        // The engine rejects nonfinite decimal readings for both operations.
+        return Ok(Argument::Ready(Value::Text(printed)));
+    }
+    let pair = source.call_method0("as_integer_ratio")?;
+    let (numerator, denominator) = pair.extract::<(Bound<'_, PyAny>, Bound<'_, PyAny>)>()?;
+    let integer = |part: &Bound<'_, PyAny>| {
+        python_integer(part)?.ok_or_else(|| {
+            PyTypeError::new_err("expected an exact integer in the stored float ratio")
+        })
+    };
+    Ok(Argument::Ready(Value::List(vec![
+        Value::Text(printed),
+        Value::Integer(integer(&numerator)?),
+        Value::Integer(integer(&denominator)?),
+    ])))
+}
+
+pub(crate) fn host_integer<'py>(py: Python<'py>, value: &Integer) -> PyResult<Bound<'py, PyAny>> {
+    if let Some(small) = value.to_i64() {
+        return Ok(small.into_pyobject(py)?.into_any());
+    }
+    let bytes: Vec<_> = value
+        .magnitude_limbs()
+        .iter()
+        .flat_map(|word| word.to_le_bytes())
+        .collect();
+    let magnitude = py
+        .get_type::<PyInt>()
+        .call_method1("from_bytes", (PyBytes::new(py, &bytes), "little"))?;
+    if value.is_negative() {
+        magnitude.neg()
+    } else {
+        Ok(magnitude)
+    }
 }
 
 /// An exact integer from a Python `int` (but not a `bool`).
@@ -302,6 +383,7 @@ pub(crate) fn argument(object: &Bound<'_, PyAny>) -> PyResult<Argument> {
             return Ok(argument);
         }
     }
+    refuse_host_float(object)?;
     let accepted: Vec<&str> = CONVERTERS.iter().map(|(name, _)| *name).collect();
     Err(PyTypeError::new_err(format!(
         "cannot pass a {} to Verin; accepted: {}",

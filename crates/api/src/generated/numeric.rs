@@ -7,17 +7,20 @@ use verin_kernel::{Ctx, Error, Expr, Integer, Value};
 use crate::{OperationCache, into_expression};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["exact", "float", "numeric", "enclosure"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["exact", "float", "numeric", "enclosure", "complex_interval", "complex_interval_real", "complex_interval_imaginary"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
-    crate::OperationSignature { name: "exact", parameters: &[crate::ParameterType::Text], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "float", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Integer), crate::ParameterType::Optional(&crate::ParameterType::Integer)], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "exact", parameters: &[crate::ParameterType::DecimalLiteral], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "float", parameters: &[crate::ParameterType::FloatInput, crate::ParameterType::Optional(&crate::ParameterType::Integer), crate::ParameterType::Optional(&crate::ParameterType::Integer), crate::ParameterType::Optional(&crate::ParameterType::Choice(&["printed", "stored"]))], pending_class: crate::PendingClass::Expression },
     crate::OperationSignature { name: "numeric", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Integer), crate::ParameterType::Optional(&crate::ParameterType::Integer)], pending_class: crate::PendingClass::Expression },
     crate::OperationSignature { name: "enclosure", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "complex_interval", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "complex_interval_real", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "complex_interval_imaginary", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
 ];
 
 static EXACT: OperationCache = OperationCache::new("exact");
@@ -27,6 +30,12 @@ static FLOAT: OperationCache = OperationCache::new("float");
 static NUMERIC: OperationCache = OperationCache::new("numeric");
 
 static ENCLOSURE: OperationCache = OperationCache::new("enclosure");
+
+static COMPLEX_INTERVAL: OperationCache = OperationCache::new("complex_interval");
+
+static COMPLEX_INTERVAL_REAL: OperationCache = OperationCache::new("complex_interval_real");
+
+static COMPLEX_INTERVAL_IMAGINARY: OperationCache = OperationCache::new("complex_interval_imaginary");
 
 /// Options for `exact`.
 #[derive(Clone, Debug, PartialEq)]
@@ -38,6 +47,32 @@ impl Default for ExactOptions {
     }
 }
 
+/// The choices for `float`'s `read_as`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum FloatReadAs {
+    Printed,
+    Stored,
+}
+
+impl FloatReadAs {
+    /// The exact name the engine receives.
+    pub fn name(self) -> &'static str {
+        match self {
+            FloatReadAs::Printed => "printed",
+            FloatReadAs::Stored => "stored",
+        }
+    }
+
+    /// The choice with this exact name.
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "printed" => Some(FloatReadAs::Printed),
+            "stored" => Some(FloatReadAs::Stored),
+            _ => None,
+        }
+    }
+}
+
 /// Options for `float`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FloatOptions {
@@ -45,6 +80,8 @@ pub struct FloatOptions {
     pub digits: Option<Integer>,
     /// Significant binary bits; defaults to the precision in settings.
     pub bits: Option<Integer>,
+    /// Required for text or a host float. Choose its decimal reading or its stored binary value.
+    pub read_as: Option<FloatReadAs>,
 }
 
 impl Default for FloatOptions {
@@ -52,6 +89,7 @@ impl Default for FloatOptions {
         FloatOptions {
             digits: None,
             bits: None,
+            read_as: None,
         }
     }
 }
@@ -84,54 +122,110 @@ impl Default for EnclosureOptions {
     }
 }
 
+/// Options for `complex_interval`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ComplexIntervalOptions {}
+
+impl Default for ComplexIntervalOptions {
+    fn default() -> ComplexIntervalOptions {
+        ComplexIntervalOptions {}
+    }
+}
+
+/// Options for `complex_interval_real`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ComplexIntervalRealOptions {}
+
+impl Default for ComplexIntervalRealOptions {
+    fn default() -> ComplexIntervalRealOptions {
+        ComplexIntervalRealOptions {}
+    }
+}
+
+/// Options for `complex_interval_imaginary`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ComplexIntervalImaginaryOptions {}
+
+impl Default for ComplexIntervalImaginaryOptions {
+    fn default() -> ComplexIntervalImaginaryOptions {
+        ComplexIntervalImaginaryOptions {}
+    }
+}
+
 /// Operations owned by `verin-numeric`, as methods on [`Ctx`].
 pub trait NumericOperations {
-    /// Reads a decimal literal exactly, without going through a floating-point value.
+    /// Reads decimal text exactly, including exponents. A Python float is read as printed.
     ///
-    /// - `text`: A decimal literal, not an expression.
+    /// - `value`: Decimal text or a Python float read as printed, not an expression.
     ///
     /// No claim: The literal specifies the exact value.
     /// No certificate: Reading a literal does not make a claim about another expression.
-    fn exact(&self, text: &str, options: ExactOptions) -> Result<Expr, Error>;
+    fn exact(&self, value: &str, options: ExactOptions) -> Result<Expr, Error>;
 
     /// Rounds a closed real value once, at the requested precision and in the current rounding mode.
     ///
-    /// - `value`: A closed real value.
+    /// - `value`: A closed real value, decimal text, or a host float.
     ///
     /// No claim: Rounding computes a new numerical value rather than proving an exact equality.
     /// No certificate: A numerical guarantee is not a formal proof certificate.
-    fn float(&self, value: Expr, options: FloatOptions) -> Result<Expr, Error>;
+    fn float(&self, value: Value, options: FloatOptions) -> Result<Expr, Error>;
 
     /// Computes an approximation with guaranteed digits, independent of the rounding setting.
     ///
-    /// - `expression`: A closed real expression.
+    /// - `expression`: A closed real or complex expression.
     ///
     /// No claim: The enclosure carries a numerical guarantee, not a formal claim.
     /// No certificate: A numerical guarantee is not a formal proof certificate.
     fn numeric(&self, expression: Expr, options: NumericOptions) -> Result<Expr, Error>;
 
-    /// The closed interval of exact endpoints containing the value.
+    /// A closed real interval or a complex rectangle with exact endpoints.
     ///
     /// - `approximation`: A guaranteed approximation.
     ///
     /// No claim: Reads the enclosure already carried by the approximation.
     /// No certificate: A numerical guarantee is not a formal proof certificate.
     fn enclosure(&self, approximation: Expr, options: EnclosureOptions) -> Result<Expr, Error>;
+
+    /// Constructs the rectangle given by two real intervals.
+    ///
+    /// - `real`: The real component Interval.
+    /// - `imaginary`: The imaginary component Interval.
+    ///
+    /// No claim: Constructs a rectangle without claiming it encloses a particular number.
+    /// No certificate: A numerical guarantee is not a formal proof certificate.
+    fn complex_interval(&self, real: Expr, imaginary: Expr, options: ComplexIntervalOptions) -> Result<Expr, Error>;
+
+    /// The real component Interval.
+    ///
+    /// - `rectangle`: A complex rectangle.
+    ///
+    /// No claim: Reads one component of the rectangle.
+    /// No certificate: A numerical guarantee is not a formal proof certificate.
+    fn complex_interval_real(&self, rectangle: Expr, options: ComplexIntervalRealOptions) -> Result<Expr, Error>;
+
+    /// The imaginary component Interval.
+    ///
+    /// - `rectangle`: A complex rectangle.
+    ///
+    /// No claim: Reads one component of the rectangle.
+    /// No certificate: A numerical guarantee is not a formal proof certificate.
+    fn complex_interval_imaginary(&self, rectangle: Expr, options: ComplexIntervalImaginaryOptions) -> Result<Expr, Error>;
 }
 
 macro_rules! methods { () => {
-    fn exact(&self, text: &str, options: ExactOptions) -> Result<Expr, Error> {
+    fn exact(&self, value: &str, options: ExactOptions) -> Result<Expr, Error> {
         let ExactOptions {} = options;
-        let result = self.call(EXACT.resolve(self)?, &[Value::Text(text.to_owned())])?;
+        let result = self.call(EXACT.resolve(self)?, &[Value::Text(value.to_owned())])?;
         into_expression("exact", result)
     }
 
-    fn float(&self, value: Expr, options: FloatOptions) -> Result<Expr, Error> {
-        let FloatOptions { digits, bits } = options;
+    fn float(&self, value: Value, options: FloatOptions) -> Result<Expr, Error> {
+        let FloatOptions { digits, bits, read_as } = options;
         let result = self.call(FLOAT.resolve(self)?, &[
-            Value::Expr(value),
+            value,
             match digits { Some(value) => Value::Integer(value), None => Value::Nothing },
             match bits { Some(value) => Value::Integer(value), None => Value::Nothing },
+            match read_as { Some(value) => Value::Text(value.name().to_owned()), None => Value::Nothing },
         ])?;
         into_expression("float", result)
     }
@@ -150,6 +244,27 @@ macro_rules! methods { () => {
         let EnclosureOptions {} = options;
         let result = self.call(ENCLOSURE.resolve(self)?, &[Value::Expr(approximation)])?;
         into_expression("enclosure", result)
+    }
+
+    fn complex_interval(&self, real: Expr, imaginary: Expr, options: ComplexIntervalOptions) -> Result<Expr, Error> {
+        let ComplexIntervalOptions {} = options;
+        let result = self.call(COMPLEX_INTERVAL.resolve(self)?, &[
+            Value::Expr(real),
+            Value::Expr(imaginary),
+        ])?;
+        into_expression("complex_interval", result)
+    }
+
+    fn complex_interval_real(&self, rectangle: Expr, options: ComplexIntervalRealOptions) -> Result<Expr, Error> {
+        let ComplexIntervalRealOptions {} = options;
+        let result = self.call(COMPLEX_INTERVAL_REAL.resolve(self)?, &[Value::Expr(rectangle)])?;
+        into_expression("complex_interval_real", result)
+    }
+
+    fn complex_interval_imaginary(&self, rectangle: Expr, options: ComplexIntervalImaginaryOptions) -> Result<Expr, Error> {
+        let ComplexIntervalImaginaryOptions {} = options;
+        let result = self.call(COMPLEX_INTERVAL_IMAGINARY.resolve(self)?, &[Value::Expr(rectangle)])?;
+        into_expression("complex_interval_imaginary", result)
     }
 } }
 

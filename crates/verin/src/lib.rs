@@ -24,7 +24,9 @@ pub use verin_execution::{
 };
 pub use verin_kernel::*;
 #[doc(hidden)]
-pub use verin_numeric::{APPROXIMATION, Arithmetic, FLOAT, rounded_binary};
+pub use verin_numeric::{
+    APPROXIMATION, Arithmetic, COMPLEX_INTERVAL, FLOAT, float_ratio, rounded_binary,
+};
 
 /// The process registry: every crate's registrations, frozen once and
 /// shared by every workspace.

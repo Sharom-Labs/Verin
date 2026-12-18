@@ -3,12 +3,12 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import Literal, TYPE_CHECKING
 
 from verin import _verin
 
 if TYPE_CHECKING:
-    from verin import Approximation, Expression, Float
+    from verin import Approximation, ComplexInterval, Expression, Float, SetExpression
 
 
 class NumericMethods:
@@ -36,15 +36,16 @@ class NumericFloatMethods:
 
     __slots__ = ()
 
-    def __new__(cls, value: Expression, *, digits: int | None = None, bits: int | None = None) -> Float:
+    def __new__(cls, value: Expression | int | str | float, *, digits: int | None = None, bits: int | None = None, read_as: Literal["printed", "stored"] | None = None) -> Float:
         """Rounds a closed real value once, at the requested precision and in the current rounding mode.
 
         Args:
-            value: A closed real value.
+            value: A closed real value, decimal text, or a host float.
             digits: Significant decimal digits; give digits or bits, not both.
             bits: Significant binary bits; defaults to the precision in settings.
+            read_as: Required for text or a host float. Choose its decimal reading or its stored binary value.
         """
-        return _verin.call("float", value, digits, bits)
+        return _verin.call("float", value, digits, bits, read_as)
 
 
 FLOAT_METHODS = (NumericFloatMethods,)
@@ -56,20 +57,48 @@ class NumericApproximationMethods:
     __slots__ = ()
 
     @property
-    def enclosure(self) -> Expression:
-        """The closed interval of exact endpoints containing the value."""
+    def enclosure(self) -> SetExpression | ComplexInterval:
+        """A closed real interval or a complex rectangle with exact endpoints."""
         return _verin.call("enclosure", self)
 
 
 APPROXIMATION_METHODS = (NumericApproximationMethods,)
 
 
-def exact(text: str) -> Expression:
-    """Reads a decimal literal exactly, without going through a floating-point value.
+class NumericComplexIntervalMethods:
+    """`ComplexInterval` methods owned by `verin-numeric`."""
+
+    __slots__ = ()
+
+    def __new__(cls, *, real: Expression, imaginary: Expression) -> ComplexInterval:
+        """Constructs the rectangle given by two real intervals.
+
+        Args:
+            real: The real component Interval.
+            imaginary: The imaginary component Interval.
+        """
+        return _verin.call("complex_interval", real, imaginary)
+
+    @property
+    def real(self) -> Expression:
+        """The real component Interval."""
+        return _verin.call("complex_interval_real", self)
+
+    @property
+    def imaginary(self) -> Expression:
+        """The imaginary component Interval."""
+        return _verin.call("complex_interval_imaginary", self)
+
+
+COMPLEXINTERVAL_METHODS = (NumericComplexIntervalMethods,)
+
+
+def exact(value: str | float) -> Expression:
+    """Reads decimal text exactly, including exponents. A Python float is read as printed.
 
     Args:
-        text: A decimal literal, not an expression.
+        value: Decimal text or a Python float read as printed, not an expression.
     """
-    return _verin.call("exact", text)
+    return _verin.call("exact", value)
 
-__all__ = ["NumericMethods", "NumericFloatMethods", "NumericApproximationMethods", "exact"]
+__all__ = ["NumericMethods", "NumericFloatMethods", "NumericApproximationMethods", "NumericComplexIntervalMethods", "exact"]

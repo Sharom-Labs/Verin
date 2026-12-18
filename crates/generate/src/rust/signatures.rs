@@ -44,6 +44,8 @@ fn parameter_type(kind: Type) -> String {
         | Type::Operator
         | Type::Float
         | Type::Approximation
+        | Type::ComplexInterval
+        | Type::Enclosure
         | Type::NoLimit
         | Type::Rule
         | Type::OffsetScale
@@ -58,6 +60,8 @@ fn parameter_type(kind: Type) -> String {
         Type::Cost => format!("{prefix}Cost"),
         Type::Budget => format!("{prefix}Budget"),
         Type::Text => format!("{prefix}Text"),
+        Type::DecimalLiteral => format!("{prefix}DecimalLiteral"),
+        Type::FloatInput => format!("{prefix}FloatInput"),
         Type::UnitTarget => format!("{prefix}UnitTarget"),
         Type::Certificate => format!("{prefix}Certificate"),
         Type::Nothing => format!("{prefix}Nothing"),

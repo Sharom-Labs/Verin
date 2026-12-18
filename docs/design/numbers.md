@@ -9,8 +9,8 @@ Approved 2026-12-16.
   built on the guaranteed layer. The mpmath port in symrs is an algorithm
   reference only.
 - **`Approximation`:** a number known to guaranteed digits. `.enclosure` gives
-  an interval with exact endpoints that is guaranteed to contain the true
-  value. Prose says "guaranteed digits".
+  a real interval or complex rectangle with exact endpoints, guaranteed to
+  contain the true value. Prose says "guaranteed digits".
 
 The words "certified" and "certificate" are reserved for formal, re-checkable
 proofs (Lean). Numeric guarantees use "guaranteed".
@@ -34,26 +34,56 @@ such as `exp(0)` are recognized first.
 - `PrecisionNotReached` (formerly `NotCertified`) is raised when the requested
   guaranteed digits can't be reached.
 
+### Literal readings and complex enclosures (approved 2026-12-18)
+
+- `exact(value)` reads decimal text exactly, including signed exponents:
+  `exact("1e-5")` is 1/100000 and `exact("2.5E3")` is 2500. A Python float
+  is read from its shortest `repr`: `exact(0.1)` is 1/10 and
+  `exact(0.1 + 0.2)` is 30000000000000004/100000000000000000. `exact` does
+  not take `read_as`; bare decimals are still not expression syntax.
+- `Float(value, digits=…, read_as="printed")` uses that decimal reading.
+  `read_as="stored"` uses the exact binary value. For a string the stored
+  reading first converts the decimal to the nearest binary64 (ties to even),
+  as Python's `float` does. A NumPy floating scalar supplies its own shortest
+  decimal and exact binary ratio without widening or narrowing it first.
+  Verin rounds the selected value once at the requested precision and in
+  the active rounding mode. `float(verin_float)` explicitly converts the
+  stored value back to a Python float; Verin zero has no sign.
+- Text and host floats require `read_as`. The error for omitting it shows
+  both rounded values at the requested precision; a misspelling suggests the
+  closest choice. The readings can differ even below 53 bits: `"936.440650"`
+  at 50 bits can double-round. At 53 bits rounding `0.1` toward zero also
+  distinguishes them. A Verin value has one meaning: `Float(value, bits=…)`
+  rounds it once, and `read_as` does not apply. Host floats in arithmetic
+  remain refused; use an explicit `Float` or `exact("0.1")`.
+- `ComplexInterval(real=Interval(…), imaginary=Interval(…))` is the
+  rectangle given by its two intervals. Its `.real` and `.imaginary`
+  components are the corresponding intervals. `z.numeric(digits=…)` on a
+  closed non-real value returns an `Approximation` with a `ComplexInterval`
+  as `.enclosure`; both components must meet the requested precision.
+
 ### Numeric stack as built
 
-- `exact("0.1")` reads signed base-ten integers and fixed-point decimals
-  straight into exact rationals. Bare decimals are still not expression
-  syntax; a Python `float` is not an exact literal.
 - `Float(value, bits=…)` (or `digits=…`) stores a binary dyadic and its
-  precision. Explicit `digits` selects $\lceil n\log_2(10)\rceil$ bits.
-  Arithmetic on rounded operands uses the active precision and rounding.
-  Exact operands are not first rounded
-  to that precision. A closed elementary call refines its guaranteed
+  precision. Explicit `digits` selects the ceiling of the number of binary
+  bits needed for that many decimal digits. Arithmetic on rounded operands
+  uses the active precision and rounding. Exact operands are not first
+  rounded to that precision. A closed elementary call refines its guaranteed
   enclosure until both endpoints round to the same value, or declines.
-- `value.numeric(bits=…)` (or `digits=…`) returns an `Approximation` of
-  a closed real value. Its `.enclosure` is a closed `Interval` with exact
-  endpoints. For an exact value the endpoints coincide. Otherwise the
-  engine requires both endpoints to round to the same requested number of
-  significant digits or bits in nearest-even mode, irrespective of the
-  caller's rounding setting. Unresolved values (including free symbols and
-  undefined functions) fail with `PrecisionNotReached`, not a sample.
-- All four entry points share the Rust/Python/C operation table. Neither
-  rounded nor guaranteed results are promoted to formal evidence.
+- `value.numeric(bits=…)` (or `digits=…`) returns an `Approximation` of a
+  closed value. In each component, exact values have coincident endpoints;
+  otherwise the engine requires both endpoints to round to the same
+  requested number of significant digits or bits in nearest-even mode,
+  irrespective of the caller's rounding setting. If an approximate
+  imaginary component could be zero, evaluation refines rather than
+  guessing whether the result is real. Unresolved values (including free
+  symbols and undefined functions) fail with `PrecisionNotReached`, not a
+  sample.
+- The operations share the Rust/Python/C declaration table. Rust `float`
+  and C `verin_float` accept an expression or decimal text via `Value` or
+  `verin_value`, respectively; the host-float form carries `[printed text,
+  numerator, denominator]` with a positive power-of-two denominator.
+  Neither rounded nor guaranteed results are promoted to formal evidence.
   One-line and Python code forms include the precision explicitly.
 
 ## Infinities
