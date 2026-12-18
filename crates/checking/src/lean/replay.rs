@@ -53,6 +53,7 @@ pub fn lean_certify_with(
     let mut reasons = Vec::with_capacity(certificates.len());
     let mut claims: Vec<LeanClaim> = Vec::new();
     let mut slots = Vec::new();
+    let mut narrow = Vec::new();
     for (index, certificate) in certificates.iter().enumerate() {
         let level = check_certificate(ctx, certificate)?;
         levels.push(level);
@@ -63,7 +64,15 @@ pub fn lean_certify_with(
         match theorem(ctx, certificate) {
             Ok((claim, Coverage::Whole)) => {
                 claims.push(claim);
-                slots.push(index);
+                slots.push(Some(index));
+                reasons.push(None);
+            }
+            Ok((claim, Coverage::WithFallback(fallback))) => {
+                claims.push(claim);
+                slots.push(Some(index));
+                narrow.push((claims.len(), index, fallback.statement.clone()));
+                claims.push(*fallback);
+                slots.push(None);
                 reasons.push(None);
             }
             Ok((_, Coverage::Partial(why))) => reasons.push(Some(why)),
@@ -90,7 +99,8 @@ pub fn lean_certify_with(
             "Lean returned a verdict count different from the claims sent",
         ));
     }
-    for (&index, verdict) in slots.iter().zip(checked.verdicts) {
+    for (slot, verdict) in slots.into_iter().zip(&checked.verdicts) {
+        let Some(index) = slot else { continue };
         match verdict {
             Verdict::Accepted if !covers_claim(ctx, &certificates[index], levels[index]) => {
                 reasons[index] = Some(
@@ -102,6 +112,13 @@ pub fn lean_certify_with(
             Verdict::Rejected(reason) => {
                 reasons[index] = Some(format!("Lean rejected the claim: {reason}"));
             }
+        }
+    }
+    for (slot, index, statement) in narrow {
+        if levels[index] != EvidenceLevel::LeanCertified
+            && checked.verdicts[slot] == Verdict::Accepted
+        {
+            reasons[index] = Some(format!("Lean proved only the real branch: {statement}"));
         }
     }
     Ok(LeanCertification {

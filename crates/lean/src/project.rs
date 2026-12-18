@@ -35,6 +35,7 @@ pub struct LeanProject {
     /// configuration, and the source of the project's own library
     /// (`Cedar.lean` and everything below `Cedar/`), whose build is current.
     pub(crate) identity: String,
+    pub(crate) osr_replay: bool,
 }
 
 impl LeanProject {
@@ -133,7 +134,7 @@ impl LeanProject {
                 "`lake env` did not name the Lean executable and module path".into(),
             ));
         };
-        if let Some((osr, _)) = osr {
+        if let Some((osr, _)) = &osr {
             let library = osr
                 .join(".lake/build/lib/lean")
                 .canonicalize()
@@ -154,6 +155,7 @@ impl LeanProject {
             lean: PathBuf::from(lean),
             lean_path: OsString::from(lean_path),
             identity: hex(hasher.finish()),
+            osr_replay: osr.is_some(),
         })
     }
 }
@@ -191,6 +193,7 @@ fn replay_dependency(root: &Path) -> Result<Option<(PathBuf, String)>, LeanError
         "--",
         "OSR",
         "OSR.lean",
+        "lakefile.lean",
         "lakefile.toml",
         "lake-manifest.json",
         "lean-toolchain",
@@ -237,6 +240,7 @@ fn source_hash(root: &Path) -> String {
     }
     let mut sources = Vec::new();
     collect_sources(&root.join("Cedar"), &mut sources);
+    collect_sources(&root.join("CedarOSR"), &mut sources);
     sources.sort();
     for source in &sources {
         let relative = source.strip_prefix(root).unwrap_or(source);

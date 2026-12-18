@@ -2,9 +2,27 @@
 //! Every partial operation adds its domain predicate; no junk value becomes
 //! a valid solution by using Lean's total functions at a pole.
 
-use cedar_kernel::{BuiltinFunction as B, Ctx, Error, Expr, IdMap, NodeView, StandardDomain};
+use cedar_kernel::{
+    BuiltinFunction as B, Ctx, Error, Expr, FactBits, IdMap, NodeView, StandardDomain,
+};
 
 use super::super::{statement::push, terms::unsupported};
+
+#[derive(Default)]
+pub(super) struct Domain {
+    pub(super) explicit: Vec<String>,
+    pub(super) real_only: Vec<String>,
+}
+
+impl Domain {
+    pub(super) fn all(&self) -> Vec<String> {
+        let mut all = self.explicit.clone();
+        for fact in &self.real_only {
+            push(&mut all, fact.clone());
+        }
+        all
+    }
+}
 
 pub(super) struct Real<'c, 'w> {
     pub(super) ctx: &'c Ctx<'w>,
@@ -26,16 +44,16 @@ impl<'c, 'w> Real<'c, 'w> {
         })
     }
 
-    pub(super) fn value(
-        &mut self,
-        e: Expr,
-        x: &str,
-        domain: &mut Vec<String>,
-    ) -> Result<String, Error> {
+    pub(super) fn value(&mut self, e: Expr, x: &str, domain: &mut Domain) -> Result<String, Error> {
         Ok(match self.ctx.view(e)? {
             NodeView::Integer(n) => format!("({n} : ℝ)"),
             NodeView::Rational(q) => format!("(({} : ℝ) / {})", q.numerator(), q.denominator()),
-            NodeView::Symbol(_) if e == self.variable && !x.is_empty() => x.into(),
+            NodeView::Symbol(_) if e == self.variable && !x.is_empty() => {
+                if let Some(fact) = self.sign(e, x)? {
+                    push(&mut domain.explicit, fact);
+                }
+                x.into()
+            }
             NodeView::Symbol(_) if e != self.variable && is_real(self.ctx, e)? => {
                 if let Some(name) = self.names.get(&e) {
                     name.clone()
@@ -48,8 +66,8 @@ impl<'c, 'w> Real<'c, 'w> {
             }
             NodeView::Guarded { value, conditions } => {
                 for &guard in conditions {
-                    let guard = self.condition(guard, x)?;
-                    push(domain, guard);
+                    let guard = self.condition(guard, x, domain)?;
+                    push(&mut domain.explicit, guard);
                 }
                 self.value(value, x, domain)?
             }
@@ -79,14 +97,14 @@ impl<'c, 'w> Real<'c, 'w> {
                                 format!("({base} ^ ({n} : ℕ))")
                             }
                             NodeView::Integer(n) => {
-                                push(domain, format!("{base} ≠ 0"));
+                                push(&mut domain.explicit, format!("{base} ≠ (0 : ℝ)"));
                                 format!("({base} ^ ({n} : ℤ))")
                             }
                             NodeView::Rational(q)
                                 if q.numerator().to_i64() == Some(1)
                                     && q.denominator().to_i64() == Some(2) =>
                             {
-                                push(domain, format!("0 ≤ {base}"));
+                                push(&mut domain.real_only, format!("(0 : ℝ) ≤ {base}"));
                                 format!("(Real.sqrt {base})")
                             }
                             _ => {
@@ -103,13 +121,24 @@ impl<'c, 'w> Real<'c, 'w> {
                             "exp" => "Real.exp",
                             "log" => {
                                 // A principal log is a real value only on the positive ray.
-                                push(domain, format!("0 < {a}"));
+                                if let NodeView::Call {
+                                    function,
+                                    arguments: &[u],
+                                } = self.ctx.view(arg)?
+                                    && function == B::Magnitude.id()
+                                {
+                                    let u = self.value(u, x, domain)?;
+                                    push(&mut domain.explicit, format!("{u} ≠ (0 : ℝ)"));
+                                } else {
+                                    push(&mut domain.explicit, format!("{a} ≠ (0 : ℝ)"));
+                                    push(&mut domain.real_only, format!("(0 : ℝ) < {a}"));
+                                }
                                 "Real.log"
                             }
                             "sin" => "Real.sin",
                             "cos" => "Real.cos",
                             "tan" => {
-                                push(domain, format!("Real.cos {a} ≠ 0"));
+                                push(&mut domain.explicit, format!("Real.cos {a} ≠ 0"));
                                 "Real.tan"
                             }
                             "arctan" => "Real.arctan",
@@ -117,7 +146,8 @@ impl<'c, 'w> Real<'c, 'w> {
                             "cosh" => "Real.cosh",
                             "tanh" => "Real.tanh",
                             "arcsin" | "arccos" => {
-                                push(domain, format!("-1 ≤ {a} ∧ {a} ≤ 1"));
+                                push(&mut domain.real_only, format!("(-1 : ℝ) ≤ {a}"));
+                                push(&mut domain.real_only, format!("{a} ≤ (1 : ℝ)"));
                                 if name == "arcsin" {
                                     "Real.arcsin"
                                 } else {
@@ -125,7 +155,7 @@ impl<'c, 'w> Real<'c, 'w> {
                                 }
                             }
                             "sqrt" => {
-                                push(domain, format!("0 ≤ {a}"));
+                                push(&mut domain.real_only, format!("(0 : ℝ) ≤ {a}"));
                                 "Real.sqrt"
                             }
                             _ if is(B::Magnitude) => return Ok(format!("|{a}|")),
@@ -148,7 +178,21 @@ impl<'c, 'w> Real<'c, 'w> {
         })
     }
 
-    fn condition(&mut self, e: Expr, x: &str) -> Result<String, Error> {
+    pub(super) fn sign(&self, e: Expr, name: &str) -> Result<Option<String>, Error> {
+        let facts = self.ctx.stored_facts(e)?.bits;
+        Ok([
+            (FactBits::POSITIVE, format!("(0 : ℝ) < {name}")),
+            (FactBits::NEGATIVE, format!("{name} < (0 : ℝ)")),
+            (FactBits::ZERO, format!("{name} = (0 : ℝ)")),
+            (FactBits::NONZERO, format!("{name} ≠ (0 : ℝ)")),
+            (FactBits::NONNEGATIVE, format!("(0 : ℝ) ≤ {name}")),
+            (FactBits::NONPOSITIVE, format!("{name} ≤ (0 : ℝ)")),
+        ]
+        .into_iter()
+        .find_map(|(bit, p)| facts.contains(bit).then_some(p)))
+    }
+
+    fn condition(&mut self, e: Expr, x: &str, domain: &mut Domain) -> Result<String, Error> {
         let NodeView::Call {
             function,
             arguments,
@@ -160,38 +204,38 @@ impl<'c, 'w> Real<'c, 'w> {
         if is(B::True) || is(B::False) {
             return Ok(if is(B::True) { "True" } else { "False" }.into());
         }
-        if let &[p] = arguments
-            && is(B::Not)
-        {
-            return Ok(format!("¬ ({})", self.condition(p, x)?));
-        }
-        if is(B::And) || is(B::Or) {
-            let op = if is(B::And) { " ∧ " } else { " ∨ " };
+        if is(B::And) {
             let conditions = arguments
                 .iter()
-                .map(|&p| self.condition(p, x))
+                .map(|&p| self.condition(p, x, domain))
                 .collect::<Result<Vec<_>, _>>()?;
-            return Ok(format!("({})", conditions.join(op)));
+            return Ok(super::super::statement::conjunction(&conditions));
         }
         let &[a, b] = arguments else {
             return Err(unsupported("an unexpected Rubi guard"));
         };
-        let op = [
-            (B::Equal, "="),
-            (B::NotEqual, "≠"),
-            (B::Less, "<"),
-            (B::LessOrEqual, "≤"),
-            (B::Greater, ">"),
-            (B::GreaterOrEqual, "≥"),
+        let (op, a, b) = match [
+            B::Equal,
+            B::NotEqual,
+            B::Less,
+            B::LessOrEqual,
+            B::Greater,
+            B::GreaterOrEqual,
         ]
         .into_iter()
-        .find_map(|(k, op)| is(k).then_some(op))
-        .ok_or_else(|| unsupported("a Rubi guard outside the real relations"))?;
-        let mut domain = Vec::new();
-        let left = self.value(a, x, &mut domain)?;
-        let right = self.value(b, x, &mut domain)?;
-        push(&mut domain, format!("({left} {op} {right})"));
-        Ok(super::super::statement::conjunction(&domain))
+        .find(|&b| is(b))
+        {
+            Some(B::Equal) => ("=", a, b),
+            Some(B::NotEqual) => ("≠", a, b),
+            Some(B::Less) => ("<", a, b),
+            Some(B::LessOrEqual) => ("≤", a, b),
+            Some(B::Greater) => ("<", b, a),
+            Some(B::GreaterOrEqual) => ("≤", b, a),
+            _ => return Err(unsupported("a Rubi guard outside the real relations")),
+        };
+        let left = self.value(a, x, domain)?;
+        let right = self.value(b, x, domain)?;
+        Ok(format!("{left} {op} {right}"))
     }
 }
 

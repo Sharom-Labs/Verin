@@ -340,6 +340,12 @@ Other gaps:
 - Verdicts are cached, keyed by the certificate's hash and the pinned Lean and
   Mathlib versions.
 
+Real `method="rubi"` certificates that replay against OSR use the separate
+[`lean-osr/`](../../lean-osr/README.md) project. This is opt-in: installing
+Cedar or building its regular Lean library does not fetch the fork. A
+citation is not a proof of the answer, and proof of a narrower region
+never upgrades a whole antiderivative certificate.
+
 ## The bridge works both ways
 
 - **Cedar to Lean:** certificates are structured data, consumed both by

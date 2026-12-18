@@ -1,5 +1,6 @@
 import Cedar.Rules.Integration
 import OSR.Integration
+import Mathlib.Analysis.Calculus.Deriv.ZPow
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.FunProp
 import Mathlib.Tactic.Ring
@@ -25,23 +26,41 @@ simproc realIntValue (OSR.intValue? (_ : ℝ)) := .ofQ fun u α e => do
     catch _ => return .continue
   | _, _, _ => return .continue
 
-/-- Every condition holds near a point where a continuous real term is
-    strictly positive. -/
-theorem eventuallyPos {u : ℝ → ℝ} {t : ℝ} (c : ContinuousAt u t) (h : 0 < u t) :
-    ∀ᶠ v in 𝓝 t, 0 < u v := c.eventually (lt_mem_nhds h)
-
-theorem eventuallyNonzero {u : ℝ → ℝ} {t : ℝ} (c : ContinuousAt u t) (h : u t ≠ 0) :
-    ∀ᶠ v in 𝓝 t, u v ≠ 0 := c.eventually (isOpen_ne.mem_nhds h)
+/-- Transport a nonzero condition to a neighbourhood of the residual point. -/
+theorem eventuallyNe {u v : ℝ → ℝ} {t : ℝ}
+    (cu : ContinuousAt u t) (cv : ContinuousAt v t) (h : u t ≠ v t) :
+    ∀ᶠ x in 𝓝 t, u x ≠ v x := by
+  have h' := (cu.sub cv).eventually_ne (sub_ne_zero.mpr h)
+  filter_upwards [h'] with x hx
+  exact sub_ne_zero.mp hx
 
 /-- Use exact classical field identities only, never numeric sampling. -/
 macro "cedar_osr_identity" : tactic => `(tactic|
-  first | rfl | ring1 | (field_simp (disch := grind) <;> ring1))
+  first
+  | rfl
+  | ring1
+  | ((try simp only [Real.log_abs, id_eq, Pi.add_apply, Pi.mul_apply, Function.comp_apply, zpow_neg_one, zpow_natCast, zpow_neg]) <;>
+      first | ring1 | (field_simp (disch := grind) <;> ring1)))
+
+macro "cedar_osr_conditions" : tactic => `(tactic|
+  first | assumption | decide | (norm_num at * <;> grind) | positivity)
 
 /-- Transport across checked construction equalities. -/
 theorem transport {F G : ℝ → ℝ} {a b t : ℝ} (h : HasDerivAt G a t)
-    (hf : ∀ v, F v = G v) (hd : a = b) : HasDerivAt F b t := by
-  have e : F = G := funext hf
-  simpa only [e, ← hd] using h
+    (hf : F =ᶠ[𝓝 t] G) (hd : a = b) : HasDerivAt F b t :=
+  hd ▸ h.congr_of_eventuallyEq hf
+
+/-- The residual's syntax may have been normalized by Cedar and `simp` in
+    different ways. Check that both readings give the same derivative. -/
+macro "cedar_osr_residual " proof:term " on " h:ident : tactic => `(tactic|
+  first
+  | exact $proof
+  | simpa only [zpow_natCast, zpow_neg, zpow_neg_one, neg_one_mul] using $proof
+  | (apply Cedar.OSRReplay.transport $proof
+     · first
+       | (filter_upwards [$h] with v hv; cedar_osr_identity)
+       | (apply Filter.Eventually.of_forall; intro v; cedar_osr_identity)
+     · cedar_osr_identity))
 
 private initialize citationCache : IO.Ref (Std.HashMap (Name × String) Name) ← IO.mkRef {}
 private initialize catalogue : IO.Ref (Option (Std.HashMap String (Name × Option Name))) ←
@@ -103,9 +122,17 @@ elab "cedar_osr_reduce " citation:ident id:str loc:(location)? : tactic =>
 
 end Cedar.OSRReplay
 
-/-- Entailment between two neighbourhood guards at the same point. -/
+/-- A residual may be evaluated at a different point. At that point,
+    prove strict inequalities and nonzero tests by continuity, not by
+    reusing the parent neighbourhood as if the coordinates were equal. -/
+macro "cedar_osr_open_guard" : tactic => `(tactic|
+  first
+  | (apply ContinuousAt.eventually_lt <;> first | fun_prop | cedar_osr_conditions)
+  | (apply Cedar.OSRReplay.eventuallyNe <;> first | fun_prop | cedar_osr_conditions)
+  | (apply Filter.Eventually.of_forall; intro v; cedar_osr_conditions))
+
 macro "cedar_osr_region " h:ident : tactic => `(tactic|
   first
   | assumption
-  | (filter_upwards [$h] with v hv; first | trivial | norm_num at * <;> grind)
-  | (apply Filter.Eventually.of_forall; intro v; norm_num <;> grind))
+  | (filter_upwards [$h] with v hv; cedar_osr_conditions)
+  | (repeat' apply Filter.Eventually.and; all_goals cedar_osr_open_guard))

@@ -95,6 +95,8 @@ pub fn lean_claim(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<LeanClaim,
 pub(crate) enum Coverage {
     /// The theorem implies the whole claim.
     Whole,
+    /// Also try an explicitly narrower theorem, without raising evidence.
+    WithFallback(Box<LeanClaim>),
     /// It implies only part of the claim (why not the rest): Lean's
     /// acceptance raises no level.
     Partial(String),

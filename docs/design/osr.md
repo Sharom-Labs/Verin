@@ -427,7 +427,7 @@ have to agree with the derivative checker to pass.
 - **The region.** A theorem states where it holds: wherever the pattern is
   defined near the point. That is the part of the answer Lean can vouch for.
 
-### Lean replay of a Rubi answer (to build)
+### Lean replay of a Rubi answer
 
 1. **Citation check:** each cited theorem exists in OSR's Lean project at the
    pinned commit, its type is `OSR.Calculus.CRule.Holds <rule> <domain>` for
@@ -448,9 +448,20 @@ have to agree with the derivative checker to pass.
    while `Real.log`'s rule speaks only for `x > 0`), the certificate must say
    which part Lean proves; the rest keeps the checker's level.
 
-What is missing: all of it beyond step 1's design. It needs one Lean
-environment holding both Cedar's library and OSR's (decision 1), a real-valued
-term printer (the bridge prints `ℂ` terms only), and an OSR `eval` simp set.
+The [opt-in Lake project](../../lean-osr/README.md) now implements this
+replay for the supported real fragment. It pins the local OSR revision,
+checks the exported real theorem and its axioms, and uses the match only
+as a witness. Lean instantiates `CRule.Holds`, checks the conditions and
+local definedness, verifies the residual derivatives (at their actual
+substitution points), and checks the construction equalities against the
+original integrand and returned primitive. The cached verdict depends on
+the bridge, Cedar's Lean library, and the pinned OSR revision.
+
+The whole proof must establish the rule regions from the answer's domain;
+it cannot add a premise and still upgrade the result. For example, where
+Cedar's principal logarithm may have complex values, a theorem for only
+its positive real branch is reported separately. Complex rules, piecewise
+answers and terms outside the real printer still use Cedar's checker.
 
 ### The Lean versions
 
@@ -461,9 +472,8 @@ term printer (the bridge prints `ℂ` terms only), and an OSR `eval` simp set.
 | C. Vendor OSR's proofs into Cedar's project and build them at 4.36 | 81 MB of Lean source; proofs may break on a newer Mathlib; every OSR update is a port | one kernel | only for a small, used subset |
 | D. Cedar moves to OSR's pin | Cedar's library and lane D's replay work move back a version | one kernel | no: OSR would pin Cedar's toolchain |
 
-Neither project's Lean code was built for this page (budget rule: a Mathlib
-build at another pin is hours of CPU). Contacting OSR's author is the user's
-alone.
+Option A now works against the local OSR fork at Cedar's Lean pin. The
+regular gate does not build it; publishing the fork is the user's decision.
 
 ## `method="rubi"` and `method="auto"`
 

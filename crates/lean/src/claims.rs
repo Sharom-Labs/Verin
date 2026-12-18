@@ -81,7 +81,9 @@ impl LeanClaim {
     /// outside Mathlib and Cedar, or a forbidden word.
     pub fn refusal(&self) -> Option<String> {
         for module in &self.imports {
-            let allowed = (module.starts_with("Mathlib.") || module.starts_with("Cedar."))
+            let allowed = (module.starts_with("Mathlib.")
+                || module.starts_with("Cedar.")
+                || module == "CedarOSR.Replay")
                 && module
                     .chars()
                     .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '_');

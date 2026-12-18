@@ -27,6 +27,12 @@ pub(crate) fn record(
     let tuple = |items: &[Expr]| ctx.construct_builtin(BuiltinFunction::Tuple, items);
     let mut payload = vec![integrand, variable, result];
     let claim = tuple(&payload)?;
+    // Tuples lift guards. Encode each step value with its own conditions so
+    // a parent's guard is not accidentally used at a substituted coordinate.
+    let pack = |e| match ctx.view(e)? {
+        NodeView::Guarded { value, conditions } => tuple(&[value, tuple(conditions)?]),
+        _ => tuple(&[e, tuple(&[])?]),
+    };
     if rubi && !citations.is_empty() && citations.iter().all(|c| c.replay.is_some()) {
         let steps = citations
             .iter()
@@ -35,13 +41,20 @@ pub(crate) fn record(
                 let residuals = step
                     .residuals
                     .iter()
-                    .map(|r| tuple(r))
+                    .map(|&[f, value, at]| tuple(&[pack(f)?, pack(value)?, pack(at)?]))
                     .collect::<Result<Vec<_>, _>>()?;
                 tuple(&[
                     ctx.integer(Integer::from_i64(step.rule as i64))?,
-                    step.integrand,
-                    step.result,
-                    tuple(&step.bindings)?,
+                    pack(step.integrand)?,
+                    pack(step.result)?,
+                    tuple(
+                        &step
+                            .bindings
+                            .iter()
+                            .copied()
+                            .map(pack)
+                            .collect::<Result<Vec<_>, _>>()?,
+                    )?,
                     tuple(&residuals)?,
                 ])
             })

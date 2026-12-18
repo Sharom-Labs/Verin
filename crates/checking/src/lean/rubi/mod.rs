@@ -3,17 +3,18 @@
 //! is checked against the independently printed certificate claim.
 
 mod real;
+mod residual;
 
 use std::fmt::Write;
 
 use cedar_kernel::{BuiltinFunction as B, Certificate, Ctx, Error, Expr, NodeView};
 use cedar_lean::LeanClaim;
-use cedar_osr::{Domain, Term, data::integration_entries};
+use cedar_osr::{Domain as OSRDomain, Term, data::integration_entries};
 
 use super::{Coverage, statement::conjunction, terms::unsupported};
-use real::Real;
+use real::{Domain, Real};
 
-pub(crate) const IMPORT: &str = "Cedar.OSRReplay";
+pub(crate) const IMPORT: &str = "CedarOSR.Replay";
 
 struct Step<'a> {
     citation: &'a str,
@@ -34,6 +35,13 @@ fn tuple<'a>(ctx: &'a Ctx<'_>, e: Expr) -> Result<&'a [Expr], Error> {
     }
 }
 
+fn unpack(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
+    let &[value, guards] = tuple(ctx, e)? else {
+        return Err(unsupported("invalid guarded value in Rubi replay"));
+    };
+    ctx.guarded(value, tuple(ctx, guards)?)
+}
+
 fn read<'a>(ctx: &Ctx<'_>, certificate: &Certificate, e: Expr) -> Result<Step<'a>, Error> {
     let &[index, integrand, result, bindings, residuals] = tuple(ctx, e)? else {
         return Err(unsupported("invalid Rubi replay step"));
@@ -50,7 +58,7 @@ fn read<'a>(ctx: &Ctx<'_>, certificate: &Certificate, e: Expr) -> Result<Step<'a
     };
     let rule = entry.rule();
     let Some(citation) = rule
-        .record(Domain::Real)
+        .record(OSRDomain::Real)
         .filter(|r| r.certified)
         .and_then(|r| r.theorem.as_deref())
     else {
@@ -81,10 +89,12 @@ fn read<'a>(ctx: &Ctx<'_>, certificate: &Certificate, e: Expr) -> Result<Step<'a
         .iter()
         .map(String::as_str)
         .filter(|s| !bound.iter().any(|b| b == s));
+    let raw_bindings = tuple(ctx, bindings)?;
     let bindings = names
-        .zip(tuple(ctx, bindings)?.iter().copied())
-        .collect::<Vec<_>>();
-    if bindings.len() != tuple(ctx, e).and_then(|xs| tuple(ctx, xs[3]))?.len()
+        .zip(raw_bindings)
+        .map(|(n, &e)| Ok((n, unpack(ctx, e)?)))
+        .collect::<Result<Vec<_>, Error>>()?;
+    if bindings.len() != raw_bindings.len()
         || bindings.len() + bound.len() != rule.variables.len()
         || bindings
             .iter()
@@ -95,17 +105,18 @@ fn read<'a>(ctx: &Ctx<'_>, certificate: &Certificate, e: Expr) -> Result<Step<'a
     let residuals = tuple(ctx, residuals)?
         .iter()
         .map(|&r| {
-            tuple(ctx, r)?
-                .try_into()
-                .map_err(|_| unsupported("invalid Rubi residual"))
+            let &[f, value, at] = tuple(ctx, r)? else {
+                return Err(unsupported("invalid Rubi residual"));
+            };
+            Ok([unpack(ctx, f)?, unpack(ctx, value)?, unpack(ctx, at)?])
         })
-        .collect::<Result<Vec<_>, _>>()?;
+        .collect::<Result<Vec<_>, Error>>()?;
     Ok(Step {
         citation,
         rule: &rule.id,
         bindings,
-        integrand,
-        result,
+        integrand: unpack(ctx, integrand)?,
+        result: unpack(ctx, result)?,
         residuals,
     })
 }
@@ -124,8 +135,20 @@ fn derivative(f: &str, value: &str, at: &str) -> String {
     format!("HasDerivAt (fun {V} : ℝ => {value}) {f} {at}")
 }
 
+fn rendered_derivative(
+    terms: &mut Real<'_, '_>,
+    f: Expr,
+    value: Expr,
+) -> Result<(String, String), Error> {
+    let mut guards = Domain::default();
+    let f_at = terms.value(f, T, &mut Domain::default())?;
+    terms.value(f, V, &mut guards)?;
+    let value = terms.value(value, V, &mut guards)?;
+    Ok((derivative(&f_at, &value, T), region(T, &guards.all())))
+}
+
 fn env(terms: &mut Real<'_, '_>, step: &Step<'_>) -> Result<String, Error> {
-    let mut domain = Vec::new();
+    let mut domain = Domain::default();
     let entries = step
         .bindings
         .iter()
@@ -134,14 +157,14 @@ fn env(terms: &mut Real<'_, '_>, step: &Step<'_>) -> Result<String, Error> {
             Ok(format!("if cedar_key = \"{name}\" then {value} else "))
         })
         .collect::<Result<String, Error>>()?;
-    if !domain.is_empty() {
+    if !domain.all().is_empty() {
         return Err(unsupported("a partial parameter in the OSR environment"));
     }
     Ok(format!("fun cedar_key : String => {entries}0"))
 }
 
 fn transport(out: &mut String, indent: &str, raw: &str) {
-    writeln!(out, "{indent}apply Cedar.OSRReplay.transport ({raw})\n{indent}· intro cedar_v; cedar_osr_identity\n{indent}· cedar_osr_identity").unwrap();
+    writeln!(out, "{indent}apply Cedar.OSRReplay.transport ({raw})\n{indent}· filter_upwards [cedar_region] with cedar_v cedar_guard; cedar_osr_identity\n{indent}· cedar_osr_identity").unwrap();
 }
 
 fn step_proof(
@@ -151,22 +174,21 @@ fn step_proof(
     steps: &[Step<'_>],
 ) -> Result<(), Error> {
     let step = &steps[index];
-    let mut guards = Vec::new();
-    let f = terms.value(step.integrand, T, &mut Vec::new())?;
-    terms.value(step.integrand, V, &mut guards)?;
-    let value = terms.value(step.result, V, &mut guards)?;
-    let statement = derivative(&f, &value, T);
-    let region = region(T, &guards);
+    let (statement, domain) = rendered_derivative(terms, step.integrand, step.result)?;
     let env = env(terms, step)?;
     let cite = format!("{} \"{}\"", step.citation, step.rule);
     writeln!(
         out,
-        "  have cedar_d{index} ({T} : ℝ) (cedar_region : {region}) : {statement} := by"
+        "  have cedar_d{index} ({T} : ℝ) (cedar_region : {domain}) : {statement} := by"
     )
     .unwrap();
     writeln!(out, "    cedar_osr_cite {cite} as cedar_holds, cedar_rule").unwrap();
     writeln!(out, "    let cedar_env : String → ℝ := {env}").unwrap();
-    writeln!(out, "    have cedar_point := cedar_region.self_of_nhds").unwrap();
+    writeln!(
+        out,
+        "    have cedar_point := Filter.Eventually.self_of_nhds cedar_region"
+    )
+    .unwrap();
     writeln!(out, "    have cedar_raw := cedar_holds cedar_env (by cedar_osr_reduce {cite} <;> norm_num <;> grind) {T} (by\n      filter_upwards [cedar_region] with cedar_v cedar_guard\n      cedar_osr_reduce {cite} <;> norm_num <;> grind)").unwrap();
     if step.residuals.is_empty() {
         writeln!(
@@ -178,30 +200,39 @@ fn step_proof(
         let mut phi = String::new();
         let mut child_proofs = Vec::new();
         for (hole, &[f, value, at]) in step.residuals.iter().enumerate() {
-            let primitive = terms.value(value, V, &mut Vec::new())?;
+            let primitive = terms.value(value, V, &mut Domain::default())?;
             write!(
                 phi,
                 "if cedar_key = (cedar_rule.integrals[{hole}]!).1 then {primitive} else "
             )
             .unwrap();
-            let child = steps
+            let name = if let Some(child) = steps
                 .iter()
                 .enumerate()
                 .skip(index + 1)
                 .find(|(_, s)| s.integrand == f && s.result == value)
                 .map(|(i, _)| i)
-                .ok_or_else(|| unsupported("the residual has no recorded OSR proof"))?;
-            let at = terms.value(at, T, &mut Vec::new())?;
-            child_proofs.push(format!(
-                "(cedar_d{child} {at} (by cedar_osr_region cedar_region))"
-            ));
+            {
+                format!("cedar_d{child}")
+            } else {
+                // A rational/elementary algorithm may close a residual; do
+                // not assume that the engine's candidate differentiates back.
+                let name = format!("cedar_residual{hole}");
+                let (claim, region) = rendered_derivative(terms, f, value)?;
+                let proof = residual::differentiate(terms, value)?;
+                writeln!(out, "    have {name} ({T} : ℝ) (cedar_region : {region}) : {claim} := by\n      have cedar_point := Filter.Eventually.self_of_nhds cedar_region").unwrap();
+                transport(out, "      ", &proof);
+                name
+            };
+            let at = terms.value(at, T, &mut Domain::default())?;
+            child_proofs.push(format!("({name} {at} (by cedar_osr_region cedar_region))"));
         }
         writeln!(
             out,
             "    let cedar_phi : String → ℝ → ℝ := fun cedar_key cedar_v => {phi}0"
         )
         .unwrap();
-        writeln!(out, "    have cedar_deriv := (cedar_raw.2 cedar_phi (by\n      intro cedar_hole cedar_mem\n      cedar_osr_reduce {cite} at cedar_mem\n      rcases cedar_mem with {}\n      all_goals cedar_osr_reduce {cite}\n      all_goals first {})).2", vec!["rfl"; step.residuals.len()].join(" | "), child_proofs.iter().map(|p| format!("| exact {p}")).collect::<Vec<_>>().join(" ")).unwrap();
+        writeln!(out, "    have cedar_deriv := (cedar_raw.2 cedar_phi (by\n      intro cedar_hole cedar_mem\n      cedar_osr_reduce {cite} at cedar_mem\n      rcases cedar_mem with {}\n      all_goals cedar_osr_reduce {cite}\n      all_goals first {})).2", vec!["rfl"; step.residuals.len()].join(" | "), child_proofs.iter().map(|p| format!("| cedar_osr_residual {p} on cedar_region")).collect::<Vec<_>>().join(" ")).unwrap();
         writeln!(out, "    cedar_osr_reduce {cite} at cedar_deriv").unwrap();
     }
     transport(out, "    ", "cedar_deriv");
@@ -217,7 +248,7 @@ fn compose(terms: &mut Real<'_, '_>, f: Expr, steps: &[Step<'_>]) -> Result<Stri
     if let NodeView::Guarded { value, .. } = terms.ctx.view(f)? {
         return compose(terms, value, steps);
     }
-    if let Ok(c) = terms.value(f, "", &mut Vec::new()) {
+    if let Ok(c) = terms.value(f, "", &mut Domain::default()) {
         return Ok(format!("(hasDerivAt_id {T}).const_mul {c}"));
     }
     if let NodeView::Call {
@@ -234,7 +265,7 @@ fn compose(terms: &mut Real<'_, '_>, f: Expr, steps: &[Step<'_>]) -> Result<Stri
         if function == B::Multiply.id() {
             let (mut factors, mut rest) = (Vec::new(), Vec::new());
             for &p in arguments {
-                match terms.value(p, "", &mut Vec::new()) {
+                match terms.value(p, "", &mut Domain::default()) {
                     Ok(c) => factors.push(c),
                     Err(_) => rest.push(p),
                 }
@@ -276,30 +307,55 @@ pub(super) fn claim(
         ));
     }
     let mut terms = Real::new(ctx, x)?;
-    let mut guards = Vec::new();
-    let integrand = terms.value(f, T, &mut Vec::new())?;
+    let mut guards = Domain::default();
+    let integrand = terms.value(f, T, &mut Domain::default())?;
     terms.value(f, V, &mut guards)?;
     let primitive = terms.value(result, V, &mut guards)?;
     let mut proof = String::new();
+    if guards.all() != guards.explicit {
+        writeln!(
+            proof,
+            "  have cedar_region : {} := by cedar_osr_region cedar_region",
+            region(T, &guards.all())
+        )
+        .unwrap();
+    }
+    proof.push_str("  have cedar_point := Filter.Eventually.self_of_nhds cedar_region\n");
     for i in (0..steps.len()).rev() {
         step_proof(&mut terms, &mut proof, i, &steps)?;
     }
     let raw = compose(&mut terms, f, &steps)?;
     transport(&mut proof, "  ", &raw);
-    let parameters = (0..terms.parameters.len())
-        .map(|i| format!("(cedar_param{i} : ℝ) "))
-        .collect::<String>();
-    let statement = format!(
-        "{parameters}({T} : ℝ) (cedar_region : {}) : {}",
-        region(T, &guards),
-        derivative(&integrand, &primitive, T)
-    );
-    Ok((
-        LeanClaim {
-            imports: vec![IMPORT.into()],
-            statement,
-            proof,
-        },
-        Coverage::Whole,
-    ))
+    let parameters = terms
+        .parameters
+        .iter()
+        .enumerate()
+        .map(|(i, &e)| {
+            let name = format!("cedar_param{i}");
+            let mut binder = format!("({name} : ℝ) ");
+            if let Some(sign) = terms.sign(e, &name)? {
+                write!(binder, "(cedar_sign{i} : {sign}) ").unwrap();
+            }
+            Ok(binder)
+        })
+        .collect::<Result<String, Error>>()?;
+    let make_claim = |guards: &[String]| LeanClaim {
+        imports: vec![IMPORT.into()],
+        statement: format!(
+            "{parameters}({T} : ℝ) (cedar_region : {}) : {}",
+            region(T, guards),
+            derivative(&integrand, &primitive, T)
+        ),
+        proof: proof.clone(),
+    };
+    let all = guards.all();
+    let whole = make_claim(&guards.explicit);
+    // A whole proof must derive the real branch conditions; the fallback
+    // states them explicitly and never upgrades the original certificate.
+    let coverage = if all == guards.explicit {
+        Coverage::Whole
+    } else {
+        Coverage::WithFallback(Box::new(make_claim(&all)))
+    };
+    Ok((whole, coverage))
 }
