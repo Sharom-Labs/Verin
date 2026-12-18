@@ -103,6 +103,40 @@ fn a_pending_value_keeps_the_settings_it_captured() {
 }
 
 #[test]
+fn a_deferred_call_can_be_traced_after_it_has_been_observed() {
+    #[derive(Default)]
+    struct Trace(std::sync::Mutex<Vec<Step>>);
+    impl Recorder for Trace {
+        fn record(&self, value: Step) {
+            self.0.lock().unwrap().push(value);
+        }
+    }
+    with_registry(extended(), |ctx| {
+        let saved = Arc::new(Settings {
+            precision_bits: 200,
+            ..Settings::default()
+        });
+        let pending = ctx.with_settings(saved, |ctx| {
+            ctx.pending(spec(ctx, "test.precision", vec![]))
+        })?;
+        assert_eq!(ctx.force(pending)?, int(ctx, 200));
+        let observer = Arc::new(Settings {
+            recording: true,
+            precision_bits: 10,
+            ..Settings::default()
+        });
+        let trace = Arc::new(Trace::default());
+        let output = ctx.with_settings(observer, |ctx| {
+            ctx.with_recorder(trace.clone(), |ctx| ctx.force_recorded(pending))
+        })?;
+        assert_eq!(output, int(ctx, 200));
+        let steps = trace.0.lock().unwrap();
+        assert!(steps.iter().any(|step| step.output == Value::Expr(output)));
+        Ok(())
+    });
+}
+
+#[test]
 fn an_interrupted_force_names_the_value_to_resume() {
     let ws = workspace();
     let limits = Limits {

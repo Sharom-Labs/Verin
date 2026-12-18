@@ -292,6 +292,7 @@ static void resume_budgeted_lazy(Context *ctx) {
 static void persistence(Context *ctx) {
     const char *path = "session.work";
     Expr pending;
+    (void)parse(ctx, "unlabelled_symbol");
     OK(verin_expand_lazy(ctx, parse(ctx, "(x+1)^2"), NULL, &pending));
     Value *name, *e = verin_value_new_expression(pending), *pair, *labels, *report;
     OK(verin_value_new_text("poly", N, &name));
@@ -315,8 +316,8 @@ static void persistence(Context *ctx) {
     verin_symbol_options options;
     verin_symbol_options_init(&options);
     options.domain = parse(fresh, "Reals");
-    Expr real_x;
-    OK(verin_symbol(fresh, "x", N, &options, &real_x));
+    Expr incompatible;
+    OK(verin_symbol(fresh, "unlabelled_symbol", N, &options, &incompatible));
     assert(verin_load_into(fresh, path, N, &loaded) == VERIN_USAGE_ERROR && !loaded);
     assert(verin_error_kind(verin_context_error(fresh)) == VERIN_ERROR_NAME_CONFLICT);
     OK(verin_workspace_restart(other));

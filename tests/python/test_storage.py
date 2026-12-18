@@ -6,6 +6,8 @@ from datetime import datetime
 import pytest
 
 from verin import (
+    Integer,
+
     NameConflict,
     Reals,
     SavedWork,
@@ -82,6 +84,22 @@ def test_merging_shares_symbols_and_raises_on_a_conflict(tmp_path):
         assert str(load(tmp_path / "t.verin")["value"]) == "t + 1"
 
 
+
+def test_unlabelled_symbol_declarations_survive_save_and_merge(tmp_path):
+    path = tmp_path / "registry.work"
+    with Workspace():
+        Symbol("unlabelled_real", domain=Reals)
+        save(path, value=Integer(42), include_cache=False)
+    with Workspace():
+        assert load(path, merge=True).names == ("value",)
+        with pytest.raises(NameConflict):
+            Symbol("unlabelled_real")
+    with Workspace():
+        Symbol("unlabelled_real")
+        with pytest.raises(NameConflict):
+            load(path, merge=True)
+
+
 def test_a_damaged_file_raises(tmp_path):
     x = Symbol("x")
     save(tmp_path / "x.verin", value=x)
@@ -148,3 +166,22 @@ def test_default_deferred_observations_agree_after_save(tmp_path):
         assert pending == eager and hash(pending) == hash(eager)
         assert not read.is_deferred and str(read) == str(eager)
     assert str(restored["polynomial"](4)) == str((t+3)(4))
+
+
+@pytest.mark.parametrize("protocol", [0, 5])
+def test_pickle_loads_a_deferred_expression_into_the_current_workspace(protocol):
+    import pickle
+
+    with Workspace():
+        t = Symbol("pickle_t", domain=Reals)
+        result = (t + 1).expand.lazy()
+        payload = pickle.dumps((t, result), protocol=protocol)
+        assert not result.is_deferred
+    with Workspace():
+        restored, restored_result = pickle.loads(payload)
+        t = Symbol("pickle_t", domain=Reals)
+        assert restored == t and restored_result == t + 1
+    with Workspace():
+        Symbol("pickle_t")
+        with pytest.raises(NameConflict):
+            pickle.loads(payload)

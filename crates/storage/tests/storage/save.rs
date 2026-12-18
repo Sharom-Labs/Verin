@@ -98,6 +98,35 @@ fn values_round_trip_into_a_fresh_workspace() {
 }
 
 #[test]
+fn unreferenced_symbols_are_restored_in_each_workspace() {
+    let clock = FakeClock::new();
+    let make = |reverse| {
+        in_workspace(|ctx| {
+            if reverse {
+                symbol(ctx, "z");
+            }
+            member(ctx, "unused", "Reals")?;
+            if !reverse {
+                symbol(ctx, "z");
+            }
+            save(ctx, &[], &options(&clock))
+        })
+    };
+    let saved = make(true);
+    assert_eq!(saved.bytes, make(false).bytes);
+    in_workspace(|ctx| {
+        let work = load(ctx, &saved.bytes)?;
+        assert_eq!(work.names().count(), 0);
+        let restored = ctx
+            .existing_symbol("unused", &Decorations::default())
+            .unwrap();
+        assert_eq!(restored, member(ctx, "unused", "Reals")?);
+        assert!(ctx.existing_symbol("z", &Decorations::default()).is_some());
+        Ok(())
+    });
+}
+
+#[test]
 fn a_conflicting_symbol_raises_name_conflict() {
     let clock = FakeClock::new();
     let saved = saved_sample(&clock);
