@@ -6,6 +6,8 @@ use verin_kernel::Decorations;
 pub(crate) enum Kind {
     /// ASCII decimal digits.
     Integer(String),
+    Text(String),
+    Dot,
     Name {
         name: String,
         decorations: Decorations,

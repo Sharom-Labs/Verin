@@ -284,11 +284,85 @@ fn a_stopped_search_can_publish_its_best_valid_expression() -> Result<(), Error>
             assert_eq!(part.reason, reason);
             let description = ctx.describe(partial, Default::default())?;
             assert!(description.contains(reason) && description.contains(&part.hint));
-            assert_eq!(line(ctx, partial)?, line(ctx, value)?);
-            assert_eq!(code(ctx, partial)?, code(ctx, value)?);
+            let label = reason.replace('_', " ");
+            let printed = format!("incomplete(\"{label}\", test.best(7))");
+            assert_eq!(line(ctx, partial)?, printed);
+            assert!(code(ctx, partial)?.contains("test.best(7)"));
             assert_eq!(ctx.add(partial, integer(ctx, 5)?)?, integer(ctx, 12)?);
             assert_eq!(ctx.force(partial)?, value);
         }
         Ok(())
     })
+}
+
+#[test]
+fn continuing_the_factor_remainder_gives_the_unlimited_answer() {
+    use std::time::Duration;
+    with_ctx(|ctx| {
+        let parse = |s: &str| ctx.parse(s, ParseOptions::default());
+        let x = symbol(ctx, "x")?;
+        let caps = CallBudget {
+            time: Some(Duration::ZERO),
+            memory: None,
+        };
+        for n in [2, 3] {
+            let power = ctx.power(x, integer(ctx, n)?)?;
+            let quotient = ctx.add(power, integer(ctx, -1)?)?;
+            let CallOutcome::Incomplete(marker) = run_operation(
+                ctx,
+                ctx.operation("factor").unwrap(),
+                &[Value::Expr(quotient)],
+                caps,
+            )?
+            else {
+                panic!("a zero budget must stop before starting the factorization");
+            };
+            let partial = ctx.multiply(x, marker)?;
+            let restored = parse(&line(ctx, partial)?)?;
+            assert_eq!(restored, partial);
+            assert_eq!(
+                ctx.incomplete_parts(restored, Default::default())?[0].part,
+                marker
+            );
+            let whole = ctx.multiply(x, quotient)?;
+            let continued = ctx.with_call_budget(Some(Duration::from_secs(1)), None, |ctx| {
+                retry_incomplete(ctx, restored)
+            })?;
+            assert_eq!(continued, ctx.factor(whole, Default::default())?);
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn continuing_an_integral_sum_does_not_integrate_finished_terms_again() {
+    use std::time::Duration;
+    with_ctx(|ctx| {
+        let parse = |s: &str| ctx.parse(s, ParseOptions::default());
+        let x = symbol(ctx, "x")?;
+        for n in [2, 3] {
+            let rest = format!("x^{n}");
+            let partial = parse(&format!(
+                r#"x + incomplete("time limit", integral({rest}, x))"#
+            ))?;
+            assert_eq!(parse(&line(ctx, partial)?)?, partial);
+            let full = ctx.integrate(parse(&format!("1 + {rest}"))?, x, Default::default())?;
+            let continued = ctx.with_call_budget(Some(Duration::from_secs(1)), None, |ctx| {
+                retry_incomplete(ctx, partial)
+            })?;
+            assert_eq!(continued, ctx.force(full)?);
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn continuing_simplify_uses_the_already_justified_form() {
+    with_ctx(|ctx| {
+        let parse = |s: &str| ctx.parse(s, ParseOptions::default());
+        let stopped = parse(r#"incomplete("time limit", simplify((x² - 1)/(x - 1)))"#)?;
+        let full = ctx.simplify(parse("(x² - 1)/(x - 1)")?, Default::default())?;
+        assert_eq!(retry_incomplete(ctx, stopped)?, full);
+        Ok(())
+    });
 }

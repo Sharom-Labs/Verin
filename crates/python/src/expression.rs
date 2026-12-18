@@ -316,6 +316,25 @@ impl Expression {
         engine::run_attached(py, &self.workspace, move |ctx| ctx.is_deferred(e))
     }
 
+    /// Computes deferred work, or continues a stopped mathematical call.
+    fn evaluate(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        let handle = self.handle;
+        engine::run_expression(py, &self.workspace, move |ctx| {
+            let outcome = verin::run_intrinsic(
+                ctx,
+                "evaluate",
+                &[verin::Value::Expr(handle)],
+                Default::default(),
+                |ctx| verin::evaluate_incomplete(ctx, handle).map(verin::Value::Expr),
+            )?;
+            match outcome {
+                verin::CallOutcome::Value(verin::Value::Expr(e))
+                | verin::CallOutcome::Incomplete(e) => Ok(e),
+                _ => unreachable!("evaluation always returns an expression"),
+            }
+        })
+    }
+
     /// The readable one-line form.
     fn __str__(&self, py: Python<'_>) -> PyResult<String> {
         self.text(py, None)

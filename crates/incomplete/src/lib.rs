@@ -1,0 +1,383 @@
+//! Shared inert invocation format. Parsing and printing do not dispatch a
+//! stopped call, and neither its name nor its text options are math symbols.
+
+use verin_kernel::{
+    Ctx, Decorations, Error, ErrorKind, Expr, FunctionDescriptor, FunctionId, FunctionProperties,
+    IncompleteLimit, Integer, NodeView, PropertyValue, RegistrationError, RegistryBuilder,
+};
+
+const CALL: &str = "uncomputed";
+const TEXT: &str = "verin.internal.incomplete_text";
+
+#[derive(Clone, Copy)]
+pub enum Reason {
+    Time,
+    Memory,
+    Interrupted,
+}
+
+impl Reason {
+    const ALL: [Self; 3] = [Self::Time, Self::Memory, Self::Interrupted];
+
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::Time => "time_limit",
+            Self::Memory => "memory_limit",
+            Self::Interrupted => "interrupted",
+        }
+    }
+
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Time => "time limit",
+            Self::Memory => "memory limit",
+            Self::Interrupted => "interrupted",
+        }
+    }
+
+    pub const fn hint(self) -> &'static str {
+        match self {
+            Self::Time => "Try the call again with a larger time budget or scope time limit.",
+            Self::Memory => "Try the call again with a larger memory budget or scope memory limit.",
+            Self::Interrupted => "Try the call again when it can run to completion.",
+        }
+    }
+
+    pub fn from_error(error: &Error) -> Option<Self> {
+        use verin_execution::InterruptKind;
+        Some(match error.kind.interruption()?.kind {
+            InterruptKind::TimeLimit { .. } => Self::Time,
+            InterruptKind::MemoryLimit { .. } | InterruptKind::EngineMemoryLimit { .. } => {
+                Self::Memory
+            }
+            InterruptKind::Cancelled => return None,
+        })
+    }
+
+    pub fn from_label(label: &str) -> Result<Self, Error> {
+        if let Some(reason) = Self::ALL.into_iter().find(|reason| reason.label() == label) {
+            return Ok(reason);
+        }
+        // Only three choices; order suggestions by character edit distance.
+        let nearest = Self::ALL
+            .into_iter()
+            .min_by_key(|reason| distance(label, reason.label()));
+        let suggestions: Vec<String> = nearest
+            .into_iter()
+            .map(|reason| reason.label().into())
+            .collect();
+        Err(Error::new(
+            ErrorKind::UnknownName {
+                name: label.into(),
+                suggestions: suggestions.clone(),
+            },
+            format!(
+                "unknown incomplete reason {label:?}; did you mean {:?}?",
+                suggestions[0]
+            ),
+        ))
+    }
+
+    fn from_key(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|reason| reason.key() == key)
+    }
+}
+
+fn distance(input: &str, choice: &str) -> usize {
+    let mut row: Vec<_> = (0..=choice.len()).collect();
+    for (index, c) in input.chars().enumerate() {
+        let mut previous = row[0];
+        row[0] = index + 1;
+        for (j, b) in choice.chars().enumerate() {
+            let next = (previous + usize::from(c != b))
+                .min(row[j] + 1)
+                .min(row[j + 1] + 1);
+            previous = std::mem::replace(&mut row[j + 1], next);
+        }
+    }
+    row[choice.len()]
+}
+
+pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
+    let key = builder.property_key("unevaluated_operation");
+    for reason in Reason::ALL {
+        let head = register_head(builder, reason.key(), Some(1))?;
+        builder.function_property(head, key, PropertyValue::Text(reason.key().into()))?;
+    }
+    register_head(builder, CALL, None)?;
+    register_head(builder, TEXT, Some(1))?;
+    Ok(())
+}
+
+fn register_head(
+    builder: &mut RegistryBuilder,
+    name: &str,
+    arity: Option<u32>,
+) -> Result<FunctionId, RegistrationError> {
+    builder.function(FunctionDescriptor {
+        name: name.into(),
+        decorations: Decorations::default(),
+        arity,
+        properties: FunctionProperties {
+            holds_arguments: true,
+            keeps_argument_guards: true,
+            ..FunctionProperties::default()
+        },
+        construct: None,
+        facts: None,
+    })
+}
+
+fn head(ctx: &Ctx<'_>, name: &str) -> Result<FunctionId, Error> {
+    ctx.registry().function(name).ok_or_else(|| {
+        Error::new(
+            ErrorKind::Internal,
+            format!("missing incomplete-result head {name}"),
+        )
+    })
+}
+
+pub fn build(ctx: &Ctx<'_>, reason: Reason, name: &str, inputs: &[Expr]) -> Result<Expr, Error> {
+    if let [best] = inputs {
+        let limit = match reason {
+            Reason::Time => Some(IncompleteLimit::Time),
+            Reason::Memory => Some(IncompleteLimit::Memory),
+            Reason::Interrupted => None,
+        };
+        if let Some(limit) = limit
+            && ctx
+                .registry()
+                .function(&format!(
+                    "best_{}_{}",
+                    name.replace('_', "__").replace('.', "_"),
+                    reason.key()
+                ))
+                .is_some()
+        {
+            return ctx.incomplete_best(name, *best, limit);
+        }
+    }
+    let call = call(ctx, name, inputs)?;
+    ctx.construct(head(ctx, reason.key())?, &[call])
+}
+
+fn call(ctx: &Ctx<'_>, name: &str, inputs: &[Expr]) -> Result<Expr, Error> {
+    let mut arguments = Vec::with_capacity(inputs.len() + 1);
+    arguments.push(text(ctx, name)?);
+    arguments.extend_from_slice(inputs);
+    ctx.construct(head(ctx, CALL)?, &arguments)
+}
+
+/// Text within a diagnostic is not a free symbol or a mathematical integer.
+pub fn text(ctx: &Ctx<'_>, text: &str) -> Result<Expr, Error> {
+    let mut bytes: Vec<_> = text.bytes().chain([1]).collect();
+    bytes.resize(bytes.len().next_multiple_of(8), 0);
+    let limbs = bytes
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .copied()
+        .map(u64::from_le_bytes)
+        .collect();
+    let number = ctx.integer(Integer::from_sign_and_limbs(false, limbs))?;
+    ctx.construct(head(ctx, TEXT)?, &[number])
+}
+
+pub fn read_text(ctx: &Ctx<'_>, e: Expr) -> Result<Option<String>, Error> {
+    let NodeView::Call {
+        function,
+        arguments: [number],
+    } = ctx.view(e)?
+    else {
+        return Ok(None);
+    };
+    if !ctx
+        .registry()
+        .function_descriptor(function)
+        .is_some_and(|head| head.name == TEXT)
+    {
+        return Ok(None);
+    }
+    unpack_text(ctx, *number)
+}
+
+fn unpack_text(ctx: &Ctx<'_>, e: Expr) -> Result<Option<String>, Error> {
+    let NodeView::Integer(number) = ctx.view(e)? else {
+        return Ok(None);
+    };
+    if number.is_negative() {
+        return Ok(None);
+    }
+    let mut bytes: Vec<_> = number
+        .magnitude_limbs()
+        .iter()
+        .flat_map(|limb| limb.to_le_bytes())
+        .collect();
+    while bytes.last() == Some(&0) {
+        bytes.pop();
+    }
+    if bytes.pop() != Some(1) {
+        return Ok(None);
+    }
+    Ok(String::from_utf8(bytes).ok())
+}
+
+pub struct Invocation<'w> {
+    pub reason: Reason,
+    pub name: String,
+    pub inputs: &'w [Expr],
+    /// Saved expressions from before the text carrier used an integer for a
+    /// named option on integrate. Decode that legacy input for display.
+    pub legacy: bool,
+}
+
+impl Invocation<'_> {
+    pub fn display_name(&self) -> &str {
+        if self.name == "integrate" {
+            "integral"
+        } else {
+            &self.name
+        }
+    }
+
+    pub fn display_len(&self, ctx: &Ctx<'_>) -> Result<usize, Error> {
+        if self.name == "integrate"
+            && self.inputs.len() == 3
+            && self.input_text(ctx, 2)?.as_deref() == Some("auto")
+        {
+            return Ok(2);
+        }
+        Ok(self.inputs.len())
+    }
+
+    pub fn input_text(&self, ctx: &Ctx<'_>, index: usize) -> Result<Option<String>, Error> {
+        let argument = self.inputs[index];
+        if self.legacy && self.name == "integrate" && index == 2 {
+            return unpack_text(ctx, argument);
+        }
+        read_text(ctx, argument)
+    }
+}
+
+pub fn view<'w>(
+    ctx: &Ctx<'w>,
+    e: Expr,
+    function: FunctionId,
+    arguments: &'w [Expr],
+) -> Result<Option<Invocation<'w>>, Error> {
+    let [call] = arguments else { return Ok(None) };
+    let registry = ctx.registry();
+    let Some(descriptor) = registry.function_descriptor(function) else {
+        return Ok(None);
+    };
+    if let Some(reason) = Reason::from_key(&descriptor.name) {
+        let NodeView::Call {
+            function,
+            arguments: [name, inputs @ ..],
+        } = ctx.view(*call)?
+        else {
+            return Ok(None);
+        };
+        if Some(function) != registry.function(CALL) {
+            return Ok(None);
+        }
+        if let Some(name) = read_text(ctx, *name)? {
+            return Ok(Some(Invocation {
+                reason,
+                name,
+                inputs,
+                legacy: false,
+            }));
+        }
+        if let NodeView::Symbol(symbol) = ctx.view(*name)?
+            && let Some(encoded) = ctx
+                .symbol_definition(symbol)?
+                .name
+                .strip_prefix("uncomputed_")
+        {
+            return Ok(Some(Invocation {
+                reason,
+                name: decode_name(encoded),
+                inputs,
+                legacy: true,
+            }));
+        }
+        return Ok(None);
+    }
+    if let Some(stem) = descriptor.name.strip_prefix("best_")
+        && let Some(best) = ctx.incomplete_best_info(e)?
+        && let Some(reason) = Reason::from_key(best.reason)
+        && let Some(encoded) = stem
+            .strip_suffix(reason.key())
+            .and_then(|s| s.strip_suffix('_'))
+    {
+        return Ok(Some(Invocation {
+            reason,
+            name: decode_name(encoded),
+            inputs: arguments,
+            legacy: false,
+        }));
+    }
+    Ok(None)
+}
+
+fn decode_name(encoded: &str) -> String {
+    let mut chars = encoded.chars().peekable();
+    let mut name = String::with_capacity(encoded.len());
+    while let Some(c) = chars.next() {
+        name.push(if c != '_' {
+            c
+        } else if chars.next_if_eq(&'_').is_some() {
+            '_'
+        } else {
+            '.'
+        });
+    }
+    name
+}
+
+/// Assemble an already-earned partial answer after a resource stop. The
+/// short finalization deadline is only for packaging saved handles; it is
+/// never used to search for more answers. If packaging itself cannot finish,
+/// leave the original interruption intact. Hard memory stops get no extra
+/// allocation allowance here.
+pub fn publish_partial(
+    ctx: &Ctx<'_>,
+    error: Error,
+    finish: impl FnOnce(&Ctx<'_>, Reason) -> Result<(Expr, Expr), Error>,
+) -> Error {
+    let Some(reason @ Reason::Time) = Reason::from_error(&error) else {
+        return error;
+    };
+    if ctx.registry().function(CALL).is_none() {
+        return error;
+    }
+    let limits = verin_execution::Limits {
+        time_limit: Some(std::time::Duration::from_millis(1)),
+        ..*ctx.run().limits()
+    };
+    let run = verin_execution::Run::new(
+        limits,
+        verin_execution::Clock::system(),
+        verin_execution::CancelToken::new(),
+        ctx.run().engine_memory().clone(),
+        1,
+    );
+    match ctx
+        .workspace()
+        .run(ctx.settings().clone(), &run, |ctx| finish(ctx, reason))
+    {
+        Ok((expression, part)) => Error::new(
+            ErrorKind::Incomplete {
+                expression,
+                parts: vec![verin_kernel::IncompletePart {
+                    part,
+                    reason: reason.key().into(),
+                    hint: reason.hint().into(),
+                }],
+            },
+            error.message,
+        ),
+        Err(_) => error,
+    }
+}

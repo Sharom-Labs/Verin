@@ -22,7 +22,7 @@ def _notes(parts: list[_IncompletePart]) -> str:
         return ""
     notes = "".join(
         f"<li><code>{escape(str(entry.part))}</code> "
-        f"({escape(entry.reason)}). {escape(entry.hint)}</li>"
+        f"({escape(entry.reason)}).</li>"
         for entry in parts
     )
     return f"<div><strong>Incomplete</strong><ul>{notes}</ul></div>"

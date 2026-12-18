@@ -93,3 +93,46 @@ fn nonmonic_factors_of_unequal_degree() {
     assert!(result.check(&input, &run).unwrap());
     assert_eq!(result.factors, factors.map(|factor| (factor, 1)));
 }
+
+#[test]
+fn every_reported_divisor_leaves_an_exact_retryable_quotient() {
+    use std::time::Duration;
+    use verin_execution::{CancelToken, Clock, EngineMemory, FakeClock, Limits, Run};
+
+    let _test = verin_test_support::start();
+    for coefficients in [[0, -2, 1, 1], [0, 6, -5, 1], [0, -1, 0, 1]] {
+        let input = polynomial(&coefficients);
+        let clock = FakeClock::new();
+        let limit = Duration::from_secs(1);
+        let limited = Run::new(
+            Limits {
+                time_limit: Some(limit),
+                ..Limits::default()
+            },
+            Clock::Fake(clock.clone()),
+            CancelToken::new(),
+            EngineMemory::new(),
+            1,
+        );
+        let mut saved = None;
+        let stopped = input.factor_with_progress(
+            &limited,
+            Some(&mut |factor, rest| {
+                saved = Some((factor.clone(), rest.clone()));
+                clock.advance(limit);
+            }),
+        );
+        assert!(matches!(
+            stopped,
+            Err(verin_polynomials::PolynomialError::Interrupted(_))
+        ));
+        let (factor, rest) = saved.expect("the discovered divisor survives a stop");
+        let fresh = run();
+        assert_eq!(factor.multiply(&rest, &fresh).unwrap(), input);
+        let mut resumed = rest.factor(&fresh).unwrap().factors;
+        resumed.push((factor, 1));
+        let full = input.factor(&fresh).unwrap();
+        assert_eq!(resumed.len(), full.factors.len());
+        assert!(resumed.iter().all(|piece| full.factors.contains(piece)));
+    }
+}
