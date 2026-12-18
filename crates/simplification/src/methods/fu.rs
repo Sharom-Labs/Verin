@@ -1,12 +1,60 @@
 //! Circular angle transformations from Fu's rule system. Additive rules
 //! can cancel across terms; run them on the sum before comparing costs.
 
-use cedar_kernel::{BuiltinFunction as B, Ctx, Error, Expr, NodeView};
+use cedar_kernel::{BuiltinFunction as B, Ctx, Error, Expr, FunctionId, NodeView};
 
 use super::{Tools, trig};
 use crate::rewrite::{
     Rewrite, argument_of, factors, integer, power_parts, product, small_integer, sum,
 };
+
+/// When matching is selected, it already tries the shared circular
+/// product and square rules. Run Fu only where its extra contractions can
+/// apply; in particular a sum of bare squares needs no second pass.
+pub(super) fn applies(
+    tools: &Tools<'_, '_>,
+    head: FunctionId,
+    terms: &[Expr],
+) -> Result<bool, Error> {
+    if !tools.matching_selected {
+        return Ok(head == B::Add.id() || head == B::Multiply.id());
+    }
+    if head != B::Add.id() {
+        return Ok(false);
+    }
+    let mut suitable = 0;
+    for &term in terms.iter().take(64) {
+        let NodeView::Call {
+            function,
+            arguments,
+        } = tools.ctx.view(term)?
+        else {
+            continue;
+        };
+        if function != B::Multiply.id() {
+            continue;
+        }
+        for &factor in arguments {
+            if let NodeView::Call {
+                function,
+                arguments,
+            } = tools.ctx.view(factor)?
+                && (function == B::Sin.id()
+                    || function == B::Cos.id()
+                    || (function == B::Power.id()
+                        && small_integer(tools.ctx, arguments[1])? == Some(3)
+                        && argument_of(tools.ctx, arguments[0], B::Sin.id())?.is_some()))
+            {
+                suitable += 1;
+                if suitable == 2 {
+                    return Ok(true);
+                }
+                break;
+            }
+        }
+    }
+    Ok(false)
+}
 
 pub(super) fn simplify(
     tools: &mut Tools<'_, '_>,
@@ -28,21 +76,25 @@ pub(super) fn simplify(
         return Ok(None);
     }
     let mut candidates = Vec::new();
-    if let Some(rewrite) = trig::squares(tools, node, false)? {
+    if !tools.matching_selected
+        && let Some(rewrite) = trig::squares(tools, node, false)?
+    {
         candidates.push(rewrite);
     }
     let pairs = arguments
         .iter()
+        .take(64)
         .map(|&t| BinaryTerm::read(ctx, t))
         .collect::<Result<Vec<_>, _>>()?;
     let powers = arguments
         .iter()
+        .take(64)
         .map(|&t| SinPower::read(ctx, t))
         .collect::<Result<Vec<_>, _>>()?;
     // This is a quadratic scan; keep it bounded for very wide sums.
-    for (i, left) in pairs.iter().enumerate().take(64) {
+    for (i, left) in pairs.iter().enumerate() {
         ctx.check()?;
-        for (j, right) in pairs.iter().enumerate().take(64).skip(i + 1) {
+        for (j, right) in pairs.iter().enumerate().skip(i + 1) {
             let fused = match (left, right) {
                 (Some(left), Some(right)) => left.fuse(ctx, right)?,
                 _ => match (powers[i], powers[j]) {

@@ -58,7 +58,7 @@ pub fn simplify_with_report(
     }
     let mut engine = Engine {
         tools: Tools::new(ctx),
-        work_measure: crate::measure::Measure::new(ctx),
+        work_measure: (!options.weights.is_empty()).then(|| crate::measure::Measure::new(ctx)),
         methods: &options.methods,
         report: Report::default(),
         memo: IdMap::default(),
@@ -66,8 +66,14 @@ pub fn simplify_with_report(
         started,
         time_budget: options.time_budget,
     };
-    engine.tools.measure.set_weights(&options.weights);
-    let size = engine.work_measure.size(ctx, value)?;
+    if !options.weights.is_empty() {
+        engine.tools.measure.set_weights(&options.weights);
+    }
+    engine.tools.matching_selected = options
+        .methods
+        .iter()
+        .any(|&index| METHODS[index].name == "trig.matching");
+    let size = engine.work_size(value)?;
     engine.report.budget = options.budget.unwrap_or_else(|| {
         if options.time_budget.is_some() {
             u64::MAX
@@ -92,7 +98,7 @@ pub fn simplify_with_report(
 
 struct Engine<'c, 'w, 'o> {
     tools: Tools<'c, 'w>,
-    work_measure: crate::measure::Measure,
+    work_measure: Option<crate::measure::Measure>,
     methods: &'o [usize],
     report: Report,
     /// Per sweep: each part's rewritten form, by (part, root).
@@ -104,6 +110,13 @@ struct Engine<'c, 'w, 'o> {
 }
 
 impl Engine<'_, '_, '_> {
+    fn work_size(&mut self, value: Expr) -> Result<u64, Error> {
+        match &mut self.work_measure {
+            Some(measure) => measure.size(self.tools.ctx, value),
+            None => self.tools.size(value),
+        }
+    }
+
     fn passes(&mut self, start: Expr) -> Result<Expr, Error> {
         let mut current = start;
         let mut current_size = self.tools.size(current)?;
@@ -280,9 +293,13 @@ impl Engine<'_, '_, '_> {
                 NodeView::Guarded { value, conditions } => (value, conditions.to_vec()),
                 _ => (node, Vec::new()),
             };
-            if !matches!(ctx.view(value)?, NodeView::Call { .. }) {
+            let NodeView::Call {
+                function,
+                arguments,
+            } = ctx.view(value)?
+            else {
                 return Ok(node);
-            }
+            };
             // The methods use field laws (`a·x - a·x` is 0, `sin² + cos²`
             // is 1), which fail where a part may be infinite (a symbol in
             // `ExtendedReals`): such a part is left as it is.
@@ -290,11 +307,15 @@ impl Engine<'_, '_, '_> {
                 return Ok(node);
             }
             let mut best: Option<(u64, usize, crate::rewrite::Rewrite)> = None;
-            let baseline = self.tools.size(value)?;
             for &index in self.methods {
                 let method = &METHODS[index];
+                if let Some(applies) = method.applies
+                    && !applies(&self.tools, function, arguments)?
+                {
+                    continue;
+                }
                 let units = if method.heavy {
-                    1 + self.work_measure.size(ctx, value)? / 16
+                    1 + self.work_size(value)? / 16
                 } else {
                     1
                 };
@@ -305,6 +326,7 @@ impl Engine<'_, '_, '_> {
                     let attempt = ctx.with_time_budget(remaining, |bounded| {
                         let mut tools = Tools::new(bounded);
                         tools.measure.set_weights(self.tools.measure.weights());
+                        tools.matching_selected = self.tools.matching_selected;
                         (method.run)(&mut tools, value, root)
                     });
                     let Some(proposal) = self.completed(attempt)? else {
@@ -316,7 +338,7 @@ impl Engine<'_, '_, '_> {
                 };
                 if let Some(rewrite) = proposal {
                     let size = self.tools.size(rewrite.output)?;
-                    if size < baseline && best.as_ref().is_none_or(|(s, _, _)| size < *s) {
+                    if best.as_ref().is_none_or(|(s, _, _)| size < *s) {
                         best = Some((size, index, rewrite));
                     }
                 }
