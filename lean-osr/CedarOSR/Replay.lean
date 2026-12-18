@@ -75,7 +75,9 @@ macro "cedar_osr_atomic_guard" : tactic => `(tactic|
 
 macro "cedar_osr_conditions" : tactic => `(tactic|
   first
-  | (repeat' apply And.intro; all_goals cedar_osr_atomic_guard)
+  | (repeat' apply And.intro
+     all_goals cedar_osr_atomic_guard
+     done)
   | cedar_osr_atomic_guard)
 
 /-- Use exact classical field identities only, never numeric sampling. -/
