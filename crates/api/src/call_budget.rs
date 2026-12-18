@@ -160,10 +160,11 @@ pub fn capture_interrupt(
 ) -> Result<CallOutcome, Error> {
     match result {
         Ok(value) => Ok(CallOutcome::Value(value)),
+        Err(Error {
+            kind: ErrorKind::Incomplete { expression, .. },
+            ..
+        }) => Ok(CallOutcome::Incomplete(expression)),
         Err(error) => {
-            if let ErrorKind::Incomplete { expression, .. } = error.kind {
-                return Ok(CallOutcome::Incomplete(expression));
-            }
             let Some(resource) = resource_stop(&error) else {
                 return Err(error);
             };

@@ -7,13 +7,15 @@ use verin_kernel::{Ctx, Error, Expr, Integer, Value};
 use crate::{CallBudget, Lazy, OperationCache, TypedCall, into_expression, into_list, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["no_limit.left", "no_limit.right", "no_limit.bounds", "derivative", "jacobian", "series_expansion", "without_big_o", "big_o", "up_to", "general_term", "coefficient_of", "limit"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["sum", "product", "no_limit.left", "no_limit.right", "no_limit.bounds", "derivative", "jacobian", "series_expansion", "without_big_o", "big_o", "up_to", "general_term", "coefficient_of", "limit"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["derivative", "jacobian", "series_expansion", "limit"];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
+    crate::OperationSignature { name: "sum", parameters: &[crate::ParameterType::Expression, crate::ParameterType::ExpressionOrTuple, crate::ParameterType::ExpressionOrTuple], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "product", parameters: &[crate::ParameterType::Expression, crate::ParameterType::ExpressionOrTuple, crate::ParameterType::ExpressionOrTuple], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "no_limit.left", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
     crate::OperationSignature { name: "no_limit.right", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
     crate::OperationSignature { name: "no_limit.bounds", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
@@ -27,6 +29,10 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "coefficient_of", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "limit", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Choice(&["both", "left", "right"])], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
 ];
+
+static SUM: OperationCache = OperationCache::new("sum");
+
+static PRODUCT: OperationCache = OperationCache::new("product");
 
 static NO_LIMIT_LEFT: OperationCache = OperationCache::new("no_limit.left");
 
@@ -51,6 +57,36 @@ static GENERAL_TERM: OperationCache = OperationCache::new("general_term");
 static COEFFICIENT_OF: OperationCache = OperationCache::new("coefficient_of");
 
 static LIMIT: OperationCache = OperationCache::new("limit");
+
+/// Options for `sum`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SumOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for SumOptions {
+    fn default() -> SumOptions {
+        SumOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `product`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ProductOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for ProductOptions {
+    fn default() -> ProductOptions {
+        ProductOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
 
 /// Options for `no_limit.left`.
 #[derive(Clone, Debug, PartialEq)]
@@ -310,6 +346,28 @@ impl Default for LimitOptions {
 
 /// Operations owned by `verin-calculus`, as methods on [`Ctx`].
 pub trait CalculusOperations {
+    /// Sums this expression over a countable set or inclusive integer range.
+    ///
+    /// - `expression`: The summand or factor.
+    /// - `variables`: A bound symbol or tuple of bound symbols.
+    /// - `over`: A countable set or a pair of inclusive integer endpoints.
+    ///
+    /// No claim: Returns an exact value when decided, otherwise retains the bound operation.
+    /// No certificate: No independent checker for discrete sums or products yet.
+    ///
+    /// Deferred: returns a pending value, computed when observed.
+    fn sum(&self, expression: Expr, variables: impl crate::ExpressionOrTuple, over: impl crate::ExpressionOrTuple, options: SumOptions) -> Result<Expr, Error>;
+
+    /// Multiplies this expression over a countable set or inclusive integer range.
+    ///
+    /// - `expression`: The summand or factor.
+    /// - `variables`: A bound symbol or tuple of bound symbols.
+    /// - `over`: A countable set or a pair of inclusive integer endpoints.
+    ///
+    /// No claim: Returns an exact value when decided, otherwise retains the bound operation.
+    /// No certificate: No independent checker for discrete sums or products yet.
+    fn product(&self, expression: Expr, variables: impl crate::ExpressionOrTuple, over: impl crate::ExpressionOrTuple, options: ProductOptions) -> Result<Expr, Error>;
+
     /// The limit from the left, or None without one-sided evidence.
     ///
     /// - `answer`: A proved nonexistence result.
@@ -413,6 +471,25 @@ pub trait CalculusOperations {
 }
 
 macro_rules! methods { () => {
+    fn sum(&self, expression: Expr, variables: impl crate::ExpressionOrTuple, over: impl crate::ExpressionOrTuple, options: SumOptions) -> Result<Expr, Error> {
+        let SumOptions { budget } = options;
+        lazy_call(self, &SUM, vec![
+            Value::Expr(expression),
+            variables.into_value(),
+            over.into_value(),
+        ], budget)
+    }
+
+    fn product(&self, expression: Expr, variables: impl crate::ExpressionOrTuple, over: impl crate::ExpressionOrTuple, options: ProductOptions) -> Result<Expr, Error> {
+        let ProductOptions { budget } = options;
+        let result = self.typed_call(&PRODUCT, &[
+            Value::Expr(expression),
+            variables.into_value(),
+            over.into_value(),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("product", result)
+    }
+
     fn no_limit_left(&self, answer: Expr, options: NoLimitLeftOptions) -> Result<Option<Expr>, Error> {
         let NoLimitLeftOptions { budget } = options;
         let result = self.typed_call(&NO_LIMIT_LEFT, &[Value::Expr(answer)], budget, crate::CallResultKind::Other)?;
@@ -511,6 +588,30 @@ impl CalculusOperations for Ctx<'_> { methods!(); }
 impl CalculusOperations for crate::Resumable<'_, '_> { methods!(); }
 
 impl Lazy<'_, '_> {
+    /// Like [`CalculusOperations::sum`], but returns a pending value that is computed when observed.
+    ///
+    /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
+    pub fn sum(&self, expression: Expr, variables: impl crate::ExpressionOrTuple, over: impl crate::ExpressionOrTuple, options: SumOptions) -> Result<Expr, Error> {
+        let SumOptions { budget } = options;
+        lazy_call(self.ctx, &SUM, vec![
+            Value::Expr(expression),
+            variables.into_value(),
+            over.into_value(),
+        ], budget)
+    }
+
+    /// Like [`CalculusOperations::product`], but returns a pending value that is computed when observed.
+    ///
+    /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
+    pub fn product(&self, expression: Expr, variables: impl crate::ExpressionOrTuple, over: impl crate::ExpressionOrTuple, options: ProductOptions) -> Result<Expr, Error> {
+        let ProductOptions { budget } = options;
+        lazy_call(self.ctx, &PRODUCT, vec![
+            Value::Expr(expression),
+            variables.into_value(),
+            over.into_value(),
+        ], budget)
+    }
+
     /// Like [`CalculusOperations::derivative`], but returns a pending value that is computed when observed.
     ///
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.

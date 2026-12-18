@@ -39,6 +39,7 @@ pub(crate) fn simplify_impl(
             Report {
                 budget: options.budget.unwrap_or(u64::MAX),
                 budget_exhausted: true,
+                time_exhausted: true,
                 ..Report::default()
             },
         ));
@@ -78,6 +79,7 @@ pub(crate) fn simplify_impl(
         started,
         diagnostic,
         time_budget: options.time_budget,
+        accepted: value,
     };
     if !options.weights.is_empty() {
         engine.tools.measure.set_weights(&options.weights);
@@ -107,11 +109,26 @@ pub(crate) fn simplify_impl(
         start = *current;
         engine.report.work = work;
     }
-    let mut current = engine.passes(start, resumable)?;
-    if options.strategy == Strategy::Search {
-        current = engine.search(current)?;
-    }
-    ctx.check()?;
+    engine.accepted = start;
+    let attempt = (|| {
+        let mut current = engine.passes(start, resumable)?;
+        if options.strategy == Strategy::Search {
+            current = engine.search(current)?;
+        }
+        engine.accepted = current;
+        ctx.check()?;
+        Ok(current)
+    })();
+    let current = attempt.map_err(|error| {
+        if !resumable || engine.accepted == value {
+            return error;
+        }
+        verin_incomplete::publish_partial(ctx, error, |ctx, reason| {
+            let best = ctx.guarded(engine.accepted, &guards)?;
+            let part = verin_incomplete::build(ctx, reason, "simplify", &[best])?;
+            Ok((part, part))
+        })
+    })?;
     let result = if current == value {
         e
     } else if guards.is_empty() {
@@ -135,6 +152,8 @@ struct Engine<'c, 'w, 'o> {
     started: Duration,
     diagnostic: bool,
     time_budget: Option<Duration>,
+    /// The last accepted main pass, never a speculative expansion.
+    accepted: Expr,
 }
 
 impl Engine<'_, '_, '_> {
@@ -161,6 +180,9 @@ impl Engine<'_, '_, '_> {
             }
             current = next;
             current_size = next_size;
+            if resumable {
+                self.accepted = current;
+            }
             if self.report.budget_exhausted {
                 return Ok(current);
             }
@@ -251,11 +273,13 @@ impl Engine<'_, '_, '_> {
     /// Spends `units` of the budget; false (and marks it exhausted) when
     /// not enough is left.
     fn spend(&mut self, units: u64) -> bool {
+        let expired = self.remaining() == Some(Duration::ZERO);
         if self.report.budget_exhausted
-            || self.remaining() == Some(Duration::ZERO)
+            || expired
             || units > self.report.budget.saturating_sub(self.report.work)
         {
             self.report.budget_exhausted = true;
+            self.report.time_exhausted |= expired;
             return false;
         }
         self.report.work += units;
@@ -290,6 +314,7 @@ impl Engine<'_, '_, '_> {
                 self.tools.ctx.check()?;
                 if self.remaining() == Some(Duration::ZERO) {
                     self.report.budget_exhausted = true;
+                    self.report.time_exhausted = true;
                     Ok(None)
                 } else {
                     Err(error)
@@ -300,9 +325,11 @@ impl Engine<'_, '_, '_> {
     }
 
     fn visit(&mut self, e: Expr, root: bool) -> Result<Expr, Error> {
-        if self.report.budget_exhausted || self.remaining() == Some(Duration::ZERO) {
+        let expired = self.remaining() == Some(Duration::ZERO);
+        if self.report.budget_exhausted || expired {
             self.tools.ctx.check()?;
             self.report.budget_exhausted = true;
+            self.report.time_exhausted |= expired;
             return Ok(e);
         }
         if let Some(&done) = self.memo.get(&(e, root)) {

@@ -75,6 +75,15 @@ def test_evaluate_combines_holds_in_a_deferred_result():
     assert value.evaluate() == (2 * x).assume(condition)
 
 
+def test_evaluate_releases_holds_and_continues_a_stopped_call():
+    from verin import hold
+
+    stopped = Expression.parse('incomplete("time limit", integral(x, x))')
+    value = hold(x) + x + stopped
+    assert not value.is_complete()
+    assert value.evaluate() == 2 * x + x**2 / 2
+
+
 @pytest.mark.parametrize("method", ["free_symbols", "operation_count", "to_text"])
 @pytest.mark.parametrize("budget, reason", [(timedelta(0), "time_limit"), ({"memory": 0}, "memory_limit")])
 def test_scalar_or_collection_budget_returns_inspectable_expression(method, budget, reason):

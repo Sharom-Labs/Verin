@@ -82,16 +82,23 @@ fn endpoints(ball: &Ball) -> Result<(Rational, Rational), Error> {
     Ok(ball.enclosure())
 }
 
+pub(crate) fn numeric_source(ctx: &Ctx<'_>, source: Expr) -> Result<Expr, Error> {
+    if let Some(sum) = verin_calculus::pending_sum(ctx, source)? {
+        return Ok(sum);
+    }
+    ctx.force(ctx.force_tree(source)?)
+}
+
 fn refine<T>(
     ctx: &Ctx<'_>,
     source: Expr,
     target: u64,
     test: impl Fn(ClosedEvaluation) -> Result<Option<T>, Error>,
 ) -> Result<T, Error> {
-    let mut source = ctx.force(source)?;
+    let mut source = numeric_source(ctx, source)?;
     while let Some((original, _)) = value::read_approximation(ctx, source)? {
         ctx.check()?;
-        source = ctx.force(original)?;
+        source = numeric_source(ctx, original)?;
     }
     if let Some(float) = value::read_float(ctx, source)? {
         value::check_rational_size(&float)?;
@@ -101,10 +108,14 @@ fn refine<T>(
             return Ok(answer);
         }
     }
+    let sum = verin_calculus::numeric_sum(ctx, source)?;
     let mut work = (target + 16).min(precision::MAXIMUM);
     loop {
         ctx.check()?;
-        let result = evaluate_closed(ctx, source, work)?;
+        let result = match &sum {
+            Some(sum) => crate::summation::enclose(ctx, sum, work)?,
+            None => evaluate_closed(ctx, source, work)?,
+        };
         if matches!(result, ClosedEvaluation::Unsupported) {
             return Err(precision::not_reached(
                 "no guaranteed evaluation is available for this expression",

@@ -71,7 +71,7 @@ pub const SERVICES: &[(&str, Service)] = &[
     (
         "evaluate",
         Evaluate {
-            documentation: "Computes pending operations and releases every hold in the value.",
+            documentation: "Computes pending operations or continues stopped calls, and releases holds.",
         },
     ),
     ("step", Inspect),

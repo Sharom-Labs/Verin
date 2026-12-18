@@ -50,6 +50,7 @@ pub(super) fn result_helpers(kind: Type, names: &mut BTreeSet<&'static str>) {
         }
         Type::RingNames
         | Type::RingValues
+        | Type::ExpressionOrTuple
         | Type::MatrixInput
         | Type::Cost
         | Type::Budget
@@ -176,7 +177,7 @@ pub(super) fn to_value(kind: Type, expression: &str, place: Place) -> String {
             to_value(*from, "key", place),
             to_value(*to, "value", place)
         ),
-        Type::RingNames | Type::RingValues | Type::MatrixInput => {
+        Type::RingNames | Type::RingValues | Type::ExpressionOrTuple | Type::MatrixInput => {
             format!("{expression}.into_value()")
         }
         Type::UnitTarget | Type::FloatInput if reference => format!("{expression}.clone()"),
@@ -216,6 +217,7 @@ pub(super) fn from_value(operation: &Operation, kind: Type, expression: &str) ->
         Type::Nothing => format!("into_nothing({name}, {expression})"),
         Type::RingNames
         | Type::RingValues
+        | Type::ExpressionOrTuple
         | Type::MatrixInput
         | Type::Cost
         | Type::Budget

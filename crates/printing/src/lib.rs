@@ -50,9 +50,6 @@ pub fn write_text(
     out: &mut String,
 ) -> Result<(), Error> {
     let expression = ctx.force_tree(expression)?;
-    let expression = ctx
-        .incomplete_best_info(expression)?
-        .map_or(expression, |best| best.value);
     match form {
         Form::OneLine => one_line::write(ctx, expression, out),
         Form::Code => code::write(ctx, expression, out),

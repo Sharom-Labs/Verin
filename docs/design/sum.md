@@ -1,6 +1,6 @@
 # Discrete sums
 
-Designed, not implemented. The approved `e.sum(variables, over)` design
+The approved `e.sum(variables, over)` design
 sums over a countable set (or an inclusive integer range given as `(a, b)`).
 The order matters for conditional convergence. Integer sets use increasing
 order; a two-sided sum requires each tail separately, not a principal
@@ -18,3 +18,28 @@ order. An uncountable `over` is still an invalid input, not a nonexistence
 result.
 
 See also [discrete products](product.md).
+
+## Implementation status
+
+Shared Rust, Python and C operations bind indices in a canonical lambda.
+Their one-line form round-trips through the parser; the pretty and LaTeX
+printers lay out an unevaluated sum. Free-symbol queries and substitution
+leave the bound slots alone. Finite integer ranges and finite sets of
+provably distinct members are evaluated exactly; an empty sum is zero.
+The closed-form methods use Newton's forward-difference basis for polynomial
+summands, exact ratios for geometric progressions, and partial fractions in
+integer-shift orbits to detect rational antidifferences. The rational method
+proves the absence of poles on the integer path it uses. Symbolic bounds must
+be integers, and empty intervals return zero. Geometric tails are decided
+separately on a two-sided integer set; an oscillating one-sided progression
+can return `NoLimit` with oscillation bounds. Undecided sums retain the
+scoped expression; for a proved `NoLimit`, Python's deferred sum exposes the
+`NoLimit` value after `.evaluate()`.
+
+Sums are deferred. `.numeric()` uses the bound summand directly without
+forcing or reusing its symbolic result. It encloses finite terms separately
+and adds their enclosures. For proved geometric tails (including sums of
+contracting progressions), it encloses a finite prefix using ball arithmetic
+and bounds the absolute remainder; on two-sided integer sets it does this
+for each tail. It reports `PrecisionNotReached` when it cannot certify the
+requested precision. No new Lean evidence level is claimed.

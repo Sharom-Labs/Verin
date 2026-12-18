@@ -9,6 +9,9 @@
 
 mod certificates;
 mod derivative;
+mod discrete;
+#[doc(hidden)]
+pub use discrete::numerical::{NumericSum, numeric_sum, pending_sum};
 mod jacobian;
 mod limit;
 mod matrices;
@@ -20,6 +23,8 @@ use verin_kernel::{Error, ErrorKind, RegistrationError, RegistryBuilder};
 /// crates (tests): pass them to `RegistryBuilder::finish`.
 pub const OPERATIONS: &[&str] = &[
     "derivative",
+    "sum",
+    "product",
     "jacobian",
     "series_expansion",
     "without_big_o",
@@ -45,6 +50,7 @@ pub use limit::heads::{LIMIT, NO_LIMIT, ONE_SIDED_LIMITS, OSCILLATION_BOUNDS};
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     builder.operation_with_structural_query("derivative", derivative::derivative_operation)?;
     builder.operation("jacobian", jacobian::jacobian_operation)?;
+    discrete::register(builder)?;
     series::node::register(builder)?;
     series::register_general_term(builder)?;
     series::reading::register(builder)?;

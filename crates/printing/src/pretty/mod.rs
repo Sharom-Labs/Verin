@@ -157,6 +157,9 @@ impl<'w> Printer<'_, 'w> {
     }
 
     fn call(&mut self, e: Expr, function: FunctionId, args: &'w [Expr]) -> Result<L, Error> {
+        if verin_incomplete::view(self.ctx, e, function, args)?.is_some() {
+            return self.one_line(e);
+        }
         if self.units && crate::units::may_have_units(self.ctx, e)? {
             // Keep unit brackets and display quantities as in the one-line
             // form, but allow surrounding calls, sums and matrices to lay out.
@@ -168,6 +171,23 @@ impl<'w> Printer<'_, 'w> {
             if unit {
                 return self.one_line(e);
             }
+        }
+        if let [lambda, over] = args
+            && (self.ctx.registry().function("sum") == Some(function)
+                || self.ctx.registry().function("product") == Some(function))
+            && let NodeView::Lambda { arity: 1, body } = self.ctx.view(*lambda)?
+        {
+            let name = if self.ctx.registry().function("sum") == Some(function) {
+                "∑"
+            } else {
+                "∏"
+            };
+            let bounds = L::line([L::text("#1 ∈ "), self.expression(*over, level::GUARD)?]);
+            return Ok(L::line([
+                L::stack(vec![L::text(name), bounds], 0),
+                L::text(" "),
+                self.expression(body, level::GUARD)?.parens(),
+            ]));
         }
         match (classify(function), args) {
             (Operator::Add, _) => self.sum(args),

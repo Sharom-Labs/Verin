@@ -93,13 +93,31 @@ impl IntegerFactorization {
     }
 }
 
+type Progress<'a> = dyn FnMut(&IntegerPolynomial, &IntegerPolynomial) + 'a;
+
 impl IntegerPolynomial {
     /// Factor in Z[x], listing each positive-degree irreducible once, by
     /// increasing degree then lexicographic coefficients (constant first).
     /// Constants, including zero, are their own content with an empty list.
     pub fn factor(&self, run: &Run) -> Result<IntegerFactorization, PolynomialError> {
+        self.factor_with_progress(run, None)
+    }
+
+    /// Progress for a primitive, square-free polynomial: each exact divisor
+    /// removed and the quotient remaining. No claim about a stopped search.
+    #[doc(hidden)]
+    pub fn factor_with_progress(
+        &self,
+        run: &Run,
+        progress: Option<&mut Progress<'_>>,
+    ) -> Result<IntegerFactorization, PolynomialError> {
         run.check()?;
         let (content, layers) = self.square_free_decomposition(run)?;
+        let mut progress = if content == Integer::ONE && layers.len() == 1 && layers[0].1 == 1 {
+            progress
+        } else {
+            None
+        };
         let mut result = IntegerFactorization {
             content,
             factors: Vec::new(),
@@ -110,6 +128,9 @@ impl IntegerPolynomial {
             if layer.coefficient(0).is_zero() {
                 let variable = Self::variable();
                 layer = layer.divide_exact(&variable, run)?;
+                if let Some(progress) = progress.as_deref_mut() {
+                    progress(&variable, &layer);
+                }
                 result.insert(
                     (variable, IrreducibilityEvidence::Linear),
                     multiplicity,
@@ -122,7 +143,10 @@ impl IntegerPolynomial {
                     result.insert((layer, IrreducibilityEvidence::Linear), multiplicity, run)?
                 }
                 _ => {
-                    for piece in recombine::split(layer, run)? {
+                    let callback = progress
+                        .as_mut()
+                        .map(|callback| &mut **callback as &mut Progress<'_>);
+                    for piece in recombine::split(layer, run, callback)? {
                         run.check()?;
                         result.insert(piece, multiplicity, run)?;
                     }

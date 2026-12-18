@@ -1,16 +1,17 @@
-//! Explicit evaluation first observes pending operations, then releases holds.
+//! Explicit evaluation observes pending operations or retries stopped calls,
+//! then releases holds.
 //! Ordinary observation never releases holds.
 
 use std::collections::HashMap;
 use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, FactBits, NodeView, Value};
 
-use crate::{CallOutcome, run_intrinsic};
+use crate::{CallOutcome, evaluate_incomplete, run_intrinsic};
 
 /// The shared evaluation body, also used by sessions that support resuming.
 #[doc(hidden)]
 pub fn evaluate_outcome(ctx: &Ctx<'_>, name: &str, e: Expr) -> Result<CallOutcome, Error> {
     run_intrinsic(ctx, name, &[Value::Expr(e)], Default::default(), |ctx| {
-        let value = ctx.force_tree(e)?;
+        let value = evaluate_incomplete(ctx, e)?;
         Ok(Value::Expr(release(ctx, value)?))
     })
 }

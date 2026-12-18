@@ -348,6 +348,19 @@ fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
         }
         NodeKind::Call(function) if Some(function) == no_limit_head() => Kind::NoLimit,
         NodeKind::Call(function) if Some(function) == rule_head() => Kind::Rule,
+        NodeKind::Call(function)
+            if ctx
+                .registry()
+                .property_key("unevaluated_operation")
+                .is_some_and(|key| {
+                    matches!(
+                        ctx.property(function, key),
+                        Some(verin::PropertyValue::Text(_))
+                    )
+                }) =>
+        {
+            Kind::Expression
+        }
         NodeKind::Call(function) => match ctx
             .registry()
             .function_descriptor(function)

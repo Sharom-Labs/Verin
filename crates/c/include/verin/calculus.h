@@ -11,6 +11,41 @@ extern "C" {
 #endif
 
 /*
+ * sum: Sums this expression over a countable set or inclusive integer range.
+ *   expression (expression): The summand or factor.
+ *   variables (expression_or_tuple): A bound symbol or tuple of bound symbols.
+ *   over (expression_or_tuple): A countable set or a pair of inclusive integer endpoints.
+ * Result (expression): an expression.
+ * No claim: Returns an exact value when decided, otherwise retains the bound operation.
+ * No certificate: No independent checker for discrete sums or products yet.
+ * Deferred: returns a pending value, computed when observed.
+ */
+typedef struct verin_sum_options {
+    size_t size; /* sizeof(verin_sum_options), set by verin_sum_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_sum_options;
+void verin_sum_options_init(verin_sum_options* options);
+verin_status verin_sum(verin_context* ctx, verin_expression expression, const verin_value* variables, const verin_value* over, const verin_sum_options* options, verin_expression* result);
+verin_status verin_sum_lazy(verin_context* ctx, verin_expression expression, const verin_value* variables, const verin_value* over, const verin_sum_options* options, verin_expression* result);
+
+/*
+ * product: Multiplies this expression over a countable set or inclusive integer range.
+ *   expression (expression): The summand or factor.
+ *   variables (expression_or_tuple): A bound symbol or tuple of bound symbols.
+ *   over (expression_or_tuple): A countable set or a pair of inclusive integer endpoints.
+ * Result (expression): an expression.
+ * No claim: Returns an exact value when decided, otherwise retains the bound operation.
+ * No certificate: No independent checker for discrete sums or products yet.
+ */
+typedef struct verin_product_options {
+    size_t size; /* sizeof(verin_product_options), set by verin_product_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_product_options;
+void verin_product_options_init(verin_product_options* options);
+verin_status verin_product(verin_context* ctx, verin_expression expression, const verin_value* variables, const verin_value* over, const verin_product_options* options, verin_expression* result);
+verin_status verin_product_lazy(verin_context* ctx, verin_expression expression, const verin_value* variables, const verin_value* over, const verin_product_options* options, verin_expression* result);
+
+/*
  * no_limit.left: The limit from the left, or None without one-sided evidence.
  *   answer (no_limit): A proved nonexistence result.
  * Result (optional[expression]): an expression; VERIN_NO_EXPRESSION when absent.

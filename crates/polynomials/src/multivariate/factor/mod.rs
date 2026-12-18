@@ -91,11 +91,23 @@ impl MultivariateIntegerFactorization {
     }
 }
 
+type Progress<'a> = dyn FnMut(MultivariateIntegerPolynomial, MultivariateIntegerPolynomial) + 'a;
+
 impl MultivariateIntegerPolynomial {
     /// Factor into irreducibles over the integers, each listed once with
     /// its multiplicity. Constants, including zero, are their own content
     /// with an empty list.
     pub fn factor(&self, run: &Run) -> Result<MultivariateIntegerFactorization, PolynomialError> {
+        self.factor_with_progress(run, None)
+    }
+
+    /// Only the univariate path has cheap exact-division snapshots.
+    #[doc(hidden)]
+    pub fn factor_with_progress(
+        &self,
+        run: &Run,
+        progress: Option<&mut Progress<'_>>,
+    ) -> Result<MultivariateIntegerFactorization, PolynomialError> {
         run.check()?;
         let order = self.order();
         let degree_list = degrees(self);
@@ -103,7 +115,7 @@ impl MultivariateIntegerPolynomial {
             .filter(|&v| degree_list[v] > 0)
             .collect();
         if used.len() == 1 {
-            return univariate_factorization(self, used[0], run);
+            return univariate_factorization(self, used[0], run, progress);
         }
         let lexicographic = self.with_order(MonomialOrder::Lexicographic);
         let (content, layers) = lexicographic.square_free_decomposition(run)?;
@@ -285,8 +297,26 @@ fn univariate_factorization(
     polynomial: &MultivariateIntegerPolynomial,
     variable: usize,
     run: &Run,
+    progress: Option<&mut Progress<'_>>,
 ) -> Result<MultivariateIntegerFactorization, PolynomialError> {
-    let factorization = dense(polynomial, variable).factor(run)?;
+    let count = polynomial.variable_count();
+    let order = polynomial.order();
+    let input = dense(polynomial, variable);
+    let factorization = if let Some(progress) = progress {
+        input.factor_with_progress(
+            run,
+            Some(&mut |factor, rest| {
+                if let (Ok(factor), Ok(rest)) = (
+                    sparse(factor, count, variable),
+                    sparse(rest, count, variable),
+                ) {
+                    progress(factor.with_order(order), rest.with_order(order));
+                }
+            }),
+        )?
+    } else {
+        input.factor(run)?
+    };
     let mut factors = Vec::with_capacity(factorization.factors.len());
     let mut evidence = Vec::with_capacity(factorization.factors.len());
     let mut index = 0;
@@ -340,7 +370,7 @@ fn univariate(
     variable: usize,
     run: &Run,
 ) -> Result<Vec<Piece>, PolynomialError> {
-    let factorization = univariate_factorization(polynomial, variable, run)?;
+    let factorization = univariate_factorization(polynomial, variable, run, None)?;
     let mut pieces = Vec::with_capacity(factorization.factors.len());
     for ((factor, _), evidence) in factorization
         .factors

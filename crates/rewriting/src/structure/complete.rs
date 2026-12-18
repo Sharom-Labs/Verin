@@ -9,6 +9,10 @@ use verin_kernel::{Ctx, Error, ErrorKind, Expr, IdSet, IncompletePart, NodeView,
 /// operation's unevaluated result.
 pub const UNEVALUATED_OPERATION: &str = "unevaluated_operation";
 
+/// A concluded outcome whose children describe the original problem and
+/// the supporting evidence, not unfinished parts of the answer.
+pub const COMPLETE_OUTCOME: &str = "complete_outcome";
+
 /// `true` when no part of `e` is an unevaluated operation result.
 pub fn is_complete(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
     Ok(visit(ctx, e, |_, _, _| ControlFlow::Break(()))?.is_continue())
@@ -40,6 +44,7 @@ fn visit(
     let Some(key) = ctx.registry().property_key(UNEVALUATED_OPERATION) else {
         return Ok(ControlFlow::Continue(()));
     };
+    let complete_key = ctx.registry().property_key(COMPLETE_OUTCOME);
     let mut seen = IdSet::default();
     let mut stack = vec![root];
     while let Some(e) = stack.pop() {
@@ -54,6 +59,14 @@ fn visit(
                 function,
                 arguments,
             } => {
+                if complete_key.is_some_and(|k| {
+                    matches!(
+                        ctx.registry().property(function, k),
+                        Some(PropertyValue::Flag(true))
+                    )
+                }) {
+                    continue;
+                }
                 if let Some(property) = ctx.registry().property(function, key) {
                     if let Some(best) = ctx.incomplete_best_info(e)? {
                         if incomplete(e, best.reason, best.hint).is_break() {
@@ -72,10 +85,19 @@ fn visit(
                             "memory_limit",
                             "Try the call again with a larger memory budget or scope memory limit.",
                         ),
+                        PropertyValue::Text(reason) if reason == "interrupted" => (
+                            "interrupted",
+                            "Try the call again when it can run to completion.",
+                        ),
                         _ => (NO_METHOD, NO_METHOD_HINT),
                     };
                     if incomplete(e, reason, hint).is_break() {
                         return Ok(ControlFlow::Break(()));
+                    }
+                    // A resource marker owns its diagnostic inputs, which
+                    // may themselves describe work that never started.
+                    if reason != NO_METHOD {
+                        continue;
                     }
                 }
                 stack.extend(arguments.iter().rev().copied());

@@ -372,6 +372,7 @@ fn names(kind: Type, typing: &mut BTreeSet<&'static str>, classes: &mut BTreeSet
         | Type::UnitTarget
         | Type::FloatInput
         | Type::RingValues
+        | Type::ExpressionOrTuple
         | Type::MatrixInput => {
             classes.insert("Expression");
         }
@@ -692,6 +693,7 @@ fn hint(kind: Type) -> String {
         Type::RingNames => "str | list[str] | tuple[str, ...]".to_owned(),
         Type::RingValues => "Expression | dict[Expression, Expression]".to_owned(),
         Type::MatrixInput => "Expression | list[list[Expression]]".to_owned(),
+        Type::ExpressionOrTuple => "Expression | tuple[Expression | int, ...]".to_owned(),
         Type::ComplexInterval => "ComplexInterval".to_owned(),
         Type::Float
         | Type::Approximation

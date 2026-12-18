@@ -163,7 +163,7 @@ fn list_results_and_mapping_arguments_are_values() {
 }
 
 #[test]
-fn simplify_a_zero_second_budget_returns_the_original_expression() {
+fn simplify_a_zero_second_budget_marks_the_original_as_unfinished() {
     let session = Session::new();
     let input = session.parse("sin(x)^2 + cos(x)^2");
     let zero = verin_value_new_integer(0);
@@ -190,7 +190,12 @@ fn simplify_a_zero_second_budget_returns_the_original_expression() {
             verin_simplify(session.ctx, input, &options, &mut result),
             OK
         );
-        assert_eq!(result, input);
+        assert_eq!(
+            result,
+            session.parse(r#"incomplete("time limit", simplify(sin(x)^2 + cos(x)^2))"#)
+        );
+        assert_eq!(verin_evaluate(session.ctx, result, &mut result), OK);
+        assert_eq!(result, session.integer(1));
         assert_eq!(
             verin_simplify(session.ctx, input, std::ptr::null(), &mut result),
             OK

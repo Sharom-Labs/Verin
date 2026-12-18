@@ -27,6 +27,7 @@ pub(super) fn kernel_names(kind: Type, names: &mut BTreeSet<&'static str>) {
         }
         Type::RingNames
         | Type::RingValues
+        | Type::ExpressionOrTuple
         | Type::MatrixInput
         | Type::UnitTarget
         | Type::FloatInput
@@ -70,6 +71,7 @@ pub(crate) fn argument_type(operation: &Operation, parameter: &Parameter) -> Str
         Type::RingNames => "impl crate::RingNames".to_owned(),
         Type::RingValues => "impl crate::RingValues".to_owned(),
         Type::MatrixInput => "impl crate::MatrixInput".to_owned(),
+        Type::ExpressionOrTuple => "impl crate::ExpressionOrTuple".to_owned(),
         Type::List(inner) => format!("&[{}]", owned_type(operation, parameter, *inner)),
         Type::Mapping(from, to) => format!(
             "&[({}, {})]",
@@ -130,6 +132,7 @@ pub(super) fn plain_type(kind: Type) -> &'static str {
         Type::Text => "String",
         Type::RingNames
         | Type::RingValues
+        | Type::ExpressionOrTuple
         | Type::MatrixInput
         | Type::UnitTarget
         | Type::FloatInput => "Value",
