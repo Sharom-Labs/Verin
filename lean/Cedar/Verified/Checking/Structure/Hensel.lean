@@ -117,4 +117,46 @@ theorem hensel_unique {p k : ℕ} [Fact p.Prime] (hk : 0 < k)
       obtain ⟨ag,ah⟩ := ih (Nat.pos_of_ne_zero jz) (smaller.trans prod)
       exact hensel_digit (Nat.pos_of_ne_zero jz) eg eh lg lh ng nh dg dh coprime ag ah prod
 
+/-- A candidate obtained from the left side of a partition upstairs has
+exactly the residue of the scaled integer factor, provided the partition
+reduces to the specified factors downstairs. -/
+theorem lifted_partition_residue {p k : ℕ} [Fact p.Prime] (hk : 0 < k)
+    {g h l r : ℤ[X]} (ml : l.Monic) (mr : r.Monic) (ng : g ≠ 0) (nh : h ≠ 0)
+    (dg : (g.map (Int.castRingHom (ZMod p))).natDegree = g.natDegree)
+    (dh : (h.map (Int.castRingHom (ZMod p))).natDegree = h.natDegree)
+    (cg : (g.leadingCoeff : ZMod p) ≠ 0) (ch : (h.leadingCoeff : ZMod p) ≠ 0)
+    (coprime : IsCoprime (g.map (Int.castRingHom (ZMod p))) (h.map (Int.castRingHom (ZMod p))))
+    (gl : (C g.leadingCoeff * l).map (Int.castRingHom (ZMod p)) = g.map (Int.castRingHom (ZMod p)))
+    (hr : (C h.leadingCoeff * r).map (Int.castRingHom (ZMod p)) = h.map (Int.castRingHom (ZMod p)))
+    (prod : (C (g*h).leadingCoeff * (l*r)).map (Int.castRingHom (ZMod (p^k))) =
+      (g*h).map (Int.castRingHom (ZMod (p^k)))) :
+    (C (g*h).leadingCoeff * l).map (Int.castRingHom (ZMod (p^k))) =
+      (C h.leadingCoeff * g).map (Int.castRingHom (ZMod (p^k))) := by
+  let u := C g.leadingCoeff * l
+  let v := C h.leadingCoeff * r
+  have ud : u.natDegree = g.natDegree := by
+    rw [← dg, ← gl]; unfold u
+    rw [Polynomial.map_mul, map_C,
+      natDegree_C_mul (a := (Int.castRingHom (ZMod p)) g.leadingCoeff) cg, ml.natDegree_map,
+      natDegree_C_mul (leadingCoeff_ne_zero.mpr ng)]
+  have vd : v.natDegree = h.natDegree := by
+    rw [← dh, ← hr]; unfold v
+    rw [Polynomial.map_mul, map_C,
+      natDegree_C_mul (a := (Int.castRingHom (ZMod p)) h.leadingCoeff) ch, mr.natDegree_map,
+      natDegree_C_mul (leadingCoeff_ne_zero.mpr nh)]
+  have ul : u.leadingCoeff = g.leadingCoeff := by unfold u; rw [leadingCoeff_mul, leadingCoeff_C, ml.leadingCoeff, mul_one]
+  have vl : v.leadingCoeff = h.leadingCoeff := by unfold v; rw [leadingCoeff_mul, leadingCoeff_C, mr.leadingCoeff, mul_one]
+  have eq : u*v = C (g*h).leadingCoeff * (l*r) := by simp only [u,v,leadingCoeff_mul,map_mul]; ring
+  have pdiv : C ((p : ℤ)^k) ∣ u*v - g*h := by
+    have t := (mod_eq.mp (by rwa [eq]) : C ((p^k : ℕ) : ℤ) ∣ u*v - g*h)
+    simpa using t
+  have gu := mod_eq.mp gl
+  have hv := mod_eq.mp hr
+  obtain ⟨lift,_⟩ := hensel_unique hk ud vd ul vl ng nh dg dh coprime gu hv pdiv
+  have ueq : u.map (Int.castRingHom (ZMod (p^k))) = g.map (Int.castRingHom (ZMod (p^k))) :=
+    mod_eq.mpr (by simpa using lift)
+  have s : C (g*h).leadingCoeff * l = C h.leadingCoeff * u := by
+    simp only [u,leadingCoeff_mul,map_mul]; ring
+  rw [s, Polynomial.map_mul, ueq, ← Polynomial.map_mul]
+
 end Cedar.Verified.Checking.Structure

@@ -54,7 +54,10 @@ pub(crate) fn lowest_terms(ctx: &Ctx<'_>, result: Expr) -> Result<bool, Error> {
     let Some(reading) = atoms.read(ctx, value)? else {
         return Ok(false);
     };
-    if !atoms.only_symbols(ctx)? {
+    // A nonzero constant gives a global unit witness, valid even when
+    // other atoms are related. Local witnesses require independent symbols.
+    let unit = |p: &Polynomial| p.is_constant() && !p.is_zero();
+    if !unit(&reading.numerator) && !unit(&reading.denominator) && !atoms.only_symbols(ctx)? {
         return Ok(false);
     }
     bezout::relative(
