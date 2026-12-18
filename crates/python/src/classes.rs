@@ -50,7 +50,7 @@ pub(crate) enum Kind {
 }
 
 /// A pending engine operation with captured settings.
-#[pyclass(module="verin",name="LazyExpression",extends=Expression,frozen)]
+#[pyclass(module = "verin", name = "LazyExpression", extends = Expression, frozen)]
 pub(crate) struct LazyExpression {}
 
 #[pymethods]

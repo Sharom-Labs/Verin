@@ -12,6 +12,11 @@ use verin_kernel::{
 use crate::matching::pattern::{DomainTest, domain_test};
 
 pub fn decide(ctx: &Ctx<'_>, condition: Expr) -> Result<Truth, Error> {
+    // A rule cannot discard the domain on which a guarded predicate
+    // was asked. The old facts-only path declined these as well.
+    if matches!(ctx.view(condition)?, NodeView::Guarded { .. }) {
+        return Ok(Truth::Unknown);
+    }
     if let Some(always) = ctx.operation("always") {
         return match ctx.call(always, &[Value::Expr(condition)])? {
             Value::Truth(truth) => Ok(truth),
@@ -23,7 +28,7 @@ pub fn decide(ctx: &Ctx<'_>, condition: Expr) -> Result<Truth, Error> {
     from_facts(ctx, condition)
 }
 
-fn from_facts(ctx: &Ctx<'_>, condition: Expr) -> Result<Truth, Error> {
+pub fn from_facts(ctx: &Ctx<'_>, condition: Expr) -> Result<Truth, Error> {
     use BuiltinFunction as F;
     let NodeView::Call {
         function,

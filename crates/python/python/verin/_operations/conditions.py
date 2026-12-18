@@ -91,7 +91,7 @@ class ConditionsMethods:
         """
         return _verin.call("assume", self, condition, refine)
 
-    @assume.deferred
+    @assume._deferred
     def assume(self, condition: Condition, *, refine: bool = False) -> LazyExpression:
         return _verin._defer("assume", self, condition, refine)
 

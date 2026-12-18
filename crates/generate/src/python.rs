@@ -326,7 +326,7 @@ fn write_function(out: &mut String, operation: &Operation, method: bool, indent:
     if stub {
         writeln!(out, "{header} ...").unwrap();
         if paired {
-            writeln!(out, "{indent}@{name}.deferred\n{lazy_header} ...").unwrap();
+            writeln!(out, "{indent}@{name}._deferred\n{lazy_header} ...").unwrap();
         }
         return;
     }
@@ -347,7 +347,7 @@ fn write_function(out: &mut String, operation: &Operation, method: bool, indent:
     if paired {
         writeln!(
             out,
-            "\n{indent}@{name}.deferred\n{lazy_header}\n{indent}    return _verin._defer({arguments})"
+            "\n{indent}@{name}._deferred\n{lazy_header}\n{indent}    return _verin._defer({arguments})"
         )
         .unwrap();
     }

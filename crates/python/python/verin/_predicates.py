@@ -28,14 +28,14 @@ class _WithLazy:
         update_wrapper(self, eager)
         self._eager = eager
 
-    def deferred(self, lazy):
+    def _deferred(self, lazy):
         self.lazy = lazy
         return self
 
     def __get__(self, instance, owner):
         if instance is None:
             return self
-        return _WithLazy(self._eager.__get__(instance, owner)).deferred(
+        return _WithLazy(self._eager.__get__(instance, owner))._deferred(
             self.lazy.__get__(instance, owner)
         )
 
