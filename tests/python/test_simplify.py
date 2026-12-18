@@ -81,6 +81,20 @@ def test_report_explains_rejected_search_without_exposing_its_candidate(strategy
     assert not expression.simplify.report(method="trig.matching", strategy=strategy).steps
 
 
+def test_search_reports_competitors_from_before_guarded_cancellation():
+    # Cancellation makes the passes' result a guarded value. The search can
+    # still try the original angle in its arithmetic context without losing
+    # the denominator restriction.
+    e = Expression.parse("sin(2*x) + (z^2-1)/(z-1)")
+    baseline = e.simplify()
+    report = e.simplify.report(strategy="search", budget=160)
+    assert report.result == baseline == Expression.parse("z + sin(2*x) + 1  (z ≠ 1)")
+    assert any(
+        not step.accepted and step.size_after > step.size_before
+        for step in report.steps
+    )
+
+
 @pytest.mark.parametrize(("source", "expected"), [
     ("cosh(trig_u)+sinh(trig_u)", "exp(trig_u)"),
     ("exp(trig_u)-sinh(trig_u)", "cosh(trig_u)"),

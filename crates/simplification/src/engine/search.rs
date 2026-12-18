@@ -40,7 +40,9 @@ impl Limits {
             engine.report.budget_exhausted = true;
             return false;
         }
-        engine.spend(0)
+        // These bookkeeping visits don't run a rule or allocate an e-node;
+        // those operations poll independently before spending work.
+        self.visits % 32 != 1 || engine.spend(0)
     }
 
     fn applied(&mut self, engine: &mut Engine<'_, '_, '_>) -> bool {
@@ -135,7 +137,12 @@ impl Graph {
 }
 
 impl Engine<'_, '_, '_> {
-    pub(super) fn explore(&mut self, baseline: Expr, strategy: Strategy) -> Result<Expr, Error> {
+    pub(super) fn explore(
+        &mut self,
+        input: Expr,
+        baseline: Expr,
+        strategy: Strategy,
+    ) -> Result<Expr, Error> {
         if self.tools.size(baseline)? == 0 || self.methods.is_empty() || !self.spend(0) {
             return Ok(baseline);
         }
@@ -156,7 +163,7 @@ impl Engine<'_, '_, '_> {
                 .saturating_add(WATCHDOG),
         );
         let result = match strategy {
-            Strategy::Search => self.saturate(baseline, &moves),
+            Strategy::Search => self.saturate(input, baseline, &moves),
             Strategy::Portfolio => self.portfolio(baseline, &moves),
             Strategy::Passes => unreachable!(),
         };
@@ -164,7 +171,7 @@ impl Engine<'_, '_, '_> {
         result
     }
 
-    fn saturate(&mut self, baseline: Expr, moves: &[Move]) -> Result<Expr, Error> {
+    fn saturate(&mut self, input: Expr, baseline: Expr, moves: &[Move]) -> Result<Expr, Error> {
         let ctx = self.tools.ctx;
         let mut graph = Graph::default();
         let mut limits = Limits::default();
@@ -172,10 +179,17 @@ impl Engine<'_, '_, '_> {
         let Some(root) = graph.add(self, baseline)? else {
             return Ok(best);
         };
-        if graph.nodes.len() > SUBJECT_LIMIT {
-            self.report.budget_exhausted = true;
-            return Ok(best);
-        }
+        let seed = if input == baseline {
+            root
+        } else {
+            let Some(seed) = graph.add(self, input)? else {
+                return Ok(best);
+            };
+            if self.check_candidate(input, baseline, &mut limits)? {
+                graph.union(root, seed);
+            }
+            seed
+        };
         let start = self.report.trace.len();
         let mut seen = IdSet::default();
         let mut cursor = 0;
@@ -209,7 +223,10 @@ impl Engine<'_, '_, '_> {
                         break 'round;
                     };
                     changed |= graph.union(id, other);
-                    if graph.class(id) == graph.class(root) && seen.insert(output) {
+                    if (graph.class(id) == graph.class(root)
+                        || graph.class(id) == graph.class(seed))
+                        && seen.insert(output)
+                    {
                         best = self
                             .compete("search", rule.name(), baseline, best, output, &mut limits)?
                             .0;
@@ -247,7 +264,10 @@ impl Engine<'_, '_, '_> {
                                 break 'round;
                             };
                             changed |= graph.union(id, new);
-                            if graph.class(id) == graph.class(root) && seen.insert(rebuilt) {
+                            if (graph.class(id) == graph.class(root)
+                                || graph.class(id) == graph.class(seed))
+                                && seen.insert(rebuilt)
+                            {
                                 best = self
                                     .compete(
                                         "search",
@@ -263,16 +283,21 @@ impl Engine<'_, '_, '_> {
                     }
                 }
             }
-            let class = graph.class(root);
-            for &id in &graph.nodes[class].members {
-                let expr = graph.nodes[id].expr;
-                if expr != baseline && seen.insert(expr) {
-                    best = self
-                        .compete("search", "e-graph", baseline, best, expr, &mut limits)?
-                        .0;
+            let root_class = graph.class(root);
+            let seed_class = graph.class(seed);
+            for class in
+                std::iter::once(root_class).chain((seed_class != root_class).then_some(seed_class))
+            {
+                for &id in &graph.nodes[class].members {
+                    let expr = graph.nodes[id].expr;
+                    if expr != baseline && expr != input && seen.insert(expr) {
+                        best = self
+                            .compete("search", "e-graph", baseline, best, expr, &mut limits)?
+                            .0;
+                    }
                 }
             }
-            if self.report.budget_exhausted
+            if !self.spend(0)
                 || self.tools.size(best)? == 0
                 || (!changed && cursor == graph.nodes.len())
             {
@@ -454,6 +479,11 @@ impl Engine<'_, '_, '_> {
         let checked = verdict <= EvidenceLevel::VerinProved
             || (verdict == EvidenceLevel::NumericallyChecked && guards(input)? == guards(output)?);
         limits.checks.insert((input, output), checked);
+        // The exact checker establishes equality of both value and domain.
+        // This memo also covers the inverse edge of a proved local rule.
+        if verdict <= EvidenceLevel::VerinProved {
+            limits.checks.insert((output, input), true);
+        }
         Ok(checked)
     }
 

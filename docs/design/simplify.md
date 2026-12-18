@@ -120,8 +120,9 @@ The existing stored checkpoints for deterministic work budgets are unchanged.
   until one no longer shrinks the whole; a sweep that does not shrink the
   whole is discarded with its steps. The result is a fixed point:
   `simplify(simplify(e)) = simplify(e)` (property test).
-- **Search**: after the passes, seed a bounded e-graph with the passes'
-  result. Apply local checked rules admitted by the selected methods and rebuild equivalent parents through congruence. The graph
+- **Search**: after the passes, seed a bounded e-graph with both the input
+  and the passes' result. Apply local checked rules admitted by the selected
+  methods and rebuild equivalent parents through congruence. The graph
   keeps growing alternatives but only a smaller, independently checked
   representative may beat the passes. It never calls the heavy pass
   algorithms: even distribution is one local rule, not `expand`. Built

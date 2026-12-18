@@ -111,7 +111,7 @@ pub(crate) fn simplify_impl(
     }
     let mut current = engine.passes(start, resumable)?;
     while options.strategy != Strategy::Passes && !engine.report.budget_exhausted {
-        let winner = engine.explore(current, options.strategy)?;
+        let winner = engine.explore(value, current, options.strategy)?;
         if options.strategy != Strategy::Portfolio || winner == current {
             current = winner;
             break;
