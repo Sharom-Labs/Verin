@@ -58,7 +58,7 @@ pub(crate) fn write_entry(
     output: WriteOutcome<'_>,
     steps: Option<&[RecordedStep]>,
 ) -> Result<Vec<u8>, Error> {
-    let mut writer = ValueWriter::new(ctx).with_fresh_symbols();
+    let mut writer = ValueWriter::new(ctx).with_storage_nodes();
     writer.text(ctx.registry().operation_name(operation));
     writer.unsigned(arguments.len() as u64);
     for argument in arguments {
@@ -126,7 +126,7 @@ pub(crate) fn verify(bytes: &[u8]) -> Option<VerifiedEntry<'_>> {
 
 /// Decodes a verified entry's body into the context's workspace.
 pub(crate) fn read_body(ctx: &Ctx<'_>, body: &[u8]) -> Result<StoredResult, Error> {
-    let mut reader = ValueReader::with_fresh_symbols(ctx, body)?;
+    let mut reader = ValueReader::with_storage_nodes(ctx, body)?;
     let operation = reader.text()?;
     let count = reader.length()?;
     let arguments = (0..count)

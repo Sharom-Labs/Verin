@@ -53,6 +53,15 @@ impl<'w> Ctx<'w> {
                 hasher
             }
             Node::Guarded { value, conditions } => return self.guarded_hash(*value, conditions),
+            Node::Operator { name, formula } => {
+                let mut hasher = ContentHasher::new(tag::OPERATOR);
+                hasher.byte(u8::from(name.is_some()));
+                if let Some(name) = name {
+                    hasher.text(name);
+                }
+                hasher.u128(child(*formula)?);
+                hasher
+            }
             Node::Pending(id) => {
                 let mut hasher = ContentHasher::new(tag::PENDING);
                 let entry = self

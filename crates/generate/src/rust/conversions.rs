@@ -8,7 +8,7 @@ use cedar_declarations::{Operation, Type};
 /// type needs imported.
 pub(super) fn result_helpers(kind: Type, names: &mut BTreeSet<&'static str>) {
     match kind {
-        Type::Expression | Type::Condition => {
+        Type::Expression | Type::Condition | Type::Operator => {
             names.insert("into_expression");
         }
         Type::Bool => {
@@ -84,7 +84,7 @@ pub(super) enum Place {
 pub(super) fn to_value(kind: Type, expression: &str, place: Place) -> String {
     let reference = matches!(place, Place::Reference);
     match kind {
-        Type::Expression | Type::Condition => format!(
+        Type::Expression | Type::Condition | Type::Operator => format!(
             "Value::Expr({}{expression})",
             if reference { "*" } else { "" }
         ),
@@ -132,7 +132,9 @@ pub(super) fn to_value(kind: Type, expression: &str, place: Place) -> String {
 pub(super) fn from_value(operation: &Operation, kind: Type, expression: &str) -> String {
     let name = format!("{:?}", operation.name);
     match kind {
-        Type::Expression | Type::Condition => format!("into_expression({name}, {expression})"),
+        Type::Expression | Type::Condition | Type::Operator => {
+            format!("into_expression({name}, {expression})")
+        }
         Type::Bool => format!("into_bool({name}, {expression})"),
         Type::Truth => format!("into_truth({name}, {expression})"),
         Type::Integer => format!("into_integer({name}, {expression})"),

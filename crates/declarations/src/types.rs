@@ -17,6 +17,8 @@ pub enum Type {
     Expression,
     /// An expression that is a condition: `Value::Expr`.
     Condition,
+    /// An operator, represented by `Value::Expr`.
+    Operator,
     /// `Value::Bool`.
     Bool,
     /// True, false, or unknown: `Value::Truth`.
@@ -71,6 +73,6 @@ impl Type {
     /// Whether the type is an expression (plain or a condition), which is
     /// what a lazy form can stand for.
     pub fn is_expression(self) -> bool {
-        matches!(self, Type::Expression | Type::Condition)
+        matches!(self, Type::Expression | Type::Condition | Type::Operator)
     }
 }

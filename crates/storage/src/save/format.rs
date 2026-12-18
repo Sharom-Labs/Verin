@@ -33,7 +33,7 @@ pub(crate) struct Contents<'b> {
 }
 
 pub(crate) fn write(ctx: &Ctx<'_>, contents: &Contents<'_>) -> Result<Vec<u8>, Error> {
-    let mut writer = ValueWriter::new(ctx).with_fresh_symbols();
+    let mut writer = ValueWriter::new(ctx).with_storage_nodes();
     writer.text(&contents.engine_version);
     writer.unsigned(contents.saved_at);
     writer.unsigned(contents.items.len() as u64);
@@ -80,7 +80,13 @@ fn write_item(writer: &mut ValueWriter<'_, '_>, item: &SavedItem) -> Result<(), 
 }
 
 pub(crate) fn read<'b>(ctx: &Ctx<'_>, bytes: &'b [u8]) -> Result<Contents<'b>, Error> {
-    let mut reader = ValueReader::with_fresh_symbols(ctx, body(bytes, WORK_TAG, WORK_VERSION)?)?;
+    let mut reader = match body(bytes, WORK_TAG, WORK_VERSION) {
+        Ok(body) => ValueReader::with_storage_nodes(ctx, body)?,
+        Err(current) => {
+            let previous = body(bytes, WORK_TAG, 1).map_err(|_| current)?;
+            ValueReader::new(ctx, previous)?
+        }
+    };
     let engine_version = reader.text()?;
     let saved_at = reader.unsigned()?;
     let count = reader.length()?;

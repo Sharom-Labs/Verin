@@ -126,6 +126,19 @@ impl<'w> Printer<'_, 'w> {
                 self.joined(conditions, ", ", level::IMPLIES)?;
                 self.out.push_str("\\right)");
             }
+            NodeView::Operator {
+                name: Some(label), ..
+            } => {
+                name::write_name(label, &Default::default(), false, self.out);
+            }
+            NodeView::Operator {
+                name: None,
+                formula,
+            } => {
+                self.out.push_str("\\operatorname{Operator}\\left(");
+                self.expression(formula, level::GUARD)?;
+                self.out.push_str("\\right)");
+            }
             NodeView::Pending(_) => unreachable!("pending values are forced before printing"),
         }
         Ok(())

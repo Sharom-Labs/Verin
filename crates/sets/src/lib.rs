@@ -14,6 +14,7 @@ pub mod finite;
 pub use domain::MEMBER_FACTS_FROM;
 mod functions;
 mod interval;
+mod operator_api;
 mod standard;
 
 use cedar_kernel::{RegistrationError, RegistryBuilder};
@@ -29,4 +30,9 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
     finite::register(builder)?;
     builder.domain_facts(domain::facts)?;
     builder.application_facts(functions::application_facts)
+}
+
+/// Registers the operations declared for this area in the public API.
+pub fn register_operations(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
+    operator_api::register(builder)
 }

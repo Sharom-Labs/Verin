@@ -28,9 +28,9 @@ impl<'c, 'w> ValueWriter<'c, 'w> {
         }
     }
 
-    /// Enables the stable fresh-origin node encoding for versioned storage formats.
-    pub fn with_fresh_symbols(mut self) -> Self {
-        self.expressions.allow_fresh();
+    /// Enables fresh symbols and operators for versioned storage formats.
+    pub fn with_storage_nodes(mut self) -> Self {
+        self.expressions.allow_storage_nodes();
         self
     }
 
@@ -94,10 +94,10 @@ impl<'b> ValueReader<'b> {
         Ok(ValueReader { expressions, input })
     }
 
-    /// Reads a format whose version supports the fresh-origin node encoding.
-    pub fn with_fresh_symbols(ctx: &Ctx<'_>, body: &'b [u8]) -> Result<Self, Error> {
+    /// Reads a format version that supports fresh symbols and operators.
+    pub fn with_storage_nodes(ctx: &Ctx<'_>, body: &'b [u8]) -> Result<Self, Error> {
         let mut input = Decoder::new(body);
-        let expressions = ExpressionReader::read_with_fresh(ctx, &mut input, true)?;
+        let expressions = ExpressionReader::read_with_storage_nodes(ctx, &mut input, true)?;
         Ok(ValueReader { expressions, input })
     }
 

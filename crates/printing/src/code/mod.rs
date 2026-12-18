@@ -37,6 +37,7 @@ pub(crate) fn write(ctx: &Ctx<'_>, e: Expr, out: &mut String) -> Result<(), Erro
         scratch: Scratch::default(),
         units: units::anywhere(ctx, e)?,
         wrap_integer: false,
+        operator_parameter: false,
     };
     printer.wrap_integer = printer.is_numeric(e)?;
     printer.expression(e, level::OR)
@@ -50,6 +51,7 @@ struct Printer<'c, 'w> {
     units: bool,
     /// Write the next integer as `Integer(n)`, if nothing else comes first.
     wrap_integer: bool,
+    operator_parameter: bool,
 }
 
 impl<'w> Printer<'_, 'w> {
@@ -167,6 +169,7 @@ impl<'w> Printer<'_, 'w> {
             }
             NodeView::Symbol(id) => name::write_symbol(self.ctx, id, self.out)?,
             NodeView::Function(id) => name::write_function(self.ctx, id, self.out)?,
+            NodeView::Slot(0) if self.operator_parameter => self.out.push_str("_operator_input"),
             NodeView::Slot(index) => {
                 self.out.push_str("Slot(");
                 crate::numbers::write_unsigned(self.out, u64::from(index));
@@ -176,7 +179,9 @@ impl<'w> Printer<'_, 'w> {
                 self.out.push_str("Lambda(");
                 crate::numbers::write_unsigned(self.out, u64::from(arity));
                 self.out.push_str(", ");
+                let previous = std::mem::replace(&mut self.operator_parameter, false);
                 self.expression(body, level::OR)?;
+                self.operator_parameter = previous;
                 self.out.push(')');
             }
             NodeView::Call {
@@ -195,8 +200,44 @@ impl<'w> Printer<'_, 'w> {
                     self.out.push(')');
                 }
             }
+            NodeView::Operator { name, formula } => {
+                if let NodeView::Call {
+                    function,
+                    arguments,
+                } = self.ctx.view(formula)?
+                    && function == BuiltinFunction::Tuple.id()
+                {
+                    self.out.push('(');
+                    for (i, &step) in arguments.iter().rev().enumerate() {
+                        if i > 0 {
+                            self.out.push_str(" * ");
+                        }
+                        self.operator_formula(None, step)?;
+                    }
+                    self.out.push(')');
+                } else {
+                    self.operator_formula(name, formula)?;
+                }
+            }
             NodeView::Pending(_) => unreachable!("pending values are forced before printing"),
         }
+        Ok(())
+    }
+
+    fn operator_formula(&mut self, label: Option<&str>, formula: Expr) -> Result<(), Error> {
+        let NodeView::Lambda { body, .. } = self.ctx.view(formula)? else {
+            unreachable!()
+        };
+        self.out.push_str("Operator.from_formula(");
+        if let Some(label) = label {
+            name::write_string(label, self.out);
+            self.out.push_str(", ");
+        }
+        self.out.push_str("lambda _operator_input: ");
+        let previous = std::mem::replace(&mut self.operator_parameter, true);
+        self.expression(body, level::OR)?;
+        self.operator_parameter = previous;
+        self.out.push(')');
         Ok(())
     }
 

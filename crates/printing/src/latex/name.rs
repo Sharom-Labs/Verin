@@ -57,7 +57,7 @@ pub(super) fn write_function(ctx: &Ctx<'_>, id: FunctionId, out: &mut String) ->
     Ok(())
 }
 
-fn write_name(name: &str, decorations: &Decorations, function: bool, out: &mut String) {
+pub(super) fn write_name(name: &str, decorations: &Decorations, function: bool, out: &mut String) {
     if decorations.left_superscript.is_some() || decorations.left_subscript.is_some() {
         out.push_str("{}");
         if let Some(text) = &decorations.left_superscript {

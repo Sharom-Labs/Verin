@@ -5,6 +5,7 @@ mod facts;
 mod guards;
 mod hashing;
 mod leaves;
+mod operators;
 mod order;
 mod pending;
 

@@ -47,6 +47,7 @@ pub fn operations() -> Vec<&'static Operation> {
         areas::printing::OPERATIONS,
         areas::parsing::OPERATIONS,
         areas::units::OPERATIONS,
+        areas::sets::OPERATIONS,
         areas::elementary_functions::OPERATIONS,
         areas::conditions::OPERATIONS,
         areas::algebra::OPERATIONS,

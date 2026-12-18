@@ -19,14 +19,14 @@ use crate::identity::BuildIdentity;
 pub(crate) struct WorkspaceCache {
     disk: Arc<DiskCache>,
     /// Keys of the entries this workspace wrote or answered from, in order.
-    keys: Mutex<Vec<u128>>,
+    keys: Arc<Mutex<Vec<u128>>>,
 }
 
 impl WorkspaceCache {
     pub(crate) fn new(disk: Arc<DiskCache>) -> WorkspaceCache {
         WorkspaceCache {
             disk,
-            keys: Mutex::new(Vec::new()),
+            keys: Arc::new(Mutex::new(Vec::new())),
         }
     }
 
@@ -37,12 +37,12 @@ impl WorkspaceCache {
     pub(crate) fn keys(&self) -> Vec<u128> {
         lock(&self.keys).clone()
     }
+}
 
-    fn remember(&self, key: u128) {
-        let mut keys = lock(&self.keys);
-        if !keys.contains(&key) {
-            keys.push(key);
-        }
+fn remember(keys: &Mutex<Vec<u128>>, key: u128) {
+    let mut keys = lock(keys);
+    if !keys.contains(&key) {
+        keys.push(key);
     }
 }
 
@@ -124,7 +124,7 @@ impl ResultCache for WorkspaceCache {
                         replay(recorder.as_ref(), steps);
                     }
                     self.disk.count_hit();
-                    self.remember(key);
+                    remember(&self.keys, key);
                     if let Outcome::Finished(output) = stored.output {
                         return output;
                     }
@@ -143,6 +143,7 @@ impl ResultCache for WorkspaceCache {
                 hash.u128(key);
                 let checkpoint = Arc::new(DiskCheckpoint {
                     opened: opened.clone(),
+                    keys: self.keys.clone(),
                     key: hash.finish(),
                     identity,
                     operation,
@@ -218,7 +219,7 @@ impl WorkspaceCache {
         };
         if store.write(key, &bytes, &|| ctx.check().is_err()).is_ok() {
             self.disk.count_write();
-            self.remember(key);
+            remember(&self.keys, key);
         }
     }
 }
@@ -228,6 +229,7 @@ impl WorkspaceCache {
 /// rather than silently dropping the steps executed before a checkpoint.
 struct DiskCheckpoint {
     opened: Arc<Opened>,
+    keys: Arc<Mutex<Vec<u128>>>,
     key: u128,
     identity: BuildIdentity,
     operation: OperationId,
@@ -259,6 +261,7 @@ impl Checkpoints for DiskCheckpoint {
                 ..
             }) => {
                 store.touch(self.key);
+                remember(&self.keys, self.key);
                 Ok(Some(state))
             }
             Found::Damaged => {
@@ -288,7 +291,12 @@ impl Checkpoints for DiskCheckpoint {
             WriteOutcome::Checkpoint(state),
             None,
         ) {
-            let _ = store.write(self.key, &bytes, &|| ctx.check().is_err());
+            if store
+                .write(self.key, &bytes, &|| ctx.check().is_err())
+                .is_ok()
+            {
+                remember(&self.keys, self.key);
+            }
         }
     }
 }

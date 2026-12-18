@@ -19,6 +19,7 @@ from cedar._cedar import (
     Integer,
     Matrix,
     Number,
+    Operator,
     Rational,
     SetExpression,
     Settings,
@@ -27,7 +28,7 @@ from cedar._cedar import (
     Workspace,
     settings,
 )
-from cedar._operations import CONDITION_METHODS, EXPRESSION_METHODS
+from cedar._operations import CONDITION_METHODS, EXPRESSION_METHODS, OPERATOR_METHODS
 from cedar import errors as _errors
 from cedar.errors import *  # noqa: F403
 from cedar import _interrupts
@@ -51,6 +52,7 @@ def _mix_in(target: type, mixins: tuple[type, ...]) -> None:
 
 _mix_in(Expression, EXPRESSION_METHODS)
 _mix_in(Condition, CONDITION_METHODS)
+_mix_in(Operator, OPERATOR_METHODS)
 
 # Generated free functions (such as `gcd`) are exported at the top level.
 from cedar import _operations  # noqa: E402
@@ -134,6 +136,7 @@ __all__ = [
     "Integer",
     "Matrix",
     "Number",
+    "Operator",
     "Piecewise",
     "Rational",
     "SetExpression",

@@ -9,7 +9,7 @@ use crate::names::{choice_enum, options_struct};
 /// The `cedar-kernel` types a signature with this type needs imported.
 pub(super) fn kernel_names(kind: Type, names: &mut BTreeSet<&'static str>) {
     match kind {
-        Type::Expression | Type::Condition => {
+        Type::Expression | Type::Condition | Type::Operator => {
             names.insert("Expr");
         }
         Type::Truth => {
@@ -85,7 +85,7 @@ pub(super) fn result_type(kind: Type) -> String {
 
 pub(super) fn plain_type(kind: Type) -> &'static str {
     match kind {
-        Type::Expression | Type::Condition => "Expr",
+        Type::Expression | Type::Condition | Type::Operator => "Expr",
         Type::Bool => "bool",
         Type::Truth => "Truth",
         Type::Integer => "Integer",
