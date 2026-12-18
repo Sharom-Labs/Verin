@@ -114,6 +114,10 @@ pub fn polynomial_coefficient(ctx: &Ctx<'_>, input: Expr, power: Expr) -> Result
             "a polynomial and a nonnegative integer power of a symbol",
         )
     };
+    let (p, g) = crate::operations::split_guards(ctx, input)?;
+    if let Some(c) = crate::scoped::coefficient(ctx, p, power)? {
+        return crate::operations::with_guards(ctx, c, &g);
+    }
     let (x, k) = match ctx.view(power)? {
         NodeView::Symbol(_) => (power, 1),
         NodeView::Call {
@@ -134,7 +138,6 @@ pub fn polynomial_coefficient(ctx: &Ctx<'_>, input: Expr, power: Expr) -> Result
     };
     let zero = ctx.integer(Integer::ZERO)?;
     let one = ctx.integer(Integer::ONE)?;
-    let (p, g) = crate::operations::split_guards(ctx, input)?;
     let mut stack = vec![(p, false)];
     let mut memo = IdMap::<Expr, Vec<Expr>>::default();
     while let Some((e, visited)) = stack.pop() {

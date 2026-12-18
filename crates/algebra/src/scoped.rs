@@ -175,7 +175,7 @@ fn create(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
         Value::Expr(call(ctx, GEN, &[r])?),
     ]))
 }
-fn owner(ctx: &Ctx<'_>, e: Expr) -> Result<Option<Expr>, Error> {
+pub(super) fn owner(ctx: &Ctx<'_>, e: Expr) -> Result<Option<Expr>, Error> {
     for name in [GEN, ELEMENT] {
         if let Some([r, ..]) = parts(ctx, e, name)? {
             return Ok(Some(*r));
@@ -263,6 +263,16 @@ impl<'c, 'w> Ring<'c, 'w> {
         let NodeView::Integer(n) = self.ctx.view(e)? else {
             return Err(error());
         };
+        if n.to_i64() == Some(-1)
+            && a.len() == 1
+            && matches!(
+                self.ctx.view(a[0])?,
+                NodeView::Integer(_) | NodeView::Rational(_)
+            )
+        {
+            let reciprocal = self.ctx.power(a[0], e)?;
+            return Ok(vec![self.domain.coefficient(self.ctx, reciprocal)?]);
+        }
         let mut n = n
             .to_i64()
             .filter(|&n| (0..=100000).contains(&n))
@@ -466,4 +476,59 @@ pub(super) fn degree(ctx: &Ctx<'_>, p: Expr, vars: &[Expr]) -> Result<Option<Val
     Ok(Some(Value::Integer(Integer::from_i64(
         (cs.len() - 1) as i64,
     ))))
+}
+
+pub(super) fn coefficient(ctx: &Ctx<'_>, p: Expr, power: Expr) -> Result<Option<Expr>, Error> {
+    let Some(r) = owner(ctx, p)? else {
+        return Ok(None);
+    };
+    let ring = Ring::new(ctx, r)?;
+    let monomial = ring.read(power)?;
+    if monomial.last() != Some(&ring.one)
+        || monomial[..monomial.len() - 1]
+            .iter()
+            .any(|v| *v != ring.zero)
+    {
+        return Err(invalid(
+            "power",
+            "give a power of this ring's indeterminate",
+        ));
+    }
+    Ok(Some(
+        ring.read(p)?
+            .get(monomial.len() - 1)
+            .copied()
+            .unwrap_or(ring.zero),
+    ))
+}
+
+/// Equality in a polynomial ring is formal, not equality of the induced
+/// functions on a finite field. Undecided coefficients remain undecided.
+#[doc(hidden)]
+pub fn ring_equality(ctx: &Ctx<'_>, c: Expr) -> Result<Expr, Error> {
+    let NodeView::Call {
+        function,
+        arguments: [a, b],
+    } = ctx.view(c)?
+    else {
+        return Ok(c);
+    };
+    if function != F::Equal.id() && function != F::NotEqual.id() {
+        return Ok(c);
+    }
+    let Some(r) = owner(ctx, *a)?.or(owner(ctx, *b)?) else {
+        return Ok(c);
+    };
+    let ring = Ring::new(ctx, r)?;
+    let (a, b) = (ring.read(*a)?, ring.read(*b)?);
+    if a.iter().chain(&b).any(|&v| {
+        !matches!(
+            ctx.view(v),
+            Ok(NodeView::Integer(_) | NodeView::Rational(_))
+        )
+    }) {
+        return Ok(c);
+    }
+    let yes = (a == b) == (function == F::Equal.id());
+    ctx.construct_builtin(if yes { F::True } else { F::False }, &[])
 }

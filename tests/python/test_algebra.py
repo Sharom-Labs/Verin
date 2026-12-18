@@ -140,6 +140,9 @@ def test_ring_scope_conversion_and_evaluation():
     p = ring((ordinary + 1)**2)
     assert p == ring((s + 1)**2, variables=s) == (t + 1)**2
     assert p.degree(variables=t) == 2 and p(3) == Integer(16)
+    assert p.expand() == p and p.coefficient_of(t) == Integer(2)
+    assert p/ring(2) == p*Rational(1,2)
+    assert (p-p).expand().equal_to(0).always() is True
     assert (p-p).ring == ring and (p-p)(4) == Integer(0)
     assert eval(repr(p)) == p
     with pytest.raises(InvalidArgument):

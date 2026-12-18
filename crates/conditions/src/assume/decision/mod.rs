@@ -152,6 +152,7 @@ fn query(ctx: &Ctx<'_>, args: &[Value], query: Query) -> Result<Value, Error> {
     } else {
         c
     };
+    let c = verin_algebra::ring_equality(ctx, c)?;
     check_condition(ctx, c)?;
     let wanted = if matches!(query, Query::Always) {
         Truth::False
