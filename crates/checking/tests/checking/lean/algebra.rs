@@ -206,6 +206,34 @@ fn solution_equations_are_substituted_in_lean() {
         Ok(())
     });
 }
+#[test]
+fn solution_replay_refuses_an_extended_unknown() {
+    with_ctx(|ctx| {
+        let x = member(ctx, "extended", "ExtendedReals");
+        let zero = int(ctx, 0);
+        let variables = ctx.construct_builtin(BuiltinFunction::Tuple, &[x])?;
+        let members = ctx.construct(ctx.registry().function("FiniteSet").unwrap(), &[zero])?;
+        let result = ctx.construct(
+            ctx.registry().function("solution").unwrap(),
+            &[x, variables, members],
+        )?;
+        let payload = vec![x, variables, result];
+        let certificate = Certificate {
+            kind: ctx.registry().certificate_kind("solution_set").unwrap(),
+            claim: ctx.construct_builtin(BuiltinFunction::Tuple, &payload)?,
+            payload,
+            cites: Vec::new(),
+        };
+        assert!(lean_claim(ctx, &certificate).is_err());
+        let raised = super::raised_by_acceptance(ctx, &[certificate])?;
+        assert!(!matches!(
+            raised.levels[0],
+            EvidenceLevel::CedarProved | EvidenceLevel::LeanCertified
+        ));
+        Ok(())
+    });
+}
+
 /// `solve(t^3 - t, t)` for a real `t`, answered `{0, 1}`: both are
 /// solutions, but -1 is missing. Cedar's checker counts roots only for a
 /// complex unknown, so substitution alone must not reach `lean_certified`.

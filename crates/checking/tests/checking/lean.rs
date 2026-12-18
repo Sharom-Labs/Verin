@@ -385,6 +385,11 @@ fn polynomial_replay_does_not_bind_infinite_or_nonscalar_symbols_as_complex() {
                 ),
                 "{x:?}"
             );
+            let raised = raised_by_acceptance(ctx, &[certificate])?;
+            assert!(!matches!(
+                raised.levels[0],
+                EvidenceLevel::CedarProved | EvidenceLevel::LeanCertified
+            ));
         }
         Ok(())
     });
