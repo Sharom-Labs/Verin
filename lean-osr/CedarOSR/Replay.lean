@@ -142,4 +142,5 @@ macro "cedar_osr_region " h:ident : tactic => `(tactic|
   first
   | assumption
   | (apply Filter.Eventually.mono $h; intro v hv; cedar_osr_conditions; done)
-  | (repeat' apply Filter.Eventually.and; all_goals cedar_osr_open_guard))
+  | (repeat' apply Filter.Eventually.and
+     all_goals cedar_osr_open_guard))
