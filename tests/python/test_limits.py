@@ -65,6 +65,9 @@ def test_an_undecided_limit_is_unevaluated():
     assert entry.hint in result.describe()
     assert entry.hint in result._repr_html_()
     assert "no_method" in result._repr_html_()
+    math, note = result._repr_markdown_().split("\n\n", 1)
+    assert math == result._repr_latex_()
+    assert entry.reason in note and entry.hint in note
     assert parse(str(result)) == result
 
 
@@ -79,7 +82,9 @@ def test_completeness_agrees_with_parts_in_a_piecewise_answer(include_partial):
         parts = answer.incomplete_parts()
         assert answer.is_complete() == (not parts) == (not include_partial)
         assert [entry.part for entry in parts] == ([partial] if include_partial else [])
-        assert ("Incomplete" in answer._repr_html_()) == include_partial
+        html = answer._repr_html_()
+        assert (html is not None and "Incomplete" in html) == include_partial
+        assert ("Incomplete" in answer._repr_markdown_()) == include_partial
 
 
 def test_an_undecided_limit_puts_the_approach_below_the_operator():

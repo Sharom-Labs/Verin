@@ -17,14 +17,24 @@ class _IncompletePart:
     hint: str
 
 
-def _expression_html(expression: Expression) -> str:
-    result = f"<code>{escape(str(expression))}</code>"
-    parts = expression.incomplete_parts()
+def _notes(parts: list[_IncompletePart]) -> str:
     if not parts:
-        return result
+        return ""
     notes = "".join(
         f"<li><code>{escape(str(entry.part))}</code> "
         f"({escape(entry.reason)}). {escape(entry.hint)}</li>"
         for entry in parts
     )
-    return f"{result}<div><strong>Incomplete</strong><ul>{notes}</ul></div>"
+    return f"<div><strong>Incomplete</strong><ul>{notes}</ul></div>"
+
+
+def _expression_html(expression: Expression) -> str | None:
+    notes = _notes(expression.incomplete_parts())
+    # Let notebook frontends use the existing LaTeX display for complete values.
+    return f"<code>{escape(str(expression))}</code>{notes}" if notes else None
+
+
+def _expression_markdown(expression: Expression) -> str:
+    latex = expression._repr_latex_()
+    notes = _notes(expression.incomplete_parts())
+    return f"{latex}\n\n{notes}" if notes else latex
