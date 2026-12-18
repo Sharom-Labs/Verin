@@ -29,7 +29,6 @@ fn guaranteed_square_root_enclosures_hold_at_each_precision() {
                 NumericOptions {
                     bits: Some(Integer::from_i64(bits)),
                     digits: None,
-                    ..Default::default()
                 },
             )?;
             let interval = ctx.enclosure(value, EnclosureOptions::default())?;
@@ -66,11 +65,10 @@ fn adding_rounded_operands_uses_current_precision_once() {
     with_ctx(|ctx| {
         let value = |literal| {
             ctx.float(
-                ctx.exact(literal, ExactOptions::default())?,
+                Value::Expr(ctx.exact(literal, ExactOptions::default())?),
                 FloatOptions {
                     bits: Some(Integer::from_i64(6)),
-                    digits: None,
-                    ..Default::default()
+                    ..FloatOptions::default()
                 },
             )
         };
@@ -80,9 +78,87 @@ fn adding_rounded_operands_uses_current_precision_once() {
             ..Settings::default()
         });
         ctx.with_settings(settings, |ctx| {
-            let one = ctx.float(ctx.integer(Integer::ONE)?, FloatOptions::default())?;
+            let one = ctx.float(
+                Value::Expr(ctx.integer(Integer::ONE)?),
+                FloatOptions::default(),
+            )?;
             assert_eq!(ctx.add(a, b)?, one); // ties to an even mantissa
             Ok(())
         })
+    });
+}
+
+#[test]
+fn complex_enclosure_at_low_precision() {
+    assert_complex_enclosure(2, 3, 4);
+}
+
+#[test]
+fn complex_enclosure_at_medium_precision() {
+    assert_complex_enclosure(3, 11, 7);
+}
+
+#[test]
+fn complex_enclosure_at_high_precision() {
+    assert_complex_enclosure(11, 7, 11);
+}
+
+/// Squaring positive rational bounds supplies an exact oracle, and finer
+/// evaluation must fit inside the coarser box in both components.
+fn assert_complex_enclosure(a: i64, b: i64, digits: i64) {
+    with_ctx(|ctx| {
+        let source = ctx.parse(&format!("sqrt({a}) + I*sqrt({b})"), ParseOptions::default())?;
+        let enclosure = |digits| {
+            ctx.enclosure(
+                ctx.numeric(
+                    source,
+                    NumericOptions {
+                        digits: Some(Integer::from_i64(digits)),
+                        ..NumericOptions::default()
+                    },
+                )?,
+                EnclosureOptions::default(),
+            )
+        };
+        let coarse = enclosure(digits)?;
+        let fine = enclosure(digits + 24)?;
+        let real = |e| ctx.complex_interval_real(e, ComplexIntervalRealOptions::default());
+        let imaginary =
+            |e| ctx.complex_interval_imaginary(e, ComplexIntervalImaginaryOptions::default());
+        let endpoints = |interval| -> Result<(Rational, Rational), Error> {
+            let NodeView::Call {
+                arguments: [lo, hi, ..],
+                ..
+            } = ctx.view(interval)?
+            else {
+                panic!("expected a real interval");
+            };
+            let number = |e| {
+                Ok::<_, Error>(match ctx.view(e)? {
+                    NodeView::Rational(q) => q.clone(),
+                    NodeView::Integer(n) => Rational::from_integer(n.clone()),
+                    _ => panic!("expected exact endpoints"),
+                })
+            };
+            Ok((number(*lo)?, number(*hi)?))
+        };
+        for (radicand, coarse, fine) in [
+            (a, real(coarse)?, real(fine)?),
+            (b, imaginary(coarse)?, imaginary(fine)?),
+        ] {
+            let radicand = Rational::from_integer(Integer::from_i64(radicand));
+            let (lo, hi) = endpoints(coarse)?;
+            let (fine_lo, fine_hi) = endpoints(fine)?;
+            assert!(lo.signum() > 0 && lo <= fine_lo && fine_lo <= fine_hi && fine_hi <= hi);
+            assert!(fine_lo.multiply(&fine_lo, ctx.run())? <= radicand);
+            assert!(fine_hi.multiply(&fine_hi, ctx.run())? >= radicand);
+            let unit = Rational::new(
+                Integer::ONE,
+                Integer::from_i64(10).power(digits as u32 - 1, ctx.run())?,
+                ctx.run(),
+            )?;
+            assert!(hi.subtract(&lo, ctx.run())? < unit);
+        }
+        Ok(())
     });
 }

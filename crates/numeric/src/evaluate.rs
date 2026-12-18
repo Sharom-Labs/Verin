@@ -1,17 +1,24 @@
 use verin_arithmetic::{Ball, Dyadic, Rational, Rounding};
-use verin_checking::checkers::{RealEvaluation, evaluate_real};
+use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
 use verin_kernel::{Ctx, Error, Expr};
 
 use crate::{precision, value};
+
+type Endpoints = (Rational, Rational);
+
+pub(crate) enum Bounds {
+    Real(Endpoints),
+    Complex(Box<[Endpoints; 2]>),
+}
 
 pub(crate) fn bound(
     ctx: &Ctx<'_>,
     source: Expr,
     precision: precision::Precision,
-) -> Result<(Rational, Rational), Error> {
-    refine(ctx, source, precision.bits, |result| match result {
-        RealEvaluation::Exact(value) => Ok(Some((value.clone(), value))),
-        RealEvaluation::Enclosed(ball) => {
+) -> Result<Bounds, Error> {
+    let component = |part| match part {
+        RealComponent::Exact(value) => Ok(Some((value.clone(), value))),
+        RealComponent::Enclosed(ball) => {
             let (lo, hi) = endpoints(&ball)?;
             let enough = match precision.digits {
                 Some(digits) => {
@@ -19,7 +26,17 @@ pub(crate) fn bound(
                 }
                 None => same_rounding(ctx, &lo, &hi, precision.bits, Rounding::Nearest)?.is_some(),
             };
-            Ok(enough.then_some((lo, hi)))
+            Ok::<_, Error>(enough.then_some((lo, hi)))
+        }
+    };
+    refine(ctx, source, precision.bits, |result| match result {
+        ClosedEvaluation::Real(part) => Ok(component(part)?.map(Bounds::Real)),
+        ClosedEvaluation::Complex(parts) => {
+            let [real, imaginary] = *parts;
+            let (Some(real), Some(imaginary)) = (component(real)?, component(imaginary)?) else {
+                return Ok(None);
+            };
+            Ok(Some(Bounds::Complex(Box::new([real, imaginary]))))
         }
         _ => Ok(None),
     })
@@ -29,12 +46,15 @@ pub(crate) fn rounded(ctx: &Ctx<'_>, source: Expr, bits: u64) -> Result<Expr, Er
     let rounding = value::rounding(ctx);
     refine(ctx, source, bits, |result| {
         let rounded = match result {
-            RealEvaluation::Exact(value) => {
+            ClosedEvaluation::Real(RealComponent::Exact(value)) => {
                 Some(Dyadic::from_rational(&value, bits, rounding, ctx.run())?.0)
             }
-            RealEvaluation::Enclosed(ball) => {
+            ClosedEvaluation::Real(RealComponent::Enclosed(ball)) => {
                 let (lo, hi) = endpoints(&ball)?;
                 same_rounding(ctx, &lo, &hi, bits, rounding)?
+            }
+            ClosedEvaluation::Complex(_) => {
+                return Err(precision::not_reached("Float needs a real value"));
             }
             _ => None,
         };
@@ -66,7 +86,7 @@ fn refine<T>(
     ctx: &Ctx<'_>,
     source: Expr,
     target: u64,
-    test: impl Fn(RealEvaluation) -> Result<Option<T>, Error>,
+    test: impl Fn(ClosedEvaluation) -> Result<Option<T>, Error>,
 ) -> Result<T, Error> {
     let mut source = ctx.force(source)?;
     while let Some((original, _)) = value::read_approximation(ctx, source)? {
@@ -75,17 +95,19 @@ fn refine<T>(
     }
     if let Some(float) = value::read_float(ctx, source)? {
         value::check_rational_size(&float)?;
-        if let Some(answer) = test(RealEvaluation::Exact(float.to_rational()))? {
+        if let Some(answer) = test(ClosedEvaluation::Real(RealComponent::Exact(
+            float.to_rational(),
+        )))? {
             return Ok(answer);
         }
     }
     let mut work = (target + 16).min(precision::MAXIMUM);
     loop {
         ctx.check()?;
-        let result = evaluate_real(ctx, source, work)?;
-        if matches!(result, RealEvaluation::Unsupported) {
+        let result = evaluate_closed(ctx, source, work)?;
+        if matches!(result, ClosedEvaluation::Unsupported) {
             return Err(precision::not_reached(
-                "no guaranteed real evaluation is available for this expression",
+                "no guaranteed evaluation is available for this expression",
             ));
         }
         if let Some(answer) = test(result)? {

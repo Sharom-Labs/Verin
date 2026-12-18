@@ -22,9 +22,9 @@ pub const OPERATIONS: &[Operation] = &[
         area: Area::Numeric,
         style: CallStyle::Function,
         parameters: &[Parameter::required(
-            "text",
-            Type::Text,
-            "A decimal literal, not an expression.",
+            "value",
+            Type::DecimalLiteral,
+            "Decimal text or a Python float read as printed, not an expression.",
         )],
         result: Type::Expression,
         lazy: LazyForm::No,
@@ -35,16 +35,26 @@ pub const OPERATIONS: &[Operation] = &[
         certificate: Certification::None {
             reason: "Reading a literal does not make a claim about another expression.",
         },
-        documentation: "Reads a decimal literal exactly, without going through a floating-point value.",
+        documentation: "Reads decimal text exactly, including exponents. A Python float is read as printed.",
     },
     Operation {
         name: "float",
         area: Area::Numeric,
         style: CallStyle::Constructor { on: Type::Float },
         parameters: &[
-            Parameter::required("value", Type::Expression, "A closed real value."),
+            Parameter::required(
+                "value",
+                Type::FloatInput,
+                "A closed real value, decimal text, or a host float.",
+            ),
             DIGITS,
             BITS,
+            Parameter::keyword(
+                "read_as",
+                Type::Optional(&Type::Choice(&["printed", "stored"])),
+                DefaultValue::Nothing,
+                "Required for text or a host float. Choose its decimal reading or its stored binary value.",
+            ),
         ],
         result: Type::Float,
         lazy: LazyForm::No,
@@ -60,7 +70,11 @@ pub const OPERATIONS: &[Operation] = &[
         area: Area::Numeric,
         style: CallStyle::Method,
         parameters: &[
-            Parameter::required("expression", Type::Expression, "A closed real expression."),
+            Parameter::required(
+                "expression",
+                Type::Expression,
+                "A closed real or complex expression.",
+            ),
             DIGITS,
             BITS,
         ],
@@ -82,13 +96,64 @@ pub const OPERATIONS: &[Operation] = &[
             Type::Approximation,
             "A guaranteed approximation.",
         )],
-        result: Type::Expression,
+        result: Type::Enclosure,
         lazy: LazyForm::No,
         cacheable: false,
         claim: Claim::None {
             reason: "Reads the enclosure already carried by the approximation.",
         },
         certificate: GUARANTEE,
-        documentation: "The closed interval of exact endpoints containing the value.",
+        documentation: "A closed real interval or a complex rectangle with exact endpoints.",
     },
+    Operation {
+        name: "complex_interval",
+        area: Area::Numeric,
+        style: CallStyle::Constructor {
+            on: Type::ComplexInterval,
+        },
+        parameters: &[
+            Parameter::required_keyword("real", Type::Expression, "The real component Interval."),
+            Parameter::required_keyword(
+                "imaginary",
+                Type::Expression,
+                "The imaginary component Interval.",
+            ),
+        ],
+        result: Type::ComplexInterval,
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::None {
+            reason: "Constructs a rectangle without claiming it encloses a particular number.",
+        },
+        certificate: GUARANTEE,
+        documentation: "Constructs the rectangle given by two real intervals.",
+    },
+    component("complex_interval_real", "The real component Interval."),
+    component(
+        "complex_interval_imaginary",
+        "The imaginary component Interval.",
+    ),
 ];
+
+const RECTANGLE: &[Parameter] = &[Parameter::required(
+    "rectangle",
+    Type::ComplexInterval,
+    "A complex rectangle.",
+)];
+
+const fn component(name: &'static str, documentation: &'static str) -> Operation {
+    Operation {
+        name,
+        area: Area::Numeric,
+        style: CallStyle::Property,
+        parameters: RECTANGLE,
+        result: Type::Expression,
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::None {
+            reason: "Reads one component of the rectangle.",
+        },
+        certificate: GUARANTEE,
+        documentation,
+    }
+}

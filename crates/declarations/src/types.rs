@@ -21,6 +21,13 @@ pub enum Type {
     Solution,
     Float,
     Approximation,
+    ComplexInterval,
+    /// A real interval or a complex rectangle. Both cross as expressions.
+    Enclosure,
+    /// Decimal text; Python also accepts a float by its printed reading.
+    DecimalLiteral,
+    /// A real expression, literal text, or [printed text, numerator, denominator].
+    FloatInput,
     NoLimit,
     Rule,
     /// An affine unit expression, with the methods that construct its values.
@@ -102,6 +109,8 @@ impl Type {
                 | Type::Solution
                 | Type::Float
                 | Type::Approximation
+                | Type::ComplexInterval
+                | Type::Enclosure
                 | Type::NoLimit
                 | Type::Rule
                 | Type::Condition

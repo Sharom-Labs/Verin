@@ -42,6 +42,7 @@ pub(crate) enum Kind {
     Rational,
     Float,
     Approximation,
+    ComplexInterval,
     NoLimit,
     Rule,
     Symbol,
@@ -108,9 +109,30 @@ pub(crate) struct Rational {}
 #[pyclass(module = "verin", name = "Float", extends = Number, frozen)]
 pub(crate) struct Float {}
 
+#[pymethods]
+impl Float {
+    fn __float__(slf: &Bound<'_, Self>) -> PyResult<f64> {
+        let expression = slf.cast::<Expression>()?.get();
+        let handle = expression.handle;
+        let py = slf.py();
+        let ratio = crate::engine::run(py, &expression.workspace, move |ctx| {
+            verin::float_ratio(ctx, handle)
+        })?;
+        let numerator = crate::conversion::host_integer(py, ratio.numerator())?;
+        let denominator = crate::conversion::host_integer(py, ratio.denominator())?;
+        // Python's integer division rounds the exact ratio directly to a
+        // double, including subnormals, without rounding either operand.
+        numerator.div(denominator)?.extract()
+    }
+}
+
 /// A number known to guaranteed digits.
 #[pyclass(module = "verin", name = "Approximation", extends = Number, frozen)]
 pub(crate) struct Approximation {}
+
+/// The rectangle given by a real and an imaginary interval.
+#[pyclass(module = "verin", extends = Expression, frozen)]
+pub(crate) struct ComplexInterval {}
 
 /// A proved nonexistence result, with evidence rather than an exception.
 #[pyclass(module = "verin", extends = Expression, frozen)]
@@ -229,6 +251,7 @@ pub(crate) fn wrap(
             py,
             base.add_subclass(Number {}).add_subclass(Approximation {}),
         )),
+        Kind::ComplexInterval => any(Py::new(py, base.add_subclass(ComplexInterval {}))),
         Kind::NoLimit => any(Py::new(py, base.add_subclass(NoLimit {}))),
         Kind::Rule => any(Py::new(py, base.add_subclass(Rule {}))),
         Kind::Symbol => any(Py::new(py, base.add_subclass(Symbol {}))),
@@ -413,6 +436,11 @@ fn matrix_function() -> Option<FunctionId> {
     *ID.get_or_init(|| verin::registry().function("matrix"))
 }
 
+fn complex_interval_function() -> Option<FunctionId> {
+    static ID: OnceLock<Option<FunctionId>> = OnceLock::new();
+    *ID.get_or_init(|| verin::registry().function(verin::COMPLEX_INTERVAL))
+}
+
 #[inline]
 fn call_kind(function: FunctionId) -> Kind {
     if function == BuiltinFunction::Add.id()
@@ -429,6 +457,8 @@ fn call_kind(function: FunctionId) -> Kind {
         Kind::Condition
     } else if set_functions().contains(&function) {
         Kind::SetExpression
+    } else if Some(function) == complex_interval_function() {
+        Kind::ComplexInterval
     } else if Some(function) == matrix_function() {
         Kind::Matrix
     } else if Some(function) == solution_function() {

@@ -15,6 +15,8 @@ pub(super) fn result_helpers(kind: Type, names: &mut BTreeSet<&'static str>) {
         | Type::Operator
         | Type::Float
         | Type::Approximation
+        | Type::ComplexInterval
+        | Type::Enclosure
         | Type::NoLimit
         | Type::Rule
         | Type::OffsetScale
@@ -45,7 +47,7 @@ pub(super) fn result_helpers(kind: Type, names: &mut BTreeSet<&'static str>) {
         Type::Nothing => {
             names.insert("into_nothing");
         }
-        Type::Cost | Type::Budget | Type::UnitTarget => {
+        Type::Cost | Type::Budget | Type::UnitTarget | Type::FloatInput | Type::DecimalLiteral => {
             unreachable!("input-only results are rejected by validation")
         }
         Type::Choice(_) => unreachable!("choice results are rejected by validation"),
@@ -70,6 +72,7 @@ pub(super) fn arguments(operation: &Operation) -> String {
                 (
                     None,
                     Type::Text
+                    | Type::DecimalLiteral
                     | Type::List(_)
                     | Type::Mapping(..)
                     | Type::Integer
@@ -114,6 +117,8 @@ pub(super) fn to_value(kind: Type, expression: &str, place: Place) -> String {
         | Type::Operator
         | Type::Float
         | Type::Approximation
+        | Type::ComplexInterval
+        | Type::Enclosure
         | Type::NoLimit
         | Type::Rule
         | Type::OffsetScale
@@ -131,8 +136,10 @@ pub(super) fn to_value(kind: Type, expression: &str, place: Place) -> String {
         ),
         Type::Integer if reference => format!("Value::Integer({expression}.clone())"),
         Type::Integer => format!("Value::Integer({expression})"),
-        Type::Text if reference => format!("Value::Text({expression}.to_owned())"),
-        Type::Text => format!("Value::Text({expression})"),
+        Type::Text | Type::DecimalLiteral if reference => {
+            format!("Value::Text({expression}.to_owned())")
+        }
+        Type::Text | Type::DecimalLiteral => format!("Value::Text({expression})"),
         Type::Certificate if reference => {
             format!("Value::Certificate(Box::new({expression}.clone()))")
         }
@@ -160,8 +167,8 @@ pub(super) fn to_value(kind: Type, expression: &str, place: Place) -> String {
             to_value(*from, "key", place),
             to_value(*to, "value", place)
         ),
-        Type::UnitTarget if reference => format!("{expression}.clone()"),
-        Type::UnitTarget => expression.to_owned(),
+        Type::UnitTarget | Type::FloatInput if reference => format!("{expression}.clone()"),
+        Type::UnitTarget | Type::FloatInput => expression.to_owned(),
         Type::Nothing => unreachable!("`Nothing` is only a result type"),
     }
 }
@@ -178,6 +185,8 @@ pub(super) fn from_value(operation: &Operation, kind: Type, expression: &str) ->
         | Type::Operator
         | Type::Float
         | Type::Approximation
+        | Type::ComplexInterval
+        | Type::Enclosure
         | Type::NoLimit
         | Type::Rule
         | Type::OffsetScale
@@ -192,7 +201,7 @@ pub(super) fn from_value(operation: &Operation, kind: Type, expression: &str) ->
         Type::Report => format!("Report::from_value({name}, {expression})"),
         Type::IncompletePart => format!("IncompletePart::from_value({name}, {expression})"),
         Type::Nothing => format!("into_nothing({name}, {expression})"),
-        Type::Cost | Type::Budget | Type::UnitTarget => {
+        Type::Cost | Type::Budget | Type::UnitTarget | Type::FloatInput | Type::DecimalLiteral => {
             unreachable!("input-only results are rejected by validation")
         }
         Type::Choice(_) => unreachable!("choice results are rejected by validation"),

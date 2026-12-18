@@ -38,6 +38,19 @@ only cancellation raises. The result inspection API and reasons are in
   has `VERIN_ABI_VERSION` 1 and size-prefixed options structs; see
   [the C API](c-api.md)).
 
+## Numbers decisions (2026-12-18; approved)
+
+- `exact(value)` accepts decimal exponent notation and reads a Python float
+  by its shortest printed decimal. No `read_as` option on `exact`.
+- `Float(value, read_as="printed" | "stored")` requires the choice for text
+  and host floats, even at 53 bits or fewer. The choice does not apply to
+  Verin values. No implicit floats in arithmetic.
+- A guaranteed non-real approximation reports a `ComplexInterval`, with
+  guaranteed precision on each of its `.real` and `.imaginary` intervals.
+
+See [Numbers](numbers.md#literal-readings-and-complex-enclosures-approved-2026-12-18)
+for the contract and examples.
+
 ## Lean replay (2026-12-17, proposed)
 
 Built on the `lean-replay` branch; see [certification](certification.md#as-built-lean-replay-2026-12-17).
