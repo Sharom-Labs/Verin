@@ -187,7 +187,8 @@ fn check_simplify(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<Evi
     }
     // Exactly, when both sides read as the same rational function of the
     // same atoms with the same domain (rational normalization, collecting).
-    if polynomial::exact_identity(ctx, *expression, *result)?
+    if polynomial::square_instance(ctx, *expression, *result)?
+        || polynomial::exact_identity(ctx, *expression, *result)?
         || polynomial::euler::identity(ctx, *expression, *result)?
     {
         return Ok(EvidenceLevel::VerinProved);

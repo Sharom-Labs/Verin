@@ -26,6 +26,7 @@ mod nonzero;
 pub(crate) mod reading;
 mod remainder;
 mod resultant;
+mod square;
 mod subresultants;
 mod sylvester;
 mod variable;
@@ -44,6 +45,7 @@ pub(crate) use remainder::{check_pseudo_division_payload, check_pseudo_remainder
 pub(crate) use resultant::{
     check_discriminant, check_discriminant_payload, check_resultant, check_resultant_payload,
 };
+pub(super) use square::square_instance;
 pub(crate) use subresultants::{check_subresultant_payload, check_subresultants};
 pub(crate) use variable::refuted_exactly;
 

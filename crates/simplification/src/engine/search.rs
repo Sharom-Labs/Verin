@@ -148,6 +148,13 @@ impl Engine<'_, '_, '_> {
         if cost == 0 || self.methods.is_empty() || !self.room() {
             return Ok(baseline);
         }
+        if input == baseline
+            && matches!(cost, 2 | 3)
+            && crate::methods::search::inert_powers(self.tools.ctx, baseline)?
+        {
+            self.room();
+            return Ok(baseline);
+        }
         if self.tools.measure.is_default()
             && ((cost <= 3
                 && super::stop::at_extraction_floor(self.tools.ctx, input, baseline, cost)?)

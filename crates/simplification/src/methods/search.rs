@@ -137,3 +137,40 @@ impl Move {
         }
     }
 }
+
+/// Shallow powers of symbols with numeric exponents cannot start a search
+/// unless a power rule can fire. There is no sum, log, or trig call to
+/// move here (and no exponential to combine). This is a saturation test,
+/// not an extraction bound: it excludes no proposed candidates.
+pub(crate) fn inert_powers(ctx: &verin_kernel::Ctx<'_>, e: Expr) -> Result<bool, Error> {
+    fn bare_power(ctx: &verin_kernel::Ctx<'_>, e: Expr) -> Result<Option<(Expr, Expr)>, Error> {
+        let (base, Some(exponent)) = power_parts(ctx, e)? else {
+            return Ok(None);
+        };
+        Ok((matches!(ctx.view(base)?, NodeView::Symbol(_))
+            && crate::rewrite::is_number(ctx, exponent)?)
+        .then_some((base, exponent)))
+    }
+
+    let NodeView::Call {
+        function,
+        arguments: [x, y],
+    } = ctx.view(e)?
+    else {
+        return Ok(false);
+    };
+    if function == B::Power.id() && crate::rewrite::is_number(ctx, *y)? {
+        if let Some((base, _)) = bare_power(ctx, *x)? {
+            return Ok(!sign(ctx, base)?.real);
+        }
+    } else if function == B::Multiply.id()
+        && let Some((a, p)) = bare_power(ctx, *x)?
+        && let Some((b, q)) = bare_power(ctx, *y)?
+    {
+        return Ok(p != q
+            || small_integer(ctx, p)?.is_some()
+            || !sign(ctx, a)?.nonnegative
+            || !sign(ctx, b)?.nonnegative);
+    }
+    Ok(false)
+}

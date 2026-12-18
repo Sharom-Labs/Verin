@@ -244,3 +244,24 @@ def test_exact_checked_custom_rules_can_meet_the_existing_proved_report_level():
     )
     assert report.result == Integer(1)
     assert report.evidence.level == "proved"
+
+
+@pytest.mark.parametrize("cross_coefficient", [4, 2])
+def test_checked_custom_square_expansion_requires_the_correct_cross_term(cross_coefficient):
+    from verin import InsufficientEvidence
+
+    source = Expression.parse("(log(x) + 2*I*y)^2")
+    candidate = Expression.parse(f"log(x)^2 + {cross_coefficient}*I*y*log(x) - 4*y^2")
+    options = dict(
+        method="custom",
+        method_custom={"expansion": lambda part: candidate if part == source else None},
+        checked=True,
+        cost=lambda part: int(part != candidate),
+        minimum_evidence="proved",
+    )
+    if cross_coefficient == 4:
+        report = source.simplify.report(**options)
+        assert report.result == candidate and report.evidence.level == "proved"
+    else:
+        with pytest.raises(InsufficientEvidence, match=r"custom\.expansion"):
+            source.simplify.report(**options)

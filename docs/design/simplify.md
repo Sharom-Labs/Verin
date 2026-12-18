@@ -158,7 +158,10 @@ Completed passes store the current best expression without a work counter.
   (exact arithmetic and Euler identities first, sampling otherwise).
   Reuse evidence for the same pair across the phases. Only exact evidence
   may be reused in reverse, chained, or carried through identical scalar
-  arithmetic contexts. This exact cache is separate from search classes,
+  arithmetic contexts. The checker also reuses its exact proof of the
+  square-of-a-sum schema: each instance must match every term and both
+  operands must be finite scalars on their domains. The proof is separate
+  from the code proposing expansions. This exact cache is separate from search classes,
   which can include sampled edges. Samples aren't promoted to proof. Speculative
   steps with changed explicit obstructions need an exact verdict. The report's existing steps identify
   competitors and their costs, including which portfolio order proposed
