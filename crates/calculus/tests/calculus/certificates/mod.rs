@@ -1,5 +1,4 @@
-//! The `taylor_at_points` checker: true derivatives are confirmed at sample
-//! points, wrong ones refuted.
+//! Exact scalar derivatives and the independent Taylor fallback.
 
 use crate::engine::*;
 
@@ -54,15 +53,15 @@ pub(crate) fn refuted(result: Result<EvidenceLevel, Error>) -> bool {
 #[ignore = "slow: second derivatives at many points"]
 fn computed_derivatives_check() {
     with_ctx(|ctx| {
-        for (input, order) in [
-            ("x**3*y + 1/(x + y)", 1),
-            ("x**3*y + 1/(x + y)", 2),
-            ("(x**2 + 1)**(1/2)", 1),
+        for (input, order, expected) in [
+            ("x**3*y + 1/(x + y)", 1, EvidenceLevel::CedarProved),
+            ("x**3*y + 1/(x + y)", 2, EvidenceLevel::NumericallyChecked),
+            ("(x**2 + 1)**(1/2)", 1, EvidenceLevel::NumericallyChecked),
         ] {
             let e = parse(ctx, input);
             let result = derivative_of(ctx, e, "x", order)?;
             let level = check_derivative_expr(ctx, input, "x", order, result)?;
-            assert_eq!(level, EvidenceLevel::NumericallyChecked, "{input}");
+            assert_eq!(level, expected, "{input}");
         }
         Ok(())
     });
@@ -74,11 +73,61 @@ fn elementary_derivatives_check_with_boxes() {
     with_ctx(|ctx| {
         assert_eq!(
             check_derivative(ctx, "sin(x)", "x", 1, "cos(x)")?,
-            EvidenceLevel::NumericallyChecked
+            EvidenceLevel::CedarProved
         );
         assert_eq!(
             check_derivative(ctx, "exp(x)*x", "x", 2, "exp(x)*x + 2*exp(x)")?,
             EvidenceLevel::NumericallyChecked
+        );
+        Ok(())
+    });
+}
+
+fn proved_first(source: &str, answer: &str) {
+    with_ctx(|ctx| {
+        assert_eq!(
+            check_derivative(ctx, source, "x", 1, answer)?,
+            EvidenceLevel::CedarProved,
+            "{source}"
+        );
+        Ok(())
+    });
+}
+
+#[test]
+fn exact_derivatives_compare_euler_modes() {
+    proved_first("sin(x)*cos(x)", "cos(2*x)");
+    proved_first("exp(x/2)*exp(x/2)", "exp(x)");
+}
+
+#[test]
+fn nonlinear_wave_derivatives_include_all_chain_factors() {
+    proved_first("exp(sin(x*x))", "2*x*cos(x*x)*exp(sin(x*x))");
+}
+
+#[test]
+fn rational_derivatives_hold_other_symbols_fixed() {
+    proved_first("1/(x+y)", "-1/(x+y)**2");
+    proved_first("x**3*y", "3*y*x**2");
+}
+
+#[test]
+fn a_derivative_cannot_exclude_a_regular_point() {
+    with_ctx(|ctx| {
+        // The cross products agree, but x² has a derivative at zero.
+        let missing = ctx.guarded(parse(ctx, "2*x"), &[parse(ctx, "x != 0")])?;
+        assert!(refuted(check_derivative_expr(ctx, "x**2", "x", 1, missing)));
+        Ok(())
+    });
+}
+
+#[test]
+fn positive_facts_discharge_a_log_slit() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("t", "PositiveReals")]);
+        assert_eq!(
+            check_derivative(ctx, "t*log(t)", "t", 1, "1 + log(t)")?,
+            EvidenceLevel::CedarProved
         );
         Ok(())
     });

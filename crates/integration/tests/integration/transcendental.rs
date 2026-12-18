@@ -2,7 +2,9 @@ use crate::engine::*;
 use crate::support::*;
 use cedar_checking::{RecordedStep, check_certificate, record};
 
-fn certified(inputs: &[&str]) {
+use EvidenceLevel::{CedarProved, NumericallyChecked};
+
+fn certified(expected: EvidenceLevel, inputs: &[&str]) {
     for &s in inputs {
         with_plain_ctx(|ctx| {
             let e = parse(ctx, s);
@@ -15,34 +17,32 @@ fn certified(inputs: &[&str]) {
             assert_eq!(f, integrate_with(ctx, e, "x", "auto")?, "{s}");
             Ok(())
         });
-        assert_eq!(
-            evidence(&[], s),
-            EvidenceLevel::NumericallyChecked,
-            "{s}: {}",
-            integral(s)
-        );
+        assert_eq!(evidence(&[], s), expected, "{s}: {}", integral(s));
     }
 }
 #[test]
 #[ignore = "slow: differential tower reductions and certificate replay"]
 fn tower() {
-    certified(&[
-        "exp(x)",
-        "x*exp(x)",
-        "2*x*exp(x^2)",
-        "log(x)/x",
-        "log(x^2+1)",
-        "log(x)^3",
-        "1/(x*log(x))",
-        "exp(x)/(1+exp(x))",
-        "1/(1+exp(x))",
-        "exp(x)/(1+exp(x))^2",
-        "(x-1)*exp(x)/x^2",
-        "exp(x)^(-2)",
-        "(1+exp(x))/(x+exp(x))",
-        "1/(x*log(x)^2)",
-        "(1-exp(x))/(x+exp(x))^2 + 2*exp(x)/(x+exp(x))^2",
-    ]);
+    certified(
+        CedarProved,
+        &[
+            "exp(x)",
+            "x*exp(x)",
+            "2*x*exp(x^2)",
+            "log(x)/x",
+            "log(x^2+1)",
+            "log(x)^3",
+            "1/(x*log(x))",
+            "exp(x)/(1+exp(x))",
+            "1/(1+exp(x))",
+            "exp(x)/(1+exp(x))^2",
+            "(x-1)*exp(x)/x^2",
+            "exp(x)^(-2)",
+            "(1+exp(x))/(x+exp(x))",
+            "1/(x*log(x)^2)",
+            "(1-exp(x))/(x+exp(x))^2 + 2*exp(x)/(x+exp(x))^2",
+        ],
+    );
 }
 #[test]
 #[ignore = "slow: independent negative certificate replay, including tampering"]
@@ -88,56 +88,69 @@ fn obstruction_is_not_a_search_failure() {
 #[test]
 #[ignore = "slow: polynomial and cyclic Risch equations"]
 fn modes() {
-    certified(&[
-        "sin(x)",
-        "cos(x)",
-        "x*cos(3*x)",
-        "cos(2*x)*sin(x)",
-        "sinh(3*x)*cosh(2*x)",
-        "sqrt(2)*exp(x)/(1+exp(x))",
-        "sqrt(2)*log(x)",
-        "(2*x+1)*exp(x)*exp(x^2)",
-        "x^3*exp(x/4)*cos(x)",
-        "sinh(x)",
-        "x^2*exp(x)*sinh(x)",
-        "exp(-x)*cosh(x)",
-        "x*cosh(2*x)",
-        "exp(x)*cos(exp(x))",
-        "x^10*exp(x)",
-        "log(x)^4+log(x)^2+1",
-    ]);
+    certified(
+        CedarProved,
+        &[
+            "sin(x)",
+            "cos(x)",
+            "x*cos(3*x)",
+            "cos(2*x)*sin(x)",
+            "x^3*exp(x/4)*cos(x)",
+            "exp(x)*cos(exp(x))",
+            "x^10*exp(x)",
+            "log(x)^4+log(x)^2+1",
+        ],
+    );
+    certified(
+        NumericallyChecked,
+        &[
+            "sinh(3*x)*cosh(2*x)",
+            "sqrt(2)*exp(x)/(1+exp(x))",
+            "sqrt(2)*log(x)",
+            "(2*x+1)*exp(x)*exp(x^2)",
+            "sinh(x)",
+            "x^2*exp(x)*sinh(x)",
+            "exp(-x)*cosh(x)",
+            "x*cosh(2*x)",
+        ],
+    );
 }
 #[test]
 #[ignore = "slow: Laurent powers"]
 fn waves() {
-    certified(&[
-        "sin(x)^7*cos(x)^4",
-        "tan(x)^7*sec(x)^4",
-        "cot(x)^9*csc(x)^3",
-        "sin(x)^5*cos(x)^6",
-        "(cot(x)^2+1)^3*csc(x)^2*cot(x)^3",
-        "(sec(x)^2+tan(x)*sec(x))^2/(sec(x)+tan(x))^2",
-        "tan(x)",
-        "tanh(x)",
-        "sin(x)^2",
-        "1/cosh(x)",
-        "exp(10*x)*sin(exp(x))",
-    ]);
+    certified(
+        CedarProved,
+        &[
+            "sin(x)^7*cos(x)^4",
+            "tan(x)^7*sec(x)^4",
+            "cot(x)^9*csc(x)^3",
+            "sin(x)^5*cos(x)^6",
+            "(cot(x)^2+1)^3*csc(x)^2*cot(x)^3",
+            "(sec(x)^2+tan(x)*sec(x))^2/(sec(x)+tan(x))^2",
+            "tan(x)",
+            "sin(x)^2",
+            "exp(10*x)*sin(exp(x))",
+        ],
+    );
+    certified(NumericallyChecked, &["tanh(x)", "1/cosh(x)"]);
 }
 #[test]
 #[ignore = "slow: pullbacks"]
 fn nested() {
-    certified(&[
-        "exp(sqrt(2)*x)",
-        "exp(exp(x))*exp(x)",
-        "log(log(x))/(x*log(x))",
-        "x^3*exp(-x^4)*(1+x^4)^2",
-        "exp(cos(x^2))*sin(x^2)*x*(1+cos(x^2))",
-        "exp(2*x)/(1+exp(x))",
-        "x*sin(x^2)",
-        "cos(log(x))/x",
-        "exp(x/(x+1))/(x+1)^2",
-    ]);
+    certified(
+        CedarProved,
+        &[
+            "exp(exp(x))*exp(x)",
+            "log(log(x))/(x*log(x))",
+            "x^3*exp(-x^4)*(1+x^4)^2",
+            "exp(cos(x^2))*sin(x^2)*x*(1+cos(x^2))",
+            "exp(2*x)/(1+exp(x))",
+            "x*sin(x^2)",
+            "cos(log(x))/x",
+            "exp(x/(x+1))/(x+1)^2",
+        ],
+    );
+    certified(NumericallyChecked, &["exp(sqrt(2)*x)"]);
 }
 
 #[test]
@@ -166,24 +179,27 @@ fn singular_frequency() {
 #[test]
 #[ignore = "slow: rational trig"]
 fn rational_waves() {
-    let inputs = [
-        "1/(1+cos(x))",
-        "1/(2+cos(x))",
-        "1/(cosh(x)+2)",
-        "1/(1+exp(sqrt(2)*x))",
-        "1/(1+sin(x))",
-        "sin(x)/(1+cos(x)^2)",
-        "3/(5+sin(x)+cos(x))",
-    ];
-    certified(&inputs);
-    for s in inputs {
+    for (s, complex, real) in [
+        ("1/(1+cos(x))", CedarProved, CedarProved),
+        ("1/(2+cos(x))", NumericallyChecked, NumericallyChecked),
+        ("1/(cosh(x)+2)", NumericallyChecked, NumericallyChecked),
+        (
+            "1/(1+exp(sqrt(2)*x))",
+            NumericallyChecked,
+            NumericallyChecked,
+        ),
+        ("1/(1+sin(x))", CedarProved, CedarProved),
+        ("sin(x)/(1+cos(x)^2)", CedarProved, NumericallyChecked),
+        (
+            "3/(5+sin(x)+cos(x))",
+            NumericallyChecked,
+            NumericallyChecked,
+        ),
+    ] {
+        certified(complex, &[s]);
         let v = real_integral(s);
         assert!(!v.contains("integral(") && !v.contains('ⅈ'), "{s}: {v}");
-        assert_eq!(
-            evidence(&[("x", "Reals")], s),
-            EvidenceLevel::NumericallyChecked,
-            "{s}: {v}"
-        );
+        assert_eq!(evidence(&[("x", "Reals")], s), real, "{s}: {v}");
     }
 }
 

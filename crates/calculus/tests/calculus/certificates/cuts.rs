@@ -62,11 +62,11 @@ fn the_power_across_the_cut_checks_elsewhere() {
 }
 
 #[test]
-fn a_guarded_result_checks() {
+fn the_complex_log_cut_guard_is_proved() {
     with_ctx(|ctx| {
         let result = derivative_of(ctx, parse(ctx, "log(x)"), "x", 1)?;
         let level = check_derivative_expr(ctx, "log(x)", "x", 1, result)?;
-        assert_eq!(level, EvidenceLevel::NumericallyChecked);
+        assert_eq!(level, EvidenceLevel::CedarProved);
         Ok(())
     });
 }
@@ -80,6 +80,19 @@ fn guarded_results_check() {
             let level = check_derivative_expr(ctx, input, "x", 1, result)?;
             assert_eq!(level, EvidenceLevel::NumericallyChecked, "{input}");
         }
+        Ok(())
+    });
+}
+
+#[test]
+fn nonzero_is_not_a_slit_proof_for_a_composite() {
+    with_ctx(|ctx| {
+        // The quotient is algebraically right. A pole test on x alone
+        // cannot put x² off the cut, e.g. at x = i.
+        assert_eq!(
+            super::check_derivative(ctx, "log(x**2)", "x", 1, "2/x")?,
+            EvidenceLevel::NumericallyChecked
+        );
         Ok(())
     });
 }
