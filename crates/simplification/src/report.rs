@@ -31,9 +31,6 @@ pub struct Report {
     /// Whether the budget ran out (the result is then the smallest form
     /// found so far).
     pub budget_exhausted: bool,
-    /// Work units spent, and the budget.
-    pub work: u64,
-    pub budget: u64,
     pub elapsed: std::time::Duration,
 }
 

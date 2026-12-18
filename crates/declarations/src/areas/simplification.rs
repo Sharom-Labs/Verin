@@ -28,7 +28,7 @@ const SIMPLIFY_PARAMETERS: [Parameter; 8] = [
         "budget",
         Type::Optional(&Type::Budget),
         DefaultValue::Nothing,
-        "Work units, a timedelta, or a dict with work and time limits (in C, pass time in seconds). Absent, the work budget grows with the input. When either limit is reached, returns the best form found so far.",
+        "A timedelta or a dict with time and memory limits (memory is tracked engine bytes; in C, pass time in seconds). If supplied and reached, returns the best form found so far. Otherwise the strategy runs to its own stopping rule.",
     ),
     Parameter::keyword(
         "cost",

@@ -60,7 +60,7 @@ pub struct SimplifyOptions {
     pub method_exclude: Option<Vec<String>>,
     /// `"passes"` repeats cheap passes until nothing shrinks (idempotent); `"portfolio"` compares bounded beams in different rule orders; `"search"` explores a bounded e-graph of checked rewrites.
     pub strategy: SimplifyStrategy,
-    /// Work units, a timedelta, or a dict with work and time limits (in C, pass time in seconds). Absent, the work budget grows with the input. When either limit is reached, returns the best form found so far.
+    /// A timedelta or a dict with time and memory limits (memory is tracked engine bytes; in C, pass time in seconds). If supplied and reached, returns the best form found so far. Otherwise the strategy runs to its own stopping rule.
     pub budget: Option<crate::Budget>,
     /// Nonnegative per-function weights merged with the operation count, or a callable giving a nonnegative integer cost for the whole expression.
     pub cost: Option<crate::Cost>,
@@ -154,7 +154,7 @@ pub struct SimplifyReportOptions {
     pub method_exclude: Option<Vec<String>>,
     /// `"passes"` repeats cheap passes until nothing shrinks (idempotent); `"portfolio"` compares bounded beams in different rule orders; `"search"` explores a bounded e-graph of checked rewrites.
     pub strategy: SimplifyReportStrategy,
-    /// Work units, a timedelta, or a dict with work and time limits (in C, pass time in seconds). Absent, the work budget grows with the input. When either limit is reached, returns the best form found so far.
+    /// A timedelta or a dict with time and memory limits (memory is tracked engine bytes; in C, pass time in seconds). If supplied and reached, returns the best form found so far. Otherwise the strategy runs to its own stopping rule.
     pub budget: Option<crate::Budget>,
     /// Nonnegative per-function weights merged with the operation count, or a callable giving a nonnegative integer cost for the whole expression.
     pub cost: Option<crate::Cost>,

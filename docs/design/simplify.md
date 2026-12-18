@@ -21,14 +21,16 @@ Rust `ctx.simplify(e, SimplifyOptions { .. })`, C and Python generated).
   symrs's `"all"`; see open questions).
 - `method_exclude`: removes methods after expanding names; exclusion wins.
 - `strategy`: `"passes"`, `"search"`, or `"portfolio"` (see below).
-- `budget`: a number of work units, a `datetime.timedelta`, or a dict
-  with `work` and `time` limits. The first limit reached stops the search.
-  The time budget uses the same monotonic clock as the workspace limit, but
-  exhausting the budget returns the best result so far; hitting a workspace
-  limit still interrupts the computation. Work limits are reproducible;
-  wall-clock limits are not. In C the time part is in seconds (an exact
-  integer or rational value); in Rust use `Budget::Work`, `Budget::Time`,
-  or `Budget::Both`.
+- `budget` (**approved 2026-12-18**): a `datetime.timedelta`, or a dict
+  with `time` (duration), `memory` (tracked engine bytes), or both. In C,
+  pass time in seconds (an exact integer or rational); in Rust use
+  `Budget::Time`, `Budget::Memory`, or `Budget::Both`. A numeric work
+  budget is not accepted. With no caller limit, simplify runs to its
+  strategy's own stopping rule; there is no default work, time, or memory
+  cap. An explicit operation budget returns the best result reached, and
+  the existing report says `budget_exhausted`. The memory budget is checked
+  at simplification checkpoints, not on each allocation. Workspace
+  limits and cancellation still flow through the existing run context.
 - Plain `simplify` returns the expression. `e.simplify.report()` takes the
   same options and returns the result, the timed diagnostic steps, and
   whether the budget ran out. A rejected step has no `after` expression.
@@ -47,7 +49,7 @@ Rust `ctx.simplify(e, SimplifyOptions { .. })`, C and Python generated).
 ## Methods
 
 The registry is `crates/simplification/src/methods/mod.rs`: one line per
-method (name, family, description, function, whether it is heavy). A method
+method (name, family, description, function, applicability). A method
 looks at one part and may propose a rewrite with the theorems it cites and
 the side conditions the facts proved. Later algorithms plug in by adding a
 module and a line.
@@ -106,10 +108,10 @@ three operations instead of one. `cost=` can override per-function weights
 or supply a callable returning a nonnegative integer for each expression it
 measures.
 The same measure must still decrease on an accepted pass. Callable costs and
-wall-clock budgets are not memoized as operation results. A workspace limit
+explicit time or memory budgets are not memoized as operation results. A workspace limit
 interrupts even when the operation budget expires at the same moment. An
 interrupted `.lazy()` call can be forced again; the duration is per attempt.
-The existing stored checkpoints for deterministic work budgets are unchanged.
+Completed passes store the current best expression without a work counter.
 
 ## Strategies and the budget
 
@@ -120,23 +122,26 @@ The existing stored checkpoints for deterministic work budgets are unchanged.
   until one no longer shrinks the whole; a sweep that does not shrink the
   whole is discarded with its steps. The result is a fixed point:
   `simplify(simplify(e)) = simplify(e)` (property test).
-- **Search**: after the passes, seed a bounded e-graph with both the input
+- **Search**: after the passes, seed an e-graph with both the input
   and the passes' result. Apply local checked rules admitted by the selected
   methods and rebuild equivalent parents through congruence. The graph
   keeps growing alternatives but only a smaller, independently checked
   representative may beat the passes. It never calls the heavy pass
   algorithms: even distribution is one local rule, not `expand`. Built
   rules cover circular angle expansion, product/sum rules, the supported
-  trig, power and log identities, and bounded ring distributivity. Caps:
-  20,000 e-nodes, 200,000 visits, 2,000 distinct rule subjects, 512 rule
-  applications, and a 30-second watchdog. Hitting a cap keeps the best
-  checked result found so far. Unlike `passes`, a later e-graph search can
-  improve again.
+  trig, power and log identities, and local ring distributivity. Stop at
+  saturation or after two full rounds without improving the extraction
+  cost; a gain resets that count. The two rounds allow a growing child
+  to expose an improvement in an enclosing expression. Every round
+  visits a finite snapshot, and a success strictly lowers a nonnegative
+  cost, so the strategy terminates without counting work or nodes or
+  consulting a hidden watchdog. A later search can improve again.
 - **Portfolio**: run two fixed complementary orders of the local rules
   with small whole-expression beams, interleaving their steps. Each keeps
   the three cheapest distinct forms within 20% of the best cost; first
-  seen breaks ties within each order. After improvement, restart both
-  beams from the winner. After a beam win, run the cheap passes again to
+  seen breaks ties within each order. Stop a beam run when both frontiers
+  are empty or after two layers without a lower cost. If the run improves
+  the result, restart both beams from the winner. After a beam win, run the cheap passes again to
   close under both phases, until neither can improve the result or the
   budget stops the computation. There is no public tuning class.
 - **Candidate checking and reports**: use the existing independent checker
@@ -146,12 +151,6 @@ The existing stored checkpoints for deterministic work budgets are unchanged.
   competitors and their costs, including which portfolio order proposed
   them. Only the winning path exposes a result; rejected steps have no
   `after`. No new budget, result, or report type is introduced.
-- **Budget**: one work unit per method tried on one part (heavy methods,
-  `rational`, cost one more per 16 operations of the part). The default is
-  `1000 + 64 × size`. When it runs out the engine stops trying methods,
-  keeps the rewrites made so far (each valid), and returns the smallest
-  form; the report says `budget_exhausted`. Exploration also charges for
-  local checks, rebuilding and new e-nodes.
 - **Determinism**: parts in argument order, methods in registry order,
   fixed tie-breaks, no iteration over handle-keyed tables, no threads. The
   same answer for any `threads`.

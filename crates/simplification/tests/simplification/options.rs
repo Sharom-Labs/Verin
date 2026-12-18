@@ -53,7 +53,7 @@ fn a_budget_returns_the_best_form_so_far() {
     with_ctx(|ctx| {
         let e = parse(ctx, "sin(x)^2 + cos(x)^2 + (y^2 - 1)/(y - 1)");
         let options = Options {
-            budget: Some(0),
+            time_budget: Some(std::time::Duration::ZERO),
             ..Options::default()
         };
         let (result, report) = verin_simplification::simplify_with_report(ctx, e, &options)?;

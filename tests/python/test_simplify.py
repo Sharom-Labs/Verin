@@ -7,13 +7,33 @@ import pytest
 from verin import Expression, Integer, InvalidArgument
 
 
-@pytest.mark.parametrize("budget", [0, timedelta(0), {"work": 1000, "time": timedelta(0)}])
+@pytest.mark.parametrize("budget", [timedelta(0), {"memory": 0}, {"memory": 10**12, "time": timedelta(0)}])
 @pytest.mark.parametrize("strategy", ["passes", "search", "portfolio"])
 def test_exhausted_budget_returns_the_best_form_so_far(budget, strategy):
     expression = Expression.parse("sin(x)^2 + cos(x)^2")
     report = expression.simplify.report(budget=budget, strategy=strategy)
     assert report.result == expression and report.budget_exhausted
     assert expression.simplify() == Integer(1)
+
+
+@pytest.mark.parametrize("budget, error", [(300, TypeError), ({"work": 300}, InvalidArgument)])
+def test_numeric_work_budgets_are_rejected(budget, error):
+    expression = Expression.parse("sin(x)^2 + cos(x)^2")
+    with pytest.raises(error):
+        expression.simplify(budget=budget)
+
+
+@pytest.mark.parametrize("strategy", ["passes", "search", "portfolio"])
+@pytest.mark.parametrize(("source", "expected"), [
+    ("3*sin(x)^2 + 3*cos(x)^2 + y", "y + 3"),
+    ("cos(x)*cos(y) + sin(x)*sin(y)", "cos(x - y)"),
+    ("2^((pi + 2*I*log(-1 + sqrt(1 - 2*I) + I))^2/4)", None),  # issue_17141_slow
+])
+def test_existing_workloads_finish_without_a_budget(strategy, source, expected):
+    expression = Expression.parse(source)
+    report = expression.simplify.report(strategy=strategy)
+    assert report.result == (expression if expected is None else Expression.parse(expected))
+    assert not report.budget_exhausted
 
 
 def test_negative_duration_is_rejected():
@@ -87,7 +107,7 @@ def test_search_reports_competitors_from_before_guarded_cancellation():
     # the denominator restriction.
     e = Expression.parse("sin(2*x) + (z^2-1)/(z-1)")
     baseline = e.simplify()
-    report = e.simplify.report(strategy="search", budget=160)
+    report = e.simplify.report(strategy="search")
     assert report.result == baseline == Expression.parse("z + sin(2*x) + 1  (z ≠ 1)")
     assert any(
         not step.accepted and step.size_after > step.size_before
@@ -129,17 +149,17 @@ def test_search_can_grow_a_child_to_expose_a_smaller_whole_with_its_poles(strate
 
 
 @pytest.mark.parametrize("strategy", ["search", "portfolio"])
-def test_work_limited_search_is_independent_of_threads_and_construction_order(strategy):
+def test_unlimited_search_is_independent_of_threads_and_construction_order(strategy):
     from verin import settings
 
     a = Expression.parse("sin(2*x)/(sin(x)*cos(x))")
     b = Expression.parse("sin(2*x)/(cos(x)*sin(x))")
-    options = dict(method=["trig.matching", "trig.fu"], strategy=strategy, budget=24)
+    options = dict(method=["trig.matching", "trig.fu"], strategy=strategy)
     with settings(threads=1):
         first = a.simplify.report(**options)
     with settings(threads=4):
         second = b.simplify.report(**options)
-    assert first.budget_exhausted and second.budget_exhausted
+    assert not first.budget_exhausted and not second.budget_exhausted
     assert first.result == second.result
     assert [(s.method, s.rule, s.accepted) for s in first.steps] == [
         (s.method, s.rule, s.accepted) for s in second.steps

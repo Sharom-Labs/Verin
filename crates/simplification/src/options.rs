@@ -1,8 +1,10 @@
-//! `simplify`'s options: which methods, how hard to look, how much work.
+//! `simplify`'s options: which methods, how hard to look, optional time and memory stops.
 
 use std::time::Duration;
 
-use verin_kernel::{Budget, CostFunction, Ctx, Error, Expr, FunctionId, NodeView, Value};
+use verin_kernel::{
+    Budget as LegacyBudget, CostFunction, Ctx, Error, Expr, FunctionId, NodeView, Value,
+};
 
 use crate::invalid;
 use crate::methods::{FAMILIES, METHODS};
@@ -38,8 +40,8 @@ pub struct Options {
     /// Indices into [`METHODS`], in registry order (the order they run in).
     pub methods: Vec<usize>,
     pub strategy: Strategy,
-    /// Work units; `None` for the default, which grows with the input.
-    pub budget: Option<u64>,
+    /// Tracked engine memory in bytes; `None` for no operation-local cap.
+    pub memory_budget: Option<u64>,
     /// Optional wall-clock stop, measured by the enclosing run's clock.
     pub time_budget: Option<Duration>,
     /// Per-function overrides of the default operation-count weights.
@@ -54,7 +56,7 @@ impl Default for Options {
         Options {
             methods: (0..METHODS.len()).collect(),
             strategy: Strategy::Passes,
-            budget: None,
+            memory_budget: None,
             time_budget: None,
             weights: Vec::new(),
             cost_function: None,
@@ -159,15 +161,7 @@ impl Options {
             };
         }
         if let Some(budget) = arguments.get(3) {
-            match Budget::from_value(ctx, budget, "budget")? {
-                None => {}
-                Some(Budget::Work(work)) => options.budget = Some(work),
-                Some(Budget::Time(time)) => options.time_budget = Some(time),
-                Some(Budget::Both { work, time }) => {
-                    options.budget = Some(work);
-                    options.time_budget = Some(time);
-                }
-            }
+            (options.time_budget, options.memory_budget) = budget_limits(ctx, budget)?;
         }
         match arguments.get(4) {
             Some(Value::CostFunction(f)) => options.cost_function = Some(f.clone()),
@@ -191,6 +185,59 @@ impl Options {
     pub fn method_names(&self) -> Vec<&'static str> {
         self.methods.iter().map(|&i| METHODS[i].name).collect()
     }
+}
+
+fn budget_limits(ctx: &Ctx<'_>, value: &Value) -> Result<(Option<Duration>, Option<u64>), Error> {
+    let malformed = || {
+        invalid(
+            "budget",
+            "budget takes a nonnegative duration or a mapping of time and memory limits (memory in bytes)",
+        )
+    };
+    let time = |value: &Value| {
+        let entry = Value::List(vec![Value::List(vec![
+            Value::Text("time".to_owned()),
+            value.clone(),
+        ])]);
+        match LegacyBudget::from_value(ctx, &entry, "budget").map_err(|_| malformed())? {
+            Some(LegacyBudget::Time(time)) => Ok(time),
+            _ => Err(malformed()),
+        }
+    };
+    let Value::List(items) = value else {
+        return if matches!(value, Value::Nothing) {
+            Ok((None, None))
+        } else {
+            Err(malformed())
+        };
+    };
+    if matches!(items.first(), Some(Value::Text(_))) {
+        return Ok((Some(time(value)?), None));
+    }
+    let mut duration = None;
+    let mut memory = None;
+    for entry in items {
+        let Value::List(pair) = entry else {
+            return Err(malformed());
+        };
+        match pair.as_slice() {
+            [Value::Text(key), value] if key == "time" && duration.is_none() => {
+                duration = Some(time(value)?);
+            }
+            [Value::Text(key), Value::Integer(n)] if key == "memory" && memory.is_none() => {
+                memory = Some(
+                    n.to_i128()
+                        .and_then(|n| u64::try_from(n).ok())
+                        .ok_or_else(malformed)?,
+                );
+            }
+            _ => return Err(malformed()),
+        }
+    }
+    if duration.is_none() && memory.is_none() {
+        return Err(malformed());
+    }
+    Ok((duration, memory))
 }
 
 fn custom_methods(value: Option<&Value>) -> Result<Vec<CustomEntry>, Error> {

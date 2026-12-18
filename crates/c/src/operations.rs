@@ -137,9 +137,7 @@ fn convert(
         (ParameterType::Expression | ParameterType::Condition, Value::Integer(integer)) => {
             Value::Expr(ctx.integer(integer.clone())?)
         }
-        (ParameterType::Budget, Value::Integer(_) | Value::Expr(_) | Value::List(_)) => {
-            value.clone()
-        }
+        (ParameterType::Budget, Value::List(_)) => value.clone(),
         (ParameterType::RewriteMethod, Value::List(_)) => convert(
             ctx,
             value,

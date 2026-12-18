@@ -18,40 +18,26 @@ use crate::methods::{METHODS, Tools, search::Move};
 use crate::options::Strategy;
 use crate::report::SimplifyStep;
 
-const NODE_LIMIT: usize = 20_000;
-const VISIT_LIMIT: usize = 200_000;
-const SUBJECT_LIMIT: usize = 2_000;
-const RULE_LIMIT: usize = 512;
-const WATCHDOG: Duration = Duration::from_secs(30);
 const WIDTH: usize = 3;
+// A layer can expose a rewrite in its parent without improving the root yet.
+// Allow that lookahead, but do not keep growing equivalent representatives
+// when the extraction cost has stopped decreasing.
+const STALLED_ROUNDS: usize = 2;
 
 #[derive(Default)]
-struct Limits {
+struct Checks {
     visits: usize,
-    applications: usize,
-    subjects: usize,
-    checks: IdMap<(Expr, Expr), bool>,
+    verdicts: IdMap<(Expr, Expr), bool>,
 }
 
-impl Limits {
-    fn visit(&mut self, engine: &mut Engine<'_, '_, '_>) -> bool {
-        self.visits += 1;
-        if self.visits > VISIT_LIMIT {
-            engine.report.budget_exhausted = true;
-            return false;
+impl Checks {
+    fn visit(&mut self, engine: &mut Engine<'_, '_, '_>) -> Result<bool, Error> {
+        self.visits = (self.visits + 1) % 32;
+        if self.visits == 1 {
+            engine.tools.ctx.check()?;
+            return Ok(engine.room());
         }
-        // These bookkeeping visits don't run a rule or allocate an e-node;
-        // those operations poll independently before spending work.
-        self.visits % 32 != 1 || engine.spend(0)
-    }
-
-    fn applied(&mut self, engine: &mut Engine<'_, '_, '_>) -> bool {
-        self.applications += 1;
-        if self.applications > RULE_LIMIT {
-            engine.report.budget_exhausted = true;
-            return false;
-        }
-        true
+        Ok(true)
     }
 }
 
@@ -82,7 +68,7 @@ impl Graph {
             };
             ids.push(id);
         }
-        if self.nodes.len() == NODE_LIMIT || !engine.spend(1) {
+        if !engine.room() {
             engine.report.budget_exhausted = true;
             return Ok(None);
         }
@@ -143,7 +129,7 @@ impl Engine<'_, '_, '_> {
         baseline: Expr,
         strategy: Strategy,
     ) -> Result<Expr, Error> {
-        if self.tools.size(baseline)? == 0 || self.methods.is_empty() || !self.spend(0) {
+        if self.tools.size(baseline)? == 0 || self.methods.is_empty() || !self.room() {
             return Ok(baseline);
         }
         let mut moves = Vec::new();
@@ -153,28 +139,17 @@ impl Engine<'_, '_, '_> {
         if moves.is_empty() {
             return Ok(baseline);
         }
-        // The watchdog is a last resort, not an alternate work schedule.
-        self.watchdog = Some(
-            self.tools
-                .ctx
-                .run()
-                .clock()
-                .elapsed()
-                .saturating_add(WATCHDOG),
-        );
-        let result = match strategy {
+        match strategy {
             Strategy::Search => self.saturate(input, baseline, &moves),
             Strategy::Portfolio => self.portfolio(baseline, &moves),
             Strategy::Passes => unreachable!(),
-        };
-        self.watchdog = None;
-        result
+        }
     }
 
     fn saturate(&mut self, input: Expr, baseline: Expr, moves: &[Move]) -> Result<Expr, Error> {
         let ctx = self.tools.ctx;
         let mut graph = Graph::default();
-        let mut limits = Limits::default();
+        let mut limits = Checks::default();
         let mut best = baseline;
         let Some(root) = graph.add(self, baseline)? else {
             return Ok(best);
@@ -191,24 +166,21 @@ impl Engine<'_, '_, '_> {
         let start = self.report.trace.len();
         let mut seen = IdSet::default();
         let mut cursor = 0;
+        let mut stalled = 0;
         'round: loop {
+            let previous = best;
             let mut changed = false;
             let end = graph.nodes.len();
             for id in cursor..end {
-                if !limits.visit(self) {
+                if !limits.visit(self)? {
                     break 'round;
                 }
                 let expr = graph.nodes[id].expr;
                 if children(ctx, expr)?.is_empty() || self.may_be_infinite(expr)? {
                     continue;
                 }
-                limits.subjects += 1;
-                if limits.subjects > SUBJECT_LIMIT {
-                    self.report.budget_exhausted = true;
-                    break 'round;
-                }
                 for &rule in moves {
-                    if !limits.visit(self) {
+                    if !limits.visit(self)? {
                         break 'round;
                     }
                     let Some(output) = self.propose(rule, expr)? else {
@@ -225,9 +197,6 @@ impl Engine<'_, '_, '_> {
                     }
                     if !self.check_candidate(expr, output, &mut limits)? {
                         continue;
-                    }
-                    if !limits.applied(self) {
-                        break 'round;
                     }
                     let Some(other) = graph.add(self, output)? else {
                         break 'round;
@@ -246,7 +215,7 @@ impl Engine<'_, '_, '_> {
                     let child = graph.nodes[id].children[pos];
                     let class = graph.class(child);
                     for member in 0..graph.nodes[class].members.len() {
-                        if !limits.visit(self) {
+                        if !limits.visit(self)? {
                             break 'round;
                         }
                         let other = graph.nodes[class].members[member];
@@ -256,7 +225,7 @@ impl Engine<'_, '_, '_> {
                         {
                             continue;
                         }
-                        if !self.spend(1) {
+                        if !self.room() {
                             break 'round;
                         }
                         let expr = graph.nodes[id].expr;
@@ -296,7 +265,9 @@ impl Engine<'_, '_, '_> {
                         .0;
                 }
             }
-            if !self.spend(0)
+            stalled = if best == previous { stalled + 1 } else { 0 };
+            if !self.room()
+                || stalled == STALLED_ROUNDS
                 || self.tools.size(best)? == 0
                 || (!changed && cursor == graph.nodes.len())
             {
@@ -311,12 +282,14 @@ impl Engine<'_, '_, '_> {
     fn portfolio(&mut self, baseline: Expr, moves: &[Move]) -> Result<Expr, Error> {
         let mut best = baseline;
         let start = self.report.trace.len();
-        let mut limits = Limits::default();
+        let mut limits = Checks::default();
         loop {
             let old_best = best;
             let mut forward = Beam::new(best);
             let mut reverse = Beam::new(best);
-            while (!forward.next.is_empty() || !reverse.next.is_empty()) && self.spend(0) {
+            let mut stalled = 0;
+            while (!forward.next.is_empty() || !reverse.next.is_empty()) && self.room() {
+                let previous = best;
                 best = self.beam_step(
                     &mut forward,
                     moves.iter().copied(),
@@ -333,7 +306,8 @@ impl Engine<'_, '_, '_> {
                     best,
                     &mut limits,
                 )?;
-                if self.tools.size(best)? == 0 {
+                stalled = if best == previous { stalled + 1 } else { 0 };
+                if stalled == STALLED_ROUNDS || self.tools.size(best)? == 0 {
                     break;
                 }
             }
@@ -353,25 +327,21 @@ impl Engine<'_, '_, '_> {
         label: &str,
         baseline: Expr,
         mut best: Expr,
-        limits: &mut Limits,
+        limits: &mut Checks,
     ) -> Result<Expr, Error> {
         let ctx = self.tools.ctx;
         let mut next = Vec::new();
         for top in std::mem::take(&mut beam.next) {
             let parts = distinct_parts(ctx, top)?;
-            if parts.len() > SUBJECT_LIMIT {
-                self.report.budget_exhausted = true;
-                break;
-            }
             'parts: for part in parts {
-                if !limits.visit(self) {
+                if !limits.visit(self)? {
                     break;
                 }
                 if self.may_be_infinite(part)? {
                     continue;
                 }
                 for rule in rules.clone() {
-                    if !limits.visit(self) {
+                    if !limits.visit(self)? {
                         break 'parts;
                     }
                     let Some(out) = self.propose(rule, part)? else {
@@ -380,9 +350,6 @@ impl Engine<'_, '_, '_> {
                     if !self.check_candidate(part, out, limits)? {
                         continue;
                     }
-                    if !limits.applied(self) {
-                        break 'parts;
-                    }
                     let Some(candidate) = replace(ctx, top, part, out, &mut IdMap::default())?
                     else {
                         continue;
@@ -390,7 +357,7 @@ impl Engine<'_, '_, '_> {
                     if !beam.seen.insert(candidate) {
                         continue;
                     }
-                    if !self.spend(1) {
+                    if !self.room() {
                         break 'parts;
                     }
                     let (winner, checked) =
@@ -415,11 +382,11 @@ impl Engine<'_, '_, '_> {
 
     fn propose(&mut self, rule: Move, input: Expr) -> Result<Option<Expr>, Error> {
         let ctx = self.tools.ctx;
-        if !rule.applies(ctx, input)? || !self.spend(1) {
+        if !rule.applies(ctx, input)? || !self.room() {
             return Ok(None);
         }
-        let remaining = self.remaining().unwrap_or(WATCHDOG);
-        let attempt = ctx.with_time_budget(remaining, |bounded| {
+        let remaining = self.remaining();
+        let mut apply = |bounded: &Ctx<'_>| {
             let mut tools = Tools::new(bounded);
             tools.exploring = true;
             tools.matching_selected = self.tools.matching_selected;
@@ -428,7 +395,11 @@ impl Engine<'_, '_, '_> {
             std::mem::swap(&mut tools.measure, &mut self.tools.measure);
             bounded.check()?;
             proposal
-        });
+        };
+        let attempt = match remaining {
+            Some(remaining) => ctx.with_time_budget(remaining, apply),
+            None => apply(ctx),
+        };
         let attempt = match attempt {
             Err(e) if matches!(e.kind, ErrorKind::Undefined { .. }) => return Ok(None),
             other => other,
@@ -443,23 +414,27 @@ impl Engine<'_, '_, '_> {
         &mut self,
         input: Expr,
         output: Expr,
-        limits: &mut Limits,
+        limits: &mut Checks,
     ) -> Result<bool, Error> {
         if input == output {
             return Ok(true);
         }
-        if !self.spend(1) {
+        if !self.room() {
             return Ok(false);
         }
-        if let Some(&verdict) = limits.checks.get(&(input, output)) {
+        if let Some(&verdict) = limits.verdicts.get(&(input, output)) {
             return Ok(verdict);
         }
         let ctx = self.tools.ctx;
-        let attempt = ctx.with_time_budget(self.remaining().unwrap_or(WATCHDOG), |bounded| {
+        let check = |bounded: &Ctx<'_>| {
             let verdict = independent_check(bounded, input, output)?;
             bounded.check()?;
             Ok(verdict)
-        });
+        };
+        let attempt = match self.remaining() {
+            Some(remaining) => ctx.with_time_budget(remaining, check),
+            None => check(ctx),
+        };
         let Some(verdict) = self.completed(attempt)? else {
             return Ok(false);
         };
@@ -472,11 +447,11 @@ impl Engine<'_, '_, '_> {
         };
         let checked = verdict <= EvidenceLevel::VerinProved
             || (verdict == EvidenceLevel::NumericallyChecked && guards(input)? == guards(output)?);
-        limits.checks.insert((input, output), checked);
+        limits.verdicts.insert((input, output), checked);
         // The exact checker establishes equality of both value and domain.
         // This memo also covers the inverse edge of a proved local rule.
         if verdict <= EvidenceLevel::VerinProved {
-            limits.checks.insert((output, input), true);
+            limits.verdicts.insert((output, input), true);
         }
         Ok(checked)
     }
@@ -488,7 +463,7 @@ impl Engine<'_, '_, '_> {
         baseline: Expr,
         best: Expr,
         candidate: Expr,
-        limits: &mut Limits,
+        limits: &mut Checks,
     ) -> Result<(Expr, bool), Error> {
         if candidate == baseline || candidate == best {
             return Ok((best, true));
@@ -593,9 +568,6 @@ fn distinct_parts(ctx: &Ctx<'_>, start: Expr) -> Result<Vec<Expr>, Error> {
             continue;
         }
         parts.push(e);
-        if parts.len() > SUBJECT_LIMIT {
-            break;
-        }
         work.extend(children(ctx, e)?.iter().rev().copied());
     }
     Ok(parts)

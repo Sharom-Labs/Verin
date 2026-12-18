@@ -50,7 +50,7 @@ impl Engine<'_, '_, '_> {
             let implementation = match &entry.method {
                 Custom::Callable(callback) => Implementation::Callable(callback),
                 Custom::Rules(rules) => {
-                    if !self.spend(rules.len() as u64) {
+                    if !self.room() {
                         return Ok(current);
                     }
                     let compiled = if let Some(remaining) = self.remaining() {
@@ -110,7 +110,7 @@ impl Engine<'_, '_, '_> {
         memo: &mut IdMap<Expr, Expr>,
         equal: &mut bool,
     ) -> Result<Expr, Error> {
-        if !self.spend(0) {
+        if !self.room() {
             return Ok(input);
         }
         if let Some(&done) = memo.get(&input) {
@@ -144,7 +144,7 @@ impl Engine<'_, '_, '_> {
         let before = self.tools.size(node)?;
         let mut best: Option<(Expr, u64, &str, usize, std::time::Duration)> = None;
         for method in methods {
-            if !self.spend(1) {
+            if !self.room() {
                 break;
             }
             let started = ctx.run().clock().elapsed();

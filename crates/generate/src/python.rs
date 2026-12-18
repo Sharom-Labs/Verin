@@ -492,7 +492,7 @@ fn hint(kind: Type) -> String {
             "Iterable[Expression] | Callable[[Expression], Expression | None]".to_owned()
         }
         Type::Cost => "dict[Function, int] | Callable[[Expression], int]".to_owned(),
-        Type::Budget => "int | timedelta | dict[str, int | timedelta]".to_owned(),
+        Type::Budget => "timedelta | dict[str, int | timedelta]".to_owned(),
         Type::Text => "str".to_owned(),
         Type::Certificate => "Certificate".to_owned(),
         Type::Nothing => "None".to_owned(),

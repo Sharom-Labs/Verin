@@ -305,20 +305,17 @@ pub(crate) fn budget(object: &Bound<'_, PyAny>) -> PyResult<Argument> {
     }
     let value = if object.is_none() {
         Value::Nothing
-    } else if let Some(work) = python_integer(object)? {
-        Value::Integer(work)
     } else if let Ok(dict) = object.cast::<PyDict>() {
         let mut pairs = Vec::with_capacity(dict.len());
         for (key, value) in dict.iter() {
             let key = key.cast::<PyString>()?.to_str()?;
-            let limit =
-                match key {
-                    "work" => Value::Integer(python_integer(&value)?.ok_or_else(|| {
-                        PyTypeError::new_err("the work budget must be an integer")
-                    })?),
-                    "time" => duration(&value)?,
-                    _ => Value::Nothing, // the engine rejects unknown keys
-                };
+            let limit = match key {
+                "memory" => Value::Integer(python_integer(&value)?.ok_or_else(|| {
+                    PyTypeError::new_err("the memory budget must be an integer number of bytes")
+                })?),
+                "time" => duration(&value)?,
+                _ => Value::Nothing, // the engine rejects unknown keys
+            };
             pairs.push(Value::List(vec![Value::Text(key.to_owned()), limit]));
         }
         Value::List(pairs)

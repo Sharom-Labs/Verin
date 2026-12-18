@@ -7,8 +7,7 @@
 use std::time::Duration;
 
 use verin_kernel::{
-    BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, IdMap, Integer, NodeView, ReportStep,
-    Value,
+    BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, IdMap, NodeView, ReportStep, Value,
 };
 
 use crate::methods::{METHODS, Tools};
@@ -33,11 +32,14 @@ pub(crate) fn simplify_impl(
 ) -> Result<(Expr, Report), Error> {
     let started = ctx.run().clock().elapsed();
     ctx.check()?;
-    if options.time_budget == Some(Duration::ZERO) {
+    if options.time_budget == Some(Duration::ZERO)
+        || options
+            .memory_budget
+            .is_some_and(|limit| ctx.run().engine_memory().current() > limit)
+    {
         return Ok((
             e,
             Report {
-                budget: options.budget.unwrap_or(u64::MAX),
                 budget_exhausted: true,
                 ..Report::default()
             },
@@ -56,13 +58,6 @@ pub(crate) fn simplify_impl(
         return Ok((
             e,
             Report {
-                budget: options.budget.unwrap_or_else(|| {
-                    if options.time_budget.is_some() {
-                        u64::MAX
-                    } else {
-                        1_000
-                    }
-                }),
                 elapsed: ctx.run().clock().elapsed().saturating_sub(started),
                 ..Report::default()
             },
@@ -70,8 +65,6 @@ pub(crate) fn simplify_impl(
     }
     let mut engine = Engine {
         tools: Tools::new(ctx),
-        work_measure: (!options.weights.is_empty() || options.cost_function.is_some())
-            .then(|| crate::measure::Measure::new(ctx)),
         methods: &options.methods,
         report: Report::default(),
         memo: IdMap::default(),
@@ -79,7 +72,7 @@ pub(crate) fn simplify_impl(
         started,
         diagnostic,
         time_budget: options.time_budget,
-        watchdog: None,
+        memory_budget: options.memory_budget,
     };
     if !options.weights.is_empty() {
         engine.tools.measure.set_weights(&options.weights);
@@ -91,24 +84,19 @@ pub(crate) fn simplify_impl(
         .methods
         .iter()
         .any(|&index| METHODS[index].name == "trig.matching");
-    let size = engine.work_size(value)?;
-    engine.report.budget = options.budget.unwrap_or_else(|| {
-        if options.time_budget.is_some() {
-            u64::MAX
-        } else {
-            1_000u64.saturating_add(size.saturating_mul(64))
+    let start = if resumable {
+        match ctx.load_checkpoint()? {
+            Some(Value::Expr(current)) => current,
+            // Older sweep checkpoints also stored the former work counter.
+            Some(Value::List(state)) => match state.as_slice() {
+                [Value::Expr(current), Value::Integer(_)] => *current,
+                _ => value,
+            },
+            _ => value,
         }
-    });
-    let mut start = value;
-    if resumable
-        && let Some(Value::List(state)) = ctx.load_checkpoint()?
-        && let [Value::Expr(current), Value::Integer(work)] = state.as_slice()
-        && let Some(work) = work.to_i128().and_then(|n| u64::try_from(n).ok())
-        && work <= engine.report.budget
-    {
-        start = *current;
-        engine.report.work = work;
-    }
+    } else {
+        value
+    };
     let mut current = engine.passes(start, resumable)?;
     while options.strategy != Strategy::Passes && !engine.report.budget_exhausted {
         let winner = engine.explore(value, current, options.strategy)?;
@@ -141,7 +129,6 @@ mod search;
 
 struct Engine<'c, 'w, 'o> {
     tools: Tools<'c, 'w>,
-    work_measure: Option<crate::measure::Measure>,
     methods: &'o [usize],
     report: Report,
     /// Per sweep: each part's rewritten form, by (part, root).
@@ -151,17 +138,10 @@ struct Engine<'c, 'w, 'o> {
     started: Duration,
     diagnostic: bool,
     time_budget: Option<Duration>,
-    watchdog: Option<Duration>,
+    memory_budget: Option<u64>,
 }
 
 impl Engine<'_, '_, '_> {
-    fn work_size(&mut self, value: Expr) -> Result<u64, Error> {
-        match &mut self.work_measure {
-            Some(measure) => measure.size(self.tools.ctx, value),
-            None => self.tools.size(value),
-        }
-    }
-
     fn passes(&mut self, start: Expr, resumable: bool) -> Result<Expr, Error> {
         let mut current = start;
         let mut current_size = self.tools.size(current)?;
@@ -182,12 +162,7 @@ impl Engine<'_, '_, '_> {
                 return Ok(current);
             }
             if resumable {
-                self.tools.ctx.checkpoint(|| {
-                    Value::List(vec![
-                        Value::Expr(current),
-                        Value::Integer(Integer::from_u64(self.report.work)),
-                    ])
-                });
+                self.tools.ctx.checkpoint(|| Value::Expr(current));
             }
         }
     }
@@ -199,30 +174,31 @@ impl Engine<'_, '_, '_> {
         }
     }
 
-    /// Spends `units` of the budget; false (and marks it exhausted) when
-    /// not enough is left.
-    fn spend(&mut self, units: u64) -> bool {
+    /// Whether the explicitly requested operation budget still permits work.
+    fn room(&mut self) -> bool {
         if self.report.budget_exhausted
             || self.remaining() == Some(Duration::ZERO)
-            || units > self.report.budget.saturating_sub(self.report.work)
+            || self
+                .memory_budget
+                .is_some_and(|limit| self.tools.ctx.run().engine_memory().current() > limit)
         {
             self.report.budget_exhausted = true;
             return false;
         }
-        self.report.work += units;
         true
     }
 
     fn remaining(&self) -> Option<Duration> {
-        if self.time_budget.is_none() && self.watchdog.is_none() {
-            return None;
-        }
-        let elapsed = self.tools.ctx.run().clock().elapsed();
-        let local = self
-            .time_budget
-            .map(|budget| budget.saturating_sub(elapsed.saturating_sub(self.started)));
-        let watchdog = self.watchdog.map(|stop| stop.saturating_sub(elapsed));
-        local.into_iter().chain(watchdog).min()
+        self.time_budget.map(|budget| {
+            budget.saturating_sub(
+                self.tools
+                    .ctx
+                    .run()
+                    .clock()
+                    .elapsed()
+                    .saturating_sub(self.started),
+            )
+        })
     }
 
     /// A deadline in a speculative operation discards only that proposal.
@@ -230,7 +206,7 @@ impl Engine<'_, '_, '_> {
     /// the call, preserving the usual pending-value resume behavior.
     fn completed<T>(&mut self, attempt: Result<T, Error>) -> Result<Option<T>, Error> {
         match attempt {
-            Ok(value) => Ok(Some(value)),
+            Ok(value) => Ok(self.room().then_some(value)),
             Err(error)
                 if matches!(
                     &error.kind,
@@ -251,7 +227,7 @@ impl Engine<'_, '_, '_> {
     }
 
     fn visit(&mut self, e: Expr, root: bool) -> Result<Expr, Error> {
-        if self.report.budget_exhausted || self.remaining() == Some(Duration::ZERO) {
+        if !self.room() {
             self.tools.ctx.check()?;
             self.report.budget_exhausted = true;
             return Ok(e);
@@ -341,12 +317,7 @@ impl Engine<'_, '_, '_> {
                 {
                     continue;
                 }
-                let units = if method.heavy {
-                    1 + self.work_size(value)? / 16
-                } else {
-                    1
-                };
-                if !self.spend(units) {
+                if !self.room() {
                     break;
                 }
                 let started = self.diagnostic.then(|| ctx.run().clock().elapsed());
@@ -370,7 +341,11 @@ impl Engine<'_, '_, '_> {
                     };
                     proposal
                 } else {
-                    checked_proposal(&mut self.tools, method, value, root)?
+                    let proposal = checked_proposal(&mut self.tools, method, value, root)?;
+                    if !self.room() {
+                        break;
+                    }
+                    proposal
                 };
                 if let Some(rewrite) = proposal {
                     let size = self.tools.size(rewrite.output)?;

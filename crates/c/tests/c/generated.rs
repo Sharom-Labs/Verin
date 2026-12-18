@@ -163,42 +163,55 @@ fn list_results_and_mapping_arguments_are_values() {
 }
 
 #[test]
-fn simplify_a_zero_second_budget_returns_the_original_expression() {
+fn simplify_time_and_memory_budgets_return_the_original_expression() {
     let session = Session::new();
     let input = session.parse("sin(x)^2 + cos(x)^2");
     let zero = verin_value_new_integer(0);
-    let mut name = std::ptr::null_mut();
-    let mut pair = std::ptr::null_mut();
-    let mut budget = std::ptr::null_mut();
     let mut result = 0;
     unsafe {
-        assert_eq!(verin_value_new_text(c"time".as_ptr(), 4, &mut name), OK);
-        assert_eq!(
-            verin_value_new_list(
-                [name.cast_const(), zero.cast_const()].as_ptr(),
-                2,
-                &mut pair
-            ),
-            OK
-        );
-        assert_eq!(verin_value_new_list(&pair.cast_const(), 1, &mut budget), OK);
         let mut options = MaybeUninit::<verin_simplify_options>::uninit();
         verin_simplify_options_init(options.as_mut_ptr());
         let mut options = options.assume_init();
-        options.budget = budget;
+        for key in [c"time", c"memory"] {
+            let (mut name, mut pair, mut budget) = (
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            );
+            assert_eq!(
+                verin_value_new_text(key.as_ptr(), key.to_bytes().len(), &mut name),
+                OK
+            );
+            assert_eq!(
+                verin_value_new_list(
+                    [name.cast_const(), zero.cast_const()].as_ptr(),
+                    2,
+                    &mut pair
+                ),
+                OK
+            );
+            assert_eq!(verin_value_new_list(&pair.cast_const(), 1, &mut budget), OK);
+            options.budget = budget;
+            assert_eq!(
+                verin_simplify(session.ctx, input, &options, &mut result),
+                OK
+            );
+            assert_eq!(result, input);
+            for value in [name, pair, budget] {
+                verin_value_free(value);
+            }
+        }
+        options.budget = zero;
         assert_eq!(
             verin_simplify(session.ctx, input, &options, &mut result),
-            OK
+            USAGE_ERROR
         );
-        assert_eq!(result, input);
+        verin_value_free(zero);
         assert_eq!(
             verin_simplify(session.ctx, input, std::ptr::null(), &mut result),
             OK
         );
         assert_eq!(result, session.integer(1));
-        for value in [zero, name, pair, budget] {
-            verin_value_free(value);
-        }
     }
 }
 
