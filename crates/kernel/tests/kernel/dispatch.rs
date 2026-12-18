@@ -117,3 +117,26 @@ fn unknown_names_without_close_matches_get_no_suggestions() {
         Ok(())
     });
 }
+
+#[test]
+fn a_call_budget_stops_only_the_budgeted_dispatch() {
+    with_ctx(|ctx| {
+        let x = sym(ctx, "x");
+        let args = [Value::Expr(x)];
+        let result = ctx.with_call_budget(Some(Duration::ZERO), None, |local| {
+            local.call_named("test.double", &args)
+        });
+        assert!(matches!(
+            result,
+            Err(Error {
+                kind: ErrorKind::LimitReached { .. },
+                ..
+            })
+        ));
+        assert_eq!(
+            ctx.call_named("test.double", &args)?,
+            Value::Expr(ctx.add(x, x)?)
+        );
+        Ok(())
+    });
+}
