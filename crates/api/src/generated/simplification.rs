@@ -14,8 +14,8 @@ pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["simplify"];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
-    crate::OperationSignature { name: "simplify", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::List(&crate::ParameterType::Text)), crate::ParameterType::Optional(&crate::ParameterType::List(&crate::ParameterType::Text)), crate::ParameterType::Choice(&["passes", "search"]), crate::ParameterType::Optional(&crate::ParameterType::Budget), crate::ParameterType::Optional(&crate::ParameterType::Cost)] },
-    crate::OperationSignature { name: "simplify.report", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::List(&crate::ParameterType::Text)), crate::ParameterType::Optional(&crate::ParameterType::List(&crate::ParameterType::Text)), crate::ParameterType::Choice(&["passes", "search"]), crate::ParameterType::Optional(&crate::ParameterType::Budget), crate::ParameterType::Optional(&crate::ParameterType::Cost), crate::ParameterType::Optional(&crate::ParameterType::Choice(&["proved", "checked", "inconclusive", "unsupported"]))] },
+    crate::OperationSignature { name: "simplify", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::List(&crate::ParameterType::Text)), crate::ParameterType::Optional(&crate::ParameterType::List(&crate::ParameterType::Text)), crate::ParameterType::Choice(&["passes", "portfolio", "search"]), crate::ParameterType::Optional(&crate::ParameterType::Budget), crate::ParameterType::Optional(&crate::ParameterType::Cost), crate::ParameterType::Optional(&crate::ParameterType::Mapping(&crate::ParameterType::Text, &crate::ParameterType::RewriteMethod)), crate::ParameterType::Bool] },
+    crate::OperationSignature { name: "simplify.report", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::List(&crate::ParameterType::Text)), crate::ParameterType::Optional(&crate::ParameterType::List(&crate::ParameterType::Text)), crate::ParameterType::Choice(&["passes", "portfolio", "search"]), crate::ParameterType::Optional(&crate::ParameterType::Budget), crate::ParameterType::Optional(&crate::ParameterType::Cost), crate::ParameterType::Optional(&crate::ParameterType::Choice(&["proved", "checked", "inconclusive", "unsupported"])), crate::ParameterType::Optional(&crate::ParameterType::Mapping(&crate::ParameterType::Text, &crate::ParameterType::RewriteMethod)), crate::ParameterType::Bool] },
 ];
 
 static SIMPLIFY: OperationCache = OperationCache::new("simplify");
@@ -26,6 +26,7 @@ static SIMPLIFY_REPORT: OperationCache = OperationCache::new("simplify.report");
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum SimplifyStrategy {
     Passes,
+    Portfolio,
     Search,
 }
 
@@ -34,6 +35,7 @@ impl SimplifyStrategy {
     pub fn name(self) -> &'static str {
         match self {
             SimplifyStrategy::Passes => "passes",
+            SimplifyStrategy::Portfolio => "portfolio",
             SimplifyStrategy::Search => "search",
         }
     }
@@ -42,6 +44,7 @@ impl SimplifyStrategy {
     pub fn from_name(name: &str) -> Option<Self> {
         match name {
             "passes" => Some(SimplifyStrategy::Passes),
+            "portfolio" => Some(SimplifyStrategy::Portfolio),
             "search" => Some(SimplifyStrategy::Search),
             _ => None,
         }
@@ -55,12 +58,16 @@ pub struct SimplifyOptions {
     pub method: Option<Vec<String>>,
     /// Methods to remove from the selection, named as in `method`; the exclusion wins.
     pub method_exclude: Option<Vec<String>>,
-    /// `"passes"` repeats cheap passes until nothing shrinks (idempotent); `"search"` then also tries rewrites that first make the expression larger, keeping the best few forms, within the budget.
+    /// `"passes"` repeats cheap passes until nothing shrinks (idempotent); `"portfolio"` compares bounded beams in different rule orders; `"search"` explores a bounded e-graph of checked rewrites.
     pub strategy: SimplifyStrategy,
     /// Work units, a timedelta, or a dict with work and time limits (in C, pass time in seconds). Absent, the work budget grows with the input. When either limit is reached, returns the best form found so far.
     pub budget: Option<crate::Budget>,
     /// Nonnegative per-function weights merged with the operation count, or a callable giving a nonnegative integer cost for the whole expression.
     pub cost: Option<crate::Cost>,
+    /// Per-call named rule sets or candidate functions. Names are prefixed with `custom.`. In C, pass ordered rule sets only.
+    pub method_custom: Option<Vec<(String, crate::CustomMethod)>>,
+    /// Require independent exact checking of each custom rewrite; otherwise the result is conditional on the custom methods it used.
+    pub checked: bool,
 }
 
 impl Default for SimplifyOptions {
@@ -71,6 +78,8 @@ impl Default for SimplifyOptions {
             strategy: SimplifyStrategy::Passes,
             budget: None,
             cost: None,
+            method_custom: None,
+            checked: false,
         }
     }
 }
@@ -79,6 +88,7 @@ impl Default for SimplifyOptions {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum SimplifyReportStrategy {
     Passes,
+    Portfolio,
     Search,
 }
 
@@ -87,6 +97,7 @@ impl SimplifyReportStrategy {
     pub fn name(self) -> &'static str {
         match self {
             SimplifyReportStrategy::Passes => "passes",
+            SimplifyReportStrategy::Portfolio => "portfolio",
             SimplifyReportStrategy::Search => "search",
         }
     }
@@ -95,6 +106,7 @@ impl SimplifyReportStrategy {
     pub fn from_name(name: &str) -> Option<Self> {
         match name {
             "passes" => Some(SimplifyReportStrategy::Passes),
+            "portfolio" => Some(SimplifyReportStrategy::Portfolio),
             "search" => Some(SimplifyReportStrategy::Search),
             _ => None,
         }
@@ -140,14 +152,18 @@ pub struct SimplifyReportOptions {
     pub method: Option<Vec<String>>,
     /// Methods to remove from the selection, named as in `method`; the exclusion wins.
     pub method_exclude: Option<Vec<String>>,
-    /// `"passes"` repeats cheap passes until nothing shrinks (idempotent); `"search"` then also tries rewrites that first make the expression larger, keeping the best few forms, within the budget.
+    /// `"passes"` repeats cheap passes until nothing shrinks (idempotent); `"portfolio"` compares bounded beams in different rule orders; `"search"` explores a bounded e-graph of checked rewrites.
     pub strategy: SimplifyReportStrategy,
     /// Work units, a timedelta, or a dict with work and time limits (in C, pass time in seconds). Absent, the work budget grows with the input. When either limit is reached, returns the best form found so far.
     pub budget: Option<crate::Budget>,
     /// Nonnegative per-function weights merged with the operation count, or a callable giving a nonnegative integer cost for the whole expression.
     pub cost: Option<crate::Cost>,
-    /// The weakest independent check to accept. Omit to return the trace without evidence.
+    /// The weakest independent check to accept. Omit to return the trace without requested evidence.
     pub minimum_evidence: Option<SimplifyReportMinimumEvidence>,
+    /// Per-call named rule sets or candidate functions. Names are prefixed with `custom.`. In C, pass ordered rule sets only.
+    pub method_custom: Option<Vec<(String, crate::CustomMethod)>>,
+    /// Require independent exact checking of each custom rewrite; otherwise the result is conditional on the custom methods it used.
+    pub checked: bool,
 }
 
 impl Default for SimplifyReportOptions {
@@ -159,6 +175,8 @@ impl Default for SimplifyReportOptions {
             budget: None,
             cost: None,
             minimum_evidence: None,
+            method_custom: None,
+            checked: false,
         }
     }
 }
@@ -169,7 +187,7 @@ pub trait SimplificationOperations {
     ///
     /// - `expression`: The expression to simplify.
     ///
-    /// Claim (`equivalence`): The result equals `expression` wherever `expression` is defined, and keeps its conditions: where a rewrite would define the result at more points, the result carries the lost definedness as a guard. It is never larger by the size measure.
+    /// Claim (`equivalence`): The result equals `expression` wherever `expression` is defined, and keeps its conditions: where a rewrite would define the result at more points, the result carries the lost definedness as a guard. It is never larger by the size measure. If an unchecked custom method was used, equality is conditional on that method.
     /// Certificate: `rewrite_chain`, checked by `rewrite_chain`.
     fn simplify(&self, expression: Expr, options: SimplifyOptions) -> Result<Expr, Error>;
 
@@ -177,14 +195,14 @@ pub trait SimplificationOperations {
     ///
     /// - `expression`: The expression to simplify.
     ///
-    /// Claim (`equivalence`): The report's result is a simplification of its input, with the same domain of definition.
+    /// Claim (`equivalence`): The report's result is a simplification of its input, with the same domain of definition, conditional on any unchecked custom methods the report names.
     /// No certificate: The result's evidence is supplied by the same checker as simplify; the trace itself is diagnostic.
     fn simplify_report(&self, expression: Expr, options: SimplifyReportOptions) -> Result<Report, Error>;
 }
 
 macro_rules! methods { () => {
     fn simplify(&self, expression: Expr, options: SimplifyOptions) -> Result<Expr, Error> {
-        let SimplifyOptions { method, method_exclude, strategy, budget, cost } = options;
+        let SimplifyOptions { method, method_exclude, strategy, budget, cost, method_custom, checked } = options;
         let result = self.call(SIMPLIFY.resolve(self)?, &[
             Value::Expr(expression),
             match method { Some(value) => Value::List(value.into_iter().map(|item| Value::Text(item)).collect()), None => Value::Nothing },
@@ -192,12 +210,14 @@ macro_rules! methods { () => {
             Value::Text(strategy.name().to_owned()),
             match budget { Some(value) => value.into_value(), None => Value::Nothing },
             match cost { Some(value) => value.into_value(), None => Value::Nothing },
+            match method_custom { Some(value) => Value::List(value.into_iter().map(|(key, value)| Value::List(vec![Value::Text(key), value.into_value()])).collect()), None => Value::Nothing },
+            Value::Bool(checked),
         ])?;
         into_expression("simplify", result)
     }
 
     fn simplify_report(&self, expression: Expr, options: SimplifyReportOptions) -> Result<Report, Error> {
-        let SimplifyReportOptions { method, method_exclude, strategy, budget, cost, minimum_evidence } = options;
+        let SimplifyReportOptions { method, method_exclude, strategy, budget, cost, minimum_evidence, method_custom, checked } = options;
         let result = self.call(SIMPLIFY_REPORT.resolve(self)?, &[
             Value::Expr(expression),
             match method { Some(value) => Value::List(value.into_iter().map(|item| Value::Text(item)).collect()), None => Value::Nothing },
@@ -206,6 +226,8 @@ macro_rules! methods { () => {
             match budget { Some(value) => value.into_value(), None => Value::Nothing },
             match cost { Some(value) => value.into_value(), None => Value::Nothing },
             match minimum_evidence { Some(value) => Value::Text(value.name().to_owned()), None => Value::Nothing },
+            match method_custom { Some(value) => Value::List(value.into_iter().map(|(key, value)| Value::List(vec![Value::Text(key), value.into_value()])).collect()), None => Value::Nothing },
+            Value::Bool(checked),
         ])?;
         Report::from_value("simplify.report", result)
     }
@@ -219,7 +241,7 @@ impl Lazy<'_, '_> {
     ///
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn simplify(&self, expression: Expr, options: SimplifyOptions) -> Result<Expr, Error> {
-        let SimplifyOptions { method, method_exclude, strategy, budget, cost } = options;
+        let SimplifyOptions { method, method_exclude, strategy, budget, cost, method_custom, checked } = options;
         lazy_call(self.ctx, &SIMPLIFY, vec![
             Value::Expr(expression),
             match method { Some(value) => Value::List(value.into_iter().map(|item| Value::Text(item)).collect()), None => Value::Nothing },
@@ -227,6 +249,8 @@ impl Lazy<'_, '_> {
             Value::Text(strategy.name().to_owned()),
             match budget { Some(value) => value.into_value(), None => Value::Nothing },
             match cost { Some(value) => value.into_value(), None => Value::Nothing },
+            match method_custom { Some(value) => Value::List(value.into_iter().map(|(key, value)| Value::List(vec![Value::Text(key), value.into_value()])).collect()), None => Value::Nothing },
+            Value::Bool(checked),
         ])
     }
 }

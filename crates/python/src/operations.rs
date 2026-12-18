@@ -35,6 +35,10 @@ pub(crate) fn call(
             {
                 Ok(Argument::CostFunction(argument.unbind()))
             }
+            Some(ParameterType::Optional(ParameterType::Mapping(
+                ParameterType::Text,
+                ParameterType::RewriteMethod,
+            ))) => conversion::custom_methods(&argument),
             Some(ParameterType::UnitTarget) => {
                 if argument.is_instance_of::<PyModule>() {
                     if argument.is(py.import("verin.units.si")?) {

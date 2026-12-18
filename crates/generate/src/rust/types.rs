@@ -35,7 +35,13 @@ pub(super) fn kernel_names(kind: Type, names: &mut BTreeSet<&'static str>) {
             kernel_names(*to, names);
         }
         Type::Report => {}
-        Type::Cost | Type::Budget | Type::Bool | Type::Text | Type::Nothing | Type::Choice(_) => {}
+        Type::RewriteMethod
+        | Type::Cost
+        | Type::Budget
+        | Type::Bool
+        | Type::Text
+        | Type::Nothing
+        | Type::Choice(_) => {}
     }
 }
 
@@ -71,6 +77,7 @@ pub(crate) fn argument_type(operation: &Operation, parameter: &Parameter) -> Str
 pub(crate) fn owned_type(operation: &Operation, parameter: &Parameter, kind: Type) -> String {
     match kind {
         Type::Choice(_) => choice_enum(operation, parameter),
+        Type::RewriteMethod => "crate::CustomMethod".to_owned(),
         Type::Cost => "crate::Cost".to_owned(),
         Type::Budget => "crate::Budget".to_owned(),
         Type::List(inner) => format!("Vec<{}>", owned_type(operation, parameter, *inner)),
@@ -110,6 +117,7 @@ pub(super) fn plain_type(kind: Type) -> &'static str {
         Type::Certificate => "Certificate",
         Type::Report => "Report",
         Type::Nothing => "()",
+        Type::RewriteMethod => unreachable!("rewrite method results are rejected by validation"),
         Type::Cost => unreachable!("cost results are rejected by validation"),
         Type::Budget => unreachable!("budget results are rejected by validation"),
         Type::Choice(_) => unreachable!("choice results are rejected by validation"),

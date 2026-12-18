@@ -349,3 +349,46 @@ fn system_and_affine_unit_targets_work_from_c() {
         assert_eq!(session.text(output), "20 °C");
     }
 }
+
+#[test]
+fn simplify_applies_an_ordered_custom_rule_set_from_c() {
+    let session = Session::new();
+    let input = session.parse("sin(x)");
+    let output = session.symbol("x");
+    unsafe {
+        let mut rule = 0;
+        assert_eq!(
+            verin_rule(session.ctx, input, output, std::ptr::null(), &mut rule),
+            OK
+        );
+        let rule = verin_value_new_expression(rule);
+        let mut name = std::ptr::null_mut();
+        assert_eq!(verin_value_new_text(c"example".as_ptr(), 7, &mut name), OK);
+        let list = |items: &[*const _]| {
+            let mut result = std::ptr::null_mut();
+            assert_eq!(
+                verin_value_new_list(items.as_ptr(), items.len(), &mut result),
+                OK
+            );
+            result
+        };
+        let rules = list(&[rule]);
+        let entry = list(&[name, rules]);
+        let methods = list(&[entry]);
+        let mut options = MaybeUninit::<verin_simplify_options>::uninit();
+        verin_simplify_options_init(options.as_mut_ptr());
+        let mut options = options.assume_init();
+        options.method_custom = methods;
+        let mut result = 0;
+        assert_eq!(
+            verin_simplify(session.ctx, input, &options, &mut result),
+            OK,
+            "{}",
+            session.message()
+        );
+        assert_eq!(result, output);
+        for value in [rule, name, rules, entry, methods] {
+            verin_value_free(value);
+        }
+    }
+}

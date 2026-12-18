@@ -68,6 +68,7 @@ pub fn argument(kind: Type) -> Argument {
             _ => Argument::Value { optional: true },
         },
         Type::Report
+        | Type::RewriteMethod
         | Type::Cost
         | Type::Budget
         | Type::List(_)
@@ -145,6 +146,7 @@ pub fn spelling(kind: Type) -> String {
         Type::Truth => "truth".to_owned(),
         Type::Integer => "integer".to_owned(),
         Type::Report => "report".to_owned(),
+        Type::RewriteMethod => "ordered rule set".to_owned(),
         Type::Cost => "cost".to_owned(),
         Type::Budget => "budget".to_owned(),
         Type::Text => "text".to_owned(),

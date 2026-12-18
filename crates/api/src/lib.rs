@@ -67,9 +67,35 @@ pub enum ParameterType {
     Choice(&'static [&'static str]),
     Budget,
     Cost,
+    RewriteMethod,
 }
 
 pub use verin_kernel::{Budget, Cost};
+
+/// A per-call `method_custom` entry: an ordered set of symbolic rules or
+/// an eager in-process function returning a candidate (or no proposal).
+#[derive(Clone, Debug, PartialEq)]
+pub struct CustomMethod(Value);
+
+impl CustomMethod {
+    pub fn rules(rules: Vec<Expr>) -> Self {
+        Self(Value::List(rules.into_iter().map(Value::Expr).collect()))
+    }
+
+    pub fn callable(
+        f: impl Fn(&Ctx<'_>, Expr) -> Result<Option<Expr>, Error> + Send + Sync + 'static,
+    ) -> Self {
+        // The dispatch carrier already handles in-process 64-bit callbacks.
+        // RewriteMethod interprets their bits as an expression handle, not
+        // a cost. Zero is not a valid expression handle.
+        Self(Cost::measure(move |ctx, e| Ok(f(ctx, e)?.map_or(0, Expr::to_bits))).into_value())
+    }
+
+    #[doc(hidden)]
+    pub fn into_value(self) -> Value {
+        self.0
+    }
+}
 
 /// An operation's name and its parameters' declared types, in order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

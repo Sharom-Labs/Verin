@@ -302,6 +302,10 @@ fn names(kind: Type, typing: &mut BTreeSet<&'static str>, classes: &mut BTreeSet
             names(*from, typing, classes);
             names(*to, typing, classes);
         }
+        Type::RewriteMethod => {
+            typing.extend(["Callable", "Iterable"]);
+            classes.insert("Expression");
+        }
         Type::Cost => {
             typing.insert("Callable");
             classes.extend(["Expression", "Function"]);
@@ -432,6 +436,9 @@ fn hint(kind: Type) -> String {
         Type::Truth => "Truth".to_owned(),
         Type::Integer => "int".to_owned(),
         Type::Report => "Report".to_owned(),
+        Type::RewriteMethod => {
+            "Iterable[Expression] | Callable[[Expression], Expression | None]".to_owned()
+        }
         Type::Cost => "dict[Function, int] | Callable[[Expression], int]".to_owned(),
         Type::Budget => "int | timedelta | dict[str, int | timedelta]".to_owned(),
         Type::Text => "str".to_owned(),

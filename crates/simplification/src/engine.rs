@@ -51,7 +51,8 @@ pub(crate) fn simplify_impl(
     if !matches!(
         ctx.view(value)?,
         NodeView::Call { .. } | NodeView::Apply { .. }
-    ) {
+    ) && options.custom.is_empty()
+    {
         return Ok((
             e,
             Report {
@@ -78,6 +79,7 @@ pub(crate) fn simplify_impl(
         started,
         diagnostic,
         time_budget: options.time_budget,
+        watchdog: None,
     };
     if !options.weights.is_empty() {
         engine.tools.measure.set_weights(&options.weights);
@@ -108,8 +110,12 @@ pub(crate) fn simplify_impl(
         engine.report.work = work;
     }
     let mut current = engine.passes(start, resumable)?;
-    if options.strategy == Strategy::Search {
-        current = engine.search(current)?;
+    if options.strategy != Strategy::Passes && !engine.report.budget_exhausted {
+        current = engine.explore(value, current, options.strategy)?;
+    }
+    ctx.check()?;
+    if !options.custom.is_empty() && !engine.report.budget_exhausted {
+        current = engine.apply_custom(current, &options.custom, options.checked)?;
     }
     ctx.check()?;
     let result = if current == value {
@@ -123,6 +129,9 @@ pub(crate) fn simplify_impl(
     Ok((result, engine.report))
 }
 
+mod custom;
+mod search;
+
 struct Engine<'c, 'w, 'o> {
     tools: Tools<'c, 'w>,
     work_measure: Option<crate::measure::Measure>,
@@ -135,6 +144,7 @@ struct Engine<'c, 'w, 'o> {
     started: Duration,
     diagnostic: bool,
     time_budget: Option<Duration>,
+    watchdog: Option<Duration>,
 }
 
 impl Engine<'_, '_, '_> {
@@ -175,72 +185,6 @@ impl Engine<'_, '_, '_> {
         }
     }
 
-    /// The bounded search: rewrites that may first grow the expression
-    /// (multiplying out), each followed by the passes; the smallest form
-    /// wins, and the passes' result is always a candidate.
-    fn search(&mut self, start: Expr) -> Result<Expr, Error> {
-        let ctx = self.tools.ctx;
-        if !self.spend(1) {
-            return Ok(start);
-        }
-        let mark = self.report.steps.len();
-        let trace_mark = self.report.trace.len();
-        let started = self.diagnostic.then(|| ctx.run().clock().elapsed());
-        let expand = |ctx: &Ctx<'_>| match ctx.call_named("expand", &[Value::Expr(start)])? {
-            Value::Expr(e) => ctx.force(e),
-            _ => Ok(start),
-        };
-        let expanded = if let Some(remaining) = self.remaining() {
-            let attempt = ctx.with_time_budget(remaining, |bounded| {
-                let value = expand(bounded)?;
-                bounded.check()?;
-                Ok(value)
-            });
-            let Some(expanded) = self.completed(attempt)? else {
-                return Ok(start);
-            };
-            expanded
-        } else {
-            expand(ctx)?
-        };
-        if expanded == start {
-            return Ok(start);
-        }
-        let elapsed = started.map_or(Duration::ZERO, |start| {
-            ctx.run().clock().elapsed().saturating_sub(start)
-        });
-        if self.diagnostic {
-            self.report.trace.push(ReportStep {
-                method: "search".to_owned(),
-                rule: "expand".to_owned(),
-                before: start,
-                after: Some(expanded),
-                size_before: self.tools.size(start)?,
-                size_after: self.tools.size(expanded)?,
-                elapsed,
-                accepted: true,
-                conditions: Vec::new(),
-                evidence: None,
-            });
-        }
-        self.report.steps.push(SimplifyStep {
-            method: "search",
-            subject: start,
-            output: expanded,
-            theorems: Vec::new(),
-            conditions: Vec::new(),
-            elapsed,
-        });
-        let candidate = self.passes(expanded, false)?;
-        if self.tools.size(candidate)? < self.tools.size(start)? {
-            Ok(candidate)
-        } else {
-            self.report.steps.truncate(mark);
-            self.reject_since(trace_mark);
-            Ok(start)
-        }
-    }
-
     fn reject_since(&mut self, mark: usize) {
         for step in &mut self.report.trace[mark..] {
             step.after = None;
@@ -263,15 +207,15 @@ impl Engine<'_, '_, '_> {
     }
 
     fn remaining(&self) -> Option<Duration> {
-        let budget = self.time_budget?;
-        let elapsed = self
-            .tools
-            .ctx
-            .run()
-            .clock()
-            .elapsed()
-            .saturating_sub(self.started);
-        Some(budget.saturating_sub(elapsed))
+        if self.time_budget.is_none() && self.watchdog.is_none() {
+            return None;
+        }
+        let elapsed = self.tools.ctx.run().clock().elapsed();
+        let local = self
+            .time_budget
+            .map(|budget| budget.saturating_sub(elapsed.saturating_sub(self.started)));
+        let watchdog = self.watchdog.map(|stop| stop.saturating_sub(elapsed));
+        local.into_iter().chain(watchdog).min()
     }
 
     /// A deadline in a speculative operation discards only that proposal.
@@ -458,7 +402,7 @@ impl Engine<'_, '_, '_> {
                 self.report.trace[trace].accepted = true;
             }
             self.report.steps.push(SimplifyStep {
-                method: METHODS[index].name,
+                method: METHODS[index].name.into(),
                 subject: value,
                 output: rewrite.output,
                 theorems: rewrite.theorems,
@@ -549,26 +493,34 @@ fn checked_proposal(
         return Ok(None);
     };
     use verin_kernel::EvidenceLevel as E;
-    let ctx = tools.ctx;
-    let Some(operation) = ctx.operation("simplify") else {
-        return Ok(None);
-    };
     let minimum = if method.name == "trig" {
         E::VerinProved
     } else {
         E::NumericallyChecked
     };
+    Ok((independent_check(tools.ctx, input, proposal.output)? <= minimum).then_some(proposal))
+}
+
+fn independent_check(
+    ctx: &Ctx<'_>,
+    input: Expr,
+    output: Expr,
+) -> Result<verin_kernel::EvidenceLevel, Error> {
+    use verin_kernel::EvidenceLevel as E;
+    let Some(operation) = ctx.operation("simplify") else {
+        return Ok(E::Unsupported);
+    };
     let mut evidence = E::Unsupported;
     for check in ctx.registry().checkers(operation) {
-        match check(ctx, &[Value::Expr(input)], &Value::Expr(proposal.output)) {
+        match check(ctx, &[Value::Expr(input)], &Value::Expr(output)) {
             Ok(E::Failed)
             | Err(Error {
                 kind: ErrorKind::ClaimRefuted { .. },
                 ..
-            }) => return Ok(None),
+            }) => return Ok(E::Failed),
             Ok(level) => evidence = evidence.min(level),
             Err(error) => return Err(error),
         }
     }
-    Ok((evidence <= minimum).then_some(proposal))
+    Ok(evidence)
 }

@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from typing import Callable, Literal, TYPE_CHECKING
+from typing import Callable, Iterable, Literal, TYPE_CHECKING
 
 from datetime import timedelta
 
@@ -19,30 +19,34 @@ class SimplificationMethods:
 
     __slots__ = ()
 
-    def simplify(self, *, method: list[str] | None = None, method_exclude: list[str] | None = None, strategy: Literal["passes", "search"] = "passes", budget: int | timedelta | dict[str, int | timedelta] | None = None, cost: dict[Function, int] | Callable[[Expression], int] | None = None) -> Expression:
+    def simplify(self, *, method: list[str] | None = None, method_exclude: list[str] | None = None, strategy: Literal["passes", "portfolio", "search"] = "passes", budget: int | timedelta | dict[str, int | timedelta] | None = None, cost: dict[Function, int] | Callable[[Expression], int] | None = None, method_custom: dict[str, Iterable[Expression] | Callable[[Expression], Expression | None]] | None = None, checked: bool = False) -> Expression:
         """Returns a simpler expression equal to this one.
 
         Args:
             method: The methods to use: family names (`"rational"`, `"terms"`, `"powers"`, `"logs"`, `"trig"`) select every method of the family, dotted names (`"trig.matching"`) one. Absent, or `"auto"`, selects every built-in method. Order and overlap do not matter.
             method_exclude: Methods to remove from the selection, named as in `method`; the exclusion wins.
-            strategy: `"passes"` repeats cheap passes until nothing shrinks (idempotent); `"search"` then also tries rewrites that first make the expression larger, keeping the best few forms, within the budget.
+            strategy: `"passes"` repeats cheap passes until nothing shrinks (idempotent); `"portfolio"` compares bounded beams in different rule orders; `"search"` explores a bounded e-graph of checked rewrites.
             budget: Work units, a timedelta, or a dict with work and time limits (in C, pass time in seconds). Absent, the work budget grows with the input. When either limit is reached, returns the best form found so far.
             cost: Nonnegative per-function weights merged with the operation count, or a callable giving a nonnegative integer cost for the whole expression.
+            method_custom: Per-call named rule sets or candidate functions. Names are prefixed with `custom.`. In C, pass ordered rule sets only.
+            checked: Require independent exact checking of each custom rewrite; otherwise the result is conditional on the custom methods it used.
         """
-        return _verin.call("simplify", self, method, method_exclude, strategy, budget, cost)
+        return _verin.call("simplify", self, method, method_exclude, strategy, budget, cost, method_custom, checked)
 
-    def simplify_report(self, *, method: list[str] | None = None, method_exclude: list[str] | None = None, strategy: Literal["passes", "search"] = "passes", budget: int | timedelta | dict[str, int | timedelta] | None = None, cost: dict[Function, int] | Callable[[Expression], int] | None = None, minimum_evidence: Literal["proved", "checked", "inconclusive", "unsupported"] | None = None) -> Report:
+    def simplify_report(self, *, method: list[str] | None = None, method_exclude: list[str] | None = None, strategy: Literal["passes", "portfolio", "search"] = "passes", budget: int | timedelta | dict[str, int | timedelta] | None = None, cost: dict[Function, int] | Callable[[Expression], int] | None = None, minimum_evidence: Literal["proved", "checked", "inconclusive", "unsupported"] | None = None, method_custom: dict[str, Iterable[Expression] | Callable[[Expression], Expression | None]] | None = None, checked: bool = False) -> Report:
         """Simplify and report the steps, the budget outcome, and optionally independent evidence.
 
         Args:
             method: The methods to use: family names (`"rational"`, `"terms"`, `"powers"`, `"logs"`, `"trig"`) select every method of the family, dotted names (`"trig.matching"`) one. Absent, or `"auto"`, selects every built-in method. Order and overlap do not matter.
             method_exclude: Methods to remove from the selection, named as in `method`; the exclusion wins.
-            strategy: `"passes"` repeats cheap passes until nothing shrinks (idempotent); `"search"` then also tries rewrites that first make the expression larger, keeping the best few forms, within the budget.
+            strategy: `"passes"` repeats cheap passes until nothing shrinks (idempotent); `"portfolio"` compares bounded beams in different rule orders; `"search"` explores a bounded e-graph of checked rewrites.
             budget: Work units, a timedelta, or a dict with work and time limits (in C, pass time in seconds). Absent, the work budget grows with the input. When either limit is reached, returns the best form found so far.
             cost: Nonnegative per-function weights merged with the operation count, or a callable giving a nonnegative integer cost for the whole expression.
-            minimum_evidence: The weakest independent check to accept. Omit to return the trace without evidence.
+            minimum_evidence: The weakest independent check to accept. Omit to return the trace without requested evidence.
+            method_custom: Per-call named rule sets or candidate functions. Names are prefixed with `custom.`. In C, pass ordered rule sets only.
+            checked: Require independent exact checking of each custom rewrite; otherwise the result is conditional on the custom methods it used.
         """
-        return Report(*_verin.call("simplify.report", self, method, method_exclude, strategy, budget, cost, minimum_evidence))
+        return Report(*_verin.call("simplify.report", self, method, method_exclude, strategy, budget, cost, minimum_evidence, method_custom, checked))
 
     simplify = with_report(simplify, simplify_report)
 

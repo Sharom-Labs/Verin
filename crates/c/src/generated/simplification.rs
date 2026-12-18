@@ -23,9 +23,11 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
             ParameterInfo { name: c"expression", kind: c"expression", default: None },
             ParameterInfo { name: c"method", kind: c"optional[list[text]]", default: Some(DefaultValue::Nothing) },
             ParameterInfo { name: c"method_exclude", kind: c"optional[list[text]]", default: Some(DefaultValue::Nothing) },
-            ParameterInfo { name: c"strategy", kind: c"choice[passes, search]", default: Some(DefaultValue::Text("passes")) },
+            ParameterInfo { name: c"strategy", kind: c"choice[passes, portfolio, search]", default: Some(DefaultValue::Text("passes")) },
             ParameterInfo { name: c"budget", kind: c"optional[budget]", default: Some(DefaultValue::Nothing) },
             ParameterInfo { name: c"cost", kind: c"optional[cost]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"method_custom", kind: c"optional[mapping[text, ordered rule set]]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"checked", kind: c"bool", default: Some(DefaultValue::Bool(false)) },
         ],
         result: c"expression",
     },
@@ -35,10 +37,12 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
             ParameterInfo { name: c"expression", kind: c"expression", default: None },
             ParameterInfo { name: c"method", kind: c"optional[list[text]]", default: Some(DefaultValue::Nothing) },
             ParameterInfo { name: c"method_exclude", kind: c"optional[list[text]]", default: Some(DefaultValue::Nothing) },
-            ParameterInfo { name: c"strategy", kind: c"choice[passes, search]", default: Some(DefaultValue::Text("passes")) },
+            ParameterInfo { name: c"strategy", kind: c"choice[passes, portfolio, search]", default: Some(DefaultValue::Text("passes")) },
             ParameterInfo { name: c"budget", kind: c"optional[budget]", default: Some(DefaultValue::Nothing) },
             ParameterInfo { name: c"cost", kind: c"optional[cost]", default: Some(DefaultValue::Nothing) },
             ParameterInfo { name: c"minimum_evidence", kind: c"optional[choice[proved, checked, inconclusive, unsupported]]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"method_custom", kind: c"optional[mapping[text, ordered rule set]]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"checked", kind: c"bool", default: Some(DefaultValue::Bool(false)) },
         ],
         result: c"report",
     },
@@ -53,12 +57,16 @@ pub struct verin_simplify_options {
     pub method: *const Value,
     /// Methods to remove from the selection, named as in `method`; the exclusion wins.
     pub method_exclude: *const Value,
-    /// `"passes"` repeats cheap passes until nothing shrinks (idempotent); `"search"` then also tries rewrites that first make the expression larger, keeping the best few forms, within the budget.
+    /// `"passes"` repeats cheap passes until nothing shrinks (idempotent); `"portfolio"` compares bounded beams in different rule orders; `"search"` explores a bounded e-graph of checked rewrites.
     pub strategy: i32,
     /// Work units, a timedelta, or a dict with work and time limits (in C, pass time in seconds). Absent, the work budget grows with the input. When either limit is reached, returns the best form found so far.
     pub budget: *const Value,
     /// Nonnegative per-function weights merged with the operation count, or a callable giving a nonnegative integer cost for the whole expression.
     pub cost: *const Value,
+    /// Per-call named rule sets or candidate functions. Names are prefixed with `custom.`. In C, pass ordered rule sets only.
+    pub method_custom: *const Value,
+    /// Require independent exact checking of each custom rewrite; otherwise the result is conditional on the custom methods it used.
+    pub checked: bool,
 }
 
 /// Fills `options` with the declared defaults.
@@ -75,6 +83,8 @@ pub unsafe extern "C" fn verin_simplify_options_init(options: *mut verin_simplif
         strategy: 1,
         budget: std::ptr::null(),
         cost: std::ptr::null(),
+        method_custom: std::ptr::null(),
+        checked: false,
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -95,6 +105,8 @@ unsafe fn simplify_options(ctx: &Ctx<'_>, options: *const verin_simplify_options
         if let Some(number) = raw::field::<_, i32>(options, size, offset_of!(verin_simplify_options, strategy)) { chosen.strategy = required(simplify_strategy(number, "strategy")?, "strategy")?; }
         if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_simplify_options, budget)) { chosen.budget = optional_from::<crate::Budget>(ctx, raw::object(pointer), "budget")?; }
         if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_simplify_options, cost)) { chosen.cost = optional_from::<crate::Cost>(ctx, raw::object(pointer), "cost")?; }
+        if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_simplify_options, method_custom)) { chosen.method_custom = optional_from::<Vec<(String, crate::CustomMethod)>>(ctx, raw::object(pointer), "method_custom")?; }
+        if let Some(byte) = raw::field::<_, u8>(options, size, offset_of!(verin_simplify_options, checked)) { chosen.checked = byte != 0; }
     }
     Ok(chosen)
 }
@@ -104,7 +116,8 @@ fn simplify_strategy(number: i32, parameter: &str) -> Result<Option<SimplifyStra
     match number {
         0 => Ok(None),
         1 => Ok(Some(SimplifyStrategy::Passes)),
-        2 => Ok(Some(SimplifyStrategy::Search)),
+        2 => Ok(Some(SimplifyStrategy::Portfolio)),
+        3 => Ok(Some(SimplifyStrategy::Search)),
         other => Err(raw::invalid(parameter, format!("`{parameter}` is {other}, not one of the VERIN_SIMPLIFY_STRATEGY_* constants"))),
     }
 }
@@ -164,14 +177,18 @@ pub struct verin_simplify_report_options {
     pub method: *const Value,
     /// Methods to remove from the selection, named as in `method`; the exclusion wins.
     pub method_exclude: *const Value,
-    /// `"passes"` repeats cheap passes until nothing shrinks (idempotent); `"search"` then also tries rewrites that first make the expression larger, keeping the best few forms, within the budget.
+    /// `"passes"` repeats cheap passes until nothing shrinks (idempotent); `"portfolio"` compares bounded beams in different rule orders; `"search"` explores a bounded e-graph of checked rewrites.
     pub strategy: i32,
     /// Work units, a timedelta, or a dict with work and time limits (in C, pass time in seconds). Absent, the work budget grows with the input. When either limit is reached, returns the best form found so far.
     pub budget: *const Value,
     /// Nonnegative per-function weights merged with the operation count, or a callable giving a nonnegative integer cost for the whole expression.
     pub cost: *const Value,
-    /// The weakest independent check to accept. Omit to return the trace without evidence.
+    /// The weakest independent check to accept. Omit to return the trace without requested evidence.
     pub minimum_evidence: i32,
+    /// Per-call named rule sets or candidate functions. Names are prefixed with `custom.`. In C, pass ordered rule sets only.
+    pub method_custom: *const Value,
+    /// Require independent exact checking of each custom rewrite; otherwise the result is conditional on the custom methods it used.
+    pub checked: bool,
 }
 
 /// Fills `options` with the declared defaults.
@@ -189,6 +206,8 @@ pub unsafe extern "C" fn verin_simplify_report_options_init(options: *mut verin_
         budget: std::ptr::null(),
         cost: std::ptr::null(),
         minimum_evidence: 0,
+        method_custom: std::ptr::null(),
+        checked: false,
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -210,6 +229,8 @@ unsafe fn simplify_report_options(ctx: &Ctx<'_>, options: *const verin_simplify_
         if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_simplify_report_options, budget)) { chosen.budget = optional_from::<crate::Budget>(ctx, raw::object(pointer), "budget")?; }
         if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_simplify_report_options, cost)) { chosen.cost = optional_from::<crate::Cost>(ctx, raw::object(pointer), "cost")?; }
         if let Some(number) = raw::field::<_, i32>(options, size, offset_of!(verin_simplify_report_options, minimum_evidence)) { chosen.minimum_evidence = simplify_report_minimum_evidence(number, "minimum_evidence")?; }
+        if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_simplify_report_options, method_custom)) { chosen.method_custom = optional_from::<Vec<(String, crate::CustomMethod)>>(ctx, raw::object(pointer), "method_custom")?; }
+        if let Some(byte) = raw::field::<_, u8>(options, size, offset_of!(verin_simplify_report_options, checked)) { chosen.checked = byte != 0; }
     }
     Ok(chosen)
 }
@@ -219,7 +240,8 @@ fn simplify_report_strategy(number: i32, parameter: &str) -> Result<Option<Simpl
     match number {
         0 => Ok(None),
         1 => Ok(Some(SimplifyReportStrategy::Passes)),
-        2 => Ok(Some(SimplifyReportStrategy::Search)),
+        2 => Ok(Some(SimplifyReportStrategy::Portfolio)),
+        3 => Ok(Some(SimplifyReportStrategy::Search)),
         other => Err(raw::invalid(parameter, format!("`{parameter}` is {other}, not one of the VERIN_SIMPLIFY_REPORT_STRATEGY_* constants"))),
     }
 }

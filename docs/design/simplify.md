@@ -1,7 +1,6 @@
 # Simplify
 
-As built on the `simplify` branch, 2026-12-17 (first checkpoint). The
-approved parts come from the symrs pages (`simplify-expand.md`, `limits.md`
+The approved parts come from the symrs pages (`simplify-expand.md`, `limits.md`
 on budgets, `holes.md`, `methods/simplify-all.md`) and Verin's decisions
 (guards keep lost definedness, partial results live in values, `method=`
 says how). Everything marked **proposed** is listed in
@@ -10,18 +9,18 @@ says how). Everything marked **proposed** is listed in
 ## The operation
 
 `simplify(expression, method=None, method_exclude=None, strategy="passes",
-budget=None, cost=None)` (declared in `crates/declarations/src/areas/simplification.rs`;
+budget=None, cost=None, method_custom=None, checked=False)` (declared in `crates/declarations/src/areas/simplification.rs`;
 Rust `ctx.simplify(e, SimplifyOptions { .. })`, C and Python generated).
 
 - `method`: absent (or `"auto"`) selects every built-in method. A family
   name selects its methods, a dotted name one; a list means "all of these";
-  order and overlap never matter. An empty list, an unknown name (with a
+  order and overlap never matter. `"all"` selects only built-ins when custom
+  methods are supplied; an omitted selection includes the supplied methods. An empty list, an unknown name (with a
   "did you mean" suggestion), or an exclusion that leaves nothing raises
   `InvalidArgument`. As approved, except the default's name (`"auto"`, not
   symrs's `"all"`; see open questions).
 - `method_exclude`: removes methods after expanding names; exclusion wins.
-- `strategy`: `"passes"` (approved) or `"search"` (approved; first version
-  only, below).
+- `strategy`: `"passes"`, `"search"`, or `"portfolio"` (see below).
 - `budget`: a number of work units, a `datetime.timedelta`, or a dict
   with `work` and `time` limits. The first limit reached stops the search.
   The time budget uses the same monotonic clock as the workspace limit, but
@@ -56,7 +55,7 @@ module and a line.
 | Name | Status | What it does | Lean theorems (`Verin.Rules.`) |
 |---|---|---|---|
 | `trig` | built | Includes both members below and fixed-shape contractions for real angles (cosine quadruple angle and hyperbolic exponential and angle identities). The extra contractions require exact checking. | Euler-coordinate checking |
-| `trig.matching` | approved name | `sin² = 1 − cos²` and the reverse (any even power, multiplied out), the same for `sinh`/`cosh`, power reduction `sin², cos² → cos 2u`, `sin·cos → sin(2u)/2` (also hyperbolic), `sin·cos⁻¹ → tan` | `simplifySinSquare`, `simplifyCosSquare`, `simplifySinSquareHalf`, `simplifyCosSquareHalf`, `simplifySinhSquare`, `simplifyCoshSquare`, `simplifySinCos`, `simplifySinhCosh`, `simplifyTan` |
+| `trig.matching` | built | `sin² = 1 − cos²` and the reverse (any even power, multiplied out), the same for `sinh`/`cosh`, power reduction `sin², cos² → cos 2u`, `sin·cos → sin(2u)/2` (also hyperbolic), `sin·cos⁻¹ → tan` | `simplifySinSquare`, `simplifyCosSquare`, `simplifySinSquareHalf`, `simplifyCosSquareHalf`, `simplifySinhSquare`, `simplifyCoshSquare`, `simplifySinCos`, `simplifySinhCosh`, `simplifyTan` |
 | `trig.fu` | built; bounded chains | Circular square reduction, double and triple angles, angle-sum contraction and expansion, product-to-sum and sum-to-product, and a guarded Morrie contraction. Intermediate forms may grow; the final candidate must shrink and pass an independent check. Does not transform hyperbolic functions. | Euler-coordinate checking for affine angles, otherwise sampled agreement |
 | `uncommon_trig` | built | Unfolds haversine-family definitions when the result is smaller and passes the same independent checks. Does not introduce uncommon functions. | Euler-coordinate or sampled checking |
 | `powers.combine` | approved name | `exp(a)^m·exp(b)^n → exp(m·a + n·b)` (integers `m`, `n`); `x^a·y^a → (x·y)^a` for nonnegative real `x`, `y` | `simplifyExpAdd`, `simplifyMultiplyPower` |
@@ -69,7 +68,7 @@ All theorems are in `lean/Verin/Rules/Simplification.lean`, proved against
 Mathlib (the file compiles; it was checked with Lean v4.36.0 and the
 project's Mathlib). The bounded Fu implementation is not a transcription of
 all published Fu chains. Other unbuilt work includes `radicals.*`, `gamma.*`,
-`bessel`, `kronecker`, `piecewise`, `components`, `method_custom=`, and `checked=`.
+`bessel`, `kronecker`, `piecewise`, and `components`.
 
 Examples (`crates/simplification/tests/simplification/methods.rs`):
 
@@ -121,18 +120,63 @@ The existing stored checkpoints for deterministic work budgets are unchanged.
   until one no longer shrinks the whole; a sweep that does not shrink the
   whole is discarded with its steps. The result is a fixed point:
   `simplify(simplify(e)) = simplify(e)` (property test).
-- **Search** (first version): after the passes, multiply out the whole
-  expression (`expand`) and run the passes on that; the smaller of the two
-  wins. The approved e-graph search and the portfolio strategy are not
-  built.
+- **Search**: after the passes, seed a bounded e-graph with the input and
+  the passes' result. Apply local checked rules admitted by the selected
+  methods and rebuild equivalent parents through congruence. The graph
+  keeps growing alternatives but only a smaller, independently checked
+  representative may beat the passes. It never calls the heavy pass
+  algorithms: even distribution is one local rule, not `expand`. Built
+  rules cover circular angle expansion, product/sum rules, the supported
+  trig, power and log identities, and bounded ring distributivity. Caps:
+  20,000 e-nodes, 200,000 visits, 2,000 distinct rule subjects, 512 rule
+  applications, and a 30-second watchdog. Hitting a cap keeps the best
+  checked result found so far. Only `passes` promises its ordinary fixed
+  point without a budget stop; a later e-graph search can improve again.
+- **Portfolio**: run two fixed complementary orders of the local rules
+  with small whole-expression beams, interleaving their steps. Each keeps
+  the three cheapest distinct forms within 20% of the best cost; first
+  seen breaks ties within each order. After improvement, restart both
+  beams from the winner until neither can improve it or the budget stops
+  the computation. This implementation has no public tuning class.
+- **Candidate checking and reports**: use the existing independent checker
+  (exact arithmetic and Euler identities first, sampling otherwise).
+  Samples aren't promoted to proof. Speculative steps with changed explicit
+  obstructions need an exact verdict. The report's existing steps identify
+  competitors and their costs, including which portfolio order proposed
+  them. Only the winning path exposes a result; rejected steps have no
+  `after`. No new budget, result, or report type is introduced.
 - **Budget**: one work unit per method tried on one part (heavy methods,
   `rational`, cost one more per 16 operations of the part). The default is
   `1000 + 64 × size`. When it runs out the engine stops trying methods,
   keeps the rewrites made so far (each valid), and returns the smallest
-  form; the report says `budget_exhausted`.
+  form; the report says `budget_exhausted`. Exploration also charges for
+  local checks, rebuilding and new e-nodes.
 - **Determinism**: parts in argument order, methods in registry order,
   fixed tie-breaks, no iteration over handle-keyed tables, no threads. The
   same answer for any `threads`.
+
+## Custom methods
+
+`method_custom={name: method}` is per call. A method is an ordered iterable
+of symbolic `rule(...)` expressions or a function taking an expression and
+returning a candidate expression (or `None`). C accepts the data form, as
+an ordered list of rule expressions for each name. In Python the same
+keywords can be bound once with `e.simplify.with_options(...)`.
+
+Names are prefixed `custom.`; `method="custom"` selects all custom methods,
+`method="custom.example"` selects that method and its named descendants, and
+`method_exclude=` removes selected methods by the same names. Built-in and
+custom names cannot collide. Names are tried in lexical order, rules within
+one set in caller order. Custom methods run on parts after the built-in
+strategy and are never admitted to an equality class. A sweep must not
+raise the whole cost; an equal-cost custom rewrite may be kept but does not
+start a new sweep. Callbacks are eager, not memoized or deferred.
+
+A result that uses an unchecked custom method is conditional on its
+correctness. The existing report names those assumptions and cannot return
+proved evidence for that conditional result. `checked=True` instead requires
+an independent exact check of each cost-admissible custom candidate. A
+refutation or inability to prove one raises; sampling does not suffice.
 
 ## Certification
 
@@ -221,4 +265,4 @@ simplify); `stackoverflow:q79910194` is pure-Python polynomial arithmetic
    such as `sin(2x) → 2 sin x cos x`), citing `OSR.Trigonometry.*`; the
    `rewrite_chain` checker must then accept `OSR.` citations as external
    (today an unknown citation makes the certificate `failed`).
-2. The approved e-graph search with its limits; `method_custom=`.
+2. More checked rules as their method packs become available.

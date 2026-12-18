@@ -62,7 +62,11 @@ fn a_budget_returns_the_best_form_so_far() {
         let (_, report) = verin_simplification::simplify_with_report(ctx, e, &Options::default())?;
         assert!(!report.budget_exhausted);
         assert_eq!(
-            report.steps.iter().map(|s| s.method).collect::<Vec<_>>(),
+            report
+                .steps
+                .iter()
+                .map(|s| s.method.as_ref())
+                .collect::<Vec<_>>(),
             ["trig.matching", "rational"]
         );
         Ok(())

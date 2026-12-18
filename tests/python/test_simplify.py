@@ -65,13 +65,18 @@ def test_uncommon_trig_unfolds_only_when_the_result_is_smaller(input, expected):
     assert expression.simplify(method=["trig"]) == expression
 
 
-def test_report_explains_rejected_search_without_exposing_its_candidate():
+@pytest.mark.parametrize("strategy", ["search", "portfolio"])
+def test_report_explains_rejected_search_without_exposing_its_candidate(strategy):
     expression = Expression.parse("(x + 1)^2")
-    report = expression.simplify.report(method="trig.matching", strategy="search")
+    report = expression.simplify.report(method="rational", strategy=strategy)
     assert report.result == expression
-    (step,) = report.steps
-    assert step.before == expression and step.size_after > step.size_before
-    assert not step.accepted and step.after is None and step.evidence is None
+    assert report.steps
+    for step in report.steps:
+        assert step.before == expression and step.size_after > step.size_before
+        assert not step.accepted and step.after is None and step.evidence is None
+    if strategy == "portfolio":
+        assert {step.rule for step in report.steps} == {"forward", "reverse"}
+    assert not expression.simplify.report(method="trig.matching", strategy=strategy).steps
 
 
 @pytest.mark.parametrize(("source", "expected"), [
@@ -92,3 +97,63 @@ def test_trig_umbrella_supplies_the_checked_real_angle_contractions(source, expe
     assert report.result == explicit
     assert expression.simplify(method=["trig.fu", "trig.matching"]) == explicit
     assert expression.simplify(method="trig.matching") != explicit
+
+
+@pytest.mark.parametrize("strategy", ["search", "portfolio"])
+def test_search_can_grow_a_child_to_expose_a_smaller_whole_with_its_poles(strategy):
+    e = Expression.parse("sin(2*x)/(sin(x)*cos(x))")
+    assert e.simplify(method="trig") == e
+    report = e.simplify.report(method="trig", strategy=strategy, minimum_evidence="proved")
+    expected = Expression.parse("2  (cos(x) ≠ 0, sin(x) ≠ 0)")
+    assert report.result == expected
+    assert report.evidence.level == "proved"
+    assert any(step.accepted and step.after == report.result for step in report.steps)
+    assert report.result.simplify(method="trig", strategy=strategy) == expected
+    assert e.simplify(method="logs", strategy=strategy) == e
+
+
+def test_named_custom_rules_are_scoped_to_the_call_and_named_in_evidence():
+    from verin import InsufficientEvidence, pattern_variable, rule
+
+    e = Expression.parse("sin(x)")
+    x = Expression.parse("x")
+    u = pattern_variable("u")
+    r = rule(Expression.parse("sin")(u), u)
+    custom = {"trig.identity": (candidate for candidate in [r])}
+    report = e.simplify.report(method="custom.trig", method_custom=custom)
+    assert report.result == x
+    assert report.evidence.method == "assumes custom.trig.identity"
+    step, = report.steps
+    assert step.method == "custom.trig.identity" and step.accepted
+    assert step.evidence.level != "proved"
+    assert e.simplify() == e
+    assert e.simplify(method_exclude="custom", method_custom={"identity": [r]}) == e
+    assert e.simplify(method_exclude="all", method_custom={"identity": [r]}) == x
+    with pytest.raises(InsufficientEvidence, match=r"custom\.identity"):
+        e.simplify(method_custom={"identity": [r]}, checked=True)
+    with pytest.raises(InsufficientEvidence, match=r"custom\.identity"):
+        e.simplify.report(method_custom={"identity": [r]}, minimum_evidence="proved")
+    with pytest.raises(TypeError, match="ordered"):
+        e.simplify(method_custom={"identity": {r}})
+
+
+def test_custom_callable_equal_cost_is_kept_once_and_can_bind_defaults():
+    e = Expression.parse("sin(x)")
+    other = Expression.parse("cos(x)")
+
+    def swap(term):
+        return other if term == e else e if term == other else None
+
+    bound = e.simplify.with_options(method="custom", method_custom={"swap": swap})
+    assert bound() == bound.report().result == other
+    assert e.simplify(method="all", method_custom={"swap": swap}) == e
+
+
+def test_exact_checked_custom_rules_can_meet_the_existing_proved_report_level():
+    e = Expression.parse("sin(x)^2 + cos(x)^2")
+    report = e.simplify.report(
+        method="custom", method_custom={"identity": lambda part: Integer(1) if part == e else None},
+        checked=True, minimum_evidence="proved",
+    )
+    assert report.result == Integer(1)
+    assert report.evidence.level == "proved"

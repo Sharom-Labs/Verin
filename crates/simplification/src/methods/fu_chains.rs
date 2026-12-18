@@ -103,7 +103,7 @@ fn pair(ctx: &Ctx<'_>, f: Wave, a: Expr, g: Wave, b: Expr) -> Result<Option<Expr
     }))
 }
 
-fn multiply_to_sum(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
+pub(super) fn multiply_to_sum(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
     let mut factors = factors(ctx, e)?;
     if factors.len() > 16 {
         return Ok(e);
@@ -152,7 +152,7 @@ fn multiply_to_sum(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
 
 /// TR9. Equal or opposite coefficients are enough for the pair formula;
 /// leave heterogeneous terms for the next matching pass.
-fn sum_to_product(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
+pub(super) fn sum_to_product(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
     fn read(ctx: &Ctx<'_>, e: Expr) -> Result<Option<(Wave, Expr, Expr)>, Error> {
         let mut parts = factors(ctx, e)?;
         for i in 0..parts.len() {
@@ -211,7 +211,7 @@ fn sum_to_product(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
 }
 
 /// TR10–12. A two-term angle or a double angle, avoiding artificial poles.
-fn expand_angle(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
+pub(super) fn expand_angle(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
     let Some((kind, u)) = wave(ctx, e)? else {
         return Ok(e);
     };

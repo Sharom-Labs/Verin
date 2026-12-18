@@ -140,6 +140,13 @@ fn convert(
         (ParameterType::Budget, Value::Integer(_) | Value::Expr(_) | Value::List(_)) => {
             value.clone()
         }
+        (ParameterType::RewriteMethod, Value::List(_)) => convert(
+            ctx,
+            value,
+            ParameterType::List(&ParameterType::Expression),
+            parameter,
+            name,
+        )?,
         (ParameterType::Cost, Value::List(_)) => {
             crate::values::FromValue::from_value(ctx, value, name).map(verin::Cost::into_value)?
         }

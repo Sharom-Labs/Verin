@@ -12,6 +12,7 @@ test = false
 [dependencies]
 verin-execution.workspace = true
 verin-kernel.workspace = true
+verin-rewriting.workspace = true
 
 [dev-dependencies]
 verin.workspace = true

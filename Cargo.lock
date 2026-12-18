@@ -609,6 +609,7 @@ dependencies = [
  "verin-checking",
  "verin-execution",
  "verin-kernel",
+ "verin-rewriting",
  "verin-test-support",
 ]
 

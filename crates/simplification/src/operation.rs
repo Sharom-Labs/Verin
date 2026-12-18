@@ -14,8 +14,19 @@ pub(crate) fn simplify_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<V
     };
     let options = Options::from_arguments(ctx, rest)?;
     let (result, report) = simplify_impl(ctx, *expression, &options, true, false)?;
-    if ctx.recording() && result != *expression {
-        crate::report::record(ctx, arguments, *expression, result, &report.steps)?;
+    if ctx.recording() && result != *expression && report.assumed.is_empty() {
+        // A checked custom callback is not itself part of the proof. Keep
+        // host callbacks out of the recorded arguments and replay the
+        // checked expression steps instead.
+        let mut replayable;
+        let inputs = if options.custom.is_empty() {
+            arguments
+        } else {
+            replayable = arguments.to_vec();
+            replayable[6] = Value::Nothing;
+            &replayable
+        };
+        crate::report::record(ctx, inputs, *expression, result, &report.steps)?;
     }
     Ok(Value::Expr(result))
 }
@@ -27,6 +38,7 @@ pub(crate) fn deterministic(_: &Ctx<'_>, arguments: &[Value]) -> bool {
         arguments.get(4),
         None | Some(Value::Nothing | Value::Integer(_))
     ) && !matches!(arguments.get(5), Some(Value::CostFunction(_)))
+        && matches!(arguments.get(6), None | Some(Value::Nothing))
 }
 
 /// The report is kept out of the result cache: elapsed time is an observation
@@ -41,17 +53,19 @@ pub(crate) fn report_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Val
             "simplify.report takes one expression",
         ));
     };
-    let (options, minimum) = if let Some(minimum) = rest.get(5) {
-        (&rest[..5], minimum)
-    } else {
-        (rest, &Value::Nothing)
-    };
-    if rest.len() > 6 {
+    if rest.len() > 8 {
         return Err(invalid(
             "expression",
             "too many arguments to simplify.report",
         ));
     }
+    let minimum = rest.get(5).unwrap_or(&Value::Nothing);
+    let options: Vec<_> = rest
+        .iter()
+        .take(5)
+        .chain(rest.iter().skip(6))
+        .cloned()
+        .collect();
     let minimum = match minimum {
         Value::Nothing => None,
         Value::Text(choice) => Some(match choice.as_str() {
@@ -72,7 +86,7 @@ pub(crate) fn report_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Val
             ));
         }
     };
-    let options = Options::from_arguments(ctx, options)?;
+    let options = Options::from_arguments(ctx, &options)?;
     let (result, report) = simplify_impl(ctx, *expression, &options, false, true)?;
     let operation = ctx.operation("simplify");
     let empty = &[][..];
@@ -110,15 +124,28 @@ pub(crate) fn report_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Val
             elapsed: ctx.run().clock().elapsed().saturating_sub(start),
         }))
     };
-    let proof = if minimum.is_some() {
-        evidence(ctx.force(*expression)?, result, true)?
+    use crate::report::assumption;
+    let proof = if report.assumed.is_empty() {
+        if minimum.is_some() {
+            evidence(ctx.force(*expression)?, result, true)?
+        } else {
+            None
+        }
     } else {
-        None
+        if minimum.is_some_and(|level| level < E::Inconclusive) {
+            return Err(Error::new(
+                ErrorKind::InsufficientEvidence,
+                format!("simplify.report assumes {}", report.assumed.join(", ")),
+            ));
+        }
+        Some(assumption(&report.assumed.join(", ")))
     };
     let mut steps = report.trace;
     if minimum.is_some() {
         for step in &mut steps {
-            if let Some(after) = step.after {
+            if let Some(after) = step.after
+                && step.evidence.is_none()
+            {
                 step.evidence = evidence(step.before, after, false)?;
             }
         }

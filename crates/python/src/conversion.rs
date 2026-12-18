@@ -5,7 +5,9 @@ use std::sync::Arc;
 use pyo3::IntoPyObjectExt;
 use pyo3::exceptions::{PyNotImplementedError, PyTypeError};
 use pyo3::prelude::*;
-use pyo3::types::{PyBool, PyDelta, PyDeltaAccess, PyDict, PyInt, PyList, PyString, PyTuple};
+use pyo3::types::{
+    PyBool, PyDelta, PyDeltaAccess, PyDict, PyFrozenSet, PyInt, PyList, PySet, PyString, PyTuple,
+};
 use verin::{Ctx, Error, Expr, Integer, Truth, Value, Workspace};
 
 use crate::classes::Described;
@@ -116,6 +118,7 @@ pub(crate) enum Argument {
     Integer(Integer),
     List(Vec<Argument>),
     CostFunction(Py<PyAny>),
+    RewriteFunction(Py<PyAny>),
 }
 
 impl Argument {
@@ -177,6 +180,39 @@ impl Argument {
                                         .to_owned(),
                                 )
                             })
+                    })
+                })
+                .into_value()
+            }
+            Argument::RewriteFunction(callable) => {
+                let workspace = home.clone();
+                verin::CustomMethod::callable(move |ctx, e| {
+                    let described = Described::of(ctx, e)?;
+                    Python::attach(|py| {
+                        let invalid = |message: String| {
+                            Error::new(
+                                verin::ErrorKind::InvalidArgument {
+                                    parameter: "method_custom".into(),
+                                },
+                                message,
+                            )
+                        };
+                        let e = described
+                            .wrap(py, workspace.clone())
+                            .map_err(|err| invalid(err.to_string()))?;
+                        let output = callable
+                            .bind(py)
+                            .call1((e,))
+                            .map_err(|err| invalid(format!("custom method raised: {err}")))?;
+                        if output.is_none() {
+                            return Ok(None);
+                        }
+                        let expression = output.cast::<Expression>().map_err(|_| {
+                            invalid("a custom method must return an expression or None".to_owned())
+                        })?;
+                        Handle::of(expression.get(), &workspace)
+                            .resolve(ctx)
+                            .map(Some)
                     })
                 })
                 .into_value()
@@ -290,6 +326,53 @@ pub(crate) fn budget(object: &Bound<'_, PyAny>) -> PyResult<Argument> {
         duration(object)?
     };
     Ok(Argument::Ready(value))
+}
+
+/// A named mapping of callables or ordered iterables of symbolic rules.
+pub(crate) fn custom_methods(object: &Bound<'_, PyAny>) -> PyResult<Argument> {
+    if object.is_none() {
+        return Ok(Argument::Ready(Value::Nothing));
+    }
+    let methods = object.cast::<PyDict>().map_err(|_| {
+        PyTypeError::new_err(
+            "method_custom takes a dict of names to ordered rule sets or callables",
+        )
+    })?;
+    let mut pairs = Vec::with_capacity(methods.len());
+    for (name, method) in methods.iter() {
+        let name = name.cast::<PyString>()?.to_str()?.to_owned();
+        let method = if method.is_callable() {
+            Argument::RewriteFunction(method.unbind())
+        } else {
+            if method.is_instance_of::<PySet>()
+                || method.is_instance_of::<PyFrozenSet>()
+                || method.is_instance_of::<PyString>()
+                || method.is_instance_of::<PyDict>()
+            {
+                return Err(PyTypeError::new_err(
+                    "a custom rule set must be an ordered iterable of rules",
+                ));
+            }
+            Argument::List(
+                method
+                    .try_iter()?
+                    .map(|rule| {
+                        let rule = rule?;
+                        let rule = rule.cast::<Expression>().map_err(|_| {
+                            PyTypeError::new_err("create each custom rule with verin.rule")
+                        })?;
+                        let rule = rule.get();
+                        Ok(Argument::Expression(rule.handle, rule.workspace.clone()))
+                    })
+                    .collect::<PyResult<_>>()?,
+            )
+        };
+        pairs.push(Argument::List(vec![
+            Argument::Ready(Value::Text(name)),
+            method,
+        ]));
+    }
+    Ok(Argument::List(pairs))
 }
 
 pub(crate) fn argument(object: &Bound<'_, PyAny>) -> PyResult<Argument> {

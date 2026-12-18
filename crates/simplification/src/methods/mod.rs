@@ -12,6 +12,7 @@ mod fu_chains;
 mod logs;
 mod powers;
 mod rational;
+pub(crate) mod search;
 mod terms;
 mod trig;
 mod trig_checked;
@@ -136,6 +137,7 @@ pub(crate) struct Tools<'c, 'w> {
     pub(crate) sinh: Option<FunctionId>,
     pub(crate) cosh: Option<FunctionId>,
     pub(crate) matching_selected: bool,
+    pub(crate) exploring: bool,
 }
 
 impl<'c, 'w> Tools<'c, 'w> {
@@ -147,6 +149,7 @@ impl<'c, 'w> Tools<'c, 'w> {
             sinh: registry.function("sinh"),
             cosh: registry.function("cosh"),
             matching_selected: false,
+            exploring: false,
         }
     }
 
@@ -164,9 +167,16 @@ impl<'c, 'w> Tools<'c, 'w> {
         if candidates.is_empty() {
             return Ok(None);
         }
-        let limit = self.size(than)?;
+        let limit = if self.exploring {
+            u64::MAX
+        } else {
+            self.size(than)?
+        };
         let mut best: Option<(u64, Rewrite)> = None;
         for candidate in candidates {
+            if candidate.output == than {
+                continue;
+            }
             let size = self.size(candidate.output)?;
             if size < limit && best.as_ref().is_none_or(|(s, _)| size < *s) {
                 best = Some((size, candidate));

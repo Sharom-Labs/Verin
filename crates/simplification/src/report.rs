@@ -10,7 +10,7 @@ use verin_kernel::{
 /// proved.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SimplifyStep {
-    pub method: &'static str,
+    pub method: std::borrow::Cow<'static, str>,
     pub subject: Expr,
     pub output: Expr,
     pub theorems: Vec<RuleTheorem>,
@@ -26,6 +26,7 @@ pub struct Report {
     /// gives the result.
     pub steps: Vec<SimplifyStep>,
     /// Candidate diagnostics, collected only for the declared report operation.
+    pub(crate) assumed: Vec<String>,
     pub(crate) trace: Vec<verin_kernel::ReportStep>,
     /// Whether the budget ran out (the result is then the smallest form
     /// found so far).
@@ -34,6 +35,15 @@ pub struct Report {
     pub work: u64,
     pub budget: u64,
     pub elapsed: std::time::Duration,
+}
+
+pub(crate) fn assumption(methods: &str) -> verin_kernel::ReportEvidence {
+    verin_kernel::ReportEvidence {
+        level: "inconclusive".to_owned(),
+        scope: "equivalence conditional on the custom methods".to_owned(),
+        method: format!("assumes {methods}"),
+        elapsed: std::time::Duration::ZERO,
+    }
 }
 
 /// Records the call's `rewrite_chain` certificate (kind and payload owned
