@@ -38,6 +38,12 @@ Rust `ctx.simplify(e, SimplifyOptions { .. })`, C and Python generated).
   agreement does not meet `"proved"` or `"checked"`. The Rust engine also
   has `verin_simplification::simplify_with_report`; recording the plain
   operation gives the certificate (below).
+- In C the report is an owned `verin_value` list: result, list of steps,
+  elapsed nanoseconds, budget-exhausted flag, and optional evidence. A step
+  contains method, rule, before, optional after, before and after sizes,
+  elapsed nanoseconds, accepted flag, conditions, and optional evidence.
+  Evidence contains level, scope, method, and elapsed nanoseconds. Free
+  the report with `verin_value_free`; the items it owns are borrowed.
 
 ## Methods
 
