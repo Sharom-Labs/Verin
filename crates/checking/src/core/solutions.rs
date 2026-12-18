@@ -106,7 +106,7 @@ pub(crate) fn residual(
 
 // Stage 4b's multiply-back test, instantiated with the concrete Stage 3
 // ring. Equality is subtraction and the proved zero test, not sampled.
-struct ExactRing<'a>(&'a Run);
+pub(super) struct ExactRing<'a>(pub(super) &'a Run);
 impl ReadingAlgebra<Pair> for ExactRing<'_> {
     fn constant(&self, g: Gaussian) -> Pair {
         Ring(1).constant(g)
@@ -144,11 +144,11 @@ pub(crate) enum Coeffs {
     Last(usize),
     More(usize, Box<Coeffs>),
 }
-struct Dual {
-    tree: Kind,
-    p: Pair,
-    d: Pair,
-    degree: usize,
+pub(super) struct Dual {
+    pub(crate) tree: Kind,
+    pub(crate) p: Pair,
+    pub(crate) d: Pair,
+    pub(crate) degree: usize,
 }
 fn coefficient(i: usize, lits: &[Rational]) -> Check<Gaussian> {
     if i >= lits.len() {
@@ -156,7 +156,7 @@ fn coefficient(i: usize, lits: &[Rational]) -> Check<Gaussian> {
     }
     Ok(Gaussian::real(lits[i].clone()))
 }
-fn horner(a: &Coeffs, nonzero: bool, lits: &[Rational], run: &Run) -> Check<Dual> {
+pub(crate) fn horner(a: &Coeffs, nonzero: bool, lits: &[Rational], run: &Run) -> Check<Dual> {
     let ring = Ring(1);
     match a {
         Coeffs::Last(i) => {
