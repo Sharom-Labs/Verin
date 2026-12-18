@@ -5,7 +5,7 @@
 use verin_kernel::{BuiltinFunction, Error, Expr, NodeView};
 
 use super::Tools;
-use crate::rewrite::{Rewrite, factor_slice, is_number, product, sum, terms};
+use crate::rewrite::{Rewrite, factor_slice, is_number, product, sum};
 
 pub(crate) fn collect(
     tools: &mut Tools<'_, '_>,
@@ -13,33 +13,29 @@ pub(crate) fn collect(
     _root: bool,
 ) -> Result<Option<Rewrite>, Error> {
     let ctx = tools.ctx;
-    let NodeView::Call { function, .. } = ctx.view(node)? else {
+    let NodeView::Call {
+        function,
+        arguments: list,
+    } = ctx.view(node)?
+    else {
         return Ok(None);
     };
     if function != BuiltinFunction::Add.id() {
         return Ok(None);
     }
-    let list = terms(ctx, node)?;
-    let split: Vec<&[Expr]> = list
-        .iter()
-        .map(|t| factor_slice(ctx, t))
-        .collect::<Result<_, _>>()?;
-    // The non-numeric factor shared by the most terms (first seen on ties).
-    let mut best: Option<(usize, Expr)> = None;
-    let mut seen = Vec::new();
-    for &parts in &split {
-        for &factor in parts {
-            if seen.contains(&factor) || is_number(ctx, factor)? {
-                continue;
-            }
-            seen.push(factor);
-            let count = split.iter().filter(|p| p.contains(&factor)).count();
-            if count >= 2 && best.is_none_or(|(c, _)| count > c) {
-                best = Some((count, factor));
-            }
-        }
-    }
-    let Some((_, shared)) = best else {
+    let split;
+    let pair;
+    let split = if let [a, b] = list {
+        pair = [factor_slice(ctx, a)?, factor_slice(ctx, b)?];
+        &pair[..]
+    } else {
+        split = list
+            .iter()
+            .map(|t| factor_slice(ctx, t))
+            .collect::<Result<Vec<_>, _>>()?;
+        &split[..]
+    };
+    let Some(shared) = shared_factor(ctx, split)? else {
         return Ok(None);
     };
     let mut inside = Vec::new();
@@ -57,4 +53,31 @@ pub(crate) fn collect(
     outside.push(ctx.multiply(sum(ctx, &inside)?, shared)?);
     let output = sum(ctx, &outside)?;
     tools.best(node, vec![Rewrite::new(output, &[])])
+}
+
+/// The non-numeric factor shared by the most terms (first seen on ties).
+fn shared_factor(ctx: &verin_kernel::Ctx<'_>, split: &[&[Expr]]) -> Result<Option<Expr>, Error> {
+    if let [a, b] = split {
+        for &factor in *a {
+            if b.contains(&factor) && !is_number(ctx, factor)? {
+                return Ok(Some(factor));
+            }
+        }
+        return Ok(None);
+    }
+    let mut best: Option<(usize, Expr)> = None;
+    let mut seen = Vec::new();
+    for &parts in split {
+        for &factor in parts {
+            if seen.contains(&factor) || is_number(ctx, factor)? {
+                continue;
+            }
+            seen.push(factor);
+            let count = split.iter().filter(|p| p.contains(&factor)).count();
+            if count >= 2 && best.is_none_or(|(c, _)| count > c) {
+                best = Some((count, factor));
+            }
+        }
+    }
+    Ok(best.map(|(_, factor)| factor))
 }
