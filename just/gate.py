@@ -45,6 +45,7 @@ object per gate, beside the test runner's baselines: never committed
 
 import argparse
 import contextlib
+import hashlib
 import json
 import os
 import platform
@@ -545,12 +546,17 @@ def gate_steps(
         if name in EXTRACTIONS and held_elsewhere("extract"):
             print(f"  {name}: another extraction holds the machine lock; waiting for it")
         if name == "lean-build":
-            # Every gate shares DIR. Hold the clone-wide lock from checking out
+            # Gates sharing DIR must not interleave. Hold its lock from checking out
             # the gated commit until this gate's Lean steps end, so another
             # gate cannot switch DIR to its own commit in between.
-            if held_elsewhere("lean-build"):
-                print("  lean-build: another gate holds the Lean checkout; waiting for it")
-            lean_lock.enter_context(machine_lock("lean-build"))
+            # One lock per build directory: gates using different directories
+            # (one per lane) build in parallel; gates sharing one take turns.
+            lock = "lean-build-" + hashlib.sha256(
+                str(arguments.lean_build.resolve()).encode()
+            ).hexdigest()[:12]
+            if held_elsewhere(lock):
+                print("  lean-build: another gate holds this Lean checkout; waiting for it")
+            lean_lock.enter_context(machine_lock(lock))
             commit = git("rev-parse", "HEAD")
             subprocess.run(["git", "checkout", "-q", "--detach", commit], cwd=arguments.lean_build, check=True)
         print(f"  {name} ...", end="", flush=True)

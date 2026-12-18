@@ -12,6 +12,83 @@ use super::{IntegerPolynomial, primitive::exact_quotient};
 use crate::convert::Generators;
 use crate::error::from_polynomial;
 
+/// A generator that is a root of a nonzero rational number: `t = q**(1/L)`
+/// (or `q**(-1/L)`, then `t**L = 1/q`), so `t**L = value` exactly,
+/// whichever branch the root takes. `I` is `(-1)**(1/2)`.
+#[derive(Clone, Debug)]
+pub(crate) struct NumericRoot {
+    pub index: usize,
+    pub order: u32,
+    pub value: Rational,
+}
+
+/// The generators that are roots of nonzero rational numbers.
+pub(crate) fn numeric_roots(
+    ctx: &Ctx<'_>,
+    generators: &Generators,
+) -> Result<Vec<NumericRoot>, Error> {
+    let mut roots = Vec::new();
+    for (index, base, reciprocal, order) in generators.root_generators() {
+        let base = match ctx.view(base)? {
+            NodeView::Integer(n) => Rational::from_integer(n.clone()),
+            NodeView::Rational(q) => q.clone(),
+            _ => continue,
+        };
+        if base.is_zero() {
+            continue;
+        }
+        let value = if reciprocal {
+            Rational::ONE.divide(&base, ctx.run())?
+        } else {
+            base
+        };
+        roots.push(NumericRoot {
+            index,
+            order,
+            value,
+        });
+    }
+    roots.sort_unstable_by_key(|root| root.index);
+    Ok(roots)
+}
+
+/// `polynomial` with every power `t**e` of a numeric root reduced by
+/// `t**L = value` below `L`: `(1 + √2)**2 - 3 - 2√2` becomes zero, so
+/// degrees are computed after using these relations. Relations between
+/// different roots (`√6 = √2 √3`) are not used.
+pub(crate) fn reduce_roots(
+    ctx: &Ctx<'_>,
+    polynomial: RationalPolynomial,
+    roots: &[NumericRoot],
+) -> Result<RationalPolynomial, Error> {
+    if roots.is_empty() {
+        return Ok(polynomial);
+    }
+    let run = ctx.run();
+    let mut terms = Vec::with_capacity(polynomial.terms().len());
+    for (monomial, coefficient) in polynomial.terms() {
+        let mut exponents = monomial.exponents().to_vec();
+        let mut value = coefficient.clone();
+        for root in roots {
+            let power = exponents[root.index];
+            exponents[root.index] = power % root.order;
+            let times = i64::from(power / root.order);
+            if times > 0 {
+                if root.value == Rational::ONE.negate() {
+                    if times % 2 != 0 {
+                        value = value.negate();
+                    }
+                } else if root.value != Rational::ONE {
+                    value = value.multiply(&root.value.power(times, run)?, run)?;
+                }
+            }
+        }
+        terms.push((Monomial::new(exponents), value));
+    }
+    RationalPolynomial::new(polynomial.variable_count(), polynomial.order(), terms, run)
+        .map_err(from_polynomial)
+}
+
 /// The index of the generator that is `I`, if one is.
 pub(crate) fn imaginary_unit(
     ctx: &Ctx<'_>,

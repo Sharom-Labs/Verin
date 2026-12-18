@@ -27,6 +27,26 @@ fn total_degrees_in_the_chosen_variables() {
 }
 
 #[test]
+fn vanishing_radical_coefficients_do_not_raise_the_degree() {
+    assert_eq!(
+        degree_of("x + ((1 + sqrt(2))**2 - 3 - 2*sqrt(2))*x**5", &["x"]),
+        Some(1)
+    );
+}
+
+#[test]
+fn vanishing_reciprocal_root_coefficients_do_not_raise_the_degree() {
+    // t = 2^(-1/3): the expanded constant term is 1 + t^3 = 3/2.
+    assert_eq!(
+        degree_of(
+            "x**2 + ((1 + 2**(-1/3))**3 - 3/2 - 3*2**(-1/3) - 3*2**(-2/3))*x**4",
+            &["x"]
+        ),
+        Some(2)
+    );
+}
+
+#[test]
 fn zero_has_no_degree_and_variables_must_be_indeterminates() {
     with_ctx(|ctx| {
         let zero = degree(ctx, "x - x", &["x"]);
@@ -35,6 +55,15 @@ fn zero_has_no_degree_and_variables_must_be_indeterminates() {
             let result = degree(ctx, "x + 1", &[variable]);
             assert!(result.is_err_and(|e| matches!(e.kind, ErrorKind::InvalidArgument { .. })));
         }
+        Ok(())
+    });
+}
+
+#[test]
+fn a_numeric_root_is_a_coefficient_not_a_degree_variable() {
+    with_ctx(|ctx| {
+        let result = degree(ctx, "x + 1", &["sqrt(2)"]);
+        assert!(result.is_err_and(|e| matches!(e.kind, ErrorKind::InvalidArgument { .. })));
         Ok(())
     });
 }

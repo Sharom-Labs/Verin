@@ -1,5 +1,6 @@
 //! `degree(expression, variables)`: the total degree in `variables`, the
-//! other generators being coefficients. `I` reduces by `I**2 = -1` first.
+//! other generators being coefficients. Numeric roots reduce first, by
+//! `I**2 = -1`, `√2**2 = 2`, and so on.
 //! The zero polynomial has no degree (`Undefined`).
 
 use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, NodeKind, Value};
@@ -7,7 +8,7 @@ use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, NodeKi
 use super::split_guards;
 use crate::convert::{Generators, Mode, to_polynomial};
 use crate::error::invalid_arguments;
-use crate::ring::{imaginary_unit, reduce};
+use crate::ring::{numeric_roots, reduce_roots};
 
 pub(crate) fn degree_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     let [Value::Expr(expression), Value::List(variables)] = arguments else {
@@ -24,7 +25,7 @@ pub(crate) fn degree_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Val
         variable_expressions.push(*variable);
     }
     let (value, _) = split_guards(ctx, *expression)?;
-    let mut generators = Generators::of(ctx, &[value], Mode::Strict)?;
+    let mut generators = Generators::of(ctx, &[value], Mode::NumericRoots)?;
     let indices = match variable_indices(ctx, &generators, &variable_expressions)? {
         Some(indices) => indices,
         None => {
@@ -33,7 +34,7 @@ pub(crate) fn degree_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Val
             let mut all = Vec::with_capacity(variable_expressions.len() + 1);
             all.push(value);
             all.extend(&variable_expressions);
-            generators = Generators::of(ctx, &all, Mode::Strict)?;
+            generators = Generators::of(ctx, &all, Mode::NumericRoots)?;
             variable_indices(ctx, &generators, &variable_expressions)?.ok_or_else(not_a_variable)?
         }
     };
@@ -45,15 +46,14 @@ pub(crate) fn degree_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Val
             ));
         }
     }
-    let imaginary = imaginary_unit(ctx, &generators)?;
-    if indices.iter().any(|&index| Some(index) == imaginary) {
+    let roots = numeric_roots(ctx, &generators)?;
+    if roots.iter().any(|root| indices.contains(&root.index)) {
         return Err(not_a_variable());
     }
     generators.check_independent(ctx, &indices, "degree")?;
-    let mut polynomial = to_polynomial(ctx, &generators, value)?;
-    if let Some(imaginary) = imaginary {
-        polynomial = reduce(ctx, &polynomial, imaginary)?;
-    }
+    // Numeric roots (`I`, `√2`) by their relations, so a coefficient such
+    // as `(1 + √2)**2 - 3 - 2*√2` is zero, not `t**2 - 2`.
+    let polynomial = reduce_roots(ctx, to_polynomial(ctx, &generators, value)?, &roots)?;
     if polynomial.is_zero() {
         return Err(Error::new(
             ErrorKind::Undefined { condition: None },

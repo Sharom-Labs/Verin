@@ -1,8 +1,10 @@
-//! A replayable irreducibility witness. Split a good reduction by the
-//! Frobenius fixed space, then lift all factors one base-p digit at a time.
-//! The verifier needs neither this search nor the original factorization.
-use crate::polynomial_error;
-use cedar_checking::checkers::roots::irreducible::{centered, modulus};
+//! A replayable irreducibility witness for [`super::irreducible`]. Split a
+//! good reduction by the Frobenius fixed space, then lift all factors one
+//! base-p digit at a time. The verifier needs neither this search nor the
+//! original factorization. Here (not beside the minimal polynomials that
+//! record it) so the `factor` checker can search for one too.
+use super::internal as polynomial_error;
+use super::irreducible::{centered, modulus};
 use cedar_kernel::{Ctx, Error, Integer};
 use cedar_number_theory::{Modulus, is_prime_u64};
 use cedar_polynomials::{IntegerPolynomial as Poly, ModularPolynomial as Mod, PolynomialError};
@@ -95,7 +97,9 @@ fn reduction(ctx: &Ctx<'_>, f: &Poly) -> Result<(Mod, Vec<Mod>), PolynomialError
     Ok(best.unwrap())
 }
 
-pub(crate) fn witness(ctx: &Ctx<'_>, f: &Poly) -> Result<(u64, Vec<Poly>), Error> {
+/// A prime and lifted monic factors modulo it, for an irreducible,
+/// square-free, primitive `f` with a positive leading coefficient.
+pub fn witness(ctx: &Ctx<'_>, f: &Poly) -> Result<(u64, Vec<Poly>), Error> {
     if f.degree() == Some(1) {
         return Ok((0, vec![]));
     }

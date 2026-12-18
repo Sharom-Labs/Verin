@@ -218,6 +218,7 @@ pub fn classify_test(
         if let Some(calibrated) = current
             .wall_nanoseconds
             .filter(|&n| n > policy.budget_nanoseconds)
+            .filter(|_| !budget_miss_is_contention(current, baseline, policy))
         {
             findings.push(Finding::OverBudget {
                 calibrated_nanoseconds: calibrated,
@@ -312,6 +313,33 @@ fn classify_speed(
     } else {
         Some(Finding::Contended { ratio })
     }
+}
+
+/// A budget miss is contention, not a slower test, when the test was within
+/// budget at its baseline and does no more work now (instruction counts on
+/// both sides, not grown). Loaded machines push sub-millisecond tests over
+/// the budget; their instruction counts do not move.
+fn budget_miss_is_contention(
+    current: &Metrics,
+    baseline: Option<&Metrics>,
+    policy: &Policy,
+) -> bool {
+    let Some(baseline) = baseline else {
+        return false;
+    };
+    let within_before = baseline
+        .wall_nanoseconds
+        .is_some_and(|before| before <= policy.budget_nanoseconds);
+    let same_work = match (current.instructions, baseline.instructions) {
+        (Some(now), Some(before)) => !grew(
+            now,
+            before,
+            policy.instruction_tolerance,
+            policy.instruction_slack,
+        ),
+        _ => false,
+    };
+    within_before && same_work
 }
 
 fn grew(now: u64, before: u64, tolerance: f64, slack: u64) -> bool {

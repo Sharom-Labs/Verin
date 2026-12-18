@@ -49,6 +49,39 @@ fn a_regular_test_over_one_millisecond_fails() {
 }
 
 #[test]
+fn a_budget_miss_with_unchanged_work_is_contention() {
+    let _test = start();
+    let policy = Policy::default();
+    let baseline = metrics(500_000, Some(1_000_000), 10);
+    let loaded = metrics(3_000_000, Some(1_000_000), 10);
+    let findings = classify_test(
+        &observed(Tier::Regular, loaded),
+        Some(&baseline),
+        None,
+        &policy,
+    );
+    assert_eq!(kinds(&findings), ["contended"]);
+    assert!(!findings.iter().any(|finding| finding.fails(&policy)));
+    // More work, or a baseline already over budget, still fails the budget.
+    let more_work = metrics(3_000_000, Some(1_500_000), 10);
+    let findings = classify_test(
+        &observed(Tier::Regular, more_work),
+        Some(&baseline),
+        None,
+        &policy,
+    );
+    assert!(kinds(&findings).contains(&"over_budget"));
+    let slow_before = metrics(1_200_000, Some(1_000_000), 10);
+    let findings = classify_test(
+        &observed(Tier::Regular, loaded),
+        Some(&slow_before),
+        None,
+        &policy,
+    );
+    assert!(kinds(&findings).contains(&"over_budget"));
+}
+
+#[test]
 fn slow_tier_tests_have_no_budget_or_ceiling() {
     let _test = start();
     let policy = Policy::default();

@@ -66,6 +66,9 @@ pub(crate) enum Mode {
     Fraction,
     /// A negative power is not allowed (gcd): `NotPolynomial`.
     Strict,
+    /// Like `Strict`, but reciprocal roots of nonzero rational numbers
+    /// are allowed as coefficients with an exact power relation.
+    NumericRoots,
 }
 
 /// A generator key: a base and whether the generator is a negative root
@@ -113,6 +116,16 @@ impl Generators {
 
     pub fn count(&self) -> usize {
         self.expressions.len()
+    }
+
+    /// A root generator's index, base, reciprocal flag and order. Keep the
+    /// relation even if construction rewrites `base**(±1/order)`.
+    pub fn root_generators(&self) -> impl Iterator<Item = (usize, Expr, bool, u32)> + '_ {
+        self.keys
+            .iter()
+            .filter_map(|(&(base, reciprocal), &(index, order))| {
+                (order > 1).then_some((index, base, reciprocal, order))
+            })
     }
 
     /// The index of the generator that is exactly `e`, if one is.

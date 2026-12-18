@@ -22,7 +22,6 @@ mod certificates;
 mod enclosure;
 mod facts;
 mod function;
-mod lift;
 mod minimal;
 mod operations;
 mod order;
