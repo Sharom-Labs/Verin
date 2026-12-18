@@ -19,7 +19,8 @@ fn build_registry() -> Arc<Registry> {
     verin_printing::register(&mut builder).unwrap();
     verin_parsing::register(&mut builder).unwrap();
     verin_algebra::register(&mut builder).unwrap();
-    let mut operations = vec!["to_text", "parse"];
+    let mut operations = vec!["to_text"];
+    operations.extend_from_slice(verin_parsing::OPERATIONS);
     operations.extend_from_slice(verin_algebra::OPERATIONS);
     operations.extend_from_slice(verin_elementary_functions::OPERATIONS);
     Arc::new(builder.finish(&operations).unwrap())
@@ -58,7 +59,8 @@ fn build_checked_registry() -> Arc<Registry> {
     verin_simplification::register(&mut builder).unwrap();
     verin_checking::register(&mut builder).unwrap();
     let operations = [
-        &["to_text", "parse", "simplify"],
+        &["to_text", "simplify"],
+        verin_parsing::OPERATIONS,
         verin_algebra::OPERATIONS,
         verin_conditions::OPERATIONS,
         verin_rewriting::OPERATION_NAMES,

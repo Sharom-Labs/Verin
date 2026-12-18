@@ -2,7 +2,7 @@
 
 import pytest
 
-from verin import Expression, Integer, InvalidArgument, Reals, Rule, Symbol, pattern_variables
+from verin import Complexes, Expression, Integer, InvalidArgument, Reals, Rule, Symbol, pattern_variables
 
 
 def test_rule_and_one_off_rewrite_agree_when_where_is_proved():
@@ -29,7 +29,7 @@ def test_rule_round_trips_with_the_approved_constructor(bound):
     (a,) = pattern_variables("a")
     sin = Expression.parse("sin")
     original = Rule(sin(a), becomes=a) if bound else Rule(Integer(2), becomes=3)
-    assert eval(repr(original), {"Rule": Rule, "sin": sin,
-                                "pattern_variables": pattern_variables,
-                                "Complexes": Expression.parse("ℂ"), "Integer": Integer}) == original
+    namespace = {"Rule": Rule, "sin": sin, "pattern_variables": pattern_variables,
+                 "Complexes": Complexes, "Integer": Integer}
+    assert eval(repr(original), namespace) == original
     assert Expression.parse(str(original)) == original

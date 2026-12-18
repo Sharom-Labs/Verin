@@ -45,7 +45,7 @@ pub fn registry() -> Arc<Registry> {
                 verin_rewriting::OPERATION_NAMES,
                 &["simplify"],
                 &["to_text"],
-                &["parse"],
+                verin_parsing::OPERATIONS,
             ]
             .concat();
             for operation in verin_api::cacheable_operations() {

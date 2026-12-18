@@ -16,7 +16,10 @@ use verin_kernel::{Ctx, Error, ErrorKind, Expr, RegistrationError, RegistryBuild
 
 pub use characters::{CHARACTERS, Character, Meaning, Operator, character};
 
-/// Registers the `parse` operation.
+/// Operations registered by this area.
+pub const OPERATIONS: &[&str] = &["parse", "characters"];
+
+/// Registers `parse` and `characters`.
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     builder.operation("parse", parse_operation)?;
     builder.operation("characters", characters::catalogue)

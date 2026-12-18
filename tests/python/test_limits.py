@@ -45,7 +45,6 @@ def test_a_proved_nonexistence_is_a_value():
         assert read.right == parse("∞")
 
 
-
 def test_oscillation_exposes_bounds_rather_than_one_sided_limits():
     with Workspace():
         t = Symbol("t", domain=Reals)
@@ -53,6 +52,7 @@ def test_oscillation_exposes_bounds_rather_than_one_sided_limits():
         assert isinstance(result, NoLimit)
         assert result.bounds == [Integer(-1), Integer(1)]
         assert result.left is None and result.right is None
+
 
 def test_an_undecided_limit_is_unevaluated():
     result = parse("exp(a*x)").limit(x, to=infinity)
