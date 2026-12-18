@@ -1,12 +1,18 @@
 """`with settings(...)`: scopes per thread and async task, and limits."""
 
 import asyncio
+import random
 import threading
 from datetime import timedelta
 
 import pytest
 
-from verin import Rational, Settings, Symbol, UnknownName, settings
+from verin import Rational, Settings, UnknownName, settings
+
+
+def rational_operands():
+    generator = random.Random(7)
+    return generator.getrandbits(32_000) | 1, generator.getrandbits(32_000) | 1
 
 
 def assert_time_limit(result):
@@ -28,17 +34,15 @@ def test_zero_call_time_budget_returns_an_incomplete_rational():
 
 
 def test_a_time_limit_ends_with_its_block():
-    x = Symbol("x")
-    expression = (x + 1) ** 64
+    operands = rational_operands()
     with settings(time_limit=timedelta(microseconds=1)):
-        result = expression.expand(budget={"time": timedelta(seconds=1)})
+        result = Rational(*operands, budget={"time": timedelta(seconds=1)})
     assert_time_limit(result)
-    assert (x + 1).expand().is_complete()
+    assert Rational(2, 3).is_complete()
 
 
 def test_scopes_are_per_thread():
-    x = Symbol("x")
-    expression = (x + 1) ** 64
+    operands = rational_operands()
     seen = []
 
     def other_thread():
@@ -48,19 +52,18 @@ def test_scopes_are_per_thread():
         worker = threading.Thread(target=other_thread)
         worker.start()
         worker.join()
-        result = expression.expand()
+        result = Rational(*operands)
     assert_time_limit(result)
     assert seen == [Rational(1, 2)]
 
 
 def test_scopes_are_per_async_task():
-    x = Symbol("x")
-    expression = (x + 1) ** 64
+    operands = rational_operands()
 
     async def limited():
         with settings(time_limit=0.000001):
             await asyncio.sleep(0)
-            result = expression.expand()
+            result = Rational(*operands)
         assert_time_limit(result)
 
     async def unlimited():
@@ -74,11 +77,10 @@ def test_scopes_are_per_async_task():
 
 
 def test_nested_scopes_combine():
-    x = Symbol("x")
-    expression = (x + 1) ** 64
+    operands = rational_operands()
     with settings(time_limit=0.000001):
         with settings(digits=30):
-            result = expression.expand()
+            result = Rational(*operands)
     assert_time_limit(result)
 
 

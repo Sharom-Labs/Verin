@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use verin_execution::InterruptKind;
-use verin_kernel::{Ctx, Error, ErrorKind, Expr, Facts, Integer, OperationId, PendingSpec, Value};
+use verin_kernel::{Ctx, Error, ErrorKind, Expr, Integer, OperationId, PendingSpec, Value};
 
 use crate::incomplete::{Resource, interrupted_call};
 
@@ -186,9 +186,43 @@ pub fn defer_operation(
     args: Vec<Value>,
     budget: CallBudget,
 ) -> Result<Expr, Error> {
-    if budget == CallBudget::default() {
-        return crate::deferred_call(ctx, operation, args);
+    defer_with(ctx, operation, &args, budget, || {})
+}
+
+pub(crate) fn defer_with(
+    ctx: &Ctx<'_>,
+    operation: OperationId,
+    args: &[Value],
+    budget: CallBudget,
+    interrupted: impl FnOnce(),
+) -> Result<Expr, Error> {
+    let name = ctx.registry().operation_name(operation);
+    let outcome = if crate::eager_scalar_exp(ctx, operation, args)? {
+        run_operation(ctx, operation, args, budget)?
+    } else {
+        let result = create_pending(ctx, operation, args, budget).map(Value::Expr);
+        capture_interrupt(ctx, name, args, result)?
+    };
+    match outcome {
+        CallOutcome::Incomplete(part) => {
+            interrupted();
+            Ok(part)
+        }
+        CallOutcome::Value(value) => crate::into_expression(name, value),
     }
+}
+
+fn create_pending(
+    ctx: &Ctx<'_>,
+    operation: OperationId,
+    args: &[Value],
+    budget: CallBudget,
+) -> Result<Expr, Error> {
+    let original = ctx.defer_operation(operation, args.to_vec())?;
+    if budget == CallBudget::default() {
+        return Ok(original);
+    }
+    let facts = ctx.facts(original)?.into_owned();
     let (operation, arguments) = {
         let mut limits = Vec::new();
         let pair = |key: &str, value| {
@@ -208,7 +242,7 @@ pub fn defer_operation(
                 .ok_or_else(|| pending_error("missing registry entry"))?,
             vec![
                 Value::Text(ctx.registry().operation_name(operation).into()),
-                Value::List(args),
+                Value::List(args.to_vec()),
                 Value::List(limits),
             ],
         )
@@ -217,7 +251,7 @@ pub fn defer_operation(
         operation,
         arguments,
         settings: ctx.settings().clone(),
-        facts: Facts::default(),
+        facts,
     })
 }
 

@@ -166,19 +166,25 @@ impl OperationCache {
     }
 }
 
-/// Creates a pending value that computes `operation` with the current
-/// settings when observed.
+/// Creates a pending value that computes `operation` with the current settings.
 #[allow(dead_code)]
 fn lazy_call(
-    ctx: &Ctx<'_>,
+    ctx: &impl TypedCall,
     operation: &OperationCache,
     arguments: Vec<Value>,
     budget: CallBudget,
 ) -> Result<Expr, Error> {
-    defer_operation(ctx, operation.resolve(ctx)?, arguments, budget)
+    ctx.typed_defer(operation, &arguments, budget)
 }
 
 trait TypedCall {
+    fn typed_defer(
+        &self,
+        operation: &OperationCache,
+        arguments: &[Value],
+        budget: CallBudget,
+    ) -> Result<Expr, Error>;
+
     fn typed_call(
         &self,
         operation: &OperationCache,
@@ -189,6 +195,15 @@ trait TypedCall {
 }
 
 impl TypedCall for Ctx<'_> {
+    fn typed_defer(
+        &self,
+        operation: &OperationCache,
+        arguments: &[Value],
+        budget: CallBudget,
+    ) -> Result<Expr, Error> {
+        call_budget::defer_with(self, operation.resolve(self)?, arguments, budget, || {})
+    }
+
     fn typed_call(
         &self,
         operation: &OperationCache,
@@ -201,6 +216,18 @@ impl TypedCall for Ctx<'_> {
 }
 
 impl TypedCall for Resumable<'_, '_> {
+    fn typed_defer(
+        &self,
+        operation: &OperationCache,
+        arguments: &[Value],
+        budget: CallBudget,
+    ) -> Result<Expr, Error> {
+        let id = operation.resolve(self)?;
+        call_budget::defer_with(self, id, arguments, budget, || {
+            (self.interrupted)(id, arguments)
+        })
+    }
+
     fn typed_call(
         &self,
         operation: &OperationCache,
@@ -221,15 +248,17 @@ pub fn deferred_call(
     operation: OperationId,
     arguments: Vec<Value>,
 ) -> Result<Expr, Error> {
+    defer_operation(ctx, operation, arguments, Default::default())
+}
+
+fn eager_scalar_exp(ctx: &Ctx<'_>, operation: OperationId, args: &[Value]) -> Result<bool, Error> {
     // Scalar exp is eager, unlike the matrix operation of the same name.
     if ctx.registry().operation_name(operation) == "exp"
-        && let [Value::Expr(e)] = arguments.as_slice()
-        && ctx.facts(*e)?.domain.shape.is_none()
-        && let Value::Expr(v) = ctx.call(operation, &arguments)?
+        && let [Value::Expr(e)] = args
     {
-        return Ok(v);
+        return Ok(ctx.facts(*e)?.domain.shape.is_none());
     }
-    ctx.defer_operation(operation, arguments)
+    Ok(false)
 }
 
 // Result conversions. An implementation that returns the wrong kind of value
