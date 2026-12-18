@@ -82,3 +82,7 @@ bench-linear-algebra *sizes:
 # Rename local sources, or verify the rename after regenerating artifacts.
 rename-verin *options:
     uv run just/rename_verin.py {{options}}
+
+# Reclaim disk space after stopping all Lean builds; keeps checkout builds.
+prune-lean-cache:
+    uv run just/lean_environment.py --prune

@@ -115,6 +115,21 @@ For a conflicted generated file the list names the command that rebuilds it:
 take either side, then run the command (`just generate` for the API, Python,
 and C files; `just lean-theorems` for `known.rs` and the audit's imports).
 
+## Shared Lean artifacts
+
+The gate and extraction drivers enable Lake's local, input-keyed artifact
+cache at `~/.cache/verin-lake`. They also restore artifacts into each checkout
+so replay can load them directly from `LEAN_PATH`. This is tooling environment
+only; the Lean package does not opt downstream builds into this cache.
+
+The cache grows as Lean inputs change. When no Lean builds are running, use
+`just prune-lean-cache` to reclaim its space. It resets only the default shared
+cache, not installed toolchains, prebuilt packages, or checkout build outputs.
+The next gate can repopulate it from the checkout's current artifacts. To
+bypass the cache for a diagnostic, set `LAKE_ARTIFACT_CACHE=false` and
+`LAKE_CACHE_DIR` to the empty string (and `LAKE_NO_CACHE=true` to avoid remote
+prebuilt caches).
+
 ## Timing history
 
 Each gate appends one JSON line to
