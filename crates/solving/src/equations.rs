@@ -10,6 +10,8 @@ use crate::build::{self, builtin_arguments, is_builtin};
 pub(crate) struct Equations {
     pub(crate) equations: Vec<Expr>,
     pub(crate) forms: Vec<Expr>,
+    pub(crate) local: Vec<(Expr, Expr)>,
+    pub(crate) constraints: Vec<Expr>,
     pub(crate) guards: Vec<Expr>,
 }
 
@@ -18,19 +20,12 @@ pub(crate) fn read(ctx: &Ctx<'_>, e: Expr) -> Result<Equations, Error> {
         equations: Vec::new(),
         forms: Vec::new(),
         guards: Vec::new(),
+        constraints: Vec::new(),
+        local: vec![],
     };
     gather(ctx, e, &mut result)?;
     Ok(result)
 }
-
-const RELATIONS: [(BuiltinFunction, &str); 6] = [
-    (BuiltinFunction::NotEqual, "≠"),
-    (BuiltinFunction::Less, "<"),
-    (BuiltinFunction::LessOrEqual, "≤"),
-    (BuiltinFunction::Greater, ">"),
-    (BuiltinFunction::GreaterOrEqual, "≥"),
-    (BuiltinFunction::Element, "∈"),
-];
 
 fn gather(ctx: &Ctx<'_>, e: Expr, result: &mut Equations) -> Result<(), Error> {
     let e = ctx.force(e)?;
@@ -61,15 +56,11 @@ fn gather(ctx: &Ctx<'_>, e: Expr, result: &mut Equations) -> Result<(), Error> {
         });
         return Ok(());
     }
-    for (relation, sign) in RELATIONS {
-        if is_builtin(ctx, e, relation)? {
-            return Err(crate::invalid(
-                "expression",
-                format!(
-                    "solve solves equations; a condition with {sign} is not an equation (inequalities are not solved yet)"
-                ),
-            ));
-        }
+    if matches!(ctx.view(e)?,NodeView::Call{function,..} if [BuiltinFunction::NotEqual,BuiltinFunction::Less,BuiltinFunction::LessOrEqual,BuiltinFunction::Greater,BuiltinFunction::GreaterOrEqual,BuiltinFunction::Element].iter().any(|b|b.id()==function))
+    {
+        result.equations.push(e);
+        result.constraints.push(e);
+        return Ok(());
     }
     if matches!(ctx.view(e)?, NodeView::Call { function, .. }
         if [BuiltinFunction::Or, BuiltinFunction::Not, BuiltinFunction::Implies,

@@ -68,3 +68,35 @@ def test_unknowns_default_to_the_one_symbol_and_methods_are_checked():
         (x + y).solve()
     with pytest.raises(ValueError, match="gauss"):
         (x - 1).solve(x, method="guass")
+
+
+def test_solve_options_restrict_the_problem_not_the_symbol():
+    from verin import Reals, PositiveReals, NegativeReals, Interval, SolutionShapeError
+    p = x**2 + 1
+    assert list(p.solve(x, domain=Reals)) == []
+    assert len(p.solve(x)) == 2
+    assert (x**2 - 1).solve.lazy(x, domain={x: Interval(0, 2)}).solution == Integer(1)
+    z = Symbol("solve_positive", domain=PositiveReals)
+    with pytest.raises(InvalidArgument, match="empty intersection"):
+        (z-1).solve(z, domain=NegativeReals)
+    with pytest.raises(SolutionShapeError):
+        list((x+y).solve(x,y))
+    with pytest.raises(SolutionShapeError):
+        len((y*x-1).solve(x))
+    with pytest.raises(ValueError, match="no methods left"):
+        (x-1).solve(x, method="gauss", method_exclude="gauss")
+    assert not (x**2-1).solve(x,method_exclude=(m for m in ("polynomial","groebner"))).is_complete
+
+
+def test_identity_is_not_a_parameter_specialization():
+    a,b = Symbol("coeff_a"),Symbol("coeff_b")
+    p = a/(x-1) + b/(x+1) - 1/(x**2-1)
+    matched = p.solve(a,b,for_all=x)
+    assert matched.explicit() == matched
+    for k in (-4,0,3):
+        assert p.substitute({**matched.solution,x:k}) == Integer(0)
+    with pytest.raises(InvalidArgument, match="distinct"):
+        p.solve(a,b,for_all=a)
+    assert not (x**2-2).solve(x,modulus=7).is_complete
+    with pytest.raises(InvalidArgument, match="function"):
+        x.solve(x,given={x:1})

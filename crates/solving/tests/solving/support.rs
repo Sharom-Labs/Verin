@@ -46,6 +46,9 @@ pub fn declare(ctx: &Ctx<'_>, symbols: &[(&str, &str)]) {
 
 pub fn method(name: &str) -> SolveMethod {
     match name {
+        "lu" => SolveMethod::Lu,
+        "resultant" => SolveMethod::Resultant,
+        "separable" => SolveMethod::Separable,
         "gauss" => SolveMethod::Gauss,
         "groebner" => SolveMethod::Groebner,
         "polynomial" => SolveMethod::Polynomial,
@@ -72,6 +75,7 @@ pub fn solve_with(
         &unknowns,
         SolveOptions {
             method: method(method_name),
+            ..Default::default()
         },
     )?;
     ctx.force(result)

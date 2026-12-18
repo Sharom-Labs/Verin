@@ -24,13 +24,35 @@ typedef int32_t verin_solve_method;
 #define VERIN_SOLVE_METHOD_GROEBNER 3
 #define VERIN_SOLVE_METHOD_POLYNOMIAL 4
 #define VERIN_SOLVE_METHOD_INVERSE 5
+#define VERIN_SOLVE_METHOD_LU 6
+#define VERIN_SOLVE_METHOD_RESULTANT 7
+#define VERIN_SOLVE_METHOD_SEPARABLE 8
 typedef struct verin_solve_options {
     size_t size; /* sizeof(verin_solve_options), set by verin_solve_options_init */
-    verin_solve_method method; /* How to solve: `"auto"` picks a method; `"gauss"` eliminates a linear system (Gauss–Jordan); `"groebner"` solves a polynomial system through a lexicographic Gröbner basis; `"polynomial"` finds the roots of one polynomial in one unknown; `"inverse"` inverts one function of the unknown (`exp`, `log`, `sin`, `cos`, `tan`) with every branch. A method that does not apply leaves the equations unsolved. Default: VERIN_SOLVE_METHOD_AUTO. */
+    verin_solve_method method; /* How to solve: `"auto"` picks a method; `"gauss"` eliminates a linear system (Gauss–Jordan); `"groebner"` solves a polynomial system through a lexicographic Gröbner basis; `"polynomial"` finds the roots of one polynomial in one unknown; `"inverse"` inverts one function of the unknown (`exp`, `log`, `sin`, `cos`, `tan`) with every branch. `"lu"` factors a linear system, `"resultant"` eliminates polynomial unknowns, and `"separable"` is for first-order differential equations. A method that does not apply leaves the equations unsolved. Default: VERIN_SOLVE_METHOD_AUTO. */
+    const verin_value* domain; /* Restrict each unknown to the intersection with its declared domain. For a single unknown Python also accepts a set. Default: absent. NULL when absent. */
+    const verin_value* given; /* Initial or boundary values for a function unknown. Default: absent. NULL when absent. */
+    const verin_value* over; /* Independent variables and their regions for a differential equation. Default: absent. NULL when absent. */
+    const verin_value* modulus; /* Seek residue classes for a congruence, not ordinary roots. Default: absent. NULL when absent. */
+    verin_expression for_all; /* Match coefficients for an identity in this symbol, not a parameter case split. Default: absent. VERIN_NO_EXPRESSION when absent. */
+    const verin_value* method_exclude; /* Methods to remove after selection. Exclusion wins. Default: absent. NULL when absent. */
 } verin_solve_options;
 void verin_solve_options_init(verin_solve_options* options);
 verin_status verin_solve(verin_context* ctx, verin_expression expression, const verin_value* unknowns, const verin_solve_options* options, verin_expression* result);
 verin_status verin_solve_lazy(verin_context* ctx, verin_expression expression, const verin_value* unknowns, const verin_solve_options* options, verin_expression* result);
+
+/*
+ * explicit: Returns the explicit solution, preserving cases, guards and any unevaluated regions.
+ *   expression (expression): A Solution.
+ * Result (expression): an expression.
+ * No claim: Already explicit branches are unchanged.
+ * No certificate: No new mathematical claim.
+ */
+typedef struct verin_explicit_options {
+    size_t size; /* sizeof(verin_explicit_options), set by verin_explicit_options_init */
+} verin_explicit_options;
+void verin_explicit_options_init(verin_explicit_options* options);
+verin_status verin_explicit(verin_context* ctx, verin_expression expression, const verin_explicit_options* options, verin_expression* result);
 
 /*
  * when: Returns the cases of this solution compatible with `condition`.

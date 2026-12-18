@@ -2,19 +2,20 @@
 
 //! Operations owned by `verin-solving`.
 
-use verin_kernel::{Ctx, Error, Expr, Truth, Value};
+use verin_kernel::{Ctx, Error, Expr, Integer, Truth, Value};
 
 use crate::{Lazy, OperationCache, into_expression, into_list, into_truth, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["solve", "when", "solution_cases", "solution_values", "solution_unknowns", "solution_set", "solution_is_finite", "solution_free_unknowns", "solution_introduced_symbols", "solution_general", "solution_definedness"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["solve", "explicit", "when", "solution_cases", "solution_values", "solution_unknowns", "solution_set", "solution_is_finite", "solution_free_unknowns", "solution_introduced_symbols", "solution_general", "solution_definedness"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["solve"];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
-    crate::OperationSignature { name: "solve", parameters: &[crate::ParameterType::Expression, crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::Choice(&["auto", "gauss", "groebner", "polynomial", "inverse"])], pending_class: crate::PendingClass::Solution },
+    crate::OperationSignature { name: "solve", parameters: &[crate::ParameterType::Expression, crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::Choice(&["auto", "gauss", "groebner", "polynomial", "inverse", "lu", "resultant", "separable"]), crate::ParameterType::Optional(&crate::ParameterType::Mapping(&crate::ParameterType::Expression, &crate::ParameterType::Expression)), crate::ParameterType::Optional(&crate::ParameterType::Mapping(&crate::ParameterType::Expression, &crate::ParameterType::Expression)), crate::ParameterType::Optional(&crate::ParameterType::Mapping(&crate::ParameterType::Expression, &crate::ParameterType::Expression)), crate::ParameterType::Optional(&crate::ParameterType::Integer), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::List(&crate::ParameterType::Text))], pending_class: crate::PendingClass::Solution },
+    crate::OperationSignature { name: "explicit", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Solution },
     crate::OperationSignature { name: "when", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Condition], pending_class: crate::PendingClass::Expression },
     crate::OperationSignature { name: "solution_cases", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
     crate::OperationSignature { name: "solution_values", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
@@ -28,6 +29,8 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
 ];
 
 static SOLVE: OperationCache = OperationCache::new("solve");
+
+static EXPLICIT: OperationCache = OperationCache::new("explicit");
 
 static WHEN: OperationCache = OperationCache::new("when");
 
@@ -57,6 +60,9 @@ pub enum SolveMethod {
     Groebner,
     Polynomial,
     Inverse,
+    Lu,
+    Resultant,
+    Separable,
 }
 
 impl SolveMethod {
@@ -68,6 +74,9 @@ impl SolveMethod {
             SolveMethod::Groebner => "groebner",
             SolveMethod::Polynomial => "polynomial",
             SolveMethod::Inverse => "inverse",
+            SolveMethod::Lu => "lu",
+            SolveMethod::Resultant => "resultant",
+            SolveMethod::Separable => "separable",
         }
     }
 
@@ -79,6 +88,9 @@ impl SolveMethod {
             "groebner" => Some(SolveMethod::Groebner),
             "polynomial" => Some(SolveMethod::Polynomial),
             "inverse" => Some(SolveMethod::Inverse),
+            "lu" => Some(SolveMethod::Lu),
+            "resultant" => Some(SolveMethod::Resultant),
+            "separable" => Some(SolveMethod::Separable),
             _ => None,
         }
     }
@@ -87,15 +99,43 @@ impl SolveMethod {
 /// Options for `solve`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SolveOptions {
-    /// How to solve: `"auto"` picks a method; `"gauss"` eliminates a linear system (Gauss–Jordan); `"groebner"` solves a polynomial system through a lexicographic Gröbner basis; `"polynomial"` finds the roots of one polynomial in one unknown; `"inverse"` inverts one function of the unknown (`exp`, `log`, `sin`, `cos`, `tan`) with every branch. A method that does not apply leaves the equations unsolved.
+    /// How to solve: `"auto"` picks a method; `"gauss"` eliminates a linear system (Gauss–Jordan); `"groebner"` solves a polynomial system through a lexicographic Gröbner basis; `"polynomial"` finds the roots of one polynomial in one unknown; `"inverse"` inverts one function of the unknown (`exp`, `log`, `sin`, `cos`, `tan`) with every branch. `"lu"` factors a linear system, `"resultant"` eliminates polynomial unknowns, and `"separable"` is for first-order differential equations. A method that does not apply leaves the equations unsolved.
     pub method: SolveMethod,
+    /// Restrict each unknown to the intersection with its declared domain. For a single unknown Python also accepts a set.
+    pub domain: Option<Vec<(Expr, Expr)>>,
+    /// Initial or boundary values for a function unknown.
+    pub given: Option<Vec<(Expr, Expr)>>,
+    /// Independent variables and their regions for a differential equation.
+    pub over: Option<Vec<(Expr, Expr)>>,
+    /// Seek residue classes for a congruence, not ordinary roots.
+    pub modulus: Option<Integer>,
+    /// Match coefficients for an identity in this symbol, not a parameter case split.
+    pub for_all: Option<Expr>,
+    /// Methods to remove after selection. Exclusion wins.
+    pub method_exclude: Option<Vec<String>>,
 }
 
 impl Default for SolveOptions {
     fn default() -> SolveOptions {
         SolveOptions {
             method: SolveMethod::Auto,
+            domain: None,
+            given: None,
+            over: None,
+            modulus: None,
+            for_all: None,
+            method_exclude: None,
         }
+    }
+}
+
+/// Options for `explicit`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ExplicitOptions {}
+
+impl Default for ExplicitOptions {
+    fn default() -> ExplicitOptions {
+        ExplicitOptions {}
     }
 }
 
@@ -210,6 +250,14 @@ pub trait SolvingOperations {
     /// Certificate: `solution_set`, checked by `substitute_solutions`.
     fn solve(&self, expression: Expr, unknowns: &[Expr], options: SolveOptions) -> Result<Expr, Error>;
 
+    /// Returns the explicit solution, preserving cases, guards and any unevaluated regions.
+    ///
+    /// - `expression`: A Solution.
+    ///
+    /// No claim: Already explicit branches are unchanged.
+    /// No certificate: No new mathematical claim.
+    fn explicit(&self, expression: Expr, options: ExplicitOptions) -> Result<Expr, Error>;
+
     /// Returns the cases of this solution compatible with `condition`.
     ///
     /// - `expression`: A Solution.
@@ -294,13 +342,25 @@ pub trait SolvingOperations {
 
 macro_rules! methods { () => {
     fn solve(&self, expression: Expr, unknowns: &[Expr], options: SolveOptions) -> Result<Expr, Error> {
-        let SolveOptions { method } = options;
+        let SolveOptions { method, domain, given, over, modulus, for_all, method_exclude } = options;
         let result = self.call(SOLVE.resolve(self)?, &[
             Value::Expr(expression),
             Value::List(unknowns.iter().map(|item| Value::Expr(*item)).collect()),
             Value::Text(method.name().to_owned()),
+            match domain { Some(value) => Value::List(value.into_iter().map(|(key, value)| Value::List(vec![Value::Expr(key), Value::Expr(value)])).collect()), None => Value::Nothing },
+            match given { Some(value) => Value::List(value.into_iter().map(|(key, value)| Value::List(vec![Value::Expr(key), Value::Expr(value)])).collect()), None => Value::Nothing },
+            match over { Some(value) => Value::List(value.into_iter().map(|(key, value)| Value::List(vec![Value::Expr(key), Value::Expr(value)])).collect()), None => Value::Nothing },
+            match modulus { Some(value) => Value::Integer(value), None => Value::Nothing },
+            match for_all { Some(value) => Value::Expr(value), None => Value::Nothing },
+            match method_exclude { Some(value) => Value::List(value.into_iter().map(|item| Value::Text(item)).collect()), None => Value::Nothing },
         ])?;
         into_expression("solve", result)
+    }
+
+    fn explicit(&self, expression: Expr, options: ExplicitOptions) -> Result<Expr, Error> {
+        let ExplicitOptions {} = options;
+        let result = self.call(EXPLICIT.resolve(self)?, &[Value::Expr(expression)])?;
+        into_expression("explicit", result)
     }
 
     fn when(&self, expression: Expr, condition: Expr, options: WhenOptions) -> Result<Expr, Error> {
@@ -375,11 +435,17 @@ impl Lazy<'_, '_> {
     ///
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn solve(&self, expression: Expr, unknowns: &[Expr], options: SolveOptions) -> Result<Expr, Error> {
-        let SolveOptions { method } = options;
+        let SolveOptions { method, domain, given, over, modulus, for_all, method_exclude } = options;
         lazy_call(self.ctx, &SOLVE, vec![
             Value::Expr(expression),
             Value::List(unknowns.iter().map(|item| Value::Expr(*item)).collect()),
             Value::Text(method.name().to_owned()),
+            match domain { Some(value) => Value::List(value.into_iter().map(|(key, value)| Value::List(vec![Value::Expr(key), Value::Expr(value)])).collect()), None => Value::Nothing },
+            match given { Some(value) => Value::List(value.into_iter().map(|(key, value)| Value::List(vec![Value::Expr(key), Value::Expr(value)])).collect()), None => Value::Nothing },
+            match over { Some(value) => Value::List(value.into_iter().map(|(key, value)| Value::List(vec![Value::Expr(key), Value::Expr(value)])).collect()), None => Value::Nothing },
+            match modulus { Some(value) => Value::Integer(value), None => Value::Nothing },
+            match for_all { Some(value) => Value::Expr(value), None => Value::Nothing },
+            match method_exclude { Some(value) => Value::List(value.into_iter().map(|item| Value::Text(item)).collect()), None => Value::Nothing },
         ])
     }
 }

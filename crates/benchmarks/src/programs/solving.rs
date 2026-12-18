@@ -102,7 +102,10 @@ fn run(
         parts.push(ctx.construct_builtin(BuiltinFunction::Equal, &[e, zero])?);
     }
     let system = ctx.construct_builtin(BuiltinFunction::And, &parts)?;
-    let options = SolveOptions { method };
+    let options = SolveOptions {
+        method,
+        ..Default::default()
+    };
     let result = session.measure(|| ctx.force(ctx.solve(system, unknowns, options)?))?;
     text(ctx, result)
 }

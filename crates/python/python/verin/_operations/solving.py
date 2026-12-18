@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from typing import Literal, TYPE_CHECKING
+from typing import Iterable, Literal, TYPE_CHECKING
 
 from verin import _verin
 from verin._predicates import _WithLazy
@@ -18,25 +18,41 @@ class SolvingMethods:
     __slots__ = ()
 
     @_WithLazy
-    def solve(self, *unknowns: Expression, method: Literal["auto", "gauss", "groebner", "polynomial", "inverse"] = "auto") -> Solution:
+    def solve(self, *unknowns: Expression, method: Literal["auto", "gauss", "groebner", "polynomial", "inverse", "lu", "resultant", "separable"] = "auto", domain: Expression | dict[Expression, Expression] | None = None, given: dict[Expression, Expression] | None = None, over: dict[Expression, Expression] | None = None, modulus: int | None = None, for_all: Expression | None = None, method_exclude: str | Iterable[str] = ()) -> Solution:
         """Returns every solution of the equations for the unknowns: a Solution whose cases cover every parameter value, the part no method solves left as the unevaluated solve(...).
 
         Args:
             unknowns: The symbols to solve for, in the order of each solution's values; other symbols are parameters. Empty when the equations have exactly one symbol.
-            method: How to solve: `"auto"` picks a method; `"gauss"` eliminates a linear system (Gauss–Jordan); `"groebner"` solves a polynomial system through a lexicographic Gröbner basis; `"polynomial"` finds the roots of one polynomial in one unknown; `"inverse"` inverts one function of the unknown (`exp`, `log`, `sin`, `cos`, `tan`) with every branch. A method that does not apply leaves the equations unsolved.
+            method: How to solve: `"auto"` picks a method; `"gauss"` eliminates a linear system (Gauss–Jordan); `"groebner"` solves a polynomial system through a lexicographic Gröbner basis; `"polynomial"` finds the roots of one polynomial in one unknown; `"inverse"` inverts one function of the unknown (`exp`, `log`, `sin`, `cos`, `tan`) with every branch. `"lu"` factors a linear system, `"resultant"` eliminates polynomial unknowns, and `"separable"` is for first-order differential equations. A method that does not apply leaves the equations unsolved.
+            domain: Restrict each unknown to the intersection with its declared domain. For a single unknown Python also accepts a set.
+            given: Initial or boundary values for a function unknown.
+            over: Independent variables and their regions for a differential equation.
+            modulus: Seek residue classes for a congruence, not ordinary roots.
+            for_all: Match coefficients for an identity in this symbol, not a parameter case split.
+            method_exclude: Methods to remove after selection. Exclusion wins.
         """
-        return _verin.call("solve", self, list(unknowns), method)
+        return _verin.call("solve", self, list(unknowns), method, domain, given, over, modulus, for_all, ([method_exclude] if isinstance(method_exclude, str) else list(method_exclude)))
 
     @solve._deferred
-    def solve(self, *unknowns: Expression, method: Literal["auto", "gauss", "groebner", "polynomial", "inverse"] = "auto") -> LazyExpression[Solution]:
+    def solve(self, *unknowns: Expression, method: Literal["auto", "gauss", "groebner", "polynomial", "inverse", "lu", "resultant", "separable"] = "auto", domain: Expression | dict[Expression, Expression] | None = None, given: dict[Expression, Expression] | None = None, over: dict[Expression, Expression] | None = None, modulus: int | None = None, for_all: Expression | None = None, method_exclude: str | Iterable[str] = ()) -> LazyExpression[Solution]:
         """[deferred] Deferred: computed when observed.
         Returns every solution of the equations for the unknowns: a Solution whose cases cover every parameter value, the part no method solves left as the unevaluated solve(...).
 
         Args:
             unknowns: The symbols to solve for, in the order of each solution's values; other symbols are parameters. Empty when the equations have exactly one symbol.
-            method: How to solve: `"auto"` picks a method; `"gauss"` eliminates a linear system (Gauss–Jordan); `"groebner"` solves a polynomial system through a lexicographic Gröbner basis; `"polynomial"` finds the roots of one polynomial in one unknown; `"inverse"` inverts one function of the unknown (`exp`, `log`, `sin`, `cos`, `tan`) with every branch. A method that does not apply leaves the equations unsolved.
+            method: How to solve: `"auto"` picks a method; `"gauss"` eliminates a linear system (Gauss–Jordan); `"groebner"` solves a polynomial system through a lexicographic Gröbner basis; `"polynomial"` finds the roots of one polynomial in one unknown; `"inverse"` inverts one function of the unknown (`exp`, `log`, `sin`, `cos`, `tan`) with every branch. `"lu"` factors a linear system, `"resultant"` eliminates polynomial unknowns, and `"separable"` is for first-order differential equations. A method that does not apply leaves the equations unsolved.
+            domain: Restrict each unknown to the intersection with its declared domain. For a single unknown Python also accepts a set.
+            given: Initial or boundary values for a function unknown.
+            over: Independent variables and their regions for a differential equation.
+            modulus: Seek residue classes for a congruence, not ordinary roots.
+            for_all: Match coefficients for an identity in this symbol, not a parameter case split.
+            method_exclude: Methods to remove after selection. Exclusion wins.
         """
-        return _verin._defer("solve", self, list(unknowns), method)
+        return _verin._defer("solve", self, list(unknowns), method, domain, given, over, modulus, for_all, ([method_exclude] if isinstance(method_exclude, str) else list(method_exclude)))
+
+    def explicit(self) -> Solution:
+        """Returns the explicit solution, preserving cases, guards and any unevaluated regions."""
+        return _verin.call("explicit", self)
 
     def when(self, condition: Condition) -> Expression:
         """Returns the cases of this solution compatible with `condition`.

@@ -22,7 +22,20 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         parameters: &[
             ParameterInfo { name: c"expression", kind: c"expression", default: None },
             ParameterInfo { name: c"unknowns", kind: c"list[expression]", default: None },
-            ParameterInfo { name: c"method", kind: c"choice[auto, gauss, groebner, polynomial, inverse]", default: Some(DefaultValue::Text("auto")) },
+            ParameterInfo { name: c"method", kind: c"choice[auto, gauss, groebner, polynomial, inverse, lu, resultant, separable]", default: Some(DefaultValue::Text("auto")) },
+            ParameterInfo { name: c"domain", kind: c"optional[mapping[expression, expression]]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"given", kind: c"optional[mapping[expression, expression]]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"over", kind: c"optional[mapping[expression, expression]]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"modulus", kind: c"optional[integer]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"for_all", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"method_exclude", kind: c"optional[list[text]]", default: Some(DefaultValue::Nothing) },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"explicit",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
         ],
         result: c"expression",
     },
@@ -104,8 +117,20 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
 pub struct verin_solve_options {
     /// The struct's size, set by the init function.
     pub size: usize,
-    /// How to solve: `"auto"` picks a method; `"gauss"` eliminates a linear system (Gauss–Jordan); `"groebner"` solves a polynomial system through a lexicographic Gröbner basis; `"polynomial"` finds the roots of one polynomial in one unknown; `"inverse"` inverts one function of the unknown (`exp`, `log`, `sin`, `cos`, `tan`) with every branch. A method that does not apply leaves the equations unsolved.
+    /// How to solve: `"auto"` picks a method; `"gauss"` eliminates a linear system (Gauss–Jordan); `"groebner"` solves a polynomial system through a lexicographic Gröbner basis; `"polynomial"` finds the roots of one polynomial in one unknown; `"inverse"` inverts one function of the unknown (`exp`, `log`, `sin`, `cos`, `tan`) with every branch. `"lu"` factors a linear system, `"resultant"` eliminates polynomial unknowns, and `"separable"` is for first-order differential equations. A method that does not apply leaves the equations unsolved.
     pub method: i32,
+    /// Restrict each unknown to the intersection with its declared domain. For a single unknown Python also accepts a set.
+    pub domain: *const Value,
+    /// Initial or boundary values for a function unknown.
+    pub given: *const Value,
+    /// Independent variables and their regions for a differential equation.
+    pub over: *const Value,
+    /// Seek residue classes for a congruence, not ordinary roots.
+    pub modulus: *const Value,
+    /// Match coefficients for an identity in this symbol, not a parameter case split.
+    pub for_all: u64,
+    /// Methods to remove after selection. Exclusion wins.
+    pub method_exclude: *const Value,
 }
 
 /// Fills `options` with the declared defaults.
@@ -118,6 +143,12 @@ pub unsafe extern "C" fn verin_solve_options_init(options: *mut verin_solve_opti
     let defaults = verin_solve_options {
         size: size_of::<verin_solve_options>(),
         method: 1,
+        domain: std::ptr::null(),
+        given: std::ptr::null(),
+        over: std::ptr::null(),
+        modulus: std::ptr::null(),
+        for_all: 0,
+        method_exclude: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -130,11 +161,16 @@ pub unsafe extern "C" fn verin_solve_options_init(options: *mut verin_solve_opti
 /// `options` is null or an initialized `verin_solve_options` of at least its `size` bytes.
 unsafe fn solve_options(ctx: &Ctx<'_>, options: *const verin_solve_options) -> Result<SolveOptions, Error> {
     let mut chosen = SolveOptions::default();
-    let _ = ctx;
     // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
     unsafe {
         let size = raw::options_size(options);
         if let Some(number) = raw::field::<_, i32>(options, size, offset_of!(verin_solve_options, method)) { chosen.method = required(solve_method(number, "method")?, "method")?; }
+        if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_solve_options, domain)) { chosen.domain = optional_from::<Vec<(Expr, Expr)>>(ctx, raw::object(pointer), "domain")?; }
+        if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_solve_options, given)) { chosen.given = optional_from::<Vec<(Expr, Expr)>>(ctx, raw::object(pointer), "given")?; }
+        if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_solve_options, over)) { chosen.over = optional_from::<Vec<(Expr, Expr)>>(ctx, raw::object(pointer), "over")?; }
+        if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_solve_options, modulus)) { chosen.modulus = optional_from::<Integer>(ctx, raw::object(pointer), "modulus")?; }
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_solve_options, for_all)) { chosen.for_all = optional_expression(bits); }
+        if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_solve_options, method_exclude)) { chosen.method_exclude = optional_from::<Vec<String>>(ctx, raw::object(pointer), "method_exclude")?; }
     }
     Ok(chosen)
 }
@@ -148,6 +184,9 @@ fn solve_method(number: i32, parameter: &str) -> Result<Option<SolveMethod>, Err
         3 => Ok(Some(SolveMethod::Groebner)),
         4 => Ok(Some(SolveMethod::Polynomial)),
         5 => Ok(Some(SolveMethod::Inverse)),
+        6 => Ok(Some(SolveMethod::Lu)),
+        7 => Ok(Some(SolveMethod::Resultant)),
+        8 => Ok(Some(SolveMethod::Separable)),
         other => Err(raw::invalid(parameter, format!("`{parameter}` is {other}, not one of the VERIN_SOLVE_METHOD_* constants"))),
     }
 }
@@ -198,6 +237,59 @@ pub unsafe extern "C" fn verin_solve_lazy(
             let unknowns = required_from::<Vec<Expr>>(ctx, raw::object(unknowns), "unknowns")?;
             let options = solve_options(ctx, options)?;
             ctx.lazy().solve(expression, &unknowns, options)
+        })
+    }
+}
+
+/// Options for `explicit`. Start from `verin_explicit_options_init`.
+#[repr(C)]
+pub struct verin_explicit_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_explicit_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_explicit_options_init(options: *mut verin_explicit_options) {
+    let defaults = verin_explicit_options {
+        size: size_of::<verin_explicit_options>(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_explicit_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_explicit_options` of at least its `size` bytes.
+unsafe fn explicit_options(ctx: &Ctx<'_>, options: *const verin_explicit_options) -> Result<ExplicitOptions, Error> {
+    let _ = (ctx, options);
+    Ok(ExplicitOptions::default())
+}
+
+/// Returns the explicit solution, preserving cases, guards and any unevaluated regions.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_explicit(
+    ctx: *const Context,
+    expression: u64,
+    options: *const verin_explicit_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let options = explicit_options(ctx, options)?;
+            ctx.explicit(expression, options)
         })
     }
 }
