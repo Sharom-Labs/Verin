@@ -249,7 +249,7 @@ fn check_jacobian_claim(
     }
     let mut roots = vec![matrix, result];
     roots.extend_from_slice(variables);
-    check_claims(ctx, &roots, &claims, statement)
+    check_claims(ctx, &roots, &claims, statement).map(super::sampled_evidence)
 }
 
 /// `value` under `guards`.

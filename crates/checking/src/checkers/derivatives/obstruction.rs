@@ -178,7 +178,8 @@ pub(crate) fn check(ctx: &Ctx<'_>, cert: &Certificate) -> Result<Level, Error> {
         _ => false,
     };
     Ok(if obstruction {
-        Level::CedarProved
+        // A Rust obstruction is not an extracted Liouville proof.
+        Level::Inconclusive
     } else {
         Level::Failed
     })

@@ -256,7 +256,8 @@ that `f` has no elementary primitive as a differential-field element, not that n
 function or local analytic primitive exists. The claim is `(f,x)`; the v1 payload starts
 `[f,x,t,U,V,A,D]`, polynomials encoded as tuples of rational coefficients in ascending
 powers. `t=exp(U/V)` or `log(U/V)`. The independent checker reconstructs the input identity
-and checks one of the following over exact polynomials:
+and checks one of the following over exact polynomials. These are diagnostics:
+the obstruction checker is not extracted and returns `inconclusive` on success.
 
 - **One more tuple `b`**: `f=(A/D)t`, exponential, `p=U/V` polynomial. Liouville forces
   `y′+p′y=A/D`: logarithmic derivatives have no positive powers at infinity in `t`.
