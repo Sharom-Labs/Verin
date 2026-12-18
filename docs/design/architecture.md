@@ -255,27 +255,32 @@ The packed sorting and heap paths remain native; separate tests compare them
 with the unpacked path. Internal modular search arithmetic and the
 exact-quotient heap used in GCD searches are outside these roots. The contracts
 in `Cedar.Verified.Poly.Multivariate` interpret sparse terms as Mathlib
-`MvPolynomial`s. Proved so far: a division trace implies the multiply-back
-identity and a fully reduced remainder; the extracted monomial comparison (all
-three orders), product, divisibility test, exact monomial division (`monomialDivide`),
-zero vector, and
-accessors meet their contracts; and single-term multiplication, addition,
-subtraction, and schoolbook multiplication meet theirs over both rings
-whenever the coefficient product, sum, and difference are partially correct
-(for every run, with no size or readiness assumption). The integer sum and
-difference are proved partially correct, so sparse integer addition and
-subtraction have partial correctness proofs with no extra premises. The integer product is proved correct whenever
-it returns, with no readiness or size assumption: a product that returns `Ok`
-either checked the run or never consulted it, and every branch computes the
-summed input length with checked arithmetic. So integer single-term and
-schoolbook multiplication likewise have partial correctness proofs: they
-guarantee the meaning of an `Ok` result, not that one is returned. These
-claims do not cover polynomial `divide_exact`. Still open: the rational
-sum, difference, and product (whose proofs also assume the `workspace` bound),
-and that the extracted division loop produces a division trace. Toward the
-trace: the leading term of a canonical list is its head, and the integer
-divisor search returns the first divisor that can reduce the current term
-(the contract's `canReduce`), given partial correctness of floor division.
+`MvPolynomial`s. The partial correctness proofs cover monomial comparison
+(all three orders), product, divisibility, exact **monomial** division
+(`monomialDivide`), the zero vector and accessors. Over both integers and
+rationals they also cover addition, subtraction, scaling by a term, schoolbook
+multiplication and list division. No readiness or workspace premise is needed
+for these claims: they describe successful results, not whether a call succeeds.
+For example, a returning multiword division supplies the bounds for its own
+normalization buffers. Replaying its quotient steps without checkpoints gives
+the same result, even if the run was not known to be ready.
+
+Both extracted `divide_by_list` loops produce a `DivisionTrace` on success.
+They select the first applicable divisor (including coefficient divisibility
+over the integers), return canonical quotients and a fully reduced remainder,
+and satisfy the multiply-back identity. For **polynomial** `divide_exact`, a
+returned quotient multiplies back and `NotDivisible` certifies nondivisibility:
+a nonzero multiple would have a reducible leading term. With valid same-ring
+inputs and a nonzero divisor, the only other returned errors are interruption
+and exponent overflow, including overflow in an intermediate row.
+
+Separate success theorems in `MonomialSuccess`, `MergeSuccess` and
+`ProductSuccess` give sufficient bounds. Comparison permits up to 2^32
+variables so total degrees fit in 64 bits. Monomial products require each
+exponent sum to fit in 32 bits. Sparse operations budget term counts and
+coefficient limbs and require a ready run where applicable. Schoolbook
+multiplication budgets all pairs of terms and one extra limb per row addition.
+These success guarantees do not extend to polynomial division.
 
 The model links Cedar's integers, rationals, errors, and checkpoints to the
 existing arithmetic model. Its remaining library glue is definitional:
