@@ -171,6 +171,13 @@ import all Cedar.Verified.Checking.Claim.Seeds
 import all Cedar.Verified.Checking.Claim.Semantics
 import all Cedar.Verified.Checking.Claims
 import all Cedar.Verified.Checking.Comparison
+import all Cedar.Verified.Checking.Derivative.Calculus
+import all Cedar.Verified.Checking.Derivative.Identity
+import all Cedar.Verified.Checking.Derivative.Log
+import all Cedar.Verified.Checking.Derivative.Meaning
+import all Cedar.Verified.Checking.Derivative.Slope
+import all Cedar.Verified.Checking.Derivative.Terms
+import all Cedar.Verified.Checking.Derivative.Value
 import all Cedar.Verified.Checking.Echelon
 import all Cedar.Verified.Checking.Elimination
 import all Cedar.Verified.Checking.Euler.Coordinates

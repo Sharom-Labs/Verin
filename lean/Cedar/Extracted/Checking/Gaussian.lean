@@ -3608,6 +3608,14 @@ def core.closed.sine_cosine
     ok (some (g, g1))
   else ok none
 
+/-- [cedar_checking::core::derivative::Oscillation]
+    Source: 'crates/checking/src/core/derivative.rs', lines 9:0-13:1 -/
+@[discriminant isize]
+inductive core.derivative.Oscillation where
+| Exp : core.derivative.Oscillation
+| Sin : core.derivative.Oscillation
+| Cos : core.derivative.Oscillation
+
 /-- [cedar_checking::core::euler::Linear]
     Source: 'crates/checking/src/core/euler.rs', lines 17:0-21:1 -/
 @[discriminant isize]
@@ -3615,6 +3623,74 @@ inductive core.euler.Linear where
 | Basis : Std.Usize → core.euler.Linear
 | Sum : core.euler.Linear → core.euler.Linear → core.euler.Linear
 | Scale : core.gaussian.Gaussian → core.euler.Linear → core.euler.Linear
+
+/-- [cedar_checking::core::derivative::Input]
+    Source: 'crates/checking/src/core/derivative.rs', lines 14:0-24:1 -/
+@[discriminant isize]
+inductive core.derivative.Input where
+| Constant : core.gaussian.Gaussian → core.derivative.Input
+| Symbol : Std.Usize → core.derivative.Input
+| Wave :
+  core.derivative.Oscillation →
+  core.euler.Linear →
+  core.derivative.Input
+| Chain :
+  core.derivative.Oscillation →
+  Std.Usize →
+  core.derivative.Input →
+  core.derivative.Input
+| Log : Std.Usize → core.derivative.Input → core.derivative.Input
+| Add :
+  core.derivative.Input →
+  core.derivative.Input →
+  core.derivative.Input
+| Product :
+  core.derivative.Input →
+  core.derivative.Input →
+  core.derivative.Input
+| Quotient :
+  core.derivative.Input →
+  core.derivative.Input →
+  core.derivative.Input
+| Power : core.derivative.Input → Std.I64 → core.derivative.Input
+
+/-- [cedar_checking::core::derivative::Needs]
+    Source: 'crates/checking/src/core/derivative.rs', lines 28:0-32:1 -/
+@[discriminant isize]
+inductive core.derivative.Needs where
+| None : core.derivative.Needs
+| Slit : Std.Usize → core.derivative.Needs → core.derivative.Needs
+| Both :
+  core.derivative.Needs →
+  core.derivative.Needs →
+  core.derivative.Needs
+
+/-- [cedar_checking::core::derivative::needs]:
+    Source: 'crates/checking/src/core/derivative.rs', lines 33:0-42:1 -/
+def core.derivative.needs
+  (e : core.derivative.Input) : Result core.derivative.Needs := do
+  match e with
+  | core.derivative.Input.Constant _ => ok core.derivative.Needs.None
+  | core.derivative.Input.Symbol _ => ok core.derivative.Needs.None
+  | core.derivative.Input.Wave _ _ => ok core.derivative.Needs.None
+  | core.derivative.Input.Chain _ _ u => core.derivative.needs u
+  | core.derivative.Input.Log i u =>
+    let n ← core.derivative.needs u
+    ok (core.derivative.Needs.Slit i n)
+  | core.derivative.Input.Add a b =>
+    let n ← core.derivative.needs a
+    let n1 ← core.derivative.needs b
+    ok (core.derivative.Needs.Both n n1)
+  | core.derivative.Input.Product a b =>
+    let n ← core.derivative.needs a
+    let n1 ← core.derivative.needs b
+    ok (core.derivative.Needs.Both n n1)
+  | core.derivative.Input.Quotient a b =>
+    let n ← core.derivative.needs a
+    let n1 ← core.derivative.needs b
+    ok (core.derivative.Needs.Both n n1)
+  | core.derivative.Input.Power u _ => core.derivative.needs u
+partial_fixpoint
 
 /-- [cedar_checking::core::euler::Wave]
     Source: 'crates/checking/src/core/euler.rs', lines 23:0-31:1 -/
@@ -3639,22 +3715,216 @@ inductive core.euler.Term where
 | Multiply : core.euler.Term → core.euler.Term → core.euler.Term
 | Power : core.euler.Term → Std.I64 → core.euler.Term
 
-/-- [cedar_checking::core::euler::Side]
-    Source: 'crates/checking/src/core/euler.rs', lines 42:0-45:1 -/
-@[discriminant isize]
-inductive core.euler.Side where
-| Value : core.euler.Term → core.euler.Side
-| UnlessEqual :
-  core.euler.Side →
-  core.euler.Term →
-  core.euler.Term →
-  core.euler.Side
+/-- [cedar_checking::core::derivative::add]:
+    Source: 'crates/checking/src/core/derivative.rs', lines 43:0-45:1 -/
+def core.derivative.add
+  (a : core.euler.Term) (b : core.euler.Term) : Result core.euler.Term := do
+  ok (core.euler.Term.Add a b)
 
-/-- [cedar_checking::core::euler::Ratio]
-    Source: 'crates/checking/src/core/euler.rs', lines 47:0-50:1 -/
-structure core.euler.Ratio where
-  p : core.identity.GaussianPolynomial
-  q : core.identity.GaussianPolynomial
+/-- [cedar_checking::core::derivative::mul]:
+    Source: 'crates/checking/src/core/derivative.rs', lines 46:0-48:1 -/
+def core.derivative.mul
+  (a : core.euler.Term) (b : core.euler.Term) : Result core.euler.Term := do
+  ok (core.euler.Term.Multiply a b)
+
+/-- [cedar_checking::core::derivative::pow]:
+    Source: 'crates/checking/src/core/derivative.rs', lines 49:0-51:1 -/
+def core.derivative.pow
+  (a : core.euler.Term) (n : Std.I64) : Result core.euler.Term := do
+  ok (core.euler.Term.Power a n)
+
+/-- [cedar_checking::core::derivative::div]:
+    Source: 'crates/checking/src/core/derivative.rs', lines 52:0-54:1 -/
+def core.derivative.div
+  (a : core.euler.Term) (b : core.euler.Term) : Result core.euler.Term := do
+  let t ← core.derivative.pow b (-1)#i64
+  core.derivative.mul a t
+
+/-- [cedar_checking::core::gaussian::{cedar_checking::core::gaussian::Gaussian}::from_i64]:
+    Source: 'crates/checking/src/core/gaussian.rs', lines 54:4-56:5
+    Visibility: public -/
+def core.gaussian.Gaussian.from_i64
+  (value : Std.I64) : Result core.gaussian.Gaussian := do
+  let i ← cedar_arithmetic.integer.Integer.from_i64 value
+  let r ← cedar_arithmetic.rational.Rational.from_integer i
+  core.gaussian.Gaussian.impl.real r
+
+/-- [cedar_checking::core::derivative::neg]:
+    Source: 'crates/checking/src/core/derivative.rs', lines 55:0-57:1 -/
+def core.derivative.neg (a : core.euler.Term) : Result core.euler.Term := do
+  let g ← core.gaussian.Gaussian.from_i64 (-1)#i64
+  core.derivative.mul (core.euler.Term.Constant g) a
+
+/-- [cedar_checking::core::derivative::seed]:
+    Source: 'crates/checking/src/core/derivative.rs', lines 58:0-64:1 -/
+def core.derivative.seed (i : Std.Usize) : Result core.euler.Term := do
+  if i = 1#usize
+  then let g ← core.gaussian.Gaussian.ONE
+       ok (core.euler.Term.Constant g)
+  else let g ← core.gaussian.Gaussian.ZERO
+       ok (core.euler.Term.Constant g)
+
+/-- [cedar_checking::core::gaussian::{impl core::clone::Clone for cedar_checking::core::gaussian::Gaussian}::clone]:
+    Source: 'crates/checking/src/core/gaussian.rs', lines 12:9-12:14
+    Visibility: public -/
+def core.gaussian.Gaussian.Insts.CoreCloneClone.clone
+  (self : core.gaussian.Gaussian) : Result core.gaussian.Gaussian := do
+  let r ←
+    cedar_arithmetic.rational.Rational.Insts.CoreCloneClone.clone self.real
+  let r1 ←
+    cedar_arithmetic.rational.Rational.Insts.CoreCloneClone.clone
+      self.imaginary
+  ok { real := r, imaginary := r1 }
+
+/-- [cedar_checking::core::derivative::copy]:
+    Source: 'crates/checking/src/core/derivative.rs', lines 65:0-71:1 -/
+def core.derivative.copy
+  (x : core.euler.Linear) : Result core.euler.Linear := do
+  match x with
+  | core.euler.Linear.Basis _ => ok x
+  | core.euler.Linear.Sum a b =>
+    let l ← core.derivative.copy a
+    let l1 ← core.derivative.copy b
+    ok (core.euler.Linear.Sum l l1)
+  | core.euler.Linear.Scale c a =>
+    let g ← core.gaussian.Gaussian.Insts.CoreCloneClone.clone c
+    let l ← core.derivative.copy a
+    ok (core.euler.Linear.Scale g l)
+partial_fixpoint
+
+/-- [cedar_checking::core::derivative::rate]:
+    Source: 'crates/checking/src/core/derivative.rs', lines 72:0-78:1 -/
+def core.derivative.rate (x : core.euler.Linear) : Result core.euler.Term := do
+  match x with
+  | core.euler.Linear.Basis i => core.derivative.seed i
+  | core.euler.Linear.Sum a b =>
+    let t ← core.derivative.rate a
+    let t1 ← core.derivative.rate b
+    core.derivative.add t t1
+  | core.euler.Linear.Scale c a =>
+    let g ← core.gaussian.Gaussian.Insts.CoreCloneClone.clone c
+    let t ← core.derivative.rate a
+    core.derivative.mul (core.euler.Term.Constant g) t
+partial_fixpoint
+
+/-- [cedar_checking::core::derivative::wave]:
+    Source: 'crates/checking/src/core/derivative.rs', lines 79:0-88:1 -/
+def core.derivative.wave
+  (f : core.derivative.Oscillation) (x : core.euler.Linear) :
+  Result core.euler.Term
+  := do
+  match f with
+  | core.derivative.Oscillation.Exp =>
+    ok (core.euler.Term.Wave core.euler.Wave.Exp x)
+  | core.derivative.Oscillation.Sin =>
+    ok (core.euler.Term.Wave core.euler.Wave.Sin x)
+  | core.derivative.Oscillation.Cos =>
+    ok (core.euler.Term.Wave core.euler.Wave.Cos x)
+
+/-- [cedar_checking::core::derivative::wave_slope]:
+    Source: 'crates/checking/src/core/derivative.rs', lines 89:0-95:1 -/
+def core.derivative.wave_slope
+  (f : core.derivative.Oscillation) (x : core.euler.Linear) :
+  Result core.euler.Term
+  := do
+  match f with
+  | core.derivative.Oscillation.Exp =>
+    ok (core.euler.Term.Wave core.euler.Wave.Exp x)
+  | core.derivative.Oscillation.Sin =>
+    ok (core.euler.Term.Wave core.euler.Wave.Cos x)
+  | core.derivative.Oscillation.Cos =>
+    core.derivative.neg (core.euler.Term.Wave core.euler.Wave.Sin x)
+
+/-- [cedar_checking::core::derivative::value]:
+    Source: 'crates/checking/src/core/derivative.rs', lines 96:0-107:1 -/
+def core.derivative.value
+  (e : core.derivative.Input) : Result core.euler.Term := do
+  match e with
+  | core.derivative.Input.Constant c =>
+    let g ← core.gaussian.Gaussian.Insts.CoreCloneClone.clone c
+    ok (core.euler.Term.Constant g)
+  | core.derivative.Input.Symbol i => ok (core.euler.Term.Symbol i)
+  | core.derivative.Input.Wave f x =>
+    let l ← core.derivative.copy x
+    core.derivative.wave f l
+  | core.derivative.Input.Chain f i _ =>
+    core.derivative.wave f (core.euler.Linear.Basis i)
+  | core.derivative.Input.Log i _ => ok (core.euler.Term.Symbol i)
+  | core.derivative.Input.Add a b =>
+    let t ← core.derivative.value a
+    let t1 ← core.derivative.value b
+    core.derivative.add t t1
+  | core.derivative.Input.Product a b =>
+    let t ← core.derivative.value a
+    let t1 ← core.derivative.value b
+    core.derivative.mul t t1
+  | core.derivative.Input.Quotient a b =>
+    let t ← core.derivative.value a
+    let t1 ← core.derivative.value b
+    core.derivative.div t t1
+  | core.derivative.Input.Power a n =>
+    let t ← core.derivative.value a
+    core.derivative.pow t n
+partial_fixpoint
+
+/-- [cedar_checking::core::derivative::slope]:
+    Source: 'crates/checking/src/core/derivative.rs', lines 108:0-135:1 -/
+def core.derivative.slope
+  (e : core.derivative.Input) : Result core.euler.Term := do
+  match e with
+  | core.derivative.Input.Constant _ =>
+    let g ← core.gaussian.Gaussian.ZERO
+    ok (core.euler.Term.Constant g)
+  | core.derivative.Input.Symbol i => core.derivative.seed i
+  | core.derivative.Input.Wave f x =>
+    let l ← core.derivative.copy x
+    let t ← core.derivative.wave_slope f l
+    let t1 ← core.derivative.rate x
+    core.derivative.mul t t1
+  | core.derivative.Input.Chain f i u =>
+    let t ← core.derivative.wave_slope f (core.euler.Linear.Basis i)
+    let t1 ← core.derivative.slope u
+    core.derivative.mul t t1
+  | core.derivative.Input.Log _ a =>
+    let t ← core.derivative.slope a
+    let t1 ← core.derivative.value a
+    core.derivative.div t t1
+  | core.derivative.Input.Add a b =>
+    let t ← core.derivative.slope a
+    let t1 ← core.derivative.slope b
+    core.derivative.add t t1
+  | core.derivative.Input.Product a b =>
+    let t ← core.derivative.slope a
+    let t1 ← core.derivative.value b
+    let t2 ← core.derivative.mul t t1
+    let t3 ← core.derivative.value a
+    let t4 ← core.derivative.slope b
+    let t5 ← core.derivative.mul t3 t4
+    core.derivative.add t2 t5
+  | core.derivative.Input.Quotient a b =>
+    let t ← core.derivative.slope a
+    let t1 ← core.derivative.value b
+    let t2 ← core.derivative.mul t t1
+    let t3 ← core.derivative.value a
+    let t4 ← core.derivative.slope b
+    let t5 ← core.derivative.mul t3 t4
+    let t6 ← core.derivative.neg t5
+    let t7 ← core.derivative.add t2 t6
+    let t8 ← core.derivative.pow t1 2#i64
+    core.derivative.div t7 t8
+  | core.derivative.Input.Power a n =>
+    if n = 0#i64
+    then let g ← core.gaussian.Gaussian.ZERO
+         ok (core.euler.Term.Constant g)
+    else
+      let g ← core.gaussian.Gaussian.from_i64 n
+      let t ← core.derivative.value a
+      let i ← n - 1#i64
+      let t1 ← core.derivative.pow t i
+      let t2 ← core.derivative.mul (core.euler.Term.Constant g) t1
+      let t3 ← core.derivative.slope a
+      core.derivative.mul t2 t3
+partial_fixpoint
 
 /-- [cedar_checking::core::euler::Reading]
     Source: 'crates/checking/src/core/euler.rs', lines 51:0-54:1 -/
@@ -3662,21 +3932,96 @@ structure core.euler.Reading where
   f : core.reading.Fraction core.identity.GaussianPolynomial
   unit : core.identity.GaussianPolynomial
 
-/-- [cedar_checking::core::euler::Form]
-    Source: 'crates/checking/src/core/euler.rs', lines 55:0-60:1 -/
-structure core.euler.Form where
-  top : core.identity.GaussianPolynomial
-  bottom : core.identity.GaussianPolynomial
-  domain : core.identity.GaussianPolynomial
-  unit : core.identity.GaussianPolynomial
+/-- [cedar_checking::core::euler::finish]:
+    Source: 'crates/checking/src/core/euler.rs', lines 157:0-162:1 -/
+def core.euler.finish
+  (f : Option (core.reading.Fraction core.identity.GaussianPolynomial))
+  (unit : core.identity.GaussianPolynomial) :
+  Result (core.result.Result core.euler.Reading
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  match f with
+  | none =>
+    ok (core.result.Result.Err
+      cedar_arithmetic.error.ArithmeticError.NotDetermined)
+  | some f1 => ok (core.result.Result.Ok { f := f1, unit })
 
-/-- [cedar_checking::core::euler::one]:
-    Source: 'crates/checking/src/core/euler.rs', lines 62:0-64:1 -/
-def core.euler.one
-  (r : core.claim.Ring) : Result core.identity.GaussianPolynomial := do
-  let g ← core.gaussian.Gaussian.ONE
-  core.claim.Ring.Insts.Cedar_checkingCoreReadingReadingAlgebraGaussianPolynomial.constant
-    r g
+/-- [cedar_checking::core::gaussian::{cedar_checking::core::gaussian::Gaussian}::UNIT]
+    Source: 'crates/checking/src/core/gaussian.rs', lines 42:4-45:6
+    Visibility: public -/
+@[global_simps, irreducible]
+def core.gaussian.Gaussian.UNIT : Result core.gaussian.Gaussian := do
+  let r ← cedar_arithmetic.rational.Rational.ZERO
+  let r1 ← cedar_arithmetic.rational.Rational.ONE
+  ok { real := r, imaginary := r1 }
+
+/-- [cedar_checking::core::euler::fraction]:
+    Source: 'crates/checking/src/core/euler.rs', lines 118:0-130:1 -/
+def core.euler.fraction
+  (p : core.identity.GaussianPolynomial) (q : core.identity.GaussianPolynomial)
+  (unit : core.identity.GaussianPolynomial) :
+  Result (core.result.Result core.euler.Reading
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let b ← core.identity.GaussianPolynomial.is_zero q
+  if b
+  then
+    ok (core.result.Result.Err
+      cedar_arithmetic.error.ArithmeticError.NotDetermined)
+  else
+    ok (core.result.Result.Ok
+      {
+        f :=
+          {
+            numerator := p,
+            denominator := q,
+            restrictions := core.reading.Restrictions.Empty
+          },
+        unit
+      })
+
+/-- [cedar_checking::core::euler::mul]:
+    Source: 'crates/checking/src/core/euler.rs', lines 71:0-73:1 -/
+def core.euler.mul
+  (a : core.identity.GaussianPolynomial) (b : core.identity.GaussianPolynomial)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result core.identity.GaussianPolynomial
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r ← core.identity.GaussianPolynomial.multiply a b run
+  core.claim.checked r
+
+/-- [cedar_checking::core::euler::Ratio]
+    Source: 'crates/checking/src/core/euler.rs', lines 47:0-50:1 -/
+structure core.euler.Ratio where
+  p : core.identity.GaussianPolynomial
+  q : core.identity.GaussianPolynomial
+
+/-- [cedar_checking::core::euler::join]:
+    Source: 'crates/checking/src/core/euler.rs', lines 101:0-106:1 -/
+def core.euler.join
+  (a : core.euler.Ratio) (b : core.euler.Ratio) (run : cedar_arithmetic.cedar_execution.run.Run)
+  :
+  Result (core.result.Result core.euler.Ratio
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r ← core.euler.mul a.p b.p run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let r1 ← core.euler.mul a.q b.q run
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      ok (core.result.Result.Ok { p := val, q := val1 })
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        core.euler.Ratio (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      core.euler.Ratio (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
 
 /-- [cedar_checking::core::euler::var]:
     Source: 'crates/checking/src/core/euler.rs', lines 65:0-70:1 -/
@@ -3694,16 +4039,13 @@ def core.euler.var
       cedar_arithmetic.error.ArithmeticError.NotDetermined)
   | some x => ok (core.result.Result.Ok x)
 
-/-- [cedar_checking::core::euler::mul]:
-    Source: 'crates/checking/src/core/euler.rs', lines 71:0-73:1 -/
-def core.euler.mul
-  (a : core.identity.GaussianPolynomial) (b : core.identity.GaussianPolynomial)
-  (run : cedar_arithmetic.cedar_execution.run.Run) :
-  Result (core.result.Result core.identity.GaussianPolynomial
-    cedar_arithmetic.error.ArithmeticError)
-  := do
-  let r ← core.identity.GaussianPolynomial.multiply a b run
-  core.claim.checked r
+/-- [cedar_checking::core::euler::one]:
+    Source: 'crates/checking/src/core/euler.rs', lines 62:0-64:1 -/
+def core.euler.one
+  (r : core.claim.Ring) : Result core.identity.GaussianPolynomial := do
+  let g ← core.gaussian.Gaussian.ONE
+  core.claim.Ring.Insts.Cedar_checkingCoreReadingReadingAlgebraGaussianPolynomial.constant
+    r g
 
 /-- [cedar_checking::core::euler::mode]:
     Source: 'crates/checking/src/core/euler.rs', lines 75:0-100:1 -/
@@ -3781,32 +4123,6 @@ def core.euler.mode
       ok (core.result.Result.Err
         cedar_arithmetic.error.ArithmeticError.NotDetermined)
 
-/-- [cedar_checking::core::euler::join]:
-    Source: 'crates/checking/src/core/euler.rs', lines 101:0-106:1 -/
-def core.euler.join
-  (a : core.euler.Ratio) (b : core.euler.Ratio) (run : cedar_arithmetic.cedar_execution.run.Run)
-  :
-  Result (core.result.Result core.euler.Ratio
-    cedar_arithmetic.error.ArithmeticError)
-  := do
-  let r ← core.euler.mul a.p b.p run
-  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-  match cf with
-  | core.ops.control_flow.ControlFlow.Continue val =>
-    let r1 ← core.euler.mul a.q b.q run
-    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
-    match cf1 with
-    | core.ops.control_flow.ControlFlow.Continue val1 =>
-      ok (core.result.Result.Ok { p := val, q := val1 })
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-        core.euler.Ratio (core.convert.FromSame
-        cedar_arithmetic.error.ArithmeticError) residual
-  | core.ops.control_flow.ControlFlow.Break residual =>
-    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-      core.euler.Ratio (core.convert.FromSame
-      cedar_arithmetic.error.ArithmeticError) residual
-
 /-- [cedar_checking::core::euler::linear]:
     Source: 'crates/checking/src/core/euler.rs', lines 107:0-117:1 -/
 def core.euler.linear
@@ -3866,40 +4182,6 @@ def core.euler.linear
         core.euler.Ratio (core.convert.FromSame
         cedar_arithmetic.error.ArithmeticError) residual
 partial_fixpoint
-
-/-- [cedar_checking::core::euler::fraction]:
-    Source: 'crates/checking/src/core/euler.rs', lines 118:0-130:1 -/
-def core.euler.fraction
-  (p : core.identity.GaussianPolynomial) (q : core.identity.GaussianPolynomial)
-  (unit : core.identity.GaussianPolynomial) :
-  Result (core.result.Result core.euler.Reading
-    cedar_arithmetic.error.ArithmeticError)
-  := do
-  let b ← core.identity.GaussianPolynomial.is_zero q
-  if b
-  then
-    ok (core.result.Result.Err
-      cedar_arithmetic.error.ArithmeticError.NotDetermined)
-  else
-    ok (core.result.Result.Ok
-      {
-        f :=
-          {
-            numerator := p,
-            denominator := q,
-            restrictions := core.reading.Restrictions.Empty
-          },
-        unit
-      })
-
-/-- [cedar_checking::core::gaussian::{cedar_checking::core::gaussian::Gaussian}::UNIT]
-    Source: 'crates/checking/src/core/gaussian.rs', lines 42:4-45:6
-    Visibility: public -/
-@[global_simps, irreducible]
-def core.gaussian.Gaussian.UNIT : Result core.gaussian.Gaussian := do
-  let r ← cedar_arithmetic.rational.Rational.ZERO
-  let r1 ← cedar_arithmetic.rational.Rational.ONE
-  ok { real := r, imaginary := r1 }
 
 /-- [cedar_checking::core::euler::wave]:
     Source: 'crates/checking/src/core/euler.rs', lines 131:0-156:1 -/
@@ -4150,32 +4432,6 @@ def core.euler.wave
         core.euler.Reading (core.convert.FromSame
         cedar_arithmetic.error.ArithmeticError) residual
 
-/-- [cedar_checking::core::euler::finish]:
-    Source: 'crates/checking/src/core/euler.rs', lines 157:0-162:1 -/
-def core.euler.finish
-  (f : Option (core.reading.Fraction core.identity.GaussianPolynomial))
-  (unit : core.identity.GaussianPolynomial) :
-  Result (core.result.Result core.euler.Reading
-    cedar_arithmetic.error.ArithmeticError)
-  := do
-  match f with
-  | none =>
-    ok (core.result.Result.Err
-      cedar_arithmetic.error.ArithmeticError.NotDetermined)
-  | some f1 => ok (core.result.Result.Ok { f := f1, unit })
-
-/-- [cedar_checking::core::gaussian::{impl core::clone::Clone for cedar_checking::core::gaussian::Gaussian}::clone]:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 12:9-12:14
-    Visibility: public -/
-def core.gaussian.Gaussian.Insts.CoreCloneClone.clone
-  (self : core.gaussian.Gaussian) : Result core.gaussian.Gaussian := do
-  let r ←
-    cedar_arithmetic.rational.Rational.Insts.CoreCloneClone.clone self.real
-  let r1 ←
-    cedar_arithmetic.rational.Rational.Insts.CoreCloneClone.clone
-      self.imaginary
-  ok { real := r, imaginary := r1 }
-
 /-- [cedar_checking::core::euler::read]:
     Source: 'crates/checking/src/core/euler.rs', lines 163:0-186:1 -/
 def core.euler.read
@@ -4302,6 +4558,14 @@ def core.euler.read
         cedar_arithmetic.error.ArithmeticError) residual
 partial_fixpoint
 
+/-- [cedar_checking::core::euler::Form]
+    Source: 'crates/checking/src/core/euler.rs', lines 55:0-60:1 -/
+structure core.euler.Form where
+  top : core.identity.GaussianPolynomial
+  bottom : core.identity.GaussianPolynomial
+  domain : core.identity.GaussianPolynomial
+  unit : core.identity.GaussianPolynomial
+
 /-- [cedar_checking::core::euler::form]:
     Source: 'crates/checking/src/core/euler.rs', lines 187:0-196:1 -/
 def core.euler.form
@@ -4336,6 +4600,17 @@ def core.euler.form
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
       core.euler.Form (core.convert.FromSame
       cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_checking::core::euler::Side]
+    Source: 'crates/checking/src/core/euler.rs', lines 42:0-45:1 -/
+@[discriminant isize]
+inductive core.euler.Side where
+| Value : core.euler.Term → core.euler.Side
+| UnlessEqual :
+  core.euler.Side →
+  core.euler.Term →
+  core.euler.Term →
+  core.euler.Side
 
 /-- [cedar_checking::core::euler::inspect]:
     Source: 'crates/checking/src/core/euler.rs', lines 197:0-218:1 -/
@@ -4511,6 +4786,86 @@ def core.euler.proves
         Bool (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
         residual
 
+/-- [cedar_checking::core::derivative::check]:
+    Source: 'crates/checking/src/core/derivative.rs', lines 137:0-157:1 -/
+def core.derivative.check
+  (width : Std.Usize) (d : core.gaussian.Gaussian) (e : core.derivative.Input)
+  (answer : core.euler.Side) (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result (Option core.derivative.Needs)
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let t ← core.derivative.slope e
+  let t1 ← core.derivative.pow t 0#i64
+  let g ← core.gaussian.Gaussian.ZERO
+  let r ←
+    core.euler.proves width d (core.euler.Side.Value t)
+      (core.euler.Side.UnlessEqual answer t1 (core.euler.Term.Constant g)) run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    if val
+    then let n ← core.derivative.needs e
+         ok (core.result.Result.Ok (some n))
+    else ok (core.result.Result.Ok none)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      (Option core.derivative.Needs) (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_checking::core::euler::agrees]:
+    Source: 'crates/checking/src/core/euler.rs', lines 244:0-252:1 -/
+def core.euler.agrees
+  (width : Std.Usize) (d : core.gaussian.Gaussian) (l : core.euler.Term)
+  (r : core.euler.Side) (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result Bool cedar_arithmetic.error.ArithmeticError)
+  := do
+  let b ← core.gaussian.Gaussian.is_zero d
+  if b
+  then ok (core.result.Result.Ok false)
+  else
+    let r1 ← core.euler.form width d l run
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let r2 ← core.euler.inspect width d r run
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r2
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let r3 ←
+          core.identity.cross_products val.top val.bottom val1.top val1.bottom
+            run
+        core.claim.checked r3
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          Bool (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+          residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        Bool (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+        residual
+
+/-- [cedar_checking::core::derivative::primitive]:
+    Source: 'crates/checking/src/core/derivative.rs', lines 161:0-173:1 -/
+def core.derivative.primitive
+  (width : Std.Usize) (d : core.gaussian.Gaussian) (e : core.derivative.Input)
+  (integrand : core.euler.Side) (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result (Option core.derivative.Needs)
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let t ← core.derivative.slope e
+  let r ← core.euler.agrees width d t integrand run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    if val
+    then let n ← core.derivative.needs e
+         ok (core.result.Result.Ok (some n))
+    else ok (core.result.Result.Ok none)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      (Option core.derivative.Needs) (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
 /-- Trait implementation: [cedar_checking::core::gaussian::{impl core::clone::Clone for cedar_checking::core::gaussian::Gaussian}]
     Source: 'crates/checking/src/core/gaussian.rs', lines 12:9-12:14 -/
 @[reducible]
@@ -4620,15 +4975,6 @@ def core.gaussian.PowerResult.Insts.CoreCmpEq : core.cmp.Eq
   assert_fields_are_eq :=
     core.gaussian.PowerResult.Insts.CoreCmpEq.assert_fields_are_eq
 }
-
-/-- [cedar_checking::core::gaussian::{cedar_checking::core::gaussian::Gaussian}::from_i64]:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 54:4-56:5
-    Visibility: public -/
-def core.gaussian.Gaussian.from_i64
-  (value : Std.I64) : Result core.gaussian.Gaussian := do
-  let i ← cedar_arithmetic.integer.Integer.from_i64 value
-  let r ← cedar_arithmetic.rational.Rational.from_integer i
-  core.gaussian.Gaussian.impl.real r
 
 /-- [cedar_checking::core::gaussian::{cedar_checking::core::gaussian::Gaussian}::negate]:
     Source: 'crates/checking/src/core/gaussian.rs', lines 76:4-81:5

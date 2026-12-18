@@ -41,6 +41,7 @@ if __name__ == "__main__":
         "--start-from=crate::core::claim", "--start-from=crate::core::euler",
         "--start-from=crate::core::reading", "--start-from=crate::core::radical",
         "--start-from=crate::core::algebra", "--start-from=crate::core::lifted",
+        "--start-from=crate::core::derivative",
         "--start-from=crate::core::sylvester", "--start-from=crate::core::bareiss",
         "--start-from=crate::core::units",
     ), link, __doc__)

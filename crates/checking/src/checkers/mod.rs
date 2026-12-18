@@ -48,8 +48,8 @@ use sampling::{Outcome, Verdict, check_property, refuted};
 /// payload alone does not state it.
 pub(crate) type CertificateChecker = fn(&Ctx<'_>, &Certificate) -> Result<EvidenceLevel, Error>;
 
-/// The transitional evidence cap for a path that uses engine dispatch.
-fn engine_evidence(level: EvidenceLevel) -> EvidenceLevel {
+/// Taylor sampling cannot replace the extracted derivative proof, even for constants.
+fn sampled_evidence(level: EvidenceLevel) -> EvidenceLevel {
     match level {
         EvidenceLevel::CedarProved => EvidenceLevel::NumericallyChecked,
         other => other,
@@ -76,6 +76,7 @@ pub(crate) struct Checks {
 const ALL: &[&Checks] = &[
     &CHECKS,
     &derivatives::CHECKS,
+    &derivatives::JACOBIAN_CHECKS,
     &derivatives::antiderivative::CHECKS,
     &derivatives::obstruction::CHECKS,
     &derivatives::series::CHECKS,

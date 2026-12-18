@@ -2,23 +2,20 @@ use crate::engine::EvidenceLevel;
 use crate::support::*;
 
 #[test]
-fn a_polynomial_answer_is_checked_without_a_proof_claim() {
-    assert_eq!(
-        evidence(&[], "x**2 + 3*x + 1"),
-        EvidenceLevel::NumericallyChecked
-    );
+fn a_polynomial_primitive_is_proved() {
+    assert_eq!(evidence(&[], "x**2 + 3*x + 1"), EvidenceLevel::CedarProved);
 }
 
 #[test]
-fn a_logarithm_is_checked() {
-    assert_eq!(evidence(&[], "1/x"), EvidenceLevel::NumericallyChecked);
+fn a_cut_guarded_logarithm_is_proved() {
+    assert_eq!(evidence(&[], "1/x"), EvidenceLevel::CedarProved);
 }
 
 #[test]
-fn a_rational_part_is_checked() {
+fn a_rational_primitive_is_proved() {
     assert_eq!(
         evidence(&[], "(3*x**2 + 1)/(x**3 + x)**2"),
-        EvidenceLevel::NumericallyChecked
+        EvidenceLevel::CedarProved
     );
 }
 
@@ -26,11 +23,7 @@ fn a_rational_part_is_checked() {
 #[ignore = "slow: several answers, each differentiated and read exactly"]
 fn rational_answers_are_checked() {
     for input in ["1/(x**2 + 1)", "(x**2 - 1)/(x - 1)"] {
-        assert_eq!(
-            evidence(&[], input),
-            EvidenceLevel::NumericallyChecked,
-            "{input}"
-        );
+        assert_eq!(evidence(&[], input), EvidenceLevel::CedarProved, "{input}");
     }
     let real = &[("x", "Reals")];
     for input in ["1/x", "1/(x**2 - 1)", "1/(x**2 + 1)", "1/(x**3 + 1)"] {

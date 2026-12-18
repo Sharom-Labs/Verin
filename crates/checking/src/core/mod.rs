@@ -4,6 +4,7 @@ pub(crate) mod algebra;
 pub(crate) mod bareiss;
 pub(crate) mod claim;
 pub mod closed;
+pub(crate) mod derivative;
 pub(crate) mod euler;
 pub mod gaussian;
 pub mod identity;
