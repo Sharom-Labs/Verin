@@ -357,10 +357,12 @@ impl Engine<'_, '_, '_> {
         loop {
             let old_best = best;
             let mut forward = Beam::new(best);
-            let mut reverse = Beam::new(best);
+            let mut reverse: Option<Beam> = None;
             let mut stalled = 0;
-            let mut first_layer = true;
-            while (!forward.next.is_empty() || !reverse.next.is_empty()) && self.room() {
+            while (!forward.next.is_empty()
+                || reverse.as_ref().is_some_and(|beam| !beam.next.is_empty()))
+                && self.room()
+            {
                 let previous = best;
                 best = self.beam_step(
                     &mut forward,
@@ -374,15 +376,14 @@ impl Engine<'_, '_, '_> {
                 // every proposal was either identical or checked and too
                 // large. A failed check is different: a later move may
                 // have supplied an exact fact that makes it admissible.
-                if first_layer && !self.diagnostic && !forward.order_sensitive {
+                if reverse.is_none() && !self.diagnostic && !forward.order_sensitive {
                     break;
                 }
-                first_layer = false;
                 if self.tools.size(best)? == 0 {
                     break;
                 }
                 best = self.beam_step(
-                    &mut reverse,
+                    reverse.get_or_insert_with(|| Beam::new(old_best)),
                     moves.iter().copied().enumerate().rev(),
                     "reverse",
                     baseline,
@@ -457,7 +458,7 @@ impl Engine<'_, '_, '_> {
                     let Some(candidate) = candidate else {
                         continue;
                     };
-                    if !beam.seen.insert(candidate) {
+                    if candidate == beam.seed || !beam.seen.insert(candidate) {
                         continue;
                     }
                     if !self.room() {
@@ -646,6 +647,7 @@ impl Engine<'_, '_, '_> {
 }
 
 struct Beam {
+    seed: Expr,
     order_sensitive: bool,
     next: Vec<Expr>,
     seen: IdSet<Expr>,
@@ -653,12 +655,11 @@ struct Beam {
 
 impl Beam {
     fn new(e: Expr) -> Self {
-        let mut seen = IdSet::default();
-        seen.insert(e);
         Self {
+            seed: e,
             order_sensitive: false,
             next: vec![e],
-            seen,
+            seen: IdSet::default(),
         }
     }
 }

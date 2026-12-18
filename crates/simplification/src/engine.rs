@@ -31,7 +31,21 @@ pub(crate) fn simplify_impl(
     resumable: bool,
     diagnostic: bool,
 ) -> Result<(Expr, Report), Error> {
-    let started = ctx.run().clock().elapsed();
+    // An unlimited plain call never exposes elapsed time. Do not read the
+    // clock there; reports and operation-local time limits still use it.
+    let timed = !resumable || diagnostic || options.time_budget.is_some();
+    let started = if timed {
+        ctx.run().clock().elapsed()
+    } else {
+        Duration::ZERO
+    };
+    let elapsed = || {
+        if timed {
+            ctx.run().clock().elapsed().saturating_sub(started)
+        } else {
+            Duration::ZERO
+        }
+    };
     ctx.check()?;
     if let Some(limit) = local_limit(ctx, options.time_budget, options.memory_budget) {
         let mut report = Report::default();
@@ -40,8 +54,8 @@ pub(crate) fn simplify_impl(
     }
     let e = verin_conditions::refine_guarded(ctx, ctx.force(e)?)?;
     let (value, guards) = match ctx.view(e)? {
-        NodeView::Guarded { value, conditions } => (value, conditions.to_vec()),
-        _ => (e, Vec::new()),
+        NodeView::Guarded { value, conditions } => (value, conditions),
+        _ => (e, &[][..]),
     };
     if !matches!(
         ctx.view(value)?,
@@ -51,7 +65,7 @@ pub(crate) fn simplify_impl(
         return Ok((
             e,
             Report {
-                elapsed: ctx.run().clock().elapsed().saturating_sub(started),
+                elapsed: elapsed(),
                 ..Report::default()
             },
         ));
@@ -116,9 +130,9 @@ pub(crate) fn simplify_impl(
     } else if guards.is_empty() {
         current
     } else {
-        ctx.guarded(current, &guards)?
+        ctx.guarded(current, guards)?
     };
-    engine.report.elapsed = ctx.run().clock().elapsed().saturating_sub(started);
+    engine.report.elapsed = elapsed();
     Ok((result, engine.report))
 }
 
