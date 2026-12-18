@@ -156,6 +156,15 @@ impl Engine<'_, '_, '_> {
             self.room();
             return Ok(baseline);
         }
+        if strategy == Strategy::Search
+            && cost == 3
+            && self.tools.measure.is_default()
+            && matches!(self.methods, [method] if METHODS[*method].name == "trig.fu")
+            && super::stop::at_fu_wave_floor(self.tools.ctx, input, baseline)?
+        {
+            self.room();
+            return Ok(baseline);
+        }
         if (strategy == Strategy::Portfolio || input == baseline)
             && children(self.tools.ctx, baseline)?.is_empty()
         {
@@ -246,6 +255,9 @@ impl Engine<'_, '_, '_> {
                         best = self
                             .compete("search", rule.name(), baseline, best, output)?
                             .0;
+                        if self.tools.size(best)? == 0 {
+                            break 'round;
+                        }
                     }
                 }
             }
@@ -303,6 +315,9 @@ impl Engine<'_, '_, '_> {
                                 best = self
                                     .compete("search", "congruence", baseline, best, rebuilt)?
                                     .0;
+                                if self.tools.size(best)? == 0 {
+                                    break 'round;
+                                }
                             }
                         }
                     }
@@ -313,6 +328,9 @@ impl Engine<'_, '_, '_> {
                 let expr = graph.nodes[graph.member(class, member)].expr;
                 if expr != baseline && expr != input && seen.insert(expr) {
                     best = self.compete("search", "e-graph", baseline, best, expr)?.0;
+                    if self.tools.size(best)? == 0 {
+                        break 'round;
+                    }
                 }
             }
             stalled = if best == previous { stalled + 1 } else { 0 };
@@ -358,6 +376,9 @@ impl Engine<'_, '_, '_> {
                     break;
                 }
                 first_layer = false;
+                if self.tools.size(best)? == 0 {
+                    break;
+                }
                 best = self.beam_step(
                     &mut reverse,
                     moves.iter().copied().enumerate().rev(),
@@ -445,8 +466,11 @@ impl Engine<'_, '_, '_> {
                     let (winner, checked) =
                         self.compete("portfolio", label, baseline, best, candidate)?;
                     best = winner;
-                    let cost = self.tools.size(candidate)?;
                     let ceiling = self.tools.size(best)?;
+                    if ceiling == 0 {
+                        return Ok(best);
+                    }
+                    let cost = self.tools.size(candidate)?;
                     if checked && cost <= ceiling.saturating_add(ceiling / 5) {
                         next.push((cost, candidate));
                     }

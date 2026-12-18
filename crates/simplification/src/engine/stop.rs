@@ -34,6 +34,138 @@ pub(super) fn at_extraction_floor(
     Ok(free_scalar_tree(ctx, best, &mut seen)? && free_scalar_tree(ctx, input, &mut seen)?)
 }
 
+/// The local Fu-only search is closed on polynomial expressions in waves
+/// of rational multiples of a single symbol. Its moves add and scale the
+/// angles, and use only ring operations on the wave values. They never
+/// introduce a wave inside another angle, or a division by a wave.
+///
+/// In this fragment, with fewer than three operations, a non-unit frequency
+/// wave uses the entire budget (one product in its angle and the wave).
+/// It has unit amplitude. Otherwise the sole wave has frequency ±1,
+/// possibly combined with a constant or raised to an integer power.
+/// Even powers do not change sign; odd powers retain their fundamental
+/// Fourier coefficient. Thus no such form is a pure higher harmonic.
+/// The proper scaled higher harmonic at cost three is minimal.
+pub(super) fn at_fu_wave_floor(ctx: &Ctx<'_>, input: Expr, best: Expr) -> Result<bool, Error> {
+    let NodeView::Call {
+        function,
+        arguments: [a, b],
+    } = ctx.view(best)?
+    else {
+        return Ok(false);
+    };
+    if function != B::Multiply.id() {
+        return Ok(false);
+    }
+    let proper_fraction = |e| {
+        Ok::<_, Error>(matches!(ctx.view(e)?, NodeView::Rational(q)
+            if !q.numerator().is_zero() && q.numerator().abs() < *q.denominator()))
+    };
+    let wave = if proper_fraction(*a)? {
+        *b
+    } else if proper_fraction(*b)? {
+        *a
+    } else {
+        return Ok(false);
+    };
+    let Some(angle) = circular_angle(ctx, wave)? else {
+        return Ok(false);
+    };
+    let NodeView::Call {
+        function,
+        arguments: [a, b],
+    } = ctx.view(angle)?
+    else {
+        return Ok(false);
+    };
+    if function != B::Multiply.id() {
+        return Ok(false);
+    }
+    let x = match (ctx.view(*a)?, ctx.view(*b)?) {
+        (NodeView::Integer(n), NodeView::Symbol(_))
+            if n.to_i64().is_some_and(|n| n.unsigned_abs() > 2) =>
+        {
+            *b
+        }
+        (NodeView::Symbol(_), NodeView::Integer(n))
+            if n.to_i64().is_some_and(|n| n.unsigned_abs() > 2) =>
+        {
+            *a
+        }
+        _ => return Ok(false),
+    };
+    let mut seen = IdSet::default();
+    if !fu_wave_polynomial(ctx, input, x, &mut seen)? {
+        return Ok(false);
+    }
+    seen.clear();
+    Ok(free_scalar_tree(ctx, input, &mut seen)? && free_scalar_tree(ctx, best, &mut seen)?)
+}
+
+fn circular_angle(ctx: &Ctx<'_>, e: Expr) -> Result<Option<Expr>, Error> {
+    Ok(match ctx.view(e)? {
+        NodeView::Call {
+            function,
+            arguments: [angle],
+        } if function == B::Sin.id() || function == B::Cos.id() => Some(*angle),
+        _ => None,
+    })
+}
+
+fn fu_wave_polynomial(
+    ctx: &Ctx<'_>,
+    e: Expr,
+    x: Expr,
+    seen: &mut IdSet<Expr>,
+) -> Result<bool, Error> {
+    if !seen.insert(e) {
+        return Ok(true);
+    }
+    ctx.check()?;
+    let literal = |e| {
+        Ok::<_, Error>(matches!(
+            ctx.view(e)?,
+            NodeView::Integer(_) | NodeView::Rational(_)
+        ))
+    };
+    if let Some(angle) = circular_angle(ctx, e)? {
+        if angle == x {
+            return Ok(true);
+        }
+        return Ok(match ctx.view(angle)? {
+            NodeView::Call {
+                function,
+                arguments: [a, b],
+            } if function == B::Multiply.id() => {
+                (*a == x && literal(*b)?) || (*b == x && literal(*a)?)
+            }
+            _ => false,
+        });
+    }
+    Ok(match ctx.view(e)? {
+        NodeView::Integer(_) | NodeView::Rational(_) => true,
+        NodeView::Call {
+            function,
+            arguments,
+        } if function == B::Add.id() || function == B::Multiply.id() => {
+            for &arg in arguments {
+                if !fu_wave_polynomial(ctx, arg, x, seen)? {
+                    return Ok(false);
+                }
+            }
+            true
+        }
+        NodeView::Call {
+            function,
+            arguments: [base, power],
+        } if function == B::Power.id() => {
+            matches!(ctx.view(*power)?, NodeView::Integer(n) if !n.is_negative())
+                && fu_wave_polynomial(ctx, *base, x, seen)?
+        }
+        _ => false,
+    })
+}
+
 /// A zero-operation scalar form in this fragment is a constant or a single
 /// variable (possibly restricted by guards). None of the forms below is
 /// a constant or a projection on an open subset of its scalar domain;

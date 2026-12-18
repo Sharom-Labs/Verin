@@ -147,8 +147,10 @@ Completed passes store the current best expression without a work counter.
 - **Extraction lower bounds**: either search can stop before proposing
   more moves when its current result attains a certified minimum for the
   default operation count. The shortcut covers small scalar forms over
-  unrestricted variables; it does not apply to caller-supplied costs or
-  infer variable independence from declared domains or general guards.
+  unrestricted variables, including scaled waves when the selected local
+  Fu moves stay inside a one-variable wave polynomial. It does not apply
+  to caller-supplied costs or infer variable independence from declared
+  domains or general guards.
 - **Candidate checking and reports**: use the existing independent checker
   (exact arithmetic and Euler identities first, sampling otherwise).
   Reuse evidence for the same pair across the phases. Only exact evidence
