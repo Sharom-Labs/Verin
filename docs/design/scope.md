@@ -37,8 +37,8 @@ Approved 2026-12-16. Build good bones before going further.
 partial implementation or binding, and what remains in size order. The core
 engines and common operation path exist; the public numeric stack, full
 conditions/assumptions, laziness/recording and the ring-valued API are not
-complete. Active units, series/simplify and C work is tracked separately in
-that audit.
+complete. The audit separates landed units work from the series/simplify
+and C session work on other branches.
 
 ## Designed, pending
 
