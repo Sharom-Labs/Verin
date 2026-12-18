@@ -20,11 +20,12 @@ use cedar_arithmetic::Rational;
 use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, EvidenceLevel, Expr, Value};
 
 use super::super::gaussian::Gaussian;
-use super::arithmetic::Polynomial;
+use super::arithmetic::{Polynomial, ReadingPolynomials};
 use super::content;
 use super::coprime::coprime;
 use super::reading::Atoms;
 use super::split;
+use crate::core::algebra::{self, Cofactors};
 
 /// `gcd(a, b) = g`.
 pub(crate) fn check_gcd(
@@ -97,23 +98,40 @@ pub(crate) fn check_gcd_payload(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Evide
         read.push(p);
     }
     let (pa, pb, pg, pca, pcb) = (&read[0], &read[1], &read[2], &read[3], &read[4]);
-    let (Some(back_a), Some(back_b)) = (pg.multiply(pca, ctx)?, pg.multiply(pcb, ctx)?) else {
-        return Ok(EvidenceLevel::Inconclusive);
+    let witness = match bezout {
+        Some([]) => None,
+        Some([_, _]) => Some((&read[5], &read[6])),
+        _ => return Ok(EvidenceLevel::Failed),
     };
-    if &back_a != pa || &back_b != pb {
-        return Err(refuted(ctx, a, b, g, "the cofactors do not multiply back")?);
+    let cofactors = Cofactors {
+        a: pa,
+        b: pb,
+        gcd: pg,
+        a_cofactor: pca,
+        b_cofactor: pcb,
+    };
+    match algebra::gcd_cofactors(
+        &ReadingPolynomials(atoms.list.len()),
+        cofactors,
+        witness,
+        ctx.run(),
+    )? {
+        Some(true) => {}
+        Some(false) => {
+            return Err(refuted(
+                ctx,
+                a,
+                b,
+                g,
+                "the multiply-back or Bézout identity fails",
+            )?);
+        }
+        None => return Ok(EvidenceLevel::Inconclusive),
     }
-    if let Some([_, _]) = bezout {
-        let (Some(sa), Some(tb)) = (read[5].multiply(pa, ctx)?, read[6].multiply(pb, ctx)?) else {
-            return Ok(EvidenceLevel::Inconclusive);
-        };
-        return if &sa.add(&tb, ctx)? == pg {
-            normalized(ctx, &atoms, [pa, pb, pg, pca, pcb], || {
-                refuted(ctx, a, b, g, "the result is not normalized")
-            })
-        } else {
-            Err(refuted(ctx, a, b, g, "the Bézout identity fails")?)
-        };
+    if witness.is_some() {
+        return normalized(ctx, &atoms, [pa, pb, pg, pca, pcb], || {
+            refuted(ctx, a, b, g, "the result is not normalized")
+        });
     }
     Ok(match coprime(ctx, &atoms.list, pca, pcb)? {
         Some(true) => normalized(ctx, &atoms, [pa, pb, pg, pca, pcb], || {

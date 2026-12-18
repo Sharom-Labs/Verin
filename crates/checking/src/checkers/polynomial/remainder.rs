@@ -10,9 +10,10 @@
 use cedar_kernel::{Ctx, Error, EvidenceLevel, Expr, Value};
 
 use super::super::gaussian::Gaussian;
-use super::arithmetic::Polynomial;
+use super::arithmetic::{Polynomial, ReadingPolynomials};
 use super::split;
 use super::variable::{Expected, InVariable, decide, refuted_exactly};
+use crate::core::algebra::{self, Pseudo};
 
 /// `pseudo_remainder(a, b, variable) = r`.
 pub(crate) fn check_pseudo_remainder(
@@ -74,14 +75,37 @@ fn check(
     }
     let (a_coefficients, b_coefficients) = (reading.coefficients(&pa), reading.coefficients(&pb));
     let m = reading.degree(&pa);
-    if let (Some(q), Some(m)) = (q, m)
-        && m >= n
-    {
-        match by_quotient(ctx, &reading, &pa, &pb, r_value, q, m - n + 1)? {
-            Some(true) => return Ok(EvidenceLevel::CedarProved),
-            Some(false) => return Err(refuted_exactly(claim()?, "a pseudo-division")),
-            None => {}
+    if let Some(q) = q {
+        // A bad or unsupported quotient is not a certificate for a correct
+        // remainder. In particular do not fall back to remainder-only replay.
+        let (_, r_guards) = split(ctx, r)?;
+        if !(r_guards.iter().all(|g| given.contains(g))
+            && given.iter().all(|g| r_guards.contains(g)))
+        {
+            return Ok(EvidenceLevel::Inconclusive);
         }
+        let answer = match m {
+            Some(m) if m >= n => by_quotient(ctx, &reading, &pa, &pb, r_value, q, m, n)?,
+            _ => match (
+                reading.polynomial(ctx, r_value)?,
+                reading.polynomial(ctx, q)?,
+            ) {
+                (Some(pr), Some(pq)) => Some(algebra::short_pseudo(
+                    &ReadingPolynomials(reading.width()),
+                    &pa,
+                    &pr,
+                    &pq,
+                )),
+                _ => None,
+            },
+        };
+        return match answer {
+            Some(true) => Ok(EvidenceLevel::CedarProved),
+            Some(false) if reading.atoms.only_symbols(ctx)? => {
+                Err(refuted_exactly(claim()?, "a pseudo-division"))
+            }
+            _ => Ok(EvidenceLevel::Inconclusive),
+        };
     }
     let exact = match m {
         Some(m) if m >= n => {
@@ -140,25 +164,33 @@ fn by_quotient(
     b: &Polynomial,
     r: Expr,
     q: Expr,
-    exponent: usize,
+    m: usize,
+    n: usize,
 ) -> Result<Option<bool>, Error> {
     let (Some(pr), Some(pq)) = (reading.polynomial(ctx, r)?, reading.polynomial(ctx, q)?) else {
         return Ok(None);
     };
-    let n = reading.degree(b).unwrap_or(0);
     if reading.degree(&pr).is_some_and(|degree| degree >= n) {
-        // Refuted only when that degree is the value's (R1).
         return Ok(reading.degree_shown(ctx, &pr)?.then_some(false));
     }
-    let lead = reading.coefficients(b).pop().unwrap_or_else(|| b.clone());
-    let (Some(scale), Some(product)) = (lead.power(exponent as u64, ctx)?, pq.multiply(b, ctx)?)
-    else {
+    let Some(lead) = reading.coefficients(b).pop() else {
         return Ok(None);
     };
-    let Some(left) = scale.multiply(a, ctx)? else {
-        return Ok(None);
+    let claim = Pseudo {
+        dividend: a,
+        divisor: b,
+        leading: &lead,
+        remainder: &pr,
+        quotient: &pq,
+        dividend_degree: m as u64,
+        divisor_degree: n as u64,
+        remainder_degree: reading.degree(&pr).map(|d| d as u64),
     };
-    Ok(Some(left == product.add(&pr, ctx)?))
+    Ok(algebra::pseudo_division(
+        &ReadingPolynomials(reading.width()),
+        claim,
+        ctx.run(),
+    )?)
 }
 
 /// What pseudo-division needs of a coefficient ring.

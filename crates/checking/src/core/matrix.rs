@@ -11,7 +11,7 @@ pub struct PointMatrix {
     pub entries: Vec<Gaussian>,
 }
 
-trait Grid {
+pub(super) trait Grid {
     fn cell(
         &self,
         a: &PointMatrix,
@@ -22,7 +22,7 @@ trait Grid {
     ) -> Result<Gaussian, ArithmeticError>;
 }
 
-fn build<G: Grid>(
+pub(super) fn build<G: Grid>(
     grid: &G,
     a: &PointMatrix,
     b: &PointMatrix,

@@ -17,7 +17,7 @@ use super::super::gaussian::Gaussian;
 use super::arithmetic::Polynomial;
 use super::resultant::at;
 use super::split;
-use super::sylvester::{exact_determinant, exact_square, point_determinant, point_square, rows};
+use super::sylvester::{exact_determinant, exact_square, point_determinant, rows};
 use super::variable::{Expected, InVariable, decide, refuted_exactly};
 
 /// `subresultants(a, b, variable) = [elements...]`.
@@ -164,8 +164,12 @@ fn check(
             let mut expected = vec![f.evaluate(values, ctx)?, g.evaluate(values, ctx)?];
             let (fv, gv) = (at(&fc, values, ctx)?, at(&gc, values, ctx)?);
             for &j in &indices {
-                let square = point_square(rows(&fv, &gv, j, &Gaussian::ZERO), &values[x], ctx)?;
-                expected.push(point_determinant(&square, ctx)?);
+                let Some(det) =
+                    point_determinant(fv.clone(), gv.clone(), j, values[x].clone(), ctx)?
+                else {
+                    return Ok(None);
+                };
+                expected.push(det);
             }
             Ok(Some(expected))
         },

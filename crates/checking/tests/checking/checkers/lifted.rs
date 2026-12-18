@@ -60,6 +60,24 @@ fn a_wrong_value_or_a_later_symbol_is_refuted() {
 }
 
 #[test]
+fn substitution_reorders_sums_but_not_function_arguments() {
+    with_ctx(|ctx| {
+        let (x, y) = (symbol(ctx, "x"), symbol(ctx, "y"));
+        let s = fresh(ctx, 0);
+        let t = fresh(ctx, 1);
+        let input = call(ctx, "f", &[ctx.add(x, y)?, y]);
+        let reduced = call(ctx, "f", &[ctx.add(s, t)?, s]);
+        assert_eq!(
+            checked(ctx, input, &[reduced, s, y, t, x])?,
+            EvidenceLevel::CedarProved
+        );
+        let wrong = call(ctx, "f", &[s, ctx.add(s, t)?]);
+        assert!(is_refuted(checked(ctx, input, &[wrong, s, y, t, x])));
+        Ok(())
+    });
+}
+
+#[test]
 fn only_distinct_fresh_symbols_may_be_defined() {
     with_ctx(|ctx| {
         let (x, y, z) = (symbol(ctx, "x"), symbol(ctx, "y"), symbol(ctx, "z"));

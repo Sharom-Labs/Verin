@@ -172,6 +172,18 @@ fn pseudo_remainders_are_proved_and_wrong_ones_refuted() {
             "pseudo_division",
             &wrong_quotient
         )));
+        // When deg(a) < deg(b), the quotient is zero, not arbitrary.
+        let short = ["x+1", "x^2+1", "x", "x+1", "0"];
+        assert_eq!(
+            certificate(ctx, "pseudo_division", &short)?,
+            EvidenceLevel::CedarProved
+        );
+        let wrong_short = ["x+1", "x^2+1", "x", "x+1", "1"];
+        assert!(is_refuted(certificate(
+            ctx,
+            "pseudo_division",
+            &wrong_short
+        )));
         Ok(())
     });
 }

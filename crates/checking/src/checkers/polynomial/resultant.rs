@@ -15,7 +15,9 @@ use cedar_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, Value};
 use super::super::gaussian::Gaussian;
 use super::arithmetic::Polynomial;
 use super::split;
-use super::sylvester::{exact_determinant, exact_square, point_determinant, point_square, rows};
+use super::sylvester::{
+    constant_resultant, exact_determinant, exact_square, point_determinant, rows,
+};
 use super::variable::{Expected, InVariable, decide};
 
 /// `resultant(a, b, variable) = result`.
@@ -102,6 +104,8 @@ fn resultant(
     let width = reading.width();
     let exact = if f.is_empty() || g.is_empty() {
         Some(Polynomial::constant(width, Gaussian::ZERO))
+    } else if let Some(value) = constant_resultant(&f, &g, ctx)? {
+        Some(Polynomial::constant(width, value))
     } else {
         let zero = Polynomial::constant(width, Gaussian::ZERO);
         let square = exact_square(rows(&f, &g, 0, &zero), reading.variable, ctx)?;
@@ -122,8 +126,7 @@ fn resultant(
                 return Ok(Some(vec![Gaussian::ZERO]));
             }
             let (f, g) = (at(&f, values, ctx)?, at(&g, values, ctx)?);
-            let square = point_square(rows(&f, &g, 0, &Gaussian::ZERO), &Gaussian::ZERO, ctx)?;
-            Ok(Some(vec![point_determinant(&square, ctx)?]))
+            Ok(point_determinant(f, g, 0, Gaussian::ZERO, ctx)?.map(|d| vec![d]))
         },
         claim,
         "a resultant",
@@ -160,8 +163,13 @@ fn discriminant(
     }
     let lead = coefficients[m].clone();
     let zero = Polynomial::constant(width, Gaussian::ZERO);
-    let square = exact_square(rows(&coefficients, &derivative, 0, &zero), 0, ctx)?;
-    let exact = match exact_determinant(square, width, ctx)? {
+    let det = if let Some(value) = constant_resultant(&coefficients, &derivative, ctx)? {
+        Some(Polynomial::constant(width, value))
+    } else {
+        let square = exact_square(rows(&coefficients, &derivative, 0, &zero), 0, ctx)?;
+        exact_determinant(square, width, ctx)?
+    };
+    let exact = match det {
         Some(determinant) => match lead.divide(&determinant, ctx)? {
             Some((quotient, remainder)) if remainder.is_zero() => Some(if negative {
                 quotient.negate()
@@ -189,12 +197,12 @@ fn discriminant(
                 return Ok(None);
             }
             let derivative = at(&derivative, values, ctx)?;
-            let square = point_square(
-                rows(&f, &derivative, 0, &Gaussian::ZERO),
-                &Gaussian::ZERO,
-                ctx,
-            )?;
-            let value = point_determinant(&square, ctx)?.divide(&f[m], run)?;
+            let leader = f[m].clone();
+            let Some(determinant) = point_determinant(f, derivative, 0, Gaussian::ZERO, ctx)?
+            else {
+                return Ok(None);
+            };
+            let value = determinant.divide(&leader, run)?;
             Ok(Some(vec![if negative { value.negate() } else { value }]))
         },
         claim,

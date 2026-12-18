@@ -333,15 +333,6 @@ impl Polynomial {
         )
     }
 
-    /// The largest total degree of a term in the atoms `indices`.
-    pub(crate) fn total_degree_in(&self, indices: &[usize]) -> u64 {
-        self.terms
-            .keys()
-            .map(|exponents| indices.iter().map(|&k| u64::from(exponents[k])).sum())
-            .max()
-            .unwrap_or(0)
-    }
-
     /// The degree in atom `index`; `None` for zero.
     pub(crate) fn degree_in(&self, index: usize) -> Option<usize> {
         self.terms
@@ -488,5 +479,11 @@ impl RadicalAlgebra<Polynomial> for ReadingPolynomials {
             terms,
             width: self.0,
         })
+    }
+}
+
+impl crate::core::algebra::CertificateAlgebra<Polynomial> for ReadingPolynomials {
+    fn equal(&self, a: &Polynomial, b: &Polynomial) -> bool {
+        a == b
     }
 }

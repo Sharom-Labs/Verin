@@ -12,6 +12,7 @@ use super::nonzero::nonzero_by_value;
 use super::reading::Atoms;
 use super::split;
 use super::variable::refuted_exactly;
+use crate::core::algebra;
 
 /// `degree(expression, variables) = degree`.
 pub(crate) fn check_degree(
@@ -103,10 +104,13 @@ fn check(
             return Ok(EvidenceLevel::Unsupported);
         }
     }
-    let Some(degree) = shown_degree(ctx, &atoms, &polynomial, &indices)? else {
+    let orders = orders(&polynomial, &indices);
+    let Some(degree) = shown_degree(ctx, &atoms, &polynomial, &indices, &orders)? else {
         return Ok(EvidenceLevel::Unsupported);
     };
-    if i64::try_from(degree).ok() == Some(claimed) {
+    if u64::try_from(claimed)
+        .is_ok_and(|claimed| algebra::degree_certificate(&orders, Some(degree), claimed))
+    {
         Ok(EvidenceLevel::CedarProved)
     } else {
         Err(refuted_exactly(claim()?, "a degree"))
@@ -122,8 +126,9 @@ fn shown_degree(
     atoms: &Atoms,
     polynomial: &Polynomial,
     indices: &[usize],
+    orders: &[u64],
 ) -> Result<Option<u64>, Error> {
-    let degree = polynomial.total_degree_in(indices);
+    let degree = algebra::degree(orders);
     // A nonzero coefficient in independent symbols cannot vanish
     // identically. Only build the coefficient polynomials for other atoms.
     if atoms.only_symbols(ctx)? {
@@ -152,4 +157,10 @@ fn shown_degree(
         }
     }
     Ok(None)
+}
+
+fn orders(p: &Polynomial, indices: &[usize]) -> Vec<u64> {
+    p.terms()
+        .map(|(powers, _)| indices.iter().map(|&k| u64::from(powers[k])).sum())
+        .collect()
 }

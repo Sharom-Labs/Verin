@@ -8,8 +8,8 @@
 use cedar_kernel::{Ctx, Error};
 
 use super::super::gaussian::Gaussian;
-use super::super::matrices::arithmetic::{PointMatrix, row_reduce};
 use super::arithmetic::Polynomial;
+use crate::core::{matrix::PointMatrix, sylvester};
 
 /// Exact determinants of larger matrices are left to sample points.
 const MAXIMUM_EXACT_SIZE: usize = 16;
@@ -58,33 +58,44 @@ pub(crate) fn exact_square(
     Ok(square)
 }
 
-/// [`exact_square`] at a point where the main variable is `x`.
-pub(crate) fn point_square(
-    rows: Vec<Vec<Gaussian>>,
-    x: &Gaussian,
+/// A Sylvester determinant over Gaussian coefficient data.
+pub(crate) fn point_determinant(
+    f: Vec<Gaussian>,
+    g: Vec<Gaussian>,
+    j: usize,
+    x: Gaussian,
     ctx: &Ctx<'_>,
-) -> Result<PointMatrix, Error> {
-    let run = ctx.run();
-    let size = rows.len();
-    let mut entries = Vec::with_capacity(size * size);
-    for row in rows {
-        let mut last = Gaussian::ZERO;
-        for entry in &row[size - 1..] {
-            last = last.multiply(x, run)?.add(entry, run)?;
-        }
-        entries.extend(row.into_iter().take(size - 1));
-        entries.push(last);
-    }
-    Ok(PointMatrix {
-        rows: size,
-        columns: size,
+) -> Result<Option<Gaussian>, Error> {
+    let column = |entries: Vec<Gaussian>| PointMatrix {
+        rows: entries.len(),
+        columns: 1,
         entries,
-    })
+    };
+    Ok(sylvester::determinant(
+        &column(f),
+        &column(g),
+        j,
+        x,
+        ctx.run(),
+    )?)
 }
 
-/// The determinant of a square matrix of Gaussian rationals.
-pub(crate) fn point_determinant(matrix: &PointMatrix, ctx: &Ctx<'_>) -> Result<Gaussian, Error> {
-    Ok(row_reduce(matrix, ctx.run())?.determinant)
+/// When every coefficient is a Gaussian constant we can use the proved
+/// determinant directly, without symbolic elimination.
+pub(crate) fn constant_resultant(
+    f: &[Polynomial],
+    g: &[Polynomial],
+    ctx: &Ctx<'_>,
+) -> Result<Option<Gaussian>, Error> {
+    let collect = |p: &[Polynomial]| {
+        p.iter()
+            .map(Polynomial::constant_value)
+            .collect::<Option<Vec<_>>>()
+    };
+    match (collect(f), collect(g)) {
+        (Some(f), Some(g)) => point_determinant(f, g, 0, Gaussian::ZERO, ctx),
+        _ => Ok(None),
+    }
 }
 
 /// The determinant by Bareiss's fraction-free elimination (every division
