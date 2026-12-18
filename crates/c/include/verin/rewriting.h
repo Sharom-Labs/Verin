@@ -149,7 +149,7 @@ void verin_incomplete_parts_options_init(verin_incomplete_parts_options* options
 verin_status verin_incomplete_parts(verin_context* ctx, verin_expression expression, const verin_incomplete_parts_options* options, verin_value** result);
 
 /*
- * describe: Describes this answer, including each incomplete part, its reason, and what to try next.
+ * describe: Describes this value as it is now: its kind, known domain and facts, guards, and any incomplete parts. This does not replay its history or certify it.
  *   expression (expression): The answer to describe.
  * Result (text): text, freed with verin_text_free.
  * No claim: This is structural inspection, not a mathematical claim.
