@@ -10,7 +10,7 @@
 use std::time::Duration;
 
 use verin_kernel::{
-    Ctx, Error, ErrorKind, EvidenceLevel, Expr, FunctionId, IdMap, IdSet, NodeView, ReportStep,
+    Ctx, Error, ErrorKind, EvidenceLevel, Expr, IdMap, IdSet, NodeView, ReportStep,
 };
 
 use super::{Engine, enters};
@@ -416,11 +416,29 @@ impl Engine<'_, '_, '_> {
         let ctx = self.tools.ctx;
         let mut next = Vec::new();
         for top in std::mem::take(&mut beam.next) {
-            let parts = distinct_calls(ctx, top)?;
-            'parts: for (part, function) in parts {
+            // Visit calls in preorder without accumulating a second copy of
+            // the traversal. Check the local budget even between calls (e.g.
+            // while walking a wide layer of atoms).
+            let mut seen = IdSet::default();
+            let mut pending = vec![top];
+            'parts: while let Some(part) = pending.pop() {
                 if !limits.visit(self)? {
                     break;
                 }
+                let function = match ctx.view(part)? {
+                    NodeView::Call {
+                        function,
+                        arguments,
+                    } if enters(ctx, function) && seen.insert(part) => {
+                        pending.extend(arguments.iter().rev().copied());
+                        function
+                    }
+                    NodeView::Apply { arguments, .. } if seen.insert(part) => {
+                        pending.extend(arguments.iter().rev().copied());
+                        continue;
+                    }
+                    _ => continue,
+                };
                 if self.may_be_infinite(part)? {
                     continue;
                 }
@@ -687,32 +705,6 @@ fn rebuild(ctx: &Ctx<'_>, input: Expr, args: &[Expr]) -> Result<Option<Expr>, Er
         Err(error) if matches!(error.kind, ErrorKind::Undefined { .. }) => Ok(None),
         other => other.map(Some),
     }
-}
-
-fn distinct_calls(ctx: &Ctx<'_>, start: Expr) -> Result<Vec<(Expr, FunctionId)>, Error> {
-    let mut seen = IdSet::default();
-    let mut work = vec![start];
-    let mut calls = Vec::new();
-    while let Some(e) = work.pop() {
-        ctx.check()?;
-        let arguments = match ctx.view(e)? {
-            NodeView::Call {
-                function,
-                arguments,
-            } if enters(ctx, function) => {
-                if !seen.insert(e) {
-                    continue;
-                }
-                calls.push((e, function));
-                arguments
-            }
-            NodeView::Apply { arguments, .. } if seen.insert(e) => arguments,
-            // No local rule runs on atoms or changes an opaque head.
-            _ => continue,
-        };
-        work.extend(arguments.iter().rev().copied());
-    }
-    Ok(calls)
 }
 
 fn replace(

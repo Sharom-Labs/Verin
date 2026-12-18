@@ -298,7 +298,9 @@ impl Engine<'_, '_, '_> {
                 Some(new) => ctx.apply(head, &new)?,
                 None => e,
             },
-            _ => e,
+            // A leaf needs no memo entry: a cache hit would cost about as
+            // much as reading its node tag, without recording any work.
+            _ => return Ok(e),
         };
         self.memo.insert((e, root), result);
         Ok(result)

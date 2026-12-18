@@ -108,7 +108,10 @@ impl Measure {
             NodeView::Guarded { value, .. } => self.size(ctx, value)?,
             NodeView::Lambda { body, .. } => self.size(ctx, body)?,
             NodeView::Pending(_) => self.size(ctx, ctx.force(e)?)?,
-            _ => 0,
+            // Leaves require no traversal. Leave space for subtrees that
+            // actually benefit from memoization. Callback costs are cached
+            // even for leaves (and may give them nonzero costs).
+            _ => return Ok(0),
         };
         self.memo.insert(e, size);
         Ok(size)
