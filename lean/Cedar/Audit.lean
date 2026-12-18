@@ -248,6 +248,7 @@ import all Cedar.Verified.Log.Series
 import all Cedar.Verified.Log.Transform
 import all Cedar.Verified.Matrix
 import all Cedar.Verified.Multiply
+import all Cedar.Verified.MultiplyEdge
 import all Cedar.Verified.Normalize
 import all Cedar.Verified.Pieces
 import all Cedar.Verified.Poly.Accumulation
