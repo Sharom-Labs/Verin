@@ -10,6 +10,7 @@ mod format;
 mod gaussian;
 
 mod lean;
+mod matrix;
 mod recording;
 mod theorems;
 mod workload;

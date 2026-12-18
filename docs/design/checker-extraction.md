@@ -1,6 +1,6 @@
 # Checker extraction (proposed 2026-12-17)
 
-**Staged plan.** Stage 1 and [Stage 2b](#stage-2b-as-built-exact-evaluation-of-closed-claims) are implemented. The inventory and risks below describe the original baseline. This is the plan for extracting the exact checkers in
+**Staged plan.** Stage 1, [Stage 2a](#stage-2a-as-built-numbers-only-matrices) and [Stage 2b](#stage-2b-as-built-exact-evaluation-of-closed-claims) are implemented. The inventory and risks below describe the original baseline. This is the plan for extracting the exact checkers in
 `crates/checking` into Lean with Aeneas and proving them sound. Afterwards
 `cedar_proved` means "checked by code proved correct in Lean", not "checked by
 trusted Rust". The plan builds on the four existing extraction targets
@@ -744,34 +744,69 @@ Parallelism summary: stage 0 runs alone. Stage 1 runs alone. Then 2a ∥ 2b, the
 `poly-contract-proofs` lane's open contracts (multivariate `add`, single-term
 multiplication, and the division loop trace) are on the critical path for 3a.
 
-### Stage 3b as built: strict polynomial reading
+### Stage 2a as built: numbers-only matrices
 
-`core/reading.rs` reads the Stage 2b tree into a numerator, a denominator,
-and a tree of nonzero obligations. The native checker uses this same Rust
-core; `just extract-checking` links its Lean translation to the Stage 1
-arithmetic and Stage 2b evaluator. `Cedar.Verified.Checking.Reading.reading_spec`
-proves that a successful read preserves both value and domain for arbitrary
-partial atoms. The atom-definedness condition is separate: an atom can
-cancel out of the polynomial without becoming defined. Raising to zero
-keeps the base's domain; a reciprocal of an identically zero polynomial
-is declined. Nonzero obligations and denominators are nonzero *as
-polynomials*, not necessarily at every point.
+`just extract-checking` now takes `core/matrix.rs` through the same locked
+Charon/Aeneas run and two cache stages as Gaussian arithmetic and closed
+claims. The generated code is in `Cedar.Extracted.Checking.Gaussian`.
+`checkers/matrices/` calls that Rust code, not a second implementation of
+elimination. The constructors in `cedar-linear-algebra` remain independent.
 
-`Cedar.Verified.Checking.Reading.radical_spec` proves that the extracted
-constant-radical reduction preserves the expanded polynomial's value under
-`r^d = a`; the principal complex power satisfies this relation for positive
-`d`, even on the branch cut. The adapter still selects the atom and supplies
-the coefficient expansion. The trigonometric and hyperbolic reductions are
-not part of this theorem.
+**What the theorems say.** In `lean/Cedar/Verified/Checking/`, `Storage`
+relates flat row-major storage, including its dimensions and canonical
+rational coordinates, to Mathlib matrices. It proves the common `build`
+loop given a specification for its cell function. `Products` proves the
+extracted dot-product sum, rectangular product, identity and natural power.
+`Comparison` proves the zero test in both directions, successful equality,
+`A X = B` (not uniqueness), `A R = 1`, and the power check. For a negative
+exponent `-k` the last check is `R A^k = 1`, not a totalized inverse at a
+singular matrix.
 
-The contracts are parameterized by polynomial evaluation and the returning
-operations in `AlgebraSpec` and `ShiftSpec`. Until Stage 3a discharges these
-laws for the runtime representation, polynomial arithmetic, coefficient
-extraction, cross products and comparison of zero sets remain trusted.
-The kernel adapter is still trusted to lower handles, bind literal and atom
-indices, and pass the right guards and domain checks. Stage 4a's Euler
-adapter shares the fraction operations but not the tree-level proof. This
-stage changes neither evidence levels nor the meaning of `lean_certified`.
+`Elimination` verifies the search and update from a frozen matrix. Each
+step swaps a nonzero pivot into place, normalizes its row and clears its
+column. `Pivot` factors the simultaneous update as a permutation and a
+rank-one change to the identity. `rowReduce` (namespace
+`Cedar.Verified.Checking.Dense`, file `Reduction.lean`) tracks the
+invertible left factor and its reciprocal determinant. `Form` in `Echelon.lean`
+characterizes RREF rather than comparing with another implementation:
+strictly increasing pivots, leading ones in unit columns, zeros before
+those ones and zero trailing rows. The pivot minor gives a rank lower
+bound and the row support an upper bound. For square matrices full pivot
+count forces the identity, otherwise the determinant is zero. No claim
+is made about the determinant field for rectangular input.
+
+`Minors` identifies the signed determinant after deleting row `i` and
+column `j` with `adjugate A j i`, including an empty minor. `Staircase`
+and `MatrixClaims` justify echelon shape and row equivalence, scalar and
+matrix comparisons, and nilpotency via the dimension-th power. `Bases`
+and `SpaceClaims` prove independence and span: kernel products plus the
+rank-nullity count, the input columns at the computed pivots, and a
+full-row-rank stack with the same trimmed reduced form. A transformation
+certificate additionally checks a nonzero determinant and `T A = R`.
+
+The proofs use the Stage 1 embedding of Gaussian rationals into ℂ. In
+`GaussianField`, `productQI`, `detQI` and `reduceQI` also give Mathlib
+contracts over ℚ(i) itself (the subfield generated by `I`), including row
+combinations in both directions over that field. The basis theorems use
+complex spans. Theorems are about returning results, not resource bounds:
+interrupts and arithmetic errors cannot yield a positive decision.
+
+**Trusted boundary.** The adapter binds the actual call or certificate to
+its data. It must read the right rows, dimensions, guards, literals,
+exponent sign and magnitude, indices and scalar or vector outputs. It
+checks rectangularity and compatible shapes (including squareness for
+inverse and determinant), stacks vectors in claim order, and passes each
+required vector, entry or minor to its check, transposing cofactor indices
+for the adjugate. It must faithfully compare the returned pivot list or
+count with the claim and combine all required checks. The Lean theorems
+cover the arithmetic and predicates, not registry dispatch, the decoding
+of handles, the adapter loops or evidence bookkeeping. Closed entries and
+guards have the [Stage 2b](#stage-2b-as-built-exact-evaluation-of-closed-claims)
+contract. Exact acceptance requires no free symbols or sampled functions;
+box-dependent decisions and agreement at samples cannot earn `cedar_proved`.
+The 15 operations in `matrices::ADJUGATE` and `matrices::EXACT` are marked
+verified for this exact path. `characteristic_polynomial` requires a
+symbolic indeterminate and remains separate and unverified.
 
 ### Stage 2b as built: exact evaluation of closed claims
 
@@ -840,6 +875,35 @@ sine/cosine seed at zero has its own `sineCosineOk` theorem. This does **not**
 prove the leading-term methods, Taylor recurrence, matrix operations,
 structural equality or separate polynomial and Euler shortcuts. Those are
 not Stage 2b decisions; no whole operation gains `Checks::verified` here.
+
+### Stage 3b as built: strict polynomial reading
+
+`core/reading.rs` reads the Stage 2b tree into a numerator, a denominator,
+and a tree of nonzero obligations. The native checker uses this same Rust
+core; `just extract-checking` links its Lean translation to the Stage 1
+arithmetic and Stage 2b evaluator. `Cedar.Verified.Checking.Reading.reading_spec`
+proves that a successful read preserves both value and domain for arbitrary
+partial atoms. The atom-definedness condition is separate: an atom can
+cancel out of the polynomial without becoming defined. Raising to zero
+keeps the base's domain; a reciprocal of an identically zero polynomial
+is declined. Nonzero obligations and denominators are nonzero *as
+polynomials*, not necessarily at every point.
+
+`Cedar.Verified.Checking.Reading.radical_spec` proves that the extracted
+constant-radical reduction preserves the expanded polynomial's value under
+`r^d = a`; the principal complex power satisfies this relation for positive
+`d`, even on the branch cut. The adapter still selects the atom and supplies
+the coefficient expansion. The trigonometric and hyperbolic reductions are
+not part of this theorem.
+
+The contracts are parameterized by polynomial evaluation and the returning
+operations in `AlgebraSpec` and `ShiftSpec`. Until Stage 3a discharges these
+laws for the runtime representation, polynomial arithmetic, coefficient
+extraction, cross products and comparison of zero sets remain trusted.
+The kernel adapter is still trusted to lower handles, bind literal and atom
+indices, and pass the right guards and domain checks. Stage 4a's Euler
+adapter shares the fraction operations but not the tree-level proof. This
+stage changes neither evidence levels nor the meaning of `lean_certified`.
 
 ## Risks
 

@@ -2,7 +2,7 @@
 # requires-python = ">=3.10"
 # dependencies = []
 # ///
-"""Extract Gaussian arithmetic and closed claims and link the proved arithmetic model."""
+"""Extract the checker cores and link the proved arithmetic model."""
 
 import re
 
@@ -26,14 +26,14 @@ def link(text):
         block = block.replace("cedar_arithmetic.rational.Rational.denominator", "cedar_arithmetic.rational.Rational.impl.denominator")
         result.append(block)
     model = "\n".join(line.rstrip() for line in "".join(result).splitlines()).rstrip() + "\n"
-    unlinked = re.findall(r"^\s*axiom\s+[\w.]+|^.*\bsorry\b.*$", model, re.M)
-    if unlinked:
-        raise SystemExit("Unlinked checker dependencies:\n" + "\n".join(unlinked))
+    if re.search(r"^\s*axiom\b|\bsorry\b", model, re.M):
+        raise SystemExit("Unlinked checker dependency; review the generated declarations")
     return model
 
 
 if __name__ == "__main__":
     extract("extract-checking", (
         "--start-from=crate::core::gaussian", "--start-from=crate::core::closed",
+        "--start-from=crate::core::matrix",
         "--start-from=crate::core::reading", "--start-from=crate::core::radical",
     ), link, __doc__)

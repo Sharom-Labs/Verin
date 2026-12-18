@@ -22,36 +22,6 @@ macro_rules! take {
     };
 }
 
-/// Whether each nonzero row starts right of the row above, zero rows last.
-fn is_echelon(matrix: &PointMatrix) -> bool {
-    let mut previous: Option<usize> = None;
-    let mut seen_zero = false;
-    for row in 0..matrix.rows {
-        let lead = (0..matrix.columns).find(|&column| !matrix.at(row, column).is_zero());
-        match lead {
-            None => seen_zero = true,
-            Some(column) => {
-                if seen_zero || previous.is_some_and(|above| column <= above) {
-                    return false;
-                }
-                previous = Some(column);
-            }
-        }
-    }
-    true
-}
-
-/// The rows of the reduced form that are not zero.
-fn nonzero_reduced(matrix: &PointMatrix, run: &cedar_execution::Run) -> Result<PointMatrix, Error> {
-    let reduction = row_reduce(matrix, run)?;
-    let rank = reduction.pivots.len();
-    Ok(PointMatrix {
-        rows: rank,
-        columns: matrix.columns,
-        entries: reduction.reduced.entries[..rank * matrix.columns].to_vec(),
-    })
-}
-
 pub(crate) fn check_echelon_form(
     ctx: &Ctx<'_>,
     inputs: &[Value],
@@ -78,7 +48,7 @@ pub(crate) fn check_echelon(
             return Ok(Verdict::Fails);
         }
         Ok(holds(
-            is_echelon(&r) && row_reduce(&r, run)?.reduced == row_reduce(&a, run)?.reduced,
+            r.is_echelon() && row_reduce(&r, run)?.reduced == row_reduce(&a, run)?.reduced,
         ))
     })?;
     super::super::finish(ctx, outcome, &roots, claim, "an echelon form")
@@ -147,10 +117,7 @@ pub(crate) fn check_basis(
                 columns: a.columns,
                 entries: found.into_iter().flat_map(|v| v.entries).collect(),
             };
-            let independent = row_reduce(&stacked, run)?.pivots.len() == vectors.len();
-            return Ok(holds(
-                independent && nonzero_reduced(&stacked, run)? == nonzero_reduced(&a, run)?,
-            ));
+            return Ok(holds(crate::core::matrix::row_basis(a, stacked, run)?));
         }
         // Columns: they are the input's columns at its pivot columns here.
         let pivots = row_reduce(&a, run)?.pivots;
@@ -159,7 +126,7 @@ pub(crate) fn check_basis(
         }
         let mut matches = true;
         for (v, &pivot) in found.iter().zip(&pivots) {
-            matches &= (0..a.rows).all(|row| v.at(row, 0) == a.at(row, pivot));
+            matches &= a.column_is(pivot, v, run)?;
         }
         Ok(holds(matches))
     })?;

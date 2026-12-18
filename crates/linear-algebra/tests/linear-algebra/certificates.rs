@@ -274,3 +274,26 @@ fn nilpotency_conditions_are_checked_and_wrong_ones_refuted() {
         Ok(())
     });
 }
+
+#[test]
+fn a_wide_matrix_cannot_have_a_square_inverse_certificate() {
+    with_ctx(|ctx| {
+        let wide = integers(ctx, &[&[1, 0, 0], &[0, 1, 0]]);
+        let error = check(ctx, "inverse", &[expr(wide)], &expr(wide)).unwrap_err();
+        assert!(matches!(error.kind, ErrorKind::ClaimRefuted { .. }));
+        Ok(())
+    });
+}
+
+#[test]
+fn singleton_cofactor_uses_the_empty_determinant() {
+    with_ctx(|ctx| {
+        let a = integers(ctx, &[&[0]]);
+        let one = integers(ctx, &[&[1]]);
+        assert_eq!(
+            check(ctx, "adjugate", &[expr(a)], &expr(one))?,
+            EvidenceLevel::CedarProved
+        );
+        Ok(())
+    });
+}

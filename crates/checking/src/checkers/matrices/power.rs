@@ -5,7 +5,6 @@
 use cedar_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, Integer, Value};
 
 use super::super::sampling::{Verdict, check_at_points};
-use super::arithmetic::PointMatrix;
 use super::{holds, input_at, output_at};
 
 pub(crate) fn check_matrix_power(
@@ -61,18 +60,10 @@ fn check(
         if a.rows != a.columns || (r.rows, r.columns) != (a.rows, a.columns) {
             return Ok(Verdict::Fails);
         }
-        let mut expected = PointMatrix::identity(a.rows);
-        for _ in 0..power {
-            run.check()?;
-            expected = expected.multiply(&a, run)?;
-        }
-        if negative {
-            // r is the inverse of the power: r · power = I.
-            return Ok(holds(
-                r.multiply(&expected, run)? == PointMatrix::identity(a.rows),
-            ));
-        }
-        Ok(holds(expected == r))
+        let Ok(n) = usize::try_from(power) else {
+            return Ok(Verdict::Skip);
+        };
+        Ok(holds(a.check_power(n, negative, &r, run)?))
     })?;
     super::super::finish(ctx, outcome, &roots, claim, "a matrix power")
 }

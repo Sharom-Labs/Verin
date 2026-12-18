@@ -19,8 +19,7 @@
 //!
 //! A numbers-only matrix has no symbols, so one exact point decides the
 //! claim: `CedarProved`. With symbols, agreeing points give
-//! `NumericallyChecked`. Entries that evaluate only to boxes (`I`, `pi`)
-//! skip the point for now.
+//! `NumericallyChecked`. A box can never supply an exact matrix entry.
 
 pub(crate) mod arithmetic;
 mod cofactors;
@@ -44,19 +43,31 @@ pub const MATRIX_AT_POINTS: &str = "matrix_at_points";
 /// The linear-algebra operations, and the certificate kinds this module
 /// checks by name: their payloads are listed in `cedar-linear-algebra`'s
 /// `certificates` module.
-pub(crate) const CHECKS: Checks = Checks {
+pub(crate) const ADJUGATE: Checks = Checks {
+    verified: true,
+    operations: &[(
+        "adjugate",
+        MATRIX_AT_POINTS,
+        Some(cofactors::check_adjugate),
+    )],
+    certificates: &[("adjugate", Some(check_certificate))],
+};
+
+// Keep registration order (including certificate kind IDs). Only the
+// characteristic polynomial requires sampling the indeterminate.
+pub(crate) const CHARACTERISTIC: Checks = Checks {
     verified: false,
+    operations: &[(
+        "characteristic_polynomial",
+        MATRIX_AT_POINTS,
+        Some(check_characteristic_polynomial),
+    )],
+    certificates: &[("characteristic_polynomial", Some(check_certificate))],
+};
+
+pub(crate) const EXACT: Checks = Checks {
+    verified: true,
     operations: &[
-        (
-            "adjugate",
-            MATRIX_AT_POINTS,
-            Some(cofactors::check_adjugate),
-        ),
-        (
-            "characteristic_polynomial",
-            MATRIX_AT_POINTS,
-            Some(check_characteristic_polynomial),
-        ),
         (
             "cofactor",
             MATRIX_AT_POINTS,
@@ -97,8 +108,6 @@ pub(crate) const CHECKS: Checks = Checks {
         ("row_space", MATRIX_AT_POINTS, Some(spaces::check_row_space)),
     ],
     certificates: &[
-        ("adjugate", Some(check_certificate)),
-        ("characteristic_polynomial", Some(check_certificate)),
         ("cofactor", Some(check_certificate)),
         ("cofactor_matrix", Some(check_certificate)),
         ("column_space", Some(check_certificate)),
@@ -166,6 +175,9 @@ fn matrix_at(evaluator: &mut Evaluator<'_, '_>, e: Expr) -> Result<AtPoint, Erro
         return Ok(AtPoint::Unsupported);
     };
     let columns = rows.first().map_or(0, |row| row.len());
+    if rows.iter().any(|row| row.len() != columns) {
+        return Ok(AtPoint::Unsupported);
+    }
     let mut entries = Vec::with_capacity(rows.len() * columns);
     for row in &rows {
         for &entry in row.iter() {
@@ -305,7 +317,9 @@ fn check_determinant(
     let Some((found, result)) = expressions(inputs, output) else {
         return Ok(EvidenceLevel::Unsupported);
     };
-    let matrix = found[0];
+    let &[matrix] = found.as_slice() else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
     run_check(
         ctx,
         "determinant",
@@ -330,7 +344,9 @@ fn check_inverse(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<Evid
     let Some((found, result)) = expressions(inputs, output) else {
         return Ok(EvidenceLevel::Unsupported);
     };
-    let matrix = found[0];
+    let &[matrix] = found.as_slice() else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
     run_check(
         ctx,
         "inverse",
@@ -341,10 +357,10 @@ fn check_inverse(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<Evid
             let run = evaluator.ctx.run();
             let a = take!(input_at(evaluator, matrix));
             let r = take!(output_at(evaluator, result));
-            if (r.rows, r.columns) != (a.rows, a.columns) {
+            if a.rows != a.columns || (r.rows, r.columns) != (a.rows, a.columns) {
                 return Ok(Verdict::Fails);
             }
-            Ok(holds(a.multiply(&r, run)? == PointMatrix::identity(a.rows)))
+            Ok(holds(r.inverse_of(&a, run)?))
         },
     )
 }
@@ -357,7 +373,9 @@ fn check_linear_solve(
     let Some((found, result)) = expressions(inputs, output) else {
         return Ok(EvidenceLevel::Unsupported);
     };
-    let (matrix, right) = (found[0], found[1]);
+    let &[matrix, right] = found.as_slice() else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
     run_check(
         ctx,
         "linear_solve",
@@ -372,7 +390,7 @@ fn check_linear_solve(
             if a.columns != x.rows || (x.columns, a.rows) != (b.columns, b.rows) {
                 return Ok(Verdict::Fails);
             }
-            Ok(holds(a.multiply(&x, run)? == b))
+            Ok(holds(a.solves(&x, &b, run)?))
         },
     )
 }
@@ -385,7 +403,9 @@ fn check_row_reduce(
     let Some((found, result)) = expressions(inputs, output) else {
         return Ok(EvidenceLevel::Unsupported);
     };
-    let matrix = found[0];
+    let &[matrix] = found.as_slice() else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
     run_check(
         ctx,
         "row_reduce",
@@ -500,11 +520,7 @@ fn check_null_space(
             columns: a.columns,
             entries: columns.into_iter().flat_map(|v| v.entries).collect(),
         };
-        let independent = row_reduce(&stacked, run)?.pivots.len() == vectors.len();
-        let nullity = a.columns - row_reduce(&a, run)?.pivots.len();
-        Ok(if !independent {
-            Verdict::Skip
-        } else if vectors.len() == nullity {
+        Ok(if crate::core::matrix::kernel_size(a, stacked, run)? {
             Verdict::Holds
         } else {
             Verdict::Skip
@@ -521,7 +537,9 @@ fn check_characteristic_polynomial(
     let Some((found, result)) = expressions(inputs, output) else {
         return Ok(EvidenceLevel::Unsupported);
     };
-    let (matrix, variable) = (found[0], found[1]);
+    let &[matrix, variable] = found.as_slice() else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
     if !matches!(ctx.view(variable)?, NodeView::Symbol(_)) {
         return Ok(EvidenceLevel::Unsupported);
     }
@@ -627,7 +645,7 @@ fn check_transform(
         }
         let invertible = !row_reduce(&t, run)?.determinant.is_zero();
         let echelon = row_reduce(&r, run)?.reduced == r;
-        Ok(holds(invertible && echelon && t.multiply(&a, run)? == r))
+        Ok(holds(invertible && echelon && t.solves(&a, &r, run)?))
     })?;
     super::finish(ctx, outcome, &roots, transform_claim, "a row reduction")
 }
