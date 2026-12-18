@@ -263,6 +263,7 @@ import all Cedar.Verified.Poly.DivisionTrace
 import all Cedar.Verified.Poly.Eliminate
 import all Cedar.Verified.Poly.Embed
 import all Cedar.Verified.Poly.Examples
+import all Cedar.Verified.Poly.FirstDivision
 import all Cedar.Verified.Poly.Horner
 import all Cedar.Verified.Poly.IntegerSum
 import all Cedar.Verified.Poly.Invariant
