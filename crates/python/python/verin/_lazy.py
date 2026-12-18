@@ -6,7 +6,7 @@ from verin import _verin
 
 
 class LazyExpression(_verin.Expression, metaclass=ABCMeta):
-    """A deferred expression. ``evaluate()`` returns its computed value."""
+    """A deferred expression. Iterate for steps, or call ``evaluate()`` for the result."""
 
     __slots__ = ()
 

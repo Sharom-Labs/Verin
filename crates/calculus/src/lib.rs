@@ -43,7 +43,7 @@ pub use limit::heads::{LIMIT, NO_LIMIT, ONE_SIDED_LIMITS, OSCILLATION_BOUNDS};
 /// Registers this area's operations (`derivative_of`, the head of a
 /// derivative of an undefined function, is registered by `verin-sets`).
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
-    builder.operation("derivative", derivative::derivative_operation)?;
+    builder.operation_with_structural_query("derivative", derivative::derivative_operation)?;
     builder.operation("jacobian", jacobian::jacobian_operation)?;
     series::node::register(builder)?;
     series::register_general_term(builder)?;

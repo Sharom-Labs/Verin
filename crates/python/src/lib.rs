@@ -10,6 +10,7 @@
 //! Ctrl-C to the Python exception hierarchy.
 
 mod classes;
+mod computation;
 mod condition;
 mod constructors;
 mod conversion;
@@ -38,6 +39,7 @@ fn _verin(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<classes::_LazyExpression>()?;
     module.add_class::<classes::_LazyMatrix>()?;
     module.add_class::<classes::_LazySolution>()?;
+    module.add_class::<computation::StepIterator>()?;
     module.add_class::<classes::Number>()?;
     module.add_class::<classes::Integer>()?;
     module.add_class::<classes::Rational>()?;
