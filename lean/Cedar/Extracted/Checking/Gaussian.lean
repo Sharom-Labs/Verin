@@ -1117,6 +1117,21 @@ def core.closed.eval_property
         Bool (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
         residual
 
+/-- [cedar_checking::core::closed::sine_cosine]:
+    Source: 'crates/checking/src/core/closed.rs', lines 198:0-204:1
+    Visibility: public -/
+def core.closed.sine_cosine
+  (x : core.gaussian.Gaussian) :
+  Result (Option (core.gaussian.Gaussian × core.gaussian.Gaussian))
+  := do
+  let b ← core.gaussian.Gaussian.is_zero x
+  if b
+  then
+    let g ← core.gaussian.Gaussian.ZERO
+    let g1 ← core.gaussian.Gaussian.ONE
+    ok (some (g, g1))
+  else ok none
+
 /-- [cedar_checking::core::gaussian::{impl core::clone::Clone for cedar_checking::core::gaussian::Gaussian}::clone]:
     Source: 'crates/checking/src/core/gaussian.rs', lines 12:9-12:14
     Visibility: public -/

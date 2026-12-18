@@ -192,3 +192,13 @@ pub fn eval_property(
         Property::Value(x, e) => Ok(agrees(x, &eval(e, literals, run)?)),
     }
 }
+
+/// Exact constant term for the coupled sine/cosine Taylor recurrence.
+/// In particular a removable singularity at zero needs no enclosure.
+pub fn sine_cosine(x: &Gaussian) -> Option<(Gaussian, Gaussian)> {
+    if x.is_zero() {
+        Some((Gaussian::ZERO, Gaussian::ONE))
+    } else {
+        None
+    }
+}

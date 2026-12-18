@@ -51,3 +51,14 @@ theorem eval_sound {env : Environment} {lits : Aeneas.Std.Slice Rational} (table
       simp at h; subst z
       simp [Sound,source,show source env c = .undefined from test]
     | _ => simp at h; subst z; trivial
+
+/-- Exact seed only; this is not a theorem about convergence of the jets. -/
+theorem sineCosineOk (x : Gaussian) (hx : Canonical x) :
+    sine_cosine x = ok none ∨ ∃ s c, sine_cosine x = ok (some (s,c)) ∧
+      Canonical s ∧ Canonical c ∧ denote s = Complex.sin (denote x) ∧ denote c = Complex.cos (denote x) := by
+  simp only [sine_cosine,zeroEq x hx,bind_ok,decide_eq_true_eq,zero_mk,one_mk]
+  split
+  · rename_i hz
+    exact Or.inr ⟨_,_,rfl,⟨gZero_b.1.1,gZero_b.2.1⟩,⟨gOne_b.1.1,gOne_b.2.1⟩,
+      by simp [hz,gZero_v],by simp [hz,gOne_v]⟩
+  · exact Or.inl rfl
