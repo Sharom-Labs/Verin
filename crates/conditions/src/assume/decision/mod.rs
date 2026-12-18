@@ -1,9 +1,12 @@
 //! A uniform answer holds throughout the defined domain, which may be
 //! empty. Only a checked point can prove existence (or refute universality).
 mod bounds;
+mod order;
 mod witness;
 use super::{check_condition, conjuncts, implied_facts, strip};
-pub(super) use bounds::incompatible;
+pub(super) fn incompatible(ctx: &Ctx<'_>, parts: &[Expr]) -> Result<bool, Error> {
+    Ok(bounds::incompatible(ctx, parts)? || order::incompatible(ctx, parts)?)
+}
 use verin_core_functions::decide;
 use verin_kernel::{
     BuiltinFunction as F, Ctx, Error, ErrorKind, EvidenceLevel, Expr, NodeView, RegistrationError,

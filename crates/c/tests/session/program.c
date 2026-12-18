@@ -137,6 +137,19 @@ static void structure_and_assume(Context *ctx) {
     assert(parse(ctx, "sqrt(x^2)") == root && root != x);
 }
 
+static void real_order(Context *ctx) {
+    verin_symbol_options options;
+    verin_symbol_options_init(&options);
+    options.domain = parse(ctx, "Reals");
+    Expr u, v;
+    OK(verin_symbol(ctx, "order_u", N, &options, &u));
+    OK(verin_symbol(ctx, "order_v", N, &options, &v));
+    Expr impossible = parse(ctx, "(order_u > order_v) ∧ (order_v >= order_u)");
+    verin_truth answer;
+    OK(verin_sometimes(ctx, impossible, NULL, &answer));
+    assert(answer == VERIN_FALSE);
+}
+
 static void recording(Context *ctx) {
     Expr input = parse(ctx, "(x+1)^3"), answer;
     OK(verin_expand(ctx, input, NULL, &answer));
@@ -298,6 +311,7 @@ int main(void) {
     OK(verin_context_new(ws, &b));
     settings(a, b);
     structure_and_assume(b);
+    real_order(b);
     recording(a);
     lazy(ws, b);
     resume(b);

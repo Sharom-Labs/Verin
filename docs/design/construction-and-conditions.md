@@ -140,6 +140,9 @@ requires a witness to be in the target's defined domain.
 - Uniform facts and contradictions can establish `always() == True` or
   `sometimes() == False`. The engine uses exact comparisons, signs,
   membership, logical connectives, retained guards and rational bounds.
+  Sign facts propagate through chains without depending on conjunct order.
+  A cycle of real order constraints is contradictory if it contains a
+  strict inequality; a cycle of weak inequalities may hold at equality.
   Negating an inequality by reversing it requires real operands.
 - The opposite answers require a witness or counterexample, not just lack of
   a proof. The bounded search tries exact rationals for up to two symbols,
