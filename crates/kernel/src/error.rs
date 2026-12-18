@@ -21,7 +21,6 @@ pub enum ErrorKind {
     Undefined {
         condition: Option<Expr>,
     },
-    NoLimit,
     SingularMatrix,
     NotDiagonalizable,
     // NotFound: the engine could not find it; it may exist.
