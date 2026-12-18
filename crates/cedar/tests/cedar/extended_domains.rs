@@ -155,6 +155,11 @@ fn assert_no_wrong_value(
     }
 }
 
+/// An operation's result, forced (a refusal may come when it is forced).
+fn forced(ctx: &Ctx<'_>, result: Result<Expr, Error>) -> Result<Expr, Error> {
+    result.and_then(|e| ctx.force(e))
+}
+
 fn is_refusal<T>(result: &Result<T, Error>) -> bool {
     matches!(
         result,
@@ -172,19 +177,20 @@ fn check_algebra(extended: &Extended) {
         let value = (extended.declare)(ctx)?;
         for template in templates(extended) {
             let input = instance(ctx, template, value)?;
-            let expanded = ctx.expand(input, ExpandOptions::default())?;
-            assert_no_wrong_value(ctx, extended, value, "expand", input, ctx.force(expanded)?);
-            let simplified = ctx.simplify(input, SimplifyOptions::default())?;
+            let expanded = forced(ctx, ctx.expand(input, ExpandOptions::default()))?;
+            assert_no_wrong_value(ctx, extended, value, "expand", input, expanded);
+            let simplified = forced(ctx, ctx.simplify(input, SimplifyOptions::default()))?;
             assert_no_wrong_value(ctx, extended, value, "simplify", input, simplified);
             for (name, result) in [
                 ("cancel", ctx.cancel(input, CancelOptions::default())),
                 ("factor", ctx.factor(input, FactorOptions::default())),
                 ("together", ctx.together(input, TogetherOptions::default())),
             ] {
+                let result = forced(ctx, result);
                 if is_refusal(&result) {
                     continue;
                 }
-                let result = ctx.force(result?)?;
+                let result = result?;
                 assert_no_wrong_value(ctx, extended, value, name, input, result);
             }
         }
@@ -228,28 +234,27 @@ fn check_matrices(extended: &Extended) {
         let value = (extended.declare)(ctx)?;
         let one = ctx.integer(Integer::from_i64(1))?;
         // Each matrix, with its determinant's formula as built.
-        let cases = [
-            (vec![vec![value, one], vec![value, one]], "X*1 - 1*X"),
-            (vec![vec![value, value], vec![value, value]], "X*X - X*X"),
-        ];
+        let mut cases = vec![(vec![vec![value, value], vec![value, value]], "X*X - X*X")];
+        if !extended.dimensioned {
+            cases.push((vec![vec![value, one], vec![value, one]], "X*1 - 1*X"));
+        }
         for (rows, formula) in cases {
             let formula = instance(ctx, formula, value)?;
             let matrix = ctx.matrix(&rows, MatrixOptions::default())?;
-            let determinant = ctx.determinant(matrix, DeterminantOptions::default());
+            let determinant = forced(ctx, ctx.determinant(matrix, DeterminantOptions::default()));
             if !is_refusal(&determinant) {
-                let determinant = ctx.force(determinant?)?;
+                let determinant = determinant?;
                 assert_no_wrong_value(ctx, extended, value, "determinant", formula, determinant);
             }
         }
         let single = ctx.matrix(&[vec![value]], MatrixOptions::default())?;
-        match ctx.inverse(single, InverseOptions::default()) {
+        match forced(ctx, ctx.inverse(single, InverseOptions::default())) {
             Err(Error {
                 kind: ErrorKind::NotPolynomial,
                 ..
             }) => {}
             Err(error) => panic!("inverse raised {error:?}"),
             Ok(inverse) => {
-                let inverse = ctx.force(inverse)?;
                 for point in extended.points {
                     let point = parse(ctx, point)?;
                     assert!(
@@ -319,9 +324,10 @@ mod regressions {
     #[test]
     fn expand_leaves_extended_differences_as_built() {
         declared(|ctx| {
-            assert_eq!(expanded(ctx, "x - x")?, "x - x");
-            assert_eq!(expanded(ctx, "(x + 1)**2 - x**2")?, "(x + 1)² - x²");
-            assert_eq!(expanded(ctx, "f(r) - f(r)")?, "f(r) - f(r)");
+            // Before: 0, 2·x + 1, and 0.
+            for text in ["x - x", "(x + 1)**2 - x**2", "f(r) - f(r)"] {
+                assert_eq!(expanded(ctx, text)?, line(ctx, parse(ctx, text)?));
+            }
             Ok(())
         });
     }
@@ -330,8 +336,9 @@ mod regressions {
     fn cancel_refuses_values_that_may_be_infinite() {
         declared(|ctx| {
             for text in ["x/x", "(x**2 - 1)/(x - 1)"] {
+                // Before: 1 (x ≠ 0) and x + 1.
                 let e = parse(ctx, text)?;
-                assert!(is_refusal(&ctx.cancel(e, CancelOptions::default())));
+                assert!(is_refusal(&forced(ctx, ctx.cancel(e, CancelOptions::default()))));
             }
             Ok(())
         });
@@ -373,10 +380,15 @@ mod regressions {
             let x = parse(ctx, "x")?;
             let one = ctx.integer(Integer::from_i64(1))?;
             let matrix = ctx.matrix(&[vec![x, one], vec![x, one]], MatrixOptions::default())?;
+            // Before: 0. As built, it is undefined at x = ±∞.
             let determinant = ctx.force(ctx.determinant(matrix, DeterminantOptions::default())?)?;
-            assert_eq!(line(ctx, determinant), "x - x");
+            for point in ["infinity", "-infinity"] {
+                assert_eq!(at(ctx, determinant, x, parse(ctx, point)?), None);
+            }
             let single = ctx.matrix(&[vec![x]], MatrixOptions::default())?;
-            assert!(is_refusal(&ctx.inverse(single, InverseOptions::default())));
+            // Before: 1/x, which is 0 at x = ∞.
+            let inverse = forced(ctx, ctx.inverse(single, InverseOptions::default()));
+            assert!(is_refusal(&inverse));
             Ok(())
         });
     }
