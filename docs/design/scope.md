@@ -6,9 +6,9 @@ Approved 2026-12-16. Build good bones before going further.
 
 - the kernel, execution, and arithmetic;
 - `Expression`, `Symbol`, domains, conditions, guards, and construction rules;
-- `Function`, `FunctionCall`, and `Operator` as types;
+- `Function`, `FunctionCall`, and `Operator` as types (built; see [functions and operators](expressions-and-types.md#functions-and-operators));
 - the number layers;
-- workspaces, settings, the disk cache, laziness, and recording;
+- workspaces, settings, the disk cache, laziness, and recording (disk results, negative results, fresh symbols and checkpoints: [status](settings-workspaces-cache.md));
 - operation declarations and the generator;
 - the Python and C bindings;
 - printing and parsing;

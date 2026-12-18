@@ -37,7 +37,9 @@ pub enum Argument {
 
 pub fn argument(kind: Type) -> Argument {
     match kind {
-        Type::Expression | Type::Condition => Argument::Expression { optional: false },
+        Type::Expression | Type::Condition | Type::Operator => {
+            Argument::Expression { optional: false }
+        }
         Type::Integer => Argument::Integer,
         Type::Bool => Argument::Bool,
         Type::Truth => Argument::Truth,
@@ -47,7 +49,9 @@ pub fn argument(kind: Type) -> Argument {
             choices,
         },
         Type::Optional(inner) => match *inner {
-            Type::Expression | Type::Condition => Argument::Expression { optional: true },
+            Type::Expression | Type::Condition | Type::Operator => {
+                Argument::Expression { optional: true }
+            }
             Type::Text => Argument::Text { optional: true },
             Type::Choice(choices) => Argument::Choice {
                 optional: true,
@@ -79,7 +83,7 @@ pub enum Output {
 
 pub fn output(kind: Type) -> Output {
     match kind {
-        Type::Expression | Type::Condition => Output::Expression {
+        Type::Expression | Type::Condition | Type::Operator => Output::Expression {
             optional: false,
             integer: false,
         },
@@ -87,7 +91,7 @@ pub fn output(kind: Type) -> Output {
             optional: false,
             integer: true,
         },
-        Type::Optional(Type::Expression | Type::Condition) => Output::Expression {
+        Type::Optional(Type::Expression | Type::Condition | Type::Operator) => Output::Expression {
             optional: true,
             integer: false,
         },
@@ -109,6 +113,7 @@ pub fn spelling(kind: Type) -> String {
     match kind {
         Type::Expression => "expression".to_owned(),
         Type::Condition => "condition".to_owned(),
+        Type::Operator => "operator".to_owned(),
         Type::Bool => "bool".to_owned(),
         Type::Truth => "truth".to_owned(),
         Type::Integer => "integer".to_owned(),

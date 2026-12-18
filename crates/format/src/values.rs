@@ -28,8 +28,13 @@ impl<'c, 'w> ValueWriter<'c, 'w> {
         }
     }
 
-    /// A value, as in `STEP`. Pending values and fresh symbols cannot be
-    /// written.
+    /// Enables fresh symbols and operators for versioned storage formats.
+    pub fn with_storage_nodes(mut self) -> Self {
+        self.expressions.allow_storage_nodes();
+        self
+    }
+
+    /// A value, as in `STEP`. Pending values cannot be written.
     pub fn value(&mut self, value: &Value) -> Result<(), Error> {
         write_value(self.ctx, &mut self.expressions, &mut self.out, value)
     }
@@ -86,6 +91,13 @@ impl<'b> ValueReader<'b> {
     pub fn new(ctx: &Ctx<'_>, body: &'b [u8]) -> Result<Self, Error> {
         let mut input = Decoder::new(body);
         let expressions = ExpressionReader::read(ctx, &mut input)?;
+        Ok(ValueReader { expressions, input })
+    }
+
+    /// Reads a format version that supports fresh symbols and operators.
+    pub fn with_storage_nodes(ctx: &Ctx<'_>, body: &'b [u8]) -> Result<Self, Error> {
+        let mut input = Decoder::new(body);
+        let expressions = ExpressionReader::read_with_storage_nodes(ctx, &mut input, true)?;
         Ok(ValueReader { expressions, input })
     }
 

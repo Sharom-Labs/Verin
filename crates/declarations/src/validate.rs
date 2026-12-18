@@ -84,7 +84,10 @@ fn check_operation(operation: &Operation, report: &mut impl FnMut(String)) {
     }
 
     match operation.style {
-        CallStyle::Method => {
+        CallStyle::Method | CallStyle::Property | CallStyle::Callable => {
+            if operation.style == CallStyle::Property && operation.parameters.len() != 1 {
+                report("a property takes only the receiver".to_owned());
+            }
             let receiver = operation.parameters.first();
             if !receiver.is_some_and(|first| first.default.is_none() && first.kind.is_expression())
             {
@@ -93,7 +96,7 @@ fn check_operation(operation: &Operation, report: &mut impl FnMut(String)) {
         }
         CallStyle::Static { on } => {
             if !on.is_expression() {
-                report("static methods live on `Expression` or `Condition`".to_owned());
+                report("static methods live on an expression class".to_owned());
             }
         }
         CallStyle::Function => {}

@@ -96,6 +96,7 @@ pub(crate) struct Store {
     /// arguments: keeps the standard library's randomly seeded hasher
     /// (not [`IdMap`](crate::IdMap)) against collision flooding.
     symbol_index: Mutex<HashMap<SymbolKey, Expr>>,
+    operators: Mutex<HashMap<String, Expr>>,
     pendings: Arena<PendingEntry>,
     /// As `symbol_index`.
     pending_index: Mutex<HashMap<u128, Expr>>,
@@ -135,6 +136,7 @@ impl Store {
             intern: InternTable::new(),
             symbols: Arena::new(),
             symbol_index: Mutex::new(HashMap::new()),
+            operators: Mutex::new(HashMap::new()),
             pendings: Arena::new(),
             pending_index: Mutex::new(HashMap::new()),
             memory,
@@ -147,6 +149,22 @@ impl Store {
         if bytes > 0 {
             self.accounted.fetch_add(bytes, Ordering::Relaxed);
             self.memory.allocate(bytes);
+        }
+    }
+
+    pub(crate) fn name_operator(&self, name: &str, operator: Expr) -> Result<(), Error> {
+        let mut operators = lock(&self.operators);
+        match operators.get(name) {
+            Some(&previous) if previous == operator => Ok(()),
+            Some(_) => Err(Error::new(
+                ErrorKind::NameConflict { name: name.into() },
+                format!("the operator '{name}' already has a different formula"),
+            )),
+            None => {
+                operators.insert(name.into(), operator);
+                self.account(TABLE_ENTRY_BYTES + name.len() as u64);
+                Ok(())
+            }
         }
     }
 

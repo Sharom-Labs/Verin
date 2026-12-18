@@ -1,4 +1,4 @@
-//! The cache entry format, tag `CACH`, version 1: one stored result.
+//! The cache entry format, tag `CACH`, version 3: one stored result or checkpoint.
 //!
 //! After the 16-byte header:
 //!
@@ -8,7 +8,7 @@
 //! 3. the build identity that wrote it (16 bytes, little-endian);
 //! 4. a value body (`cedar_format::ValueWriter`): the expression
 //!    table, then the operation's exact name, the argument count and the
-//!    arguments, the result, and the steps (0, or 1, the step count, and
+//!    arguments, an outcome tag (0 value, 1 definitive error, 2 checkpoint), its body, and the steps (0, or 1, the step count, and
 //!    the steps as in `STEP`).
 //!
 //! The arguments are stored so that a hit is confirmed against the call
@@ -17,13 +17,13 @@
 
 use cedar_format::RecordedStep;
 use cedar_format::{ValueReader, ValueWriter, body, header};
-use cedar_kernel::{Ctx, Error, OperationId, Value};
+use cedar_kernel::{Ctx, Error, ErrorKind, OperationId, Value};
 
 use crate::hash::checksum;
 use crate::identity::BuildIdentity;
 
 pub const ENTRY_TAG: [u8; 4] = *b"CACH";
-pub const ENTRY_VERSION: u32 = 1;
+pub const ENTRY_VERSION: u32 = 3;
 
 const FIXED: usize = 48;
 
@@ -32,28 +32,52 @@ const FIXED: usize = 48;
 pub(crate) struct StoredResult {
     pub(crate) operation: String,
     pub(crate) arguments: Vec<Value>,
-    pub(crate) output: Value,
+    pub(crate) output: Outcome,
     pub(crate) steps: Option<Vec<RecordedStep>>,
 }
 
-/// Encodes an entry. Fails for values the format cannot hold (pending
-/// values, fresh symbols): such results are not cached.
+#[derive(Debug, PartialEq)]
+pub(crate) enum Outcome {
+    Finished(Result<Value, Error>),
+    Checkpoint(Value),
+}
+
+pub(crate) enum WriteOutcome<'a> {
+    Finished(&'a Result<Value, Error>),
+    Checkpoint(&'a Value),
+}
+
+/// Encodes an entry. Pending values and errors not known to be definitive
+/// are not saved as finished results.
 pub(crate) fn write_entry(
     ctx: &Ctx<'_>,
     key: u128,
     identity: BuildIdentity,
     operation: OperationId,
     arguments: &[Value],
-    output: &Value,
+    output: WriteOutcome<'_>,
     steps: Option<&[RecordedStep]>,
 ) -> Result<Vec<u8>, Error> {
-    let mut writer = ValueWriter::new(ctx);
+    let mut writer = ValueWriter::new(ctx).with_storage_nodes();
     writer.text(ctx.registry().operation_name(operation));
     writer.unsigned(arguments.len() as u64);
     for argument in arguments {
         writer.value(argument)?;
     }
-    writer.value(output)?;
+    match output {
+        WriteOutcome::Finished(Ok(value)) => {
+            writer.byte(0);
+            writer.value(value)?;
+        }
+        WriteOutcome::Finished(Err(error)) => {
+            writer.byte(1);
+            write_error(&mut writer, error)?;
+        }
+        WriteOutcome::Checkpoint(state) => {
+            writer.byte(2);
+            writer.value(state)?;
+        }
+    }
     match steps {
         None => writer.byte(0),
         Some(steps) => {
@@ -102,13 +126,18 @@ pub(crate) fn verify(bytes: &[u8]) -> Option<VerifiedEntry<'_>> {
 
 /// Decodes a verified entry's body into the context's workspace.
 pub(crate) fn read_body(ctx: &Ctx<'_>, body: &[u8]) -> Result<StoredResult, Error> {
-    let mut reader = ValueReader::new(ctx, body)?;
+    let mut reader = ValueReader::with_storage_nodes(ctx, body)?;
     let operation = reader.text()?;
     let count = reader.length()?;
     let arguments = (0..count)
         .map(|_| reader.value(ctx))
         .collect::<Result<Vec<_>, _>>()?;
-    let output = reader.value(ctx)?;
+    let output = match reader.byte()? {
+        0 => Outcome::Finished(Ok(reader.value(ctx)?)),
+        1 => Outcome::Finished(Err(read_error(&mut reader)?)),
+        2 => Outcome::Checkpoint(reader.value(ctx)?),
+        _ => return Err(crate::invalid("a cache entry has an invalid outcome tag")),
+    };
     let steps = match reader.byte()? {
         0 => None,
         1 => {
@@ -128,4 +157,54 @@ pub(crate) fn read_body(ctx: &Ctx<'_>, body: &[u8]) -> Result<StoredResult, Erro
         output,
         steps,
     })
+}
+
+// Only deterministic mathematical and search verdicts are eligible. Do
+// not persist limits, evidence requirements, workspace errors or bugs.
+fn write_error(writer: &mut ValueWriter<'_, '_>, error: &Error) -> Result<(), Error> {
+    let tag = match error.kind {
+        ErrorKind::Undefined { .. } => 0,
+        ErrorKind::NoLimit => 1,
+        ErrorKind::SingularMatrix => 2,
+        ErrorKind::NotDiagonalizable => 3,
+        ErrorKind::SolutionNotFound => 4,
+        ErrorKind::IntegralNotFound => 5,
+        ErrorKind::RewriteNotFound => 6,
+        _ => return Err(crate::invalid("this error is not a finished result")),
+    };
+    writer.byte(tag);
+    writer.text(&error.message);
+    if let ErrorKind::Undefined { condition } = error.kind {
+        writer.byte(u8::from(condition.is_some()));
+        if let Some(condition) = condition {
+            writer.expression(condition)?;
+        }
+    }
+    Ok(())
+}
+
+fn read_error(reader: &mut ValueReader<'_>) -> Result<Error, Error> {
+    let tag = reader.byte()?;
+    let message = reader.text()?;
+    let kind = match tag {
+        0 => ErrorKind::Undefined {
+            condition: match reader.byte()? {
+                0 => None,
+                1 => Some(reader.expression()?),
+                _ => {
+                    return Err(crate::invalid(
+                        "an undefined result has an invalid condition marker",
+                    ));
+                }
+            },
+        },
+        1 => ErrorKind::NoLimit,
+        2 => ErrorKind::SingularMatrix,
+        3 => ErrorKind::NotDiagonalizable,
+        4 => ErrorKind::SolutionNotFound,
+        5 => ErrorKind::IntegralNotFound,
+        6 => ErrorKind::RewriteNotFound,
+        _ => return Err(crate::invalid("a cache entry has an invalid error tag")),
+    };
+    Ok(Error::new(kind, message))
 }

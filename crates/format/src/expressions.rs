@@ -16,15 +16,17 @@
 //! | 6 | call | function, count, argument nodes |
 //! | 7 | application | head node, count, argument nodes |
 //! | 8 | guarded | value node, count, condition nodes |
+//! | 9 | fresh symbol (opt-in) | invocation (16-byte LE), local index, decorations, optional domain node |
+//! | 10 | operator (opt-in) | optional name, formula node |
 //!
 //! A function is its name and decorations. Decorations are: count and
 //! marks over, count and marks under (one byte each, in `Mark` declaration
 //! order from 0), optional left superscript, optional left subscript, and
-//! the number of primes (one byte). Pending values and fresh symbols cannot
-//! be written in version 1.
+//! the number of primes (one byte). Pending values cannot be written; fresh
+//! symbols and operators require an enclosing format that opts in.
 
 use cedar_kernel::{
-    Ctx, Decorations, Error, Expr, FunctionId, IdMap, Mark, NodeView, SymbolOptions,
+    Ctx, Decorations, Error, Expr, FreshOrigin, FunctionId, IdMap, Mark, NodeView, SymbolOptions,
 };
 
 use super::invalid;
@@ -48,6 +50,7 @@ pub(crate) struct ExpressionWriter<'c, 'w> {
     ctx: &'c Ctx<'w>,
     numbers: IdMap<Expr, u64>,
     table: Encoder,
+    storage_nodes: bool,
 }
 
 impl<'c, 'w> ExpressionWriter<'c, 'w> {
@@ -56,7 +59,12 @@ impl<'c, 'w> ExpressionWriter<'c, 'w> {
             ctx,
             numbers: IdMap::default(),
             table: Encoder::default(),
+            storage_nodes: false,
         }
+    }
+
+    pub(crate) fn allow_storage_nodes(&mut self) {
+        self.storage_nodes = true;
     }
 
     /// The table: node count, then the nodes.
@@ -86,14 +94,19 @@ impl<'c, 'w> ExpressionWriter<'c, 'w> {
             }
             NodeView::Symbol(id) => {
                 let definition = self.ctx.symbol_definition(id)?;
-                if definition.fresh.is_some() {
-                    return Err(invalid(
-                        "fresh symbols cannot be written in format version 1",
-                    ));
+                if definition.fresh.is_some() && !self.storage_nodes {
+                    return Err(invalid("this format cannot carry fresh symbols"));
                 }
                 let domain = definition.domain.map(|d| self.number(d)).transpose()?;
-                node.byte(2);
-                node.text(definition.name);
+                if let Some(origin) = definition.fresh {
+                    node.byte(9);
+                    node.bytes
+                        .extend_from_slice(&origin.invocation.to_le_bytes());
+                    node.unsigned(u64::from(origin.local_index));
+                } else {
+                    node.byte(2);
+                    node.text(definition.name);
+                }
                 decorations(&mut node, definition.decorations);
                 optional_number(&mut node, domain);
             }
@@ -133,6 +146,18 @@ impl<'c, 'w> ExpressionWriter<'c, 'w> {
                 node.byte(8);
                 node.unsigned(value);
                 list(&mut node, &conditions);
+            }
+            NodeView::Operator { name, formula } => {
+                if !self.storage_nodes {
+                    return Err(invalid("this format cannot carry operators"));
+                }
+                let formula = self.number(formula)?;
+                node.byte(10);
+                node.byte(u8::from(name.is_some()));
+                if let Some(name) = name {
+                    node.text(name);
+                }
+                node.unsigned(formula);
             }
             NodeView::Pending(_) => {
                 return Err(invalid(
@@ -216,13 +241,23 @@ fn read_decorations(input: &mut Decoder<'_>) -> Result<Decorations, Error> {
 /// the context (so calls are constructed again, as canonical nodes are).
 pub(crate) struct ExpressionReader {
     nodes: Vec<Expr>,
+    storage_nodes: bool,
 }
 
 impl ExpressionReader {
     pub(crate) fn read(ctx: &Ctx<'_>, input: &mut Decoder<'_>) -> Result<Self, Error> {
+        Self::read_with_storage_nodes(ctx, input, false)
+    }
+
+    pub(crate) fn read_with_storage_nodes(
+        ctx: &Ctx<'_>,
+        input: &mut Decoder<'_>,
+        storage_nodes: bool,
+    ) -> Result<Self, Error> {
         let count = input.length()?;
         let mut reader = ExpressionReader {
             nodes: Vec::with_capacity(count),
+            storage_nodes,
         };
         for _ in 0..count {
             ctx.check()?;
@@ -325,6 +360,31 @@ impl ExpressionReader {
                 let value = self.expression(input)?;
                 let conditions = self.expressions(input)?;
                 ctx.guarded(value, &conditions)
+            }
+            9 if self.storage_nodes => {
+                let invocation = u128::from_le_bytes(input.take_slice(16)?.try_into().unwrap());
+                let local_index = u32::try_from(input.unsigned()?)
+                    .map_err(|_| invalid("a fresh symbol index is too large"))?;
+                let decorations = read_decorations(input)?;
+                let domain = self.optional_expression(input)?;
+                ctx.restore_fresh_symbol(
+                    FreshOrigin {
+                        invocation,
+                        local_index,
+                    },
+                    SymbolOptions {
+                        decorations,
+                        domain,
+                    },
+                )
+            }
+            10 if self.storage_nodes => {
+                let name = match input.byte()? {
+                    0 => None,
+                    1 => Some(input.text()?),
+                    _ => return Err(invalid("an operator name marker is invalid")),
+                };
+                ctx.restore_operator(name.as_deref(), self.expression(input)?)
             }
             tag => Err(invalid(format!("node tag {tag} is unknown"))),
         }

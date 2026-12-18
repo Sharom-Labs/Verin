@@ -51,7 +51,7 @@ mod value;
 mod workspace;
 
 pub use budget::Budget;
-pub use cache::{Compute, ResultCache};
+pub use cache::{Checkpoints, Compute, ResultCache};
 /// Re-exported so generated API code can name them without depending on
 /// `cedar-arithmetic` directly.
 pub use cedar_arithmetic::{Integer, ParseIntegerError, Rational};

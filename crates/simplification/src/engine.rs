@@ -7,7 +7,7 @@
 use std::time::Duration;
 
 use cedar_kernel::{
-    BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, IdMap, NodeView, Value,
+    BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, IdMap, Integer, NodeView, Value,
 };
 
 use crate::methods::{METHODS, Tools};
@@ -19,6 +19,15 @@ pub fn simplify_with_report(
     ctx: &Ctx<'_>,
     e: Expr,
     options: &Options,
+) -> Result<(Expr, Report), Error> {
+    simplify_impl(ctx, e, options, false)
+}
+
+pub(crate) fn simplify_impl(
+    ctx: &Ctx<'_>,
+    e: Expr,
+    options: &Options,
+    resumable: bool,
 ) -> Result<(Expr, Report), Error> {
     let started = ctx.run().clock().elapsed();
     ctx.check()?;
@@ -81,7 +90,17 @@ pub fn simplify_with_report(
             1_000u64.saturating_add(size.saturating_mul(64))
         }
     });
-    let mut current = engine.passes(value)?;
+    let mut start = value;
+    if resumable
+        && let Some(Value::List(state)) = ctx.load_checkpoint()?
+        && let [Value::Expr(current), Value::Integer(work)] = state.as_slice()
+        && let Some(work) = work.to_i128().and_then(|n| u64::try_from(n).ok())
+        && work <= engine.report.budget
+    {
+        start = *current;
+        engine.report.work = work;
+    }
+    let mut current = engine.passes(start, resumable)?;
     if options.strategy == Strategy::Search {
         current = engine.search(current)?;
     }
@@ -117,7 +136,7 @@ impl Engine<'_, '_, '_> {
         }
     }
 
-    fn passes(&mut self, start: Expr) -> Result<Expr, Error> {
+    fn passes(&mut self, start: Expr, resumable: bool) -> Result<Expr, Error> {
         let mut current = start;
         let mut current_size = self.tools.size(current)?;
         loop {
@@ -133,6 +152,14 @@ impl Engine<'_, '_, '_> {
             current_size = next_size;
             if self.report.budget_exhausted {
                 return Ok(current);
+            }
+            if resumable {
+                self.tools.ctx.checkpoint(|| {
+                    Value::List(vec![
+                        Value::Expr(current),
+                        Value::Integer(Integer::from_u64(self.report.work)),
+                    ])
+                });
             }
         }
     }
@@ -169,7 +196,7 @@ impl Engine<'_, '_, '_> {
             theorems: Vec::new(),
             conditions: Vec::new(),
         });
-        let candidate = self.passes(expanded)?;
+        let candidate = self.passes(expanded, false)?;
         if self.tools.size(candidate)? < self.tools.size(start)? {
             Ok(candidate)
         } else {

@@ -47,7 +47,9 @@ pub fn is_complete(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
                 stack.push(value);
                 stack.extend_from_slice(conditions);
             }
-            NodeView::Lambda { body, .. } => stack.push(body),
+            NodeView::Lambda { body, .. } | NodeView::Operator { formula: body, .. } => {
+                stack.push(body)
+            }
             NodeView::Pending(_) => stack.push(ctx.force(e)?),
             NodeView::Integer(_)
             | NodeView::Rational(_)

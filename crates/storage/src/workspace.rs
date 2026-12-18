@@ -2,29 +2,32 @@
 //! for cacheable operations, and the keys the workspace produced or used
 //! (which a save file carries).
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use cedar_format::RecordedStep;
 use cedar_kernel::{
-    Compute, ConstructionRecord, Ctx, Error, ErrorKind, OperationId, Recorder, ResultCache, Step,
-    Value,
+    Checkpoints, Compute, ConstructionRecord, Ctx, Error, ErrorKind, OperationId, Recorder,
+    ResultCache, Step, Value,
 };
 
 use crate::cache::{DiskCache, Opened, lock};
-use crate::entry::{StoredResult, read_body, verify, write_entry};
+use crate::entry::{Outcome, StoredResult, WriteOutcome, read_body, verify, write_entry};
+use crate::hash::Hasher;
 use crate::identity::BuildIdentity;
 
 pub(crate) struct WorkspaceCache {
     disk: Arc<DiskCache>,
     /// Keys of the entries this workspace wrote or answered from, in order.
-    keys: Mutex<Vec<u128>>,
+    keys: Arc<Mutex<Vec<u128>>>,
 }
 
 impl WorkspaceCache {
     pub(crate) fn new(disk: Arc<DiskCache>) -> WorkspaceCache {
         WorkspaceCache {
             disk,
-            keys: Mutex::new(Vec::new()),
+            keys: Arc::new(Mutex::new(Vec::new())),
         }
     }
 
@@ -35,12 +38,12 @@ impl WorkspaceCache {
     pub(crate) fn keys(&self) -> Vec<u128> {
         lock(&self.keys).clone()
     }
+}
 
-    fn remember(&self, key: u128) {
-        let mut keys = lock(&self.keys);
-        if !keys.contains(&key) {
-            keys.push(key);
-        }
+fn remember(keys: &Mutex<Vec<u128>>, key: u128) {
+    let mut keys = lock(keys);
+    if !keys.contains(&key) {
+        keys.push(key);
     }
 }
 
@@ -113,14 +116,20 @@ impl ResultCache for WorkspaceCache {
             match decode(ctx, &bytes, key, identity, operation, arguments)? {
                 // Inside a recording, an entry without steps is recomputed
                 // with steps kept.
-                Found::Answer(stored) if recorder.is_none() || stored.steps.is_some() => {
+                Found::Answer(stored)
+                    if matches!(stored.output, Outcome::Finished(_))
+                        && (recorder.is_none() || stored.steps.is_some()) =>
+                {
                     store.touch(key);
                     if let (Some(recorder), Some(steps)) = (&recorder, stored.steps) {
                         replay(recorder.as_ref(), steps);
                     }
                     self.disk.count_hit();
-                    self.remember(key);
-                    return Ok(stored.output);
+                    remember(&self.keys, key);
+                    if let Outcome::Finished(output) = stored.output {
+                        return output;
+                    }
+                    unreachable!("finished outcome checked above");
                 }
                 Found::Answer(_) | Found::Unusable => {}
                 Found::Damaged => store.remove(key),
@@ -128,25 +137,41 @@ impl ResultCache for WorkspaceCache {
         }
         self.disk.count_miss();
         let start = ctx.run().clock().elapsed();
-        let (output, steps) = match recorder {
-            None => (compute(ctx)?, None),
+        let (output, steps, resumed) = match recorder {
+            None => {
+                let mut hash = Hasher::new();
+                hash.bytes(b"checkpoint");
+                hash.u128(key);
+                let checkpoint = Arc::new(DiskCheckpoint {
+                    opened: opened.clone(),
+                    keys: self.keys.clone(),
+                    key: hash.finish(),
+                    identity,
+                    operation,
+                    arguments: arguments.to_vec(),
+                    last_write: Mutex::new(start),
+                    resumed: AtomicBool::new(false),
+                });
+                let output = ctx.with_checkpoints(checkpoint.clone(), compute);
+                (output, None, checkpoint.resumed.load(Ordering::Relaxed))
+            }
             Some(recorder) => {
                 let collector = Arc::new(Collector {
                     forward: recorder,
                     steps: Mutex::new(Vec::new()),
                 });
-                let output = ctx.with_recorder(collector.clone(), |ctx| compute(ctx))?;
+                let output = ctx.with_recorder(collector.clone(), |ctx| compute(ctx));
                 let steps = std::mem::take(&mut *lock(&collector.steps));
-                (output, Some(steps))
+                (output, Some(steps), false)
             }
         };
         let elapsed = ctx.run().clock().elapsed().saturating_sub(start);
-        if elapsed >= opened.minimum_work {
+        if resumed || elapsed >= opened.minimum_work {
             self.store(
                 ctx, &opened, key, identity, operation, arguments, &output, steps,
             );
         }
-        Ok(output)
+        output
     }
 }
 
@@ -162,7 +187,7 @@ impl WorkspaceCache {
         identity: BuildIdentity,
         operation: OperationId,
         arguments: &[Value],
-        output: &Value,
+        output: &Result<Value, Error>,
         steps: Option<Vec<RecordedStep>>,
     ) {
         let Ok(store) = &opened.store else {
@@ -174,13 +199,21 @@ impl WorkspaceCache {
             identity,
             operation,
             arguments,
-            output,
+            WriteOutcome::Finished(output),
             steps.as_deref(),
         ) {
             Ok(bytes) => bytes,
             // Steps the format cannot hold: keep the result alone.
             Err(_) if steps.is_some() => {
-                match write_entry(ctx, key, identity, operation, arguments, output, None) {
+                match write_entry(
+                    ctx,
+                    key,
+                    identity,
+                    operation,
+                    arguments,
+                    WriteOutcome::Finished(output),
+                    None,
+                ) {
                     Ok(bytes) => bytes,
                     Err(_) => return,
                 }
@@ -189,7 +222,84 @@ impl WorkspaceCache {
         };
         if store.write(key, &bytes, &|| ctx.check().is_err()).is_ok() {
             self.disk.count_write();
-            self.remember(key);
+            remember(&self.keys, key);
+        }
+    }
+}
+
+/// Uses the same atomic store, build identity, key checks and eviction as a
+/// result, but a separate key. Recording deliberately runs from the start
+/// rather than silently dropping the steps executed before a checkpoint.
+struct DiskCheckpoint {
+    opened: Arc<Opened>,
+    keys: Arc<Mutex<Vec<u128>>>,
+    key: u128,
+    identity: BuildIdentity,
+    operation: OperationId,
+    arguments: Vec<Value>,
+    last_write: Mutex<Duration>,
+    resumed: AtomicBool,
+}
+
+impl Checkpoints for DiskCheckpoint {
+    fn load(&self, ctx: &Ctx<'_>) -> Result<Option<Value>, Error> {
+        let Some((store, bytes)) = self
+            .opened
+            .store
+            .as_ref()
+            .ok()
+            .and_then(|store| Some((store, store.read(self.key)?)))
+        else {
+            return Ok(None);
+        };
+        match decode(
+            ctx,
+            &bytes,
+            self.key,
+            self.identity,
+            self.operation,
+            &self.arguments,
+        )? {
+            Found::Answer(StoredResult {
+                output: Outcome::Checkpoint(state),
+                ..
+            }) => {
+                store.touch(self.key);
+                remember(&self.keys, self.key);
+                self.resumed.store(true, Ordering::Relaxed);
+                Ok(Some(state))
+            }
+            Found::Damaged => {
+                store.remove(self.key);
+                Ok(None)
+            }
+            _ => Ok(None),
+        }
+    }
+
+    fn save(&self, ctx: &Ctx<'_>, state: &Value) {
+        let now = ctx.run().clock().elapsed();
+        let mut last = lock(&self.last_write);
+        if now.saturating_sub(*last) < self.opened.minimum_work {
+            return;
+        }
+        *last = now;
+        let Ok(store) = &self.opened.store else {
+            return;
+        };
+        if let Ok(bytes) = write_entry(
+            ctx,
+            self.key,
+            self.identity,
+            self.operation,
+            &self.arguments,
+            WriteOutcome::Checkpoint(state),
+            None,
+        ) && store
+            .write(self.key, &bytes, &|| ctx.check().is_err())
+            .is_ok()
+        {
+            remember(&self.keys, self.key);
         }
     }
 }

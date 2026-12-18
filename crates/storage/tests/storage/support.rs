@@ -47,7 +47,7 @@ fn quick_identity(_ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     Ok(arguments[0].clone())
 }
 
-/// Makes a fresh symbol, which the entry format cannot hold.
+/// Makes a fresh symbol whose identity depends on the invocation.
 fn fresh(ctx: &Ctx<'_>, _arguments: &[Value]) -> Result<Value, Error> {
     COMPUTED.with(|count| count.set(count.get() + 1));
     Ok(Value::Expr(ctx.fresh_symbol(0, SymbolOptions::default())?))
@@ -59,7 +59,47 @@ fn failing(_ctx: &Ctx<'_>, _arguments: &[Value]) -> Result<Value, Error> {
     Err(Error::new(ErrorKind::IntegralNotFound, "no integral found"))
 }
 
-pub const CACHEABLE: &[&str] = &["test.double", "test.quick", "test.fresh", "test.failing"];
+/// A deterministic multi-step operation: each step costs one fake second.
+fn resumable_sum(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    let [Value::Integer(end)] = arguments else {
+        unreachable!()
+    };
+    let end = end.to_i64().unwrap();
+    let (mut first, mut sum) = match ctx.load_checkpoint()? {
+        Some(Value::List(state)) => match state.as_slice() {
+            [Value::Integer(next), Value::Integer(sum)] => {
+                (next.to_i64().unwrap(), sum.to_i64().unwrap())
+            }
+            _ => unreachable!(),
+        },
+        _ => (1, 0),
+    };
+    while first <= end {
+        ctx.check()?;
+        COMPUTED.with(|count| count.set(count.get() + 1));
+        if let Clock::Fake(clock) = ctx.run().clock() {
+            clock.advance(Duration::from_secs(1));
+        }
+        sum += first;
+        first += 1;
+        ctx.checkpoint(|| {
+            Value::List(vec![
+                Value::Integer(Integer::from_i64(first)),
+                Value::Integer(Integer::from_i64(sum)),
+            ])
+        });
+    }
+    ctx.check()?;
+    Ok(Value::Integer(Integer::from_i64(sum)))
+}
+
+pub const CACHEABLE: &[&str] = &[
+    "test.double",
+    "test.quick",
+    "test.fresh",
+    "test.failing",
+    "test.sum",
+];
 
 fn build(extra: Option<&'static str>) -> Registry {
     let mut builder = RegistryBuilder::new();
@@ -69,6 +109,7 @@ fn build(extra: Option<&'static str>) -> Registry {
     builder.operation("test.quick", quick_identity).unwrap();
     builder.operation("test.fresh", fresh).unwrap();
     builder.operation("test.failing", failing).unwrap();
+    builder.operation("test.sum", resumable_sum).unwrap();
     builder.operation("test.plain", quick_identity).unwrap();
     let mut declared: Vec<&str> = CACHEABLE.to_vec();
     declared.push("test.plain");

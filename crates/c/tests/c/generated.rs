@@ -201,3 +201,32 @@ fn simplify_a_zero_second_budget_returns_the_original_expression() {
         }
     }
 }
+
+#[test]
+fn operators_apply_and_compose_through_the_c_api() {
+    let session = Session::new();
+    let identity = session.parse("(#1 ↦ #1)");
+    let f = session.parse("(#1 ↦ #1^2)");
+    let (mut operator, mut square, mut output) = (0, 0, 0);
+    let mut linear = 0;
+    unsafe {
+        assert_eq!(
+            cedar_operator_from_formula(session.ctx, identity, std::ptr::null(), &mut operator),
+            OK
+        );
+        assert_eq!(
+            cedar_multiply(session.ctx, operator, operator, &mut square),
+            OK
+        );
+        assert_eq!(
+            cedar_operator_apply(session.ctx, square, f, std::ptr::null(), &mut output),
+            OK
+        );
+        assert_eq!(output, f);
+        assert_eq!(
+            cedar_operator_is_linear(session.ctx, square, std::ptr::null(), &mut linear),
+            OK
+        );
+        assert_eq!(linear, 1);
+    }
+}

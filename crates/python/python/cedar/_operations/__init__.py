@@ -9,6 +9,7 @@ from . import rewriting
 from . import printing
 from . import parsing
 from . import units
+from . import sets
 from . import algebra
 from . import algebraic_numbers
 from . import elementary_functions
@@ -22,6 +23,7 @@ from .rewriting import *  # noqa: F403
 from .printing import *  # noqa: F403
 from .parsing import *  # noqa: F403
 from .units import *  # noqa: F403
+from .sets import *  # noqa: F403
 from .algebra import *  # noqa: F403
 from .algebraic_numbers import *  # noqa: F403
 from .elementary_functions import *  # noqa: F403
@@ -37,6 +39,7 @@ EXPRESSION_METHODS = (
     *printing.EXPRESSION_METHODS,
     *parsing.EXPRESSION_METHODS,
     *units.EXPRESSION_METHODS,
+    *sets.EXPRESSION_METHODS,
     *algebra.EXPRESSION_METHODS,
     *algebraic_numbers.EXPRESSION_METHODS,
     *elementary_functions.EXPRESSION_METHODS,
@@ -53,6 +56,7 @@ CONDITION_METHODS = (
     *printing.CONDITION_METHODS,
     *parsing.CONDITION_METHODS,
     *units.CONDITION_METHODS,
+    *sets.CONDITION_METHODS,
     *algebra.CONDITION_METHODS,
     *algebraic_numbers.CONDITION_METHODS,
     *elementary_functions.CONDITION_METHODS,
@@ -62,4 +66,8 @@ CONDITION_METHODS = (
     *simplification.CONDITION_METHODS,
     *solving.CONDITION_METHODS,
     *integration.CONDITION_METHODS,
+)
+
+OPERATOR_METHODS = (
+    *sets.OPERATOR_METHODS,
 )

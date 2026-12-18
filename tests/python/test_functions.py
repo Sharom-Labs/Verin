@@ -99,3 +99,83 @@ def test_saving_and_loading(tmp_path):
     work = load(path)
     loaded = work["motion"]
     assert str(loaded) == "p(s)·p′(s)"
+
+
+def test_operator_identity_and_named_declarations():
+    from cedar import Operator
+
+    identity = Operator.from_formula(lambda f: f)
+    assert isinstance(identity, Function)
+    assert identity.is_linear is True
+    assert identity(q1) == q1
+    assert identity == Operator.from_formula(lambda g: g)
+    assert hash(identity) == hash(Operator.from_formula(lambda g: g))
+    with pytest.raises(InvalidArgument):
+        identity(q1(t))
+    named = Operator.from_formula("Identity", lambda f: f)
+    assert str(named) == "Identity"
+    assert named != identity
+    assert named == Operator.from_formula("Identity", lambda g: g)
+    with pytest.raises(NameConflict):
+        Operator.from_formula("Identity", lambda f: derivative_of(f, 1))
+
+
+def test_operator_composition_is_application_in_order():
+    from cedar import Operator
+
+    sin = Expression.parse("sin(t)").function
+
+    derivative = Operator.from_formula("D", lambda f: derivative_of(f, 1))
+    replace = Operator.from_formula(lambda f: sin)
+    identity = Operator.from_formula(lambda f: f)
+    assert derivative.is_linear is True
+    assert (derivative * derivative).is_linear is True
+    assert (derivative * replace)(q1) != (replace * derivative)(q1)
+    for a, b in [(identity, derivative), (derivative, derivative), (derivative, replace)]:
+        composed = a * b
+        assert isinstance(composed, Operator)
+        assert composed(q1) == a(b(q1))
+        assert eval(repr(composed), globals() | locals()) == composed
+    assert (identity * derivative) * replace == identity * (derivative * replace)
+    assert (derivative * derivative)(q1)(t) == q1(t).derivative(t, 2)
+
+
+def test_a_composition_does_not_hide_an_undefined_intermediate():
+    from cedar import Operator
+
+    sin = Expression.parse("sin(t)").function
+
+    second_partial = Operator.from_formula(lambda f: derivative_of(f, 2))
+    replace = Operator.from_formula(lambda f: sin)
+    with pytest.raises(InvalidArgument, match="no argument 2"):
+        (replace * second_partial)(q1)
+
+
+def test_operator_save_load_preserves_type_and_application(tmp_path):
+    from cedar import Operator
+
+    path = tmp_path / "operators.cedar"
+    with Workspace() as workspace:
+        derivative = Operator.from_formula("D", lambda f: derivative_of(f, 1))
+        workspace.save(path, derivative=derivative, second=derivative * derivative)
+    with Workspace():
+        work = load(path, merge=True)
+        f = Function("f", arity=1)
+        assert isinstance(work["second"], Operator)
+        assert work["derivative"] == Operator.from_formula("D", lambda f: derivative_of(f, 1))
+        assert work["second"](f) == derivative_of(derivative_of(f, 1), 1)
+
+
+def test_operator_linearity_and_code_for_constant_maps():
+    from cedar import Operator
+
+    zero = Expression.parse("(#1 ↦ 0)")
+    one = Expression.parse("(#1 ↦ 1)")
+    assert Operator.from_formula(lambda f: zero).is_linear is True
+    constant = Operator.from_formula(lambda f: one)
+    assert constant.is_linear is False
+    assert eval(repr(constant), globals() | locals()) == constant
+    _operator_input = Function("_operator_input", arity=1)
+    captured = Operator.from_formula(lambda f: _operator_input)
+    assert captured(q1) == _operator_input
+    assert eval(repr(captured), globals() | locals()) == captured

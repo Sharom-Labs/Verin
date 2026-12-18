@@ -1,7 +1,7 @@
 //! File names in the entries directory.
 //!
 //! ```text
-//! <cache folder>/entries-v1/      one directory per entry format version
+//! <cache folder>/entries-v3/      one directory per entry format version
 //!     3f/                         256 shards: the key's first byte, in hex
 //!         3fa2…c1.entry           one entry: the key, 32 hex digits
 //!         3fa2…c1.<process>-<n>.tmp   being written; renamed into place

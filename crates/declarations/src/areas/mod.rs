@@ -11,6 +11,7 @@ pub mod linear_algebra;
 pub mod parsing;
 pub mod printing;
 pub mod rewriting;
+pub mod sets;
 pub mod simplification;
 pub mod solving;
 pub mod units;

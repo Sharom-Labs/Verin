@@ -20,6 +20,7 @@ mod expression;
 mod functions;
 mod interrupts;
 mod operations;
+mod operators;
 mod panics;
 mod scopes;
 mod settings;
@@ -40,6 +41,7 @@ fn _cedar(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<classes::Symbol>()?;
     module.add_class::<classes::Function>()?;
     module.add_class::<classes::FunctionCall>()?;
+    module.add_class::<classes::Operator>()?;
     module.add_class::<classes::Condition>()?;
     module.add_class::<classes::SetExpression>()?;
     module.add_class::<classes::InfiniteValue>()?;

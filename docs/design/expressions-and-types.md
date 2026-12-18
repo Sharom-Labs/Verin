@@ -58,6 +58,19 @@ result costs one node read (about 100 instructions on `x + y`).
   `is_linear` computed from the formula, spectral methods only for operators
   proved linear.
 
+  **As built:** `Operator` is a `Function` backed by a distinct engine value.
+  `Operator.from_formula(lambda f: f)` captures a symbolic formula once;
+  `Operator.from_formula("D", lambda f: derivative_of(f, 1))` uses the
+  existing partial-derivative head. A unary Cedar lambda can also supply the
+  formula. Named operators have one formula per workspace; an incompatible
+  redeclaration raises `NameConflict`. Anonymous operators compare by their
+  canonical formula, including the ordered, flattened sequence of a
+  composition. `A * B` applies `B` first. A formula must return a function
+  when applied. `is_linear` returns `True` or `False` when the formula decides
+  it (e.g. identity or a nonzero constant function), and `None` otherwise.
+  There is no new proof-evidence level or spectral API. The constructor,
+  application and linearity check have shared Rust and C declarations.
+
 ## Constants and infinities
 
 - `NamedConstant` is a `Number`, a sibling of `Symbol`.

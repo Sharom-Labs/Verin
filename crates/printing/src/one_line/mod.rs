@@ -160,6 +160,17 @@ impl<'w> Printer<'_, 'w> {
                 self.out.push(')');
             }
             // `resolve` forces pending values.
+            NodeView::Operator {
+                name: Some(name), ..
+            } => self.out.push_str(name),
+            NodeView::Operator {
+                name: None,
+                formula,
+            } => {
+                self.out.push_str("Operator(");
+                self.expression(formula, level::IMPLIES)?;
+                self.out.push(')');
+            }
             NodeView::Pending(_) => unreachable!("pending values are forced before printing"),
         }
         Ok(())

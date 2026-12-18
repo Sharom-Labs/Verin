@@ -74,7 +74,7 @@ fn different_arguments_or_result_settings_are_different_entries() {
 
 #[test]
 #[ignore = "slow: temporary directory"]
-fn quick_results_failures_and_fresh_symbols_are_not_stored() {
+fn short_calls_are_not_stored() {
     let directory = TemporaryDirectory::new();
     let clock = FakeClock::new();
     let cache = cedar_storage::DiskCache::new(CacheConfig {
@@ -100,6 +100,71 @@ fn quick_results_failures_and_fresh_symbols_are_not_stored() {
         Ok(())
     });
     assert_eq!(entry_files(directory.path()).len(), 1);
+}
+
+#[test]
+#[ignore = "slow: several disk entries and a transfer between caches"]
+fn fresh_unevaluated_and_negative_outcomes_equal_recomputation_after_load() {
+    use cedar_storage::{SaveOptions, SavedItem, load, save};
+    let source = TemporaryDirectory::new();
+    let destination = TemporaryDirectory::new();
+    let clock = FakeClock::new();
+    let source_cache = cache(source.path(), &clock);
+    let workspace = workspace_with(registry(), &source_cache);
+    // Vary the invocation key: each fresh symbol must retain its distinct
+    // identity even when it crosses both the save and cache formats.
+    let inputs = [2, -5, 0, 13];
+    let saved = run(&workspace, &clock, |ctx| {
+        let mut items = Vec::new();
+        for n in inputs {
+            let x = ctx.integer(Integer::from_i64(n))?;
+            let (fresh, ran) = call(ctx, "test.fresh", x)?;
+            assert_eq!(ran, 1);
+            items.push((n.to_string(), SavedItem::Value(fresh)));
+            assert_eq!(call(ctx, "test.quick", x)?.0, Value::Expr(x));
+            assert_eq!(
+                ctx.call_named("test.failing", &[Value::Expr(x)])
+                    .unwrap_err()
+                    .kind,
+                ErrorKind::IntegralNotFound
+            );
+        }
+        save(ctx, &items, &SaveOptions::default())
+    });
+    let destination_cache = cache(destination.path(), &clock);
+    let workspace = workspace_with(registry(), &destination_cache);
+    run(&workspace, &clock, |ctx| {
+        let work = load(ctx, &saved.bytes)?;
+        assert_eq!(work.cache_entries_imported, inputs.len() * 3);
+        let mut symbols = Vec::new();
+        for n in inputs {
+            let x = ctx.integer(Integer::from_i64(n))?;
+            let (fresh, ran) = call(ctx, "test.fresh", x)?;
+            assert_eq!(ran, 0);
+            assert!(!symbols.contains(&fresh));
+            symbols.push(fresh.clone());
+            assert_eq!(
+                work.get(&n.to_string()),
+                Some(&SavedItem::Value(fresh.clone()))
+            );
+            let (unevaluated, ran) = call(ctx, "test.quick", x)?;
+            assert_eq!((unevaluated.clone(), ran), (Value::Expr(x), 0));
+            let before = computed();
+            let failure = ctx
+                .call_named("test.failing", &[Value::Expr(x)])
+                .unwrap_err();
+            assert_eq!(computed(), before);
+            destination_cache.set_enabled(false);
+            assert_eq!(call(ctx, "test.fresh", x)?, (fresh, 1));
+            assert_eq!(call(ctx, "test.quick", x)?, (unevaluated, 1));
+            assert_eq!(
+                ctx.call_named("test.failing", &[Value::Expr(x)]),
+                Err(failure)
+            );
+            destination_cache.set_enabled(true);
+        }
+        Ok(())
+    });
 }
 
 #[test]
@@ -174,4 +239,49 @@ fn inside_a_recording_an_entry_without_steps_is_recomputed() {
         assert_eq!(call(ctx, "test.double", x)?.1, 0);
         Ok(())
     });
+}
+
+#[test]
+#[ignore = "slow: restart from disk checkpoints"]
+fn a_time_limit_can_resume_completed_steps_after_reopening_the_cache() {
+    use cedar_execution::{CancelToken, Clock, EngineMemory, Limits, Run};
+    let directory = TemporaryDirectory::new();
+    let clock = FakeClock::new();
+    let open = || {
+        cedar_storage::DiskCache::new(CacheConfig {
+            minimum_work: Duration::from_secs(1),
+            ..config(directory.path(), &clock)
+        })
+    };
+    let call = |ctx: &Ctx<'_>| ctx.call_named("test.sum", &[Value::Integer(Integer::from_i64(7))]);
+    {
+        let storage = open();
+        let workspace = workspace_with(registry(), &storage);
+        let limited = Run::new(
+            Limits {
+                time_limit: Some(Duration::from_secs(3)),
+                ..Limits::default()
+            },
+            Clock::Fake(clock.clone()),
+            CancelToken::new(),
+            EngineMemory::new(),
+            1,
+        );
+        let before = computed();
+        let error = workspace
+            .run(Arc::new(Settings::default()), &limited, call)
+            .unwrap_err();
+        assert!(matches!(error.kind, ErrorKind::LimitReached { .. }));
+        assert_eq!(computed() - before, 3);
+    }
+    let storage = open();
+    let workspace = workspace_with(registry(), &storage);
+    let before = computed();
+    let resumed = run(&workspace, &clock, call);
+    assert_eq!(computed() - before, 4);
+    assert_eq!(resumed, Value::Integer(Integer::from_i64(28)));
+    storage.set_enabled(false);
+    let before = computed();
+    assert_eq!(run(&workspace, &clock, call), resumed);
+    assert_eq!(computed() - before, 7);
 }

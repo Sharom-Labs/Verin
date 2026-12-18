@@ -70,8 +70,28 @@ impl<'w> Ctx<'w> {
     /// `local_index`: identical calls give identical fresh symbols anywhere,
     /// and no global counter exists.
     pub fn fresh_symbol(&self, local_index: u32, options: SymbolOptions) -> Result<Expr, Error> {
+        self.restore_fresh_symbol(
+            FreshOrigin {
+                invocation: self.invocation,
+                local_index,
+            },
+            options,
+        )
+    }
+
+    /// Rebuilds a fresh symbol from its stable content origin in a data format.
+    #[doc(hidden)]
+    pub fn restore_fresh_symbol(
+        &self,
+        origin: FreshOrigin,
+        options: SymbolOptions,
+    ) -> Result<Expr, Error> {
+        let FreshOrigin {
+            invocation,
+            local_index,
+        } = origin;
         let key = SymbolKey::Fresh {
-            invocation: self.invocation,
+            invocation,
             local_index,
             decorations: options.decorations,
         };
