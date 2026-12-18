@@ -58,8 +58,16 @@ private theorem agreement {y z : ℂ} (vd : Canonical d) (r : Rep ρ t z)
   have u := inspect_ok hd vd va ρ hb
   obtain ⟨na,ea⟩ := (l.spec z).mp (by simp [r.eq,numeric])
   obtain ⟨nb,eb⟩ := (u.spec y).mp hy
-  rw [← ea,← eb,div_eq_div_iff (l.pole na) (u.pole nb)]
-  simp only [evalPair,← map_mul,(Identity.crossProducts l.top l.bottom u.top u.bottom hc).2.2]
+  -- Specialize identity_sound to the intersection: no *additional*
+  -- restrictions remain after extracting na and nb from the two specs.
+  let empty : Identity.Guards := ⟨0,.nil,by simp⟩
+  have e0 : empty.val = [] := rfl
+  have wf : Identity.WellFormed w.val Lex empty := by simp [Identity.WellFormed,e0]
+  have vac : cedar_checking.core.identity.vanish_together empty empty run = ok (.Ok true) := by
+    simp [cedar_checking.core.identity.vanish_together,core.slice.Slice.is_empty,Slice.length,e0]
+  have eq := Identity.identity_sound l.top l.bottom u.top u.bottom wf wf hc vac vac
+    (point w (coords ρ (denote d)))
+  exact ea.symm.trans ((eq.2 (l.pole na) (u.pole nb)).trans eb)
 
 /-- Primitive and integrand may have different poles. No assumption
     about an engine derivative, or about differentiability of the answer. -/

@@ -1096,6 +1096,60 @@ discriminant, subresultants, or the legacy standalone gcd and remainder
 checkers. Legacy exact verdicts for those standalone checkers are outside the
 scope of the `gcd_cofactors` and `pseudo_division` certificate theorems.
 
+### Stage 5 as built: first derivatives and primitives
+
+`core/derivative.rs` differentiates a scalar reading, not an engine
+expression. Block 1 varies, the other scalar symbols are parameters, and
+block 0 still denotes one. The extracted rules differentiate numerator
+and denominator by the quotient rule, propagate the signed frequency of
+an affine wave, use the `exp`, `cos`, `-sin` derivative table, and apply
+the chain rule to nested waves. A non-affine argument has its own Euler
+block for its **point value**. The chain factor is computed recursively,
+not inferred from that block. A `log(u)` slot similarly names its value,
+but the slope is `u′/u`. No engine differentiation, normalization or
+construction is used to derive an exact answer.
+
+In `Cedar.Verified.Checking.Derivative`, `analytic` proves `HasDerivAt`
+for the independently defined source function and `locally_defined`
+shows that the strict nonzero conditions hold in a neighbourhood. These
+conditions include the bases of negative powers and all nested poles,
+even if a factor cancels. `value_ok` and `slope_ok` prove that the actual
+returned Euler terms have the corresponding point values, including at
+zero bases of nonnegative integer powers. `needs_ok` checks that satisfying
+the returned `Needs` tree puts every logarithm argument in the slit plane.
+
+The two claims deliberately have different domain requirements:
+
+- `derivative_sound` uses `Euler.euler_identity_sound` (hence Stage 3's
+  `Identity.identity_sound`). It proves **existence** of a value of the
+  guarded answer and equality with the derivative at every regular source
+  point satisfying the slits. The core restricts the answer to the slope
+  domain by testing the strict zeroth power of the slope against zero.
+  The answer may extend across a pole, but cannot introduce a new hole.
+- `antiderivative_sound` uses Stage 3's cross-product theorem with the
+  nonzero denominators supplied by both readings. A primitive need only
+  differentiate back where the integrand is defined and the primitive's
+  guards and domain hold. In particular a primitive may extend through a
+  removable hole of its integrand. This is not a theorem of existence on
+  a whole interval. The old empty-domain precheck remains a veto only.
+
+`checkers/polynomial/euler/derivative.rs` shares the handle decoder and
+lattice proposal with Stage 4a. It is trusted for the same scalar facts,
+operator and literal decoding, binding of the differentiation variable,
+slot correspondence and guard handles. Negative integer powers lower to
+reciprocals. Source guards are assumptions; unshared candidate guards
+must pass the Euler check. A positive fact, a strict positivity assumption
+or the matching explicit source exclusion of `NonpositiveReals` suffices
+for a slit. A nonzero test alone does not. For the **direct complex**
+logarithm only, `direct_log_sound` shows that differentiability itself
+excludes the cut, so a matching cut guard on the answer is justified.
+This does not extend to a composite or a real path along the cut.
+
+Both operations and their bound certificates use these checks. The
+`taylor_at_points` fallback (including higher orders, matrices, `log|u|`,
+and unsupported powers) can refute but cannot award `cedar_proved`.
+Jacobians remain separate. This does not change `lean_certified`.
+
 ## Risks
 
 - **Unsound today** (top of page). The pattern behind B1 to B3 and B9 is a
@@ -1107,10 +1161,10 @@ scope of the `gcd_cofactors` and `pseudo_division` certificate theorems.
   each theorem before porting its code.
 - **Engine operations inside checkers.** `solutions.rs` (`substitute`,
   `expand`, `cancel`, `together`, `is_in_ideal`, `degree`, `derivative`,
-  `gcd`), `antiderivative.rs` (`derivative`, and engine normalization), and
+  `gcd`), the former `antiderivative.rs` path (`derivative`, and engine normalization), and
   `lifted.rs` (`construct`) make the engine part of the trust base. Proving
   the checker core proves nothing about those calls. Stage 0 fences them, and
-  stages 4b and 5 replace them.
+  stages 4b and 5 replace the lifted and antiderivative calls.
 - **Adapter trust.** The adapter is still trusted: atom identity, literal
   values, declared sorts, and sign facts. Keep it shared with the Lean
   translation's adapter so there is one contract to audit, and keep its
