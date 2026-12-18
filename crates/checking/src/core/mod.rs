@@ -2,7 +2,7 @@
 
 pub mod closed;
 pub mod gaussian;
-pub mod matrix;
 pub mod identity;
+pub mod matrix;
 pub(crate) mod radical;
 pub(crate) mod reading;
