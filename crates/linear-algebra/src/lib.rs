@@ -15,6 +15,7 @@
 //! `symbolic`).
 
 mod certificates;
+mod deferred;
 mod domain;
 pub mod exact;
 mod matrix;
@@ -29,6 +30,7 @@ use verin_kernel::{RegistrationError, RegistryBuilder};
 /// crates (tests): pass them to `RegistryBuilder::finish`.
 pub const OPERATIONS: &[&str] = &[
     "matrix",
+    "exp",
     "identity_matrix",
     "zero_matrix",
     "shape",
@@ -59,6 +61,7 @@ pub const OPERATIONS: &[&str] = &[
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     use operations::*;
     matrix::register(builder)?;
+    builder.operation("exp", deferred::exp)?;
     builder.operation("matrix", construction::matrix_operation)?;
     builder.operation("identity_matrix", construction::identity_matrix_operation)?;
     builder.operation("zero_matrix", construction::zero_matrix_operation)?;

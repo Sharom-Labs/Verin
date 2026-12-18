@@ -49,6 +49,7 @@ fn _verin(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<classes::SetExpression>()?;
     module.add_class::<classes::InfiniteValue>()?;
     module.add_class::<classes::Matrix>()?;
+    module.add_class::<classes::LazyMatrix>()?;
     module.add_class::<classes::PolynomialRing>()?;
     module.add_class::<classes::RingElement>()?;
     module.add_class::<classes::Indeterminate>()?;

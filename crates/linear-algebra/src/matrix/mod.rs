@@ -27,7 +27,7 @@ use verin_kernel::{
 pub const MATRIX: &str = "matrix";
 
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
-    builder.function(FunctionDescriptor {
+    let id = builder.function(FunctionDescriptor {
         name: MATRIX.into(),
         decorations: Decorations::default(),
         arity: None,
@@ -35,7 +35,7 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
         construct: Some(construct),
         facts: Some(facts),
     })?;
-    Ok(())
+    crate::deferred::register(builder, id)
 }
 
 /// The registered `matrix` function.

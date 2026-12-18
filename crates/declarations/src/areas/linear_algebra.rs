@@ -8,6 +8,26 @@ const STRUCTURAL: &str = "The result rearranges the input's entries; there is no
 
 pub const OPERATIONS: &[Operation] = &[
     Operation {
+        name: "exp",
+        area: Area::LinearAlgebra,
+        style: CallStyle::Function,
+        parameters: &[Parameter::required(
+            "expression",
+            Type::Expression,
+            "A scalar or square matrix.",
+        )],
+        result: Type::Expression,
+        lazy: LazyForm::DeferredByDefault,
+        cacheable: false,
+        claim: Claim::None {
+            reason: "A matrix exponential may remain a symbolic function.",
+        },
+        certificate: Certification::None {
+            reason: "No matrix exponential checker is registered.",
+        },
+        documentation: "Returns the exponential of a scalar or a square matrix.",
+    },
+    Operation {
         name: "matrix",
         area: Area::LinearAlgebra,
         style: CallStyle::Static {

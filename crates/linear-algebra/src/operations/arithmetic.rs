@@ -8,6 +8,10 @@ use crate::matrix::{build, read_dense, split_guards, with_guards};
 use crate::symbolic::sum;
 
 pub(crate) fn matrix_add_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    if let Some(v) = crate::deferred::shortcut(ctx, "matrix_add", arguments)? {
+        return Ok(Value::Expr(v));
+    }
+
     let (left, mut guards) = matrix_argument(ctx, "matrix_add", arguments, 0)?;
     let (right, right_guards) = matrix_argument(ctx, "matrix_add", arguments, 1)?;
     guards.extend(right_guards);
@@ -49,6 +53,10 @@ pub(crate) fn matrix_multiply_operation(
     ctx: &Ctx<'_>,
     arguments: &[Value],
 ) -> Result<Value, Error> {
+    if let Some(v) = crate::deferred::shortcut(ctx, "matrix_multiply", arguments)? {
+        return Ok(Value::Expr(v));
+    }
+
     let left = ctx.force(expression("matrix_multiply", arguments, 0)?)?;
     let right = ctx.force(expression("matrix_multiply", arguments, 1)?)?;
     let (left_value, mut guards) = split_guards(ctx, left)?;
@@ -120,6 +128,10 @@ fn product(ctx: &Ctx<'_>, left: Expr, right: Expr) -> Result<Expr, Error> {
 }
 
 pub(crate) fn trace_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    if let Some(v) = crate::deferred::shortcut(ctx, "trace", arguments)? {
+        return Ok(Value::Expr(v));
+    }
+
     let (dense, guards) = matrix_argument(ctx, "trace", arguments, 0)?;
     if !dense.is_square() {
         return Err(not_square("trace", &dense));

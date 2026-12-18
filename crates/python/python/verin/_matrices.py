@@ -4,7 +4,7 @@ there is no ``@``. The operations themselves are generated methods.
 """
 
 from verin import _verin
-from verin._verin import Matrix
+from verin._verin import Matrix, Symbol
 
 
 def _matrix(cls: type, rows: "list[list[object]]") -> Matrix:
@@ -55,6 +55,7 @@ Matrix.__rmul__ = _multiply_right  # type: ignore[method-assign]
 Matrix.__add__ = _add  # type: ignore[method-assign]
 Matrix.__sub__ = _subtract  # type: ignore[method-assign]
 Matrix.__neg__ = _negate  # type: ignore[method-assign]
+Symbol.__getitem__ = _item
 Matrix.__getitem__ = _item  # type: ignore[method-assign]
 
 __all__ = ["Matrix"]

@@ -17,7 +17,7 @@ use crate::symbolic::berkowitz::{
 };
 use crate::symbolic::{cancel, divide, is_zero, negate, nonzero_condition};
 
-fn singular() -> Error {
+pub(crate) fn singular() -> Error {
     Error::new(
         ErrorKind::SingularMatrix,
         "the matrix is singular (its determinant is 0), so it has no inverse; linear_solve and null_space handle singular systems",
@@ -25,6 +25,10 @@ fn singular() -> Error {
 }
 
 pub(crate) fn inverse_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    if let Some(v) = crate::deferred::shortcut(ctx, "inverse", arguments)? {
+        return Ok(Value::Expr(v));
+    }
+
     let (dense, mut guards) = matrix_argument(ctx, "inverse", arguments, 0)?;
     if !dense.is_square() {
         return Err(not_square("inverse", &dense));

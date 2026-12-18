@@ -19,7 +19,8 @@ from verin._verin import (
     FunctionCall,
     InfiniteValue,
     Integer,
-    LazyExpression,
+    LazyExpression as _LazyExpression,
+    _LazyMatrix,
     Matrix,
     PolynomialRing,
     Indeterminate,
@@ -35,6 +36,16 @@ from verin._verin import (
     settings,
     _OffsetScale,
 )
+from abc import ABC as _ABC
+
+
+class LazyExpression(Expression, _ABC):
+    """An expression computed on observation, or explicitly by evaluate()."""
+
+
+LazyExpression.register(_LazyExpression)
+LazyExpression.register(_LazyMatrix)
+
 from verin._operations import (
     APPROXIMATION_METHODS, CONDITION_METHODS, EXPRESSION_METHODS, FLOAT_METHODS,
     OPERATOR_METHODS, OFFSETSCALE_METHODS,

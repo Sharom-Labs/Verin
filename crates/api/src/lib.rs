@@ -155,8 +155,27 @@ fn lazy_call(
     operation: &OperationCache,
     arguments: Vec<Value>,
 ) -> Result<Expr, Error> {
+    deferred_call(ctx, operation.resolve(ctx)?, arguments)
+}
+
+/// Shared creation path for generated bindings. Domain-specific checks and
+/// facts are owned by the area that registers the corresponding hook.
+#[doc(hidden)]
+pub fn deferred_call(
+    ctx: &Ctx<'_>,
+    operation: OperationId,
+    arguments: Vec<Value>,
+) -> Result<Expr, Error> {
+    let name = ctx.registry().operation_name(operation);
+    if let Some(key) = ctx.registry().property_key(name)
+        && let Some(f) = ctx.registry().function("matrix")
+        && let Some(verin_kernel::PropertyValue::Native(hook)) = ctx.property(f, key)
+        && let Value::Expr(value) = hook(ctx, &arguments)?
+    {
+        return Ok(value);
+    }
     ctx.pending(PendingSpec {
-        operation: operation.resolve(ctx)?,
+        operation,
         arguments,
         settings: Arc::clone(ctx.settings()),
         // Nothing is known before it runs, until declarations can name a facts hook.

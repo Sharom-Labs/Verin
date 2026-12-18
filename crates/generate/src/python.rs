@@ -218,7 +218,9 @@ fn imports(operations: &[&Operation], stub: bool) -> String {
     let mut typing = BTreeSet::new();
     let mut classes = BTreeSet::new();
     for operation in operations {
-        if operation.area == Area::Conditions && operation.lazy == verin_declarations::LazyForm::Yes
+        if operation.lazy == verin_declarations::LazyForm::DeferredByDefault
+            || operation.area == Area::Conditions
+                && operation.lazy == verin_declarations::LazyForm::Yes
         {
             classes.insert("LazyExpression");
         }
@@ -386,7 +388,9 @@ fn write_function(out: &mut String, operation: &Operation, method: bool, indent:
         "{indent}def {}({}) -> {}:",
         name,
         parameters.join(", "),
-        if operation.result == Type::Truth && operation.area == Area::Conditions {
+        if operation.lazy == verin_declarations::LazyForm::DeferredByDefault {
+            "LazyExpression".to_owned()
+        } else if operation.result == Type::Truth && operation.area == Area::Conditions {
             "bool | _Unknown".to_owned()
         } else {
             hint(operation.result)
@@ -416,7 +420,9 @@ fn write_function(out: &mut String, operation: &Operation, method: bool, indent:
     if operation.name == "polynomial_ring.apply" {
         writeln!(out,"{indent}    if variables is not None and not isinstance(variables, dict):\n{indent}        variables = {{variables: _verin.construct(\"Indeterminate\", self)}}").unwrap();
     }
-    if operation.result == Type::Report {
+    if operation.lazy == verin_declarations::LazyForm::DeferredByDefault {
+        writeln!(out, "{indent}    return _verin._defer({arguments})").unwrap();
+    } else if operation.result == Type::Report {
         writeln!(out, "{indent}    return Report(*_verin.call({arguments}))").unwrap();
     } else if operation.area == Area::Conditions && operation.result == Type::Truth {
         writeln!(
@@ -442,21 +448,15 @@ fn write_docstring(out: &mut String, operation: &Operation, method: bool, indent
         .iter()
         .skip(usize::from(method))
         .collect();
+    let mut documentation = escape(operation.documentation);
+    if operation.lazy == verin_declarations::LazyForm::DeferredByDefault {
+        documentation.insert_str(0, "Deferred. ");
+    }
     if documented.is_empty() {
-        writeln!(
-            out,
-            "{indent}    \"\"\"{}\"\"\"",
-            escape(operation.documentation)
-        )
-        .unwrap();
+        writeln!(out, "{indent}    \"\"\"{}\"\"\"", documentation).unwrap();
         return;
     }
-    writeln!(
-        out,
-        "{indent}    \"\"\"{}\n",
-        escape(operation.documentation)
-    )
-    .unwrap();
+    writeln!(out, "{indent}    \"\"\"{}\n", documentation).unwrap();
     writeln!(out, "{indent}    Args:").unwrap();
     for parameter in documented {
         writeln!(

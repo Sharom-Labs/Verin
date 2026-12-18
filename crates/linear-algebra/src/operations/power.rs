@@ -17,6 +17,10 @@ use crate::matrix::{Dense, build, read_dense, with_guards};
 use crate::symbolic::{dot, integer, nonzero_condition};
 
 pub(crate) fn matrix_power_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    if let Some(v) = crate::deferred::shortcut(ctx, "matrix_power", arguments)? {
+        return Ok(Value::Expr(v));
+    }
+
     let (dense, mut guards) = matrix_argument(ctx, "matrix_power", arguments, 0)?;
     let Some(Value::Integer(exponent)) = arguments.get(1) else {
         return Err(invalid("exponent", "the exponent must be an integer"));

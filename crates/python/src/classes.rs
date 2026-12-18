@@ -35,6 +35,7 @@ use crate::expression::Expression;
 pub(crate) enum Kind {
     Expression,
     LazyExpression,
+    LazyMatrix,
     PolynomialRing,
     RingElement,
     Indeterminate,
@@ -69,11 +70,16 @@ pub(crate) struct LazyExpression {}
 impl LazyExpression {
     fn evaluate(slf: PyRef<'_, Self>, py: Python<'_>) -> PyResult<Py<PyAny>> {
         let expression = slf.into_super();
-        let handle = expression.handle;
-        let value = crate::engine::run(py, &expression.workspace, move |ctx| {
-            Described::of(ctx, ctx.force(handle)?)
-        })?;
-        value.wrap(py, expression.workspace.clone())
+        expression.evaluate_pending(py)
+    }
+}
+
+#[pyclass(module="verin",name="_LazyMatrix",extends=Matrix,frozen)]
+pub(crate) struct LazyMatrix {}
+#[pymethods]
+impl LazyMatrix {
+    fn evaluate(slf: PyRef<'_, Self>, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        slf.into_super().into_super().evaluate_pending(py)
     }
 }
 
@@ -127,7 +133,7 @@ pub(crate) struct SetExpression {}
 
 /// An explicit matrix: `Matrix([[1, 2], [3, 4]])` (its constructor is set
 /// from Python). `*` is the matrix product.
-#[pyclass(module = "verin", name = "Matrix", extends = Expression, frozen)]
+#[pyclass(module = "verin", name = "Matrix", extends = Expression, subclass, frozen)]
 pub(crate) struct Matrix {}
 
 /// Everything `solve` returns: cases covering every parameter value, each
@@ -177,7 +183,9 @@ pub(crate) fn wrap(
     handle: Expr,
     kind: Kind,
 ) -> PyResult<Py<PyAny>> {
-    let base = PyClassInitializer::from(Expression::new(handle, workspace));
+    let mut expression = Expression::new(handle, workspace);
+    expression.pending = matches!(kind, Kind::LazyMatrix | Kind::LazyExpression);
+    let base = PyClassInitializer::from(expression);
     match kind {
         Kind::PolynomialRing => any(Py::new(py, base.add_subclass(PolynomialRing {}))),
         Kind::RingElement => any(Py::new(py, base.add_subclass(RingElement {}))),
@@ -187,6 +195,10 @@ pub(crate) fn wrap(
                 .add_subclass(Indeterminate {}),
         )),
         Kind::Expression => any(Py::new(py, base)),
+        Kind::LazyMatrix => any(Py::new(
+            py,
+            base.add_subclass(Matrix {}).add_subclass(LazyMatrix {}),
+        )),
         Kind::LazyExpression => any(Py::new(py, base.add_subclass(LazyExpression {}))),
         Kind::Integer => any(Py::new(
             py,
@@ -244,6 +256,10 @@ fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
             .function_descriptor(function)
             .map(|d| d.name.as_str())
         {
+            Some(
+                "matrix_add" | "matrix_multiply" | "matrix_exp" | "matrix_power" | "inverse"
+                | "transpose",
+            ) => Kind::Matrix,
             Some("PolynomialRing") => Kind::PolynomialRing,
             Some("Indeterminate") => Kind::Indeterminate,
             Some("ring_element") => Kind::RingElement,
@@ -258,6 +274,7 @@ fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
         NodeKind::Apply => Kind::FunctionCall,
         NodeKind::Guarded => return guarded_kind(ctx, e),
         NodeKind::Slot => Kind::Expression,
+        NodeKind::Pending if ctx.facts(e)?.domain.shape.is_some() => Kind::LazyMatrix,
         NodeKind::Pending => Kind::LazyExpression,
     })
 }

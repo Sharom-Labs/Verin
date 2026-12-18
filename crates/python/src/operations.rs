@@ -100,12 +100,7 @@ fn invoke(
             .collect::<Result<Vec<_>, _>>()?;
         let value = match (operation, unknown) {
             (Some(operation), _) if defer => {
-                verin::Value::Expr(ctx.pending(verin::PendingSpec {
-                    operation,
-                    arguments: values,
-                    settings: ctx.settings().clone(),
-                    facts: Default::default(),
-                })?)
+                verin::Value::Expr(verin::deferred_call(ctx, operation, values)?)
             }
             (Some(operation), _) => ctx.call(operation, &values)?,
             // Raises with "did you mean" suggestions.

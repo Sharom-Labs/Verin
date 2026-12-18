@@ -7,13 +7,14 @@ use verin_kernel::{Ctx, Error, Expr, Integer, Value};
 use crate::{Lazy, OperationCache, into_expression, into_integer, into_list, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["matrix", "identity_matrix", "zero_matrix", "shape", "entry", "transpose", "matrix_add", "matrix_multiply", "trace", "determinant", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power", "echelon_form", "row_space", "column_space", "cofactor", "cofactor_matrix", "adjugate", "is_nilpotent"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["exp", "matrix", "identity_matrix", "zero_matrix", "shape", "entry", "transpose", "matrix_add", "matrix_multiply", "trace", "determinant", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power", "echelon_form", "row_space", "column_space", "cofactor", "cofactor_matrix", "adjugate", "is_nilpotent"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["determinant", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power", "echelon_form", "row_space", "column_space", "cofactor", "cofactor_matrix", "adjugate", "is_nilpotent"];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
+    crate::OperationSignature { name: "exp", parameters: &[crate::ParameterType::Expression] },
     crate::OperationSignature { name: "matrix", parameters: &[crate::ParameterType::List(&crate::ParameterType::List(&crate::ParameterType::Expression))] },
     crate::OperationSignature { name: "identity_matrix", parameters: &[crate::ParameterType::Integer] },
     crate::OperationSignature { name: "zero_matrix", parameters: &[crate::ParameterType::Integer, crate::ParameterType::Integer] },
@@ -40,6 +41,8 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "adjugate", parameters: &[crate::ParameterType::Expression] },
     crate::OperationSignature { name: "is_nilpotent", parameters: &[crate::ParameterType::Expression] },
 ];
+
+static EXP: OperationCache = OperationCache::new("exp");
 
 static MATRIX: OperationCache = OperationCache::new("matrix");
 
@@ -90,6 +93,16 @@ static COFACTOR_MATRIX: OperationCache = OperationCache::new("cofactor_matrix");
 static ADJUGATE: OperationCache = OperationCache::new("adjugate");
 
 static IS_NILPOTENT: OperationCache = OperationCache::new("is_nilpotent");
+
+/// Options for `exp`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ExpOptions {}
+
+impl Default for ExpOptions {
+    fn default() -> ExpOptions {
+        ExpOptions {}
+    }
+}
 
 /// Options for `matrix`.
 #[derive(Clone, Debug, PartialEq)]
@@ -343,6 +356,16 @@ impl Default for IsNilpotentOptions {
 
 /// Operations owned by `verin-linear-algebra`, as methods on [`Ctx`].
 pub trait LinearAlgebraOperations {
+    /// Returns the exponential of a scalar or a square matrix.
+    ///
+    /// - `expression`: A scalar or square matrix.
+    ///
+    /// No claim: A matrix exponential may remain a symbolic function.
+    /// No certificate: No matrix exponential checker is registered.
+    ///
+    /// Deferred: returns a pending value, computed when observed.
+    fn exp(&self, expression: Expr, options: ExpOptions) -> Result<Expr, Error>;
+
     /// Returns the explicit matrix with these rows.
     ///
     /// - `rows`: The rows, each a list of entries of one common length.
@@ -565,6 +588,11 @@ pub trait LinearAlgebraOperations {
 }
 
 macro_rules! methods { () => {
+    fn exp(&self, expression: Expr, options: ExpOptions) -> Result<Expr, Error> {
+        let ExpOptions {} = options;
+        lazy_call(self, &EXP, vec![Value::Expr(expression)])
+    }
+
     fn matrix(&self, rows: &[Vec<Expr>], options: MatrixOptions) -> Result<Expr, Error> {
         let MatrixOptions {} = options;
         let result = self.call(MATRIX.resolve(self)?, &[Value::List(rows.iter().map(|item| Value::List(item.iter().map(|item| Value::Expr(*item)).collect())).collect())])?;
@@ -741,6 +769,14 @@ impl LinearAlgebraOperations for Ctx<'_> { methods!(); }
 impl LinearAlgebraOperations for crate::Resumable<'_, '_> { methods!(); }
 
 impl Lazy<'_, '_> {
+    /// Like [`LinearAlgebraOperations::exp`], but returns a pending value that is computed when observed.
+    ///
+    /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
+    pub fn exp(&self, expression: Expr, options: ExpOptions) -> Result<Expr, Error> {
+        let ExpOptions {} = options;
+        lazy_call(self.ctx, &EXP, vec![Value::Expr(expression)])
+    }
+
     /// Like [`LinearAlgebraOperations::determinant`], but returns a pending value that is computed when observed.
     ///
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.

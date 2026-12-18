@@ -27,6 +27,8 @@ pub(crate) struct Expression {
     /// then), so making an object costs no extra lookup and `hash` no
     /// engine call.
     hash: AtomicU64,
+    pub(crate) pending: bool,
+    observed: std::sync::OnceLock<Expr>,
 }
 
 impl Expression {
@@ -35,6 +37,8 @@ impl Expression {
             handle,
             workspace,
             hash: AtomicU64::new(0),
+            pending: false,
+            observed: Default::default(),
         }
     }
 }
@@ -63,6 +67,33 @@ fn apply_arithmetic(
     /// Subtraction is adding the product with -1; division is multiplying
     /// by the power -1.
     use BuiltinFunction::{Add, Multiply, Power};
+    if ctx.facts(a)?.domain.shape.is_some() || ctx.facts(b)?.domain.shape.is_some() {
+        use verin::LinearAlgebraOperations;
+        let value = match operation {
+            verin::Arithmetic::Multiply => ctx.matrix_multiply(a, b, Default::default())?,
+            verin::Arithmetic::Add => ctx.matrix_add(a, b, Default::default())?,
+            verin::Arithmetic::Subtract => ctx.matrix_add(
+                a,
+                ctx.matrix_multiply(minus_one(ctx)?, b, Default::default())?,
+                Default::default(),
+            )?,
+            verin::Arithmetic::Power => {
+                let verin::NodeView::Integer(n) = ctx.view(b)? else {
+                    return Err(Error::new(
+                        ErrorKind::InvalidArgument {
+                            parameter: "exponent".into(),
+                        },
+                        "use an integer matrix exponent",
+                    ));
+                };
+                ctx.matrix_power(a, n, Default::default())?
+            }
+            verin::Arithmetic::Divide => {
+                ctx.matrix_multiply(a, ctx.power(b, minus_one(ctx)?)?, Default::default())?
+            }
+        };
+        return Ok((value, ctx.node_kind(value)?));
+    }
     if let Some(value) = verin::rounded_binary(ctx, operation, a, b)? {
         return Ok((value, ctx.node_kind(value)?));
     }
@@ -115,8 +146,24 @@ impl Expression {
         })
     }
 
-    fn text(&self, py: Python<'_>, form: Option<ToTextForm>) -> PyResult<String> {
+    fn observe(&self, py: Python<'_>) -> PyResult<Expr> {
+        if !self.pending {
+            return Ok(self.handle);
+        }
+        if let Some(e) = self.observed.get() {
+            return Ok(*e);
+        }
         let e = self.handle;
+        let result = engine::run(py, &self.workspace, move |ctx| ctx.force(e))?;
+        let _ = self.observed.set(result);
+        Ok(result)
+    }
+    pub(crate) fn evaluate_pending(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        let e = self.observe(py)?;
+        engine::run_expression_attached(py, &self.workspace, move |_| Ok(e))
+    }
+    fn text(&self, py: Python<'_>, form: Option<ToTextForm>) -> PyResult<String> {
+        let e = self.observe(py)?;
         engine::run(py, &self.workspace, move |ctx| {
             ctx.to_text(e, ToTextOptions { form })
         })
@@ -214,7 +261,7 @@ impl Expression {
     fn __neg__(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
         let e = self.handle;
         engine::run_constructed_attached(py, &self.workspace, move |ctx| {
-            build(ctx, BuiltinFunction::Multiply, minus_one(ctx)?, e)
+            apply_arithmetic(verin::Arithmetic::Multiply, ctx, minus_one(ctx)?, e)
         })
     }
 
@@ -244,7 +291,7 @@ impl Expression {
                 let Ok(other) = other.cast::<Expression>() else {
                     return Ok(py.NotImplemented());
                 };
-                let equal = self.handle == other.get().handle;
+                let equal = self.observe(py)? == other.get().observe(py)?;
                 return (equal == matches!(op, CompareOp::Eq)).into_py_any(py);
             }
             CompareOp::Lt => BuiltinFunction::Less,
@@ -256,20 +303,24 @@ impl Expression {
     }
 
     /// From the content hash: the same on every run for the same build.
-    fn __hash__(&self) -> u64 {
+    #[getter]
+    fn is_deferred(&self) -> bool {
+        self.pending && self.observed.get().is_none()
+    }
+    fn __hash__(&self, py: Python<'_>) -> PyResult<u64> {
         let stored = self.hash.load(Ordering::Relaxed);
         if stored != 0 {
-            return stored;
+            return Ok(stored);
         }
         // A handle that is not valid in its workspace (never expected)
         // hashes by its bits, consistent with `==`. Zero means "not yet".
-        let hash = match self.workspace.content_hash(self.handle) {
+        let hash = match self.workspace.content_hash(self.observe(py)?) {
             Ok(hash) => (hash as u64) ^ ((hash >> 64) as u64),
             Err(_) => self.handle.to_bits(),
         }
         .max(1);
         self.hash.store(hash, Ordering::Relaxed);
-        hash
+        Ok(hash)
     }
 
     /// The readable one-line form.
