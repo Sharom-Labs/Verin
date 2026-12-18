@@ -92,10 +92,51 @@ impl Sampler {
     }
 }
 
+/// Whether `roots` apply a declared function. Its samples are random
+/// functions, so a claim about one is never decided by evaluating it, even
+/// with no free symbols (B3 in docs/design/checker-extraction.md).
+pub(crate) fn applies_declared_function(ctx: &Ctx<'_>, roots: &[Expr]) -> Result<bool, Error> {
+    let mut seen = IdSet::default();
+    let mut pending = roots.to_vec();
+    while let Some(e) = pending.pop() {
+        if !seen.insert(e) {
+            continue;
+        }
+        match ctx.view(e)? {
+            NodeView::Symbol(_) => {
+                if super::undefined::is_function(ctx, e)? {
+                    return Ok(true);
+                }
+            }
+            NodeView::Call { arguments, .. } => pending.extend_from_slice(arguments),
+            NodeView::Apply { head, arguments } => {
+                pending.push(head);
+                pending.extend_from_slice(arguments);
+            }
+            NodeView::Guarded { value, conditions } => {
+                pending.push(value);
+                pending.extend_from_slice(conditions);
+            }
+            NodeView::Lambda { body, .. } => pending.push(body),
+            _ => {}
+        }
+    }
+    Ok(false)
+}
+
 /// Every symbol in `roots`, in canonical order (so sampling depends only on
 /// structure).
 pub(crate) fn symbols(ctx: &Ctx<'_>, roots: &[Expr]) -> Result<Vec<(SymbolId, Expr)>, Error> {
+    Ok(symbols_and_functions(ctx, roots)?.0)
+}
+
+/// [`symbols`], and whether `roots` apply a declared function (one walk).
+pub(crate) fn symbols_and_functions(
+    ctx: &Ctx<'_>,
+    roots: &[Expr],
+) -> Result<(Vec<(SymbolId, Expr)>, bool), Error> {
     let mut found = Vec::new();
+    let mut functions = false;
     let mut seen = IdSet::default();
     let mut pending = roots.to_vec();
     while let Some(e) = pending.pop() {
@@ -105,7 +146,9 @@ pub(crate) fn symbols(ctx: &Ctx<'_>, roots: &[Expr]) -> Result<Vec<(SymbolId, Ex
         match ctx.view(e)? {
             // Declared functions are sampled as polynomials, not values.
             NodeView::Symbol(id) => {
-                if !super::undefined::is_function(ctx, e)? {
+                if super::undefined::is_function(ctx, e)? {
+                    functions = true;
+                } else {
                     found.push((id, e));
                 }
             }
@@ -123,5 +166,5 @@ pub(crate) fn symbols(ctx: &Ctx<'_>, roots: &[Expr]) -> Result<Vec<(SymbolId, Ex
         }
     }
     found.sort_by(|a, b| ctx.compare(a.1, b.1));
-    Ok(found)
+    Ok((found, functions))
 }

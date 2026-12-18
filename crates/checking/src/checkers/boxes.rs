@@ -136,7 +136,7 @@ impl ComplexBox {
         if exponent == 0 {
             return Ok(Some(ComplexBox::one()));
         }
-        if exponent.abs() > LARGEST_EXPONENT {
+        if exponent.unsigned_abs() > LARGEST_EXPONENT as u64 {
             return Ok(None);
         }
         let base = if exponent < 0 {
@@ -145,7 +145,9 @@ impl ComplexBox {
             self.clone()
         };
         if base.is_real() {
-            let power = base.real.power(exponent.abs(), precision, run)?;
+            let power = base
+                .real
+                .power(exponent.unsigned_abs() as i64, precision, run)?;
             return Ok(Some(ComplexBox::real(power)));
         }
         let mut result = ComplexBox::one();

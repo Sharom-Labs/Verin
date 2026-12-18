@@ -314,6 +314,11 @@ fn check_determinant(
         |evaluator| {
             let run = evaluator.ctx.run();
             let a = take!(input_at(evaluator, matrix));
+            // Only square matrices have determinants; `row_reduce` gives
+            // 0 for others (B10 in docs/design/checker-extraction.md).
+            if a.rows != a.columns {
+                return Ok(Verdict::Fails);
+            }
             let value = take!(scalar_at(evaluator, result));
             Ok(holds(row_reduce(&a, run)?.determinant == value))
         },

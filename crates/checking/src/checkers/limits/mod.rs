@@ -27,7 +27,7 @@ use cedar_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, NodeView, V
 
 use super::Checks;
 use super::evaluate::Evaluation;
-use super::points::symbols;
+use super::points::{applies_declared_function, symbols};
 
 /// The certificate and claim kind.
 pub const LIMIT: &str = "limit";
@@ -144,7 +144,25 @@ fn check(
     claim: Expr,
 ) -> Result<EvidenceLevel, Error> {
     if is_call_of(ctx, result, "limit")? {
-        return Ok(EvidenceLevel::CedarProved);
+        // An unevaluated limit is true only of this problem: its
+        // arguments must be exactly the problem's (B7 in
+        // docs/design/checker-extraction.md).
+        let NodeView::Call { arguments, .. } = ctx.view(result)? else {
+            return Ok(EvidenceLevel::Unsupported);
+        };
+        let side_matches = match arguments {
+            [_, _, _] => side == 0,
+            [_, _, _, code] => matches!(ctx.view(*code)?, NodeView::Integer(n)
+                if side != 0 && n.to_i64() == Some(i64::from(side))),
+            _ => false,
+        };
+        return Ok(
+            if side_matches && arguments[..3] == [expression, variable, to] {
+                EvidenceLevel::CedarProved
+            } else {
+                EvidenceLevel::Unsupported
+            },
+        );
     }
     let NodeView::Symbol(variable_id) = ctx.view(variable)? else {
         return Ok(EvidenceLevel::Unsupported);
@@ -160,6 +178,11 @@ fn check(
         _ => result,
     };
     if found.iter().any(|&(id, _)| id != variable_id) || !symbols(ctx, &[claimed])?.is_empty() {
+        return Ok(EvidenceLevel::Unsupported);
+    }
+    // Declared functions are random samples, not parameters the jets can
+    // decide for every function (B3 in docs/design/checker-extraction.md).
+    if applies_declared_function(ctx, &[expression, to, claimed])? {
         return Ok(EvidenceLevel::Unsupported);
     }
     // A guard on the input (a domain, a denominator, a cut condition)

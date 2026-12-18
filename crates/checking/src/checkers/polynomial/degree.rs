@@ -77,6 +77,13 @@ fn check(
     if polynomial.is_zero() {
         return Ok(EvidenceLevel::Unsupported);
     }
+    // A variable inside another atom (`x^5000`, `sin(x)`) is not decided
+    // here (B8 in docs/design/checker-extraction.md).
+    for &variable in variables {
+        if atoms.hides(ctx, variable)? {
+            return Ok(EvidenceLevel::Unsupported);
+        }
+    }
     // A variable that is not an atom of the expression does not occur.
     let mut indices: Vec<usize> = variables
         .iter()

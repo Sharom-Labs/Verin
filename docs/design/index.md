@@ -28,6 +28,7 @@ Every page records decisions with the date they were approved. Anything marked
 | [Rewriting](rewriting.md) | `Rule`, `PatternVariable`, `replace_matching`, Python-backed functions |
 | [Parallelism](parallelism.md) | Worker contexts, the pool, thresholds, determinism across thread counts, limits, measurement, defaults, where parallelism pays (proposed; the multi-modular determinant built on the `parallelism` branch) |
 | [Certification](certification.md) | Evidence levels, checkers, recording, the Lean bridge |
+| [Checker extraction](checker-extraction.md) | Plan to extract the exact checkers with Aeneas and prove them sound: inventory, restructuring, Lean statements, stages, and soundness bugs found (proposed) |
 | [Formats](formats.md) | Versioned binary formats: header, determinism, the expression table (proposed) |
 | [Errors](errors.md) | The error hierarchy |
 | [The C API](c-api.md) | Handles, workspaces and contexts, errors, strings, generated typed functions, the generic entry point (proposed) |

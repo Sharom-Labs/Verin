@@ -361,6 +361,68 @@ pub fn first_refuted(ctx: &Ctx<'_>, steps: &[ConstructionStep]) -> Result<Option
     Ok(None)
 }
 
+/// Whether `certificate.claim` is the statement its payload proves, as the
+/// producers state it: by default the tuple of the payload, otherwise the
+/// kind's own selection of payload items. A payload checker checks only
+/// the payload, so an unbound claim (`1 = 2` with a valid payload) must not
+/// inherit its level (B9 in docs/design/checker-extraction.md). The series
+/// and obstruction checkers compare the claim themselves.
+fn claim_is_bound(ctx: &Ctx<'_>, kind: &str, certificate: &Certificate) -> Result<bool, Error> {
+    if kind == derivatives::series::SERIES_EXPANSION || kind == derivatives::obstruction::KIND {
+        return Ok(true);
+    }
+    let p = certificate.payload.as_slice();
+    let NodeView::Call {
+        function,
+        arguments: claimed,
+    } = ctx.view(certificate.claim)?
+    else {
+        return Ok(false);
+    };
+    if function == BuiltinFunction::Equal.id() {
+        return Ok(matches!(kind, "expansion" | "factorization") && claimed == p);
+    }
+    if function != BuiltinFunction::Tuple.id() {
+        return Ok(false);
+    }
+    if claimed == p {
+        return Ok(true);
+    }
+    let selected: Vec<Expr> = match (kind, p) {
+        ("gcd_cofactors", [a, b, g, ..]) => vec![*a, *b, *g],
+        ("pseudo_division", [a, b, variable, remainder, _]) => {
+            vec![*a, *b, *variable, *remainder]
+        }
+        ("subresultant_sequence", [a, b, variable, elements @ ..]) => {
+            let [.., last] = claimed else {
+                return Ok(false);
+            };
+            let NodeView::Call {
+                function,
+                arguments: listed,
+            } = ctx.view(*last)?
+            else {
+                return Ok(false);
+            };
+            if function != BuiltinFunction::Tuple.id() || listed != elements {
+                return Ok(false);
+            }
+            vec![*a, *b, *variable, *last]
+        }
+        ("groebner_basis", [polynomials, variables, _, _, basis, ..]) => {
+            vec![*polynomials, *variables, *basis]
+        }
+        ("polynomial_reduction", [e, polynomials, variables, _, _, output, ..]) => {
+            vec![*e, *polynomials, *variables, *output]
+        }
+        ("ideal_membership", [e, polynomials, variables, _, _, _, remainder, ..]) => {
+            vec![*e, *polynomials, *variables, *remainder]
+        }
+        _ => return Ok(false),
+    };
+    Ok(claimed == selected.as_slice())
+}
+
 /// Checks a certificate: its kind must be one this crate checks, every
 /// cited theorem must exist in Cedar's Lean library (otherwise `Failed`),
 /// every step must hold, and the level is the claim's.
@@ -381,7 +443,15 @@ pub fn check_certificate(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<Evi
             .flat_map(|checks| checks.certificates)
             .find(|&&(kind, _)| kind == name);
         return match checker {
-            Some(&(_, Some(check))) => check(ctx, certificate),
+            Some(&(_, Some(check))) => {
+                // A refuted payload is reported as such; a verified one
+                // lends its level only to the claim it proves.
+                let level = check(ctx, certificate)?;
+                if !claim_is_bound(ctx, name, certificate)? {
+                    return Ok(EvidenceLevel::Unsupported);
+                }
+                Ok(level)
+            }
             _ => Ok(EvidenceLevel::Unsupported),
         };
     }

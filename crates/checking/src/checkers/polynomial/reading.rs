@@ -127,6 +127,23 @@ impl Atoms {
         })
     }
 
+    /// Whether an atom other than `variable` itself mentions `variable`:
+    /// `x^5000` (too large to read), `sin(x)`, `f(x)`. Such an atom is
+    /// not independent of `variable`, so a reading in `variable` must not
+    /// treat it as a coefficient (B8 in docs/design/checker-extraction.md).
+    pub(crate) fn hides(&self, ctx: &Ctx<'_>, variable: Expr) -> Result<bool, Error> {
+        for &atom in &self.list {
+            // A symbol mentions only itself.
+            if atom == variable || matches!(ctx.view(atom)?, NodeView::Symbol(_)) {
+                continue;
+            }
+            if mentions(ctx, atom, variable)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     /// The index of atom `e`, if it is one.
     pub(crate) fn index_of(&self, e: Expr) -> Option<usize> {
         self.index.get(&e).copied()
@@ -191,6 +208,13 @@ pub(super) fn power_reading(
             denominator: bottom,
             nonzero,
         }));
+    }
+    // A reciprocal of the zero polynomial (an unexpanded zero such as
+    // `(x+1)^2 - x^2 - 2*x - 1`) is undefined everywhere: it must never
+    // become a zero denominator, which would make every cross product
+    // zero (docs/design/checker-extraction.md, B1). Not read here.
+    if base.numerator.is_zero() {
+        return Ok(None);
     }
     nonzero.push(base.denominator);
     nonzero.push(base.numerator);
@@ -285,4 +309,32 @@ pub(super) fn multiply(
         denominator,
         nonzero,
     }))
+}
+
+/// Whether `target` occurs in `e` (in arguments, heads, guards, or bodies).
+pub(crate) fn mentions(ctx: &Ctx<'_>, e: Expr, target: Expr) -> Result<bool, Error> {
+    let mut seen = IdSet::default();
+    let mut pending = vec![e];
+    while let Some(e) = pending.pop() {
+        if e == target {
+            return Ok(true);
+        }
+        if !seen.insert(e) {
+            continue;
+        }
+        match ctx.view(e)? {
+            NodeView::Call { arguments, .. } => pending.extend_from_slice(arguments),
+            NodeView::Apply { head, arguments } => {
+                pending.push(head);
+                pending.extend_from_slice(arguments);
+            }
+            NodeView::Guarded { value, conditions } => {
+                pending.push(value);
+                pending.extend_from_slice(conditions);
+            }
+            NodeView::Lambda { body, .. } => pending.push(body),
+            _ => {}
+        }
+    }
+    Ok(false)
 }

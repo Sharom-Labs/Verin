@@ -14,7 +14,7 @@
 use std::collections::BTreeMap;
 
 use cedar_kernel::{
-    BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, Integer, NodeView, Rational,
+    BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, FactBits, Integer, NodeView, Rational,
     RegistrationError, RegistryBuilder, Value,
 };
 
@@ -138,6 +138,15 @@ fn accumulate(
             function,
             arguments,
         } if function == BuiltinFunction::Multiply.id() => {
+            // `(a*b)^q = a^q * b^q` needs an integer `q` or nonnegative
+            // factors (B4 in docs/design/checker-extraction.md).
+            if integer_exponent(exponent).is_none() {
+                for &argument in arguments {
+                    if !splits_under_powers(ctx, argument)? {
+                        return Ok(false);
+                    }
+                }
+            }
             for &argument in arguments {
                 if !accumulate(ctx, argument, exponent, into)? {
                     return Ok(false);
@@ -154,6 +163,11 @@ fn accumulate(
                 NodeView::Rational(value) => value.clone(),
                 _ => return Ok(false),
             };
+            // `(b^p)^q = b^(p*q)` needs an integer `q` or a nonnegative
+            // base: `sqrt(x^2)` is `|x|`, not `x` (B4).
+            if integer_exponent(exponent).is_none() && !splits_under_powers(ctx, *base)? {
+                return Ok(false);
+            }
             accumulate(ctx, *base, &power.multiply(exponent, ctx.run())?, into)
         }
         NodeView::Call {
@@ -174,6 +188,21 @@ fn accumulate(
             Ok(true)
         }
     }
+}
+
+/// Whether fractional powers distribute over `e`: a unit, a positive
+/// number, `pi`, or a value known to be nonnegative.
+fn splits_under_powers(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
+    if unit_of(ctx, e)?.is_some() {
+        return Ok(true);
+    }
+    match ctx.view(e)? {
+        NodeView::Integer(value) => return Ok(value.signum() >= 0),
+        NodeView::Rational(value) => return Ok(value.numerator().signum() >= 0),
+        _ => {}
+    }
+    let bits = ctx.facts(e)?.bits;
+    Ok(bits.contains(FactBits::POSITIVE) || bits.contains(FactBits::NONNEGATIVE))
 }
 
 fn scale_by(

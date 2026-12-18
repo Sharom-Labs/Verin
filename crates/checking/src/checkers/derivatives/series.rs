@@ -15,8 +15,8 @@ use cedar_kernel::{
 
 use super::super::Checks;
 use super::super::evaluate::{Evaluation, Evaluator};
-use super::super::points::symbols;
-use super::super::sampling::{Verdict, check_at_points};
+use super::super::points::{applies_declared_function, symbols};
+use super::super::sampling::{Outcome, Verdict, check_at_points};
 use super::super::{agrees, finish, split_guards};
 use super::taylor::Taylor;
 
@@ -257,6 +257,17 @@ fn check_claim(
         }
         Ok(combined)
     })?;
+    // The input is not among the sampled roots: a declared function in it
+    // is one random sample, never a proof (B3 in
+    // docs/design/checker-extraction.md).
+    let outcome = match outcome {
+        Outcome::Level(EvidenceLevel::CedarProved)
+            if applies_declared_function(ctx, &[expression])? =>
+        {
+            Outcome::Level(EvidenceLevel::NumericallyChecked)
+        }
+        other => other,
+    };
     finish(ctx, outcome, &roots, statement, "a series expansion")
 }
 

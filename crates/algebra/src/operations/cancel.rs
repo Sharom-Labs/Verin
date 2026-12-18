@@ -7,7 +7,7 @@
 //! a guard unless the result's denominator still excludes its zeros.
 //! `cancel((x**2 - 1)/(x - 1))` is `x + 1  (x ≠ 1)`.
 
-use cedar_kernel::{Ctx, Error, Expr, Integer, Rational, Value};
+use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, Rational, Value};
 
 use super::{one_expression, split_guards, with_guards};
 use crate::convert::{Fraction, Generators, Mode, product, to_expression, to_fraction};
@@ -40,7 +40,19 @@ pub(crate) fn cancel_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Val
     let output = with_guards(ctx, value, &guards)?;
     if ctx.recording() && !fraction.numerator.is_zero() {
         let payload = cofactors_payload(ctx, &generators, &fraction)?;
-        crate::certificates::record(ctx, "cancel", &[input], output, "gcd_cofactors", payload)?;
+        // The payload proves the gcd of the numerator and denominator, so
+        // that is the claim (a certificate claim must be bound to its
+        // payload: B9 in docs/design/checker-extraction.md).
+        let claim = ctx.construct_builtin(BuiltinFunction::Tuple, &payload[..3])?;
+        crate::certificates::record_step(
+            ctx,
+            "cancel",
+            vec![Value::Expr(input)],
+            Value::Expr(output),
+            claim,
+            "gcd_cofactors",
+            payload,
+        )?;
     }
     Ok(Value::Expr(output))
 }

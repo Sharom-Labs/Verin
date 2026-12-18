@@ -230,7 +230,7 @@ fn wrong_cofactors_are_refuted() {
             ];
             Ok(Certificate {
                 kind,
-                claim: payload[0],
+                claim: tuple(&[payload[0], payload[1], payload[4]])?,
                 payload,
                 cites: Vec::new(),
             })

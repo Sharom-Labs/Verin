@@ -34,6 +34,11 @@ impl InVariable {
         let mut all = roots.to_vec();
         all.push(variable);
         let atoms = Atoms::of(ctx, &all)?;
+        // An atom that mentions the variable (`x^5000`) is not a
+        // coefficient (B8 in docs/design/checker-extraction.md).
+        if atoms.hides(ctx, variable)? {
+            return Ok(None);
+        }
         Ok(atoms.index_of(variable).map(|variable| InVariable {
             atoms,
             variable,
@@ -70,6 +75,27 @@ impl InVariable {
             total = total.add(&coefficient.shift(self.variable, power as u32), ctx)?;
         }
         Ok(total)
+    }
+
+    /// Whether an atom with a domain of its own (`log(y)`, not a symbol)
+    /// occurs in `e` but cancels out of its reading `read`: `e` is then
+    /// undefined where that atom is, which the reading no longer shows
+    /// (B11 in docs/design/checker-extraction.md).
+    fn cancels_atom(&self, ctx: &Ctx<'_>, e: Expr, read: &Polynomial) -> Result<bool, Error> {
+        for &atom in &Atoms::of(ctx, &[e])?.list {
+            if matches!(ctx.view(atom)?, NodeView::Symbol(_)) {
+                continue;
+            }
+            let survives = self
+                .atoms
+                .index_of(atom)
+                .and_then(|index| read.degree_in(index))
+                .is_some_and(|degree| degree > 0);
+            if !survives {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     pub(crate) fn width(&self) -> usize {
@@ -122,7 +148,8 @@ pub(crate) fn decide(
                 && guards.iter().all(|guard| claim.given.contains(guard))
                 && claim.given.iter().all(|guard| guards.contains(guard));
             match reading.polynomial(ctx, value)? {
-                Some(read) if &read == expected => {}
+                Some(read) if &read == expected && !reading.cancels_atom(ctx, value, &read)? => {}
+                Some(read) if &read == expected => same = false,
                 Some(_) => {
                     same = false;
                     definitely_wrong = true;

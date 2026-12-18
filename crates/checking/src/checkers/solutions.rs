@@ -86,7 +86,16 @@ pub(crate) fn check_payload(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<EvidenceL
         for part in union_parts(ctx, set)? {
             let elements = match set_elements(ctx, part)? {
                 Some(elements) => elements,
-                None => continue,
+                None => {
+                    // Only an unevaluated `solve(...)` part (an honest
+                    // remainder) passes unchecked; any other set (an
+                    // interval, `Reals`) is not checked here (B6 in
+                    // docs/design/checker-extraction.md).
+                    if named(ctx, part, "solve")?.is_none() {
+                        level = worse(level, EvidenceLevel::Unsupported);
+                    }
+                    continue;
+                }
             };
             for element in elements {
                 let values = if unknowns.len() == 1 {
@@ -297,14 +306,17 @@ fn count_roots(
         NodeView::Symbol(id) => ctx.symbol_definition(id)?.domain.is_none(),
         _ => false,
     };
-    if !complex {
-        return Ok(EvidenceLevel::CedarProved);
-    }
+    // A real unknown is counted too: listing every distinct complex root
+    // proves completeness; fewer is not decided (some roots may not be
+    // real), never proved (B6 in docs/design/checker-extraction.md).
     let Some(symbols) = checker_result(free_symbols(ctx, form))? else {
         return Ok(EvidenceLevel::Unsupported);
     };
+    // With parameters the number of distinct roots depends on their values
+    // (`x^2 - a` at `a = 0`), so completeness is not decided here (B6 in
+    // docs/design/checker-extraction.md).
     if symbols.iter().any(|&symbol| symbol != unknown) {
-        return Ok(EvidenceLevel::CedarProved);
+        return Ok(EvidenceLevel::Unsupported);
     }
     let degree = |e| {
         ctx.call_named(
@@ -353,6 +365,9 @@ fn count_roots(
     };
     if members.len() == distinct {
         return Ok(EvidenceLevel::CedarProved);
+    }
+    if !complex {
+        return Ok(EvidenceLevel::Unsupported);
     }
     let zero = ctx.integer(cedar_kernel::Integer::from_i64(0))?;
     let claim = ctx.construct_builtin(BuiltinFunction::Equal, &[form, zero])?;
