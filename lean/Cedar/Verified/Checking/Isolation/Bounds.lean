@@ -97,3 +97,35 @@ theorem radical_sound (na : NormalBox a) (nc : NormalBox c)
   have nx := (sq_nonneg _).trans bounds.1
   have pos : 0 ≤ val c.hi := by simpa [val] using hi
   exact ⟨nx,Real.le_sqrt_of_sq_le bounds.1,(Real.sqrt_le_iff).mpr ⟨pos,bounds.2⟩⟩
+
+/-- The inverse proposal is verified at each endpoint with singleton
+products. Monotonicity is only used on a single side of zero. -/
+def EndpointInverse (run : Poly.Exec) (s t : Rational) :=
+  ∃ u : Rational, Normal u ∧ val u = 1 ∧
+    cedar_checking.core.isolation.product ⟨s,s⟩ ⟨t,t⟩ ⟨u,u⟩ run = ok (.Ok true)
+
+theorem EndpointInverse.sound {s t : Rational} (h : EndpointInverse run s t)
+    (ns : Normal s) (nt : Normal t) : (val s)⁻¹ = val t := by
+  obtain ⟨u,nu,one,test⟩ := h
+  have mem := product_sound (a := ⟨s,s⟩) (b := ⟨t,t⟩) (c := ⟨u,u⟩) ⟨ns,ns⟩ ⟨nt,nt⟩ ⟨nu,nu⟩ test
+    (show In _ (val s) from ⟨le_rfl,le_rfl⟩) (show In _ (val t) from ⟨le_rfl,le_rfl⟩)
+  exact inv_eq_of_mul_eq_one_right ((mem.2.antisymm mem.1).trans one)
+
+structure Inverse (run : Poly.Exec) (a c : Box) : Prop where
+  away : ∃ z : Rational, Normal z ∧ val z = 0 ∧
+    (less z a.lo run = ok (.Ok true) ∨ less a.hi z run = ok (.Ok true))
+  lo : EndpointInverse run a.hi c.lo
+  hi : EndpointInverse run a.lo c.hi
+
+theorem Inverse.sound (h : Inverse run a c) (na : NormalBox a) (nc : NormalBox c)
+    (hx : In a x) : x ≠ 0 ∧ In c x⁻¹ := by
+  rw [In,Set.mem_Icc,← h.lo.sound na.2 nc.1,← h.hi.sound na.1 nc.2]
+  obtain ⟨z,nz,ez,pos|neg⟩ := h.away
+  · have p := (less_sound nz na.1 pos).mp rfl
+    rw [ez] at p
+    have px := p.trans_le hx.1
+    exact ⟨px.ne',inv_anti₀ px hx.2,inv_anti₀ p hx.1⟩
+  · have n := (less_sound na.2 nz neg).mp rfl
+    rw [ez] at n
+    have nx := hx.2.trans_lt n
+    exact ⟨nx.ne,(inv_le_inv_of_neg n nx).mpr hx.2,(inv_le_inv_of_neg nx (hx.1.trans_lt nx)).mpr hx.1⟩

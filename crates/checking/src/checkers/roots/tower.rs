@@ -61,6 +61,32 @@ fn bounds(ctx: &Ctx<'_>, a: &Interval, b: &Interval, sum: bool) -> Result<Option
     };
     Ok((attempt(ok)? == Some(true)).then_some(c))
 }
+// Prove the two exact endpoint inverses by singleton products; no
+// trust in reciprocal search. Refuse an interval meeting zero.
+fn inverse(ctx: &Ctx<'_>, x: &Interval) -> Result<Option<Interval>, Error> {
+    let r = ctx.run();
+    if attempt(check::less(&Q::ZERO, &x.lo, r))? != Some(true)
+        && attempt(check::less(&x.hi, &Q::ZERO, r))? != Some(true)
+    {
+        return Ok(None);
+    }
+    let a = Interval {
+        lo: x.hi.reciprocal()?,
+        hi: x.lo.reciprocal()?,
+    };
+    for (u, v) in [(&x.hi, &a.lo), (&x.lo, &a.hi)] {
+        if attempt(check::product(
+            &point(u.clone()),
+            &point(v.clone()),
+            &point(Q::ONE),
+            r,
+        ))? != Some(true)
+        {
+            return Ok(None);
+        }
+    }
+    Ok(Some(a))
+}
 struct Tower {
     literals: Vec<Q>,
     atoms: Vec<(Expr, Option<Interval>)>,
@@ -119,7 +145,7 @@ impl Tower {
             let Some(ex) = number(ctx, b)? else {
                 return Ok(None);
             };
-            let (Some(n @ 1..=32), Some(d @ 1..=32)) =
+            let (Some(n @ -1..=32), Some(d @ 1..=32)) =
                 (ex.numerator().to_i64(), ex.denominator().to_i64())
             else {
                 return Ok(None);
@@ -127,42 +153,67 @@ impl Tower {
             let Some((base, range)) = self.read(ctx, a, depth - 1)? else {
                 return Ok(None);
             };
-            let pow = if n == 1 {
-                base
-            } else {
-                binary(
-                    Op::Power(None),
-                    base,
-                    self.lit(Q::from_integer(Integer::from_i64(n))),
-                )
-            };
-            if d == 1 {
-                return Ok(Some((pow, None)));
+            if n == 0 || n < 0 && d != 1 {
+                return Ok(None);
             }
-            let y = Kind::Atom(self.atoms.len());
-            let lhs = binary(
-                Op::Power(None),
-                y,
-                self.lit(Q::from_integer(Integer::from_i64(d))),
-            );
-            let rhs = binary(Op::Multiply, self.lit(Q::ONE.negate()), pow);
-            let mut area = None;
-            if (n, d) == (1, 2)
-                && let Some(x) = range
-                && let Some(s) = minimal::area(ctx, e, 128)?
-            {
-                // Pad the proposal to cover propagated input error. The
-                // extracted test proves both squared bounds and the sign.
-                let eps = Q::new(Integer::ONE, Integer::ONE.shift_left(80), r)?;
-                let c = Interval {
-                    lo: s.real_lower.subtract(&eps, r)?.max(Q::ZERO),
-                    hi: s.real_upper.add(&eps, r)?,
+            if n < 0 {
+                let Some(x) = range else { return Ok(None) };
+                let Some(y) = inverse(ctx, &x)? else {
+                    return Ok(None);
                 };
-                if attempt(check::radical(&x, &c, r))? == Some(true) {
-                    area = Some(c)
+                let z = Kind::Atom(self.atoms.len());
+                (
+                    binary(
+                        Op::Add,
+                        binary(Op::Multiply, base, z),
+                        self.lit(Q::ONE.negate()),
+                    ),
+                    Some(y),
+                )
+            } else {
+                let pow = if n == 1 {
+                    base
+                } else {
+                    binary(
+                        Op::Power(None),
+                        base,
+                        self.lit(Q::from_integer(Integer::from_i64(n))),
+                    )
+                };
+                if d == 1 {
+                    let mut out = range.as_ref().map(copy);
+                    for _ in 1..n {
+                        if let (Some(a), Some(b)) = (&out, &range) {
+                            out = bounds(ctx, a, b, false)?
+                        }
+                    }
+                    return Ok(Some((pow, out)));
                 }
+                let y = Kind::Atom(self.atoms.len());
+                let lhs = binary(
+                    Op::Power(None),
+                    y,
+                    self.lit(Q::from_integer(Integer::from_i64(d))),
+                );
+                let rhs = binary(Op::Multiply, self.lit(Q::ONE.negate()), pow);
+                let mut area = None;
+                if (n, d) == (1, 2)
+                    && let Some(x) = range
+                    && let Some(s) = minimal::area(ctx, e, 128)?
+                {
+                    // Pad the proposal to cover propagated input error. The
+                    // extracted test proves both squared bounds and the sign.
+                    let eps = Q::new(Integer::ONE, Integer::ONE.shift_left(80), r)?;
+                    let c = Interval {
+                        lo: s.real_lower.subtract(&eps, r)?.max(Q::ZERO),
+                        hi: s.real_upper.add(&eps, r)?,
+                    };
+                    if attempt(check::radical(&x, &c, r))? == Some(true) {
+                        area = Some(c)
+                    }
+                }
+                (binary(Op::Add, lhs, rhs), area)
             }
-            (binary(Op::Add, lhs, rhs), area)
         } else if Some(f) == ctx.registry().function("root") {
             let (Some(q), NodeView::Integer(k)) = (read_lambda(ctx, a)?, ctx.view(b)?) else {
                 return Ok(None);

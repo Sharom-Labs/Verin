@@ -23,6 +23,8 @@ inductive Enclosed (run : Poly.Exec) : ℝ → Box → Prop
       (h : cedar_checking.core.isolation.sum a b c run = ok (.Ok true)) : Enclosed run (x+y) c
   | product {x y a b c} (u : Enclosed run x a) (v : Enclosed run y b) (normal : NormalBox c)
       (h : cedar_checking.core.isolation.product a b c run = ok (.Ok true)) : Enclosed run (x*y) c
+  | inverse {x a c} (u : Enclosed run x a) (normal : NormalBox c)
+      (h : Inverse run a c) : Enclosed run x⁻¹ c
   | radical {x a c} (u : Enclosed run x a) (normal : NormalBox c)
       (h : cedar_checking.core.isolation.radical a c run = ok (.Ok true)) : Enclosed run (Real.sqrt x) c
 
@@ -32,12 +34,15 @@ theorem Enclosed.sound {x : ℝ} {a : Box} (h : Enclosed run x a) : NormalBox a 
   | indexed one na => exact ⟨na,(picked one).1.1⟩
   | sum _ _ nc h u v => exact ⟨nc,sum_sound u.1 v.1 nc h u.2 v.2⟩
   | product _ _ nc h u v => exact ⟨nc,product_sound u.1 v.1 nc h u.2 v.2⟩
+  | inverse _ nc h u => exact ⟨nc,(h.sound u.1 nc u.2).2⟩
   | radical _ nc h u => exact ⟨nc,(radical_sound u.1 nc h u.2).2⟩
 
 /-- The decoder labels each nonzero cofactor's generator: either a
 principal rational power raised to its denominator, or a certified
 indexed root inserted into its defining polynomial. -/
 inductive Generator (env : Environment) (g : ClosedKind) : Prop
+  | inverse {x : ℝ} {run a c} (u : Enclosed run x a) (normal : NormalBox c)
+      (h : Inverse run a c) (decode : source env g = .number ((x : ℂ) * (x : ℂ)⁻¹ - 1)) : Generator env g
   | power {x : ℂ} {n d : ℕ} (hd : d ≠ 0)
       (decode : source env g = .number ((x ^ ((n : ℂ) / d)) ^ d - x ^ n)) : Generator env g
   | root {r : Row} (one : Singleton (realPoly env r.1) r.2)
@@ -45,6 +50,9 @@ inductive Generator (env : Environment) (g : ClosedKind) : Prop
 
 theorem Generator.zero {g : ClosedKind} (h : Generator env g) : source env g = .number 0 := by
   cases h with
+  | inverse u nc h dec =>
+    have nz : (_ : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr (h.sound u.sound.1 nc u.sound.2).1
+    rwa [mul_inv_cancel₀ nz,sub_self] at dec
   | power hd dec => rwa [radical_relation _ _ _ hd] at dec
   | root one dec => rwa [← complexify,lift_eval,(picked one).2,Complex.ofReal_zero] at dec
 
