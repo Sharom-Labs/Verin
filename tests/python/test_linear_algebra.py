@@ -96,8 +96,11 @@ def test_pending_matrix_observations_and_shortcuts():
     assert isinstance(inverse, Matrix) and isinstance(inverse, LazyExpression)
     assert inverse.is_deferred
     assert inverse*v == m.linear_solve(v)
+    assert inverse.is_deferred
     assert inverse.inverse() == m
+    assert inverse.is_deferred
     assert inverse.determinant() == Integer(1)
+    assert inverse.is_deferred
     assert hash(inverse) == hash(Matrix([[1, -2], [0, 1]]))
     assert not inverse.is_deferred
     assert eval(repr(inverse)) == inverse

@@ -343,7 +343,7 @@ impl Cursor {
                     advance: Mutex::new(wait),
                 });
                 let result = workspace.run(settings, &run, |ctx| {
-                    ctx.with_recorder(pause, |ctx| ctx.force(expression))
+                    ctx.with_recorder(pause, |ctx| ctx.force_recorded(expression))
                 });
                 let _ = send.send(Event::Done(result));
             })

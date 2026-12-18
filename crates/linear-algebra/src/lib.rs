@@ -95,12 +95,12 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
         strict!("matrix_multiply", arithmetic::matrix_multiply_operation),
     )?;
     builder.operation("trace", strict!("trace", arithmetic::trace_operation))?;
-    builder.operation_with_pending_facts(
+    builder.operation_with_pending_query(
         "determinant",
         strict!("determinant", determinant::determinant_operation),
         operations::pending::facts,
     )?;
-    builder.operation_with_pending_facts(
+    builder.operation_with_pending_query(
         "inverse",
         strict!("inverse", inverse::inverse_operation),
         operations::pending::facts,

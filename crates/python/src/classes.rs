@@ -78,6 +78,30 @@ macro_rules! lazy_class {
 
         #[pymethods]
         impl $name {
+            fn __iter__(slf: &Bound<'_, Self>) -> PyResult<crate::computation::StepIterator> {
+                Ok(crate::computation::StepIterator::new(
+                    slf.cast::<Expression>()?.get(),
+                    Default::default(),
+                ))
+            }
+
+            /// Observes the invocation and returns the recorded steps.
+            #[pyo3(signature = (*, budget = None))]
+            fn describe(
+                slf: &Bound<'_, Self>,
+                py: Python<'_>,
+                budget: Option<&Bound<'_, PyAny>>,
+            ) -> PyResult<Py<PyAny>> {
+                let budget = crate::conversion::call_budget(budget)?;
+                let iterator = Py::new(
+                    py,
+                    crate::computation::StepIterator::new(slf.cast::<Expression>()?.get(), budget),
+                )?;
+                py.get_type::<pyo3::types::PyTuple>()
+                    .call1((iterator,))
+                    .map(Bound::unbind)
+            }
+
             /// Computes this deferred value and returns its result.
             fn evaluate(slf: &Bound<'_, Self>, py: Python<'_>) -> PyResult<Py<PyAny>> {
                 let expression = slf.cast::<Expression>()?.get();
