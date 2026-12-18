@@ -253,19 +253,56 @@ values; see [the measurement](../measurements/2026-12-17-c-call-overhead.md).
   sequence twice: the second returns every byte).
 - A C program (`tests/c/program.c`) compiled with `cc -std=c11 -Wall -Wextra
   -Werror -pedantic` against the header and linked to the library, run by a
-  slow-tier Rust test (skipped with a message when there is no `cc`). It
+  slow-tier Rust test the gate runs explicitly (requires `cc`). It
   exercises create, parse, operate, print, options, errors, the generic entry
   point, serialization, and freeing, and checks `cedar_live_objects() == 0`.
-- The header declares exactly the functions the library exports (slow tier).
+- The gate compares the public header with the linked library's exported
+  symbols using `nm`, and compiles and runs the session contract below. These
+  tests run serially, outside the sub-millisecond test tier.
 - Generator tests check the C output's shapes, the per-area split, reserved
   words, and name collisions.
 
-## Not built yet
+## Session services (2026-12-18)
 
-Restarting a workspace (`Workspace::restart` needs exclusive access; a C
-`cedar_workspace_restart` would take the workspace's contexts' locks), lazy
-computations stepped from C, settings beyond limits (precision, rounding,
-threads, recording, minimum evidence), resuming after a limit (`.resume`),
-reading an expression's structure (kind, function, arguments), symbol
-decorations, `.assume` scopes, recorded steps and certificates beyond passing
-them as values, saving and loading, and the cache status.
+**Public today.** The three limit setters keep their signatures. Their header
+and implementations now come from `crates/declarations/src/session.rs`, as
+do the Python settings constructor and the shared immutable settings overlay.
+`cedar_assume` already implements the [scoped rebuild](construction-and-conditions.md#assumptions-approved-2026-12-16):
+only the result carries the guard, never the context. The compiled C test
+checks both the rewritten result and the unchanged next calculation.
+
+**Implemented, pending C signature approval.** No new symbols in the installed
+library or header. `just generate` emits private declarations and wrappers under
+`crates/c/tests/session/generated/`; only the contract-test library includes
+them. The gate builds that library from the same binding modules and runs
+`crates/c/tests/session/program.c` against it. The internal `cedar-session`
+crate uses the existing native APIs, not a second math dispatch table.
+
+- Restart takes a nonblocking exclusive lock on the shared generation; a
+  running call or paused worker prevents it. Idle contexts stay usable, but
+  old handles, recordings and continuations cannot cross the restart. Refuse
+  generation wrap instead of making the oldest handles live again.
+- All nine settings are scoped to the context. Digits and bits set the same
+  precision; the same choices and conversions serve Python. As before, zero
+  removes a C limit. Invalid settings leave the old scope intact.
+- A context can step one pending expression at a time. A worker pauses at
+  each recorded operation or construction until the next request. Completion,
+  explicit close or freeing the context joins it. Evaluation uses `Ctx::force`;
+  already computed values need not yield any steps.
+- A limit on a dispatched operation retains its invocation, not caller
+  pointers. Expression results also supply a pending handle on the error.
+  Retry uses a fresh run and the original result settings. The journal keeps
+  earlier steps; as in Rust, the cache may resume a checkpoint, otherwise the
+  interrupted operation runs again. This is not a saved native call stack.
+- One-level inspection reads `NodeView` without forcing: a function or
+  application head, child handles and exact atom data. Records are owned
+  values of named pairs. List items are borrowed. Steps include inputs and
+  outputs, rule or construction conditions, citations and any certificate.
+  Certificate fields are the registered kind/version, claim, payload and
+  citations. Reading a certificate grants no evidence; a requested minimum
+  goes through the existing checkers.
+- Saving uses explicit labels and atomic replacement in the shared `WORK`
+  format. Load into a new context on a fresh workspace for isolation or
+  explicitly reuse the destination for a merge with conflict checking.
+
+Cache status and constructing decorated symbols from C remain separate work.
