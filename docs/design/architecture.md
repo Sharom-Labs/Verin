@@ -301,7 +301,10 @@ arithmetic totalization change a proposition's meaning.
 
 `just extract-lean-translation --check` checks the extract used by
 `Cedar.Verified.Translation`. The [preservation proof](../../lean/Cedar/Verified/Translation/Preservation.lean)
-shows that the extracted core returns on every finite input. Under the
+shows that the extracted core returns on every finite input. The
+[liveness proof](../../lean/Cedar/Verified/Translation/Liveness.lean)
+shows that it accepts every expression when the operands in its guards
+emit no domain obligations, including when there are no guards. Under the
 [adapter contract](../../lean/Cedar/Verified/Translation/Semantics.lean),
 successful translation produces well-typed obligations whose conjunction
 is equivalent to the source domain, including guards. On that domain the
