@@ -386,12 +386,20 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
             }
         };
         // First the plain search: rules as written, no neutral factors.
-        // What it solves keeps its answer (and its cost).
-        let found = self.integrate(f, 0)?;
-        // Expanded matching is for the v1 integer-power fragment. Do not
-        // spend a second search on noninteger powers (which only selected
-        // Cedar specializations handle).
-        if complete(found)? || self.exhausted() || !self.integer_powers(f)? {
+        // What it solves keeps its answer (and its cost). Expanded matching
+        // is for the v1 integer-power fragment; there the plain search gets
+        // a quarter of the applications, so a long fruitless plain search
+        // cannot use up the run before neutral factors are tried.
+        let integer = self.integer_powers(f)?;
+        if integer {
+            self.step_limit.set(self.most_steps / 4);
+        }
+        let found = self.integrate(f, 0);
+        self.step_limit.set(self.most_steps);
+        let found = found?;
+        // Do not spend a second search on noninteger powers (which only
+        // selected Cedar specializations handle).
+        if complete(found)? || self.exhausted() || !integer {
             return Ok(found);
         }
         // Then neutral factors, and a deeper pass if a shallow limit cut
