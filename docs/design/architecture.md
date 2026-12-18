@@ -264,8 +264,10 @@ whenever the coefficient product, sum, and difference are partially correct
 (for every run, with no size or readiness assumption). The integer sum and
 difference are proved partially correct, so sparse integer addition and
 subtraction are unconditional. The integer product is proved correct whenever
-it returns, for any run, but still under the limb-count bound
-`limbs x + limbs y < Usize.max`. Still open: dropping that bound, the rational
+it returns, with no readiness or size assumption: a product that returns `Ok`
+either checked the run or never consulted it, and every branch computes the
+summed input length with checked arithmetic. So integer single-term and
+schoolbook multiplication are unconditional too. Still open: the rational
 sum, difference, and product (whose proofs also assume the `workspace` bound),
 and that the extracted division loop produces a division trace. Toward the
 trace: the leading term of a canonical list is its head, and the integer
