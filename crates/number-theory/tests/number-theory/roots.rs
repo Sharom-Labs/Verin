@@ -10,6 +10,7 @@ use crate::support::{CASES, Generator, integer, run};
 
 #[test]
 fn machine_square_roots() {
+    let _test = verin_test_support::start();
     assert_eq!(square_root_u64(0), 0);
     assert_eq!(square_root_u64(1), 1);
     assert_eq!(square_root_u64(15), 3);
@@ -41,6 +42,7 @@ fn check_root(n: &Integer, index: u32) {
 
 #[test]
 fn integer_roots_bracket_the_value() {
+    let _test = verin_test_support::start();
     let mut generator = Generator::new(51);
     for _ in 0..CASES {
         let index = 1 + generator.below(7) as u32;
@@ -54,6 +56,7 @@ fn integer_roots_bracket_the_value() {
 
 #[test]
 fn exact_roots_are_recognized() {
+    let _test = verin_test_support::start();
     let run = run();
     let mut generator = Generator::new(52);
     for _ in 0..CASES {
@@ -78,6 +81,7 @@ fn exact_roots_are_recognized() {
 
 #[test]
 fn invalid_roots_are_errors() {
+    let _test = verin_test_support::start();
     let run = run();
     assert_eq!(
         integer_root(&integer(-4), 2, &run),
@@ -103,6 +107,7 @@ fn invalid_roots_are_errors() {
 
 #[test]
 fn perfect_powers_take_the_largest_exponent() {
+    let _test = verin_test_support::start();
     let run = run();
     assert_eq!(
         perfect_power(&integer(64), &run).unwrap(),
@@ -140,6 +145,7 @@ fn perfect_powers_take_the_largest_exponent() {
 
 #[test]
 fn random_powers_round_trip() {
+    let _test = verin_test_support::start();
     let run = run();
     let mut generator = Generator::new(53);
     for _ in 0..CASES {

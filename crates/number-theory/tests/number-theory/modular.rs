@@ -24,11 +24,13 @@ fn moduli(generator: &mut Generator) -> Vec<Modulus> {
 
 #[test]
 fn zero_is_not_a_modulus() {
+    let _test = verin_test_support::start();
     assert_eq!(Modulus::new(0), None);
 }
 
 #[test]
 fn reduces_signed_values() {
+    let _test = verin_test_support::start();
     let seven = modulus(7);
     assert_eq!(seven.reduce_signed(-1), 6);
     assert_eq!(seven.reduce_signed(i64::MIN), 6);
@@ -49,6 +51,7 @@ fn check_against_u128(m: Modulus, a: u64, b: u64) {
 
 #[test]
 fn ring_operations_match_wide_arithmetic() {
+    let _test = verin_test_support::start();
     let mut generator = Generator::new(1);
     for _ in 0..CASES {
         for m in moduli(&mut generator) {
@@ -63,6 +66,7 @@ fn ring_operations_match_wide_arithmetic() {
 /// law a^(x+y) = a^x a^y for large ones.
 #[test]
 fn powers_follow_the_exponent_laws() {
+    let _test = verin_test_support::start();
     let mut generator = Generator::new(2);
     for _ in 0..CASES {
         for m in moduli(&mut generator) {
@@ -86,6 +90,7 @@ fn powers_follow_the_exponent_laws() {
 
 #[test]
 fn fermat_little_theorem_for_a_large_prime() {
+    let _test = verin_test_support::start();
     let p = modulus(18_446_744_073_709_551_557);
     let mut generator = Generator::new(3);
     for _ in 0..CASES {
@@ -96,6 +101,7 @@ fn fermat_little_theorem_for_a_large_prime() {
 
 #[test]
 fn inverses_exist_exactly_for_units() {
+    let _test = verin_test_support::start();
     let mut generator = Generator::new(4);
     for _ in 0..CASES {
         for m in moduli(&mut generator) {

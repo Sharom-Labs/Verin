@@ -2,6 +2,7 @@ use super::*;
 
 #[test]
 fn common_principal_base_adds_exponents() {
+    let _test = verin_test_support::start();
     with_context(|ctx| {
         let x = symbol(ctx, "x");
         let root = ctx.power(x, fraction(ctx, 1, 2))?;

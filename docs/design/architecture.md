@@ -356,7 +356,11 @@ proposition ASTs elaborate to independently written reference terms.
   it is moved to a slower tier. Only tests over budget on the first run are
   repeated. A miss is contention, not failure, when the test was within budget
   at its baseline and its instruction count has not grown: a loaded machine
-  slows sub-millisecond tests without changing their work.
+  slows sub-millisecond tests without changing their work. The wall budget
+  is a secondary check on quiet measurements, not a failure when calibration
+  shows contention in the test's own worker (including its repeat workers)
+  or across the run. An instruction regression remains independent of this
+  wall-time decision.
 - Each test knows its typical cost: wall time on this machine, and hardware
   instruction count where the platform exposes counters. Baselines are
   recorded automatically (new tests on their first runs) and updated as a
@@ -389,7 +393,8 @@ into measurement with `verin_test_support::start()`; `#[ignore = "slow: why"]`
 puts a test in the slow tier. Instruction counts and per-thread allocation
 counts work on Apple Silicon; Linux gets wall time until perf counters are added.
 Baselines are machine-specific and live in the shared git directory (a window
-of 9 samples; only `main` moves them; `--baselines-file PATH` points a run at a
+of 9 samples; only `main` moves existing samples; a branch can fill missing
+metrics when a test gains a guard; `--baselines-file PATH` points a run at a
 copy for experiments). The dev-only `test-counters` crate is an audited
 exception to the no-unsafe rule (counting allocator, one `proc_pid_rusage`
 call, and reading the executable's pages). The other exception is the
@@ -431,11 +436,12 @@ work included, so the runner controls what else lands in a test's region:
   time. A median of 9 kept flagging a change landed on main, in every lane
   that merged main, until five main runs had caught up (18 tests were in that
   state on 2026-12-17).
-- **Unmeasured tests are judged by the budget alone.** Their wall time is read
-  from the harness's output as it reaches the runner, and it swings several
-  times over between runs of an unchanged tree (24 to 392 us for one test), so
-  they no longer get "slowed alone" findings. Add a guard to have a test
-  judged.
+- **Guard regular tests where possible.** Frozen foundation tests that
+  predate measurement still use the wall budget on quiet runs. Their wall
+  time is read from the harness's output and is too noisy for "slowed alone"
+  findings. An overrun during measured worker or run contention is reported
+  as explained, not as a failure. Use the slow tier for regular tests that
+  genuinely exceed 1 ms when the worker is quiet.
 
 Evidence (unchanged tree, every binary relinked between most runs, other
 lanes building): before, 6 runs after seeding flagged 6 to 53 tests each (1 to

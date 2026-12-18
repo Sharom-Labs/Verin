@@ -308,6 +308,7 @@ fn check(case: Case) {
 
 #[test]
 fn cancelling_a_pole_in_a_settled_sum_keeps_its_guard() {
+    let _test = verin_test_support::start();
     // Numbers add too, and a guarded term joins.
     let guarded = Recipe {
         guarded: true,
@@ -323,6 +324,7 @@ fn cancelling_a_pole_in_a_settled_sum_keeps_its_guard() {
 
 #[test]
 fn a_kept_group_in_a_settled_sum_collects_once_joined() {
+    let _test = verin_test_support::start();
     // Cancelling terms with an unknown power of a possibly zero base stay
     // (erasing them is vetoed), until a third term joins them.
     check(Case {
@@ -335,6 +337,7 @@ fn a_kept_group_in_a_settled_sum_collects_once_joined() {
 
 #[test]
 fn coefficients_join_a_settled_sum_in_argument_order() {
+    let _test = verin_test_support::start();
     // 2^9999 + 2^9999 overflows before -2^9999 could bring the sum back.
     check(Case {
         sum: with_filler(&[big(false, &[0]), big(false, &[0])]),

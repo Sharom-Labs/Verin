@@ -31,6 +31,7 @@ fn naive_product(a: &ModularPolynomial, b: &ModularPolynomial) -> ModularPolynom
 
 #[test]
 fn ring_laws() {
+    let _test = verin_test_support::start();
     let run = run();
     let mut generator = Generator::new(210);
     for _ in 0..CASES {
@@ -68,6 +69,7 @@ fn ring_laws() {
 /// Long products accumulate many 126-bit terms before reducing.
 #[test]
 fn long_products_near_the_word_size() {
+    let _test = verin_test_support::start();
     let run = run();
     let m = modulus(u64::MAX);
     let a = ModularPolynomial::new(m, vec![u64::MAX - 1; 40]);
@@ -76,6 +78,7 @@ fn long_products_near_the_word_size() {
 
 #[test]
 fn scaling_shifting_and_characteristic() {
+    let _test = verin_test_support::start();
     let five = modulus(5);
     let p = ModularPolynomial::new(five, vec![1, 2, 3]);
     assert_eq!(p.scale(2).coefficients(), [2, 4, 1]);
@@ -92,6 +95,7 @@ fn scaling_shifting_and_characteristic() {
 
 #[test]
 fn mixing_moduli_is_an_error() {
+    let _test = verin_test_support::start();
     let a = ModularPolynomial::constant(modulus(7), 1);
     let b = ModularPolynomial::constant(modulus(11), 1);
     assert_eq!(a.add(&b), Err(PolynomialError::DifferentModuli));
@@ -104,6 +108,7 @@ fn mixing_moduli_is_an_error() {
 
 #[test]
 fn stops_when_the_run_expires() {
+    let _test = verin_test_support::start();
     let a = ModularPolynomial::new(modulus(7), vec![1; 20]);
     assert!(matches!(
         a.multiply(&a, &expired_run()),

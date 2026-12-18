@@ -12,7 +12,8 @@ fn python(operations: &[&'static verin_declarations::Operation], file_name: &str
 
 #[test]
 fn methods_call_the_one_native_entry_point_with_every_argument() {
-    let printing = python(&seed(), "printing.py");
+    let _test = verin_test_support::start();
+    let printing = python(&declared(["to_text"]), "printing.py");
     assert!(printing.contains("class PrintingMethods:"));
     assert!(printing.contains(
         "    def to_text(self, form: Literal[\"pretty\", \"latex\", \"code\"] | None = None, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> str | Expression:"
@@ -24,7 +25,8 @@ fn methods_call_the_one_native_entry_point_with_every_argument() {
 
 #[test]
 fn static_methods_and_keyword_only_options() {
-    let parsing = python(&seed(), "parsing.py");
+    let _test = verin_test_support::start();
+    let parsing = python(&declared(["parse"]), "parsing.py");
     assert!(parsing.contains(
         "    @staticmethod\n    def parse(text: str, *, hold: bool = False, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:"
     ));
@@ -33,7 +35,8 @@ fn static_methods_and_keyword_only_options() {
 
 #[test]
 fn docstrings_carry_the_documentation() {
-    let parsing = python(&seed(), "parsing.py");
+    let _test = verin_test_support::start();
+    let parsing = python(&declared(["parse"]), "parsing.py");
     assert!(
         parsing.contains(
             "\"\"\"Reads math text into an expression, resolving names in the workspace.\n"
@@ -44,7 +47,8 @@ fn docstrings_carry_the_documentation() {
 
 #[test]
 fn stubs_have_the_same_signatures_without_bodies() {
-    let stub = python(&seed(), "conditions.pyi");
+    let _test = verin_test_support::start();
+    let stub = python(&declared(["equal_to"]), "conditions.pyi");
     assert!(stub.contains("from verin import Condition, Expression"));
     assert!(stub.contains("    def equal_to(self, other: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Condition | Expression: ..."));
     assert!(!stub.contains("_verin"));
@@ -52,6 +56,7 @@ fn stubs_have_the_same_signatures_without_bodies() {
 
 #[test]
 fn free_functions_are_module_level() {
+    let _test = verin_test_support::start();
     let algebra = python(&[&RICH], "algebra.py");
     assert!(algebra.contains(
         "\ndef sample_rich(text: str, variables: list[Expression], flag: bool, method: Literal[\"fast\", \"careful_search\"] = \"fast\", limit: Expression | None = None, *, names: list[str] | None = None, label: str = \"plain\", budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Condition] | Expression:"
@@ -64,6 +69,7 @@ fn free_functions_are_module_level() {
 
 #[test]
 fn condition_methods_get_their_own_mixin() {
+    let _test = verin_test_support::start();
     let conditions = python(&[&DEFERRED], "conditions.py");
     assert!(conditions.contains("class ConditionsConditionMethods:"));
     assert!(conditions.contains("CONDITION_METHODS = (ConditionsConditionMethods,)"));
@@ -72,7 +78,8 @@ fn condition_methods_get_their_own_mixin() {
 
 #[test]
 fn the_package_gathers_mixins_by_area() {
-    let package = python(&seed(), "__init__.py");
+    let _test = verin_test_support::start();
+    let package = python(&declared(["simplify"]), "__init__.py");
     assert!(package.contains("from . import simplification\n"));
     assert!(package.contains("    *simplification.EXPRESSION_METHODS,\n"));
     assert!(package.contains("    *simplification.CONDITION_METHODS,\n"));

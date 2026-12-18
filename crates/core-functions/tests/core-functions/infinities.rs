@@ -18,6 +18,7 @@ fn is_undefined(result: Result<Expr, Error>) -> bool {
 
 #[test]
 fn facts_say_signed_extended_reals_and_nonzero() {
+    let _test = verin_test_support::start();
     with_context(|ctx| {
         let infinity = atom(ctx, Infinite::Positive);
         let facts = ctx.facts(infinity)?;
@@ -53,6 +54,7 @@ fn facts_say_signed_extended_reals_and_nonzero() {
 
 #[test]
 fn sums_absorb_finite_reals_and_reject_opposite_infinities() {
+    let _test = verin_test_support::start();
     with_context(|ctx| {
         let infinity = atom(ctx, Infinite::Positive);
         let negative = atom(ctx, Infinite::Negative);
@@ -87,6 +89,7 @@ fn sums_absorb_finite_reals_and_reject_opposite_infinities() {
 
 #[test]
 fn absorbing_a_pole_keeps_its_guard() {
+    let _test = verin_test_support::start();
     with_context(|ctx| {
         let x = symbol(ctx, "x");
         let reciprocal = ctx.power(x, integer(ctx, -1))?;
@@ -103,6 +106,7 @@ fn absorbing_a_pole_keeps_its_guard() {
 
 #[test]
 fn products_follow_the_sign_and_reject_zero() {
+    let _test = verin_test_support::start();
     with_context(|ctx| {
         let infinity = atom(ctx, Infinite::Positive);
         let negative = atom(ctx, Infinite::Negative);
@@ -153,6 +157,7 @@ fn products_follow_the_sign_and_reject_zero() {
 
 #[test]
 fn powers_of_and_to_infinities() {
+    let _test = verin_test_support::start();
     with_context(|ctx| {
         let infinity = atom(ctx, Infinite::Positive);
         let negative = atom(ctx, Infinite::Negative);
@@ -251,6 +256,7 @@ fn read(ctx: &Ctx<'_>, e: Expr) -> Model {
 /// the model has an infinity, and `Undefined` exactly where the model is.
 #[test]
 fn extended_real_arithmetic_matches_the_model() {
+    let _test = verin_test_support::start();
     with_context(|ctx| {
         let mut generator = Generator(0x1f1f);
         for _ in 0..40 {

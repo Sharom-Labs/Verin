@@ -17,5 +17,8 @@ test = false
 [dependencies]
 verin-declarations.workspace = true
 
+[dev-dependencies]
+verin-test-support.workspace = true
+
 [lints]
 workspace = true

@@ -74,6 +74,7 @@ fn checking_detects_drift_without_changing_anything() {
 
 #[test]
 fn checking_detects_missing_files() {
+    let _test = verin_test_support::start();
     let root = TemporaryRoot::new();
     let files = seed_files();
     let report = synchronize(root.path(), &files, Mode::Check).unwrap();

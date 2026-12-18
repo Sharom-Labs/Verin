@@ -42,6 +42,7 @@ fn seeded_products(cases: usize, max_degree: u64, max_factors: u64) {
 
 #[test]
 fn small_seeded_product() {
+    let _test = verin_test_support::start();
     seeded_products(1, 2, 2);
 }
 
@@ -66,6 +67,7 @@ fn large_nonmonic_leading_coefficients() {
 
 #[test]
 fn incompatible_modular_degrees_exclude_every_split() {
+    let _test = verin_test_support::start();
     // Modulo 2: x(x³+x+1); modulo 3: (x²+1)(x²+x+2).
     // Neither image is irreducible, but the degree patterns are disjoint.
     let run = run();
@@ -81,6 +83,7 @@ fn incompatible_modular_degrees_exclude_every_split() {
 
 #[test]
 fn nonmonic_factors_of_unequal_degree() {
+    let _test = verin_test_support::start();
     // The cubic is Eisenstein at 2. The shorter modular subset need
     // not correspond to the factor of lower degree.
     let run = run();

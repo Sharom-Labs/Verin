@@ -14,8 +14,8 @@ usage: verin-test-runner [options]
   --package NAME, -p NAME  only this crate (repeatable)
   --workers N              test processes at once (default: all cores)
   --baselines MODE         auto (rolling on main, new tests elsewhere),
-                           rolling, restart (this run replaces each
-                           test's samples), new, or never (default auto)
+                           rolling, restart (replace baselines with this run),
+                           new (fill missing metrics), or never (default auto)
   --baselines-file PATH    read and write baselines here instead of the shared
                            file (for experiments that must not move it)
   --fail-on-regression     regressions fail the run, not only flag it

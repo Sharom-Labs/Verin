@@ -11,6 +11,7 @@ use crate::support::{hash_of, polynomial, rational, rational_polynomial};
 
 #[test]
 fn normal_form_and_accessors() {
+    let _test = verin_test_support::start();
     let p = RationalPolynomial::new(vec![rational(1, 2), rational(2, 4), Rational::ZERO]);
     assert_eq!(p, rational_polynomial(&[(1, 2), (1, 2)]));
     assert_eq!(

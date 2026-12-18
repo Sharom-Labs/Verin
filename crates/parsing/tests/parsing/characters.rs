@@ -4,6 +4,7 @@ use crate::support::*;
 
 #[test]
 fn the_table_is_sorted_and_every_entry_is_found() {
+    let _test = verin_test_support::start();
     for pair in CHARACTERS.windows(2) {
         assert!(
             pair[0].character < pair[1].character,

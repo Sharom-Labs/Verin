@@ -15,6 +15,7 @@ fn term(exponents: &[u32], coefficient: i64) -> (Monomial, Integer) {
 
 #[test]
 fn normal_form_is_unique() {
+    let _test = verin_test_support::start();
     let a = MultivariateIntegerPolynomial::new(
         2,
         LEX,
@@ -53,6 +54,7 @@ fn normal_form_is_unique() {
 
 #[test]
 fn ring_laws() {
+    let _test = verin_test_support::start();
     let run = run();
     let mut generator = Generator::new(411);
     for _ in 0..CASES {
@@ -101,6 +103,7 @@ fn ring_laws() {
 
 #[test]
 fn exact_division_recovers_factors() {
+    let _test = verin_test_support::start();
     let run = run();
     let mut generator = Generator::new(412);
     for _ in 0..CASES {
@@ -134,6 +137,7 @@ fn exact_division_recovers_factors() {
 
 #[test]
 fn division_by_a_list_keeps_the_identity() {
+    let _test = verin_test_support::start();
     let run = run();
     let mut generator = Generator::new(413);
     for _ in 0..CASES {
@@ -157,6 +161,7 @@ fn division_by_a_list_keeps_the_identity() {
 
 #[test]
 fn orders_degrees_content_and_rings() {
+    let _test = verin_test_support::start();
     let run = run();
     let p = MultivariateIntegerPolynomial::new(2, LEX, vec![term(&[0, 3], 6), term(&[1, 0], -4)])
         .unwrap();
@@ -225,6 +230,7 @@ fn unpacked_product(
 
 #[test]
 fn packed_products_agree_with_unpacked_ones() {
+    let _test = verin_test_support::start();
     let run = run();
     let mut generator = Generator::new(412);
     // Variable counts across the inline and packing limits; exponents that

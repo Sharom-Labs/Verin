@@ -33,6 +33,7 @@ fn check_decomposition(p: &IntegerPolynomial) {
 
 #[test]
 fn known_decompositions() {
+    let _test = verin_test_support::start();
     let run = run();
     // -2 (x + 1) (x - 1)^2 x^3
     let p = polynomial(&[-2])
@@ -70,6 +71,7 @@ fn known_decompositions() {
 
 #[test]
 fn random_products_of_powers() {
+    let _test = verin_test_support::start();
     let run = run();
     let mut generator = Generator::new(150);
     for _ in 0..CASES / 3 {

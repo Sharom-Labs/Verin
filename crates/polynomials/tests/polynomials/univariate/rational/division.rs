@@ -6,6 +6,7 @@ use crate::support::{CASES, Generator, rational, rational_polynomial, run};
 
 #[test]
 fn division_identity() {
+    let _test = verin_test_support::start();
     let run = run();
     let mut generator = Generator::new(310);
     for _ in 0..CASES {
@@ -35,6 +36,7 @@ fn division_identity() {
 
 #[test]
 fn inexact_division_and_monic_associates() {
+    let _test = verin_test_support::start();
     let run = run();
     let a = rational_polynomial(&[(1, 1), (0, 1), (1, 1)]);
     assert_eq!(

@@ -6,6 +6,7 @@ use crate::support::{CASES, Generator, integer, polynomial, run};
 
 #[test]
 fn evaluation_is_a_ring_homomorphism() {
+    let _test = verin_test_support::start();
     let run = run();
     let mut generator = Generator::new(120);
     for _ in 0..CASES {
@@ -27,6 +28,7 @@ fn evaluation_is_a_ring_homomorphism() {
 
 #[test]
 fn derivative_follows_the_product_rule() {
+    let _test = verin_test_support::start();
     let run = run();
     let mut generator = Generator::new(121);
     for _ in 0..CASES {

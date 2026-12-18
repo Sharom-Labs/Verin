@@ -3,16 +3,19 @@ use crate::support::*;
 
 #[test]
 fn a_polynomial_primitive_is_proved() {
+    let _test = verin_test_support::start();
     assert_eq!(evidence(&[], "x**2 + 3*x + 1"), EvidenceLevel::VerinProved);
 }
 
 #[test]
 fn a_cut_guarded_logarithm_is_proved() {
+    let _test = verin_test_support::start();
     assert_eq!(evidence(&[], "1/x"), EvidenceLevel::VerinProved);
 }
 
 #[test]
 fn a_rational_primitive_is_proved() {
+    let _test = verin_test_support::start();
     assert_eq!(
         evidence(&[], "(3*x**2 + 1)/(x**3 + x)**2"),
         EvidenceLevel::VerinProved

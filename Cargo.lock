@@ -387,11 +387,15 @@ dependencies = [
  "verin-execution",
  "verin-kernel",
  "verin-number-theory",
+ "verin-test-support",
 ]
 
 [[package]]
 name = "verin-declarations"
 version = "0.0.0"
+dependencies = [
+ "verin-test-support",
+]
 
 [[package]]
 name = "verin-elementary-functions"
@@ -430,6 +434,7 @@ name = "verin-generate"
 version = "0.0.0"
 dependencies = [
  "verin-declarations",
+ "verin-test-support",
 ]
 
 [[package]]
@@ -532,6 +537,7 @@ name = "verin-osr"
 version = "0.0.0"
 dependencies = [
  "serde_json",
+ "verin-test-support",
 ]
 
 [[package]]

@@ -98,19 +98,15 @@ pub const DEFERRED: Operation = Operation {
     documentation: "Returns an equivalent condition, later.",
 };
 
-/// A small, fixed set of real declarations: the four first areas. Tests
-/// that generate from it stay fast however many areas the engine grows;
-/// `committed_output_matches_the_declarations` covers every declaration.
-pub fn seed() -> Vec<&'static Operation> {
-    operations()
-        .into_iter()
-        .filter(|operation| {
-            matches!(
-                operation.area,
-                Area::Printing | Area::Parsing | Area::Simplification | Area::Conditions
-            )
-        })
-        .collect()
+/// Generate only the declarations a test exercises. The gate's generation
+/// check exercises the full declaration set against the committed output.
+pub fn declared<const N: usize>(names: [&str; N]) -> [&'static Operation; N] {
+    let all = operations();
+    names.map(|name| {
+        *all.iter()
+            .find(|op| op.name == name)
+            .unwrap_or_else(|| panic!("no declared operation {name}"))
+    })
 }
 
 /// The contents of the generated file at `path`.

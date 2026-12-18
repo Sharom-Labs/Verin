@@ -8,6 +8,7 @@ use crate::support::*;
 
 #[test]
 fn compact_terms_read_back_exactly() {
+    let _test = verin_test_support::start();
     for text in [
         "-12",
         "$x",
@@ -24,6 +25,7 @@ fn compact_terms_read_back_exactly() {
 
 #[test]
 fn malformed_compact_terms_are_refused() {
+    let _test = verin_test_support::start();
     for text in [
         "",
         "$",
@@ -38,6 +40,7 @@ fn malformed_compact_terms_are_refused() {
 
 #[test]
 fn openmath_outside_the_fragment_is_refused() {
+    let _test = verin_test_support::start();
     for value in [
         json!({"kind": "OMF", "float": 1.5}),
         json!({"kind": "OMSTR", "string": "a"}),
@@ -54,6 +57,7 @@ fn openmath_outside_the_fragment_is_refused() {
 
 #[test]
 fn a_rule_set_reads_with_its_records() {
+    let _test = verin_test_support::start();
     let rules = read_ruleset_value(&ruleset_json(vec![power_rule()])).unwrap();
     let rule = rules.rule("integration.power").unwrap();
     assert_eq!(rule.conditions, vec![term("relation1#neq($m,-1)")]);
@@ -82,6 +86,7 @@ fn refused(edits: &[(&str, Edit)]) {
 
 #[test]
 fn invalid_rule_set_files_are_refused() {
+    let _test = verin_test_support::start();
     refused(&[
         ("another format version", |v| {
             v["osr_format"] = json!("1.0.0")
@@ -96,6 +101,7 @@ fn invalid_rule_set_files_are_refused() {
 
 #[test]
 fn rules_breaking_the_variable_rules_are_refused() {
+    let _test = verin_test_support::start();
     refused(&[
         ("an undeclared variable", |v| {
             v["rules"][0]["variables"] = json!([{"kind": "OMV", "name": "x"}])
@@ -109,6 +115,7 @@ fn rules_breaking_the_variable_rules_are_refused() {
 
 #[test]
 fn bare_variable_patterns_and_certified_unproved_records_are_refused() {
+    let _test = verin_test_support::start();
     refused(&[
         ("a bare variable pattern", |v| {
             v["rules"][0]["pattern"] = json!({"kind": "OMV", "name": "x"})

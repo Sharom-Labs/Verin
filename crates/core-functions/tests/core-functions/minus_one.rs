@@ -14,6 +14,7 @@ fn negate(ctx: &Ctx<'_>, e: Expr) -> Expr {
 
 #[test]
 fn powers_of_the_imaginary_unit_cycle() {
+    let _test = verin_test_support::start();
     with_context(|ctx| {
         let i = minus_one_power(ctx, 1, 2);
         assert_eq!(
@@ -40,6 +41,7 @@ fn powers_of_the_imaginary_unit_cycle() {
 
 #[test]
 fn other_denominators_keep_an_exponent_between_zero_and_one() {
+    let _test = verin_test_support::start();
     with_context(|ctx| {
         let third = minus_one_power(ctx, 1, 3);
         let two_thirds = minus_one_power(ctx, 2, 3);
@@ -61,6 +63,7 @@ fn other_denominators_keep_an_exponent_between_zero_and_one() {
 
 #[test]
 fn expanded_gaussian_product_collects_to_one_term() {
+    let _test = verin_test_support::start();
     // (1 + I)(2 + I)(3 + I) multiplied out term by term is 10 I; the term
     // I·I·I is one product, which merges to (-1)^(3/2) before reducing.
     with_context(|ctx| {

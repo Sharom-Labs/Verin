@@ -22,6 +22,7 @@ fn assert_gcd(a: &Polynomial, b: &Polynomial) -> (Polynomial, Polynomial, Polyno
 
 #[test]
 fn difference_and_sum_of_squares() {
+    let _test = verin_test_support::start();
     let a = sparse(2, "x^2 - y^2");
     let b = sparse(2, "x^2 + 2*x*y + y^2");
     let (g, left, right) = assert_gcd(&a, &b);
@@ -32,6 +33,7 @@ fn difference_and_sum_of_squares() {
 
 #[test]
 fn contents_and_signs() {
+    let _test = verin_test_support::start();
     let a = sparse(3, "-6*x*y*z - 6*z");
     let b = sparse(3, "4*x^2*y^2*z - 4*z");
     let (g, _, _) = assert_gcd(&a, &b);
@@ -50,6 +52,7 @@ fn contents_and_signs() {
 
 #[test]
 fn coprime_polynomials_have_gcd_one() {
+    let _test = verin_test_support::start();
     let a = sparse(3, "x^2*y + z + 1");
     let b = sparse(3, "x*z^2 - y");
     let (g, _, _) = assert_gcd(&a, &b);
@@ -61,6 +64,7 @@ fn coprime_polynomials_have_gcd_one() {
 
 #[test]
 fn graded_order_is_kept() {
+    let _test = verin_test_support::start();
     let order = MonomialOrder::GradedReverseLexicographic;
     let a = sparse(2, "x^2 - y^2").with_order(order);
     let b = sparse(2, "x*y + y^2").with_order(order);
@@ -72,6 +76,7 @@ fn graded_order_is_kept() {
 
 #[test]
 fn rings_must_match() {
+    let _test = verin_test_support::start();
     let a = sparse(2, "x");
     let b = sparse(3, "x");
     assert_eq!(a.gcd(&b, &run()), Err(PolynomialError::DifferentRings));
@@ -79,6 +84,7 @@ fn rings_must_match() {
 
 #[test]
 fn cancellation_is_reported() {
+    let _test = verin_test_support::start();
     let a = sparse(2, "x^2 - y^2");
     let b = sparse(2, "x + y");
     assert!(matches!(
@@ -118,6 +124,7 @@ fn dense_common_factor() {
 
 #[test]
 fn property_common_factors_are_recovered() {
+    let _test = verin_test_support::start();
     let mut generator = Generator::new(0x6cd);
     for _ in 0..CASES / 4 {
         let common = generator.sparse_polynomial(2, 2, 2);
@@ -152,6 +159,7 @@ fn property_sweep() {
 /// Exponents with a common step are deflated first.
 #[test]
 fn powers_of_variables() {
+    let _test = verin_test_support::start();
     let common = sparse(3, "x^6 + y^6 + z^6 + 1");
     let a = product(&[&common, &sparse(3, "x^6 + y^6 + z^6 - 2")]);
     let b = product(&[&common, &sparse(3, "x^6 + y^6 + z^6 + 2")]);
@@ -165,6 +173,7 @@ fn powers_of_variables() {
 
 #[test]
 fn spurious_integer_factors_of_the_images() {
+    let _test = verin_test_support::start();
     let d = sparse(2, "x*y - 1");
     let a = product(&[&d, &sparse(2, "x*y + 3")]);
     let b = product(&[&d, &sparse(2, "x*y - 3")]);
@@ -216,6 +225,7 @@ fn check_variable_order(generator: &mut Generator, terms: usize) {
 
 #[test]
 fn property_gcd_does_not_depend_on_the_variable_order() {
+    let _test = verin_test_support::start();
     let mut generator = Generator::new(0x0bd3);
     for _ in 0..CASES / 4 {
         check_variable_order(&mut generator, 2);
@@ -235,6 +245,7 @@ fn property_sweep_of_variable_orders() {
 /// heuristic levels whose images grow at every level.
 #[test]
 fn many_variables_of_one_monomial() {
+    let _test = verin_test_support::start();
     // `m + constant` with `m` the product of all seven variables.
     let shifted = |constant: i64| {
         let terms = vec![

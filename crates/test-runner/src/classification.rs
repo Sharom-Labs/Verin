@@ -82,6 +82,12 @@ pub enum Finding {
         calibrated_nanoseconds: u64,
         budget_nanoseconds: u64,
     },
+    /// The wall median missed the budget, but local or run-wide calibration
+    /// shows contention. It is not evidence that the test belongs in slow.
+    ContendedBudget {
+        calibrated_nanoseconds: u64,
+        budget_nanoseconds: u64,
+    },
     /// Regular tier, a memory metric above its ceiling.
     OverCeiling {
         metric: Metric,
@@ -116,6 +122,7 @@ impl Finding {
     pub fn kind(&self) -> &'static str {
         match self {
             Finding::OverBudget { .. } => "over_budget",
+            Finding::ContendedBudget { .. } => "contended_budget",
             Finding::OverCeiling { .. } => "over_ceiling",
             Finding::EngineLeak { .. } => "engine_leak",
             Finding::InstructionRegression { .. } => "instruction_regression",
@@ -214,15 +221,26 @@ pub fn classify_test(
 ) -> Vec<Finding> {
     let mut findings = Vec::new();
     let current = &observation.metrics;
+    let locally_contended = observation.contention > 1.0 + policy.contention_threshold;
     if observation.tier == Tier::Regular {
         if let Some(calibrated) = current
             .wall_nanoseconds
             .filter(|&n| n > policy.budget_nanoseconds)
             .filter(|_| !budget_miss_is_contention(current, baseline, policy))
         {
-            findings.push(Finding::OverBudget {
-                calibrated_nanoseconds: calibrated,
-                budget_nanoseconds: policy.budget_nanoseconds,
+            // Run-wide calibration can look quiet while this test's own
+            // worker (or its repeat workers) was slow. In particular, hard
+            // wall-only failures cannot distinguish this from actual work.
+            findings.push(if locally_contended || !policy.speed_fails {
+                Finding::ContendedBudget {
+                    calibrated_nanoseconds: calibrated,
+                    budget_nanoseconds: policy.budget_nanoseconds,
+                }
+            } else {
+                Finding::OverBudget {
+                    calibrated_nanoseconds: calibrated,
+                    budget_nanoseconds: policy.budget_nanoseconds,
+                }
             });
         }
         for (metric, ceiling) in [
@@ -249,7 +267,13 @@ pub fn classify_test(
         return findings;
     };
     if observation.measured {
-        findings.extend(classify_speed(current, baseline, neighbor_ratio, policy));
+        findings.extend(classify_speed(
+            current,
+            baseline,
+            neighbor_ratio,
+            locally_contended,
+            policy,
+        ));
     }
     for metric in Metric::MEMORY {
         if let (Some(now), Some(before)) = (metric.of(current), metric.of(baseline)) {
@@ -274,6 +298,7 @@ fn classify_speed(
     current: &Metrics,
     baseline: &Metrics,
     neighbor_ratio: Option<f64>,
+    locally_contended: bool,
     policy: &Policy,
 ) -> Option<Finding> {
     if let (Some(now), Some(before)) = (current.instructions, baseline.instructions)
@@ -299,9 +324,9 @@ fn classify_speed(
     ) {
         return None;
     }
-    // With instruction counts on both sides, flat instructions explain the
-    // slowdown as contention outright.
-    if current.instructions.is_some() && baseline.instructions.is_some() {
+    // Measured worker contention or a flat instruction count explains
+    // the wall slowdown even when this test's neighbors were faster.
+    if locally_contended || (current.instructions.is_some() && baseline.instructions.is_some()) {
         return Some(Finding::Contended { ratio });
     }
     let neighbor_ratio = neighbor_ratio.unwrap_or(1.0).max(1.0);

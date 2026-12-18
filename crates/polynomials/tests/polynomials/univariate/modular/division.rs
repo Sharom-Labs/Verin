@@ -6,6 +6,7 @@ use crate::support::{CASES, Generator, LARGE_PRIME, SMALL_PRIME, modulus, run};
 
 #[test]
 fn division_identity_modulo_primes() {
+    let _test = verin_test_support::start();
     let run = run();
     let mut generator = Generator::new(220);
     for _ in 0..CASES {
@@ -37,6 +38,7 @@ fn division_identity_modulo_primes() {
 
 #[test]
 fn composite_moduli_need_invertible_leading_coefficients() {
+    let _test = verin_test_support::start();
     let run = run();
     let six = modulus(6);
     let a = ModularPolynomial::new(six, vec![1, 0, 1]);
@@ -64,6 +66,7 @@ fn composite_moduli_need_invertible_leading_coefficients() {
 
 #[test]
 fn monic_associates() {
+    let _test = verin_test_support::start();
     let seven = modulus(7);
     let p = ModularPolynomial::new(seven, vec![1, 2, 3]);
     let monic = p.make_monic().unwrap();
