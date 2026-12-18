@@ -33,19 +33,26 @@ backend version must change when the answers or certificate encoding change.
 
 ## Bounds and failure handling
 
-The input frame limit is 1 MiB including LF. The oracle accepts up to 128
-variables, up to 64 hypotheses, and input coefficient strings up to 4,096
-bytes. Gröbner computation requires monomial total degrees to fit in `u32`.
-A request has a cooperative 10-second engine deadline (override with
-`--timeout-ms MILLISECONDS`) and a sampled 512 MiB resident-memory limit where
-Cedar has process-memory measurements. The engine deadline is not a client
-transport deadline. An interrupted computation returns `resource_limit`;
-that error does not claim anything about membership.
+Input and output frames are limited to 1 MiB including LF. The oracle
+accepts up to 128 variables and 64 hypotheses; coefficient strings in
+both directions are at most 4,096 bytes. Monomial total degrees must fit
+in `u32`. In addition, the goal's total degree cannot exceed 1,048,576:
+expanding even a sparse goal such as `x^N - 1` by `x - 1` can generate a
+term for each degree. This guard applies regardless of platform.
 
-On timeout or cancellation at the client, terminate and discard the child
-and start a fresh session later. There is no cancellation message in v0.
-Close stdin to end an idle session. Requests with invalid payloads receive
+Each request has an 8-second cooperative deadline, leaving time to deliver
+a response before the client's default 10-second timeout. Override it with
+`--timeout-ms MILLISECONDS`. The default resident-memory allowance is
+512 MiB (`--memory-mib POSITIVE_MIB`). RSS is sampled at engine checkpoints
+on Linux and by an independent monitor on macOS; it is not an allocation
+quota. Limit failures return `resource_limit`, not a membership conclusion.
+A response that cannot fit even with the certificate omitted is sent as
+an uncorrelated diagnostic and ends the session.
+
+There is no cancellation message in v0. A stdin reader observes client EOF
+even while the solver is busy and cancels the run; the process exits rather
+than reusing a session with an outstanding response. Clients should still
+terminate and discard a timed-out child. Malformed payloads receive
 `invalid_input`; framing or envelope failures end the session after the
-error response. When the envelope cannot be parsed, missing `id` and `kind`
-are represented by empty strings in the diagnostic; it is not a correlated
-response to any outstanding request.
+error response. Unknown protocol versions get an uncorrelated diagnostic
+with empty `id` and `kind` (no `kind` on `hello_result`).
