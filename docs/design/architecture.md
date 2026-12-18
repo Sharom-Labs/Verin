@@ -257,17 +257,20 @@ exact-quotient heap used in GCD searches are outside these roots. The contracts
 in `Cedar.Verified.Poly.Multivariate` interpret sparse terms as Mathlib
 `MvPolynomial`s. Proved so far: a division trace implies the multiply-back
 identity and a fully reduced remainder; the extracted monomial comparison (all
-three orders), product, divisibility test, exact division, zero vector, and
+three orders), product, divisibility test, exact monomial division (`monomialDivide`),
+zero vector, and
 accessors meet their contracts; and single-term multiplication, addition,
 subtraction, and schoolbook multiplication meet theirs over both rings
 whenever the coefficient product, sum, and difference are partially correct
 (for every run, with no size or readiness assumption). The integer sum and
 difference are proved partially correct, so sparse integer addition and
-subtraction are unconditional. The integer product is proved correct whenever
+subtraction have partial correctness proofs with no extra premises. The integer product is proved correct whenever
 it returns, with no readiness or size assumption: a product that returns `Ok`
 either checked the run or never consulted it, and every branch computes the
 summed input length with checked arithmetic. So integer single-term and
-schoolbook multiplication are unconditional too. Still open: the rational
+schoolbook multiplication likewise have partial correctness proofs: they
+guarantee the meaning of an `Ok` result, not that one is returned. These
+claims do not cover polynomial `divide_exact`. Still open: the rational
 sum, difference, and product (whose proofs also assume the `workspace` bound),
 and that the extracted division loop produces a division trace. Toward the
 trace: the leading term of a canonical list is its head, and the integer
