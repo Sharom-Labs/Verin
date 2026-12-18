@@ -6,7 +6,7 @@
 //! integers is written `Rational(1, 2)`, and an expression made only of
 //! numbers starts with `Integer(n)` so Python never computes it with ints.
 
-mod name;
+pub(crate) mod name;
 pub(crate) mod script;
 
 use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, IdSet, Integer, NodeView};
@@ -333,6 +333,14 @@ impl<'w> Printer<'_, 'w> {
     }
 
     fn call(&mut self, e: Expr, function: FunctionId, arguments: &'w [Expr]) -> Result<(), Error> {
+        if verin_incomplete::view(self.ctx, e, function, arguments)?.is_some() {
+            let mut text = String::new();
+            crate::one_line::write_reconstruction(self.ctx, e, &mut text)?;
+            self.out.push_str("Expression.parse(");
+            name::write_string(&text, self.out);
+            self.out.push(')');
+            return Ok(());
+        }
         if crate::rings::write(self.ctx, self.out, function, arguments, true)? {
             return Ok(());
         }

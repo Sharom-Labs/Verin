@@ -63,11 +63,11 @@ def test_an_undecided_limit_is_unevaluated():
     assert entry.part == result
     assert entry.reason == "no_method"
     assert entry.hint in result.describe()
-    assert entry.hint in result._repr_html_()
+    assert entry.hint not in result._repr_html_()
     assert "no_method" in result._repr_html_()
     math, note = result._repr_markdown_().split("\n\n", 1)
     assert math == result._repr_latex_()
-    assert entry.reason in note and entry.hint in note
+    assert entry.reason in note and entry.hint not in note
     assert parse(str(result)) == result
 
 

@@ -209,6 +209,45 @@ impl<'w> Printer<'_, 'w> {
         arguments: &'w [Expr],
         required: u8,
     ) -> Result<(), Error> {
+        if let Some(invocation) = verin_incomplete::view(self.ctx, e, function, arguments)? {
+            self.out
+                .push_str(r"\operatorname{incomplete}\left(\text{``");
+            self.out.push_str(invocation.reason.label());
+            self.out.push_str(r"''}, ");
+            self.out.push_str(r"\operatorname{");
+            for c in invocation.display_name().chars() {
+                if c == '_' {
+                    self.out.push('\\');
+                }
+                self.out.push(c);
+            }
+            self.out.push_str(r"}\left(");
+            for index in 0..invocation.display_len(self.ctx)? {
+                if index != 0 {
+                    self.out.push_str(", ");
+                }
+                if let Some(text) = invocation.input_text(self.ctx, index)? {
+                    self.out.push_str(r"\text{``");
+                    for c in text.chars() {
+                        match c {
+                            '\\' => self.out.push_str(r"\textbackslash{}"),
+                            '~' => self.out.push_str(r"\textasciitilde{}"),
+                            '^' => self.out.push_str(r"\textasciicircum{}"),
+                            '#' | '$' | '%' | '&' | '_' | '{' | '}' => {
+                                self.out.push('\\');
+                                self.out.push(c);
+                            }
+                            c => self.out.push(c),
+                        }
+                    }
+                    self.out.push_str("''}");
+                } else {
+                    self.expression(invocation.inputs[index], level::GUARD)?;
+                }
+            }
+            self.out.push_str(r"\right)\right)");
+            return Ok(());
+        }
         if self.units
             && let Some(units::Display { coefficient, .. }) = units::display(self.ctx, e)?
         {

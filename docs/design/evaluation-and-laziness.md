@@ -21,9 +21,23 @@ running out of resources.
 - Each record exposes `.part`, `.reason` (`"time_limit"`, `"memory_limit"`,
   or `"no_method"`), and `.hint` with what to try next. `r.describe()` lists
   them together with the current value.
-- Notebook rich display adds a note under a top-level incomplete result.
-  The plain text and code forms do not add a diagnostic note.
-- Pass a larger `budget=` to continue where a disk-cache checkpoint exists.
+- Printing shows the reason first: `incomplete("time limit", factor(x⁴⁰ - 1))`.
+  The other resource labels are exactly `"memory limit"` and `"interrupted"`.
+  A misspelling raises with a suggestion. Python `repr` quotes the marker
+  inside `Expression.parse(...)`: reconstructing it does not run the call.
+- Only unfinished work goes in the marker. For example, an integral sum
+  can print `x⁴/4 + x + incomplete("time limit", integral(exp(x²), x))`;
+  a factorization can put an exact divisor outside a marker for the quotient.
+  A stopped simplification shows `incomplete("time limit", simplify(best))`,
+  where `best` is the best justified form rather than a speculative rewrite.
+- Hints appear in `incomplete_parts()` and `describe()`, not in printed or
+  notebook forms. Notebook display still identifies the incomplete parts.
+- With a larger scope limit, explicit `.evaluate()` continues marked
+  factorization and integration without recomputing their completed siblings.
+  An unmarked `integral` is not retried. Explicit evaluation of a simplify
+  marker uses its best form with default simplification options. To retain
+  custom options, retry the original call; disk-cache checkpoints are still
+  reused where available.
 
 Shared time and memory dispatch returns an inspectable unevaluated call
 when an operation cannot publish an answer. Rust expression and Truth
@@ -31,6 +45,13 @@ results retain these diagnostics on success. Other typed results carry an
 incomplete outcome through their existing error-information path; Python
 returns the diagnostic expression even for calls that usually return a
 scalar or collection.
+
+**Partial-result follow-ups:** save progress through multivariate lifting and
+across square-free layers or rational denominators; keep progress within a
+single long integration method (and for dimensioned integrals); preserve
+custom simplification options on reconstructed values; extend explicit retry
+past the supported operations. Hard memory stops do not do extra work to
+assemble a partial sum or product.
 
 ## Eager by default, `.lazy()` on request
 

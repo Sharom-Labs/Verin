@@ -224,6 +224,7 @@ dependencies = [
  "verin-elementary-functions",
  "verin-execution",
  "verin-format",
+ "verin-incomplete",
  "verin-kernel",
  "verin-number-theory",
  "verin-parsing",
@@ -263,6 +264,7 @@ name = "verin-api"
 version = "0.0.0"
 dependencies = [
  "verin-execution",
+ "verin-incomplete",
  "verin-kernel",
 ]
 
@@ -442,6 +444,14 @@ name = "verin-hints"
 version = "0.0.0"
 
 [[package]]
+name = "verin-incomplete"
+version = "0.0.0"
+dependencies = [
+ "verin-execution",
+ "verin-kernel",
+]
+
+[[package]]
 name = "verin-integration"
 version = "0.0.0"
 dependencies = [
@@ -455,6 +465,7 @@ dependencies = [
  "verin-elementary-functions",
  "verin-execution",
  "verin-format",
+ "verin-incomplete",
  "verin-kernel",
  "verin-osr",
  "verin-parsing",
@@ -547,6 +558,7 @@ dependencies = [
  "verin-api",
  "verin-core-functions",
  "verin-execution",
+ "verin-incomplete",
  "verin-kernel",
  "verin-printing",
  "verin-test-support",
@@ -570,6 +582,7 @@ dependencies = [
  "verin-api",
  "verin-core-functions",
  "verin-execution",
+ "verin-incomplete",
  "verin-kernel",
  "verin-storage",
  "verin-test-support",
@@ -626,6 +639,7 @@ dependencies = [
  "verin-checking",
  "verin-conditions",
  "verin-execution",
+ "verin-incomplete",
  "verin-kernel",
  "verin-test-support",
 ]

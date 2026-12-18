@@ -10,7 +10,14 @@ from verin import Expression, Integer, InvalidArgument
 @pytest.mark.parametrize("budget", [0, timedelta(0), {"work": 1000, "time": timedelta(0)}])
 def test_exhausted_budget_returns_the_best_form_so_far(budget):
     expression = Expression.parse("sin(x)^2 + cos(x)^2")
-    assert expression.simplify(budget=budget) == expression
+    stopped = expression.simplify(budget=budget)
+    if budget == 0:
+        assert stopped == expression
+    else:
+        assert str(stopped) == f'incomplete("time limit", simplify({expression}))'
+        assert not stopped.is_complete()
+        assert eval(repr(stopped), {"Expression": Expression}) == stopped
+        assert stopped.simplify(budget=timedelta(seconds=1)) == expression.simplify()
     assert expression.simplify() == Integer(1)
 
 

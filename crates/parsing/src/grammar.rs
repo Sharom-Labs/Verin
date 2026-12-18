@@ -43,6 +43,7 @@ pub(crate) fn parse(ctx: &Ctx<'_>, text: &str, hold: bool) -> Result<Expr, Error
         tokens,
         position: 0,
         hold,
+        diagnostic: false,
         names: HashMap::new(),
         nesting: 0,
         side_marks: false,
@@ -58,6 +59,7 @@ struct Parser<'c, 'w, 's> {
     position: usize,
     /// Hold every number and name, so nothing combines.
     hold: bool,
+    diagnostic: bool,
     /// Undecorated names resolved so far.
     names: HashMap<String, Expr>,
     /// Lists and magnitudes around the current position: a series'
@@ -742,6 +744,7 @@ impl<'w> Parser<'_, 'w, '_> {
             tokens,
             position: 0,
             hold: self.hold,
+            diagnostic: self.diagnostic,
             names: HashMap::new(),
             nesting: 1,
             side_marks: false,
@@ -917,6 +920,62 @@ impl<'w> Parser<'_, 'w, '_> {
         }
     }
 
+    /// A stopped invocation is syntax, not an operation call. In particular
+    /// the parsed head is never resolved or executed.
+    fn incomplete(&mut self) -> Result<Expr, Error> {
+        let token = self.take();
+        let Kind::Text(label) = token.kind else {
+            return Err(self.source.error(
+                token.start,
+                token.end,
+                "start with a quoted reason, as in incomplete(\"time limit\", factor(x))",
+            ));
+        };
+        let reason = verin_incomplete::Reason::from_label(&label)?;
+        self.expect(Kind::Comma)?;
+        let mut name = String::new();
+        loop {
+            let token = self.take();
+            let Kind::Name {
+                name: part,
+                decorations,
+            } = token.kind
+            else {
+                return Err(self.source.error(
+                    token.start,
+                    token.end,
+                    "expected an unevaluated call after the reason",
+                ));
+            };
+            if !decorations.is_empty() {
+                return Err(self.source.error(
+                    token.start,
+                    token.end,
+                    "an unfinished operation takes an undecorated name",
+                ));
+            }
+            name.push_str(&part);
+            if self.peek().kind != Kind::Dot {
+                break;
+            }
+            self.advance();
+            name.push('.');
+        }
+        self.expect(Kind::Open)?;
+        let previous = std::mem::replace(&mut self.diagnostic, true);
+        let inputs = self.list(Kind::Close);
+        self.diagnostic = previous;
+        let mut inputs = inputs?;
+        if name == "integral" {
+            name = "integrate".into();
+            if inputs.len() == 2 {
+                inputs.push(verin_incomplete::text(self.ctx, "auto")?);
+            }
+        }
+        self.expect(Kind::Close)?;
+        verin_incomplete::build(self.ctx, reason, &name, &inputs)
+    }
+
     fn primary(&mut self) -> Result<Expr, Error> {
         let token = self.take();
         match token.kind {
@@ -940,6 +999,7 @@ impl<'w> Parser<'_, 'w, '_> {
                 };
                 self.leaf(self.ctx.integer(value)?)
             }
+            Kind::Text(ref text) if self.diagnostic => verin_incomplete::text(self.ctx, text),
             Kind::Name {
                 ref name,
                 ref decorations,
@@ -948,6 +1008,9 @@ impl<'w> Parser<'_, 'w, '_> {
                 if next.kind == Kind::Open && next.spaces == 0 {
                     let name_position = self.position - 1;
                     self.advance();
+                    if name == "incomplete" && decorations.is_empty() {
+                        return self.incomplete();
+                    }
                     if name == "Piecewise" && decorations.is_empty() {
                         return self.piecewise(token.start);
                     }

@@ -89,6 +89,16 @@ impl Method {
         })
     }
 
+    fn name(self) -> &'static str {
+        match self {
+            Self::Automatic | Self::Algorithms => "auto",
+            Self::PowerRule => "power_rule",
+            Self::Risch => "risch",
+            Self::Hermite => "hermite",
+            Self::Rubi => "rubi",
+        }
+    }
+
     fn power_rule(self) -> bool {
         matches!(
             self,
@@ -138,6 +148,7 @@ pub(crate) fn integrate_at_depth(
         method,
         rubi_depth,
         citations: Default::default(),
+        partial_guards: Some(&guards),
     };
     let mut result = integrator.integrate(value, 0)?;
     if !guards.is_empty() {
@@ -187,6 +198,8 @@ pub(crate) struct Integrator<'c, 'w> {
     pub(crate) rubi_depth: Option<u32>,
     /// The OSR rules `method="rubi"` applied, for the certificate.
     pub(crate) citations: std::cell::RefCell<Vec<crate::rubi::Citation>>,
+    /// Only the public, outer integration can publish unfinished work.
+    pub(crate) partial_guards: Option<&'c [Expr]>,
 }
 
 /// How deep special cases of special cases go before the rest stays
@@ -199,7 +212,21 @@ impl Integrator<'_, '_> {
         let ctx = self.ctx;
         let has_units = verin_rewriting::unit_hooks::has_slots(ctx, e)?
             || verin_rewriting::unit_hooks::has_slots(ctx, self.variable)?;
-        let solution = self.solve(e, depth);
+        let solution = if depth == 0
+            && !has_units
+            && self.partial_guards.is_some()
+            && self.method.power_rule()
+            && ctx.run().limits().time_limit.is_some()
+            && let NodeView::Call {
+                function,
+                arguments,
+            } = ctx.view(e)?
+            && function == verin_kernel::BuiltinFunction::Add.id()
+        {
+            self.solve_with_early_progress(e, arguments)
+        } else {
+            self.solve(e, depth)
+        };
         match solution {
             Ok(Some(result)) => {
                 match verin_rewriting::unit_hooks::check_calculus(ctx, e, self.variable, result, 1)
@@ -232,6 +259,44 @@ impl Integrator<'_, '_> {
             }
             Err(error) => Err(error),
         }
+    }
+
+    // A whole-sum rational or Risch attempt can stop before the usual
+    // termwise pass. Save cheap terms first under a deadline, without
+    // changing the method or result of a call that does finish.
+    fn solve_with_early_progress(
+        &self,
+        input: Expr,
+        terms: &[Expr],
+    ) -> Result<Option<Expr>, Error> {
+        let mut known = Vec::new();
+        let mut rest = Vec::new();
+        let mut dependence = Dependence::new(self.variable);
+        let builder = self.builder(Vec::new())?;
+        for (index, &term) in terms.iter().enumerate() {
+            let cheap = (|| {
+                self.ctx.check()?;
+                if !dependence.mentions(self.ctx, term)? {
+                    return builder.multiply(&[term, self.variable]).map(Some);
+                }
+                power_rule::integrate(self, &mut dependence, term)
+            })();
+            match cheap {
+                Ok(Some(value)) => known.push(value),
+                Ok(None) => rest.push(term),
+                Err(error) => {
+                    return Err(self.partial(
+                        0,
+                        input,
+                        error,
+                        &known,
+                        [&rest, &terms[index..], &[]],
+                    ));
+                }
+            }
+        }
+        self.solve(input, 0)
+            .map_err(|error| self.partial(0, input, error, &known, [&rest, &[], &[]]))
     }
 
     pub(crate) fn unevaluated(&self, e: Expr) -> Result<Expr, Error> {
@@ -295,47 +360,122 @@ impl Integrator<'_, '_> {
         let mut rational_terms = Vec::new();
         let mut unknown = Vec::new();
         let split = terms.len() > 1;
-        for term in terms {
-            if !dependence.mentions(ctx, term)? {
-                known.push(builder.multiply(&[term, self.variable])?);
-            } else if self.method.power_rule()
-                && let Some(result) = power_rule::integrate(self, &mut dependence, term)?
-            {
-                known.push(result);
-            } else if self.method.rational()
-                && reading::parameters(ctx, &mut dependence, term)?.is_some()
-            {
-                rational_terms.push(term);
-            } else if split
-                && risch
-                && let Some(answer) = crate::risch::integrate(self, term)?
-            {
-                known.push(answer);
-            } else {
-                unknown.push(term);
+        // Publish only completed terms. A term that stops mid-method and
+        // terms deferred to the rational or Rubi passes remain in the sum
+        // inside the diagnostic marker.
+        for (index, &term) in terms.iter().enumerate() {
+            let attempt = (|| {
+                if !dependence.mentions(ctx, term)? {
+                    known.push(builder.multiply(&[term, self.variable])?);
+                } else if self.method.power_rule()
+                    && let Some(result) = power_rule::integrate(self, &mut dependence, term)?
+                {
+                    known.push(result);
+                } else if self.method.rational()
+                    && reading::parameters(ctx, &mut dependence, term)?.is_some()
+                {
+                    rational_terms.push(term);
+                } else if split
+                    && risch
+                    && let Some(answer) = crate::risch::integrate(self, term)?
+                {
+                    known.push(answer);
+                } else {
+                    unknown.push(term);
+                }
+                Ok(())
+            })();
+            if let Err(error) = attempt {
+                return Err(self.partial(
+                    depth,
+                    e,
+                    error,
+                    &known,
+                    [&terms[index..], &rational_terms, &unknown],
+                ));
             }
         }
         if !rational_terms.is_empty() {
-            let sum = builder.add(&rational_terms)?;
-            let parameters = reading::parameters(ctx, &mut dependence, sum)?.unwrap_or_default();
-            match self.rational(sum, &dependence, parameters, depth)? {
-                Some(result) => known.push(result),
-                None => unknown.extend(rational_terms),
+            let attempt = (|| {
+                let sum = builder.add(&rational_terms)?;
+                let parameters =
+                    reading::parameters(ctx, &mut dependence, sum)?.unwrap_or_default();
+                self.rational(sum, &dependence, parameters, depth)
+            })();
+            match attempt {
+                Ok(Some(result)) => known.push(result),
+                Ok(None) => unknown.extend(rational_terms),
+                Err(error) => {
+                    return Err(self.partial(
+                        depth,
+                        e,
+                        error,
+                        &known,
+                        [&rational_terms, &unknown, &[]],
+                    ));
+                }
             }
         }
         if !unknown.is_empty() {
-            let rest = builder.add(&unknown)?;
-            // `auto`: Rubi's certified rules on what the algorithms leave.
-            match self.rubi_fallback(rest)? {
-                Some(found) => known.push(found),
-                None if known.is_empty() => return Ok(None),
-                None => known.push(self.unevaluated(rest)?),
+            let attempt = (|| {
+                let rest = builder.add(&unknown)?;
+                Ok((rest, self.rubi_fallback(rest)?))
+            })();
+            match attempt {
+                Ok((_, Some(found))) => known.push(found),
+                Ok((_, None)) if known.is_empty() => return Ok(None),
+                Ok((rest, None)) => known.push(self.unevaluated(rest)?),
+                Err(error) => {
+                    return Err(self.partial(depth, e, error, &known, [&unknown, &[], &[]]));
+                }
             }
         }
         if known.is_empty() {
             return Ok(None);
         }
         builder.add(&known).map(Some)
+    }
+
+    fn partial(
+        &self,
+        depth: u32,
+        input: Expr,
+        error: Error,
+        known: &[Expr],
+        rest: [&[Expr]; 3],
+    ) -> Error {
+        let Some(guards) = self.partial_guards else {
+            return error;
+        };
+        if depth != 0 || known.is_empty() || rest.iter().all(|terms| terms.is_empty()) {
+            return error;
+        }
+        verin_incomplete::publish_partial(self.ctx, error, |ctx, reason| {
+            use verin_kernel::BuiltinFunction::Add;
+            // A generic diagnostic has no quantity dimension. Do not insert
+            // it in a dimension-checked sum of quantities.
+            if verin_rewriting::unit_hooks::has_slots(ctx, input)?
+                || verin_rewriting::unit_hooks::has_slots(ctx, self.variable)?
+            {
+                return Err(crate::internal(
+                    "partial integration of quantities needs a dimensioned diagnostic",
+                ));
+            }
+            let rest: Vec<_> = rest.into_iter().flatten().copied().collect();
+            let integrand = ctx.construct_builtin(Add, &rest)?;
+            let method = verin_incomplete::text(ctx, self.method.name())?;
+            let part = verin_incomplete::build(
+                ctx,
+                reason,
+                "integrate",
+                &[integrand, self.variable, method],
+            )?;
+            let mut terms = known.to_vec();
+            terms.push(part);
+            let result = ctx.construct_builtin(Add, &terms)?;
+            let result = ctx.guarded(result, guards)?;
+            Ok((result, part))
+        })
     }
 
     /// `method="rubi"`: Rubi's certified rules, the theorems they cite

@@ -157,6 +157,9 @@ impl<'w> Printer<'_, 'w> {
     }
 
     fn call(&mut self, e: Expr, function: FunctionId, args: &'w [Expr]) -> Result<L, Error> {
+        if verin_incomplete::view(self.ctx, e, function, args)?.is_some() {
+            return self.one_line(e);
+        }
         if self.units && crate::units::may_have_units(self.ctx, e)? {
             // Keep unit brackets and display quantities as in the one-line
             // form, but allow surrounding calls, sums and matrices to lay out.
