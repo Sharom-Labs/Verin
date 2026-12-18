@@ -23,3 +23,21 @@ fn finite_integer_folds_and_lexical_ranges() {
         Ok(())
     });
 }
+
+#[test]
+fn rational_telescope_keeps_symbolic_upper_endpoint() {
+    with_ctx(|ctx| {
+        let ans = ctx.sum(
+            parse(ctx, "(2*k+3)/(k*(k+1)*(k+2))"),
+            parse(ctx, "k"),
+            (parse(ctx, "1"), parse(ctx, "n")),
+            Default::default(),
+        )?;
+        assert!(
+            ctx.is_complete(ans, Default::default())?,
+            "{}",
+            text(ctx, ans)
+        );
+        Ok(())
+    });
+}

@@ -40,3 +40,48 @@ def test_finite_sets_drop_duplicates_and_can_bind_tuples():
     with pytest.raises(InvalidArgument, match="countable"):
         k.sum(k, Reals)
     assert not k.sum(k, Rationals).is_complete()
+
+
+@pytest.mark.parametrize("n", [-2, 0, 1, 3, 8, 17])
+def test_closed_forms_agree_with_explicit_folds_at_symbolic_endpoints(n):
+    from fractions import Fraction
+    from math import prod
+
+    from verin import Integers, Naturals, Rational
+
+    k, upper = Symbol("form_k"), Symbol("form_upper", domain=Integers)
+    polynomial = Expression.parse("(2*form_k - 3)^5 + 4*form_k^2 - 2")
+    geometric = Expression.parse("3*(1/2)^(2*form_k-1)")
+    telescoping = Expression.parse("(2*form_k+3)/(form_k*(form_k+1)*(form_k+2))")
+    product = Expression.parse("(2*form_k+2)/(3*form_k+9)")
+    # Upper is kept symbolic during method selection, so none of these
+    # calls can mistakenly test the finite enumerator instead.
+    cases = [
+        (polynomial.sum(k, (1, upper)), sum((2*i-3)**5 + 4*i*i - 2 for i in range(1, n+1))),
+        (geometric.sum(k, (1, upper)), sum(3*Fraction(1, 2)**(2*i-1) for i in range(1, n+1))),
+        (telescoping.sum(k, (1, upper)), sum(Fraction(2*i+3, i*(i+1)*(i+2)) for i in range(1, n+1))),
+        (product.product(k, (1, upper)), prod(Fraction(2*i+2, 3*i+9) for i in range(1, n+1))),
+    ]
+    for formula, answer in cases:
+        assert formula.is_complete()
+        expected = Fraction(answer)
+        assert formula.substitute({upper: Integer(n)}) == Rational(expected.numerator, expected.denominator)
+    assert (Integer(1) / (k * (k + 1))).sum(k, Naturals).is_complete() is False
+
+
+def test_geometric_tail_directions_and_proved_oscillation():
+    from verin import Integers, Naturals, NoLimit, infinity
+
+    k = Symbol("geometric_k")
+    assert Expression.parse("(1/2)^geometric_k").sum(k, Naturals) == Integer(2)
+    assert Expression.parse("2^geometric_k").sum(k, (-infinity, -2)) == Expression.parse("1/2")
+    assert Expression.parse("2^geometric_k").sum(k, Integers) == infinity
+    assert Expression.parse("(1/2)^abs(geometric_k)").sum(k, Integers) == Integer(3)
+    assert not k.sum(k, Integers).is_complete()
+    oscillating = Expression.parse("(-1)^geometric_k").sum(k, Naturals)
+    assert isinstance(oscillating, NoLimit) and oscillating.is_complete()
+    assert oscillating.bounds == [Integer(0), Integer(1)]
+    product = Integer(-1).product(k, Naturals)
+    assert isinstance(product, NoLimit) and product.is_complete()
+    assert product.bounds == [Integer(-1), Integer(1)]
+    assert Expression.parse("(1/2)^geometric_k").product(k, Naturals) == Integer(0)

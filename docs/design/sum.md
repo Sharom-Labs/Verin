@@ -26,5 +26,11 @@ Their one-line form round-trips through the parser; the pretty and LaTeX
 printers lay out an unevaluated sum. Free-symbol queries and substitution
 leave the bound slots alone. Finite integer ranges and finite sets of
 provably distinct members are evaluated exactly; an empty sum is zero.
-Symbolic ranges and undecided limits retain the scoped sum rather than
-asserting a value. Closed forms and certified numerical sums follow separately.
+The closed-form methods use Newton's forward-difference basis for polynomial
+summands, exact ratios for geometric progressions, and partial fractions in
+integer-shift orbits to detect rational antidifferences. The rational method
+proves the absence of poles on the integer path it uses. Symbolic bounds must
+be integers, and empty intervals return zero. Geometric tails are decided
+separately on a two-sided integer set; an oscillating one-sided progression
+can return `NoLimit` with oscillation bounds. Undecided sums retain the
+scoped expression. Certified numerical sums follow separately.

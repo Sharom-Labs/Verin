@@ -46,8 +46,8 @@ pub use replace::{Order, ReplaceOptions, replace_matching};
 pub use rule::{as_equation, is_rule, rule};
 pub use rule_set::{Rewrite, RuleEntry, RuleSet};
 pub use structure::{
-    LiftedExpression, UNEVALUATED_OPERATION, free_symbols, is_complete, lift_repeated,
-    operation_count, substitute, substitute_exact,
+    COMPLETE_OUTCOME, LiftedExpression, UNEVALUATED_OPERATION, free_symbols, is_complete,
+    lift_repeated, operation_count, substitute, substitute_exact,
 };
 pub use variable::{PatternVariableOptions, pattern_variable, pattern_variables};
 

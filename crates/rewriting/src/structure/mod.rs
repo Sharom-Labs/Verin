@@ -30,7 +30,7 @@ use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, NodeView};
 use crate::functions::Functions;
 
 pub(crate) use complete::incomplete_parts;
-pub use complete::{UNEVALUATED_OPERATION, is_complete};
+pub use complete::{COMPLETE_OUTCOME, UNEVALUATED_OPERATION, is_complete};
 pub(crate) use description::describe;
 pub use free_symbols::free_symbols;
 pub use operation_count::operation_count;

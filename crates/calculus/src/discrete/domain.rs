@@ -8,6 +8,9 @@ use super::{truth, tuple};
 #[derive(Clone, Copy)]
 pub(super) enum Domain<'w> {
     Range(Expr, Expr),
+    Right(Expr),
+    Left(Expr),
+    Both,
     Finite(&'w [Expr]),
     Empty,
     Point(Expr),
@@ -43,7 +46,20 @@ impl<'w> Domain<'w> {
                     _ => {}
                 }
             }
-            return Ok(Self::Range(start, end));
+            let a = infinity(ctx, start)?;
+            let b = infinity(ctx, end)?;
+            return Ok(match (a, b) {
+                (0, 0) => Self::Range(start, end),
+                (0, 1) => Self::Right(start),
+                (-1, 0) => Self::Left(end),
+                (-1, 1) => Self::Both,
+                _ => {
+                    return Err(crate::invalid(
+                        "over",
+                        "use -infinity as a lower endpoint and infinity as an upper endpoint",
+                    ));
+                }
+            });
         }
         let NodeView::Call {
             function,
@@ -62,6 +78,8 @@ impl<'w> Domain<'w> {
             .name;
         match (name.as_str(), arguments) {
             (verin_sets::finite::FINITE_SET, _) => Ok(Self::Finite(arguments)),
+            ("Naturals", []) if arity == 1 => Ok(Self::Right(super::int(ctx, 0)?)),
+            ("Integers", []) if arity == 1 => Ok(Self::Both),
             ("Naturals" | "Integers" | "Rationals", []) => Ok(Self::Countable),
             (
                 "Reals" | "Complexes" | "ExtendedReals" | "ExtendedComplexes" | "PositiveReals"
@@ -112,6 +130,14 @@ impl<'w> Domain<'w> {
             )),
         }
     }
+}
+
+fn infinity(ctx: &Ctx<'_>, bound: Expr) -> Result<i8, Error> {
+    Ok(match ctx.view(bound)? {
+        NodeView::Call { function, .. } if function == B::Infinity.id() => 1,
+        NodeView::Call { function, .. } if function == B::NegativeInfinity.id() => -1,
+        _ => 0,
+    })
 }
 
 pub(super) fn distinct(ctx: &Ctx<'_>, a: Expr, b: Expr) -> Result<bool, Error> {

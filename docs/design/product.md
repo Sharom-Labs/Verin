@@ -20,4 +20,9 @@ Shared Rust, Python and C operations evaluate finite folds over inclusive
 integer ranges and supported finite sets. Integer sets use increasing order;
 other sets require commuting factors. An empty product is one. An undecided
 product retains an alpha-equivalent scoped expression, with one-line, pretty,
-and LaTeX output. Closed-form and infinite methods follow separately.
+and LaTeX output. A geometric progression uses its exact exponent sum;
+rational functions with exposed affine factors and applicable nonnegative
+factorial arguments use factorial ratios. A provably decaying geometric
+sequence of factors yields a zero partial-product limit. Repeated factors of
+−1 have a proved `NoLimit` outcome; no limit is asserted for unrecognized
+factors.

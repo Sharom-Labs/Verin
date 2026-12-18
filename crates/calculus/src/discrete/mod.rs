@@ -3,6 +3,9 @@
 
 mod binder;
 mod domain;
+mod geometric;
+mod polynomial;
+mod rational_folds;
 
 use verin_kernel::{
     BuiltinFunction as B, Construction, Ctx, Decorations, Error, Expr, FactBits,
@@ -11,6 +14,7 @@ use verin_kernel::{
 };
 
 use domain::Domain;
+use verin_kernel::StandardDomain;
 
 const SUM: &str = "sum";
 const PRODUCT: &str = "product";
@@ -115,7 +119,134 @@ fn operation(ctx: &Ctx<'_>, args: &[Value], product: bool) -> Result<Value, Erro
             .collect::<Vec<_>>();
         arguments.push(ctx.construct_builtin(B::Tuple, &domains)?);
     }
-    ctx.construct(head, &arguments).map(Value::Expr)
+    let problem = ctx.construct(head, &arguments)?;
+    if variables.len() == 1
+        && admissible(ctx, declared_domain(&domains), domain)?
+        && let Some(value) = closed_form(ctx, body, domain, product, problem)?
+    {
+        return Ok(Value::Expr(value));
+    }
+    Ok(Value::Expr(problem))
+}
+
+fn declared_domain(domains: &[Option<Expr>]) -> Option<Expr> {
+    domains[0]
+}
+
+// Bound domains may already have simplified the source. Use a closed form
+// only when the entire iteration range lies within that declared set.
+fn admissible(ctx: &Ctx<'_>, declared: Option<Expr>, domain: Domain<'_>) -> Result<bool, Error> {
+    let Some(declared) = declared else {
+        return Ok(true);
+    };
+    let NodeView::Call {
+        function,
+        arguments: [],
+    } = ctx.view(declared)?
+    else {
+        return Ok(false);
+    };
+    let name = &ctx
+        .registry()
+        .function_descriptor(function)
+        .expect("registered domain")
+        .name;
+    Ok(match name.as_str() {
+        "Integers" | "Rationals" | "Reals" | "Complexes" | "ExtendedReals"
+        | "ExtendedComplexes" => true,
+        "Naturals" | "NonnegativeReals" | "PositiveReals" => match domain {
+            Domain::Range(a, _) | Domain::Right(a) => {
+                let test = if name == "PositiveReals" {
+                    B::Greater
+                } else {
+                    B::GreaterOrEqual
+                };
+                truth(ctx, ctx.construct_builtin(test, &[a, int(ctx, 0)?])?)? == Truth::True
+            }
+            _ => false,
+        },
+        _ => false,
+    })
+}
+
+fn closed_form(
+    ctx: &Ctx<'_>,
+    body: Expr,
+    domain: Domain<'_>,
+    product: bool,
+    problem: Expr,
+) -> Result<Option<Expr>, Error> {
+    match domain {
+        Domain::Range(a, b) => {
+            let empty = ctx.construct_builtin(B::Less, &[b, a])?;
+            if truth(ctx, empty)? == Truth::True {
+                return int(ctx, i64::from(product)).map(Some);
+            }
+            let value = if let Some(value) = geometric::finite(ctx, body, a, b, product)? {
+                Some(value)
+            } else if product {
+                rational_folds::product(ctx, body, a, b)?
+            } else if let Some(value) = polynomial::sum(ctx, body, a, b)? {
+                Some(value)
+            } else {
+                rational_folds::sum(ctx, body, a, b)?
+            };
+            let Some(mut value) = value else {
+                return Ok(None);
+            };
+            if truth(ctx, empty)? != Truth::False {
+                let yes = ctx.construct_builtin(B::True, &[])?;
+                value = ctx.construct_builtin(
+                    B::Piecewise,
+                    &[int(ctx, i64::from(product))?, empty, value, yes],
+                )?;
+            }
+            let integers = ctx.registry().function("Integers").expect("standard set");
+            let integers = ctx.construct(integers, &[])?;
+            let mut guards = Vec::new();
+            for bound in [a, b] {
+                if !ctx
+                    .facts(bound)?
+                    .domain
+                    .standard
+                    .contains(StandardDomain::INTEGERS)
+                {
+                    guards.push(ctx.construct_builtin(B::Element, &[bound, integers])?);
+                }
+            }
+            ctx.guarded(value, &guards).map(Some)
+        }
+        Domain::Right(start) | Domain::Left(start) => geometric::infinite(
+            ctx,
+            body,
+            start,
+            matches!(domain, Domain::Left(_)),
+            product,
+            problem,
+        ),
+        Domain::Both => geometric::two_sided(ctx, body, product, problem),
+        _ => Ok(None),
+    }
+}
+
+fn int(ctx: &Ctx<'_>, n: i64) -> Result<Expr, Error> {
+    ctx.integer(Integer::from_i64(n))
+}
+fn neg(ctx: &Ctx<'_>, a: Expr) -> Result<Expr, Error> {
+    ctx.multiply(int(ctx, -1)?, a)
+}
+fn sub(ctx: &Ctx<'_>, a: Expr, b: Expr) -> Result<Expr, Error> {
+    ctx.add(a, neg(ctx, b)?)
+}
+fn div(ctx: &Ctx<'_>, a: Expr, b: Expr) -> Result<Expr, Error> {
+    ctx.multiply(a, ctx.power(b, int(ctx, -1)?)?)
+}
+fn rational(ctx: &Ctx<'_>, e: Expr) -> Result<Option<verin_kernel::Rational>, Error> {
+    Ok(match ctx.view(e)? {
+        NodeView::Integer(n) => Some(verin_kernel::Rational::from_integer(n.clone())),
+        NodeView::Rational(q) => Some(q.clone()),
+        _ => None,
+    })
 }
 
 fn tuple<'w>(ctx: &Ctx<'w>, e: Expr) -> Result<Option<&'w [Expr]>, Error> {
@@ -132,6 +263,20 @@ fn truth(ctx: &Ctx<'_>, condition: Expr) -> Result<Truth, Error> {
     Ok(match ctx.view(condition)? {
         NodeView::Call { function, .. } if function == B::True.id() => Truth::True,
         NodeView::Call { function, .. } if function == B::False.id() => Truth::False,
+        // `always == False` is only one counterexample, not a proof that
+        // the condition is uniformly false. Decide its negation instead.
+        NodeView::Call { .. } if ctx.operation("always").is_some() => {
+            let always = |e| ctx.call_named("always", &[Value::Expr(e)]);
+            if always(condition)? == Value::Truth(Truth::True) {
+                Truth::True
+            } else if always(ctx.construct_builtin(B::Not, &[condition])?)?
+                == Value::Truth(Truth::True)
+            {
+                Truth::False
+            } else {
+                Truth::Unknown
+            }
+        }
         _ => Truth::Unknown,
     })
 }
