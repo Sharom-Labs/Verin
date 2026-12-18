@@ -34,7 +34,7 @@ pub(crate) fn record(
         NodeView::Guarded { value, conditions } => tuple(&[value, tuple(conditions)?]),
         _ => tuple(&[e, tuple(&[])?]),
     };
-    if rubi && !citations.is_empty() && citations.iter().all(|c| c.replay.is_some()) {
+    if rubi && citations.iter().all(|c| c.replay.is_some()) {
         let steps = citations
             .iter()
             .filter_map(|c| c.replay.as_ref())
@@ -57,6 +57,15 @@ pub(crate) fn record(
                             .collect::<Result<Vec<_>, _>>()?,
                     )?,
                     tuple(&residuals)?,
+                    tuple(
+                        &step
+                            .nonzero
+                            .iter()
+                            .copied()
+                            .map(pack)
+                            .collect::<Result<Vec<_>, _>>()?,
+                    )?,
+                    ctx.integer(Integer::from_i64(i64::from(step.fractional)))?,
                 ])
             })
             .collect::<Result<Vec<_>, Error>>()?;
