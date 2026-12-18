@@ -13,8 +13,8 @@ use crate::structure::{
 
 pub(super) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     builder.operation("free_symbols", free_symbols_operation)?;
-    builder.operation("is_complete", is_complete_operation)?;
-    builder.operation("incomplete_parts", incomplete_parts_operation)?;
+    builder.operation_with_structural_query("is_complete", is_complete_operation)?;
+    builder.operation_with_structural_query("incomplete_parts", incomplete_parts_operation)?;
     builder.operation("describe", describe_operation)?;
     builder.operation("operation_count", operation_count_operation)?;
     builder.operation_with_structural_query("substitute", substitute_operation)?;

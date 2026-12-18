@@ -172,6 +172,40 @@ fn resource_exhaustion_preserves_typed_incomplete_results() {
 }
 
 #[test]
+fn a_lazy_operation_charges_its_operands_to_its_budget() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x")?;
+        let sum = ctx.add(x, integer(ctx, 1)?)?;
+        let inner = ctx.lazy().expand(sum, Default::default())?;
+        let zero = std::time::Duration::ZERO;
+        let pending = ctx.lazy().derivative(
+            inner,
+            x,
+            DerivativeOptions {
+                budget: CallBudget {
+                    time: Some(zero),
+                    memory: None,
+                },
+                ..Default::default()
+            },
+        )?;
+        assert!(matches!(
+            ctx.force(pending),
+            Err(Error {
+                kind: ErrorKind::Incomplete { .. },
+                ..
+            })
+        ));
+        assert!(ctx.is_deferred(inner)? && ctx.is_deferred(pending)?);
+        assert_eq!(
+            ctx.force(ctx.lazy().derivative(inner, x, Default::default())?)?,
+            integer(ctx, 1)?
+        );
+        Ok(())
+    });
+}
+
+#[test]
 fn a_stopped_search_can_publish_its_best_valid_expression() -> Result<(), Error> {
     use std::sync::Arc;
     use std::time::Duration;

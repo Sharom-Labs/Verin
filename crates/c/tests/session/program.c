@@ -249,6 +249,29 @@ static void resume(Context *ctx) {
     }
 }
 
+static void resume_budgeted_lazy(Context *ctx) {
+    Expr input = parse(ctx, "(x+7)^5"), pending, partial, expected;
+    const verin_call_budget budget = {VERIN_BUDGET_TIME, 0, 0};
+    verin_expand_options options;
+    verin_expand_options_init(&options);
+    options.budget = &budget;
+    OK(verin_expand_lazy(ctx, input, &options, &pending));
+    OK(verin_evaluate(ctx, pending, &partial));
+    bool complete;
+    OK(verin_is_complete(ctx, partial, NULL, &complete));
+    assert(!complete);
+    Value *value;
+    /* Retry discards the old call cap but honors the new enclosing cap. */
+    OK(verin_context_set_memory_limit_engine(ctx, 1));
+    assert(verin_resume(ctx, &value) == VERIN_INCOMPLETE && !value);
+    OK(verin_context_set_memory_limit_engine(ctx, 0));
+    OK(verin_resume(ctx, &value));
+    OK(verin_expand(ctx, input, NULL, &expected));
+    OK(verin_evaluate(ctx, expected, &expected));
+    assert(expression(value) == expected);
+    verin_value_free(value);
+}
+
 static void persistence(Context *ctx) {
     const char *path = "session.work";
     Expr pending;
@@ -301,6 +324,7 @@ int main(void) {
     recording(a);
     lazy(ws, b);
     resume(b);
+    resume_budgeted_lazy(b);
     persistence(b);
     Expr x = parse(a, "x");
     OK(verin_workspace_restart(ws));
