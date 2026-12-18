@@ -171,4 +171,33 @@ theorem firstDivision (n : Nat) (o : Order) (m : M) (c : Z) (hm : validMonomial 
     firstFound n m c ds.val out :=
   firstDivisionLoop n o m c hm hc ds hds run floor 0#usize (fun j hj => by simp at hj) h
 
+theorem leadingUnique {R : Type} [CommRing R] {p : Polynomial n R} {k k' : Power n}
+    (h : leading o p k) (h' : leading o p k') : k = k' := by
+  rcases h'.2 k h.1 with e | lt1
+  · exact e
+  rcases h.2 k' h'.1 with e | lt2
+  · exact e.symm
+  exact absurd (lt_transitive lt1 lt2) (lt_irreflexive o k)
+
+/-- The implementation's reduction test is the contract's `canReduce` for
+integer divisibility of the leading coefficients. -/
+theorem reducibleIff (n : Nat) (o : Order) (m : M) (c : Z) (d : ZS) (f : Polynomial n ℤ)
+    (fc : f.coeff (power n m) = value c) (nonempty : d.terms.val ≠ [])
+    (canon : canonical value valid n o d.terms.val) :
+    reducible n m c d ↔ canReduce (· ∣ ·) o f (power n m) (zValue n d) := by
+  obtain ⟨t, ts, e⟩ := List.exists_cons_of_ne_nil nonempty
+  have lead := canonicalLeading (e ▸ canon)
+  simp only [zValue, e] at lead ⊢
+  constructor
+  · rintro ⟨u, hu, du, cu⟩
+    simp only [e, List.head?_cons, Option.some.injEq] at hu
+    subst hu
+    exact ⟨_, lead.1, du, by rw [lead.2, fc]; exact cu⟩
+  · rintro ⟨k, hk, dk, ck⟩
+    have := leadingUnique hk lead.1
+    subst this
+    refine ⟨t, by simp [e], dk, ?_⟩
+    rw [lead.2, fc] at ck
+    exact ck
+
 end Cedar.Verified.Poly.Multivariate
