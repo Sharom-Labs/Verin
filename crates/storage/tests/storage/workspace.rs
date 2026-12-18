@@ -248,7 +248,6 @@ fn a_time_limit_can_resume_completed_steps_after_reopening_the_cache() {
 }
 
 #[test]
-#[ignore = "slow: restart from disk checkpoints"]
 fn raising_the_call_budget_resumes_the_same_disk_checkpoint() {
     assert_restart_from_checkpoint(true);
 }

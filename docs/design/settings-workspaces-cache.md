@@ -32,14 +32,16 @@ changed.
 - `memory_limit_engine` limits memory the engine allocates and tracks itself.
 - **Approved 2026-12-18:** per-call limits are `budget=` on operations, with
   time and memory only. Scope `time_limit` and `memory_limit` supply defaults;
-  there is no `work_limit` setting or public work unit. An exhausted budget
+  there is no `work_limit` setting and no shared work unit. An exhausted budget
   returns an incomplete value, not an exception; Ctrl-C still raises
   `Cancelled`. See [finding incomplete parts](evaluation-and-laziness.md#incomplete-results).
 - Retrying with a larger budget resumes from the disk-cache checkpoint when
   one exists. The budget does not change the mathematical inputs to the cache.
 
-**Implementation status:** the transport still uses the legacy limit error
-until the common budgeted-call path is migrated.
+For a time-only cap, pass `budget=timedelta(seconds=1)`. To cap both resources,
+pass `budget={"time": timedelta(seconds=1), "memory": 500_000_000}`. The
+shared memory cap is in process bytes; it does not replace the engine-memory
+scope setting. An explicit per-call cap cannot relax an enclosing cap.
 
 ## Workspaces
 

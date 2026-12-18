@@ -5,6 +5,8 @@ from __future__ import annotations
 
 from typing import Literal, TYPE_CHECKING
 
+from datetime import timedelta
+
 from verin import _verin
 
 if TYPE_CHECKING:
@@ -16,14 +18,15 @@ class NumericMethods:
 
     __slots__ = ()
 
-    def numeric(self, *, digits: int | None = None, bits: int | None = None) -> Approximation:
+    def numeric(self, *, digits: int | None = None, bits: int | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Approximation | Expression:
         """Computes an approximation with guaranteed digits, independent of the rounding setting.
 
         Args:
             digits: Significant decimal digits; give digits or bits, not both.
             bits: Significant binary bits; defaults to the precision in settings.
+            budget: Time and/or process memory caps for this call.
         """
-        return _verin.call("numeric", self, digits, bits)
+        return _verin.call("numeric", self, digits, bits, budget=budget)
 
 
 EXPRESSION_METHODS = (NumericMethods,)
@@ -36,7 +39,7 @@ class NumericFloatMethods:
 
     __slots__ = ()
 
-    def __new__(cls, value: Expression | int | str | float, *, digits: int | None = None, bits: int | None = None, read_as: Literal["printed", "stored"] | None = None) -> Float:
+    def __new__(cls, value: Expression | int | str | float, *, digits: int | None = None, bits: int | None = None, read_as: Literal["printed", "stored"] | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Float | Expression:
         """Rounds a closed real value once, at the requested precision and in the current rounding mode.
 
         Args:
@@ -44,8 +47,9 @@ class NumericFloatMethods:
             digits: Significant decimal digits; give digits or bits, not both.
             bits: Significant binary bits; defaults to the precision in settings.
             read_as: Required for text or a host float. Choose its decimal reading or its stored binary value.
+            budget: Time and/or process memory caps for this call.
         """
-        return _verin.call("float", value, digits, bits, read_as)
+        return _verin.call("float", value, digits, bits, read_as, budget=budget)
 
 
 FLOAT_METHODS = (NumericFloatMethods,)
@@ -57,7 +61,7 @@ class NumericApproximationMethods:
     __slots__ = ()
 
     @property
-    def enclosure(self) -> SetExpression | ComplexInterval:
+    def enclosure(self) -> SetExpression | ComplexInterval | Expression:
         """A closed real interval or a complex rectangle with exact endpoints."""
         return _verin.call("enclosure", self)
 
@@ -70,14 +74,15 @@ class NumericComplexIntervalMethods:
 
     __slots__ = ()
 
-    def __new__(cls, *, real: Expression, imaginary: Expression) -> ComplexInterval:
+    def __new__(cls, *, real: Expression, imaginary: Expression, budget: timedelta | dict[str, int | timedelta] | None = None) -> ComplexInterval | Expression:
         """Constructs the rectangle given by two real intervals.
 
         Args:
             real: The real component Interval.
             imaginary: The imaginary component Interval.
+            budget: Time and/or process memory caps for this call.
         """
-        return _verin.call("complex_interval", real, imaginary)
+        return _verin.call("complex_interval", real, imaginary, budget=budget)
 
     @property
     def real(self) -> Expression:
@@ -93,12 +98,13 @@ class NumericComplexIntervalMethods:
 COMPLEXINTERVAL_METHODS = (NumericComplexIntervalMethods,)
 
 
-def exact(value: str | float) -> Expression:
+def exact(value: str | float, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
     """Reads decimal text exactly, including exponents. A Python float is read as printed.
 
     Args:
         value: Decimal text or a Python float read as printed, not an expression.
+        budget: Time and/or process memory caps for this call.
     """
-    return _verin.call("exact", value)
+    return _verin.call("exact", value, budget=budget)
 
 __all__ = ["NumericMethods", "NumericFloatMethods", "NumericApproximationMethods", "NumericComplexIntervalMethods", "exact"]

@@ -79,6 +79,7 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
 pub struct verin_exact_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -90,6 +91,7 @@ pub struct verin_exact_options {
 pub unsafe extern "C" fn verin_exact_options_init(options: *mut verin_exact_options) {
     let defaults = verin_exact_options {
         size: size_of::<verin_exact_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -101,8 +103,16 @@ pub unsafe extern "C" fn verin_exact_options_init(options: *mut verin_exact_opti
 ///
 /// `options` is null or an initialized `verin_exact_options` of at least its `size` bytes.
 unsafe fn exact_options(ctx: &Ctx<'_>, options: *const verin_exact_options) -> Result<ExactOptions, Error> {
-    let _ = (ctx, options);
-    Ok(ExactOptions::default())
+    let mut chosen = ExactOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_exact_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Reads decimal text exactly, including exponents. A Python float is read as printed.
@@ -139,6 +149,7 @@ pub struct verin_float_options {
     pub bits: *const Value,
     /// Required for text or a host float. Choose its decimal reading or its stored binary value.
     pub read_as: i32,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -153,6 +164,7 @@ pub unsafe extern "C" fn verin_float_options_init(options: *mut verin_float_opti
         digits: std::ptr::null(),
         bits: std::ptr::null(),
         read_as: 0,
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -171,6 +183,9 @@ unsafe fn float_options(ctx: &Ctx<'_>, options: *const verin_float_options) -> R
         if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_float_options, digits)) { chosen.digits = optional_from::<Integer>(ctx, raw::object(pointer), "digits")?; }
         if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_float_options, bits)) { chosen.bits = optional_from::<Integer>(ctx, raw::object(pointer), "bits")?; }
         if let Some(number) = raw::field::<_, i32>(options, size, offset_of!(verin_float_options, read_as)) { chosen.read_as = float_read_as(number, "read_as")?; }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_float_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
     }
     Ok(chosen)
 }
@@ -216,6 +231,7 @@ pub struct verin_numeric_options {
     pub digits: *const Value,
     /// Significant binary bits; defaults to the precision in settings.
     pub bits: *const Value,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -229,6 +245,7 @@ pub unsafe extern "C" fn verin_numeric_options_init(options: *mut verin_numeric_
         size: size_of::<verin_numeric_options>(),
         digits: std::ptr::null(),
         bits: std::ptr::null(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -246,6 +263,9 @@ unsafe fn numeric_options(ctx: &Ctx<'_>, options: *const verin_numeric_options) 
         let size = raw::options_size(options);
         if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_numeric_options, digits)) { chosen.digits = optional_from::<Integer>(ctx, raw::object(pointer), "digits")?; }
         if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_numeric_options, bits)) { chosen.bits = optional_from::<Integer>(ctx, raw::object(pointer), "bits")?; }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_numeric_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
     }
     Ok(chosen)
 }
@@ -277,6 +297,7 @@ pub unsafe extern "C" fn verin_numeric(
 pub struct verin_enclosure_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -288,6 +309,7 @@ pub struct verin_enclosure_options {
 pub unsafe extern "C" fn verin_enclosure_options_init(options: *mut verin_enclosure_options) {
     let defaults = verin_enclosure_options {
         size: size_of::<verin_enclosure_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -299,8 +321,16 @@ pub unsafe extern "C" fn verin_enclosure_options_init(options: *mut verin_enclos
 ///
 /// `options` is null or an initialized `verin_enclosure_options` of at least its `size` bytes.
 unsafe fn enclosure_options(ctx: &Ctx<'_>, options: *const verin_enclosure_options) -> Result<EnclosureOptions, Error> {
-    let _ = (ctx, options);
-    Ok(EnclosureOptions::default())
+    let mut chosen = EnclosureOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_enclosure_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// A closed real interval or a complex rectangle with exact endpoints.
@@ -330,6 +360,7 @@ pub unsafe extern "C" fn verin_enclosure(
 pub struct verin_complex_interval_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -341,6 +372,7 @@ pub struct verin_complex_interval_options {
 pub unsafe extern "C" fn verin_complex_interval_options_init(options: *mut verin_complex_interval_options) {
     let defaults = verin_complex_interval_options {
         size: size_of::<verin_complex_interval_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -352,8 +384,16 @@ pub unsafe extern "C" fn verin_complex_interval_options_init(options: *mut verin
 ///
 /// `options` is null or an initialized `verin_complex_interval_options` of at least its `size` bytes.
 unsafe fn complex_interval_options(ctx: &Ctx<'_>, options: *const verin_complex_interval_options) -> Result<ComplexIntervalOptions, Error> {
-    let _ = (ctx, options);
-    Ok(ComplexIntervalOptions::default())
+    let mut chosen = ComplexIntervalOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_complex_interval_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Constructs the rectangle given by two real intervals.
@@ -385,6 +425,7 @@ pub unsafe extern "C" fn verin_complex_interval(
 pub struct verin_complex_interval_real_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -396,6 +437,7 @@ pub struct verin_complex_interval_real_options {
 pub unsafe extern "C" fn verin_complex_interval_real_options_init(options: *mut verin_complex_interval_real_options) {
     let defaults = verin_complex_interval_real_options {
         size: size_of::<verin_complex_interval_real_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -407,8 +449,16 @@ pub unsafe extern "C" fn verin_complex_interval_real_options_init(options: *mut 
 ///
 /// `options` is null or an initialized `verin_complex_interval_real_options` of at least its `size` bytes.
 unsafe fn complex_interval_real_options(ctx: &Ctx<'_>, options: *const verin_complex_interval_real_options) -> Result<ComplexIntervalRealOptions, Error> {
-    let _ = (ctx, options);
-    Ok(ComplexIntervalRealOptions::default())
+    let mut chosen = ComplexIntervalRealOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_complex_interval_real_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// The real component Interval.
@@ -438,6 +488,7 @@ pub unsafe extern "C" fn verin_complex_interval_real(
 pub struct verin_complex_interval_imaginary_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -449,6 +500,7 @@ pub struct verin_complex_interval_imaginary_options {
 pub unsafe extern "C" fn verin_complex_interval_imaginary_options_init(options: *mut verin_complex_interval_imaginary_options) {
     let defaults = verin_complex_interval_imaginary_options {
         size: size_of::<verin_complex_interval_imaginary_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -460,8 +512,16 @@ pub unsafe extern "C" fn verin_complex_interval_imaginary_options_init(options: 
 ///
 /// `options` is null or an initialized `verin_complex_interval_imaginary_options` of at least its `size` bytes.
 unsafe fn complex_interval_imaginary_options(ctx: &Ctx<'_>, options: *const verin_complex_interval_imaginary_options) -> Result<ComplexIntervalImaginaryOptions, Error> {
-    let _ = (ctx, options);
-    Ok(ComplexIntervalImaginaryOptions::default())
+    let mut chosen = ComplexIntervalImaginaryOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_complex_interval_imaginary_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// The imaginary component Interval.

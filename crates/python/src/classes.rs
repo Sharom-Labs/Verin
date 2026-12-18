@@ -198,6 +198,14 @@ impl Described {
         })
     }
 
+    /// The diagnostic expression of an interrupted predicate is not truthy.
+    pub(crate) fn undecided(handle: Expr) -> Self {
+        Self {
+            handle,
+            kind: Kind::Condition,
+        }
+    }
+
     /// For a handle whose node kind is known (construction returns it).
     #[inline]
     pub(crate) fn with_kind(

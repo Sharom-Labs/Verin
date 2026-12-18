@@ -110,6 +110,14 @@ fn invoke(
             (Some(operation), _) => {
                 match verin::run_observing_operation(ctx, operation, &values, budget)? {
                     verin::CallOutcome::Value(value) => value,
+                    verin::CallOutcome::Incomplete(part)
+                        if verin::operation_signature(ctx.registry().operation_name(operation))
+                            .is_some_and(|signature| {
+                                signature.result == verin::CallResultKind::Truth
+                            }) =>
+                    {
+                        verin::Value::Truth(verin::Truth::UnknownWith(part))
+                    }
                     verin::CallOutcome::Incomplete(part) => verin::Value::Expr(part),
                 }
             }

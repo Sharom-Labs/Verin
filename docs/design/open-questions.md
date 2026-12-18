@@ -20,9 +20,9 @@
 
 ## Resolved: budget exhaustion and incompleteness (2026-12-18)
 
-`budget=` is per-call time and memory, with scoped defaults. No public work
-unit or `work_limit` setting. Resource exhaustion is an incomplete result;
-only cancellation raises. The result inspection API and reasons are in
+`budget=` is per-call time and memory, with scoped defaults. The work unit
+is deferred; there is no `work_limit` setting. Resource exhaustion is an
+incomplete result; cancellation still raises. The result inspection API and reasons are in
 [evaluation and laziness](evaluation-and-laziness.md#incomplete-results).
 
 ## Deferred decisions

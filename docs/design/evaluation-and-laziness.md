@@ -25,10 +25,12 @@ running out of resources.
   The plain text and code forms do not add a diagnostic note.
 - Pass a larger `budget=` to continue where a disk-cache checkpoint exists.
 
-**Implementation status:** structural diagnostics and notebook display are
-built for unevaluated expression parts with `no_method`. Time and memory
-results require the shared budgeted-call path; plain typed results do not
-yet carry an incomplete case.
+Shared time and memory dispatch returns an inspectable unevaluated call
+when an operation cannot publish an answer. Rust expression and Truth
+results retain these diagnostics on success. Other typed results carry an
+incomplete outcome through their existing error-information path; Python
+returns the diagnostic expression even for calls that usually return a
+scalar or collection.
 
 ## Eager by default, `.lazy()` on request
 

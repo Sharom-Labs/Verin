@@ -155,7 +155,7 @@ fn resource_exhaustion_preserves_typed_incomplete_results() {
         );
 
         let error = ctx
-            .free_symbols(expression, FreeSymbolsOptions { budget })
+            .free_symbols(divide(ctx, x, x)?, FreeSymbolsOptions { budget })
             .unwrap_err();
         let ErrorKind::Incomplete { expression, parts } = error.kind else {
             panic!("expected an incomplete call, got {error:?}");

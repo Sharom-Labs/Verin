@@ -56,6 +56,7 @@ fn register_head(
         arity,
         properties: FunctionProperties {
             holds_arguments: true,
+            keeps_argument_guards: true,
             ..FunctionProperties::default()
         },
         construct: None,

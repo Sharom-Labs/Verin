@@ -322,7 +322,9 @@ verin_status verin_declared_operation_parameter_default(size_t operation, size_t
 /* Session settings and computation services. Counts are positive; minimum
  * evidence accepts only the three thresholds below or zero to clear.
  * One step cursor per context, closed by completion, step_close or context_free.
- * error_resume returns a pending expression or 0; resume retries under new limits.
+ * For VERIN_INCOMPLETE, error_resume returns the diagnostic expression. Pass it
+ * to the incomplete-parts operation for its reasons and hints. Resume retries the original
+ * invocation under the current limits, not by evaluating the diagnostic expression.
  * Value outputs are owned. Records are lists of [text key, value] pairs;
  * step yields a record with either "step" or "result". Save takes path and
  * length, labels (a record), include_cache, then the report output. Load into

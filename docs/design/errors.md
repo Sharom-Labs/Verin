@@ -7,9 +7,12 @@ limit is an unevaluated value. Invalid inputs still raise.
 Approved 2026-12-16; amended 2026-12-18. Time and memory limits return
 [incomplete values](evaluation-and-laziness.md#incomplete-results).
 `LimitReached`, `TimeLimitReached`, and `MemoryLimitReached` are not part of
-the approved public exception tree. The implementation still uses them on
-legacy paths until the shared budgeted-call migration. Ctrl-C raises
-`Cancelled`, also a `KeyboardInterrupt`.
+the public exception tree. Ctrl-C raises `Cancelled`, also a
+`KeyboardInterrupt`. For a typed Rust result that cannot hold an expression,
+`ErrorKind::Incomplete` carries the diagnostic expression and its parts;
+it is not a mathematical error. In C, `VERIN_INCOMPLETE` supplies the same
+expression through `verin_error_resume`. For an expression result use
+`incomplete_parts()` directly.
 
 ```
 VerinError                          root (renamed with the project)

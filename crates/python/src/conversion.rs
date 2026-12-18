@@ -446,9 +446,8 @@ pub(crate) enum Output {
 impl Output {
     pub(crate) fn of(ctx: &Ctx<'_>, value: Value) -> Result<Output, Error> {
         Ok(match value {
-            Value::Expr(e) | Value::Truth(Truth::UnknownWith(e)) => {
-                Output::Expression(Described::of(ctx, e)?)
-            }
+            Value::Expr(e) => Output::Expression(Described::of(ctx, e)?),
+            Value::Truth(Truth::UnknownWith(e)) => Output::Expression(Described::undecided(e)),
             Value::List(items) => Output::List(
                 items
                     .into_iter()

@@ -143,6 +143,20 @@ def test_decisions_distinguish_witnesses_from_universal_facts():
         bool(answer)
 
 
+@pytest.mark.parametrize("equal", [True, False])
+def test_a_stopped_predicate_does_not_assert_either_decision(equal):
+    from datetime import timedelta
+
+    condition = x.equal_to(x if equal else x + 1)
+    result = condition.always(budget=timedelta(0))
+    parts = result.incomplete_parts()
+    assert not result.is_complete()
+    assert [part.reason for part in parts] == ["time_limit"]
+    with pytest.raises(UsageError):
+        bool(result)
+    assert condition.always() is equal
+
+
 def test_dry_run_uses_the_values_domain_and_teaches_condition_syntax():
     restricted = x.assume(x > 0)
     assert restricted.allows(x < 0) is False
