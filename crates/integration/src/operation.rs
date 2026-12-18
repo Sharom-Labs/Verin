@@ -114,9 +114,23 @@ impl Method {
     }
 }
 
-/// `integrate(expression, variable, method)`.
+/// Dispatch indefinite or definite integration.
 pub(crate) fn integrate_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    integrate_at_depth(ctx, arguments, crate::rubi::SEARCH_DEPTH)
+    match arguments {
+        [
+            Value::Expr(body),
+            Value::Expr(variable),
+            Value::Text(method),
+            over,
+        ] if !matches!(over, Value::Nothing) => {
+            Method::parse(method)?;
+            crate::definite::integrate(ctx, *body, *variable, method, over).map(Value::Expr)
+        }
+        [indefinite @ .., Value::Nothing] => {
+            integrate_at_depth(ctx, indefinite, crate::rubi::SEARCH_DEPTH)
+        }
+        _ => integrate_at_depth(ctx, arguments, crate::rubi::SEARCH_DEPTH),
+    }
 }
 
 pub(crate) fn integrate_at_depth(

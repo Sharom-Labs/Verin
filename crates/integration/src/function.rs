@@ -4,8 +4,8 @@
 //! its derivative in `x` is `f` (in `verin-calculus`).
 
 use verin_kernel::{
-    Ctx, Decorations, Error, Expr, FunctionDescriptor, FunctionProperties, PropertyValue,
-    RegistrationError, RegistryBuilder,
+    Construction, Ctx, Decorations, Error, Expr, FunctionDescriptor, FunctionProperties, NodeView,
+    PropertyValue, RegistrationError, RegistryBuilder, RuleOutcome,
 };
 
 /// The function's exact name (proposed).
@@ -17,9 +17,12 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
     let id = builder.function(FunctionDescriptor {
         name: INTEGRAL.into(),
         decorations: Decorations::default(),
-        arity: Some(2),
-        properties: FunctionProperties::default(),
-        construct: None,
+        arity: None,
+        properties: FunctionProperties {
+            keeps_argument_guards: true,
+            ..Default::default()
+        },
+        construct: Some(validate),
         facts: None,
     })?;
     let key = builder.property_key(UNEVALUATED_OPERATION);
@@ -34,4 +37,22 @@ pub(crate) fn unevaluated(ctx: &Ctx<'_>, integrand: Expr, variable: Expr) -> Res
         .function(INTEGRAL)
         .ok_or_else(|| crate::internal("the integral function is not registered"))?;
     ctx.construct(function, &[integrand, variable])
+}
+
+fn validate(call: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
+    match call.arguments() {
+        [_, _] => Ok(RuleOutcome::Keep),
+        [lambda, _, _]
+            if matches!(
+                call.ctx().view(*lambda)?,
+                NodeView::Lambda { arity: 1.., .. }
+            ) =>
+        {
+            Ok(RuleOutcome::Keep)
+        }
+        _ => Err(crate::invalid(
+            "expression",
+            "an integral needs an integrand and a variable, or a bound integrand and its region",
+        )),
+    }
 }

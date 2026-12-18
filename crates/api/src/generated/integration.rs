@@ -14,7 +14,7 @@ pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["integrate"];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
-    crate::OperationSignature { name: "integrate", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Choice(&["auto", "power_rule", "hermite", "risch", "rubi"])], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "integrate", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Choice(&["auto", "power_rule", "hermite", "risch", "rubi"]), crate::ParameterType::Optional(&crate::ParameterType::ExpressionOrTuple)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
 ];
 
 static INTEGRATE: OperationCache = OperationCache::new("integrate");
@@ -59,6 +59,8 @@ impl IntegrateMethod {
 pub struct IntegrateOptions {
     /// How to integrate: `"auto"` tries every method; `"power_rule"` integrates term by term with the power rule (`c·xⁿ`, symbolic `n` split at `n = −1`); `"hermite"` integrates rational functions of the variable by Hermite reduction and the Rothstein–Trager logarithmic part; `"risch"` uses differential towers, including the rational base case; `"rubi"` applies Rubi's rules that Lean certifies in the variable's domain (OpenSymbolicRules), in order.
     pub method: IntegrateMethod,
+    /// An inclusive endpoint pair, real interval, or region for a definite integral. Omit for an antiderivative.
+    pub over: Option<Value>,
     /// Time and memory caps for this call.
     pub budget: CallBudget,
 }
@@ -67,6 +69,7 @@ impl Default for IntegrateOptions {
     fn default() -> IntegrateOptions {
         IntegrateOptions {
             method: IntegrateMethod::Auto,
+            over: None,
             budget: CallBudget::default(),
         }
     }
@@ -74,7 +77,7 @@ impl Default for IntegrateOptions {
 
 /// Operations owned by `verin-integration`, as methods on [`Ctx`].
 pub trait IntegrationOperations {
-    /// Returns an antiderivative of this expression with respect to `variable`, or the integral unevaluated where no method finds one.
+    /// Integrates this expression with respect to `variable`. With `over=`, returns a deferred definite integral; otherwise, finds an antiderivative. An unsolved integral stays unevaluated.
     ///
     /// - `expression`: The integrand.
     /// - `variable`: The symbol to integrate with respect to; other symbols are parameters.
@@ -86,11 +89,18 @@ pub trait IntegrationOperations {
 
 macro_rules! methods { () => {
     fn integrate(&self, expression: Expr, variable: Expr, options: IntegrateOptions) -> Result<Expr, Error> {
-        let IntegrateOptions { method, budget } = options;
+        let IntegrateOptions { method, over, budget } = options;
+        if over.is_some() { return lazy_call(self, &INTEGRATE, vec![
+            Value::Expr(expression),
+            Value::Expr(variable),
+            Value::Text(method.name().to_owned()),
+            over.unwrap_or(Value::Nothing),
+        ], budget); }
         let result = self.typed_call(&INTEGRATE, &[
             Value::Expr(expression),
             Value::Expr(variable),
             Value::Text(method.name().to_owned()),
+            over.unwrap_or(Value::Nothing),
         ], budget, crate::CallResultKind::Expression)?;
         into_expression("integrate", result)
     }
@@ -104,11 +114,12 @@ impl Lazy<'_, '_> {
     ///
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn integrate(&self, expression: Expr, variable: Expr, options: IntegrateOptions) -> Result<Expr, Error> {
-        let IntegrateOptions { method, budget } = options;
+        let IntegrateOptions { method, over, budget } = options;
         lazy_call(self.ctx, &INTEGRATE, vec![
             Value::Expr(expression),
             Value::Expr(variable),
             Value::Text(method.name().to_owned()),
+            over.unwrap_or(Value::Nothing),
         ], budget)
     }
 }

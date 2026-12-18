@@ -12,6 +12,7 @@
 mod build;
 mod cases;
 mod certificates;
+mod definite;
 mod dependence;
 mod field;
 mod function;
@@ -26,6 +27,8 @@ mod rubi;
 
 use verin_kernel::{Error, ErrorKind, RegistrationError, RegistryBuilder};
 
+#[doc(hidden)]
+pub use definite::pending_integral;
 pub use function::INTEGRAL;
 
 /// The operations [`register`] adds, for registries built from a subset of
@@ -36,6 +39,7 @@ pub const OPERATIONS: &[&str] = &["integrate"];
 /// results.
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     function::register(builder)?;
+    definite::register(builder)?;
     builder.fact_slot(verin_kernel::FactSlotDescriptor {
         name: pending::BODY.into(),
         hook: |_, _| Ok(None),

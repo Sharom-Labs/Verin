@@ -11,7 +11,7 @@ extern "C" {
 #endif
 
 /*
- * integrate: Returns an antiderivative of this expression with respect to `variable`, or the integral unevaluated where no method finds one.
+ * integrate: Integrates this expression with respect to `variable`. With `over=`, returns a deferred definite integral; otherwise, finds an antiderivative. An unsolved integral stays unevaluated.
  *   expression (expression): The integrand.
  *   variable (expression): The symbol to integrate with respect to; other symbols are parameters.
  * Result (expression): an expression.
@@ -27,6 +27,7 @@ typedef int32_t verin_integrate_method;
 typedef struct verin_integrate_options {
     size_t size; /* sizeof(verin_integrate_options), set by verin_integrate_options_init */
     verin_integrate_method method; /* How to integrate: `"auto"` tries every method; `"power_rule"` integrates term by term with the power rule (`c·xⁿ`, symbolic `n` split at `n = −1`); `"hermite"` integrates rational functions of the variable by Hermite reduction and the Rothstein–Trager logarithmic part; `"risch"` uses differential towers, including the rational base case; `"rubi"` applies Rubi's rules that Lean certifies in the variable's domain (OpenSymbolicRules), in order. Default: VERIN_INTEGRATE_METHOD_AUTO. */
+    const verin_value* over; /* An inclusive endpoint pair, real interval, or region for a definite integral. Omit for an antiderivative. Default: absent. NULL when absent. */
     const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_integrate_options;
 void verin_integrate_options_init(verin_integrate_options* options);

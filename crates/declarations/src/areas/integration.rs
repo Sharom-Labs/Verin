@@ -17,9 +17,15 @@ pub const OPERATIONS: &[Operation] = &[Operation {
             DefaultValue::Choice("auto"),
             "How to integrate: `\"auto\"` tries every method; `\"power_rule\"` integrates term by term with the power rule (`c·xⁿ`, symbolic `n` split at `n = −1`); `\"hermite\"` integrates rational functions of the variable by Hermite reduction and the Rothstein–Trager logarithmic part; `\"risch\"` uses differential towers, including the rational base case; `\"rubi\"` applies Rubi's rules that Lean certifies in the variable's domain (OpenSymbolicRules), in order.",
         ),
+        Parameter::keyword(
+            "over",
+            Type::Optional(&Type::ExpressionOrTuple),
+            DefaultValue::Nothing,
+            "An inclusive endpoint pair, real interval, or region for a definite integral. Omit for an antiderivative.",
+        ),
     ],
     result: Type::Expression,
-    lazy: LazyForm::Yes,
+    lazy: LazyForm::DeferredWithOption("over"),
     cacheable: true,
     claim: Claim::Kind {
         kind: "antiderivative",
@@ -29,5 +35,5 @@ pub const OPERATIONS: &[Operation] = &[Operation {
         kind: "antiderivative",
         checker: "taylor_at_points",
     },
-    documentation: "Returns an antiderivative of this expression with respect to `variable`, or the integral unevaluated where no method finds one.",
+    documentation: "Integrates this expression with respect to `variable`. With `over=`, returns a deferred definite integral; otherwise, finds an antiderivative. An unsolved integral stays unevaluated.",
 }];

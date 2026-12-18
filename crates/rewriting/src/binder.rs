@@ -1,7 +1,11 @@
 //! Abstract and instantiate discrete indices using lexical slots. The
 //! domain argument of a nested sum is *outside* its own binder.
 
+<<<<<<<< HEAD:crates/rewriting/src/binder.rs
 use verin_kernel::{BuiltinFunction as B, Ctx, Error, ErrorKind, Expr, IdMap, NodeView};
+========
+use crate::{BuiltinFunction as B, Ctx, Error, ErrorKind, Expr, IdMap, NodeView};
+>>>>>>>> 3f86657f (Start scoped definite integration and conditional deferral):crates/kernel/src/binder.rs
 
 /// Abstracts the given symbols into a canonical lexical lambda.
 pub fn abstract_body(ctx: &Ctx<'_>, body: Expr, variables: &[Expr]) -> Result<Expr, Error> {
@@ -168,6 +172,7 @@ fn invalid(parameter: &str, message: &str) -> Error {
         message,
     )
 }
+<<<<<<<< HEAD:crates/rewriting/src/binder.rs
 
 const NAMES: &str = "binder_names";
 
@@ -222,3 +227,5 @@ pub fn names<'w>(ctx: &Ctx<'w>, e: Expr) -> Result<Option<(Expr, &'w [Expr])>, E
         _ => None,
     })
 }
+========
+>>>>>>>> 3f86657f (Start scoped definite integration and conditional deferral):crates/kernel/src/binder.rs

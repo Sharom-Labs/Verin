@@ -168,6 +168,9 @@ pub(super) fn to_value(kind: Type, expression: &str, place: Place) -> String {
             "Value::List({expression}.into_iter().map(|item| {}).collect())",
             to_value(*inner, "item", Place::Owned)
         ),
+        Type::Optional(Type::ExpressionOrTuple) => {
+            format!("{expression}.unwrap_or(Value::Nothing)")
+        }
         Type::Optional(inner) => format!(
             "match {expression} {{ Some(value) => {}, None => Value::Nothing }}",
             to_value(*inner, "value", place)
