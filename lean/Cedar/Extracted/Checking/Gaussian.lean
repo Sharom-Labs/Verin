@@ -24,10 +24,44 @@ noncomputable section
 
 namespace cedar_checking
 
-/-- [cedar_checking::core::gaussian::LARGEST_EXPONENT]
-    Source: 'crates/checking/src/core/gaussian.rs', lines 10:0-10:33 -/
-@[global_simps, irreducible]
-def core.gaussian.LARGEST_EXPONENT : Std.I64 := 64#i64
+/-- [cedar_checking::core::closed::Relation]
+    Source: 'crates/checking/src/core/closed.rs', lines 9:0-13:1
+    Visibility: public -/
+@[discriminant isize]
+inductive core.closed.Relation where
+| Equal : core.closed.Relation
+| Less : core.closed.Relation
+| LessEqual : core.closed.Relation
+
+/-- [cedar_checking::core::closed::Op]
+    Source: 'crates/checking/src/core/closed.rs', lines 15:0-21:1
+    Visibility: public -/
+@[discriminant isize]
+inductive core.closed.Op where
+| Add : core.closed.Op
+| Multiply : core.closed.Op
+| Power : Option cedar_arithmetic.rational.Rational → core.closed.Op
+| Compare : core.closed.Relation → Bool → core.closed.Op
+
+/-- [cedar_checking::core::closed::Kind]
+    Source: 'crates/checking/src/core/closed.rs', lines 23:0-30:1
+    Visibility: public -/
+@[discriminant isize]
+inductive core.closed.Kind where
+| Literal : Std.Usize → core.closed.Kind
+| Atom : Std.Usize → core.closed.Kind
+| Undefined : core.closed.Kind
+| Boolean : Bool → core.closed.Kind
+| Binary :
+  core.closed.Op →
+  core.closed.Kind →
+  core.closed.Kind →
+  core.closed.Kind
+| Select :
+  core.closed.Kind →
+  core.closed.Kind →
+  core.closed.Kind →
+  core.closed.Kind
 
 /-- [cedar_checking::core::gaussian::Gaussian]
     Source: 'crates/checking/src/core/gaussian.rs', lines 13:0-16:1
@@ -36,190 +70,50 @@ structure core.gaussian.Gaussian where
   real : cedar_arithmetic.rational.Rational
   imaginary : cedar_arithmetic.rational.Rational
 
-/-- [cedar_checking::core::gaussian::{impl core::clone::Clone for cedar_checking::core::gaussian::Gaussian}::clone]:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 12:9-12:14
-    Visibility: public -/
-def core.gaussian.Gaussian.Insts.CoreCloneClone.clone
-  (self : core.gaussian.Gaussian) : Result core.gaussian.Gaussian := do
-  let r ←
-    cedar_arithmetic.rational.Rational.Insts.CoreCloneClone.clone self.real
-  let r1 ←
-    cedar_arithmetic.rational.Rational.Insts.CoreCloneClone.clone
-      self.imaginary
-  ok { real := r, imaginary := r1 }
-
-/-- Trait implementation: [cedar_checking::core::gaussian::{impl core::clone::Clone for cedar_checking::core::gaussian::Gaussian}]
-    Source: 'crates/checking/src/core/gaussian.rs', lines 12:9-12:14 -/
-@[reducible]
-def core.gaussian.Gaussian.Insts.CoreCloneClone : core.clone.Clone
-  core.gaussian.Gaussian := {
-  clone := core.gaussian.Gaussian.Insts.CoreCloneClone.clone
-}
-
-/-- [cedar_checking::core::gaussian::{impl core::cmp::PartialEq<cedar_checking::core::gaussian::Gaussian> for cedar_checking::core::gaussian::Gaussian}::eq]:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 12:23-12:32
-    Visibility: public -/
-def core.gaussian.Gaussian.Insts.CoreCmpPartialEqGaussian.eq
-  (self : core.gaussian.Gaussian) (other : core.gaussian.Gaussian) :
-  Result Bool
-  := do
-  let b ←
-    cedar_arithmetic.rational.Rational.Insts.CoreCmpPartialEqRational.eq
-      self.real other.real
-  if b
-  then
-    cedar_arithmetic.rational.Rational.Insts.CoreCmpPartialEqRational.eq
-      self.imaginary other.imaginary
-  else ok false
-
-/-- Trait implementation: [cedar_checking::core::gaussian::{impl core::cmp::PartialEq<cedar_checking::core::gaussian::Gaussian> for cedar_checking::core::gaussian::Gaussian}]
-    Source: 'crates/checking/src/core/gaussian.rs', lines 12:23-12:32 -/
-@[reducible]
-def core.gaussian.Gaussian.Insts.CoreCmpPartialEqGaussian : core.cmp.PartialEq
-  core.gaussian.Gaussian core.gaussian.Gaussian := {
-  eq := core.gaussian.Gaussian.Insts.CoreCmpPartialEqGaussian.eq
-}
-
-/-- Trait implementation: [cedar_checking::core::gaussian::{impl core::marker::StructuralPartialEq for cedar_checking::core::gaussian::Gaussian}]
-    Source: 'crates/checking/src/core/gaussian.rs', lines 12:23-12:32 -/
-@[reducible]
-def core.gaussian.Gaussian.Insts.CoreMarkerStructuralPartialEq :
-  core.marker.StructuralPartialEq core.gaussian.Gaussian := {
-}
-
-/-- [cedar_checking::core::gaussian::{impl core::cmp::Eq for cedar_checking::core::gaussian::Gaussian}::assert_fields_are_eq]:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 12:34-12:36
-    Visibility: public -/
-def core.gaussian.Gaussian.Insts.CoreCmpEq.assert_fields_are_eq
-  (self : core.gaussian.Gaussian) : Result Unit := do
-  ok ()
-
-/-- Trait implementation: [cedar_checking::core::gaussian::{impl core::cmp::Eq for cedar_checking::core::gaussian::Gaussian}]
-    Source: 'crates/checking/src/core/gaussian.rs', lines 12:34-12:36 -/
-@[reducible]
-def core.gaussian.Gaussian.Insts.CoreCmpEq : core.cmp.Eq core.gaussian.Gaussian
-  := {
-  partialEqInst := core.gaussian.Gaussian.Insts.CoreCmpPartialEqGaussian
-  assert_fields_are_eq :=
-    core.gaussian.Gaussian.Insts.CoreCmpEq.assert_fields_are_eq
-}
-
-/-- [cedar_checking::core::gaussian::PowerResult]
-    Source: 'crates/checking/src/core/gaussian.rs', lines 20:0-26:1
+/-- [cedar_checking::core::closed::Exact]
+    Source: 'crates/checking/src/core/closed.rs', lines 32:0-37:1
     Visibility: public -/
 @[discriminant isize]
-inductive core.gaussian.PowerResult where
-| Value : core.gaussian.Gaussian → core.gaussian.PowerResult
-| Undefined : core.gaussian.PowerResult
-| NotExact : core.gaussian.PowerResult
+inductive core.closed.Exact where
+| Number : core.gaussian.Gaussian → core.closed.Exact
+| Boolean : Bool → core.closed.Exact
+| Undefined : core.closed.Exact
+| Unknown : core.closed.Exact
 
-/-- [cedar_checking::core::gaussian::{impl core::clone::Clone for cedar_checking::core::gaussian::PowerResult}::clone]:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 19:9-19:14
+/-- [cedar_checking::core::closed::Property]
+    Source: 'crates/checking/src/core/closed.rs', lines 39:0-44:1
     Visibility: public -/
-def core.gaussian.PowerResult.Insts.CoreCloneClone.clone
-  (self : core.gaussian.PowerResult) : Result core.gaussian.PowerResult := do
-  match self with
-  | core.gaussian.PowerResult.Value __self_0 =>
-    let g ← core.gaussian.Gaussian.Insts.CoreCloneClone.clone __self_0
-    ok (core.gaussian.PowerResult.Value g)
-  | core.gaussian.PowerResult.Undefined =>
-    ok core.gaussian.PowerResult.Undefined
-  | core.gaussian.PowerResult.NotExact => ok core.gaussian.PowerResult.NotExact
+@[discriminant isize]
+inductive core.closed.Property where
+| Equation :
+  core.closed.Kind →
+  core.closed.Kind →
+  core.closed.Kind →
+  core.closed.Property
+| Assume :
+  core.closed.Kind →
+  core.closed.Kind →
+  core.closed.Kind →
+  core.closed.Property
+| Step :
+  core.closed.Kind →
+  core.closed.Kind →
+  core.closed.Kind →
+  core.closed.Property
+| Value : core.gaussian.Gaussian → core.closed.Kind → core.closed.Property
 
-/-- Trait implementation: [cedar_checking::core::gaussian::{impl core::clone::Clone for cedar_checking::core::gaussian::PowerResult}]
-    Source: 'crates/checking/src/core/gaussian.rs', lines 19:9-19:14 -/
-@[reducible]
-def core.gaussian.PowerResult.Insts.CoreCloneClone : core.clone.Clone
-  core.gaussian.PowerResult := {
-  clone := core.gaussian.PowerResult.Insts.CoreCloneClone.clone
-}
-
-/-- [cedar_checking::core::gaussian::{impl core::cmp::PartialEq<cedar_checking::core::gaussian::PowerResult> for cedar_checking::core::gaussian::PowerResult}::eq]:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 19:23-19:32
+/-- [cedar_checking::core::gaussian::{cedar_checking::core::gaussian::Gaussian}::is_real]:
+    Source: 'crates/checking/src/core/gaussian.rs', lines 62:4-64:5
     Visibility: public -/
-def core.gaussian.PowerResult.Insts.CoreCmpPartialEqPowerResult.eq
-  (self : core.gaussian.PowerResult) (other : core.gaussian.PowerResult) :
-  Result Bool
-  := do
-  let self1 := read_discriminant self
-  let other1 := read_discriminant other
-  if self1 = other1
-  then
-    match self with
-    | core.gaussian.PowerResult.Value __self_0 =>
-      match other with
-      | core.gaussian.PowerResult.Value __arg1_0 =>
-        core.gaussian.Gaussian.Insts.CoreCmpPartialEqGaussian.eq __self_0
-          __arg1_0
-      | core.gaussian.PowerResult.Undefined => ok true
-      | core.gaussian.PowerResult.NotExact => ok true
-    | core.gaussian.PowerResult.Undefined => ok true
-    | core.gaussian.PowerResult.NotExact => ok true
-  else ok false
-
-/-- Trait implementation: [cedar_checking::core::gaussian::{impl core::cmp::PartialEq<cedar_checking::core::gaussian::PowerResult> for cedar_checking::core::gaussian::PowerResult}]
-    Source: 'crates/checking/src/core/gaussian.rs', lines 19:23-19:32 -/
-@[reducible]
-def core.gaussian.PowerResult.Insts.CoreCmpPartialEqPowerResult :
-  core.cmp.PartialEq core.gaussian.PowerResult core.gaussian.PowerResult := {
-  eq := core.gaussian.PowerResult.Insts.CoreCmpPartialEqPowerResult.eq
-}
-
-/-- Trait implementation: [cedar_checking::core::gaussian::{impl core::marker::StructuralPartialEq for cedar_checking::core::gaussian::PowerResult}]
-    Source: 'crates/checking/src/core/gaussian.rs', lines 19:23-19:32 -/
-@[reducible]
-def core.gaussian.PowerResult.Insts.CoreMarkerStructuralPartialEq :
-  core.marker.StructuralPartialEq core.gaussian.PowerResult := {
-}
-
-/-- [cedar_checking::core::gaussian::{impl core::cmp::Eq for cedar_checking::core::gaussian::PowerResult}::assert_fields_are_eq]:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 19:34-19:36
-    Visibility: public -/
-def core.gaussian.PowerResult.Insts.CoreCmpEq.assert_fields_are_eq
-  (self : core.gaussian.PowerResult) : Result Unit := do
-  ok ()
-
-/-- Trait implementation: [cedar_checking::core::gaussian::{impl core::cmp::Eq for cedar_checking::core::gaussian::PowerResult}]
-    Source: 'crates/checking/src/core/gaussian.rs', lines 19:34-19:36 -/
-@[reducible]
-def core.gaussian.PowerResult.Insts.CoreCmpEq : core.cmp.Eq
-  core.gaussian.PowerResult := {
-  partialEqInst := core.gaussian.PowerResult.Insts.CoreCmpPartialEqPowerResult
-  assert_fields_are_eq :=
-    core.gaussian.PowerResult.Insts.CoreCmpEq.assert_fields_are_eq
-}
+def core.gaussian.Gaussian.is_real
+  (self : core.gaussian.Gaussian) : Result Bool := do
+  cedar_arithmetic.rational.Rational.is_zero self.imaginary
 
 /-- [cedar_checking::core::gaussian::zero]:
     Source: 'crates/checking/src/core/gaussian.rs', lines 28:0-30:1 -/
 def core.gaussian.zero : Result cedar_arithmetic.rational.Rational := do
   let i ← cedar_arithmetic.integer.Integer.ZERO
   cedar_arithmetic.rational.Rational.from_integer i
-
-/-- [cedar_checking::core::gaussian::{cedar_checking::core::gaussian::Gaussian}::ZERO]
-    Source: 'crates/checking/src/core/gaussian.rs', lines 33:4-36:6
-    Visibility: public -/
-@[global_simps, irreducible]
-def core.gaussian.Gaussian.ZERO : Result core.gaussian.Gaussian := do
-  let r ← cedar_arithmetic.rational.Rational.ZERO
-  ok { real := r, imaginary := r }
-
-/-- [cedar_checking::core::gaussian::{cedar_checking::core::gaussian::Gaussian}::ONE]
-    Source: 'crates/checking/src/core/gaussian.rs', lines 37:4-40:6
-    Visibility: public -/
-@[global_simps, irreducible]
-def core.gaussian.Gaussian.ONE : Result core.gaussian.Gaussian := do
-  let r ← cedar_arithmetic.rational.Rational.ONE
-  let r1 ← cedar_arithmetic.rational.Rational.ZERO
-  ok { real := r, imaginary := r1 }
-
-/-- [cedar_checking::core::gaussian::{cedar_checking::core::gaussian::Gaussian}::UNIT]
-    Source: 'crates/checking/src/core/gaussian.rs', lines 42:4-45:6
-    Visibility: public -/
-@[global_simps, irreducible]
-def core.gaussian.Gaussian.UNIT : Result core.gaussian.Gaussian := do
-  let r ← cedar_arithmetic.rational.Rational.ZERO
-  let r1 ← cedar_arithmetic.rational.Rational.ONE
-  ok { real := r, imaginary := r1 }
 
 /-- [cedar_checking::core::gaussian::{cedar_checking::core::gaussian::Gaussian}::real]:
     Source: 'crates/checking/src/core/gaussian.rs', lines 47:4-52:5
@@ -230,124 +124,6 @@ def core.gaussian.Gaussian.impl.real
   := do
   let r ← core.gaussian.zero
   ok { real := value, imaginary := r }
-
-/-- [cedar_checking::core::gaussian::{cedar_checking::core::gaussian::Gaussian}::from_i64]:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 54:4-56:5
-    Visibility: public -/
-def core.gaussian.Gaussian.from_i64
-  (value : Std.I64) : Result core.gaussian.Gaussian := do
-  let i ← cedar_arithmetic.integer.Integer.from_i64 value
-  let r ← cedar_arithmetic.rational.Rational.from_integer i
-  core.gaussian.Gaussian.impl.real r
-
-/-- [cedar_checking::core::gaussian::{cedar_checking::core::gaussian::Gaussian}::is_zero]:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 58:4-60:5
-    Visibility: public -/
-def core.gaussian.Gaussian.is_zero
-  (self : core.gaussian.Gaussian) : Result Bool := do
-  let b ← cedar_arithmetic.rational.Rational.is_zero self.real
-  if b
-  then cedar_arithmetic.rational.Rational.is_zero self.imaginary
-  else ok false
-
-/-- [cedar_checking::core::gaussian::{cedar_checking::core::gaussian::Gaussian}::is_real]:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 62:4-64:5
-    Visibility: public -/
-def core.gaussian.Gaussian.is_real
-  (self : core.gaussian.Gaussian) : Result Bool := do
-  cedar_arithmetic.rational.Rational.is_zero self.imaginary
-
-/-- [cedar_checking::core::gaussian::{cedar_checking::core::gaussian::Gaussian}::add]:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 66:4-74:5
-    Visibility: public -/
-def core.gaussian.Gaussian.add
-  (self : core.gaussian.Gaussian) (other : core.gaussian.Gaussian)
-  (run : cedar_arithmetic.cedar_execution.run.Run) :
-  Result (core.result.Result core.gaussian.Gaussian
-    cedar_arithmetic.error.ArithmeticError)
-  := do
-  let b ← core.gaussian.Gaussian.is_real self
-  if b
-  then
-    let b1 ← core.gaussian.Gaussian.is_real other
-    if b1
-    then
-      let r ← cedar_arithmetic.rational.Rational.add self.real other.real run
-      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-      match cf with
-      | core.ops.control_flow.ControlFlow.Continue val =>
-        let g ← core.gaussian.Gaussian.impl.real val
-        ok (core.result.Result.Ok g)
-      | core.ops.control_flow.ControlFlow.Break residual =>
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-          core.gaussian.Gaussian
-          cedar_arithmetic.error.ArithmeticError.Insts.CoreConvertFromInterrupt
-          residual
-    else
-      let r ← cedar_arithmetic.rational.Rational.add self.real other.real run
-      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-      match cf with
-      | core.ops.control_flow.ControlFlow.Continue val =>
-        let r1 ←
-          cedar_arithmetic.rational.Rational.add self.imaginary other.imaginary
-            run
-        let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
-        match cf1 with
-        | core.ops.control_flow.ControlFlow.Continue val1 =>
-          ok (core.result.Result.Ok { real := val, imaginary := val1 })
-        | core.ops.control_flow.ControlFlow.Break residual =>
-          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-            core.gaussian.Gaussian
-            cedar_arithmetic.error.ArithmeticError.Insts.CoreConvertFromInterrupt
-            residual
-      | core.ops.control_flow.ControlFlow.Break residual =>
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-          core.gaussian.Gaussian
-          cedar_arithmetic.error.ArithmeticError.Insts.CoreConvertFromInterrupt
-          residual
-  else
-    let r ← cedar_arithmetic.rational.Rational.add self.real other.real run
-    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-    match cf with
-    | core.ops.control_flow.ControlFlow.Continue val =>
-      let r1 ←
-        cedar_arithmetic.rational.Rational.add self.imaginary other.imaginary
-          run
-      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
-      match cf1 with
-      | core.ops.control_flow.ControlFlow.Continue val1 =>
-        ok (core.result.Result.Ok { real := val, imaginary := val1 })
-      | core.ops.control_flow.ControlFlow.Break residual =>
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-          core.gaussian.Gaussian
-          cedar_arithmetic.error.ArithmeticError.Insts.CoreConvertFromInterrupt
-          residual
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-        core.gaussian.Gaussian
-        cedar_arithmetic.error.ArithmeticError.Insts.CoreConvertFromInterrupt
-        residual
-
-/-- [cedar_checking::core::gaussian::{cedar_checking::core::gaussian::Gaussian}::negate]:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 76:4-81:5
-    Visibility: public -/
-def core.gaussian.Gaussian.negate
-  (self : core.gaussian.Gaussian) : Result core.gaussian.Gaussian := do
-  let r ← cedar_arithmetic.rational.Rational.negate self.real
-  let r1 ← cedar_arithmetic.rational.Rational.negate self.imaginary
-  ok { real := r, imaginary := r1 }
-
-/-- [cedar_checking::core::gaussian::{cedar_checking::core::gaussian::Gaussian}::subtract]:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 83:4-85:5
-    Visibility: public -/
-def core.gaussian.Gaussian.subtract
-  (self : core.gaussian.Gaussian) (other : core.gaussian.Gaussian)
-  (run : cedar_arithmetic.cedar_execution.run.Run) :
-  Result (core.result.Result core.gaussian.Gaussian
-    cedar_arithmetic.error.ArithmeticError)
-  := do
-  let g ← core.gaussian.Gaussian.negate other
-  core.gaussian.Gaussian.add self g run
 
 /-- [cedar_checking::core::gaussian::{cedar_checking::core::gaussian::Gaussian}::multiply]:
     Source: 'crates/checking/src/core/gaussian.rs', lines 87:4-100:5
@@ -504,6 +280,100 @@ def core.gaussian.Gaussian.multiply
         cedar_arithmetic.error.ArithmeticError.Insts.CoreConvertFromInterrupt
         residual
 
+/-- [cedar_checking::core::gaussian::{cedar_checking::core::gaussian::Gaussian}::ONE]
+    Source: 'crates/checking/src/core/gaussian.rs', lines 37:4-40:6
+    Visibility: public -/
+@[global_simps, irreducible]
+def core.gaussian.Gaussian.ONE : Result core.gaussian.Gaussian := do
+  let r ← cedar_arithmetic.rational.Rational.ONE
+  let r1 ← cedar_arithmetic.rational.Rational.ZERO
+  ok { real := r, imaginary := r1 }
+
+/-- [cedar_checking::core::gaussian::{cedar_checking::core::gaussian::Gaussian}::natural_power]: loop body 0:
+    Source: 'crates/checking/src/core/gaussian.rs', lines 127:8-132:5 -/
+@[rust_loop_body]
+def core.gaussian.Gaussian.natural_power_loop.body
+  (self : core.gaussian.Gaussian) (run : cedar_arithmetic.cedar_execution.run.Run)
+  (remaining : Std.U64) (result : core.gaussian.Gaussian) :
+  Result (ControlFlow (Std.U64 × core.gaussian.Gaussian) (core.result.Result
+    core.gaussian.Gaussian cedar_arithmetic.error.ArithmeticError))
+  := do
+  if remaining != 0#u64
+  then
+    let r ← core.gaussian.Gaussian.multiply result self run
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let remaining1 ← remaining - 1#u64
+      ok (cont (remaining1, val))
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r1 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          core.gaussian.Gaussian (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+      ok (done r1)
+  else ok (done (core.result.Result.Ok result))
+
+/-- [cedar_checking::core::gaussian::{cedar_checking::core::gaussian::Gaussian}::natural_power]: loop 0:
+    Source: 'crates/checking/src/core/gaussian.rs', lines 127:8-132:5 -/
+@[rust_loop]
+def core.gaussian.Gaussian.natural_power_loop
+  (self : core.gaussian.Gaussian) (run : cedar_arithmetic.cedar_execution.run.Run)
+  (remaining : Std.U64) (result : core.gaussian.Gaussian) :
+  Result (core.result.Result core.gaussian.Gaussian
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  loop
+    (fun (remaining1, result1) =>
+      core.gaussian.Gaussian.natural_power_loop.body self run remaining1
+      result1)
+    (remaining, result)
+
+/-- [cedar_checking::core::gaussian::{cedar_checking::core::gaussian::Gaussian}::natural_power]:
+    Source: 'crates/checking/src/core/gaussian.rs', lines 124:4-132:5 -/
+def core.gaussian.Gaussian.natural_power
+  (self : core.gaussian.Gaussian) (n : Std.U64) (run : cedar_arithmetic.cedar_execution.run.Run)
+  :
+  Result (core.result.Result core.gaussian.Gaussian
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let result ← core.gaussian.Gaussian.ONE
+  core.gaussian.Gaussian.natural_power_loop self run n result
+
+/-- [cedar_checking::core::gaussian::{cedar_checking::core::gaussian::Gaussian}::valid_root]:
+    Source: 'crates/checking/src/core/gaussian.rs', lines 220:4-226:5 -/
+def core.gaussian.Gaussian.valid_root
+  (self : core.gaussian.Gaussian) (degree : Std.I64)
+  (root : cedar_arithmetic.rational.Rational) (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result Bool cedar_arithmetic.error.ArithmeticError)
+  := do
+  let b ← cedar_arithmetic.rational.Rational.is_zero root
+  if b
+  then ok (core.result.Result.Ok false)
+  else
+    let i ← cedar_arithmetic.rational.Rational.impl.numerator root
+    let b1 ← cedar_arithmetic.integer.Integer.is_negative i
+    if b1
+    then ok (core.result.Result.Ok false)
+    else
+      let r ←
+        cedar_arithmetic.rational.Rational.Insts.CoreCloneClone.clone root
+      let g ← core.gaussian.Gaussian.impl.real r
+      let i1 ← lift (IScalar.hcast .U64 degree)
+      let r1 ← core.gaussian.Gaussian.natural_power g i1 run
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        let r2 ← cedar_arithmetic.rational.Rational.abs self.real
+        let b2 ←
+          cedar_arithmetic.rational.Rational.Insts.CoreCmpPartialEqRational.eq
+            val.real r2
+        ok (core.result.Result.Ok b2)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          Bool (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+          residual
+
 /-- [cedar_checking::core::gaussian::{cedar_checking::core::gaussian::Gaussian}::reciprocal]:
     Source: 'crates/checking/src/core/gaussian.rs', lines 111:4-120:5
     Visibility: public -/
@@ -560,103 +430,37 @@ def core.gaussian.Gaussian.reciprocal
       cedar_arithmetic.error.ArithmeticError.Insts.CoreConvertFromInterrupt
       residual
 
-/-- [cedar_checking::core::gaussian::{cedar_checking::core::gaussian::Gaussian}::divide]:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 103:4-108:5
+/-- [cedar_checking::core::gaussian::{cedar_checking::core::gaussian::Gaussian}::is_zero]:
+    Source: 'crates/checking/src/core/gaussian.rs', lines 58:4-60:5
     Visibility: public -/
-def core.gaussian.Gaussian.divide
-  (self : core.gaussian.Gaussian) (other : core.gaussian.Gaussian)
-  (run : cedar_arithmetic.cedar_execution.run.Run) :
-  Result (core.result.Result core.gaussian.Gaussian
-    cedar_arithmetic.error.ArithmeticError)
-  := do
-  let b ← core.gaussian.Gaussian.is_real self
+def core.gaussian.Gaussian.is_zero
+  (self : core.gaussian.Gaussian) : Result Bool := do
+  let b ← cedar_arithmetic.rational.Rational.is_zero self.real
   if b
-  then
-    let b1 ← core.gaussian.Gaussian.is_real other
-    if b1
-    then
-      let r ←
-        cedar_arithmetic.rational.Rational.divide self.real other.real run
-      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-      match cf with
-      | core.ops.control_flow.ControlFlow.Continue val =>
-        let g ← core.gaussian.Gaussian.impl.real val
-        ok (core.result.Result.Ok g)
-      | core.ops.control_flow.ControlFlow.Break residual =>
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-          core.gaussian.Gaussian (core.convert.FromSame
-          cedar_arithmetic.error.ArithmeticError) residual
-    else
-      let r ← core.gaussian.Gaussian.reciprocal other run
-      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-      match cf with
-      | core.ops.control_flow.ControlFlow.Continue val =>
-        core.gaussian.Gaussian.multiply self val run
-      | core.ops.control_flow.ControlFlow.Break residual =>
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-          core.gaussian.Gaussian (core.convert.FromSame
-          cedar_arithmetic.error.ArithmeticError) residual
-  else
-    let r ← core.gaussian.Gaussian.reciprocal other run
-    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-    match cf with
-    | core.ops.control_flow.ControlFlow.Continue val =>
-      core.gaussian.Gaussian.multiply self val run
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-        core.gaussian.Gaussian (core.convert.FromSame
-        cedar_arithmetic.error.ArithmeticError) residual
+  then cedar_arithmetic.rational.Rational.is_zero self.imaginary
+  else ok false
 
-/-- [cedar_checking::core::gaussian::{cedar_checking::core::gaussian::Gaussian}::natural_power]: loop body 0:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 127:8-132:5 -/
-@[rust_loop_body]
-def core.gaussian.Gaussian.natural_power_loop.body
-  (self : core.gaussian.Gaussian) (run : cedar_arithmetic.cedar_execution.run.Run)
-  (remaining : Std.U64) (result : core.gaussian.Gaussian) :
-  Result (ControlFlow (Std.U64 × core.gaussian.Gaussian) (core.result.Result
-    core.gaussian.Gaussian cedar_arithmetic.error.ArithmeticError))
-  := do
-  if remaining != 0#u64
-  then
-    let r ← core.gaussian.Gaussian.multiply result self run
-    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-    match cf with
-    | core.ops.control_flow.ControlFlow.Continue val =>
-      let remaining1 ← remaining - 1#u64
-      ok (cont (remaining1, val))
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      let r1 ←
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-          core.gaussian.Gaussian (core.convert.FromSame
-          cedar_arithmetic.error.ArithmeticError) residual
-      ok (done r1)
-  else ok (done (core.result.Result.Ok result))
+/-- [cedar_checking::core::gaussian::{cedar_checking::core::gaussian::Gaussian}::ZERO]
+    Source: 'crates/checking/src/core/gaussian.rs', lines 33:4-36:6
+    Visibility: public -/
+@[global_simps, irreducible]
+def core.gaussian.Gaussian.ZERO : Result core.gaussian.Gaussian := do
+  let r ← cedar_arithmetic.rational.Rational.ZERO
+  ok { real := r, imaginary := r }
 
-/-- [cedar_checking::core::gaussian::{cedar_checking::core::gaussian::Gaussian}::natural_power]: loop 0:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 127:8-132:5 -/
-@[rust_loop]
-def core.gaussian.Gaussian.natural_power_loop
-  (self : core.gaussian.Gaussian) (run : cedar_arithmetic.cedar_execution.run.Run)
-  (remaining : Std.U64) (result : core.gaussian.Gaussian) :
-  Result (core.result.Result core.gaussian.Gaussian
-    cedar_arithmetic.error.ArithmeticError)
-  := do
-  loop
-    (fun (remaining1, result1) =>
-      core.gaussian.Gaussian.natural_power_loop.body self run remaining1
-      result1)
-    (remaining, result)
+/-- [cedar_checking::core::gaussian::PowerResult]
+    Source: 'crates/checking/src/core/gaussian.rs', lines 20:0-26:1
+    Visibility: public -/
+@[discriminant isize]
+inductive core.gaussian.PowerResult where
+| Value : core.gaussian.Gaussian → core.gaussian.PowerResult
+| Undefined : core.gaussian.PowerResult
+| NotExact : core.gaussian.PowerResult
 
-/-- [cedar_checking::core::gaussian::{cedar_checking::core::gaussian::Gaussian}::natural_power]:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 124:4-132:5 -/
-def core.gaussian.Gaussian.natural_power
-  (self : core.gaussian.Gaussian) (n : Std.U64) (run : cedar_arithmetic.cedar_execution.run.Run)
-  :
-  Result (core.result.Result core.gaussian.Gaussian
-    cedar_arithmetic.error.ArithmeticError)
-  := do
-  let result ← core.gaussian.Gaussian.ONE
-  core.gaussian.Gaussian.natural_power_loop self run n result
+/-- [cedar_checking::core::gaussian::LARGEST_EXPONENT]
+    Source: 'crates/checking/src/core/gaussian.rs', lines 10:0-10:33 -/
+@[global_simps, irreducible]
+def core.gaussian.LARGEST_EXPONENT : Std.I64 := 64#i64
 
 /-- [cedar_checking::core::gaussian::{cedar_checking::core::gaussian::Gaussian}::integer_power]:
     Source: 'crates/checking/src/core/gaussian.rs', lines 136:4-157:5
@@ -721,40 +525,6 @@ def core.gaussian.Gaussian.integer_power
               core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
                 core.gaussian.PowerResult (core.convert.FromSame
                 cedar_arithmetic.error.ArithmeticError) residual
-
-/-- [cedar_checking::core::gaussian::{cedar_checking::core::gaussian::Gaussian}::valid_root]:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 220:4-226:5 -/
-def core.gaussian.Gaussian.valid_root
-  (self : core.gaussian.Gaussian) (degree : Std.I64)
-  (root : cedar_arithmetic.rational.Rational) (run : cedar_arithmetic.cedar_execution.run.Run) :
-  Result (core.result.Result Bool cedar_arithmetic.error.ArithmeticError)
-  := do
-  let b ← cedar_arithmetic.rational.Rational.is_zero root
-  if b
-  then ok (core.result.Result.Ok false)
-  else
-    let i ← cedar_arithmetic.rational.Rational.impl.numerator root
-    let b1 ← cedar_arithmetic.integer.Integer.is_negative i
-    if b1
-    then ok (core.result.Result.Ok false)
-    else
-      let r ←
-        cedar_arithmetic.rational.Rational.Insts.CoreCloneClone.clone root
-      let g ← core.gaussian.Gaussian.impl.real r
-      let i1 ← lift (IScalar.hcast .U64 degree)
-      let r1 ← core.gaussian.Gaussian.natural_power g i1 run
-      let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
-      match cf with
-      | core.ops.control_flow.ControlFlow.Continue val =>
-        let r2 ← cedar_arithmetic.rational.Rational.abs self.real
-        let b2 ←
-          cedar_arithmetic.rational.Rational.Insts.CoreCmpPartialEqRational.eq
-            val.real r2
-        ok (core.result.Result.Ok b2)
-      | core.ops.control_flow.ControlFlow.Break residual =>
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-          Bool (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
-          residual
 
 /-- [cedar_checking::core::gaussian::{cedar_checking::core::gaussian::Gaussian}::real_power]:
     Source: 'crates/checking/src/core/gaussian.rs', lines 192:4-218:5 -/
@@ -855,5 +625,672 @@ def core.gaussian.Gaussian.power_with_root
               core.gaussian.Gaussian.real_power self numerator degree candidate
                 run
           else ok (core.result.Result.Ok core.gaussian.PowerResult.NotExact)
+
+/-- [cedar_checking::core::closed::power]:
+    Source: 'crates/checking/src/core/closed.rs', lines 46:0-72:1 -/
+def core.closed.power
+  (x : core.gaussian.Gaussian) (y : core.gaussian.Gaussian)
+  (root : Option cedar_arithmetic.rational.Rational)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result core.closed.Exact
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let b ← core.gaussian.Gaussian.is_real y
+  if b
+  then
+    let i ← cedar_arithmetic.rational.Rational.impl.numerator y.real
+    let o ← cedar_arithmetic.integer.Integer.to_i64 i
+    match o with
+    | none => ok (core.result.Result.Ok core.closed.Exact.Unknown)
+    | some p =>
+      let i1 ← cedar_arithmetic.rational.Rational.impl.denominator y.real
+      let o1 ← cedar_arithmetic.integer.Integer.to_i64 i1
+      match o1 with
+      | none => ok (core.result.Result.Ok core.closed.Exact.Unknown)
+      | some q =>
+        let proposal ←
+          match root with
+          | none => ok none
+          | some v =>
+            do
+            let r ←
+              cedar_arithmetic.rational.Rational.Insts.CoreCloneClone.clone v
+            ok (some r)
+        let r ← core.gaussian.Gaussian.power_with_root x p q proposal run
+        let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+        match cf with
+        | core.ops.control_flow.ControlFlow.Continue val =>
+          match val with
+          | core.gaussian.PowerResult.Value v =>
+            ok (core.result.Result.Ok (core.closed.Exact.Number v))
+          | core.gaussian.PowerResult.Undefined =>
+            ok (core.result.Result.Ok core.closed.Exact.Undefined)
+          | core.gaussian.PowerResult.NotExact =>
+            ok (core.result.Result.Ok core.closed.Exact.Unknown)
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            core.closed.Exact (core.convert.FromSame
+            cedar_arithmetic.error.ArithmeticError) residual
+  else ok (core.result.Result.Ok core.closed.Exact.Unknown)
+
+/-- [cedar_checking::core::gaussian::{impl core::cmp::PartialEq<cedar_checking::core::gaussian::Gaussian> for cedar_checking::core::gaussian::Gaussian}::eq]:
+    Source: 'crates/checking/src/core/gaussian.rs', lines 12:23-12:32
+    Visibility: public -/
+def core.gaussian.Gaussian.Insts.CoreCmpPartialEqGaussian.eq
+  (self : core.gaussian.Gaussian) (other : core.gaussian.Gaussian) :
+  Result Bool
+  := do
+  let b ←
+    cedar_arithmetic.rational.Rational.Insts.CoreCmpPartialEqRational.eq
+      self.real other.real
+  if b
+  then
+    cedar_arithmetic.rational.Rational.Insts.CoreCmpPartialEqRational.eq
+      self.imaginary other.imaginary
+  else ok false
+
+/-- Trait implementation: [cedar_checking::core::gaussian::{impl core::cmp::PartialEq<cedar_checking::core::gaussian::Gaussian> for cedar_checking::core::gaussian::Gaussian}]
+    Source: 'crates/checking/src/core/gaussian.rs', lines 12:23-12:32 -/
+@[reducible]
+def core.gaussian.Gaussian.Insts.CoreCmpPartialEqGaussian : core.cmp.PartialEq
+  core.gaussian.Gaussian core.gaussian.Gaussian := {
+  eq := core.gaussian.Gaussian.Insts.CoreCmpPartialEqGaussian.eq
+}
+
+/-- [cedar_checking::core::closed::truth]:
+    Source: 'crates/checking/src/core/closed.rs', lines 74:0-88:1 -/
+def core.closed.truth
+  (r : core.closed.Relation) (x : core.gaussian.Gaussian)
+  (y : core.gaussian.Gaussian) (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result core.closed.Exact
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  match r with
+  | core.closed.Relation.Equal =>
+    let b ← core.gaussian.Gaussian.Insts.CoreCmpPartialEqGaussian.eq x y
+    ok (core.result.Result.Ok (core.closed.Exact.Boolean b))
+  | core.closed.Relation.Less =>
+    let b ← core.gaussian.Gaussian.is_real x
+    if b
+    then
+      let b1 ← core.gaussian.Gaussian.is_real y
+      if b1
+      then
+        let r1 ←
+          cedar_arithmetic.rational.Rational.subtract x.real y.real run
+        let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+        match cf with
+        | core.ops.control_flow.ControlFlow.Continue val =>
+          let i ← cedar_arithmetic.rational.Rational.impl.numerator val
+          let negative ← cedar_arithmetic.integer.Integer.is_negative i
+          ok (core.result.Result.Ok (core.closed.Exact.Boolean negative))
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            core.closed.Exact
+            cedar_arithmetic.error.ArithmeticError.Insts.CoreConvertFromInterrupt
+            residual
+      else ok (core.result.Result.Ok core.closed.Exact.Unknown)
+    else ok (core.result.Result.Ok core.closed.Exact.Unknown)
+  | core.closed.Relation.LessEqual =>
+    let b ← core.gaussian.Gaussian.is_real x
+    if b
+    then
+      let b1 ← core.gaussian.Gaussian.is_real y
+      if b1
+      then
+        let r1 ←
+          cedar_arithmetic.rational.Rational.subtract x.real y.real run
+        let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+        match cf with
+        | core.ops.control_flow.ControlFlow.Continue val =>
+          let i ← cedar_arithmetic.rational.Rational.impl.numerator val
+          let negative ← cedar_arithmetic.integer.Integer.is_negative i
+          if negative
+          then ok (core.result.Result.Ok (core.closed.Exact.Boolean true))
+          else
+            let negative1 ← cedar_arithmetic.rational.Rational.is_zero val
+            ok (core.result.Result.Ok (core.closed.Exact.Boolean negative1))
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            core.closed.Exact
+            cedar_arithmetic.error.ArithmeticError.Insts.CoreConvertFromInterrupt
+            residual
+      else ok (core.result.Result.Ok core.closed.Exact.Unknown)
+    else ok (core.result.Result.Ok core.closed.Exact.Unknown)
+
+/-- [cedar_checking::core::gaussian::{cedar_checking::core::gaussian::Gaussian}::add]:
+    Source: 'crates/checking/src/core/gaussian.rs', lines 66:4-74:5
+    Visibility: public -/
+def core.gaussian.Gaussian.add
+  (self : core.gaussian.Gaussian) (other : core.gaussian.Gaussian)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result core.gaussian.Gaussian
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let b ← core.gaussian.Gaussian.is_real self
+  if b
+  then
+    let b1 ← core.gaussian.Gaussian.is_real other
+    if b1
+    then
+      let r ← cedar_arithmetic.rational.Rational.add self.real other.real run
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        let g ← core.gaussian.Gaussian.impl.real val
+        ok (core.result.Result.Ok g)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          core.gaussian.Gaussian
+          cedar_arithmetic.error.ArithmeticError.Insts.CoreConvertFromInterrupt
+          residual
+    else
+      let r ← cedar_arithmetic.rational.Rational.add self.real other.real run
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        let r1 ←
+          cedar_arithmetic.rational.Rational.add self.imaginary other.imaginary
+            run
+        let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+        match cf1 with
+        | core.ops.control_flow.ControlFlow.Continue val1 =>
+          ok (core.result.Result.Ok { real := val, imaginary := val1 })
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            core.gaussian.Gaussian
+            cedar_arithmetic.error.ArithmeticError.Insts.CoreConvertFromInterrupt
+            residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          core.gaussian.Gaussian
+          cedar_arithmetic.error.ArithmeticError.Insts.CoreConvertFromInterrupt
+          residual
+  else
+    let r ← cedar_arithmetic.rational.Rational.add self.real other.real run
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let r1 ←
+        cedar_arithmetic.rational.Rational.add self.imaginary other.imaginary
+          run
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        ok (core.result.Result.Ok { real := val, imaginary := val1 })
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          core.gaussian.Gaussian
+          cedar_arithmetic.error.ArithmeticError.Insts.CoreConvertFromInterrupt
+          residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        core.gaussian.Gaussian
+        cedar_arithmetic.error.ArithmeticError.Insts.CoreConvertFromInterrupt
+        residual
+
+/-- [cedar_checking::core::closed::apply]:
+    Source: 'crates/checking/src/core/closed.rs', lines 90:0-97:1 -/
+def core.closed.apply
+  (op : core.closed.Op) (x : core.gaussian.Gaussian)
+  (y : core.gaussian.Gaussian) (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result core.closed.Exact
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  match op with
+  | core.closed.Op.Add =>
+    let r ← core.gaussian.Gaussian.add x y run
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      ok (core.result.Result.Ok (core.closed.Exact.Number val))
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        core.closed.Exact (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+  | core.closed.Op.Multiply =>
+    let r ← core.gaussian.Gaussian.multiply x y run
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      ok (core.result.Result.Ok (core.closed.Exact.Number val))
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        core.closed.Exact (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+  | core.closed.Op.Power root => core.closed.power x y root run
+  | core.closed.Op.Compare r _ => core.closed.truth r x y run
+
+/-- [cedar_checking::core::closed::missing]:
+    Source: 'crates/checking/src/core/closed.rs', lines 99:0-104:1 -/
+def core.closed.missing (op : core.closed.Op) : Result core.closed.Exact := do
+  match op with
+  | core.closed.Op.Add => ok core.closed.Exact.Undefined
+  | core.closed.Op.Multiply => ok core.closed.Exact.Undefined
+  | core.closed.Op.Power _ => ok core.closed.Exact.Undefined
+  | core.closed.Op.Compare _ b =>
+    if b
+    then ok core.closed.Exact.Undefined
+    else ok (core.closed.Exact.Boolean false)
+
+/-- [cedar_checking::core::closed::binary]:
+    Source: 'crates/checking/src/core/closed.rs', lines 106:0-112:1 -/
+def core.closed.binary
+  (op : core.closed.Op) (a : core.closed.Exact) (b : core.closed.Exact)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result core.closed.Exact
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  match a with
+  | core.closed.Exact.Number x =>
+    match b with
+    | core.closed.Exact.Number y => core.closed.apply op x y run
+    | core.closed.Exact.Boolean _ =>
+      ok (core.result.Result.Ok core.closed.Exact.Unknown)
+    | core.closed.Exact.Undefined =>
+      let e ← core.closed.missing op
+      ok (core.result.Result.Ok e)
+    | core.closed.Exact.Unknown =>
+      ok (core.result.Result.Ok core.closed.Exact.Unknown)
+  | core.closed.Exact.Boolean _ =>
+    match b with
+    | core.closed.Exact.Number _ =>
+      ok (core.result.Result.Ok core.closed.Exact.Unknown)
+    | core.closed.Exact.Boolean _ =>
+      ok (core.result.Result.Ok core.closed.Exact.Unknown)
+    | core.closed.Exact.Undefined =>
+      let e ← core.closed.missing op
+      ok (core.result.Result.Ok e)
+    | core.closed.Exact.Unknown =>
+      ok (core.result.Result.Ok core.closed.Exact.Unknown)
+  | core.closed.Exact.Undefined =>
+    let e ← core.closed.missing op
+    ok (core.result.Result.Ok e)
+  | core.closed.Exact.Unknown =>
+    match b with
+    | core.closed.Exact.Number _ =>
+      ok (core.result.Result.Ok core.closed.Exact.Unknown)
+    | core.closed.Exact.Boolean _ =>
+      ok (core.result.Result.Ok core.closed.Exact.Unknown)
+    | core.closed.Exact.Undefined =>
+      let e ← core.closed.missing op
+      ok (core.result.Result.Ok e)
+    | core.closed.Exact.Unknown =>
+      ok (core.result.Result.Ok core.closed.Exact.Unknown)
+
+/-- [cedar_checking::core::closed::eval]:
+    Source: 'crates/checking/src/core/closed.rs', lines 114:0-136:1
+    Visibility: public -/
+def core.closed.eval
+  (e : core.closed.Kind) (literals : Slice cedar_arithmetic.rational.Rational)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result core.closed.Exact
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  match e with
+  | core.closed.Kind.Literal i =>
+    let i1 := Slice.len literals
+    if i < i1
+    then
+      let r ← Slice.index_usize literals i
+      let r1 ←
+        cedar_arithmetic.rational.Rational.Insts.CoreCloneClone.clone r
+      let g ← core.gaussian.Gaussian.impl.real r1
+      ok (core.result.Result.Ok (core.closed.Exact.Number g))
+    else ok (core.result.Result.Ok core.closed.Exact.Unknown)
+  | core.closed.Kind.Atom _ =>
+    ok (core.result.Result.Ok core.closed.Exact.Unknown)
+  | core.closed.Kind.Undefined =>
+    ok (core.result.Result.Ok core.closed.Exact.Undefined)
+  | core.closed.Kind.Boolean b =>
+    ok (core.result.Result.Ok (core.closed.Exact.Boolean b))
+  | core.closed.Kind.Binary op a b =>
+    let r ← core.closed.eval a literals run
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let r1 ← core.closed.eval b literals run
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        core.closed.binary op val val1 run
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          core.closed.Exact (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        core.closed.Exact (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+  | core.closed.Kind.Select c a b =>
+    let r ← core.closed.eval c literals run
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      match val with
+      | core.closed.Exact.Number _ =>
+        ok (core.result.Result.Ok core.closed.Exact.Unknown)
+      | core.closed.Exact.Boolean b1 =>
+        if b1
+        then core.closed.eval a literals run
+        else core.closed.eval b literals run
+      | core.closed.Exact.Undefined =>
+        ok (core.result.Result.Ok core.closed.Exact.Undefined)
+      | core.closed.Exact.Unknown =>
+        ok (core.result.Result.Ok core.closed.Exact.Unknown)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        core.closed.Exact (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+partial_fixpoint
+
+/-- [cedar_checking::core::closed::agrees]:
+    Source: 'crates/checking/src/core/closed.rs', lines 138:0-143:1 -/
+def core.closed.agrees
+  (x : core.gaussian.Gaussian) (y : core.closed.Exact) : Result Bool := do
+  match y with
+  | core.closed.Exact.Number v =>
+    core.gaussian.Gaussian.Insts.CoreCmpPartialEqGaussian.eq x v
+  | core.closed.Exact.Boolean _ => ok false
+  | core.closed.Exact.Undefined => ok false
+  | core.closed.Exact.Unknown => ok false
+
+/-- [cedar_checking::core::closed::equation]:
+    Source: 'crates/checking/src/core/closed.rs', lines 145:0-161:1 -/
+def core.closed.equation
+  (c : core.closed.Kind) (a : core.closed.Kind) (b : core.closed.Kind)
+  (assume : Bool) (literals : Slice cedar_arithmetic.rational.Rational)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result Bool cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r ← core.closed.eval c literals run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | core.closed.Exact.Number _ => ok (core.result.Result.Ok false)
+    | core.closed.Exact.Boolean b1 =>
+      if b1
+      then
+        let r1 ← core.closed.eval a literals run
+        let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+        match cf1 with
+        | core.ops.control_flow.ControlFlow.Continue val1 =>
+          match val1 with
+          | core.closed.Exact.Number x =>
+            let r2 ← core.closed.eval b literals run
+            let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+            match cf2 with
+            | core.ops.control_flow.ControlFlow.Continue val2 =>
+              let b2 ← core.closed.agrees x val2
+              ok (core.result.Result.Ok b2)
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                Bool (core.convert.FromSame
+                cedar_arithmetic.error.ArithmeticError) residual
+          | core.closed.Exact.Boolean _ => ok (core.result.Result.Ok false)
+          | core.closed.Exact.Undefined => ok (core.result.Result.Ok false)
+          | core.closed.Exact.Unknown => ok (core.result.Result.Ok false)
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            Bool (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+            residual
+      else
+        if assume
+        then
+          let r1 ← core.closed.eval b literals run
+          let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+          match cf1 with
+          | core.ops.control_flow.ControlFlow.Continue val1 =>
+            match val1 with
+            | core.closed.Exact.Number _ => ok (core.result.Result.Ok false)
+            | core.closed.Exact.Boolean _ => ok (core.result.Result.Ok false)
+            | core.closed.Exact.Undefined => ok (core.result.Result.Ok true)
+            | core.closed.Exact.Unknown => ok (core.result.Result.Ok false)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              Bool (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+        else ok (core.result.Result.Ok false)
+    | core.closed.Exact.Undefined => ok (core.result.Result.Ok false)
+    | core.closed.Exact.Unknown => ok (core.result.Result.Ok false)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      Bool (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+      residual
+
+/-- [cedar_checking::core::closed::eval_property]:
+    Source: 'crates/checking/src/core/closed.rs', lines 163:0-175:1
+    Visibility: public -/
+def core.closed.eval_property
+  (p : core.closed.Property)
+  (literals : Slice cedar_arithmetic.rational.Rational)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result Bool cedar_arithmetic.error.ArithmeticError)
+  := do
+  match p with
+  | core.closed.Property.Equation c a b =>
+    core.closed.equation c a b false literals run
+  | core.closed.Property.Assume c a b =>
+    core.closed.equation c a b true literals run
+  | core.closed.Property.Step c a b =>
+    core.closed.equation c a b false literals run
+  | core.closed.Property.Value x e =>
+    let r ← core.closed.eval e literals run
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let b ← core.closed.agrees x val
+      ok (core.result.Result.Ok b)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        Bool (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+        residual
+
+/-- [cedar_checking::core::gaussian::{impl core::clone::Clone for cedar_checking::core::gaussian::Gaussian}::clone]:
+    Source: 'crates/checking/src/core/gaussian.rs', lines 12:9-12:14
+    Visibility: public -/
+def core.gaussian.Gaussian.Insts.CoreCloneClone.clone
+  (self : core.gaussian.Gaussian) : Result core.gaussian.Gaussian := do
+  let r ←
+    cedar_arithmetic.rational.Rational.Insts.CoreCloneClone.clone self.real
+  let r1 ←
+    cedar_arithmetic.rational.Rational.Insts.CoreCloneClone.clone
+      self.imaginary
+  ok { real := r, imaginary := r1 }
+
+/-- Trait implementation: [cedar_checking::core::gaussian::{impl core::clone::Clone for cedar_checking::core::gaussian::Gaussian}]
+    Source: 'crates/checking/src/core/gaussian.rs', lines 12:9-12:14 -/
+@[reducible]
+def core.gaussian.Gaussian.Insts.CoreCloneClone : core.clone.Clone
+  core.gaussian.Gaussian := {
+  clone := core.gaussian.Gaussian.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [cedar_checking::core::gaussian::{impl core::marker::StructuralPartialEq for cedar_checking::core::gaussian::Gaussian}]
+    Source: 'crates/checking/src/core/gaussian.rs', lines 12:23-12:32 -/
+@[reducible]
+def core.gaussian.Gaussian.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq core.gaussian.Gaussian := {
+}
+
+/-- [cedar_checking::core::gaussian::{impl core::cmp::Eq for cedar_checking::core::gaussian::Gaussian}::assert_fields_are_eq]:
+    Source: 'crates/checking/src/core/gaussian.rs', lines 12:34-12:36
+    Visibility: public -/
+def core.gaussian.Gaussian.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : core.gaussian.Gaussian) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [cedar_checking::core::gaussian::{impl core::cmp::Eq for cedar_checking::core::gaussian::Gaussian}]
+    Source: 'crates/checking/src/core/gaussian.rs', lines 12:34-12:36 -/
+@[reducible]
+def core.gaussian.Gaussian.Insts.CoreCmpEq : core.cmp.Eq core.gaussian.Gaussian
+  := {
+  partialEqInst := core.gaussian.Gaussian.Insts.CoreCmpPartialEqGaussian
+  assert_fields_are_eq :=
+    core.gaussian.Gaussian.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [cedar_checking::core::gaussian::{impl core::clone::Clone for cedar_checking::core::gaussian::PowerResult}::clone]:
+    Source: 'crates/checking/src/core/gaussian.rs', lines 19:9-19:14
+    Visibility: public -/
+def core.gaussian.PowerResult.Insts.CoreCloneClone.clone
+  (self : core.gaussian.PowerResult) : Result core.gaussian.PowerResult := do
+  match self with
+  | core.gaussian.PowerResult.Value __self_0 =>
+    let g ← core.gaussian.Gaussian.Insts.CoreCloneClone.clone __self_0
+    ok (core.gaussian.PowerResult.Value g)
+  | core.gaussian.PowerResult.Undefined =>
+    ok core.gaussian.PowerResult.Undefined
+  | core.gaussian.PowerResult.NotExact => ok core.gaussian.PowerResult.NotExact
+
+/-- Trait implementation: [cedar_checking::core::gaussian::{impl core::clone::Clone for cedar_checking::core::gaussian::PowerResult}]
+    Source: 'crates/checking/src/core/gaussian.rs', lines 19:9-19:14 -/
+@[reducible]
+def core.gaussian.PowerResult.Insts.CoreCloneClone : core.clone.Clone
+  core.gaussian.PowerResult := {
+  clone := core.gaussian.PowerResult.Insts.CoreCloneClone.clone
+}
+
+/-- [cedar_checking::core::gaussian::{impl core::cmp::PartialEq<cedar_checking::core::gaussian::PowerResult> for cedar_checking::core::gaussian::PowerResult}::eq]:
+    Source: 'crates/checking/src/core/gaussian.rs', lines 19:23-19:32
+    Visibility: public -/
+def core.gaussian.PowerResult.Insts.CoreCmpPartialEqPowerResult.eq
+  (self : core.gaussian.PowerResult) (other : core.gaussian.PowerResult) :
+  Result Bool
+  := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  if self1 = other1
+  then
+    match self with
+    | core.gaussian.PowerResult.Value __self_0 =>
+      match other with
+      | core.gaussian.PowerResult.Value __arg1_0 =>
+        core.gaussian.Gaussian.Insts.CoreCmpPartialEqGaussian.eq __self_0
+          __arg1_0
+      | core.gaussian.PowerResult.Undefined => ok true
+      | core.gaussian.PowerResult.NotExact => ok true
+    | core.gaussian.PowerResult.Undefined => ok true
+    | core.gaussian.PowerResult.NotExact => ok true
+  else ok false
+
+/-- Trait implementation: [cedar_checking::core::gaussian::{impl core::cmp::PartialEq<cedar_checking::core::gaussian::PowerResult> for cedar_checking::core::gaussian::PowerResult}]
+    Source: 'crates/checking/src/core/gaussian.rs', lines 19:23-19:32 -/
+@[reducible]
+def core.gaussian.PowerResult.Insts.CoreCmpPartialEqPowerResult :
+  core.cmp.PartialEq core.gaussian.PowerResult core.gaussian.PowerResult := {
+  eq := core.gaussian.PowerResult.Insts.CoreCmpPartialEqPowerResult.eq
+}
+
+/-- Trait implementation: [cedar_checking::core::gaussian::{impl core::marker::StructuralPartialEq for cedar_checking::core::gaussian::PowerResult}]
+    Source: 'crates/checking/src/core/gaussian.rs', lines 19:23-19:32 -/
+@[reducible]
+def core.gaussian.PowerResult.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq core.gaussian.PowerResult := {
+}
+
+/-- [cedar_checking::core::gaussian::{impl core::cmp::Eq for cedar_checking::core::gaussian::PowerResult}::assert_fields_are_eq]:
+    Source: 'crates/checking/src/core/gaussian.rs', lines 19:34-19:36
+    Visibility: public -/
+def core.gaussian.PowerResult.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : core.gaussian.PowerResult) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [cedar_checking::core::gaussian::{impl core::cmp::Eq for cedar_checking::core::gaussian::PowerResult}]
+    Source: 'crates/checking/src/core/gaussian.rs', lines 19:34-19:36 -/
+@[reducible]
+def core.gaussian.PowerResult.Insts.CoreCmpEq : core.cmp.Eq
+  core.gaussian.PowerResult := {
+  partialEqInst := core.gaussian.PowerResult.Insts.CoreCmpPartialEqPowerResult
+  assert_fields_are_eq :=
+    core.gaussian.PowerResult.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [cedar_checking::core::gaussian::{cedar_checking::core::gaussian::Gaussian}::UNIT]
+    Source: 'crates/checking/src/core/gaussian.rs', lines 42:4-45:6
+    Visibility: public -/
+@[global_simps, irreducible]
+def core.gaussian.Gaussian.UNIT : Result core.gaussian.Gaussian := do
+  let r ← cedar_arithmetic.rational.Rational.ZERO
+  let r1 ← cedar_arithmetic.rational.Rational.ONE
+  ok { real := r, imaginary := r1 }
+
+/-- [cedar_checking::core::gaussian::{cedar_checking::core::gaussian::Gaussian}::from_i64]:
+    Source: 'crates/checking/src/core/gaussian.rs', lines 54:4-56:5
+    Visibility: public -/
+def core.gaussian.Gaussian.from_i64
+  (value : Std.I64) : Result core.gaussian.Gaussian := do
+  let i ← cedar_arithmetic.integer.Integer.from_i64 value
+  let r ← cedar_arithmetic.rational.Rational.from_integer i
+  core.gaussian.Gaussian.impl.real r
+
+/-- [cedar_checking::core::gaussian::{cedar_checking::core::gaussian::Gaussian}::negate]:
+    Source: 'crates/checking/src/core/gaussian.rs', lines 76:4-81:5
+    Visibility: public -/
+def core.gaussian.Gaussian.negate
+  (self : core.gaussian.Gaussian) : Result core.gaussian.Gaussian := do
+  let r ← cedar_arithmetic.rational.Rational.negate self.real
+  let r1 ← cedar_arithmetic.rational.Rational.negate self.imaginary
+  ok { real := r, imaginary := r1 }
+
+/-- [cedar_checking::core::gaussian::{cedar_checking::core::gaussian::Gaussian}::subtract]:
+    Source: 'crates/checking/src/core/gaussian.rs', lines 83:4-85:5
+    Visibility: public -/
+def core.gaussian.Gaussian.subtract
+  (self : core.gaussian.Gaussian) (other : core.gaussian.Gaussian)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result core.gaussian.Gaussian
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let g ← core.gaussian.Gaussian.negate other
+  core.gaussian.Gaussian.add self g run
+
+/-- [cedar_checking::core::gaussian::{cedar_checking::core::gaussian::Gaussian}::divide]:
+    Source: 'crates/checking/src/core/gaussian.rs', lines 103:4-108:5
+    Visibility: public -/
+def core.gaussian.Gaussian.divide
+  (self : core.gaussian.Gaussian) (other : core.gaussian.Gaussian)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result core.gaussian.Gaussian
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let b ← core.gaussian.Gaussian.is_real self
+  if b
+  then
+    let b1 ← core.gaussian.Gaussian.is_real other
+    if b1
+    then
+      let r ←
+        cedar_arithmetic.rational.Rational.divide self.real other.real run
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        let g ← core.gaussian.Gaussian.impl.real val
+        ok (core.result.Result.Ok g)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          core.gaussian.Gaussian (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+    else
+      let r ← core.gaussian.Gaussian.reciprocal other run
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        core.gaussian.Gaussian.multiply self val run
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          core.gaussian.Gaussian (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+  else
+    let r ← core.gaussian.Gaussian.reciprocal other run
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      core.gaussian.Gaussian.multiply self val run
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        core.gaussian.Gaussian (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
 
 end cedar_checking
