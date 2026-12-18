@@ -6,39 +6,54 @@ use std::sync::atomic::{AtomicU32, Ordering};
 const FIRST_CHUNK_BITS: u32 = 6;
 const CHUNKS: usize = 27;
 
+/// Sparse stores split just the first 64 slots into 1, 1, 2, 4, 8, 16, 32.
+/// Once past that prefix the capacities and growth points are identical.
+pub(super) const SPARSE: usize = CHUNKS + FIRST_CHUNK_BITS as usize;
+
 /// A concurrent append-only vector with stable addresses, in safe Rust.
 ///
 /// Entries live in chunks of doubling size that are allocated on first use
 /// and never move, so `get` can hand out references for as long as the arena
 /// lives while other threads keep pushing. Each index is claimed with one
 /// atomic increment and written exactly once.
-pub(crate) struct Arena<T> {
-    chunks: [OnceLock<Box<[OnceLock<T>]>>; CHUNKS],
+pub(crate) struct Arena<T, const N: usize = CHUNKS> {
+    chunks: [OnceLock<Box<[OnceLock<T>]>>; N],
     next: AtomicU32,
 }
 
 /// Which chunk holds `index`, and where in it.
 #[inline]
-fn locate(index: u32) -> (usize, usize) {
+fn locate<const N: usize>(index: u32) -> (usize, usize) {
+    if N == SPARSE && index < (1 << FIRST_CHUNK_BITS) {
+        if index == 0 {
+            return (0, 0);
+        }
+        let bit = index.ilog2();
+        return (bit as usize + 1, (index - (1 << bit)) as usize);
+    }
     let shifted = u64::from(index) + (1 << FIRST_CHUNK_BITS);
     let bits = 63 - shifted.leading_zeros();
     let chunk = (bits - FIRST_CHUNK_BITS) as usize;
     let offset = (shifted - (1u64 << bits)) as usize;
-    (chunk, offset)
+    (chunk + (N - CHUNKS), offset)
 }
 
-fn chunk_len(chunk: usize) -> usize {
-    1usize << (chunk as u32 + FIRST_CHUNK_BITS)
+fn chunk_len<const N: usize>(chunk: usize) -> usize {
+    if N == SPARSE && chunk <= FIRST_CHUNK_BITS as usize {
+        return 1 << chunk.saturating_sub(1);
+    }
+    1usize << (chunk - (N - CHUNKS) + FIRST_CHUNK_BITS as usize)
 }
 
 /// The arena is full (more than four billion entries).
 #[derive(Debug)]
 pub(crate) struct ArenaFull;
 
-impl<T> Arena<T> {
-    pub(crate) fn new() -> Arena<T> {
+impl<T, const N: usize> Arena<T, N> {
+    pub(crate) fn new() -> Self {
+        const { assert!(N == CHUNKS || N == SPARSE) }
         Arena {
-            chunks: [const { OnceLock::new() }; CHUNKS],
+            chunks: [const { OnceLock::new() }; N],
             next: AtomicU32::new(0),
         }
     }
@@ -52,10 +67,10 @@ impl<T> Arena<T> {
             self.next.store(u32::MAX, Ordering::Relaxed);
             return Err(ArenaFull);
         }
-        let (chunk, offset) = locate(index);
+        let (chunk, offset) = locate::<N>(index);
         let mut allocated = 0u64;
         let slots = self.chunks[chunk].get_or_init(|| {
-            let len = chunk_len(chunk);
+            let len = chunk_len::<N>(chunk);
             allocated = (len * std::mem::size_of::<OnceLock<T>>()) as u64;
             (0..len).map(|_| OnceLock::new()).collect()
         });
@@ -68,7 +83,7 @@ impl<T> Arena<T> {
     /// The entry at `index`, if it has been written.
     #[inline]
     pub(crate) fn get(&self, index: u32) -> Option<&T> {
-        let (chunk, offset) = locate(index);
+        let (chunk, offset) = locate::<N>(index);
         self.chunks[chunk].get()?.get(offset)?.get()
     }
 }
