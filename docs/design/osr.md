@@ -313,19 +313,25 @@ explicitly call every function that the integrand calls on arguments
 mentioning `x`. For example, a closed pattern can match `∫ exp(x²)` only
 if it calls `exp` and no other function.
 
-The search starts with the rules as written, at depth 12; an individual
-root rule gets at most one eighth of the rule-application budget so it
-cannot starve other root rules. Whatever that pass solves keeps its answer
-and its cost. Only if it gives no complete answer does an integer-power
-search try again, now also matching missing neutral factors (after the
-actual factors), keeping completed subproblems and dropping remembered
-refusals and partial answers. If the shallow limits blocked an alternative,
-that search can continue at
-depth 64. All passes share the same allowances (2,000 rule applications, or 300 in `auto`, and a separate work
-allowance for matching attempts and algorithm fallbacks). Each match has at
-most 4,096 visits. The inner searches check the caller's cancellation token
-and limits; none starts a fresh run. An integrand met again inside its own
-residual integrals cannot start another rule search.
+The search starts with the rules as written. An individual root rule gets
+at most one eighth of the rule-application budget so it cannot starve other
+root rules. Whatever the first pass solves keeps its answer and its cost.
+For integer powers the first pass gets at most one quarter of the rule
+applications; if it gives no complete answer the search can try again with
+missing neutral factors, keeping completed subproblems and dropping
+remembered refusals and partial answers. All passes share the same
+allowances (2,000 rule applications, or 300 in `auto`, and a separate work
+allowance for matching attempts and algorithm fallbacks). Each pattern match
+has at most 4,096 visits. The search checks the caller's cancellation token
+and limits; it does not start a fresh run. An integrand met again inside its
+own residual integrals cannot start another rule search.
+
+Rubi runs its goals depth-first on a heap agenda. A goal suspends when it
+needs an integral for a residual, a summand, or a parameter case. The agenda
+runs that child and resumes the parent to combine the result. Matching still
+uses bounded native recursion within one pattern, but the matcher returns
+before any child goal runs. Thus the depth setting bounds search work, not
+worker stack use.
 
 Within a run, the integration variable and domain are fixed. A constructed
 integrand, its guards, the set of parameter premises already tested by
@@ -580,7 +586,8 @@ indefinite integral, checked by exact differentiation.
   Cedar's forms), `matching` (AC matching with defaults, by continuation),
   `build` (OSR terms to Cedar expressions, conditions included), `region`
   (the theorems' regions as guards), `fractional` (Cedar proof mapping),
-  `survey` (matching only, no evaluation of replacements), `cases` (splits on undecided `u ≠ 0`),
+  `survey` (match reporting and coverage settings), `cases` (splits on
+  undecided `u ≠ 0`), `agenda` (schedules residual and other child goals),
   `mod` (the engine, the rule prefilter, budgets, remembered
   sub-integrals, citations).
 - `cedar-rewriting` exports `decide_condition` (how `where=` is decided).
