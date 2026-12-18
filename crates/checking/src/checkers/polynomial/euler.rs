@@ -1,6 +1,8 @@
 //! Exact identities on exponential coordinates. No construction or rewrite
 //! rule is called: in a recorded step the input call is not even canonical.
 
+pub(in crate::checkers) mod derivative;
+
 use cedar_arithmetic::{ArithmeticError, Rational};
 use cedar_kernel::{
     BuiltinFunction as B, Ctx, Error, Expr, FactBits, FunctionId, NodeView, StandardDomain,
@@ -256,6 +258,17 @@ impl Coordinates {
                     });
                 }
                 Ok(out)
+            }
+            // Only a derivative source can have registered log slots.
+            NodeView::Call { function, .. } if function == B::Log.id() => {
+                let Input::Expr(e) = input else {
+                    return Ok(None);
+                };
+                Ok(self
+                    .symbols
+                    .iter()
+                    .position(|x| *x == e)
+                    .map(|i| Term::Symbol(i + 1)))
             }
             NodeView::Call {
                 function,

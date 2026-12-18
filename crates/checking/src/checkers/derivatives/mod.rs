@@ -1,4 +1,5 @@
-//! The `taylor_at_points` checker of `derivative` and `jacobian`: at
+//! Exact first derivatives via the extracted Euler field checker; otherwise
+//! the `taylor_at_points` checker of `derivative` and `jacobian`: at
 //! sample points, the claimed derivative's value must equal the input's
 //! derivative computed independently, by forward-mode Taylor arithmetic on
 //! the input (see [`taylor`]). Finite differences would prove nothing; these
@@ -24,6 +25,7 @@ use cedar_kernel::{
 use super::Checks;
 use super::evaluate::Evaluator;
 use super::matrices::rows;
+use super::polynomial::euler::derivative::exact;
 use super::sampling::{Verdict, check_at_points};
 use super::{agrees, finish, split_guards};
 use taylor::Taylor;
@@ -36,21 +38,21 @@ pub const DERIVATIVE: &str = "derivative";
 pub const JACOBIAN: &str = "jacobian";
 
 pub(crate) const CHECKS: Checks = Checks {
+    verified: true,
+    operations: &[("derivative", TAYLOR_AT_POINTS, Some(check_derivative))],
+    certificates: &[(
+        DERIVATIVE,
+        Some(|ctx, c| check_derivative_payload(ctx, &c.payload, c.claim)),
+    )],
+};
+
+pub(crate) const JACOBIAN_CHECKS: Checks = Checks {
     verified: false,
-    operations: &[
-        ("derivative", TAYLOR_AT_POINTS, Some(check_derivative)),
-        ("jacobian", TAYLOR_AT_POINTS, Some(check_jacobian)),
-    ],
-    certificates: &[
-        (
-            DERIVATIVE,
-            Some(|ctx, c| check_derivative_payload(ctx, &c.payload, c.claim)),
-        ),
-        (
-            JACOBIAN,
-            Some(|ctx, c| check_jacobian_payload(ctx, &c.payload, c.claim)),
-        ),
-    ],
+    operations: &[("jacobian", TAYLOR_AT_POINTS, Some(check_jacobian))],
+    certificates: &[(
+        JACOBIAN,
+        Some(|ctx, c| check_jacobian_payload(ctx, &c.payload, c.claim)),
+    )],
 };
 
 /// One claimed derivative: `result = d^order expression / d variable^order`.
@@ -180,6 +182,9 @@ fn check_derivative_claim(
     result: Expr,
     statement: impl FnOnce() -> Result<Expr, Error>,
 ) -> Result<EvidenceLevel, Error> {
+    if order == 1 && exact(ctx, expression, variable, result)? {
+        return Ok(EvidenceLevel::CedarProved);
+    }
     // A matrix is differentiated entry by entry; its guards apply to all.
     let (input_value, input_guards) = split_guards(ctx, expression)?;
     let (output_value, output_guards) = split_guards(ctx, result)?;
@@ -282,7 +287,7 @@ fn check_claims(
         }
         Ok(combined)
     })?;
-    finish(ctx, outcome, roots, statement, "a derivative")
+    finish(ctx, outcome, roots, statement, "a derivative").map(super::sampled_evidence)
 }
 
 /// A symbol, or a call taken as an independent variable: its jet is seeded
