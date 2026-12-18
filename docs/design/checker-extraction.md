@@ -859,7 +859,9 @@ to the nondivisibility conclusion. `centered_coefficient_sound` proves
 residue preservation and the half-open interval for the extracted scalar
 centering step. `modular_bezout_sound` proves the unit identity for the
 extracted modular Bézout replay used by the Frobenius and separability
-checks. `modular_reduction_sound` connects the extracted product, sum
+checks. The extracted formal derivative and subtraction link to those
+unit checks in `modular_separable_sound` and `modular_frobenius_test_sound`.
+`modular_reduction_sound` connects the extracted product, sum
 and coefficient comparisons to the actual congruence used during binary
 exponentiation. The `FrobeniusPrefix` invariant and `frobenius_binary_step`
 show why a finite chain of these checks suffices, and `centered_natDegree`

@@ -381,6 +381,7 @@ import all Cedar.Verified.Poly.Loops
 import all Cedar.Verified.Poly.Merge
 import all Cedar.Verified.Poly.MergeProgress
 import all Cedar.Verified.Poly.MergeSuccess
+import all Cedar.Verified.Poly.ModDerivative
 import all Cedar.Verified.Poly.ModProduct
 import all Cedar.Verified.Poly.ModSum
 import all Cedar.Verified.Poly.Monomial

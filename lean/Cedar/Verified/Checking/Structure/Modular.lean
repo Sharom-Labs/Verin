@@ -1,5 +1,6 @@
 module
-public import Cedar.Verified.Poly.ModProduct
+public import Cedar.Verified.Poly.ModDerivative
+public import Cedar.Verified.Checking.Structure.FiniteField
 public import Cedar.Verified.Poly.ModSum
 public import Cedar.Verified.Checking.Arithmetic
 public import Cedar.Extracted.Checking.Gaussian
@@ -141,5 +142,41 @@ theorem modular_reduction_sound {m : M} (pos : 0 < modulus m) {a b f q r : MP}
   have eq := modular_equal_sound (m := m) heq
   rw [product,sum,multiple,ha.2.2.2,hb.2.2.2,hf.2.2.2,hq.2.2.2,hr.2.2.2] at eq
   exact ⟨Q, by rw [eq,add_sub_cancel_right]⟩
+
+/-- The Zassenhaus separability test proves that the reduced polynomial
+has no repeated root. Neither the cofactor search nor the prime-field
+assumption is needed to verify the Bézout computation itself. -/
+theorem modular_separable_sound {m : M} (pos : 0 < modulus m) {f d a b : MP}
+    {F A B : (ZMod (modulus m))[X]} (hf : mRep m F f)
+    (ha : mRep m A a) (hb : mRep m B b)
+    (der : cedar_polynomials.univariate.modular.arithmetic.ModularPolynomial.derivative f = ok d)
+    (sf : f.coefficients.val.length + 65536 ≤ Usize.max)
+    (sd : d.coefficients.val.length + 65536 ≤ Usize.max)
+    (sl : f.coefficients.val.length + a.coefficients.val.length ≤ Usize.max)
+    (sr : d.coefficients.val.length + b.coefficients.val.length ≤ Usize.max)
+    (run : Exec) (hr : ready (some run))
+    (unit : modular_bezout f d a b run = ok (.Ok true)) : F.Separable := by
+  have hd := post (mDerivative f m pos hf.1) der
+  rw [hf.2.2.2] at hd
+  exact post (modular_bezout_sound pos hf hd ha hb sf sd sl sr run hr) unit rfl
+
+/-- The Frobenius test uses the extracted difference and Bézout replay;
+a witnessed congruence for the reduced power suffices for the exact one. -/
+theorem modular_frobenius_test_sound {m : M} (pos : 0 < modulus m) {f r x d a b : MP}
+    {F R X' A B U : (ZMod (modulus m))[X]}
+    (hf : mRep m F f) (hr : mRep m R r) (hx : mRep m X' x)
+    (ha : mRep m A a) (hb : mRep m B b) (congruence : F ∣ U-R)
+    (diff : cedar_polynomials.univariate.modular.arithmetic.ModularPolynomial.subtract r x = ok (.Ok d))
+    (sf : f.coefficients.val.length + 65536 ≤ Usize.max)
+    (sd : d.coefficients.val.length + 65536 ≤ Usize.max)
+    (sl : f.coefficients.val.length + a.coefficients.val.length ≤ Usize.max)
+    (sr : d.coefficients.val.length + b.coefficients.val.length ≤ Usize.max)
+    (run : Exec) (readyRun : ready (some run))
+    (unit : modular_bezout f d a b run = ok (.Ok true)) : IsCoprime F (U-X') := by
+  obtain ⟨_,eq,hd⟩ := post (mSubtract r x m pos hr.1 hx.1 hr.2.1 hx.2.1) diff
+  cases eq
+  rw [hr.2.2.2,hx.2.2.2] at hd
+  exact frobenius_lift_bezout congruence
+    (post (modular_bezout_sound pos hf hd ha hb sf sd sl sr run readyRun) unit rfl)
 
 end Cedar.Verified.Checking.Structure
