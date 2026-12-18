@@ -12,15 +12,19 @@ pub(crate) fn finite_symbol(ctx: &Ctx<'_>, symbol: Expr) -> Result<bool, Error> 
 }
 
 pub(crate) fn finite_symbols(ctx: &Ctx<'_>, roots: &[Expr]) -> Result<bool, Error> {
-    let mut pending = roots.to_vec();
+    let mut roots = roots.iter().copied();
+    let mut pending = Vec::new();
     let mut seen = IdSet::default();
-    while let Some(e) = pending.pop() {
-        if !seen.insert(e) {
-            continue;
-        }
+    while let Some(e) = pending.pop().or_else(|| roots.next()) {
         ctx.check()?;
         match ctx.view(e)? {
-            NodeView::Symbol(_) if !finite_symbol(ctx, e)? => return Ok(false),
+            NodeView::Symbol(_) => {
+                if !finite_symbol(ctx, e)? {
+                    return Ok(false);
+                }
+            }
+            NodeView::Integer(_) | NodeView::Rational(_) => {}
+            _ if !seen.insert(e) => {}
             NodeView::Call { arguments, .. } => pending.extend_from_slice(arguments),
             NodeView::Apply { head, arguments } => {
                 pending.push(head);

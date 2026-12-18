@@ -15,12 +15,12 @@
 //!    and each `q`'s boxes are in its own root order.
 //! 4. Each value is the root it stands for: a root node of that factor and
 //!    index, or a value whose guaranteed enclosure lies in the root's box
-//!    and that `q` sends to zero exactly (after `expand`).
+//!    and that `q` sends to zero exactly (by algebraic reduction).
 //!
 //! Overlapping projections are resolved by `ties`, not assumed equal.
 
 use cedar_arithmetic::{Integer, Rational};
-use cedar_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, IdMap, NodeView};
+use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, EvidenceLevel, Expr, IdMap, NodeView};
 use cedar_polynomials::{ComplexBox as RationalBox, IntegerPolynomial};
 
 use super::super::evaluate::{Evaluation, Evaluator};
@@ -445,6 +445,18 @@ fn enclosed(ctx: &Ctx<'_>, value: Expr, area: &RationalBox) -> Result<Option<boo
 
 /// Whether `polynomial(value)` reduces independently to exactly zero.
 fn vanishes(ctx: &Ctx<'_>, polynomial: &IntegerPolynomial, value: Expr) -> Result<bool, Error> {
+    // The quotient reader handles a radical directly. Avoid building and
+    // expanding a symbolic DAG for p(value) when Horner reduction decides it.
+    match super::quotient::vanishes(ctx, value, polynomial) {
+        Ok(true) => return Ok(true),
+        Ok(false) => {}
+        Err(e)
+            if matches!(
+                e.kind,
+                ErrorKind::InvalidArgument { .. } | ErrorKind::SolutionNotFound
+            ) => {}
+        Err(e) => return Err(e),
+    }
     let mut terms = Vec::with_capacity(polynomial.coefficients().len());
     for (power, coefficient) in polynomial.coefficients().iter().enumerate() {
         if coefficient.is_zero() {

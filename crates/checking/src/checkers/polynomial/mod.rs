@@ -205,11 +205,11 @@ pub(crate) fn identity(
     if input == result {
         return Ok(EvidenceLevel::CedarProved);
     }
-    if !crate::scalars::finite_symbols(ctx, &[input, result])? {
-        return Ok(EvidenceLevel::Unsupported);
-    }
     if exact_identity(ctx, input, result)? {
         return Ok(EvidenceLevel::CedarProved);
+    }
+    if !crate::scalars::finite_symbols(ctx, &[input, result])? {
+        return Ok(EvidenceLevel::Unsupported);
     }
     let roots = [input, result];
     let outcome = check_at_points(ctx, &roots, |evaluator| {
@@ -228,10 +228,10 @@ pub(crate) fn identity(
 /// atoms (cross products equal); domains are not compared. `false` means
 /// "not decided here", never "different".
 pub(crate) fn same_rational_function(ctx: &Ctx<'_>, a: Expr, b: Expr) -> Result<bool, Error> {
-    if !crate::scalars::finite_symbols(ctx, &[a, b])? {
+    let atoms = Atoms::of(ctx, &[a, b])?;
+    if !crate::scalars::finite_symbols(ctx, &atoms.list)? {
         return Ok(false);
     }
-    let atoms = Atoms::of(ctx, &[a, b])?;
     let (Some(left), Some(right)) = (atoms.read(ctx, a)?, atoms.read(ctx, b)?) else {
         return Ok(false);
     };
@@ -380,9 +380,6 @@ fn reduce_relations(
 /// Whether the identity and equal domains are proved exactly. `false`
 /// means "not decided here", never "refuted".
 pub(crate) fn exact_identity(ctx: &Ctx<'_>, input: Expr, result: Expr) -> Result<bool, Error> {
-    if !crate::scalars::finite_symbols(ctx, &[input, result])? {
-        return Ok(false);
-    }
     let (input_value, input_guards) = split(ctx, input)?;
     let (result_value, result_guards) = split(ctx, result)?;
     let input_atoms = Atoms::of(ctx, &[input_value])?;
@@ -392,7 +389,11 @@ pub(crate) fn exact_identity(ctx: &Ctx<'_>, input: Expr, result: Expr) -> Result
             .list
             .iter()
             .all(|atom| input_atoms.list.contains(atom));
-    if !same_atoms {
+    if !same_atoms
+        || !crate::scalars::finite_symbols(ctx, &input_atoms.list)?
+        || !crate::scalars::finite_symbols(ctx, &input_guards)?
+        || !crate::scalars::finite_symbols(ctx, &result_guards)?
+    {
         return Ok(false);
     }
     let mut guard_roots: Vec<Expr> = vec![input_value];
