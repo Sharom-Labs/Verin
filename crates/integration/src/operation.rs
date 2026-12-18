@@ -157,7 +157,15 @@ pub(crate) fn integrate_at_depth(
             crate::certificates::negative(ctx, arguments, result, payload)?;
         }
         let citations = integrator.citations.borrow();
-        crate::certificates::record(ctx, arguments, *expression, variable, result, &citations)?;
+        crate::certificates::record(
+            ctx,
+            arguments,
+            *expression,
+            variable,
+            result,
+            &citations,
+            method == Method::Rubi,
+        )?;
     }
     Ok(Value::Expr(result))
 }

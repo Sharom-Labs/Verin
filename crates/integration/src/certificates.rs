@@ -5,8 +5,8 @@
 //! the result is differentiable, its derivative is the integrand.
 
 use cedar_kernel::{
-    BuiltinFunction, Certificate, Ctx, Error, Expr, NodeView, RuleTheorem, StandardDomain, Step,
-    Value,
+    BuiltinFunction, Certificate, Ctx, Error, Expr, Integer, NodeView, RuleTheorem, StandardDomain,
+    Step, Value,
 };
 
 pub(crate) fn record(
@@ -16,6 +16,7 @@ pub(crate) fn record(
     variable: Expr,
     result: Expr,
     citations: &[crate::rubi::Citation],
+    rubi: bool,
 ) -> Result<(), Error> {
     let (Some(operation), Some(kind)) = (
         ctx.operation("integrate"),
@@ -23,8 +24,30 @@ pub(crate) fn record(
     ) else {
         return Ok(());
     };
-    let payload = vec![integrand, variable, result];
-    let claim = ctx.construct_builtin(BuiltinFunction::Tuple, &payload)?;
+    let tuple = |items: &[Expr]| ctx.construct_builtin(BuiltinFunction::Tuple, items);
+    let mut payload = vec![integrand, variable, result];
+    let claim = tuple(&payload)?;
+    if rubi && !citations.is_empty() && citations.iter().all(|c| c.replay.is_some()) {
+        let steps = citations
+            .iter()
+            .filter_map(|c| c.replay.as_ref())
+            .map(|step| {
+                let residuals = step
+                    .residuals
+                    .iter()
+                    .map(|r| tuple(r))
+                    .collect::<Result<Vec<_>, _>>()?;
+                tuple(&[
+                    ctx.integer(Integer::from_i64(step.rule as i64))?,
+                    step.integrand,
+                    step.result,
+                    tuple(&step.bindings)?,
+                    tuple(&residuals)?,
+                ])
+            })
+            .collect::<Result<Vec<_>, Error>>()?;
+        payload.push(tuple(&steps)?);
+    }
     let mut cites = vec![RuleTheorem("Cedar.Rules.antiderivativeCertificate".into())];
     if ctx
         .facts(variable)?
@@ -38,8 +61,8 @@ pub(crate) fn record(
     // `method="rubi"`: the Lean theorems of the OSR rules applied
     // (`OSR.` for v1, `Cedar.Rules.Rubi.` for extended powers), each
     // once, in order of first use.
-    for &citation in citations {
-        let theorem = RuleTheorem(citation.into());
+    for citation in citations {
+        let theorem = RuleTheorem(citation.theorem.into());
         if !cites.contains(&theorem) {
             cites.push(theorem);
         }

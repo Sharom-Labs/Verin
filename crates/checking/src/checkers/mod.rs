@@ -414,6 +414,9 @@ fn claim_is_bound(ctx: &Ctx<'_>, kind: &str, certificate: &Certificate) -> Resul
     if function != BuiltinFunction::Tuple.id() {
         return Ok(false);
     }
+    if kind == derivatives::ANTIDERIVATIVE {
+        return Ok(matches!(p.len(), 3 | 4) && p.get(..3) == Some(claimed));
+    }
     if claimed == p {
         return Ok(true);
     }
