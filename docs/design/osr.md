@@ -403,12 +403,13 @@ proof; a budget hit means no answer by Rubi, never a wrong one.
 
 ### What is recorded
 
-`integrate` records its `antiderivative` certificate `[f, x, F]` as for any
+`integrate` records the `antiderivative` claim `[f, x, F]` for every
 method. With `method="rubi"`, its `cites` gain the Lean theorem of every OSR
 rule applied (in order of first use, each once), such as
 `OSR.Integration.power_real` or `OSR.IntegrationRec300.rubi33r1Nondeg_complex`.
-OSR theorem names start `OSR.`, never `Cedar.Rules.`, so the Lean bridge (which
-refuses names outside Cedar's library) can never certify them by accident.
+For supported real matches the payload also records the rule, environment,
+and residual integrals as witnesses for replay. An `OSR.` citation cannot
+raise evidence in Cedar's regular Lean project.
 
 ### What certifies the answer today
 
@@ -444,9 +445,10 @@ have to agree with the derivative checker to pass.
    already quantifies over every antiderivative), and Cedar's construction
    rewrites (`Cedar.Rules.*`, as the rewrite-chain replay does).
 4. **The claim:** `F′ = f` on the intersection of the steps' regions. Where
-   Cedar's guard claims more (a real `log(x)` answer is valid for `x < 0` too,
-   while `Real.log`'s rule speaks only for `x > 0`), the certificate must say
-   which part Lean proves; the rest keeps the checker's level.
+   Cedar's guard claims more, the certificate must say which part Lean
+   proves; the rest keeps the checker's level. For example, the principal
+   `log(x)` of negative real `x` is complex. A proof about `Real.log` on
+   the positive ray cannot upgrade that claim on the negative ray.
 
 The [opt-in Lake project](../../lean-osr/README.md) now implements this
 replay for the supported real fragment. It pins the local OSR revision,

@@ -27,8 +27,8 @@ Do not let Lake clone Mathlib. A missing shared dependency or an incompatible
 pin is a setup error, not a reason to download another copy. `lake update`
 records the OSR path in the local manifest; rerun it if you move the fork.
 
-Record a real `integrate(..., method="rubi")` call, then certify its result
-with `minimum_evidence="lean_certified"` in this project. `to_lean` emits
+Declare the integration variable and parameters real, and record the
+`integrate(..., method="rubi")` call. Then certify its result with `minimum_evidence="lean_certified"` in this project. `to_lean` emits
 its whole-claim proof. If only a narrower real branch checks, the programmatic
 batch replay (`lean_certify`) reports the exact proved theorem in `reasons`
 and preserves the original evidence level. Complex answers, held integrals,
