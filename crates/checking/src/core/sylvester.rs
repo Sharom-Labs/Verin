@@ -7,11 +7,16 @@ use cedar_execution::Run;
 use super::gaussian::Gaussian;
 use super::matrix::{Grid, PointMatrix, build, row_reduce};
 
+pub(crate) enum LastColumn {
+    At(Gaussian),
+    Coefficient(usize),
+}
+
 struct Sylvester {
     first_rows: usize,
     width: usize,
     last: usize,
-    x: Gaussian,
+    mode: LastColumn,
 }
 
 fn entry(a: &PointMatrix, leading_column: usize, column: usize) -> Gaussian {
@@ -46,18 +51,27 @@ impl Grid for Sylvester {
         if j != self.last {
             return Ok(self.coefficient(a, b, i, j));
         }
-        let mut column = self.last;
-        let mut sum = Gaussian::ZERO;
-        while column < self.width {
-            let term = self.coefficient(a, b, i, column);
-            sum = sum.multiply(&self.x, run)?.add(&term, run)?;
-            column += 1;
+        match &self.mode {
+            LastColumn::At(x) => {
+                let mut column = self.last;
+                let mut sum = Gaussian::ZERO;
+                while column < self.width {
+                    let term = self.coefficient(a, b, i, column);
+                    sum = sum.multiply(x, run)?.add(&term, run)?;
+                    column += 1;
+                }
+                Ok(sum)
+            }
+            LastColumn::Coefficient(power) => {
+                Ok(self.coefficient(a, b, i, self.width - 1 - *power))
+            }
         }
-        Ok(sum)
     }
 }
 
-/// Compute the determinant with the polynomial last column evaluated at x.
+/// Compute the determinant with the last column evaluated at a point or
+/// replaced with the column of one coefficient. The latter gives a
+/// coefficient of the determinant by linearity in its last column.
 /// For j=0 this is the resultant, independent of x. An empty vector gives
 /// the zero resultant, not a degree-zero input. Higher subresultants of
 /// zero inputs are left to the sequence adapter's explicit zero case.
@@ -65,7 +79,7 @@ pub(crate) fn determinant(
     a: &PointMatrix,
     b: &PointMatrix,
     j: usize,
-    x: Gaussian,
+    mode: LastColumn,
     run: &Run,
 ) -> Result<Option<Gaussian>, ArithmeticError> {
     if a.rows == 0 || b.rows == 0 {
@@ -82,6 +96,11 @@ pub(crate) fn determinant(
     if j > m || j > n || (j != 0 && j == n) {
         return Ok(None);
     }
+    if let LastColumn::Coefficient(power) = &mode
+        && *power > j
+    {
+        return Ok(None);
+    }
     let width = m + n - j;
     let size = width - j;
     if size == 0 {
@@ -91,8 +110,28 @@ pub(crate) fn determinant(
         first_rows: n - j,
         width,
         last: size - 1,
-        x,
+        mode,
     };
     let matrix = build(&grid, a, b, size, size, run)?;
     Ok(Some(row_reduce(matrix, run)?.determinant))
+}
+
+/// Apply the discriminant sign and divide by the leading coefficient. The
+/// derivative supplied to the resultant has coefficients `i * f[i]`.
+pub(crate) fn discriminant_value(
+    resultant: &Gaussian,
+    leading: &Gaussian,
+    degree: usize,
+    run: &Run,
+) -> Result<Option<Gaussian>, ArithmeticError> {
+    if degree == 0 || degree > 128 || leading.is_zero() {
+        return Ok(None);
+    }
+    let inv = leading.reciprocal(run)?;
+    let value = resultant.multiply(&inv, run)?;
+    if (degree * (degree - 1) / 2) % 2 == 1 {
+        Ok(Some(value.negate()))
+    } else {
+        Ok(Some(value))
+    }
 }

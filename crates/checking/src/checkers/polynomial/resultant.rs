@@ -19,6 +19,7 @@ use super::sylvester::{
     constant_resultant, exact_determinant, exact_square, point_determinant, rows,
 };
 use super::variable::{Expected, InVariable, decide};
+use crate::core::sylvester::discriminant_value;
 
 /// `resultant(a, b, variable) = result`.
 pub(crate) fn check_resultant(
@@ -163,22 +164,24 @@ fn discriminant(
     }
     let lead = coefficients[m].clone();
     let zero = Polynomial::constant(width, Gaussian::ZERO);
-    let det = if let Some(value) = constant_resultant(&coefficients, &derivative, ctx)? {
-        Some(Polynomial::constant(width, value))
+    let exact = if let (Some(value), Some(leader)) = (
+        constant_resultant(&coefficients, &derivative, ctx)?,
+        lead.constant_value(),
+    ) {
+        discriminant_value(&value, &leader, m, ctx.run())?.map(|d| Polynomial::constant(width, d))
     } else {
         let square = exact_square(rows(&coefficients, &derivative, 0, &zero), 0, ctx)?;
-        exact_determinant(square, width, ctx)?
-    };
-    let exact = match det {
-        Some(determinant) => match lead.divide(&determinant, ctx)? {
-            Some((quotient, remainder)) if remainder.is_zero() => Some(if negative {
-                quotient.negate()
-            } else {
-                quotient
-            }),
-            _ => None,
-        },
-        None => None,
+        match exact_determinant(square, width, ctx)? {
+            Some(determinant) => match lead.divide(&determinant, ctx)? {
+                Some((quotient, remainder)) if remainder.is_zero() => Some(if negative {
+                    quotient.negate()
+                } else {
+                    quotient
+                }),
+                _ => None,
+            },
+            None => None,
+        }
     };
     let claimed = Expected {
         reading: &reading,
@@ -202,8 +205,7 @@ fn discriminant(
             else {
                 return Ok(None);
             };
-            let value = determinant.divide(&leader, run)?;
-            Ok(Some(vec![if negative { value.negate() } else { value }]))
+            Ok(discriminant_value(&determinant, &leader, m, run)?.map(|value| vec![value]))
         },
         claim,
         "a discriminant",

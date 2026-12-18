@@ -1,6 +1,9 @@
 //! Structural substitution, modulo permutation of commutative arguments.
 //! Tags and leaves are local, injective indices supplied by the adapter.
 
+// Charon does not link `Option`'s `Try` implementation here.
+#![expect(clippy::question_mark)]
+
 pub(crate) enum LiftTree {
     Leaf(usize),
     // The value of definition i sees only definitions strictly before i.

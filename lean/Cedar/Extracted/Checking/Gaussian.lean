@@ -1670,7 +1670,7 @@ def core.gaussian.Gaussian.divide
         cedar_arithmetic.error.ArithmeticError) residual
 
 /-- [cedar_checking::core::lifted::LiftTree]
-    Source: 'crates/checking/src/core/lifted.rs', lines 4:0-12:1 -/
+    Source: 'crates/checking/src/core/lifted.rs', lines 7:0-15:1 -/
 @[discriminant isize]
 inductive core.lifted.LiftTree where
 | Leaf : Std.Usize → core.lifted.LiftTree
@@ -1681,13 +1681,13 @@ inductive core.lifted.LiftTree where
 | Nil : core.lifted.LiftTree
 
 /-- Trait declaration: [cedar_checking::core::lifted::OrderTrees]
-    Source: 'crates/checking/src/core/lifted.rs', lines 16:0-18:1 -/
+    Source: 'crates/checking/src/core/lifted.rs', lines 19:0-21:1 -/
 structure core.lifted.OrderTrees (Self : Type _) where
   before : Self → core.lifted.LiftTree → core.lifted.LiftTree → Result
     Bool
 
 /-- [cedar_checking::core::lifted::insert]:
-    Source: 'crates/checking/src/core/lifted.rs', lines 20:0-30:1 -/
+    Source: 'crates/checking/src/core/lifted.rs', lines 23:0-33:1 -/
 def core.lifted.insert
   {A : Type _} (OrderTreesInst : core.lifted.OrderTrees A) (order : A)
   (a : core.lifted.LiftTree) (xs : core.lifted.LiftTree) :
@@ -1710,7 +1710,7 @@ def core.lifted.insert
 partial_fixpoint
 
 /-- [cedar_checking::core::lifted::sort]:
-    Source: 'crates/checking/src/core/lifted.rs', lines 32:0-38:1 -/
+    Source: 'crates/checking/src/core/lifted.rs', lines 35:0-41:1 -/
 def core.lifted.sort
   {A : Type _} (OrderTreesInst : core.lifted.OrderTrees A) (order : A)
   (xs : core.lifted.LiftTree) :
@@ -1728,7 +1728,7 @@ def core.lifted.sort
 partial_fixpoint
 
 /-- [cedar_checking::core::lifted::normalize]:
-    Source: 'crates/checking/src/core/lifted.rs', lines 42:0-89:1 -/
+    Source: 'crates/checking/src/core/lifted.rs', lines 45:0-92:1 -/
 def core.lifted.normalize
   {A : Type _} (OrderTreesInst : core.lifted.OrderTrees A) (order : A)
   (tree : core.lifted.LiftTree) (definitions : Slice core.lifted.LiftTree)
@@ -1796,7 +1796,7 @@ def core.lifted.normalize
 partial_fixpoint
 
 /-- [cedar_checking::core::lifted::same]:
-    Source: 'crates/checking/src/core/lifted.rs', lines 91:0-102:1 -/
+    Source: 'crates/checking/src/core/lifted.rs', lines 94:0-105:1 -/
 def core.lifted.same
   (a : core.lifted.LiftTree) (b : core.lifted.LiftTree) : Result Bool := do
   match a with
@@ -1854,7 +1854,7 @@ def core.lifted.same
 partial_fixpoint
 
 /-- [cedar_checking::core::lifted::check]:
-    Source: 'crates/checking/src/core/lifted.rs', lines 104:0-119:1 -/
+    Source: 'crates/checking/src/core/lifted.rs', lines 107:0-122:1 -/
 def core.lifted.check
   {A : Type _} (OrderTreesInst : core.lifted.OrderTrees A) (order : A)
   (input : core.lifted.LiftTree) (reduced : core.lifted.LiftTree)
@@ -3418,16 +3418,23 @@ def core.reading.read
   | core.closed.ClosedKind.Select _ _ _ => ok (core.result.Result.Ok none)
 partial_fixpoint
 
+/-- [cedar_checking::core::sylvester::LastColumn]
+    Source: 'crates/checking/src/core/sylvester.rs', lines 10:0-13:1 -/
+@[discriminant isize]
+inductive core.sylvester.LastColumn where
+| At : core.gaussian.Gaussian → core.sylvester.LastColumn
+| Coefficient : Std.Usize → core.sylvester.LastColumn
+
 /-- [cedar_checking::core::sylvester::Sylvester]
-    Source: 'crates/checking/src/core/sylvester.rs', lines 10:0-15:1 -/
+    Source: 'crates/checking/src/core/sylvester.rs', lines 15:0-20:1 -/
 structure core.sylvester.Sylvester where
   first_rows : Std.Usize
   width : Std.Usize
   last : Std.Usize
-  x : core.gaussian.Gaussian
+  mode : core.sylvester.LastColumn
 
 /-- [cedar_checking::core::sylvester::entry]:
-    Source: 'crates/checking/src/core/sylvester.rs', lines 17:0-25:1 -/
+    Source: 'crates/checking/src/core/sylvester.rs', lines 22:0-30:1 -/
 def core.sylvester.entry
   (a : core.matrix.PointMatrix) (leading_column : Std.Usize)
   (column : Std.Usize) :
@@ -3446,7 +3453,7 @@ def core.sylvester.entry
   else core.gaussian.Gaussian.ZERO
 
 /-- [cedar_checking::core::sylvester::{cedar_checking::core::sylvester::Sylvester}::coefficient]:
-    Source: 'crates/checking/src/core/sylvester.rs', lines 28:4-34:5 -/
+    Source: 'crates/checking/src/core/sylvester.rs', lines 33:4-39:5 -/
 def core.sylvester.Sylvester.coefficient
   (self : core.sylvester.Sylvester) (a : core.matrix.PointMatrix)
   (b : core.matrix.PointMatrix) (i : Std.Usize) (j : Std.Usize) :
@@ -3458,11 +3465,11 @@ def core.sylvester.Sylvester.coefficient
        core.sylvester.entry b i1 j
 
 /-- [cedar_checking::core::sylvester::{impl cedar_checking::core::matrix::Grid for cedar_checking::core::sylvester::Sylvester}::cell]: loop body 0:
-    Source: 'crates/checking/src/core/sylvester.rs', lines 51:8-57:5 -/
+    Source: 'crates/checking/src/core/sylvester.rs', lines 58:16-69:5 -/
 @[rust_loop_body]
 def core.sylvester.Sylvester.Insts.Cedar_checkingCoreMatrixGrid.cell_loop.body
   (i : Std.Usize) (i1 : Std.Usize) (column : Std.Usize)
-  (g : core.gaussian.Gaussian) (a : core.matrix.PointMatrix)
+  (x : core.gaussian.Gaussian) (a : core.matrix.PointMatrix)
   (b : core.matrix.PointMatrix) (i2 : Std.Usize)
   (run : cedar_arithmetic.cedar_execution.run.Run) (column1 : Std.Usize)
   (sum : core.gaussian.Gaussian) :
@@ -3473,8 +3480,13 @@ def core.sylvester.Sylvester.Insts.Cedar_checkingCoreMatrixGrid.cell_loop.body
   then
     let term ←
       core.sylvester.Sylvester.coefficient
-        { first_rows := i, width := i1, last := column, x := g } a b i2 column1
-    let r ← core.gaussian.Gaussian.multiply sum g run
+        {
+          first_rows := i,
+          width := i1,
+          last := column,
+          mode := (core.sylvester.LastColumn.At x)
+        } a b i2 column1
+    let r ← core.gaussian.Gaussian.multiply sum x run
     let cf ← core.result.Result.Insts.CoreOpsTry.branch r
     match cf with
     | core.ops.control_flow.ControlFlow.Continue val =>
@@ -3499,11 +3511,11 @@ def core.sylvester.Sylvester.Insts.Cedar_checkingCoreMatrixGrid.cell_loop.body
   else ok (done (core.result.Result.Ok sum))
 
 /-- [cedar_checking::core::sylvester::{impl cedar_checking::core::matrix::Grid for cedar_checking::core::sylvester::Sylvester}::cell]: loop 0:
-    Source: 'crates/checking/src/core/sylvester.rs', lines 51:8-57:5 -/
+    Source: 'crates/checking/src/core/sylvester.rs', lines 58:16-69:5 -/
 @[rust_loop]
 def core.sylvester.Sylvester.Insts.Cedar_checkingCoreMatrixGrid.cell_loop
   (i : Std.Usize) (i1 : Std.Usize) (column : Std.Usize)
-  (g : core.gaussian.Gaussian) (a : core.matrix.PointMatrix)
+  (x : core.gaussian.Gaussian) (a : core.matrix.PointMatrix)
   (b : core.matrix.PointMatrix) (i2 : Std.Usize)
   (run : cedar_arithmetic.cedar_execution.run.Run) (column1 : Std.Usize)
   (sum : core.gaussian.Gaussian) :
@@ -3513,11 +3525,11 @@ def core.sylvester.Sylvester.Insts.Cedar_checkingCoreMatrixGrid.cell_loop
   loop
     (fun (column2, sum1) =>
       core.sylvester.Sylvester.Insts.Cedar_checkingCoreMatrixGrid.cell_loop.body
-      i i1 column g a b i2 run column2 sum1)
+      i i1 column x a b i2 run column2 sum1)
     (column1, sum)
 
 /-- [cedar_checking::core::sylvester::{impl cedar_checking::core::matrix::Grid for cedar_checking::core::sylvester::Sylvester}::cell]:
-    Source: 'crates/checking/src/core/sylvester.rs', lines 38:4-57:5 -/
+    Source: 'crates/checking/src/core/sylvester.rs', lines 43:4-69:5 -/
 def core.sylvester.Sylvester.Insts.Cedar_checkingCoreMatrixGrid.cell
   (self : core.sylvester.Sylvester) (a : core.matrix.PointMatrix)
   (b : core.matrix.PointMatrix) (i : Std.Usize) (j : Std.Usize)
@@ -3530,12 +3542,19 @@ def core.sylvester.Sylvester.Insts.Cedar_checkingCoreMatrixGrid.cell
     let g ← core.sylvester.Sylvester.coefficient self a b i j
     ok (core.result.Result.Ok g)
   else
-    let sum ← core.gaussian.Gaussian.ZERO
-    core.sylvester.Sylvester.Insts.Cedar_checkingCoreMatrixGrid.cell_loop
-      self.first_rows self.width self.last self.x a b i run self.last sum
+    match self.mode with
+    | core.sylvester.LastColumn.At x =>
+      let sum ← core.gaussian.Gaussian.ZERO
+      core.sylvester.Sylvester.Insts.Cedar_checkingCoreMatrixGrid.cell_loop
+        self.first_rows self.width self.last x a b i run self.last sum
+    | core.sylvester.LastColumn.Coefficient power =>
+      let i1 ← self.width - 1#usize
+      let i2 ← i1 - power
+      let g ← core.sylvester.Sylvester.coefficient self a b i i2
+      ok (core.result.Result.Ok g)
 
 /-- Trait implementation: [cedar_checking::core::sylvester::{impl cedar_checking::core::matrix::Grid for cedar_checking::core::sylvester::Sylvester}]
-    Source: 'crates/checking/src/core/sylvester.rs', lines 37:0-58:1 -/
+    Source: 'crates/checking/src/core/sylvester.rs', lines 42:0-70:1 -/
 @[reducible]
 def core.sylvester.Sylvester.Insts.Cedar_checkingCoreMatrixGrid :
   core.matrix.Grid core.sylvester.Sylvester := {
@@ -3543,10 +3562,10 @@ def core.sylvester.Sylvester.Insts.Cedar_checkingCoreMatrixGrid :
 }
 
 /-- [cedar_checking::core::sylvester::determinant]:
-    Source: 'crates/checking/src/core/sylvester.rs', lines 64:0-98:1 -/
+    Source: 'crates/checking/src/core/sylvester.rs', lines 78:0-117:1 -/
 def core.sylvester.determinant
   (a : core.matrix.PointMatrix) (b : core.matrix.PointMatrix) (j : Std.Usize)
-  (x : core.gaussian.Gaussian) (run : cedar_arithmetic.cedar_execution.run.Run) :
+  (mode : core.sylvester.LastColumn) (run : cedar_arithmetic.cedar_execution.run.Run) :
   Result (core.result.Result (Option core.gaussian.Gaussian)
     cedar_arithmetic.error.ArithmeticError)
   := do
@@ -3591,6 +3610,95 @@ def core.sylvester.determinant
                     if j = n
                     then ok (core.result.Result.Ok none)
                     else
+                      match mode with
+                      | core.sylvester.LastColumn.At _ =>
+                        let i ← m + n
+                        let width ← i - j
+                        let size ← width - j
+                        if size = 0#usize
+                        then
+                          let g ← core.gaussian.Gaussian.ONE
+                          ok (core.result.Result.Ok (some g))
+                        else
+                          let i1 ← n - j
+                          let i2 ← size - 1#usize
+                          let r ←
+                            core.matrix.build
+                              core.sylvester.Sylvester.Insts.Cedar_checkingCoreMatrixGrid
+                              { first_rows := i1, width, last := i2, mode } a b
+                              size size run
+                          let cf ←
+                            core.result.Result.Insts.CoreOpsTry.branch r
+                          match cf with
+                          | core.ops.control_flow.ControlFlow.Continue val =>
+                            let r1 ← core.matrix.row_reduce val run
+                            let cf1 ←
+                              core.result.Result.Insts.CoreOpsTry.branch r1
+                            match cf1 with
+                            | core.ops.control_flow.ControlFlow.Continue val1
+                              =>
+                              ok (core.result.Result.Ok (some
+                                val1.determinant))
+                            | core.ops.control_flow.ControlFlow.Break residual
+                              =>
+                              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                                (Option core.gaussian.Gaussian)
+                                (core.convert.FromSame
+                                cedar_arithmetic.error.ArithmeticError)
+                                residual
+                          | core.ops.control_flow.ControlFlow.Break residual =>
+                            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                              (Option core.gaussian.Gaussian)
+                              (core.convert.FromSame
+                              cedar_arithmetic.error.ArithmeticError) residual
+                      | core.sylvester.LastColumn.Coefficient power =>
+                        if power > j
+                        then ok (core.result.Result.Ok none)
+                        else
+                          let i ← m + n
+                          let width ← i - j
+                          let size ← width - j
+                          if size = 0#usize
+                          then
+                            let g ← core.gaussian.Gaussian.ONE
+                            ok (core.result.Result.Ok (some g))
+                          else
+                            let i1 ← n - j
+                            let i2 ← size - 1#usize
+                            let r ←
+                              core.matrix.build
+                                core.sylvester.Sylvester.Insts.Cedar_checkingCoreMatrixGrid
+                                { first_rows := i1, width, last := i2, mode } a
+                                b size size run
+                            let cf ←
+                              core.result.Result.Insts.CoreOpsTry.branch r
+                            match cf with
+                            | core.ops.control_flow.ControlFlow.Continue val =>
+                              let r1 ← core.matrix.row_reduce val run
+                              let cf1 ←
+                                core.result.Result.Insts.CoreOpsTry.branch r1
+                              match cf1 with
+                              | core.ops.control_flow.ControlFlow.Continue val1
+                                =>
+                                ok (core.result.Result.Ok (some
+                                  val1.determinant))
+                              | core.ops.control_flow.ControlFlow.Break
+                                residual =>
+                                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                                  (Option core.gaussian.Gaussian)
+                                  (core.convert.FromSame
+                                  cedar_arithmetic.error.ArithmeticError)
+                                  residual
+                            | core.ops.control_flow.ControlFlow.Break residual
+                              =>
+                              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                                (Option core.gaussian.Gaussian)
+                                (core.convert.FromSame
+                                cedar_arithmetic.error.ArithmeticError)
+                                residual
+                  else
+                    match mode with
+                    | core.sylvester.LastColumn.At _ =>
                       let i ← m + n
                       let width ← i - j
                       let size ← width - j
@@ -3604,8 +3712,8 @@ def core.sylvester.determinant
                         let r ←
                           core.matrix.build
                             core.sylvester.Sylvester.Insts.Cedar_checkingCoreMatrixGrid
-                            { first_rows := i1, width, last := i2, x } a b size
-                            size run
+                            { first_rows := i1, width, last := i2, mode } a b
+                            size size run
                         let cf ← core.result.Result.Insts.CoreOpsTry.branch r
                         match cf with
                         | core.ops.control_flow.ControlFlow.Continue val =>
@@ -3625,40 +3733,92 @@ def core.sylvester.determinant
                             (Option core.gaussian.Gaussian)
                             (core.convert.FromSame
                             cedar_arithmetic.error.ArithmeticError) residual
-                  else
-                    let i ← m + n
-                    let width ← i - j
-                    let size ← width - j
-                    if size = 0#usize
-                    then
-                      let g ← core.gaussian.Gaussian.ONE
-                      ok (core.result.Result.Ok (some g))
-                    else
-                      let i1 ← n - j
-                      let i2 ← size - 1#usize
-                      let r ←
-                        core.matrix.build
-                          core.sylvester.Sylvester.Insts.Cedar_checkingCoreMatrixGrid
-                          { first_rows := i1, width, last := i2, x } a b size
-                          size run
-                      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-                      match cf with
-                      | core.ops.control_flow.ControlFlow.Continue val =>
-                        let r1 ← core.matrix.row_reduce val run
-                        let cf1 ←
-                          core.result.Result.Insts.CoreOpsTry.branch r1
-                        match cf1 with
-                        | core.ops.control_flow.ControlFlow.Continue val1 =>
-                          ok (core.result.Result.Ok (some val1.determinant))
-                        | core.ops.control_flow.ControlFlow.Break residual =>
-                          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-                            (Option core.gaussian.Gaussian)
-                            (core.convert.FromSame
-                            cedar_arithmetic.error.ArithmeticError) residual
-                      | core.ops.control_flow.ControlFlow.Break residual =>
-                        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-                          (Option core.gaussian.Gaussian)
-                          (core.convert.FromSame
-                          cedar_arithmetic.error.ArithmeticError) residual
+                    | core.sylvester.LastColumn.Coefficient power =>
+                      if power > j
+                      then ok (core.result.Result.Ok none)
+                      else
+                        let i ← m + n
+                        let width ← i - j
+                        let size ← width - j
+                        if size = 0#usize
+                        then
+                          let g ← core.gaussian.Gaussian.ONE
+                          ok (core.result.Result.Ok (some g))
+                        else
+                          let i1 ← n - j
+                          let i2 ← size - 1#usize
+                          let r ←
+                            core.matrix.build
+                              core.sylvester.Sylvester.Insts.Cedar_checkingCoreMatrixGrid
+                              { first_rows := i1, width, last := i2, mode } a b
+                              size size run
+                          let cf ←
+                            core.result.Result.Insts.CoreOpsTry.branch r
+                          match cf with
+                          | core.ops.control_flow.ControlFlow.Continue val =>
+                            let r1 ← core.matrix.row_reduce val run
+                            let cf1 ←
+                              core.result.Result.Insts.CoreOpsTry.branch r1
+                            match cf1 with
+                            | core.ops.control_flow.ControlFlow.Continue val1
+                              =>
+                              ok (core.result.Result.Ok (some
+                                val1.determinant))
+                            | core.ops.control_flow.ControlFlow.Break residual
+                              =>
+                              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                                (Option core.gaussian.Gaussian)
+                                (core.convert.FromSame
+                                cedar_arithmetic.error.ArithmeticError)
+                                residual
+                          | core.ops.control_flow.ControlFlow.Break residual =>
+                            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                              (Option core.gaussian.Gaussian)
+                              (core.convert.FromSame
+                              cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_checking::core::sylvester::discriminant_value]:
+    Source: 'crates/checking/src/core/sylvester.rs', lines 121:0-137:1 -/
+def core.sylvester.discriminant_value
+  (resultant : core.gaussian.Gaussian) (leading : core.gaussian.Gaussian)
+  (degree : Std.Usize) (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result (Option core.gaussian.Gaussian)
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  if degree = 0#usize
+  then ok (core.result.Result.Ok none)
+  else
+    if degree > 128#usize
+    then ok (core.result.Result.Ok none)
+    else
+      let b ← core.gaussian.Gaussian.is_zero leading
+      if b
+      then ok (core.result.Result.Ok none)
+      else
+        let r ← core.gaussian.Gaussian.reciprocal leading run
+        let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+        match cf with
+        | core.ops.control_flow.ControlFlow.Continue val =>
+          let r1 ← core.gaussian.Gaussian.multiply resultant val run
+          let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+          match cf1 with
+          | core.ops.control_flow.ControlFlow.Continue val1 =>
+            let i ← degree - 1#usize
+            let i1 ← degree * i
+            let i2 ← i1 / 2#usize
+            let i3 ← i2 % 2#usize
+            if i3 = 1#usize
+            then
+              let g ← core.gaussian.Gaussian.negate val1
+              ok (core.result.Result.Ok (some g))
+            else ok (core.result.Result.Ok (some val1))
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              (Option core.gaussian.Gaussian) (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            (Option core.gaussian.Gaussian) (core.convert.FromSame
+            cedar_arithmetic.error.ArithmeticError) residual
 
 end cedar_checking

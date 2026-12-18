@@ -17,7 +17,9 @@ use super::super::gaussian::Gaussian;
 use super::arithmetic::Polynomial;
 use super::resultant::at;
 use super::split;
-use super::sylvester::{exact_determinant, exact_square, point_determinant, rows};
+use super::sylvester::{
+    constant_subresultant, exact_determinant, exact_square, point_determinant, rows,
+};
 use super::variable::{Expected, InVariable, decide, refuted_exactly};
 
 /// `subresultants(a, b, variable) = [elements...]`.
@@ -98,8 +100,13 @@ fn check(
     let (Some(m), Some(n)) = (reading.degree(pa), reading.degree(pb)) else {
         // One argument zero: the other alone, or nothing.
         let expected: Vec<&Polynomial> = [pa, pb].into_iter().filter(|p| !p.is_zero()).collect();
-        let same =
+        let mut same =
             expected.len() == claimed.len() && expected.iter().zip(claimed).all(|(e, c)| *e == c);
+        for &element in elements {
+            let (_, guards) = split(ctx, element)?;
+            same &= guards.iter().all(|g| given.contains(g))
+                && given.iter().all(|g| guards.contains(g));
+        }
         return if same {
             Ok(EvidenceLevel::CedarProved)
         } else {
@@ -131,6 +138,14 @@ fn check(
     let mut exact = Some(vec![f.clone(), g.clone()]);
     for &j in &indices {
         let Some(list) = exact.as_mut() else { break };
+        if let Some(coefficients) = constant_subresultant(&fc, &gc, j, ctx)? {
+            let coefficients: Vec<_> = coefficients
+                .into_iter()
+                .map(|g| Polynomial::constant(width, g))
+                .collect();
+            list.push(reading.join(&coefficients, ctx)?);
+            continue;
+        }
         let square = exact_square(rows(&fc, &gc, j, &zero), reading.variable, ctx)?;
         match exact_determinant(square, width, ctx)? {
             Some(determinant) => list.push(determinant),

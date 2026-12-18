@@ -137,6 +137,10 @@ fn discriminants_are_proved_and_a_wrong_sign_refuted() {
             &inputs,
             "-1*b^2+4*c"
         )));
+        assert_eq!(
+            level(ctx, "discriminant", &["2*x^2+3*x+4", "x"], "-23")?,
+            EvidenceLevel::CedarProved
+        );
         // a x^3 + d: -27 a^2 d^2.
         assert_eq!(
             level(ctx, "discriminant", &["a*x^3+d", "x"], "-27*a^2*d^2")?,
@@ -217,6 +221,21 @@ fn subresultant_sequences_are_proved_and_wrong_ones_refuted() {
         // The larger degree comes first.
         let swapped = sequence(&["x+y", "x^2", "y^2"]);
         assert!(is_refuted(checked(ctx, "subresultants", &inputs, &swapped)));
+        // The polynomial last column is not just the constant term.
+        // S_1(x^3 + 1, x^2 + 1) = 1 - x and S_0 = 2.
+        let inputs = expressions(ctx, &["x^3+1", "x^2+1", "x"]);
+        let right = sequence(&["x^3+1", "x^2+1", "1+-1*x", "2"]);
+        assert_eq!(
+            checked(ctx, "subresultants", &inputs, &right)?,
+            EvidenceLevel::CedarProved
+        );
+        let wrong = sequence(&["x^3+1", "x^2+1", "1+x", "2"]);
+        assert!(refuted_at_a_point(checked(
+            ctx,
+            "subresultants",
+            &inputs,
+            &wrong
+        )));
         Ok(())
     });
 }
@@ -281,6 +300,15 @@ fn gaussian_gcds_are_proved_and_wrong_ones_refuted() {
             certificate(ctx, "gcd_cofactors", &payload)?,
             EvidenceLevel::CedarProved
         );
+        // (x^2 + 1) - x*x = 1 is a Bézout witness; changing the sign
+        // must invalidate the certificate even though multiply-back holds.
+        let bezout = ["x^2+1", "x", "1", "x^2+1", "x", "1", "-x"];
+        assert_eq!(
+            certificate(ctx, "gcd_cofactors", &bezout)?,
+            EvidenceLevel::CedarProved
+        );
+        let wrong = ["x^2+1", "x", "1", "x^2+1", "x", "1", "x"];
+        assert!(is_refuted(certificate(ctx, "gcd_cofactors", &wrong)));
         Ok(())
     });
 }

@@ -73,7 +73,6 @@ fn check(
     if !reading.degree_shown(ctx, &pa)? || !reading.degree_shown(ctx, &pb)? {
         return Ok(EvidenceLevel::Unsupported);
     }
-    let (a_coefficients, b_coefficients) = (reading.coefficients(&pa), reading.coefficients(&pb));
     let m = reading.degree(&pa);
     if let Some(q) = q {
         // A bad or unsupported quotient is not a certificate for a correct
@@ -85,7 +84,7 @@ fn check(
             return Ok(EvidenceLevel::Inconclusive);
         }
         let answer = match m {
-            Some(m) if m >= n => by_quotient(ctx, &reading, &pa, &pb, r_value, q, m, n)?,
+            Some(m) if m >= n => by_quotient(ctx, &reading, &pa, &pb, r_value, q, (m, n))?,
             _ => match (
                 reading.polynomial(ctx, r_value)?,
                 reading.polynomial(ctx, q)?,
@@ -107,6 +106,7 @@ fn check(
             _ => Ok(EvidenceLevel::Inconclusive),
         };
     }
+    let (a_coefficients, b_coefficients) = (reading.coefficients(&pa), reading.coefficients(&pb));
     let exact = match m {
         Some(m) if m >= n => {
             remainder(ctx, &a_coefficients, &b_coefficients, &Polynomial::is_zero)?
@@ -164,8 +164,7 @@ fn by_quotient(
     b: &Polynomial,
     r: Expr,
     q: Expr,
-    m: usize,
-    n: usize,
+    (m, n): (usize, usize),
 ) -> Result<Option<bool>, Error> {
     let (Some(pr), Some(pq)) = (reading.polynomial(ctx, r)?, reading.polynomial(ctx, q)?) else {
         return Ok(None);

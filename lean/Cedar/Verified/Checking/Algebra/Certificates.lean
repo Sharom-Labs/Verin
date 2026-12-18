@@ -137,6 +137,16 @@ theorem gcd_cofactors_spec {c : Cofactors P} {bezout : Option (P × P)} {run : E
     rw [← esa, ← etb, ← ez]
     exact s.equal vz vg hb
 
+/-- In a polynomial ring, the same three identities show greatestness
+with respect to divisibility. Coefficient normalization is additional. -/
+theorem gcd_of_identities {R : Type*} [CommRing R] {a b g u v s t : R}
+    (ha : a = g * u) (hb : b = g * v) (h : s * a + t * b = g) :
+    g ∣ a ∧ g ∣ b ∧ ∀ d, d ∣ a → d ∣ b → d ∣ g := by
+  refine ⟨⟨u, ha⟩, ⟨v, hb⟩, ?_⟩
+  intro d da db
+  rw [← h]
+  exact dvd_add (dvd_mul_of_dvd_right da s) (dvd_mul_of_dvd_right db t)
+
 private theorem plus64 {a b c : U64} (h : (a + b : Result U64) = ok c) :
     c.val = a.val + b.val := by
   have e := UScalar.add_equiv a b; rw [h] at e; exact e.2.1

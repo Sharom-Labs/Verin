@@ -905,6 +905,59 @@ indices, and pass the right guards and domain checks. Stage 4a's Euler
 adapter shares the fraction operations but not the tree-level proof. This
 stage changes neither evidence levels nor the meaning of `lean_certified`.
 
+### Stage 4b as built: algebra certificates
+
+- **Lifted definitions.** `Lifted.lifted_definitions_spec` proves that
+  returning `true` from the extracted checker gives the same meaning before
+  and after substitution, for every interpretation of leaves, ordered calls
+  and commutative calls. Commutative arguments are interpreted as a multiset;
+  the sorting comparator is not trusted for soundness. The adapter assigns
+  injective leaf/tag IDs, identifies the commutative builtins and guard sets,
+  and checks that definitions bind distinct fresh symbols that are absent
+  from the input and refer only to earlier bindings. The core does not call
+  expression construction. It bounds unfolding and does not certify equality
+  that requires reassociation or other algebraic normalization.
+- **Degree.** `Algebra.degree_spec` proves that the checked order is greatest
+  among nonzero coefficients. The adapter projects monomial orders and must
+  cover every nonzero coefficient. It supplies a separate witness of actual
+  nonvanishing at the top order: independence for symbols, or a value or an
+  enclosure excluding zero for the other atoms. Exact radical reduction is
+  unchanged; the checker does not infer value nonvanishing just from a formally
+  nonzero coefficient (R1).
+- **GCD and pseudo-division.** The extracted cores check both multiply-back
+  identities, the Bézout identity when supplied, and the scaled division
+  identity with its strict remainder bound. The short division case checks
+  that the quotient is zero. The Lean theorems use Stage 3b's `AlgebraSpec`
+  plus sound formal equality. They do not equate an opaque atom with an
+  independent symbol. Integral content and the leading quadrant (R2), or the
+  separate coprimality decision when no Bézout witness is supplied, are still
+  adapter obligations. The division adapter supplies the actual input degrees,
+  the leading coefficient and the output guard set; the formal remainder degree
+  is only an upper bound, so related atoms can lower it without accepting a
+  remainder of excessive degree.
+- **Sylvester certificates.** `Sylvester.determinant_spec` proves the
+  extracted rectangular shifted-row layout, polynomial last-column
+  evaluation or coefficient selection, and determinant by the Stage 2a
+  Gauss–Jordan theorem. This gives exact Gaussian resultants and subresultant
+  coefficients, and is the shared determinant path at sample points.
+  `subresultant_coefficients` justifies reassembly by linearity in the last
+  column. The extracted discriminant finish checks nonzero leading coefficient,
+  division, and the triangular-exponent sign. The adapter selects degrees and
+  subresultant indices (R1), builds derivative coefficients `i f_i`, supplies
+  dense canonical Gaussian coefficient data, and checks the output and guards.
+  Agreement at finitely many sample points still gives numerical evidence only.
+
+The degree and lifted operations are marked `verified`. The Gaussian
+Sylvester subcases use the proved core; the existing symbolic Bareiss path
+is not claimed as Lean-verified. It still needs a polynomial representation
+and exact division/equality laws from Stage 3a, and a proof (or replacement)
+of the symbolic determinant path. No whole-operation `verified` flag is
+set for resultant, discriminant, subresultants, or the legacy gcd and
+remainder checkers. The generic certificate theorems do not discharge the
+Stage 3a interface for the old Rust polynomial implementation. Legacy exact
+verdicts outside this extracted scope retain their Stage 0 trust status;
+none is upgraded by this stage.
+
 ## Risks
 
 - **Unsound today** (top of page). The pattern behind B1 to B3 and B9 is a
