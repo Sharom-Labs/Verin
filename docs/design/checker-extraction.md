@@ -744,7 +744,7 @@ Parallelism summary: stage 0 runs alone. Stage 1 runs alone. Then 2a ∥ 2b, the
 `poly-contract-proofs` lane's open contracts (multivariate `add`, single-term
 multiplication, and the division loop trace) are on the critical path for 3a.
 
-### Stage 3a interface to the reader
+### Stage 3a as built: Gaussian polynomial identities
 
 `crates/checking/src/core/identity.rs` accepts `GaussianPolynomial { real,
 imaginary }`. Both fields are canonical `MultivariateRationalPolynomial`s
@@ -768,6 +768,33 @@ must decline the proof **before** discarding nonzero constants. Supply
 atom definedness: the reader must separately account for partial atoms
 that disappeared from the polynomial. Shared guards can be left on both
 sides. Stage 3b owns tree traversal, not the coefficient representation.
+
+The theorems in `Cedar.Verified.Checking.Identity` apply to returning
+calls of the extracted Rust, not to an idealized test. `Valid` requires
+both canonical rational coordinates at one arity and order. `poly` embeds
+them in Mathlib's `MvPolynomial (Fin n) ℚ(i)` (`Dense.QI`). `divideExact`
+proves multiply-back and a nonzero divisor, using coefficient conjugation
+without conjugating the variables. `crossProducts` proves both denominators
+are nonzero polynomials and the cross products equal. `differenceNonzero`
+justifies the guard test where both denominators evaluate nonzero.
+`vanishTogether` proves one inclusion for every ring homomorphism into ℂ:
+if all factors on the right evaluate nonzero, the product is nonzero,
+so a divisor of its power cannot vanish. `identity_sound` combines the
+three successful checks. It makes no claim about a refused witness.
+
+`readerIdentity` composes this with Stage 3b's `reading_spec` for equality
+of guarded partial tree denotations. Its interface names the assumptions:
+the reader's algebra laws, correct literal tables and trees, preservation
+of numerator and denominator values by packing, accurate restriction lists
+and matching atom definedness. The native `exact_identity` path now uses
+the extracted cross and domain checks to grant `CedarProved`. No public
+operation consists of Stage 3a alone. For `expand`, `factor`, `cancel`,
+`together`, exact `simplify`, `expansion` and `factorization` certificates
+and the exact ending of `rewrite_chain`, the reader's `ReadingPolynomials`
+dictionary still uses the reference map, converted to pairs at the boundary.
+That dictionary, packing and guard collection are not verified by this
+composition. Structural checks, radical or Euler reductions, and sampling
+are separate from the theorem. No change to `lean_certified`.
 
 ### Stage 2a as built: numbers-only matrices
 
@@ -922,9 +949,9 @@ the coefficient expansion. The trigonometric and hyperbolic reductions are
 not part of this theorem.
 
 The contracts are parameterized by polynomial evaluation and the returning
-operations in `AlgebraSpec` and `ShiftSpec`. Until Stage 3a discharges these
-laws for the runtime representation, polynomial arithmetic, coefficient
-extraction, cross products and comparison of zero sets remain trusted.
+operations in `AlgebraSpec` and `ShiftSpec`. Stage 3a proves the pair operations,
+cross products and comparison of zero sets. The reference-map dictionary
+and coefficient extraction for radicals remain trusted.
 The kernel adapter is still trusted to lower handles, bind literal and atom
 indices, and pass the right guards and domain checks. Stage 4a's Euler
 adapter shares the fraction operations but not the tree-level proof. This
