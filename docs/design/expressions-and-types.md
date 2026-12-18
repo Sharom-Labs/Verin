@@ -106,14 +106,21 @@ Neither a condition nor `Unknown` converts implicitly to a boolean.
   exact name; two symbols mapping to one indeterminate raise; an unmatched
   symbol is a coefficient if the coefficient domain contains it and otherwise
   raises. With one indeterminate, `variables=s` works.
-- **Out of a ring:** evaluation, `p(values)`.
+- **Several generators (approved 2026-12-18):** use
+  `R, x, y = PolynomialRing("x", "y", coefficient_domain=Rationals)` or
+  `PolynomialRing(("x", "y"), coefficient_domain=Rationals)`. The written
+  order is the variable order; spaces do not separate names inside a string.
+- **Out of a ring:** evaluate with `p({x: 2, y: 5})`. A partial mapping
+  returns a polynomial in the remaining variables in the same ring:
+  `p({x: 2})({y: 5})` equals full evaluation. Keys must be the ring's own
+  indeterminates. Several-variable rings never take positional points;
+  one-variable rings also allow `p(2)`.
 - A ring's indeterminates are scoped to the ring, so they never conflict with
   same-named symbols.
 - **Mixing:** values the ring contains are absorbed; anything else raises and
   names the fix. There is no automatic move to a bigger ring.
 
-**Status (2026-12-18).** `crates/algebra/src/scoped.rs` implements the
-one-name constructor above. The ring owns the variable, including when a
+**Status (2026-12-18).** `crates/algebra/src/scoped.rs` implements both constructors above. The ring owns its generators, including when a
 workspace already contains a symbol of that name. Its expressions retain
 the ring even after cancellation to a constant. For example:
 
@@ -132,8 +139,7 @@ check the coefficient domain; conversion rejects nonpolynomial dependence
 and guards on the variable, including a denominator cancelled before the
 call. `FiniteField(q)` checks machine-word prime powers; integer and
 invertible-denominator rational coefficients use the prime subfield. This
-does not yet specify coordinates for arbitrary extension-field elements or
-a calling convention for several generators. The existing expression
+does not yet specify coordinates for arbitrary extension-field elements. The existing expression
 algorithms over rational and Gaussian coefficients are not promoted to
 algorithms over arbitrary fields by this constructor.
 
@@ -143,8 +149,13 @@ algorithms over arbitrary fields by this constructor.
 - **Entry domains are facts by default,** inferred and recomputed, never
   obstacles: an integer matrix plus `sqrt(2)` times the identity is a real
   matrix.
-- **`entry_domain=` computes in that ring,** with the strict mixing rules
-  above. Over `Integers`, only matrices with determinant ±1 are invertible.
+- **`entry_domain=` on the matrix value (provisional 2026-12-18, to be
+  revisited by the user):** `Matrix(rows, entry_domain=R)` computes in `R`
+  and matrix results retain `R`. Inferred and strict matrices do not mix
+  implicitly, nor do matrices in different explicit rings. Move a matrix
+  into the common ring with `Matrix(M, entry_domain=R)`, not an option on
+  individual operations. Over `Integers`, only matrices with determinant
+  ±1 are invertible.
 - `*` is the matrix product. There is no `@`.
 - `inverse`, `determinant`, the matrix exponential, and matrix powers are
   deferred (see [evaluation and laziness](evaluation-and-laziness.md)).
@@ -161,8 +172,13 @@ the nonzero determinant guard. No new result is treated as a proof.
 
 `A.inverse()`, `A.determinant()`, `exp(A)` and `A**n` defer computation
 and check squareness immediately. See [implemented shortcuts](evaluation-and-laziness.md#implemented-shortcuts).
-Inferred entry domains are not a request for strict ring arithmetic; the
-placement of `entry_domain=` on public signatures is still open.
+Inferred entry domains are not a request for strict ring arithmetic. The
+explicit constructor is implemented through the shared Rust, Python, and C
+API. Exact strict operations decline when their result cannot be represented
+in the chosen ring; they do not silently promote to a larger field. A formal
+characteristic polynomial over a finite field keeps that field as its
+coefficient domain. Over a polynomial entry ring, its fresh formal variable
+follows the original generators in the result ring's variable order.
 
 ## Units
 

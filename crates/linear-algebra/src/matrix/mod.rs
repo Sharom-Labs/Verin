@@ -14,6 +14,7 @@
 //! entries' common standard domain ("entry domains are facts by default").
 
 mod read;
+pub(crate) mod strict;
 
 pub(crate) use read::{Dense, read_dense, split_guards, with_guards};
 
@@ -35,6 +36,7 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
         construct: Some(construct),
         facts: Some(facts),
     })?;
+    strict::register(builder)?;
     crate::deferred::register(builder, id)
 }
 

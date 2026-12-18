@@ -367,7 +367,12 @@ fn imports(operations: &[&Operation], stub: bool) -> String {
 
 fn names(kind: Type, typing: &mut BTreeSet<&'static str>, classes: &mut BTreeSet<&'static str>) {
     match kind {
-        Type::Expression | Type::OffsetScale | Type::UnitTarget | Type::FloatInput => {
+        Type::Expression
+        | Type::OffsetScale
+        | Type::UnitTarget
+        | Type::FloatInput
+        | Type::RingValues
+        | Type::MatrixInput => {
             classes.insert("Expression");
         }
         Type::Enclosure => {
@@ -417,6 +422,7 @@ fn names(kind: Type, typing: &mut BTreeSet<&'static str>, classes: &mut BTreeSet
         | Type::Integer
         | Type::Text
         | Type::DecimalLiteral
+        | Type::RingNames
         | Type::Nothing
         | Type::QuantityKind => {}
     }
@@ -683,6 +689,9 @@ fn hint(kind: Type) -> String {
         Type::Enclosure => "SetExpression | ComplexInterval".to_owned(),
         Type::DecimalLiteral => "str | float".to_owned(),
         Type::FloatInput => "Expression | int | str | float".to_owned(),
+        Type::RingNames => "str | list[str] | tuple[str, ...]".to_owned(),
+        Type::RingValues => "Expression | dict[Expression, Expression]".to_owned(),
+        Type::MatrixInput => "Expression | list[list[Expression]]".to_owned(),
         Type::ComplexInterval => "ComplexInterval".to_owned(),
         Type::Float
         | Type::Approximation

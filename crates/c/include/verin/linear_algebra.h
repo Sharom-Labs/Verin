@@ -27,14 +27,15 @@ verin_status verin_exp(verin_context* ctx, verin_expression expression, const ve
 verin_status verin_exp_lazy(verin_context* ctx, verin_expression expression, const verin_exp_options* options, verin_expression* result);
 
 /*
- * matrix: Returns the explicit matrix with these rows.
- *   rows (list[list[expression]]): The rows, each a list of entries of one common length.
+ * matrix: Returns an explicit matrix, optionally in a specified entry ring.
+ *   rows (matrix_input): An existing matrix, or rows of one common length.
  * Result (expression): an expression.
  * No claim: Construction states its own value.
  * No certificate: There is no claim to certify.
  */
 typedef struct verin_matrix_options {
     size_t size; /* sizeof(verin_matrix_options), set by verin_matrix_options_init */
+    verin_expression entry_domain; /* The explicit entry ring; omitted for ordinary inference. Default: absent. VERIN_NO_EXPRESSION when absent. */
     const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_matrix_options;
 void verin_matrix_options_init(verin_matrix_options* options);

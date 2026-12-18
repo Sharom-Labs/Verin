@@ -24,7 +24,12 @@ pub(super) fn kernel_names(kind: Type, names: &mut BTreeSet<&'static str>) {
         | Type::QuantityKind => {
             names.insert("Expr");
         }
-        Type::UnitTarget | Type::FloatInput | Type::DecimalLiteral => {}
+        Type::RingNames
+        | Type::RingValues
+        | Type::MatrixInput
+        | Type::UnitTarget
+        | Type::FloatInput
+        | Type::DecimalLiteral => {}
         Type::Truth => {
             names.insert("Truth");
         }
@@ -67,6 +72,9 @@ pub(super) fn choices(kind: Type) -> Option<&'static [&'static str]> {
 pub(crate) fn argument_type(operation: &Operation, parameter: &Parameter) -> String {
     match parameter.kind {
         Type::Text | Type::DecimalLiteral => "&str".to_owned(),
+        Type::RingNames => "impl crate::RingNames".to_owned(),
+        Type::RingValues => "impl crate::RingValues".to_owned(),
+        Type::MatrixInput => "impl crate::MatrixInput".to_owned(),
         Type::List(inner) => format!("&[{}]", owned_type(operation, parameter, *inner)),
         Type::Mapping(from, to) => format!(
             "&[({}, {})]",
@@ -125,7 +133,11 @@ pub(super) fn plain_type(kind: Type) -> &'static str {
         Type::Truth => "Truth",
         Type::Integer => "Integer",
         Type::Text => "String",
-        Type::UnitTarget | Type::FloatInput => "Value",
+        Type::RingNames
+        | Type::RingValues
+        | Type::MatrixInput
+        | Type::UnitTarget
+        | Type::FloatInput => "Value",
         Type::DecimalLiteral => "String",
         Type::Certificate => "Certificate",
         Type::Report => "Report",

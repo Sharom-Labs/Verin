@@ -117,3 +117,63 @@ def test_determinant_comparisons_need_more_than_one_zero_residue():
     d = Matrix([[-8, 1], [2, 5]]).determinant()
     assert (d < 0).always() is True
     assert (d > -100).always() is True
+
+
+@pytest.mark.parametrize("prime,k", [(2, 3), (3, -2), (5, 8), (11, -17)])
+def test_explicit_finite_field_matrix_arithmetic(prime, k):
+    from verin import FiniteField, Integer
+
+    f = FiniteField(prime)
+    a = Matrix([[k, k+1], [1, -k]], entry_domain=f)
+    b = Matrix([[1, k], [k, 2]], entry_domain=f)
+    expected = [[2*k+k*k, k*k+2*k+2], [1-k*k, -k]]
+    product = a * b
+    assert product == Matrix(expected, entry_domain=f)
+    assert product[0, 0] == Integer(expected[0][0] % prime)
+    assert a + b == Matrix([[k+1, 2*k+1], [k+1, 2-k]], entry_domain=f)
+    assert a.determinant() == Integer((-k*k-k-1) % prime)
+    assert product.transpose() == b.transpose() * a.transpose()
+    assert eval(repr(a)) == a
+
+
+def test_matrix_entry_domain_stays_with_the_value():
+    from verin import FiniteField, Integers, InvalidArgument, PolynomialRing, Rationals
+
+    f = FiniteField(5)
+    a = Matrix([[2, 0], [0, 1]], entry_domain=f)
+    identity = Matrix(Matrix.identity(2), entry_domain=f)
+    assert a * a.inverse() == identity
+    assert a**-1 == a.inverse()
+    assert a.linear_solve(identity) == a.inverse()
+    assert a.row_reduce() == identity
+    assert a.transpose().rank() == 2
+    with pytest.raises(InvalidArgument, match="Matrix\\(M, entry_domain="):
+        a + Matrix.identity(2)
+    with pytest.raises(InvalidArgument, match="Matrix\\(M, entry_domain="):
+        a * Matrix(identity, entry_domain=FiniteField(3))
+    with pytest.raises(InvalidArgument):
+        Matrix([[2]], entry_domain=Integers).inverse().evaluate()
+    ring, x, y = PolynomialRing("x", "y", coefficient_domain=Rationals)
+    triangular = Matrix([[1, x+y], [0, 1]], entry_domain=ring)
+    assert triangular * triangular.inverse() == Matrix(Matrix.identity(2), entry_domain=ring)
+
+
+
+def test_strict_characteristic_polynomial_stays_in_characteristic_three():
+    from verin import FiniteField, PolynomialRing, Integer
+
+    f = FiniteField(3)
+    a = Matrix([[2, 0], [0, 2]], entry_domain=f)
+    ring, t = PolynomialRing("char_t", coefficient_domain=f)
+    polynomial = a.characteristic_polynomial(Symbol("char_t"))
+    assert polynomial.ring == ring
+    assert polynomial == (t + 1)**2
+    assert polynomial(2) == Integer(0)
+    assert a.characteristic_polynomial(2) == Integer(0)
+
+    base, x, y = PolynomialRing("x", "y", coefficient_domain=f)
+    enlarged, X, Y, T = PolynomialRing("x", "y", "char_t", coefficient_domain=f)
+    symbolic = Matrix([[x + y]], entry_domain=base)
+    polynomial = symbolic.characteristic_polynomial(Symbol("char_t"))
+    assert polynomial.ring == enlarged
+    assert polynomial == T-X-Y

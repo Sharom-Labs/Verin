@@ -10,13 +10,13 @@ publish = false
 test = false
 
 [dependencies]
+verin-algebra.workspace = true
 verin-execution.workspace = true
 verin-kernel.workspace = true
 verin-number-theory.workspace = true
 verin-polynomials.workspace = true
 
 [dev-dependencies]
-verin-algebra.workspace = true
 verin-api.workspace = true
 verin-checking.workspace = true
 verin-conditions.workspace = true

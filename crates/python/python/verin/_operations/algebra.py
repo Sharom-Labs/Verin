@@ -203,11 +203,11 @@ class Algebra_RingElementMethods:
         """Returns the polynomial ring of this indeterminate or ring expression."""
         return _verin.call("ring", self)
 
-    def __call__(self, values: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
-        """Evaluates this ring expression at the supplied value.
+    def __call__(self, values: Expression | dict[Expression, Expression], *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+        """Evaluates this ring expression at the supplied points, retaining its ring for a partial mapping.
 
         Args:
-            values: The values.
+            values: A mapping from indeterminates to values, or a single point for a one-variable ring.
             budget: Time and/or process memory caps for this call.
         """
         return _verin.call("polynomial_ring.evaluate", self, values, budget=budget)
@@ -216,15 +216,15 @@ class Algebra_RingElementMethods:
 _RINGELEMENT_METHODS = (Algebra_RingElementMethods,)
 
 
-def polynomial_ring(name: str, coefficient_domain: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression] | Expression:
-    """Returns a polynomial ring and its scoped indeterminate.
+def polynomial_ring(names: str | list[str] | tuple[str, ...], coefficient_domain: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression] | Expression:
+    """Returns a polynomial ring followed by its scoped indeterminates in order.
 
     Args:
-        name: The name.
+        names: The ordered indeterminate names.
         coefficient_domain: The coefficient domain.
         budget: Time and/or process memory caps for this call.
     """
-    return _verin.call("polynomial_ring", name, coefficient_domain, budget=budget)
+    return _verin.call("polynomial_ring", names, coefficient_domain, budget=budget)
 
 
 def finite_field(q: int, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:

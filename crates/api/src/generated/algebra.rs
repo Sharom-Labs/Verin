@@ -14,11 +14,11 @@ pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["expand", "factor", "cancel",
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
-    crate::OperationSignature { name: "polynomial_ring", parameters: &[crate::ParameterType::Text, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "polynomial_ring", parameters: &[crate::ParameterType::RingNames, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
     crate::OperationSignature { name: "finite_field", parameters: &[crate::ParameterType::Integer], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "ring", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "polynomial_ring.apply", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Mapping(&crate::ParameterType::Expression, &crate::ParameterType::Expression))], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
-    crate::OperationSignature { name: "polynomial_ring.evaluate", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "polynomial_ring.evaluate", parameters: &[crate::ParameterType::Expression, crate::ParameterType::RingValues], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "expand", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "factor", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "cancel", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
@@ -439,14 +439,14 @@ impl Default for IsZeroDimensionalOptions {
 
 /// Operations owned by `verin-algebra`, as methods on [`Ctx`].
 pub trait AlgebraOperations {
-    /// Returns a polynomial ring and its scoped indeterminate.
+    /// Returns a polynomial ring followed by its scoped indeterminates in order.
     ///
-    /// - `name`: The name.
+    /// - `names`: The ordered indeterminate names.
     /// - `coefficient_domain`: The coefficient domain.
     ///
     /// No claim: Ring construction and evaluation define their values.
     /// No certificate: No ring checker is registered.
-    fn polynomial_ring(&self, name: &str, coefficient_domain: Expr, options: PolynomialRingOptions) -> Result<Vec<Expr>, Error>;
+    fn polynomial_ring(&self, names: impl crate::RingNames, coefficient_domain: Expr, options: PolynomialRingOptions) -> Result<Vec<Expr>, Error>;
 
     /// Returns the finite field of prime power order q.
     ///
@@ -473,14 +473,14 @@ pub trait AlgebraOperations {
     /// No certificate: No ring checker is registered.
     fn polynomial_ring_apply(&self, ring: Expr, expression: Expr, options: PolynomialRingApplyOptions) -> Result<Expr, Error>;
 
-    /// Evaluates this ring expression at the supplied value.
+    /// Evaluates this ring expression at the supplied points, retaining its ring for a partial mapping.
     ///
     /// - `expression`: The expression.
-    /// - `values`: The values.
+    /// - `values`: A mapping from indeterminates to values, or a single point for a one-variable ring.
     ///
     /// No claim: Ring construction and evaluation define their values.
     /// No certificate: No ring checker is registered.
-    fn polynomial_ring_evaluate(&self, expression: Expr, values: Expr, options: PolynomialRingEvaluateOptions) -> Result<Expr, Error>;
+    fn polynomial_ring_evaluate(&self, expression: Expr, values: impl crate::RingValues, options: PolynomialRingEvaluateOptions) -> Result<Expr, Error>;
 
     /// Returns this expression with products and nonnegative integer powers of sums multiplied out.
     ///
@@ -613,10 +613,10 @@ pub trait AlgebraOperations {
 }
 
 macro_rules! methods { () => {
-    fn polynomial_ring(&self, name: &str, coefficient_domain: Expr, options: PolynomialRingOptions) -> Result<Vec<Expr>, Error> {
+    fn polynomial_ring(&self, names: impl crate::RingNames, coefficient_domain: Expr, options: PolynomialRingOptions) -> Result<Vec<Expr>, Error> {
         let PolynomialRingOptions { budget } = options;
         let result = self.typed_call(&POLYNOMIAL_RING, &[
-            Value::Text(name.to_owned()),
+            names.into_value(),
             Value::Expr(coefficient_domain),
         ], budget, crate::CallResultKind::Other)?;
         into_list("polynomial_ring", result)?.into_iter().map(|item| into_expression("polynomial_ring", item)).collect()
@@ -644,11 +644,11 @@ macro_rules! methods { () => {
         into_expression("polynomial_ring.apply", result)
     }
 
-    fn polynomial_ring_evaluate(&self, expression: Expr, values: Expr, options: PolynomialRingEvaluateOptions) -> Result<Expr, Error> {
+    fn polynomial_ring_evaluate(&self, expression: Expr, values: impl crate::RingValues, options: PolynomialRingEvaluateOptions) -> Result<Expr, Error> {
         let PolynomialRingEvaluateOptions { budget } = options;
         let result = self.typed_call(&POLYNOMIAL_RING_EVALUATE, &[
             Value::Expr(expression),
-            Value::Expr(values),
+            values.into_value(),
         ], budget, crate::CallResultKind::Expression)?;
         into_expression("polynomial_ring.evaluate", result)
     }

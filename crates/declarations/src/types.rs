@@ -28,6 +28,12 @@ pub enum Type {
     DecimalLiteral,
     /// A real expression, literal text, or [printed text, numerator, denominator].
     FloatInput,
+    /// One indeterminate name or an ordered list of names.
+    RingNames,
+    /// An evaluation point or generator-to-value pairs.
+    RingValues,
+    /// An existing matrix expression or its rows.
+    MatrixInput,
     NoLimit,
     Rule,
     /// An affine unit expression, with the methods that construct its values.

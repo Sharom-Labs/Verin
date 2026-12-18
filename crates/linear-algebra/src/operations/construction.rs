@@ -7,8 +7,30 @@ use crate::matrix::{build, with_guards};
 use crate::symbolic::integer;
 
 pub(crate) fn matrix_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    let [Value::List(rows)] = arguments else {
-        return Err(invalid("rows", "matrix takes a list of rows"));
+    let (input, domain) = match arguments {
+        [input] | [input, Value::Nothing] => (input, None),
+        [input, Value::Expr(domain)] => (input, Some(*domain)),
+        _ => {
+            return Err(invalid(
+                "entry_domain",
+                "give a matrix entry ring or omit entry_domain",
+            ));
+        }
+    };
+    if let Value::Expr(matrix) = input {
+        let forced = ctx.force(*matrix)?;
+        let (value, guards) = crate::matrix::split_guards(ctx, forced)?;
+        let (old, body) = crate::matrix::strict::explicit(ctx, value)?;
+        let dense = crate::matrix::read_dense(ctx, "Matrix", body)?;
+        return match domain {
+            Some(domain) if Some(domain) != old => {
+                crate::matrix::strict::matrix(ctx, dense, domain, &guards)
+            }
+            _ => Ok(Value::Expr(forced)),
+        };
+    }
+    let Value::List(rows) = input else {
+        return Err(invalid("rows", "give an existing matrix or a list of rows"));
     };
     let mut entries = Vec::new();
     let mut columns = None;
@@ -33,8 +55,20 @@ pub(crate) fn matrix_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Val
             entries.push(*entry);
         }
     }
-    let result = build(ctx, rows.len(), columns.unwrap_or(0), &entries)?;
-    Ok(Value::Expr(result))
+    let columns = columns.unwrap_or(0);
+    if let Some(domain) = domain {
+        return crate::matrix::strict::matrix(
+            ctx,
+            crate::matrix::Dense {
+                rows: rows.len(),
+                columns,
+                entries,
+            },
+            domain,
+            &[],
+        );
+    }
+    Ok(Value::Expr(build(ctx, rows.len(), columns, &entries)?))
 }
 
 pub(crate) fn identity_matrix_operation(

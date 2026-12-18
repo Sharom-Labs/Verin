@@ -36,6 +36,8 @@ use std::sync::OnceLock;
 use verin_kernel::{Certificate, Ctx, Error, ErrorKind, Expr, Integer, OperationId, Truth, Value};
 
 pub use generated::*;
+mod inputs;
+pub use inputs::{MatrixInput, RingNames, RingValues};
 
 /// Every declared operation name, for `RegistryBuilder::finish`.
 pub fn declared_operations() -> Vec<&'static str> {
@@ -61,6 +63,9 @@ pub enum ParameterType {
     UnitTarget,
     DecimalLiteral,
     FloatInput,
+    RingNames,
+    RingValues,
+    MatrixInput,
     Expression,
     Condition,
     Bool,
