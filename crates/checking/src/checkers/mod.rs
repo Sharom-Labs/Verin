@@ -12,6 +12,7 @@
 //! raises `ClaimRefuted`: a bug in Cedar.
 
 mod boxes;
+mod closed;
 mod compare;
 pub mod derivatives;
 mod enclosures;
@@ -38,9 +39,10 @@ use crate::certificate::{
     REWRITE_CHAIN, claim, rewrite_chain, rewrite_chain_steps, step_conditions,
 };
 use cedar_format::theorems::is_known_theorem;
+use closed::Request;
 use compare::{Agreement, agreement};
 use evaluate::{Evaluation, Evaluator};
-use sampling::{Outcome, Verdict, check_at_points, refuted};
+use sampling::{Outcome, Verdict, check_property, refuted};
 
 /// Checks a certificate of one kind: its payload, and its claim where the
 /// payload alone does not state it.
@@ -185,9 +187,11 @@ fn check_simplify(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<Evi
         return Ok(EvidenceLevel::CedarProved);
     }
     let roots = [*expression, *result];
-    let outcome = check_at_points(ctx, &roots, |evaluator| {
-        equation_at_point(evaluator, Truth::True, *expression, *result)
-    })?;
+    let outcome = check_property(
+        ctx,
+        &roots,
+        Request::Equation(&[], None, *expression, *result),
+    )?;
     finish(
         ctx,
         outcome,
@@ -207,18 +211,11 @@ fn check_assume(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<Evide
         return Ok(EvidenceLevel::Unsupported);
     };
     let roots = [*expression, *condition, *result];
-    let outcome = check_at_points(ctx, &roots, |evaluator| {
-        let holds = evaluator.truth(*condition)?;
-        if holds == Truth::False {
-            // The result carries the condition as a guard.
-            return Ok(match evaluator.value(*result)? {
-                value if value.is_value() => Verdict::Fails,
-                Evaluation::Undecided => Verdict::Undecided,
-                _ => Verdict::Skip,
-            });
-        }
-        equation_at_point(evaluator, holds, *expression, *result)
-    })?;
+    let outcome = check_property(
+        ctx,
+        &roots,
+        Request::Assume(*condition, *expression, *result),
+    )?;
     finish(
         ctx,
         outcome,
@@ -244,9 +241,11 @@ fn check_replace_matching(
         return Ok(EvidenceLevel::CedarProved);
     }
     let roots = [*expression, *result];
-    let outcome = check_at_points(ctx, &roots, |evaluator| {
-        equation_at_point(evaluator, Truth::True, *expression, *result)
-    })?;
+    let outcome = check_property(
+        ctx,
+        &roots,
+        Request::Equation(&[], None, *expression, *result),
+    )?;
     Ok(match outcome {
         Outcome::Level(level) => level,
         Outcome::Refuted(_) => EvidenceLevel::Inconclusive,
@@ -336,13 +335,7 @@ pub fn check_claim(ctx: &Ctx<'_>, claim: Expr) -> Result<EvidenceLevel, Error> {
         return Ok(EvidenceLevel::CedarProved);
     }
     let roots = [claim];
-    let outcome = check_at_points(ctx, &roots, |evaluator| {
-        let mut holds = evaluator.all(guards)?;
-        if let (Truth::True, Some(given)) = (holds, given) {
-            holds = evaluator.truth(given)?;
-        }
-        equation_at_point(evaluator, holds, left, right)
-    })?;
+    let outcome = check_property(ctx, &roots, Request::Equation(guards, given, left, right))?;
     finish(ctx, outcome, &roots, || Ok(claim), "a certificate's claim")
 }
 
@@ -361,13 +354,7 @@ pub fn check_step(ctx: &Ctx<'_>, step: &ConstructionStep) -> Result<EvidenceLeve
     let mut roots = step.arguments.clone();
     roots.push(step.output);
     roots.extend_from_slice(&conditions);
-    let outcome = check_at_points(ctx, &roots, |evaluator| {
-        if evaluator.all(&conditions)? != Truth::True {
-            return Ok(Verdict::Skip);
-        }
-        let expected = evaluator.call(step.function, &step.arguments)?;
-        agrees(evaluator, &expected, step.output)
-    })?;
+    let outcome = check_property(ctx, &roots, Request::Step(&conditions, step))?;
     let describe = || {
         let certificate = rewrite_chain(ctx, step.output, std::slice::from_ref(step))?;
         Ok(certificate.payload[0])

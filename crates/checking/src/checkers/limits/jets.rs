@@ -14,10 +14,12 @@ use cedar_kernel::IdMap;
 use cedar_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, Integer, NodeView};
 
 use super::{Expected, Problem, matches_outcome, refuted};
+use crate::checkers::closed::{self, Request};
 use crate::checkers::compare::{Agreement, agreement};
 use crate::checkers::derivatives::taylor::Taylor;
 use crate::checkers::evaluate::{Evaluation, Evaluator};
 use crate::checkers::gaussian::Gaussian;
+use crate::core::closed::Exact;
 
 /// Jet orders tried: a higher one only when the lower finds no nonzero
 /// coefficient.
@@ -60,19 +62,6 @@ fn lowest(jet: &[Evaluation]) -> Lowest {
         }
     }
     found.map_or(Lowest::Beyond, Lowest::At)
-}
-
-/// A box of radius zero as the exact value it is.
-fn exact(value: Evaluation) -> Evaluation {
-    if let Evaluation::Approximate(boxed) = &value
-        && boxed.real.is_exact()
-        && boxed.imaginary.is_exact()
-    {
-        let (real, _) = boxed.real.enclosure();
-        let (imaginary, _) = boxed.imaginary.enclosure();
-        return Evaluation::Value(Gaussian { real, imaginary });
-    }
-    value
 }
 
 /// `N` and `D` with `e = N/D`.
@@ -139,8 +128,7 @@ pub(super) fn check(
     let NodeView::Symbol(variable) = ctx.view(problem.variable)? else {
         return Ok(EvidenceLevel::Unsupported);
     };
-    let empty = IdMap::default();
-    let Evaluation::Value(point) = Evaluator::new(ctx, &empty, None, 0).value(problem.to)? else {
+    let Exact::Number(point) = closed::evaluate(ctx, problem.to)? else {
         return Ok(EvidenceLevel::Unsupported);
     };
     if problem.real_path() && !point.imaginary.is_zero() {
@@ -153,16 +141,8 @@ pub(super) fn check(
         for order in ORDERS {
             let mut evaluator = Evaluator::new(ctx, &at, precision, 0);
             let mut taylor = Taylor::new(problem.variable, order, problem.real_path());
-            let numerator: Vec<Evaluation> = taylor
-                .coefficients(&mut evaluator, top)?
-                .into_iter()
-                .map(exact)
-                .collect();
-            let denominator: Vec<Evaluation> = taylor
-                .coefficients(&mut evaluator, bottom)?
-                .into_iter()
-                .map(exact)
-                .collect();
+            let numerator: Vec<Evaluation> = taylor.coefficients(&mut evaluator, top)?;
+            let denominator: Vec<Evaluation> = taylor.coefficients(&mut evaluator, bottom)?;
             let (m, n) = match (lowest(&numerator), lowest(&denominator)) {
                 (Lowest::Undefined, _) | (_, Lowest::Undefined) => {
                     return Ok(EvidenceLevel::Unsupported);
@@ -186,7 +166,6 @@ pub(super) fn check(
                 BuiltinFunction::Multiply.id(),
                 vec![numerator[m].clone(), reciprocal],
             )?;
-            let ratio = exact(ratio);
             if m == n {
                 let expected = Expected::Value(ratio);
                 match compare(ctx, &mut evaluator, &expected, result, claim, precision)? {
@@ -199,7 +178,11 @@ pub(super) fn check(
             };
             let expected = problem.pole((n - m) as i64, direction);
             return if matches_outcome(ctx, &expected, result)? {
-                Ok(EvidenceLevel::CedarProved)
+                Ok(if precision.is_none() {
+                    EvidenceLevel::CedarProved
+                } else {
+                    EvidenceLevel::NumericallyChecked
+                })
             } else {
                 Err(refuted(claim))
             };
@@ -221,7 +204,13 @@ fn compare(
     let Expected::Value(value) = expected else {
         return Ok(EvidenceLevel::Unsupported);
     };
-    let claimed = exact(evaluator.value(result)?);
+    if precision.is_none()
+        && let Evaluation::Value(x) = value
+        && closed::proves(ctx, &Request::Value(x, result))?
+    {
+        return Ok(EvidenceLevel::CedarProved);
+    }
+    let claimed = evaluator.value(result)?;
     if !matches!(claimed, Evaluation::Value(_) | Evaluation::Approximate(_)) {
         // An infinity or a nonexistence where the leading terms give a
         // value refutes; anything else can't be evaluated here.
@@ -239,8 +228,7 @@ fn compare(
     }
     let working = precision.unwrap_or(128);
     Ok(match agreement(value, &claimed, working, ctx.run())? {
-        Agreement::Equal => EvidenceLevel::CedarProved,
-        Agreement::Consistent => EvidenceLevel::NumericallyChecked,
+        Agreement::Equal | Agreement::Consistent => EvidenceLevel::NumericallyChecked,
         Agreement::Different => return Err(refuted(claim)),
         Agreement::Undecided => EvidenceLevel::Inconclusive,
     })

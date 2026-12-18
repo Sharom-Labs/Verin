@@ -45,6 +45,8 @@ pub(crate) struct Evaluator<'c, 'w> {
     precision: Option<u64>,
     /// Whether some value needed boxes that were off.
     needed_boxes: bool,
+    /// Only the extracted tree may supply closed entries to exact checkers.
+    pub(super) closed_exact: bool,
     enclosures: Enclosures<'c, 'w>,
     memory: IdMap<Expr, Evaluation>,
     /// The check's seed, from which undefined functions are sampled.
@@ -68,6 +70,7 @@ impl<'c, 'w> Evaluator<'c, 'w> {
             point,
             precision,
             needed_boxes: false,
+            closed_exact: false,
             enclosures: Enclosures::new(ctx),
             memory: IdMap::default(),
             seed,
@@ -116,7 +119,19 @@ impl<'c, 'w> Evaluator<'c, 'w> {
             return Ok(known.clone());
         }
         self.ctx.check()?;
-        let result = self.compute(e)?;
+        let result = if self.closed_exact {
+            use crate::core::closed::Exact;
+            match super::closed::evaluate(self.ctx, e)? {
+                Exact::Number(v) => Evaluation::Value(v),
+                Exact::Undefined => Evaluation::Undefined,
+                _ => {
+                    self.note_needed_boxes();
+                    Evaluation::Unknown
+                }
+            }
+        } else {
+            self.compute(e)?
+        };
         self.memory.insert(e, result.clone());
         Ok(result)
     }

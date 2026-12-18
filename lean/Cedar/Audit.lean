@@ -152,7 +152,16 @@ import all Cedar.Verified.Box.Examples
 import all Cedar.Verified.Box.Log
 import all Cedar.Verified.Cancellation
 import all Cedar.Verified.Capacity
+import all Cedar.Verified.Checking.Arithmetic
+import all Cedar.Verified.Checking.Binary
+import all Cedar.Verified.Checking.Claims
+import all Cedar.Verified.Checking.Evaluation
 import all Cedar.Verified.Checking.Gaussian
+import all Cedar.Verified.Checking.Power
+import all Cedar.Verified.Checking.Progress
+import all Cedar.Verified.Checking.Semantics
+import all Cedar.Verified.Checking.Translation
+import all Cedar.Verified.Checking.Truth
 import all Cedar.Verified.Compare
 import all Cedar.Verified.CorrectDigit
 import all Cedar.Verified.Denormalize

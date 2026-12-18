@@ -66,11 +66,27 @@ line), seeded by the claim's content.
 | Claim | Level |
 |---|---|
 | Structurally trivial (`e = e`) | `cedar_proved` |
-| No symbols, decided by one exact evaluation | `cedar_proved` |
+| No symbols or declared functions, decided by the exact property core | `cedar_proved` |
 | No symbols, decided only by boxes | `numerically_checked`, never `cedar_proved` |
 | At least 4 agreeing points (exact or boxes; up to 8 are tried) | `numerically_checked` |
 | Fewer | `inconclusive` |
 | Any failing point | `ClaimRefuted` (for `replace_matching`, whose user rules need not be true: `inconclusive`) |
+
+For the closed evaluation path of `simplify`, `assume`, `replace_matching`,
+claims and steps, only the extracted `eval_property` can grant `cedar_proved`.
+Lean proves its positive decisions for normalized literal tables and arbitrary
+partial atoms. The adapter is trusted to read the right handles, builtin
+operations, guards, branches and literals. A root proposal must pass an exact
+check. Unsupported expressions are not treated as undefined. A box-decided
+guard or branch makes the entire pass numerical, even if the selected value
+is an integer. Structural and algebraic shortcuts are separate checks.
+
+Finite limit results are checked against the supplied Gaussian value by the
+same core. A zero-radius box does not earn exact evidence. The exact Taylor
+seed for sine and cosine at zero is proved; the leading-term and jet algorithms
+are not. Closed matrix entries and guards use extracted evaluation, not a
+proof of the matrix algorithm. See [Stage 2b](checker-extraction.md#stage-2b-as-built-exact-evaluation-of-closed-claims)
+for the exact contracts and remaining trust. This is not per-claim Lean replay.
 
 Every recorded step of the elementary-function rules checks at
 `numerically_checked` or better (slow test
