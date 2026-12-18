@@ -1,4 +1,4 @@
-//! Test-only instantiation of proposed session signatures.
+//! Session exports and common ownership checks for generated adapters.
 use crate::{Context, Status, WorkspaceHandle, context, panics, raw, status};
 use std::{ffi::c_char, sync::Arc};
 use verin::{Ctx, Error, Expr, Value, Workspace};
@@ -36,11 +36,7 @@ unsafe fn session_value(
         })
     }
 }
-#[allow(unused_variables)]
-mod proposed {
-    use super::*;
-    include!("generated/services.rs");
-}
+include!("../generated/services.rs");
 
 unsafe fn evaluate(ctx: *const Context, e: Expr, result: *mut u64) -> Status {
     // SAFETY: null or live context and writable output per the C contract.

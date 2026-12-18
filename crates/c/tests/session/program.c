@@ -1,6 +1,5 @@
-/* Contract exerciser. Only this translation unit sees the proposals. */
+/* Session services through the installed header and library. */
 #include "verin.h"
-#include "generated/services.inc"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -58,7 +57,16 @@ static void settings(Context *ctx, Context *other) {
     OK(verin_context_set_threads(ctx, 1));
     OK(verin_context_set_rounding(ctx, VERIN_ROUNDING_TOWARD_ZERO));
     OK(verin_context_set_recording(ctx, true));
+    OK(verin_context_set_minimum_evidence(ctx, VERIN_MINIMUM_EVIDENCE_LEAN_CERTIFIED));
+    OK(verin_context_set_minimum_evidence(ctx, VERIN_MINIMUM_EVIDENCE_NUMERICALLY_CHECKED));
     OK(verin_context_set_minimum_evidence(ctx, VERIN_MINIMUM_EVIDENCE_VERIN_PROVED));
+    const int32_t invalid[] = {INT32_MIN, -1, 4, 5, 6, INT32_MAX};
+    for (size_t i = 0; i < sizeof invalid / sizeof *invalid; ++i) {
+        assert(verin_context_set_minimum_evidence(ctx, invalid[i]) == VERIN_USAGE_ERROR);
+        const verin_error *error = verin_context_error(ctx);
+        assert(verin_error_kind(error) == VERIN_ERROR_INVALID_ARGUMENT);
+        assert(!strcmp(verin_error_parameter(error, NULL), "minimum_evidence"));
+    }
     OK(verin_context_set_time_limit(ctx, 2.5));
     OK(verin_context_set_memory_limit_engine(ctx, 50000000));
     OK(verin_context_set_memory_limit(ctx, 5000000000ULL));
@@ -135,6 +143,9 @@ static void recording(Context *ctx) {
     verin_value_free(steps);
     OK(verin_context_set_recording(ctx, false));
     OK(verin_context_set_minimum_evidence(ctx, 0));
+    OK(verin_context_settings(ctx, &data));
+    assert(verin_value_kind(field(data, "minimum_evidence")) == VERIN_VALUE_NOTHING);
+    verin_value_free(data);
 }
 
 static void lazy(verin_workspace *ws, Context *ctx) {

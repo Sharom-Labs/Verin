@@ -45,7 +45,6 @@ pub const GENERATED_DIRECTORIES: &[&str] = &[
     "crates/api/src/generated",
     "crates/python/src/generated",
     "crates/session/src/generated",
-    "crates/c/tests/session/generated",
     "crates/python/python/verin/_operations",
     "crates/c/src/generated",
     "crates/c/include",

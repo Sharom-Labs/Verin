@@ -35,7 +35,12 @@ pub static CORE_HEADER: std::sync::LazyLock<String> = std::sync::LazyLock::new(|
             "verin_status verin_context_set_{name}(verin_context* ctx, {argument});"
         ));
     }
-    include_str!("core.h").replace("/* generated limit setters */", &limits.join("\n"))
+    include_str!("core.h")
+        .replace("/* generated limit setters */", &limits.join("\n"))
+        .replace(
+            "/* generated session services */",
+            crate::session::GENERATED.header.trim_end(),
+        )
 });
 
 pub fn outputs(areas: &[(Area, Vec<&Operation>)]) -> Vec<OutputFile> {

@@ -297,3 +297,13 @@ const char* verin_declared_operation_parameter_type(size_t operation, size_t par
 /* The parameter's default as a new value, or NULL in result if it is required. */
 verin_status verin_declared_operation_parameter_default(size_t operation, size_t parameter,
                                                verin_value** result);
+
+/* Session settings and computation services. Counts are positive; minimum
+ * evidence accepts only the three thresholds below or zero to clear.
+ * One step cursor per context, closed by completion, step_close or context_free.
+ * error_resume returns a pending expression or 0; resume retries under new limits.
+ * Value outputs are owned. Records are lists of [text key, value] pairs;
+ * step yields a record with either "step" or "result". Save takes path and
+ * length, labels (a record), include_cache, then the report output. Load into
+ * a fresh workspace for isolation or an existing one to merge. */
+/* generated session services */

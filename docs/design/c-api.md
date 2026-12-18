@@ -1,6 +1,7 @@
 # The C API
 
-**Proposed** (2026-12-17, as built in `crates/c`). Follows the approved
+**Proposed** (2026-12-17, as built in `crates/c`), except for the approved
+[session services](#session-services-2026-12-18) and previously approved conventions. Follows the approved
 [Rust and C surface](architecture.md#rust-and-c-surface-approved-2026-12-16):
 one mechanical mapping from the declarations, errors as values, 64-bit
 handles that are never freed, panics that never cross the boundary, and a
@@ -264,18 +265,33 @@ values; see [the measurement](../measurements/2026-12-17-c-call-overhead.md).
 
 ## Session services (2026-12-18)
 
-**Public today.** The three limit setters keep their signatures. Their header
+**Approved 2026-12-18.** The three limit setters keep their signatures. Their header
 and implementations now come from `crates/declarations/src/session.rs`, as
 do the Python settings constructor and the shared immutable settings overlay.
 `verin_assume` already implements the [scoped rebuild](construction-and-conditions.md#assumptions-approved-2026-12-16):
 only the result carries the guard, never the context. The compiled C test
 checks both the rewritten result and the unchanged next calculation.
 
-**Implemented, pending C signature approval.** No new symbols in the installed
-library or header. `just generate` emits private declarations and wrappers under
-`crates/c/tests/session/generated/`; only the contract-test library includes
-them. The gate builds that library from the same binding modules and runs
-`crates/c/tests/session/program.c` against it. The internal `verin-session`
+The 19 approved additions to the installed `verin.h` and shared library are:
+
+| Purpose | Entry points |
+|---|---|
+| Restart | `verin_workspace_restart` |
+| Settings | `verin_context_settings`, `verin_context_set_digits`, `verin_context_set_bits`, `verin_context_set_rounding`, `verin_context_set_threads`, `verin_context_set_recording`, `verin_context_set_minimum_evidence` |
+| Lazy computations | `verin_evaluate`, `verin_step`, `verin_step_close` |
+| Limits | `verin_error_resume` (pending handle or zero), `verin_resume` (owned result) |
+| Structure | `verin_structure` |
+| Recording | `verin_recorded_steps`, `verin_certificate`, `verin_certificate_fields` |
+| Persistence | `verin_save`, `verin_load_into` |
+
+`verin_context_set_minimum_evidence` accepts `VERIN_MINIMUM_EVIDENCE_LEAN_CERTIFIED`
+(1), `VERIN_MINIMUM_EVIDENCE_VERIN_PROVED` (2), and
+`VERIN_MINIMUM_EVIDENCE_NUMERICALLY_CHECKED` (3). Zero clears the requirement.
+Every other number returns `VERIN_USAGE_ERROR` without changing the previous
+setting. Inconclusive, unsupported and failed are outcomes, not C thresholds.
+
+`just generate` emits the prototypes and `crates/c/src/generated/services.rs`.
+Both C programs link the production library. The internal `verin-session`
 crate uses the existing native APIs, not a second math dispatch table.
 
 - Restart takes a nonblocking exclusive lock on the shared generation; a
@@ -283,7 +299,7 @@ crate uses the existing native APIs, not a second math dispatch table.
   old handles, recordings and continuations cannot cross the restart. Refuse
   generation wrap instead of making the oldest handles live again.
 - All nine settings are scoped to the context. Digits and bits set the same
-  precision; the same choices and conversions serve Python. As before, zero
+  precision using the same conversion as Python. As before, zero
   removes a C limit. Invalid settings leave the old scope intact.
 - A context can step one pending expression at a time. A worker pauses at
   each recorded operation or construction until the next request. Completion,

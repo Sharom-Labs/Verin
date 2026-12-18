@@ -1,5 +1,5 @@
-//! Binding services outside mathematical dispatch. A proposal is generated
-//! for the compiled C contract test only, never installed with the library.
+//! Binding services outside mathematical dispatch.
+type Choices = &'static [(&'static str, &'static str)];
 #[derive(Clone, Copy)]
 pub enum Setting {
     Digits,
@@ -8,7 +8,8 @@ pub enum Setting {
     Bytes,
     Threads,
     Flag,
-    Choice(&'static str, &'static [(&'static str, &'static str)]),
+    /// Rust type, shared choices in C numbering order, Python-only names.
+    Choice(&'static str, Choices, Choices),
 }
 use Setting::*;
 pub const SETTINGS: &[(&str, Setting)] = &[
@@ -24,6 +25,7 @@ pub const SETTINGS: &[(&str, Setting)] = &[
                 ("toward_positive_infinity", "TowardPositiveInfinity"),
                 ("toward_negative_infinity", "TowardNegativeInfinity"),
             ],
+            &[],
         ),
     ),
     ("time_limit", Seconds),
@@ -39,6 +41,8 @@ pub const SETTINGS: &[(&str, Setting)] = &[
                 ("lean_certified", "LeanCertified"),
                 ("verin_proved", "VerinProved"),
                 ("numerically_checked", "NumericallyChecked"),
+            ],
+            &[
                 ("inconclusive", "Inconclusive"),
                 ("unsupported", "Unsupported"),
                 ("failed", "Failed"),
@@ -60,8 +64,8 @@ pub enum Service {
     Load,
 }
 use Service::*;
-/// Context services: stable only once their C spelling and shape are approved.
-pub const PROPOSALS: &[(&str, Service)] = &[
+/// Approved context services (2026-12-18).
+pub const SERVICES: &[(&str, Service)] = &[
     ("workspace_restart", Restart),
     ("context_settings", Read),
     ("evaluate", Evaluate),

@@ -302,6 +302,41 @@ const char* verin_declared_operation_parameter_type(size_t operation, size_t par
 verin_status verin_declared_operation_parameter_default(size_t operation, size_t parameter,
                                                verin_value** result);
 
+/* Session settings and computation services. Counts are positive; minimum
+ * evidence accepts only the three thresholds below or zero to clear.
+ * One step cursor per context, closed by completion, step_close or context_free.
+ * error_resume returns a pending expression or 0; resume retries under new limits.
+ * Value outputs are owned. Records are lists of [text key, value] pairs;
+ * step yields a record with either "step" or "result". Save takes path and
+ * length, labels (a record), include_cache, then the report output. Load into
+ * a fresh workspace for isolation or an existing one to merge. */
+verin_status verin_context_set_digits(verin_context*, uint64_t);
+verin_status verin_context_set_bits(verin_context*, uint64_t);
+#define VERIN_ROUNDING_NEAREST 1
+#define VERIN_ROUNDING_TOWARD_ZERO 2
+#define VERIN_ROUNDING_TOWARD_POSITIVE_INFINITY 3
+#define VERIN_ROUNDING_TOWARD_NEGATIVE_INFINITY 4
+verin_status verin_context_set_rounding(verin_context*, int32_t);
+verin_status verin_context_set_threads(verin_context*, uint64_t);
+verin_status verin_context_set_recording(verin_context*, bool);
+#define VERIN_MINIMUM_EVIDENCE_LEAN_CERTIFIED 1
+#define VERIN_MINIMUM_EVIDENCE_VERIN_PROVED 2
+#define VERIN_MINIMUM_EVIDENCE_NUMERICALLY_CHECKED 3
+verin_status verin_context_set_minimum_evidence(verin_context*, int32_t);
+verin_status verin_workspace_restart(verin_workspace*);
+verin_status verin_context_settings(verin_context*, verin_value**);
+verin_status verin_evaluate(verin_context*, verin_expression, verin_expression*);
+verin_status verin_step(verin_context*, verin_expression, verin_value**);
+verin_status verin_step_close(verin_context*);
+verin_status verin_resume(verin_context*, verin_value**);
+verin_expression verin_error_resume(const verin_error*);
+verin_status verin_structure(verin_context*, verin_expression, verin_value**);
+verin_status verin_recorded_steps(verin_context*, verin_value**);
+verin_status verin_certificate(verin_context*, verin_expression, verin_value**);
+verin_status verin_certificate_fields(verin_context*, const verin_value*, verin_value**);
+verin_status verin_save(verin_context*, const char*, size_t, const verin_value*, bool, verin_value**);
+verin_status verin_load_into(verin_context*, const char*, size_t, verin_value**);
+
 #ifdef __cplusplus
 }
 #endif

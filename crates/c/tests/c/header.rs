@@ -8,7 +8,7 @@ use std::path::Path;
 // Check the linked ABI, including exports produced by Rust macros. This
 // also catches proposals accidentally linked into the production library.
 fn exported() -> BTreeSet<String> {
-    let libraries = super::program::build(&["--package", "verin-c-library"], false);
+    let libraries = super::program::build();
     let (flags, name) = if cfg!(target_os = "macos") {
         (vec!["-gU"], "libverin_c.dylib")
     } else {

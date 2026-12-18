@@ -47,7 +47,7 @@ pub fn generate(operations: &[&Operation]) -> Result<Vec<OutputFile>, Vec<Proble
     let mut files = rust::outputs(&areas);
     files.extend(python::outputs(&areas));
     files.extend(c::outputs(&areas));
-    files.extend(session::outputs());
+    files.extend(session::GENERATED.files.iter().cloned());
     files.sort_by(|a, b| a.path.cmp(&b.path));
     Ok(files)
 }

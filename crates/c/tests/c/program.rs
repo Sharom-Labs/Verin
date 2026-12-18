@@ -1,6 +1,4 @@
-//! Compiles `program.c` against the header with the system C compiler,
-//! links it to the library, and runs it. The gate also exercises the private
-//! session contract against its own library, never the installed ABI.
+//! Compile both C programs against the installed header and shared library.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -17,32 +15,24 @@ fn target_directory() -> PathBuf {
 #[test]
 #[ignore = "slow: compiles and runs a C program (about a second)"]
 fn a_c_program_uses_the_api_end_to_end() {
-    exercise("c", "verin_c", &["--package", "verin-c-library"], false);
+    exercise("c");
 }
 
 #[test]
 #[ignore = "slow: compiled session contract, run explicitly by the gate"]
 fn session_contract() {
-    exercise(
-        "session",
-        "session_contract",
-        &["--package", "verin-c", "--example", "session_contract"],
-        true,
-    );
+    exercise("session");
 }
 
-pub(super) fn build(args: &[&str], example: bool) -> PathBuf {
+pub(super) fn build() -> PathBuf {
     // The tests build only the rlib; build the shared library (its own
     // crate) into the same target directory and profile (debug), every
     // time, so a library left from an older build is never the one tested.
     let target = target_directory();
-    let mut libraries = target.join("debug");
-    if example {
-        libraries.push("examples");
-    }
+    let libraries = target.join("debug");
     let built = Command::new(env!("CARGO"))
         .args(["build", "--quiet"])
-        .args(args)
+        .args(["--package", "verin-c-library"])
         .env("CARGO_TARGET_DIR", &target)
         .status()
         .unwrap();
@@ -51,9 +41,9 @@ pub(super) fn build(args: &[&str], example: bool) -> PathBuf {
     libraries
 }
 
-fn exercise(suite: &str, library: &str, args: &[&str], example: bool) {
+fn exercise(suite: &str) {
     let crate_root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let libraries = build(args, example);
+    let libraries = build();
     let output_directory =
         std::env::temp_dir().join(format!("verin-c-{suite}-{}", std::process::id()));
     std::fs::create_dir_all(&output_directory).unwrap();
@@ -65,7 +55,7 @@ fn exercise(suite: &str, library: &str, args: &[&str], example: bool) {
         .arg(crate_root.join("tests").join(suite).join("program.c"))
         .arg("-L")
         .arg(&libraries)
-        .arg(format!("-l{library}"))
+        .arg("-lverin_c")
         .arg(format!("-Wl,-rpath,{}", libraries.display()))
         .arg("-o")
         .arg(&program)
