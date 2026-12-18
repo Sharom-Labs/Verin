@@ -287,3 +287,55 @@ impl MultivariateRationalPolynomial {
         self.terms.len()
     }
 }
+
+impl MultivariateRationalPolynomial {
+    pub fn constant(
+        variable_count: usize,
+        order: MonomialOrder,
+        value: Rational,
+    ) -> MultivariateRationalPolynomial {
+        let mut terms = Vec::new();
+        if !value.is_zero() {
+            terms.push((Monomial::one(variable_count), value));
+        }
+        MultivariateRationalPolynomial {
+            variable_count,
+            order,
+            terms,
+        }
+    }
+
+    /// The variable `x_index`, or `None` when `index` is out of range.
+    #[allow(clippy::question_mark, clippy::vec_init_then_push)] // Use only extracted Option and Vec primitives.
+    pub fn variable(
+        variable_count: usize,
+        order: MonomialOrder,
+        index: usize,
+    ) -> Option<MultivariateRationalPolynomial> {
+        let Some(monomial) = Monomial::variable(variable_count, index) else {
+            return None;
+        };
+        let mut terms = Vec::new();
+        terms.push((monomial, Rational::ONE));
+        Some(MultivariateRationalPolynomial {
+            variable_count,
+            order,
+            terms,
+        })
+    }
+
+    /// A positive exponent hint for zero-set witnesses. The checker verifies
+    /// divisibility independently; no conclusion relies on the degree bound.
+    pub fn witness_exponent(&self) -> u64 {
+        let mut bound = 1;
+        let mut i = 0;
+        while i < self.terms.len() {
+            let d = self.terms[i].0.total_degree();
+            if d > bound {
+                bound = d;
+            }
+            i += 1;
+        }
+        bound
+    }
+}
