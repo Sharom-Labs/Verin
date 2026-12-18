@@ -422,6 +422,21 @@ fn excessive_goal_degree_is_refused_before_expanding_a_quotient() {
         );
         error(reply, "resource_limit");
     }
+    // Both input monomials fit individually; their LCM in Buchberger's
+    // algorithm does not. This must be an error rather than a process panic.
+    let reply = client.request(
+        "lcm",
+        json!({"variables":2, "goal":[["1",[]]],
+        "hypotheses":[[["1",[[0,u32::MAX - 1],[1,1]]]],[["1",[[0,1],[1,u32::MAX - 1]]]]]}),
+    );
+    assert!(
+        reply["error"]["message"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("total degree"),
+        "{reply}"
+    );
+    error(reply, "resource_limit");
     client.close();
 }
 

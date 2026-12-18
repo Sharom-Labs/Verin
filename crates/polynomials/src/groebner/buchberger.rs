@@ -103,7 +103,7 @@ impl<R: Coefficients> Computation<'_, R> {
         }
         self.elements.push(element);
         let h = self.elements.len() - 1;
-        update(&self.elements, &mut self.basis, &mut self.pairs, h);
+        update(&self.elements, &mut self.basis, &mut self.pairs, h)?;
         Ok(None)
     }
 

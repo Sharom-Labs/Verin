@@ -4,7 +4,7 @@
 
 use std::cmp::Ordering;
 
-use crate::MonomialOrder;
+use crate::{MonomialOrder, PolynomialError};
 
 use super::reduction::{Divisor, Element};
 use super::sparse::{compare, coprime, divides, least_common_multiple, mask};
@@ -34,14 +34,14 @@ pub(crate) fn update<V: Clone>(
     basis: &mut Vec<Divisor>,
     pairs: &mut Vec<Pair>,
     h: usize,
-) {
+) -> Result<(), PolynomialError> {
     let lead_h = elements[h].polynomial.leading();
     let mut candidates = Vec::with_capacity(basis.len());
     for divisor in basis.iter() {
         let lead_g = elements[divisor.element].polynomial.leading();
         candidates.push(Candidate {
             element: divisor.element,
-            lcm: least_common_multiple(lead_g, lead_h),
+            lcm: least_common_multiple(lead_g, lead_h).ok_or(PolynomialError::ExponentOverflow)?,
             coprime: coprime(lead_g, lead_h),
         });
     }
@@ -63,8 +63,8 @@ pub(crate) fn update<V: Clone>(
         let lead_first = elements[pair.first].polynomial.leading();
         let lead_second = elements[pair.second].polynomial.leading();
         !(divides(lead_h, &pair.lcm)
-            && least_common_multiple(lead_first, lead_h) != pair.lcm
-            && least_common_multiple(lead_second, lead_h) != pair.lcm)
+            && least_common_multiple(lead_first, lead_h).as_deref() != Some(pair.lcm.as_slice())
+            && least_common_multiple(lead_second, lead_h).as_deref() != Some(pair.lcm.as_slice()))
     });
     let sugar_h = elements[h].sugar;
     for index in kept {
@@ -88,6 +88,7 @@ pub(crate) fn update<V: Clone>(
         element: h,
         mask: mask(lead_h),
     });
+    Ok(())
 }
 
 /// Removes and returns the pair of least sugar, ties broken by the
