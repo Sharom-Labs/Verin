@@ -1,8 +1,84 @@
 use super::hashing::internal;
 use crate::node::Node;
-use crate::{Ctx, Error, ErrorKind, Expr, FactBits, NodeView, PendingSpec, Value};
+use crate::{Ctx, Error, ErrorKind, Expr, FactBits, NodeView, OperationId, PendingSpec, Value};
 
 impl<'w> Ctx<'w> {
+    /// Defers a declared operation, using any cheap validation and facts
+    /// the operation registered, and captures the current result settings.
+    pub fn defer_operation(
+        &self,
+        operation: OperationId,
+        arguments: Vec<Value>,
+    ) -> Result<Expr, Error> {
+        self.check()?;
+        let entry = self
+            .registry()
+            .operation_entry(operation)
+            .ok_or_else(|| internal("unknown operation"))?;
+        let facts = match entry.pending_facts {
+            Some(hook) => self
+                .unassumed(|ctx| hook(ctx, ctx.registry().operation_name(operation), &arguments))?,
+            None => Default::default(),
+        };
+        self.pending(PendingSpec {
+            operation,
+            arguments,
+            settings: self.settings.clone(),
+            facts,
+        })
+    }
+
+    /// The origin operation of a pending node, without evaluating it.
+    pub fn pending_operation(&self, expression: Expr) -> Result<Option<OperationId>, Error> {
+        let NodeView::Pending(id) = self.view(expression)? else {
+            return Ok(None);
+        };
+        let entry = self
+            .store()
+            .pending(id)
+            .ok_or_else(|| internal("unknown pending value"))?;
+        Ok(Some(entry.spec.operation))
+    }
+
+    /// Whether this computation still has work left. Never starts it.
+    pub fn is_deferred(&self, expression: Expr) -> Result<bool, Error> {
+        if !self.workspace().has_pending(expression)? {
+            return Ok(false);
+        }
+        let mut stack = vec![expression];
+        let mut seen = crate::IdSet::default();
+        while let Some(e) = stack.pop() {
+            if !self.workspace().has_pending(e)? || !seen.insert(e) {
+                continue;
+            }
+            self.check()?;
+            match self.view(e)? {
+                NodeView::Pending(id) => {
+                    let entry = self
+                        .store()
+                        .pending(id)
+                        .ok_or_else(|| internal("unknown pending value"))?;
+                    let Some(result) = entry.result.get() else {
+                        return Ok(true);
+                    };
+                    stack.push(*result);
+                }
+                NodeView::Call { arguments, .. } => stack.extend_from_slice(arguments),
+                NodeView::Apply { head, arguments } => {
+                    stack.push(head);
+                    stack.extend_from_slice(arguments);
+                }
+                NodeView::Guarded { value, conditions } => {
+                    stack.push(value);
+                    stack.extend_from_slice(conditions);
+                }
+                NodeView::Lambda { body, .. } => stack.push(body),
+                _ => {}
+            }
+        }
+        Ok(false)
+    }
+
     /// Creates a deferred value. Its facts are available at once.
     ///
     /// Pending values are identified by their specification (operation,
@@ -89,11 +165,27 @@ impl<'w> Ctx<'w> {
     /// values are returned unchanged. The result is kept,
     /// so forcing again does not recompute.
     pub fn force(&self, e: Expr) -> Result<Expr, Error> {
+        self.force_until(e, false, false)
+    }
+
+    /// Observes bounded work while leaving an unbounded computation available
+    /// to an operation with a finite structural query.
+    pub fn force_bounded(&self, e: Expr) -> Result<Expr, Error> {
+        self.force_until(e, true, false)
+    }
+
+    fn force_until(
+        &self,
+        e: Expr,
+        bounded_only: bool,
+        keep_presentation: bool,
+    ) -> Result<Expr, Error> {
         let mut current = e;
         loop {
             let record = self.record_of(current)?;
             let view = record.node.view();
-            if record.facts.bits.contains(FactBits::PRESENTATION)
+            if !keep_presentation
+                && record.facts.bits.contains(FactBits::PRESENTATION)
                 && let NodeView::Call {
                     arguments: [value, ..],
                     ..
@@ -110,6 +202,9 @@ impl<'w> Ctx<'w> {
                 .pending(id)
                 .ok_or_else(|| internal("unknown pending value"))?;
             if let Some(unbounded) = &entry.unbounded {
+                if bounded_only {
+                    return Ok(current);
+                }
                 let name = self.registry().operation_name(entry.spec.operation);
                 return Err(Error::new(
                     ErrorKind::InvalidArgument {
@@ -131,7 +226,7 @@ impl<'w> Ctx<'w> {
             let output = self
                 .unassumed(|plain| {
                     plain.with_settings(spec.settings.clone(), |ctx| {
-                        ctx.call(spec.operation, &spec.arguments)
+                        ctx.call_observing(spec.operation, spec.arguments.clone())
                     })
                 })
                 .map_err(|mut error| {
@@ -142,6 +237,10 @@ impl<'w> Ctx<'w> {
                     {
                         *resume = Some(id);
                     }
+                    let name = self.registry().operation_name(spec.operation);
+                    error
+                        .message
+                        .push_str(&format!(" (while evaluating deferred `{name}`)"));
                     error
                 })?;
             let Value::Expr(result) = output else {
@@ -154,6 +253,39 @@ impl<'w> Ctx<'w> {
             // by determinism, and the first one stored is kept.
             let _ = entry.result.set(result);
             current = *entry.result.get().unwrap_or(&result);
+        }
+    }
+    /// Observes an expression, computing pending values anywhere inside it.
+    pub fn force_tree(&self, e: Expr) -> Result<Expr, Error> {
+        if self.facts(e)?.bits.0 & FactBits::HAS_PENDING == 0 {
+            return Ok(e);
+        }
+        self.check()?;
+        let all = |items: &[Expr]| -> Result<Vec<Expr>, Error> {
+            items.iter().map(|&item| self.force_tree(item)).collect()
+        };
+        match self.view(e)? {
+            NodeView::Pending(_) => {
+                let result = self.force_until(e, false, true)?;
+                self.force_tree(result)
+            }
+            NodeView::Call {
+                function,
+                arguments,
+            } => self.construct(function, &all(arguments)?),
+            NodeView::Apply { head, arguments } => {
+                let head = self.force_tree(head)?;
+                self.apply(head, &all(arguments)?)
+            }
+            NodeView::Guarded { value, conditions } => {
+                let value = self.force_tree(value)?;
+                self.guarded(value, &all(conditions)?)
+            }
+            NodeView::Lambda { arity, body } => {
+                let body = self.force_tree(body)?;
+                self.lambda(arity, body)
+            }
+            _ => Ok(e),
         }
     }
 }
