@@ -132,6 +132,20 @@ impl Run {
         &self.limits
     }
 
+    /// A copy with a deadline measured from now, bounded by the original
+    /// workspace deadline. The original run remains available to distinguish
+    /// an operation budget from an interrupt of the enclosing computation.
+    pub fn within(&self, duration: std::time::Duration) -> Run {
+        let mut run = self.clone();
+        let deadline = self.clock.elapsed().saturating_add(duration);
+        run.limits.time_limit = Some(
+            self.limits
+                .time_limit
+                .map_or(deadline, |limit| limit.min(deadline)),
+        );
+        run
+    }
+
     /// A run with the same limits, clock, cancellation, memory accounting,
     /// and threads that can also be stopped on its own, by the returned
     /// token, without cancelling this one (a run a host builds has no such
