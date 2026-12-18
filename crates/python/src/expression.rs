@@ -67,31 +67,7 @@ fn apply_arithmetic(
     /// Subtraction is adding the product with -1; division is multiplying
     /// by the power -1.
     use BuiltinFunction::{Add, Multiply, Power};
-    if ctx.facts(a)?.domain.shape.is_some() || ctx.facts(b)?.domain.shape.is_some() {
-        use verin::LinearAlgebraOperations;
-        let value = match operation {
-            verin::Arithmetic::Multiply => ctx.matrix_multiply(a, b, Default::default())?,
-            verin::Arithmetic::Add => ctx.matrix_add(a, b, Default::default())?,
-            verin::Arithmetic::Subtract => ctx.matrix_add(
-                a,
-                ctx.matrix_multiply(minus_one(ctx)?, b, Default::default())?,
-                Default::default(),
-            )?,
-            verin::Arithmetic::Power => {
-                let verin::NodeView::Integer(n) = ctx.view(b)? else {
-                    return Err(Error::new(
-                        ErrorKind::InvalidArgument {
-                            parameter: "exponent".into(),
-                        },
-                        "use an integer matrix exponent",
-                    ));
-                };
-                ctx.matrix_power(a, n, Default::default())?
-            }
-            verin::Arithmetic::Divide => {
-                ctx.matrix_multiply(a, ctx.power(b, minus_one(ctx)?)?, Default::default())?
-            }
-        };
+    if let Some(value) = verin::matrix_binary(ctx, operation, a, b)? {
         return Ok((value, ctx.node_kind(value)?));
     }
     let (a, b) = (ctx.force(a)?, ctx.force(b)?);
@@ -147,7 +123,7 @@ impl Expression {
         })
     }
 
-    fn observe(&self, py: Python<'_>) -> PyResult<Expr> {
+    pub(crate) fn observe(&self, py: Python<'_>) -> PyResult<Expr> {
         if !self.pending {
             return Ok(self.handle);
         }

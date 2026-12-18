@@ -44,6 +44,7 @@ impl Object {
                 .collect()
         };
         if let Ok(expression) = object.cast::<Expression>() {
+            expression.get().observe(object.py())?;
             return Ok(Object::Expression(Handle::of(expression.get(), home)));
         }
         if let Ok(flag) = object.cast::<PyBool>() {

@@ -72,6 +72,25 @@ int main(void) {
     CHECK(verin_polynomial_ring_evaluate(ctx, polynomial, two, NULL, &evaluated) == VERIN_OK);
     check_text(ctx, evaluated, "1");
 
+    /* Shape facts survive deferral, including a symbolic product. */
+    verin_expression real_set, dims, matrix_set, left_matrix, right_matrix, product, inverse;
+    CHECK(verin_construct(ctx, "Reals", 5, NULL, 0, &real_set) == VERIN_OK);
+    verin_expression dimensions[] = {two, two};
+    CHECK(verin_construct(ctx, "tuple", 5, dimensions, 2, &dims) == VERIN_OK);
+    CHECK(verin_power(ctx, real_set, dims, &matrix_set) == VERIN_OK);
+    verin_symbol_options matrix_symbol;
+    verin_symbol_options_init(&matrix_symbol);
+    matrix_symbol.domain = matrix_set;
+    CHECK(verin_symbol(ctx, "A", 1, &matrix_symbol, &left_matrix) == VERIN_OK);
+    CHECK(verin_symbol(ctx, "B", 1, &matrix_symbol, &right_matrix) == VERIN_OK);
+    CHECK(verin_multiply(ctx, left_matrix, right_matrix, &product) == VERIN_OK);
+    CHECK(verin_inverse(ctx, product, NULL, &inverse) == VERIN_OK);
+    verin_value *shape = NULL;
+    CHECK(verin_shape(ctx, inverse, NULL, &shape) == VERIN_OK);
+    CHECK(verin_value_list_length(shape) == 2);
+    CHECK(verin_value_expression(verin_value_list_item(shape, 0), &evaluated) == VERIN_OK && evaluated == two);
+    verin_value_free(shape);
+
     /* Decimal text is not first converted to a C double. */
     verin_expression tenth = VERIN_NO_EXPRESSION;
     CHECK(verin_exact(ctx, "0.1", VERIN_NUL_TERMINATED, NULL, &tenth) == VERIN_OK);

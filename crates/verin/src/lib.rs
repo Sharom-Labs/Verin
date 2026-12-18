@@ -26,6 +26,46 @@ pub use verin_kernel::*;
 #[doc(hidden)]
 pub use verin_numeric::{APPROXIMATION, Arithmetic, FLOAT, rounded_binary};
 
+/// Shared operator dispatch for C and Python. Inspect shape before forcing
+/// either operand: otherwise a pending inverse cannot turn into a solve.
+#[doc(hidden)]
+pub fn matrix_binary(
+    ctx: &Ctx<'_>,
+    operation: Arithmetic,
+    a: Expr,
+    b: Expr,
+) -> Result<Option<Expr>, Error> {
+    if ctx.facts(a)?.domain.shape.is_some() || ctx.facts(b)?.domain.shape.is_some() {
+        let value = match operation {
+            Arithmetic::Multiply => ctx.matrix_multiply(a, b, Default::default())?,
+            Arithmetic::Add => ctx.matrix_add(a, b, Default::default())?,
+            Arithmetic::Subtract => ctx.matrix_add(
+                a,
+                ctx.matrix_multiply(ctx.integer(Integer::from_i64(-1))?, b, Default::default())?,
+                Default::default(),
+            )?,
+            Arithmetic::Power => {
+                let NodeView::Integer(n) = ctx.view(b)? else {
+                    return Err(Error::new(
+                        ErrorKind::InvalidArgument {
+                            parameter: "exponent".into(),
+                        },
+                        "use an integer matrix exponent",
+                    ));
+                };
+                ctx.matrix_power(a, n, Default::default())?
+            }
+            Arithmetic::Divide => ctx.matrix_multiply(
+                a,
+                ctx.power(b, ctx.integer(Integer::from_i64(-1))?)?,
+                Default::default(),
+            )?,
+        };
+        return Ok(Some(value));
+    }
+    Ok(None)
+}
+
 /// The process registry: every crate's registrations, frozen once and
 /// shared by every workspace.
 ///
