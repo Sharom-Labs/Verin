@@ -168,6 +168,12 @@ impl Engine<'_, '_, '_> {
             if self.report.budget_exhausted {
                 return Ok(current);
             }
+            if self.tools.measure.is_default()
+                && stop::at_read_once_floor(self.tools.ctx, current, current, current_size)?
+            {
+                self.room();
+                return Ok(current);
+            }
             if resumable {
                 self.tools.ctx.checkpoint(|| Value::Expr(current));
             }
@@ -262,35 +268,43 @@ impl Engine<'_, '_, '_> {
                     let arithmetic = function == BuiltinFunction::Add.id()
                         || function == BuiltinFunction::Multiply.id()
                         || function == BuiltinFunction::Power.id();
-                    let mut changed = false;
-                    let mut new = Vec::with_capacity(arguments.len());
-                    for &argument in arguments {
-                        let value = self.visit(argument, !arithmetic)?;
-                        changed |= value != argument;
-                        new.push(value);
-                    }
-                    let node = if changed {
-                        ctx.construct(function, &new)?
-                    } else {
-                        e
+                    let node = match self.visit_arguments(arguments, !arithmetic)? {
+                        Some(new) => ctx.construct(function, &new)?,
+                        None => e,
                     };
                     self.local(node, root)?
                 }
             }
-            NodeView::Apply { head, arguments } => {
-                let mut changed = false;
-                let mut new = Vec::with_capacity(arguments.len());
-                for &argument in arguments {
-                    let value = self.visit(argument, true)?;
-                    changed |= value != argument;
-                    new.push(value);
-                }
-                if changed { ctx.apply(head, &new)? } else { e }
-            }
+            NodeView::Apply { head, arguments } => match self.visit_arguments(arguments, true)? {
+                Some(new) => ctx.apply(head, &new)?,
+                None => e,
+            },
             _ => e,
         };
         self.memo.insert((e, root), result);
         Ok(result)
+    }
+
+    /// Most parts in a fixed-point sweep stay unchanged. Borrow their
+    /// canonical children unless the first replacement requires a rebuild.
+    fn visit_arguments(
+        &mut self,
+        arguments: &[Expr],
+        root: bool,
+    ) -> Result<Option<Vec<Expr>>, Error> {
+        let mut new: Option<Vec<Expr>> = None;
+        for (index, &argument) in arguments.iter().enumerate() {
+            let value = self.visit(argument, root)?;
+            if let Some(new) = &mut new {
+                new.push(value);
+            } else if value != argument {
+                let mut rebuilt = Vec::with_capacity(arguments.len());
+                rebuilt.extend_from_slice(&arguments[..index]);
+                rebuilt.push(value);
+                new = Some(rebuilt);
+            }
+        }
+        Ok(new)
     }
 
     /// Rewrites one part while some method makes it strictly smaller; the
@@ -462,8 +476,15 @@ fn enters(ctx: &Ctx<'_>, function: verin_kernel::FunctionId) -> bool {
         return false;
     }
     let registry = ctx.registry();
-    Some(function) != registry.function("rule")
-        && Some(function) != registry.function("pattern_variable")
+    // Looking up an interned descriptor is cheaper than hashing these two
+    // names for every visited arithmetic or elementary call. Keep decorated
+    // functions with the same name distinct from the two special heads.
+    registry
+        .function_descriptor(function)
+        .is_none_or(|descriptor| {
+            !matches!(descriptor.name.as_str(), "rule" | "pattern_variable")
+                || Some(function) != registry.function(&descriptor.name)
+        })
 }
 
 /// Novel trig chains and definition unfolding must pass the existing

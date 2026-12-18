@@ -26,6 +26,7 @@ def test_numeric_work_budgets_are_rejected(budget, error):
 @pytest.mark.parametrize("strategy", ["passes", "search", "portfolio"])
 @pytest.mark.parametrize(("source", "expected"), [
     ("3*sin(x)^2 + 3*cos(x)^2 + y", "y + 3"),
+    ("a*x + b*x + c", "x*(a+b) + c"),
     ("cos(x)*cos(y) + sin(x)*sin(y)", "cos(x - y)"),
     ("2^((pi + 2*I*log(-1 + sqrt(1 - 2*I) + I))^2/4)", None),  # issue_17141_slow
 ])

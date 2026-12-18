@@ -21,7 +21,7 @@ pub(crate) struct Measure {
     memo: IdMap<Expr, u64>,
     /// `matrix`, a container that counts nothing itself.
     matrix: Option<FunctionId>,
-    elementary_definition: Option<verin_kernel::PropertyKey>,
+    pub(crate) elementary_definition: Option<verin_kernel::PropertyKey>,
     weights: Vec<(FunctionId, u64)>,
     callback: Option<CostFunction>,
 }

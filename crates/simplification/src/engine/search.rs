@@ -149,9 +149,11 @@ impl Engine<'_, '_, '_> {
         if cost == 0 || self.methods.is_empty() || !self.room() {
             return Ok(baseline);
         }
-        if cost <= 3
-            && self.tools.measure.is_default()
-            && super::stop::at_extraction_floor(self.tools.ctx, input, baseline, cost)?
+        if self.tools.measure.is_default()
+            && ((cost <= 3
+                && super::stop::at_extraction_floor(self.tools.ctx, input, baseline, cost)?)
+                || (input != baseline
+                    && super::stop::at_read_once_floor(self.tools.ctx, input, baseline, cost)?))
         {
             self.room();
             return Ok(baseline);

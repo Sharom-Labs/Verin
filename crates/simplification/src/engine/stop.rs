@@ -34,6 +34,80 @@ pub(super) fn at_extraction_floor(
     Ok(free_scalar_tree(ctx, best, &mut seen)? && free_scalar_tree(ctx, input, &mut seen)?)
 }
 
+/// A sum/product whose leaves are distinct free symbols depends on each
+/// of them: the two sides of every operation have disjoint variables.
+/// Local moves on a plain polynomial stay in scalar arithmetic,
+/// where an expression of cost k has at most k+1 leaves. Thus a read-once
+/// result with k+1 independent symbols cannot shrink further.
+pub(super) fn at_read_once_floor(
+    ctx: &Ctx<'_>,
+    input: Expr,
+    best: Expr,
+    cost: u64,
+) -> Result<bool, Error> {
+    if !(2..=8).contains(&cost) {
+        return Ok(false);
+    }
+    let mut symbols = IdSet::default();
+    if !read_once(ctx, best, &mut symbols)? || symbols.len() as u64 != cost + 1 {
+        return Ok(false);
+    }
+    Ok(input == best || polynomial_tree(ctx, input, &mut IdSet::default())?)
+}
+
+fn free_symbol(ctx: &Ctx<'_>, e: Expr, id: verin_kernel::SymbolId) -> Result<bool, Error> {
+    Ok(ctx.symbol_definition(id)?.domain.is_none() && !matches!(ctx.facts(e)?, Cow::Owned(_)))
+}
+
+fn read_once(ctx: &Ctx<'_>, e: Expr, symbols: &mut IdSet<Expr>) -> Result<bool, Error> {
+    ctx.check()?;
+    Ok(match ctx.view(e)? {
+        NodeView::Symbol(id) => symbols.insert(e) && free_symbol(ctx, e, id)?,
+        NodeView::Call {
+            function,
+            arguments,
+        } if function == B::Add.id() || function == B::Multiply.id() => {
+            for &arg in arguments {
+                if !read_once(ctx, arg, symbols)? {
+                    return Ok(false);
+                }
+            }
+            true
+        }
+        _ => false,
+    })
+}
+
+fn polynomial_tree(ctx: &Ctx<'_>, e: Expr, seen: &mut IdSet<Expr>) -> Result<bool, Error> {
+    if !seen.insert(e) {
+        return Ok(true);
+    }
+    ctx.check()?;
+    Ok(match ctx.view(e)? {
+        NodeView::Symbol(id) => free_symbol(ctx, e, id)?,
+        NodeView::Integer(_) | NodeView::Rational(_) => true,
+        NodeView::Call {
+            function,
+            arguments,
+        } if function == B::Add.id() || function == B::Multiply.id() => {
+            for &arg in arguments {
+                if !polynomial_tree(ctx, arg, seen)? {
+                    return Ok(false);
+                }
+            }
+            true
+        }
+        NodeView::Call {
+            function,
+            arguments: [base, power],
+        } if function == B::Power.id() => {
+            matches!(ctx.view(*power)?, NodeView::Integer(n) if !n.is_negative())
+                && polynomial_tree(ctx, *base, seen)?
+        }
+        _ => false,
+    })
+}
+
 /// The local Fu-only search is closed on polynomial expressions in waves
 /// of rational multiples of a single symbol. Its moves add and scale the
 /// angles, and use only ring operations on the wave values. They never
@@ -399,9 +473,18 @@ fn free_scalar_tree(ctx: &Ctx<'_>, e: Expr, seen: &mut IdSet<Expr>) -> Result<bo
         NodeView::Call {
             function,
             arguments,
-        } if [B::Add, B::Multiply, B::Power, B::Sin, B::Cos, B::Exp]
-            .iter()
-            .any(|f| f.id() == function) =>
+        } if [
+            B::Add,
+            B::Multiply,
+            B::Power,
+            B::Sin,
+            B::Cos,
+            B::Exp,
+            B::Log,
+            B::Tan,
+        ]
+        .iter()
+        .any(|f| f.id() == function) =>
         {
             for &arg in arguments {
                 if !free_scalar_tree(ctx, arg, seen)? {
