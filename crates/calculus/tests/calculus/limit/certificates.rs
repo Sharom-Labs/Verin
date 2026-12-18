@@ -63,6 +63,7 @@ fn rational_quotients_are_proved() {
 #[test]
 fn analytic_quotients_are_proved() {
     assert!(proved("sin(x)/x", "0", LimitSide::Both));
+    assert!(proved("tan(x)/x", "0", LimitSide::Both));
     assert!(proved("(1 - cos(x))/x**2", "0", LimitSide::Both));
 }
 
@@ -75,6 +76,30 @@ fn poles_prove_their_direction() {
         verdict(&[("x", "Reals")], "1/x", "0", LimitSide::Both, None),
         Ok(EvidenceLevel::CedarProved)
     );
+}
+
+#[test]
+fn opposite_poles_must_name_the_same_problem() {
+    assert_eq!(
+        verdict(
+            &[("x", "Reals")],
+            "1/x",
+            "0",
+            LimitSide::Both,
+            Some("no_limit(x, x, 0, one_sided_limits(-infinity, infinity))")
+        ),
+        Ok(EvidenceLevel::Unsupported)
+    );
+}
+
+#[test]
+fn left_and_right_analytic_poles_replay_after_cancellation() {
+    assert_eq!(
+        verdict(&[], "(exp(x)-1)/x^4", "0", LimitSide::Left, None),
+        Ok(EvidenceLevel::CedarProved)
+    );
+    assert!(proved("(cos(x)-1)/x^4", "0", LimitSide::Right));
+    assert!(refuted("(exp(x)-1)/x^4", "0", LimitSide::Left, "infinity"));
 }
 
 #[test]

@@ -14,8 +14,9 @@
 //!
 //! The expected outcome (a value, `±∞`, `complex_infinity`, or a
 //! nonexistence with its one-sided limits) is compared with the claim:
-//! exact agreement is `cedar_proved`, agreement of boxes
-//! `numerically_checked`, a disagreement refutes. Inputs with parameters,
+//! `cedar_proved` requires replay through the extracted finite or pole
+//! checker. Boxes and unreplayed arithmetic give at most numerical
+//! evidence. A disagreement refutes. Inputs with parameters,
 //! guarded or piecewise results, and the other methods (Gruntz, oscillation,
 //! log-series) are `unsupported`. An unevaluated `limit(...)` claims
 //! nothing, so it holds.
@@ -35,7 +36,7 @@ pub const LIMIT: &str = "limit";
 pub const LIMIT_LEADING_TERMS: &str = "limit_leading_terms";
 
 pub(crate) const CHECKS: Checks = Checks {
-    verified: false,
+    verified: true,
     operations: &[("limit", LIMIT_LEADING_TERMS, Some(check_limit))],
     certificates: &[(
         LIMIT,
@@ -110,7 +111,8 @@ pub(crate) fn check_limit(
     let side = match side.as_str() {
         "left" => -1,
         "right" => 1,
-        _ => 0,
+        "both" => 0,
+        _ => return Ok(EvidenceLevel::Unsupported),
     };
     let side_code = ctx.integer(cedar_kernel::Integer::from_i64(i64::from(side)))?;
     let claim = ctx.construct_builtin(
@@ -129,7 +131,7 @@ pub(crate) fn check_limit_payload(
         return Ok(EvidenceLevel::Failed);
     };
     let side = match ctx.view(side)? {
-        NodeView::Integer(n) => n.signum() as i8,
+        NodeView::Integer(n) if matches!(n.to_i64(), Some(-1..=1)) => n.signum() as i8,
         _ => return Ok(EvidenceLevel::Failed),
     };
     check(ctx, expression, variable, to, side, result, claim)
@@ -174,7 +176,15 @@ fn check(
     // A nonexistence repeats the problem: only its evidence is a claim.
     let claimed = match ctx.view(result)? {
         NodeView::Call { arguments, .. } if is_call_of(ctx, result, "no_limit")? => {
-            arguments.last().copied().unwrap_or(result)
+            // Distinct one-sided poles can witness nonexistence only for
+            // this two-sided problem, not a different one with the same signs.
+            let &[e, x, a, evidence] = arguments else {
+                return Ok(EvidenceLevel::Unsupported);
+            };
+            if (e, x, a, side) != (expression, variable, to, 0) {
+                return Ok(EvidenceLevel::Unsupported);
+            }
+            evidence
         }
         _ => result,
     };

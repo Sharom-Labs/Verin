@@ -9,6 +9,7 @@ pub(crate) mod euler;
 pub mod gaussian;
 pub mod identity;
 pub(crate) mod irreducible;
+pub(crate) mod jet;
 pub(crate) mod lifted;
 pub mod matrix;
 pub(crate) mod radical;

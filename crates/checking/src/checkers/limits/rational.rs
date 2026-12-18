@@ -44,7 +44,7 @@ pub(super) fn check(
     let expected = if m < n {
         Expected::Value(Evaluation::Value(Gaussian::ZERO))
     } else if m == n {
-        Expected::Value(Evaluation::Value(ratio))
+        Expected::Value(Evaluation::Value(ratio.clone()))
     } else if ratio.is_real() {
         let sign = ratio.real.signum() as i8;
         let parity = if (m - n) % 2 == 1 { direction } else { 1 };
@@ -54,7 +54,7 @@ pub(super) fn check(
     };
     if let Expected::Value(Evaluation::Value(value)) = &expected {
         if closed::proves(ctx, &Request::Value(value, result))? {
-            return Ok(EvidenceLevel::CedarProved);
+            return super::jets::finite(ctx, problem, result);
         }
         return match closed::evaluate(ctx, result)? {
             Exact::Number(_) => Err(refuted(claim)),
@@ -63,7 +63,7 @@ pub(super) fn check(
         };
     }
     if matches_outcome(ctx, &expected, result)? {
-        Ok(EvidenceLevel::CedarProved)
+        super::jets::pole(ctx, problem, m - n, &ratio, &expected)
     } else {
         Err(refuted(claim))
     }

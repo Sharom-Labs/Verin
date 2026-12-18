@@ -1,13 +1,14 @@
-//! `taylor_coefficients` first compares exact sparse jets including their
-//! valuations, log weights and symbolic coefficients (`exact`, `jet`).
-//! For ordinary Taylor claims outside that algebra, use the independent
-//! forward-mode jets of [`super::taylor`] at the centre. A closed exact
-//! evaluation proves the claim. Sampling parameters or using enclosures
-//! supplies at most numerical evidence. Undefined samples are skipped.
+//! `taylor_coefficients` compares exact sparse jets including their
+//! valuations, log weights and symbolic coefficients.
+//! Only a replay by `core::jet` proves the claimed remainder. For ordinary
+//! Taylor claims outside that algebra, use the independent forward-mode
+//! jets of [`super::taylor`] at the centre, at most numerical evidence
+//! even for closed inputs. Undefined samples are skipped.
 mod exact;
 mod jet;
 pub use exact::{Leading, exact_leading};
 pub(crate) use exact::{Path, expansion, log_scalar};
+pub(in crate::checkers) use exact::{pole_hint, scaled};
 
 use cedar_kernel::{
     Ctx, Error, EvidenceLevel, Expr, IdMap, Integer, NodeView, StandardDomain, Truth, Value,
@@ -15,8 +16,8 @@ use cedar_kernel::{
 
 use super::super::Checks;
 use super::super::evaluate::{Evaluation, Evaluator};
-use super::super::points::{applies_declared_function, symbols};
-use super::super::sampling::{Outcome, Verdict, check_at_points};
+use super::super::points::symbols;
+use super::super::sampling::{Verdict, check_at_points};
 use super::super::{agrees, finish, split_guards};
 use super::taylor::Taylor;
 
@@ -27,7 +28,7 @@ pub const TAYLOR_COEFFICIENTS: &str = "taylor_coefficients";
 pub const SERIES_EXPANSION: &str = "series_expansion";
 
 pub(crate) const CHECKS: Checks = Checks {
-    verified: false,
+    verified: true,
     operations: &[("series_expansion", TAYLOR_COEFFICIENTS, Some(check_series))],
     certificates: &[(
         SERIES_EXPANSION,
@@ -169,18 +170,25 @@ fn check_claim(
     let (value, guards) = split_guards(ctx, result)?;
     if guards.is_empty()
         && let Some(s) = expansion(ctx, &fields)?
-        && let Some(ok) = exact::optional(exact::verify(ctx, expression, &s))?
     {
-        if ok {
+        if exact::proved(ctx, expression, &s)? {
             return Ok(EvidenceLevel::CedarProved);
         }
-        return Err(super::super::sampling::refuted(
-            ctx,
-            statement()?,
-            &Default::default(),
-            &[],
-            "a series expansion",
-        )?);
+        // A refusal is not a counterexample. The wider native algebra
+        // can still compare the full symbolic prefix or refute a bad term.
+        match exact::optional(exact::verify(ctx, expression, &s))? {
+            Some(true) => return Ok(EvidenceLevel::NumericallyChecked),
+            Some(false) => {
+                return Err(super::super::sampling::refuted(
+                    ctx,
+                    statement()?,
+                    &Default::default(),
+                    &[],
+                    "a series expansion",
+                )?);
+            }
+            None => {}
+        }
     }
     let NodeView::Call {
         arguments: [_, a, dir, _, order, ..],
@@ -258,18 +266,8 @@ fn check_claim(
         }
         Ok(combined)
     })?;
-    // The input is not among the sampled roots: a declared function in it
-    // is one random sample, never a proof (B3 in
-    // docs/design/checker-extraction.md).
-    let outcome = match outcome {
-        Outcome::Level(EvidenceLevel::CedarProved)
-            if applies_declared_function(ctx, &[expression])? =>
-        {
-            Outcome::Level(EvidenceLevel::NumericallyChecked)
-        }
-        other => other,
-    };
     finish(ctx, outcome, &roots, statement, "a series expansion")
+        .map(super::super::sampled_evidence)
 }
 
 fn mentions(ctx: &Ctx<'_>, e: Expr, variable: Expr) -> Result<bool, Error> {

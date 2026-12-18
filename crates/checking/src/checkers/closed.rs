@@ -263,3 +263,19 @@ pub(super) fn proves(ctx: &Ctx<'_>, request: &Request<'_>) -> Result<bool, Error
     };
     Ok(!t.refused && eval_property(&property, &t.literals, ctx.run())?)
 }
+
+pub(super) fn finite_jet(
+    ctx: &Ctx<'_>,
+    e: &crate::core::jet::Germ,
+    result: Expr,
+) -> Result<bool, Error> {
+    let mut t = Tree::new(ctx);
+    let answer = t.read(result, DEPTH, Value)?;
+    if t.refused {
+        return Ok(false);
+    }
+    match crate::core::jet::finite(e, &answer, &t.literals, ctx.run()) {
+        Err(cedar_arithmetic::ArithmeticError::NotDetermined) => Ok(false),
+        v => Ok(v?),
+    }
+}
