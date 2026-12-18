@@ -1,11 +1,10 @@
 //! Names in LaTeX: `\alpha`, `x_{1}`, `\hat{x}`, `{}^{14}_{6}C`, `\sin`.
 
 use verin_kernel::{
-    BuiltinFunction, Ctx, Decorations, Error, ErrorKind, FunctionDescriptor, FunctionId, Mark,
-    SymbolId,
+    Ctx, Decorations, Error, ErrorKind, FunctionDescriptor, FunctionId, Mark, SymbolId,
 };
 
-use crate::names::{greek_latex, standard_character};
+use crate::names::greek_latex;
 use crate::numbers::write_unsigned;
 
 /// Functions LaTeX has operator commands for.
@@ -25,7 +24,7 @@ pub(super) fn write_symbol(ctx: &Ctx<'_>, id: SymbolId, out: &mut String) -> Res
     Ok(())
 }
 
-pub(super) fn descriptor<'w>(
+pub(crate) fn descriptor<'w>(
     ctx: &Ctx<'w>,
     id: FunctionId,
 ) -> Result<&'w FunctionDescriptor, Error> {
@@ -38,20 +37,43 @@ pub(super) fn descriptor<'w>(
 }
 
 pub(super) fn write_function(ctx: &Ctx<'_>, id: FunctionId, out: &mut String) -> Result<(), Error> {
-    if id == BuiltinFunction::NegativeInfinity.id() {
-        out.push_str("-\\infty");
+    write_head(ctx, descriptor(ctx, id)?, out)
+}
+
+pub(super) fn write_head(
+    ctx: &Ctx<'_>,
+    descriptor: &FunctionDescriptor,
+    out: &mut String,
+) -> Result<(), Error> {
+    if let Some(latex) = super::notation::head(&descriptor.name) {
+        if descriptor.decorations.is_empty() {
+            out.push_str(latex);
+        } else {
+            write_name(&descriptor.name, &descriptor.decorations, true, out);
+        }
         return Ok(());
     }
-    if id == BuiltinFunction::ComplexInfinity.id() {
-        out.push_str("\\tilde{\\infty}");
-        return Ok(());
-    }
-    let descriptor = descriptor(ctx, id)?;
-    if descriptor.decorations.is_empty()
-        && let Some((_, latex)) = standard_character(&descriptor.name)
+    extension_head(ctx, descriptor, out)
+}
+
+#[cold]
+fn extension_head(
+    ctx: &Ctx<'_>,
+    descriptor: &FunctionDescriptor,
+    out: &mut String,
+) -> Result<(), Error> {
+    if ctx
+        .registry()
+        .property_key(super::REQUIRE_SPELLING)
+        .is_some()
     {
-        out.push_str(latex);
-        return Ok(());
+        return Err(Error::new(
+            ErrorKind::Internal,
+            format!(
+                "no LaTeX spelling for bundled head {:?}; please report this bug",
+                descriptor.name
+            ),
+        ));
     }
     write_name(&descriptor.name, &descriptor.decorations, true, out);
     Ok(())
@@ -161,6 +183,19 @@ fn write_escaped(text: &str, out: &mut String) {
             '_' | '#' | '$' | '%' | '&' | '{' | '}' => {
                 out.push('\\');
                 out.push(c);
+            }
+            '<' => out.push_str(r"\lt{}"),
+            '>' => out.push_str(r"\gt{}"),
+            ' ' => out.push_str(r"\ "),
+            '\n' => out.push_str(r"\mathtt{\backslash n}"),
+            '\r' => out.push_str(r"\mathtt{\backslash r}"),
+            '\t' => out.push_str(r"\mathtt{\backslash t}"),
+            c if c.is_control() || matches!(c, '\u{2028}' | '\u{2029}') => {
+                use std::fmt::Write;
+                // Names are math text, not Markdown block boundaries or
+                // literal HTML. Keep unusual whitespace visible in LaTeX.
+                write!(out, r"\mathtt{{\backslash u{:04x}}}", u32::from(c))
+                    .expect("writing to a String cannot fail");
             }
             '~' => out.push_str("\\textasciitilde{}"),
             '^' => out.push_str("\\textasciicircum{}"),

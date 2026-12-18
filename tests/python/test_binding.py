@@ -27,9 +27,21 @@ def test_x_over_x_prints_one_where_x_is_nonzero(capsys):
     assert result is quotient
 
 
-def test_print_takes_a_form(capsys):
-    (x + 1).print("code")
-    assert capsys.readouterr().out == "x + 1\n"
+@pytest.mark.parametrize(("form", "expected"), [("code", "x/2"), ("pretty", "x\n─\n2")])
+def test_print_takes_a_form(form, expected, capsys):
+    # See docs/design/printing-and-parsing.md, "Examples by binding".
+    e = Expression.parse("x/2")
+    assert Expression.parse(str(e)) == e
+    assert e.print(form) is e
+    assert capsys.readouterr().out == expected + "\n"
+    assert e.to_text(form) == expected
+
+
+def test_notebook_display_wraps_latex_without_changing_the_plain_forms():
+    e = x / 2
+    assert e._repr_latex_() == e._repr_markdown_() == "$$\n" + e.to_latex() + "\n$$"
+    assert Expression.parse(str(e)) == e
+    assert eval(repr(e), {"x": x}) == e
 
 
 def test_a_misspelled_form_raises_with_a_suggestion():
@@ -170,3 +182,41 @@ def test_to_python_rebuilds_the_value_in_a_fresh_namespace_and_workspace(case):
         assert isinstance(rebuilt, Expression)
         assert not rebuilt.is_deferred
         assert rebuilt == sample()
+
+
+@pytest.mark.parametrize("label", ["z", "界", "界界", "界界界"])
+def test_pretty_matrix_aligns_columns_in_terminal_cells(label):
+    from unicodedata import combining, east_asian_width
+    from verin import Matrix
+
+    wide = Symbol(label, decorations=Decorations(over="hat"))
+    rendered = Matrix([[wide / 2, 5], [x, 7]]).to_text("pretty")
+    # Independently count the display columns occupied before the right
+    # bracket. The wide character spans two columns; the hat spans none.
+    def columns(text):
+        return sum(0 if combining(c) else 2 if east_asian_width(c) in {"F", "W"} else 1 for c in text)
+
+    top, bar, bottom, last = rendered.splitlines()
+    assert wide.to_text() in top and "2" in bottom
+    assert "─" * columns(wide.to_text()) in bar
+    assert "5" in bar and "x" in last and "7" in last
+    assert len({columns(row) for row in (top, bar, bottom, last)}) == 1
+    assert columns(bar[: bar.index("5")]) == columns(last[: last.index("7")])
+
+
+@pytest.mark.parametrize(("degree", "index"), [(2, ""), (3, "3"), (5, "5")])
+def test_pretty_radical_preserves_its_index_and_entire_radicand(degree, index):
+    e = (x + 1) ** Rational(1, degree)
+    roof, base = e.to_text("pretty").splitlines()
+    assert roof == index + "┌" + "─" * len("x + 1")
+    assert base == " " * len(index) + "√x + 1"
+    assert Expression.parse(str(e)) == e
+
+
+def test_notebook_treats_newlines_and_angle_brackets_in_names_as_math_text():
+    e = Symbol("note\n\n<tag>")
+    assert e._repr_markdown_().splitlines() == [
+        "$$",
+        r"\mathit{note\mathtt{\backslash n}\mathtt{\backslash n}\lt{}tag\gt{}}",
+        "$$",
+    ]

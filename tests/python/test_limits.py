@@ -60,6 +60,14 @@ def test_an_undecided_limit_is_unevaluated():
     assert not result.is_complete()
 
 
+def test_an_undecided_limit_puts_the_approach_below_the_operator():
+    result = parse("exp(a*x)").limit(x, to=infinity)
+    body, approach = result.to_text("pretty").splitlines()
+    assert "lim" in body and "exp(a·x)" in body
+    assert approach.strip() == "x → ∞"
+    assert result.to_latex() == r"\lim_{x\to \infty} \exp\left(a x\right)"
+
+
 def test_invalid_input_raises():
     with pytest.raises(InvalidArgument):
         x.limit(x)

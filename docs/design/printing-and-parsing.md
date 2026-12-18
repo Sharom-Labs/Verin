@@ -154,6 +154,83 @@ c14 = Symbol("C", decorations=Decorations(left_superscript="14", left_subscript=
   a derivative of a function, lambdas,
   and left scripts with characters that have no super- or subscript form.
 
+### Pretty layout and notebook display
+
+`to_text("pretty")` returns a Unicode terminal layout, and `print("pretty")`
+prints that same layout without changing the value. It aligns operators on
+baselines, stacks numerator over denominator, raises exponents, draws radical
+bars, and lays out matrix columns and piecewise cases. Unevaluated integrals show
+the differential; a limit's approach appears below `lim`. Width is measured in
+terminal cells rather than bytes: a combining accent takes no column and a wide
+character takes two. The one-line form remains the text to give the parser;
+there is no parser for the 2-D form and no ASCII pretty form. Bounded sums and
+definite integrals have no corresponding expression shapes in the engine yet.
+
+`to_latex()` is source without display delimiters. The bundled registry's heads
+have explicit LaTeX spellings, with applied layouts for forms such as matrices,
+intervals, complex rectangles, and piecewise values. Declared names and their
+decorations retain their named notation. In marimo a bare expression is displayed
+as typeset math; Jupyter can use the same LaTeX via its standard rich display.
+Neither notebook protocol changes the plain, parseable forms or requires a
+notebook package to be installed alongside Verin.
+
+### Examples by binding
+
+For a fraction, keep the one-line form for a round trip and choose pretty only
+for reading:
+
+```python
+from verin import Expression
+
+e = Expression.parse("x/2")
+assert Expression.parse(str(e)) == e
+assert e.print("pretty") is e  # x, a horizontal rule, and 2 on separate lines
+```
+
+This runs in the [Python binding tests](../../tests/python/test_binding.py).
+For a standalone Python round trip without predeclared names, use
+`exec(e.to_python(), names)` as described [below](#standalone-python-source).
+
+In Rust, with a workspace context `ctx`, the typed calls take generated options:
+
+```rust
+use verin::{ParseOptions, ParsingOperations, PrintingOperations, ToTextForm, ToTextOptions};
+
+let e = ctx.parse("x/2", ParseOptions::default())?;
+let line = ctx.to_text(e, ToTextOptions::default())?;
+assert_eq!(ctx.parse(&line, ParseOptions::default())?, e);
+let options = ToTextOptions { form: Some(ToTextForm::Pretty) };
+assert_eq!(ctx.to_text(e, options)?, "x\n─\n2");
+```
+
+This runs in the [typed Rust tests](../../crates/verin/tests/verin/printing.rs).
+
+In C, the same workspace context owns both handles. Pass the returned byte
+length directly to the parser; free each owned text result after using it.
+This example uses the `CHECK` helper in the
+[compiled C program](../../crates/c/tests/c/program.c):
+
+```c
+verin_expression original, rebuilt;
+char* text = NULL;
+size_t length = 0;
+CHECK(verin_parse(ctx, "x/2", VERIN_NUL_TERMINATED, NULL, &original) == VERIN_OK);
+CHECK(verin_to_text(ctx, original, NULL, &text, &length) == VERIN_OK);
+if (text != NULL) {
+    CHECK(verin_parse(ctx, text, length, NULL, &rebuilt) == VERIN_OK);
+    CHECK(original == rebuilt);
+}
+verin_text_free(text);
+
+verin_to_text_options options;
+verin_to_text_options_init(&options);
+options.form = VERIN_TO_TEXT_FORM_PRETTY;
+text = NULL;
+CHECK(verin_to_text(ctx, original, &options, &text, &length) == VERIN_OK);
+CHECK(text != NULL && strcmp(text, "x\n─\n2") == 0);
+verin_text_free(text);
+```
+
 ### Standalone Python source
 
 `to_python()` is generated from the printing declaration. Unlike `repr`,

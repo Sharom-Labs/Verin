@@ -236,3 +236,38 @@ fn factor_degree(ctx: &Ctx<'_>, factor: Expr, transparent: bool) -> Result<i64, 
         _ => 0,
     })
 }
+
+/// Matrix rows, all of the same nonzero length. Empty matrices use the
+/// explicit constructor notation so their shape is not hidden.
+pub(crate) fn matrix_rows<'w>(
+    ctx: &Ctx<'w>,
+    arguments: &'w [Expr],
+) -> Result<Option<Vec<&'w [Expr]>>, Error> {
+    let mut rows = Vec::with_capacity(arguments.len());
+    for &row in arguments {
+        match ctx.view(row)? {
+            NodeView::Call {
+                function,
+                arguments: entries,
+            } if function == BuiltinFunction::Tuple.id()
+                && !entries.is_empty()
+                && rows
+                    .first()
+                    .is_none_or(|first: &&[Expr]| first.len() == entries.len()) =>
+            {
+                rows.push(entries)
+            }
+            _ => return Ok(None),
+        }
+    }
+    Ok((!rows.is_empty()).then_some(rows))
+}
+
+/// The direction code on an unevaluated one-sided limit.
+pub(crate) fn approach_side(ctx: &Ctx<'_>, side: Expr) -> Result<Option<&'static str>, Error> {
+    Ok(match resolve(ctx, side, true)?.1 {
+        NodeView::Integer(n) if small(n) == Some(1) => Some("⁺"),
+        NodeView::Integer(n) if small(n) == Some(-1) => Some("⁻"),
+        _ => None,
+    })
+}
