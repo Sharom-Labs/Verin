@@ -113,7 +113,7 @@ fn limited<T>(result: &Result<T, Error>) -> bool {
     matches!(
         result,
         Err(Error {
-            kind: ErrorKind::Interrupted { .. },
+            kind: ErrorKind::Interrupted { .. } | ErrorKind::Incomplete { .. },
             ..
         })
     )
@@ -208,7 +208,8 @@ impl Session {
     pub fn evaluate(&mut self, ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
         let outcome = evaluate(ctx, e)?;
         if let CallOutcome::Incomplete(part) = outcome {
-            self.journal.save(ctx, Request::Force(e));
+            self.journal
+                .save(ctx, Request::Force(verin::pending_budget_source(ctx, e)?));
             return Ok(part);
         }
         let CallOutcome::Value(Value::Expr(result)) = outcome else {
@@ -269,7 +270,8 @@ impl Session {
                 let outcome =
                     capture_interrupt(ctx, "step", &[Value::Expr(e)], result.map(Value::Expr))?;
                 if matches!(outcome, CallOutcome::Incomplete(_)) {
-                    self.journal.save(ctx, Request::Force(e));
+                    self.journal
+                        .save(ctx, Request::Force(verin::pending_budget_source(ctx, e)?));
                 }
                 Ok(fields([(
                     "result",

@@ -179,6 +179,11 @@ in the chosen ring; they do not silently promote to a larger field. A formal
 characteristic polynomial over a finite field keeps that field as its
 coefficient domain. Over a polynomial entry ring, its fresh formal variable
 follows the original generators in the result ring's variable order.
+A deferred rectangular `echelon_form()` exposes its shape without reducing
+entries, and the result retains its declared ring. Tiny integer and finite
+field inverses and negative powers reject a known nonunit determinant
+before deferring; the check uses the declared ring, not the representatives
+as rational numbers.
 
 ## Units
 

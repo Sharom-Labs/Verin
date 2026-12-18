@@ -103,8 +103,9 @@ handle equality is not a mathematical equality test.
   than accidentally returning a solution family for a singular matrix.
 - Integer determinant comparisons use exact row norm bounds, a zero row,
   strict diagonal dominance or exclusion modulo a prime. A zero modular
-  image does not prove singularity. Triangular rational determinants use
-  the diagonal. Undecided cases can force the determinant.
+  image does not prove singularity. Triangular integer determinants compare
+  exactly from the diagonal without forming a pending result. Triangular
+  rational determinants also use the diagonal when forced. Undecided cases can force the determinant.
 - Exponential actions use exact terminating propagation, including scalar
   shifts. A nonzero remainder is not rounded away: unsupported cases stay
   symbolic. Determinant and inverse can use the trace and negation identities.

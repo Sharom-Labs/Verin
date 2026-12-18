@@ -137,9 +137,10 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
         strict!("matrix_power", power::matrix_power_operation),
         operations::pending::facts,
     )?;
-    builder.operation(
+    builder.operation_with_pending_facts(
         "echelon_form",
         strict!("echelon_form", echelon::echelon_form_operation),
+        operations::pending::facts,
     )?;
     builder.operation(
         "row_space",
