@@ -29,12 +29,12 @@ def _evidence(record) -> Evidence | None:
 @dataclass(frozen=True)
 class Step:
     method: str
-    rule: str
-    before: Expression
+    rule: str | None
+    before: Expression | None
     after: Expression | None
-    size_before: int
-    size_after: int
-    seconds: float
+    size_before: int | None
+    size_after: int | None
+    seconds: float | None
     accepted: bool
     conditions: tuple[Expression, ...]
     evidence: Evidence | None

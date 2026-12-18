@@ -5,7 +5,7 @@ import pytest
 from verin import (
     Expression, Integer, InvalidArgument, LazyExpression, Matrix, Rational,
     ShapeMismatch, SingularMatrix, Solution, Symbol, Workspace, gcd, infinity,
-    load, pseudo_remainder, resultant,
+    exp, load, pseudo_remainder, resultant,
 )
 
 
@@ -18,7 +18,7 @@ from verin import (
     "series_expansion", "limit", "integrate", "replace_matching", "substitute",
     "substitute_exact", "simplify", "solve", "linear_solve", "row_reduce",
     "characteristic_polynomial", "echelon_form", "determinant", "inverse",
-    "matrix_power", "cofactor_matrix", "adjugate",
+    "matrix_power", "cofactor_matrix", "adjugate", "exp",
 ])
 def test_deferred_operations_are_observationally_equivalent(tmp_path, operation, n):
     """A pending result can replace the eager value in output, keys and saves."""
@@ -33,6 +33,7 @@ def test_deferred_operations_are_observationally_equivalent(tmp_path, operation,
             "matrix_power": lambda: Matrix([[n**3, 0], [0, 1]]),
             "cofactor_matrix": lambda: Matrix([[1, 0], [0, n]]),
             "adjugate": lambda: Matrix([[1, 0], [0, n]]),
+            "exp": lambda: Matrix([[1, n], [0, 1]]),
         }
         obj, args, kwargs = {
             "expand": ((x + n)**2, (), {}),
@@ -56,9 +57,12 @@ def test_deferred_operations_are_observationally_equivalent(tmp_path, operation,
             "characteristic_polynomial": (matrix, (x,), {}),
             "echelon_form": (matrix, (), {}),
             "matrix_power": (matrix, (3,), {}),
+            "exp": (Matrix([[0, n], [0, 0]]), (), {}),
         }.get(operation, (matrix if operation in default else polynomial, (), {}))
         free = {"gcd": gcd, "pseudo_remainder": pseudo_remainder, "resultant": resultant}
-        if operation in free:
+        if operation == "exp":
+            call, args = exp, (obj,)
+        elif operation in free:
             call = free[operation]
             args = (polynomial, x - n) if operation == "gcd" else (polynomial, x - n, x)
         else:
@@ -66,7 +70,7 @@ def test_deferred_operations_are_observationally_equivalent(tmp_path, operation,
         lazy = call.lazy(*args, **kwargs)
         result_class = (
             Matrix if operation in {"inverse", "matrix_power", "adjugate", "cofactor_matrix",
-                                    "linear_solve", "row_reduce", "echelon_form", "jacobian"}
+                                    "linear_solve", "row_reduce", "echelon_form", "jacobian", "exp"}
             else Solution if operation == "solve" else Expression
         )
         assert isinstance(lazy, (Expression,)) and isinstance(lazy, LazyExpression)
@@ -159,3 +163,56 @@ def test_observing_a_lazy_operation_honors_its_budget():
     assert not partial.is_complete()
     assert [part.reason for part in partial.incomplete_parts()] == ["time_limit"]
     assert expression.expand(budget=timedelta(seconds=1)).evaluate() == expression.expand().evaluate()
+
+
+@pytest.mark.slow
+def test_lazy_step_iteration_pauses_and_can_replay_after_evaluation():
+    from verin import Step
+
+    with Workspace() as workspace:
+        x = Symbol("step_x")
+        pending = ((x + 2)**3).expand.lazy()
+        iterator = iter(pending)
+        assert pending.is_deferred
+        first = next(iterator)
+        assert isinstance(first, Step) and pending.is_deferred
+        with pytest.raises(InvalidArgument, match="stepped computation"):
+            workspace.restart()
+        steps = [first, *iterator]
+        expected = x**3 + 6*x**2 + 12*x + 8
+        assert steps[-1].after == expected
+        assert not pending.is_deferred and pending.evaluate() == expected
+        assert pending.describe()[-1].after == expected
+        assert isinstance(expected.describe(), str)
+
+
+@pytest.mark.slow
+def test_abandoned_step_iterator_releases_the_workspace():
+    import gc
+
+    with Workspace() as workspace:
+        x = Symbol("abandoned_step_x")
+        pending = ((x + 2)**3).expand.lazy()
+        iterator = iter(pending)
+        assert next(iterator)
+        del iterator
+        gc.collect()
+        workspace.restart()
+
+
+@pytest.mark.slow
+def test_unbounded_lazy_describe_requires_a_stop():
+    x = Symbol("describe_series_x")
+    series = (1 / (1 - x)).series_expansion.lazy(x)
+    with pytest.raises(InvalidArgument, match="up_to"):
+        series.describe()
+
+
+@pytest.mark.parametrize("n", [1, 2, 5])
+def test_differentiate_a_pending_antiderivative_without_integrating(n):
+    x = Symbol("integral_shortcut_x")
+    f = x**n + 3*x + 1
+    pending = f.integrate.lazy(x)
+    assert pending.derivative(x) == f
+    assert pending.is_deferred
+    assert pending.evaluate().derivative(x) == f

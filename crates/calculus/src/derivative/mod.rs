@@ -312,6 +312,33 @@ pub(crate) fn variable_argument(
     }
 }
 
+/// A pending integral may publish a checked structural derivative for its
+/// own integration variable. Budget wrappers and recordings still observe
+/// the original invocation (including its method and certificate path).
+fn integral_derivative(ctx: &Ctx<'_>, e: Expr, variable: Expr) -> Result<Option<Expr>, Error> {
+    if ctx.recording()
+        || !ctx
+            .pending_operation(e)?
+            .is_some_and(|id| ctx.registry().operation_name(id) == "integrate")
+    {
+        return Ok(None);
+    }
+    let facts = ctx.facts(e)?;
+    let read = |name| {
+        let key = ctx.fact_slot(name)?;
+        facts
+            .slots
+            .iter()
+            .find(|(slot, _)| *slot == key)
+            .map(|(_, value)| Expr::from_bits(value.0))
+    };
+    Ok(if read("integrate.derivative_variable") == Some(variable) {
+        read("integrate.derivative_body")
+    } else {
+        None
+    })
+}
+
 /// `derivative(expression, variable, order)`.
 pub(crate) fn derivative_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     let [
@@ -330,16 +357,18 @@ pub(crate) fn derivative_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result
         .to_i64()
         .filter(|order| (0..=u32::MAX as i64).contains(order))
         .ok_or_else(|| crate::invalid("order", "the order must be a nonnegative integer"))?;
-    let (result, cites) = derivative(ctx, *expression, variable, order as u32)?;
+    if order == 1
+        && let Some(body) = integral_derivative(ctx, *expression, variable)?
+    {
+        return Ok(Value::Expr(body));
+    }
+    // Only the certified-by-construction observation above bypasses force.
+    // Retain eager handling of all other operand trees and of order zero.
+    let expression = ctx.force_tree(*expression)?;
+    let (result, cites) = derivative(ctx, expression, variable, order as u32)?;
     if ctx.recording() {
         crate::certificates::record_derivative(
-            ctx,
-            arguments,
-            *expression,
-            variable,
-            order,
-            result,
-            cites,
+            ctx, arguments, expression, variable, order, result, cites,
         )?;
     }
     Ok(Value::Expr(result))
