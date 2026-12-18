@@ -42,7 +42,9 @@ EXCLUDED_FILES = {
     "LICENSES/BSD-3-Clause.txt",
     "LICENSES/MIT.txt",
 }
-EXCLUDED_TREES = ("docs/measurements/", "crates/osr/data/integration/")
+EXCLUDED_TREES = ("docs/measurements/", "crates/osr/data/")
+REWRITE_EXCEPTIONS = {"crates/osr/data/NOTICE.md"}
+OLD_WORKSPACE_CRATE = Path("crates/cedar")
 # Move these modules to Verin but do not rewrite their contents. The actual
 # five generators replace them from the renamed Rust crates. The hand-written
 # Checking/Loop.lean intentionally is not in this list.
@@ -76,7 +78,9 @@ def generated_step(path: str) -> str | None:
 
 
 def excluded(path: str) -> bool:
-    return path in EXCLUDED_FILES or path.startswith(EXCLUDED_TREES)
+    return path not in REWRITE_EXCEPTIONS and (
+        path in EXCLUDED_FILES or path.startswith(EXCLUDED_TREES)
+    )
 
 
 def git(root: Path, *args: str) -> bytes:
@@ -107,7 +111,7 @@ def source_parents(root: Path, path: Path):
 def plan(root: Path) -> tuple[list[Change], list[str], set[Path]]:
     changes = []
     pending = []
-    old_dirs: set[Path] = set()
+    old_dirs = {root / OLD_WORKSPACE_CRATE}
     paths: dict[str, str] = {}
     for name in inventory(root):
         old = root.joinpath(*PurePosixPath(name).parts)
@@ -164,11 +168,11 @@ def plan(root: Path) -> tuple[list[Change], list[str], set[Path]]:
     return changes, pending, old_dirs
 
 
-def prune_empty_dirs(old_dirs: set[Path]) -> None:
+def prune_empty_dirs(root: Path, old_dirs: set[Path]) -> None:
     # An empty old crate would still match Cargo's `crates/*` workspace glob.
     # Never remove untracked/ignored content or directories leading to it.
     for directory in sorted(old_dirs, key=lambda p: (-len(p.parts), p.as_posix())):
-        if directory.is_symlink():
+        if directory.is_symlink() or any(p.is_symlink() for p in source_parents(root, directory)):
             continue
         try:
             directory.rmdir()
@@ -196,9 +200,15 @@ def main() -> int:
                     change.old.rename(change.new)
                 if change.contents is not None:
                     change.new.write_bytes(change.contents)
-            prune_empty_dirs(old_dirs)
+            prune_empty_dirs(ROOT, old_dirs)
             print(f"Renamed {sum(c.old != c.new for c in changes)} paths; "
                   f"rewrote {sum(c.contents is not None for c in changes)} files.")
+        obsolete_crate = ROOT / OLD_WORKSPACE_CRATE
+        if obsolete_crate.exists() or obsolete_crate.is_symlink():
+            message = f"{OLD_WORKSPACE_CRATE}: old directory still matches the Cargo workspace glob"
+            if not args.check:
+                raise ValueError(message + "; move any remaining local files out of it")
+            pending.append(message)
         for item in pending:
             print(item)
         if not changes and not pending:
