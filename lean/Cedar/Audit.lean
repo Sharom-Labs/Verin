@@ -245,9 +245,12 @@ import all Cedar.Verified.Checking.Structure.Biquadratic
 import all Cedar.Verified.Checking.Structure.Center
 import all Cedar.Verified.Checking.Structure.Claims
 import all Cedar.Verified.Checking.Structure.Derivative
+import all Cedar.Verified.Checking.Structure.FieldReplay
 import all Cedar.Verified.Checking.Structure.FiniteField
 import all Cedar.Verified.Checking.Structure.FrobeniusReplay
 import all Cedar.Verified.Checking.Structure.Hensel
+import all Cedar.Verified.Checking.Structure.IntegerImage
+import all Cedar.Verified.Checking.Structure.LiftModulus
 import all Cedar.Verified.Checking.Structure.LiftedReplay
 import all Cedar.Verified.Checking.Structure.LiftedTraversal
 import all Cedar.Verified.Checking.Structure.Mignotte
