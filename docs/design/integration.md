@@ -224,8 +224,9 @@ hits are refuted, then a missing power proof. A hit need not give a primitive.
   None of the 311 completed with the algorithm-only leg of `auto` in
   isolation. Calling those algorithms again is not the missing step.
 
-Two bounded changes of coordinates now follow a failed profile pass on an
-unrestricted real symbol. For `u = a + b xⁿ`, rewrite `xⁿ⁻¹ P(xⁿ) uᵖ dx`
+Two bounded changes of coordinates now follow the last failed profile pass
+on an unrestricted real symbol. Ordinary Laurent polynomials in the original
+variable can be collected after the first pass to avoid deep recurrences. For `u = a + b xⁿ`, rewrite `xⁿ⁻¹ P(xⁿ) uᵖ dx`
 as `P((u−a)/b) uᵖ du/(n b)`. Expand only the polynomial (degree ≤ 12),
 then apply the existing power rules, including logarithmic cases. For a
 common affine phase, collect at most 12 Laurent terms in sine and cosine
@@ -235,12 +236,12 @@ fractional powers. These are native linearity and substitution steps, not
 new OSR theorems. Child citations do not authorize whole-claim Lean replay.
 
 `coverage_on_rubi_problems` before → after (same sample and limits):
-**266 → 526 complete** (7.9% → 15.5%), 3,086 → 2,827 incomplete, 32 → 31
+**266 → 525 complete** (7.9% → 15.5%), 3,086 → 2,827 incomplete, 32 → 32
 Rubi timeouts. All previous completions survived. Median / nearest-rank p95
 among completions (integrate and force, not checking, rounded to 0.1 ms):
-**2.0 / 66.3 → 1.7 / 35.2 ms**. Different mixes, not paired speedups.
-The 260 gains were 126 trig, 99 algebraic, 33 hyperbolic and two independent.
-All 526 passed differentiation (60 exact, 466 numerical; no refutations).
+**2.0 / 66.3 → 2.1 / 41.6 ms**. Different mixes, not paired speedups.
+The 259 gains were 126 trig, 98 algebraic, 33 hyperbolic and two independent.
+All 525 passed differentiation (60 exact, 465 numerical; no refutations).
 `auto` completed 354 → 580; the shared solver clock expired on 84 rows in
 both runs, including timeouts in `auto` after Rubi had returned.
 
