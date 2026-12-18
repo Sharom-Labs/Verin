@@ -1,4 +1,4 @@
-//! Bounded certificates for rational polynomials of degree at most two.
+//! Arithmetic replay for rational irreducibility certificates.
 
 /// Check that the discriminant is negative or strictly between two
 /// consecutive integer squares. The square-root search is not trusted.
@@ -22,4 +22,14 @@ pub(crate) fn quadratic(a: i64, b: i64, c: i64, k: i64) -> bool {
         return false;
     }
     k * k < delta && delta < (k + 1) * (k + 1)
+}
+
+/// Choose the unique representative in the half-open interval (-m/2, m/2].
+pub(crate) fn centered_coefficient(
+    x: &cedar_arithmetic::Integer,
+    m: &cedar_arithmetic::Integer,
+    run: &cedar_execution::Run,
+) -> Result<cedar_arithmetic::Integer, cedar_arithmetic::ArithmeticError> {
+    let (_, r) = x.divide_floor(m, run)?;
+    Ok(if r.add(&r) > *m { r.subtract(m) } else { r })
 }

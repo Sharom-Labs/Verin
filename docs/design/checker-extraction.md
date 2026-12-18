@@ -834,8 +834,12 @@ reader's atom/coordinate correspondence and the product decomposition
 from the presented syntax. Integer content normalization is still an
 adapter check. The univariate branch proves linear irreducibility and
 bounded quadratic irreducibility by checking a negative discriminant or
-a discriminant strictly between consecutive integer squares. The
-square-root search is not trusted. `minimal_polynomial` uses the same
+a discriminant strictly between consecutive integer squares. For monic
+quartics of the form `x^4 + b*x^2 + 1`, three such quadratic checks also
+prove irreducibility: one rules out linear factors and a product of even
+quadratics; the other two rule out equal constant terms `±1` in a product
+of quadratics with opposite linear coefficients. The square-root search
+is not trusted. `minimal_polynomial` uses the same
 irreducibility replay, not a factorization returned by the engine as
 evidence. Outside the replay fragment the whole structure claim remains
 inconclusive. `irreducible_of_frobenius` and
@@ -850,8 +854,10 @@ irreducibility to coverage of those residues by actual candidates and
 nondivisibility over ℚ. `zassenhaus_of_replay` derives coverage from the
 scaled product congruence and witnesses for the visited small subsets.
 `pseudo_divide_excludes` connects the extracted pseudo-division kernel
-to the nondivisibility conclusion. Connecting the Rust subset traversal,
-modular product, centering, primality, and Frobenius/GCD checks to these
+to the nondivisibility conclusion. `centered_coefficient_sound` proves
+residue preservation and the half-open interval for the extracted scalar
+centering step. Connecting the Rust subset traversal,
+modular product, primality, and Frobenius/GCD checks to these
 premises is still required before that path can grant `CedarProved`.
 
 The trusted boundary is decoding kernel objects, which the extracted

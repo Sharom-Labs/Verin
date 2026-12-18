@@ -218,6 +218,8 @@ import all Cedar.Verified.Checking.SpaceClaims
 import all Cedar.Verified.Checking.Staircase
 import all Cedar.Verified.Checking.Storage
 import all Cedar.Verified.Checking.Structure.Algebra
+import all Cedar.Verified.Checking.Structure.Biquadratic
+import all Cedar.Verified.Checking.Structure.Center
 import all Cedar.Verified.Checking.Structure.Claims
 import all Cedar.Verified.Checking.Structure.Derivative
 import all Cedar.Verified.Checking.Structure.FiniteField

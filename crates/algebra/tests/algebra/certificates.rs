@@ -45,6 +45,21 @@ fn factorizations_are_proved_exactly() {
 }
 
 #[test]
+fn reciprocal_quartic_structure_requires_all_three_quadratic_checks() {
+    with_checked_ctx(|ctx| {
+        for (input, expected) in [
+            ("x**4 - 10*x**2 + 1", EvidenceLevel::CedarProved),
+            // Factors as (x² + x - 1)(x² - x - 1), despite being rootless.
+            ("x**4 - 3*x**2 + 1", EvidenceLevel::Inconclusive),
+        ] {
+            let e = parse(ctx, input);
+            assert_eq!(checked(ctx, "factor", &[e], e)?, expected);
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn cancellations_are_proved_exactly_with_their_guards() {
     assert_proved("cancel", "(x**2-1)/(x-1)");
 }

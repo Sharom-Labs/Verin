@@ -110,7 +110,7 @@ fn proper_factor(ctx: &Ctx<'_>, width: usize, p: &Polynomial) -> Result<bool, Er
 /// Re-read the coefficients in the only symbol, without relying on the
 /// factorizer's output to imply irreducibility.
 fn irreducible_in(p: &Polynomial, k: usize) -> bool {
-    if p.degree_in(k).is_none_or(|degree| degree > 2) {
+    if p.degree_in(k).is_none_or(|degree| degree > 4) {
         return false;
     }
     let coefficients = p

@@ -5159,6 +5159,33 @@ def core.irreducible.quadratic
                         ok (delta < i5)
                       else ok false
 
+/-- [cedar_checking::core::irreducible::centered_coefficient]:
+    Source: 'crates/checking/src/core/irreducible.rs', lines 28:0-35:1 -/
+def core.irreducible.centered_coefficient
+  (x : cedar_arithmetic.integer.Integer) (m : cedar_arithmetic.integer.Integer)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result cedar_arithmetic.integer.Integer
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r ← cedar_arithmetic.integer.arithmetic.Integer.divide_floor x m run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let (_, r1) := val
+    let i ← cedar_arithmetic.integer.arithmetic.Integer.add r1 r1
+    let b ←
+      core.cmp.PartialOrd.gt.trait_default
+        cedar_arithmetic.integer.Integer.Insts.CoreCmpPartialOrdInteger i m
+    if b
+    then
+      let r2 ← cedar_arithmetic.integer.arithmetic.Integer.subtract r1 m
+      ok (core.result.Result.Ok r2)
+    else ok (core.result.Result.Ok r1)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      cedar_arithmetic.integer.Integer (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
 /-- [cedar_checking::core::lifted::LiftTree]
     Source: 'crates/checking/src/core/lifted.rs', lines 7:0-16:1 -/
 @[discriminant isize]

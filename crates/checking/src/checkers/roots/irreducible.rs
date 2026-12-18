@@ -35,12 +35,7 @@ pub fn modulus(f: &Poly, field: Modulus, run: &Run) -> Result<Integer, Error> {
 pub fn centered(f: &Poly, m: &Integer, run: &Run) -> Result<Poly, Error> {
     let mut c = Vec::new();
     for x in f.coefficients() {
-        let r = x.divide_floor(m, run)?.1;
-        c.push(if r.shift_left(1) > *m {
-            r.subtract(m)
-        } else {
-            r
-        });
+        c.push(crate::core::irreducible::centered_coefficient(x, m, run)?);
     }
     Ok(Poly::new(c))
 }
@@ -140,9 +135,24 @@ pub(crate) fn check(ctx: &Ctx<'_>, f: &Poly, p: u64, parts: &[Poly]) -> Result<b
     excludes(f, parts, &a, &m, run)
 }
 
-/// Only the degree cases with an extracted, proved replay may raise evidence.
-/// The coefficient vector is the normalized dense representation supplied by
-/// the integer polynomial reader. The integer square root is a search hint.
+/// Check a quadratic using a square-root hint. Bound this untrusted
+/// calculation as well as the extracted verifier.
+fn proved_quadratic(a: i64, b: i64, c: i64) -> bool {
+    if [a, b, c].iter().any(|v| v.unsigned_abs() > 1_000_000_000) {
+        return false;
+    }
+    let (x, y, z) = (i128::from(a), i128::from(b), i128::from(c));
+    let delta = y * y - 4 * x * z;
+    let root = if delta > 0 {
+        (delta as u64).isqrt() as i64
+    } else {
+        0
+    };
+    crate::core::irreducible::quadratic(a, b, c, root)
+}
+
+/// Only the cases with proved replay may raise evidence. The normalized
+/// dense coefficient vector comes from the integer polynomial reader.
 pub(crate) fn proved(f: &Poly) -> bool {
     match f.coefficients() {
         [_, a] => !a.is_zero(),
@@ -150,19 +160,22 @@ pub(crate) fn proved(f: &Poly) -> bool {
             let (Some(a), Some(b), Some(c)) = (a.to_i64(), b.to_i64(), c.to_i64()) else {
                 return false;
             };
-            let (x, y, z) = (i128::from(a), i128::from(b), i128::from(c));
-            // The checker is bounded. Restrict the untrusted search too, so
-            // that making a hint cannot overflow even for arbitrary i64 input.
-            if [a, b, c].iter().any(|v| v.unsigned_abs() > 1_000_000_000) {
+            proved_quadratic(a, b, c)
+        }
+        [one, zero, b, odd, monic]
+            if *one == Integer::ONE
+                && zero.is_zero()
+                && odd.is_zero()
+                && *monic == Integer::ONE =>
+        {
+            // X^4 + b X^2 + 1: a nontrivial factorization would give
+            // a root of at least one of these three quadratics.
+            let Some(b) = b.to_i64().filter(|b| b.unsigned_abs() <= 999_999_998) else {
                 return false;
-            }
-            let delta = y * y - 4 * x * z;
-            let root = if delta > 0 {
-                (delta as u64).isqrt() as i64
-            } else {
-                0
             };
-            crate::core::irreducible::quadratic(a, b, c, root)
+            proved_quadratic(1, b, 1)
+                && proved_quadratic(1, 0, b - 2)
+                && proved_quadratic(1, 0, b + 2)
         }
         _ => false,
     }

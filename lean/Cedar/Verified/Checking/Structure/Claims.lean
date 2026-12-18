@@ -1,6 +1,6 @@
 module
 public import Cedar.Verified.Checking.Structure.Derivative
-public import Cedar.Verified.Checking.Structure.Quadratic
+public import Cedar.Verified.Checking.Structure.Biquadratic
 public import Cedar.Verified.Checking.Claim.Identity
 public import Cedar.Rules.AlgebraicNumbers
 import all Cedar.Extracted.Checking.Gaussian
@@ -72,11 +72,21 @@ inductive RationalReplay : ℚ[X] → Prop where
   | linear {a b : ℚ} : a ≠ 0 → RationalReplay (C a * X + C b)
   | quadratic {a b c k : I64} : cedar_checking.core.irreducible.quadratic a b c k = ok true →
       RationalReplay (C (a.val : ℚ) * X^2 + C (b.val : ℚ) * X + C (c.val : ℚ))
+  | biquadratic {b c d k₁ k₂ k₃ : I64} : c.val = b.val - 2 → d.val = b.val + 2 →
+      cedar_checking.core.irreducible.quadratic 1#i64 b 1#i64 k₁ = ok true →
+      cedar_checking.core.irreducible.quadratic 1#i64 0#i64 c k₂ = ok true →
+      cedar_checking.core.irreducible.quadratic 1#i64 0#i64 d k₃ = ok true →
+      RationalReplay (X^4 + C (b.val : ℚ) * X^2 + 1)
 
 theorem rational_sound {f : ℚ[X]} (h : RationalReplay f) : Irreducible f := by
   cases h with
   | linear h => exact linear_sound h
   | quadratic h => exact quadratic_sound h
+  | biquadratic ec ed h₁ h₂ h₃ =>
+    apply biquadratic_sound
+    · simpa using quadratic_sound h₁
+    · simpa [ec] using quadratic_sound h₂
+    · simpa [ed] using quadratic_sound h₃
 
 /-- Interpret a rational univariate polynomial in the selected indeterminate. -/
 def atAxis (i : Fin n) (q : ℚ[X]) : GPoly n :=
