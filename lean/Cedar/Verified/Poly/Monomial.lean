@@ -474,4 +474,76 @@ theorem monomialMultiply (n : Nat) (a b : M) : monomialMultiplySpec n a b := by
   refine ⟨valid, Finsupp.ext fun i => ?_⟩
   rw [Finsupp.add_apply, powerEntry, powerEntry, powerEntry, entries i.val i.2, el, er]
 
+/-- The exponent accessor returns exactly the live exponents, inline or heap. -/
+theorem monomialExponents (m : M) : exponentsSpec m := fun _ h => implExponents h
+
+theorem monomialVariableCount (m : M) : variableCountSpec m := by
+  intro out h
+  unfold monomial.Monomial.variable_count at h
+  obtain ⟨s, hs, h⟩ := bindOk h
+  simp only [ok.injEq] at h
+  subst h
+  simp [← implExponents hs]
+
+theorem monomialTotalDegree (n : Nat) (m : M) : totalDegreeSpec n m :=
+  fun hm _ h => totalDegree hm h
+
+private theorem dividesLoop (l r : Aeneas.Std.Slice U32) (n : Nat) (hl : l.val.length = n)
+    (hr : r.val.length = n) (i : Usize) (pre : ∀ j < i.val, entry l.val j ≤ entry r.val j)
+    (b : Bool) (h : monomial.Monomial.divides_loop l r i = ok b) :
+    b = true ↔ ∀ j < n, entry l.val j ≤ entry r.val j := by
+  unfold monomial.Monomial.divides_loop at h
+  rw [loop] at h
+  simp only [monomial.Monomial.divides_loop.body] at h
+  by_cases hi : i < Slice.len l
+  · simp only [hi, ite_true, Std.bind_assoc] at h
+    obtain ⟨x, hx, h⟩ := bindOk h
+    obtain ⟨y, hy, h⟩ := bindOk h
+    obtain ⟨_, ex⟩ := readSlice hx
+    obtain ⟨hin, ey⟩ := readSlice hy
+    by_cases big : x > y
+    · simp only [big, ite_true, bind_ok, ok.injEq] at h
+      subst h
+      simp only [Bool.false_eq_true, false_iff, not_forall, _root_.not_le]
+      exact ⟨i.val, by omega, by rw [ex, ey]; exact big⟩
+    · simp only [big, ite_false, Std.bind_assoc] at h
+      obtain ⟨j, hj, h⟩ := bindOk h
+      have hj' : j.val = i.val + 1 := by simpa using addOk hj
+      refine dividesLoop l r n hl hr j ?_ b (by
+        unfold monomial.Monomial.divides_loop
+        simpa only [monomial.Monomial.divides_loop.body, bind_ok] using h)
+      intro k hk
+      rcases Nat.lt_or_ge k i.val with hk' | hk'
+      · exact pre k hk'
+      · have : k = i.val := by omega
+        subst this
+        rw [ex, ey]
+        exact Nat.not_lt.mp big
+  · simp only [hi, ite_false, bind_ok, ok.injEq] at h
+    subst h
+    simp only [true_iff]
+    intro j hj
+    exact pre j (by scalar_tac)
+termination_by n - i.val
+decreasing_by omega
+
+/-- Exponent-wise divisibility test. -/
+theorem monomialDivides (n : Nat) (a b : M) : monomialDividesSpec n a b := by
+  intro ha hb out h
+  unfold monomial.Monomial.divides at h
+  obtain ⟨l, hl, h⟩ := bindOk h
+  obtain ⟨r, hr, h⟩ := bindOk h
+  have el := implExponents hl
+  have er := implExponents hr
+  have ll : l.val.length = n := by rw [el]; exact ha.1
+  have lr : r.val.length = n := by rw [er]; exact hb.1
+  have same : Slice.len l = Slice.len r := by scalar_tac
+  simp only [same, bne_self_eq_false, Bool.false_eq_true, ite_false] at h
+  rw [dividesLoop l r n ll lr 0#usize (fun j hj => by simp at hj) out h, el, er]
+  constructor
+  · intro all i
+    simpa [powerEntry] using all i.val i.2
+  · intro all j hj
+    simpa [powerEntry] using all ⟨j, hj⟩
+
 end Cedar.Verified.Poly.Multivariate
