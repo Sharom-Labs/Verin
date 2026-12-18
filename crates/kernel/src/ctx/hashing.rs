@@ -138,7 +138,15 @@ impl<'w> Ctx<'w> {
             }
             Value::Truth(truth) => {
                 hasher.byte(value_tag::TRUTH);
-                hasher.byte(*truth as u8);
+                match truth {
+                    crate::Truth::True => hasher.byte(0),
+                    crate::Truth::False => hasher.byte(1),
+                    crate::Truth::Unknown => hasher.byte(2),
+                    crate::Truth::UnknownWith(part) => {
+                        hasher.byte(3);
+                        hasher.u128(self.record_of(*part)?.hash());
+                    }
+                }
             }
             Value::Integer(integer) => {
                 hasher.byte(value_tag::INTEGER);
