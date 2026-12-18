@@ -184,18 +184,22 @@ fn canonical_polynomial(ctx: &Ctx<'_>, result: Expr, x: Expr, q: &Poly) -> Resul
     Ok(result == ctx.construct_builtin(cedar_kernel::BuiltinFunction::Add, &terms)?)
 }
 
-// Direct quotient membership obviates cofactor exclusion on the proved
-// path. The older checks below can still reject a malformed witness.
-fn minimal(ctx: &Ctx<'_>, e: Expr, q: &Poly) -> Result<Level, Error> {
-    let annihilates = super::tower::vanishes(ctx, e, q)?.is_some();
-    // Linear is irreducible by degree. The shared factor-structure
-    // verifier supplies the nonlinear criterion when available.
-    let irreducible = q.degree() == Some(1);
-    Ok(if annihilates && irreducible {
-        Level::CedarProved
-    } else {
-        Level::Inconclusive
-    })
+// Minimality needs both extracted quotient membership and proved
+// irreducibility. Winding counts can refute a witness but are not proof
+// of annihilation on this path.
+fn minimal(
+    ctx: &Ctx<'_>,
+    e: Expr,
+    q: &Poly,
+    irreducible: impl FnOnce() -> Result<bool, Error>,
+) -> Result<Level, Error> {
+    Ok(
+        if super::tower::vanishes(ctx, e, q)?.is_some() && irreducible()? {
+            Level::CedarProved
+        } else {
+            Level::Inconclusive
+        },
+    )
 }
 fn equality(ctx: &Ctx<'_>, e: Expr, result: Expr, q: &Poly) -> Result<Level, Error> {
     Ok(if super::tower::same(ctx, e, result, q)? {
@@ -205,7 +209,7 @@ fn equality(ctx: &Ctx<'_>, e: Expr, result: Expr, q: &Poly) -> Result<Level, Err
     })
 }
 
-pub(crate) fn validated(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Option<Level>, Error> {
+fn replay(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Option<(irreducible::Replay, Level)>, Error> {
     let &[
         e,
         variable,
@@ -234,26 +238,37 @@ pub(crate) fn validated(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Option<Level>
         };
         parts.push(g);
     }
-    if !irreducible::check(ctx, &q, p, &parts)? || !proves_root(ctx, e, &ann, &q)? {
+    let witness = irreducible::check(ctx, &q, p, &parts)?;
+    if witness == irreducible::Replay::Refuted || !proves_root(ctx, e, &ann, &q)? {
         return Ok(None);
     }
-    if matches!(ctx.view(variable)?,NodeView::Integer(i) if i.is_zero()) {
+    let level = if matches!(ctx.view(variable)?,NodeView::Integer(i) if i.is_zero()) {
         let r = quotient::annihilator(ctx, result)?;
         if !proves_root(ctx, result, &r, &q)? || !same_root(ctx, &q, e, result)? {
             return Ok(None);
         }
-        equality(ctx, e, result, &q).map(Some)
+        if witness == irreducible::Replay::Proved {
+            equality(ctx, e, result, &q)?
+        } else {
+            Level::Inconclusive
+        }
     } else {
         if !canonical_polynomial(ctx, result, variable, &q)? {
             return Ok(None);
         }
-        minimal(ctx, e, &q).map(Some)
-    }
+        minimal(ctx, e, &q, || Ok(witness == irreducible::Replay::Proved))?
+    };
+    Ok(Some((witness, level)))
+}
+
+pub(crate) fn validated(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Option<Level>, Error> {
+    Ok(replay(ctx, payload)?
+        .and_then(|(witness, level)| (witness == irreducible::Replay::Proved).then_some(level)))
 }
 
 pub(crate) fn certificate(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Level, Error> {
-    match validated(ctx, payload) {
-        Ok(level) => Ok(level.unwrap_or(Level::Failed)),
+    match replay(ctx, payload) {
+        Ok(level) => Ok(level.map_or(Level::Failed, |(_, level)| level)),
         Err(e)
             if matches!(
                 e.kind,
@@ -284,7 +299,7 @@ pub(crate) fn operation(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Resu
         if !proves_root(ctx, *e, &ann, &q)? {
             return Err(super::refuted(*result, "not an annihilating factor"));
         }
-        minimal(ctx, *e, &q)
+        minimal(ctx, *e, &q, || irreducible::proved_with_search(ctx, &q))
     } else {
         let q = quotient::annihilator(ctx, *result)?;
         let level = equality(ctx, *e, *result, &q)?;

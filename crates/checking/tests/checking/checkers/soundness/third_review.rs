@@ -223,6 +223,17 @@ fn r3_a_factorization_must_have_irreducible_factors() {
         };
         assert!(not_proved(factor(x4_minus_1, product)));
         assert!(not_proved(factor(x2_minus_1, x2_minus_1)));
+        // Nonmonic and with a positive nonsquare discriminant.
+        let nonmonic = add(
+            ctx,
+            &[times(ctx, int(ctx, 2), power(ctx, x, 2)), x, int(ctx, -1)],
+        );
+        let positive = add(
+            ctx,
+            &[times(ctx, int(ctx, 2), power(ctx, x, 2)), x, int(ctx, -2)],
+        );
+        assert!(not_proved(factor(nonmonic, nonmonic)));
+        assert_eq!(factor(positive, positive)?, EvidenceLevel::CedarProved);
         let payload = vec![x4_minus_1, product];
         assert!(not_proved(certificate(
             ctx,
@@ -230,6 +241,70 @@ fn r3_a_factorization_must_have_irreducible_factors() {
             tuple(ctx, &payload),
             payload
         )));
+        Ok(())
+    });
+}
+
+/// The same candidate is presented as an unsplit factor in each public route.
+fn check_scaled_quartic(b: i64, expect_proof: bool) {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let f = add(
+            ctx,
+            &[
+                times(ctx, int(ctx, 16), power(ctx, x, 4)),
+                times(ctx, int(ctx, b), power(ctx, x, 2)),
+                int(ctx, 1),
+            ],
+        );
+        let payload = vec![f, f];
+        for verdict in [
+            checked(ctx, "factor", &[Value::Expr(f)], Value::Expr(f)),
+            certificate(ctx, "factorization", tuple(ctx, &payload), payload),
+        ] {
+            if expect_proof {
+                assert_eq!(verdict?, EvidenceLevel::CedarProved);
+            } else {
+                assert!(not_proved(verdict));
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn scaled_lifts_prove_nonmonic_factorizations() {
+    // Substitute 2*x into x^4 - 10*x^2 + 1. Its Galois group is the
+    // Klein four group, so no good prime gives an irreducible image.
+    check_scaled_quartic(-40, true);
+}
+
+#[test]
+fn scaled_lifts_cannot_prove_an_unsplit_product() {
+    // The two rational quadratics 4*x^2 ± 6*x + 1 multiply to this polynomial.
+    check_scaled_quartic(-28, false);
+}
+
+#[test]
+fn shifted_even_quartics_require_irreducibility_evidence() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let quartic = |b, a| {
+            add(
+                ctx,
+                &[
+                    power(ctx, x, 4),
+                    times(ctx, int(ctx, 4), power(ctx, x, 3)),
+                    times(ctx, int(ctx, b), power(ctx, x, 2)),
+                    times(ctx, int(ctx, a), x),
+                    int(ctx, -1),
+                ],
+            )
+        };
+        let verdict = |p| checked(ctx, "factor", &[Value::Expr(p)], Value::Expr(p));
+        // With y = x + 1, these are y⁴ - 4y² + 2 and y⁴ - 3y² + 1.
+        assert_eq!(verdict(quartic(2, -4))?, EvidenceLevel::CedarProved);
+        assert!(not_proved(verdict(quartic(3, -2))));
         Ok(())
     });
 }
@@ -374,6 +449,42 @@ fn r3_the_engines_cancellations_stay_proved() {
             engine_level(ctx, "cancel", &[Value::Expr(quotient)])?,
             EvidenceLevel::CedarProved
         );
+        Ok(())
+    });
+}
+
+#[test]
+fn r3_coprime_does_not_require_a_global_bezout_identity() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let y = symbol(ctx, "y");
+        let f = times(ctx, x, ctx.power(y, int(ctx, -1))?);
+        assert_eq!(
+            checked(ctx, "cancel", &[Value::Expr(f)], Value::Expr(f))?,
+            EvidenceLevel::CedarProved
+        );
+        Ok(())
+    });
+}
+
+#[test]
+fn r3_squarefree_factors_must_show_multiplicity() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let y = symbol(ctx, "y");
+        let base = add(ctx, &[times(ctx, x, y), int(ctx, 1)]);
+        let expanded = add(
+            ctx,
+            &[
+                times(ctx, power(ctx, x, 2), power(ctx, y, 2)),
+                times(ctx, int(ctx, 2), times(ctx, x, y)),
+                int(ctx, 1),
+            ],
+        );
+        let square = power(ctx, base, 2);
+        let check = |result| checked(ctx, "factor", &[Value::Expr(expanded)], Value::Expr(result));
+        assert!(not_proved(check(expanded)));
+        assert_eq!(check(square)?, EvidenceLevel::CedarProved);
         Ok(())
     });
 }

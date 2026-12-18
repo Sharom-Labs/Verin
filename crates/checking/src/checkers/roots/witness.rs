@@ -68,10 +68,14 @@ fn split(ctx: &Ctx<'_>, f: &Mod) -> Result<Vec<Mod>, PolynomialError> {
     Ok(parts)
 }
 
-fn reduction(ctx: &Ctx<'_>, f: &Poly) -> Result<(Mod, Vec<Mod>), PolynomialError> {
+fn reduction(
+    ctx: &Ctx<'_>,
+    f: &Poly,
+    max_prime: u64,
+) -> Result<Option<(Mod, Vec<Mod>)>, PolynomialError> {
     let mut best = None;
     let mut good = 0;
-    for p in (2..).filter(|p| is_prime_u64(*p)) {
+    for p in (2..=max_prime).filter(|p| is_prime_u64(*p)) {
         ctx.run().check()?;
         let image = Mod::from_integer_polynomial(f, Modulus::new(p).unwrap());
         if image.degree() != f.degree()
@@ -85,8 +89,10 @@ fn reduction(ctx: &Ctx<'_>, f: &Poly) -> Result<(Mod, Vec<Mod>), PolynomialError
             .as_ref()
             .is_none_or(|(_, old): &(Mod, Vec<Mod>)| old.len() > parts.len())
         {
-            if parts.len() == 1 {
-                return Ok((image, parts));
+            // With at most two parts, there are at most two proper
+            // subsets to replay; another prime rarely saves work.
+            if parts.len() <= 2 {
+                return Ok(Some((image, parts)));
             }
             best = Some((image, parts));
         }
@@ -94,7 +100,7 @@ fn reduction(ctx: &Ctx<'_>, f: &Poly) -> Result<(Mod, Vec<Mod>), PolynomialError
             break;
         }
     }
-    Ok(best.unwrap())
+    Ok(best)
 }
 
 /// A prime and lifted monic factors modulo it, for an irreducible,
@@ -103,8 +109,26 @@ pub fn witness(ctx: &Ctx<'_>, f: &Poly) -> Result<(u64, Vec<Poly>), Error> {
     if f.degree() == Some(1) {
         return Ok((0, vec![]));
     }
+    let (image, parts) = reduction(ctx, f, u64::MAX)
+        .map_err(polynomial_error)?
+        .ok_or_else(|| {
+            Error::new(
+                cedar_kernel::ErrorKind::InsufficientEvidence,
+                "no square-free modular image found",
+            )
+        })?;
+    lift(ctx, f, image, parts)
+}
+
+pub(crate) fn bounded_witness(ctx: &Ctx<'_>, f: &Poly) -> Result<Option<(u64, Vec<Poly>)>, Error> {
+    let Some((image, parts)) = reduction(ctx, f, 251).map_err(polynomial_error)? else {
+        return Ok(None);
+    };
+    lift(ctx, f, image, parts).map(Some)
+}
+
+fn lift(ctx: &Ctx<'_>, f: &Poly, image: Mod, parts: Vec<Mod>) -> Result<(u64, Vec<Poly>), Error> {
     let run = ctx.run();
-    let (image, parts) = reduction(ctx, f).map_err(polynomial_error)?;
     let field = image.modulus();
     let p = field.value();
     let prime = Integer::from_u64(p);

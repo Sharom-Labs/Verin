@@ -959,6 +959,67 @@ square-freeness or lowest terms. Independent rewrite steps, radical
 reductions and Euler identities are not inputs to this theorem. This is
 not a change to `lean_certified` or to the separate proof exporter.
 
+The R3 structure replay is separate. `bezout_sound` verifies a unit
+Bézout identity; `local_bezout_sound` verifies a nonzero linear combination
+independent of the selected variable. A local identity in every variable is
+enough for coprimality (for example `x` and `y`), without requiring the
+polynomials to generate the unit ideal. Fraction-free search proposes the
+multipliers but is not part of the proof. `partial_sound` checks formal
+partial derivatives term by term, including missing/extra terms and the
+Gaussian coefficient. Local Bézout replay against the derivatives rules
+out any repeated nonconstant divisor. Positive exponents come from the
+presented product, not from recomputing a factorization. The distinct
+presented bases must also be pairwise coprime, so a repeated factor
+cannot be hidden across two square-free bases.
+
+`factor_sound`, `factorization_sound`, and `cancel_sound` compose these
+verdicts with `expand_sound`. Their trusted inputs include the expression
+reader's atom/coordinate correspondence and the product decomposition
+from the presented syntax. Integer content normalization is still an
+adapter check. The univariate branch proves linear irreducibility and
+bounded quadratic irreducibility by checking a negative discriminant or
+a discriminant strictly between consecutive integer squares. For a monic
+quartic the extracted shift checker can verify a bounded integer translation
+to `x^4 + b*x^2 + c`. One quadratic check rules out linear factors and a
+product of even quadratics. Another rules out a common constant term if
+`c` is nonsquare; when `c` is a square, two checks handle the two possible
+signs of that term. Neither shift search nor square-root search is trusted.
+For other univariate cases, the checker can replay a Zassenhaus witness.
+`ZassenhausReplay.sound` proves irreducibility over ℚ and feeds the same
+`RationalReplay` used by `factor_sound`, `factorization_sound` and
+`minimal_replay_sound`. The extracted code checks a prime by bounded trial
+division, matches the coefficient images (including implicit zeros), and
+checks that the degree is preserved and the reduction is separable. It
+checks irreducibility of each monic lifted factor's residue by running all
+Frobenius tests through half its degree. The hint producer's division and
+extended GCD outputs are checked for canonical representation and size,
+then used only if their modular product and Bézout identities replay.
+
+The modulus replay computes an exact prime power strictly above twice
+the scaled Mignotte bound. `lifted_accepts_sound` checks the scaled product
+congruence and replays the centered products of every nonempty ordered
+subset through half the input degree. A nonzero pseudo-remainder excludes
+rational divisibility. The Mignotte bound, uniqueness of the centered
+representative and of the Hensel lift, and ordered-subset coverage show
+that this cannot miss a proper rational factor. Recombination uses the
+checked prime and prime power; the Hensel iterations that produce a hint
+do not have to be trusted.
+
+The bounded general path currently admits primes at most 1,000,000,
+input degree at most 32 on 64-bit indices (20 on 32-bit indices), and
+input coefficients at most 2,048 bits. Per-call storage checks cover
+intermediate products and pseudo-division. The expression adapter still
+reads dense polynomials, connects the degree and monicity checks to those
+readings, and supplies the field constants and the run context. For an
+operation without lifts, the checker searches primes through 251 for
+hints; it returns `Inconclusive` if it cannot prove the answer. A minimal
+polynomial can still be *proposed* by the engine's factorization, but only
+replay can establish its irreducibility. Minimality also needs checked
+quotient annihilation (`minimal_tower_replay_sound`); proving the proposed
+polynomial irreducible is not enough to identify an unsupported root.
+The existing separately proved
+linear, quadratic and shifted-even quartic paths do not require a lift.
+
 The trusted boundary is decoding kernel objects, which the extracted
 code cannot inspect. The registry binds an operation's arguments or
 checks a certificate's tuple/equality against its two payload handles.
