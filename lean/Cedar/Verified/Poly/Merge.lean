@@ -243,7 +243,7 @@ theorem mergeLoop {s : Bool} (sum : s = false → zSumPartial) (diff : s = true 
   by_cases li : i < Slice.len L
   · have li' : i.val < L.val.length := by scalar_tac
     have ne : i ≠ Slice.len L := by scalar_tac
-    simp only [li, ne, ite_true, ite_false, Std.bind_assoc, bind_ok] at h
+    simp only [li, ne, ite_true, ite_false, Std.bind_assoc] at h
     obtain ⟨cmp, hcmp, h⟩ := bindOk h
     have facts : headFacts n o L.val R.val i.val j.val cmp := by
       by_cases jR : j = Slice.len R
@@ -266,9 +266,9 @@ theorem mergeLoop {s : Bool} (sum : s = false → zSumPartial) (diff : s = true 
       have cf : valid c ∧ value c = if s then -value R.val[j.val].2 else value R.val[j.val].2 := by
         have v := (hR.1 _ (List.getElem_mem lj)).2.1
         cases s
-        · simp only [Bool.false_eq_true, ite_false, bind_ok, integer_clone, ok.injEq] at hc
+        · simp only [Bool.false_eq_true, ite_false, integer_clone, ok.injEq] at hc
           subst hc; exact ⟨v, rfl⟩
-        · simp only [ite_true, bind_ok] at hc
+        · simp only [ite_true] at hc
           have e := okOfSpec (negate_spec _ v) hc
           exact ⟨e.1, by simpa using e.2⟩
       obtain ⟨res1, hp, h⟩ := bindOk h
@@ -333,7 +333,7 @@ theorem mergeLoop {s : Bool} (sum : s = false → zSumPartial) (diff : s = true 
     by_cases lj0 : j < Slice.len R
     · have lj' : j.val < R.val.length := by scalar_tac
       have isL : i = Slice.len L := by scalar_tac
-      simp only [lj0, ite_true, Std.bind_assoc, bind_ok] at h
+      simp only [lj0, ite_true, Std.bind_assoc] at h
       obtain ⟨cmp, hcmp, h⟩ := bindOk h
       simp only [isL, ite_true, ok.injEq] at hcmp
       subst hcmp
@@ -345,9 +345,9 @@ theorem mergeLoop {s : Bool} (sum : s = false → zSumPartial) (diff : s = true 
       have cf : valid c ∧ value c = if s then -value R.val[j.val].2 else value R.val[j.val].2 := by
         have v := (hR.1 _ (List.getElem_mem lj)).2.1
         cases s
-        · simp only [Bool.false_eq_true, ite_false, bind_ok, integer_clone, ok.injEq] at hc
+        · simp only [Bool.false_eq_true, ite_false, integer_clone, ok.injEq] at hc
           subst hc; exact ⟨v, rfl⟩
-        · simp only [ite_true, bind_ok] at hc
+        · simp only [ite_true] at hc
           have e := okOfSpec (negate_spec _ v) hc
           exact ⟨e.1, by simpa using e.2⟩
       obtain ⟨res1, hp, h⟩ := bindOk h
@@ -391,7 +391,7 @@ theorem zAddOfSum (n : Nat) (o : Order) (a b : ZS) (sum : zSumPartial) : zAddSpe
   | Err => simp [core.result.Result.Insts.CoreOpsTry.branch,
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual] at h
   | Ok =>
-    simp only [core.result.Result.Insts.CoreOpsTry.branch, bind_ok, Std.bind_assoc] at h
+    simp only [core.result.Result.Insts.CoreOpsTry.branch, bind_ok] at h
     obtain ⟨v, hv, h⟩ := bindOk h
     simp only [integer.core.MultivariateIntegerPolynomial.with_terms, bind_ok] at h
     have e := core.result.Result.Ok.inj (Result.ok_injective h)
@@ -415,7 +415,7 @@ theorem zSubtractOfDifference (n : Nat) (o : Order) (a b : ZS) (diff : zDifferen
   | Err => simp [core.result.Result.Insts.CoreOpsTry.branch,
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual] at h
   | Ok =>
-    simp only [core.result.Result.Insts.CoreOpsTry.branch, bind_ok, Std.bind_assoc] at h
+    simp only [core.result.Result.Insts.CoreOpsTry.branch, bind_ok] at h
     obtain ⟨v, hv, h⟩ := bindOk h
     simp only [integer.core.MultivariateIntegerPolynomial.with_terms, bind_ok] at h
     have e := core.result.Result.Ok.inj (Result.ok_injective h)
@@ -458,7 +458,7 @@ theorem qMergeLoop {s : Bool} (run : Exec) (sum : s = false → qSumPartial run)
   by_cases li : i < Slice.len L
   · have li' : i.val < L.val.length := by scalar_tac
     have ne : i ≠ Slice.len L := by scalar_tac
-    simp only [li, ne, ite_true, ite_false, Std.bind_assoc, bind_ok] at h
+    simp only [li, ne, ite_true, ite_false, Std.bind_assoc] at h
     obtain ⟨cmp, hcmp, h⟩ := bindOk h
     have facts : headFacts n o L.val R.val i.val j.val cmp := by
       by_cases jR : j = Slice.len R
@@ -481,9 +481,9 @@ theorem qMergeLoop {s : Bool} (run : Exec) (sum : s = false → qSumPartial run)
       have cf : Normal c ∧ ratValue c = if s then -ratValue R.val[j.val].2 else ratValue R.val[j.val].2 := by
         have v := (hR.1 _ (List.getElem_mem lj)).2.1
         cases s
-        · simp only [Bool.false_eq_true, ite_false, bind_ok, qclone, ok.injEq] at hc
+        · simp only [Bool.false_eq_true, ite_false, qclone, ok.injEq] at hc
           subst hc; exact ⟨v, rfl⟩
-        · simp only [ite_true, bind_ok] at hc
+        · simp only [ite_true] at hc
           have e := okOfSpec (rational_negate_spec _ v) hc
           exact ⟨e.1.1, by simpa using e.1.2⟩
       obtain ⟨res1, hp, h⟩ := bindOk h
@@ -556,7 +556,7 @@ theorem qMergeLoop {s : Bool} (run : Exec) (sum : s = false → qSumPartial run)
     by_cases lj0 : j < Slice.len R
     · have lj' : j.val < R.val.length := by scalar_tac
       have isL : i = Slice.len L := by scalar_tac
-      simp only [lj0, ite_true, Std.bind_assoc, bind_ok] at h
+      simp only [lj0, ite_true, Std.bind_assoc] at h
       obtain ⟨cmp, hcmp, h⟩ := bindOk h
       simp only [isL, ite_true, ok.injEq] at hcmp
       subst hcmp
@@ -568,9 +568,9 @@ theorem qMergeLoop {s : Bool} (run : Exec) (sum : s = false → qSumPartial run)
       have cf : Normal c ∧ ratValue c = if s then -ratValue R.val[j.val].2 else ratValue R.val[j.val].2 := by
         have v := (hR.1 _ (List.getElem_mem lj)).2.1
         cases s
-        · simp only [Bool.false_eq_true, ite_false, bind_ok, qclone, ok.injEq] at hc
+        · simp only [Bool.false_eq_true, ite_false, qclone, ok.injEq] at hc
           subst hc; exact ⟨v, rfl⟩
-        · simp only [ite_true, bind_ok] at hc
+        · simp only [ite_true] at hc
           have e := okOfSpec (rational_negate_spec _ v) hc
           exact ⟨e.1.1, by simpa using e.1.2⟩
       obtain ⟨res1, hp, h⟩ := bindOk h
@@ -640,7 +640,7 @@ private theorem qCombine {s : Bool} (run : Exec) (sum : s = false → qSumPartia
   | Err => simp [core.result.Result.Insts.CoreOpsTry.branch,
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual] at h
   | Ok =>
-    simp only [core.result.Result.Insts.CoreOpsTry.branch, bind_ok, Std.bind_assoc] at h
+    simp only [core.result.Result.Insts.CoreOpsTry.branch, bind_ok] at h
     obtain ⟨r1, hv, h⟩ := bindOk h
     cases r1 with
     | Err => simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
